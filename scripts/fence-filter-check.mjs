@@ -247,7 +247,7 @@ const reviewedFiles = new Map(
     ['list-table-teams.ts', 2, '#2:2983ac7d'],
     ['list-teams-of-account.ts', 3, '#1:5f91450f #2:70d90293 #3:5b693c32'],
     ['list-venues.ts', 2, '#2:d7b516be'],
-    ['purge-binned.ts', 8, '#3:06901377 #4:0c9fbde6 #5:81e26238 #6:fe28f835'],
+    ['purge-binned.ts', 9, '#3:06901377 #4:0c9fbde6 #5:81e26238 #6:fe28f835'],
     ['remove-table-player.ts', 4, '#4:6f98646a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],
     ['update-published-game.ts', 3, '#2:93321121'],
