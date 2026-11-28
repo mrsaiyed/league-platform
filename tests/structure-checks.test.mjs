@@ -1014,6 +1014,7 @@ test('NODE-TS follows a script outside the scanned folders into what it loads', 
   );
 });
 
+// scripts/structure/no-any.mjs (T-543).
 test('T-32 catches an explicit any and an unexplained ts-ignore, not words or explained ones', (t) => {
   assertExactly(
     found(t, {

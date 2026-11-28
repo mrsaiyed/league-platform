@@ -103,3 +103,16 @@ test('every exception in the allow file has an address, a ceiling, a reason and 
     assert.ok(e.reason.length > 40, e.address);
   }
 });
+
+test('ci.yml runs the budget on verify’s build and the made-up-secrets build after the browser tests', () => {
+  const ci = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+  const at = (text) => {
+    const i = ci.indexOf(text);
+    assert.ok(i >= 0, `ci.yml does not run ${text}`);
+    return i;
+  };
+  assert.ok(at('node scripts/shipped-pages-scan.mjs') < at('node scripts/page-size-budget.mjs'));
+  // scripts/secret-env-build.mjs replaces apps/web/.next, so it comes after every step using it.
+  assert.ok(at('npm run test:web:browser') < at('node scripts/secret-env-build.mjs'));
+  assert.ok(at('node scripts/secret-env-build.mjs') < at('node scripts/dependency-scan.mjs'));
+});
