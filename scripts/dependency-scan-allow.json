@@ -5,7 +5,7 @@
       "place": "apps/varsity-hosted",
       "package": "vinext",
       "written": "2026-11-28",
-      "reviewBy": "2026-12-12",
+      "reviewBy": "2027-03-01",
       "reason": "vinext 1.0.1's runtime is in the built worker, but its only advisory comes through @vercel/og, satori and fflate 0.7.3 (GHSA-px8p-9vwx-vf98, unzipSync on a malformed ZIP64 archive), none of which is in apps/varsity-hosted's built output (read 2026-11-28; the app makes no images). npm's offered fix is vinext 0.2.1, a different major. The lead decides; nothing in apps/varsity-hosted was upgraded."
     }
   ]
