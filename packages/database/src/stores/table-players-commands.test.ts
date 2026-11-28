@@ -479,7 +479,7 @@ describe('players at the scorer’s table on the database (record 058)', () => {
     expect(await ageOf()).toEqual({ minor: false, walk_up: false });
   });
 
-  it("finds the table's add-player events of a person through their own index (T-524, 0035)", async () => {
+  it("finds the table's add-player events of a person through their own index (T-524, 0034)", async () => {
     const l = await leagueWithGame();
     const walkUp = randomUUID();
     await l.send(

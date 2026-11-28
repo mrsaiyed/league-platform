@@ -45,7 +45,7 @@ export function tickedButGrownSql(
  * says so, or, once that place is gone (taken off at the table, the person to the bin and
  * back, step 2.254), the game's own history does: the table's `add-player` event names
  * them, and events are never changed or deleted (0010). The mark is read from what is
- * kept already; 0035's partial index (game_events_table_add_by_player, T-524) finds those
+ * kept already; 0034's partial index (game_events_table_add_by_player, T-524) finds those
  * events by league and playerId, the type named as a literal so any plan can use it.
  */
 const addedAtTableOfPerson: RawBuilder<boolean> = sql<boolean>`(exists (

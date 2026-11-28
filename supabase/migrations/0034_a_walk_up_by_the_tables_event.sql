@@ -1,4 +1,4 @@
--- 0035: finding the scorer's table's add-player events of a person (step 2.254, T-524).
+-- 0034: finding the scorer's table's add-player events of a person (step 2.254, T-524).
 --
 -- Whether a person was "added at a scorer's table" (S-136) is also read from the
 -- table's own add-player event naming them (minor-by-age-sql.ts, addedAtTableOfPerson):
