@@ -34,6 +34,10 @@ jobs:
       # to every browser holds no secret (T-30, T4 §12, T-538).
       - name: Shipped-pages scan
         run: node scripts/shipped-pages-scan.mjs
+      # The same build: the code each public page sends the browser is within its budget
+      # (T8 §8, T-161, T-542).
+      - name: Public-page size budget
+        run: node scripts/page-size-budget.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm run test:varsity:browser
@@ -63,6 +67,11 @@ jobs:
         if: failure() && steps.web-browser.outcome == 'failure'
         shell: bash
         run: node scripts/browser-failure-notes.mjs "$RUNNER_TEMP/web-browser-output.txt"
+      # One more web build, with every secret setting the web app reads set to a made-up
+      # value, scanned for those values: a setting the build writes into browser code is
+      # caught too (T-540). After every step that uses the first build, which it replaces.
+      - name: Shipped-pages scan of a build with made-up secret settings
+        run: node scripts/secret-env-build.mjs
       # Last, so a new advisory still lets every other result show: fails on a moderate or
       # worse advisory in a shipped package, root and apps/varsity-hosted (T-536, T-283).
       - name: Dependency scan

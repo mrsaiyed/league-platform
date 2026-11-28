@@ -1013,3 +1013,42 @@ test('NODE-TS follows a script outside the scanned folders into what it loads', 
     ],
   );
 });
+
+test('T-32 catches an explicit any and an unexplained ts-ignore, not words or explained ones', (t) => {
+  assertExactly(
+    found(t, {
+      'packages/core/src/a.ts': [
+        'export const f = (x: any) => x;',
+        'export const g = (y: unknown) => y as any;',
+        'export const list: Array<any> = [];',
+        'type Loose = any;',
+        'export const many: string | any[] = [];',
+      ].join('\n'),
+      'packages/core/src/b.ts': [
+        '// @ts-ignore',
+        'export const b = 1;',
+        '/* @ts-expect-error */',
+        'export const c = 2;',
+      ].join('\n'),
+      'packages/core/src/c.ts': [
+        "// Any team may play; 'any' in a comment is a word.",
+        "export const word = 'pick any day';",
+        'export const anyway = (any: string) => any.length;',
+        '// @ts-expect-error: the planted call leaves out its required argument.',
+        'export const d = 3;',
+        '// @ts-expect-error -- the old type said the field was optional.',
+        'export const e = 4;',
+      ].join('\n'),
+      'packages/core/src/d.mjs': 'export const h = (x /* : any */) => x;\n',
+    }),
+    [
+      ['packages/core/src/a.ts:1 [T-32]', 'uses an explicit `any`'],
+      ['packages/core/src/a.ts:2 [T-32]', 'unknown` and narrow it'],
+      ['packages/core/src/a.ts:3 [T-32]'],
+      ['packages/core/src/a.ts:4 [T-32]'],
+      ['packages/core/src/a.ts:5 [T-32]'],
+      ['packages/core/src/b.ts:1 [T-32]', 'has @ts-ignore with no reason after it'],
+      ['packages/core/src/b.ts:3 [T-32]', 'has @ts-expect-error with no reason'],
+    ],
+  );
+});

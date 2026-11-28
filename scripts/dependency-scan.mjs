@@ -8,6 +8,7 @@
 //
 // It reads the lockfiles only: nothing is installed or changed. It needs npm's registry.
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { judgeAudits } from './dependency-scan-rules.mjs';
@@ -40,7 +41,10 @@ const places = [
   shipped: audit(folder, ['--omit=dev']),
 }));
 
-const { failed, lines } = judgeAudits(places);
+const allowed = JSON.parse(
+  fs.readFileSync(path.join(root, 'scripts/dependency-scan-allow.json'), 'utf8'),
+).exceptions;
+const { failed, lines } = judgeAudits(places, allowed);
 for (const line of lines) console.log(line);
 if (failed) {
   console.log('The dependency scan failed: see the FAILED lines above.');

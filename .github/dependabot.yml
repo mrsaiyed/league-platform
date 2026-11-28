@@ -1,0 +1,20 @@
+# Weekly update proposals (T9 §9, step 2.99). Dependabot only proposes: each proposal is a
+# pull request that goes through every check like any other change, and a release is taken
+# by hand at its line's newest patch (T-283, record 079). apps/varsity-hosted is not a
+# workspace and has a lockfile of its own, so it is listed apart.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /apps/varsity-hosted
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

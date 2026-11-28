@@ -26,19 +26,55 @@ export const MADE_UP_SECRETS = [
   { value: 'sb_secret_fake_for_tests_only', setIn: 'apps/web/src/server/online-email.test.ts' },
 ];
 
+/**
+ * T-540: the settings the extra build (scripts/secret-env-build.mjs) has in its environment,
+ * each a made-up value of its own, so a setting the build itself writes into browser code is
+ * caught too, not only a value written into code. Every secret setting the web app reads is
+ * here (tests/shipped-pages-scan.test.mjs reads apps/web/src to prove it); the public ones
+ * (TURNSTILE_SITE_KEY, made to be seen) are not.
+ */
+export const BUILD_ENV_SECRETS = [
+  {
+    name: 'PLATFORM_DATABASE_URL',
+    value: 'postgres://build-env-made-up:build-env-made-up-password@localhost:1/nowhere',
+  },
+  {
+    name: 'DATABASE_URL',
+    value: 'postgres://build-env-made-up-db:build-env-db-password@localhost:1/x',
+  },
+  { name: 'SUPABASE_SECRET_KEY', value: 'build-env-made-up-supabase-secret-key' },
+  { name: 'RESEND_API_KEY', value: 'build-env-made-up-resend-key' },
+  { name: 'STRIPE_SECRET_KEY', value: 'build-env-made-up-stripe-secret-key' },
+  { name: 'STRIPE_WEBHOOK_SECRET', value: 'build-env-made-up-stripe-webhook-secret' },
+  { name: 'SESSION_SECRET', value: 'build-env-made-up-session-secret-0123456789abcdef' },
+  { name: 'TURNSTILE_SECRET_KEY', value: 'build-env-made-up-turnstile-secret-key' },
+];
+
+/** The setting names that are public by design and so not in BUILD_ENV_SECRETS. */
+export const PUBLIC_SETTINGS = ['TURNSTILE_SITE_KEY'];
+
 /** Whether a built file is one a browser is sent and reads as text. */
 export const isShippedText = (file) => /\.(?:js|mjs|css|json|html|txt|map)$/.test(file);
 
 /**
- * Every finding in `files`, a list of { file, text } (paths relative to the static folder).
+ * Every finding in `files`, a list of { file, text } (paths relative to the static folder);
+ * `buildEnv` is BUILD_ENV_SECRETS when the build had them in its environment (T-540).
  * Returns a list of { file, what, shown }.
  */
-export function scanShipped(files) {
+export function scanShipped(files, buildEnv = []) {
   const findings = [];
   for (const { file, text } of files) {
     for (const { value } of MADE_UP_SECRETS) {
       if (text.includes(value))
         findings.push({ file, what: 'a made-up secret value of the test setup', shown: value });
+    }
+    for (const { name, value } of buildEnv) {
+      if (text.includes(value))
+        findings.push({
+          file,
+          what: `the build's made-up ${name} setting`,
+          shown: value.slice(0, 24),
+        });
     }
     for (const { what, re } of SHAPES) {
       for (const match of text.matchAll(re))

@@ -1,0 +1,89 @@
+{
+  "about": "Public pages over the size budget (T-161) that the lead has parked (T-542): each may weigh up to its ceilingKB, compressed, until reviewBy; heavier, later, or no longer over the budget, the check fails. Never add one to get a change through.",
+  "exceptions": [
+    {
+      "address": "/",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/privacy",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/terms",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]/[...missing]",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]/games/[game]",
+      "ceilingKB": 390,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 379.8 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]/my",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]/schedule",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]/standings",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]/stats",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]/teams/[team]",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    },
+    {
+      "address": "/[league]/teams",
+      "ceilingKB": 320,
+      "written": "2026-11-28",
+      "reviewBy": "2026-12-12",
+      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decides whether the budget or the shared code changes; until then a page may not grow past its ceiling."
+    }
+  ]
+}
