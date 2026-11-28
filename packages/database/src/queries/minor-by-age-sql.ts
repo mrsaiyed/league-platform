@@ -44,8 +44,9 @@ export function tickedButGrownSql(
  * Whether the person was added at a scorer's table (MinorOrigin): a roster place of theirs
  * says so, or, once that place is gone (taken off at the table, the person to the bin and
  * back, step 2.254), the game's own history does: the table's `add-player` event names
- * them, and events are never changed or deleted (0010). No migration: the mark is read
- * from what is kept already.
+ * them, and events are never changed or deleted (0010). The mark is read from what is
+ * kept already; 0035's partial index (game_events_table_add_by_player, T-524) finds those
+ * events by league and playerId, the type named as a literal so any plan can use it.
  */
 const addedAtTableOfPerson: RawBuilder<boolean> = sql<boolean>`(exists (
   select 1
@@ -57,7 +58,7 @@ const addedAtTableOfPerson: RawBuilder<boolean> = sql<boolean>`(exists (
   select 1
     from game_events as table_event
    where table_event.league_id = people.league_id
-     and table_event.type = ${tableAddEventType}
+     and table_event.type = ${sql.lit(tableAddEventType)}
      and table_event.payload ->> 'playerId' = people.id::text
 ))`;
 

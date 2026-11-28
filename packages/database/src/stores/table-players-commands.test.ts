@@ -479,6 +479,30 @@ describe('players at the scorer’s table on the database (record 058)', () => {
     expect(await ageOf()).toEqual({ minor: false, walk_up: false });
   });
 
+  it("finds the table's add-player events of a person through their own index (T-524, 0035)", async () => {
+    const l = await leagueWithGame();
+    const walkUp = randomUUID();
+    await l.send(
+      commandsOf([
+        { type: 'add-player', side: 'away', playerId: walkUp, jersey: '', name: 'Wren' },
+      ]),
+    );
+    // A few made-up rows would be read whole anyway; with whole reads priced out, the plan
+    // shows which index the check can use: the one made for it, not one of the game's.
+    const plan = await withTransaction(db, { leagueId: l.leagueId }, async (scope) => {
+      await sql`set local enable_seqscan = off`.execute(transactionOf(scope));
+      return sql<{ 'QUERY PLAN': string }>`
+        explain select ${walkUpOfUnknownAgeSql()} as walk_up
+          from people where league_id = ${l.leagueId} and id = ${walkUp}`.execute(
+        transactionOf(scope),
+      );
+    });
+    const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
+    expect(text).toMatch(
+      /Index (Only )?Scan using game_events_table_add_by_player on game_events|Bitmap Index Scan on game_events_table_add_by_player/,
+    );
+  });
+
   it('keeps a walk-up whose line is in this game’s paper box score, after a reopening (M1)', async () => {
     const l = await leagueWithGame();
     const walkUp = randomUUID();
