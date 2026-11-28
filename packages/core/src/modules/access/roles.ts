@@ -50,6 +50,9 @@ export const permissions = [
   'people.manage',
   'people.read_sensitive',
   'people.import',
+  // Erasing a person's record in place, which cannot be undone (T-527): the owner and
+  // the admins only, so no registrar has it.
+  'people.erase',
   // Teams (P4 §3): teams, and who is on their rosters.
   'teams.manage',
   'rosters.manage',

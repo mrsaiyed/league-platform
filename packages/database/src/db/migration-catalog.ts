@@ -559,7 +559,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.check_invitation_email_fixed()',
-      body: 'f9ab1e80b7206824950679de1d5a9aa7679793a1318b5cb7dd64677343e28c85',
+      body: '958b1c6a5c491f9c1b1c6e94baa6bab692b27f475bec15fad6016d9c584cc7dc',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -703,8 +703,17 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.empty_person(given_league uuid, given_person uuid)',
+      body: 'ec540aa6b43e1b747778659021290582ab186bbe474abec8f2cbe84b042df8f0',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: false,
+      volatility: 'v',
+    },
+    {
       signature: 'public.erase_account()',
-      body: '99d390927139e2ff9834e01c32330f6e63d303284c18b93fd70c14da0feefe36',
+      body: 'c1cb4eb1801b3e7e20b29a02056b4d28fc059a3c15281a4c88d7568b03dd0299',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

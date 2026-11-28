@@ -4,15 +4,17 @@
 // profiles that no other account reaches, its grants, game assignments and scoring
 // sessions in every league, and its rows in the sign-in store (by sign-in user and by
 // address) go; the invitations it accepted keep its placeholder address instead of
-// the one they were sent to. Refused, changing nothing, while it owns a league or one of
-// its profiles is still linked to a league's person. Ending the person's user at the
-// sign-in service, and checking the password again first (T-70), are the caller's.
+// the one they were sent to, and those never accepted lose it too. A league's person
+// linked to a profile that goes is emptied in place first (0034, T-529), so the league
+// keeps their lines as a nameless player. Refused, changing nothing, while it owns a
+// league. Ending the person's user at the sign-in service, and checking the password
+// again first (T-70), are the caller's.
 import { sql } from 'kysely';
 import { transactionOf, type AppScope } from '../db/transaction-scope.ts';
 
-export type EraseAccountAnswer = 'erased' | 'owns-a-league' | 'profile-in-a-league';
+export type EraseAccountAnswer = 'erased' | 'owns-a-league';
 
-const answers: readonly EraseAccountAnswer[] = ['erased', 'owns-a-league', 'profile-in-a-league'];
+const answers: readonly EraseAccountAnswer[] = ['erased', 'owns-a-league'];
 
 export async function eraseAccount(scope: AppScope): Promise<EraseAccountAnswer> {
   if (scope.accountId === null) {

@@ -27,6 +27,8 @@ export type MemoryAccess = {
   grants: Grant[];
   invitations: StoredInvitation[];
   activity: ActivityEntry[];
+  /** The league's people by id, and whether each has been erased (T-527). */
+  people: Record<string, { erased: boolean }>;
 };
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -72,6 +74,7 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
     grants: [grantOf(adminId, 'admin')],
     invitations: [],
     activity: [],
+    people: {},
     ...state,
   });
   const transaction = memoryTransaction(
@@ -180,6 +183,12 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
         listGrants: async () => s.grants.filter((g) => g.revokedAt === null),
         listOpenInvitations: async () =>
           s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),
+        erasePerson: async (personId) => {
+          const person = s.people[personId];
+          if (person === undefined) return false;
+          person.erased = true;
+          return true;
+        },
       },
     }),
   );

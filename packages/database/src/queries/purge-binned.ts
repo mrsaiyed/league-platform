@@ -3,7 +3,8 @@
 // divisions (a parent only once its sub-divisions are gone), then people. Anything
 // something else still points at stays, so history is never broken: a team with games,
 // a grant or an adjustment, a person with a roster history or statistics, a venue or
-// division a game names. Games are not removed here: the app has no DELETE on games
+// division a game names. A person kept so is erased in place (T-527): only the
+// nameless line stays. Games are not removed here: the app has no DELETE on games
 // (0009), so a binned game stays until the league itself is purged (record 025).
 // Every statement names the league, so it cannot reach another's rows (T-28).
 // list-binned.ts says beforehand what this leaves (`kept`): change its tests with these.
@@ -94,6 +95,19 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
       and not exists (select 1 from people m where m.league_id = p.league_id
         and m.merged_into_id = p.id)
     returning p.id
+  `.execute(trx);
+
+  // A person kept for their history is erased in place instead of kept whole (step
+  // 2.114, T-527): name, birth date, contact email and profile link emptied by
+  // empty_person (0034), the lines kept nameless. One already emptied is left alone.
+  await sql`
+    select public.empty_person(p.league_id, p.id)
+    from people p
+    where p.league_id = ${league} and p.deleted_at <= ${at}::timestamptz
+      and (p.first_name <> '' or p.last_name <> '' or p.public_name is not null
+        or p.previous_first_name is not null or p.previous_last_name is not null
+        or p.contact_email is not null or p.birth_date is not null or p.profile_id is not null
+        or p.visibility <> 'removed')
   `.execute(trx);
 
   return {

@@ -90,6 +90,7 @@ import {
   discardScheduleDraft,
   endTrackedGame,
   engineRulesOf,
+  erasePerson,
   getBoxScoreSheet,
   getFixtureImport,
   getPerson,
@@ -2757,6 +2758,15 @@ const rows: readonly Row[] = [
     run: (c, i) => cancelInvitation(c, i, accessDeps),
   },
   {
+    command: 'people.erase_person',
+    name: "erase a person's record in place (T-527)",
+    needs: 'people.erase',
+    prepare: async (league) => ({
+      input: { personId: await newPerson(pglite, league.leagueId), reason: 'personAsked' },
+    }),
+    run: (c, i) => erasePerson(c, i, accessDeps),
+  },
+  {
     command: 'access.revoke_grant',
     name: "remove someone's access",
     needs: 'access.manage',
@@ -3447,6 +3457,10 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     // R-26: a person's request set to initials or removed shows less of them; both
     // rows ask for less than the full name a new person starts with.
     case 'people.set_name_request':
+      return true;
+    // S-139: an erasure the law requires is not refused in a read-only league; it only
+    // ever shows less of the person.
+    case 'people.erase_person':
       return true;
     // Making a league changes no league that exists.
     case 'leagues.create':

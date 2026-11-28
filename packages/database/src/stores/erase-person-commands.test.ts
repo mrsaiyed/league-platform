@@ -1,0 +1,146 @@
+// people.erase_person against the real database (step 2.114, T-527): the person on a
+// roster with a game line is emptied in place; afterwards no row of any table, and so
+// no query of any role, holds their name, birth date or email; the game, its lines, the
+// team's totals and the standings rows are as they were; another league's person of the
+// same name is untouched.
+import type { PGlite } from '@electric-sql/pglite';
+import { erasePerson, type AccessTx, type CommandDeps } from '@srleagues/core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { commandTransaction } from '../db/command-transaction.ts';
+import { createDatabase } from '../db/create-database.ts';
+import type { DatabaseHandle } from '../db/database-handle.ts';
+import {
+  freshSchema,
+  newGame,
+  newLeague,
+  newPerson,
+  newRosterEntry,
+  newSeason,
+  newStage,
+  newTeam,
+  one,
+  type MadeLeague,
+} from '../schema/schema.test-helper.ts';
+import { accessStore } from './access-store.ts';
+import { activityLogStore } from './activity-log-store.ts';
+
+let pglite: PGlite;
+let db: DatabaseHandle;
+let deps: CommandDeps<AccessTx>;
+beforeAll(async () => {
+  pglite = await freshSchema();
+  db = createDatabase({ kind: 'pglite', pglite });
+  const transaction = commandTransaction(db, (scope) => ({
+    jobs: { enqueue: async () => {} },
+    access: accessStore(scope),
+    activity: activityLogStore(scope),
+  }));
+  deps = { transaction, events: [], log: () => {}, now: () => 0 };
+});
+afterAll(async () => {
+  await db.close();
+  await pglite.close();
+});
+
+const as = (league: MadeLeague) => ({
+  leagueId: league.leagueId,
+  accountId: league.ownerId,
+  requestId: 'r-erase',
+});
+
+/** Every row of every table in the database's own schemas, as text, that holds `text`. */
+async function rowsHolding(text: string): Promise<string[]> {
+  const tables = await pglite.query<{ name: string }>(
+    `select format('%I.%I', table_schema, table_name) as name from information_schema.tables
+     where table_type = 'BASE TABLE' and table_schema in ('public', 'platform', 'sign_in')`,
+  );
+  const found: string[] = [];
+  for (const { name } of tables.rows) {
+    const { rows } = await pglite.query<{ row: string }>(
+      `select row_to_json(t)::text as row from ${name} t where row_to_json(t)::text ilike $1`,
+      [`%${text}%`],
+    );
+    found.push(...rows.map((r) => `${name}: ${r.row}`));
+  }
+  return found;
+}
+
+/** The game, its lines, the roster and the standings rows, to compare before and after. */
+async function history(league: MadeLeague) {
+  const tables = ['games', 'player_game_stats', 'roster_entries', 'standings_rows', 'teams'];
+  const out: Record<string, unknown> = {};
+  for (const table of tables) {
+    const { rows } = await pglite.query(
+      `select to_jsonb(t) - 'version' - 'updated_at' as row from ${table} t
+       where league_id = $1 order by id`,
+      [league.leagueId],
+    );
+    out[table] = rows;
+  }
+  return out;
+}
+
+describe('people.erase_person (T-527)', () => {
+  it('empties the person in place; their name, birth date and email are in no row afterwards', async () => {
+    const a = await newLeague(pglite);
+    const b = await newLeague(pglite);
+    const seasonId = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    const home = await newTeam(pglite, a.leagueId, seasonId);
+    const gameId = await newGame(pglite, {
+      leagueId: a.leagueId,
+      seasonId,
+      stageId: await newStage(pglite, a.leagueId, seasonId),
+      homeTeamId: home,
+      awayTeamId: await newTeam(pglite, a.leagueId, seasonId),
+      columns: { status: 'live', capture_mode: 'live', home_score: 31, away_score: 27 },
+    });
+    const name = { firstName: 'Zebulon', lastName: 'Quarrington' };
+    const personId = await newPerson(pglite, a.leagueId, name);
+    const sameName = await newPerson(pglite, b.leagueId, name);
+    await pglite.query(
+      `update people set contact_email = 'zeb.q@example.test', birth_date = '2013-07-19'
+       where id = $1`,
+      [personId],
+    );
+    await newRosterEntry(pglite, a.leagueId, home, personId, { jersey: '23' });
+    await pglite.query(
+      `insert into player_game_stats (league_id, game_id, team_id, person_id, played, stats)
+       values ($1, $2, $3, $4, true, '{"points": 14}')`,
+      [a.leagueId, gameId, home, personId],
+    );
+    await pglite.query(
+      `insert into invitations (league_id, email, role, token_hash, expires_at)
+       values ($1, 'Zeb.Q@example.test', 'editor', $2, now() + interval '7 days')`,
+      [a.leagueId, 'e'.repeat(64)],
+    );
+    const before = await history(a);
+
+    expect(await erasePerson(as(a), { personId, reason: 'guardianAsked' }, deps)).toEqual({
+      ok: true,
+      value: { personId },
+    });
+
+    expect(await rowsHolding('Quarrington')).toEqual([expect.stringContaining(sameName)]);
+    expect(await rowsHolding('zeb.q@example')).toEqual([]);
+    expect(await rowsHolding('2013-07-19')).toEqual([]);
+    expect(await history(a)).toEqual(before);
+    expect(
+      await one(pglite, 'select first_name, visibility from people where id = $1', [personId]),
+    ).toEqual({ first_name: '', visibility: 'removed' });
+    expect(
+      await one(pglite, "select details from activity_log where action = 'people.erase_person'"),
+    ).toEqual({ details: { reason: 'guardianAsked' } });
+  });
+
+  it("does not reach another league's person", async () => {
+    const a = await newLeague(pglite);
+    const b = await newLeague(pglite);
+    const theirs = await newPerson(pglite, b.leagueId, { firstName: 'Kept', lastName: 'Whole' });
+    expect(
+      await erasePerson(as(a), { personId: theirs, reason: 'personAsked' }, deps),
+    ).toMatchObject({ error: { code: 'person-not-found' } });
+    expect(await one(pglite, 'select first_name from people where id = $1', [theirs])).toEqual({
+      first_name: 'Kept',
+    });
+  });
+});

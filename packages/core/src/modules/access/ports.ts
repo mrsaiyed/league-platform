@@ -114,6 +114,13 @@ export type AccessStore = AccessReader & {
   readonly listGrants: () => Promise<readonly Grant[]>;
   /** Every invitation neither accepted nor cancelled (pending or expired). */
   readonly listOpenInvitations: () => Promise<readonly Invitation[]>;
+  /**
+   * Erases the league's person in place (T-52, T-527): their name, birth date, contact
+   * email and profile link emptied, their lines kept nameless, and the league's
+   * invitations to their address never accepted lose it. False if the league has no
+   * such person (nothing changed). It cannot be undone.
+   */
+  readonly erasePerson: (personId: string) => Promise<boolean>;
 };
 
 /** One entry of the activity log (A-6). Ids and fixed words only, never personal details. */

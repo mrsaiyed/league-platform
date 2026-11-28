@@ -402,8 +402,32 @@ describe('the bin: the nightly emptying', () => {
       new Date(Date.parse(daysAgo(90)) + 30 * day).toISOString(),
     );
 
+    await pglite.query(
+      `update people set contact_email = 'sam@example.test', birth_date = '2011-05-06' where id = $1`,
+      [personId],
+    );
+
     expect(await nightly(l, now)).toMatchObject({ people: 1 });
     expect(await exists('people', personId)).toBe(true);
     expect(await exists('people', loose)).toBe(false);
+    // The person kept for their history is kept nameless, not whole (step 2.114, T-527).
+    const kept = await pglite.query(
+      `select first_name, last_name, contact_email, birth_date, profile_id, visibility
+       from people where id = $1`,
+      [personId],
+    );
+    expect(kept.rows).toEqual([
+      {
+        first_name: '',
+        last_name: '',
+        contact_email: null,
+        birth_date: null,
+        profile_id: null,
+        visibility: 'removed',
+      },
+    ]);
+    expect(
+      (await pglite.query('select 1 from roster_entries where person_id = $1', [personId])).rows,
+    ).toHaveLength(1);
   });
 });
