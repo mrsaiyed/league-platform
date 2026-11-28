@@ -15,6 +15,26 @@ export const enAdminPeople = {
   'adminPeople.details.title': 'Details',
   'adminPeople.empty':
     'Everyone in the league will be listed here: players, coaches and captains, on a team or not. Add the first person.',
+  'adminPeople.erase.body':
+    'This person’s record was erased: their name, birth date, contact email and account link are gone for good. Their game lines stay, shown on public pages without a name, so the team and league totals still add up.',
+  'adminPeople.erase.cannotUndo':
+    'This cannot be undone. Their name, birth date, contact email and account link are deleted for good. Their game lines stay without a name.',
+  'adminPeople.erase.confirm': 'I understand this cannot be undone',
+  'adminPeople.erase.done': 'Erased. Their game lines stay, without a name.',
+  'adminPeople.erase.open': 'Erase this person',
+  'adminPeople.erase.refused.forbidden':
+    'Not erased. Only the league’s owner and admins can erase a person.',
+  'adminPeople.erase.refused.not-confirmed':
+    'Not erased. Choose why and tick the box to say you understand it cannot be undone.',
+  'adminPeople.erase.refused.other':
+    'Not erased. Something went wrong: reload the page and try again.',
+  'adminPeople.erase.refused.person-not-found':
+    'Not erased. This person is no longer on the league list.',
+  'adminPeople.erase.sub': 'Erased',
+  'adminPeople.erase.submit': 'Erase for good',
+  'adminPeople.erase.title': 'Erased person',
+  'adminPeople.erase.what':
+    'For a person or guardian who asks for their details to be deleted. Unlike hiding a name, this deletes their details for good; their game lines stay, without a name.',
   'adminPeople.field.birthDate': 'Date of birth (optional)',
   'adminPeople.field.birthDateHelp': 'Only if your league collects dates of birth.',
   'adminPeople.field.child': 'Child or adult',

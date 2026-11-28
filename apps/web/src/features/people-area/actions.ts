@@ -18,6 +18,8 @@
 //   answered as the first (server/same-request.ts), so nobody is added twice.
 import {
   createPerson,
+  erasePerson,
+  erasureReasons,
   getPerson,
   leagueUrl,
   listBinPart,
@@ -48,7 +50,8 @@ import { rosterName } from '../teams-area/index.ts';
 import { unlikelyYears } from './age-on-record.ts';
 import { wholeNameInFirst } from './whole-name.ts';
 import { peopleRefusalText } from './refusal-text.ts';
-import { detailsAnchor, showAsAnchor } from './anchors.ts';
+import { detailsAnchor, eraseAnchor, showAsAnchor } from './anchors.ts';
+import { passwordAgainAddress } from '../../server/sign-in/password-again.ts';
 import { nameRequestInputOf, nameRequestRefusalCode } from './name-request.ts';
 import {
   newPersonInput,
@@ -75,9 +78,13 @@ async function peopleOf(fields: TypedFields) {
   const view = await loadLeaguePage(fields['league'] ?? '', 'admin', 'people');
   const league = view.context.league;
   const context: CommandContext = commandContextOf(view.context);
-  const { adminPeople, publicSchedule, testCopy } = await webPorts();
+  const { adminAccess, adminPeople, publicSchedule, testCopy } = await webPorts();
   return {
     context,
+    /** The signed-in account, for the password-again rule (T-70). */
+    account: view.context.account,
+    /** The access module's transaction, where people.erase_person runs (T-527). */
+    accessDeps: adminAccess.deps,
     /** The league's state: an archived one takes only a change that shows less (R-26). */
     leagueStatus: league.status,
     /** The test copy takes only a made-up contact email (step 2.205): from the ports. */
@@ -371,6 +378,48 @@ export async function removePersonAction(_state: FormState, form: FormData): Pro
   if (!result.ok) return refused('remove_person', result.code, fields, [], name);
   leaveNotice(context, 'people', personId, 'removed', name);
   return redirect(list);
+}
+
+/**
+ * "Erase this person" (step 2.114, T-527): owner and admins only (people.erase, checked by
+ * the command). The password is asked again first when it was typed over an hour ago
+ * (T-70), coming back to the record. Done, the record says it was erased; refused, said
+ * beside the button.
+ */
+export async function erasePersonAction(_state: FormState, form: FormData): Promise<FormState> {
+  const fields = typedOf(form);
+  const { context, account, accessDeps, list, record } = await peopleOf(fields);
+  const personId = (fields['personId'] ?? '').trim().toLowerCase();
+  if (!uuidShape.test(personId)) return redirect(list);
+  const again =
+    account === null
+      ? null
+      : passwordAgainAddress(account, `${record(personId)}#${eraseAnchor}`, new Date());
+  if (again !== null) return redirect(again);
+  const reason = erasureReasons.find((r) => r === fields['reason']);
+  if (fields['confirm'] !== 'on' || reason === undefined) {
+    return erasureRefused(fields['confirm'] !== 'on' ? 'not-confirmed' : 'invalid-input', fields);
+  }
+  const result = await requests().once(requestKeyOf(context, fields), async () => {
+    const erased = await erasePerson(context, { personId, reason }, accessDeps);
+    return erased.ok ? { ok: true, personId } : { ok: false, code: erased.error.code };
+  });
+  if (!result.ok) return erasureRefused(result.code, fields);
+  leaveNotice(context, 'person', personId, 'erased');
+  await showSaved(`${record(personId)}#${detailsAnchor}`);
+  return untouched;
+}
+
+function erasureRefused(code: string, typed: TypedFields): Refused {
+  const said =
+    code === 'not-confirmed' || code === 'invalid-input'
+      ? t('adminPeople.erase.refused.not-confirmed')
+      : code === 'forbidden'
+        ? t('adminPeople.erase.refused.forbidden')
+        : code === 'person-not-found'
+          ? t('adminPeople.erase.refused.person-not-found')
+          : t('adminPeople.erase.refused.other');
+  return { kind: 'refused', code, typed, wrong: [], said };
 }
 
 /**
