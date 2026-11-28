@@ -1,5 +1,5 @@
 // Erases a person of the scope's league in place (T-52, T-527), through
-// public.empty_person (0034), which runs as the app's login and so only inside the
+// public.empty_person (0035), which runs as the app's login and so only inside the
 // league's fence: the person and any duplicate merged into them lose their name, the
 // names kept from before a rename, birth date, contact email and profile link, and their
 // name request becomes removed, so every page reads their lines as a nameless player

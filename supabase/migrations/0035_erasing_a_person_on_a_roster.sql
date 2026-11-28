@@ -1,4 +1,4 @@
--- 0034: erasing a person on a roster (step 2.114, T-52, T-527, T-528, T-529).
+-- 0035: erasing a person on a roster (step 2.114, T-52, T-527, T-528, T-529).
 --
 -- Hiding and erasing are two acts (T-527). "Removed" (R-23) hides a name on public
 -- pages and keeps the record. Erasing empties the league's record of the person in
@@ -30,7 +30,7 @@ begin
   if new.email is not distinct from old.email then
     return new;
   end if;
-  -- An invitation never accepted, its address erased (0034, T-528): the placeholder is
+  -- An invitation never accepted, its address erased (0035, T-528): the placeholder is
   -- its own and reaches no one, so this only ever loses an address.
   if old.accepted_by_account_id is null
      and new.accepted_by_account_id is null
@@ -57,7 +57,7 @@ end
 $$;
 
 comment on function public.check_invitation_email_fixed() is
-  'BEFORE UPDATE on invitations: the email is fixed, except that an invitation never accepted may take its own placeholder (0034, T-528), and the tables'' owner may set an accepted invitation''s email to its erased accepter''s placeholder (record 052).';
+  'BEFORE UPDATE on invitations: the email is fixed, except that an invitation never accepted may take its own placeholder (0035, T-528), and the tables'' owner may set an accepted invitation''s email to its erased accepter''s placeholder (record 052).';
 
 -- Empties a league's record of a person in place (T-52, T-527). True if the league has
 -- that person, false if not (nothing changed). Runs as its caller: the app's login sees
@@ -144,7 +144,7 @@ end
 $$;
 
 comment on function public.empty_person(uuid, uuid) is
-  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, and an import whose file name or report repeats their address, birth date or full name loses both (T-531). Runs as its caller (0034).';
+  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, and an import whose file name or report repeats their address, birth date or full name loses both (T-531). Runs as its caller (0035).';
 
 revoke all on function public.empty_person(uuid, uuid) from public;
 grant execute on function public.empty_person(uuid, uuid) to app_user;
@@ -265,4 +265,4 @@ end
 $$;
 
 comment on function public.erase_account() is
-  'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0034), its invitations'' email emptied (record 052, T-52, T-220, T-529).';
+  'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0035), its invitations'' email emptied (record 052, T-52, T-220, T-529).';

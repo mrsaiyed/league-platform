@@ -99,7 +99,7 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
 
   // A person kept for their history is erased in place instead of kept whole (step
   // 2.114, T-527): name, birth date, contact email and profile link emptied by
-  // empty_person (0034), the lines kept nameless. One already emptied is left alone.
+  // empty_person (0035), the lines kept nameless. One already emptied is left alone.
   await sql`
     select public.empty_person(p.league_id, p.id)
     from people p
