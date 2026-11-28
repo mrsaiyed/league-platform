@@ -329,9 +329,14 @@ export type ConnectOptions = {
  * `sslmode`, `sslcert`, `sslkey`, `sslrootcert` (it reads those files), `sslnegotiation`
  * (direct turns SSL on) and `uselibpqcompat`. pg lets the address win over its `ssl`
  * option, and `ssl=false` ends the process inside pg, so all of them are taken out, in
- * any capitals (step 2.213, T-533).
+ * any capitals (step 2.213, T-533). So is `query_timeout`, the one pg timeout the address
+ * can set that `connectPostgres` relies on: `?query_timeout=0` would undo the game-day
+ * "fail, do not hang" guard (pg reads `connectionTimeoutMillis`, `keepAlive` and the
+ * pool's own settings from the options only, and the server-side `statement_timeout`,
+ * `lock_timeout` and `idle_in_transaction_session_timeout` are not set here, so none of
+ * them is a guard the address could turn off; T-535).
  */
-const SSL_ADDRESS_KEYS = new Set([
+const REMOVED_ADDRESS_KEYS = new Set([
   'ssl',
   'sslmode',
   'sslcert',
@@ -339,12 +344,22 @@ const SSL_ADDRESS_KEYS = new Set([
   'sslrootcert',
   'sslnegotiation',
   'uselibpqcompat',
+  'query_timeout',
 ]);
+
+/**
+ * The host pg really dials: pg's address parser copies every query pair into its
+ * settings, so the LAST `host` in the query string wins over the address's own host,
+ * and an empty one counts as none (step 2.213 fix round). `parseDatabaseUrl` has made
+ * sure the address's own host decodes.
+ */
+function reachedHost(target: URL): string {
+  return target.searchParams.getAll('host').at(-1) || decodeURIComponent(target.hostname);
+}
 
 /** Whether the address reaches a database on this computer: a loopback address or a socket. */
 function onThisComputer(target: URL): boolean {
-  // pg takes a `host` in the query string over the one in the address.
-  const host = (target.searchParams.get('host') ?? decodeURIComponent(target.hostname))
+  const host = reachedHost(target)
     .replace(/^\[(.+)\]$/, '$1')
     .toLowerCase();
   return (
@@ -355,17 +370,15 @@ function onThisComputer(target: URL): boolean {
   );
 }
 
-/** The host the address reaches, for the warning: never the password. */
-const shownHost = (target: URL) =>
-  target.searchParams.get('host') ?? decodeURIComponent(target.hostname);
-
 /**
  * What `connectPostgres` hands pg: the address without its encryption keys, the SSL
  * settings, and the one line to print when the server is not checked. With a CA the
  * server is always checked against it, `ssl: 'off'` included (T-533). Without one the
  * connection is encrypted but unchecked, as before, since refusing would stop the
  * founder's tools on a game day; for a database not on this computer that is said in
- * one plain line, with how to fix it (T-534).
+ * one plain line, with how to fix it (T-534). `ssl: 'off'` to a database not on this
+ * computer still connects, for the same reason, but says in one line that nothing is
+ * encrypted (T-535).
  */
 export function connectionSettings(
   url: string,
@@ -377,17 +390,24 @@ export function connectionSettings(
 } {
   const target = parseDatabaseUrl(url);
   for (const key of [...target.searchParams.keys()])
-    if (SSL_ADDRESS_KEYS.has(key.toLowerCase())) target.searchParams.delete(key);
+    if (REMOVED_ADDRESS_KEYS.has(key.toLowerCase())) target.searchParams.delete(key);
   const connectionString = target.toString();
   if (options.ca)
     return { connectionString, ssl: { ca: options.ca, rejectUnauthorized: true }, warning: null };
-  if (options.ssl === 'off') return { connectionString, ssl: false, warning: null };
+  if (options.ssl === 'off')
+    return {
+      connectionString,
+      ssl: false,
+      warning: onThisComputer(target)
+        ? null
+        : `The connection to the database at ${reachedHost(target)} is NOT ENCRYPTED, because DATABASE_SSL is set to off, so on a shared network another computer could read the password and everything sent. To fix this, remove DATABASE_SSL=off, and set DATABASE_CA to the database's certificate so the server is checked as well.`,
+    };
   return {
     connectionString,
     ssl: { rejectUnauthorized: false },
     warning: onThisComputer(target)
       ? null
-      : `The database at ${shownHost(target)} is encrypted, but its certificate is not being checked, so on a shared network another computer could pretend to be it. To fix this, set DATABASE_CA to the database's certificate (for Supabase, download it from the project's Database settings).`,
+      : `The database at ${reachedHost(target)} is encrypted, but its certificate is not being checked, so on a shared network another computer could pretend to be it. To fix this, set DATABASE_CA to the database's certificate (for Supabase, download it from the project's Database settings).`,
   };
 }
 
@@ -493,5 +513,11 @@ export function parseDatabaseUrl(url: string): URL {
     throw new Error(`DATABASE_URL must start with postgresql://. ${advice}`);
   if (!parsed.hostname || parsed.hash || parsed.pathname.split('/').length > 2)
     throw new Error(`DATABASE_URL looks cut short or has an unencoded symbol in it. ${advice}`);
+  try {
+    decodeURIComponent(parsed.hostname);
+  } catch {
+    // A `%` not followed by two hex digits in the host (step 2.213 fix round).
+    throw new Error(`DATABASE_URL looks cut short or has an unencoded symbol in it. ${advice}`);
+  }
   return parsed;
 }

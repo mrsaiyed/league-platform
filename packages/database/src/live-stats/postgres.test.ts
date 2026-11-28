@@ -77,7 +77,7 @@ describe('connectionSettings: what the address may not decide', () => {
     }
   });
 
-  it('says nothing for a database on this computer, and nothing when SSL is off', () => {
+  it('says nothing for a database on this computer, SSL on or off', () => {
     for (const address of [
       'postgres://u:p@localhost:5432/postgres?ssl=false',
       'postgres://u:p@LOCALHOST/postgres',
@@ -89,8 +89,47 @@ describe('connectionSettings: what the address may not decide', () => {
       const settings = connectionSettings(address, { ssl: 'require' });
       expect(settings.ssl, address).toEqual({ rejectUnauthorized: false });
       expect(settings.warning, address).toBeNull();
+      expect(connectionSettings(address, { ssl: 'off' }), address).toMatchObject({
+        ssl: false,
+        warning: null,
+      });
     }
-    expect(connectionSettings(remote, { ssl: 'off' })).toMatchObject({ ssl: false, warning: null });
+  });
+
+  it('with SSL off, still connects to a database not on this computer but says it is not encrypted', () => {
+    for (const query of [...auditQueries, ...moreQueries]) {
+      const settings = connectionSettings(`${remote}${query}`, { ssl: 'off' });
+      expect(settings.ssl, query).toBe(false);
+      expect(settings.warning, query).toMatch(/NOT ENCRYPTED/);
+      expect(settings.warning).toMatch(/DATABASE_SSL=off/);
+      expect(settings.warning).toContain('db.made-up.invalid');
+      expect(settings.warning).not.toContain('made-up-password');
+      expect(settings.warning).not.toMatch(/\n/);
+    }
+  });
+
+  it('takes an empty host in the query string as none: the address host decides', () => {
+    const settings = connectionSettings(`${remote}?host=`, { ssl: 'require' });
+    expect(settings.warning).toContain('The database at db.made-up.invalid is');
+    expect(
+      connectionSettings('postgres://u:p@localhost/postgres?host=', { ssl: 'require' }).warning,
+    ).toBeNull();
+  });
+
+  it('answers a bad percent sign in the host with the plain advice, not a URIError', () => {
+    for (const ssl of ['require', 'off'] as const) {
+      expect(() => connectionSettings('postgres://u:pw@a%zz/postgres', { ssl })).toThrow(
+        /^DATABASE_URL looks cut short or has an unencoded symbol in it\. Copy the connection string/,
+      );
+    }
+  });
+
+  it('takes query_timeout out of the address, so the "fail, do not hang" guard stays', () => {
+    for (const query of ['?query_timeout=0', '?QUERY_TIMEOUT=0&application_name=made-up']) {
+      const { connectionString } = connectionSettings(`${remote}${query}`, {});
+      const keys = [...new URL(connectionString).searchParams.keys()].map((k) => k.toLowerCase());
+      expect(keys, query).not.toContain('query_timeout');
+    }
   });
 
   it('judges by the host the address really reaches: a host in the query string wins', () => {
@@ -99,6 +138,19 @@ describe('connectionSettings: what the address may not decide', () => {
       { ssl: 'require' },
     );
     expect(settings.warning).toContain('db.made-up.invalid');
+  });
+
+  it('with a repeated host, judges by the last one, the one pg dials', () => {
+    const fooled = connectionSettings(
+      'postgres://u:p@localhost:5432/postgres?host=localhost&host=db.made-up.invalid',
+      { ssl: 'require' },
+    );
+    expect(fooled.warning).toContain('at db.made-up.invalid is');
+    const local = connectionSettings(
+      'postgres://u:p@db.made-up.invalid/postgres?host=db.made-up.invalid&host=127.0.0.1',
+      { ssl: 'require' },
+    );
+    expect(local.warning).toBeNull();
   });
 });
 
@@ -110,9 +162,23 @@ describe('connectPostgres', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toMatch(/DATABASE_CA/);
     warn.mockClear();
+    // The review's address: a second `host` used to silence the line while pg went there.
+    await (
+      await connectPostgres(
+        'postgres://u:pw@localhost:5432/postgres?host=localhost&host=db.made-up.invalid',
+        { ssl: 'require' },
+      )
+    ).close();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain('db.made-up.invalid');
+    warn.mockClear();
     await (await connectPostgres(remote, { ssl: 'require', ca: madeUpCa })).close();
     await (await connectPostgres('postgres://u:p@localhost/postgres', {})).close();
+    await (await connectPostgres('postgres://u:p@localhost/postgres', { ssl: 'off' })).close();
     expect(warn).not.toHaveBeenCalled();
+    await (await connectPostgres(remote, { ssl: 'off' })).close();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/NOT ENCRYPTED/);
   });
 
   describe('on a made-up database over the network, without SSL', () => {
