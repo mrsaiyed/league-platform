@@ -63,12 +63,12 @@ Learned, not yet rules elsewhere: (a) a lane that adds a page, a route, a field,
 
 Every lane's work is on GitHub. Three at a time, by short helpers on the lead's own machine.
 
-| Lane (branch `lane/…`) | Where it stands                   | What is left                                                      |
-| ---------------------- | --------------------------------- | ----------------------------------------------------------------- |
-| 2.191-ci-parallel      | parked                            | after the first test is in the founder's hands                    |
-| 2.254-names-part-3     | builder 1 (21:58 UTC 2026-11-28)  | builder 2, review, look by the strongest model                    |
-| 2.114-erase-on-roster  | builder 1 (21:58; migration 0034) | builder 2 (screens), review, look                                 |
-| 2.213-tracker-tls      | builder 1 (21:58)                 | review; never lands from 24 h before an Al-Hadi game to 4 h after |
+| Lane (branch `lane/…`) | Where it stands                   | What is left                                                                                       |
+| ---------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 2.191-ci-parallel      | parked                            | after the first test is in the founder's hands                                                     |
+| 2.254-names-part-3     | builder 1 (21:58 UTC 2026-11-28)  | builder 2, review, look by the strongest model                                                     |
+| 2.114-erase-on-roster  | builder 1 (21:58; migration 0034) | builder 2 (screens), review, look                                                                  |
+| 2.213-tracker-tls      | builder 1 (21:58)                 | review; next game 2026-11-30 23:30 UTC: land before 23:30 UTC on 11-29 or after 03:30 UTC on 12-01 |
 
 Next free: STEP 2.255, migration 0035 (0034 is 2.114's), T-536 (T-523 to T-535 given to the three open lanes), S-142, R-35, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
 
