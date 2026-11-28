@@ -7,29 +7,100 @@
 // in scripts/secret-scan-allow.json, each with its file, its exact text and a reason.
 import path from 'node:path';
 
+/**
+ * The secret settings the web app and the worker read (T-30): every upper-case setting name
+ * with SECRET, _KEY, DATABASE_URL, PASSWORD or TOKEN in it (the search
+ * tests/secret-scan.test.mjs runs over apps/web/src and apps/worker/src proves each is
+ * caught), less the ones public by design, which are made to be seen.
+ */
+export const SETTING_NAME =
+  /(?:(?:[A-Z][A-Z0-9_]*)?(?:SECRET|DATABASE_URL|PASSWORD|TOKEN)|[A-Z][A-Z0-9_]*_KEY)[A-Z0-9_]*/;
+export const PUBLIC_SETTING_NAMES = ['TURNSTILE_SITE_KEY'];
+
+const settingAssignment = new RegExp(
+  // The name, maybe quoted (JSON), then `=` with or without a quote, or `:` with a quote, then
+  // a value of 16 or more characters that is not a reference to another setting.
+  `\\b(?!(?:${PUBLIC_SETTING_NAMES.join('|')})\\b)${SETTING_NAME.source}['"]?\\s*(?:=\\s*['"\`]?|:\\s*['"\`])` +
+    // Not a reference (process.env…, $NAME), another setting's name, or an address (the
+    // database-address shape judges those: one with no password in it holds no secret).
+    `(?!process\\.|import\\.|env\\.|[a-z][a-z0-9+.-]*://|[A-Z][A-Z0-9_]*(?![^\\s'"\`,;(){}\\[\\]<>$]))` +
+    `[^\\s'"\`,;(){}\\[\\]<>$]{16,}`,
+  'g',
+);
+
 export const SHAPES = [
-  { what: 'a private key', re: /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/g },
+  // The whole key, its body and end line too, so an allow entry covers that one key only.
+  {
+    what: 'a private key',
+    re: /-----BEGIN ([A-Z ]*)PRIVATE KEY( BLOCK)?-----(?:(?:(?!-----BEGIN )[\s\S]){0,10000}?-----END \1PRIVATE KEY\2-----)?/g,
+  },
   { what: 'a Supabase secret key', re: /\bsb_secret_[0-9A-Za-z_-]{8,}/g },
   // Supabase's older service-role and anon keys are signed tokens of this shape.
   { what: 'a signed token (JWT)', re: /\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}/g },
-  { what: 'a live Stripe key', re: /\b[rs]k_live_[0-9A-Za-z]{8,}/g },
+  // A test key in the repository is a finding too, unless allowed.
+  { what: 'a Stripe key', re: /\b[rs]k_(?:live|test)_[0-9A-Za-z]{8,}/g },
+  { what: 'a Stripe webhook secret', re: /\bwhsec_[0-9A-Za-z+/=]{16,}/g },
+  { what: 'a Resend key', re: /\bre_[0-9A-Za-z]{6,}_[0-9A-Za-z]{16,}/g },
+  {
+    what: 'a database address with a password',
+    // A password written in, not one put in from a setting (`${secret}`) or a placeholder.
+    re: /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis):\/\/[^\s:@/'"`]+:(?![$<[])[^\s@/'"`]+@/g,
+  },
+  { what: 'a GitHub token', re: /\b(?:gh[pousr]_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,})/g },
+  { what: 'a Google key', re: /\bAIza[0-9A-Za-z_-]{30,}/g },
+  { what: 'a Slack token', re: /\bxox[bpas]-[0-9A-Za-z-]{10,}/g },
   { what: 'an AWS access key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
   {
     what: 'an AWS secret access key',
-    re: /\baws_secret_access_key\s*[:=]\s*['"]?[0-9A-Za-z/+]{40}\b/gi,
+    re: /\baws_secret_access_key['"]?\s*[:=]\s*['"]?[0-9A-Za-z/+]{40}\b/gi,
   },
+  { what: 'a secret setting with a value', re: settingAssignment },
 ];
 
-/** Whether a tracked file is a `.env` file that may hold real settings. */
+/** Whether a tracked file is a settings file (`.env`, `.envrc`, `.env-*`, `*.env`) that may hold real settings. */
 export function isEnvFile(file) {
   const name = path.posix.basename(file);
-  if (!/^\.env(?:\.|$)/.test(name)) return false;
-  return !/\.(?:example|sample|template)$/.test(name);
+  if (!/^\.env(?:[.-]|rc$|$)/.test(name) && !/\.env$/.test(name)) return false;
+  return !/(?:^|[.-])(?:example|sample|template)(?:[.-]|$)/.test(name);
 }
 
-/** Whether these bytes are text worth reading (no NUL in the first 8000 bytes). */
-export function isText(buffer) {
+/** The kinds of file that are binary by nature; any other file is read as text. */
+export const BINARY_EXTENSIONS = ['png', 'jpg', 'jpeg', 'ico', 'woff', 'woff2', 'pdf', 'zip'];
+
+/**
+ * Whether a file is read as text: every file but a known binary kind, even one with a NUL
+ * byte in it (a NUL before a key must not hide the key). With no name, the bytes decide.
+ */
+export function isText(buffer, file) {
+  if (file !== undefined)
+    return !BINARY_EXTENSIONS.includes(path.posix.extname(file).slice(1).toLowerCase());
   return !buffer.subarray(0, 8000).includes(0);
+}
+
+/**
+ * The text as a program would see its strings: `\\uXXXX` and `\\xXX` escapes decoded and
+ * strings joined with `+` (also over lines) put together, so a key split or escaped is
+ * found too. Returns { text, at }, `at[i]` the offset in the original of character i.
+ */
+export function unescapeText(original) {
+  let text = '';
+  const at = [];
+  let last = 0;
+  const re = /\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})|['"`]\s*\+\s*['"`]/g;
+  for (const m of original.matchAll(re)) {
+    for (let i = last; i < m.index; i++) at.push(i);
+    text += original.slice(last, m.index);
+    const hex = m[1] ?? m[2];
+    if (hex) {
+      text += String.fromCharCode(parseInt(hex, 16));
+      at.push(m.index);
+    }
+    last = m.index + m[0].length;
+  }
+  for (let i = last; i < original.length; i++) at.push(i);
+  text += original.slice(last);
+  at.push(original.length);
+  return { text, at };
 }
 
 /** The allow list, as git names it. */
@@ -53,15 +124,20 @@ export function scanFiles(files, allow) {
       findings.push({ file, line: 1, what: 'a .env file', text: path.posix.basename(file) });
     }
     if (text === null) continue;
+    const plain = unescapeText(text);
     for (const { what, re } of SHAPES) {
-      for (const match of text.matchAll(re)) {
+      for (const match of plain.text.matchAll(re)) {
         const index = allow.findIndex((a) => a.file === file && a.text === match[0]);
-        if (file === ALLOW_FILE && allow.some((a) => a.text === match[0])) continue;
+        if (
+          file === ALLOW_FILE &&
+          allow.some((a) => [a.text, JSON.stringify(a.text).slice(1, -1)].includes(match[0]))
+        )
+          continue;
         if (index >= 0) {
           used.add(index);
           continue;
         }
-        findings.push({ file, line: lineOf(text, match.index), what, text: match[0] });
+        findings.push({ file, line: lineOf(text, plain.at[match.index]), what, text: match[0] });
       }
     }
   }

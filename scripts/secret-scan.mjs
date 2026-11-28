@@ -31,7 +31,7 @@ const files = tracked.map((file) => {
   } catch {
     return { file, text: null }; // Deleted in the working tree, not yet in git.
   }
-  return { file, text: isText(buffer) ? buffer.toString('utf8') : null };
+  return { file, text: isText(buffer, file) ? buffer.toString('utf8') : null };
 });
 
 const { findings, unusedAllows } = scanFiles(files, allow);
