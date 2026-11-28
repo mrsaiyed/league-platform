@@ -314,37 +314,99 @@ export class PostgresRepository implements LiveStatsRepository {
   }
 }
 
+/** How `connectPostgres` is asked to connect. */
+export type ConnectOptions = {
+  ssl?: 'require' | 'off';
+  ca?: string | undefined;
+  max?: number;
+  /** Longest wait for a connection, and for any one query, in milliseconds. */
+  timeoutMs?: number;
+};
+
+/**
+ * Every query string key pg's address parser reads that changes whether the connection
+ * is encrypted or which certificate is trusted: `ssl` (0, 1, true, false, no-verify),
+ * `sslmode`, `sslcert`, `sslkey`, `sslrootcert` (it reads those files), `sslnegotiation`
+ * (direct turns SSL on) and `uselibpqcompat`. pg lets the address win over its `ssl`
+ * option, and `ssl=false` ends the process inside pg, so all of them are taken out, in
+ * any capitals (step 2.213, T-533).
+ */
+const SSL_ADDRESS_KEYS = new Set([
+  'ssl',
+  'sslmode',
+  'sslcert',
+  'sslkey',
+  'sslrootcert',
+  'sslnegotiation',
+  'uselibpqcompat',
+]);
+
+/** Whether the address reaches a database on this computer: a loopback address or a socket. */
+function onThisComputer(target: URL): boolean {
+  // pg takes a `host` in the query string over the one in the address.
+  const host = (target.searchParams.get('host') ?? decodeURIComponent(target.hostname))
+    .replace(/^\[(.+)\]$/, '$1')
+    .toLowerCase();
+  return (
+    host.startsWith('/') ||
+    host === 'localhost' ||
+    host === '::1' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+  );
+}
+
+/** The host the address reaches, for the warning: never the password. */
+const shownHost = (target: URL) =>
+  target.searchParams.get('host') ?? decodeURIComponent(target.hostname);
+
+/**
+ * What `connectPostgres` hands pg: the address without its encryption keys, the SSL
+ * settings, and the one line to print when the server is not checked. With a CA the
+ * server is always checked against it, `ssl: 'off'` included (T-533). Without one the
+ * connection is encrypted but unchecked, as before, since refusing would stop the
+ * founder's tools on a game day; for a database not on this computer that is said in
+ * one plain line, with how to fix it (T-534).
+ */
+export function connectionSettings(
+  url: string,
+  options: Pick<ConnectOptions, 'ssl' | 'ca'>,
+): {
+  connectionString: string;
+  ssl: false | { ca?: string; rejectUnauthorized: boolean };
+  warning: string | null;
+} {
+  const target = parseDatabaseUrl(url);
+  for (const key of [...target.searchParams.keys()])
+    if (SSL_ADDRESS_KEYS.has(key.toLowerCase())) target.searchParams.delete(key);
+  const connectionString = target.toString();
+  if (options.ca)
+    return { connectionString, ssl: { ca: options.ca, rejectUnauthorized: true }, warning: null };
+  if (options.ssl === 'off') return { connectionString, ssl: false, warning: null };
+  return {
+    connectionString,
+    ssl: { rejectUnauthorized: false },
+    warning: onThisComputer(target)
+      ? null
+      : `The database at ${shownHost(target)} is encrypted, but its certificate is not being checked, so on a shared network another computer could pretend to be it. To fix this, set DATABASE_CA to the database's certificate (for Supabase, download it from the project's Database settings).`,
+  };
+}
+
 /**
  * A pool on a hosted PostgreSQL database such as Supabase. Connections are
  * encrypted; pass the provider's CA certificate as `ca` to verify the server as
  * well, or `ssl: 'off'` for a database on this computer. SSL is set here rather
  * than by the connection string, so a copied string behaves the same everywhere.
  */
-export async function connectPostgres(
-  url: string,
-  options: {
-    ssl?: 'require' | 'off';
-    ca?: string | undefined;
-    max?: number;
-    /** Longest wait for a connection, and for any one query, in milliseconds. */
-    timeoutMs?: number;
-  } = {},
-): Promise<Db> {
+export async function connectPostgres(url: string, options: ConnectOptions = {}): Promise<Db> {
   const { default: pg } = await import('pg');
-  const target = parseDatabaseUrl(url);
-  for (const key of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat'])
-    target.searchParams.delete(key);
+  const settings = connectionSettings(url, options);
+  if (settings.warning) console.warn(settings.warning);
   const builtIn = pg.types.getTypeParser;
   const timeoutMs = options.timeoutMs ?? 10_000;
   const pool = new pg.Pool({
-    connectionString: target.toString(),
+    connectionString: settings.connectionString,
     max: options.max ?? 5,
-    ssl:
-      options.ssl === 'off'
-        ? false
-        : options.ca
-          ? { ca: options.ca, rejectUnauthorized: true }
-          : { rejectUnauthorized: false },
+    ssl: settings.ssl,
     // A network that drops mid-game must fail a request, not hang it: the scorer's
     // browser keeps the tap and sends it again. Without these a lost connection can
     // hold every pooled connection forever.
