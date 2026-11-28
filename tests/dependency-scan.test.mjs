@@ -75,10 +75,20 @@ test('an audit that could not run fails: nothing unread passes', () => {
 // T-541: a build tool whose code is served counts as shipped; a parked advisory is an
 // exception with a date, after which it fails again, and a stale one fails.
 const hosted = 'apps/varsity-hosted';
-const builtInAudit = audit({ vinext: entry('moderate', ['made-up-og']) });
+const ghsa = (id, title) => ({
+  title,
+  url: `https://github.com/advisories/${id}`,
+  severity: 'moderate',
+});
+const builtInAudit = audit({
+  vinext: entry('moderate', ['made-up-og']),
+  'made-up-og': entry('moderate', [ghsa('GHSA-aaaa-bbbb-cccc', 'Made-up advisory')]),
+});
 const exception = {
   place: hosted,
   package: 'vinext',
+  advisory: 'GHSA-aaaa-bbbb-cccc',
+  path: ['vinext', 'made-up-og'],
   written: '2026-11-28',
   reviewBy: '2026-12-12',
   reason: 'Made-up reason.',
@@ -125,8 +135,62 @@ test('every exception in the allow file has a place, a package, a reason and two
       e.place,
     );
     assert.match(e.package, /^\S+$/);
+    assert.match(e.advisory, /^GHSA(?:-[0-9a-z]{4}){3}$/, e.package);
+    assert.equal(e.path[0], e.package);
     assert.match(e.written, /^\d{4}-\d{2}-\d{2}$/);
     assert.match(e.reviewBy, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(e.reason.length > 40, e.package);
   }
+});
+
+test('an exception covers its one advisory by id and path; any other in the tree fails (T-545, H2)', () => {
+  const inDate = '2026-12-01';
+  // The review's plant: a new advisory in vinext's own code beside the parked one.
+  const planted = audit({
+    vinext: entry('critical', [
+      { title: 'NEW: vinext request smuggling in its own runtime' },
+      'made-up-og',
+    ]),
+    'made-up-og': builtInAudit.vulnerabilities['made-up-og'],
+  });
+  const own = judgeAudits([{ place: hosted, all: planted, shipped: clean }], [exception], inDate);
+  assert.equal(own.failed, true);
+  assert.match(
+    own.lines[0],
+    /^FAILED: vinext has a critical advisory .*Not covered by its exception.*no id \(NEW: vinext request smuggling/,
+  );
+  // The same id along another path, and another id along the same path, fail too.
+  for (const vulnerabilities of [
+    {
+      vinext: entry('moderate', ['other-pkg']),
+      'other-pkg': entry('moderate', [ghsa('GHSA-aaaa-bbbb-cccc', 'Made-up advisory')]),
+    },
+    {
+      vinext: entry('moderate', ['made-up-og']),
+      'made-up-og': entry('moderate', [ghsa('GHSA-dddd-eeee-ffff', 'Another advisory')]),
+    },
+  ]) {
+    const r = judgeAudits(
+      [{ place: hosted, all: audit(vulnerabilities), shipped: clean }],
+      [exception],
+      inDate,
+    );
+    assert.equal(r.failed, true, JSON.stringify(vulnerabilities));
+  }
+});
+
+test('an unreachable registry names the cause (L4)', () => {
+  const unreachable = {
+    message:
+      'request to http://127.0.0.1:9/-/npm/v1/security/audits/quick failed, reason: connect ECONNREFUSED 127.0.0.1:9',
+    error: { summary: '', detail: '' },
+  };
+  const { failed, lines } = judgeAudits([{ place: 'root', all: unreachable, shipped: clean }]);
+  assert.equal(failed, true);
+  assert.match(
+    lines[0],
+    /^FAILED: the audit of root stopped: request to .*ECONNREFUSED 127\.0\.0\.1:9, so nothing there was checked\.$/,
+  );
+  const silent = judgeAudits([{ place: 'root', all: { error: {} }, shipped: clean }]);
+  assert.match(silent.lines[0], /stopped: npm gave no reason, so/);
 });

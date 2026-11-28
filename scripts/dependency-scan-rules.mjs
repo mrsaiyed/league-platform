@@ -36,10 +36,38 @@ function advisories(entry) {
   return words.join('; ') || 'no detail given';
 }
 
+/** The advisory's own id (GHSA-…) from its address, or its title when it has none. */
+const advisoryId = (v) =>
+  /\bGHSA(?:-[0-9a-z]{4}){3}\b/.exec(v.url ?? '')?.[0] ?? `no id (${v.title ?? 'an advisory'})`;
+
+/**
+ * Every advisory under `name` in an audit, with the path of packages that leads to it
+ * (T-545): { id, path }, path from `name` down to the package the advisory is in.
+ */
+export function advisoryPaths(vulnerabilities, name, seen = [name]) {
+  const found = [];
+  for (const v of vulnerabilities[name]?.via ?? []) {
+    if (typeof v === 'object' && v !== null) found.push({ id: advisoryId(v), path: seen });
+    else if (typeof v === 'string' && !seen.includes(v))
+      found.push(...advisoryPaths(vulnerabilities, v, [...seen, v]));
+  }
+  return found;
+}
+
+/** Whether an exception covers this one advisory: the same id and the same path (T-545). */
+const covers = (exception, { id, path }) =>
+  exception.advisory === id && (exception.path ?? []).join(' > ') === path.join(' > ');
+
 /** Why an audit's output cannot be judged, or null when it can. */
 function unreadable(audit) {
   if (audit === null || typeof audit !== 'object') return 'printed nothing that could be read';
-  if (audit.error) return `stopped: ${audit.error.summary ?? audit.error.code ?? 'an error'}`;
+  if (audit.error) {
+    // npm leaves summary empty when the registry cannot be reached; the cause is in message.
+    const cause = [audit.error.summary, audit.error.detail, audit.message, audit.error.code].find(
+      (part) => typeof part === 'string' && part.trim(),
+    );
+    return `stopped: ${cause ?? 'npm gave no reason'}`;
+  }
   if (!audit.vulnerabilities || typeof audit.vulnerabilities !== 'object')
     return 'printed no list of vulnerabilities';
   return null;
@@ -76,9 +104,16 @@ export function judgeAudits(places, allowed = [], today = new Date().toISOString
       const why = Object.hasOwn(shipped.vulnerabilities, name)
         ? 'ships it'
         : 'ships its code although it is a build tool (T-541)';
-      const exception = allowed.find((a) => a.place === place && a.package === name);
-      if (exception) used.add(exception);
-      if (exception && exception.reviewBy >= today) {
+      // T-545: an exception covers one advisory by its id and the path to it; the entry
+      // passes only when every advisory in its tree is covered by an exception in date.
+      const found = advisoryPaths(all.vulnerabilities, name);
+      const mine = allowed.filter((a) => a.place === place && a.package === name);
+      const matching = found.map((one) => mine.find((a) => covers(a, one)));
+      for (const a of matching) if (a) used.add(a);
+      const uncovered = found.filter((_, i) => !matching[i]);
+      const exception = uncovered.length === 0 && found.length > 0 ? matching[0] : undefined;
+      const lateOne = matching.find((a) => a && a.reviewBy < today);
+      if (exception && !lateOne) {
         lines.push(
           `Allowed until ${exception.reviewBy}: ${name} (${entry.severity}) in ${place}, ` +
             `${advisories(entry)}. Written ${exception.written}: ${exception.reason}`,
@@ -87,9 +122,16 @@ export function judgeAudits(places, allowed = [], today = new Date().toISOString
       }
       failed = true;
       failedHere = true;
-      const late = exception
-        ? ` Its exception in scripts/dependency-scan-allow.json was to be looked at again by ${exception.reviewBy}.`
+      const notCovered = mine.length
+        ? ` Not covered by its exception (advisory id and path must both match): ${uncovered
+            .map(({ id, path }) => `${id} through ${path.join(' > ')}`)
+            .join('; ')}.`
         : '';
+      const late = lateOne
+        ? ` Its exception in scripts/dependency-scan-allow.json was to be looked at again by ${lateOne.reviewBy}.`
+        : uncovered.length
+          ? notCovered
+          : '';
       lines.push(
         `FAILED: ${name} has a ${entry.severity} advisory and ${place} ${why}: ` +
           `${advisories(entry)}. Move it to the newest patch release of its line by hand and ` +
