@@ -15,6 +15,9 @@
 // that select it (list-public-roster.ts, list-people-for-display.ts, has-recorded-child.ts,
 // find-person-is-minor.ts).
 import { adultAge } from '@srleagues/core';
+
+/** The event a scorer's table keeps for a player it added (apply-plays.ts). */
+const tableAddEventType = 'add-player';
 import { sql, type RawBuilder } from 'kysely';
 
 /** Today in the person's own league's time zone, by the database's clock (find-league-today.ts). */
@@ -37,14 +40,26 @@ export function tickedButGrownSql(
   ))`;
 }
 
-/** Whether any roster place of the person was added at a scorer's table (MinorOrigin). */
-const addedAtTableOfPerson: RawBuilder<boolean> = sql<boolean>`exists (
+/**
+ * Whether the person was added at a scorer's table (MinorOrigin): a roster place of theirs
+ * says so, or, once that place is gone (taken off at the table, the person to the bin and
+ * back, step 2.254), the game's own history does: the table's `add-player` event names
+ * them, and events are never changed or deleted (0010). No migration: the mark is read
+ * from what is kept already.
+ */
+const addedAtTableOfPerson: RawBuilder<boolean> = sql<boolean>`(exists (
   select 1
     from roster_entries as table_entry
    where table_entry.league_id = people.league_id
      and table_entry.person_id = people.id
      and table_entry.added_at_game_id is not null
-)`;
+) or exists (
+  select 1
+    from game_events as table_event
+   where table_event.league_id = people.league_id
+     and table_event.type = ${tableAddEventType}
+     and table_event.payload ->> 'playerId' = people.id::text
+))`;
 
 /**
  * Whether the `people` row counts as a child only because a roster place of theirs was

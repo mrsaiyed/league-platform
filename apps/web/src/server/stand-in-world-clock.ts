@@ -63,7 +63,7 @@ export const recordedOnly: TablePlaces = [];
  * Every read of the world that says whether someone is a child goes through this.
  */
 export function minorAt(
-  person: { readonly id: string; readonly sensitive: MinorFacts },
+  person: { readonly id: string; readonly sensitive: MinorFacts; readonly addedAtTable?: true },
   timeZone: string,
   moment: Date,
   roster: TablePlaces,
@@ -73,7 +73,16 @@ export function minorAt(
   });
 }
 
-const addedAtTable = (person: { readonly id: string }, roster: TablePlaces): boolean =>
+/**
+ * Whether the person was added at a scorer's table: a place in `roster` says so, or the
+ * person's own mark does once that place is gone (the database reads the table's event,
+ * minor-by-age-sql.ts). `recordedOnly` asks for neither.
+ */
+const addedAtTable = (
+  person: { readonly id: string; readonly addedAtTable?: true },
+  roster: TablePlaces,
+): boolean =>
+  (roster !== recordedOnly && person.addedAtTable === true) ||
   roster.some(
     (place) =>
       place.personId.toLowerCase() === person.id.toLowerCase() && place.addedAtGameId !== null,
@@ -84,7 +93,7 @@ const addedAtTable = (person: { readonly id: string }, roster: TablePlaces): boo
  * `roster` was added at a scorer's table with no age (core's walkUpOfUnknownAgeOn, S-136).
  */
 export function walkUpIn(
-  person: { readonly id: string; readonly sensitive: MinorFacts },
+  person: { readonly id: string; readonly sensitive: MinorFacts; readonly addedAtTable?: true },
   roster: TablePlaces,
 ): boolean {
   return walkUpOfUnknownAgeOn(person.sensitive, { addedAtTable: addedAtTable(person, roster) });

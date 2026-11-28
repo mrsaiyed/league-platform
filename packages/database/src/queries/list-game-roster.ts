@@ -15,7 +15,7 @@ import {
   type ScoringNameView,
 } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { isMinorSql } from './minor-by-age-sql.ts';
+import { isMinorSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
 
 export async function listGameRoster(
   scope: LeagueScope,
@@ -52,6 +52,8 @@ export async function listGameRoster(
       'people.visibility',
       // R-28: worked out here, so the birth date never leaves the database.
       isMinorSql().as('is_minor'),
+      // S-136: a walk-up of unknown age, a yes or a no (the scoring names rule holds them).
+      walkUpOfUnknownAgeSql().as('walk_up'),
       'g.home_team_id',
     ])
     .where('g.league_id', '=', scope.leagueId)
@@ -79,6 +81,7 @@ export async function listGameRoster(
       lastName: row.last_name,
       isMinor: row.is_minor,
       nameRequest: row.visibility,
+      ...(row.walk_up ? { walkUp: true as const } : {}),
       jerseyNumber: row.jersey_number,
       left: row.left_on !== null,
       // Added at a scorer's table, and waiting for review (S-6, S-45; record 058).
