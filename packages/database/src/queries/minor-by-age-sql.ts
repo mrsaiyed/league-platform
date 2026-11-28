@@ -15,10 +15,10 @@
 // that select it (list-public-roster.ts, list-people-for-display.ts, has-recorded-child.ts,
 // find-person-is-minor.ts).
 import { adultAge } from '@srleagues/core';
+import { sql, type RawBuilder } from 'kysely';
 
 /** The event a scorer's table keeps for a player it added (apply-plays.ts). */
 const tableAddEventType = 'add-player';
-import { sql, type RawBuilder } from 'kysely';
 
 /** Today in the person's own league's time zone, by the database's clock (find-league-today.ts). */
 const leagueTodayOfPerson: RawBuilder<string> = sql<string>`(
@@ -67,8 +67,24 @@ const addedAtTableOfPerson: RawBuilder<boolean> = sql<boolean>`(exists (
  * added at a scorer's table with no age: no birth date and the tick neither on nor off
  * (core's walkUpOfUnknownAgeOn, S-136 as amended in step 2.146's fix round). A yes or a no.
  */
-export function walkUpOfUnknownAgeSql(): RawBuilder<boolean> {
-  return sql<boolean>`(people.birth_date is null and people.is_minor is null and ${addedAtTableOfPerson})`;
+export function walkUpOfUnknownAgeSql(
+  addedAtTable: RawBuilder<boolean> = addedAtTableOfPerson,
+): RawBuilder<boolean> {
+  return sql<boolean>`(people.birth_date is null and people.is_minor is null and ${addedAtTable})`;
+}
+
+/**
+ * isMinorSql()'s answer from two columns a read selects anyway: what is recorded
+ * (isMinorSql({ addedAtTable: recordedOnly })) and walkUpOfUnknownAgeSql(). A read that
+ * needs both selects these, so the table's event check runs once per row, not twice
+ * (step 2.254's fix round). The same answer: only with no date and no tick is the recorded
+ * answer "not known", and then the walk-up mark is exactly the table's.
+ */
+export function minorOfRecordedAndWalkUp(
+  recorded: boolean | null,
+  walkUp: boolean | null,
+): boolean | null {
+  return recorded ?? (walkUp === true ? true : null);
 }
 
 /**

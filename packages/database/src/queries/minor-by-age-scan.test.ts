@@ -6,8 +6,11 @@
 // reason; a new one fails here until it goes through the helper or is added to the list
 // in review. Wider since step 2.254 (row 24): the bodies of the migrations' functions,
 // views and policies; a whole-row read of `people` (`selectAll`, `select *`, `people.*`,
-// `returning *`, a row turned into JSON), which reads the columns without naming them; and
-// the source outside this package, where only the log's list of private fields names them.
+// `returning *`, `returningAll()`, a row turned into JSON or gathered whole by an aggregate),
+// which reads the columns without naming them; and the source outside this package, where
+// only the log's list of private fields names them. The fix round added the forms the review
+// wrote by hand: a function with an SQL-standard body (`begin atomic … end`, `return …`),
+// `alter policy`, `create rule`, `returningAll()` and `json_agg(p)` / `array_agg(p)`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,19 +102,24 @@ const allowedInMigrations = new Map<string, string>([
   ],
 ]);
 
-/** What a migration makes that runs later: each function's, view's and policy's body. */
+/**
+ * What a migration makes that runs later: each function's body (dollar-quoted, or in the
+ * SQL standard's `begin atomic … end` or `return …`), each view's, policy's (made or
+ * altered) and rule's.
+ */
 function bodiesOf(text: string): { readonly name: string; readonly body: string }[] {
   const code = text.replace(/--.*$/gm, '');
   const made = [
     ...code.matchAll(
-      /create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*\([\s\S]*?\$(\w*)\$([\s\S]*?)\$\2\$/gi,
+      /create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*\([\s\S]*?(?:\$(\w*)\$([\s\S]*?)\$\2\$|\bbegin\s+atomic\b([\s\S]*?)\bend\s*;|\breturn\b([\s\S]*?);)/gi,
     ),
-  ].map((m) => ({ name: m[1] ?? '', body: m[3] ?? '' }));
+  ].map((m) => ({ name: m[1] ?? '', body: m[3] ?? m[4] ?? m[5] ?? '' }));
   const shown = [
     ...code.matchAll(
       /create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+([\w.]+)([\s\S]*?);/gi,
     ),
-    ...code.matchAll(/create\s+policy\s+([\w."]+)([\s\S]*?);/gi),
+    ...code.matchAll(/(?:create|alter)\s+policy\s+([\w."]+)([\s\S]*?);/gi),
+    ...code.matchAll(/create\s+(?:or\s+replace\s+)?rule\s+([\w."]+)([\s\S]*?);/gi),
   ].map((m) => ({ name: m[1] ?? '', body: m[2] ?? '' }));
   return [...made, ...shown];
 }
@@ -128,7 +136,7 @@ const migrationBodies = () =>
 
 /** A read of the whole of a row, which reads the private columns without naming them. */
 const wholeRow =
-  /selectAll\(|select\s+(distinct\s+)?\*|\b\w+\.\*|returning\s+\*|\bto_jsonb?\(|\brow_to_json\(/i;
+  /selectAll\(|returningAll\(|select\s+(distinct\s+)?\*|\b\w+\.\*|returning\s+\*|\bto_jsonb?\(|\brow_to_json\(|\b(?:json|jsonb|array)_agg\(\s*(?:distinct\s+)?\w+\s*(?:[),]|order\b)/i;
 /** A mention of the people table, in TypeScript or in SQL. */
 const peopleTable = /['"`]people\b|\b(from|join|update|into|public\.)\s*people\b/i;
 
@@ -203,6 +211,22 @@ describe('R-28 wider: the migrations, whole-row reads and the rest of the source
       'people_young',
     ]);
     expect([fn, view, policy].every((b) => b !== undefined && columns.test(b.body))).toBe(true);
+    // The forms the review wrote by hand (fix round): an SQL-standard function body, an
+    // altered policy, a rule; each found by name with the column in its body.
+    const more = bodiesOf(`
+      create function public.atomic_leak(p uuid) returns boolean language sql
+        begin atomic select is_minor from public.people where id = p; end;
+      create function public.return_leak(p uuid) returns date language sql
+        return (select birth_date from public.people where id = p);
+      alter policy people_seen on public.people using (is_minor);
+      create rule ages_rule as on select to public.ages do instead select birth_date from public.people;`);
+    expect(more.map((b) => b.name)).toEqual([
+      'public.atomic_leak',
+      'public.return_leak',
+      'people_seen',
+      'ages_rule',
+    ]);
+    expect(more.every((b) => columns.test(b.body))).toBe(true);
     expect(bodiesOf('-- create view public.ages as select birth_date from people;')).toEqual([]);
     for (const read of [
       "selectFrom('people').selectAll()",
@@ -210,10 +234,16 @@ describe('R-28 wider: the migrations, whole-row reads and the rest of the source
       'sql`select p.* from people as p`',
       'update people set first_name = $1 returning *',
       'select to_jsonb(people) from people',
+      "updateTable('people').set({ first_name: 'A' }).returningAll()",
+      'select json_agg(p) from people as p',
+      'select jsonb_agg(p order by p.id) from people as p',
+      'select array_agg(p) from people as p',
+      'select row_to_json(p) from people as p',
     ]) {
       expect(peopleTable.test(read) && wholeRow.test(read), read).toBe(true);
     }
     expect(wholeRow.test("selectFrom('people').select(['id', 'first_name'])")).toBe(false);
+    expect(wholeRow.test('select json_agg(p.first_name) from people as p')).toBe(false);
     expect(peopleTable.test("selectFrom('teams').selectAll()")).toBe(false);
   });
 });

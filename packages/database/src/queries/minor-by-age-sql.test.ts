@@ -34,7 +34,13 @@ import { hasWalkUpOfUnknownAge } from './has-walk-up-of-unknown-age.ts';
 import { listPeopleForDisplay } from './list-people-for-display.ts';
 import { listPublicRoster } from './list-public-roster.ts';
 import { listPeople } from './list-people.ts';
-import { isMinorSql, recordedOnly, tickedButGrownSql } from './minor-by-age-sql.ts';
+import {
+  isMinorSql,
+  minorOfRecordedAndWalkUp,
+  recordedOnly,
+  tickedButGrownSql,
+  walkUpOfUnknownAgeSql,
+} from './minor-by-age-sql.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
@@ -67,16 +73,21 @@ async function sqlAnswer(
   today: string,
   addedAtTable = false,
 ) {
+  const table = sql<boolean>`${addedAtTable}::boolean`;
   const { rows } = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
-    sql<{ minor: boolean | null }>`
-      select ${isMinorSql({
-        today: sql<string>`${today}::date`,
-        addedAtTable: sql<boolean>`${addedAtTable}::boolean`,
-      })} as minor
+    sql<{ minor: boolean | null; recorded: boolean | null; walk_up: boolean | null }>`
+      select ${isMinorSql({ today: sql<string>`${today}::date`, addedAtTable: table })} as minor,
+             ${isMinorSql({ today: sql<string>`${today}::date`, addedAtTable: recordedOnly })}
+               as recorded,
+             ${walkUpOfUnknownAgeSql(table)} as walk_up
         from (values (${birthDate}::date, ${isMinor}::boolean, ${a.leagueId}::uuid))
           as people (birth_date, is_minor, league_id)`.execute(transactionOf(scope)),
   );
-  return rows[0]?.minor;
+  const row = rows[0];
+  // The people for display put the answer together from the other two (fix round): the same.
+  const together = row ? minorOfRecordedAndWalkUp(row.recorded, row.walk_up) : undefined;
+  if (together !== row?.minor) return `put together ${String(together)}, whole ${String(row?.minor)}`;
+  return row?.minor;
 }
 
 describe('isMinorSql gives what core gives (R-28)', () => {
