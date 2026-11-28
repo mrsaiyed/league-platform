@@ -70,12 +70,29 @@ set search_path = pg_catalog, pg_temp
 as $$
 declare
   addresses text[];
+  words text[];
 begin
   select coalesce(array_agg(lower(p.contact_email)) filter (where p.contact_email is not null), '{}')
   into addresses
   from public.people p
   where p.league_id = given_league
     and (p.id = given_person or p.merged_into_id = given_person);
+
+  -- What an uploaded file could repeat of them (T-531): each address, birth date, full
+  -- name (now and before a rename) and a name shown of two words or more, in lower case.
+  select coalesce(array_agg(distinct w) filter (where length(w) >= 5), '{}')
+  into words
+  from public.people p
+  cross join lateral unnest(array[
+    lower(p.contact_email),
+    p.birth_date::text,
+    lower(nullif(btrim(p.first_name || ' ' || p.last_name), '')),
+    lower(nullif(btrim(coalesce(p.previous_first_name, '') || ' ' || coalesce(p.previous_last_name, '')), '')),
+    case when btrim(p.public_name) like '% %' then lower(btrim(p.public_name)) end
+  ]) as w
+  where p.league_id = given_league
+    and (p.id = given_person or p.merged_into_id = given_person)
+    and w is not null;
 
   update public.people p
   set first_name = '',
@@ -99,12 +116,35 @@ begin
   where i.league_id = given_league
     and i.accepted_by_account_id is null
     and lower(i.email) = any (addresses);
+
+  -- An import of the league whose file name or report repeats any of it (an uploaded
+  -- fixture file is the admin's own text, but it could name them) keeps its row and
+  -- what it created (ids and numbers only) and loses the file's name and its report,
+  -- which says only that it was cleared (T-531).
+  update public.imports im
+  set file_name = null,
+      report = jsonb_build_object(
+        'version', 1,
+        'fileProblem', 'This file was cleared because it named a person whose record was erased.',
+        'fixtures', '[]'::jsonb,
+        'problems', '[]'::jsonb,
+        'omittedProblems', 0,
+        'problemsNote', null,
+        'warnings', '[]'::jsonb,
+        'rowsRead', 0,
+        'columnsFound', '[]'::jsonb
+      )
+  where im.league_id = given_league
+    and exists (
+      select 1 from unnest(words) as w
+      where position(w in lower(coalesce(im.file_name, '') || ' ' || im.report::text)) > 0
+    );
   return true;
 end
 $$;
 
 comment on function public.empty_person(uuid, uuid) is
-  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it. Runs as its caller (0034).';
+  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, and an import whose file name or report repeats their address, birth date or full name loses both (T-531). Runs as its caller (0034).';
 
 revoke all on function public.empty_person(uuid, uuid) from public;
 grant execute on function public.empty_person(uuid, uuid) to app_user;

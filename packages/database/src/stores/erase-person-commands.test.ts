@@ -2,7 +2,8 @@
 // roster with a game line is emptied in place; afterwards no row of any table, and so
 // no query of any role, holds their name, birth date or email; the game, its lines, the
 // team's totals and the standings rows are as they were; another league's person of the
-// same name is untouched.
+// same name is untouched. An import whose file repeats them loses its file name and
+// report (T-531).
 import type { PGlite } from '@electric-sql/pglite';
 import { erasePerson, type AccessTx, type CommandDeps } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -130,6 +131,72 @@ describe('people.erase_person (T-527)', () => {
     expect(
       await one(pglite, "select details from activity_log where action = 'people.erase_person'"),
     ).toEqual({ details: { reason: 'guardianAsked' } });
+  });
+
+  it('clears an import that repeats them, and only such an import of their league (T-531)', async () => {
+    const a = await newLeague(pglite);
+    const b = await newLeague(pglite);
+    const seasonA = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    const seasonB = await newSeason(pglite, b.leagueId, b.defaultProgramId);
+    const name = { firstName: 'Ottoline', lastName: 'Vanderhaegen' };
+    const personId = await newPerson(pglite, a.leagueId, name);
+    await newPerson(pglite, b.leagueId, name);
+    await pglite.query(`update people set contact_email = 'otto.v@example.test' where id = $1`, [
+      personId,
+    ]);
+    const upload = (league: MadeLeague, season: string, fileName: string, text: string) =>
+      one<{ id: string }>(
+        pglite,
+        `insert into imports (league_id, season_id, kind, account_id, file_name, report)
+         values ($1, $2, 'fixtures', $3, $4, $5::jsonb) returning id`,
+        [
+          league.leagueId,
+          season,
+          league.ownerId,
+          fileName,
+          JSON.stringify({ version: 1, upload: text }),
+        ],
+      );
+    const naming = await upload(
+      a,
+      seasonA,
+      'cup.csv',
+      'date,home,away,round\n2027-01-09,A,B,Ottoline Vanderhaegen Cup',
+    );
+    const byEmail = await upload(
+      a,
+      seasonA,
+      'OTTO.V@example.test.csv',
+      'date,home,away\n2027-01-09,A,B',
+    );
+    const plain = await upload(a, seasonA, 'week-1.csv', 'date,home,away\n2027-01-09,A,B');
+    const otherLeague = await upload(b, seasonB, 'cup.csv', 'round\nOttoline Vanderhaegen Cup');
+    const reportOf = (id: string) =>
+      one(pglite, 'select file_name, report from imports where id = $1', [id]);
+    const plainBefore = await reportOf(plain.id);
+    const otherBefore = await reportOf(otherLeague.id);
+
+    expect(await erasePerson(as(a), { personId, reason: 'personAsked' }, deps)).toMatchObject({
+      ok: true,
+    });
+
+    for (const cleared of [naming, byEmail]) {
+      expect(await reportOf(cleared.id)).toEqual({
+        file_name: null,
+        report: expect.objectContaining({ version: 1, fixtures: [], rowsRead: 0 }),
+      });
+    }
+    expect(await reportOf(plain.id)).toEqual(plainBefore);
+    expect(await reportOf(otherLeague.id)).toEqual(otherBefore);
+    expect((await rowsHolding('Vanderhaegen')).filter((row) => row.includes(a.leagueId))).toEqual(
+      [],
+    );
+    expect(await rowsHolding('otto.v@example')).toEqual([]);
+    // The activity log's summary is only ever its action's message key (activity.ts).
+    const { rows } = await pglite.query(
+      "select summary from activity_log where summary <> 'activity.' || action",
+    );
+    expect(rows).toEqual([]);
   });
 
   it("does not reach another league's person", async () => {
