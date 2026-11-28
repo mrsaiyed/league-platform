@@ -24,6 +24,7 @@ import { currentLeague } from '../queries/find-current-league.ts';
 import { leagueStatusOf } from '../queries/league-status-of.ts';
 import {
   isMinorSql,
+  minorOfRecordedAndWalkUp,
   tickedButGrownSql,
   walkUpOfUnknownAgeSql,
 } from '../queries/minor-by-age-sql.ts';
@@ -151,6 +152,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [
     walkUpOfUnknownAgeSql,
     "builds S-136's walk-up expression for the queries that use it (own cases); runs no SQL",
+  ],
+  [
+    minorOfRecordedAndWalkUp,
+    "puts R-28's answer together from two columns already read (own cases); runs no SQL",
   ],
   [scopeColumns, 'turns a scope into its two column values; runs no SQL'],
   [databasePackage.jobsStore, 'binds insertJob, which has its own case, to a scope'],

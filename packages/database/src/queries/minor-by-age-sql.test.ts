@@ -86,7 +86,8 @@ async function sqlAnswer(
   const row = rows[0];
   // The people for display put the answer together from the other two (fix round): the same.
   const together = row ? minorOfRecordedAndWalkUp(row.recorded, row.walk_up) : undefined;
-  if (together !== row?.minor) return `put together ${String(together)}, whole ${String(row?.minor)}`;
+  if (together !== row?.minor)
+    return `put together ${String(together)}, whole ${String(row?.minor)}`;
   return row?.minor;
 }
 
