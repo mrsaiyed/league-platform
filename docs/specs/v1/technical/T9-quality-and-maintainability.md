@@ -43,10 +43,10 @@ A change cannot be merged unless all of these pass. They run automatically.
 - Rule tests and database tests, including the two-league harness (T-65) and the role-by-command matrix.
 - **T-292: database tests on a real PostgreSQL**, beside those on the in-process one: a throw-away server made on the computer from the programs it already has, this computer only, encrypted, with the roles of a hosted database (`npm run test:real-postgres`, [record 092](../../../architecture/decisions/092-a-real-postgresql-for-tests.md)). It fails, never skips, where no PostgreSQL is found. Run on the builder's computer until GitHub's machines have run it; then it joins these checks (step 2.99).
 - The public-field scan (T-81).
-- A build of the web app and worker.
+- A build of the web app and worker. **T-539:** the worker runs its TypeScript as it is, so its build is its own type check (`scripts/worker-check.mjs`), a step of its own. **T-538:** the built web app's browser files (`apps/web/.next/static`) are scanned for the test setup's made-up secret values and any secret shape (`scripts/shipped-pages-scan.mjs`).
 - The browser journeys (a fast subset on each change; all of them before release).
 - Speed and size budgets (T-161).
-- Known-vulnerability scan of dependencies; scan for accidentally committed secrets.
+- Known-vulnerability scan of dependencies; scan for accidentally committed secrets. **T-536:** the dependency scan (`scripts/dependency-scan.mjs`) reads the root lockfile and `apps/varsity-hosted`'s own; it fails on a moderate or worse advisory in a package that ships (a production dependency, `next` among them) and lists, without failing, one in a test or build tool (a dev dependency). **T-537:** the secret scan (`scripts/secret-scan.mjs`) reads every tracked file; the made-up test values are allowed one by one, with a reason, in `scripts/secret-scan-allow.json`.
 - **T-183: migration safety**: a migration that drops or renames something in one step is rejected (T-49).
 
 ## 4. What "done" means for a feature
