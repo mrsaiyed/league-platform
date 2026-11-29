@@ -39,10 +39,21 @@ export function caseMarks(tables: readonly string[]): CaseMarks[];
 /** Every public table app_user may read that is fenced by league. */
 export function leagueTables(app: CheckLogin): Promise<string[]>;
 
-/** Runs every case; one result per case, in order. */
+/** Runs every case; one result per case, in order. `onNote`: what an earlier run left, removed first. */
 export function runCases(run: {
   readonly target: CheckTarget;
   readonly plant?: { readonly leakingPool?: boolean };
   readonly word?: string;
   readonly onResult?: (result: CaseResult) => void;
+  readonly onNote?: (line: string) => void;
 }): Promise<CaseResult[]>;
+
+/** On SIGINT or SIGTERM: stop, remove what carries the run's marker, say so, exit 130 or 143. */
+export function removeOnStop(stop: {
+  readonly target: CheckTarget;
+  readonly word: string;
+  readonly say?: (line: string) => void;
+}): void;
+
+/** The fixed prefix every committed made-up row carries (T-644). */
+export declare const leftoverPrefix: string;

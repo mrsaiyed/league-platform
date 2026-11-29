@@ -18,7 +18,11 @@ leagues with a row in every league table (the fence cases, which first ask the o
 the other league's row is there), two sessions at the same moment, the bin's nightly
 emptying, the owner's TRUNCATE in a rolled-back transaction. It removes everything it
 committed at the end; the last case, `everything-this-run-committed-is-removed-at-the-end`,
-names anything it could not. A run stopped half-way can leave some; `stop` throws them away.
+names anything it could not. Every row a run commits carries one fixed prefix (`rdbchk`)
+before the run's own word. Stopped with Ctrl-C (or SIGTERM), a run closes its connections,
+removes what it committed and says so. A run killed outright leaves its rows: the next run
+here removes whatever carries the prefix first and says so in one line, and the last case
+names anything with the prefix still there, whichever run left it (T-644).
 
 ## On a hosted database, at the founder's terminal
 

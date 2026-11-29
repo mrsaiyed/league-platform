@@ -10,6 +10,13 @@
 // accounts and profiles) is removed at the end by `removeCommitted`, as the owner, the
 // history guard opened for one league at a time (srleagues.history_purge), and what could
 // not be removed is named in a case of its own: nothing is left without a line saying so.
+//
+// A run stopped half-way (T-644, the close). Every made-up row a run commits carries one
+// fixed prefix (`leftoverPrefix`) before the run's own word. Ctrl-C or SIGTERM stops it:
+// no new connection opens, each open one is closed (its transaction rolled back), and what
+// carries the run's marker is removed (`removeMarked`). A run killed outright cannot do
+// that, so the next local run first removes whatever carries the prefix and says so, and
+// the last case names anything with the prefix still there, whichever run left it.
 import { randomUUID } from 'node:crypto';
 import { connectPostgresDriver } from '@srleagues/database';
 // By path: the seed is not in the package's index.ts, so no app can import it (T-644).
@@ -24,8 +31,39 @@ import { plainTableName } from './check-real-database-rules.mjs';
 export const statementLimit = '20s';
 export const idleLimit = '60s';
 
+/** Every made-up row a run commits carries this, before the run's own word (T-644). */
+export const leftoverPrefix = 'rdbchk';
+/** A run's own marker: the fixed prefix, then the run's word. */
+export const runMarker = (word) => `${leftoverPrefix}${word}`;
+
+// The connections of cases now open, so a stopped run can close them all.
+const open = new Set();
+let stopped = false;
+
+/** True once the run was stopped: no case goes on. */
+export const runStopped = () => stopped;
+
 /** A connection of `login`, with the server's own limits set, so no case can hang. */
 export async function connectChecked(login) {
+  if (stopped) throw Object.assign(new Error('the run was stopped'), { code: 'STOPPED' });
+  const session = await limited(login);
+  open.add(session);
+  const close = session.close.bind(session);
+  session.close = async () => {
+    open.delete(session);
+    await close();
+  };
+  return session;
+}
+
+/** Stops the run: no case connection opens again, and each open one is closed (rolled back). */
+export async function stopConnecting() {
+  stopped = true;
+  await Promise.allSettled([...open].map((session) => session.close()));
+}
+
+/** A connection of `login`, with the server's own limits set. */
+async function limited(login) {
   const session = await connectPostgresDriver(login.url, {
     ...(login.ca === undefined ? {} : { ca: login.ca }),
     ...(login.ssl === undefined ? {} : { ssl: login.ssl }),
@@ -106,7 +144,7 @@ export async function makeEveryTableWorld(session, word, ledger) {
 }
 
 /** The leagues, accounts and profiles whose texts carry `marker`, into `ledger`. */
-async function learn(session, marker, ledger) {
+export async function learn(session, marker, ledger) {
   const like = `%${marker}%`;
   const { rows } = await session.query(
     `select 'league' as kind, id::text as id from public.leagues where slug like $1 or name like $1
@@ -240,5 +278,26 @@ export async function removeCommitted(session, ledger) {
   } catch (error) {
     await session.exec('rollback');
     throw error;
+  }
+}
+
+/**
+ * Removes, as the owner on a connection of its own, every league, account and profile whose
+ * texts carry `marker` (a run's, or the fixed prefix for any run's): what was found, and
+ * what is left (`[]` when all is gone).
+ */
+export async function removeMarked(owner, marker) {
+  const session = await limited(owner);
+  try {
+    const ledger = newLedger();
+    await learn(session, marker, ledger);
+    const found = {
+      leagues: ledger.leagues.size,
+      accounts: ledger.accounts.size,
+      profiles: ledger.profiles.size,
+    };
+    return { found, left: await removeCommitted(session, ledger) };
+  } finally {
+    await session.close();
   }
 }

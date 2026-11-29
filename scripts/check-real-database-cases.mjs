@@ -28,10 +28,17 @@ import {
 } from './check-real-database-rules.mjs';
 import {
   connectChecked as connect,
+  learn,
+  leftoverPrefix,
   makeEveryTableWorld,
   newLedger,
   removeCommitted,
+  removeMarked,
+  runMarker,
+  runStopped,
+  stopConnecting,
 } from './check-real-database-world.mjs';
+import * as words from './check-real-database.messages.mjs';
 
 /** What a case does inside its transaction. */
 function inside(session) {
@@ -723,7 +730,10 @@ const races = [
   },
 ];
 
-/** The last case on this computer: what the run committed is gone again. */
+/**
+ * The last case on this computer: what the run committed is gone again, and so is anything
+ * else with the fixed prefix, whichever run left it (T-644): what is left is named.
+ */
 const removedAtTheEnd = {
   name: 'everything-this-run-committed-is-removed-at-the-end',
   usesOwner: true,
@@ -731,6 +741,7 @@ const removedAtTheEnd = {
   run: async ({ owner, ledger }) => {
     const session = await connect(owner);
     try {
+      await learn(session, leftoverPrefix, ledger);
       return { left: await removeCommitted(session, ledger) };
     } finally {
       await session.close();
@@ -742,17 +753,51 @@ const removedAtTheEnd = {
 const runsOn = (one, target) => target.kind === 'local' || one.hostedSafe === true;
 
 /**
+ * On Ctrl-C (SIGINT) or SIGTERM during a run on this computer (T-644): no case goes on,
+ * each open connection is closed, what carries the run's marker (`word` after the fixed
+ * prefix) is removed, `say` tells what, and the process ends with 130 or 143.
+ */
+export function removeOnStop({ target, word, say = console.log }) {
+  if (target.kind !== 'local' || target.owner === undefined) return;
+  let stopping = false;
+  const stop = async (signal) => {
+    if (stopping) return;
+    stopping = true;
+    say(words.stopping(signal));
+    try {
+      await stopConnecting();
+      const { left } = await removeMarked(target.owner, runMarker(word));
+      say(left.length === 0 ? words.removedAfterStop : words.leftAfterStop(left));
+    } catch (error) {
+      say(words.cannotRemoveAfterStop(codeOf(error)));
+    }
+    process.exit(signal === 'SIGINT' ? 130 : 143);
+  };
+  process.on('SIGINT', () => void stop('SIGINT'));
+  process.on('SIGTERM', () => void stop('SIGTERM'));
+}
+
+/**
  * Runs every case on `target`; one result per case, in order, each also handed to
  * `onResult` as it ends. Throws when it cannot connect. Known gaps are judged against
- * scripts/check-real-database-gaps.mjs (T-642).
+ * scripts/check-real-database-gaps.mjs (T-642). Every row committed carries the fixed
+ * prefix and `word` (T-644); on this computer, what an earlier run left with the prefix is
+ * removed first, and `onNote` gets one line saying so.
  */
 export async function runCases({
   target,
   plant = {},
-  word = randomBytes(4).toString('hex'),
+  word: given = randomBytes(4).toString('hex'),
   onResult = () => {},
+  onNote = () => {},
 }) {
+  const word = runMarker(given);
   const tables = await leagueTables(target.app);
+  if (target.kind === 'local' && target.owner !== undefined) {
+    const earlier = await removeMarked(target.owner, leftoverPrefix);
+    const { leagues, accounts, profiles } = earlier.found;
+    if (leagues + accounts + profiles > 0) onNote(words.earlierLeftovers(earlier));
+  }
   const ledger = newLedger();
   const shared = {};
   const results = [];
@@ -778,6 +823,7 @@ export async function runCases({
   const list = [...caseList(tables), ...(target.kind === 'local' ? [removedAtTheEnd] : [])];
   let index = 0;
   for (const one of list) {
+    if (runStopped()) break;
     index += 1;
     const gap = gapOf(one.name);
     if (!runsOn(one, target)) {
@@ -795,8 +841,11 @@ export async function runCases({
         shared,
         word: `${word}-${index}`,
       };
-      record(withKnownGap(judge(one.name, one.expected, await one.run(env)), gap));
+      const seen = await one.run(env);
+      if (runStopped()) break;
+      record(withKnownGap(judge(one.name, one.expected, seen), gap));
     } catch (error) {
+      if (runStopped()) break;
       record(withKnownGap(thrown(one.name, error), gap));
     }
   }
@@ -811,3 +860,6 @@ export const caseMarks = (tables) =>
     usesOwner: one.usesOwner === true,
     commits: one.commits === true || one.needsWorld === true,
   }));
+
+/** The fixed prefix every committed made-up row carries, for the test of a stopped run (T-644). */
+export { leftoverPrefix };

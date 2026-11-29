@@ -10,12 +10,13 @@
 // them at the end, a last case naming anything left (check-real-database-cases.mjs). It
 // names no person, prints each line as its case ends, and never prints an error's message,
 // which can repeat an address with its login. Known gaps (T-642) fail only with --strict.
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { trackerProjectFor } from '@srleagues/providers';
-import { runCases } from './check-real-database-cases.mjs';
+import { removeOnStop, runCases } from './check-real-database-cases.mjs';
 import {
   codeOf,
   countsOf,
@@ -71,12 +72,17 @@ async function run() {
   }
   console.log(words.checking(target.place));
   if (options.plantLeakingPool) console.log(words.plantedLeak);
+  // Ctrl-C or SIGTERM removes what this run committed before it ends (T-644).
+  const word = randomBytes(4).toString('hex');
+  removeOnStop({ target, word });
   let results;
   try {
     results = await runCases({
       target,
+      word,
       plant: { leakingPool: options.plantLeakingPool },
       onResult: (result) => console.log(lineFor(result)),
+      onNote: (line) => console.log(line),
     });
   } catch (error) {
     console.error(words.cannotConnect(codeOf(error)));

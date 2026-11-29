@@ -49,3 +49,11 @@ export const gapClosed = (step) =>
 export const notTodaysAnswer = (step) =>
   `a known gap of step ${step}, but not the answer it gives today`;
 export const cannotRemove = 'could not remove what this run committed';
+export const stopping = (signal) => `Stopped (${signal}): removing what this run committed.`;
+export const removedAfterStop = 'Removed all this run had committed.';
+export const leftAfterStop = (left) =>
+  `Could not remove all this run committed (${left.join(', ')}); the next run on this computer removes it first.`;
+export const cannotRemoveAfterStop = (code) =>
+  `Could not remove what this run committed (error ${code}); the next run on this computer removes it first.`;
+export const earlierLeftovers = ({ found, left }) =>
+  `Left by an earlier run that was stopped: ${found.leagues} leagues, ${found.accounts} accounts, ${found.profiles} profiles; removed first${left.length === 0 ? '' : `, but for ${left.join(', ')}`}.`;
