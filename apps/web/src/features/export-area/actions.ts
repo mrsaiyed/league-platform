@@ -31,6 +31,8 @@ export async function prepareExportAction(form: FormData): Promise<void> {
     page,
   );
   if (asked.kind === 'password-again') return redirect(asked.to);
+  // The made-up stand-in holds no exports: back to the page, which says so.
+  if (asked.kind === 'refused' && asked.code === 'needs-database') return redirect(page);
   if (asked.kind === 'refused') return forbidden();
   return redirect(page);
 }

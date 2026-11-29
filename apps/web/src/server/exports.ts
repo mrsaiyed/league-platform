@@ -12,6 +12,7 @@
 // made-up stand-in none (not-on-the-database-yet.ts).
 import {
   downloadExport,
+  listMyExports,
   requestExport,
   type CommandDeps,
   type ExportCommandsTx,
@@ -28,6 +29,11 @@ export type ExportsPorts = {
    * exports just asked for. Null everywhere else: the worker builds them.
    */
   readonly buildQueued: (() => Promise<void>) | null;
+  /**
+   * False on the made-up stand-in (stand-in-exports.ts), which holds no exports: its page
+   * lists none, and "Prepare export" answers that exports need the database.
+   */
+  readonly onTheDatabase: boolean;
 };
 
 /** What asking for an export came to: where the person goes next. */
@@ -48,12 +54,25 @@ export async function prepareExport(
   back: string,
 ): Promise<PrepareExportAnswer> {
   if (context.account === null) return { kind: 'refused', code: 'not-allowed' };
+  if (!ports.onTheDatabase) return { kind: 'refused', code: 'needs-database' };
   const again = passwordAgainAddress(context.account, back, now);
   if (again !== null) return { kind: 'password-again', to: again };
   const asked = await requestExport(commandContextOf(context), { requestKey }, ports.deps);
   if (!asked.ok) return { kind: 'refused', code: asked.error.code };
   await ports.buildQueued?.();
   return { kind: 'asked', exportId: asked.value.exportId };
+}
+
+/**
+ * Whether League settings draws the Export row: exactly when the Export page answers, by
+ * the exports module's own read (`league.export` for the whole league), so an admin of one
+ * program, who would be refused the page, never sees a dead link (S-131).
+ */
+export async function mayOpenExport(
+  context: LeagueRequestContext,
+  ports: Pick<ExportsPorts, 'deps'>,
+): Promise<boolean> {
+  return (await listMyExports(commandContextOf(context), {}, ports.deps)).ok;
 }
 
 const kept = { 'Cache-Control': 'no-store' } as const;

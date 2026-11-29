@@ -11,6 +11,9 @@ export const enAdminExport = {
     'Everything the league holds, as spreadsheet files in one zip: teams, people, rosters, games, statistics, standings and settings. Only you can download the exports you prepare, for 24 hours after they are ready.',
   'adminExport.mine.none': 'You have not prepared an export yet.',
   'adminExport.mine.title': 'Your exports',
+  // Shown only on the made-up stand-in, a copy on this computer with no database.
+  'adminExport.needsDatabase':
+    'This copy of the app runs without a database, so it cannot prepare an export.',
   'adminExport.passwordAgain':
     'If you have not typed your password in the last hour, you are asked for it first.',
   'adminExport.prepare': 'Prepare export',

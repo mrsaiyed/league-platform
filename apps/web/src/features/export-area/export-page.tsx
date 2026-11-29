@@ -49,6 +49,11 @@ export async function ExportPage({ league }: { readonly league: string }) {
       <section className="staff-panel" aria-labelledby="export-prepare-title">
         <h2 id="export-prepare-title">{t('adminExport.prepare')}</h2>
         <p className="staff-quiet">{t('adminExport.passwordAgain')}</p>
+        {ports.exports.onTheDatabase ? null : (
+          <p className="staff-quiet" data-export-needs-database>
+            {t('adminExport.needsDatabase')}
+          </p>
+        )}
         <form action={prepareExportAction} data-form="prepare-export">
           <input type="hidden" name="league" value={here.slug} />
           <input type="hidden" name={requestTokenField} value={crypto.randomUUID()} />

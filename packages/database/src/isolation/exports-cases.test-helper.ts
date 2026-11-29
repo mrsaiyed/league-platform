@@ -17,7 +17,7 @@ import {
   updateExport,
 } from '../queries/index.ts';
 import { transactionOf } from '../db/transaction-scope.ts';
-import { downloadExport, requestExport } from '@srleagues/core';
+import { downloadExport, listMyExports, requestExport } from '@srleagues/core';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 
@@ -120,4 +120,11 @@ registerCommandCase(requestExport, harnessTx, {
 registerCommandCase(downloadExport, harnessTx, {
   name: "collect the target's export",
   input: (target) => ({ exportId: target.exportId }),
+});
+
+registerCommandCase(listMyExports, harnessTx, {
+  // The Export page's list (builder 3). Its query is cased alone above (`listExports`, no
+  // account filter); this runs the read whole, in the scope's league, as the app does.
+  name: "list the scope's account's exports, the target's among them if it leaked",
+  input: () => ({}),
 });

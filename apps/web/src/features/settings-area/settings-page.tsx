@@ -13,7 +13,8 @@ import {
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
-import { holdsHere, loadLeaguePage } from '../../server/load-league-page.ts';
+import { mayOpenExport } from '../../server/exports.ts';
+import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import { IntoView, takeNotice } from '../list-forms/index.ts';
 import { doneKey, problemKey, statusAnswerOf } from './answer.ts';
@@ -45,7 +46,13 @@ export async function SettingsPage({
   readonly query: Readonly<Record<string, string | string[] | undefined>>;
 }) {
   const view = await loadLeaguePage(league, 'admin', 'settings');
-  const { adminAccess, adminPeople, adminSettings, publicSchedule } = await webPorts();
+  const {
+    adminAccess,
+    adminPeople,
+    adminSettings,
+    exports: exportsPorts,
+    publicSchedule,
+  } = await webPorts();
   const context = commandContextOf(view.context);
   // What the page draws is one read in core (step 2.227, T-474): it needs `league.settings`
   // for the whole league. An admin limited to one program is refused it and sees only the
@@ -54,9 +61,9 @@ export async function SettingsPage({
   // The Admins row is drawn only for whoever the Admins page answers (step 2.97: the
   // league's whole list, `list_access` for the whole league), never as a dead link (S-131).
   const mayOpenAdmins = (await listAccess(context, {}, adminAccess.deps)).ok;
-  // The Export row (step 2.132): as the gate read this request (the page itself asks the
-  // exports module again), so the made-up stand-in, which has no exports, still draws.
-  const mayExport = await holdsHere('league.export');
+  // The Export row (step 2.132): drawn only for whoever the Export page answers, the
+  // league's own owner and admins, never an admin of one program (S-131).
+  const mayExport = await mayOpenExport(view.context, exportsPorts);
   const shown = read.ok
     ? await adminSettings.deps.transaction(context, async (tx) => ({
         ...read.value,

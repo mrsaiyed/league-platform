@@ -310,6 +310,9 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
       activity: database.activityLogStore(scope),
       access: database.accessStore(scope),
       exports: database.exportsStore(scope),
+      // Core's event handlers read these two whatever the command (the handlers test).
+      standings: database.standingsStore(scope),
+      games: database.gamesStore(scope),
       clock,
     })),
     events: coreEventHandlers<ExportCommandsTx>(),
@@ -381,7 +384,11 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // league it lists (part 4).
     scheduleAdmin: databaseScheduleAdmin(database, db, options.log, accessOf),
     publicTeams: databasePublicTeams(database, db),
-    exports: { deps: exportsDeps, buildQueued: options.buildQueuedExports ?? null },
+    exports: {
+      deps: exportsDeps,
+      buildQueued: options.buildQueuedExports ?? null,
+      onTheDatabase: true,
+    },
     adminAccess: databaseAdminAccess(database, db, deps, options.sendQueuedInvitations ?? null),
     // The people commands and reads, on Admin → Teams' own transaction (step 2.50): every
     // one is a league transaction set to the session's league and account (T-23, T-28),

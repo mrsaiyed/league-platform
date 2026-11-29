@@ -121,6 +121,8 @@ describe('core’s event handlers on the database', () => {
       // the events a standings change raises, so they take core's handlers too.
       'adminSettings.seasons',
       'adminTeams',
+      // League settings → Export's request and download (step 2.132).
+      'exports',
       'games',
       // Admin → Games → Scorekeepers' read, whose access lists the grants (step 2.56).
       'games.scorekeepersDeps',
