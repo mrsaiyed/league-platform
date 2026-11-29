@@ -18,7 +18,8 @@ leagues with a row in every league table (the fence cases, which first ask the o
 the other league's row is there), two sessions at the same moment, the bin's nightly
 emptying, the owner's TRUNCATE in a rolled-back transaction, and four races of the app's
 own commands, each side on a pool of its own (two publishes of one schedule, the same tap
-twice, a take-over while the first scorer sends, two results for one game). It removes everything it
+twice, a take-over while the first scorer sends, in each order, two results for one game); a
+race whose two sides did not meet inside their transactions fails as "did not race". It removes everything it
 committed at the end; the last case, `everything-this-run-committed-is-removed-at-the-end`,
 names anything it could not. Every row a run commits carries one fixed prefix (`rdbchk`)
 before the run's own word. Stopped with Ctrl-C (or SIGTERM), a run closes its connections,
