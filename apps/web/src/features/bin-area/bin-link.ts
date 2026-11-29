@@ -13,6 +13,7 @@ const partKind: Readonly<Record<keyof typeof binAnchors, BinKind>> = {
   divisions: 'division',
   venues: 'venue',
   courts: 'court',
+  adjustments: 'adjustment',
 };
 
 export async function binLinkFor(

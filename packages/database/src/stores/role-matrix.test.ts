@@ -141,6 +141,7 @@ import {
   releaseScoringSession,
   recordCoinFlip,
   removeAdjustment,
+  restoreAdjustment,
   removeCoinFlip,
   removeCourt,
   removeDivision,
@@ -2209,6 +2210,23 @@ const adjustmentRows: readonly Row[] = [
       return { seasonId, adjustmentId: added.rows[0]?.id };
     },
     (c, i) => removeAdjustment(c, i, standingsDeps),
+  ),
+  ...gameRows(
+    'standings.restore_adjustment',
+    'bring an adjustment back from the bin',
+    'standings.adjust',
+    async (league, program) => {
+      const seasonId = await seasonIn(league, program);
+      const teamId = await newTeam(pglite, league.leagueId, seasonId);
+      const added = await pglite.query<{ id: string }>(
+        `insert into standings_adjustments (league_id, season_id, team_id, wins, reason, account_id,
+           deleted_at)
+         values ($1, $2, $3, 1, 'Won by ruling', $4, now()) returning id`,
+        [league.leagueId, seasonId, teamId, league.ownerId],
+      );
+      return { adjustmentId: added.rows[0]?.id };
+    },
+    (c, i) => restoreAdjustment(c, i, standingsDeps),
   ),
   ...gameRows(
     'standings.record_coin_flip',

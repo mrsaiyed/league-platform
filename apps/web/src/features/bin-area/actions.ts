@@ -1,6 +1,7 @@
 'use server';
 // "Bring it back" (step 2.77, A-5): each kind's own restore command (a division's on the
-// settings' store, a venue's and a court's on the schedule's, the rest on the bin's), which check again
+// settings' store, a venue's and a court's on the schedule's, a standings adjustment's on
+// the standings' (step 2.91), the rest on the bin's), which check again
 // that this person may restore that kind of thing. Who is asking and which league come
 // from the session; the form only says which thing. Someone with no admin page is refused
 // before anything runs (loadLeaguePage); each restore then checks its own permission. The answer is
@@ -11,6 +12,7 @@
 // thing was binned again brings it back again. A plain form, so it works with no script in the page.
 import {
   leagueUrl,
+  restoreAdjustment,
   restoreCourt,
   restoreDivision,
   restoreGame,
@@ -97,7 +99,16 @@ export async function bringBackAction(form: FormData): Promise<void> {
                       (await webPorts()).scheduleAdmin.deps,
                     ),
                   }
-                : undefined;
+                : kind === 'adjustment'
+                  ? {
+                      name: restoreAdjustment.commandName,
+                      done: await restoreAdjustment(
+                        context,
+                        { adjustmentId: id },
+                        (await webPorts()).games.standingsDeps,
+                      ),
+                    }
+                  : undefined;
   if (!binKinds.has(kind ?? '')) return redirect(bin);
   const outcome = await requests().once(
     requestKeyOf(context, fields),

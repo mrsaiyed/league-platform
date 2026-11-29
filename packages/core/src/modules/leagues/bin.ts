@@ -11,19 +11,28 @@ export const binKeepDays = 30;
 const dayMs = 24 * 60 * 60 * 1000;
 
 /**
- * The kinds of thing the bin lists today. Final games are never among them (S-7). A
- * binned standings adjustment is not listed yet; the purge removes it (step 2.91).
+ * The kinds of thing the bin lists. Final games are never among them (S-7). A standings
+ * adjustment is listed once per pair: the two halves of an overturned or awarded game
+ * come back together (T-307, step 2.91), under the first half's id.
  */
-export const binKinds = ['team', 'division', 'venue', 'court', 'person', 'game'] as const;
+export const binKinds = [
+  'team',
+  'division',
+  'venue',
+  'court',
+  'person',
+  'game',
+  'adjustment',
+] as const;
 export type BinKind = (typeof binKinds)[number];
 
 /** Something in the bin, as the store lists it. */
 export type BinnedItem = {
   readonly kind: BinKind;
   readonly id: string;
-  /** Its name; a person's full name; a game's home team. Empty for a person whose name was erased. */
+  /** Its name; a person's full name; a game's home team; an adjustment's team. Empty for a person whose name was erased. */
   readonly name: string;
-  /** A game's away team; null for everything else. */
+  /** A game's away team; an adjustment pair's second team; null for everything else. */
   readonly secondName: string | null;
   /** The season it belongs to, or null for what belongs to the league (a person, a venue, a court). */
   readonly seasonId: string | null;
@@ -65,6 +74,15 @@ export type BinDetails = {
   readonly divisionName?: string | null;
   /** A court: its venue's name. */
   readonly venueName?: string;
+  /** An adjustment: what it changes on its team's row (on the first half of a pair). */
+  readonly change?: {
+    readonly wins: number;
+    readonly losses: number;
+    readonly ties: number;
+    readonly points: number;
+  };
+  /** An adjustment: the reason it was given (S-10). */
+  readonly reason?: string;
 };
 
 /**

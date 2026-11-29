@@ -1,5 +1,8 @@
 // Everything of the scope's league that is in the bin (`deleted_at` set), newest first
-// (A-5): teams, divisions, venues, courts, people and games a publish removed. A game
+// (A-5): teams, divisions, venues, courts, people, games a publish removed and standings
+// adjustments taken off (step 2.91: a pair once, under its first half, the second team
+// its second name; a half of a pair whose other half is out of the bin is kept, as the
+// purge leaves it). A game
 // that was played is never listed: it is corrected, not restored (S-7). A person who
 // was merged into another is not a record of their own.
 //
@@ -160,7 +163,23 @@ export async function listBinned(scope: LeagueScope): Promise<readonly BinnedIte
         and g.status in ('scheduled', 'postponed', 'cancelled')
     order by deleted_at desc, id
   `.execute(transactionOf(scope));
-  return result.rows.map((row) => ({
+  const adjustments = await sql<AdjustmentRow>`
+    select s.id, t.name, o.name as second_name, s.season_id, s.deleted_at,
+      exists (select 1 from standings_adjustments p where p.league_id = s.league_id
+          and (p.id = s.paired_with or p.paired_with = s.id) and p.deleted_at is null) as kept,
+      s.wins, s.losses, s.ties, s.points, s.reason,
+      (select n.name from seasons n where n.league_id = s.league_id
+          and n.id = s.season_id) as season_name
+      from standings_adjustments s
+      join teams t on t.league_id = s.league_id and t.id = s.team_id
+      left join standings_adjustments h on h.league_id = s.league_id and h.paired_with = s.id
+        and h.deleted_at is not null
+      left join teams o on o.league_id = h.league_id and o.id = h.team_id
+      where s.league_id = ${league} and s.deleted_at is not null
+        and not exists (select 1 from standings_adjustments f where f.league_id = s.league_id
+          and f.id = s.paired_with and f.deleted_at is not null)
+  `.execute(transactionOf(scope));
+  const listed: BinnedItem[] = result.rows.map((row) => ({
     kind: row.kind,
     id: row.id,
     name:
@@ -173,7 +192,42 @@ export async function listBinned(scope: LeagueScope): Promise<readonly BinnedIte
     kept: row.kept,
     ...detailsOf(row),
   }));
+  for (const row of adjustments.rows) {
+    listed.push({
+      kind: 'adjustment',
+      id: row.id,
+      name: row.name,
+      secondName: row.second_name,
+      seasonId: row.season_id,
+      binnedAt: new Date(row.deleted_at).toISOString(),
+      kept: row.kept,
+      details: {
+        seasonName: row.season_name,
+        change: { wins: row.wins, losses: row.losses, ties: row.ties, points: row.points },
+        reason: row.reason,
+      },
+    });
+  }
+  // Newest first, then by id, as the one list above is ordered.
+  return listed.sort((a, b) =>
+    a.binnedAt === b.binnedAt ? (a.id < b.id ? -1 : 1) : a.binnedAt < b.binnedAt ? 1 : -1,
+  );
 }
+
+type AdjustmentRow = {
+  id: string;
+  name: string;
+  second_name: string | null;
+  season_id: string;
+  deleted_at: Date | string;
+  kept: boolean;
+  wins: number;
+  losses: number;
+  ties: number;
+  points: number;
+  reason: string;
+  season_name: string;
+};
 
 /**
  * What the bin screen tells about a thing before it comes back (step 2.77): a team's

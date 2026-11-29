@@ -145,6 +145,7 @@ import {
   recordCoinFlip,
   removeAdjustment,
   removeCoinFlip,
+  restoreAdjustment,
 } from './modules/standings/index.ts';
 import {
   addToRoster,
@@ -265,6 +266,7 @@ export const commands = commandRegistry([
   reorderDivisions,
   reorderRoster,
   resendInvitation,
+  restoreAdjustment,
   restoreCourt,
   restoreDivision,
   restoreGame,

@@ -4,6 +4,7 @@ import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   binStandingsAdjustment,
   binStandingsCoinFlip,
+  findBinnedStandingsAdjustment,
   insertStandingsAdjustment,
   insertStandingsCoinFlip,
   listStandingsAdjustments,
@@ -12,6 +13,7 @@ import {
   lockSeasonStandings,
   replaceSeasonPlayerTotals,
   replaceStandingsRows,
+  restoreStandingsAdjustment,
 } from '../queries/index.ts';
 
 export function standingsStore(scope: LeagueScope): StandingsStore {
@@ -22,6 +24,9 @@ export function standingsStore(scope: LeagueScope): StandingsStore {
     addAdjustment: (seasonId, adjustment) => insertStandingsAdjustment(scope, seasonId, adjustment),
     binAdjustment: (seasonId, adjustmentId) =>
       binStandingsAdjustment(scope, seasonId, adjustmentId),
+    findBinnedAdjustment: (adjustmentId) => findBinnedStandingsAdjustment(scope, adjustmentId),
+    restoreAdjustment: (seasonId, adjustmentId) =>
+      restoreStandingsAdjustment(scope, seasonId, adjustmentId),
     listCoinFlips: (seasonId) => listStandingsCoinFlips(scope, seasonId),
     addCoinFlip: (seasonId, flip) => insertStandingsCoinFlip(scope, seasonId, flip),
     binCoinFlip: (seasonId, flipId) => binStandingsCoinFlip(scope, seasonId, flipId),

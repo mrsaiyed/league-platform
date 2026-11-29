@@ -35,6 +35,9 @@ export function binTitle(item: Pick<BinListing, 'kind' | 'name' | 'secondName'>)
     return t('admin.bin.game.name', { home: item.name, away: item.secondName ?? '' });
   }
   if (item.kind === 'person' && item.name === '') return t('admin.bin.person.unnamed');
+  if (item.kind === 'adjustment' && item.secondName !== null) {
+    return t('admin.bin.adjustment.pair', { first: item.name, second: item.secondName });
+  }
   return item.name;
 }
 

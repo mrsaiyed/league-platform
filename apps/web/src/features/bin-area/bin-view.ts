@@ -4,11 +4,13 @@
 // and has still to play, which come back with it (A-17), and who on its roster is in the
 // bin too (A-16); a game says its season, when it was to be played, that it comes back
 // with no round when it has none (S-60), and which of its teams is in the bin, so it
-// cannot come back before them; a division says its season, a court its venue. The words
+// cannot come back before them; a division says its season, a court its venue; a
+// standings adjustment its season, its change and its reason (step 2.91). The words
 // come from the message files (T-187).
 import type { BinKind, BinListing } from '@srleagues/core';
 import { gameWhenText, leagueDayText, type LeagueTimes } from '../../server/game-when.ts';
 import { t } from '../../server/messages.ts';
+import { changesText } from '../standings-area/adjustment-text.ts';
 import { showAsOf } from '../teams-area/index.ts';
 
 export type BinKindShown = BinKind;
@@ -34,6 +36,7 @@ export const binKindsShown: readonly BinKindShown[] = [
   'game',
   'venue',
   'court',
+  'adjustment',
 ];
 
 export function binView(items: readonly BinListing[], times: LeagueTimes): BinView {
@@ -81,6 +84,27 @@ export function binView(items: readonly BinListing[], times: LeagueTimes): BinVi
     }
     if (item.kind === 'division') return { ...row, facts: season };
     if (item.kind === 'venue') return { ...row, facts: [] };
+    if (item.kind === 'adjustment') {
+      // A pair says its first half's change: the second half is its mirror (T-307).
+      const facts = [...season];
+      if (details.change !== undefined) {
+        facts.push(
+          t('admin.bin.adjustment.change', {
+            team: item.name,
+            changes: changesText(details.change),
+          }),
+        );
+      }
+      if (item.secondName !== null) facts.push(t('admin.bin.adjustment.pairBack'));
+      if (details.reason !== undefined) {
+        facts.push(t('admin.bin.adjustment.reason', { reason: details.reason }));
+      }
+      const title =
+        item.secondName === null
+          ? item.name
+          : t('admin.bin.adjustment.pair', { first: item.name, second: item.secondName });
+      return { ...row, title, facts };
+    }
     if (item.kind === 'court') {
       const venue = details.venueName ?? '';
       return { ...row, facts: venue === '' ? [] : [t('admin.bin.court.venue', { venue })] };
@@ -100,6 +124,7 @@ export function binView(items: readonly BinListing[], times: LeagueTimes): BinVi
     game: of('game'),
     venue: of('venue'),
     court: of('court'),
+    adjustment: of('adjustment'),
   };
 }
 
