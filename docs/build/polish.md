@@ -191,3 +191,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.234: a held sign-up asks recovery for a made-up address where a no-account sign-up asks magiclink (same round trips); sign_in.codes rows are never swept; 17 database-port tests depend on the order of tests in their own file.
 
 - 2.146: rows 24 and 27 (the wider R-28 scan, the two T-81 scans with dates) not built: a step of their own; a walk-up restored from the bin is no longer a walk-up; the scorer's screens are not given the walk-up mark (with the league's yes and 'scorekeepers see full names' off, a scorer sees a walk-up in full).
+
+- 2.210: the app's login password was typed in the SQL editor (fixed in the page: `\password app_login` in psql; the dashboard's password reset covers only `postgres`); `rolesStatements` in `scripts/rehearse-restore-rules.mjs` and the page's step 3 are two copies of the role statements no test ties together; a waiting job coming back, `sign_in.*` rows and `kept_emails` rows are not yet shown (empty in the rehearsal; T-671 says so now); `--folder` of check:real-database follows a link inside `.local` (the addresses are still checked).

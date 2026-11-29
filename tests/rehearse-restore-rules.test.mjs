@@ -5,9 +5,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   aclRoles,
+  afterTheRestore,
+  appLoginStatements,
   compareCopies,
   connectionArgs,
   exitCodeFor,
+  hostedApiRoles,
+  hostedApiRolesStatements,
   lineFor,
   onThisComputer,
   programEnv,
@@ -15,6 +19,7 @@ import {
   rolesNotMadeFirst,
   rolesStatements,
   schemaArgs,
+  servers,
   schemasNotListed,
   totalsOf,
   withoutPublicSchema,
@@ -30,6 +35,14 @@ const table = (name, extra = {}) => ({
   forced: true,
   owner: 'postgres',
   acl: ['postgres=arwdDxt/postgres', 'app_user=arwd/postgres'],
+  columnAcl: [],
+  structure: [
+    'constraint games_pkey PRIMARY KEY (id)',
+    `constraint games_league_fk FOREIGN KEY (league_id) REFERENCES leagues(id)`,
+    'index CREATE UNIQUE INDEX games_pkey ON public.games USING btree (id)',
+    'trigger CREATE TRIGGER games_touch BEFORE UPDATE ON public.games FOR EACH ROW EXECUTE FUNCTION touch()',
+    'default version 1',
+  ],
   policies: [
     {
       name: 'league_fence',
@@ -51,15 +64,20 @@ const copy = (extra = {}) => ({
       name: 'current_league_id()',
       owner: 'postgres',
       definer: false,
+      body: '0123456789abcdef0123456789abcdef',
       acl: ['=X/postgres'],
     },
   ],
-  sequences: [{ name: 'public.games_seq', last: '12' }],
+  sequences: [{ name: 'public.games_seq', last: '12, used' }],
   memberships: [
     { role: 'app_user', member: 'app_login', admin: false, inherit: true, set: true },
     { role: 'sign_in_store', member: 'app_login', admin: false, inherit: true, set: true },
   ],
   defaultRights: [],
+  roles: [
+    'app_user nologin inherit connections -1',
+    'service_role nologin bypassrls connections -1',
+  ],
   ...extra,
 });
 const differences = (before, after) =>
@@ -98,6 +116,13 @@ describe('this computer only', () => {
       'postgres://postgres:abc@localhost:54331/league_platform?host=db.example.com',
       'postgresql://postgres:abc@db.example.com/postgres',
       'postgres://localhost:54331/league_platform',
+      // The reviewer's: pg_dump would read the name as a connection string to 127.0.0.2.
+      'postgres://u:p@localhost/host%3D127.0.0.2%20dbname%3Dx',
+      'postgres://u:p@localhost/dbname%3Dx',
+      'postgres://u:p@localhost/league%20platform',
+      'postgres://u:p@localhost/host%253D127.0.0.2',
+      'postgres://u:p@localhost/postgresql:%2F%2Fdb.example.com%2Fx',
+      'postgres://u:p@localhost/league%zz',
       'not an address',
       undefined,
     ])
@@ -138,6 +163,29 @@ describe('the roles made first', () => {
     assert.ok(statements.includes('grant app_user to app_login'));
     assert.ok(statements.includes('grant sign_in_store to app_login'));
     assert.throws(() => rolesStatements("x'; drop role postgres; --"), TypeError);
+    assert.deepEqual(statements.slice(3), appLoginStatements('0123456789abcdef0123456789abcdef'));
+  });
+
+  it('gives both servers Supabase’s own roles and their default rights, and takes them back after the restore', () => {
+    assert.ok(servers.from.bare && servers.to.bare, 'both start as a new Supabase project is');
+    assert.deepEqual(hostedApiRoles, ['anon', 'authenticated', 'service_role']);
+    for (const role of hostedApiRoles)
+      assert.ok(
+        hostedApiRolesStatements.some((s) => s.startsWith(`create role ${role} `)),
+        role,
+      );
+    for (const kind of ['tables', 'sequences', 'functions'])
+      assert.ok(
+        hostedApiRolesStatements.includes(
+          `alter default privileges in schema public grant all on ${kind} to anon, authenticated, service_role`,
+        ),
+        kind,
+      );
+    assert.ok(afterTheRestore.includes('select migration_log.revoke_hosted_api_roles()'));
+    const withAnon = copy({
+      schemas: [{ name: 'public', owner: 'pg_database_owner', acl: ['anon=U/pg_database_owner'] }],
+    });
+    assert.deepEqual(rolesNotMadeFirst(withAnon, 'postgres'), [], 'Supabase makes them');
   });
 
   it('names a role the copy needs that the page does not make', () => {
@@ -223,7 +271,47 @@ describe('the comparison', () => {
         'SAME grants public.games: owner postgres; app_user=arwd/postgres postgres=arwdDxt/postgres',
       ),
     );
+    assert.ok(
+      lines.includes(
+        'SAME structure public.games: 2 constraints, 1 indexes, 1 triggers, 1 defaults',
+      ),
+    );
     assert.deepEqual(totalsOf(copy()), { tables: 2, rows: 7 });
+  });
+
+  it('names a foreign key, a trigger, a column default and a column grant lost (T-675)', () => {
+    const [pkey, fk, index, trigger] = table('x').structure;
+    const after = copy({
+      tables: [
+        table('public.games', { structure: [pkey, index] }),
+        table('public.teams', {
+          rows: 4,
+          columnAcl: ['column ended_at app_user=w/postgres'],
+          structure: [pkey, fk, index, trigger, 'default version 2'],
+        }),
+      ],
+    });
+    assert.deepEqual(differences(copy(), after), [
+      `DIFFERENT structure public.games: only before: ${fk}; ${trigger}; default version 1`,
+      'DIFFERENT grants public.teams: only after: column ended_at app_user=w/postgres',
+      'DIFFERENT structure public.teams: only before: default version 1 | only after: default version 2',
+    ]);
+  });
+
+  it('names a function whose body changed, a sequence not used and a role’s attribute (T-675)', () => {
+    const after = copy({
+      functions: [{ ...copy().functions[0], body: 'ffffffffffffffffffffffffffffffff' }],
+      sequences: [{ name: 'public.games_seq', last: '12, unused' }],
+      roles: ['app_user nologin inherit connections -1', 'service_role nologin connections -1'],
+    });
+    assert.deepEqual(
+      differences(copy(), after).map((line) => line.split(':')[0]),
+      [
+        'DIFFERENT functions public',
+        'DIFFERENT sequence public.games_seq',
+        'DIFFERENT role-attributes roles',
+      ],
+    );
   });
 
   it('names a table whose rows did not come back', () => {

@@ -8,9 +8,14 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import * as words from './rehearse-restore.messages.mjs';
 
-/** The two throw-away servers: the copy that is dumped, and the empty one it is restored into. */
+/**
+ * The two throw-away servers: the copy that is dumped, and the empty one it is restored
+ * into. Both start bare (the owner and an empty database, as a new Supabase project is):
+ * the first gets Supabase's own roles and their default rights before its migrations, as
+ * the test copy did (T-672).
+ */
 export const servers = {
-  from: { folder: path.join('.local', 'pg-restore-from'), port: 54331, bare: false },
+  from: { folder: path.join('.local', 'pg-restore-from'), port: 54331, bare: true },
   to: { folder: path.join('.local', 'pg-restore-to'), port: 54332, bare: true },
 };
 /** Where the dump and the restore list are kept while the rehearsal runs. */
@@ -61,16 +66,26 @@ export function onThisComputer(value) {
   if (url.protocol !== 'postgres:' || url.hostname !== 'localhost' || url.search !== '')
     return undefined;
   const port = url.port === '' ? '5432' : url.port;
-  const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
-  if (!/^\d+$/.test(port) || database === '' || url.username === '') return undefined;
-  return {
-    host: 'localhost',
-    port,
-    user: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password),
-    database,
-  };
+  let database, user, password;
+  try {
+    database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+    user = decodeURIComponent(url.username);
+    password = decodeURIComponent(url.password);
+  } catch {
+    return undefined;
+  }
+  // pg_dump and pg_restore read a --dbname holding `=` (or written as an address) as a
+  // whole connection string, whose host wins over --host (T-675): a database name here is
+  // a plain name, never one holding `=`, `%`, a space or `:` and `/`.
+  if (!/^\d+$/.test(port) || !plainDatabaseName(database) || user === '') return undefined;
+  return { host: 'localhost', port, user, password, database };
 }
+
+/**
+ * A database name pg_dump cannot read as a connection string (T-675): letters, digits,
+ * `_`, `.` and `-` only, so never `=`, `%`, a space, `:` or `/`.
+ */
+export const plainDatabaseName = (name) => /^[A-Za-z0-9_.-]+$/.test(name);
 
 /**
  * The settings pg_dump and pg_restore run with: this computer's basics and nothing of the
@@ -112,18 +127,44 @@ const nologin = 'with nologin nosuperuser nocreatedb nocreaterole noreplication 
  */
 export const rolesMadeFirst = ['app_user', 'sign_in_store', 'queue_owner', 'app_login'];
 
-export function rolesStatements(appPassword) {
+/** The app's login, as make-a-league.md step 2 makes it (both servers). */
+export function appLoginStatements(appPassword) {
   if (!/^[0-9a-f]{32,128}$/.test(appPassword))
     throw new TypeError('A password here must be 32 to 128 hex digits.');
   return [
-    `create role app_user ${nologin}`,
-    `create role sign_in_store ${nologin}`,
-    `create role queue_owner ${nologin}`,
     `create role app_login with login password '${appPassword}'`,
     'grant app_user to app_login',
     'grant sign_in_store to app_login',
   ];
 }
+
+export function rolesStatements(appPassword) {
+  return [
+    `create role app_user ${nologin}`,
+    `create role sign_in_store ${nologin}`,
+    `create role queue_owner ${nologin}`,
+    ...appLoginStatements(appPassword),
+  ];
+}
+
+/**
+ * Supabase's own roles for its browser-facing API, which every new Supabase project has
+ * (T-672): Supabase makes them, not the page. A new project gives them everything on new
+ * tables, sequences and functions in `public` and the use of the schema; migration 0005's
+ * migration_log.revoke_hosted_api_roles() takes that back. Both throw-away servers get
+ * these first, as a new project has them, the first before its migrations.
+ */
+export const hostedApiRoles = ['anon', 'authenticated', 'service_role'];
+const apiRoles = hostedApiRoles.join(', ');
+export const hostedApiRolesStatements = [
+  'create role anon with nologin noinherit',
+  'create role authenticated with nologin noinherit',
+  'create role service_role with nologin noinherit bypassrls',
+  `grant usage on schema public to ${apiRoles}`,
+  `alter default privileges in schema public grant all on tables to ${apiRoles}`,
+  `alter default privileges in schema public grant all on sequences to ${apiRoles}`,
+  `alter default privileges in schema public grant all on functions to ${apiRoles}`,
+];
 
 /**
  * Giving the job queue's schema back to queue_owner needs the right to SET ROLE to it, as
@@ -157,12 +198,17 @@ export const schemasNotListed = (snapshot) =>
 export const schemaArgs = () => ourSchemas.flatMap((name) => ['--schema', name]);
 
 /**
- * What a dump that names its schemas does not carry, put back by the owner after the
- * restore (the page's step 6): the owner's own default right that a new function is not
- * runnable by everyone (migration 0005), which belongs to no schema. Without it the
- * rehearsal finds "DIFFERENT default-rights".
+ * What the owner does after the restore (the page's step 6): puts back what a dump that
+ * names its schemas does not carry, the owner's own default right that a new function is
+ * not runnable by everyone (migration 0005), which belongs to no schema (without it the
+ * rehearsal finds "DIFFERENT default-rights"); and takes back from Supabase's own roles
+ * what a new project gave them on every restored table, sequence and function (T-672;
+ * without it the rehearsal finds "DIFFERENT grants" naming anon).
  */
-export const afterTheRestore = ['alter default privileges revoke execute on functions from public'];
+export const afterTheRestore = [
+  'alter default privileges revoke execute on functions from public',
+  'select migration_log.revoke_hosted_api_roles()',
+];
 
 /** Roles that come with every PostgreSQL (and Supabase), or are the tables' owner. */
 const builtIn = (role, owner) => role === owner || role === 'PUBLIC' || role.startsWith('pg_');
@@ -205,7 +251,9 @@ export function rolesNamedIn(snapshot, owner) {
 
 /** Roles the copy before names that the page's list does not make first. */
 export const rolesNotMadeFirst = (snapshot, owner) =>
-  rolesNamedIn(snapshot, owner).filter((role) => !rolesMadeFirst.includes(role));
+  rolesNamedIn(snapshot, owner).filter(
+    (role) => !rolesMadeFirst.includes(role) && !hostedApiRoles.includes(role),
+  );
 
 /**
  * The restore list (`pg_restore --list`) without the entry that makes the schema `public`:
@@ -250,11 +298,29 @@ const fenceSummary = (t) =>
   t === undefined
     ? undefined
     : `row security ${t.rowSecurity ? 'on' : 'off'}, forced ${t.forced ? 'yes' : 'no'}, ${t.policies.length} policies`;
+const columnGrants = (o) => o.columnAcl ?? [];
 const grantsSummary = (o) =>
-  o === undefined ? undefined : `owner ${o.owner}; ${sorted(o.acl).join(' ')}`;
-const grantsOf = (o) => (o === undefined ? ['(none)'] : [`owner ${o.owner}`, ...sorted(o.acl)]);
+  o === undefined
+    ? undefined
+    : `owner ${o.owner}; ${sorted(o.acl).join(' ')}${columnGrants(o).length > 0 ? `; ${columnGrants(o).length} column grants` : ''}`;
+const grantsOf = (o) =>
+  o === undefined ? ['(none)'] : [`owner ${o.owner}`, ...sorted(o.acl), ...columnGrants(o)];
+/** A table's structure (T-675): its constraints, indexes, triggers and column defaults. */
+const structureOf = (t) => (t === undefined ? [] : (t.structure ?? []));
+const structureKinds = {
+  constraint: 'constraints',
+  index: 'indexes',
+  trigger: 'triggers',
+  default: 'defaults',
+};
+const structureSummary = (t) =>
+  Object.entries(structureKinds)
+    .map(
+      ([kind, many]) => `${structureOf(t).filter((x) => x.startsWith(`${kind} `)).length} ${many}`,
+    )
+    .join(', ');
 const functionText = (f) =>
-  `${f.name} owner ${f.owner}${f.definer ? ' definer' : ''} ${sorted(f.acl).join(' ')}`;
+  `${f.name} owner ${f.owner}${f.definer ? ' definer' : ''} body ${f.body ?? '(none)'} ${sorted(f.acl).join(' ')}`;
 const membershipText = (m) =>
   `${m.member} in ${m.role}${m.admin ? ' admin' : ''}${m.inherit ? ' inherit' : ''}${m.set ? ' set' : ''}`;
 
@@ -280,10 +346,12 @@ function compared(kind, name, before, after, summary = undefined) {
 
 /**
  * Every comparison of the copy before with the copy after, in a fixed order: for each
- * table its rows, its fence (row security on and forced, every policy) and its grants
- * (owner and every right); then each schema's grants, each schema's functions (owner,
- * security definer, rights), each sequence's value, the role memberships and the default
- * rights. A table, schema or sequence on one side only is a difference by its name.
+ * table its rows, its fence (row security on and forced, every policy), its grants (owner,
+ * every right, every column's grants) and its structure (constraints, foreign keys
+ * included, indexes, triggers, column defaults); then each schema's grants, each schema's
+ * functions (owner, security definer, a hash of the definition, rights), each sequence's
+ * value and whether it was used, the role memberships, the default rights and the role
+ * attributes. A table, schema or sequence on one side only is a difference by its name.
  */
 export function compareCopies(before, after) {
   const results = [];
@@ -296,6 +364,10 @@ export function compareCopies(before, after) {
       results.push(compared('rows', name, b?.rows ?? '(no table)', a?.rows ?? '(no table)'));
     results.push(compared('fence', name, fenceOf(b), fenceOf(a), fenceSummary(b)));
     results.push(compared('grants', name, grantsOf(b), grantsOf(a), grantsSummary(b)));
+    if (structureOf(b).length > 0 || structureOf(a).length > 0)
+      results.push(
+        compared('structure', name, structureOf(b), structureOf(a), structureSummary(b)),
+      );
   }
   const bSchemas = keyed(before.schemas, (s) => s.name);
   const aSchemas = keyed(after.schemas, (s) => s.name);
@@ -331,6 +403,7 @@ export function compareCopies(before, after) {
     ),
   );
   results.push(compared('default-rights', 'all', before.defaultRights, after.defaultRights));
+  results.push(compared('role-attributes', 'roles', before.roles ?? [], after.roles ?? []));
   return results;
 }
 

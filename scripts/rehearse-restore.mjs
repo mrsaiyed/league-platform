@@ -23,15 +23,17 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { connectPostgresDriver } from '@srleagues/database';
+import { applyMigrations, connectPostgresDriver } from '@srleagues/database';
 import { makeEveryTableWorld } from './check-real-database-world.mjs';
 import { findPostgres } from './real-postgres-rules.mjs';
 import {
   afterTheRestore,
+  appLoginStatements,
   aroundTheRestore,
   compareCopies,
   connectionArgs,
   exitCodeFor,
+  hostedApiRolesStatements,
   lineFor,
   onThisComputer,
   programEnv,
@@ -154,6 +156,43 @@ async function readCopy(db) {
        from pg_catalog.pg_policies`,
     )
   ).rows;
+  const ours = `n.nspname::text !~ '^pg_' and n.nspname::text <> 'information_schema'`;
+  const tableOf = `join pg_catalog.pg_class c on c.oid = x.rel
+       join pg_catalog.pg_namespace n on n.oid = c.relnamespace where ${ours}`;
+  // Each table's structure (T-675): constraints (foreign keys included), indexes, the
+  // triggers written by us (a foreign key's own are internal), and column defaults. A
+  // check's text is compared without its brackets: PostgreSQL prints a restored check
+  // with nested ANDs flattened (found by the rehearsal), the same rule in other brackets.
+  const structure = (
+    await db.query(
+      `select n.nspname || '.' || c.relname as table_name, x.text from (
+         select conrelid as rel, 'constraint ' || conname || ' ' || case when contype = 'c'
+             then regexp_replace(pg_catalog.pg_get_constraintdef(oid), '[()]', '', 'g')
+             else pg_catalog.pg_get_constraintdef(oid) end as text
+           from pg_catalog.pg_constraint where conrelid <> 0
+         union all
+         select indrelid, 'index ' || pg_catalog.pg_get_indexdef(indexrelid) from pg_catalog.pg_index
+         union all
+         select tgrelid, 'trigger ' || pg_catalog.pg_get_triggerdef(oid) from pg_catalog.pg_trigger
+           where not tgisinternal
+         union all
+         select d.adrelid, 'default ' || a.attname || ' ' || pg_catalog.pg_get_expr(d.adbin, d.adrelid)
+           from pg_catalog.pg_attrdef d join pg_catalog.pg_attribute a
+             on a.attrelid = d.adrelid and a.attnum = d.adnum
+       ) x ${tableOf}`,
+    )
+  ).rows;
+  // Every column's own grants (pg_attribute.attacl), such as one column's update right.
+  const columnAcl = (
+    await db.query(
+      `select n.nspname || '.' || c.relname as table_name, x.text from (
+         select a.attrelid as rel, 'column ' || a.attname || ' ' || g::text as text
+           from pg_catalog.pg_attribute a, unnest(a.attacl) g
+           where a.attnum > 0 and not a.attisdropped and a.attacl is not null
+       ) x ${tableOf}`,
+    )
+  ).rows;
+  const textsOf = (rows, name) => rows.filter((r) => r.table_name === name).map((r) => r.text);
   const counted = [];
   for (const t of tables) {
     let rows;
@@ -172,6 +211,8 @@ async function readCopy(db) {
       forced: t.forced,
       owner: t.owner,
       acl: t.acl,
+      columnAcl: textsOf(columnAcl, t.name),
+      structure: textsOf(structure, t.name),
       policies: policies.filter((p) => p.table_name === t.name),
     });
   }
@@ -188,18 +229,25 @@ async function readCopy(db) {
     await db.query(
       `select n.nspname as schema, p.oid::regprocedure::text as name,
          pg_catalog.pg_get_userbyid(p.proowner) as owner, p.prosecdef as definer,
+         case when p.prokind = 'a' then null else md5(pg_catalog.pg_get_functiondef(p.oid)) end as body,
          to_jsonb(array(select x::text from unnest(
            coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))) x)) as acl
        from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
        where n.nspname::text !~ '^pg_' and n.nspname::text <> 'information_schema' order by 2`,
     )
   ).rows;
-  const sequences = (
+  // Each sequence's value and whether it was used (is_called), read from the sequence.
+  const sequences = [];
+  for (const q of (
     await db.query(
-      `select schemaname || '.' || sequencename as name, coalesce(last_value::text, '(unused)') as last
+      `select schemaname || '.' || sequencename as name, format('%I.%I', schemaname, sequencename) as quoted
        from pg_catalog.pg_sequences order by 1`,
     )
-  ).rows;
+  ).rows) {
+    const read = (await db.query(`select last_value::text as v, is_called from ${q.quoted}`))
+      .rows[0];
+    sequences.push({ name: q.name, last: `${read.v}, ${read.is_called ? 'used' : 'unused'}` });
+  }
   const memberships = (
     await db.query(
       `select m.roleid::regrole::text as role, m.member::regrole::text as member,
@@ -215,7 +263,18 @@ async function readCopy(db) {
        from pg_catalog.pg_default_acl`,
     )
   ).rows.map((r) => r.text);
-  return { tables: counted, schemas, functions, sequences, memberships, defaultRights };
+  // Every role's attributes (never a password), Supabase's own and the server's included.
+  const roles = (
+    await db.query(
+      `select concat_ws(' ', rolname, case when rolcanlogin then 'login' else 'nologin' end,
+         case when rolsuper then 'superuser' end, case when rolinherit then 'inherit' end,
+         case when rolcreaterole then 'createrole' end, case when rolcreatedb then 'createdb' end,
+         case when rolreplication then 'replication' end, case when rolbypassrls then 'bypassrls' end,
+         'connections ' || rolconnlimit) as text
+       from pg_catalog.pg_roles where rolname !~ '^pg_'`,
+    )
+  ).rows.map((r) => r.text);
+  return { tables: counted, schemas, functions, sequences, memberships, defaultRights, roles };
 }
 
 /** Runs one of PostgreSQL's own programs with only the settings it is given. */
@@ -245,6 +304,14 @@ async function rehearse(options, bin) {
 
   await step('from', () => startServer('from'));
   const from = connectionOf('from');
+  await step('prepare', () =>
+    asOwner(from, async (db) => {
+      for (const statement of hostedApiRolesStatements) await db.exec(statement);
+      const run = await applyMigrations(db);
+      if (!run.ok) throw new StepFailed(run.error.code);
+      for (const statement of appLoginStatements(from.app.password)) await db.exec(statement);
+    }),
+  );
   await step('seed', () =>
     asOwner(from, (db) =>
       makeEveryTableWorld(db, `restore${randomBytes(3).toString('hex')}`, {
@@ -279,6 +346,7 @@ async function rehearse(options, bin) {
   const to = connectionOf('to');
   await step('roles', () =>
     asOwner(to, async (db) => {
+      for (const statement of hostedApiRolesStatements) await db.exec(statement);
       for (const statement of rolesStatements(to.app.password)) await db.exec(statement);
     }),
   );

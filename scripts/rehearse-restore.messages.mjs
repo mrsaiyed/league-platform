@@ -8,7 +8,7 @@ export const usage = [
   '(a row in every league table) is dumped as the tables’ owner; a second, empty one (as a',
   'new Supabase project is) gets the roles and logins first, with a new password, and the',
   'dump is restored into it. Then every table’s rows, the fence (row security, forced, every',
-  'policy), the grants, the functions, the sequences and the role memberships are compared,',
+  'policy), the grants, the structure, the functions, the sequences and the roles are compared,',
   'one line each, and npm run check:real-database runs against the restored copy.',
   'Exit code 0 when everything is the same and that check passes; 1 on any difference;',
   '2 when it could not run. It never reaches another computer.',
@@ -34,13 +34,17 @@ export const schemasMissing = (schemas) =>
   `FAILED: the copy holds schemas the page does not dump: ${schemas.join(', ')}. Add them to step 2 of ${page} and to ourSchemas.`;
 export const leavingOut = (table) => `Leaving the rows of ${table} out of the restore, as asked.`;
 export const doing = {
-  from: 'Starting the copy to dump: a throw-away PostgreSQL, every migration applied.',
+  from: 'Starting the copy to dump: a throw-away PostgreSQL, bare, as a new Supabase project is.',
+  prepare:
+    'Giving it Supabase’s own roles and their default rights, then every migration and the app’s login.',
   seed: 'Loading the two made-up leagues (a row in every league table), as the tables’ owner.',
   before: 'Reading the copy before: every table’s rows, the fence, the grants.',
   dump: 'Dumping it as the tables’ owner (pg_dump, custom format).',
   to: 'Starting the empty server to restore into (bare, as a new Supabase project is).',
-  roles: 'Making the roles and logins first, the app’s login with a new password.',
-  restore: 'Restoring the dump as the tables’ owner (pg_restore, one transaction).',
+  roles:
+    'Making Supabase’s own roles (as a new project has them), then ours and the logins, the app’s login with a new password.',
+  restore:
+    'Restoring the dump as the tables’ owner (pg_restore, one transaction), then taking back Supabase’s roles’ rights.',
   after: 'Reading the copy after, and comparing:',
   check: 'Running npm run check:real-database against the restored copy:',
 };
