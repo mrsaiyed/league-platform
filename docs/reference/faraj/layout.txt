@@ -3,8 +3,8 @@ DATABASE LAYOUT
 =============================================================================
 
 Stack: Supabase Postgres, schema "public". The browser reads everything with
-the anon key. Every table has RLS with one "Public read" SELECT policy for
-anon (except login_attempts, see above), and no write policies. All writes go
+the anon key. Every table but one (see the hand-over) has RLS with one "Public read" SELECT policy for
+anon, and no write policies. All writes go
 through Edge Functions using the service-role key, which bypasses RLS.
 
 Extensions: uuid-ossp (uuid_generate_v4 is the default on older tables. Newer
