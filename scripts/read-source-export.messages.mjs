@@ -13,5 +13,10 @@ export const usage = [
 
 export const missingFrom = 'Say where the export is: --from <folder or hand_over.json>.';
 export const notFound = (path) => `There is nothing at ${path}.`;
-export const reportName = 'The report file name must be a plain file name, with no folder in it.';
+export const reportName =
+  'The report file name must be a plain file name, with no folder in it (not empty, not . or ..).';
+export const reportExists = (path) =>
+  `${path} is already there, and the report never replaces anything. Choose a name that is not used yet.`;
+export const reportNotWritten = (path) =>
+  `The report could not be written to ${path}. Nothing was changed.`;
 export const reportWritten = (path) => `The report was also written to ${path}.`;

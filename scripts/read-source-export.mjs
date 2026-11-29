@@ -33,9 +33,12 @@ if (values.from === undefined) {
   console.error(words.usage);
   process.exit(2);
 }
-if (values.report !== undefined && values.report !== path.basename(values.report)) {
-  console.error(words.reportName);
-  process.exit(2);
+if (values.report !== undefined) {
+  const name = values.report;
+  if (name === '' || name === '.' || name === '..' || name !== path.basename(name)) {
+    console.error(words.reportName);
+    process.exit(2);
+  }
 }
 
 const from = path.resolve(values.from);
@@ -54,10 +57,17 @@ let input;
 let folder;
 if (fs.statSync(from).isDirectory()) {
   folder = from;
+  const names = fs
+    .readdirSync(from)
+    .filter((name) => /\.(json|csv)$/.test(name) && fs.statSync(path.join(from, name)).isFile());
+  const total = names.reduce((sum, name) => sum + fs.statSync(path.join(from, name)).size, 0);
   const files = {};
-  for (const name of fs.readdirSync(from)) {
-    if (!/\.(json|csv)$/.test(name) || !fs.statSync(path.join(from, name)).isFile()) continue;
-    files[name] = take(path.join(from, name), sourceExportLimits.maxFileBytes);
+  for (const name of names) {
+    // Over the folder's total limit, nothing is read at all: only the sizes are passed on.
+    files[name] =
+      total > sourceExportLimits.maxFolderBytes
+        ? { tooLargeBytes: fs.statSync(path.join(from, name)).size }
+        : take(path.join(from, name), sourceExportLimits.maxFileBytes);
   }
   input = { form: 'folder', files };
 } else {
@@ -69,12 +79,28 @@ if (fs.statSync(from).isDirectory()) {
   };
 }
 
+const target = values.report === undefined ? null : path.join(folder, values.report);
+// Never replaces anything: a name that is already there (a file, a folder or a link, even one
+// that leads nowhere) is refused before anything is read.
+if (target !== null && fs.lstatSync(target, { throwIfNoEntry: false }) !== undefined)
+  refuseReport(target);
+function refuseReport(where) {
+  console.error(words.reportExists(where));
+  process.exit(2);
+}
+
 const result = readSourceExport(input);
 const lines = describeSourceRead(result);
 for (const line of lines) console.log(line);
-if (values.report !== undefined) {
-  const target = path.join(folder, values.report);
-  fs.writeFileSync(target, `${lines.join('\n')}\n`);
-  console.log(words.reportWritten(target));
+if (target !== null) {
+  try {
+    // 'wx': create only; it fails on anything that already exists, a link included.
+    fs.writeFileSync(target, `${lines.join('\n')}\n`, { flag: 'wx' });
+    console.log(words.reportWritten(target));
+  } catch (error) {
+    if (error?.code === 'EEXIST') console.error(words.reportExists(target));
+    else console.error(words.reportNotWritten(target));
+    process.exit(2);
+  }
 }
 process.exit(result.clean ? 0 : 1);

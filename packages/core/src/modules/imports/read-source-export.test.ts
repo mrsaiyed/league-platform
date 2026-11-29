@@ -7,6 +7,7 @@ import {
   type SourceExportInput,
   type SourceFile,
 } from './index.ts';
+import { echoValue } from './source-export-words.ts';
 
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
@@ -307,7 +308,7 @@ describe('source export reader (step 2.78)', () => {
     expect(
       messages({ form: 'folder', files: { ...input.files, 'games.json': '{ not json' } })[0],
     ).toBe(
-      "file: games.json is not valid JSON, so it was not read. the source database's export tool writes each table as a JSON list of rows.",
+      "file: games.json is not valid JSON, so it was not read. The source database's export tool writes each table as a JSON list of rows.",
     );
     expect(
       messages({ form: 'folder', files: { ...input.files, 'games.json': '{"a":1}' } })[0],
@@ -413,12 +414,185 @@ describe('source export reader (step 2.78)', () => {
     );
   });
 
-  it('reads a scored game whose status says otherwise as final, with a note', () => {
+  it('reads a scored game whose status says "scheduled" as final, with a note', () => {
+    const tables = madeUp();
+    tables['games']![2] = { ...tables['games']![2]!, status: 'scheduled' };
+    const result = readSourceExport(folder(tables));
+    expect(result.data?.games[2]?.final).toBe(true);
+    expect(result.clean).toBe(true);
+    expect(messages(folder(tables)).some((m) => m.includes('status is "scheduled"'))).toBe(true);
+  });
+
+  it('stops on a scored game exported while it was being played', () => {
     const tables = madeUp();
     tables['games']![2] = { ...tables['games']![2]!, status: 'live' };
     const result = readSourceExport(folder(tables));
-    expect(result.data?.games[2]?.final).toBe(true);
-    expect(messages(folder(tables)).some((m) => m.includes('status is "live"'))).toBe(true);
+    expect(result.data?.games[2]?.final).toBe(false);
+    expect(result.clean).toBe(false);
+    expect(messages(folder(tables))).toContain(
+      'file: games.json, row 3: it has scores but its status is "live", so it was exported while being played. It is not read as final.',
+    );
+  });
+
+  it('decides a forfeit whatever its scores: final, the forfeiting team loses', () => {
+    const tables = madeUp();
+    tables['games']![1] = { ...tables['games']![1]!, home_score: null, away_score: null };
+    const result = readSourceExport(folder(tables));
+    expect(result.data?.games[1]).toMatchObject({ final: true, score: null, forfeitTeamId: T1 });
+    expect(result.clean).toBe(true);
+    expect(messages(folder(tables)).some((m) => m.includes('a forfeit with no scores'))).toBe(true);
+    // with scores it stays final and needs no note
+    expect(readSourceExport(folder(madeUp())).data?.games[1]?.final).toBe(true);
+  });
+
+  it('notes a final game with no scores and no forfeit, read as not played', () => {
+    const tables = madeUp();
+    tables['games']![3] = { ...tables['games']![3]!, status: 'final' };
+    const result = readSourceExport(folder(tables));
+    expect(result.data?.games[3]?.final).toBe(false);
+    expect(messages(folder(tables)).some((m) => m.includes('"final" but it has no scores'))).toBe(
+      true,
+    );
+  });
+
+  it('leaves out a box-score value of a team that is not in the game, or a player of another season', () => {
+    const tables = madeUp();
+    tables['game_stat_values']!.push({
+      game_id: G1,
+      player_id: P2,
+      stat_definition_id: FLS,
+      value: 1,
+      team_id: T3,
+    });
+    tables['game_stat_values']!.push({
+      game_id: G1,
+      player_id: P3,
+      stat_definition_id: FLS,
+      value: 1,
+      team_id: T1,
+    });
+    const result = readSourceExport(folder(tables));
+    expect(result.data?.gameStats).toHaveLength(4);
+    expect(result.clean).toBe(false);
+    const stops = result.problems.filter((p) => p.level === 'file').map((p) => p.message);
+    expect(stops).toEqual([
+      expect.stringContaining('game_stat_values.json, row 5: the team is neither the home'),
+      expect.stringContaining('game_stat_values.json, row 6: the player is from another season'),
+    ]);
+  });
+
+  it('leaves out a second registration of a person, a second game in a slot, a second team name', () => {
+    const tables = madeUp();
+    tables['players']!.push({
+      id: D(37),
+      season_id: S2,
+      name: 'Ada Again',
+      jersey_number: 5,
+      person_id: `person-${P1}`,
+    });
+    tables['games']!.push({ ...tables['games']![0]!, id: D(45) });
+    tables['teams']!.push({ ...tables['teams']![0]!, id: D(15), name: ' lakeside   OWLS' });
+    const result = readSourceExport(folder(tables));
+    expect(result.data?.players).toHaveLength(6);
+    expect(result.data?.games).toHaveLength(4);
+    expect(result.data?.teams).toHaveLength(4);
+    const rows = result.problems.filter((p) => p.level === 'row').map((p) => p.message);
+    expect(rows).toEqual([
+      expect.stringContaining('teams.json, row 5: another team of this season has this name'),
+      expect.stringContaining('players.json, row 7: this person is registered twice in one season'),
+      expect.stringContaining('games.json, row 5: another game already has this season, week'),
+    ]);
+  });
+
+  it('gives each team its conference by name key, keeping the first spelling', () => {
+    const tables = madeUp();
+    tables['teams']![1] = { ...tables['teams']![1]!, conference: ' north ' };
+    const result = readSourceExport(folder(tables));
+    expect(result.data?.conferences.filter((c) => c.seasonId === S1)).toEqual([
+      { seasonId: S1, name: 'North' },
+    ]);
+    expect(result.data?.teams.map((t) => t.conference).slice(0, 2)).toEqual(['North', 'North']);
+  });
+
+  it('keeps the logo columns of a team and reads a team without them', () => {
+    const tables = madeUp();
+    tables['teams']![0] = { ...tables['teams']![0]!, logo_url: 'x/logo.png', logo_scale: '1.5' };
+    const teams = readSourceExport(folder(tables)).data?.teams;
+    expect(teams?.[0]).toMatchObject({ logoUrl: 'x/logo.png', logoScale: 1.5 });
+    expect(teams?.[1]).toMatchObject({ logoUrl: null, logoScale: null });
+  });
+
+  it('does not walk into a deeply nested value: it names its kind', () => {
+    const input = folder(madeUp());
+    if (input.form !== 'folder') throw new Error('folder expected');
+    const deep = `${'['.repeat(100_000)}1${']'.repeat(100_000)}`;
+    const teamsText = (input.files['teams.json'] as string).replace('"Lakeside Owls"', deep);
+    const result = readSourceExport({
+      form: 'folder',
+      files: { ...input.files, 'teams.json': teamsText },
+    });
+    expect(result.clean).toBe(false);
+    expect(result.problems.find((p) => p.level === 'row')?.message).toContain(
+      '"name" should be text but is "a list"',
+    );
+    expect(echoValue({ a: { b: 1 } })).toBe('an object');
+    // and a file nested past what the parser takes is "not valid JSON", not a crash
+    const text = `${'['.repeat(2_000_000)}${']'.repeat(2_000_000)}`;
+    const files = { ...(folder(madeUp()) as { files: Record<string, SourceFile> }).files };
+    expect(messages({ form: 'folder', files: { ...files, 'teams.json': text } })[0]).toMatch(
+      /^file: teams\.json (is not valid JSON|should hold)/,
+    );
+  });
+
+  it('accepts a byte-order mark at the start of a file', () => {
+    const input = folder(madeUp());
+    if (input.form !== 'folder') throw new Error('folder expected');
+    const withMark = { ...input.files, 'teams.json': `﻿${input.files['teams.json'] as string}` };
+    expect(readSourceExport({ form: 'folder', files: withMark }).data).toEqual(
+      readSourceExport(input).data,
+    );
+  });
+
+  it('prints no terminal codes, and cuts a long name', () => {
+    const tables = madeUp();
+    tables['players']![5] = { ...tables['players']![5]!, name: `Eve\u001b[31m${'x'.repeat(300)}` };
+    tables['seasons']![0] = { ...tables['seasons']![0]!, label: 'Fall\u0007 2025' };
+    const lines = describeSourceRead(readSourceExport(folder(tables))).join('\n');
+    // eslint-disable-next-line no-control-regex
+    expect(lines).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f]/);
+    expect(lines).not.toContain('x'.repeat(60));
+  });
+
+  it('lists an optional table that cannot be read as waiting, not as a stop', () => {
+    const tables = madeUp();
+    tables['game_dnp'] = [1, 'x', null] as unknown as Row[];
+    const result = readSourceExport(folder(tables));
+    expect(result.data).not.toBeNull();
+    expect(result.problems.map((p) => p.level)).toContain('waiting');
+    expect(result.problems.some((p) => p.level === 'file')).toBe(false);
+    expect(result.clean).toBe(false);
+    expect(result.problems.find((p) => p.level === 'waiting')?.message).toBe(
+      'game_dnp.json should hold one object for each row, and none of its rows is one. Nothing was read from it.',
+    );
+    const lines = describeSourceRead(result).join('\n');
+    expect(lines).toContain('Tables that could not be read, and wait');
+    expect(lines).not.toContain('Problems that stop the transfer');
+  });
+
+  it('refuses a folder whose files together are over the folder limit, reading nothing', () => {
+    const files: Record<string, SourceFile> = {};
+    for (const name of ['seasons', 'teams', 'players', 'rosters'])
+      files[`${name}.json`] = { tooLargeBytes: 45_000_000 };
+    expect(readSourceExport({ form: 'folder', files }).problems[0]?.message).not.toContain(
+      'The folder holds',
+    );
+    files['games.json'] = { tooLargeBytes: 45_000_000 };
+    const result = readSourceExport({ form: 'folder', files });
+    expect(result.data).toBeNull();
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]?.message).toBe(
+      `The folder holds 225 MB of tables (the reader takes up to ${sourceExportLimits.maxFolderBytes / 1_000_000} MB in all). Nothing was read.`,
+    );
   });
 
   it('writes nothing and keeps nothing: the same input reads the same twice', () => {

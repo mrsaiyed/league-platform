@@ -58,6 +58,8 @@ const SPECS: TableSpec[] = [
       textOrNull('captain'),
       int('sort_order'),
       id('franchise_id'),
+      textOrNull('logo_url'),
+      { name: 'logo_scale', kind: 'num', nullable: true },
     ],
   },
   {
@@ -179,6 +181,11 @@ function sizeOf(file: SourceFile): number | null {
   return typeof file === 'string' ? null : file.tooLargeBytes;
 }
 
+/** The file's text as JSON; a leading byte-order mark (Windows tools write one) is ignored. */
+function parseJson(text: string): unknown {
+  return JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+}
+
 function isObject(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
 }
@@ -189,6 +196,9 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     problems.push({ level: 'file', table, entry: null, message });
   const row = (table: string, entry: number, message: string) =>
     problems.push({ level: 'row', table, entry, message });
+  /** What cannot be trusted: it stops the transfer; the row is also left out of the data. */
+  const stop = (table: string, entry: number, message: string) =>
+    problems.push({ level: 'file', table, entry, message });
   const note = (table: string | null, entry: number | null, message: string) =>
     problems.push({ level: 'note', table, entry, message });
 
@@ -199,30 +209,42 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
   const whereOf = (table: string) =>
     input.form === 'folder' ? `${table}.json` : `The "${table}" table of ${input.name}`;
 
+  /** A table that cannot be read: it stops the transfer if it is needed, else it waits. */
+  const cannotRead = (table: string, message: string) => {
+    failed.add(table);
+    const level = SPEC_BY_TABLE.get(table)?.required === true ? 'file' : 'waiting';
+    problems.push({ level, table, entry: null, message });
+  };
+
   const takeList = (table: string, parsed: unknown) => {
     if (!Array.isArray(parsed)) {
-      failed.add(table);
-      file(table, sourceWords.notAList(whereOf(table)));
+      cannotRead(table, sourceWords.notAList(whereOf(table)));
     } else {
       lists.set(table, { rows: parsed, where: whereOf(table) });
     }
   };
 
   if (input.form === 'folder') {
+    const total = Object.values(input.files).reduce<number>(
+      (sum, f) => sum + (typeof f === 'string' ? f.length : f.tooLargeBytes),
+      0,
+    );
+    if (total > sourceExportLimits.maxFolderBytes) {
+      file(null, sourceWords.folderTooLarge(total, sourceExportLimits.maxFolderBytes));
+      return finish(null, problems, [], {});
+    }
     for (const table of known) {
       const f = input.files[`${table}.json`];
       if (f === undefined) {
         const csv = input.files[`${table}.csv`];
         if (csv !== undefined && SPEC_BY_TABLE.get(table)?.required) {
-          failed.add(table);
-          file(table, sourceWords.csvFound(`${table}.json`, `${table}.csv`));
+          cannotRead(table, sourceWords.csvFound(`${table}.json`, `${table}.csv`));
         }
         continue;
       }
       const big = sizeOf(f);
       if (big !== null || (typeof f === 'string' && f.length > sourceExportLimits.maxFileBytes)) {
-        failed.add(table);
-        file(
+        cannotRead(
           table,
           sourceWords.tooLarge(
             `${table}.json`,
@@ -233,10 +255,9 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
         continue;
       }
       try {
-        takeList(table, JSON.parse(f as string));
+        takeList(table, parseJson(f as string));
       } catch {
-        failed.add(table);
-        file(table, sourceWords.notJson(`${table}.json`));
+        cannotRead(table, sourceWords.notJson(`${table}.json`));
       }
     }
   } else {
@@ -258,7 +279,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     }
     let parsed: unknown;
     try {
-      parsed = JSON.parse(f as string);
+      parsed = parseJson(f as string);
     } catch {
       file(null, sourceWords.notJson(input.name));
       return finish(null, problems, [], {});
@@ -279,26 +300,27 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     const found = lists.get(spec.table);
     if (found === undefined) {
       if (spec.required && !failed.has(spec.table)) {
-        failed.add(spec.table);
-        file(spec.table, sourceWords.missingFile(whereOf(spec.table), spec.why));
+        cannotRead(spec.table, sourceWords.missingFile(whereOf(spec.table), spec.why));
       }
       continue;
     }
     const { rows, where } = found;
     if (rows.length === 0) {
       if (spec.required) {
-        failed.add(spec.table);
-        file(spec.table, sourceWords.emptyTable(where, spec.why));
+        cannotRead(spec.table, sourceWords.emptyTable(where, spec.why));
       } else tableRows.set(spec.table, []);
       continue;
     }
     const objects = rows.filter(isObject);
+    if (objects.length === 0) {
+      cannotRead(spec.table, sourceWords.rowsNotObjects(where));
+      continue;
+    }
     const absent = spec.columns
       .filter((c) => !c.nullable && !objects.some((o) => Object.hasOwn(o, c.name)))
       .map((c) => c.name);
     if (absent.length > 0) {
-      failed.add(spec.table);
-      file(spec.table, sourceWords.missingColumns(where, absent));
+      cannotRead(spec.table, sourceWords.missingColumns(where, absent));
       continue;
     }
     const kept: Rec[] = [];
@@ -369,7 +391,6 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
   if (SPECS.some((s) => s.required && failed.has(s.table))) {
     return finish(null, problems, waiting, {});
   }
-  for (const table of failed) note(table, null, sourceWords.tableNotRead(table));
 
   // 3. Links between tables, a row at a time, in the order the tables depend on each other.
   const S = (r: Rec, k: string) => r.v[k] as string;
@@ -377,13 +398,38 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
   const at = (table: string, r: Rec) => `${lists.get(table)?.where ?? table}, row ${r.entry}`;
   const rowsOf = (table: string) => tableRows.get(table) ?? [];
 
-  const firstSeen = (table: string, keyOf: (r: Rec) => string, what: (r: Rec) => string) => {
+  const firstSeen = (
+    table: string,
+    keyOf: (r: Rec) => string,
+    what: (r: Rec) => string,
+    source: readonly Rec[] = rowsOf(table),
+  ) => {
     const seen = new Map<string, number>();
-    return rowsOf(table).filter((r) => {
+    return source.filter((r) => {
       const key = keyOf(r);
       const earlier = seen.get(key);
       if (earlier !== undefined) {
         row(table, r.entry, sourceWords.duplicate(at(table, r), what(r), earlier));
+        return false;
+      }
+      seen.set(key, r.entry);
+      return true;
+    });
+  };
+
+  /** A rule the source keeps (a unique key): the second row with the same key is left out. */
+  const firstWithKey = (
+    table: string,
+    source: readonly Rec[],
+    keyOf: (r: Rec) => string,
+    say: (where: string, first: number) => string,
+  ) => {
+    const seen = new Map<string, number>();
+    return source.filter((r) => {
+      const key = keyOf(r);
+      const earlier = seen.get(key);
+      if (earlier !== undefined) {
+        row(table, r.entry, say(at(table, r), earlier));
         return false;
       }
       seen.set(key, r.entry);
@@ -408,7 +454,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       ? new Set(rowsOf('franchises').map((r) => S(r, 'id')))
       : null;
 
-  const teamRows = firstSeen(
+  const teamRowsById = firstSeen(
     'teams',
     (r) => S(r, 'id'),
     (r) => `the id "${echoValue(S(r, 'id'))}"`,
@@ -431,9 +477,15 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     }
     return true;
   });
+  const teamRows = firstWithKey(
+    'teams',
+    teamRowsById,
+    (r) => `${S(r, 'season_id')}|${sourceNameKey(S(r, 'name'))}`,
+    sourceWords.duplicateTeamName,
+  );
   const teamSeason = new Map(teamRows.map((r) => [S(r, 'id'), S(r, 'season_id')]));
 
-  const playerRows = firstSeen(
+  const playerRowsById = firstSeen(
     'players',
     (r) => S(r, 'id'),
     (r) => `the id "${echoValue(S(r, 'id'))}"`,
@@ -456,6 +508,12 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     }
     return true;
   });
+  const playerRows = firstWithKey(
+    'players',
+    playerRowsById,
+    (r) => `${S(r, 'season_id')}|${S(r, 'person_id')}`,
+    sourceWords.duplicatePlayerSeason,
+  );
   const playerById = new Map(playerRows.map((r) => [S(r, 'id'), r]));
 
   const rosterRows = firstSeen(
@@ -498,7 +556,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     }
   }
 
-  const gameRows = firstSeen(
+  const gameRowsById = firstSeen(
     'games',
     (r) => S(r, 'id'),
     (r) => `the id "${echoValue(S(r, 'id'))}"`,
@@ -539,7 +597,14 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     }
     return true;
   });
-  const gameIds = new Set(gameRows.map((r) => S(r, 'id')));
+  const gameRows = firstWithKey(
+    'games',
+    gameRowsById,
+    (r) => `${S(r, 'season_id')}|${N(r, 'week')}|${N(r, 'game_index')}`,
+    sourceWords.duplicateSlot,
+  );
+  const gameById = new Map(gameRows.map((r) => [S(r, 'id'), r]));
+  const gameIds = new Set(gameById.keys());
 
   const defRows = firstSeen(
     'stat_definitions',
@@ -591,6 +656,18 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
         row('game_stat_values', r.entry, sourceWords.dangling(here, col, target, S(r, col)));
         return false;
       }
+    }
+    const game = gameById.get(S(r, 'game_id')) as Rec;
+    if (
+      S(r, 'team_id') !== S(game, 'home_team_id') &&
+      S(r, 'team_id') !== S(game, 'away_team_id')
+    ) {
+      stop('game_stat_values', r.entry, sourceWords.boxTeamNotInGame(here));
+      return false;
+    }
+    if (S(playerById.get(S(r, 'player_id')) as Rec, 'season_id') !== S(game, 'season_id')) {
+      stop('game_stat_values', r.entry, sourceWords.boxPlayerOtherSeason(here));
+      return false;
     }
     return true;
   });
@@ -647,8 +724,16 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     const away = r.v['away_score'] as number | null;
     const status = r.v['status'] as string | null;
     const scored = home !== null && away !== null;
-    if (scored && status !== null && status !== 'final') {
-      note('games', r.entry, sourceWords.statusNotFinal(at('games', r), status));
+    const forfeit = r.v['forfeit_team_id'] as string | null;
+    const midGame = scored && (status === 'live' || status === 'halftime');
+    const here = at('games', r);
+    if (midGame) stop('games', r.entry, sourceWords.midGameScored(here, status));
+    else if (scored && status !== null && status !== 'final' && forfeit === null) {
+      note('games', r.entry, sourceWords.statusNotFinal(here, status));
+    }
+    if (forfeit !== null && !scored) note('games', r.entry, sourceWords.forfeitNoScore(here));
+    else if (forfeit === null && !scored && status === 'final') {
+      note('games', r.entry, sourceWords.finalNoScore(here));
     }
     return {
       id: S(r, 'id'),
@@ -658,23 +743,30 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       homeTeamId: S(r, 'home_team_id'),
       awayTeamId: S(r, 'away_team_id'),
       score: scored ? { home, away } : null,
-      final: scored,
+      final: !midGame && (scored || forfeit !== null),
       status,
       scheduledAt: r.v['scheduled_at'] as string | null,
-      forfeitTeamId: r.v['forfeit_team_id'] as string | null,
+      forfeitTeamId: forfeit,
     };
   });
 
-  const conferenceKeys = new Set<string>();
+  // A conference is one name per season by the source's name key; its first spelling is kept.
+  const conferenceSpelling = new Map<string, string>();
   const conferences: SourceData['conferences'][number][] = [];
   for (const t of teamRows) {
     const name = t.v['conference'] as string | null;
     if (name === null) continue;
     const key = `${S(t, 'season_id')}|${sourceNameKey(name)}`;
-    if (conferenceKeys.has(key)) continue;
-    conferenceKeys.add(key);
+    if (conferenceSpelling.has(key)) continue;
+    conferenceSpelling.set(key, name);
     conferences.push({ seasonId: S(t, 'season_id'), name });
   }
+  const conferenceOf = (t: Rec): string | null => {
+    const name = t.v['conference'] as string | null;
+    return name === null
+      ? null
+      : (conferenceSpelling.get(`${S(t, 'season_id')}|${sourceNameKey(name)}`) ?? name);
+  };
   const clubIdList = [...new Set(teamRows.map((r) => S(r, 'franchise_id')))];
   const personIdList = [...new Set(playerRows.map((r) => S(r, 'person_id')))];
 
@@ -694,9 +786,11 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       seasonId: S(r, 'season_id'),
       clubId: S(r, 'franchise_id'),
       name: S(r, 'name'),
-      conference: r.v['conference'] as string | null,
+      conference: conferenceOf(r),
       captain: r.v['captain'] as string | null,
       sortOrder: N(r, 'sort_order'),
+      logoUrl: r.v['logo_url'] as string | null,
+      logoScale: r.v['logo_scale'] as number | null,
     })),
     people: personIdList.map((personId) => ({ id: personId })),
     players: playerRows.map((r) => ({

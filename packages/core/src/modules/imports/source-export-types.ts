@@ -18,6 +18,8 @@ export type SourceExportInput =
 export const sourceExportLimits = {
   maxFileBytes: 50_000_000,
   maxSingleFileBytes: 200_000_000,
+  /** All the files of a folder together (same as the single file). */
+  maxFolderBytes: 200_000_000,
   maxProblemsListed: 200,
 } as const;
 
@@ -46,6 +48,9 @@ export type SourceTeam = {
   /** Free text in the source; the transfer links it to a person when the name matches. */
   readonly captain: string | null;
   readonly sortOrder: number;
+  /** Kept for the logos of stage 3; step 2.79 ignores them. */
+  readonly logoUrl: string | null;
+  readonly logoScale: number | null;
 };
 
 /** A person across seasons; the name is on each season's registration. */
@@ -75,12 +80,16 @@ export type SourceGame = {
   readonly awayTeamId: string;
   /** Both scores, or null for a game not played. */
   readonly score: { readonly home: number; readonly away: number } | null;
-  /** A scored game is final: the source counts a scored game with no status as final. */
+  /**
+   * Decided: a scored game (unless its status says it is live or at halftime) or a forfeit
+   * (the forfeiting team loses, whatever the scores, null among them). A game with neither
+   * is not played.
+   */
   readonly final: boolean;
   /** The status as the source wrote it (null, `scheduled`, `live`, `halftime` or `final`). */
   readonly status: string | null;
   readonly scheduledAt: string | null;
-  /** The team that forfeited (home or away), or null. */
+  /** The team that forfeited (home or away) and so lost, or null. */
   readonly forfeitTeamId: string | null;
 };
 
@@ -126,8 +135,12 @@ export type SourceData = {
   readonly seasonStats: readonly SourceSeasonStat[];
 };
 
-/** `file`: the table cannot be read at all. `row`: one row left out. `note`: worth a look. */
-export type SourceProblemLevel = 'file' | 'row' | 'note';
+/**
+ * `file`: stops the transfer (a required table cannot be read, or what was read cannot be
+ * trusted). `row`: one row left out. `waiting`: an optional table cannot be read and waits.
+ * `note`: worth a look.
+ */
+export type SourceProblemLevel = 'file' | 'row' | 'waiting' | 'note';
 
 export type SourceProblem = {
   readonly level: SourceProblemLevel;
@@ -151,6 +164,6 @@ export type SourceReadResult = {
   readonly waiting: readonly SourceWaiting[];
   /** Rows read into the plain data, by table. */
   readonly counts: Readonly<Record<string, number>>;
-  /** True when nothing was left out and no table failed (notes do not count). */
+  /** True when nothing was left out and no table failed (only notes do not count). */
   readonly clean: boolean;
 };
