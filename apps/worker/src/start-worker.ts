@@ -42,7 +42,7 @@ import {
   type MadeUpDatabase,
   type MigrationLevel,
 } from '@srleagues/database';
-import type { Logger } from '@srleagues/observability';
+import { errorReporterFor, type ErrorReporter, type Logger } from '@srleagues/observability';
 import type { WorkerConfig } from './config-schema.ts';
 import { createHeartbeat, startHealthServer } from './health.ts';
 import { startNightlyTimer } from './nightly-timer.ts';
@@ -57,6 +57,8 @@ export class WorkerStartError extends Error {
 
 export type StartWorkerDeps = {
   readonly logger: Logger;
+  /** Where errors are reported (step 2.209). Default: the one ERROR_REPORTS names. */
+  readonly errorReporter?: ErrorReporter;
   /** Opens the made-up database for local work and tests. Default: a new one in memory. */
   readonly madeUpDatabase?: () => Promise<MadeUpDatabase>;
   /** How often the queue looks for due jobs, in ms. Default 1 second. */
@@ -180,6 +182,7 @@ export async function startWorker(
           // Only a scheme and host (config-schema.ts): the web app has no base path.
           siteOrigin: config.PUBLIC_BASE_URL,
           sendingAddress: config.EMAIL_FROM,
+          errorReporter: deps.errorReporter ?? errorReporterFor(config.ERROR_REPORTS, deps.logger),
           queue: {
             onPolled: heartbeat.beat,
             ...(deps.pollMs === undefined ? {} : { pollMs: deps.pollMs }),

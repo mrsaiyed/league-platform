@@ -8,9 +8,10 @@
 // The database package is loaded by Node.js itself when the app starts on a
 // database (staging and production), not bundled by Next.js: it runs TypeScript
 // directly as the tracker does, and its migration runner finds its folder on disk.
-import { consoleSink, createLogger, type Logger } from '@srleagues/observability';
+import { consoleSink, createLogger, errorReporterFor, type Logger } from '@srleagues/observability';
 import { createSupabaseSignIn } from '@srleagues/providers';
 import { getConfig } from './config.ts';
+import { setWebErrorReporter } from './error-reports.ts';
 import { keptEmailsFolderFrom } from './kept-emails.ts';
 import { runsOnMadeUpData } from './made-up-mode.ts';
 import type { WebPorts } from './ports.ts';
@@ -44,6 +45,9 @@ function start(): Promise<WebPorts> {
   // The public snapshot's player key, under the secret T-465 chooses (T-462, step 2.225).
   startPublicPlayerKey(config);
   const logger = createLogger({ sink: consoleSink, level: config.LOG_LEVEL, base: { app: 'web' } });
+  // Server errors go to the reporter ERROR_REPORTS names (step 2.209): off, or one scrubbed
+  // line each (error-reports.ts, instrumentation.ts's onRequestError).
+  setWebErrorReporter(errorReporterFor(config.ERROR_REPORTS, logger));
   return startWebApp(config, {
     database: () => import(/* turbopackIgnore: true */ '@srleagues/database'),
     // Staging and production only: the real sign-in service, Supabase's adapter over its
