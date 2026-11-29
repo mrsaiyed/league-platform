@@ -132,6 +132,8 @@ There are three different kinds of "undo", for three different mistakes.
 
 **T-165:** a procedure counts as written only after someone has followed it start to finish.
 
+A page followed as a drill on made-up data says so at its top and in a section "The drill" (what was done, found and not drilled), and a test proves every command it names exists (T-661). Step 2.82's rehearsal game checklist is a section of the game-night checklist, not a second list (T-662). An incident's dated record is kept in the founder's private notes, never in the public repository (T-660); the affected leagues' owners are told by the founder, and each league decides how to tell its people (S-160).
+
 A procedure that can be rehearsed with made-up data is rehearsed first by a kept command, so the supervised session meets nothing new but what only the real services can show: the new test copy by `npm run rehearse:test-copy` (step 2.207, T-301), which lists at the procedure's top what it cannot show. A rehearsal does not make a procedure followed.
 
 ## 12. When things outside our control fail
