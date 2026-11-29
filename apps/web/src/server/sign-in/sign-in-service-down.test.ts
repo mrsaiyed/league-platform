@@ -26,6 +26,9 @@ import { cookieNames, type CookieJar, type CookieOptions } from './cookies.ts';
 import { webHealth } from '../health.ts';
 import { leaguePageOutcome, resolveLeagueRequest } from '../league-gate.ts';
 import { requestContext } from '../context.ts';
+import { resolveLeagueApi } from '../league-api.ts';
+import { trackerRefusalStatus } from '@srleagues/contracts';
+import { leagueApiUrl } from '@srleagues/core';
 import { onPublicPage, personOf } from '../signed-in-leagues.ts';
 import {
   botCheckFieldsDrawn,
@@ -260,10 +263,27 @@ describe('the website while the sign-in service cannot answer (step 2.212)', () 
     expect(health.httpStatus).toBe(200);
     expect(health.body.checks).toEqual({ startup: 'ok', database: 'ok', signIn: 'shut' });
 
+    // The close (Low): a scorer mid-game at a command endpoint is told signing in is not
+    // available (the tracker holds the taps), never a visitor's refusal; a public read of
+    // the same endpoint stays a visitor's.
+    const league = built.ok && built.value.kind === 'league' ? built.value.league : undefined;
+    if (league === undefined) throw new Error('the league was not found');
+    const apiFacts = { ...facts, path: leagueApiUrl({ id: league.id }, ['games']) };
+    expect(await resolveLeagueApi(apiFacts, ['games'], gateDeps)).toEqual({
+      ok: false,
+      refusal: { status: 503, error: 'sign-in-unavailable' },
+    });
+    expect(trackerRefusalStatus['sign-in-unavailable']).toBe(503);
+    const read = await resolveLeagueApi(apiFacts, ['games'], gateDeps, 'visitor');
+    expect(read.ok ? read.holder : 'refused').toBe(undefined);
+
     // The service comes back. The next ask is due within 30 seconds; within a minute it is open.
     w.door.state.down = false;
+    // The answer comes over a real connection: waited for by real time (at most 5 s), not
+    // by a count of turns, which a busy machine can use up first.
     const settled = async () => {
-      for (let i = 0; i < 200 && !(await isOpen(ports)); i += 1) {
+      const until = Date.now() + 5_000;
+      while (Date.now() < until && !(await isOpen(ports))) {
         await new Promise((resolve) => setImmediate(resolve));
       }
     };

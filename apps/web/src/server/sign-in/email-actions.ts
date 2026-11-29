@@ -13,7 +13,7 @@ import { getConfig } from '../config.ts';
 import { webPorts } from '../container.ts';
 import { confirmOwnEmailChange } from './confirm-own-email-change.ts';
 import { cookieNames } from './cookies.ts';
-import { unlessSignInShut } from './flows.ts';
+import { type FlowDeps, unlessSignInShut } from './flows.ts';
 import { flowDeps, nextVisit } from './next-visit.ts';
 import { screenUrl } from './problems.ts';
 import { startOwnEmailChange } from './start-own-email-change.ts';
@@ -42,7 +42,7 @@ export async function changeEmailAction(
   // Step 2.212: both halves, while signing in is shut, said plainly on the sign-in screen.
   const done = await unlessSignInShut(
     'signin',
-    () => changeEmail(state, form),
+    async () => changeEmail(state, form, await flowDeps()),
     platformUrl('account'),
   );
   return 'to' in done ? redirect(done.to) : done;
@@ -51,6 +51,7 @@ export async function changeEmailAction(
 async function changeEmail(
   state: ChangeEmailFormState,
   form: FormData,
+  flow: FlowDeps,
 ): Promise<ChangeEmailFormState> {
   const field = (name: string) => {
     const value = form.get(name);
@@ -64,7 +65,7 @@ async function changeEmail(
     networkAddress: visit.networkAddress,
     accountId: accessToken === '' ? undefined : await ports.ownName.accountOf(accessToken),
   };
-  const deps = { ...(await flowDeps()), ownEmail: ports.ownEmail };
+  const deps = { ...flow, ownEmail: ports.ownEmail };
   const round = state.round + 1;
   const signedOut = () =>
     redirect(screenUrl('signin', { problem: 'signInAgain', next: platformUrl('account') }));

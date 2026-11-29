@@ -493,10 +493,11 @@ const serviceDown: ReadonlySet<EmailConfirmationUnknown> = new Set<EmailConfirma
 ]);
 
 /**
- * Step 2.212 (T-576 amended): an answer of 500, 502, 503 or 504 is the service down behind
- * its gateway, as no answer is. Any other status stays an unexpected answer and stops.
+ * Step 2.212 (T-576 amended): every answer from 500 to 599 is the service down, or down behind
+ * a gateway in front of it (a gateway's own 520 to 530 included), as no answer is. Any other
+ * status stays an unexpected answer and stops.
  */
-const downStatuses: ReadonlySet<number> = new Set([500, 502, 503, 504]);
+const isDownStatus = (status: number): boolean => status >= 500 && status <= 599;
 
 function serviceIsDown(
   answer: EmailConfirmation | undefined,
@@ -506,7 +507,7 @@ function serviceIsDown(
   return (
     answer.unknown === 'unexpected-answer' &&
     answer.status !== undefined &&
-    downStatuses.has(answer.status)
+    isDownStatus(answer.status)
   );
 }
 

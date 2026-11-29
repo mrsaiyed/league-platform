@@ -687,6 +687,10 @@ describe('email confirmation on the real sign-in service (step 2.115)', () => {
       { unknown: 'unexpected-answer', status: 502 },
       { unknown: 'unexpected-answer', status: 503 },
       { unknown: 'unexpected-answer', status: 504 },
+      // Every answer from 500 to 599, a gateway's own 520 included.
+      { unknown: 'unexpected-answer', status: 501 },
+      { unknown: 'unexpected-answer', status: 520 },
+      { unknown: 'unexpected-answer', status: 599 },
     ];
     for (const answer of down) {
       const kind = typeof answer === 'object' ? answer.unknown : answer;
@@ -714,7 +718,7 @@ describe('email confirmation on the real sign-in service (step 2.115)', () => {
   });
 
   it('any other unexpected answer still stops the start (T-576 amended)', async () => {
-    for (const status of [301, 302, 400, 404, 418, 429, 501, 505]) {
+    for (const status of [301, 302, 400, 404, 418, 429, 499]) {
       const failure = await requireEmailConfirmation(
         answering({ unknown: 'unexpected-answer', status }),
       ).catch((e: unknown) => e);

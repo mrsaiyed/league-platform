@@ -371,6 +371,12 @@ export const TrackerRefusal = z.discriminatedUnion('error', [
    */
   z.strictObject({ error: z.literal('name-needed') }),
   /**
+   * Signing in is shut: the website started while the sign-in service could not answer
+   * (503, step 2.212, T-576), so this session cannot be read. A tracker holds every
+   * waiting tap, as for a sign-in question, and says signing in is not available.
+   */
+  z.strictObject({ error: z.literal('sign-in-unavailable') }),
+  /**
    * Not there for this person (404): no such league, one in the bin, one hidden from
    * them (a draft or suspended league, U-9), or an address spelled another way. A
    * tracker never reads it as "the game is gone": it may be a scorer signed out in a
@@ -394,6 +400,7 @@ export const trackerRefusalStatus: Readonly<Record<TrackerRefusal['error'], numb
   'not-allowed': 403,
   'account-problem': 403,
   'name-needed': 403,
+  'sign-in-unavailable': 503,
   'not-found': 404,
   'unknown-game': 404,
   'invalid-input': 400,

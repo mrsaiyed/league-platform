@@ -9,10 +9,9 @@ import { flowDeps, nextVisit } from '../../../../server/sign-in/next-visit.ts';
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const code = request.nextUrl.searchParams.get('code') ?? '';
   const visit = await nextVisit();
-  const deps = await flowDeps();
   // Step 2.212: while signing in is shut, said plainly on the sign-in screen.
-  const answer = await unlessSignInShut('signin', () =>
-    finishGoogle(code.slice(0, 4096), visit, deps),
+  const answer = await unlessSignInShut('signin', async () =>
+    finishGoogle(code.slice(0, 4096), visit, await flowDeps()),
   );
   const response = NextResponse.redirect(new URL(answer.to, getConfig().PUBLIC_BASE_URL), 303);
   response.headers.set('Cache-Control', 'no-store');
