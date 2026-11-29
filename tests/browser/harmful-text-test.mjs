@@ -1192,6 +1192,7 @@ const ROUTES = {
   '/[league]/admin/settings/activity': () => '/north-valley/admin/settings/activity',
   '/[league]/admin/settings/admins': () => '/north-valley/admin/settings/admins',
   '/[league]/admin/settings/bin': () => '/north-valley/admin/settings/bin',
+  '/[league]/admin/settings/delete': () => '/north-valley/admin/settings/delete',
   '/[league]/admin/settings/export': () => '/north-valley/admin/settings/export',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',

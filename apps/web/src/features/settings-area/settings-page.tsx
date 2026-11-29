@@ -13,6 +13,7 @@ import {
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
+import { readDeleteLeague } from '../../server/delete-league.ts';
 import { mayOpenExport } from '../../server/exports.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
@@ -64,6 +65,8 @@ export async function SettingsPage({
   // The Export row (step 2.132): drawn only for whoever the Export page answers, the
   // league's own owner and admins, never an admin of one program (S-131).
   const mayExport = await mayOpenExport(view.context, exportsPorts);
+  // The Delete row (step 2.133, T-625): the owner's only (O-7), never a dead link.
+  const mayDelete = (await readDeleteLeague(view.context, adminSettings.deps))?.mayDelete === true;
   const shown = read.ok
     ? await adminSettings.deps.transaction(context, async (tx) => ({
         ...read.value,
@@ -161,6 +164,26 @@ export async function SettingsPage({
                 {t('adminExport.title')}
               </a>
               <span className="staff-row-facts">{t('adminExport.fromSettings')}</span>
+            </span>
+          </li>
+        </ul>
+      ) : null}
+      {/* Deleting the league (step 2.133): its own page, drawn only for the owner. */}
+      {mayDelete ? (
+        <ul className="staff-rows settings-delete">
+          <li className="staff-row">
+            <span className="staff-row-words">
+              <a
+                className="staff-row-link"
+                data-delete-league=""
+                href={leagueUrl(view.context.league, 'admin-area', {
+                  area: 'settings',
+                  subpath: ['delete'],
+                })}
+              >
+                {t('adminDelete.title')}
+              </a>
+              <span className="staff-row-facts">{t('adminDelete.fromSettings')}</span>
             </span>
           </li>
         </ul>

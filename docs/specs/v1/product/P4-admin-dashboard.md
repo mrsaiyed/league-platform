@@ -95,7 +95,7 @@ What each role sees is trimmed to what they can use. A scorekeeper who opens the
 - **Agreement and invoices** (owner and admins): what the league has agreed with us (B-4), usage against fair-use limits, invoices.
 - **Payments** (owner only, when fees are on): connect the league's own payment account so fees go to the league.
 - **Export** (owner and admins, with the password re-entered, and logged): download everything.
-- **Delete league** (owner only): as in O-10.
+- **Delete league** (owner only): as in O-10; its own page, Delete this league, whose row only the owner sees (T-625).
 
 ## 7. What the admin deliberately does not have
 

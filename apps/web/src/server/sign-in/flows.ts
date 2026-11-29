@@ -461,6 +461,46 @@ export async function confirmPassword(
   }
 }
 
+/** What a password typed on a dangerous action's own form came to (T-625). */
+export type TypedPasswordCheck =
+  | { readonly kind: 'confirmed' }
+  | { readonly kind: 'wrong-password' }
+  | { readonly kind: 'no-password' }
+  | { readonly kind: 'too-many-attempts'; readonly retryAfterSeconds: number }
+  | { readonly kind: 'sign-in-again' };
+
+/**
+ * The password typed on the form of a dangerous action itself, such as deleting a league
+ * (T-625): checked exactly as the password-again screen checks it (T-70), its wrong
+ * guesses counted the same, and a session that has ended is ended on this device too.
+ */
+export async function checkTypedPassword(
+  password: string,
+  visit: Visit,
+  deps: FlowDeps,
+): Promise<TypedPasswordCheck> {
+  const accessToken = cookie(visit.jar, cookieNames.session);
+  if (accessToken === undefined) return { kind: 'sign-in-again' };
+  const confirmed = await deps.signIn.confirmPassword({
+    accessToken,
+    password,
+    networkAddress: visit.networkAddress,
+  });
+  if (confirmed.ok) return { kind: 'confirmed' };
+  const error = confirmed.error;
+  switch (error.code) {
+    case 'wrong-password':
+    case 'no-password':
+      return { kind: error.code };
+    case 'too-many-attempts':
+      return { kind: 'too-many-attempts', retryAfterSeconds: error.retryAfterSeconds };
+    case 'access-expired':
+    case 'session-ended':
+      await endSessionIn(visit.jar, deps);
+      return { kind: 'sign-in-again' };
+  }
+}
+
 /**
  * Signs this device out. Harmless with no session. The person is left where they were
  * (R-30), told "You are signed out.": on the page the form names (`next`, checked again

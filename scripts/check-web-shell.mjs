@@ -922,6 +922,8 @@ const cases = [
       staffFrameAt('/north-valley/admin/settings'),
       // The Export row (step 2.132), drawn for the league's owner and admins.
       'href="/north-valley/admin/settings/export"',
+      // The Delete row (step 2.133), drawn for the owner only.
+      'href="/north-valley/admin/settings/delete"',
       oneHeading,
     ],
   ],
@@ -966,6 +968,31 @@ const cases = [
   ['stranger', '/north-valley/admin/settings/export', 403, [noAccess], ['Prepare export']],
   ['scorekeeper', '/north-valley/admin/settings/export', 403, [noAccess], ['Prepare export']],
   ['registrar', '/quiet-pines/admin/settings/export', 403, [noAccess], ['Prepare export']],
+  // League settings → Delete this league (step 2.133, O-10, T-625): the owner's only. It
+  // says what deleting does and asks for the name and the password on one form; an admin
+  // who is not the owner is refused it and is shown no Delete row; everyone else refused.
+  [
+    'owner',
+    '/north-valley/admin/settings/delete',
+    200,
+    [
+      'Delete this league',
+      'Deleting hides the league from everyone at once',
+      'our staff can bring the league back exactly as it was',
+      'After 30 days the league is erased for good',
+      'Your password',
+      'data-form="delete-league"',
+      staffFrameAt('/north-valley/admin/settings'),
+      oneHeading,
+    ],
+  ],
+  ['admin', '/quiet-pines/admin/settings/delete', 403, [noAccess], ['data-form="delete-league"']],
+  ['admin', '/quiet-pines/admin/settings', 200, ['Export'], ['/quiet-pines/admin/settings/delete']],
+  ['scheduler', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
+  ['coach', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
+  ['stranger', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
+  ['scorekeeper', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
+  ['registrar', '/quiet-pines/admin/settings/delete', 403, [noAccess], ['Your password']],
   // League settings → Admins (step 2.97, P4 §4): only someone who may manage access for the
   // whole league (the owner, an admin) opens it; everyone else is refused, and a refused
   // person never sees who has access.

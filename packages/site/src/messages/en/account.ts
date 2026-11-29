@@ -62,6 +62,8 @@ export const enAccount = {
   'account.lastActive': 'Last active {when}',
   // Beside a league the person helps run, on their own lists: the way to its admin.
   'account.leagueAdmin': 'Admin',
+  'account.leagueDeletedNotice':
+    'The league was deleted. Write to us within 30 days if you want our staff to bring it back.',
   'account.leagues': 'Your leagues',
   'account.leaguesEmpty':
     'The leagues you belong to will be listed here, with your role in each, once a league adds you.',

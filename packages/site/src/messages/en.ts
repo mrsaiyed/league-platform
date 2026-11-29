@@ -8,6 +8,7 @@
 //   activity.ts: activity
 //   admin.ts: admin
 //   admin-access.ts: adminAccess, invitation
+//   admin-delete.ts: adminDelete
 //   admin-divisions.ts: adminDivisions
 //   admin-export.ts: adminExport
 //   admin-games.ts: admin.games, admin.boxScore, admin.myGames
@@ -33,6 +34,7 @@ import { enAccount } from './en/account.ts';
 import { enActivity } from './en/activity.ts';
 import { enAdmin } from './en/admin.ts';
 import { enAdminAccess } from './en/admin-access.ts';
+import { enAdminDelete } from './en/admin-delete.ts';
 import { enAdminDivisions } from './en/admin-divisions.ts';
 import { enAdminExport } from './en/admin-export.ts';
 import { enAdminGames } from './en/admin-games.ts';
@@ -58,6 +60,7 @@ export const en = {
   ...enActivity,
   ...enAdmin,
   ...enAdminAccess,
+  ...enAdminDelete,
   ...enAdminDivisions,
   ...enAdminExport,
   ...enAdminGames,
