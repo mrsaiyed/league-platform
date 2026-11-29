@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-29 11:17 UTC — The source transfer: from the reader's plain data into an unpublished league through the normal commands (seasons, divisions per season, teams keeping their club lineage, people, rosters, every game as a box score entered afterwards, forfeits), each row with an id worked out from its source id so a second run changes nothing and an admin's renames are kept; a dry run by default; it refuses a published league or one holding rows it did not make, resumes a run cut off, and lists everything it could not place and every person for the founder to confirm. Made-up data only in tests.
+
 - 2026-11-29 11:15 UTC — At start the website and the worker ask the database (newest_migration, one number only) for its newest change and compare it with the newest file in the supabase/migrations folder they were shipped with: a database behind is refused in one sentence (how many changes are missing, the release procedure named); level or ahead starts.
 
 - 2026-11-29 09:36 UTC — A nightly timer in the worker queues one bin.empty job per league (catching up a missed night) and tidies the sign-in store; the purge removes binned games past 30 days by the database's clock for good (never a decided game, never one history points at; picked games locked against a restore), and teams, venues, courts and divisions only a binned game kept; standings adjustments join the bin list, restore and purge; the same night expires each league's exports past 24 hours.
