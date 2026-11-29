@@ -16,13 +16,7 @@ beforeEach(() => {
 describe('GET /api/v1/health', () => {
   it('answers 200, ok and no-store once the app has started, and asks webPorts', async () => {
     const databaseCheck = vi.fn(async () => true);
-    const workerFigures = vi.fn(async () => ({
-      lastBeatAt: new Date().toISOString(),
-      secondsSinceBeat: 3,
-      waitingJobs: 2,
-      oldestWaitingSeconds: 40,
-    }));
-    webPorts.mockResolvedValue({ databaseCheck, workerFigures });
+    webPorts.mockResolvedValue({ databaseCheck });
     const response = await GET();
     expect(webPorts).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(200);
@@ -30,31 +24,29 @@ describe('GET /api/v1/health', () => {
     expect(await response.json()).toMatchObject({
       status: 'ok',
       app: 'web',
-      checks: { startup: 'ok', database: 'ok', worker: 'ok', signIn: 'open' },
-      worker: { secondsSinceBeat: 3, waitingJobs: 2, oldestWaitingSeconds: 40 },
+      checks: { startup: 'ok', database: 'ok', signIn: 'open' },
     });
     // It asks the database each time, not only at start-up.
     expect(databaseCheck).toHaveBeenCalledTimes(1);
-    expect(workerFigures).toHaveBeenCalledTimes(1);
   });
 
-  it('answers 503, still no-store, when the worker last beat 61 s ago', async () => {
+  it('stays 200 while the worker has not beaten: it is about the website (step 2.209 part 2)', async () => {
     webPorts.mockResolvedValue({
       databaseCheck: async () => true,
       workerFigures: async () => ({
-        lastBeatAt: new Date(Date.now() - 61_000).toISOString(),
-        secondsSinceBeat: 61,
-        waitingJobs: 0,
-        oldestWaitingSeconds: null,
+        lastBeatAt: null,
+        secondsSinceBeat: null,
+        waitingJobs: 9,
+        oldestWaitingSeconds: 9_999,
+        queueWaitingJobs: 9,
+        queueOldestWaitingSeconds: 9_999,
       }),
     });
     const response = await GET();
-    expect(response.status).toBe(503);
-    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
-      status: 'down',
-      checks: { database: 'ok', worker: 'late' },
-      worker: { secondsSinceBeat: 61 },
+      status: 'ok',
+      checks: { startup: 'ok', database: 'ok', signIn: 'open' },
     });
   });
 
@@ -65,7 +57,7 @@ describe('GET /api/v1/health', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toMatchObject({
       status: 'down',
-      checks: { startup: 'ok', database: 'failed', worker: 'unknown', signIn: 'open' },
+      checks: { startup: 'ok', database: 'failed', signIn: 'open' },
     });
   });
 

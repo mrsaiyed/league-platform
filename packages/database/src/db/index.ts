@@ -18,6 +18,7 @@ export { databaseAnswers } from './database-answers.ts';
 export {
   recordWorkerBeat,
   workerHealthFigures,
+  type BeatQueueFigures,
   type WorkerHealthFigures,
 } from './worker-health.ts';
 export type { DatabaseHandle } from './database-handle.ts';

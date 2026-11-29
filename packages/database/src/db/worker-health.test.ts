@@ -14,6 +14,9 @@ beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
   leagueId = (await newLeague(pglite)).leagueId;
+  await pglite.exec(
+    'create role made_up_worker_role nologin; grant app_user, queue_owner to made_up_worker_role',
+  );
 });
 afterAll(async () => {
   await db.close();
@@ -37,6 +40,14 @@ const waitingJob = (seconds: number) =>
     ),
   );
 
+/** As the worker's login: app_user and queue_owner, as a hosted worker's (record 053). */
+const asWorker = async (tx: { query: (text: string) => Promise<unknown> }) => {
+  await tx.query('set local role made_up_worker_role');
+};
+
+/** A queue that holds no job of its own (the table queue). */
+const none = { waiting: 0, oldestWaitingSeconds: null };
+
 describe('the worker’s beat and the waiting jobs (0040)', () => {
   it('says no beat and nothing waiting on a new database', async () => {
     await beatAgo(null);
@@ -45,11 +56,13 @@ describe('the worker’s beat and the waiting jobs (0040)', () => {
       secondsSinceBeat: null,
       waitingJobs: 0,
       oldestWaitingSeconds: null,
+      queueWaitingJobs: null,
+      queueOldestWaitingSeconds: null,
     });
   });
 
   it('moves the beat to now, and a beat 61 s old reads 61', async () => {
-    await recordWorkerBeat(db);
+    await recordWorkerBeat(db, none);
     const fresh = await workerHealthFigures(db);
     expect(fresh?.secondsSinceBeat).toBe(0);
     expect(Number.isNaN(Date.parse(fresh?.lastBeatAt ?? ''))).toBe(false);
@@ -59,10 +72,10 @@ describe('the worker’s beat and the waiting jobs (0040)', () => {
 
   it('writes at most once in 15 seconds', async () => {
     await beatAgo(10);
-    await recordWorkerBeat(db);
+    await recordWorkerBeat(db, none);
     expect((await workerHealthFigures(db))?.secondsSinceBeat).toBe(10);
     await beatAgo(15);
-    await recordWorkerBeat(db);
+    await recordWorkerBeat(db, none);
     expect((await workerHealthFigures(db))?.secondsSinceBeat).toBe(0);
   });
 
@@ -76,9 +89,48 @@ describe('the worker’s beat and the waiting jobs (0040)', () => {
     expect(figures?.oldestWaitingSeconds).toBe(90);
   });
 
+  it('gives pg-boss’s own waiting jobs as the worker wrote them, the age counted on', async () => {
+    await beatAgo(null);
+    await recordWorkerBeat(db, { waiting: 3, oldestWaitingSeconds: 700 });
+    // Twenty seconds on, its oldest has waited twenty seconds more.
+    await pglite.query(
+      `update worker_watch.beat set beat_at = beat_at - interval '20 seconds',
+         queue_oldest_since = queue_oldest_since - interval '20 seconds'`,
+    );
+    expect(await workerHealthFigures(db)).toMatchObject({
+      secondsSinceBeat: 20,
+      queueWaitingJobs: 3,
+      queueOldestWaitingSeconds: 720,
+    });
+    await beatAgo(null);
+    await recordWorkerBeat(db, none);
+    expect(await workerHealthFigures(db)).toMatchObject({
+      queueWaitingJobs: 0,
+      queueOldestWaitingSeconds: null,
+    });
+    await expect(recordWorkerBeat(db, { waiting: -1, oldestWaitingSeconds: null })).rejects.toThrow(
+      'the worker could not record its beat in the database',
+    );
+  });
+
+  it('lets the worker’s login (queue_owner) beat and refuses app_user, the website’s role (T-680)', async () => {
+    await expect(
+      asApp(pglite, {}, (tx) => tx.query('select public.record_worker_beat(0, null)')),
+    ).rejects.toMatchObject(refused.privilege);
+    await beatAgo(null);
+    await pglite.transaction(async (tx) => {
+      await asWorker(tx);
+      await tx.query('select public.record_worker_beat(0, null)');
+    });
+    expect((await workerHealthFigures(db))?.secondsSinceBeat).toBe(0);
+  });
+
   it('refuses a beat in a transaction with a league or an account set', async () => {
     await expect(
-      asApp(pglite, { league: leagueId }, (tx) => tx.query('select public.record_worker_beat()')),
+      asApp(pglite, { league: leagueId }, async (tx) => {
+        await asWorker(tx);
+        return tx.query('select public.record_worker_beat(0, null)');
+      }),
     ).rejects.toMatchObject(refused.privilege);
   });
 
@@ -92,12 +144,12 @@ describe('the worker’s beat and the waiting jobs (0040)', () => {
            from aclexplode(p.proacl) a join pg_roles r on r.oid = a.grantee
            where a.privilege_type = 'EXECUTE' and r.rolname <> current_user), '') as grantees
        from pg_proc p
-       where p.oid in ('public.record_worker_beat()'::regprocedure,
+       where p.oid in ('public.record_worker_beat(integer, integer)'::regprocedure,
                        'public.worker_health_figures()'::regprocedure)
        order by 1`,
     );
     expect(rows).toEqual([
-      { name: 'record_worker_beat', definer: true, grantees: 'app_user' },
+      { name: 'record_worker_beat', definer: true, grantees: 'queue_owner' },
       { name: 'worker_health_figures', definer: true, grantees: 'app_user' },
     ]);
   });
@@ -108,7 +160,7 @@ describe('the worker’s beat and the waiting jobs (0040)', () => {
     // The database stopped under the handle.
     await closed.close();
     expect(await workerHealthFigures(gone)).toBeNull();
-    await expect(recordWorkerBeat(gone)).rejects.toThrow(
+    await expect(recordWorkerBeat(gone, none)).rejects.toThrow(
       'the worker could not record its beat in the database',
     );
   });

@@ -26,9 +26,10 @@
 //    store's tidy, each night at NIGHTLY_RUN_AT (UTC). It stops first on the way out.
 //
 // 9. Once the queue runs, each look that worked also records the worker's beat in the
-//    database, at most once in 15 seconds (database-beat.ts, step 2.209 part 2): the
-//    website's health answer reads it with the jobs waiting and the oldest one's age
-//    (public.worker_health_figures, 0040, record 053), so one outside check covers both.
+//    database, with pg-boss's own waiting jobs, at most once in 15 seconds (database-beat.ts,
+//    step 2.209 part 2): the website's /api/v1/health/everything reads it with the jobs
+//    waiting and the oldest one's age (public.worker_health_figures, 0040, record 053), so
+//    one outside check covers both.
 import type { Server } from 'node:http';
 import {
   checkMigrationLevel,
@@ -152,7 +153,8 @@ export async function startWorker(
   try {
     let source: DatabaseSource;
     if (local) {
-      const made = await (deps.madeUpDatabase ?? madeUpDatabase)();
+      // The worker's own login, which holds queue_owner and so may beat (step 2.209 part 2).
+      const made = await (deps.madeUpDatabase ?? (() => madeUpDatabase({ as: 'worker' })))();
       closing.push(() => made.close());
       source = made.source;
     } else {
@@ -256,7 +258,8 @@ export async function startWorker(
     const healthPort = typeof address === 'object' && address !== null ? address.port : 0;
 
     const beat = createDatabaseBeat({
-      record: () => recordWorkerBeat(wired.db),
+      // The queue's own waiting jobs (pg-boss's, T-681), then the beat, as the worker's login.
+      record: async () => recordWorkerBeat(wired.db, await wired.queue.waitingOfItsOwn()),
       logger: deps.logger,
     });
     databaseBeat = beat.beat;

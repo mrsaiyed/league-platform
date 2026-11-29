@@ -93,6 +93,20 @@ describe('pgBossQueue', () => {
     expect(errors).toEqual([]);
   });
 
+  it('counts pg-boss’s own waiting jobs and the oldest one’s age (step 2.209 part 2)', async () => {
+    // A kind no worker here takes: its jobs wait in pg-boss, the jobs table knows nothing.
+    await boss.createQueue('stuck.kind');
+    const before = await queue.waitingOfItsOwn();
+    await boss.send('stuck.kind', {}, { startAfter: new Date(Date.now() - 700_000) });
+    await boss.send('stuck.kind', {}, { startAfter: new Date(Date.now() + 3_600_000) });
+    const after = await queue.waitingOfItsOwn();
+    // The one due counts; the one for later does not yet.
+    expect(after.waiting).toBe(before.waiting + 1);
+    expect(after.oldestWaitingSeconds).toBeGreaterThanOrEqual(700);
+    expect(after.oldestWaitingSeconds).toBeLessThan(760);
+    await boss.deleteQueue('stuck.kind');
+  });
+
   it('keeps a job whose handover failed, to try again later', async () => {
     // pg-boss refuses it: its queue is gone.
     await boss.deleteQueue('recaps.send');

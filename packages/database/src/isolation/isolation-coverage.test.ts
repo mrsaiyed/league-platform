@@ -187,11 +187,11 @@ const reachNoLeagueData = new Map<unknown, string>([
   ],
   [
     databasePackage.workerHealthFigures,
-    'the health answer (step 2.209 part 2): public.worker_health_figures() as app_user with no league and no account set; the last beat, a count and an age, no league or person',
+    'the health answer (step 2.209 part 2): public.worker_health_figures() as app_user with no league and no account set; an owner-run function that reads the waiting jobs of every league in public.jobs and returns only counts and ages (and the last beat), never a job’s id, type, league or person',
   ],
   [
     databasePackage.recordWorkerBeat,
-    'the worker’s beat (step 2.209 part 2): public.record_worker_beat() with no league and no account set; moves one row outside public, no league table',
+    'the worker’s beat (step 2.209 part 2): public.record_worker_beat(count, age) as the worker’s own login (queue_owner), no league and no account set; moves one row outside public, no league table',
   ],
   [
     databasePackage.checkMigrationLevel,

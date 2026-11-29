@@ -47,7 +47,8 @@ async function eventually(check: () => Promise<boolean> | boolean, ms = 20_000) 
 
 /** A made-up database the test keeps hold of, and whether the worker closed it. */
 async function trackedDatabase() {
-  const made = await madeUpDatabase();
+  // Logged in as the worker's login, which may beat (step 2.209 part 2).
+  const made = await madeUpDatabase({ as: 'worker' });
   let closed = false;
   const tracked: MadeUpDatabase = {
     ...made,

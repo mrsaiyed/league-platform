@@ -941,8 +941,8 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
-      signature: 'public.record_worker_beat()',
-      body: '7bb5e287e2ea6be2eec0fb166fbc905e57e0f1103feb0c4517fbd384383f261f',
+      signature: 'public.record_worker_beat(queue_waiting integer, queue_oldest_seconds integer)',
+      body: 'cea04be47844976d131317b7c962d93033c7a424e8ce372667ce21a59f3edd09',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1043,7 +1043,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.worker_health_figures()',
-      body: '3e64120dabadb281b631bc0148cbc8bc3279856d3618de76fee9d54b01ac9bc1',
+      body: 'b477cbe2fb06ac2f3fe24e13141ed4e8499ab2bf05b499b094ab258576dc39c3',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
