@@ -250,9 +250,12 @@ const excused = new Map([
       ' no league_id); the ownership isolation cases catch the id taken out',
     'end-ownership-offer.ts',
     'hand-over-league.ts',
-    'lock-league-ownership.ts',
-    'open-ownership-offer.ts',
-    'read-league-ownership.ts',
+  ),
+  // Step 2.133 part 3, fix round (T-713): the account's own row, locked before its grants.
+  ...wholeFiles(
+    "the transaction's own account row only, by its id (accounts has no league_id), fenced" +
+      ' to that account by accounts_own_account (0005)',
+    'lock-own-account.ts',
   ),
   ...wholeFiles(
     'only calls purge_deleted_league (0039), which reads the league the transaction is set' +

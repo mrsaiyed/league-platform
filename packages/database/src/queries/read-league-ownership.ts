@@ -12,7 +12,7 @@ export async function readLeagueOwnership(scope: LeagueScope): Promise<Ownership
            l.ownership_offer_owner_stays_admin,
            exists (
              select 1 from public.role_grants g
-             where g.league_id = l.id
+             where g.league_id = ${scope.leagueId}
                and g.account_id = l.ownership_offered_to_account_id
                and g.role = 'admin' and g.scope_type = 'league' and g.revoked_at is null
            ) as offer_named_is_admin

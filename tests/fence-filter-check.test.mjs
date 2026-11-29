@@ -51,9 +51,12 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * league-is-deleted.ts, the same row by its id, asked before a job (T-626). 137 with step
  * 2.133 part 3's five whole files, the same row by its id, its owner and open offer (O-7):
  * end-ownership-offer.ts, hand-over-league.ts, lock-league-ownership.ts,
- * open-ownership-offer.ts, read-league-ownership.ts.
+ * open-ownership-offer.ts, read-league-ownership.ts. 135 with the fix round (T-713, T-715):
+ * lock-league-ownership.ts, open-ownership-offer.ts and read-league-ownership.ts now filter
+ * the admin grants they read by the league and are no longer excused; lock-own-account.ts,
+ * the transaction's own account row, is.
  */
-const reviewedExcused = 137;
+const reviewedExcused = 135;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [
