@@ -135,7 +135,7 @@ set search_path = pg_catalog, pg_temp
 as $$
 declare
   league uuid := public.current_league_id();
-  found_league public.leagues;
+  found_league record;
   upto timestamptz;
 begin
   if league is null or cutoff is null then
@@ -145,7 +145,9 @@ begin
   upto := least(cutoff, now() - interval '30 days');
   -- Locked first: a restore waits for this transaction, and one that committed first
   -- is seen here and the league is left alone.
-  select * into found_league from public.leagues l
+  -- Only the columns the log entry needs: never a whole row (R-28).
+  select l.id, l.slug, l.name, l.owner_account_id, l.deleted_by_account_id, l.deleted_at
+  into found_league from public.leagues l
   where l.id = league and l.deleted_at is not null and l.deleted_at <= upto
   for update;
   if not found then

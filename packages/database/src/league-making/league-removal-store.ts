@@ -4,11 +4,7 @@
 // typed (the short name, the league's version and creation time from the plan, the
 // owner's email when asked): the league and the account are the transaction's own (current_league_id() and
 // current_account_id()), and remove_draft_league (0017) refuses any other.
-import type {
-  DeletedLeagueRestore,
-  DraftLeagueRemoval,
-  LeagueRemovalStore,
-} from '@srleagues/core';
+import type { DeletedLeagueRestore, DraftLeagueRemoval, LeagueRemovalStore } from '@srleagues/core';
 import type { SqlSession } from '../migrations/index.ts';
 import { findingOf, platformLogEntry } from './removal-queries.ts';
 

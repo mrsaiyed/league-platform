@@ -5,21 +5,16 @@
 // a way to read access to a league in use.
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { listActiveGrantsOf } from './list-active-grants-of.ts';
 
 export async function heldDeletedLeague(scope: LeagueScope, accountId: string): Promise<boolean> {
-  const { rows } = await sql<{ held: boolean }>`
-    select exists (
-      select 1 from leagues l
-      where l.id = ${scope.leagueId} and l.deleted_at is not null
-        and (
-          l.owner_account_id = ${accountId}::uuid
-          or exists (
-            select 1 from role_grants g
-            where g.league_id = ${scope.leagueId} and g.account_id = ${accountId}::uuid
-              and g.revoked_at is null
-          )
-        )
-    ) as held
+  const { rows } = await sql<{ owner_account_id: string }>`
+    select owner_account_id from leagues
+    where id = ${scope.leagueId} and deleted_at is not null
   `.execute(transactionOf(scope));
-  return rows[0]?.held === true;
+  const league = rows[0];
+  if (league === undefined) return false;
+  if (league.owner_account_id === accountId) return true;
+  // The league's own grants, by the one fenced read every permission check makes.
+  return (await listActiveGrantsOf(scope, accountId)).length > 0;
 }
