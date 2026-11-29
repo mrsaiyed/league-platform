@@ -76,6 +76,7 @@ Every lane's work is on GitHub. Three at a time, by short helpers on the lead's 
 Next free: STEP 2.255, migration 0036 (0034 is 2.254's, 0035 2.114's), T-536, S-141, R-34, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
 
 ## Needs the founder
+
 - **To know, from step 2.254 (landed 2026-11-29):** a person added at the scorer's table (a walk-up) and anyone known only by a date of birth is now treated as a child until an admin marks them an adult (S-136, R-28, "Decided for you"): their surname is hidden from scorers and the public. A league whose walk-up was later given an ordinary roster place still counts that person a child, so the person may leave search engines and lose the parents' confirmation offer until marked. Say if you want it otherwise.
 
 - **Before the next release of the website, from step 2.234 (landed 2026-11-27):** the limits on wrong sign-in tries, the known-device cookie and the caps on code asks have been tried only on the made-up sign-in stand-in and against the real adapter's code, never against the real sign-in service; `SESSION_SECRET` must be set on the host. In a session you start, try a sign-in, a reset and five wrong codes on the test copy.
