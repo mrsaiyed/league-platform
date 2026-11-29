@@ -63,6 +63,7 @@ export const enActivity = {
   'activity.leagues.update_division': 'Changed a division',
   'activity.leagues.update_season': 'Changed a season',
   'activity.people.create_person': 'Added a person',
+  'activity.people.erase_person': "Erased a person's record",
   'activity.people.remove_person': 'Moved a person to the bin',
   'activity.people.set_name_request': "Changed how a person's name shows on public pages",
   'activity.people.update_person': 'Changed a person',

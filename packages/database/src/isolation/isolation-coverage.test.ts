@@ -343,8 +343,9 @@ const narrowLookups = new Map<unknown, string>([
   // Record 052: the account functions of record 008. Each answers for one sign-in or
   // one account only. The first three read or write no league's data; eraseAccount
   // does write across leagues, by design: in every league it ends that one account's
-  // grants, removes its game assignments and scoring sessions, and empties the email
-  // on the invitations it accepted, and nothing of anyone else's.
+  // grants, removes its game assignments and scoring sessions, empties the email on
+  // the invitations it accepted and its address on those never accepted, and empties in
+  // place each league's person linked to a profile that goes (T-529); nothing else.
   [
     databasePackage.findAccountOfSignIn,
     'the account one sign-in id is (account_of_sign_in): the account id only, no email taken',
@@ -374,7 +375,7 @@ const narrowLookups = new Map<unknown, string>([
   ],
   [
     databasePackage.eraseAccount,
-    "erases the account set (erase_account): its personal rows and sign-in rows, and writes across leagues by design (T-52): that account's grants ended, its game assignments and scoring sessions removed, its accepted invitations' email emptied; tested in erase-account.test.ts",
+    "erases the account set (erase_account): its personal rows and sign-in rows, and writes across leagues by design (T-52): that account's grants ended, its game assignments and scoring sessions removed, its accepted invitations' email emptied and its address taken off those never accepted, and each league's person linked to a profile that goes emptied in place (T-529); tested in erase-account.test.ts",
   ],
 ]);
 
@@ -527,7 +528,7 @@ describe('every security-definer function in a schema app_user may use is review
           and has_schema_privilege('app_user', n.oid, 'USAGE')
         order by 1`);
       expect([...reviewedDefiners.keys()].sort()).toEqual(rows.map((row) => row.signature));
-      expect(rows.length).toBe(14);
+      expect(rows.length).toBe(16);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

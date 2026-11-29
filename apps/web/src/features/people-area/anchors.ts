@@ -6,6 +6,9 @@ export const addPersonAnchor = 'add-person';
 /** A person's details on their page, where "Saved" is said. */
 export const detailsAnchor = 'details';
 
+/** "Erase this person" on a person's page (step 2.114), where its refusal is said. */
+export const eraseAnchor = 'erase';
+
 /** "Remove from the league list" on a person's page, where its refusal is said. */
 export const removeAnchor = 'remove';
 

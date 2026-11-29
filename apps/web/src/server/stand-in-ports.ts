@@ -198,6 +198,7 @@ function accessTx(leagueId: string): AccessTx {
       renewInvitation: notInTheShell('re-send invitations'),
       replaceInvitationLink: notInTheShell('make invitation links'),
       cancelInvitation: notInTheShell('cancel invitations'),
+      erasePerson: notInTheShell('erase people'),
       acceptInvitation: notInTheShell('accept invitations'),
       createGrant: notInTheShell('give access'),
       findGrant: async () => undefined,

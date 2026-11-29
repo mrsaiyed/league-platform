@@ -61,6 +61,9 @@ const excused = new Map([
   ['purge-binned.ts#4', "keyed by the team ids #3's league-filtered read chose"],
   ['purge-binned.ts#5', "keyed by the team ids #3's league-filtered read chose"],
   ['purge-binned.ts#6', "keyed by the team ids #3's league-filtered read chose"],
+  // Step 2.114 (T-552): the kept binned people are erased by empty_binned_person, which
+  // itself acts only on a binned person of the league set for the transaction.
+  ['purge-binned.ts#9', "empty_binned_person erases only in the transaction's own league"],
   // Step 2.224, part 2: filters that only repeat another filter of the same statement.
   // Every row names its league with the season or game it belongs to (the composite
   // foreign keys teams_season, games_season, rounds_season, game_assignments_game), so
@@ -207,7 +210,7 @@ const excused = new Map([
 // step 2.128's change-own-email.ts and email-free-for-own-account.ts (approved by the lead,
 // 2026-11-25); its read-own-name.ts and rename-own-profile.ts (decided by the lead,
 // 2026-11-26).
-const mostExcused = 100;
+const mostExcused = 101;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -247,7 +250,7 @@ const reviewedFiles = new Map(
     ['list-table-teams.ts', 2, '#2:2983ac7d'],
     ['list-teams-of-account.ts', 3, '#1:5f91450f #2:70d90293 #3:5b693c32'],
     ['list-venues.ts', 2, '#2:d7b516be'],
-    ['purge-binned.ts', 8, '#3:06901377 #4:0c9fbde6 #5:81e26238 #6:fe28f835'],
+    ['purge-binned.ts', 9, '#3:06901377 #4:0c9fbde6 #5:81e26238 #6:fe28f835 #9:b0a9594b'],
     ['remove-table-player.ts', 4, '#4:6f98646a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],
     ['update-published-game.ts', 3, '#2:93321121'],

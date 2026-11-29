@@ -45,7 +45,10 @@ const historyTables = [
  * test copy's kept emails, outside public, keeps the newest 300, and returns nothing, so
  * it reads no row of anyone's (schema/kept-emails.test.ts). Step 2.128 added
  * email_free_for_own_account and change_own_email (T-458): the account set only, a yes or
- * a no, never whose address (queries/change-own-email.test.ts).
+ * a no, never whose address (queries/change-own-email.test.ts). Step 2.114 added
+ * empty_person (the league set only, for its owner or an admin, T-551) and
+ * empty_binned_person (the bin's purge: a binned person of the league set only, T-552)
+ * (stores/erase-person-commands.test.ts, stores/bin-commands.test.ts).
  */
 const definerFunctions = [
   'access_list_names',
@@ -57,6 +60,8 @@ const definerFunctions = [
   'check_old_slug_free',
   'create_own_profile',
   'email_free_for_own_account',
+  'empty_binned_person',
+  'empty_person',
   'erase_account',
   'find_league_by_slug',
   'keep_email',

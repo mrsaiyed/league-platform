@@ -15,6 +15,28 @@ export const enAdminPeople = {
   'adminPeople.details.title': 'Details',
   'adminPeople.empty':
     'Everyone in the league will be listed here: players, coaches and captains, on a team or not. Add the first person.',
+  'adminPeople.erase.body':
+    'This person’s record was erased: the league’s copy of their name, birth date and contact email is gone for good, and so is their family’s profile unless another league still uses it or it is the person’s own account’s profile; then that profile stays until the family or the account deletes it. Their game lines stay, shown on public pages without a name, so the team and league totals still add up. If they have an account, their role in this league and the invitation they accepted (with their email address on it) stay until the league’s owner removes their role or they delete their account.',
+  'adminPeople.erase.cannotUndo':
+    'This cannot be undone. The league’s copy of their name, birth date and contact email is deleted for good, and so is their family’s profile unless another league still uses it or it is the person’s own account’s profile; then that profile stays until the family or the account deletes it. Their game lines stay without a name. If they have an account, their role in this league and the invitation they accepted (with their email address on it) stay until the league’s owner removes their role or they delete their account.',
+  'adminPeople.erase.confirm': 'I understand this cannot be undone',
+  'adminPeople.erase.done': 'Erased. Their game lines stay, without a name.',
+  'adminPeople.erase.open': 'Erase this person',
+  'adminPeople.erase.refused.already-erased':
+    'Already erased. This person’s record was erased before, so there was nothing left to erase.',
+  'adminPeople.erase.refused.forbidden':
+    'Not erased. Only the league’s owner and admins can erase a person.',
+  'adminPeople.erase.refused.not-confirmed':
+    'Not erased. Choose why and tick the box to say you understand it cannot be undone.',
+  'adminPeople.erase.refused.other':
+    'Not erased. Something went wrong: reload the page and try again.',
+  'adminPeople.erase.refused.person-not-found':
+    'Not erased. This person is no longer on the league list.',
+  'adminPeople.erase.sub': 'Erased',
+  'adminPeople.erase.submit': 'Erase for good',
+  'adminPeople.erase.title': 'Erased person',
+  'adminPeople.erase.what':
+    'For a person or guardian who asks for their details to be deleted. Unlike hiding a name, this deletes their details for good; their game lines stay, without a name.',
   'adminPeople.field.birthDate': 'Date of birth (optional)',
   'adminPeople.field.birthDateHelp': 'Only if your league collects dates of birth.',
   'adminPeople.field.child': 'Child or adult',
