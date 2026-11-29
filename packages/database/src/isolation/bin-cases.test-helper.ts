@@ -14,6 +14,7 @@ import {
   findActivityTargets,
   hasBinnedGamePart,
   heldDeletedLeague,
+  leagueIsDeleted,
   listBinned,
   purgeBinned,
   purgeDeletedLeague,
@@ -279,5 +280,24 @@ registerIsolationCase({
       await sql`set local role ${sql.id(role)}`.execute(trx);
     }
     return heldDeletedLeague(scope, target.memberId);
+  },
+});
+
+registerIsolationCase({
+  subject: leagueIsDeleted,
+  name: 'whether the league is deleted, asked before each of its jobs (step 2.133)',
+  run: async (scope) => {
+    // As heldDeletedLeague's case: marked deleted as the tables' owner, read as app_user.
+    const trx = transactionOf(scope);
+    const { rows } = await sql<{ role: string }>`select current_user as role`.execute(trx);
+    const role = rows[0]?.role ?? 'app_user';
+    await sql`reset role`.execute(trx);
+    try {
+      await sql`update leagues set deleted_at = now()
+        where id = public.current_league_id()`.execute(trx);
+    } finally {
+      await sql`set local role ${sql.id(role)}`.execute(trx);
+    }
+    return leagueIsDeleted(scope);
   },
 });

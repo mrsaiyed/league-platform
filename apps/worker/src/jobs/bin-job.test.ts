@@ -104,6 +104,7 @@ describe('the bin.empty job', () => {
     const base = {
       transaction: (async () => undefined) as never,
       email: { send: async () => undefined } as never,
+      deletedLeague: { isDeleted: async () => false, onSkipped: () => {} },
       siteOrigin: 'https://example.test',
       sendingAddress: 'a@example.test',
       pageCache: createPageCacheOff(),

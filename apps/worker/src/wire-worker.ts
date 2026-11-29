@@ -38,6 +38,7 @@ import {
   jobsStore,
   keepEmail,
   keepFailureOf,
+  leagueIsDeleted,
   leaguesStore,
   listLeagueIdsForNightly,
   pgBossQueue,
@@ -151,6 +152,11 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
       ? createLocalPageCache()
       : createPageCacheOff();
   const handlers = jobHandlers({
+    // T-626: a job of a league its owner deleted does nothing, by its id and type only.
+    deletedLeague: {
+      isDeleted: (leagueId) => withTransaction(db, { leagueId }, (scope) => leagueIsDeleted(scope)),
+      onSkipped: (job) => logger.info('worker.league_deleted', { jobId: job.id, type: job.type }),
+    },
     pageCache,
     bin: {
       transaction: binTransaction,

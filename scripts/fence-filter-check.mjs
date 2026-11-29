@@ -241,6 +241,7 @@ const excused = new Map([
     "the scope's own leagues row only, by its id (leagues has no league_id; grants are read" +
       ' by listActiveGrantsOf); the isolation cases catch the id taken out',
     'held-deleted-league.ts',
+    'league-is-deleted.ts',
     'mark-league-deleted.ts',
   ),
   ...wholeFiles(
@@ -283,8 +284,9 @@ const excused = new Map([
 // Step 2.91 added list-league-ids-for-nightly.ts (every league id, nothing else, T-569)
 // and restore-standings-adjustment.ts#2 (an inner read the update's own filter fences, T-588);
 // its fix round bin-standings-adjustment.ts#2 (the same shape, T-588).
-// Step 2.133 added held-deleted-league.ts, mark-league-deleted.ts, purge-deleted-league.ts.
-const mostExcused = 131;
+// Step 2.133 added held-deleted-league.ts, mark-league-deleted.ts, purge-deleted-league.ts,
+// then league-is-deleted.ts (the same shape, T-626).
+const mostExcused = 132;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

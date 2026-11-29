@@ -71,6 +71,7 @@ describe('the exports.build job', () => {
       pageCache: createPageCacheOff(),
       transaction: (async () => undefined) as never,
       email: { send: async () => {} } as never,
+      deletedLeague: { isDeleted: async () => false, onSkipped: () => {} },
       siteOrigin: 'http://localhost',
       sendingAddress: 'league@example.invalid',
     };
