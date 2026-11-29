@@ -236,6 +236,19 @@ const excused = new Map([
     'list-my-leagues.ts',
     'take-jobs.ts',
   ),
+  // Step 2.133 (O-10): the leagues row is fenced by its own id, not a league_id column.
+  ...wholeFiles(
+    "the scope's own leagues row only, by its id (leagues has no league_id; grants are read" +
+      ' by listActiveGrantsOf); the isolation cases catch the id taken out',
+    'held-deleted-league.ts',
+    'league-is-deleted.ts',
+    'mark-league-deleted.ts',
+  ),
+  ...wholeFiles(
+    'only calls purge_deleted_league (0039), which reads the league the transaction is set' +
+      ' to itself (current_league_id) and names it on every line (T-615)',
+    'purge-deleted-league.ts',
+  ),
   ...wholeFiles(
     "the signed-in account's own name: only its own 'self' profile and its own account row," +
       ' keyed by the transaction account, no league data (step 2.128, decided by the lead)',
@@ -271,7 +284,9 @@ const excused = new Map([
 // Step 2.91 added list-league-ids-for-nightly.ts (every league id, nothing else, T-569)
 // and restore-standings-adjustment.ts#2 (an inner read the update's own filter fences, T-588);
 // its fix round bin-standings-adjustment.ts#2 (the same shape, T-588).
-const mostExcused = 128;
+// Step 2.133 added held-deleted-league.ts, mark-league-deleted.ts, purge-deleted-league.ts,
+// then league-is-deleted.ts (the same shape, T-626).
+const mostExcused = 132;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

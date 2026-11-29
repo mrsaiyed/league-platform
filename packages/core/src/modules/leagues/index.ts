@@ -60,6 +60,19 @@ export {
 } from './commands/set-league-audience.ts';
 export { setLeagueProfile, type SetLeagueProfileError } from './commands/set-league-profile.ts';
 export { setLeagueStatus, type SetLeagueStatusError } from './commands/set-league-status.ts';
+export { deleteLeague, type DeleteLeagueError } from './commands/delete-league.ts';
+export {
+  restoreDeletedLeague,
+  type RestoreDeletedLeagueError,
+} from './commands/restore-deleted-league.ts';
+export { purgeDeletedLeague } from './purge-deleted-league.ts';
+export {
+  restoreJobs,
+  workRedoneOnRestore,
+  type RequeuedWork,
+  type RestoreWork,
+  type UnfinishedWork,
+} from './restore-work.ts';
 export { audienceChange, type AudienceChange } from './rules/audience-change.ts';
 export {
   publishSiteDesign,
@@ -135,7 +148,7 @@ export { readLeagueSettings, type LeagueSettingsView } from './settings/read-lea
 export { readPublishChecks } from './queries/read-publish-checks.ts';
 // Whether the person may change the league's settings: the League settings screen draws
 // its Publish button by it (step 2.240); the commands check it themselves.
-export { mayChangeLeagueSettings, mayEditLeague } from './policy.ts';
+export { mayChangeLeagueSettings, mayDeleteLeague, mayEditLeague } from './policy.ts';
 export {
   firstUnmetCheck,
   publishCheckKeys,
@@ -205,6 +218,7 @@ export type {
   DivisionRecord,
   DivisionsStore,
   DraftLeagueRemoval,
+  DeletedLeagueRestore,
   DraftLeagueRemovalAsked,
   LeagueProfile,
   LeagueProfileChange,

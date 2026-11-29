@@ -17,7 +17,8 @@ import {
 // page (finding a league, starting one) is stage 5's. It reads the session cookie, so it
 // is drawn per request and a visitor's page never holds anyone's leagues. Signing out from
 // a page of no league leaves the person here, told so (R-30; step 2.163), and told only
-// while they are signed out. Its look is SR Leagues' own (step 2.102): a serif title in
+// while they are signed out; the owner who deleted a league is told so here, signed in
+// (T-625). Its look is SR Leagues' own (step 2.102): a serif title in
 // two lines, the second in the one blue, the way in, and what a league's site holds, only
 // what is built.
 const whatASiteHolds: readonly (readonly [TextKey, TextKey])[] = [
@@ -74,6 +75,12 @@ export default async function Page({ searchParams }: SearchProps) {
       <main className="ui-message ui-page-card front">
         <p className="ui-kicker">{t('front.title')}</p>
         <h1>{t('account.leagues')}</h1>
+        {/* After deleting a league (T-625): the one notice said to someone signed in here. */}
+        {notice === 'leagueDeleted' ? (
+          <p role="status" data-notice="leagueDeleted">
+            {t(notices[notice])}
+          </p>
+        ) : null}
         <MyLeaguesList leagues={leagues} />
         <p data-quiet="">{t('account.signedInAs', { email: person.email })}</p>
         <a className="ui-button" data-kind="second" href={platformUrl('account')}>

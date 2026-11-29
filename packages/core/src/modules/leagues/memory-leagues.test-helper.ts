@@ -220,6 +220,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
         hasLiveTeams: async (id) => s.divisionsWithTeams.includes(id),
       },
       leagues: {
+        hasGameLiveNow: async () => false,
         currentLeague: async () => (s.league === undefined ? undefined : { ...s.league }),
         setName: async (name, version) => {
           const next = bump(version);
@@ -289,6 +290,13 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           const next = bump(version);
           if (next === undefined || s.league === undefined) return undefined;
           s.league = { ...s.league, status, version: next };
+          return next;
+        },
+        // Deleted is out of sight to every read (O-10), as the database's deleted_at is.
+        deleteLeague: async (version) => {
+          const next = bump(version);
+          if (next === undefined || s.league === undefined) return undefined;
+          s.league = undefined;
           return next;
         },
         findProgram: async (programId) =>

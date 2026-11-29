@@ -3,33 +3,35 @@ import type { LeagueStatus, LeaguesStore, SeasonStatus } from '@srleagues/core';
 import type { JsonObject, JsonValue } from '../db/schema-types.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
+  copySeasonSetup,
   countPrograms,
   deleteSettingValue,
-  findSeason,
   findCurrentLeague,
+  findCurrentSeasonId,
   findLeagueAudience,
   findLeagueContactEmail,
   findLeagueProfile,
-  findPublishedDesign,
   findProgramId,
+  findPublishedDesign,
+  findSeason,
+  findSeasonProgramId,
+  hasGameLiveNow,
   hasRecordedChild,
   hasWalkUpOfUnknownAge,
-  lockLeagueRow,
-  findSeasonProgramId,
   insertLeague,
   insertSeason,
   insertSiteRelease,
   listSettingValues,
+  lockLeagueRow,
+  markLeagueDeleted,
   renameLeagueSlug,
   setCurrentSeason,
-  copySeasonSetup,
-  findCurrentSeasonId,
+  type SeasonChangeRow,
   updateLeagueAudience,
   updateLeagueName,
   updateLeagueProfile,
   updateLeagueStatus,
   updateSeason,
-  type SeasonChangeRow,
   writeSettingValue,
 } from '../queries/index.ts';
 
@@ -47,6 +49,7 @@ export function leaguesStore(
 ): LeaguesStore {
   return {
     currentLeague: () => findCurrentLeague(scope),
+    hasGameLiveNow: () => hasGameLiveNow(scope),
     setName: (name, version) => updateLeagueName(scope, name, version),
     leagueAudience: () => findLeagueAudience(scope),
     hasRecordedChild: () => hasRecordedChild(scope),
@@ -64,6 +67,7 @@ export function leaguesStore(
     renameShortName: (slug, version, forwardMonths) =>
       renameLeagueSlug(scope, slug, version, forwardMonths),
     setStatus: (status: LeagueStatus, version) => updateLeagueStatus(scope, status, version),
+    deleteLeague: (version, accountId) => markLeagueDeleted(scope, version, accountId),
     leagueProfile: () => findLeagueProfile(scope),
     setProfile: (profile, version) => updateLeagueProfile(scope, profile, version),
     setAudience: (audience, version, unlist) =>

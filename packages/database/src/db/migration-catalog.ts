@@ -742,7 +742,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.erase_account()',
-      body: '002cf775fc855698ee07050eabcc12716d6087664b321f392cb319424a56aa5b',
+      body: '2f62537937aba24b730cfb087f52729798f28645b4171d74cda600f541c600d2',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -922,6 +922,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
+      body: 'a5500f53e9b7f15d957914d03085bff3cd24a57a6a507390e743831aa5069416',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
       signature: 'public.purge_league_history(purged_league uuid)',
       body: '02122eca2be46b82046e987e4cccede080d32a8c916468ab964abaf3e214aba5',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -957,6 +966,16 @@ export const migrationCatalog: MigrationCatalog = {
       language: 'plpgsql',
       securityDefiner: false,
       volatility: 's',
+    },
+    {
+      signature:
+        'public.restore_deleted_league(restored_league uuid, typed_slug text, staff_account uuid)',
+      body: '4fdb1ef8a769cdad7a72386e6ade4e21cf3929f1d3ee71c2a3bf8312d69f653a',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: false,
+      volatility: 'v',
     },
     {
       signature: 'public.stamp_game_correction()',

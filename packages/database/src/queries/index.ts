@@ -42,6 +42,7 @@ export { loadSchedule } from './load-schedule.ts';
 export { updateScheduleDraft } from './update-schedule-draft.ts';
 export { hasLiveCourts } from './has-live-courts.ts';
 export { hasLiveSubdivisions } from './has-live-subdivisions.ts';
+export { hasGameLiveNow } from './has-game-live-now.ts';
 export { hasLiveTeams } from './has-live-teams.ts';
 export { findTeam } from './find-team.ts';
 export { findTeamGames } from './find-team-games.ts';
@@ -106,6 +107,8 @@ export { insertLeague, type InsertLeagueRefusal, type NewLeagueRows } from './in
 export { insertRoleGrant } from './insert-role-grant.ts';
 export { insertSeason, type NewSeasonRow } from './insert-season.ts';
 export { insertSiteRelease, type NewSiteReleaseRow } from './insert-site-release.ts';
+export { heldDeletedLeague } from './held-deleted-league.ts';
+export { leagueIsDeleted } from './league-is-deleted.ts';
 export { listActiveGrantsOf } from './list-active-grants-of.ts';
 export { listActivityEntries } from './list-activity-entries.ts';
 export { listOpenInvitations } from './list-open-invitations.ts';
@@ -134,6 +137,7 @@ export { updateLeagueAudience } from './update-league-audience.ts';
 export { updateLeagueName } from './update-league-name.ts';
 export { updateLeagueProfile } from './update-league-profile.ts';
 export { updateLeagueStatus } from './update-league-status.ts';
+export { markLeagueDeleted } from './mark-league-deleted.ts';
 export type { DivisionSummary } from './division-summary.ts';
 export type { CourtSummary, VenueSummary } from './venue-summary.ts';
 export type { ProgramSummary } from './program-summary.ts';
@@ -233,6 +237,7 @@ export {
   type ActivityTargetName,
 } from './find-activity-targets.ts';
 export { purgeBinned } from './purge-binned.ts';
+export { purgeDeletedLeague } from './purge-deleted-league.ts';
 export { listLeagueIdsForNightly } from './list-league-ids-for-nightly.ts';
 export { restoreBinnedGame } from './restore-binned-game.ts';
 export { restoreBinnedPerson } from './restore-binned-person.ts';

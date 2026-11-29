@@ -11,6 +11,7 @@ import {
   hasBinnedGamePart,
   listBinned,
   purgeBinned,
+  purgeDeletedLeague,
   restoreBinnedGame,
   restoreBinnedPerson,
   setTeamBinned,
@@ -57,5 +58,6 @@ export function binStore(scope: LeagueScope): BinStore {
     firstChild: peopleStore(scope),
     restoreGame: (gameId) => restoreBinnedGame(scope, gameId),
     purge: (cutoff) => purgeBinned(scope, cutoff),
+    purgeDeletedLeague: (cutoff) => purgeDeletedLeague(scope, cutoff),
   };
 }

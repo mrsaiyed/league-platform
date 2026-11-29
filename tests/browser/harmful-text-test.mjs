@@ -205,6 +205,9 @@ const FIELDS = {
   },
   // League settings → Admins (step 2.97): the address an invitation is sent to.
   '/[league]/admin/settings/admins': { email: 'the email boxes' },
+  // Step 2.133: "Delete this league" asks for the league's name typed again; posted by hand
+  // (a wrong name and password: nothing is deleted), then the page is read back.
+  '/[league]/admin/settings/delete': { name: POSTED },
   // Step 2.128: "Your name" on the account page, posted by hand; the walk then reads the
   // name back wherever it is shown (the account page, League settings → Admins). The one
   // name screen holds the same two boxes, but no made-up person of the stand-in meets it.
@@ -1192,6 +1195,7 @@ const ROUTES = {
   '/[league]/admin/settings/activity': () => '/north-valley/admin/settings/activity',
   '/[league]/admin/settings/admins': () => '/north-valley/admin/settings/admins',
   '/[league]/admin/settings/bin': () => '/north-valley/admin/settings/bin',
+  '/[league]/admin/settings/delete': () => '/north-valley/admin/settings/delete',
   '/[league]/admin/settings/export': () => '/north-valley/admin/settings/export',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',

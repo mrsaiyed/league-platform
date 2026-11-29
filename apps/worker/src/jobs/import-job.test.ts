@@ -114,6 +114,7 @@ describe('the imports.run job', () => {
     const email = {
       transaction: (async () => undefined) as never,
       email: { send: async () => ({ id: 'x' }) } as never,
+      deletedLeague: { isDeleted: async () => false, onSkipped: () => {} },
       siteOrigin: 'https://leagues.example.test',
       sendingAddress: 'leagues@mail.example.test',
       pageCache: createPageCacheOff(),

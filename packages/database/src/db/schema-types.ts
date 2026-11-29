@@ -261,6 +261,7 @@ export interface LeaguesTable {
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
   city: string | null;
+  deleted_by_account_id: string | null;
 }
 
 export interface PeopleTable {

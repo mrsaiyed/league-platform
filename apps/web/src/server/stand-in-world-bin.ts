@@ -240,5 +240,6 @@ export function worldBinStore(s: LeagueWorld, now: () => Date = () => new Date()
       return true;
     },
     purge: notYet('bin.purge'),
+    purgeDeletedLeague: notYet('bin.purge_deleted_league'),
   };
 }

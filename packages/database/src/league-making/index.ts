@@ -52,3 +52,12 @@ export {
 } from './remove-league.ts';
 export { type AccountKept, type OwnerAccountOutcome } from './owner-account.ts';
 export { type LeagueToRemove, type PlatformLogEntry } from './removal-queries.ts';
+// The staff restore tool's (step 2.133): a league its owner deleted, put back within 30 days.
+export { type DeletedLeagueFacts } from './deleted-league.ts';
+export {
+  previewLeagueRestore,
+  restoreLeague,
+  type LeagueRestorePreview,
+  type RestoreLeagueOutcome,
+  type RestoreLeagueProblem,
+} from './restore-league.ts';

@@ -5,6 +5,10 @@
 // that followed it in the one file there was.
 export const enSite = {
   'common.goToStart': 'Go to the SR Leagues start page',
+  // Step 2.133 (O-10): told only to the league's own people, signed in.
+  'common.leagueDeleted':
+    'This league has been deleted by its owner. If that was a mistake, the owner can ask us to bring it back within 30 days of deleting it.',
+  'common.leagueDeletedTitle': 'This league has been deleted',
   'common.loading': 'Loading',
   'common.notFound': 'We could not find that page.',
   'common.notFoundTitle': 'Page not found',

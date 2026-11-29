@@ -175,6 +175,7 @@ export function memoryBin(state: Partial<MemoryBin> = {}) {
           restore(id, ['short-name-taken', 'name-taken', 'lineage-taken'] as const),
         restorePerson: async (id) => restore(id, ['profile-taken'] as const),
         restoreGame: async (id) => restore(id, ['game-number-taken'] as const),
+        purgeDeletedLeague: async () => false,
         purge: async (cutoff) => {
           const counts = {
             adjustments: 0,

@@ -149,6 +149,7 @@ import {
   removeDivision,
   removeDraftGame,
   removeDraftLeague,
+  restoreDeletedLeague,
   removeDraftRound,
   removePerson,
   removeTeam,
@@ -184,6 +185,7 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
+  deleteLeague,
   setLeagueStatus,
   setNameRequest,
   setSeasonRosterSettings,
@@ -2761,6 +2763,46 @@ const rows: readonly Row[] = [
     },
     run: (c, i) => removeDraftLeague(c, i, removalDeps),
   },
+  // Deleting a league that has been used (step 2.133, O-10): the owner only (S-147).
+  {
+    command: 'leagues.delete',
+    name: 'delete the league (its owner only)',
+    needs: 'league.delete',
+    prepare: async () => ({ input: { version: 1 } }),
+    run: (c, i) => deleteLeague(c, i, leaguesDeps),
+  },
+  // Putting a deleted league back within its 30 days (step 2.133, T-616): our staff
+  // only, as the tool runs it, in a transaction of the tables' owner (as above).
+  {
+    command: 'leagues.restore_deleted',
+    name: 'restore a league its owner deleted (our staff only)',
+    needs: 'platform-staff',
+    prepare: async (league) => {
+      const leagueId = randomUUID();
+      const slug = unique('deleted');
+      const created = await createLeague(
+        { leagueId, accountId: staffId, requestId: 'matrix' },
+        {
+          slug,
+          name: 'Deleted by its owner',
+          timeZone: 'UTC',
+          audience: 'adult',
+          ownerAccountId: league.ownerId,
+          sportKey: 'basketball',
+          firstSeason: { slug: 'first', name: 'First season' },
+        },
+        leaguesDeps,
+      );
+      if (!created.ok) throw new Error(`the league to restore was not made: ${created.error.code}`);
+      await pglite.query(
+        `update leagues set deleted_at = now(), deleted_by_account_id = owner_account_id
+         where id = $1`,
+        [leagueId],
+      );
+      return { leagueId, input: { typedSlug: slug } };
+    },
+    run: (c, i) => restoreDeletedLeague(c, i, removalDeps),
+  },
   // Who has access (P4 §4, §6): the owner and admins; a program's admin for it.
   {
     command: 'access.invite',
@@ -3529,6 +3571,12 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
       return true;
     // Making a league changes no league that exists.
     case 'leagues.create':
+      return true;
+    // S-147: the owner may delete their league in any state (an archived or suspended
+    // league is still theirs to close); T-616: putting a deleted league back changes
+    // nothing but its being deleted, so its state comes back with it.
+    case 'leagues.delete':
+    case 'leagues.restore_deleted':
       return true;
     // S-132: only a league still in draft can be removed (0020, "one still in draft");
     // an archived or suspended one is refused, never published or not, and the admin

@@ -496,6 +496,7 @@ export function worldLeaguesStores(
     hasRecordedChild: async () =>
       s.people.some((p) => !p.binned && minorAt(p, s.timeZone, now(), recordedOnly) === true),
     hasWalkUpOfUnknownAge: async () => s.people.some((p) => !p.binned && walkUpIn(p, s.roster)),
+    hasGameLiveNow: async () => s.games.some((g) => !g.binned && g.status === 'live'),
     // The permission check asks who the league is and whether it may be changed.
     currentLeague: async () => {
       const status = await access.leagueStatus();
@@ -521,6 +522,8 @@ export function worldLeaguesStores(
     // Publishing a made-up draft (step 2.240): the state is kept beside the cast's
     // (stand-in-league-states.ts), which the access reader and the address lookups read.
     setStatus: async (status, version) => setStandInStatus(s.leagueId, status, version),
+    // Deleting a league needs the database (O-10, step 2.133): the made-up one keeps it.
+    deleteLeague: notYet('leagues.deleteLeague'),
     // League settings → Profile (step 2.125): the world's own row, as the seed made it.
     leagueProfile: async () => ({
       contactEmail: s.contactEmail,

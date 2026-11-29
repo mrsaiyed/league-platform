@@ -43,6 +43,7 @@ async function invited(email: EmailSender = captureEmail()) {
   const handler = jobHandlers({
     transaction: made.transaction,
     email,
+    deletedLeague: { isDeleted: async () => false, onSkipped: () => {} },
     siteOrigin,
     sendingAddress,
     pageCache: createPageCacheOff(),

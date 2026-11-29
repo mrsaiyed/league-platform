@@ -156,6 +156,12 @@ export type BinStore = {
    * a history). How many of each went.
    */
   readonly purge: (cutoff: Date) => Promise<BinCounts>;
+  /**
+   * Erases the whole league for good when its owner deleted it at or before `cutoff` and
+   * more than 30 days ago (O-10, step 2.133): its history, every row it holds and the
+   * league itself; accounts stay. Whether it did; false leaves everything as it was.
+   */
+  readonly purgeDeletedLeague: (cutoff: Date) => Promise<boolean>;
   /** What a restore reads and writes when it brings back the league's first child (S-109). */
   readonly firstChild: FirstChildGuard;
 };

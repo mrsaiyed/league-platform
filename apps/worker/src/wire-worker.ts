@@ -38,6 +38,7 @@ import {
   jobsStore,
   keepEmail,
   keepFailureOf,
+  leagueIsDeleted,
   leaguesStore,
   listLeagueIdsForNightly,
   pgBossQueue,
@@ -166,8 +167,16 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
     settings.appEnv === 'local' || settings.appEnv === 'test'
       ? createLocalPageCache()
       : createPageCacheOff();
+  // Both wraps apply to every handler: the reporting wrap (step 2.209) outside, the
+  // deleted-league check (T-626, T-627) inside jobHandlers, so a skipped job reports nothing.
   const handlers = reportingHandlers(
     jobHandlers({
+      // T-626: a job of a league its owner deleted does nothing, by its id and type only.
+      deletedLeague: {
+        isDeleted: (leagueId) =>
+          withTransaction(db, { leagueId }, (scope) => leagueIsDeleted(scope)),
+        onSkipped: (job) => logger.info('worker.league_deleted', { jobId: job.id, type: job.type }),
+      },
       pageCache,
       bin: {
         transaction: binTransaction,

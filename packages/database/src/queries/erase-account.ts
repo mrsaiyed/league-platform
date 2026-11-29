@@ -7,7 +7,7 @@
 // the one they were sent to, and those never accepted lose it too. A league's person
 // linked to a profile that goes is emptied in place first (0035, T-529), so the league
 // keeps their lines as a nameless player. Refused, changing nothing, while it owns a
-// league. Ending the person's user at the sign-in service, and checking the password
+// league that is not deleted; a deleted league it owns has its 30 days ended (0039, S-150). Ending the person's user at the sign-in service, and checking the password
 // again first (T-70), are the caller's.
 import { sql } from 'kysely';
 import { transactionOf, type AppScope } from '../db/transaction-scope.ts';

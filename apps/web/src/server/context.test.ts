@@ -62,7 +62,14 @@ function setup(siteOrigin = 'https://site.example.test') {
   const findLeague = vi.fn((shortName: string) => Promise.resolve(leagues[shortName]));
   const findLeagueById = vi.fn((id: string) => Promise.resolve(byId[id]));
   const newRequestId = vi.fn(() => 'req-1');
-  const deps: ContextDeps = { siteOrigin, findLeague, findLeagueById, newRequestId };
+  const heldDeletedLeague = async () => false;
+  const deps: ContextDeps = {
+    siteOrigin,
+    findLeague,
+    findLeagueById,
+    heldDeletedLeague,
+    newRequestId,
+  };
   const build = (facts: Partial<RequestFacts>) =>
     requestContext(
       {
@@ -125,11 +132,10 @@ describe('requestContext: which league (T-34, T4 §2 fence 1)', () => {
     expect(findLeague).not.toHaveBeenCalled();
   });
 
-  it('finds no league for a name nobody has, one in the bin, or one of the wrong form', async () => {
+  it('finds no league for a name nobody has, or one of the wrong form', async () => {
     const { build, findLeague } = setup();
     for (const path of [
       '/nobody-here',
-      '/gone-league',
       '/ab',
       '/north_league',
       '/north%2Fleague',
@@ -138,7 +144,17 @@ describe('requestContext: which league (T-34, T4 §2 fence 1)', () => {
     ]) {
       expect(await build({ path })).toEqual({ ok: false, error: { code: 'league-not-found' } });
     }
-    expect(findLeague.mock.calls.map(([name]) => name)).toEqual(['nobody-here', 'gone-league']);
+    expect(findLeague.mock.calls.map(([name]) => name)).toEqual(['nobody-here']);
+  });
+
+  // Step 2.133 (T-619): a league in the bin, deleted by its owner, is named by its id, so
+  // the gate can tell its own people it was deleted; everyone else is told not found.
+  it('names a league in the bin as deleted, by its id', async () => {
+    const { build } = setup();
+    expect(await build({ path: '/gone-league' })).toEqual({
+      ok: false,
+      error: { code: 'league-deleted', leagueId: '01900000-0000-7000-8000-00000000000c' },
+    });
   });
 
   it('forwards a former short name to the same page under the current one (U-7)', async () => {
@@ -202,6 +218,7 @@ describe('requestContext: which league (T-34, T4 §2 fence 1)', () => {
         siteOrigin: 'https://site.example.test',
         findLeague,
         findLeagueById: () => Promise.resolve(undefined),
+        heldDeletedLeague: async () => false,
         newRequestId: () => 'req-1',
       },
     );

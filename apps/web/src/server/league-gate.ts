@@ -56,6 +56,11 @@ export type LeagueView = {
 export type LeagueOutcome =
   | { readonly kind: 'show'; readonly view: LeagueView }
   | { readonly kind: 'not-found' }
+  /**
+   * Step 2.133 (O-10, T-619): the league was deleted by its owner; told only to its own
+   * people, signed in. Drawn as "not found" with plain words that the league was deleted.
+   */
+  | { readonly kind: 'league-deleted' }
   /** Forward permanently to the one proper address. */
   | { readonly kind: 'forward'; readonly to: string }
   /** U-6: "you do not have access". */
@@ -127,6 +132,17 @@ async function resolveWith(facts: RequestFacts, deps: GateDeps): Promise<Resolve
       case 'league-not-found':
         await readAccessOfNoLeague(facts, deps);
         return settled({ kind: 'not-found' });
+      // Step 2.133 (T-619): only the league's own people, signed in, are told it was
+      // deleted; anyone else is told it is not found, after one read as for a missing
+      // league (T-449).
+      case 'league-deleted': {
+        if (facts.session === null || !facts.session.ok) return settled({ kind: 'not-found' });
+        const held = await deps.heldDeletedLeague(
+          refusal.leagueId,
+          facts.session.value.accountId.toLowerCase(),
+        );
+        return settled({ kind: held ? 'league-deleted' : 'not-found' });
+      }
       case 'forward':
         return settled({ kind: 'forward', to: refusal.to });
       case 'account-problem':

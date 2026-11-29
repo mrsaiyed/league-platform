@@ -51,7 +51,9 @@ const historyTables = [
  * (stores/erase-person-commands.test.ts, stores/bin-commands.test.ts). Step 2.91 added
  * league_ids_for_nightly_jobs (every league's id, nothing else, T-569) and
  * purge_binned_games (the bin's purge of the league set only, T-570)
- * (stores/nightly-bin-commands.test.ts).
+ * (stores/nightly-bin-commands.test.ts). Step 2.133 added purge_deleted_league (a league
+ * its owner deleted over 30 days ago, the league set only, T-615)
+ * (stores/delete-league-commands.test.ts).
  */
 const definerFunctions = [
   'access_list_names',
@@ -72,6 +74,7 @@ const definerFunctions = [
   'my_leagues',
   'newest_migration',
   'purge_binned_games',
+  'purge_deleted_league',
   'take_jobs',
 ];
 /** The sign-in store's tables (record 052): schema sign_in, reached only by sign_in_store. */

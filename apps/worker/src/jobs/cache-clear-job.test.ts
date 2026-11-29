@@ -98,6 +98,7 @@ describe('cache.clear (step 2.26)', () => {
     const handlers = jobHandlers({
       transaction: (async () => undefined) as never,
       email: { send: async () => undefined } as never,
+      deletedLeague: { isDeleted: async () => false, onSkipped: () => {} },
       siteOrigin: 'https://leagues.example.test',
       sendingAddress: 'leagues@mail.example.test',
       pageCache: createLocalPageCache(),

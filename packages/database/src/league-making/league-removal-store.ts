@@ -4,9 +4,10 @@
 // typed (the short name, the league's version and creation time from the plan, the
 // owner's email when asked): the league and the account are the transaction's own (current_league_id() and
 // current_account_id()), and remove_draft_league (0017) refuses any other.
-import type { DraftLeagueRemoval, LeagueRemovalStore } from '@srleagues/core';
+import type { DeletedLeagueRestore, DraftLeagueRemoval, LeagueRemovalStore } from '@srleagues/core';
 import type { SqlSession } from '../migrations/index.ts';
 import { findingOf, platformLogEntry } from './removal-queries.ts';
+import { unfinishedWork } from './unfinished-work.ts';
 
 type RemovalRow = { outcome: string; problems: string[]; entry_id: string | null };
 
@@ -53,5 +54,28 @@ export function leagueRemovalStore(session: SqlSession): LeagueRemovalStore {
         logEntryId: row.entry_id,
       };
     },
+    // restore_deleted_league (0039) names the transaction's own league and staff account.
+    restoreDeletedLeague: async (typedSlug): Promise<DeletedLeagueRestore> => {
+      const { rows } = await session.query<{ outcome: string; entry_id: string | null }>(
+        `select outcome, entry_id::text as entry_id
+         from public.restore_deleted_league(public.current_league_id(), $1, public.current_account_id())`,
+        [typedSlug],
+      );
+      const row = rows[0];
+      if (row === undefined) throw new Error('restore_deleted_league said nothing.');
+      if (row.outcome === 'restored' && row.entry_id !== null) {
+        return { restored: true, logEntryId: row.entry_id };
+      }
+      if (
+        row.outcome === 'not-found' ||
+        row.outcome === 'short-name-differs' ||
+        row.outcome === 'not-deleted' ||
+        row.outcome === 'too-late'
+      ) {
+        return { restored: false, why: row.outcome };
+      }
+      throw new Error('restore_deleted_league gave an outcome this code does not know.');
+    },
+    unfinishedWork: () => unfinishedWork(session),
   };
 }

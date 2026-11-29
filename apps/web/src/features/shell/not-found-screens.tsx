@@ -24,6 +24,23 @@ export function PlatformNotFound() {
 }
 
 /**
+ * A league its owner deleted (step 2.133, O-10), to one of its own people signed in
+ * (T-619): plain words that it was deleted, with the neutral look and one way on.
+ */
+export function LeagueDeleted() {
+  return (
+    <StandalonePage>
+      <MessagePage
+        title={t('common.leagueDeletedTitle')}
+        action={{ href: platformUrl('home'), label: t('common.goToStart') }}
+      >
+        <p>{t('common.leagueDeleted')}</p>
+      </MessagePage>
+    </StandalonePage>
+  );
+}
+
+/**
  * "Not found" inside a league this person may see: a team, a season or a game that is not
  * there. The league layout has already drawn the league's header, menu and footer around
  * it, so this is only the message, with one way on: the league home.

@@ -33,6 +33,7 @@ import {
   setLeagueProfile,
   publicNames,
   setLeagueStatus,
+  deleteLeague,
   setSetting,
   setSettingFor,
   settingRegistry,
@@ -77,6 +78,7 @@ import {
   updateLeagueName,
   updateLeagueProfile,
   updateLeagueStatus,
+  markLeagueDeleted,
   writeSettingValue,
 } from '../queries/index.ts';
 import './bin-cases.test-helper.ts';
@@ -226,6 +228,11 @@ const namesChosenTx: typeof harnessTx = (scope, jobs) => {
 registerCommandCase(setLeagueStatus, namesChosenTx, {
   name: 'publish the league as its owner',
   input: () => ({ status: 'live', version: 1 }),
+});
+
+registerCommandCase(deleteLeague, harnessTx, {
+  name: 'delete the league as its owner (step 2.133)',
+  input: () => ({ version: 1 }),
 });
 
 registerCommandCase(createSeason, harnessTx, {
@@ -409,6 +416,13 @@ registerIsolationCase({
   subject: updateLeagueStatus,
   name: "set the scope's league's state",
   run: (scope) => updateLeagueStatus(scope, 'live', 1),
+});
+
+registerIsolationCase({
+  subject: markLeagueDeleted,
+  name: "mark the scope's league deleted (step 2.133)",
+  run: (scope) =>
+    markLeagueDeleted(scope, 1, scope.accountId ?? '01900000-0000-7000-8000-0000000000ff'),
 });
 
 registerIsolationCase({
