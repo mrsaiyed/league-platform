@@ -307,6 +307,14 @@ const reachNoLeagueData = new Map<unknown, string>([
     'opens a PGlite folder on disk (never an address) and runs transferSourceExport on it',
   ],
   [
+    databasePackage.checkSourceTotals,
+    "staff check (step 2.80): takes a PGlite and one league's short name, not a scope; only reads, every query carries the league's id (standings_rows, season_player_totals, seasons); tested in transfers/source-totals.test.ts",
+  ],
+  [
+    databasePackage.checkSourceTotalsInFolder,
+    'opens a PGlite folder on disk (never an address) and runs checkSourceTotals on it',
+  ],
+  [
     databasePackage.transferTrackerGamesInFolder,
     'opens a PGlite folder on disk (never an address) and runs transferTrackerGames on it',
   ],
