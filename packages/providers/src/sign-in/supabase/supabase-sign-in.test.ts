@@ -890,6 +890,19 @@ describe('removing the user, once its account is erased (step 2.133 part 2, T-69
   });
 });
 
+describe('removing the user in the real order (L4, T-695)', () => {
+  it('our store already forgot the user (erase_account ran first): Supabase removed it, so removed', async () => {
+    const env = setup();
+    const mine = await signUp(env, 'ana@example.test');
+    vi.spyOn(env.store.accounts, 'accountExists').mockResolvedValue(false);
+    expect(await env.sign.removeUser({ userId: mine.accountId })).toEqual({
+      ok: true,
+      value: { removed: true },
+    });
+    expect(env.fake.hasUser('ana@example.test')).toBe(false);
+  });
+});
+
 describe('the password again before a sensitive action (T-70)', () => {
   it('records when the password was typed, and leaves no extra session at Supabase', async () => {
     const env = setup();

@@ -56,7 +56,8 @@ export type OwnAccountDeps = {
   readonly passwordAgain: (password: string) => Promise<PasswordAgainAnswer>;
   /**
    * Ends the session's user at the sign-in service (removeUser), after the erasure:
-   * false when the service could not be reached, and our erasure stands (T-692).
+   * false when the service could not be reached or refused, and our erasure stands; a
+   * throw counts as false. The erasure queued the removal, which the worker retries (T-695).
    */
   readonly removeSignInUser: () => Promise<boolean>;
 };

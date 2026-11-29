@@ -432,9 +432,9 @@ export function createGoTrueClient(options: GoTrueClientOptions) {
     },
 
     /**
-     * Removes a user and its sessions (`DELETE /admin/users/{id}`). The adapter never
-     * calls it: only the sign-in service check (step 2.206) does, to remove the one
-     * made-up user it makes.
+     * Removes a user and its sessions (`DELETE /admin/users/{id}`): the adapter's
+     * removeUser after an account is erased, the worker's retry of it (T-695), and the
+     * sign-in service check (step 2.206), which removes the one made-up user it makes.
      */
     async deleteUser(userId: string) {
       const answer = await call(

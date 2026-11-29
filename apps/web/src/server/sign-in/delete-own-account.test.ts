@@ -17,6 +17,7 @@ import { deleteOwnAccount, type DeleteOwnAccountDeps } from './delete-own-accoun
 import type { Visit } from './device.ts';
 import { knownDevicesUnder } from './known-device.ts';
 import { screenUrl } from './problems.ts';
+import { SignInNotAvailable } from './sign-in-gate.ts';
 import { createSignInMail } from './sign-in-mail.ts';
 
 const origin = 'http://localhost:3000';
@@ -26,7 +27,13 @@ const back = '/account';
 const minutesAgo = (minutes: number) => new Date(at.getTime() - minutes * 60_000);
 
 /** An account made on the stand-in, seen by us as one with no password (Google). */
-async function setup(options: { signedInAt: Date; removeFails?: boolean }) {
+async function setup(options: {
+  signedInAt: Date;
+  /** true: the service answers not removed; rejects: it throws; shut: signing in is shut. */
+  removeFails?: true | 'rejects' | 'shut';
+  /** The sign-out after the erasure throws (the service timed out). */
+  signOutThrows?: boolean;
+}) {
   const capture = createSignInCodeCapture();
   const { service } = createLocalSignInStandIn({
     environment: 'test',
@@ -52,10 +59,21 @@ async function setup(options: { signedInAt: Date; removeFails?: boolean }) {
   if (!made.ok) throw new Error('no account');
 
   const removed: string[] = [];
+  const signOutFails = options.removeFails === 'shut' || options.signOutThrows === true;
   const signIn: SignInService = {
     ...service,
+    ...(signOutFails
+      ? {
+          signOut: async () => {
+            if (options.removeFails === 'shut') throw new SignInNotAvailable();
+            throw new Error('the service timed out');
+          },
+        }
+      : {}),
     removeUser: async ({ userId }) => {
       removed.push(userId);
+      if (options.removeFails === 'rejects') throw new Error('the service timed out');
+      if (options.removeFails === 'shut') throw new SignInNotAvailable();
       return options.removeFails === true
         ? { ok: false, error: { code: 'not-removed' } }
         : { ok: true, value: { removed: true } };
@@ -149,6 +167,30 @@ describe('deleteOwnAccount when the sign-in user is not removed (T-692)', () => 
     expect(env.erased).toHaveLength(1);
     expect(env.removed).toHaveLength(1);
     expect(env.warned).toEqual(['erased_account_sign_in_user_not_removed']);
+    expect(env.cookies.has(cookieNames.session)).toBe(false);
+  });
+});
+
+describe('deleteOwnAccount when the removal at once fails or throws (T-695)', () => {
+  it.each([
+    ['the service rejects', { removeFails: 'rejects' as const }],
+    ['signing in is shut', { removeFails: 'shut' as const }],
+  ])('%s: the erasure stands, the cookie is cleared, the deleted page', async (_, fails) => {
+    const env = await setup({ signedInAt: minutesAgo(10), ...fails });
+    const answer = await deleteOwnAccount('confirm', '', env.visit, env.deps, back);
+    expect(answer).toEqual({ kind: 'deleted' });
+    expect(env.erased).toHaveLength(1);
+    expect(env.removed).toHaveLength(1);
+    expect(env.warned).toEqual(['erased_account_sign_in_user_not_removed']);
+    expect(env.cookies.has(cookieNames.session)).toBe(false);
+    expect(env.cookies.has(cookieNames.renew)).toBe(false);
+  });
+
+  it('a sign-out that throws after the erasure still clears this device', async () => {
+    const env = await setup({ signedInAt: minutesAgo(10), signOutThrows: true });
+    const answer = await deleteOwnAccount('confirm', '', env.visit, env.deps, back);
+    expect(answer).toEqual({ kind: 'deleted' });
+    expect(env.warned).toEqual(['erased_account_sign_out_failed']);
     expect(env.cookies.has(cookieNames.session)).toBe(false);
   });
 });

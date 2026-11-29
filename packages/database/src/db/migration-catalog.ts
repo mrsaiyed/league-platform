@@ -66,6 +66,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'sign_in.refresh_tokens', kind: 'r', owner: 'postgres', definition: null },
     { name: 'sign_in.sessions', kind: 'r', owner: 'postgres', definition: null },
     { name: 'sign_in.users', kind: 'r', owner: 'postgres', definition: null },
+    { name: 'sign_in.users_to_remove', kind: 'r', owner: 'postgres', definition: null },
     { name: 'worker_watch.beat', kind: 'r', owner: 'postgres', definition: null },
   ],
   leagueTables: [
@@ -687,6 +688,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.claim_sign_in_removals(how_many integer, lease_seconds integer)',
+      body: 'fcdc5215e14a608ee608481f1daa316314b6e74d14b84dfaae8ce4a625d23712',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
       signature:
         'public.create_own_profile(given_first_name text, given_last_name text, given_birth_date date)',
       body: '6465e9bb397edcb6eb643764b7aa96570995a975033f45c840aac762600c8302',
@@ -752,7 +762,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.erase_account()',
-      body: '2f62537937aba24b730cfb087f52729798f28645b4171d74cda600f541c600d2',
+      body: '85880114315b3bcf442005638d2094c965c008e84d62592df5b90c66f94eacec',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1003,6 +1013,15 @@ export const migrationCatalog: MigrationCatalog = {
       owner: 'postgres',
       language: 'plpgsql',
       securityDefiner: false,
+      volatility: 'v',
+    },
+    {
+      signature: 'public.settle_sign_in_removal(removal uuid, removed boolean, error_code text)',
+      body: '22b363c7673d41b59bca30e68786ad9af41d9b57eda2470296826a866bc57951',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
       volatility: 'v',
     },
     {

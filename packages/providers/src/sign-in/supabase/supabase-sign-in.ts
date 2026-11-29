@@ -854,9 +854,9 @@ export function createSupabaseSignIn(options: SupabaseSignInOptions): SignInServ
       // Our list first, so no session of the user is taken as live once this returns.
       await store.sessions.endSessionsOf(userId);
       await store.codes.dropEmailChange(userId);
-      const existed = await store.accounts.accountExists(userId);
+      // Supabase's answer decides: erase_account removed our store's user first (L4).
       const removed = await auth.deleteUser(userId);
-      if (removed.ok) return ok({ removed: existed });
+      if (removed.ok) return ok({ removed: true });
       // Already gone at Supabase (a second call): nothing is left to remove.
       if ('refusal' in removed && removed.refusal.status === 404) return ok({ removed: false });
       return fail({ code: 'not-removed' });

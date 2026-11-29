@@ -50,6 +50,7 @@ import type { WorkerConfig } from './config-schema.ts';
 import { createDatabaseBeat } from './database-beat.ts';
 import { createHeartbeat, startHealthServer } from './health.ts';
 import { startNightlyTimer } from './nightly-timer.ts';
+import { startSignInRemovals } from './sign-in-removals.ts';
 import { wireWorker, type WiredWorker } from './wire-worker.ts';
 
 export class WorkerStartError extends Error {
@@ -186,6 +187,10 @@ export async function startWorker(
           appEnv: config.APP_ENV,
           database: source,
           resendApiKey: config.RESEND_API_KEY,
+          signInService:
+            config.SUPABASE_URL !== undefined && config.SUPABASE_SECRET_KEY !== undefined
+              ? { projectUrl: config.SUPABASE_URL, secretKey: config.SUPABASE_SECRET_KEY }
+              : undefined,
           captureDirectory: config.EMAIL_CAPTURE_DIR,
           // Only a scheme and host (config-schema.ts): the web app has no base path.
           siteOrigin: config.PUBLIC_BASE_URL,
@@ -284,6 +289,18 @@ export async function startWorker(
       now: () => new Date(),
     });
     closing.push(() => nightly.stop());
+
+    // The sign-in users erasures queued for removal, asked again every five minutes (T-695).
+    if (wired.signInRemovals === null) {
+      deps.logger.warn('worker.sign_in_removals_off', {});
+    } else {
+      const removals = startSignInRemovals({
+        work: wired.signInRemovals,
+        logger: deps.logger,
+        everyMs: 5 * 60 * 1000,
+      });
+      closing.push(() => removals.stop());
+    }
 
     deps.logger.info('worker.started', {
       appEnv: config.APP_ENV,

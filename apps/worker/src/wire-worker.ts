@@ -49,6 +49,8 @@ import {
   type DatabaseHandle,
   type DatabaseSource,
   type QueueOptions,
+  claimSignInRemovals,
+  settleSignInRemoval,
 } from '@srleagues/database';
 import { silentErrorReporter, type ErrorReporter, type Logger } from '@srleagues/observability';
 import {
@@ -56,12 +58,14 @@ import {
   createPageCacheOff,
   emailSenderFor,
   keptEmailSender,
+  createSupabaseUserRemover,
 } from '@srleagues/providers';
 import {
   checkedInvitationEmailSettings,
   type InvitationEmailTx,
 } from './jobs/invitation-email-job.ts';
 import { jobHandlers } from './jobs/job-handlers.ts';
+import type { SignInRemovalWork } from './sign-in-removals.ts';
 import type { NightlyWork } from './nightly-timer.ts';
 import { jobLogger, queueDatabaseWatch, reportingHandlers } from './worker-log.ts';
 
@@ -69,6 +73,8 @@ export type WorkerSettings = {
   readonly appEnv: 'local' | 'test' | 'staging' | 'production';
   readonly database: DatabaseSource;
   readonly resendApiKey?: string | undefined;
+  /** The sign-in service (SUPABASE_URL, SUPABASE_SECRET_KEY), for the removals (T-695). */
+  readonly signInService?: { readonly projectUrl: string; readonly secretKey: string } | undefined;
   /** Where captured emails are written, outside production. */
   readonly captureDirectory?: string | undefined;
   /** Our site's origin, such as `https://oursite.com`, for links in emails (T-34). */
@@ -87,6 +93,11 @@ export type WiredWorker = {
   readonly queue: WorkQueue;
   readonly email: EmailSender;
   readonly emailKind: 'resend' | 'capture';
+  /**
+   * The sign-in users erasures queued for removal (T-695): null on staging or production
+   * without the sign-in service's settings, when they wait in the database.
+   */
+  readonly signInRemovals: SignInRemovalWork | null;
   /** The handler for each job type, for `queue.start`. */
   readonly handlers: JobHandlers;
   /** What the nightly timer does (nightly-timer.ts, step 2.91). */
@@ -213,11 +224,31 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
       await tidySignInStore(db);
     },
   };
+  // Locally and in tests the sign-in store is our database, which the erasure already
+  // emptied: nothing is left at a service, so each removal is already gone.
+  const remove =
+    settings.signInService !== undefined
+      ? createSupabaseUserRemover({
+          ...settings.signInService,
+          fetch: (url, init) => fetch(url, init),
+        })
+      : settings.appEnv === 'local' || settings.appEnv === 'test'
+        ? async () => 'already-gone' as const
+        : null;
+  const signInRemovals: SignInRemovalWork | null =
+    remove === null
+      ? null
+      : {
+          claim: () => claimSignInRemovals(db, 20, 300),
+          remove,
+          settle: (removalId, removed, code) => settleSignInRemoval(db, removalId, removed, code),
+        };
   return {
     db,
     queue,
     email: sender,
     emailKind: email.kind,
+    signInRemovals,
     handlers,
     nightly,
     close: async () => {

@@ -9,8 +9,10 @@
 //    (step 2.114, T-529), and a league it deleted has its 30 days ended (S-150). A
 //    hand-over that made it an owner meanwhile refuses it here, naming that league (T-693);
 // 4. its user ended at the sign-in service. That comes last: a refusal above leaves the
-//    person able to sign in; a service that cannot be reached leaves our erasure standing,
-//    and the answer says so (`signInUserRemoved: false`) so the caller asks again.
+//    person able to sign in; a service that cannot be reached, refuses or throws leaves
+//    our erasure standing, and the answer says so (`signInUserRemoved: false`). The
+//    erasure's own transaction queued that removal (T-695), so the worker asks again
+//    until the service answers removed or already gone.
 import { z } from 'zod';
 import { fail, ok, type Result } from '../../../command/index.ts';
 import type { OwnAccountContext, OwnAccountDeps, OwnedLeague } from '../own-account.ts';
@@ -49,6 +51,14 @@ export async function deleteMyAccount(
   if (erased.kind === 'owns-a-league') {
     return fail({ code: 'owns-a-league', leagues: erased.leagues });
   }
-  const signInUserRemoved = await deps.removeSignInUser();
-  return ok({ endedRestore: erased.endedRestore, signInUserRemoved });
+  return ok({ endedRestore: erased.endedRestore, signInUserRemoved: await removedAtOnce(deps) });
+}
+
+/** The removal tried at once: any failure, a throw included, is the worker's to retry (T-695). */
+async function removedAtOnce(deps: OwnAccountDeps): Promise<boolean> {
+  try {
+    return await deps.removeSignInUser();
+  } catch {
+    return false;
+  }
 }

@@ -3,7 +3,7 @@
 // the form. Asked first ("ask"), it names the leagues that refuse it and the deleted ones
 // whose 30 days it ends (S-150), and asks nothing else; confirmed with the password typed
 // again (T-70, as deleting a league does, T-625), it erases the account, ends its user at
-// the sign-in service, and signs this device out. An account with no password (Google)
+// the sign-in service (or leaves that to the worker, T-695), and signs this device out. An account with no password (Google)
 // keeps the password-again rule: signed in within the hour, else the password-again
 // screen first, and nothing is erased.
 import {
@@ -16,7 +16,7 @@ import {
 import type { SessionIdentity } from '@srleagues/providers';
 import type { Result } from '@srleagues/core';
 import type { IdentifyError } from '../context.ts';
-import { cookieNames } from './cookies.ts';
+import { clearSessionCookies, cookieNames } from './cookies.ts';
 import type { Visit } from './device.ts';
 import { checkTypedPassword, endSessionIn, type FlowDeps } from './flows.ts';
 import { passwordAgainAddress } from './password-again.ts';
@@ -102,8 +102,24 @@ export async function deleteOwnAccount(
       return { kind: 'password-again', to: sendTo };
     return { kind: 'sign-in-again' };
   }
-  // Our erasure stands; the service's user is asked again by whoever reads this (T-692).
+  // Our erasure stands, and it queued the service's user for the worker to remove (T-695).
   if (!deleted.value.signInUserRemoved) deps.warn('erased_account_sign_in_user_not_removed');
-  await endSessionIn(visit.jar, deps);
+  await signOutAfterErasure(visit, deps);
   return { kind: 'deleted' };
+}
+
+/**
+ * Erased, this device is signed out whatever the service answers (T-695): a sign-out that
+ * fails or throws, signing in shut included, still clears this device's cookies, and the
+ * person sees the deleted page, not an error.
+ */
+async function signOutAfterErasure(visit: Visit, deps: DeleteOwnAccountDeps): Promise<void> {
+  try {
+    await endSessionIn(visit.jar, deps);
+  } catch {
+    deps.warn('erased_account_sign_out_failed');
+    clearSessionCookies(visit.jar);
+    visit.jar.delete(cookieNames.flow);
+    visit.jar.delete(cookieNames.typed);
+  }
 }

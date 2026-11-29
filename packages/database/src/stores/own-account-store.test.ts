@@ -59,4 +59,145 @@ describe('ownAccountStore (step 2.133 part 2)', () => {
     ]);
     expect(row.email).toBe(`${me}@erased.invalid`);
   });
+
+  it.each([
+    ['archived', "update leagues set status = 'archived' where id = $1"],
+    ['a draft', "update leagues set status = 'draft' where id = $1"],
+    [
+      'deleted, then restored',
+      `update leagues set deleted_at = now() - interval '2 days', deleted_by_account_id = owner_account_id
+       where id = $1`,
+      'update leagues set deleted_at = null, deleted_by_account_id = null where id = $1',
+    ],
+  ])('a league of its own %s refuses it, naming it (L5)', async (_, ...changes) => {
+    const store = ownAccountStore(db);
+    const me = await newAccount(pglite);
+    const league = await leagueOf(me, 'Its League');
+    for (const change of changes) await pglite.query(change, [league.leagueId]);
+    expect(await store.erase(me)).toEqual({ kind: 'owns-a-league', leagues: [league] });
+    expect(
+      (await one<{ email: string }>(pglite, 'select email from accounts where id = $1', [me]))
+        .email,
+    ).not.toContain('erased');
+  });
+});
+
+/** An account with a sign-in user, and a profile it alone manages on a roster in each league. */
+async function personIn(leagueIds: readonly string[]) {
+  const me = await newAccount(pglite);
+  const signInId = crypto.randomUUID();
+  await pglite.query('insert into sign_in.users (user_id) values ($1)', [signInId]);
+  await pglite.query('update accounts set sign_in_id = $2 where id = $1', [me, signInId]);
+  const profile = await one<{ id: string }>(
+    pglite,
+    "insert into profiles (first_name, last_name) values ('Made', 'Up') returning id",
+  );
+  await pglite.query(
+    "insert into profile_access (account_id, profile_id, relation) values ($1, $2, 'self')",
+    [me, profile.id],
+  );
+  for (const leagueId of leagueIds) {
+    await pglite.query(
+      "insert into people (league_id, first_name, last_name, profile_id) values ($1, 'Made', 'Up', $2)",
+      [leagueId, profile.id],
+    );
+  }
+  return { me, signInId };
+}
+
+const removals = async (userId: string) =>
+  (
+    await pglite.query<Record<string, unknown>>(
+      'select * from sign_in.users_to_remove where user_id = $1',
+      [userId],
+    )
+  ).rows;
+
+describe('the erasure queues the sign-in user and the pages (T-695, T-696)', () => {
+  it('one row, the user id only and no address, committed with the erasure', async () => {
+    const { me, signInId } = await personIn([]);
+    const address = (
+      await one<{ email: string }>(pglite, 'select email from accounts where id = $1', [me])
+    ).email;
+    expect(await ownAccountStore(db).erase(me)).toEqual({ kind: 'erased', endedRestore: [] });
+    const rows = await removals(signInId);
+    expect(rows).toHaveLength(1);
+    expect(Object.keys(rows[0] ?? {}).sort()).toEqual([
+      'attempts',
+      'created_at',
+      'id',
+      'last_error',
+      'run_after',
+      'user_id',
+    ]);
+    expect(JSON.stringify(rows)).not.toContain(address);
+  });
+
+  it('a refused erasure queues nothing', async () => {
+    const { me, signInId } = await personIn([]);
+    await leagueOf(me, 'Still Mine');
+    expect((await ownAccountStore(db).erase(me)).kind).toBe('owns-a-league');
+    expect(await removals(signInId)).toEqual([]);
+  });
+
+  it('the worker claims it, is told again later on each failure (120 s doubling), and removed ends it', async () => {
+    const { me, signInId } = await personIn([]);
+    await ownAccountStore(db).erase(me);
+    const claim = async () =>
+      (
+        await pglite.query<{ removal_id: string; user_id: string; attempt: number }>(
+          'select * from public.claim_sign_in_removals(100, 300)',
+        )
+      ).rows.filter((row) => row.user_id === signInId);
+    const settle = (id: string, removed: boolean) =>
+      pglite.query('select public.settle_sign_in_removal($1, $2, $3)', [id, removed, 'timed_out']);
+    const waitSeconds = async () =>
+      (
+        await one<{ s: number }>(
+          pglite,
+          'select round(extract(epoch from run_after - now()))::int as s from sign_in.users_to_remove where user_id = $1',
+          [signInId],
+        )
+      ).s;
+    const [first] = await claim();
+    expect(first?.attempt).toBe(1);
+    expect(await claim()).toEqual([]);
+    await settle(first?.removal_id ?? '', false);
+    expect(await waitSeconds()).toBe(120);
+    await pglite.query('update sign_in.users_to_remove set run_after = now() where user_id = $1', [
+      signInId,
+    ]);
+    const [second] = await claim();
+    expect(second?.attempt).toBe(2);
+    await settle(second?.removal_id ?? '', false);
+    expect(await waitSeconds()).toBe(240);
+    expect((await removals(signInId))[0]?.last_error).toBe('timed_out');
+    await pglite.query('update sign_in.users_to_remove set run_after = now() where user_id = $1', [
+      signInId,
+    ]);
+    const [third] = await claim();
+    await settle(third?.removal_id ?? '', true);
+    expect(await removals(signInId)).toEqual([]);
+  });
+
+  it('a league-wide cache.clear for every league the person appeared in, and no other', async () => {
+    const [a, b, other] = [
+      await newLeague(pglite),
+      await newLeague(pglite),
+      await newLeague(pglite),
+    ];
+    const { me } = await personIn([a.leagueId, b.leagueId]);
+    const clears = async () =>
+      (
+        await pglite.query<{ league_id: string; ids: unknown }>(
+          "select league_id, ids from jobs where type = 'cache.clear' and league_id = any($1) order by league_id",
+          [[a.leagueId, b.leagueId, other.leagueId]],
+        )
+      ).rows;
+    expect(await clears()).toEqual([]);
+    await ownAccountStore(db).erase(me);
+    expect(await clears()).toEqual(
+      [a.leagueId, b.leagueId].sort().map((league_id) => ({ league_id, ids: {} })),
+    );
+  });
 });

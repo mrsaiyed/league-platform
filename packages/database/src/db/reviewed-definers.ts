@@ -65,6 +65,14 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the purge of a deleted league (O-10, T-615), which acts for nobody: only the league the transaction set, and only once its owner deleted it at or before the cutoff and more than 30 days ago by the database’s clock, the league row locked first; writes the platform log’s entry, removes its history through purge_league_history and then every row it holds, each statement naming it, and the league; accounts and profiles stay; answers whether it purged (0039)',
   ],
   [
+    'public.claim_sign_in_removals(how_many integer, lease_seconds integer)',
+    'the worker’s claim of the sign-in users to remove after an erasure (step 2.133 part 2, T-695): reads and updates only sign_in.users_to_remove, moving each due row’s run_after past a lease and counting the attempt; answers ids only, never an address (0041)',
+  ],
+  [
+    'public.settle_sign_in_removal(removal uuid, removed boolean, error_code text)',
+    'the worker’s settling of one sign-in user to remove (step 2.133 part 2, T-695): removed or already gone deletes that one row of sign_in.users_to_remove; otherwise moves its run_after by the queue’s doubling, at most 2400 s, keeping a fixed code only (0041)',
+  ],
+  [
     'public.check_owner_not_erased()',
     'the trigger that refuses an erased account as a league’s new owner (step 2.133, T-693): reads one account row, the new owner’s, FOR KEY SHARE, and only whether its email is its erased placeholder; writes nothing',
   ],

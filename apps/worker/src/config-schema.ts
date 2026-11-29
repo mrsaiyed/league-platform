@@ -25,6 +25,8 @@ export const workerFields = {
   EMAIL_CAPTURE_DIR: { secret: false },
   WORKER_HEALTH_PORT: { secret: false },
   NIGHTLY_RUN_AT: { secret: false },
+  SUPABASE_URL: { secret: false },
+  SUPABASE_SECRET_KEY: { secret: true },
 } as const satisfies Record<string, { secret: boolean }>;
 
 export type WorkerConfigName = keyof typeof workerFields;
@@ -71,6 +73,10 @@ const schema = z.object({
     .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'must be an email address'),
   // Only production sends email (T-140); elsewhere it is captured.
   RESEND_API_KEY: z.string().trim().min(8, 'must be at least 8 characters').optional(),
+  // The sign-in service, as the web app's (T-30): the worker asks it again to remove the
+  // user of an erased account (T-695). Left out, those removals wait in the database.
+  SUPABASE_URL: z.string().trim().url().optional(),
+  SUPABASE_SECRET_KEY: z.string().trim().min(16, 'must be at least 16 characters').optional(),
   EMAIL_CAPTURE_DIR: z.string().trim().min(1).optional(),
   WORKER_HEALTH_PORT: z.coerce
     .number()
@@ -109,6 +115,8 @@ const optional: readonly WorkerConfigName[] = [
   'EMAIL_CAPTURE_DIR',
   'WORKER_HEALTH_PORT',
   'NIGHTLY_RUN_AT',
+  'SUPABASE_URL',
+  'SUPABASE_SECRET_KEY',
 ];
 
 /** Optional elsewhere, but required in these environments. */

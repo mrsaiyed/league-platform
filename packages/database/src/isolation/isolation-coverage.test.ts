@@ -605,8 +605,9 @@ describe('every security-definer function in a schema app_user may use is review
       // sign-in tidy), 19 with step 2.211's newest_migration(), 20 with step
       // 2.133's purge_deleted_league(), 22 with step 2.209 part 2's record_worker_beat()
       // and worker_health_figures(), 24 with step 2.133 part 2's my_owned_leagues() and
-      // check_owner_not_erased().
-      expect(rows.length).toBe(24);
+      // check_owner_not_erased(), 26 with its claim_sign_in_removals() and
+      // settle_sign_in_removal() (T-695).
+      expect(rows.length).toBe(26);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

@@ -187,6 +187,21 @@ describe('deleteMyAccount (O-11, step 2.133 part 2)', () => {
   });
 });
 
+describe('deleteMyAccount when the removal at once throws (T-695)', () => {
+  it('a sign-in service that rejects leaves the erasure standing, and answers deleted', async () => {
+    const w = world();
+    const deps = {
+      ...depsFor(w),
+      removeSignInUser: () => Promise.reject(new Error('the service timed out')),
+    };
+    expect(await deleteMyAccount(context('ana'), { password: 'right one' }, deps)).toEqual({
+      ok: true,
+      value: { endedRestore: [], signInUserRemoved: false },
+    });
+    expect(w.erased.has('ana')).toBe(true);
+  });
+});
+
 describe('deleteMyAccount while a league is being handed to the account (T-693)', () => {
   it('a hand-over that lands while the password is checked: the erasure refuses, naming it', async () => {
     const w = world();

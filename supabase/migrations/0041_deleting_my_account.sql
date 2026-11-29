@@ -18,6 +18,10 @@
 --    that committed first is seen by the erasure, which refuses ('owns-a-league'); an
 --    erasure that committed first is seen here, and the change of owner is refused with
 --    check_violation, changing nothing.
+-- 3. The sign-in service's user is queued for removal in the erasure's own transaction
+--    (T-695): sign_in.users_to_remove, ids only, claimed and settled by the worker.
+-- 4. erase_account (0039's) queues that removal and a league-wide cache.clear for every
+--    league the person appeared in (T-696).
 --
 -- Safe to run twice: functions and the trigger are replaced, grants repeat. Nothing is
 -- dropped or renamed (T-183).
@@ -98,4 +102,226 @@ create trigger leagues_owner_not_erased
   for each row execute function public.check_owner_not_erased();
 
 -- Supabase's API roles get none of it.
+-- 3. The sign-in user removed after the erasure (T-695) -----------------------------------
+--
+-- erase_account queues the sign-in service's user in its own transaction (an outbox):
+-- sign_in.users_to_remove holds the user's id only, never an address. The web asks the
+-- service at once; whatever that comes to, the worker claims each due row
+-- (claim_sign_in_removals), asks the service, and settles it (settle_sign_in_removal):
+-- removed or already gone deletes the row; anything else tries again later, as the queue
+-- does (pg-boss's 120 s doubling, at most 2400 s), with a fixed code only.
+
+create table if not exists sign_in.users_to_remove (
+  id uuid primary key default public.uuid_v7(),
+  user_id text not null,
+  attempts integer not null default 0 check (attempts >= 0),
+  run_after timestamptz not null default now(),
+  last_error text check (last_error is null or last_error ~ '^[a-z_]{1,60}$'),
+  created_at timestamptz not null default now()
+);
+revoke all on table sign_in.users_to_remove from public;
+-- As every table of the sign-in store (record 052): forced, one policy for its role only;
+-- only the definers below, as their owner, reach it.
+alter table sign_in.users_to_remove enable row level security;
+alter table sign_in.users_to_remove force row level security;
+drop policy if exists users_to_remove_store_only on sign_in.users_to_remove;
+create policy users_to_remove_store_only on sign_in.users_to_remove
+  to sign_in_store using (true) with check (true);
+
+create or replace function public.claim_sign_in_removals(how_many integer, lease_seconds integer)
+returns table (removal_id uuid, user_id text, attempt integer)
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+begin
+  return query
+  with due as (
+    select r.id from sign_in.users_to_remove r
+    where r.run_after <= now()
+    order by r.run_after, r.id
+    limit greatest(1, least(how_many, 100))
+    for update skip locked
+  )
+  update sign_in.users_to_remove r
+  set attempts = r.attempts + 1,
+      run_after = now() + make_interval(secs => greatest(30, least(lease_seconds, 3600)))
+  from due
+  where r.id = due.id
+  returning r.id, r.user_id, r.attempts;
+end
+$$;
+
+comment on function public.claim_sign_in_removals(integer, integer) is
+  'The worker takes the due sign-in users to remove (T-695): each one''s run_after moves past the lease so a second worker skips it; ids only.';
+revoke all on function public.claim_sign_in_removals(integer, integer) from public;
+grant execute on function public.claim_sign_in_removals(integer, integer) to app_user;
+
+create or replace function public.settle_sign_in_removal(removal uuid, removed boolean, error_code text)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if removed then
+    delete from sign_in.users_to_remove r where r.id = removal;
+    return;
+  end if;
+  update sign_in.users_to_remove r
+  set run_after = now() + make_interval(
+        secs => least(2400, 120 * power(2, greatest(r.attempts - 1, 0))::integer)),
+      last_error = case when error_code ~ '^[a-z_]{1,60}$' then error_code else 'not_removed' end
+  where r.id = removal;
+end
+$$;
+
+comment on function public.settle_sign_in_removal(uuid, boolean, text) is
+  'The worker settles one sign-in user to remove (T-695): removed or already gone deletes the row; otherwise it is tried again after 120 s doubling, at most 2400 s, with a fixed code.';
+revoke all on function public.settle_sign_in_removal(uuid, boolean, text) from public;
+grant execute on function public.settle_sign_in_removal(uuid, boolean, text) to app_user;
+
+
+-- 4. erase_account: 0039's, queuing the removal and the pages' clearing (T-695, T-696) ---
+
+create or replace function public.erase_account() returns text
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  me uuid;
+  link text;
+  address text;
+  going uuid[];
+  linked record;
+begin
+  perform public.require_view_of_every_league();
+  me := public.current_account_id();
+  if me is null then
+    raise exception 'no account is set for this transaction'
+      using errcode = 'insufficient_privilege';
+  end if;
+  select a.sign_in_id, a.email into link, address from public.accounts a where a.id = me for update;
+  if not found then
+    raise exception 'the account set for this transaction does not exist'
+      using errcode = 'foreign_key_violation';
+  end if;
+  -- Every league it owns, locked first, so a restore by our staff either committed
+  -- before (and is seen below) or waits for this transaction (S-150).
+  perform 1 from public.leagues l where l.owner_account_id = me order by l.id for update;
+  -- A league it owns that is not deleted would have no one to run it (O-11).
+  if exists (
+    select 1 from public.leagues l where l.owner_account_id = me and l.deleted_at is null
+  ) then
+    return 'owns-a-league';
+  end if;
+  -- A league it owns that is deleted does not stop the erasure (S-150): its 30 days end
+  -- now, so our staff can no longer put it back (restore_deleted_league answers
+  -- 'too-late') and the next nightly purge erases it whole. Before its deleted_at moves,
+  -- the platform log keeps the real time it was deleted and that this account's erasure
+  -- ended the 30 days: the account's id only, which stays as an emptied row (T-630).
+  -- A league already past its 30 days is not moved, so it gets no entry.
+  insert into platform.activity_log
+    (action, removed_league_id, league_slug, league_name, actor_account_id, details)
+  select
+    'leagues.erasure_ended_restore_window', l.id, l.slug, l.name, me,
+    jsonb_build_object('deletedAt', l.deleted_at, 'erasedAccountId', me)
+  from public.leagues l
+  where l.owner_account_id = me
+    and l.deleted_at is not null
+    and l.deleted_at > now() - interval '30 days'
+  order by l.id;
+  update public.leagues l
+  set deleted_at = least(l.deleted_at, now() - interval '30 days')
+  where l.owner_account_id = me and l.deleted_at is not null;
+
+  select coalesce(array_agg(mine.profile_id), '{}') into going
+  from public.profile_access mine
+  where mine.account_id = me
+    and not exists (
+      select 1 from public.profile_access other
+      where other.profile_id = mine.profile_id and other.account_id <> me
+    );
+  -- Each league the person appeared in has its public pages cleared after commit (T-696):
+  -- the league-wide cache.clear its pages use (clear-page-cache.ts), ids none (T-131).
+  insert into public.jobs (league_id, type, ids)
+  select distinct p.league_id, 'cache.clear', '{}'::jsonb
+  from public.people p
+  where p.profile_id = any (going);
+  -- Each league's person first, in its own league (T-529).
+  for linked in
+    select p.league_id, p.id from public.people p
+    where p.profile_id = any (going)
+    order by p.league_id, p.id
+  loop
+    perform public.empty_person_in_place(linked.league_id, linked.id);
+  end loop;
+
+  delete from public.profile_access pa where pa.account_id = me;
+  delete from public.profiles pr where pr.id = any (going);
+
+  -- A grant made by a transaction that began after this one is dated later than
+  -- now(); it still ends no earlier than it began (role_grants_revoked_after_granted).
+  update public.role_grants g
+  set revoked_at = greatest(now(), g.created_at), revoked_by_account_id = me
+  where g.account_id = me and g.revoked_at is null;
+  delete from public.game_assignments ga where ga.account_id = me;
+  delete from public.scoring_sessions ss where ss.account_id = me;
+
+  if link is not null then
+    delete from sign_in.sessions s where s.user_id = link;
+    delete from sign_in.devices d where d.user_id = link;
+    delete from sign_in.users u where u.user_id = link;
+    delete from sign_in.proofs p where p.user_id = link;
+  end if;
+  delete from sign_in.codes c where lower(c.email) = lower(address);
+  delete from sign_in.proofs p where lower(p.email) = lower(address);
+  -- The address's own counts, and a known device's: 'known-device <id> <address>'.
+  delete from sign_in.code_requests r
+  where r.scope = 'email'
+    and (lower(r.subject) = lower(address)
+      or (left(r.subject, 13) = 'known-device '
+        and right(lower(r.subject), length(address) + 1) = ' ' || lower(address)));
+  delete from sign_in.guesses g
+  where g.scope = 'email'
+    and (lower(g.subject) = lower(address)
+      or (left(g.subject, 13) = 'known-device '
+        and right(lower(g.subject), length(address) + 1) = ' ' || lower(address)));
+  delete from sign_in.guess_locks l
+  where l.scope = 'email'
+    and (lower(l.subject) = lower(address)
+      or (left(l.subject, 13) = 'known-device '
+        and right(lower(l.subject), length(address) + 1) = ' ' || lower(address)));
+
+  -- Invitations to the address never accepted, in every league (T-529).
+  update public.invitations i
+  set email = i.id::text || '@erased.invalid',
+      cancelled_at = coalesce(i.cancelled_at, now())
+  where i.accepted_by_account_id is null
+    and lower(i.email) = lower(address);
+
+  update public.accounts a
+  set email = me::text || '@erased.invalid',
+      display_name = null,
+      phone = null,
+      last_seen_at = null,
+      sign_in_id = null
+  where a.id = me;
+  -- After the account row, which check_invitation_email_fixed reads.
+  update public.invitations i
+  set email = me::text || '@erased.invalid'
+  where i.accepted_by_account_id = me;
+  -- The sign-in service's user is removed after commit (T-695): its id only, no address,
+  -- committed with the erasure or not at all; the worker asks until the service answers.
+  if link is not null then
+    insert into sign_in.users_to_remove (user_id) values (link);
+  end if;
+  return 'erased';
+end
+$$;
+
+comment on function public.erase_account() is
+  'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0035), its invitations'' email emptied; refused while it owns a league that is not deleted, and a deleted league it owns has its 30 days ended, with a platform log entry keeping when it was deleted (record 052, T-52, T-220, T-529, S-150, T-630); the sign-in user queued for removal and every league the person appeared in queued a cache.clear, in the same transaction (T-695, T-696).';
+
 select migration_log.revoke_hosted_api_roles();
