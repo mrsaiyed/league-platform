@@ -6,8 +6,9 @@ import { buildLeagueExport, exportKeepHours } from './build-export.ts';
 import type { ExportChange, ExportRecord, ExportsTx } from './ports.ts';
 import { readZipFile } from './zip-file.ts';
 
-function memoryTx() {
+function memoryTx(expired: readonly { id: string; version: number }[] = []) {
   const saves: ExportChange[] = [];
+  const expiredSaves: { id: string; version: number; at: Date }[] = [];
   let record: ExportRecord = {
     id: 'e-1',
     accountId: 'a-1',
@@ -24,7 +25,14 @@ function memoryTx() {
       insert: async () => ({ id: record.id, version: record.version, made: false }),
       find: async (id) => (id === record.id ? record : undefined),
       findFile: async () => undefined,
-      save: async (_id, change, version) => {
+      listExpired: async (at) => expired.map((e) => ({ ...e, at })),
+      save: async (id, change, version) => {
+        const old = expired.find((e) => e.id === id);
+        if (old !== undefined) {
+          if (change.status !== 'expired') throw new Error('an old export changed otherwise');
+          expiredSaves.push({ id, version, at: now });
+          return version + 1;
+        }
         if (version !== record.version) return undefined;
         saves.push(change);
         record = { ...record, status: change.status, version: version + 1 };
@@ -74,7 +82,7 @@ function memoryTx() {
       settings: async () => [],
     },
   };
-  return { tx, saves };
+  return { tx, saves, expiredSaves };
 }
 
 const now = new Date('2026-11-29T10:00:00Z');
@@ -121,6 +129,40 @@ describe('building an export (step 2.132)', () => {
     expect(await buildLeagueExport(tx, 'e-1', now)).toBe('built');
     expect(await buildLeagueExport(tx, 'e-1', now)).toBe('nothing-to-do');
     expect(saves).toHaveLength(1);
+  });
+
+  // T-558: a run also empties the files of the league's exports past their 24 hours.
+  it('marks the exports whose 24 hours are over expired, at the version read', async () => {
+    const { tx, saves, expiredSaves } = memoryTx([
+      { id: 'old-1', version: 2 },
+      { id: 'old-2', version: 5 },
+    ]);
+    const asked: Date[] = [];
+    const listExpired = tx.exports.listExpired;
+    const watched: ExportsTx = {
+      ...tx,
+      exports: {
+        ...tx.exports,
+        listExpired: async (at) => {
+          asked.push(at);
+          return listExpired(at);
+        },
+      },
+    };
+    expect(await buildLeagueExport(watched, 'e-1', now)).toBe('built');
+    // Asked with the job's own clock, not the computer's.
+    expect(asked).toEqual([now]);
+    expect(expiredSaves.map((e) => [e.id, e.version])).toEqual([
+      ['old-1', 2],
+      ['old-2', 5],
+    ]);
+    expect(saves.map((c) => c.status)).toEqual(['ready']);
+  });
+
+  it('expires the old ones even when there is nothing to build', async () => {
+    const { tx, expiredSaves } = memoryTx([{ id: 'old-1', version: 2 }]);
+    expect(await buildLeagueExport(tx, 'e-2', now)).toBe('nothing-to-do');
+    expect(expiredSaves.map((e) => e.id)).toEqual(['old-1']);
   });
 
   it('does nothing for an export it cannot find', async () => {

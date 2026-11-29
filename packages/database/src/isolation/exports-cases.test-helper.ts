@@ -5,6 +5,7 @@ import {
   findExport,
   findExportFile,
   insertExport,
+  listExpiredExports,
   listExportGames,
   listExportPeople,
   listExportRosters,
@@ -15,6 +16,8 @@ import {
   updateExport,
 } from '../queries/index.ts';
 import { transactionOf } from '../db/transaction-scope.ts';
+import { downloadExport, requestExport } from '@srleagues/core';
+import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 
 registerIsolationCase({
@@ -44,6 +47,13 @@ registerIsolationCase({
       requestKey: `${target.marker}-export`,
     });
   },
+});
+
+registerIsolationCase({
+  subject: listExpiredExports,
+  // Long after the target's export's 24 hours, so a leak would list it (T-558).
+  name: "list the exports past their 24 hours, the target's among them if it leaked",
+  run: (scope) => listExpiredExports(scope, new Date('2100-01-01T00:00:00Z')),
 });
 
 registerIsolationCase({
@@ -92,4 +102,14 @@ registerIsolationCase({
   subject: listExportSettings,
   name: "list the league's settings for its export",
   run: (scope) => listExportSettings(scope),
+});
+
+registerCommandCase(requestExport, harnessTx, {
+  name: "ask for an export with the target's request key",
+  input: (target) => ({ requestKey: `${target.marker}-export` }),
+});
+
+registerCommandCase(downloadExport, harnessTx, {
+  name: "collect the target's export",
+  input: (target) => ({ exportId: target.exportId }),
 });

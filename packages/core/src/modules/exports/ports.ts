@@ -1,6 +1,7 @@
 // What the exports module needs from storage (step 2.132, O-9). packages/database supplies
 // it, bound to one transaction for one league, so none of these take a league id (T-28).
 import type { CommandTx } from '../../command/index.ts';
+import type { ActivityTx, PermissionsTx } from '../access/index.ts';
 
 export type ExportStatus = 'preparing' | 'ready' | 'failed' | 'expired';
 
@@ -138,6 +139,13 @@ export type ExportsStore = {
   }) => Promise<{ readonly id: string; readonly version: number; readonly made: boolean }>;
   readonly find: (exportId: string) => Promise<ExportRecord | undefined>;
   /** The export's file while it is ready, or undefined. Who may have it is the caller's check. */
+  /**
+   * This league's ready exports whose 24 hours ended at or before `now` (T-558): the job
+   * marks each expired, which empties its file.
+   */
+  readonly listExpired: (
+    now: Date,
+  ) => Promise<readonly { readonly id: string; readonly version: number }[]>;
   readonly findFile: (exportId: string) => Promise<
     | {
         readonly accountId: string;
@@ -166,3 +174,14 @@ export type ExportsStore = {
 
 /** The transaction the export's job works in. */
 export type ExportsTx = CommandTx & { readonly exports: ExportsStore };
+
+/** The server's clock, in milliseconds, as the commands read it (a test sets it). */
+export type ExportsClock = { readonly now: () => number };
+
+/**
+ * The transaction the export's two commands work in: the exports store, who holds what
+ * (the permission check), the activity log and the clock.
+ */
+export type ExportCommandsTx = ExportsTx &
+  PermissionsTx &
+  ActivityTx & { readonly clock: ExportsClock };

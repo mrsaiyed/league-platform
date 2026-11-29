@@ -5,6 +5,7 @@ import {
   findExport,
   findExportFile,
   insertExport,
+  listExpiredExports,
   listExportGames,
   listExportPeople,
   listExportRosters,
@@ -19,6 +20,7 @@ export function exportsStore(scope: LeagueScope): ExportsStore {
   return {
     insert: (value) => insertExport(scope, value),
     find: (exportId) => findExport(scope, exportId),
+    listExpired: (now) => listExpiredExports(scope, now),
     findFile: (exportId) => findExportFile(scope, exportId),
     save: (exportId, change, version) => updateExport(scope, exportId, change, version),
     teams: () => listExportTeams(scope),

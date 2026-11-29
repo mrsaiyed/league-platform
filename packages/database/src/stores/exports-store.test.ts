@@ -159,4 +159,39 @@ describe("a league's export (step 2.132)", () => {
       fileName: null,
     });
   });
+
+  // T-558: a later run empties the files of the league's exports past their 24 hours, by the
+  // job's clock; one still within them, and another league's, are left as they are.
+  it("a later run marks this league's exports past their 24 hours expired, no others", async () => {
+    const { asked: old } = await exported(other, 'other-5');
+    const { asked: theirs } = await exported(demo, 'demo-expiry');
+    const hour = 3600_000;
+    const build = (leagueId: string, key: string, owner: string, at: Date) =>
+      run(as(leagueId), async (tx) => {
+        const made = await tx.exports.insert({ accountId: owner, requestKey: key });
+        await buildLeagueExport(tx, made.id, at);
+        return made;
+      });
+    // 23 hours on: nothing is past its time, so the earlier export is still ready.
+    const fresh = await build(
+      other.leagueId,
+      'other-6',
+      other.ownerId,
+      new Date(now.getTime() + 23 * hour),
+    );
+    expect((await run(as(other.leagueId), (tx) => tx.exports.find(old.id)))?.status).toBe('ready');
+    // 24 hours on: the first is expired and its file gone; the 23-hour one is still ready.
+    await build(other.leagueId, 'other-7', other.ownerId, new Date(now.getTime() + 24 * hour));
+    expect((await run(as(other.leagueId), (tx) => tx.exports.find(old.id)))?.status).toBe(
+      'expired',
+    );
+    expect(await run(as(other.leagueId), (tx) => tx.exports.findFile(old.id))).toBeUndefined();
+    expect((await run(as(other.leagueId), (tx) => tx.exports.find(fresh.id)))?.status).toBe(
+      'ready',
+    );
+    // The other league's export, as old, is not this league's to expire.
+    expect((await run(as(demo.leagueId), (tx) => tx.exports.find(theirs.id)))?.status).toBe(
+      'ready',
+    );
+  });
 });

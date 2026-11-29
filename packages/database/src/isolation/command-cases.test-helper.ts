@@ -42,6 +42,7 @@ import {
   type TeamsTx,
   type TrackerTx,
   type TransactionRunner,
+  type ExportCommandsTx,
 } from '@srleagues/core';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -51,6 +52,7 @@ import {
   activityLogStore,
   binStore,
   divisionsStore,
+  exportsStore,
   gamesStore,
   importsStore,
   jobsStore,
@@ -67,6 +69,7 @@ import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
 
 /** Every module's store, as the apps' transaction offers them. Grows with each module. */
 export type HarnessTx = BinTx &
+  ExportCommandsTx &
   ImportScoresTx &
   LeaguesTx &
   SchedulingTx &
@@ -87,6 +90,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     jobs,
     leagues: leaguesStore(scope, { platformStaff }),
     divisions: divisionsStore(scope),
+    exports: exportsStore(scope),
     scheduling: schedulingStore(scope),
     games: gamesStore(scope),
     scoringSessions: scoringSessionsStore(scope),

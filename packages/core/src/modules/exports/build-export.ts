@@ -6,7 +6,8 @@
 // bin is left out (S-143). Run twice it makes one export (T-137): only an export still
 // `preparing` is built, and it is saved only at the version it was read at. The worker
 // acts for nobody (T-226), so this is a function the worker calls inside its transaction
-// for the job's league, not a command.
+// for the job's league, not a command. Each run first marks the league's exports past their
+// 24 hours expired, which empties their files (T-558).
 import { csvText } from './csv-file.ts';
 import {
   exportColumns,
@@ -66,6 +67,11 @@ export async function buildLeagueExport(
   exportId: string,
   now: Date,
 ): Promise<BuildExportResult> {
+  // T-558: every run also empties the files of this league's exports past their 24 hours;
+  // the rows stay, marked expired. One saved by another run meanwhile is left as it is.
+  for (const old of await tx.exports.listExpired(now)) {
+    await tx.exports.save(old.id, { status: 'expired' }, old.version);
+  }
   const found = await tx.exports.find(exportId);
   if (found === undefined || found.status !== 'preparing') return 'nothing-to-do';
   const file = await exportZip(tx, now);

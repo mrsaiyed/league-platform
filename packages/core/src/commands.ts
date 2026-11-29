@@ -20,6 +20,7 @@ import {
   revokeGrant,
   searchActivity,
 } from './modules/access/index.ts';
+import { downloadExport, requestExport } from './modules/exports/index.ts';
 import {
   applyTrackerCommands,
   assignScorekeeper,
@@ -188,6 +189,7 @@ export const commands = commandRegistry([
   createVenue,
   discardFixtureImport,
   discardScheduleDraft,
+  downloadExport,
   endTrackedGame,
   getBoxScoreSheet,
   correctTrackedBoxScore,
@@ -262,6 +264,7 @@ export const commands = commandRegistry([
   reopenTrackedGame,
   reorderDivisions,
   reorderRoster,
+  requestExport,
   resendInvitation,
   restoreCourt,
   restoreDivision,

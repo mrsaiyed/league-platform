@@ -9,11 +9,15 @@ export {
   type BuildExportResult,
 } from './build-export.ts';
 export { csvCell, csvText } from './csv-file.ts';
+export { downloadExport, type DownloadExportError } from './download-export.ts';
+export { mayExport } from './policy.ts';
 export {
   exportColumns,
   exportKinds,
   type ExportCell,
   type ExportChange,
+  type ExportCommandsTx,
+  type ExportsClock,
   type ExportKind,
   type ExportRecord,
   type ExportRowOf,
@@ -22,4 +26,5 @@ export {
   type ExportsStore,
   type ExportsTx,
 } from './ports.ts';
+export { requestExport } from './request-export.ts';
 export { crc32, readZipFile, zipFile, type ZipEntry } from './zip-file.ts';
