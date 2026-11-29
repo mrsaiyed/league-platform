@@ -1,6 +1,6 @@
 // The leagues the account the transaction was opened for owns, as deleting that account
 // sees them (step 2.133, O-11, S-150), through the narrow function
-// public.my_owned_leagues (0040), which answers only for current_account_id(): those not
+// public.my_owned_leagues (0041), which answers only for current_account_id(): those not
 // deleted, which refuse the erasure, and those deleted whose 30 days the erasure would
 // end. With no account set it answers nothing.
 import { sql } from 'kysely';

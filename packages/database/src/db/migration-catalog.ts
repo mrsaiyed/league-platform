@@ -10,7 +10,7 @@
 import type { MigrationCatalog } from './fence-catalog.ts';
 
 export const migrationCatalog: MigrationCatalog = {
-  schemas: ['kept_emails', 'migration_log', 'platform', 'public', 'sign_in'],
+  schemas: ['kept_emails', 'migration_log', 'platform', 'public', 'sign_in', 'worker_watch'],
   relations: [
     { name: 'kept_emails.emails', kind: 'r', owner: 'postgres', definition: null },
     { name: 'kept_emails.emails_id_seq', kind: 'S', owner: 'postgres', definition: null },
@@ -66,6 +66,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'sign_in.refresh_tokens', kind: 'r', owner: 'postgres', definition: null },
     { name: 'sign_in.sessions', kind: 'r', owner: 'postgres', definition: null },
     { name: 'sign_in.users', kind: 'r', owner: 'postgres', definition: null },
+    { name: 'worker_watch.beat', kind: 'r', owner: 'postgres', definition: null },
   ],
   leagueTables: [
     { table: 'public.activity_log', column: 'league_id', place: 2 },
@@ -958,6 +959,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.record_worker_beat(queue_waiting integer, queue_oldest_seconds integer)',
+      body: 'cea04be47844976d131317b7c962d93033c7a424e8ce372667ce21a59f3edd09',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
       signature: 'public.refuse_history_change()',
       body: '29ff4b46da81b3b1a888cacf0884911515c683a4aa0e1766bafcda3feeb71840',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -1048,6 +1058,15 @@ export const migrationCatalog: MigrationCatalog = {
       language: 'plpgsql',
       securityDefiner: false,
       volatility: 'v',
+    },
+    {
+      signature: 'public.worker_health_figures()',
+      body: 'b477cbe2fb06ac2f3fe24e13141ed4e8499ab2bf05b499b094ab258576dc39c3',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 's',
     },
   ],
   triggers: [

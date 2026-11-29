@@ -49,7 +49,7 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * whole files: the deleted league's own row by its id (held-deleted-league.ts,
  * mark-league-deleted.ts) and the purge's one call (purge-deleted-league.ts). 132 with
  * league-is-deleted.ts, the same row by its id, asked before a job (T-626). 133 with step
- * 2.133 part 2's list-my-owned-leagues.ts, through public.my_owned_leagues (0040), which
+ * 2.133 part 2's list-my-owned-leagues.ts, through public.my_owned_leagues (0041), which
  * answers only for current_account_id() (T-693).
  */
 const reviewedExcused = 133;

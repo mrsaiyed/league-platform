@@ -16,6 +16,7 @@ import {
   jobsStore,
   leaguesStore,
   madeUpDatabase,
+  workerHealthFigures,
   madeUpShippedFolder,
   type MadeUpDatabase,
 } from '@srleagues/database';
@@ -46,7 +47,8 @@ async function eventually(check: () => Promise<boolean> | boolean, ms = 20_000) 
 
 /** A made-up database the test keeps hold of, and whether the worker closed it. */
 async function trackedDatabase() {
-  const made = await madeUpDatabase();
+  // Logged in as the worker's login, which may beat (step 2.209 part 2).
+  const made = await madeUpDatabase({ as: 'worker' });
   let closed = false;
   const tracked: MadeUpDatabase = {
     ...made,
@@ -127,6 +129,8 @@ describe('startWorker', () => {
       app: 'worker',
       queue: 'table',
     });
+    // Its beat reaches the database, where the website's health answer reads it (0040).
+    await eventually(async () => (await workerHealthFigures(running.db))?.lastBeatAt !== null);
 
     const leagueId = await inviteSomeone(running, made);
     // The email's job, by its type: a worker started after NIGHTLY_RUN_AT also runs that

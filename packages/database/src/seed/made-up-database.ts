@@ -78,6 +78,12 @@ export type MadeUpOptions = {
    * (simulate-league.ts, step 2.236): for reading its pages through the web app's ports.
    */
   readonly simulate?: SimulationOptions;
+  /**
+   * Whose login it is (step 2.209 part 2): 'worker' also holds queue_owner, as a hosted
+   * worker's login does (record 053), so the worker's beat may be written (T-680). Default
+   * 'website', which never holds it (checkLoginRole).
+   */
+  readonly as?: 'website' | 'worker';
 };
 
 /** Opens a new made-up database in memory. Close it when done. */
@@ -125,6 +131,7 @@ export async function madeUpDatabase(options: MadeUpOptions = {}): Promise<MadeU
       create role ${madeUpLoginRole} login nosuperuser nocreatedb nocreaterole nobypassrls;
       grant app_user to ${madeUpLoginRole};
       grant sign_in_store to ${madeUpLoginRole};
+      ${options.as === 'worker' ? `grant queue_owner to ${madeUpLoginRole};` : ''}
       set session authorization ${madeUpLoginRole};
     `);
     return {

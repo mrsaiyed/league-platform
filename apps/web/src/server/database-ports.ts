@@ -81,6 +81,7 @@ export type DatabaseQueries = Pick<
   | 'heldDeletedLeague'
   | 'findCurrentLeague'
   | 'databaseAnswers'
+  | 'workerHealthFigures'
   | 'findAccountOfSignIn'
   | 'createOwnProfile'
   | 'readOwnName'
@@ -365,7 +366,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
           database.changeOwnEmail(scope, email),
         ),
     },
-    // O-11, S-150: the account set only (my_owned_leagues, erase_account; 0040).
+    // O-11, S-150: the account set only (my_owned_leagues, erase_account; 0041).
     ownAccount: database.ownAccountStore(db),
     signIn,
     signInMail: options.signInMail,
@@ -446,6 +447,8 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     testCopy: options.testCopy ?? false,
     // The health check asks the database itself (health.ts).
     databaseCheck: () => database.databaseAnswers(db),
+    // The worker's beat and the waiting jobs, through one owner-run function (0040).
+    workerFigures: () => database.workerHealthFigures(db),
     signInOpen,
     // Carrying the local tools, only requests made on this computer (step 2.96).
     answers:

@@ -31,7 +31,7 @@ export type OwnAccountErasure =
   | { readonly kind: 'owns-a-league'; readonly leagues: readonly OwnedLeague[] };
 
 export type OwnAccountStore = {
-  /** In one transaction set to the account only (my_owned_leagues, 0040). */
+  /** In one transaction set to the account only (my_owned_leagues, 0041). */
   readonly ownedLeagues: (accountId: string) => Promise<OwnedLeagues>;
   /**
    * In one transaction set to the account only: the leagues it owns read, then

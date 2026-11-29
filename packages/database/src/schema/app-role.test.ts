@@ -53,7 +53,9 @@ const historyTables = [
  * purge_binned_games (the bin's purge of the league set only, T-570)
  * (stores/nightly-bin-commands.test.ts). Step 2.133 added purge_deleted_league (a league
  * its owner deleted over 30 days ago, the league set only, T-615)
- * (stores/delete-league-commands.test.ts).
+ * (stores/delete-league-commands.test.ts). Step 2.209 part 2 added record_worker_beat (the
+ * worker's one row, at most once in 15 s, T-680) and worker_health_figures (three counts and
+ * times for the health answer, no league or person, T-681) (db/worker-health.test.ts).
  */
 const definerFunctions = [
   'access_list_names',
@@ -77,7 +79,9 @@ const definerFunctions = [
   'newest_migration',
   'purge_binned_games',
   'purge_deleted_league',
+  'record_worker_beat',
   'take_jobs',
+  'worker_health_figures',
 ];
 /** The sign-in store's tables (record 052): schema sign_in, reached only by sign_in_store. */
 const signInTables = [

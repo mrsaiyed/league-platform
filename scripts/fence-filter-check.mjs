@@ -287,7 +287,7 @@ const excused = new Map([
 // its fix round bin-standings-adjustment.ts#2 (the same shape, T-588).
 // Step 2.133 added held-deleted-league.ts, mark-league-deleted.ts, purge-deleted-league.ts,
 // then league-is-deleted.ts (the same shape, T-626); its part 2 list-my-owned-leagues.ts
-// (public.my_owned_leagues, 0040, answers only for current_account_id(), T-693).
+// (public.my_owned_leagues, 0041, answers only for current_account_id(), T-693).
 const mostExcused = 133;
 
 /** Whole-file excuses: each file name with the one reason. */

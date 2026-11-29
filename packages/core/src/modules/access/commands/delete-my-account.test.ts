@@ -37,7 +37,7 @@ function world() {
   };
   const add = (leagueId: string, owner: string, state: League['state']) =>
     leagues.set(leagueId, { leagueId, slug: leagueId, name: `League ${leagueId}`, owner, state });
-  /** The hand-over's side (O-7): refused for an erased account, as 0040's trigger refuses it. */
+  /** The hand-over's side (O-7): refused for an erased account, as 0041's trigger refuses it. */
   const handOver = (leagueId: string, to: string) => {
     calls.push(`hand-over ${leagueId} to ${to}`);
     const league = leagues.get(leagueId);

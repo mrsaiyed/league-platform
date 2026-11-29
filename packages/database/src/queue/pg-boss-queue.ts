@@ -22,6 +22,7 @@ import { z } from 'zod';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import type { JobSettlement } from '../queries/index.ts';
 import { noHandler, pollEvery, settle, takeDue, type QueueOptions } from './job-table.ts';
+import { pgBossWaiting } from './pg-boss-waiting.ts';
 
 export type PgBossQueue = WorkQueue & {
   /** Hands every job due now over to pg-boss and returns how many it handed over. */
@@ -166,5 +167,7 @@ export function pgBossQueue(
       await stopRelay();
       await boss.stop({ graceful: true, timeout: options.stopTimeoutMs ?? 30_000 });
     },
+    // pg-boss's own waiting jobs, read as the worker's login (step 2.209 part 2, T-681).
+    waitingOfItsOwn: () => pgBossWaiting(db),
   };
 }

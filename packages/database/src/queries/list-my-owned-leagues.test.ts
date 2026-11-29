@@ -1,4 +1,4 @@
-// listMyOwnedLeagues and the owner rule of 0040 (step 2.133 part 2, O-11, S-150, T-693):
+// listMyOwnedLeagues and the owner rule of 0041 (step 2.133 part 2, O-11, S-150, T-693):
 // the account set only, every league it owns that is not deleted and every deleted one
 // whose 30 days are still running; an erased account never becomes an owner.
 import type { PGlite } from '@electric-sql/pglite';

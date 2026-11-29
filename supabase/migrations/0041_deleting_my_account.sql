@@ -1,4 +1,4 @@
--- 0040 (to be 0041 at landing, after step 2.209's 0040): deleting my own account (step 2.133 part 2, O-11, S-150, T-692 to T-694).
+-- 0041 (after step 2.209 part 2's 0040): deleting my own account (step 2.133 part 2, O-11, S-150, T-692 to T-694).
 --
 -- The erasure itself is erase_account (0012, as 0035 and 0039 made it): refused while the
 -- account owns a league that is not deleted (O-11), a deleted league it owns has its 30

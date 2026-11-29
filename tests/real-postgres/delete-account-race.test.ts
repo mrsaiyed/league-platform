@@ -5,7 +5,7 @@
 // row as the tables' owner, as a hand-over (O-7) will make it. Both orders, each proving
 // the other side waited on a row (a run one after the other fails "did not race"):
 // - the erasure first: the change of owner waits for its commit, then is refused by
-//   0040's trigger (check_violation), and the league keeps its owner;
+//   0041's trigger (check_violation), and the league keeps its owner;
 // - the change of owner first: the erasure waits for its commit, then refuses
 //   ('owns-a-league') naming the league, and the account is left as it was.
 import {

@@ -12,6 +12,7 @@ import type {
   Result,
   SiteFacts,
 } from '@srleagues/core';
+import type { WorkerHealthFigures } from '@srleagues/database';
 import type { BotCheck, SessionIdentity, SignInService } from '@srleagues/providers';
 import type { AdminAccessPorts } from './admin-access.ts';
 import type { ExportsPorts } from './exports.ts';
@@ -95,6 +96,12 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    * false, never an error. Null on the made-up stand-in, which has no database.
    */
   readonly databaseCheck: (() => Promise<boolean>) | null;
+  /**
+   * The worker's last beat, the waiting jobs and the oldest one's age, for the health
+   * check (step 2.209 part 2): null when they could not be read, never an error. Null on
+   * the made-up stand-in, which has no database and no worker.
+   */
+  readonly workerFigures: (() => Promise<WorkerHealthFigures | null>) | null;
   /**
    * Whether signing in is open (step 2.212, sign-in-gate.ts); for the health check only.
    * Left out, it is.

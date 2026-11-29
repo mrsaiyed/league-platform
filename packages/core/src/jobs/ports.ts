@@ -38,6 +38,16 @@ export type JobRunLine = {
   readonly errorCode?: string;
 };
 
+/**
+ * The jobs a queue holds outside the jobs table, waiting and due (step 2.209 part 2,
+ * T-681): pg-boss's own, which the website cannot read. Counts and an age only.
+ */
+export type QueueWaiting = {
+  readonly waiting: number;
+  /** Whole seconds the oldest of them has been due; null when none waits. */
+  readonly oldestWaitingSeconds: number | null;
+};
+
 /** A queue the worker runs (T7 §1, §9). */
 export type WorkQueue = {
   /** Which implementation, for the worker's startup line. */
@@ -46,4 +56,9 @@ export type WorkQueue = {
   readonly start: (handlers: JobHandlers) => Promise<void>;
   /** Stops taking jobs and waits for the ones it holds to finish (T7 §9). */
   readonly stop: () => Promise<void>;
+  /**
+   * The jobs it holds outside the jobs table (QueueWaiting), with the worker's beat; it
+   * rejects when they could not be read. The table queue holds none.
+   */
+  readonly waitingOfItsOwn: () => Promise<QueueWaiting>;
 };
