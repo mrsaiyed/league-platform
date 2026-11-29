@@ -231,8 +231,8 @@ registerCommandCase(setLeagueStatus, namesChosenTx, {
 });
 
 registerCommandCase(deleteLeague, harnessTx, {
-  name: 'delete the league as its owner at a version it is not at (step 2.133)',
-  input: () => ({ version: 999 }),
+  name: 'delete the league as its owner (step 2.133)',
+  input: () => ({ version: 1 }),
 });
 
 registerCommandCase(createSeason, harnessTx, {
@@ -420,9 +420,9 @@ registerIsolationCase({
 
 registerIsolationCase({
   subject: markLeagueDeleted,
-  name: "mark the scope's league deleted at a version it is not at (step 2.133)",
+  name: "mark the scope's league deleted (step 2.133)",
   run: (scope) =>
-    markLeagueDeleted(scope, 999, scope.accountId ?? '01900000-0000-7000-8000-0000000000ff'),
+    markLeagueDeleted(scope, 1, scope.accountId ?? '01900000-0000-7000-8000-0000000000ff'),
 });
 
 registerIsolationCase({

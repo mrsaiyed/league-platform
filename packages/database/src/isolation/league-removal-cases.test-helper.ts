@@ -9,7 +9,12 @@
 // The removal runs as the tool runs it: as the tables' owner (the migration login),
 // in the same transaction set to the same league and account. So the case steps out
 // of app_user for the call, as the harness itself does to read, and steps back in.
-import { createLeague, removeDraftLeague, type LeagueRemovalTx } from '@srleagues/core';
+import {
+  createLeague,
+  removeDraftLeague,
+  restoreDeletedLeague,
+  type LeagueRemovalTx,
+} from '@srleagues/core';
 import { CompiledQuery, sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { leagueRemovalStore } from '../league-making/league-removal-store.ts';
@@ -72,6 +77,51 @@ registerIsolationCase({
             shownCreatedAt: shown[0]?.created_at ?? '',
             typedOwnerEmail: null,
           },
+        );
+      } finally {
+        await sql`set local role ${sql.id(role)}`.execute(trx);
+      }
+    }),
+});
+
+const deletedSlug = 'harness-deleted-league';
+
+// Step 2.133 (O-10, T-616): the staff tool's restore of a league its owner deleted.
+// As the removal above: a fresh league made by the run's account, marked deleted as
+// the tables' owner, then put back through the real store and restore_deleted_league.
+registerIsolationCase({
+  subject: restoreDeletedLeague,
+  name: 'restore a league just made and deleted in a fresh league id, as our staff',
+  run: (scope) =>
+    inFreshLeague(scope, async (fresh) => {
+      await runAsApp(createLeague, harnessTx, fresh, {
+        slug: deletedSlug,
+        name: 'Harness deleted league',
+        timeZone: 'America/Chicago',
+        audience: 'adult',
+        ownerAccountId: scope.accountId,
+        sportKey: 'basketball',
+        firstSeason: { slug: 'harness-first', name: 'Harness first season' },
+      });
+      const trx = transactionOf(fresh);
+      const { rows } = await sql<{ role: string }>`select current_user as role`.execute(trx);
+      const role = rows[0]?.role ?? 'app_user';
+      await sql`reset role`.execute(trx);
+      try {
+        await sql`update leagues
+          set deleted_at = now(), deleted_by_account_id = owner_account_id
+          where id = ${fresh.leagueId}`.execute(trx);
+        return await runInScope(
+          restoreDeletedLeague,
+          (_scope, jobs): LeagueRemovalTx => ({
+            jobs,
+            leagues: {
+              isPlatformStaff: async () => fresh.accountId !== null,
+            },
+            leagueRemoval: leagueRemovalStore(sessionOf(fresh)),
+          }),
+          fresh,
+          { typedSlug: deletedSlug },
         );
       } finally {
         await sql`set local role ${sql.id(role)}`.execute(trx);

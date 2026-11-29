@@ -8,6 +8,7 @@
 // the run's own fence, and in another league's scope find nothing of the target, which a
 // query with its league filter taken out would then not reach either.
 import { listBin, listBinPart, restoreGame, restorePerson, restoreTeam } from '@srleagues/core';
+import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   findActivityTargets,
@@ -240,6 +241,22 @@ registerCommandCase(restoreGame, harnessTx, {
 
 registerIsolationCase({
   subject: purgeDeletedLeague,
-  name: 'erase the league if its owner deleted it over 30 days ago (step 2.133): it was not',
-  run: (scope) => purgeDeletedLeague(scope, farFuture),
+  name: "erase the scope's league, which its owner deleted 31 days ago (step 2.133)",
+  run: async (scope) => {
+    // The harness's leagues were never deleted, so the run first marks its own
+    // league deleted 31 days ago, as the tables' owner (app_user cannot set the
+    // time), then purges as app_user. Only the league the transaction is set to is
+    // marked, so a run with no league or a forbidden one marks nothing it may not.
+    const trx = transactionOf(scope);
+    const { rows } = await sql<{ role: string }>`select current_user as role`.execute(trx);
+    const role = rows[0]?.role ?? 'app_user';
+    await sql`reset role`.execute(trx);
+    try {
+      await sql`update leagues set deleted_at = now() - interval '31 days'
+        where id = public.current_league_id()`.execute(trx);
+    } finally {
+      await sql`set local role ${sql.id(role)}`.execute(trx);
+    }
+    return purgeDeletedLeague(scope, farFuture);
+  },
 });
