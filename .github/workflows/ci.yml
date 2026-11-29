@@ -8,7 +8,11 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
+      # The whole history, so the secret scan can read every line this branch added since
+      # it left main (T-546).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -72,9 +76,11 @@ jobs:
       # caught too (T-540). After every step that uses the first build, which it replaces.
       - name: Shipped-pages scan of a build with made-up secret settings
         run: node scripts/secret-env-build.mjs
-      # Last, so a new advisory still lets every other result show: fails on a moderate or
+      # Last, so a new advisory still lets every other result show, and run even when an
+      # earlier step failed, so its result shows too (L3). Fails on a moderate or
       # worse advisory in a shipped package, root and apps/varsity-hosted (T-536, T-283).
       - name: Dependency scan
+        if: ${{ !cancelled() }}
         run: node scripts/dependency-scan.mjs
   hosted-build:
     runs-on: ubuntu-latest

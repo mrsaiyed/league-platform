@@ -103,6 +103,42 @@ export function unescapeText(original) {
   return { text, at };
 }
 
+/**
+ * T-546: the lines each commit of a range added, from `git log -p -U0 --format=%x00%H`, as a
+ * list of { commit, file, text, lines }: text is the file's added lines joined, lines[i] the
+ * line number in that commit's file of the i-th added line. A known binary kind is left out.
+ */
+export function addedLines(log) {
+  const out = [];
+  for (const chunk of log.split('\0').filter(Boolean)) {
+    const commit = chunk.slice(0, chunk.indexOf('\n') >>> 0).trim();
+    let current = null;
+    let next = 0;
+    for (const line of chunk.split('\n').slice(1)) {
+      if (line.startsWith('diff --git ')) current = null;
+      else if (line.startsWith('+++ ')) {
+        const name = line.slice(4).replace(/^b\//, '');
+        current =
+          name === '/dev/null' || !isText(Buffer.alloc(0), name)
+            ? null
+            : { commit, file: name, added: [], lines: [] };
+        if (current) out.push(current);
+      } else if (line.startsWith('@@')) {
+        next = Number(/\+(\d+)/.exec(line)?.[1] ?? 0);
+      } else if (current && line.startsWith('+')) {
+        current.added.push(line.slice(1));
+        current.lines.push(next++);
+      }
+    }
+  }
+  return out.map(({ commit, file, added, lines }) => ({
+    commit,
+    file,
+    text: added.join('\n'),
+    lines,
+  }));
+}
+
 /** The allow list, as git names it. */
 export const ALLOW_FILE = 'scripts/secret-scan-allow.json';
 

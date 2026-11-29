@@ -2,12 +2,13 @@
 // planted fails; the clean tree passes. The planted values are put together from pieces, so
 // this file holds none of them whole and the scan of the repository does not find them here.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  addedLines,
   ALLOW_FILE,
   allowProblems,
   findingLine,
@@ -106,7 +107,10 @@ test('the clean tree passes', () => {
     encoding: 'utf8',
   });
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  assert.match(run.stdout, /^Passed: no secret-shaped text in the \d+ tracked files\.$/m);
+  assert.match(
+    run.stdout,
+    /^Passed: no secret-shaped text in the \d+ tracked files or the lines added by \d+ commits since origin\/main\.$/m,
+  );
 });
 
 // The step 2.99 review's own cases (H1): each was missed before, each is found now.
@@ -242,4 +246,86 @@ test('escaped, joined and split secrets are found; NUL bytes skip only binary ki
     assert.equal(isEnvFile(file), true, file);
   for (const file of ['example.env', '.env-example', 'sample.env', '.env.template', 'src/env.ts'])
     assert.equal(isEnvFile(file), false, file);
+});
+
+test('the lines a range of commits added are read: a secret added, then removed, fails (T-546, M3)', () => {
+  // A repository of its own under the git-ignored .local, with the scan's three files.
+  const dir = fs.mkdtempSync(path.join(root, '.local', 'secret-history-'));
+  try {
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=Made Up', '-c', 'user.email=made-up@example.test', ...args],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+        },
+      );
+    git('init', '-q');
+    fs.mkdirSync(path.join(dir, 'scripts'));
+    for (const name of ['secret-scan.mjs', 'secret-scan-rules.mjs'])
+      fs.copyFileSync(path.join(root, 'scripts', name), path.join(dir, 'scripts', name));
+    const allowed = join('sb_', 'secret_', 'made_up_and_allowed');
+    fs.writeFileSync(
+      path.join(dir, 'scripts/secret-scan-allow.json'),
+      JSON.stringify([{ file: 'old.ts', text: allowed, reason: 'made up' }]),
+    );
+    fs.writeFileSync(path.join(dir, 'old.ts'), `k = '${allowed}';\n`);
+    git('add', '.');
+    git('commit', '-qm', 'base');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const run = () =>
+      spawnSync(process.execPath, ['scripts/secret-scan.mjs'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(run().status, 0, run().stdout);
+    // The allowed value removed and added back in the range passes; a new key added and then
+    // removed fails, naming the commit that added it.
+    fs.writeFileSync(
+      path.join(dir, 'new.ts'),
+      `one = 1;\nkey = '${join('gh', 'p_', 'D'.repeat(36))}';\n`,
+    );
+    git('add', '.');
+    git('commit', '-qm', 'add');
+    const adding = git('rev-parse', 'HEAD').trim();
+    fs.writeFileSync(path.join(dir, 'new.ts'), 'one = 1;\n');
+    git('commit', '-qam', 'remove');
+    const result = run();
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(
+      result.stdout,
+      new RegExp(
+        `^FAILED: new\\.ts:2 has what looks like a GitHub token .*added by commit ${adding.slice(0, 10)}`,
+        'm',
+      ),
+    );
+    // With no origin/main, nothing passes unread.
+    git('update-ref', '-d', 'refs/remotes/origin/main');
+    assert.match(run().stdout, /^FAILED: origin\/main could not be found/m);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('addedLines gives each added line with its line number in the new file', () => {
+  const log = [
+    '\0abc123',
+    'diff --git a/x.ts b/x.ts',
+    '--- a/x.ts',
+    '+++ b/x.ts',
+    '@@ -3,0 +4,2 @@',
+    '+four',
+    '+five',
+    'diff --git a/i.png b/i.png',
+    '+++ b/i.png',
+    '@@ -0,0 +1 @@',
+    '+bytes',
+  ].join('\n');
+  assert.deepEqual(addedLines(log), [
+    { commit: 'abc123', file: 'x.ts', text: 'four\nfive', lines: [4, 5] },
+  ]);
+});
+
+test('ci.yml checks out the whole history, so the added lines can be read (T-546)', () => {
+  const ci = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+  const checks = ci.slice(ci.indexOf('  checks:'), ci.indexOf('node scripts/secret-scan.mjs'));
+  assert.match(checks, /- uses: actions\/checkout@v4\n\s+with:\n\s+fetch-depth: 0\n/);
 });
