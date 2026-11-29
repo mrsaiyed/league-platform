@@ -6,9 +6,12 @@ import {
   connectCauseOf,
   createDatabase as realCreateDatabase,
   madeUpDatabase,
+  madeUpShippedFolder,
+  migrationLevelRefusal,
   serverCodeOf,
   type DatabaseHandle,
   type MadeUpDatabase,
+  type MigrationLevel,
 } from '@srleagues/database';
 import type {
   EmailConfirmation,
@@ -65,6 +68,7 @@ function deps(
   problems: string[] | Error,
   confirmation: EmailConfirmation | Error = 'on',
   storeProblems: string[] | Error = [],
+  level: MigrationLevel | Error = { state: 'level', held: 38, shipped: 38 },
 ) {
   const close = vi.fn(async () => {});
   const db = { close } as unknown as DatabaseHandle;
@@ -77,6 +81,10 @@ function deps(
     if (storeProblems instanceof Error) throw storeProblems;
     return storeProblems;
   });
+  const checkMigrationLevel = vi.fn(async (_db: DatabaseHandle, _folder?: string) => {
+    if (level instanceof Error) throw level;
+    return level;
+  });
   const createDatabaseSignInStore = vi.fn(() => ({}));
   const known: Record<string, unknown> = {
     // The package's own reading of a failed connection, by its code (record 082).
@@ -84,6 +92,8 @@ function deps(
     serverCodeOf,
     createDatabase,
     checkLoginRole,
+    checkMigrationLevel,
+    migrationLevelRefusal,
     checkSignInStoreLogin,
     createDatabaseSignInStore,
   };
@@ -103,6 +113,7 @@ function deps(
     database,
     createDatabase,
     checkLoginRole,
+    checkMigrationLevel,
     checkSignInStoreLogin,
     createDatabaseSignInStore,
     close,
@@ -292,6 +303,62 @@ describe('startWebApp', () => {
     await expect(startWebApp(config, d.given)).rejects.toThrow(/PUBLIC_BASE_URL/);
     expect(d.database).not.toHaveBeenCalled();
   });
+
+  it('refuses a database one change behind before any other check, level or ahead goes on (step 2.211)', async () => {
+    for (const appEnv of ['staging', 'production']) {
+      const d = deps([], 'on', [], { state: 'behind', held: 37, shipped: 38, missing: 1 });
+      await expect(startWebApp(configFor(appEnv), d.given)).rejects.toThrow(
+        'The web app cannot start: the database is behind this version, with 1 database change missing: it holds migration 0037 and this version needs 0038; apply the migrations first, as docs/operations/releasing-and-going-back.md says, then start the app again.',
+      );
+      expect(d.checkLoginRole).not.toHaveBeenCalled();
+      expect(d.close).toHaveBeenCalledOnce();
+    }
+    for (const level of [
+      { state: 'level', held: 38, shipped: 38 },
+      { state: 'ahead', held: 39, shipped: 38 },
+    ] as const) {
+      const d = deps([], 'on', [], level);
+      await expect(startWebApp(configFor('staging'), d.given)).resolves.toBeDefined();
+      expect(d.checkMigrationLevel).toHaveBeenCalledOnce();
+      expect(d.checkLoginRole).toHaveBeenCalledOnce();
+    }
+    // A failure to ask is told by its kind, never the driver's words (record 082).
+    const d = deps([], 'on', [], new Error('connect failed for db.example.test'));
+    const said = await startWebApp(configFor('staging'), d.given).catch(String);
+    expect(said).toContain('the database could not be reached');
+    expect(said).not.toContain('db.example.test');
+  });
+
+  it('on the made-up database (PGlite), refuses a shipped folder one file ahead and starts one behind (step 2.211)', async () => {
+    const config = loadConfig({ ...env, APP_ENV: 'test', LOCAL_DATA: 'made-up-database' });
+    const realSignIn = vi.fn(
+      (_wiring: RealSignInWiring) => answering('off') as unknown as SignInService,
+    );
+    const ahead = await madeUpShippedFolder('ahead');
+    const behind = await madeUpShippedFolder('behind');
+    try {
+      const database = () => import('@srleagues/database');
+      const refused = await startWebApp(config, {
+        database,
+        realSignIn,
+        log: () => {},
+        migrationsFolder: ahead.folder,
+      }).catch(String);
+      expect(refused).toMatch(
+        /^StartupError: The web app cannot start: the database is behind this version, with 1 database change missing: it holds migration \d{4} and this version needs \d{4}; apply the migrations first, as docs\/operations\/releasing-and-going-back\.md says, then start the app again\.$/,
+      );
+      const started = await startWebApp(config, {
+        database,
+        realSignIn,
+        log: () => {},
+        migrationsFolder: behind.folder,
+      });
+      expect(await started.findLeague('lakeside')).toMatchObject({ slug: 'lakeside' });
+    } finally {
+      await ahead.remove();
+      await behind.remove();
+    }
+  }, 240_000);
 
   it('checks the login role first in staging and production, and stops on a problem (T-60)', async () => {
     for (const appEnv of ['staging', 'production']) {

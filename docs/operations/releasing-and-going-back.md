@@ -65,6 +65,7 @@ What you see:
 
 - **Next.js prints "✓ Ready" before our own checks speak** (audit 2.110, L2). "Ready" alone does **not** mean it started. Keep reading.
 - If a line starts with **"The app cannot start"** or **"The web app cannot start"**, it did not start: the sentence after it says what is wrong and which setting to change. Render keeps the previous version running when the new one fails its health check (to confirm on the free instance).
+- If it says **"the database is behind this version, with N database change(s) missing"** (step 2.211), the commit was deployed before its database changes were applied: nothing was served. Go back to part 1, run the release command for that commit, then deploy it again. The worker says the same sentence and stops the same way. A database ahead of the version (going back, part 4) is not refused.
 - The health address, `https://<the service>.onrender.com/api/v1/health`, answers with `"status":"ok"` and `"database":"ok"`. Anything else (`"down"`, a 503) means stop and tell the lead.
 - In Render's **Events** list, the newest deploy names the commit you chose. That list is how you see which version is running (the health answer does not name the version yet: that is left for a later step).
 

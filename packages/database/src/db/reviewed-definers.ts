@@ -73,6 +73,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the leagues of the account the transaction set (record 066): their id, short name, name, state and that account’s own roles and roster place; nothing for no account (0018)',
   ],
   [
+    'public.newest_migration()',
+    'the number of the newest migration file applied (step 2.211, T-582): one integer from migration_log.applied, never a name, checksum or date; reads no league table and takes no argument (0038)',
+  ],
+  [
     'public.take_jobs(how_many integer, lease_seconds integer)',
     'the worker taking due jobs of every league (record 012): refused in a transaction with a league or account set; returns each job’s id, league, type, ids and lease, no other league data (0006)',
   ],

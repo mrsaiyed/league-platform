@@ -8,31 +8,37 @@
 //    PLATFORM_DATABASE_URL, with the server's certificate always checked, against
 //    PLATFORM_DATABASE_CA when it is given (step 2.203). A connection that fails is told
 //    in fixed words by the driver's code: the certificate, the login, or not reached.
-// 3. The login role is checked (checkWorkerLoginRole, T-60): a superuser, a role that
+// 3. The database must hold every change in the migrations folder shipped with this
+//    version (step 2.211, checkMigrationLevel): one behind is refused in one sentence
+//    naming how many are missing and the release procedure; level or ahead goes on.
+// 4. The login role is checked (checkWorkerLoginRole, T-60): a superuser, a role that
 //    bypasses row-level security, or the tables' owner stops the start, and so does a
 //    hole in the league fence itself (step 2.238, check-fence.ts in the database package).
 //    It is the website's check, but the login may hold queue_owner and own pg-boss's
 //    tables in pgboss, so it starts again after pg-boss made them (T-490).
-// 4. With pg-boss on a hosted database, its schema is checked (checkQueueSchema,
+// 5. With pg-boss on a hosted database, its schema is checked (checkQueueSchema,
 //    T-257): the release makes it, the worker never does (record 053).
-// 5. The health check starts listening (WORKER_HEALTH_PORT). It answers 503 until
+// 6. The health check starts listening (WORKER_HEALTH_PORT). It answers 503 until
 //    the queue has looked at the jobs table once, then 200 for as long as each look
 //    keeps working (the heartbeat, T8 §7).
-// 6. The queue starts with the job handlers.
+// 7. The queue starts with the job handlers.
 //
 // Not here yet: the jobs waiting and the age of the oldest (T-142) in the health
 // answer. Counting them across leagues needs an owner-run function of its own, a
 // migration (record 053).
 import type { Server } from 'node:http';
 import {
+  checkMigrationLevel,
   checkQueueSchema,
   checkWorkerLoginRole,
   connectCauseOf,
   serverCodeOf,
   madeUpDatabase,
+  migrationLevelRefusal,
   type DatabaseHandle,
   type DatabaseSource,
   type MadeUpDatabase,
+  type MigrationLevel,
 } from '@srleagues/database';
 import type { Logger } from '@srleagues/observability';
 import type { WorkerConfig } from './config-schema.ts';
@@ -58,6 +64,13 @@ export type StartWorkerDeps = {
   readonly checkLoginRole?: (db: DatabaseHandle) => Promise<string[]>;
   /** pg-boss's schema check (T-257), replaceable in tests. Default: checkQueueSchema. */
   readonly checkQueueSchema?: (db: DatabaseHandle) => Promise<string[]>;
+  /**
+   * The migrations folder this version was shipped with (step 2.211); left out, the
+   * repository's own `supabase/migrations`. Tests give a folder one file ahead or behind.
+   */
+  readonly migrationsFolder?: string;
+  /** The migration level check (step 2.211), replaceable in tests. Default: checkMigrationLevel. */
+  readonly checkMigrationLevel?: (db: DatabaseHandle, folder?: string) => Promise<MigrationLevel>;
 };
 
 export type RunningWorker = {
@@ -178,6 +191,23 @@ export async function startWorker(
       );
     }
     closing.push(() => wired.close());
+
+    // Step 2.211 (T-48, T-156): a database holding fewer changes than the shipped folder
+    // is refused before anything else asks it for a table; level or ahead goes on.
+    let refusal: string | null;
+    try {
+      refusal = migrationLevelRefusal(
+        await (deps.checkMigrationLevel ?? checkMigrationLevel)(wired.db, deps.migrationsFolder),
+        'start the worker again',
+      );
+    } catch (error) {
+      deps.logger.error('worker.database_unreachable', {
+        kind: kindOf(error),
+        cause: connectCauseOf(error),
+      });
+      throw new WorkerStartError(workerDatabaseRefusal(error));
+    }
+    if (refusal !== null) throw new WorkerStartError(refusal);
 
     let problems: string[];
     try {

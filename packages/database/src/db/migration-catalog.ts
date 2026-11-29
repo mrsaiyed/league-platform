@@ -886,6 +886,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 's',
     },
     {
+      signature: 'public.newest_migration()',
+      body: '1322add5d6e19a6a7f9336b0b0b4172b8ff61f7b20874be0288aaf33089cc1d3',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'sql',
+      securityDefiner: true,
+      volatility: 's',
+    },
+    {
       signature: 'public.on_row_update()',
       body: 'e018c3877074b3d64cb8ff54727fb8bb893475f7412ab9e3b619fb9f7d216459',
       settings: ['search_path=pg_catalog, pg_temp'],
