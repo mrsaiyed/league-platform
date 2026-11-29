@@ -169,12 +169,16 @@ begin
   -- itself, so this cannot remove history any sooner.
   perform public.purge_league_history(league);
 
-  -- Then everything else, the rows that point at others first. The league column is
-  -- named on every line: a purge never reaches another league.
+  -- Then everything else, the rows that point at others first: the order follows every
+  -- foreign key into the league's tables as the catalogue lists them (fix round 2), so a
+  -- grant or an invitation scoped to a team or a program goes before its team and its
+  -- program, and a deleted league that has a coach's or captain's grant is erased too.
+  -- The league column is named on every line: a purge never reaches another league.
   delete from public.exports where league_id = league;
   delete from public.jobs where league_id = league;
   delete from public.imports where league_id = league;
   delete from public.invitations where league_id = league;
+  delete from public.role_grants where league_id = league;
   delete from public.standings_coin_flips where league_id = league;
   delete from public.standings_rows where league_id = league;
   delete from public.standings_adjustments where league_id = league;
@@ -195,7 +199,6 @@ begin
   delete from public.setting_values where league_id = league;
   delete from public.league_features where league_id = league;
   delete from public.league_slug_history where league_id = league;
-  delete from public.role_grants where league_id = league;
   update public.seasons set is_current = false where league_id = league and is_current;
   delete from public.seasons where league_id = league;
   delete from public.programs where league_id = league;

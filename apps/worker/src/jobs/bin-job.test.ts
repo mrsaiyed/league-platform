@@ -18,13 +18,18 @@ const none: BinCounts = {
   people: 0,
 };
 
-function world(purgeFails = false) {
+function world(purgeFails = false, deletedPurgeFailsFor: string | null = null) {
   const seen: { leagueId: string; accountId: string | null; cutoff: Date }[] = [];
   const activity: string[] = [];
   const transaction: TransactionRunner<BinTx> = async (context, work) => {
     const tx = {
       bin: {
-        purgeDeletedLeague: async () => false,
+        purgeDeletedLeague: async () => {
+          if (context.leagueId === deletedPurgeFailsFor) {
+            throw new Error('made-up deleted-league purge failure');
+          }
+          return false;
+        },
         purge: async (cutoff: Date) => {
           if (purgeFails) throw new Error('made-up purge failure');
           seen.push({ leagueId: context.leagueId, accountId: context.accountId, cutoff });
@@ -83,6 +88,27 @@ describe('the bin.empty job', () => {
     expect(expired).toEqual([
       { leagueId: '01900000-0000-7000-8000-000000000001', accountId: null, now },
       { leagueId: '01900000-0000-7000-8000-000000000002', accountId: null, now },
+    ]);
+  });
+
+  it('empties the bin and expires the exports of every league when one deleted league fails to erase', async () => {
+    const failing = '01900000-0000-7000-8000-000000000001';
+    const other = '01900000-0000-7000-8000-000000000002';
+    const { seen, expired, transaction, exportsTransaction, job } = world(false, failing);
+    const now = new Date('2026-06-30T12:00:00.000Z');
+    const handler = runBinEmptying({ transaction, exportsTransaction, now: () => now });
+    // The failing league's job fails with its own error, once (one line in the queue's log)…
+    await expect(handler(job(failing))).rejects.toThrow('made-up deleted-league purge failure');
+    // …and the next league's job runs as ever.
+    await handler(job(other));
+    const cutoff = new Date(now.getTime() - 30 * day);
+    expect(seen).toEqual([
+      { leagueId: failing, accountId: null, cutoff },
+      { leagueId: other, accountId: null, cutoff },
+    ]);
+    expect(expired).toEqual([
+      { leagueId: failing, accountId: null, now },
+      { leagueId: other, accountId: null, now },
     ]);
   });
 
