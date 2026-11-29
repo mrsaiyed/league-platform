@@ -79,3 +79,57 @@ test('the game-night checklist holds the watch line and the rehearsal game', () 
   assert.match(page, /## The rehearsal game/);
   assert.match(page, /T-160/);
 });
+
+// Step 2.214, fix round 1: the first hour stands alone, the restore of real data is not
+// sent to the test copy's page, and the 72 hours are the league's clock, not ours.
+test('the first hour holds its switches, a short message and how to reach the lead', () => {
+  const page = read('respond-to-an-incident.md');
+  const firstHour = page.slice(
+    page.indexOf('## The first hour, on one page'),
+    page.indexOf('## Noticing'),
+  );
+  for (const words of ['**Remove access**', '**Take off**', '**Suspend**', 'open the Claude app']) {
+    assert.ok(firstHour.includes(words), `the first hour does not say ${words}`);
+  }
+  assert.match(
+    firstHour,
+    /there is an incident: read docs\/operations\/respond-to-an-incident\.md/,
+  );
+  assert.match(firstHour, /helps only from the moment it is switched on/);
+  assert.equal(
+    (firstHour.match(/^ {3}> /gm) ?? []).length,
+    2,
+    'the short message is not two lines',
+  );
+});
+
+test('a spoiled real database is not sent to the test copy’s restore page', () => {
+  const page = read('respond-to-an-incident.md');
+  const row = page.split('\n').find((line) => line.startsWith('| The database is spoiled or lost'));
+  assert.ok(row, 'no row for a spoiled database');
+  assert.match(row, /\*\*Not built yet\. Do not make a new project and do not delete one\./);
+  assert.match(read('restoring-the-database.md'), /For the test copy only; never for real data/);
+});
+
+test('the message to a league gives it no 72-hour clock of ours', () => {
+  const page = read('respond-to-an-incident.md');
+  const template = page.slice(page.indexOf('> **Subject'), page.indexOf('## What is written down'));
+  assert.ok(template.length > 100, 'no template');
+  assert.doesNotMatch(template, /72/);
+  assert.match(page, /platform's own data \(accounts, sign-in emails, logs\)/);
+  assert.match(page, /US state breach laws/);
+});
+
+test('the checklist warns before a take-over and mends a wrong tap by the screen’s words', () => {
+  const page = read('game-night-checklist.md');
+  for (const words of [
+    '**Undo**',
+    '**Reopen game**',
+    '**Take back End game**',
+    '**Activity log**',
+    'Archive: not during a game',
+    'write its score down',
+  ]) {
+    assert.ok(page.includes(words), `the checklist does not say ${words}`);
+  }
+});

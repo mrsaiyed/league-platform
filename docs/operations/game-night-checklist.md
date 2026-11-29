@@ -26,7 +26,9 @@ This page is for the platform's website. The Al-Hadi tracker (`apps/live-stats`)
 
 - [ ] **Read the top line of the scorekeeper's screen** now and then: **All saved** means every play is on the server; **plays waiting to send** means keep scoring, they are kept on the device and sent in order once the connection is back.
 - [ ] **Do not close the tab, clear the browser's data or use a private window** while plays are waiting.
-- [ ] **A scoring device dies or is lost:** on another signed-in device, open the game and tap **Take over scoring**. The first device stops scoring.
+- [ ] **A scoring device dies or is lost:** first try to bring it back online, or write its score down: plays it has not sent yet are lost when another device takes over. Then, on another signed-in device, open the game and tap **Take over scoring**. The first device stops scoring.
+- [ ] **A wrong tap:** **Undo** on the tracker takes back the last play. An **End game** tapped by mistake: **Take back End game** while it shows; after that, **Reopen game**, **By mistake** for the reason, then **Reopen the game**.
+- [ ] **Archive: not during a game.** Archiving the league stops its scoring too.
 - [ ] **The wrong person is scoring:** an admin, Games → Scorekeepers, **Take off** beside their name.
 - [ ] **The site does not answer:** keep scoring (plays are kept), note the time, check the health check, and start [responding to an incident](respond-to-an-incident.md).
 - [ ] **Write down anything odd** with its time: a wrong score, a slow page, a message from someone.
@@ -35,7 +37,7 @@ This page is for the platform's website. The Al-Hadi tracker (`apps/live-stats`)
 
 - [ ] **Every game is ended** in the tracker, and each shows its final on the schedule and its box score.
 - [ ] **The standings** show the night's results.
-- [ ] **A wrong score** is corrected by reopening the game as an admin; League settings → **Activity** shows each change.
+- [ ] **A wrong score** is corrected by reopening the game as an admin; League settings → **Activity log** shows each change.
 - [ ] **The phone alerts stay on** until the last game is decided, then the watch ends.
 - [ ] **Anything odd** written down during the night goes into the incident record if it was an incident ([what is written down](respond-to-an-incident.md#what-is-written-down-afterwards)), or to the lead in the next session if not.
 
