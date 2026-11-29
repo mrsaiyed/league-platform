@@ -1,0 +1,154 @@
+// "Delete my account" on the sign-in stand-in (O-11, step 2.133 part 2): an account with
+// no password (made with Google) keeps the password-again rule, signed in within the hour
+// or sent to the password-again screen with nothing erased (T-70); and an erasure whose
+// sign-in user could not be removed still stands, with a line for whoever puts it right
+// (T-692).
+import type { OwnAccountStore } from '@srleagues/core';
+import {
+  captureEmail,
+  createLocalBotCheck,
+  createLocalSignInStandIn,
+  createSignInCodeCapture,
+  type SignInService,
+} from '@srleagues/providers';
+import { describe, expect, it } from 'vitest';
+import { cookieNames, type CookieJar } from './cookies.ts';
+import { deleteOwnAccount, type DeleteOwnAccountDeps } from './delete-own-account.ts';
+import type { Visit } from './device.ts';
+import { knownDevicesUnder } from './known-device.ts';
+import { screenUrl } from './problems.ts';
+import { createSignInMail } from './sign-in-mail.ts';
+
+const origin = 'http://localhost:3000';
+const here = '192.0.2.10';
+const at = new Date(Date.UTC(2026, 10, 29, 18));
+const back = '/account';
+const minutesAgo = (minutes: number) => new Date(at.getTime() - minutes * 60_000);
+
+/** An account made on the stand-in, seen by us as one with no password (Google). */
+async function setup(options: { signedInAt: Date; removeFails?: boolean }) {
+  const capture = createSignInCodeCapture();
+  const { service } = createLocalSignInStandIn({
+    environment: 'test',
+    nodeEnv: 'test',
+    codeSender: capture.sender,
+    returnOrigins: [origin],
+    now: () => at,
+  });
+  const email = 'ana@example.test';
+  await service.startSignUp({ email, networkAddress: here });
+  const proof = await service.verifyCode({
+    email,
+    code: capture.latestCodeFor(email) ?? '',
+    networkAddress: here,
+  });
+  if (!proof.ok) throw new Error('no proof');
+  const device = { deviceId: 'device-laptop-0000000001', label: 'Firefox', networkAddress: here };
+  const made = await service.setPassword({
+    proof: proof.value.proof,
+    password: 'correct horse battery',
+    device,
+  });
+  if (!made.ok) throw new Error('no account');
+
+  const removed: string[] = [];
+  const signIn: SignInService = {
+    ...service,
+    removeUser: async ({ userId }) => {
+      removed.push(userId);
+      return options.removeFails === true
+        ? { ok: false, error: { code: 'not-removed' } }
+        : { ok: true, value: { removed: true } };
+    },
+  };
+  const erased: string[] = [];
+  const ownAccount: OwnAccountStore = {
+    ownedLeagues: async () => ({ running: [], restorable: [] }),
+    erase: async (accountId) => {
+      erased.push(accountId);
+      return { kind: 'erased', endedRestore: [] };
+    },
+  };
+  const warned: string[] = [];
+  const deps: DeleteOwnAccountDeps = {
+    signIn,
+    mail: createSignInMail({
+      sender: captureEmail({ now: () => at }),
+      fromAddress: 'hello@example.test',
+      siteOrigin: origin,
+      onNoticeFailed: () => undefined,
+      now: () => at,
+    }),
+    botCheck: createLocalBotCheck({ appEnv: 'test' }),
+    secureCookies: false,
+    siteOrigin: origin,
+    testCopy: false,
+    now: () => at,
+    knownDevices: knownDevicesUnder('made-up secret for tests'),
+    ownAccount,
+    identify: async (accessToken) => {
+      const known = await service.identify({ accessToken });
+      if (!known.ok) throw new Error('not signed in');
+      return {
+        ok: true,
+        value: {
+          ...known.value,
+          hasPassword: false,
+          passwordEnteredAt: null,
+          lastSignInAt: options.signedInAt,
+        },
+      };
+    },
+    newRequestId: () => 'request-0001',
+    warn: (message) => warned.push(message),
+  };
+  const cookies = new Map<string, string>([[cookieNames.session, made.value.session.accessToken]]);
+  const jar: CookieJar = {
+    get: (name) => cookies.get(name),
+    set: (name, value, cookie) => {
+      if (cookie.maxAge <= 0) cookies.delete(name);
+      else cookies.set(name, value);
+    },
+    delete: (name) => {
+      cookies.delete(name);
+    },
+  };
+  const visit: Visit = { jar, networkAddress: here, userAgent: 'Firefox' };
+  return { deps, visit, cookies, removed, erased, warned };
+}
+
+describe('deleteOwnAccount with no password (T-70, O-11)', () => {
+  it('signed in within the hour: erased with no password typed, the user removed, signed out', async () => {
+    const env = await setup({ signedInAt: minutesAgo(10) });
+    const answer = await deleteOwnAccount('confirm', '', env.visit, env.deps, back);
+    expect(answer).toEqual({ kind: 'deleted' });
+    expect(env.erased).toHaveLength(1);
+    expect(env.removed).toHaveLength(1);
+    expect(env.warned).toEqual([]);
+    expect(env.cookies.has(cookieNames.session)).toBe(false);
+  });
+
+  it('signed in over an hour ago: the password-again screen first, and nothing erased', async () => {
+    const env = await setup({ signedInAt: minutesAgo(61) });
+    const answer = await deleteOwnAccount('confirm', '', env.visit, env.deps, back);
+    expect(answer).toEqual({
+      kind: 'password-again',
+      to: screenUrl('confirmPassword', { next: back }),
+    });
+    expect(env.erased).toEqual([]);
+    expect(env.removed).toEqual([]);
+    expect(env.cookies.has(cookieNames.session)).toBe(true);
+  });
+});
+
+describe('deleteOwnAccount when the sign-in user is not removed (T-692)', () => {
+  it('the erasure stands, this device is signed out, and one line says so', async () => {
+    const env = await setup({ signedInAt: minutesAgo(10), removeFails: true });
+    const answer = await deleteOwnAccount('confirm', '', env.visit, env.deps, back);
+    expect(answer).toEqual({ kind: 'deleted' });
+    expect(env.erased).toHaveLength(1);
+    expect(env.removed).toHaveLength(1);
+    expect(env.warned).toEqual(['erased_account_sign_in_user_not_removed']);
+    expect(env.cookies.has(cookieNames.session)).toBe(false);
+  });
+});
