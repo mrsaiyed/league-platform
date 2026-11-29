@@ -24,6 +24,11 @@ removes what it committed and says so. A run killed outright leaves its rows: th
 here removes whatever carries the prefix first and says so in one line, and the last case
 names anything with the prefix still there, whichever run left it (T-644).
 
+Another throw-away server (one started with `node scripts/real-postgres.mjs start --folder
+<folder>`) is checked with `-- --folder <folder>`, a folder of its own inside `.local`, never
+with `--hosted`. `npm run rehearse:restore` checks the restored copy this way
+([restore the database](restore-the-database.md), step 2.210).
+
 ## On a hosted database, at the founder's terminal
 
 Only a person at a terminal, under the same guard and rules as `npm run league:make --

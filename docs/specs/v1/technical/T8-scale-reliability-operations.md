@@ -68,7 +68,7 @@ There are three different kinds of "undo", for three different mistakes.
 | The database is lost or badly damaged       | Restore to any moment in the last 7 days from continuous backup                                 |
 
 - **T-153:** continuous ("point-in-time") backup is switched on before the first outside league joins. Daily backups alone would risk losing a whole game night.
-- **T-154: a restore is rehearsed every quarter**: the production backup is restored into a scratch environment and checked. A backup that has never been restored is a hope, not a backup.
+- **T-154: a restore is rehearsed every quarter**: the production backup is restored into a scratch environment and checked. A backup that has never been restored is a hope, not a backup. The procedure is [restore the database](../../../operations/restore-the-database.md); `npm run rehearse:restore` rehearses it on this computer, comparing every table's rows, the fence and the grants (T-670); a dump of ours names its schemas (T-671).
 - Uploaded files are stored redundantly by the provider and are included in the rehearsal.
 - **T-155:** restoring one league from backup without touching the others is possible but manual. That is why the self-service remedies in the first row matter; they must cover nearly every case.
 - Any league owner can export everything at any time (O-9), which is also their own backup.
