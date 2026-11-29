@@ -279,6 +279,14 @@ const reachNoLeagueData = new Map<unknown, string>([
     'development tool (step 2.58): takes a PGlite, not a scope; finds one league, season and account by name, then reaches that one league only through stores fenced to it (each transaction sets its league) and its commands (own cases)',
   ],
   [
+    databasePackage.transferSourceExport,
+    "staff tool (step 2.79): takes a PGlite and one league's short name, not a scope; reaches that one draft league only through its own commands (own cases), each in a transaction set to that league, rechecking it is unpublished inside each; refuses a league holding rows it did not make; tested two leagues at once in transfers/source-transfer.test.ts",
+  ],
+  [
+    databasePackage.transferSourceExportInFolder,
+    'opens a PGlite folder on disk (never an address) and runs transferSourceExport on it',
+  ],
+  [
     databasePackage.transferTrackerGamesInFolder,
     'opens a PGlite folder on disk (never an address) and runs transferTrackerGames on it',
   ],

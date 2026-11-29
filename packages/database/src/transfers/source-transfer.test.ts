@@ -15,6 +15,8 @@ let pglite: PGlite;
 let slug: string;
 let leagueId: string;
 let email: string;
+let otherLeagueId: string;
+let otherBefore: Record<string, number>;
 const clock = { now: () => Date.UTC(2026, 10, 29, 12, 0, 0) };
 
 beforeAll(async () => {
@@ -28,6 +30,13 @@ beforeAll(async () => {
   ({ email } = await one<{ email: string }>(pglite, 'select email from accounts where id = $1', [
     league.ownerId,
   ]));
+  const other = await newLeague(pglite);
+  otherLeagueId = other.leagueId;
+  await newSeason(pglite, otherLeagueId, other.defaultProgramId, {
+    slug: 'first',
+    isCurrent: true,
+  });
+  otherBefore = await counts(otherLeagueId);
 });
 afterAll(async () => {
   await pglite.close();
@@ -43,14 +52,14 @@ const tables = [
   'player_game_stats',
   'activity_log',
 ];
-async function counts() {
+async function counts(league: string = leagueId) {
   const out: Record<string, number> = {};
   for (const table of tables) {
     out[table] = (
       await one<{ n: number }>(
         pglite,
         `select count(*)::int as n from ${table} where league_id = $1`,
-        [leagueId],
+        [league],
       )
     ).n;
   }
@@ -211,5 +220,12 @@ describe('transferSourceExport', () => {
     } finally {
       await pglite.query(`update leagues set status = 'draft' where id = $1`, [leagueId]);
     }
+  });
+});
+
+describe('transferSourceExport and a second league', () => {
+  it('leaves every row of another league as it was (T-65)', async () => {
+    await run(false);
+    expect(await counts(otherLeagueId)).toEqual(otherBefore);
   });
 });
