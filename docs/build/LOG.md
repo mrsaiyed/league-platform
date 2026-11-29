@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-29 09:36 UTC — A nightly timer in the worker queues one bin.empty job per league (catching up a missed night) and tidies the sign-in store; the purge removes binned games past 30 days by the database's clock for good (never a decided game, never one history points at; picked games locked against a restore), and teams, venues, courts and divisions only a binned game kept; standings adjustments join the bin list, restore and purge; the same night expires each league's exports past 24 hours.
+
 - 2026-11-29 08:54 UTC — The reader of Faraj's current database export (a folder of one JSON file per table, or the hand-over's single file): seasons, conferences, clubs, teams, people and season registrations, rosters, games (forfeits decided), did-not-play marks, statistic columns and box scores into plain data, with every problem in plain words; awards, sponsors, media, play-by-play and site content listed as waiting for stage 3; its report never overwrites a file. Tested on made-up data only; the lead read the founder's real hand-over with it locally (all counts matched, nothing kept).
 
 - 2026-11-29 06:59 UTC — An owner or admin, after giving their password again, can ask for the whole league as one zip of CSV files (teams, people, rosters, games, statistics, standings, settings): exactly what the admin screens show, children by the R-28 rule, formula-safe cells; built by the worker, downloadable by the requester only for 24 hours; erasing a person expires and empties every export of the league, and a build and an erasure take one lock so they cannot cross.
