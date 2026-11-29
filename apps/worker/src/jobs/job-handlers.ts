@@ -30,8 +30,15 @@ export type JobHandlerDeps = InvitationEmailDeps & {
   /** The cache in front of the site (the local stand-in, nothing, or Cloudflare). */
   readonly pageCache: PageCache;
   readonly importsTransaction?: TransactionRunner<ImportsTx>;
-  /** Offered with the clock it runs by: the nightly emptying of the bin (step 2.76). */
-  readonly bin?: { readonly transaction: TransactionRunner<BinTx>; readonly now: () => Date };
+  /**
+   * Offered with the clock it runs by: the nightly emptying of the bin (step 2.76), then the
+   * expiry of the league's exports past their 24 hours (step 2.91, T-587).
+   */
+  readonly bin?: {
+    readonly transaction: TransactionRunner<BinTx>;
+    readonly exportsTransaction: TransactionRunner<ExportsTx>;
+    readonly now: () => Date;
+  };
   /** Offered with the clock it runs by: building a league's export (step 2.132). */
   readonly exports?: ExportJobDeps;
 };

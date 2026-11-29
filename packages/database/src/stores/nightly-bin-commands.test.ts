@@ -4,7 +4,13 @@
 // something in league B inside B's own fence, so removing the purge's league filter makes
 // it fail (data audit 2.108, D-M1).
 import type { PGlite } from '@electric-sql/pglite';
-import { emptyBin, nightlyBinEmptyJob, type BinTx } from '@srleagues/core';
+import {
+  emptyBin,
+  expirePastExports,
+  nightlyBinEmptyJob,
+  type BinTx,
+  type ExportsTx,
+} from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
@@ -16,6 +22,7 @@ import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-he
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
+import { exportsStore } from './exports-store.ts';
 import { jobsStore } from './jobs-store.ts';
 
 let pglite: PGlite;
@@ -306,5 +313,48 @@ describe('sessions.tidy: the sign-in store, nightly', () => {
     expect(await left(`select subject as k from sign_in.guess_locks`)).toEqual(['b']);
     // A second run does no harm.
     expect((await tidySignInStore(db, at)).sessions).toBe(0);
+  });
+});
+
+describe("the nightly job's export expiry (step 2.91, T-558, T-587)", () => {
+  it("expires league A's exports past their 24 hours, keeps its newer one, leaves league B's", async () => {
+    const a = await league();
+    const b = await league();
+    const exports = commandTransaction<ExportsTx>(db, (scope) => ({
+      jobs: jobsStore(scope),
+      exports: exportsStore(scope),
+    }));
+    const hour = 60 * 60 * 1000;
+    const ready = async (l: League, key: string, endsIn: number) =>
+      one<{ id: string }>(
+        pglite,
+        `insert into exports (league_id, account_id, request_key, status, file_name, file,
+           ready_at, expires_at)
+         values ($1, $2, $3, 'ready', 'export.zip', '\\x504b', $4, $5) returning id`,
+        [
+          l.leagueId,
+          l.ownerId,
+          key,
+          new Date(now.getTime() + endsIn - 24 * hour).toISOString(),
+          new Date(now.getTime() + endsIn).toISOString(),
+        ],
+      );
+    const aOld = await ready(a, 'old', -hour);
+    const aNew = await ready(a, 'new', hour);
+    const bOld = await ready(b, 'old', -hour);
+
+    // What the bin.empty job runs after the bin, in A's fence, by the clock it is given.
+    await exports({ leagueId: a.leagueId, accountId: null, requestId: 'nightly' }, (tx) =>
+      expirePastExports(tx, now),
+    );
+    const state = async (id: string) =>
+      one<{ status: string; file: boolean }>(
+        pglite,
+        `select status, file is not null as file from exports where id = $1`,
+        [id],
+      );
+    expect(await state(aOld.id)).toEqual({ status: 'expired', file: false });
+    expect(await state(aNew.id)).toEqual({ status: 'ready', file: true });
+    expect(await state(bOld.id)).toEqual({ status: 'ready', file: true });
   });
 });

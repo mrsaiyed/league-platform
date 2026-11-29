@@ -152,7 +152,11 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
       : createPageCacheOff();
   const handlers = jobHandlers({
     pageCache,
-    bin: { transaction: binTransaction, now: () => new Date() },
+    bin: {
+      transaction: binTransaction,
+      exportsTransaction: exportsTransaction,
+      now: () => new Date(),
+    },
     exports: {
       transaction: exportsTransaction,
       now: () => new Date(),

@@ -1,7 +1,7 @@
 // The `bin.empty` job (step 2.76, T-51, T-63): one league's step, run with the clock it
 // is given. On a stand-in for the bin; the real stores run it against two leagues in
 // packages/database (bin-commands.test.ts).
-import type { BinCounts, BinTx, QueuedJob, TransactionRunner } from '@srleagues/core';
+import type { BinCounts, BinTx, ExportsTx, QueuedJob, TransactionRunner } from '@srleagues/core';
 import { createPageCacheOff } from '@srleagues/providers';
 import { describe, expect, it } from 'vitest';
 import { runBinEmptying } from './bin-job.ts';
@@ -33,6 +33,20 @@ function world() {
     } as unknown as BinTx;
     return work(tx);
   };
+  // The league's exports after the bin (T-587): which league, and the clock they expire by.
+  const expired: { leagueId: string; accountId: string | null; now: Date }[] = [];
+  const exportsTransaction: TransactionRunner<ExportsTx> = async (context, work) => {
+    const tx = {
+      exports: {
+        listExpired: async (now: Date) => {
+          expired.push({ leagueId: context.leagueId, accountId: context.accountId, now });
+          return [];
+        },
+        save: async () => undefined,
+      },
+    } as unknown as ExportsTx;
+    return work(tx);
+  };
   const job = (leagueId: string): QueuedJob => ({
     id: '01900000-0000-7000-8000-0000000000f1',
     type: 'bin.empty',
@@ -40,14 +54,14 @@ function world() {
     ids: {},
     attempt: 1,
   });
-  return { seen, activity, transaction, job };
+  return { seen, activity, transaction, expired, exportsTransaction, job };
 }
 
 describe('the bin.empty job', () => {
   it("runs in the job's own league, for nobody, 30 days before the clock", async () => {
-    const { seen, activity, transaction, job } = world();
+    const { seen, activity, transaction, expired, exportsTransaction, job } = world();
     const now = new Date('2026-06-30T12:00:00.000Z');
-    const handler = runBinEmptying({ transaction, now: () => now });
+    const handler = runBinEmptying({ transaction, exportsTransaction, now: () => now });
     await handler(job('01900000-0000-7000-8000-000000000001'));
     await handler(job('01900000-0000-7000-8000-000000000002'));
     expect(seen).toEqual([
@@ -63,10 +77,15 @@ describe('the bin.empty job', () => {
       },
     ]);
     expect(activity).toEqual(['leagues.empty_bin', 'leagues.empty_bin']);
+    // Then each league's exports past their 24 hours, in that league, by the same clock.
+    expect(expired).toEqual([
+      { leagueId: '01900000-0000-7000-8000-000000000001', accountId: null, now },
+      { leagueId: '01900000-0000-7000-8000-000000000002', accountId: null, now },
+    ]);
   });
 
   it('is offered only when the worker is given the bin', () => {
-    const { transaction } = world();
+    const { transaction, exportsTransaction } = world();
     const base = {
       transaction: (async () => undefined) as never,
       email: { send: async () => undefined } as never,
@@ -76,7 +95,12 @@ describe('the bin.empty job', () => {
     };
     expect(Object.keys(jobHandlers(base))).not.toContain('bin.empty');
     expect(
-      Object.keys(jobHandlers({ ...base, bin: { transaction, now: () => new Date(0) } })),
+      Object.keys(
+        jobHandlers({
+          ...base,
+          bin: { transaction, exportsTransaction, now: () => new Date(0) },
+        }),
+      ),
     ).toContain('bin.empty');
   });
 });

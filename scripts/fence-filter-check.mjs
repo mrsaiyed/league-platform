@@ -153,6 +153,12 @@ const excused = new Map([
   ['update-season.ts#1', "#3, the write, names the scope's league again (and #2)"],
   ['update-season.ts#2', 'the program of the season #1 found; seasons_program the rest'],
   ['update-season.ts#3', "keyed by the season id #1's league-filtered read found"],
+  // Step 2.91, builder 3 (T-588): the inner read only picks the pair's other id; the update
+  // that changes rows names the league itself (#1), so another league's row is never touched.
+  [
+    'restore-standings-adjustment.ts#2',
+    "its id only feeds the update, which #1 keeps to the scope's league",
+  ],
   // Whole files with no league filter of their own (keyed by the file name alone): the
   // check has nothing to take out, and each says why. A new file with no filter of a
   // known shape and no reason here is a problem of the check, also with --list.
@@ -256,8 +262,9 @@ const excused = new Map([
 // 2026-11-26); step 2.132's lock-export-build.ts (a lock, no table) and the export's 23
 // filters each fenced by the others of its statement and a composite key (T-581; its earlier
 // list-export-statistics.ts#1 is among them).
-// Step 2.91 added list-league-ids-for-nightly.ts (every league id, nothing else, T-569).
-const mostExcused = 126;
+// Step 2.91 added list-league-ids-for-nightly.ts (every league id, nothing else, T-569)
+// and restore-standings-adjustment.ts#2 (an inner read the update's own filter fences, T-588).
+const mostExcused = 127;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -319,6 +326,7 @@ const reviewedFiles = new Map(
     ['list-venues.ts', 2, '#2:d7b516be'],
     ['purge-binned.ts', 9, '#3:06901377 #4:0c9fbde6 #5:81e26238 #6:fe28f835 #9:b0a9594b'],
     ['remove-table-player.ts', 4, '#4:6f98646a'],
+    ['restore-standings-adjustment.ts', 2, '#2:637e748a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],
     ['update-published-game.ts', 3, '#2:93321121'],
     ['update-season.ts', 3, '#1:bcca7281 #2:0bed84f4 #3:a6718501'],
