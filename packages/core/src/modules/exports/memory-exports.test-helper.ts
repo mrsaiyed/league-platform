@@ -64,6 +64,17 @@ export function memoryExportsLeague() {
         return { id, version: 1, made: true };
       },
       find: async () => undefined,
+      list: async () =>
+        [...stored].reverse().map((e) => ({
+          id: e.id,
+          accountId: e.accountId,
+          status: e.status,
+          fileName: e.status === 'ready' ? 'export-2026-11-29.zip' : null,
+          readyAt: e.status === 'ready' ? new Date(clock) : null,
+          expiresAt: e.expiresAt,
+          createdAt: new Date(clock),
+          version: 1,
+        })),
       listExpired: async () => [],
       findFile: async (id) => {
         const found = stored.find((e) => e.id === id && e.status === 'ready');

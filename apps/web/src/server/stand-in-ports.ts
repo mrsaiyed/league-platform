@@ -21,6 +21,7 @@
 // one made-up world (stand-in-world.ts, seeded by stand-in-world-seed.ts), which every
 // area reads and writes through the product's own commands; it is made again each time
 // the server starts.
+import { notMovedYet } from './not-on-the-database-yet.ts';
 import {
   fail,
   myLeagues,
@@ -646,6 +647,8 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       },
     },
     publicStats: standInPublicStats(world, namePolicy),
+    // Exports run on the database only (step 2.132): the stand-in refuses when reached.
+    exports: notMovedYet('exports'),
     adminAccess: standInAdminAccess(deps, world, ownNames),
     // The same made-up world's people, whom Admin → Teams puts on rosters (step 2.50).
     adminPeople: { deps: world.deps, putBack: world.deps },

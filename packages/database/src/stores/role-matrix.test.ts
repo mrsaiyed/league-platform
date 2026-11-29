@@ -164,6 +164,7 @@ import {
   reorderDivisions,
   reorderRoster,
   requestExport,
+  listMyExports,
   resendInvitation,
   restoreCourt,
   restoreDivision,
@@ -2415,6 +2416,13 @@ const rows: readonly Row[] = [
     run: (c, i) => requestExport(c, i, exportsDeps),
   },
   {
+    command: 'exports.list_mine',
+    name: 'list the exports one asked for',
+    needs: 'league.export',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => listMyExports(c, i, exportsDeps),
+  },
+  {
     // T-86: only the account that asked collects it, so each caller's own ready export is
     // made first (a visitor's is the staff account's, whom the visitor is not).
     command: 'exports.download',
@@ -3486,6 +3494,7 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     // suspended league's banner promises the export.
     case 'exports.request':
     case 'exports.download':
+    case 'exports.list_mine':
       return true;
     // Making a league changes no league that exists.
     case 'leagues.create':

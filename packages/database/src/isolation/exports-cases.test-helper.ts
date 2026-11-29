@@ -6,6 +6,7 @@ import {
   findExportFile,
   insertExport,
   listExpiredExports,
+  listExports,
   listExportGames,
   listExportPeople,
   listExportRosters,
@@ -54,6 +55,13 @@ registerIsolationCase({
   // Long after the target's export's 24 hours, so a leak would list it (T-558).
   name: "list the exports past their 24 hours, the target's among them if it leaked",
   run: (scope) => listExpiredExports(scope, new Date('2100-01-01T00:00:00Z')),
+});
+
+registerIsolationCase({
+  subject: listExports,
+  // Everyone's exports of the league, for the Export page (step 2.132, builder 3).
+  name: "list the league's exports, the target's among them if it leaked",
+  run: (scope) => listExports(scope),
 });
 
 registerIsolationCase({

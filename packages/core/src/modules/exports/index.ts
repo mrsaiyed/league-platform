@@ -10,6 +10,7 @@ export {
 } from './build-export.ts';
 export { csvCell, csvText } from './csv-file.ts';
 export { downloadExport, type DownloadExportError } from './download-export.ts';
+export { listMyExports, type MyExport } from './list-my-exports.ts';
 export { mayExport } from './policy.ts';
 export {
   exportColumns,

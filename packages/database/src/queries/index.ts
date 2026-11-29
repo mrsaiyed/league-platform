@@ -236,6 +236,7 @@ export { findExport } from './find-export.ts';
 export { findExportFile } from './find-export-file.ts';
 export { insertExport } from './insert-export.ts';
 export { listExpiredExports } from './list-expired-exports.ts';
+export { listExports } from './list-exports.ts';
 export { listExportGames } from './list-export-games.ts';
 export { listExportPeople } from './list-export-people.ts';
 export { listExportRosters } from './list-export-rosters.ts';

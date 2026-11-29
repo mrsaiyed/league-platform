@@ -138,6 +138,8 @@ export type ExportsStore = {
     readonly requestKey: string;
   }) => Promise<{ readonly id: string; readonly version: number; readonly made: boolean }>;
   readonly find: (exportId: string) => Promise<ExportRecord | undefined>;
+  /** The league's exports, everyone's, without their files, newest first (at most 50). */
+  readonly list: () => Promise<readonly ExportRecord[]>;
   /** The export's file while it is ready, or undefined. Who may have it is the caller's check. */
   /**
    * This league's ready exports whose 24 hours ended at or before `now` (T-558): the job

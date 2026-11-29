@@ -20,7 +20,7 @@ import {
   revokeGrant,
   searchActivity,
 } from './modules/access/index.ts';
-import { downloadExport, requestExport } from './modules/exports/index.ts';
+import { downloadExport, listMyExports, requestExport } from './modules/exports/index.ts';
 import {
   applyTrackerCommands,
   assignScorekeeper,
@@ -209,6 +209,7 @@ export const commands = commandRegistry([
   listEarlierGames,
   listGamesNeedingResult,
   listLaterGames,
+  listMyExports,
   listMyGames,
   listPeople,
   listPostponedGames,

@@ -14,6 +14,7 @@ function world() {
   const transaction: TransactionRunner<ExportsTx> = async (context, work) => {
     const tx = {
       exports: {
+        list: async () => [],
         listExpired: async () => [],
         find: async (id: string) => {
           seen.push({ leagueId: context.leagueId, accountId: context.accountId, exportId: id });

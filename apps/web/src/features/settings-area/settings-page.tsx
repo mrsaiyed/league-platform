@@ -13,7 +13,7 @@ import {
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
-import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { holdsHere, loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import { IntoView, takeNotice } from '../list-forms/index.ts';
 import { doneKey, problemKey, statusAnswerOf } from './answer.ts';
@@ -54,6 +54,9 @@ export async function SettingsPage({
   // The Admins row is drawn only for whoever the Admins page answers (step 2.97: the
   // league's whole list, `list_access` for the whole league), never as a dead link (S-131).
   const mayOpenAdmins = (await listAccess(context, {}, adminAccess.deps)).ok;
+  // The Export row (step 2.132): as the gate read this request (the page itself asks the
+  // exports module again), so the made-up stand-in, which has no exports, still draws.
+  const mayExport = await holdsHere('league.export');
   const shown = read.ok
     ? await adminSettings.deps.transaction(context, async (tx) => ({
         ...read.value,
@@ -132,6 +135,25 @@ export async function SettingsPage({
                 {t('adminAccess.title')}
               </a>
               <span className="staff-row-facts">{t('adminAccess.fromSettings')}</span>
+            </span>
+          </li>
+        </ul>
+      ) : null}
+      {/* Exporting everything (step 2.132): its own page, drawn only for whoever may export. */}
+      {mayExport ? (
+        <ul className="staff-rows settings-export">
+          <li className="staff-row">
+            <span className="staff-row-words">
+              <a
+                className="staff-row-link"
+                href={leagueUrl(view.context.league, 'admin-area', {
+                  area: 'settings',
+                  subpath: ['export'],
+                })}
+              >
+                {t('adminExport.title')}
+              </a>
+              <span className="staff-row-facts">{t('adminExport.fromSettings')}</span>
             </span>
           </li>
         </ul>

@@ -25,6 +25,7 @@ function memoryTx(expired: readonly { id: string; version: number }[] = []) {
       insert: async () => ({ id: record.id, version: record.version, made: false }),
       find: async (id) => (id === record.id ? record : undefined),
       findFile: async () => undefined,
+      list: async () => [],
       listExpired: async (at) => expired.map((e) => ({ ...e, at })),
       save: async (id, change, version) => {
         const old = expired.find((e) => e.id === id);

@@ -40,6 +40,7 @@ import {
 import { leagueUrl } from '@srleagues/core';
 import { simulatedLeagueExample, type Config } from './config-schema.ts';
 import { databasePorts, type DatabaseQueries } from './database-ports.ts';
+import { madeUpExportBuild } from './made-up-export-build.ts';
 import { madeUpInvitationMail } from './made-up-invitation-mail.ts';
 import { madeUpDatabaseTools, type SeedLeagueFacts } from './made-up-database-people.ts';
 import { runsOnMadeUpData } from './made-up-mode.ts';
@@ -583,6 +584,15 @@ async function onMadeUpDatabase(
     reportDesign: (message, fields) => deps.warn?.(message, fields),
     // No worker can reach a database in this process's memory, so the app sends the
     // invitation emails itself, to the made-up capture (step 2.97, record 086).
+    // Nor can it build an export: the app does the worker's turn there too (step 2.132).
+    buildQueuedExports: madeUpExportBuild({
+      transaction: database.commandTransaction(db, (scope) => ({
+        jobs: database.jobsStore(scope),
+        exports: database.exportsStore(scope),
+      })),
+      now: () => new Date(),
+      runDue: database.tableQueue(db).runDue,
+    }),
     sendQueuedInvitations: madeUpInvitationMail({
       transaction: database.commandTransaction(db, (scope) => ({
         jobs: database.jobsStore(scope),

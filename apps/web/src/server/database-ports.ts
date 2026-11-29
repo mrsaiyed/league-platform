@@ -28,6 +28,7 @@ import {
   ok,
   readSiteFacts,
   type AccessTx,
+  type ExportCommandsTx,
   type RestoreGameTx,
   type CommandDeps,
   type Result,
@@ -75,6 +76,7 @@ export type DatabaseQueries = Pick<
   typeof DatabaseModule,
   | 'withTransaction'
   | 'commandTransaction'
+  | 'exportsStore'
   | 'findLeagueByShortName'
   | 'findCurrentLeague'
   | 'databaseAnswers'
@@ -147,6 +149,11 @@ export type DatabasePortsOptions = {
    * sends them.
    */
   readonly sendQueuedInvitations?: SendQueuedInvitations | null;
+  /**
+   * The worker's turn for exports (step 2.132, made-up-export-build.ts): given only on the
+   * made-up database. Left out, the worker builds them.
+   */
+  readonly buildQueuedExports?: (() => Promise<void>) | null;
 };
 
 /** How often one sign-in user's account problem is logged again: once an hour (T-86). */
@@ -295,6 +302,20 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   // Admin → Teams' transaction, whose people store Admin → People's commands run on too
   // (step 2.50): one people store, so a person added on People is the one Teams puts on
   // a roster; with the same event handlers.
+  // League settings → Export (step 2.132): the exports commands' own transaction, with the
+  // server's clock (exports.ts).
+  const exportsDeps: CommandDeps<ExportCommandsTx> = {
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      activity: database.activityLogStore(scope),
+      access: database.accessStore(scope),
+      exports: database.exportsStore(scope),
+      clock,
+    })),
+    events: coreEventHandlers<ExportCommandsTx>(),
+    log: options.log,
+    now: () => performance.now(),
+  };
   const adminTeams = databaseAdminTeams(database, db, options.log, accessOf);
 
   return {
@@ -360,6 +381,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // league it lists (part 4).
     scheduleAdmin: databaseScheduleAdmin(database, db, options.log, accessOf),
     publicTeams: databasePublicTeams(database, db),
+    exports: { deps: exportsDeps, buildQueued: options.buildQueuedExports ?? null },
     adminAccess: databaseAdminAccess(database, db, deps, options.sendQueuedInvitations ?? null),
     // The people commands and reads, on Admin → Teams' own transaction (step 2.50): every
     // one is a league transaction set to the session's league and account (T-23, T-28),
