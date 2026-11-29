@@ -20,6 +20,7 @@ import {
   errorCodeOf,
   type BinTx,
   type EmailSender,
+  type ExportsTx,
   type ImportsTx,
   type JobHandlers,
   type WorkQueue,
@@ -31,6 +32,7 @@ import {
   commandTransaction,
   createDatabase,
   createPgBoss,
+  exportsStore,
   importsStore,
   jobsStore,
   keepEmail,
@@ -129,6 +131,10 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
     access: accessStore(scope),
     activity: activityLogStore(scope),
   }));
+  const exportsTransaction = commandTransaction<ExportsTx>(db, (scope) => ({
+    jobs: jobsStore(scope),
+    exports: exportsStore(scope),
+  }));
   // The cache in front of the site (step 2.26, T-309): locally the stand-in, which records
   // what it clears; elsewhere nothing yet, as no answer a shared cache keeps carries a label
   // beyond the snapshot's 2 seconds. Cloudflare's adapter is given its zone and key when the
@@ -140,6 +146,7 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
   const handlers = jobHandlers({
     pageCache,
     bin: { transaction: binTransaction, now: () => new Date() },
+    exports: { transaction: exportsTransaction, now: () => new Date() },
     importsTransaction,
     transaction,
     email: sender,

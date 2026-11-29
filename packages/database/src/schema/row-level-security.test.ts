@@ -550,6 +550,19 @@ const leagueTables: LeagueTable[] = [
       [leagueId, ownerId],
     ],
   },
+  {
+    table: 'exports',
+    key: 'league_id',
+    touch: 'update exports set status = status where league_id = $1',
+    canUpdate: true,
+    // The record of what left the product stays; only its file goes (0036).
+    canDelete: false,
+    insert: (leagueId, { ownerId }) => [
+      `insert into exports (league_id, account_id, request_key)
+       values ($1, $2, gen_random_uuid()::text)`,
+      [leagueId, ownerId],
+    ],
+  },
 ];
 
 const count = async (tx: Transaction | PGlite, sql: string, params: unknown[] = []) =>
