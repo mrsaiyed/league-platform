@@ -4,13 +4,16 @@
 // this computer; every league and person is made up. Builds the app first unless given
 // --no-build.
 //
-// An admin who is not the owner sees no Delete row and is refused the page. The owner
+// An admin who is not the owner (Lakeside's: "be this made-up person" lists the demo-shaped
+// league's owner and one scorekeeper only, step 2.59) sees no Delete row and is refused the
+// page. The owner
 // (signed in by "be this made-up person", then choosing a password) types the league's
 // name and a wrong password: refused on the same page with no reload, and the league is
 // still open to a visitor. Then the right password: the owner lands on their own home,
 // told the league was deleted; the league's page then tells the owner it has been deleted
 // and tells a visitor it is not found (T-619, T-625).
 import { demoLeague } from '../../packages/database/src/seed/demo-league-data.ts';
+import { seedLeagues } from '../../packages/database/src/seed/seed-data.ts';
 import {
   accessibilityProblems,
   answerNameScreen,
@@ -74,6 +77,9 @@ async function signedInAs(email) {
   page.setDefaultTimeout(60_000);
   await page.goto(`${origin}/signin/made-up-people`);
   const person = page.locator(`li[data-made-up-person="${email}"]`);
+  if ((await person.count()) !== 1) {
+    throw new Error(`${email} is not listed on "be this made-up person"`);
+  }
   await Promise.all([
     page.waitForURL((url) => url.pathname !== '/signin/made-up-people'),
     person.getByRole('button').first().click(),
@@ -99,17 +105,22 @@ if (browser) {
   await step(
     'an admin who is not the owner sees no Delete row and is refused the page',
     async () => {
-      const admin = demoLeague.members.find((member) => member.role === 'admin');
-      if (admin === undefined) throw new Error('the demo league has no admin');
+      const lakeside = seedLeagues.find((league) => league.slug === 'lakeside');
+      const admin = lakeside?.members.find((member) => member.role === 'admin');
+      if (lakeside === undefined || admin === undefined) {
+        throw new Error('the seed leagues have no Lakeside admin');
+      }
+      const itsSettings = `/${lakeside.slug}/admin/settings`;
+      const itsDeletePage = `${itsSettings}/delete`;
       const { context, page } = await signedInAs(admin.email);
-      await page.goto(origin + settings);
+      await page.goto(origin + itsSettings);
       await page.getByRole('heading', { level: 1, name: 'League settings' }).waitFor();
       note(
         'League settings shows the admin no Delete row',
-        (await page.locator(`a[href="${deletePage}"]`).count()) === 0 &&
+        (await page.locator(`a[href="${itsDeletePage}"]`).count()) === 0 &&
           (await page.locator('a[data-delete-league]').count()) === 0,
       );
-      const answer = await page.goto(origin + deletePage);
+      const answer = await page.goto(origin + itsDeletePage);
       note(
         'the Delete page refuses the admin',
         answer?.status() === 403 &&
