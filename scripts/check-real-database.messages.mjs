@@ -31,4 +31,10 @@ export const cannotConnect = (code) =>
   `Could not open the database (error ${code}). Nothing was checked.`;
 export const plantedLeak =
   'PLANTED: the pool’s league setting is set for the whole connection (a proof run).';
-export const summary = (passed, total) => `${passed} of ${total} cases passed.`;
+export const summary = ({ passed, notRun, total }) =>
+  notRun === 0
+    ? `${passed} of ${total} cases passed.`
+    : `${passed} of ${total} cases passed; ${notRun} not run on a hosted database.`;
+export const notRunHosted =
+  'needs made-up rows committed, so it runs on this computer’s throw-away PostgreSQL only';
+export const knownGap = (step) => `a known gap, closed by step ${step}`;

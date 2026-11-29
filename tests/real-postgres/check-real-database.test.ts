@@ -7,6 +7,7 @@ import type { PostgresDriver } from '@srleagues/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { switchFence } from '../../packages/database/src/real-postgres/real-postgres.test-helper.ts';
 import { runCases, type CheckTarget } from '../../scripts/check-real-database-cases.mjs';
+import { committedCases } from '../../scripts/check-real-database-committed-cases.mjs';
 import { ca, ownerSession, server } from './server.ts';
 
 const target: CheckTarget = {
@@ -21,6 +22,10 @@ const failing = async (plant?: { leakingPool?: boolean }) =>
     .filter((result) => !result.pass)
     .map((result) => result.name);
 
+// Today's known gaps (step 2.208, builder 2): the data audit's D-L8 and D-L1, which fail by
+// name until steps 2.230 and 2.231 close them. Each of those steps takes its names out.
+const knownGaps = committedCases.flatMap((one) => (one.gap === undefined ? [] : [one.name]));
+
 let owner: PostgresDriver;
 beforeAll(async () => {
   owner = await ownerSession();
@@ -28,9 +33,12 @@ beforeAll(async () => {
 afterAll(() => owner.close());
 
 describe('the database checks, as a script', () => {
-  it('every case passes, the fence of every league table among them', async () => {
+  it('every case passes but the known gaps, the fence of every league table among them', async () => {
     const results = await runCases({ target });
-    expect(results.filter((result) => !result.pass)).toEqual([]);
+    const failed = results.filter((result) => !result.pass);
+    expect(failed.map((result) => result.name)).toEqual(knownGaps);
+    expect(failed.every((result) => typeof result.gap === 'string')).toBe(true);
+    expect(knownGaps).toHaveLength(5);
     const names = results.map((result) => result.name);
     for (const table of ['leagues', 'teams', 'people', 'sites', 'site_releases'])
       expect(names).toContain(`fence-holds-on-${table}`);
@@ -44,16 +52,18 @@ describe('the database checks, as a script', () => {
         'no-league-set-reads-no-row-of-any-league-table',
         'fence-holds-on-teams',
         'insert-naming-another-league-refused',
+        ...knownGaps,
       ]);
     } finally {
       await switchFence(owner, 'teams', 'on');
     }
-    expect(await failing()).toEqual([]);
+    expect(await failing()).toEqual(knownGaps);
   });
 
   it('with a pool that leaks its league setting, the carry-over case fails by name, and no other', async () => {
     expect(await failing({ leakingPool: true })).toEqual([
       'no-league-carried-to-the-next-transaction-or-a-bare-query',
+      ...knownGaps,
     ]);
   });
 });

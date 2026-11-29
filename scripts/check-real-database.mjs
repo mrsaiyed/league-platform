@@ -15,6 +15,7 @@ import { trackerProjectFor } from '@srleagues/providers';
 import { runCases } from './check-real-database-cases.mjs';
 import {
   codeOf,
+  countsOf,
   exitCodeFor,
   goesAhead,
   lineFor,
@@ -75,7 +76,7 @@ async function run() {
     return 2;
   }
   for (const result of results) console.log(lineFor(result));
-  console.log(words.summary(results.filter((result) => result.pass).length, results.length));
+  console.log(words.summary(countsOf(results)));
   return exitCodeFor(results);
 }
 

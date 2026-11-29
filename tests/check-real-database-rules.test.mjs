@@ -6,10 +6,12 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
   codeOf,
+  countsOf,
   exitCodeFor,
   goesAhead,
   judge,
   lineFor,
+  notRun,
   plainTableName,
   readOptions,
   targetFor,
@@ -160,6 +162,20 @@ describe('judging and printing', () => {
     assert.equal(exitCodeFor([judge('a', 1, 1), judge('b', 1, 1)]), 0);
     assert.equal(exitCodeFor([judge('a', 1, 1), judge('b', 1, 2)]), 1);
     assert.equal(exitCodeFor([]), 1);
+    // A case not run on a hosted database is no failure, but something must have run.
+    assert.equal(exitCodeFor([judge('a', 1, 1), notRun('b')]), 0);
+    assert.equal(exitCodeFor([notRun('b')]), 1);
+    assert.equal(exitCodeFor([{ ...judge('a', 1, 2), gap: '2.230' }]), 1);
+    assert.match(lineFor(notRun('b')), /^NOT RUN b: /);
+    assert.equal(
+      lineFor({ ...judge('a', 1, 2), gap: '2.230' }),
+      'FAIL a: saw 2 (a known gap, closed by step 2.230)',
+    );
+    assert.deepEqual(countsOf([judge('a', 1, 1), notRun('b'), judge('c', 1, 2)]), {
+      passed: 1,
+      notRun: 1,
+      total: 3,
+    });
   });
 
   it('puts only a plain table name into a statement', () => {

@@ -10,7 +10,8 @@
 // write theirs: this is a check of the database, never code the app runs (T-640).
 import { randomBytes, randomUUID } from 'node:crypto';
 import { connectPostgresDriver } from '@srleagues/database';
-import { codeOf, judge, plainTableName, thrown } from './check-real-database-rules.mjs';
+import { committedCases } from './check-real-database-committed-cases.mjs';
+import { codeOf, judge, notRun, plainTableName, thrown } from './check-real-database-rules.mjs';
 
 const connect = (login) =>
   connectPostgresDriver(login.url, {
@@ -444,7 +445,7 @@ export function caseList(tables) {
         ),
     },
   ];
-  return [...single, ...races];
+  return [...single, ...races, ...committedCases];
 }
 
 /** Resolves for each caller once `count` callers are waiting: all are inside at once. */
@@ -598,6 +599,9 @@ const races = [
   },
 ];
 
+/** A failing case whose fault a later step closes says which. */
+const withGap = (result, gap) => (result.pass || gap === undefined ? result : { ...result, gap });
+
 /** Runs every case on `target`; one result per case, in order. Throws when it cannot connect. */
 export async function runCases({ target, plant = {}, word = randomBytes(4).toString('hex') }) {
   const tables = await leagueTables(target.app);
@@ -606,12 +610,20 @@ export async function runCases({ target, plant = {}, word = randomBytes(4).toStr
   let index = 0;
   for (const one of caseList(tables)) {
     index += 1;
+    // Rows another connection can see are committed: this computer's server only (T-641).
+    if (one.localOnly === true && target.kind !== 'local') {
+      results.push(notRun(one.name));
+      continue;
+    }
     try {
       results.push(
-        judge(one.name, one.expected, await one.run({ ...env, word: `${word}-${index}` })),
+        withGap(
+          judge(one.name, one.expected, await one.run({ ...env, word: `${word}-${index}` })),
+          one.gap,
+        ),
       );
     } catch (error) {
-      results.push(thrown(one.name, error));
+      results.push(withGap(thrown(one.name, error), one.gap));
     }
   }
   return results;

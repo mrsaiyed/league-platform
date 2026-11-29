@@ -154,13 +154,29 @@ export function judge(name, expected, seen) {
 /** A case that threw: it fails with the error's code only. */
 export const thrown = (name, error) => ({ name, pass: false, seen: `error ${codeOf(error)}` });
 
-/** One line per case. */
-export const lineFor = (result) =>
-  result.pass ? `PASS ${result.name}` : `FAIL ${result.name}: saw ${result.seen}`;
+/** A case that needs committed rows, not run on a hosted database (T-641). */
+export const notRun = (name) => ({ name, pass: false, notRun: true, seen: '' });
 
-/** Non-zero on any failure, and when nothing ran at all. */
-export const exitCodeFor = (results) =>
-  results.length > 0 && results.every((result) => result.pass) ? 0 : 1;
+/** One line per case. A known gap names the step that closes it; it still fails. */
+export function lineFor(result) {
+  if (result.notRun === true) return `NOT RUN ${result.name}: ${words.notRunHosted}`;
+  if (result.pass) return `PASS ${result.name}`;
+  const gap = result.gap === undefined ? '' : ` (${words.knownGap(result.gap)})`;
+  return `FAIL ${result.name}: saw ${result.seen}${gap}`;
+}
+
+/** Non-zero on any failure, and when nothing ran at all. A case not run is no failure. */
+export function exitCodeFor(results) {
+  const ran = results.filter((result) => result.notRun !== true);
+  return ran.length > 0 && ran.every((result) => result.pass) ? 0 : 1;
+}
+
+/** What the last line counts: passed, failed, not run. */
+export const countsOf = (results) => ({
+  passed: results.filter((result) => result.pass).length,
+  notRun: results.filter((result) => result.notRun === true).length,
+  total: results.length,
+});
 
 /** A table name read from the catalog, before it is put in a statement. */
 export const plainTableName = (name) =>
