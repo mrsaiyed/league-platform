@@ -64,6 +64,8 @@ export const notices = {
   alreadySignedOut: 'account.alreadySignedOutNotice',
   /** "Send a new code" sent one: the code screen words it with the address (M24). */
   codeSentAgain: 'code.sentAgain',
+  /** The person deleted their own account (O-11): said on the front page, signed out. */
+  accountDeleted: 'account.deleteAccount.notice',
   /** The owner deleted a league (O-10, T-625): said on their own home, signed in. */
   leagueDeleted: 'account.leagueDeletedNotice',
 } as const satisfies Record<string, TextKey>;

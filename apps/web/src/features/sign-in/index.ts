@@ -19,3 +19,5 @@ export { ChangePasswordForm, type ChangePasswordWords } from './change-password-
 export { changePasswordStart, type ChangePasswordFormState } from './change-password-state.ts';
 export { ChangeEmailForm, type ChangeEmailWords } from './change-email-form.tsx';
 export { changeEmailStart, type ChangeEmailFormState } from './change-email-state.ts';
+export { DeleteAccountForm, type DeleteAccountWords } from './delete-account-form.tsx';
+export { deleteAccountStart, type DeleteAccountFormState } from './delete-account-state.ts';

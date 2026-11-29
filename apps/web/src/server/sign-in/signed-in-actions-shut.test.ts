@@ -26,6 +26,8 @@ const reviewed: Readonly<Record<string, string>> = {
   'server/sign-in/change-own-password.ts': "a command: the service is its caller's, checked",
   'server/sign-in/start-own-email-change.ts': "a command: the service is its caller's, checked",
   'server/sign-in/confirm-own-email-change.ts': "a command: the service is its caller's, checked",
+  'server/sign-in/delete-own-account.ts':
+    "the account's deletion: the service is its caller's, checked",
   'features/tracker/tracker-opening.tsx': 'a link named signIn, not the service',
   'proxy.ts': "the renewal: renewIfDue's catch keeps the cookies and serves a visitor",
   'app/(platform)/account/page.tsx':

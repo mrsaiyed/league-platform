@@ -86,6 +86,7 @@ export type DatabaseQueries = Pick<
   | 'readOwnName'
   | 'renameOwnProfile'
   | 'emailFreeForOwnAccount'
+  | 'ownAccountStore'
   | 'changeOwnEmail'
   | 'accountForSignIn'
   | 'isSignInLinkConflict'
@@ -364,6 +365,8 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
           database.changeOwnEmail(scope, email),
         ),
     },
+    // O-11, S-150: the account set only (my_owned_leagues, erase_account; 0040).
+    ownAccount: database.ownAccountStore(db),
     signIn,
     signInMail: options.signInMail,
     botCheck: options.botCheck,
