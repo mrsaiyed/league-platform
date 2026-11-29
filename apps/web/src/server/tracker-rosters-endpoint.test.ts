@@ -17,6 +17,7 @@ import {
   type Person,
 } from './tracker-endpoints.test-helper.ts';
 import { trackerRostersRequest } from './tracker-rosters-endpoint.ts';
+import type { TrackerPorts } from './tracker-ports.ts';
 
 type World = ReturnType<typeof trackerWorld>;
 
@@ -117,6 +118,73 @@ describe('GET …/games/{game}/rosters', () => {
         addedAtGameId: games.hawksBears,
         toReview: true,
       },
+    ]);
+  });
+
+  it("holds a walk-up as the public sees them under the league's yes, and in full with the scorers' setting on (S-136, R-33)", async () => {
+    // The league's settings as a test gives them: the parents' yes, and the scorers' one.
+    const withSettings =
+      (scorersSeeFull: boolean) =>
+      (deps: TrackerPorts['deps']): TrackerPorts['deps'] => ({
+        ...deps,
+        transaction: (context, work) =>
+          deps.transaction(context, (tx) =>
+            work({
+              ...tx,
+              games: {
+                ...tx.games,
+                leagueSettingRows: async (key) => {
+                  const value =
+                    key === 'privacy.childrenInFullConfirmed'
+                      ? true
+                      : key === 'privacy.scorekeepersSeeFullNames'
+                        ? scorersSeeFull
+                        : undefined;
+                  if (value === undefined) return tx.games.leagueSettingRows(key);
+                  return [{ level: 'league', document: { version: 1, value }, version: 1 }];
+                },
+              },
+            }),
+          ),
+      });
+    const namesOf = async (scorersSeeFull: boolean) => {
+      const world = trackerWorld({ deps: withSettings(scorersSeeFull) });
+      const sessionId = await openGame(world);
+      const commands = [
+        tap({
+          type: 'add-player',
+          side: 'away',
+          playerId: walkUp(2),
+          jersey: '',
+          name: 'Yusuf Ali',
+        }),
+        tap({
+          type: 'add-player',
+          side: 'away',
+          playerId: walkUp(3),
+          jersey: '9',
+          name: 'Walkington',
+        }),
+      ];
+      const sent = await send(world, sessionId, commands);
+      expect(CommandReply.parse(sent.body).results.map((r) => r.status)).toEqual(
+        commands.map(() => 'accepted'),
+      );
+      const body = TrackerRosters.parse((await read(world)).body);
+      return [walkUp(2), walkUp(3)].map((id) => {
+        const found = body.players.find((p) => p.personId === id);
+        return [found?.firstName, found?.lastName];
+      });
+    };
+    // Off: the name the public sees (one word by its initial), the yes notwithstanding.
+    expect(await namesOf(false)).toEqual([
+      ['Yusuf A.', ''],
+      ['W.', ''],
+    ]);
+    // On: in full, as the setting says of everyone but a person's own request.
+    expect(await namesOf(true)).toEqual([
+      ['Yusuf', 'Ali'],
+      ['Walkington', ''],
     ]);
   });
 

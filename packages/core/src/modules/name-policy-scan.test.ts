@@ -19,6 +19,7 @@ import {
 import { audiences, type Audience, type StoredSettingRow } from './leagues/index.ts';
 import {
   findPrivateFields,
+  isMinorOn,
   privateValuesOf,
   publicViewer,
   readNamePolicy,
@@ -58,7 +59,12 @@ type MadeUp = {
   readonly nameRequest: NameRequest;
   readonly birthDate: string;
   readonly side: 'home' | 'away';
+  /** Whether they are a child, in plain words apart from the rule (R-28); null: not known. */
+  readonly child: boolean | null;
 };
+
+/** The league's day the dated people below are judged on (R-28: "under 18 today"). */
+const today = '2027-01-15';
 
 /**
  * Children, people of unknown age and adults, each with a request of their own. Under
@@ -77,15 +83,41 @@ const people: readonly MadeUp[] = [
   ['Priya', 'Raman', null, 'initials'],
   ['Kofi', 'Mensah', true, 'none'],
   ['Gita', 'Shah', null, 'removed'],
-].map(([firstName, lastName, isMinor, nameRequest], i) => ({
-  id: personId(i + 1),
-  firstName: firstName as string,
-  lastName: lastName as string,
-  isMinor: isMinor as boolean | null,
-  nameRequest: nameRequest as NameRequest,
-  birthDate: `2011-0${(i % 9) + 1}-1${i % 10}`,
-  side: i < 5 ? 'home' : 'away',
-}));
+]
+  .map(([firstName, lastName, isMinor, nameRequest], i) => ({
+    id: personId(i + 1),
+    firstName: firstName as string,
+    lastName: lastName as string,
+    isMinor: isMinor as boolean | null,
+    nameRequest: nameRequest as NameRequest,
+    birthDate: `2011-0${(i % 9) + 1}-1${i % 10}`,
+    side: (i < 5 ? 'home' : 'away') as MadeUp['side'],
+    child: isMinor as boolean | null,
+  }))
+  .concat(
+    // Step 2.254 (row 27): people whose age the date decides, through core's own rule
+    // (isMinorOn) as the stores give it: a child by date with no tick, an adult by date
+    // still ticked a child, an adult by date and tick, an adult by date alone, and a date
+    // that cannot be read (a child, R-28).
+    (
+      [
+        ['Zuri', 'Bakr', '2015-03-04', null, 'none', true],
+        ['Hugo', 'Marsh', '1990-05-06', true, 'none', true],
+        ['Nia', 'Osei', '1988-07-08', false, 'none', false],
+        ['Elif', 'Kaya', '1991-01-02', null, 'none', false],
+        ['Ivo', 'Brandt', '2012-02-30', null, 'none', true],
+      ] as const
+    ).map(([firstName, lastName, birthDate, tick, nameRequest, child], i) => ({
+      id: personId(i + 11),
+      firstName,
+      lastName,
+      isMinor: isMinorOn({ birthDate, isMinor: tick }, today, { addedAtTable: false }),
+      nameRequest,
+      birthDate,
+      side: (i % 2 === 0 ? 'home' : 'away') as MadeUp['side'],
+      child,
+    })),
+  );
 const jerseyOf = (p: MadeUp) => String(people.indexOf(p) + 4);
 
 /**
@@ -100,7 +132,7 @@ function expectedName(
 ): ShownName {
   if (p.nameRequest === 'removed') return { shown: false, why: 'removed' };
   const initials = `${p.firstName[0]}. ${p.lastName[0]}.`;
-  const child = p.isMinor === true || (p.isMinor === null && audience !== 'adult');
+  const child = p.child === true || (p.child === null && audience !== 'adult');
   // Nothing stored: every league starts on full names (record 065).
   const choice = stored ?? 'fullName';
   if (choice === 'hidden') return { shown: false, why: 'hidden' };
@@ -183,7 +215,12 @@ function playedState(): basketball.GameState {
     n += 1;
     state = basketball.apply(state, command, { id: `c${n}`, now: at });
   };
-  const ids = (side: 'home' | 'away') => people.filter((p) => p.side === side).map((p) => p.id);
+  // Five a side on court (the engine's limit); the rest score from the bench.
+  const ids = (side: 'home' | 'away') =>
+    people
+      .filter((p) => p.side === side)
+      .map((p) => p.id)
+      .slice(0, 5);
   tap({ type: 'lineup', side: 'home', playerIds: ids('home') }, 1000);
   tap({ type: 'lineup', side: 'away', playerIds: ids('away') }, 1000);
   tap({ type: 'start' }, 2000);

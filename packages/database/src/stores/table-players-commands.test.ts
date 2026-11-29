@@ -28,7 +28,10 @@ import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
-import { gameHasPlays, listPublicRoster } from '../queries/index.ts';
+import { sql } from 'kysely';
+import { transactionOf } from '../db/transaction-scope.ts';
+import { gameHasPlays, listPublicRoster, restoreBinnedPerson } from '../queries/index.ts';
+import { isMinorSql, walkUpOfUnknownAgeSql } from '../queries/minor-by-age-sql.ts';
 import {
   freshSchema,
   newAccount,
@@ -438,6 +441,66 @@ describe('players at the scorer’s table on the database (record 058)', () => {
       ),
     );
     expect(after[0]).toMatchObject({ reason: { problem: 'reviewed' } });
+  });
+
+  it('keeps a walk-up taken off at the table and brought back from the bin a walk-up (S-136, step 2.254)', async () => {
+    const l = await leagueWithGame();
+    const walkUp = randomUUID();
+    const ageOf = async () =>
+      (
+        await withTransaction(db, { leagueId: l.leagueId }, (scope) =>
+          sql<{ minor: boolean | null; walk_up: boolean }>`
+            select ${isMinorSql()} as minor, ${walkUpOfUnknownAgeSql()} as walk_up
+              from people where league_id = ${l.leagueId} and id = ${walkUp}`.execute(
+            transactionOf(scope),
+          ),
+        )
+      ).rows[0];
+    await l.send(
+      commandsOf([
+        { type: 'add-player', side: 'away', playerId: walkUp, jersey: '', name: 'Wren' },
+      ]),
+    );
+    expect(await ageOf()).toEqual({ minor: true, walk_up: true });
+    const removed = resultsOf(
+      await l.send(commandsOf([{ type: 'remove-player', side: 'away', playerId: walkUp }])),
+    );
+    expect(removed.map((r) => r.status)).toEqual(['accepted']);
+    expect(await visitorsOf(l.awayTeamId)).toEqual([]);
+    // Back from the bin with no roster place left: still a walk-up, a child until marked.
+    expect(
+      await withTransaction(db, { leagueId: l.leagueId }, (scope) =>
+        restoreBinnedPerson(scope, walkUp),
+      ),
+    ).toBe(true);
+    expect(await ageOf()).toEqual({ minor: true, walk_up: true });
+    // An admin's answer still ends it: "An adult" is the tick off.
+    await pglite.query('update people set is_minor = false where id = $1', [walkUp]);
+    expect(await ageOf()).toEqual({ minor: false, walk_up: false });
+  });
+
+  it("finds the table's add-player events of a person through their own index (T-524, 0034)", async () => {
+    const l = await leagueWithGame();
+    const walkUp = randomUUID();
+    await l.send(
+      commandsOf([
+        { type: 'add-player', side: 'away', playerId: walkUp, jersey: '', name: 'Wren' },
+      ]),
+    );
+    // A few made-up rows would be read whole anyway; with whole reads priced out, the plan
+    // shows which index the check can use: the one made for it, not one of the game's.
+    const plan = await withTransaction(db, { leagueId: l.leagueId }, async (scope) => {
+      await sql`set local enable_seqscan = off`.execute(transactionOf(scope));
+      return sql<{ 'QUERY PLAN': string }>`
+        explain select ${walkUpOfUnknownAgeSql()} as walk_up
+          from people where league_id = ${l.leagueId} and id = ${walkUp}`.execute(
+        transactionOf(scope),
+      );
+    });
+    const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
+    expect(text).toMatch(
+      /Index (Only )?Scan using game_events_table_add_by_player on game_events|Bitmap Index Scan on game_events_table_add_by_player/,
+    );
   });
 
   it('keeps a walk-up whose line is in this game’s paper box score, after a reopening (M1)', async () => {

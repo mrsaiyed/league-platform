@@ -4,7 +4,12 @@
 // the birth date and the tick (R-28, minor-by-age-sql.ts), so the
 // date never leaves the database. People in the bin are not read.
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { isMinorSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
+import {
+  isMinorSql,
+  minorOfRecordedAndWalkUp,
+  recordedOnly,
+  walkUpOfUnknownAgeSql,
+} from './minor-by-age-sql.ts';
 
 export type PersonForDisplayRow = {
   id: string;
@@ -27,7 +32,8 @@ export async function listPeopleForDisplay(
       'id',
       'first_name',
       'last_name',
-      isMinorSql().as('is_minor'),
+      // The table's event check once per row: isMinorSql()'s answer is put together below.
+      isMinorSql({ addedAtTable: recordedOnly }).as('recorded_minor'),
       walkUpOfUnknownAgeSql().as('walk_up'),
       'visibility',
     ])
@@ -40,7 +46,7 @@ export async function listPeopleForDisplay(
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    isMinor: row.is_minor,
+    isMinor: minorOfRecordedAndWalkUp(row.recorded_minor, row.walk_up),
     ...(row.walk_up === true ? { walkUp: true as const } : {}),
     visibility: row.visibility,
   }));

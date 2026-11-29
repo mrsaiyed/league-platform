@@ -4,6 +4,10 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-29 00:47 UTC — Step 2.254 landed (lane/2.254-names-part-3, e8e3003): walk-ups and people known only by date of birth are treated as children until marked (S-136, R-28); scorer and public answers withhold their surnames; an index for the walk-up check; migration 0034. Two builders, a review (1 Medium, mended), a fix round, a look by the strongest model (no High: five walk-ups searched in every scorer and public answer, add-player attacks, 4,006 people); GitHub passed lane and twin.
+
+- 2026-11-29 00:45 UTC — Step 2.213 landed (lane/2.213-tracker-tls, bf39c8f): the tracker's laptop tools and server mode check the database's certificate and name before sending anything; one builder, a review (2 Mediums, 3 Lows, mended), a fix round; its decisions folded on the lane; GitHub passed lane and twin; landed outside the Al-Hadi game window.
+
 - 2026-11-27 07:20 UTC — Step 2.146 landed (second Opus lead, 2026-11-27): a person's Show as (as the league shows / initials / removed, with a reason) on their record in Admin -> People, shown beside the recorded name on Teams, People and the bin; #12 with the team under Hidden; walk-ups of unknown age shown as children until an admin marks them, never covered by the league's yes, one word as an initial, and keeping the site out of search (S-134 to S-136, T-513 to T-518, R-28 changed); finders for ticked-and-18 and walk-ups; the Privacy screen's notes and who confirmed. Four builders, a review (4 Mediums), a fix round, a confirming look by the strongest model (3 Mediums, mended), a closing helper, two small fixes.
 
 - 2026-11-27 06:07 UTC — Step 2.234 landed (second Opus lead, 2026-11-27): limits on wrong sign-in and reset tries, a known device spared strangers' wrong tries, each asker's code entry its own (T-504 to T-512, T-522, S-133; migration 0033). Two builders, a review by attack, two fix rounds, two confirming looks by the strongest model (the first found two Highs, mended), a closing helper with one more mend, a fix of a race in the test stand-in's kept emails.

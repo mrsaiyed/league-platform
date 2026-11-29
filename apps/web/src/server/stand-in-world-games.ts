@@ -31,7 +31,7 @@ import {
   type TablePlayerRefusal,
 } from '@srleagues/core';
 import { newId } from './stand-in-world-ids.ts';
-import { addDays, dayIn, minorAt, momentIn } from './stand-in-world-clock.ts';
+import { addDays, dayIn, minorAt, momentIn, walkUpIn } from './stand-in-world-clock.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
 import type { LeagueWorld, WorldGame, WorldRosterEntry } from './stand-in-world-state.ts';
 
@@ -286,6 +286,7 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
           lastName: p?.lastName ?? '',
           isMinor: p === undefined ? null : minorAt(p, s.timeZone, now(), s.roster),
           nameRequest: p?.visibility ?? 'none',
+          ...(p !== undefined && walkUpIn(p, s.roster) ? { walkUp: true as const } : {}),
           jerseyNumber: e.jerseyNumber,
           left: e.leftOn !== null,
           addedAtGameId: e.addedAtGameId,
@@ -618,6 +619,7 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
           version: 1,
           sensitive: { contactEmail: null, birthDate: null, isMinor: null },
           accountId: null,
+          addedAtTable: true,
         },
       ];
       const mine = s.roster.filter((e) => e.teamId === teamId);
