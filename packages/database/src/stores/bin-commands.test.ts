@@ -232,10 +232,10 @@ describe('the bin: restoring', () => {
       );
     const planned = await game('scheduled', '');
     const played = await game('final', 'x');
-    // The purge never removes a game, so the bin gives it no date to go.
+    // A game nobody played goes for good after 30 days like the rest (step 2.91).
     expect(
       value(await listBin(l.as, {}, deps)).items.map((i) => [i.id, i.removedForGoodAt]),
-    ).toEqual([[planned.id, null]]);
+    ).toEqual([[planned.id, expect.any(String)]]);
     // With no round and no date, the bin says it comes back with no round (S-60).
     expect(value(await listBin(l.as, {}, deps)).items[0]?.details).toEqual({
       startsAt: null,
@@ -363,6 +363,8 @@ describe('the bin: the nightly emptying', () => {
     await age('divisions', child.id, 40);
 
     expect(await nightly(l, now)).toEqual({
+      adjustments: 0,
+      games: 0,
       courts: 1,
       venues: 1,
       teams: 1,

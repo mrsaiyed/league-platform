@@ -100,6 +100,28 @@ export function standingsStores(
         }
         return true;
       },
+      findBinnedAdjustment: async (id) => {
+        const found = s.adjustments.find((a) => a.id === id && a.binned === true);
+        return found === undefined
+          ? undefined
+          : { seasonId: found.seasonId, gameId: found.gameId ?? null };
+      },
+      restoreAdjustment: async (season, id) => {
+        const found = s.adjustments.find(
+          (a) => a.id === id && a.seasonId === season && a.binned === true,
+        );
+        if (found === undefined) return [];
+        // The other half of an overturned or awarded game comes back with it (T-307).
+        const back: string[] = [];
+        for (const a of s.adjustments) {
+          const pair = a.id === id || a.pairedWith === id || (found.pairedWith ?? null) === a.id;
+          if (pair && a.binned === true && a.seasonId === season) {
+            a.binned = false;
+            back.push(a.id);
+          }
+        }
+        return back.sort();
+      },
       listCoinFlips: async (season) =>
         (s.coinFlips ?? [])
           .filter((f) => f.seasonId === season && f.binned !== true)

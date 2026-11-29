@@ -97,8 +97,9 @@ describe('openTwoLeagues', () => {
       ];
       // 25 since step 2.160 gave the season a second, empty round; 26 since step 2.181 gave
       // it a third, whose only game is in the bin; 28 since step 2.56 gave it two level teams;
-      // 29 since step 2.148 kept a session its upcoming game was taken from (0027).
-      expect(found.length).toBe(29);
+      // 29 since step 2.148 kept a session its upcoming game was taken from (0027); 30 since
+      // step 2.91 gave the team an adjustment in the bin.
+      expect(found.length).toBe(30);
       for (const text of found) expect(text.toLowerCase()).toContain(marker);
     }
     const shared = await texts(
@@ -177,7 +178,9 @@ describe('openTwoLeagues', () => {
       );
       expect(own?.get('roster_entries')).toContain(league.walkUpRosterEntryId);
       expect(own?.get('standings_rows')).toEqual([league.standingsRowId]);
-      expect(own?.get('standings_adjustments')).toEqual([league.standingsAdjustmentId]);
+      expect(own?.get('standings_adjustments')).toEqual(
+        [league.standingsAdjustmentId, league.binnedAdjustmentId].sort(),
+      );
       expect(own?.get('standings_coin_flips')).toEqual([league.standingsCoinFlipId]);
       expect(own?.get('season_player_totals')).toEqual([league.seasonPlayerTotalsId]);
       expect(own?.get('imports')?.sort()).toEqual(

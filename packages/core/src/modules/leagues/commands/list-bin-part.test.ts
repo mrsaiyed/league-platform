@@ -34,7 +34,15 @@ describe('listBinPart', () => {
   it('gives the owner the whole bin, with every kind', async () => {
     const part = await names([], ownerId);
     expect(part.names).toEqual(things.map((t) => t.name));
-    expect(part.kinds).toEqual(['team', 'division', 'game', 'person', 'venue', 'court']);
+    expect(part.kinds).toEqual([
+      'team',
+      'division',
+      'game',
+      'person',
+      'venue',
+      'court',
+      'adjustment',
+    ]);
   });
 
   it('gives a scheduler the games and venues, not the teams or people', async () => {
@@ -58,7 +66,7 @@ describe('listBinPart', () => {
   it("gives a program's admin only that program's things, nothing league-wide", async () => {
     const part = await names([inProgram('p', 'admin', 'p2')], 'p');
     expect(part.names).toEqual(['C v D']);
-    expect(part.kinds).toEqual(['team', 'division', 'game']);
+    expect(part.kinds).toEqual(['team', 'division', 'game', 'adjustment']);
   });
 
   it('gives a program scheduler their program games only', async () => {

@@ -18,6 +18,7 @@
 // login role and starting the queue are start-worker.ts's.
 import {
   errorCodeOf,
+  nightlyBinEmptyJob,
   type BinTx,
   type EmailSender,
   type ExportsTx,
@@ -38,9 +39,12 @@ import {
   keepEmail,
   keepFailureOf,
   leaguesStore,
+  listLeagueIdsForNightly,
   pgBossQueue,
   schedulingStore,
   tableQueue,
+  tidySignInStore,
+  withTransaction,
   type DatabaseHandle,
   type DatabaseSource,
   type QueueOptions,
@@ -57,6 +61,7 @@ import {
   type InvitationEmailTx,
 } from './jobs/invitation-email-job.ts';
 import { jobHandlers } from './jobs/job-handlers.ts';
+import type { NightlyWork } from './nightly-timer.ts';
 import { jobLogger, queueErrorLogger } from './worker-log.ts';
 
 export type WorkerSettings = {
@@ -79,6 +84,8 @@ export type WiredWorker = {
   readonly emailKind: 'resend' | 'capture';
   /** The handler for each job type, for `queue.start`. */
   readonly handlers: JobHandlers;
+  /** What the nightly timer does (nightly-timer.ts, step 2.91). */
+  readonly nightly: NightlyWork;
   /** Stops the queue, then closes the database. */
   readonly close: () => Promise<void>;
 };
@@ -145,7 +152,11 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
       : createPageCacheOff();
   const handlers = jobHandlers({
     pageCache,
-    bin: { transaction: binTransaction, now: () => new Date() },
+    bin: {
+      transaction: binTransaction,
+      exportsTransaction: exportsTransaction,
+      now: () => new Date(),
+    },
     exports: {
       transaction: exportsTransaction,
       now: () => new Date(),
@@ -158,12 +169,29 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
     siteOrigin: settings.siteOrigin,
     sendingAddress: settings.sendingAddress,
   });
+  // The nightly timer's work (step 2.91, T-568): the leagues are read with no league and
+  // no account set; each league's job is queued in that league's own transaction.
+  const jobsTransaction = commandTransaction<Pick<BinTx, 'jobs'>>(db, (scope) => ({
+    jobs: jobsStore(scope),
+  }));
+  const nightly: NightlyWork = {
+    listLeagueIds: () => withTransaction(db, {}, (scope) => listLeagueIdsForNightly(scope)),
+    queueBinEmpty: (leagueId, now) =>
+      jobsTransaction({ leagueId, accountId: null, requestId: 'nightly' }, (tx) =>
+        tx.jobs.enqueue(nightlyBinEmptyJob(leagueId, now)),
+      ),
+    // By the database's own clock, not the timer's (2.91 review L5).
+    tidySessions: async () => {
+      await tidySignInStore(db);
+    },
+  };
   return {
     db,
     queue,
     email: sender,
     emailKind: email.kind,
     handlers,
+    nightly,
     close: async () => {
       await queue.stop();
       await db.close();

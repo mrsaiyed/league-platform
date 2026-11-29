@@ -18,6 +18,7 @@ import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { StaffNotice } from '../staff/index.ts';
 import { nameBeforeStop } from '../list-forms/index.ts';
 import { problemKey } from '../teams-area/answer.ts';
+import { standingsAreaAddress } from '../standings-area/standings-address.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { bringBackAction } from './actions.ts';
 import { binAnswerOf } from './bin-answer.ts';
@@ -42,6 +43,7 @@ const parts = {
   game: { words: 'games', anchor: binAnchors.games },
   venue: { words: 'venues', anchor: binAnchors.venues },
   court: { words: 'courts', anchor: binAnchors.courts },
+  adjustment: { words: 'adjustments', anchor: binAnchors.adjustments },
 } as const;
 
 type Query = Readonly<Record<string, string | string[] | undefined>>;
@@ -102,6 +104,7 @@ export async function BinPage({
     if (kind === 'division') {
       return leagueUrl(here, 'admin-area', { area: 'season', subpath: ['divisions'] });
     }
+    if (kind === 'adjustment') return standingsAreaAddress(here);
     if (kind === 'venue' || kind === 'court') {
       return leagueUrl(here, 'admin-area', { area: 'schedule', subpath: ['venues'] });
     }

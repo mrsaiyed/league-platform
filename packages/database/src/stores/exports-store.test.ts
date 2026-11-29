@@ -19,7 +19,9 @@ let db: DatabaseHandle;
 let run: ReturnType<typeof commandTransaction<ExportsTx>>;
 let demo: { leagueId: string; ownerId: string };
 let other: { leagueId: string; ownerId: string; teamId: string; personId: string };
-const now = new Date('2026-11-29T10:00:00Z');
+// In the past by the database's clock, so a run "24 hours on" is too: the expiry never runs
+// ahead of the database's own clock (2.91 review L5, list-expired-exports.ts).
+const now = new Date('2026-06-30T10:00:00Z');
 
 beforeAll(async () => {
   pglite = await freshSchema();
@@ -81,7 +83,7 @@ describe("a league's export (step 2.132)", () => {
   it('holds every team, person and game of the demo-shaped league, and nothing of another', async () => {
     const { built, file, files } = await exported(demo, 'demo-1');
     expect(built).toBe('built');
-    expect(file).toMatchObject({ accountId: demo.ownerId, fileName: 'export-2026-11-29.zip' });
+    expect(file).toMatchObject({ accountId: demo.ownerId, fileName: 'export-2026-06-30.zip' });
     expect(file.expiresAt).toEqual(new Date(now.getTime() + 24 * 3600_000));
     const teams = await ids(
       'select id from teams where league_id = $1 and deleted_at is null',

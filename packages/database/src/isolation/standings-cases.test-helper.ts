@@ -21,11 +21,13 @@ import {
   rebuildStandings,
   recordCoinFlip,
   removeAdjustment,
+  restoreAdjustment,
   removeCoinFlip,
 } from '@srleagues/core';
 import type { PlayerSeasonTotals, StandingsRow } from '@srleagues/sports';
 import {
   binStandingsAdjustment,
+  findBinnedStandingsAdjustment,
   binStandingsCoinFlip,
   insertStandingsAdjustment,
   insertStandingsCoinFlip,
@@ -34,6 +36,7 @@ import {
   listTableTeams,
   replaceSeasonPlayerTotals,
   replaceStandingsRows,
+  restoreStandingsAdjustment,
 } from '../queries/index.ts';
 import {
   harnessTx,
@@ -77,6 +80,19 @@ registerIsolationCase({
   name: "bin the target's adjustment",
   run: (scope, target) =>
     binStandingsAdjustment(scope, target.seasonId, target.standingsAdjustmentId),
+});
+
+registerIsolationCase({
+  subject: findBinnedStandingsAdjustment,
+  name: "find the target's adjustment in the bin",
+  run: (scope, target) => findBinnedStandingsAdjustment(scope, target.binnedAdjustmentId),
+});
+
+registerIsolationCase({
+  subject: restoreStandingsAdjustment,
+  name: "bring the target's adjustment back from the bin",
+  run: (scope, target) =>
+    restoreStandingsAdjustment(scope, target.seasonId, target.binnedAdjustmentId),
 });
 
 registerIsolationCase({
@@ -234,6 +250,11 @@ registerCommandCase(removeAdjustment, harnessTx, {
     seasonId: target.seasonId,
     adjustmentId: target.standingsAdjustmentId,
   }),
+});
+
+registerCommandCase(restoreAdjustment, harnessTx, {
+  name: "bring the target's adjustment back from the bin",
+  input: (target) => ({ adjustmentId: target.binnedAdjustmentId }),
 });
 
 registerCommandCase(recordCoinFlip, harnessTx, {

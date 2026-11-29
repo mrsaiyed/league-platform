@@ -10,17 +10,29 @@ export const binKeepDays = 30;
 
 const dayMs = 24 * 60 * 60 * 1000;
 
-/** The kinds of thing the bin holds today. Final games are never among them (S-7). */
-export const binKinds = ['team', 'division', 'venue', 'court', 'person', 'game'] as const;
+/**
+ * The kinds of thing the bin lists. Final games are never among them (S-7). A standings
+ * adjustment is listed once per pair: the two halves of an overturned or awarded game
+ * come back together (T-307, step 2.91), under the first half's id.
+ */
+export const binKinds = [
+  'team',
+  'division',
+  'venue',
+  'court',
+  'person',
+  'game',
+  'adjustment',
+] as const;
 export type BinKind = (typeof binKinds)[number];
 
 /** Something in the bin, as the store lists it. */
 export type BinnedItem = {
   readonly kind: BinKind;
   readonly id: string;
-  /** Its name; a person's full name; a game's home team. Empty for a person whose name was erased. */
+  /** Its name; a person's full name; a game's home team; an adjustment's team. Empty for a person whose name was erased. */
   readonly name: string;
-  /** A game's away team; null for everything else. */
+  /** A game's away team; an adjustment pair's second team; null for everything else. */
   readonly secondName: string | null;
   /** The season it belongs to, or null for what belongs to the league (a person, a venue, a court). */
   readonly seasonId: string | null;
@@ -28,7 +40,8 @@ export type BinnedItem = {
   readonly binnedAt: string;
   /**
    * Whether the purge leaves it, because something outside the bin or history points
-   * at it (a team with games, a person with a roster history). Games are always kept.
+   * at it (a team with games, a person with a roster history, a game with plays or
+   * a result: step 2.91).
    */
   readonly kept: boolean;
   /**
@@ -61,6 +74,15 @@ export type BinDetails = {
   readonly divisionName?: string | null;
   /** A court: its venue's name. */
   readonly venueName?: string;
+  /** An adjustment: what it changes on its team's row (on the first half of a pair). */
+  readonly change?: {
+    readonly wins: number;
+    readonly losses: number;
+    readonly ties: number;
+    readonly points: number;
+  };
+  /** An adjustment: the reason it was given (S-10). */
+  readonly reason?: string;
 };
 
 /**
@@ -71,6 +93,10 @@ export type BinListing = BinnedItem & { readonly removedForGoodAt: string | null
 
 /** How many things of each kind one purge removed for good. */
 export type BinCounts = {
+  /** Standings adjustments (step 2.91). */
+  readonly adjustments: number;
+  /** Games never decided that nothing in history points at (step 2.91, T-570). */
+  readonly games: number;
   readonly courts: number;
   readonly venues: number;
   readonly teams: number;

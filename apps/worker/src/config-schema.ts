@@ -22,12 +22,19 @@ export const workerFields = {
   RESEND_API_KEY: { secret: true },
   EMAIL_CAPTURE_DIR: { secret: false },
   WORKER_HEALTH_PORT: { secret: false },
+  NIGHTLY_RUN_AT: { secret: false },
 } as const satisfies Record<string, { secret: boolean }>;
 
 export type WorkerConfigName = keyof typeof workerFields;
 
 /** The port the health check listens on when WORKER_HEALTH_PORT is not set. */
 export const defaultHealthPort = 3001;
+
+/**
+ * When the nightly timer runs, as HH:MM in UTC (step 2.91, T-568), when NIGHTLY_RUN_AT is
+ * not set: a quiet hour for leagues in the Americas and Europe, off the hour.
+ */
+export const defaultNightlyRunAt = '07:17';
 
 const schema = z.object({
   APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
@@ -67,6 +74,11 @@ const schema = z.object({
     .min(0, 'must be a port from 0 to 65535')
     .max(65535, 'must be a port from 0 to 65535')
     .default(defaultHealthPort),
+  NIGHTLY_RUN_AT: z
+    .string()
+    .trim()
+    .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'must be a time of day as HH:MM, in UTC')
+    .default(defaultNightlyRunAt),
 });
 
 function isBareOrigin(value: string): boolean {
@@ -91,6 +103,7 @@ const optional: readonly WorkerConfigName[] = [
   'RESEND_API_KEY',
   'EMAIL_CAPTURE_DIR',
   'WORKER_HEALTH_PORT',
+  'NIGHTLY_RUN_AT',
 ];
 
 /** Optional elsewhere, but required in these environments. */

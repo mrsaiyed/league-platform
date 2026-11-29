@@ -31,6 +31,7 @@ import { leaguesStore } from './leagues-store.ts';
 import { liveGamesStore } from './live-games-store.ts';
 import { schedulingStore } from './scheduling-store.ts';
 import { scoringSessionsStore } from './scoring-sessions-store.ts';
+import { standingsStore } from './standings-store.ts';
 import { teamsStore } from './teams-store.ts';
 
 let pglite: PGlite;
@@ -55,6 +56,7 @@ type Reads =
   | 'import'
   | 'binned-team'
   | 'binned-game'
+  | 'binned-adjustment'
   | 'unexplained';
 
 const guarded: Readonly<Record<string, Reads>> = {
@@ -108,6 +110,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'standings.record_coin_flip': 'unexplained',
   'standings.remove_adjustment': 'unexplained',
   'standings.remove_coin_flip': 'unexplained',
+  'standings.restore_adjustment': 'binned-adjustment',
   'teams.add_to_roster': 'team',
   'teams.change_roster_entry': 'entry',
   'teams.create_team': 'season',
@@ -161,6 +164,7 @@ describe('every guarded command is refused in an archived season (O-12)', () => 
       scheduling: schedulingStore(scope),
       imports: importsStore(scope),
       bin: binStore(scope),
+      standings: standingsStore(scope),
       clock: { now: () => Date.now() },
       teams: teamsStore(scope),
       access: accessStore(scope),
@@ -186,6 +190,12 @@ describe('every guarded command is refused in an archived season (O-12)', () => 
     const importId = started.value.importId;
     await pglite.query('update teams set deleted_at = now() where id = $1', [binnedTeamId]);
     await pglite.query('update games set deleted_at = now() where id = $1', [binnedGameId]);
+    const binnedAdjustment = await pglite.query<{ id: string }>(
+      `insert into standings_adjustments (league_id, season_id, team_id, wins, reason, account_id,
+         deleted_at)
+       values ($1, $2, $3, 1, 'Won by ruling', $4, now()) returning id`,
+      [L, seasonId, teamId, league.ownerId],
+    );
     await pglite.query(`update seasons set status = 'completed' where id = $1`, [seasonId]);
 
     const inputs: Readonly<Record<Reads, Readonly<Record<string, unknown>>>> = {
@@ -198,6 +208,7 @@ describe('every guarded command is refused in an archived season (O-12)', () => 
       import: { importId },
       'binned-team': { teamId: binnedTeamId },
       'binned-game': { gameId: binnedGameId },
+      'binned-adjustment': { adjustmentId: binnedAdjustment.rows[0]?.id },
       unexplained: { seasonId },
     };
     const notRefused: string[] = [];

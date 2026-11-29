@@ -19,8 +19,7 @@ export const listBin = defineCommand({
       keepDays: binKeepDays,
       items: items.map((item) => ({
         ...item,
-        removedForGoodAt:
-          item.kept || item.kind === 'game' ? null : removedForGoodAt(item.binnedAt),
+        removedForGoodAt: item.kept ? null : removedForGoodAt(item.binnedAt),
       })),
     });
   },

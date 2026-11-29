@@ -86,6 +86,21 @@ export type StandingsStore = {
    * it (T-307): false if it is not there or already in it.
    */
   readonly binAdjustment: (seasonId: string, adjustmentId: string) => Promise<boolean>;
+  /**
+   * An adjustment in the bin, either half of a pair: its season and the game an
+   * overturn rules on (null for none). Undefined if it is not there or not in the bin.
+   */
+  readonly findBinnedAdjustment: (
+    adjustmentId: string,
+  ) => Promise<{ readonly seasonId: string; readonly gameId: string | null } | undefined>;
+  /**
+   * Brings the season's adjustment back from the bin, and the other half of its pair with
+   * it (T-307): the ids brought back, none if it is not there or not in the bin.
+   */
+  readonly restoreAdjustment: (
+    seasonId: string,
+    adjustmentId: string,
+  ) => Promise<readonly string[]>;
   /** The season's coin flips not in the bin, in the order recorded (T-314). */
   readonly listCoinFlips: (seasonId: string) => Promise<readonly SeasonCoinFlip[]>;
   /** Records a coin flip for teams of the season: its id. */
