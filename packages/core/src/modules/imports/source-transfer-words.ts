@@ -1,0 +1,165 @@
+// The words of the source transfer's report (step 2.79): what it would make or made, what
+// it found already there, what the product's commands refused, everything it could not
+// place and every name for the founder to confirm, in plain words (T-187: the words live
+// here, not in the script). Names come from the export and are only printed.
+import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
+import { echoValue } from './source-export-words.ts';
+
+export type SourceTransferCounts = {
+  readonly seasons: number;
+  readonly divisions: number;
+  readonly teams: number;
+  readonly people: number;
+  readonly rosterPlaces: number;
+  readonly games: number;
+  readonly results: number;
+};
+
+/**
+ * A command that said no, or something left out because of it, with what it was for: a
+ * game's line left out of its box score (the box score is recorded without it), or a team
+ * that could not continue its club's earlier team.
+ */
+export type SourceTransferRefusal = {
+  readonly what:
+    | 'season'
+    | 'division'
+    | 'team'
+    | 'person'
+    | 'roster'
+    | 'schedule'
+    | 'result'
+    | 'line'
+    | 'lineage';
+  /** What it was, named so the founder can find it in the export (a game by season, week and teams). */
+  readonly name: string;
+  readonly code: string;
+};
+
+export type SourceTransferDone = {
+  /** Made now, or for a dry run what would be made. */
+  readonly made: SourceTransferCounts;
+  /** Already there from an earlier run, so left as it is. */
+  readonly found: SourceTransferCounts;
+  /** Not made because what it needs is missing (a team or person refused or not made). */
+  readonly skipped: SourceTransferCounts;
+  readonly refused: readonly SourceTransferRefusal[];
+};
+
+/** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
+const refusalWords: Readonly<Record<string, string>> = {
+  'season-slug-taken': 'another season already has this short name',
+  'division-name-taken': 'another division of the season already has this name',
+  'team-short-name-taken': 'another team of the season already has this short name',
+  'team-name-taken': 'another team of the season already has this name',
+  'same-team-not-found': 'the club’s team of the season before is not there',
+  'same-team-in-season': 'the club’s team is already in this season',
+  'earlier-team-missing':
+    'the club’s team of the season before was not made, so this one starts a club of its own',
+  'jersey-taken': 'another player of the team has this number: added with no number',
+  'already-on-team': 'already on the team',
+  'person-not-found': 'the person is not there',
+  'team-not-found': 'the team is not there',
+  'player-not-on-team':
+    'the player’s roster place was not made: the box score is recorded without this line',
+  'game-exists': 'a game with this id is already in the schedule draft',
+  'tie-not-allowed': 'a tie, and the league’s rules do not allow ties',
+  'season-archived': 'the season is archived',
+  'invalid-input': 'a value the platform does not take',
+  'not-allowed': 'the account the transfer acts as may not do this',
+};
+
+/** A refusal code in words; one not listed is spelled out with spaces. */
+export const refusalInWords = (code: string): string =>
+  refusalWords[code] ?? code.replaceAll('-', ' ');
+
+const what: Readonly<Record<SourceTransferRefusal['what'], string>> = {
+  season: 'Season',
+  division: 'Division',
+  team: 'Team',
+  person: 'Person',
+  roster: 'Roster place of',
+  schedule: 'Game',
+  result: 'Result of',
+  line: 'Game line of',
+  lineage: 'Team',
+};
+
+const notPlacedLine = (item: NotPlaced): string => {
+  switch (item.kind) {
+    case 'registration-on-no-team':
+      return `${echoValue(item.name)} is registered in ${echoValue(item.season)} but on no team: not added for that season.`;
+    case 'name-not-split':
+      return `${echoValue(item.name)} (${echoValue(item.season)}) has one word for a name, and a person here needs a first and a last name: not added, and their game lines are left out.`;
+    case 'captain-not-on-team':
+      return `The captain of ${echoValue(item.team)}, "${echoValue(item.captain)}", matches no player on that team: nobody was made captain.`;
+    case 'second-team-of-club':
+      return `${echoValue(item.team)} is a second team of one club in ${echoValue(item.season)}: it starts as a team of its own, not linked to the club's earlier seasons.`;
+    case 'number-not-kept':
+      return `${echoValue(item.name)}'s number ${echoValue(item.number)} is not one the platform takes (0, 00 or 1 to 99): added with no number.`;
+    case 'statistic-unknown':
+      return `The statistic column "${echoValue(item.column)}" has no column here: its ${item.values} values were not brought.`;
+    case 'statistic-not-shown':
+      return `The statistic column "${echoValue(item.column)}" is kept in each box score (as ${item.key}), but the league's seasons do not show it until Statistics kept is changed.`;
+    case 'value-not-kept':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: a value ${echoValue(item.value)} of "${echoValue(item.column)}" is not a whole number in range: left out.`;
+    case 'game-without-day':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)} has no day, nor any game of its week: not added.`;
+    case 'line-not-on-team':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${echoValue(item.name)} has a game line for a team they are not on: that line is left out.`;
+    case 'did-not-play-with-stats':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${echoValue(item.name)} is marked as not playing but has numbers: kept as playing.`;
+    case 'forfeit-lines-left-out':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with ${item.lines} statistic values: recorded as a forfeit, the values left out.`;
+    case 'forfeit-score-not-kept':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with the score ${item.home} to ${item.away}: the platform keeps no score for a forfeit, so it is recorded as a forfeit and the score is not brought.`;
+    case 'season-totals-left-out':
+      return `${item.values} season totals typed in by hand were not brought (the platform counts totals from the games).`;
+    case 'waiting':
+      return `${echoValue(item.table)} (${item.rows} rows) is not brought by this transfer: it waits for a later step.`;
+  }
+};
+
+const countsLine = (counts: SourceTransferCounts) =>
+  `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games and ${counts.results} results`;
+
+/** The report as lines: dry run or not, the same shape. */
+export function describeSourceTransfer(
+  plan: SourceTransferPlan,
+  done: SourceTransferDone,
+  dryRun: boolean,
+): readonly string[] {
+  const lines: string[] = [];
+  lines.push(
+    dryRun
+      ? 'A dry run: nothing was changed. Run it again with --apply to make this.'
+      : 'The transfer ran. The league is still unpublished: nothing was published.',
+  );
+  lines.push(`${dryRun ? 'Would make' : 'Made'}: ${countsLine(done.made)}.`);
+  lines.push(`Already there from an earlier run, left as they are: ${countsLine(done.found)}.`);
+  lines.push(
+    `${dryRun ? 'Would skip' : 'Skipped'}, because what they need was not made: ${countsLine(done.skipped)}.`,
+  );
+  if (done.refused.length > 0) {
+    lines.push('', 'The platform refused these, or left them out:');
+    for (const r of done.refused) {
+      lines.push(`- ${what[r.what]} ${echoValue(r.name)}: ${refusalInWords(r.code)}.`);
+    }
+  }
+  lines.push('', plan.notPlaced.length === 0 ? 'Everything was placed.' : 'Could not place:');
+  for (const item of plan.notPlaced) lines.push(`- ${notPlacedLine(item)}`);
+  lines.push('', 'For the founder to confirm (linked by the source’s own person id):');
+  if (plan.acrossSeasons.length === 0) lines.push('- Nobody appears in more than one season.');
+  for (const person of plan.acrossSeasons) {
+    lines.push(
+      `- One person in several seasons: ${person.names.map((n) => `${echoValue(n.name)} (${echoValue(n.season)})`).join(', ')}.`,
+    );
+  }
+  if (plan.sameName.length === 0) lines.push('- No two different people share a name.');
+  for (const same of plan.sameName) {
+    lines.push(
+      `- ${same.personSourceIds.length} different people are called ${echoValue(same.name)}: kept apart, never merged by name.`,
+    );
+  }
+  return lines;
+}

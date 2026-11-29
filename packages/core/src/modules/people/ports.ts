@@ -40,6 +40,8 @@ export type PersonRecord = {
 };
 
 export type NewPerson = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly firstName: string;
   readonly lastName: string;
   readonly publicName: string | null;

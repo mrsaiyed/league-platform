@@ -3,6 +3,13 @@
 // transaction. The query files in ../queries are inside this package and reach those
 // through kyselyOf and transactionOf on purpose; nothing outside the package can.
 export { checkLoginRole, checkWorkerLoginRole } from './check-login-role.ts';
+export {
+  checkMigrationLevel,
+  migrationLevelRefusal,
+  newestShippedMigration,
+  releaseProcedure,
+  type MigrationLevel,
+} from './check-migration-level.ts';
 export { checkQueueSchema, queueOwner, queueSchema } from './check-queue-schema.ts';
 export { checkSignInStoreLogin } from './check-sign-in-store-login.ts';
 export { commandTransaction } from './command-transaction.ts';

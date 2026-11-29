@@ -8,6 +8,8 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
 
 export type NewRosterEntryRow = {
+  /** The id to give it (T-608); the table's default when left out. */
+  fixedId?: string;
   teamId: string;
   personId: string;
   jerseyNumber: string | null;
@@ -24,6 +26,7 @@ export async function insertRosterEntry(
       .insertInto('roster_entries')
       .values({
         league_id: scope.leagueId,
+        ...(entry.fixedId === undefined ? {} : { id: entry.fixedId }),
         team_id: entry.teamId,
         person_id: entry.personId,
         jersey_number: entry.jerseyNumber,

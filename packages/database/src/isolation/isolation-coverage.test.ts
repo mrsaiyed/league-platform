@@ -186,6 +186,22 @@ const reachNoLeagueData = new Map<unknown, string>([
     'the health check: `select 1` in a transaction with no league and no account set; reads no table',
   ],
   [
+    databasePackage.checkMigrationLevel,
+    'the start-up comparison (step 2.211): the shipped migrations folder, then public.newest_migration() as app_user with no league and no account set, one integer; reads no league table',
+  ],
+  [
+    databasePackage.migrationLevelRefusal,
+    'builds the start-up sentence from a level already read; touches no database',
+  ],
+  [
+    databasePackage.madeUpShippedFolder,
+    'tests only: copies the migrations folder to a temporary one, a file more or fewer; touches no database',
+  ],
+  [
+    databasePackage.newestShippedMigration,
+    'reads the shipped migrations folder only; touches no database',
+  ],
+  [
     databasePackage.checkQueueSchema,
     "reads whether pg-boss's schema exists and the login may make tables in it, from the catalog only",
   ],
@@ -281,6 +297,14 @@ const reachNoLeagueData = new Map<unknown, string>([
   [
     databasePackage.transferTrackerGames,
     'development tool (step 2.58): takes a PGlite, not a scope; finds one league, season and account by name, then reaches that one league only through stores fenced to it (each transaction sets its league) and its commands (own cases)',
+  ],
+  [
+    databasePackage.transferSourceExport,
+    "staff tool (step 2.79): takes a PGlite and one league's short name, not a scope; reaches that one draft league only through its own commands (own cases), each in a transaction set to that league, rechecking it is unpublished inside each; refuses a league holding rows it did not make; tested two leagues at once in transfers/source-transfer.test.ts",
+  ],
+  [
+    databasePackage.transferSourceExportInFolder,
+    'opens a PGlite folder on disk (never an address) and runs transferSourceExport on it',
   ],
   [
     databasePackage.transferTrackerGamesInFolder,
@@ -543,7 +567,10 @@ describe('every security-definer function in a schema app_user may use is review
           and has_schema_privilege('app_user', n.oid, 'USAGE')
         order by 1`);
       expect([...reviewedDefiners.keys()].sort()).toEqual(rows.map((row) => row.signature));
-      expect(rows.length).toBe(19);
+      // 16 before; 18 with step 2.91's two (the nightly bin and
+      // sign-in tidy), 19 with step 2.211's newest_migration(), 20 with step
+      // 2.133's purge_deleted_league().
+      expect(rows.length).toBe(20);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

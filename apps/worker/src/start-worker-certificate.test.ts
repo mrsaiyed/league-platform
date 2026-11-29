@@ -64,6 +64,10 @@ async function startFailing(env: Record<string, string>, error: unknown) {
   const logger = createLogger({ sink, level: 'debug', base: { app: 'worker' } });
   const failure = await startWorker(loadWorkerConfig(env), {
     logger,
+    // Step 2.211: the first question the database is asked; its failure is told the same way.
+    checkMigrationLevel: async () => {
+      throw error;
+    },
     checkLoginRole: async () => {
       throw error;
     },

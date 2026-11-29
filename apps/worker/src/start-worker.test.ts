@@ -16,6 +16,7 @@ import {
   jobsStore,
   leaguesStore,
   madeUpDatabase,
+  madeUpShippedFolder,
   type MadeUpDatabase,
 } from '@srleagues/database';
 import { createLogger, memorySink } from '@srleagues/observability';
@@ -201,7 +202,39 @@ describe('startWorker', () => {
     expect(Object.keys(unreachable[0] ?? {})).not.toContain('message');
     expect(Object.keys(unreachable[0] ?? {})).not.toContain('error');
   }, 60_000);
+  it('refuses a database one change behind its shipped folder, starts level and one ahead (step 2.211)', async () => {
+    const ahead = await madeUpShippedFolder('ahead');
+    const behind = await madeUpShippedFolder('behind');
+    cleanup.push(ahead.remove, behind.remove);
+    {
+      const { made, closed } = await trackedDatabase();
+      const { logger, parsed } = logged();
+      const start = startWorker(settings(), {
+        logger,
+        madeUpDatabase: async () => made,
+        migrationsFolder: ahead.folder,
+      });
+      await expect(start).rejects.toThrow(
+        /^The worker cannot start: the database is behind this version, with 1 database change missing: it holds migration \d{4} and this version needs \d{4}; apply the migrations first, as docs\/operations\/releasing-and-going-back\.md says, then start the worker again\.$/,
+      );
+      expect(closed()).toBe(true);
+      expect(parsed().some((line) => line['msg'] === 'worker.started')).toBe(false);
+    }
+    for (const folder of [undefined, behind.folder]) {
+      const { made } = await trackedDatabase();
+      const { logger } = logged();
+      const running = await startWorker(settings(), {
+        logger,
+        madeUpDatabase: async () => made,
+        ...(folder === undefined ? {} : { migrationsFolder: folder }),
+      });
+      await running.stop();
+    }
+  }, 120_000);
 });
+
+/** The migration level check answering level (step 2.211), for the checks after it. */
+const level = async () => ({ state: 'level', held: 38, shipped: 38 }) as const;
 
 describe('startWorker on a hosted database (staging and production)', () => {
   // A made-up address nothing listens on. The checks are replaced, so it is never
@@ -223,6 +256,7 @@ describe('startWorker on a hosted database (staging and production)', () => {
       const { logger, parsed } = logged();
       const start = startWorker(hosted(appEnv), {
         logger,
+        checkMigrationLevel: level,
         checkLoginRole: async () => {
           asked.push('login role');
           return [];
@@ -243,6 +277,7 @@ describe('startWorker on a hosted database (staging and production)', () => {
     const asked: string[] = [];
     const start = startWorker(hosted('staging'), {
       logger: logged().logger,
+      checkMigrationLevel: level,
       checkLoginRole: async () => ['the login role is a superuser'],
       checkQueueSchema: async () => {
         asked.push('queue schema');

@@ -6,6 +6,8 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
 
 export type NewDivisionRow = {
+  /** The id to give it (T-608); the table's default when left out. */
+  fixedId?: string;
   seasonId: string;
   parentDivisionId: string | null;
   name: string;
@@ -23,6 +25,7 @@ export async function insertDivision(
       .insertInto('divisions')
       .values({
         league_id: scope.leagueId,
+        ...(division.fixedId === undefined ? {} : { id: division.fixedId }),
         season_id: division.seasonId,
         parent_division_id: division.parentDivisionId,
         name: division.name,

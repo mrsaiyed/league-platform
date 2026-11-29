@@ -70,6 +70,8 @@ export type NewLeague = {
 };
 
 export type NewSeason = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly programId: string;
   readonly slug: string;
   readonly name: string;
@@ -286,6 +288,8 @@ export type DivisionRecord = {
 };
 
 export type NewDivision = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly seasonId: string;
   readonly parentDivisionId: string | null;
   readonly name: string;

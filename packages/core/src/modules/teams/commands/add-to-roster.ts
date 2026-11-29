@@ -27,6 +27,12 @@ export const addToRoster = defineCommand({
     jerseyNumber: jerseyNumber.optional(),
     role: rosterRole.default('player'),
     joinedOn: rosterDate.optional(),
+    /**
+     * Internal (T-608): the id the new row is to have, for the source transfer only, which
+     * finds it again by this id. No website form sends it: the server actions build their
+     * input from named fields (fixed-id-internal.test.ts).
+     */
+    fixedId: z.uuid().optional(),
   }),
   allowed: async (context, input, tx: TeamsTx) =>
     mayChangeRosters(context, tx, await teamScope(tx, input.teamId)),
@@ -47,6 +53,7 @@ export const addToRoster = defineCommand({
       jerseyNumber: input.jerseyNumber ?? null,
       role: input.role,
       joinedOn: input.joinedOn ?? null,
+      ...(input.fixedId === undefined ? {} : { fixedId: input.fixedId }),
     });
     if (added === 'already-on-team') return fail({ code: 'already-on-team' });
     if (added === 'jersey-taken') return fail({ code: 'jersey-taken' });

@@ -895,6 +895,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 's',
     },
     {
+      signature: 'public.newest_migration()',
+      body: '1322add5d6e19a6a7f9336b0b0b4172b8ff61f7b20874be0288aaf33089cc1d3',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'sql',
+      securityDefiner: true,
+      volatility: 's',
+    },
+    {
       signature: 'public.on_row_update()',
       body: 'e018c3877074b3d64cb8ff54727fb8bb893475f7412ab9e3b619fb9f7d216459',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -906,6 +915,15 @@ export const migrationCatalog: MigrationCatalog = {
     {
       signature: 'public.purge_binned_games(cutoff timestamp with time zone)',
       body: '5a66f0ac15fcde09b239ba120b9aed5acb81d948e24d98b50416a68cdad991ae',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
+      signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
+      body: '42db7fbab778633b1256c08a7b20654682d3cefff9ca0ae1a9e1f6a71a3d120f',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -948,6 +966,16 @@ export const migrationCatalog: MigrationCatalog = {
       language: 'plpgsql',
       securityDefiner: false,
       volatility: 's',
+    },
+    {
+      signature:
+        'public.restore_deleted_league(restored_league uuid, typed_slug text, staff_account uuid)',
+      body: '4fdb1ef8a769cdad7a72386e6ade4e21cf3929f1d3ee71c2a3bf8312d69f653a',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: false,
+      volatility: 'v',
     },
     {
       signature: 'public.stamp_game_correction()',

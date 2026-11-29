@@ -11,8 +11,10 @@
 //    moved onto the database (fixture import) refuses (database-ports.ts).
 // 3. Staging and production open PLATFORM_DATABASE_URL (never the tracker's
 //    DATABASE_URL, R8), over SSL with the server's certificate checked unless the
-//    database is on this computer (PLATFORM_DATABASE_SSL, record 082), and check the
-//    login role it uses (checkLoginRole, T-60): a superuser, a role that bypasses
+//    database is on this computer (PLATFORM_DATABASE_SSL, record 082), refuse a
+//    database that holds fewer changes than the migrations folder shipped with this
+//    version (step 2.211, checkMigrationLevel; the made-up database is asked too), and
+//    check the login role it uses (checkLoginRole, T-60): a superuser, a role that bypasses
 //    row-level security, or the tables' owner stops the start, and so does a hole in
 //    the league fence itself (step 2.238: a league table not forced, a policy no
 //    migration made, an unreviewed security-definer function, a table no migration
@@ -116,6 +118,8 @@ export type DatabasePackage = Pick<
   | 'connectCauseOf'
   | 'serverCodeOf'
   | 'checkLoginRole'
+  | 'checkMigrationLevel'
+  | 'migrationLevelRefusal'
   | 'checkSignInStoreLogin'
   | 'createDatabaseSignInStore'
   | 'demoLeague'
@@ -184,7 +188,27 @@ export type StartupDeps = {
    * a real timer. Tests give a clock of their own.
    */
   readonly signInSchedule?: Schedule;
+  /**
+   * The migrations folder this version was shipped with (step 2.211); left out, the
+   * repository's own `supabase/migrations`. Tests give a folder one file ahead or behind.
+   */
+  readonly migrationsFolder?: string;
 };
+
+/**
+ * Step 2.211 (T-48, T-156): stops the start, in one sentence, when the database holds
+ * fewer changes than the shipped migrations folder; level or ahead goes on. Asked first of
+ * the database, so a database behind is never met by a later check's missing table.
+ */
+async function requireMigrationLevel(
+  database: Pick<DatabasePackage, 'checkMigrationLevel' | 'migrationLevelRefusal'>,
+  db: DatabaseHandle,
+  folder: string | undefined,
+): Promise<void> {
+  const level = await database.checkMigrationLevel(db, folder);
+  const refusal = database.migrationLevelRefusal(level, 'start the app again');
+  if (refusal !== null) throw new StartupError(refusal);
+}
 
 /** `LOCAL_SIMULATED_LEAGUE=on`: a small league, the size of a town's. */
 const simulatedLeagueOn = { teams: 8, divisions: 1, rounds: 7, tracked: 2, seed: 1 } as const;
@@ -252,6 +276,14 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
     onIdleError: () => deps.warn?.('database connection dropped while idle', { kind: 'database' }),
   });
   try {
+    try {
+      await requireMigrationLevel(database, db, deps.migrationsFolder);
+    } catch (error) {
+      if (error instanceof StartupError) throw error;
+      throw new StartupError(
+        databaseRefusal(database.connectCauseOf(error), database.serverCodeOf(error)),
+      );
+    }
     let problems: string[];
     try {
       // The website's own check (T-60): since step 2.112 (T-490) it also refuses a login
@@ -642,6 +674,7 @@ async function onMadeUpDatabase(
   }
   const db = database.createDatabase(made.source);
   try {
+    await requireMigrationLevel(database, db, deps.migrationsFolder);
     const problems = await database.checkLoginRole(db);
     if (problems.length > 0) {
       throw new StartupError(

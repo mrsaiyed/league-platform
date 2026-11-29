@@ -72,6 +72,7 @@ const definerFunctions = [
   'keep_email',
   'league_ids_for_nightly_jobs',
   'my_leagues',
+  'newest_migration',
   'purge_binned_games',
   'purge_deleted_league',
   'take_jobs',
