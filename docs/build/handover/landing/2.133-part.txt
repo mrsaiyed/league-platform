@@ -1,0 +1,1 @@
+PART 1 LANDED 2026-11-29 (O-10: deleting a league that has been used, restore within 30 days, the purge; migration 0039; T-613 to T-630, S-147, S-148, S-150). Left: O-7, O-11, R-17 (the step's other parts, list A).
