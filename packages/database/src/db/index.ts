@@ -15,6 +15,11 @@ export { checkSignInStoreLogin } from './check-sign-in-store-login.ts';
 export { commandTransaction } from './command-transaction.ts';
 export { createDatabase, type DatabaseSource } from './create-database.ts';
 export { databaseAnswers } from './database-answers.ts';
+export {
+  recordWorkerBeat,
+  workerHealthFigures,
+  type WorkerHealthFigures,
+} from './worker-health.ts';
 export type { DatabaseHandle } from './database-handle.ts';
 export type { AppScope, LeagueScope } from './transaction-scope.ts';
 export {

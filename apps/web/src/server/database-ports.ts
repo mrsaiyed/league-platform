@@ -81,6 +81,7 @@ export type DatabaseQueries = Pick<
   | 'heldDeletedLeague'
   | 'findCurrentLeague'
   | 'databaseAnswers'
+  | 'workerHealthFigures'
   | 'findAccountOfSignIn'
   | 'createOwnProfile'
   | 'readOwnName'
@@ -443,6 +444,8 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     testCopy: options.testCopy ?? false,
     // The health check asks the database itself (health.ts).
     databaseCheck: () => database.databaseAnswers(db),
+    // The worker's beat and the waiting jobs, through one owner-run function (0040).
+    workerFigures: () => database.workerHealthFigures(db),
     signInOpen,
     // Carrying the local tools, only requests made on this computer (step 2.96).
     answers:

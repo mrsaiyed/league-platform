@@ -16,7 +16,13 @@ beforeEach(() => {
 describe('GET /api/v1/health', () => {
   it('answers 200, ok and no-store once the app has started, and asks webPorts', async () => {
     const databaseCheck = vi.fn(async () => true);
-    webPorts.mockResolvedValue({ databaseCheck });
+    const workerFigures = vi.fn(async () => ({
+      lastBeatAt: new Date().toISOString(),
+      secondsSinceBeat: 3,
+      waitingJobs: 2,
+      oldestWaitingSeconds: 40,
+    }));
+    webPorts.mockResolvedValue({ databaseCheck, workerFigures });
     const response = await GET();
     expect(webPorts).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(200);
@@ -24,10 +30,32 @@ describe('GET /api/v1/health', () => {
     expect(await response.json()).toMatchObject({
       status: 'ok',
       app: 'web',
-      checks: { startup: 'ok', database: 'ok', signIn: 'open' },
+      checks: { startup: 'ok', database: 'ok', worker: 'ok', signIn: 'open' },
+      worker: { secondsSinceBeat: 3, waitingJobs: 2, oldestWaitingSeconds: 40 },
     });
     // It asks the database each time, not only at start-up.
     expect(databaseCheck).toHaveBeenCalledTimes(1);
+    expect(workerFigures).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 503, still no-store, when the worker last beat 61 s ago', async () => {
+    webPorts.mockResolvedValue({
+      databaseCheck: async () => true,
+      workerFigures: async () => ({
+        lastBeatAt: new Date(Date.now() - 61_000).toISOString(),
+        secondsSinceBeat: 61,
+        waitingJobs: 0,
+        oldestWaitingSeconds: null,
+      }),
+    });
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toMatchObject({
+      status: 'down',
+      checks: { database: 'ok', worker: 'late' },
+      worker: { secondsSinceBeat: 61 },
+    });
   });
 
   it('answers 503 and down, still no-store, when the database does not answer', async () => {
@@ -37,7 +65,7 @@ describe('GET /api/v1/health', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toMatchObject({
       status: 'down',
-      checks: { startup: 'ok', database: 'failed', signIn: 'open' },
+      checks: { startup: 'ok', database: 'failed', worker: 'unknown', signIn: 'open' },
     });
   });
 

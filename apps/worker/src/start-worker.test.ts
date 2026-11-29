@@ -16,6 +16,7 @@ import {
   jobsStore,
   leaguesStore,
   madeUpDatabase,
+  workerHealthFigures,
   madeUpShippedFolder,
   type MadeUpDatabase,
 } from '@srleagues/database';
@@ -127,6 +128,8 @@ describe('startWorker', () => {
       app: 'worker',
       queue: 'table',
     });
+    // Its beat reaches the database, where the website's health answer reads it (0040).
+    await eventually(async () => (await workerHealthFigures(running.db))?.lastBeatAt !== null);
 
     const leagueId = await inviteSomeone(running, made);
     // The email's job, by its type: a worker started after NIGHTLY_RUN_AT also runs that
