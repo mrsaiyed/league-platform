@@ -52,6 +52,15 @@ const sensitiveWords = new Set([
   'form',
   'comment',
   'bio',
+  // A visitor's internet address, and the headers and payloads that carry one or a cookie
+  // (step 2.209, T-86): a request's headers or body are never kept, whatever they hold.
+  'ip',
+  'ips',
+  'addr',
+  'forwarded',
+  'headers',
+  'header',
+  'payload',
 ]);
 
 /** Single lower-case keys that join two words and so cannot be split. */
@@ -71,6 +80,12 @@ const sensitiveCompounds = new Set([
   'familyname',
   'jwt',
   'sessionid',
+  'ipaddress',
+  'remoteaddr',
+  'clientip',
+  'xforwardedfor',
+  'rawbody',
+  'setcookie',
 ]);
 
 /** Keys the word list would catch but that hold fixed words or counts and are already scrubbed. */
@@ -87,6 +102,19 @@ const safeKeys = new Set([
   'module',
 ]);
 
+// Step 2.209 (T-86): what an error's own words can carry. A quoted display name before
+// an address ("Amina Khan" <a@b>); `name=...`, `password: ...`, `token=...` and the like
+// in a message; a database's `Key (email)=(...)`; a cookie header to the end of its line;
+// and internet addresses, v4 and v6.
+const displayNameShape = /"[^"\n]{1,80}"\s*(?=<[^>\s]*@)/g;
+const cookieLineShape = /\b((?:set-)?cookie\b\s*[:=]\s*)[^\n]+/gi;
+const assignmentShape =
+  /\b((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|refresh[_-]?token|session(?:[_-]?id)?|authorization|e-?mail|(?:first|last|full|display|user|sur)?[_-]?name)\b["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&)}\]]+)/gi;
+const columnValueShape = /(\((?:[a-z_]*name|e-?mail|phone)\)=\()[^)]*\)/gi;
+const ipv4Shape =
+  /(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w]|\.\d)/g;
+const ipv6Shape =
+  /(?<![\w:])(?=[0-9a-f:]*[0-9a-f])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,7}:(?::?[0-9a-f]{1,4}){0,7})(?![\w:])/gi;
 const emailShape = /[^\s@<>()"',;:/]+@[^\s@<>()"',;:/]+\.[a-z]{2,}/gi;
 // scheme://anything@host: user:password, a bare token, with or without a TLD.
 const urlCredentialShape = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
@@ -139,11 +167,16 @@ export function redactText(text: string): string {
   if (uuidShape.test(out)) return out;
   out = out
     .replace(urlCredentialShape, `$1${REDACTED}@`)
+    .replace(cookieLineShape, `$1${REDACTED}`)
+    .replace(displayNameShape, `${REDACTED} `)
+    .replace(columnValueShape, `$1${REDACTED})`)
+    .replace(assignmentShape, `$1${REDACTED}`)
     .replace(emailShape, REDACTED)
     .replace(jwtShape, REDACTED)
     .replace(bearerShape, REDACTED)
     .replace(prefixedKeyShape, REDACTED)
     .replace(codeShape, `$1${REDACTED}`);
+  out = out.replace(ipv4Shape, REDACTED).replace(ipv6Shape, REDACTED);
   for (const shape of phoneShapes) out = out.replace(shape, REDACTED);
   return out.replace(longRunShape, (run) => (isSecretRun(run) ? REDACTED : run));
 }
