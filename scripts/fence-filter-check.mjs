@@ -244,6 +244,16 @@ const excused = new Map([
     'league-is-deleted.ts',
     'mark-league-deleted.ts',
   ),
+  // Step 2.133 part 3 (O-7): the owner and the open offer live on the same leagues row.
+  ...wholeFiles(
+    "the scope's own leagues row only, by its id: its owner and its open offer (leagues has" +
+      ' no league_id); the ownership isolation cases catch the id taken out',
+    'end-ownership-offer.ts',
+    'hand-over-league.ts',
+    'lock-league-ownership.ts',
+    'open-ownership-offer.ts',
+    'read-league-ownership.ts',
+  ),
   ...wholeFiles(
     'only calls purge_deleted_league (0039), which reads the league the transaction is set' +
       ' to itself (current_league_id) and names it on every line (T-615)',
@@ -285,8 +295,8 @@ const excused = new Map([
 // and restore-standings-adjustment.ts#2 (an inner read the update's own filter fences, T-588);
 // its fix round bin-standings-adjustment.ts#2 (the same shape, T-588).
 // Step 2.133 added held-deleted-league.ts, mark-league-deleted.ts, purge-deleted-league.ts,
-// then league-is-deleted.ts (the same shape, T-626).
-const mostExcused = 132;
+// then league-is-deleted.ts (the same shape, T-626); its part 3 the five ownership files (O-7).
+const mostExcused = 137;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

@@ -48,9 +48,12 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * round: bin-standings-adjustment.ts#2, the same shape (T-588). 131 with step 2.133's three
  * whole files: the deleted league's own row by its id (held-deleted-league.ts,
  * mark-league-deleted.ts) and the purge's one call (purge-deleted-league.ts). 132 with
- * league-is-deleted.ts, the same row by its id, asked before a job (T-626).
+ * league-is-deleted.ts, the same row by its id, asked before a job (T-626). 137 with step
+ * 2.133 part 3's five whole files, the same row by its id, its owner and open offer (O-7):
+ * end-ownership-offer.ts, hand-over-league.ts, lock-league-ownership.ts,
+ * open-ownership-offer.ts, read-league-ownership.ts.
  */
-const reviewedExcused = 132;
+const reviewedExcused = 137;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

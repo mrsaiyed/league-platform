@@ -993,6 +993,50 @@ const cases = [
   ['stranger', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
   ['scorekeeper', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
   ['registrar', '/quiet-pines/admin/settings/delete', 403, [noAccess], ['Your password']],
+  // League settings → Hand over this league (step 2.133 part 3, O-7, S-185): the owner's
+  // page (the stand-in reads only, so its owner has no open offer); an admin it does not
+  // name and everyone else are refused it. Settings shows the owner the way there.
+  [
+    'owner',
+    '/north-valley/admin/settings/hand-over',
+    200,
+    [
+      'Hand over this league',
+      'A league always has one owner',
+      staffFrameAt('/north-valley/admin/settings'),
+      oneHeading,
+    ],
+    ['data-form="accept-ownership"', 'data-form="withdraw-ownership-offer"'],
+  ],
+  ['owner', '/north-valley/admin/settings', 200, ['/north-valley/admin/settings/hand-over']],
+  ['admin', '/quiet-pines/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  ['scheduler', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  ['coach', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  ['stranger', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  ['scorekeeper', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  ['registrar', '/quiet-pines/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  // Leave this league (step 2.133 part 3, O-7): anyone signed in but the owner, with the
+  // password again; the owner is told to hand it over or delete it first; a visitor signs in.
+  [
+    'owner',
+    '/north-valley/my/leave',
+    200,
+    [
+      'You own this league, so you cannot leave it',
+      'href="/north-valley/admin/settings/hand-over"',
+      'href="/north-valley/admin/settings/delete"',
+      oneHeading,
+    ],
+    ['data-form="leave-league"'],
+  ],
+  [
+    'coach',
+    '/north-valley/my/leave',
+    200,
+    ['Leave this league', 'Leaving ends your access', 'data-form="leave-league"', oneHeading],
+    ['You own this league'],
+  ],
+  ['visitor', '/north-valley/my/leave', 307, [], [], '/signin?next=%2Fnorth-valley%2Fmy%2Fleave'],
   // League settings → Admins (step 2.97, P4 §4): only someone who may manage access for the
   // whole league (the owner, an admin) opens it; everyone else is refused, and a refused
   // person never sees who has access.
