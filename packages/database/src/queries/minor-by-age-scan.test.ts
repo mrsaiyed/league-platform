@@ -31,6 +31,10 @@ const allowed = new Map<string, string>([
     'writes the fields a people command was given; returns a version only',
   ],
   ['db/schema-types.ts', "the tables' types, generated from the migrations; no query"],
+  [
+    'queries/purge-binned.ts',
+    'asks whether a binned person kept for their history still holds anything to empty (T-527); returns counts only',
+  ],
 ]);
 
 /** Every TypeScript file of the package's source that is not a test or the seed's data. */
@@ -99,6 +103,10 @@ const allowedInMigrations = new Map<string, string>([
   [
     'public.create_own_profile',
     "writes the date an account gives on its own profile (profiles, not a league's people)",
+  ],
+  [
+    'public.empty_person',
+    "the erasure (T-527): empties the birth date and matches an import's text against it (T-532); answers only true or false",
   ],
 ]);
 

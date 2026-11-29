@@ -141,28 +141,43 @@ describe('people.erase_person (T-527)', () => {
     const name = { firstName: 'Ottoline', lastName: 'Vanderhaegen' };
     const personId = await newPerson(pglite, a.leagueId, name);
     await newPerson(pglite, b.leagueId, name);
-    await pglite.query(`update people set contact_email = 'otto.v@example.test' where id = $1`, [
-      personId,
-    ]);
-    const upload = (league: MadeLeague, season: string, fileName: string, text: string) =>
+    await pglite.query(
+      `update people set contact_email = 'otto.v@example.test', birth_date = '2014-03-02'
+       where id = $1`,
+      [personId],
+    );
+    const upload = (
+      league: MadeLeague,
+      season: string,
+      fileName: string,
+      text: string,
+      created: Record<string, unknown> = { version: 1 },
+    ) =>
       one<{ id: string }>(
         pglite,
-        `insert into imports (league_id, season_id, kind, account_id, file_name, report)
-         values ($1, $2, 'fixtures', $3, $4, $5::jsonb) returning id`,
+        `insert into imports (league_id, season_id, kind, account_id, file_name, report, created)
+         values ($1, $2, 'fixtures', $3, $4, $5::jsonb, $6::jsonb) returning id`,
         [
           league.leagueId,
           season,
           league.ownerId,
           fileName,
           JSON.stringify({ version: 1, upload: text }),
+          JSON.stringify(created),
         ],
       );
     const naming = await upload(
       a,
       seasonA,
       'cup.csv',
-      'date,home,away,round\n2027-01-09,A,B,Ottoline Vanderhaegen Cup',
+      'date,home,away,round\n2027-01-09,A,B,Ottoline Vanderhaegen Cup (born 2014-03-02)',
     );
+    const byId = await upload(a, seasonA, 'week-2.csv', 'date,home,away\n2027-01-16,A,B', {
+      version: 1,
+      people: [personId],
+    });
+    // A full name alone is not enough: an unrelated person can share it (T-532).
+    const nameOnly = await upload(a, seasonA, 'shield.csv', 'round\nOttoline Vanderhaegen Shield');
     const byEmail = await upload(
       a,
       seasonA,
@@ -180,17 +195,22 @@ describe('people.erase_person (T-527)', () => {
       ok: true,
     });
 
-    for (const cleared of [naming, byEmail]) {
+    for (const cleared of [naming, byEmail, byId]) {
       expect(await reportOf(cleared.id)).toEqual({
         file_name: null,
         report: expect.objectContaining({ version: 1, fixtures: [], rowsRead: 0 }),
       });
     }
     expect(await reportOf(plain.id)).toEqual(plainBefore);
+    expect(await reportOf(nameOnly.id)).toEqual({
+      file_name: 'shield.csv',
+      report: { version: 1, upload: 'round\nOttoline Vanderhaegen Shield' },
+    });
     expect(await reportOf(otherLeague.id)).toEqual(otherBefore);
-    expect((await rowsHolding('Vanderhaegen')).filter((row) => row.includes(a.leagueId))).toEqual(
-      [],
-    );
+    expect((await rowsHolding('Vanderhaegen')).filter((row) => row.includes(a.leagueId))).toEqual([
+      expect.stringContaining(nameOnly.id),
+    ]);
+    expect(await rowsHolding('2014-03-02')).toEqual([]);
     expect(await rowsHolding('otto.v@example')).toEqual([]);
     // The activity log's summary is only ever its action's message key (activity.ts).
     const { rows } = await pglite.query(
@@ -199,6 +219,31 @@ describe('people.erase_person (T-527)', () => {
     expect(rows).toEqual([]);
   });
 
+  it('keeps an unrelated import that shares only a short common full name (T-532)', async () => {
+    const a = await newLeague(pglite);
+    const season = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    const personId = await newPerson(pglite, a.leagueId, { firstName: 'Sam', lastName: 'Ali' });
+    await pglite.query(
+      `update people set contact_email = 'sam.ali@example.test', birth_date = '2012-05-04'
+       where id = $1`,
+      [personId],
+    );
+    const { id } = await one<{ id: string }>(
+      pglite,
+      `insert into imports (league_id, season_id, kind, account_id, file_name, report)
+       values ($1, $2, 'fixtures', $3, 'sam ali.csv', $4::jsonb) returning id`,
+      [a.leagueId, season, a.ownerId, JSON.stringify({ version: 1, upload: 'coach\nSam Ali' })],
+    );
+
+    expect(await erasePerson(as(a), { personId, reason: 'personAsked' }, deps)).toMatchObject({
+      ok: true,
+    });
+
+    expect(await one(pglite, 'select file_name, report from imports where id = $1', [id])).toEqual({
+      file_name: 'sam ali.csv',
+      report: { version: 1, upload: 'coach\nSam Ali' },
+    });
+  });
   it("does not reach another league's person", async () => {
     const a = await newLeague(pglite);
     const b = await newLeague(pglite);
