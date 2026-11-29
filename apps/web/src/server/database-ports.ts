@@ -407,6 +407,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     testCopy: options.testCopy ?? false,
     // The health check asks the database itself (health.ts).
     databaseCheck: () => database.databaseAnswers(db),
+    signInOpen,
     // Carrying the local tools, only requests made on this computer (step 2.96).
     answers:
       options.localTools === undefined || options.localTools === null

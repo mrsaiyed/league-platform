@@ -175,6 +175,21 @@ export type ContextRefusal =
     }
   | { readonly code: 'forward'; readonly to: string };
 
+/**
+ * Whether this request carries a session that could not be read because signing in is
+ * shut (step 2.212, sign-in-gate.ts). Such a request is a visitor's on public pages; a
+ * page that needs a signed-in person sends it to the account page, which says so.
+ */
+export function signInShutFor(facts: Pick<RequestFacts, 'session'>): boolean {
+  const session = facts.session;
+  return (
+    session !== null &&
+    !session.ok &&
+    session.error.code === 'account-problem' &&
+    session.error.problem === 'sign-in-unavailable'
+  );
+}
+
 export async function requestContext(
   facts: RequestFacts,
   deps: ContextDeps,
@@ -185,10 +200,16 @@ export async function requestContext(
   if (facts.session !== null) {
     if (!facts.session.ok) {
       const error = facts.session.error;
-      if (error.code === 'account-problem') return fail(error);
-      return fail({ code: error.code === 'access-expired' ? 'renew-session' : 'session-ended' });
+      // Step 2.212 (T-576 amended): while signing in is shut, a session cookie is served
+      // as a visitor's on every public page and endpoint, cookies kept; only a page that
+      // needs a signed-in person says signing in is not available (signInShutFor).
+      if (!signInShutFor(facts)) {
+        if (error.code === 'account-problem') return fail(error);
+        return fail({ code: error.code === 'access-expired' ? 'renew-session' : 'session-ended' });
+      }
+    } else {
+      account = signedInAccount(facts.session.value);
     }
-    account = signedInAccount(facts.session.value);
   }
 
   const address = splitPath(facts.path);

@@ -139,4 +139,37 @@ describe('shutSignInUntilOn (step 2.212)', () => {
     ).rejects.toBeInstanceOf(SignInNotAvailable);
     expect(c.pending()).toBe(1);
   });
+
+  it('an error from a report is caught, said once, and the re-asking goes on (L2)', async () => {
+    const c = clock();
+    const answers: { now: EmailConfirmation | Error } = { now: { unknown: 'no-connection' } };
+    const { service: s } = service(answers);
+    let failedReports = 0;
+    let openedCalls = 0;
+    const gate = shutSignInUntilOn(s, {
+      schedule: c.schedule,
+      stillShut: () => {
+        throw new Error('the alarm itself failed');
+      },
+      opened: () => {
+        openedCalls += 1;
+        throw new Error('the warn line failed');
+      },
+      reportFailed: () => {
+        failedReports += 1;
+      },
+    });
+    await c.advance(askAgainMilliseconds);
+    await c.advance(askAgainMilliseconds);
+    // Still asked again after each throw, and said only once.
+    expect(c.pending()).toBe(1);
+    expect(failedReports).toBe(1);
+    answers.now = 'on';
+    await c.advance(askAgainMilliseconds);
+    // A throwing "opened" still opens it, and asks no more.
+    expect(openedCalls).toBe(1);
+    expect(gate.open()).toBe(true);
+    expect(c.pending()).toBe(0);
+    expect(failedReports).toBe(1);
+  });
 });

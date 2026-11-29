@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import type { ChangePasswordFormState } from '../../features/sign-in/change-password-state.ts';
 import { changeOwnPassword, type ChangeOwnPasswordError } from './change-own-password.ts';
 import { cookieNames } from './cookies.ts';
+import { unlessSignInShut } from './flows.ts';
 import { flowDeps, nextVisit } from './next-visit.ts';
 import { screenUrl } from './problems.ts';
 
@@ -24,6 +25,19 @@ const problemOf = {
 >;
 
 export async function changePasswordAction(
+  state: ChangePasswordFormState,
+  form: FormData,
+): Promise<ChangePasswordFormState> {
+  // Step 2.212: while signing in is shut, said plainly on the sign-in screen.
+  const done = await unlessSignInShut(
+    'signin',
+    () => changePassword(state, form),
+    platformUrl('account'),
+  );
+  return 'to' in done ? redirect(done.to) : done;
+}
+
+async function changePassword(
   state: ChangePasswordFormState,
   form: FormData,
 ): Promise<ChangePasswordFormState> {

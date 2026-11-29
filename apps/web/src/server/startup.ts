@@ -48,7 +48,13 @@ import { runsOnMadeUpData } from './made-up-mode.ts';
 import type { WebPorts } from './ports.ts';
 import { onlineEmailSender } from './online-email.ts';
 import { createSignInMail } from './sign-in/sign-in-mail.ts';
-import { shutSignInUntilOn, type Schedule, type SignInGate } from './sign-in/sign-in-gate.ts';
+import {
+  gateReportFailedLine,
+  realSchedule,
+  shutSignInUntilOn,
+  type Schedule,
+  type SignInGate,
+} from './sign-in/sign-in-gate.ts';
 import {
   standInMember,
   standInPorts,
@@ -304,9 +310,9 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
     // Step 2.212 (T-576): a service that cannot be reached or does not answer in time no
     // longer stops the start; the website serves visitors with signing in shut until the
     // service answers "on" (sign-in-gate.ts). Every other answer still stops it.
-    const confirmed = await requireEmailConfirmation(signIn);
+    const confirmed = await requireEmailConfirmation(signIn, deps.signInSchedule);
     if (config.APP_ENV === 'production') throw new StartupError(productionNotOpen);
-    const gate = confirmed === 'on' ? null : signInShutUntilOn(signIn, deps);
+    const gate = confirmed === 'on' ? null : signInShutUntilOn(signIn, confirmed.kind, deps);
     // Open for as long as the process runs.
     return databasePorts({
       database,
@@ -447,19 +453,37 @@ function refusedUnknown(answer: unknown): string {
  */
 export async function requireEmailConfirmation(
   signIn: EmailConfirmationQuestion,
-): Promise<'on' | 'service-down'> {
+  schedule: Schedule = realSchedule,
+): Promise<'on' | { readonly kind: string }> {
   let answer: EmailConfirmation | undefined;
   try {
-    answer = await signIn.emailConfirmation();
+    answer = await withinStartupLimit(signIn.emailConfirmation(), schedule);
   } catch {
     answer = undefined;
   }
   if (answer === 'on') return 'on';
-  // Step 2.212 (T-576): only these two kinds say the service is down rather than set wrong.
-  if (typeof answer === 'object' && answer !== null && serviceDown.has(answer.unknown)) {
-    return 'service-down';
-  }
+  // Step 2.212 (T-576): only these say the service is down rather than set wrong.
+  if (serviceIsDown(answer)) return { kind: answer.unknown };
   throw new StartupError(answer === 'off' ? refusedOff : refusedUnknown(answer));
+}
+
+/**
+ * Step 2.212 (T-577): the start-up question waits at most 3 seconds, so a wake request and
+ * the host's health check are not held for the adapter's own, longer limit; a re-ask
+ * follows anyway. The per-request calls keep the adapter's limit.
+ */
+export const startupQuestionMilliseconds = 3_000;
+
+function withinStartupLimit(
+  question: Promise<EmailConfirmation>,
+  schedule: Schedule,
+): Promise<EmailConfirmation> {
+  return Promise.race([
+    question,
+    new Promise<EmailConfirmation>((resolve) => {
+      schedule(() => resolve({ unknown: 'no-answer-in-time' }), startupQuestionMilliseconds);
+    }),
+  ]);
 }
 
 /** The kinds of "unknown" that mean the service could not answer, not that it answered wrong. */
@@ -467,6 +491,24 @@ const serviceDown: ReadonlySet<EmailConfirmationUnknown> = new Set<EmailConfirma
   'no-answer-in-time',
   'no-connection',
 ]);
+
+/**
+ * Step 2.212 (T-576 amended): an answer of 500, 502, 503 or 504 is the service down behind
+ * its gateway, as no answer is. Any other status stays an unexpected answer and stops.
+ */
+const downStatuses: ReadonlySet<number> = new Set([500, 502, 503, 504]);
+
+function serviceIsDown(
+  answer: EmailConfirmation | undefined,
+): answer is { readonly unknown: EmailConfirmationUnknown; readonly status?: number } {
+  if (typeof answer !== 'object' || answer === null) return false;
+  if (serviceDown.has(answer.unknown)) return true;
+  return (
+    answer.unknown === 'unexpected-answer' &&
+    answer.status !== undefined &&
+    downStatuses.has(answer.status)
+  );
+}
 
 /** Said once at a shut start, then again only when a later answer's kind changes. */
 export const signInShutLine = 'sign-in service not answering: signing in is shut';
@@ -478,9 +520,11 @@ export const signInOpenedLine = 'sign-in service answered: signing in is open';
  */
 function signInShutUntilOn(
   signIn: SignInService,
+  startKind: string,
   deps: Pick<StartupDeps, 'alarm' | 'warn' | 'signInSchedule'>,
 ): SignInGate {
-  let lastKind = 'service-down';
+  // The start's own kind, so the first re-ask with the same answer raises no second alarm.
+  let lastKind = startKind;
   deps.alarm?.(signInShutLine, { kind: lastKind });
   return shutSignInUntilOn(signIn, {
     ...(deps.signInSchedule === undefined ? {} : { schedule: deps.signInSchedule }),
@@ -490,6 +534,14 @@ function signInShutUntilOn(
       deps.alarm?.(signInShutLine, { kind });
     },
     opened: () => deps.warn?.(signInOpenedLine, { kind: 'on' }),
+    reportFailed: () => {
+      // The alarm itself may be what failed; the warn line is the other way out.
+      try {
+        deps.warn?.(gateReportFailedLine, { kind: 'report-failed' });
+      } catch {
+        console.error(gateReportFailedLine);
+      }
+    },
   });
 }
 

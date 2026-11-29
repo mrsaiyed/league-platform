@@ -41,6 +41,18 @@ export type SignInGateOptions = {
   readonly stillShut?: (kind: string) => void;
   /** Once, when the service answers "on". */
   readonly opened?: () => void;
+  /**
+   * Once, the first time `stillShut` or `opened` throws; left out, `console.error` with
+   * fixed words. The re-asking goes on whatever they do.
+   */
+  readonly reportFailed?: () => void;
+};
+
+/** Said once when a report of the gate's own throws (fixed words, nothing of the error). */
+export const gateReportFailedLine = 'sign-in gate: a report failed; asking again all the same';
+
+const reportFailedToConsole = (): void => {
+  console.error(gateReportFailedLine);
 };
 
 function kindOf(answer: EmailConfirmation | undefined): string {
@@ -59,6 +71,7 @@ export function shutSignInUntilOn(
 ): SignInGate {
   const schedule = options.schedule ?? realSchedule;
   let isOpen = false;
+  let reportFailed = false;
 
   const ask = async (): Promise<void> => {
     let answer: EmailConfirmation | undefined;
@@ -67,13 +80,20 @@ export function shutSignInUntilOn(
     } catch {
       answer = undefined;
     }
-    if (answer === 'on') {
-      isOpen = true;
-      options.opened?.();
-      return;
+    if (answer === 'on') isOpen = true;
+    try {
+      if (isOpen) options.opened?.();
+      else options.stillShut?.(kindOf(answer));
+    } catch {
+      // Step 2.212 (L2): a failing report never stops the re-asking nor ends the process.
+      // Said once, by kind only; the callback's own words are never repeated.
+      if (!reportFailed) {
+        reportFailed = true;
+        (options.reportFailed ?? reportFailedToConsole)();
+      }
+    } finally {
+      if (!isOpen) schedule(() => void ask(), askAgainMilliseconds);
     }
-    options.stillShut?.(kindOf(answer));
-    schedule(() => void ask(), askAgainMilliseconds);
   };
   schedule(() => void ask(), askAgainMilliseconds);
 

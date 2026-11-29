@@ -13,6 +13,7 @@ import { getConfig } from '../config.ts';
 import { webPorts } from '../container.ts';
 import { confirmOwnEmailChange } from './confirm-own-email-change.ts';
 import { cookieNames } from './cookies.ts';
+import { unlessSignInShut } from './flows.ts';
 import { flowDeps, nextVisit } from './next-visit.ts';
 import { screenUrl } from './problems.ts';
 import { startOwnEmailChange } from './start-own-email-change.ts';
@@ -35,6 +36,19 @@ const confirmProblem = {
 const minutesOf = (seconds: number) => Math.max(1, Math.ceil(seconds / 60));
 
 export async function changeEmailAction(
+  state: ChangeEmailFormState,
+  form: FormData,
+): Promise<ChangeEmailFormState> {
+  // Step 2.212: both halves, while signing in is shut, said plainly on the sign-in screen.
+  const done = await unlessSignInShut(
+    'signin',
+    () => changeEmail(state, form),
+    platformUrl('account'),
+  );
+  return 'to' in done ? redirect(done.to) : done;
+}
+
+async function changeEmail(
   state: ChangeEmailFormState,
   form: FormData,
 ): Promise<ChangeEmailFormState> {

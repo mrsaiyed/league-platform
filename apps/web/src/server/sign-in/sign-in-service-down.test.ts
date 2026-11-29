@@ -23,9 +23,14 @@ import type { WebPorts } from '../ports.ts';
 import { startWebApp, type StartupDeps } from '../startup.ts';
 import { knownDevicesUnder } from './known-device.ts';
 import { cookieNames, type CookieJar, type CookieOptions } from './cookies.ts';
+import { webHealth } from '../health.ts';
+import { leaguePageOutcome, resolveLeagueRequest } from '../league-gate.ts';
+import { requestContext } from '../context.ts';
+import { onPublicPage, personOf } from '../signed-in-leagues.ts';
 import {
   botCheckFieldsDrawn,
   signInWithPassword,
+  signOut,
   unlessSignInShut,
   type FlowDeps,
 } from './flows.ts';
@@ -177,6 +182,14 @@ function flowDepsOf(ports: WebPorts): FlowDeps {
   };
 }
 
+const cookieOptions: CookieOptions = {
+  httpOnly: true,
+  secure: false,
+  sameSite: 'lax',
+  path: '/',
+  maxAge: 3600,
+};
+
 const refusedOnScreen = screenUrl('signin', { problem: 'signInUnavailable' });
 
 describe('the website while the sign-in service cannot answer (step 2.212)', () => {
@@ -186,7 +199,7 @@ describe('the website while the sign-in service cannot answer (step 2.212)', () 
     // It asked, and was not answered.
     expect(w.door.state.dropped).toBeGreaterThanOrEqual(1);
     expect(w.alarms).toEqual([
-      ['sign-in service not answering: signing in is shut', { kind: 'service-down' }],
+      ['sign-in service not answering: signing in is shut', { kind: 'no-connection' }],
     ]);
 
     // A public page's data is served from the database.
@@ -216,6 +229,36 @@ describe('the website while the sign-in service cannot answer (step 2.212)', () 
       /^Signing in is not available right now\./,
     );
     expect(w.auth.callsTo('POST', '/token')).toBe(0);
+
+    // T-576 amended (H1): the same browser, session cookie and all, is a visitor on every
+    // public page (the live game's included); only a page that needs a signed-in person
+    // is sent to the account page, which says signing in is not available.
+    const gateDeps = { ...ports, siteOrigin: 'http://localhost:3999' };
+    const facts = { host: 'localhost:3999', path: '/lakeside', session: who };
+    const built = await requestContext(facts, gateDeps);
+    expect(built.ok && built.value.kind === 'league' ? built.value.account : 'refused').toBe(null);
+    const resolved = await resolveLeagueRequest(facts, gateDeps);
+    expect(leaguePageOutcome(resolved, { page: 'site' }).kind).toBe('show');
+    expect(leaguePageOutcome(resolved, { page: 'score' })).toEqual({ kind: 'account-problem' });
+    expect(leaguePageOutcome(resolved, { page: 'admin', area: null })).toEqual({
+      kind: 'account-problem',
+    });
+    // Our front page too: a visitor's, nothing about signing in.
+    expect(onPublicPage(personOf(facts))).toEqual({ kind: 'visitor' });
+    expect(personOf(facts)).toEqual({ kind: 'account-problem', problem: 'sign-in-unavailable' });
+    // "Sign out" clears our cookies even while shut; the service's side is skipped.
+    const leaving = browser();
+    leaving.visit.jar.set(cookieNames.session, 'made-up-access-token', cookieOptions);
+    leaving.visit.jar.set(cookieNames.renew, 'made-up-renew-token', cookieOptions);
+    const out = await unlessSignInShut('signin', () => signOut({}, leaving.visit, deps));
+    expect(out.to).not.toMatch(/problem=/);
+    expect(leaving.cookies.size).toBe(0);
+    expect(w.auth.callsTo('POST', '/logout')).toBe(0);
+    // T-577: the health check still says "ok" (the site serves visitors), and that
+    // signing in is shut.
+    const health = await webHealth({ started: async () => ports });
+    expect(health.httpStatus).toBe(200);
+    expect(health.body.checks).toEqual({ startup: 'ok', database: 'ok', signIn: 'shut' });
 
     // The service comes back. The next ask is due within 30 seconds; within a minute it is open.
     w.door.state.down = false;
@@ -248,6 +291,7 @@ describe('the website while the sign-in service cannot answer (step 2.212)', () 
     expect(signedIn.to).not.toBe(refusedOnScreen);
     expect(signedIn.to).not.toMatch(/problem=/);
     expect(b.cookies.has(cookieNames.session)).toBe(true);
+    expect((await webHealth({ started: async () => ports })).body.checks.signIn).toBe('open');
   }, 120_000);
 
   it('still refuses to start when the service answers "off"', async () => {

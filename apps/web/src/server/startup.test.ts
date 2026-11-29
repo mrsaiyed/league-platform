@@ -26,11 +26,13 @@ import {
   signInShutLine,
   simulatedLeagueSize,
   startWebApp,
+  startupQuestionMilliseconds,
   type DatabasePackage,
   type RealSignInWiring,
   type StartupDeps,
 } from './startup.ts';
 import { identifyNamed } from './named-identify.test-helper.ts';
+import { askAgainMilliseconds } from './sign-in/sign-in-gate.ts';
 
 const env = {
   PUBLIC_BASE_URL: 'http://localhost:3000',
@@ -676,28 +678,85 @@ describe('email confirmation on the real sign-in service (step 2.115)', () => {
     expect(d.close).toHaveBeenCalledOnce();
   });
 
-  it('a service that cannot be reached or does not answer in time starts it shut (step 2.212)', async () => {
-    for (const unknown of ['no-answer-in-time', 'no-connection'] as const) {
-      await expect(requireEmailConfirmation(answering({ unknown }))).resolves.toBe('service-down');
+  it('a service that cannot be reached, does not answer in time or answers 5xx starts it shut (step 2.212)', async () => {
+    const down: EmailConfirmation[] = [
+      { unknown: 'no-answer-in-time' },
+      { unknown: 'no-connection' },
+      // T-576 amended: the service down behind its gateway.
+      { unknown: 'unexpected-answer', status: 500 },
+      { unknown: 'unexpected-answer', status: 502 },
+      { unknown: 'unexpected-answer', status: 503 },
+      { unknown: 'unexpected-answer', status: 504 },
+    ];
+    for (const answer of down) {
+      const kind = typeof answer === 'object' ? answer.unknown : answer;
+      await expect(requireEmailConfirmation(answering(answer))).resolves.toEqual({ kind });
       const alarms: unknown[] = [];
-      const d = deps([], { unknown });
+      const d = deps([], answer);
       const ports = await startWebApp(configFor('staging'), {
         ...d.given,
         alarm: (message, fields) => alarms.push([message, fields]),
         // Never asked again here: the test's clock never moves.
         signInSchedule: () => {},
       });
-      expect(alarms).toEqual([[signInShutLine, { kind: 'service-down' }]]);
+      expect(alarms).toEqual([[signInShutLine, { kind }]]);
       expect(d.close).not.toHaveBeenCalled();
       // Nobody is identified while shut, and nothing reaches the service.
       expect(await ports.identify('made-up-access-token')).toEqual({
         ok: false,
         error: { code: 'account-problem', problem: 'sign-in-unavailable' },
       });
+      expect(ports.signInOpen?.()).toBe(false);
       // Production still stops after every check, down or not.
-      const failure = await failureOf('production', deps([], { unknown }));
+      const failure = await failureOf('production', deps([], answer));
       expect(failure.message).toMatch(/"production" does not serve anyone yet/);
     }
+  });
+
+  it('any other unexpected answer still stops the start (T-576 amended)', async () => {
+    for (const status of [301, 302, 400, 404, 418, 429, 501, 505]) {
+      const failure = await requireEmailConfirmation(
+        answering({ unknown: 'unexpected-answer', status }),
+      ).catch((e: unknown) => e);
+      expect(String(failure)).toBe(
+        `StartupError: ${unknown(`it gave an unexpected answer, status ${status}`)}`,
+      );
+    }
+  });
+
+  it('the start-up question waits at most 3 seconds, then starts shut (T-577)', async () => {
+    const waits: number[] = [];
+    let due: (() => void) | undefined;
+    const never: EmailConfirmationQuestion = {
+      emailConfirmation: () => new Promise<EmailConfirmation>(() => {}),
+    };
+    const asked = requireEmailConfirmation(never, (run, milliseconds) => {
+      waits.push(milliseconds);
+      due = run;
+    });
+    expect(waits).toEqual([startupQuestionMilliseconds]);
+    expect(startupQuestionMilliseconds).toBe(3_000);
+    due?.();
+    await expect(asked).resolves.toEqual({ kind: 'no-answer-in-time' });
+  });
+
+  it('raises no second alarm when a re-ask answers as the start did (L1)', async () => {
+    const alarms: unknown[] = [];
+    const due: (() => void)[] = [];
+    const answer: EmailConfirmation = { unknown: 'no-connection' };
+    const d = deps([], answer);
+    await startWebApp(configFor('staging'), {
+      ...d.given,
+      alarm: (message, fields) => alarms.push([message, fields]),
+      signInSchedule: (run, milliseconds) => {
+        if (milliseconds === askAgainMilliseconds) due.push(run);
+      },
+    });
+    for (let i = 0; i < 3; i += 1) {
+      due.shift()?.();
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(alarms).toEqual([[signInShutLine, { kind: 'no-connection' }]]);
   });
 
   it('requireEmailConfirmation: on passes; off, unknown and a throw stop it', async () => {

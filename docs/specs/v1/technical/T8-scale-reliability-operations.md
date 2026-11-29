@@ -87,7 +87,7 @@ There are three different kinds of "undo", for three different mistakes.
 ## 7. Knowing what is happening
 
 - **Errors** from the web app, the worker and visitors' browsers go to Sentry, grouped and deduplicated.
-- **Uptime checks** every minute from outside: our home page, one league page, the health check of the web app, and the worker's heartbeat. **T-286:** the web app's health check answers whether it started and whether its database answers now, within seconds (record 082).
+- **Uptime checks** every minute from outside: our home page, one league page, the health check of the web app, and the worker's heartbeat. **T-286:** the web app's health check answers whether it started and whether its database answers now, within seconds (record 082). **T-577:** it also says whether signing in is open or shut (still "ok" while shut, since the site serves visitors).
 - **A dashboard** shows: page speed, error rate, database load, oldest waiting job, live connections, email bounce rate.
 - **T-159: alerts go to a phone** for: the site down, error rate spiking, a job waiting over 10 minutes (T-142), database nearly full, bounce rate rising.
 - **A public status page** shows current state and past incidents.
