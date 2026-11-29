@@ -121,7 +121,17 @@ export {
 } from './plan-source-transfer.ts';
 export {
   describeSourceTransfer,
+  notPlacedInWords,
   type SourceTransferCounts,
   type SourceTransferDone,
   type SourceTransferRefusal,
 } from './source-transfer-words.ts';
+export {
+  compareSourceTotals,
+  type PlatformPlayerTotals,
+  type PlatformTeamTotals,
+  type PlatformTotals,
+  type SourceTotalsCheck,
+  type TotalsDifference,
+} from './compare-source-totals.ts';
+export { describeSourceTotalsCheck } from './source-totals-words.ts';

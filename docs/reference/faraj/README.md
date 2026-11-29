@@ -21,7 +21,7 @@ The platform's own tables are the proper structure. The transfer maps Faraj's ro
 4. **Conference and captain are free text.** `teams.conference` ("Mecca"/"Medina") becomes a division. `teams.captain` becomes a team leader linked to a person when the name matches.
 5. **"Final" has two spellings.** A game with scores and no status counts as final. The transfer writes every scored game as final, and reports any game with scores whose status says otherwise.
 6. **One shared admin password, no history of who changed what.** On the platform each admin has their own account and role, and every change is in the activity log.
-7. **A table without row security.** `login_attempts` (visitors' IP addresses) has none on the live project. That table is not transferred (throwaway, personal data).
+7. **A table of visitors' login attempts.** It is not transferred (throwaway, personal data). A setting about it on the live project is with the founder (see the hand-over in `docs/build/STATUS.md`).
 8. **One registration is on no team** (86 registrations, 85 roster places). The transfer lists it rather than dropping it silently.
 
 ## The live Faraj site itself

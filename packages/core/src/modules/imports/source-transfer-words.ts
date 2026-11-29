@@ -85,7 +85,7 @@ const what: Readonly<Record<SourceTransferRefusal['what'], string>> = {
   lineage: 'Team',
 };
 
-const notPlacedLine = (item: NotPlaced): string => {
+export const notPlacedInWords = (item: NotPlaced): string => {
   switch (item.kind) {
     case 'registration-on-no-team':
       return `${echoValue(item.name)} is registered in ${echoValue(item.season)} but on no team: not added for that season.`;
@@ -147,7 +147,7 @@ export function describeSourceTransfer(
     }
   }
   lines.push('', plan.notPlaced.length === 0 ? 'Everything was placed.' : 'Could not place:');
-  for (const item of plan.notPlaced) lines.push(`- ${notPlacedLine(item)}`);
+  for (const item of plan.notPlaced) lines.push(`- ${notPlacedInWords(item)}`);
   lines.push('', 'For the founder to confirm (linked by the source’s own person id):');
   if (plan.acrossSeasons.length === 0) lines.push('- Nobody appears in more than one season.');
   for (const person of plan.acrossSeasons) {
