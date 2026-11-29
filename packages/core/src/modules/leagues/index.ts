@@ -60,6 +60,12 @@ export {
 } from './commands/set-league-audience.ts';
 export { setLeagueProfile, type SetLeagueProfileError } from './commands/set-league-profile.ts';
 export { setLeagueStatus, type SetLeagueStatusError } from './commands/set-league-status.ts';
+export { deleteLeague, type DeleteLeagueError } from './commands/delete-league.ts';
+export {
+  restoreDeletedLeague,
+  type RestoreDeletedLeagueError,
+} from './commands/restore-deleted-league.ts';
+export { purgeDeletedLeague } from './purge-deleted-league.ts';
 export { audienceChange, type AudienceChange } from './rules/audience-change.ts';
 export {
   publishSiteDesign,
@@ -205,6 +211,7 @@ export type {
   DivisionRecord,
   DivisionsStore,
   DraftLeagueRemoval,
+  DeletedLeagueRestore,
   DraftLeagueRemovalAsked,
   LeagueProfile,
   LeagueProfileChange,

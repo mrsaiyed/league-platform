@@ -1,4 +1,6 @@
 // The `bin.empty` job (T7 §2, step 2.76): removes for good what has been in one league's
+// bin for 30 days (T-51), and first, a whole league its owner deleted over 30 days ago
+// (O-10, step 2.133). Below, as it was:
 // bin for 30 days (T-51). The nightly timer (step 2.91) queues one per league each night.
 // The same night's job then marks the league's ready exports past their 24 hours expired,
 // which empties their files (T-558, T-587), through the export store's own expiry, in a
@@ -11,6 +13,7 @@
 import {
   emptyBin,
   expirePastExports,
+  purgeDeletedLeague,
   type BinTx,
   type ExportsTx,
   type JobHandler,
@@ -35,6 +38,9 @@ export function runBinEmptying(deps: BinJobDeps): JobHandler {
     // A bin that fails to empty (its transaction rolled back) does not stop the exports'
     // expiry, a transaction of its own (2.91 review L1); the failure is then thrown, so
     // the queue logs it by its code (worker.job) and tries the job again.
+    // A league its owner deleted over 30 days ago is erased first, whole (O-10, step
+    // 2.133): its bin and its exports go with it, so nothing is left to empty.
+    if (await deps.transaction(context, (tx) => purgeDeletedLeague(tx, now))) return;
     let binFailure: { readonly error: unknown } | undefined;
     try {
       await deps.transaction(context, (tx) => emptyBin(tx, context, now));

@@ -14,6 +14,7 @@ import {
   hasBinnedGamePart,
   listBinned,
   purgeBinned,
+  purgeDeletedLeague,
   restoreBinnedGame,
   restoreBinnedPerson,
   setPersonBinned,
@@ -235,4 +236,10 @@ registerCommandCase(restorePerson, harnessTx, {
 registerCommandCase(restoreGame, harnessTx, {
   name: "restore the target's game",
   input: (target) => ({ gameId: target.gameId }),
+});
+
+registerIsolationCase({
+  subject: purgeDeletedLeague,
+  name: 'erase the league if its owner deleted it over 30 days ago (step 2.133): it was not',
+  run: (scope) => purgeDeletedLeague(scope, farFuture),
 });

@@ -291,6 +291,13 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           s.league = { ...s.league, status, version: next };
           return next;
         },
+        // Deleted is out of sight to every read (O-10), as the database's deleted_at is.
+        deleteLeague: async (version) => {
+          const next = bump(version);
+          if (next === undefined || s.league === undefined) return undefined;
+          s.league = undefined;
+          return next;
+        },
         findProgram: async (programId) =>
           s.programs.find((p) => (programId === undefined ? p.isDefault : p.id === programId)),
         createSeason: async (season) => {

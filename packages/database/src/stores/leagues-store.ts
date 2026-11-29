@@ -28,6 +28,7 @@ import {
   updateLeagueName,
   updateLeagueProfile,
   updateLeagueStatus,
+  markLeagueDeleted,
   updateSeason,
   type SeasonChangeRow,
   writeSettingValue,
@@ -64,6 +65,7 @@ export function leaguesStore(
     renameShortName: (slug, version, forwardMonths) =>
       renameLeagueSlug(scope, slug, version, forwardMonths),
     setStatus: (status: LeagueStatus, version) => updateLeagueStatus(scope, status, version),
+    deleteLeague: (version, accountId) => markLeagueDeleted(scope, version, accountId),
     leagueProfile: () => findLeagueProfile(scope),
     setProfile: (profile, version) => updateLeagueProfile(scope, profile, version),
     setAudience: (audience, version, unlist) =>

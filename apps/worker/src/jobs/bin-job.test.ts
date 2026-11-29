@@ -24,6 +24,7 @@ function world(purgeFails = false) {
   const transaction: TransactionRunner<BinTx> = async (context, work) => {
     const tx = {
       bin: {
+        purgeDeletedLeague: async () => false,
         purge: async (cutoff: Date) => {
           if (purgeFails) throw new Error('made-up purge failure');
           seen.push({ leagueId: context.leagueId, accountId: context.accountId, cutoff });

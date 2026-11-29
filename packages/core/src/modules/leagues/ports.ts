@@ -180,6 +180,13 @@ export type LeaguesStore = {
   ) => Promise<number | 'taken' | undefined>;
   /** Sets the state at `version`: the new version, or undefined. */
   readonly setStatus: (status: LeagueStatus, version: number) => Promise<number | undefined>;
+  /**
+   * Deletes the league at `version` (O-10, step 2.133): marks it deleted now, by the
+   * database's clock, and by `accountId`, so every read treats it as in the bin from this
+   * moment; nothing else changes, so our staff can put it back within 30 days. The new
+   * version, or undefined if it moved on, is already deleted or is out of sight.
+   */
+  readonly deleteLeague: (version: number, accountId: string) => Promise<number | undefined>;
   /** The league's profile (step 2.125), or undefined if it is in the bin or out of sight. */
   readonly leagueProfile: () => Promise<LeagueProfile | undefined>;
   /** Sets the profile at `version`: the new version, or undefined if it moved. */
@@ -379,7 +386,20 @@ export type LeagueRemovalStore = {
    * removes it, all in this transaction; or refuses with nothing changed.
    */
   readonly removeDraftLeague: (asked: DraftLeagueRemovalAsked) => Promise<DraftLeagueRemoval>;
+  /**
+   * Puts back the transaction's league its owner deleted (O-10, step 2.133), within its
+   * 30 days, writing the platform log's entry; `typedSlug` must be its short name, exactly.
+   */
+  readonly restoreDeletedLeague: (typedSlug: string) => Promise<DeletedLeagueRestore>;
 };
+
+/** What putting back a deleted league came to. */
+export type DeletedLeagueRestore =
+  | { readonly restored: true; readonly logEntryId: string }
+  | {
+      readonly restored: false;
+      readonly why: 'not-found' | 'short-name-differs' | 'not-deleted' | 'too-late';
+    };
 
 /** What the person was shown and typed. */
 export type DraftLeagueRemovalAsked = {
