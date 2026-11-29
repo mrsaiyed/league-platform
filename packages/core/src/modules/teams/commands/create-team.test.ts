@@ -10,6 +10,7 @@ import {
   schedulerGrant,
   schedulerId,
   seasonId,
+  seasons,
   team,
 } from '../memory-teams.test-helper.ts';
 import { createTeam } from './create-team.ts';
@@ -150,6 +151,51 @@ describe('createTeam', () => {
       const { db, deps, as } = memoryTeams({ settings: levelRule('nobody') });
       await createTeam(as(ownerId), unstated, deps);
       expect(db.state.teams[0]?.statsVisibility).toBe('everyone');
+    });
+  });
+
+  describe('sameTeamAs (step 2.79, T-605)', () => {
+    const earlierSeasonId = '01900000-0000-7000-8000-0000000000c3';
+    const earlier = team(1, { seasonId: earlierSeasonId, lineageId: 'lineage-club' });
+    const withEarlier = () =>
+      memoryTeams({
+        seasons: [...seasons, { id: earlierSeasonId, programId: 'p1' }],
+        teams: [earlier, team(2), team(3, { seasonId: otherSeasonId })],
+      });
+
+    it('continues the lineage of a team of an earlier season of the same program', async () => {
+      const { db, deps, as } = withEarlier();
+      const made = await createTeam(as(ownerId), { ...input, sameTeamAs: earlier.id }, deps);
+      expect(made).toMatchObject({ ok: true });
+      expect(db.state.teams.at(-1)?.lineageId).toBe('lineage-club');
+    });
+
+    it('refuses a team that is not there, in the bin, of this season or of another program', async () => {
+      for (const [sameTeamAs, binned] of [
+        ['01900000-0000-7000-8000-0000000a9999', false],
+        [earlier.id, true],
+        [team(2).id, false],
+        [team(3).id, false],
+      ] as const) {
+        const { db, deps, as } = withEarlier();
+        if (binned) db.state.teams[0] = { ...earlier, binned: true };
+        expect(await createTeam(as(ownerId), { ...input, sameTeamAs }, deps)).toEqual({
+          ok: false,
+          error: { code: 'same-team-not-found' },
+        });
+      }
+    });
+
+    it('refuses, in plain words, a lineage the season already holds', async () => {
+      const { db, deps, as } = withEarlier();
+      await createTeam(as(ownerId), { ...input, sameTeamAs: earlier.id }, deps);
+      const again = await createTeam(
+        as(ownerId),
+        { ...input, name: 'Owls', shortName: 'owls', sameTeamAs: earlier.id },
+        deps,
+      );
+      expect(again).toEqual({ ok: false, error: { code: 'same-team-in-season' } });
+      expect(db.state.teams.filter((t) => t.seasonId === seasonId)).toHaveLength(2);
     });
   });
 });

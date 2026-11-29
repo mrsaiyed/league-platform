@@ -100,3 +100,28 @@ export {
   type SourceTeam,
   type SourceWaiting,
 } from './source-export-types.ts';
+export {
+  localDayAndTime,
+  planSourceTransfer,
+  shortNameOf,
+  sourceGameId,
+  sourceTransferId,
+  type SourceTransferRowKind,
+  sourceMinutesSlug,
+  sourceStatisticKeys,
+  splitName,
+  type AcrossSeasons,
+  type NotPlaced,
+  type PlannedGame as PlannedSourceGame,
+  type PlannedLine,
+  type PlannedResult,
+  type SameName,
+  type SourceTransferOptions,
+  type SourceTransferPlan,
+} from './plan-source-transfer.ts';
+export {
+  describeSourceTransfer,
+  type SourceTransferCounts,
+  type SourceTransferDone,
+  type SourceTransferRefusal,
+} from './source-transfer-words.ts';

@@ -26,12 +26,16 @@ export type TeamRecord = {
 };
 
 export type NewTeam = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly seasonId: string;
   readonly divisionId: string | null;
   readonly slug: string;
   readonly name: string;
   readonly color: string | null;
   readonly statsVisibility: string;
+  /** The lineage of the team it continues; a lineage of its own when left out. */
+  readonly lineageId?: string;
 };
 
 /** What a team change sets; a field left out stays as it is, null clears a division or color. */
@@ -105,6 +109,8 @@ export type RosterLine = RosterEntryRecord & {
 };
 
 export type NewRosterEntry = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly teamId: string;
   readonly personId: string;
   readonly jerseyNumber: string | null;
@@ -135,7 +141,7 @@ export type TeamsStore = {
    * Adds a team with a lineage of its own: its id, or which of its short name and
    * name a team of the season not in the bin already has (a name in any capitals).
    */
-  readonly create: (team: NewTeam) => Promise<string | TeamTaken>;
+  readonly create: (team: NewTeam) => Promise<string | TeamTaken | 'lineage-taken'>;
   /**
    * Changes a team not in the bin if it is still at `version` (T-46): the new
    * version, which field is taken, or undefined if it is not there or moved on.

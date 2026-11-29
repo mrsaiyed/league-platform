@@ -23,6 +23,12 @@ export const createDivision = defineCommand({
     name: divisionName,
     color: divisionColor.optional(),
     sort: divisionSort.optional(),
+    /**
+     * Internal (T-608): the id the new row is to have, for the source transfer only, which
+     * finds it again by this id. No website form sends it: the server actions build their
+     * input from named fields (fixed-id-internal.test.ts).
+     */
+    fixedId: z.uuid().optional(),
   }),
   allowed: async (context, input, tx: LeaguesTx) =>
     mayEditLeague(context, tx, 'divisions.manage', await seasonScope(tx, input.seasonId)),
@@ -58,6 +64,7 @@ export const createDivision = defineCommand({
       name: input.name,
       color: input.color ?? null,
       sort,
+      ...(input.fixedId === undefined ? {} : { fixedId: input.fixedId }),
     });
     if (created === 'name-taken') return fail({ code: 'division-name-taken' });
     await recordActivity(tx, context, {

@@ -1,0 +1,231 @@
+// Step 2.79 against the made-up database (T-201): a made-up export of two seasons lands in
+// an unpublished league through the product's commands; a dry run and a second run change
+// nothing; the league stays invisible to a signed-out reader; the standings and players'
+// totals after it are the export's own.
+import type { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ids, sampleExport, sampleTotals } from './source-transfer-sample.test-helper.ts';
+import { createDatabase } from '../db/create-database.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { listPublicGames } from '../queries/list-public-games.ts';
+import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
+import { transferSourceExport } from './source-transfer.ts';
+
+let pglite: PGlite;
+let slug: string;
+let leagueId: string;
+let email: string;
+let otherLeagueId: string;
+let otherBefore: Record<string, number>;
+const clock = { now: () => Date.UTC(2026, 10, 29, 12, 0, 0) };
+
+beforeAll(async () => {
+  pglite = await freshSchema();
+  const league = await newLeague(pglite);
+  leagueId = league.leagueId;
+  await newSeason(pglite, leagueId, league.defaultProgramId, { slug: 'first', isCurrent: true });
+  ({ slug } = await one<{ slug: string }>(pglite, 'select slug from leagues where id = $1', [
+    leagueId,
+  ]));
+  ({ email } = await one<{ email: string }>(pglite, 'select email from accounts where id = $1', [
+    league.ownerId,
+  ]));
+  const other = await newLeague(pglite);
+  otherLeagueId = other.leagueId;
+  await newSeason(pglite, otherLeagueId, other.defaultProgramId, {
+    slug: 'first',
+    isCurrent: true,
+  });
+  otherBefore = await counts(otherLeagueId);
+});
+afterAll(async () => {
+  await pglite.close();
+});
+
+const tables = [
+  'seasons',
+  'divisions',
+  'teams',
+  'people',
+  'roster_entries',
+  'games',
+  'player_game_stats',
+  'activity_log',
+];
+async function counts(league: string = leagueId) {
+  const out: Record<string, number> = {};
+  for (const table of tables) {
+    out[table] = (
+      await one<{ n: number }>(
+        pglite,
+        `select count(*)::int as n from ${table} where league_id = $1`,
+        [league],
+      )
+    ).n;
+  }
+  return out;
+}
+const run = (dryRun: boolean) =>
+  transferSourceExport({
+    pglite,
+    league: slug,
+    actorEmail: email,
+    data: sampleExport(),
+    dryRun,
+    clock,
+  });
+const teamId = async (name: string, seasonSlug: string) =>
+  await one<{ id: string; lineage_id: string; division: string | null }>(
+    pglite,
+    `select t.id, t.lineage_id, d.name as division from teams t
+       join seasons s on s.id = t.season_id left join divisions d on d.id = t.division_id
+       where t.league_id = $1 and t.name = $2 and s.slug = $3`,
+    [leagueId, name, seasonSlug],
+  );
+
+describe('transferSourceExport', () => {
+  it('a dry run changes nothing and says what it would make', async () => {
+    const before = await counts();
+    const outcome = await run(true);
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(outcome.done.made).toEqual({
+      seasons: 2,
+      divisions: 4,
+      teams: 4,
+      people: 4,
+      rosterPlaces: 6,
+      games: 4,
+      results: 3,
+    });
+    expect(await counts()).toEqual(before);
+  });
+
+  it('lands the two seasons in the unpublished league', async () => {
+    const outcome = await run(false);
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(outcome.done.refused).toEqual([]);
+    expect(outcome.done.made).toMatchObject({
+      seasons: 2,
+      teams: 4,
+      people: 4,
+      rosterPlaces: 6,
+      games: 4,
+      results: 3,
+    });
+    const seasons = await pglite.query<{ slug: string; status: string; is_current: boolean }>(
+      'select slug, status, is_current from seasons where league_id = $1 order by slug',
+      [leagueId],
+    );
+    // Seasons are left hidden and the league's own current season stays current (S-146).
+    expect(seasons.rows).toEqual([
+      { slug: 'fall2025', status: 'draft', is_current: false },
+      { slug: 'first', status: 'draft', is_current: true },
+      { slug: 'spring2026', status: 'draft', is_current: false },
+    ]);
+    const a = await teamId('Made-up Comets', 'fall2025');
+    const a2 = await teamId('Made-up Comets Two', 'spring2026');
+    expect(a2.lineage_id).toBe(a.lineage_id);
+    expect(a2.division).toBe('North');
+    const captain = await one<{ role: string }>(
+      pglite,
+      `select r.role from roster_entries r join people p on p.id = r.person_id
+       where r.league_id = $1 and r.team_id = $2 and p.first_name = 'Ada'`,
+      [leagueId, a.id],
+    );
+    expect(captain.role).toBe('captain');
+    // Ada of both seasons is one person; the other Ada Lane is another.
+    const adas = await pglite.query<{ id: string }>(
+      `select id from people where league_id = $1 and first_name = 'Ada' and last_name = 'Lane'`,
+      [leagueId],
+    );
+    expect(adas.rows).toHaveLength(2);
+    const league = await one<{ status: string }>(
+      pglite,
+      'select status from leagues where id = $1',
+      [leagueId],
+    );
+    expect(league.status).toBe('draft');
+  });
+
+  it('standings and player totals equal the export', async () => {
+    for (const [sourceTeam, [wins, losses]] of Object.entries(sampleTotals.records)) {
+      const team = sampleExport().teams.find((t) => t.id === sourceTeam)!;
+      const season = team.seasonId === ids.s1 ? 'fall2025' : 'spring2026';
+      const { id } = await teamId(team.name, season);
+      const row = await one<{ wins: number; losses: number }>(
+        pglite,
+        'select wins, losses from standings_rows where league_id = $1 and team_id = $2',
+        [leagueId, id],
+      );
+      expect([row.wins, row.losses], team.name).toEqual([wins, losses]);
+    }
+    const totals = await pglite.query<{
+      slug: string;
+      first_name: string;
+      jersey: string | null;
+      points: number;
+      games_played: number;
+    }>(
+      `select s.slug, p.first_name, (t.stats -> 'stats' -> 'points' ->> 'total')::int as points, t.games_played
+       from season_player_totals t join seasons s on s.id = t.season_id join people p on p.id = t.person_id
+       where t.league_id = $1 order by s.slug, points`,
+      [leagueId],
+    );
+    expect(totals.rows.map((r) => [r.slug, r.points, r.games_played])).toEqual(
+      [...sampleTotals.points]
+        .map((p) => [p.season === ids.s1 ? 'fall2025' : 'spring2026', p.points, p.games] as const)
+        .sort((x, y) => x[0].localeCompare(y[0]) || x[1] - y[1])
+        .map((x) => [...x]),
+    );
+  });
+
+  it('a second run changes nothing', async () => {
+    const before = await counts();
+    const outcome = await run(false);
+    if (!outcome.ok) throw new Error(outcome.problem);
+    expect(outcome.done.made).toEqual({
+      seasons: 0,
+      divisions: 0,
+      teams: 0,
+      people: 0,
+      rosterPlaces: 0,
+      games: 0,
+      results: 0,
+    });
+    expect(outcome.done.refused).toEqual([]);
+    expect(await counts()).toEqual(before);
+  });
+
+  it('the league stays invisible to a signed-out reader', async () => {
+    const db = createDatabase({ kind: 'pglite', pglite });
+    try {
+      const season = await one<{ id: string }>(
+        pglite,
+        `select id from seasons where league_id = $1 and slug = 'spring2026'`,
+        [leagueId],
+      );
+      const games = await withTransaction(db, { leagueId }, (scope) =>
+        listPublicGames(scope, season.id),
+      );
+      expect(games).toEqual([]);
+    } finally {
+      await db.close();
+    }
+  });
+
+  it('goes only into an unpublished league', async () => {
+    await pglite.query(`update leagues set status = 'live' where id = $1`, [leagueId]);
+    try {
+      expect(await run(true)).toEqual({ ok: false, problem: 'league-published' });
+    } finally {
+      await pglite.query(`update leagues set status = 'draft' where id = $1`, [leagueId]);
+    }
+  });
+});
+
+describe('transferSourceExport and a second league', () => {
+  it('leaves every row of another league as it was (T-65)', async () => {
+    await run(false);
+    expect(await counts(otherLeagueId)).toEqual(otherBefore);
+  });
+});
