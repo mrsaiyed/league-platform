@@ -33,6 +33,7 @@
 // the whole database must be as it was before, or a case committed something.
 import { inspect, isDeepStrictEqual } from 'node:util';
 import { sql, type Transaction } from 'kysely';
+import { holdRowTriggers, releaseRowTriggers } from './row-triggers.test-helper.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withFenceSetTo, withUnfencedScope } from '../db/db.test-helper.ts';
 import type { Database } from '../db/schema-types.ts';
@@ -151,7 +152,7 @@ async function arrangeInTarget(
   // trigger`, a lock on every such table that the files running beside this one share
   // (review of 2.224, kept as it is).
   await sql`reset role`.execute(trx);
-  await sql`set local session_replication_role = replica`.execute(trx);
+  await holdRowTriggers(trx);
   await sql`set local role app_user`.execute(trx);
   await setFence(trx, target.leagueId, target.ownerId);
   const inTarget = openScope(trx, target.leagueId, target.ownerId) as LeagueScope;
@@ -161,7 +162,7 @@ async function arrangeInTarget(
     closeScope(inTarget);
   }
   await sql`reset role`.execute(trx);
-  await sql`set local session_replication_role = origin`.execute(trx);
+  await releaseRowTriggers(trx);
   if (was.role !== was.login) await sql`set local role ${sql.id(was.role)}`.execute(trx);
   await setFence(trx, was.league, was.account);
 }

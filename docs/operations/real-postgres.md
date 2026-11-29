@@ -61,6 +61,8 @@ A test imports `packages/database/src/real-postgres/real-postgres.test-helper.ts
 - The probes there ask the server what the tests check (who a transaction is, which leagues and rows it sees, whether every table's fence is on, the roles' powers), because SQL lives only in `packages/database`. `switchFence` switches one table's fence off and on as the owner: only the planted-fault test does, and switches it back in a `finally`.
 - A test makes its leagues through the product's own tools (the league-making tool's hosted path), with names no earlier run used, since a server started by `start` may already hold some.
 
+**The isolation harness through the door** (step 2.208 part 2, T-685): with the server running, `ISOLATION_ON_REAL_POSTGRES=1 npx vitest run --no-file-parallelism packages/database/src/isolation` opens the two-league harness's leagues here instead of on PGlite: seeded as the tables' owner, committed (with a word of the run in their names, removed by `stop`), the fixed clock on every connection's search path, the owner granted `app_user` while a file runs (revoked, and the clock's schema dropped, when it ends). One file at a time (T-686). `tests/real-postgres/isolation-door.test.ts` proves the door works.
+
 A test here may not: reach any server but this one; use or ask for the superuser; leave a change to the schema behind; depend on another file's data or on running beside another file.
 
 ## When something goes wrong

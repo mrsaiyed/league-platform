@@ -4,9 +4,8 @@
 // opens it on PGlite; two-leagues.test.ts holds it to a row in every league table.
 import { basketball } from '@srleagues/sports';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { PGlite } from '@electric-sql/pglite';
 import type { DatabaseHandle } from '../db/database-handle.ts';
-import { one, unique, type Sql } from './seed-sql.ts';
+import { one, unique, type SeedSession, type Sql } from './seed-sql.ts';
 
 /** A league and its default program (the same shape as the schema tests' MadeLeague). */
 type MadeLeague = { leagueId: string; ownerId: string; defaultProgramId: string };
@@ -112,7 +111,8 @@ export type LeagueRecords = MadeLeague & {
 };
 
 export type TwoLeagues = {
-  pglite: PGlite;
+  /** As the tables' owner (PGlite's superuser, or the owner on the door, T-685). */
+  pglite: SeedSession;
   db: DatabaseHandle;
   a: LeagueRecords;
   b: LeagueRecords;
@@ -162,7 +162,7 @@ export async function profile(
 }
 
 export async function seededLeague(
-  pglite: PGlite,
+  pglite: SeedSession,
   m: string,
   sharedAccountId: string,
   sharedChildProfileId: string,
