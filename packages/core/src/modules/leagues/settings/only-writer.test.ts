@@ -75,6 +75,10 @@ describe('one writer of the names settings (record 065)', () => {
       writersOf(writes, [
         'packages/database/src/queries/write-setting-value.ts',
         'packages/database/src/queries/delete-setting-value.ts',
+        // T-644: the isolation harness's made-up seed (moved out of a test-helper so the
+        // real-database script can run it); it is reached only by that script and the
+        // harness, never by an app, and writes made-up leagues' rows only.
+        'packages/database/src/seed/two-leagues-seed.ts',
       ]),
     ).toEqual([]);
   });
