@@ -33,7 +33,9 @@ export async function ExportPage({ league }: { readonly league: string }) {
   const stateOf = (item: MyExport) =>
     item.state === 'ready'
       ? t('adminExport.state.ready', { date: when.format(item.expiresAt) })
-      : t(`adminExport.state.${item.state}`);
+      : item.state === 'failed'
+        ? t(`adminExport.failure.${item.failure}`)
+        : t(`adminExport.state.${item.state}`);
   return (
     <main className="admin-export">
       <StaffTrail

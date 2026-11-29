@@ -46,6 +46,17 @@ export function memoryExportsLeague() {
   const activity: ActivityEntry[] = [];
   let clock = Date.UTC(2026, 10, 29, 10, 0, 0);
   const log = { record: async (entry: ActivityEntry) => void activity.push(entry) };
+  const recordOf = (e: (typeof stored)[number]) => ({
+    id: e.id,
+    accountId: e.accountId,
+    status: e.status,
+    fileName: e.status === 'ready' ? 'export-2026-11-29.zip' : null,
+    failure: null,
+    readyAt: e.status === 'ready' ? new Date(clock) : null,
+    expiresAt: e.expiresAt,
+    createdAt: new Date(clock),
+    version: 1,
+  });
   const tx: ExportCommandsTx = {
     jobs: { enqueue: async (job) => void jobs.push(job) },
     clock: { now: () => clock },
@@ -63,18 +74,11 @@ export function memoryExportsLeague() {
         stored.push({ id, accountId, requestKey, status: 'preparing', expiresAt: null });
         return { id, version: 1, made: true };
       },
-      find: async () => undefined,
-      list: async () =>
-        [...stored].reverse().map((e) => ({
-          id: e.id,
-          accountId: e.accountId,
-          status: e.status,
-          fileName: e.status === 'ready' ? 'export-2026-11-29.zip' : null,
-          readyAt: e.status === 'ready' ? new Date(clock) : null,
-          expiresAt: e.expiresAt,
-          createdAt: new Date(clock),
-          version: 1,
-        })),
+      find: async (id) => {
+        const e = stored.find((s) => s.id === id);
+        return e === undefined ? undefined : recordOf(e);
+      },
+      list: async () => [...stored].reverse().map(recordOf),
       listExpired: async () => [],
       findFile: async (id) => {
         const found = stored.find((e) => e.id === id && e.status === 'ready');

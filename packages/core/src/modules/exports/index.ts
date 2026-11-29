@@ -6,8 +6,10 @@ export {
   exportZip,
   exportsBuildJob,
   maxExportBytes,
+  ExportChangedWhileBuildingError,
   type BuildExportResult,
 } from './build-export.ts';
+export { expirePastExports } from './expire-past-exports.ts';
 export { csvCell, csvText } from './csv-file.ts';
 export { downloadExport, type DownloadExportError } from './download-export.ts';
 export { listMyExports, type MyExport } from './list-my-exports.ts';
@@ -17,6 +19,7 @@ export {
   exportKinds,
   type ExportCell,
   type ExportChange,
+  type ExportFailure,
   type ExportCommandsTx,
   type ExportsClock,
   type ExportKind,

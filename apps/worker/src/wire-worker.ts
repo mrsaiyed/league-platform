@@ -146,7 +146,12 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
   const handlers = jobHandlers({
     pageCache,
     bin: { transaction: binTransaction, now: () => new Date() },
-    exports: { transaction: exportsTransaction, now: () => new Date() },
+    exports: {
+      transaction: exportsTransaction,
+      now: () => new Date(),
+      // S-144: one line for a job whose export is not in its league, by the job's id only.
+      onNotFound: (jobId) => logger.warn('worker.export_not_found', { jobId }),
+    },
     importsTransaction,
     transaction,
     email: sender,

@@ -22,7 +22,7 @@ import {
 import type { PageCache } from '@srleagues/providers';
 import { runBinEmptying } from './bin-job.ts';
 import { runCacheClear } from './cache-clear-job.ts';
-import { runExportBuild } from './export-job.ts';
+import { runExportBuild, type ExportJobDeps } from './export-job.ts';
 import { runImport } from './import-job.ts';
 import { sendInvitationEmail, type InvitationEmailDeps } from './invitation-email-job.ts';
 
@@ -33,10 +33,7 @@ export type JobHandlerDeps = InvitationEmailDeps & {
   /** Offered with the clock it runs by: the nightly emptying of the bin (step 2.76). */
   readonly bin?: { readonly transaction: TransactionRunner<BinTx>; readonly now: () => Date };
   /** Offered with the clock it runs by: building a league's export (step 2.132). */
-  readonly exports?: {
-    readonly transaction: TransactionRunner<ExportsTx>;
-    readonly now: () => Date;
-  };
+  readonly exports?: ExportJobDeps;
 };
 
 export function jobHandlers(deps: JobHandlerDeps): JobHandlers {

@@ -6,6 +6,9 @@ export const enAdminExport = {
   // {date}: when it was asked for, in the league's time zone.
   'adminExport.askedAt': 'Asked for {date}',
   'adminExport.download': 'Download',
+  // S-144: why an export could not be prepared, by its reason.
+  'adminExport.failure.too-large':
+    "It could not be prepared: the league's data is more than the 64 MB one export can hold.",
   'adminExport.fromSettings': "Download all of the league's data as spreadsheet files.",
   'adminExport.intro':
     'Everything the league holds, as spreadsheet files in one zip: teams, people, rosters, games, statistics, standings and settings. Only you can download the exports you prepare, for 24 hours after they are ready.',
@@ -18,7 +21,6 @@ export const enAdminExport = {
     'If you have not typed your password in the last hour, you are asked for it first.',
   'adminExport.prepare': 'Prepare export',
   'adminExport.state.expired': 'Expired. Prepare a new one to download the data again.',
-  'adminExport.state.failed': 'It could not be prepared. Prepare a new one.',
   'adminExport.state.preparing': 'Preparing. This page shows when it is ready.',
   // {date}: the moment the download stops working, in the league's time zone.
   'adminExport.state.ready': 'Ready to download until {date}.',

@@ -16,6 +16,12 @@ export async function listExportStatistics(scope: LeagueScope): Promise<ExportSt
     .innerJoin('games as g', (j) =>
       j.onRef('g.id', '=', 'x.game_id').on('g.league_id', '=', scope.leagueId),
     )
+    .innerJoin('seasons as s', (j) =>
+      j.onRef('s.id', '=', 'g.season_id').on('s.league_id', '=', scope.leagueId),
+    )
+    .innerJoin('teams as t', (j) =>
+      j.onRef('t.id', '=', 'x.team_id').on('t.league_id', '=', scope.leagueId),
+    )
     .innerJoin('people as p', (j) =>
       j.onRef('p.id', '=', 'x.person_id').on('p.league_id', '=', scope.leagueId),
     )
@@ -32,6 +38,9 @@ export async function listExportStatistics(scope: LeagueScope): Promise<ExportSt
     ])
     .where('x.league_id', '=', scope.leagueId)
     .where('g.deleted_at', 'is', null)
+    // S-144: a season or a team in the bin takes its games' statistics with it.
+    .where('s.deleted_at', 'is', null)
+    .where('t.deleted_at', 'is', null)
     .where('p.deleted_at', 'is', null)
     .where('p.merged_into_id', 'is', null)
     .orderBy('x.game_id')

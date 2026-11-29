@@ -194,4 +194,120 @@ describe("a league's export (step 2.132)", () => {
       'ready',
     );
   });
+
+  // S-142 and R-28: the child column is what the admin's people screens show (isMinorSql,
+  // as list-people-for-display.ts), never the raw tick.
+  it("marks a child as the admin's screens do: by birth date, and a walk-up of unknown age", async () => {
+    const person = async (first: string, birth: string | null, minor: boolean | null) =>
+      (
+        await one<{ id: string }>(
+          pglite,
+          `insert into people (league_id, first_name, last_name, birth_date, is_minor)
+             values ($1, $2, 'Childcase', $3::date, $4) returning id`,
+          [demo.leagueId, first, birth, minor],
+        )
+      ).id;
+    const tickedOff = await person('Tickoff', '2016-01-01', false);
+    const noTick = await person('Notick', '2016-01-01', null);
+    const walkUp = await person('Walkup', null, null);
+    const game = await one<{ id: string; teamId: string }>(
+      pglite,
+      `select id, home_team_id as "teamId" from games
+        where league_id = $1 and deleted_at is null order by id limit 1`,
+      [demo.leagueId],
+    );
+    await pglite.query(
+      `insert into roster_entries (league_id, team_id, person_id, role, added_at_game_id)
+         values ($1, $2, $3, 'player', $4)`,
+      [demo.leagueId, game.teamId, walkUp, game.id],
+    );
+    const { files } = await exported(demo, 'demo-children');
+    const row = (id: string) =>
+      (files['people.csv'] ?? '').split('\r\n').find((l) => l.startsWith(`${id},`));
+    for (const id of [tickedOff, noTick, walkUp]) expect(row(id)).toMatch(/,yes$/);
+    await pglite.query(`delete from roster_entries where person_id = $1`, [walkUp]);
+    await pglite.query(`delete from people where id = any($1::uuid[])`, [
+      [tickedOff, noTick, walkUp],
+    ]);
+  }, 60_000);
+
+  // S-144: a game against a team in the bin, and that team's statistics, are left out as
+  // the team is.
+  it('leaves out the games and statistics of a team in the bin', async () => {
+    const game = await one<{ id: string; teamId: string }>(
+      pglite,
+      `select g.id, g.home_team_id as "teamId" from games g
+        where g.league_id = $1 and g.deleted_at is null
+          and exists (select 1 from player_game_stats x where x.game_id = g.id)
+        order by g.id limit 1`,
+      [demo.leagueId],
+    );
+    await pglite.query(`update teams set deleted_at = now() where id = $1`, [game.teamId]);
+    try {
+      const { files } = await exported(demo, 'demo-binned-team');
+      expect(files['teams.csv']).not.toContain(game.teamId);
+      expect(files['games.csv']).not.toContain(game.teamId);
+      expect(files['statistics.csv']).not.toContain(game.teamId);
+    } finally {
+      await pglite.query(`update teams set deleted_at = null where id = $1`, [game.teamId]);
+    }
+  }, 60_000);
+
+  // T-563: erasing a person (0035's empty_person_in_place, so empty_person, erase_account
+  // and the bin's purge) expires and empties every ready export of their league; one being
+  // built moves on a version, so a build that read them first cannot save; another league's
+  // exports are left as they are.
+  it("erasing a person expires and empties every export of their league, no other league's", async () => {
+    const erased = await one<{ id: string }>(
+      pglite,
+      `insert into people (league_id, first_name, last_name, contact_email, birth_date)
+         values ($1, 'Erased', 'Secret', 'erased@example.test', '2010-05-05') returning id`,
+      [other.leagueId],
+    );
+    const { asked, files } = await exported(other, 'other-erasure');
+    expect(files['people.csv']).toContain('erased@example.test');
+    const waiting = await run(as(other.leagueId), (tx) =>
+      tx.exports.insert({ accountId: other.ownerId, requestKey: 'other-erasure-waiting' }),
+    );
+    const { asked: theirs } = await exported(demo, 'demo-not-erased');
+    await pglite.query(`select public.empty_person_in_place($1, $2)`, [other.leagueId, erased.id]);
+    const holding = await pglite.query<{ n: number }>(
+      `select count(*)::int as n from exports
+        where league_id = $1 and position(convert_to('erased@example.test', 'UTF8') in file) > 0`,
+      [other.leagueId],
+    );
+    expect(holding.rows[0]?.n).toBe(0);
+    const ready = await pglite.query<{ n: number }>(
+      `select count(*)::int as n from exports where league_id = $1 and status = 'ready'`,
+      [other.leagueId],
+    );
+    expect(ready.rows[0]?.n).toBe(0);
+    expect(await run(as(other.leagueId), (tx) => tx.exports.find(asked.id))).toMatchObject({
+      status: 'expired',
+      fileName: null,
+    });
+    expect(await run(as(other.leagueId), (tx) => tx.exports.findFile(asked.id))).toBeUndefined();
+    // The export being built moved on: a build at the version read before saves nothing.
+    expect(
+      await run(as(other.leagueId), (tx) =>
+        tx.exports.save(
+          waiting.id,
+          {
+            status: 'ready',
+            fileName: 'x.zip',
+            file: new Uint8Array([1]),
+            readyAt: now,
+            expiresAt: new Date(now.getTime() + 1000),
+          },
+          waiting.version,
+        ),
+      ),
+    ).toBeUndefined();
+    // A new export of the league can be prepared, without the erased person.
+    const again = await exported(other, 'other-after-erasure');
+    expect(again.files['people.csv']).not.toContain('erased@example.test');
+    expect((await run(as(demo.leagueId), (tx) => tx.exports.find(theirs.id)))?.status).toBe(
+      'ready',
+    );
+  }, 60_000);
 });

@@ -4,6 +4,11 @@ import { csvCell, csvText } from './csv-file.ts';
 describe('a spreadsheet cell (step 2.132)', () => {
   it('writes a cell a spreadsheet could run as a formula as text', () => {
     expect(csvCell('=1+1')).toBe("'=1+1");
+    // S-144: spaces before a sign, and the full-width signs.
+    expect(csvCell(' =1+1')).toBe("' =1+1");
+    expect(csvCell('   +1')).toBe("'   +1");
+    for (const sign of ['＝', '＋', '－', '＠']) expect(csvCell(`${sign}1+1`)).toBe(`'${sign}1+1`);
+    expect(csvCell('a =1')).toBe('a =1');
     expect(csvCell('+44 20')).toBe("'+44 20");
     expect(csvCell('-2')).toBe("'-2");
     expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");

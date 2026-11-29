@@ -45,6 +45,20 @@ describe('exports.download (step 2.132, T-86)', () => {
     expect(league.activity).toEqual([]);
   });
 
+  // T-561 (S-144): an export whose file was emptied (an erasure in the league, T-563) is
+  // gone for the account that asked, and still not found for anyone else.
+  it('has expired for the account that asked once its file was emptied, and is unknown to others', async () => {
+    const { league, exportId } = await readyExport();
+    const found = league.stored.find((e) => e.id === exportId);
+    if (found === undefined) throw new Error('no export');
+    found.status = 'expired';
+    const mine = await downloadExport(league.as(people.admin), { exportId }, league.deps);
+    expect(mine).toEqual({ ok: false, error: { code: 'export-expired' } });
+    const theirs = await downloadExport(league.as(people.otherAdmin), { exportId }, league.deps);
+    expect(theirs).toEqual({ ok: false, error: { code: 'export-not-found' } });
+    expect(league.activity).toEqual([]);
+  });
+
   it('is refused to a signed-out caller and to a scorekeeper', async () => {
     const { league, exportId } = await readyExport();
     for (const who of [null, people.scorekeeper]) {

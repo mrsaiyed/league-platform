@@ -26,9 +26,9 @@ export type ExportsPorts = {
   readonly deps: CommandDeps<ExportCommandsTx>;
   /**
    * The worker's turn on the made-up database only (made-up-export-build.ts): builds the
-   * exports just asked for. Null everywhere else: the worker builds them.
+   * export just asked for, and only it. Null everywhere else: the worker builds them.
    */
-  readonly buildQueued: (() => Promise<void>) | null;
+  readonly buildQueued: ((leagueId: string, exportId: string) => Promise<void>) | null;
   /**
    * False on the made-up stand-in (stand-in-exports.ts), which holds no exports: its page
    * lists none, and "Prepare export" answers that exports need the database.
@@ -57,9 +57,10 @@ export async function prepareExport(
   if (!ports.onTheDatabase) return { kind: 'refused', code: 'needs-database' };
   const again = passwordAgainAddress(context.account, back, now);
   if (again !== null) return { kind: 'password-again', to: again };
-  const asked = await requestExport(commandContextOf(context), { requestKey }, ports.deps);
+  const commandContext = commandContextOf(context);
+  const asked = await requestExport(commandContext, { requestKey }, ports.deps);
   if (!asked.ok) return { kind: 'refused', code: asked.error.code };
-  await ports.buildQueued?.();
+  await ports.buildQueued?.(commandContext.leagueId, asked.value.exportId);
   return { kind: 'asked', exportId: asked.value.exportId };
 }
 

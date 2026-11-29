@@ -45,6 +45,7 @@ export const fields = {
   LOCAL_BOT_CHECK: { secret: false },
   LOCAL_DATA: { secret: false },
   LOCAL_DEMO_LEAGUE: { secret: false },
+  LOCAL_EXPORT_DELAY_MS: { secret: false },
   LOCAL_SIMULATED_LEAGUE: { secret: false },
   LOCAL_DESIGN: { secret: false },
   LOCAL_NOW: { secret: false },
@@ -133,6 +134,11 @@ const schema = z.object({
   // made-up-database, and only local and test: a choice of the made-up data, no setting of
   // the product.
   LOCAL_DEMO_LEAGUE: z.enum(['on', 'off']).default('off'),
+  // On the made-up database the web app builds an export itself (made-up-export-build.ts):
+  // this many milliseconds after it is asked for, so a browser test sees the Export page
+  // arrive "preparing" and turn "ready" by itself (step 2.132's fix round). 0, the default,
+  // builds it before the page answers. Local and test only; no setting of the product.
+  LOCAL_EXPORT_DELAY_MS: z.coerce.number().int().min(0).max(60_000).default(0),
   // A simulated league played from empty to its final tables at start (step 2.236), its
   // size in the simulate command's own words ("--teams 24 --divisions 4 --rounds 10
   // --tracked 6 --seed 7"), or 'on' for a small one; the numbers themselves are checked at
@@ -215,6 +221,7 @@ const optional: readonly ConfigName[] = [
   'LOCAL_BOT_CHECK',
   'LOCAL_DATA',
   'LOCAL_DEMO_LEAGUE',
+  'LOCAL_EXPORT_DELAY_MS',
   'LOCAL_SIMULATED_LEAGUE',
   'LOCAL_DESIGN',
   'LOCAL_NOW',
@@ -256,6 +263,7 @@ const onlyIn: Readonly<Partial<Record<ConfigName, readonly string[]>>> = {
   LOCAL_BOT_CHECK: ['local', 'test'],
   LOCAL_DATA: ['local', 'test'],
   LOCAL_DEMO_LEAGUE: ['local', 'test'],
+  LOCAL_EXPORT_DELAY_MS: ['local', 'test'],
   LOCAL_SIMULATED_LEAGUE: ['local', 'test'],
   LOCAL_DESIGN: ['local', 'test'],
   LOCAL_NOW: ['local', 'test'],

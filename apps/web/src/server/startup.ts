@@ -37,7 +37,7 @@ import {
   type SignInService,
   type SupabaseSignInStore,
 } from '@srleagues/providers';
-import { leagueUrl } from '@srleagues/core';
+import { exportsBuildJob, leagueUrl } from '@srleagues/core';
 import { simulatedLeagueExample, type Config } from './config-schema.ts';
 import { databasePorts, type DatabaseQueries } from './database-ports.ts';
 import { madeUpExportBuild } from './made-up-export-build.ts';
@@ -201,6 +201,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
     if (config.LOCAL_DATA === 'made-up-database') {
       return onMadeUpDatabase(options, deps, {
         demoLeague: config.LOCAL_DEMO_LEAGUE === 'on',
+        exportDelayMs: config.LOCAL_EXPORT_DELAY_MS,
         simulatedLeague:
           config.LOCAL_SIMULATED_LEAGUE === 'off' ? undefined : config.LOCAL_SIMULATED_LEAGUE,
       });
@@ -480,6 +481,8 @@ export function simulatedLeagueSize(
 type MadeUpChoices = {
   /** LOCAL_DEMO_LEAGUE=on: the seed's demo-shaped league too (step 2.59). */
   readonly demoLeague: boolean;
+  /** LOCAL_EXPORT_DELAY_MS: how long the app waits before building an export (step 2.132). */
+  readonly exportDelayMs: number;
   /** LOCAL_SIMULATED_LEAGUE, when set: a simulated league of that size (step 2.236). */
   readonly simulatedLeague: string | undefined;
 };
@@ -488,7 +491,7 @@ type MadeUpChoices = {
 async function onMadeUpDatabase(
   options: StandInOptions,
   deps: StartupDeps,
-  { demoLeague, simulatedLeague }: MadeUpChoices,
+  { demoLeague, exportDelayMs, simulatedLeague }: MadeUpChoices,
 ): Promise<WebPorts> {
   // The sign-in stand-in first: it refuses a site address that is not local or a test name.
   const signIn = standInSignIn(options);
@@ -549,6 +552,20 @@ async function onMadeUpDatabase(
     throw error;
   }
   signIn.startKeeping();
+  // No worker can reach a database in this process's memory, so the app builds an export
+  // itself (step 2.132): the one just asked for, after LOCAL_EXPORT_DELAY_MS.
+  const exportBuild = madeUpExportBuild({
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      exports: database.exportsStore(scope),
+    })),
+    now: () => new Date(),
+    delayMs: exportDelayMs,
+    onError: (error) =>
+      deps.warn?.('made_up_export_build_failed', {
+        error: error instanceof Error ? error.name : 'unknown',
+      }),
+  });
   // Open for as long as the process runs; it holds nothing that must be kept.
   return databasePorts({
     database,
@@ -585,14 +602,7 @@ async function onMadeUpDatabase(
     // No worker can reach a database in this process's memory, so the app sends the
     // invitation emails itself, to the made-up capture (step 2.97, record 086).
     // Nor can it build an export: the app does the worker's turn there too (step 2.132).
-    buildQueuedExports: madeUpExportBuild({
-      transaction: database.commandTransaction(db, (scope) => ({
-        jobs: database.jobsStore(scope),
-        exports: database.exportsStore(scope),
-      })),
-      now: () => new Date(),
-      runDue: database.tableQueue(db).runDue,
-    }),
+    buildQueuedExports: exportBuild.build,
     sendQueuedInvitations: madeUpInvitationMail({
       transaction: database.commandTransaction(db, (scope) => ({
         jobs: database.jobsStore(scope),
@@ -604,6 +614,8 @@ async function onMadeUpDatabase(
       siteOrigin: options.publicBaseUrl,
       sendingAddress: options.emailFrom,
       runDue: database.tableQueue(db).runDue,
+      // An export's job it meets is built, never failed for want of a handler (S-144).
+      alsoHandles: { [exportsBuildJob]: exportBuild.handler },
     }),
   });
 }

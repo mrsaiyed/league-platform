@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { recordActivity } from '../access/index.ts';
+import { expirePastExports } from './expire-past-exports.ts';
 import { mayExport } from './policy.ts';
 import type { ExportCommandsTx } from './ports.ts';
 
@@ -23,10 +24,20 @@ export const downloadExport = defineCommand({
     input,
     tx,
   }): Promise<Result<{ fileName: string; file: Uint8Array }, DownloadExportError>> => {
+    await expirePastExports(tx, new Date(tx.clock.now()));
     const found = await tx.exports.findFile(input.exportId);
-    if (found === undefined || found.accountId !== context.accountId) {
-      return fail({ code: 'export-not-found' });
+    if (found === undefined) {
+      // T-561: the asker's own export whose file was emptied (its 24 hours over, or a person
+      // of the league erased, T-563) is gone, not unknown; anyone else's stays not found.
+      const record = await tx.exports.find(input.exportId);
+      return fail({
+        code:
+          record?.accountId === context.accountId && record.status === 'expired'
+            ? 'export-expired'
+            : 'export-not-found',
+      });
     }
+    if (found.accountId !== context.accountId) return fail({ code: 'export-not-found' });
     if (found.expiresAt.getTime() <= tx.clock.now()) return fail({ code: 'export-expired' });
     await recordActivity(tx, context, {
       action: 'exports.download',

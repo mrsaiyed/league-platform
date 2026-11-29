@@ -153,7 +153,7 @@ export type DatabasePortsOptions = {
    * The worker's turn for exports (step 2.132, made-up-export-build.ts): given only on the
    * made-up database. Left out, the worker builds them.
    */
-  readonly buildQueuedExports?: (() => Promise<void>) | null;
+  readonly buildQueuedExports?: ((leagueId: string, exportId: string) => Promise<void>) | null;
 };
 
 /** How often one sign-in user's account problem is logged again: once an hour (T-86). */

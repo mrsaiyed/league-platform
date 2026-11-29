@@ -1,7 +1,7 @@
 // Step 2.132: League settings → Export on the made-up DATABASE, in a real browser. The web
 // app runs on its made-up database with the demo-shaped league (APP_ENV=test, LOCAL_DATA=
-// made-up-database, LOCAL_DEMO_LEAGUE=on), where it builds an export right after it is
-// asked for (made-up-export-build.ts). Nothing leaves this computer; every league and
+// made-up-database, LOCAL_DEMO_LEAGUE=on), where it builds an export 6 s after it is asked
+// for (LOCAL_EXPORT_DELAY_MS, made-up-export-build.ts), so the page arrives "preparing". Nothing leaves this computer; every league and
 // person is made up. Builds the app first unless given --no-build.
 //
 // The demo league's owner, signed in by "be this made-up person" (a code sign-in, so the
@@ -60,6 +60,9 @@ if (built) {
     APP_ENV: 'test',
     LOCAL_DATA: 'made-up-database',
     LOCAL_DEMO_LEAGUE: 'on',
+    // The app builds the export 6 s after it is asked for, so the page arrives "preparing"
+    // and only its own refresh can show "ready" (step 2.132's fix round, M1).
+    LOCAL_EXPORT_DELAY_MS: '6000',
     PUBLIC_BASE_URL: origin,
   });
   await step('starting the server on the made-up database and the browser', async () => {
@@ -120,6 +123,10 @@ if (browser) {
     await page.evaluate(() => {
       window.exportPageNotReloaded = true;
     });
+    note(
+      'the export arrives still being prepared',
+      (await page.locator('li[data-export]').first().getAttribute('data-state')) === 'preparing',
+    );
     const ready = page.locator('li[data-export][data-state="ready"]');
     await ready.first().waitFor({ timeout: 120_000 });
     note(

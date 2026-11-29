@@ -17,8 +17,11 @@ export async function updateExport(
           file: Buffer.from(change.file),
           ready_at: change.readyAt,
           expires_at: change.expiresAt,
+          failure: null,
         }
-      : { status: change.status, file_name: null, file: null };
+      : change.status === 'failed'
+        ? { status: change.status, file_name: null, file: null, failure: change.failure }
+        : { status: change.status, file_name: null, file: null, failure: null };
   const row = await transactionOf(scope)
     .updateTable('exports')
     .set({ ...set, version: version + 1 })

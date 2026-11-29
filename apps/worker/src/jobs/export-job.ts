@@ -17,6 +17,11 @@ export type ExportJobDeps = {
   readonly transaction: TransactionRunner<ExportsTx>;
   /** The time now, as the worker's clock says it. */
   readonly now: () => Date;
+  /**
+   * Told once when the job's export is not in its league (S-144): an id that never was an
+   * export, or another league's. The job is still done (trying again cannot find it).
+   */
+  readonly onNotFound?: (jobId: string) => void;
 };
 
 /** A job whose ids cannot be this job's: trying again cannot help. */
@@ -37,8 +42,9 @@ export function runExportBuild(deps: ExportJobDeps): JobHandler {
     if (exportId === undefined || !uuidShape.test(exportId)) throw new BadExportJobError();
     // No account: the worker acts for nobody (T-226). The job's id ties its log lines together.
     const context = { leagueId: job.leagueId, accountId: null, requestId: job.id };
-    await deps.transaction(context, (tx) =>
+    const built = await deps.transaction(context, (tx) =>
       buildLeagueExport(tx, exportId.toLowerCase(), deps.now()),
     );
+    if (built === 'not-found') deps.onNotFound?.(job.id);
   };
 }

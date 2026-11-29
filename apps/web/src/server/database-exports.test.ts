@@ -100,8 +100,11 @@ beforeAll(async () => {
         exports: database.exportsStore(scope),
       })),
       now: () => now,
-      runDue: database.tableQueue(db).runDue,
-    }),
+      delayMs: 0,
+      onError: (error) => {
+        throw error;
+      },
+    }).build,
   });
   accounts.set('owner', lakeside.ownerAccountId);
   accounts.set('admin', await accountFor('admin@lakeside.example.test'));

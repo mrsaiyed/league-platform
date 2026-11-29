@@ -81,6 +81,7 @@ export interface ExportsTable {
   status: Generated<string>;
   file_name: string | null;
   file: Uint8Array | null;
+  failure: string | null;
   ready_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
   expires_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
   version: Generated<number>;

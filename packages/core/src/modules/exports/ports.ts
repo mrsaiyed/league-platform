@@ -5,6 +5,9 @@ import type { ActivityTx, PermissionsTx } from '../access/index.ts';
 
 export type ExportStatus = 'preparing' | 'ready' | 'failed' | 'expired';
 
+/** Why an export could not be built (S-144): its zip was past the 64 MB kept. */
+export type ExportFailure = 'too-large';
+
 /** One cell of a spreadsheet file: text, a number, yes or no, or empty. */
 export type ExportCell = string | number | boolean | null;
 
@@ -110,6 +113,8 @@ export type ExportRecord = {
   readonly accountId: string;
   readonly status: ExportStatus;
   readonly fileName: string | null;
+  /** Why it could not be built, while `failed` (S-144): past the 64 MB the table keeps. */
+  readonly failure: ExportFailure | null;
   readonly readyAt: Date | null;
   readonly expiresAt: Date | null;
   readonly createdAt: Date;
@@ -125,7 +130,7 @@ export type ExportChange =
       readonly readyAt: Date;
       readonly expiresAt: Date;
     }
-  | { readonly status: 'failed' }
+  | { readonly status: 'failed'; readonly failure: ExportFailure }
   | { readonly status: 'expired' };
 
 export type ExportsStore = {

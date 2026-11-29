@@ -14,6 +14,7 @@ function memoryTx(expired: readonly { id: string; version: number }[] = []) {
     accountId: 'a-1',
     status: 'preparing',
     fileName: null,
+    failure: null,
     readyAt: null,
     expiresAt: null,
     createdAt: new Date('2026-11-29T09:00:00Z'),
@@ -162,13 +163,34 @@ describe('building an export (step 2.132)', () => {
 
   it('expires the old ones even when there is nothing to build', async () => {
     const { tx, expiredSaves } = memoryTx([{ id: 'old-1', version: 2 }]);
-    expect(await buildLeagueExport(tx, 'e-2', now)).toBe('nothing-to-do');
+    expect(await buildLeagueExport(tx, 'e-2', now)).toBe('not-found');
     expect(expiredSaves.map((e) => e.id)).toEqual(['old-1']);
   });
 
-  it('does nothing for an export it cannot find', async () => {
+  it('does nothing for an export it cannot find, and says so', async () => {
     const { tx, saves } = memoryTx();
-    expect(await buildLeagueExport(tx, 'e-2', now)).toBe('nothing-to-do');
+    expect(await buildLeagueExport(tx, 'e-2', now)).toBe('not-found');
+    expect(saves).toHaveLength(0);
+  });
+
+  // T-563: an erasure moves a preparing export on a version; a build that read the league
+  // before it saves nothing and throws, so the queue builds again from what is there now.
+  it('saves nothing and throws when the export moved on while it was built', async () => {
+    const { tx, saves } = memoryTx();
+    const moved: ExportsTx = {
+      ...tx,
+      exports: {
+        ...tx.exports,
+        find: async (id) => {
+          const found = await tx.exports.find(id);
+          return found === undefined ? undefined : { ...found, version: 0 };
+        },
+      },
+    };
+    await expect(buildLeagueExport(moved, 'e-1', now)).rejects.toMatchObject({
+      code: 'export_changed',
+      retryable: true,
+    });
     expect(saves).toHaveLength(0);
   });
 });

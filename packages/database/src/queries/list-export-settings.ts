@@ -14,6 +14,9 @@ export async function listExportSettings(scope: LeagueScope): Promise<ExportRowO
     )
     .select(['v.level', 'p.name as program', 's.name as season', 'v.key', 'v.value'])
     .where('v.league_id', '=', scope.leagueId)
+    // S-144: the values of a program or a season in the bin are left out, as they are.
+    .where((eb) => eb.or([eb('v.program_id', 'is', null), eb('p.deleted_at', 'is', null)]))
+    .where((eb) => eb.or([eb('v.season_id', 'is', null), eb('s.deleted_at', 'is', null)]))
     .orderBy('v.level')
     .orderBy('v.key')
     .orderBy('v.id')

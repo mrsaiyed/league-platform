@@ -6,8 +6,9 @@
 // the same permission check as asking (`league.export`, read fresh, T-75).
 import { z } from 'zod';
 import { defineCommand, ok, type Result } from '../../command/index.ts';
+import { expirePastExports } from './expire-past-exports.ts';
 import { mayExport } from './policy.ts';
-import type { ExportCommandsTx } from './ports.ts';
+import type { ExportCommandsTx, ExportFailure } from './ports.ts';
 
 export type MyExport =
   | { readonly id: string; readonly state: 'preparing'; readonly askedAt: Date }
@@ -17,7 +18,14 @@ export type MyExport =
       readonly askedAt: Date;
       readonly expiresAt: Date;
     }
-  | { readonly id: string; readonly state: 'failed' | 'expired'; readonly askedAt: Date };
+  | {
+      readonly id: string;
+      readonly state: 'failed';
+      readonly askedAt: Date;
+      /** Why, shown on the page (S-144). */
+      readonly failure: ExportFailure;
+    }
+  | { readonly id: string; readonly state: 'expired'; readonly askedAt: Date };
 
 export const listMyExports = defineCommand({
   name: 'exports.list_mine',
@@ -26,6 +34,7 @@ export const listMyExports = defineCommand({
   allowed: (context, _input, tx: ExportCommandsTx) => mayExport(context, tx),
   run: async ({ context, tx }): Promise<Result<readonly MyExport[], never>> => {
     const now = tx.clock.now();
+    await expirePastExports(tx, new Date(now));
     const mine = (await tx.exports.list()).filter((row) => row.accountId === context.accountId);
     return ok(
       mine.map((row): MyExport => {
@@ -34,6 +43,9 @@ export const listMyExports = defineCommand({
           return { id: row.id, state: 'ready', askedAt, expiresAt: row.expiresAt };
         }
         if (row.status === 'ready') return { id: row.id, state: 'expired', askedAt };
+        if (row.status === 'failed') {
+          return { id: row.id, state: 'failed', askedAt, failure: row.failure ?? 'too-large' };
+        }
         return { id: row.id, state: row.status, askedAt };
       }),
     );

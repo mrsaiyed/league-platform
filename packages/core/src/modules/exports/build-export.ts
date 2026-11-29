@@ -7,8 +7,10 @@
 // `preparing` is built, and it is saved only at the version it was read at. The worker
 // acts for nobody (T-226), so this is a function the worker calls inside its transaction
 // for the job's league, not a command. Each run first marks the league's exports past their
-// 24 hours expired, which empties their files (T-558).
+// 24 hours expired, which empties their files (T-558). An export that moved on while it was
+// built (an erasure, T-563) is not saved: the run throws and the queue tries again.
 import { csvText } from './csv-file.ts';
+import { expirePastExports } from './expire-past-exports.ts';
 import {
   exportColumns,
   exportKinds,
@@ -27,7 +29,11 @@ export const exportKeepHours = 24;
 /** The largest zip an export keeps (the table's own limit, 0036). */
 export const maxExportBytes = 64 * 1024 * 1024;
 
-export type BuildExportResult = 'built' | 'too-large' | 'nothing-to-do';
+/**
+ * What a build came to: built, too large (marked failed), already done (`nothing-to-do`),
+ * or no such export in the job's league (`not-found`, which the worker logs, S-144).
+ */
+export type BuildExportResult = 'built' | 'too-large' | 'nothing-to-do' | 'not-found';
 
 /** One kind's file: its columns and rows, statistics with a column per statistic. */
 async function tableOf(
@@ -67,16 +73,19 @@ export async function buildLeagueExport(
   exportId: string,
   now: Date,
 ): Promise<BuildExportResult> {
-  // T-558: every run also empties the files of this league's exports past their 24 hours;
-  // the rows stay, marked expired. One saved by another run meanwhile is left as it is.
-  for (const old of await tx.exports.listExpired(now)) {
-    await tx.exports.save(old.id, { status: 'expired' }, old.version);
-  }
+  await expirePastExports(tx, now);
   const found = await tx.exports.find(exportId);
-  if (found === undefined || found.status !== 'preparing') return 'nothing-to-do';
+  if (found === undefined) return 'not-found';
+  if (found.status !== 'preparing') return 'nothing-to-do';
   const file = await exportZip(tx, now);
   if (file.length > maxExportBytes) {
-    await tx.exports.save(found.id, { status: 'failed' }, found.version);
+    // S-144: the page says why, and asking again fails the same way until the league is smaller.
+    const failed = await tx.exports.save(
+      found.id,
+      { status: 'failed', failure: 'too-large' },
+      found.version,
+    );
+    if (failed === undefined) throw new ExportChangedWhileBuildingError();
     return 'too-large';
   }
   const saved = await tx.exports.save(
@@ -90,5 +99,19 @@ export async function buildLeagueExport(
     },
     found.version,
   );
-  return saved === undefined ? 'nothing-to-do' : 'built';
+  // T-563: the export moved on while it was built (a person of the league was erased, so
+  // what was read may hold them): nothing is saved, and the queue tries again on what the
+  // league holds now.
+  if (saved === undefined) throw new ExportChangedWhileBuildingError();
+  return 'built';
+}
+
+/** The export changed while it was built (T-563): trying again builds it from what is there now. */
+export class ExportChangedWhileBuildingError extends Error {
+  readonly code = 'export_changed';
+  readonly retryable = true;
+  constructor() {
+    super('The export changed while it was built.');
+    this.name = 'ExportChangedWhileBuildingError';
+  }
 }

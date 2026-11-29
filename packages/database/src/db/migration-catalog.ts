@@ -733,7 +733,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.empty_person_in_place(given_league uuid, given_person uuid)',
-      body: 'e6db3b8a0f98443768f78bf0b4466dcda8f8629cf66052bb17cd4d3d7a033de3',
+      body: '808965bf831f15e11c16fa88c80fc6d7a16ab54878970b4c06e0fa09ac2cdcee',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

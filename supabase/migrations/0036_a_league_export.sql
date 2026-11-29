@@ -23,6 +23,9 @@ create table public.exports (
   status text not null default 'preparing',
   file_name text,
   file bytea,
+  -- Why an export could not be built, shown on the Export page (S-144): only 'too-large'
+  -- (past 64 MB) so far.
+  failure text,
   ready_at timestamptz,
   expires_at timestamptz,
   version integer not null default 1,
@@ -34,6 +37,8 @@ create table public.exports (
   -- Being built, ready to collect, could not be built, or past its 24 hours (file gone).
   constraint exports_status check (status in ('preparing', 'ready', 'failed', 'expired')),
   constraint exports_file_when check ((status = 'ready') = (file is not null)),
+  constraint exports_failure_when check ((status = 'failed') = (failure is not null)),
+  constraint exports_failure_known check (failure is null or failure in ('too-large')),
   constraint exports_file_name_when check ((file is null) = (file_name is null)),
   constraint exports_file_name_length check (
     file_name is null or length(file_name) between 1 and 255
@@ -118,5 +123,176 @@ revoke all on function public.league_rows(uuid) from public;
 
 comment on function public.league_rows(uuid) is
   'How many rows each table with a league_id column holds for one league (step 2.150; sites and site_releases since 0020, standings_coin_flips since 0025, exports since 0036): a written list of the tables, which a test checks against the catalog. Table owner only.';
+
+-- 0035's empty_person_in_place, changed only to expire the league's exports (T-563) -------------
+--
+-- Erasing a person (empty_person, erase_account and the bin's purge all come here) also
+-- expires and empties every export of the person's league that holds a file, so the erased
+-- name, address and birth date cannot be downloaded for the rest of the 24 hours, nor kept
+-- by a league that never exports again. The rest is 0035's text unchanged.
+
+create or replace function public.empty_person_in_place(given_league uuid, given_person uuid)
+returns text
+language plpgsql
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  addresses text[];
+  linked uuid[];
+begin
+  -- Locked first, so a second erasure at the same time (a double click, a second tab)
+  -- waits for this one and then finds nothing left to empty (T-550).
+  perform 1 from public.people p
+  where p.league_id = given_league
+    and (p.id = given_person or p.merged_into_id = given_person)
+  for update;
+  if not found then
+    return 'not-found';
+  end if;
+  if not exists (
+    select 1 from public.people p
+    where p.league_id = given_league
+      and (p.id = given_person or p.merged_into_id = given_person)
+      and (p.first_name <> '' or p.last_name <> '' or p.public_name is not null
+        or p.previous_first_name is not null or p.previous_last_name is not null
+        or p.contact_email is not null or p.birth_date is not null or p.profile_id is not null
+        or p.visibility <> 'removed')
+  ) then
+    return 'already-erased';
+  end if;
+
+  select coalesce(array_agg(lower(p.contact_email)) filter (where p.contact_email is not null), '{}'),
+         coalesce(array_agg(p.profile_id) filter (where p.profile_id is not null), '{}')
+  into addresses, linked
+  from public.people p
+  where p.league_id = given_league
+    and (p.id = given_person or p.merged_into_id = given_person);
+
+  -- An import of the league that names them (an uploaded fixture file is the admin's own
+  -- text, but it could) keeps its row and what it created (ids and numbers only) and
+  -- loses the file's name and its report, which says only that it was cleared (T-531).
+  -- Done before the person is emptied, as it reads what they held. An import names them
+  -- if its file name (without a .csv, .tsv, .txt or .xls(x) ending), report or record of
+  -- what it made holds their id, an address of theirs as a whole address (between
+  -- characters that cannot be part of one, a sentence's last full stop allowed), or their
+  -- birth date together with a full name of theirs (now, before a rename, or a name
+  -- shown of two words or more), each as whole words; never a full name alone, which an
+  -- unrelated person can share (T-532). So al@ does not clear an import naming sal@, and
+  -- "Al Bo" does not clear one naming "Hal Bot".
+  update public.imports im
+  set file_name = null,
+      report = jsonb_build_object(
+        'version', 1,
+        'fileProblem', 'This file was cleared because it named a person whose record was erased.',
+        'fixtures', '[]'::jsonb,
+        'problems', '[]'::jsonb,
+        'omittedProblems', 0,
+        'problemsNote', null,
+        'warnings', '[]'::jsonb,
+        'rowsRead', 0,
+        'columnsFound', '[]'::jsonb
+      )
+  where im.league_id = given_league
+    and exists (
+      select 1
+      from public.people p
+      cross join lateral (
+        select lower(
+          regexp_replace(coalesce(im.file_name, ''), '\.(csv|tsv|txt|xlsx?)$', '', 'i')
+          || ' ' || regexp_replace(im.report::text || ' ' || im.created::text, '\\[nrtbf]', ' ', 'g')
+        ) as body
+      ) f
+      cross join lateral (
+        select ' ' || regexp_replace(f.body, '[^[:alnum:]]+', ' ', 'g') || ' ' as words
+      ) w
+      where p.league_id = given_league
+        and (p.id = given_person or p.merged_into_id = given_person)
+        and (
+          position(p.id::text in f.body) > 0
+          or (
+            p.contact_email is not null
+            and exists (
+              select 1
+              from regexp_split_to_table(f.body, '[^a-z0-9._%+@-]+') as t(token)
+              where lower(p.contact_email) in (t.token, rtrim(t.token, '.'))
+            )
+          )
+          or (
+            p.birth_date is not null
+            and position(' ' || regexp_replace(p.birth_date::text, '[^[:alnum:]]+', ' ', 'g') || ' '
+                         in w.words) > 0
+            and exists (
+              select 1
+              from unnest(array[
+                lower(nullif(btrim(p.first_name || ' ' || p.last_name), '')),
+                lower(nullif(btrim(coalesce(p.previous_first_name, '') || ' ' || coalesce(p.previous_last_name, '')), '')),
+                case when btrim(p.public_name) like '% %' then lower(btrim(p.public_name)) end
+              ]) as n
+              cross join lateral (
+                select nullif(btrim(regexp_replace(n, '[^[:alnum:]]+', ' ', 'g')), '') as said
+              ) s
+              where s.said is not null and position(' ' || s.said || ' ' in w.words) > 0
+            )
+          )
+        )
+    );
+
+  update public.people p
+  set first_name = '',
+      last_name = '',
+      public_name = null,
+      previous_first_name = null,
+      previous_last_name = null,
+      contact_email = null,
+      birth_date = null,
+      profile_id = null,
+      visibility = 'removed'
+  where p.league_id = given_league
+    and (p.id = given_person or p.merged_into_id = given_person);
+
+  -- The family's profile that was linked (S-141), once no person of any league links to it
+  -- and no account holds it as its own ('self'): an adult's own profile stays, the
+  -- account's, which deletes it with erase_account. Each delete reads the rows as they
+  -- were before it, so the 'self' row a kept profile has is still seen.
+  delete from public.profile_access pa
+  where pa.profile_id = any (linked)
+    and not exists (select 1 from public.people o where o.profile_id = pa.profile_id)
+    and not exists (
+      select 1 from public.profile_access own
+      where own.profile_id = pa.profile_id and own.relation = 'self'
+    );
+  delete from public.profiles pr
+  where pr.id = any (linked)
+    and not exists (select 1 from public.people o where o.profile_id = pr.id)
+    and not exists (
+      select 1 from public.profile_access own
+      where own.profile_id = pr.id and own.relation = 'self'
+    );
+
+  update public.invitations i
+  set email = i.id::text || '@erased.invalid',
+      cancelled_at = coalesce(i.cancelled_at, now())
+  where i.league_id = given_league
+    and i.accepted_by_account_id is null
+    and lower(i.email) = any (addresses);
+  -- 0036 (T-563): an export of the league holds the person as they were, so erasing them
+  -- also expires every export of the league that holds a file: the row stays, marked
+  -- expired, its file gone, and a new export can be asked for. An export still being built
+  -- moves on a version, so a build that read the person before this erasure cannot save
+  -- what it read (its save is at the version it read) and builds again.
+  update public.exports e
+  set status = 'expired', file = null, file_name = null, version = e.version + 1
+  where e.league_id = given_league and e.status = 'ready';
+  update public.exports e
+  set version = e.version + 1
+  where e.league_id = given_league and e.status = 'preparing';
+  return 'erased';
+end
+$$;
+
+comment on function public.empty_person_in_place(uuid, uuid) is
+  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, an import that names them (their id, a whole address, or a birth date with a full name as whole words, never a full name alone) loses both (T-531, T-532), every export of the league holding a file is expired and loses it (0036, T-563), and the family profile that was linked goes once no person links to it and no account holds it as its own (S-141). Answers erased, already-erased or not-found (T-550). The tables'' owner''s only (0035, exports since 0036).';
+
+revoke all on function public.empty_person_in_place(uuid, uuid) from public;
 
 select migration_log.revoke_hosted_api_roles();

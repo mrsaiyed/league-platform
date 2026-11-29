@@ -37,6 +37,9 @@ export async function listExportGames(scope: LeagueScope): Promise<ExportRowOf<'
     .where('g.league_id', '=', scope.leagueId)
     .where('g.deleted_at', 'is', null)
     .where('s.deleted_at', 'is', null)
+    // S-144: a game against a team in the bin is left out, as the team is.
+    .where('h.deleted_at', 'is', null)
+    .where('a.deleted_at', 'is', null)
     .orderBy(sql`g.starts_at nulls last`)
     .orderBy('g.id')
     .execute();

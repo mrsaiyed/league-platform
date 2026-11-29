@@ -37,11 +37,18 @@ function world() {
 describe('the exports.build job', () => {
   it("builds the job's export in the job's own league, for nobody", async () => {
     const { seen, transaction, job } = world();
-    const handler = runExportBuild({ transaction, now: () => new Date('2026-11-29T10:00:00Z') });
+    const notFound: string[] = [];
+    const handler = runExportBuild({
+      transaction,
+      now: () => new Date('2026-11-29T10:00:00Z'),
+      onNotFound: (jobId) => notFound.push(jobId),
+    });
     await handler(job({ exportId: exportId.toUpperCase() }));
     expect(seen).toEqual([
       { leagueId: '01900000-0000-7000-8000-000000000001', accountId: null, exportId },
     ]);
+    // S-144: the export is not in this league, so one line says so, by the job's id.
+    expect(notFound).toEqual(['01900000-0000-7000-8000-0000000000f1']);
   });
 
   it('refuses a job with no export id, for good', async () => {
