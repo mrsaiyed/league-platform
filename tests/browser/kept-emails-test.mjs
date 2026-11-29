@@ -28,6 +28,7 @@ import {
   waitFor,
   whatWentWrong,
 } from './web-browser-kit.mjs';
+import { printsValue } from './printed-value.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // Where the server keeps its emails: the working folder's .local/captured-email.
@@ -235,7 +236,7 @@ if (world?.browser) {
   await browser.close();
   world.server.child.kill();
   const output = world.server.output();
-  note('the server printed no code', worldCode === '' || !output.includes(worldCode));
+  note('the server printed no code', !printsValue(output, worldCode));
   note('the server printed no new address', !output.includes(newAddress));
   note('the server printed no invitation token', !output.includes(invitationToken));
 } else {
@@ -297,10 +298,7 @@ if (database?.browser) {
 
   await browser.close();
   database.server.child.kill();
-  note(
-    'the made-up database server printed no code',
-    code === '' || !database.server.output().includes(code),
-  );
+  note('the made-up database server printed no code', !printsValue(database.server.output(), code));
 } else {
   database?.server.child.kill();
 }

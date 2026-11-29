@@ -35,6 +35,7 @@ export const FIRST = 'web-exit-test.mjs';
  */
 export const HELPERS = [
   'first-test-walk.mjs',
+  'printed-value.mjs',
   'scoring-clock-steps.mjs',
   'tracker-driver.mjs',
   'web-browser-kit.mjs',
