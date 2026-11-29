@@ -80,6 +80,7 @@ function formDeps(calls: string[], ownerId: string): CommandDeps<LeaguesTx> {
         name: 'Made-up Hoops',
         version: 3,
       }),
+      hasGameLiveNow: async () => false,
     },
     access: { ownerAccountId: async () => ownerId, activeGrantsOf: async () => [] },
   } as unknown as LeaguesTx;

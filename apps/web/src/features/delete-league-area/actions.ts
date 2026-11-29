@@ -14,7 +14,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { deleteLeagueTyped } from '../../server/delete-league.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { checkTypedPassword } from '../../server/sign-in/flows.ts';
+import { checkTypedPassword, unlessSignInShut } from '../../server/sign-in/flows.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { flowDeps, nextVisit } from '../../server/sign-in/next-visit.ts';
 import { screenUrl } from '../../server/sign-in/problems.ts';
@@ -41,14 +41,23 @@ export async function deleteLeagueAction(form: FormData): Promise<void> {
   };
   const version = Number(fields['version'] ?? '');
   if (!Number.isSafeInteger(version) || version < 1) return back('changed');
-  const answer = await deleteLeagueTyped(
-    view.context,
-    { version, name: fields['name'] ?? '', password: fields['password'] ?? '' },
-    (await webPorts()).adminSettings.deps,
-    async (password) => checkTypedPassword(password, await nextVisit(), await flowDeps()),
-    new Date(),
+  const deps = (await webPorts()).adminSettings.deps;
+  // Step 2.212: while signing in is shut, the password cannot be checked; said plainly
+  // on the sign-in screen, with the way back here.
+  const answer = await unlessSignInShut(
+    'signin',
+    async () =>
+      deleteLeagueTyped(
+        view.context,
+        { version, name: fields['name'] ?? '', password: fields['password'] ?? '' },
+        deps,
+        async (password) => checkTypedPassword(password, await nextVisit(), await flowDeps()),
+        new Date(),
+        page,
+      ),
     page,
   );
+  if (!('kind' in answer)) return redirect(answer.to);
   switch (answer.kind) {
     case 'deleted':
       return redirect(screenUrl('home', { notice: 'leagueDeleted' }));
