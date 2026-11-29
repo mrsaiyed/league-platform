@@ -128,10 +128,12 @@ describe('startWorker', () => {
     });
 
     const leagueId = await inviteSomeone(running, made);
-    await eventually(() =>
-      parsed().some((line) => line['msg'] === 'worker.job' && line['outcome'] === 'done'),
-    );
-    expect(parsed().find((line) => line['msg'] === 'worker.job')).toMatchObject({
+    // The email's job, by its type: a worker started after NIGHTLY_RUN_AT also runs that
+    // night's bin.empty jobs at once (2.91 review L2), which may come first.
+    const emailJob = (line: Record<string, unknown>) =>
+      line['msg'] === 'worker.job' && line['type'] === 'email.send';
+    await eventually(() => parsed().some((line) => emailJob(line) && line['outcome'] === 'done'));
+    expect(parsed().find(emailJob)).toMatchObject({
       level: 'info',
       type: 'email.send',
       leagueId,

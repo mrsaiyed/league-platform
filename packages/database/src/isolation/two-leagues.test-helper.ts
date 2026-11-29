@@ -647,9 +647,17 @@ async function seededLeague(
     pglite,
     `insert into exports (league_id, account_id, request_key, status, file_name, file,
        ready_at, expires_at)
+     values ($1, $2, $3, 'ready', $4, convert_to($3, 'UTF8'), now(), now() + interval '24 hours')`,
+    [leagueId, ownerId, `${m}-export`, `${m}-export.zip`],
+  );
+  // And one whose 24 hours ended an hour ago by the database's clock, so the expiry's read
+  // (never ahead of that clock, 2.91 review L5) has the league's marker to leak.
+  await pglite.query(
+    `insert into exports (league_id, account_id, request_key, status, file_name, file,
+       ready_at, expires_at)
      values ($1, $2, $3, 'ready', $4, convert_to($3, 'UTF8'), now() - interval '25 hours',
        now() - interval '1 hour')`,
-    [leagueId, ownerId, `${m}-export`, `${m}-export.zip`],
+    [leagueId, ownerId, `${m}-export-old`, `${m}-export-old.zip`],
   );
   // Its published design and its site (0020). The design is a starting design's with
   // the league's marker in a value of its own, so a read that met the other league's

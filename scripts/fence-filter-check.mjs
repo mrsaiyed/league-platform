@@ -155,6 +155,12 @@ const excused = new Map([
   ['update-season.ts#3', "keyed by the season id #1's league-filtered read found"],
   // Step 2.91, builder 3 (T-588): the inner read only picks the pair's other id; the update
   // that changes rows names the league itself (#1), so another league's row is never touched.
+  // The 2.91 fix round (T-588 too): the inner read only finds the pair's other id; the
+  // update names the scope's league itself (#1).
+  [
+    'bin-standings-adjustment.ts#2',
+    "its id only feeds the update, which #1 keeps to the scope's league",
+  ],
   [
     'restore-standings-adjustment.ts#2',
     "its id only feeds the update, which #1 keeps to the scope's league",
@@ -263,8 +269,9 @@ const excused = new Map([
 // filters each fenced by the others of its statement and a composite key (T-581; its earlier
 // list-export-statistics.ts#1 is among them).
 // Step 2.91 added list-league-ids-for-nightly.ts (every league id, nothing else, T-569)
-// and restore-standings-adjustment.ts#2 (an inner read the update's own filter fences, T-588).
-const mostExcused = 127;
+// and restore-standings-adjustment.ts#2 (an inner read the update's own filter fences, T-588);
+// its fix round bin-standings-adjustment.ts#2 (the same shape, T-588).
+const mostExcused = 128;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -319,6 +326,7 @@ const reviewedFiles = new Map(
     ['list-export-teams.ts', 3, '#1:b073d3c0 #2:ee0a2301 #3:b49125b2'],
     ['list-game-roster.ts', 4, '#1:6751b205 #2:a9a687c9 #3:f6bbf1b1 #4:eb1ec702'],
     ['list-public-schedule.ts', 1, '#1:4ccdd30a'],
+    ['bin-standings-adjustment.ts', 2, '#2:59b952f5'],
     ['list-season-names.ts', 3, '#3:01b68703'],
     ['list-season-teams.ts', 3, '#1:fd8ed90c #2:2983ac7d #3:5ce51dbb'],
     ['list-table-teams.ts', 2, '#2:2983ac7d'],

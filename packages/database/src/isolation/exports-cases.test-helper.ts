@@ -52,10 +52,10 @@ registerIsolationCase({
 
 registerIsolationCase({
   subject: listExpiredExports,
-  // The target's export's 24 hours ended an hour ago (two-leagues), so a leak would list
-  // it (T-558).
+  // The target's older export ended an hour ago by the database's clock (two-leagues) and
+  // long before this one, so a leak would list it (T-558).
   name: "list the exports past their 24 hours, the target's among them if it leaked",
-  run: (scope) => listExpiredExports(scope),
+  run: (scope) => listExpiredExports(scope, new Date('2100-01-01T00:00:00Z')),
 });
 
 registerIsolationCase({

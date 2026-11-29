@@ -407,7 +407,7 @@ describe("the nightly job's export expiry (step 2.91, T-558, T-587)", () => {
       exports: exportsStore(scope),
     }));
     const hour = 60 * 60 * 1000;
-    // The database's own clock decides (2.91 review L5), so times are set from the real one.
+    // Never sooner than the database's own clock (2.91 review L5): times from the real one.
     const now = new Date();
     const ready = async (l: League, key: string, endsIn: number) =>
       one<{ id: string }>(
@@ -440,5 +440,11 @@ describe("the nightly job's export expiry (step 2.91, T-558, T-587)", () => {
     expect(await state(aOld.id)).toEqual({ status: 'expired', file: false });
     expect(await state(aNew.id)).toEqual({ status: 'ready', file: true });
     expect(await state(bOld.id)).toEqual({ status: 'ready', file: true });
+
+    // A worker clock 40 days ahead expires nothing early: the database's clock says no.
+    await exports({ leagueId: a.leagueId, accountId: null, requestId: 'nightly' }, (tx) =>
+      expirePastExports(tx, new Date(now.getTime() + 40 * day)),
+    );
+    expect(await state(aNew.id)).toEqual({ status: 'ready', file: true });
   });
 });

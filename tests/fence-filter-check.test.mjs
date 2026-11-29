@@ -44,9 +44,10 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * and a composite foreign key that names the league; the statistics' where among them.
  * 127 since step 2.91: list-league-ids-for-nightly.ts, every league's id for the nightly
  * timer and nothing else (T-569), and restore-standings-adjustment.ts#2, an inner read of
- * the pair's other id whose update names the league itself (#1, T-588).
+ * the pair's other id whose update names the league itself (#1, T-588). 128 since its fix
+ * round: bin-standings-adjustment.ts#2, the same shape (T-588).
  */
-const reviewedExcused = 127;
+const reviewedExcused = 128;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [
