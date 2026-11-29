@@ -63,6 +63,7 @@ test('a file that is neither a test nor a listed helper, or a test that does not
   assert.deepEqual(folderProblems(fs.readdirSync(folder), read), []);
   assert.deepEqual(HELPERS, [
     'first-test-walk.mjs',
+    'printed-value.mjs',
     'scoring-clock-steps.mjs',
     'tracker-driver.mjs',
     'web-browser-kit.mjs',
