@@ -33,6 +33,8 @@ export const noticeScreens = [
   'teams',
   // The fixture import, each step's answer (step 2.155 part 6).
   'import',
+  // League settings → Delete this league, why nothing was deleted (step 2.133, T-625).
+  'delete-league',
 ] as const;
 export type NoticeScreen = (typeof noticeScreens)[number];
 

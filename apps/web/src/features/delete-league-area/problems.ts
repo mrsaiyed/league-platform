@@ -1,5 +1,5 @@
-// Why the owner's Delete form deleted nothing, as the page's `problem` says it (T-625):
-// only these names are read back, anything else is ignored.
+// Why the owner's Delete form deleted nothing (T-625), left as the screen's one-time notice
+// (saved-notice.ts), never in the address: only these names are read back.
 import type { TextKey } from '../../server/messages.ts';
 
 export const deleteProblems = {
@@ -11,12 +11,9 @@ export const deleteProblems = {
 
 export type DeleteProblem = keyof typeof deleteProblems;
 
-/** The problem the page was sent back with, or undefined. */
-export function deleteProblemOf(
-  query: Readonly<Record<string, string | string[] | undefined>>,
-): DeleteProblem | undefined {
-  const name = query['problem'];
-  return typeof name === 'string' && Object.hasOwn(deleteProblems, name)
-    ? (name as DeleteProblem)
+/** The problem a notice said, or undefined. */
+export function deleteProblemOf(said: string | undefined): DeleteProblem | undefined {
+  return said !== undefined && Object.hasOwn(deleteProblems, said)
+    ? (said as DeleteProblem)
     : undefined;
 }

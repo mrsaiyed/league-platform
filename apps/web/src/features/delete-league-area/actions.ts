@@ -7,11 +7,15 @@
 // deleteLeagueTyped. Deleted, the owner lands on their own home, told so. A plain form,
 // so it works with no script in the page.
 import { leagueUrl } from '@srleagues/core';
+import { refresh } from 'next/cache';
+import { headers } from 'next/headers';
 import { forbidden, redirect } from 'next/navigation';
+import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { deleteLeagueTyped } from '../../server/delete-league.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { checkTypedPassword } from '../../server/sign-in/flows.ts';
+import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { flowDeps, nextVisit } from '../../server/sign-in/next-visit.ts';
 import { screenUrl } from '../../server/sign-in/problems.ts';
 import { fieldsOf } from '../teams-area/run-teams-action.ts';
@@ -24,7 +28,17 @@ export async function deleteLeagueAction(form: FormData): Promise<void> {
     area: 'settings',
     subpath: ['delete'],
   });
-  const back = (problem: DeleteProblem) => redirect(`${page}?problem=${problem}`);
+  const here = view.context.league.id;
+  // Why nothing was deleted: the screen's one-time notice (step 2.155), drawn again in
+  // place with scripts on (no reload), else the screen again, nothing in the address.
+  const back = async (problem: DeleteProblem): Promise<void> => {
+    const holder = noticeHolderOf(commandContextOf(view.context));
+    if (holder !== undefined) {
+      savedNoticesHere().leave(holder, { screen: 'delete-league', thing: here, said: problem });
+    }
+    if ((await headers()).has('next-action')) return refresh();
+    return redirect(page);
+  };
   const version = Number(fields['version'] ?? '');
   if (!Number.isSafeInteger(version) || version < 1) return back('changed');
   const answer = await deleteLeagueTyped(

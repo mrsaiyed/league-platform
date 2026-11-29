@@ -4,32 +4,34 @@
 // password again, on the one form. Anyone else is refused the page before anything of the
 // league is drawn: an admin without the settings page by loadLeaguePage, an admin who is
 // not the owner by readDeleteLeague. A wrong name or password comes back here, said at the
-// top; with scripts on the page is drawn again in place and brings it into view (T-437).
+// top, from the screen's one-time notice; with scripts on the page is drawn again in place
+// and brings it into view (T-437).
 import { leagueUrl } from '@srleagues/core';
 import { forbidden } from 'next/navigation';
 import { PageHead } from '@srleagues/ui';
 import { StaffTrail } from '../staff/index.ts';
+import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { readDeleteLeague } from '../../server/delete-league.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
-import { IntoView } from '../list-forms/index.ts';
+import { IntoView, takeNotice } from '../list-forms/index.ts';
 import { deleteLeagueAction } from './actions.ts';
 import { deleteProblemOf, deleteProblems } from './problems.ts';
 
 export async function DeleteLeaguePage({
   league,
-  query,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
-  readonly query: Readonly<Record<string, string | string[] | undefined>>;
 }) {
   const view = await loadLeaguePage(league, 'admin', 'settings');
   const here = view.context.league;
   const shown = await readDeleteLeague(view.context, (await webPorts()).adminSettings.deps);
   if (shown === undefined || !shown.mayDelete) return forbidden();
-  const problem = deleteProblemOf(query);
+  const problem = deleteProblemOf(
+    takeNotice(commandContextOf(view.context), 'delete-league')?.said,
+  );
   const hasPassword = view.context.account?.hasPassword === true;
   return (
     <main className="admin-delete-league">
