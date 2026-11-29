@@ -104,6 +104,15 @@ function world() {
         ? undefined
         : { id: found.id, slug: found.slug, status: found.status };
     },
+    // A deleted league's one access read (step 2.133, T-619), in accessOf's place: so it is
+    // written down as that read, and the cost is the same as for a missing league.
+    heldDeletedLeague: async (id, account) => {
+      reads.push('accessOf');
+      const person = Object.values(people).find((p) => p.account === account);
+      const found = all.find((l) => l.id === id && l.inBin);
+      if (person === undefined || found === undefined) return false;
+      return person === people.owner || person.holds(id).length > 0;
+    },
     accessOf: async (context: CommandContext): Promise<AccessHolder | undefined> => {
       reads.push('accessOf');
       const person = Object.values(people).find((p) => p.account === context.accountId);
@@ -183,6 +192,8 @@ describe('a hidden league by its pages (resolveLeagueRequest)', () => {
   it('is "not found" to each outsider, the answer for a short name no league has', async () => {
     for (const which of hidden) {
       for (const who of outsiders) {
+        // A deleted league's own people are told so (the test below).
+        if (which === 'binned' && (who === 'coach' || who === 'member')) continue;
         const there = await page(who, leagues[which].slug);
         const none = await page(who, missing.slug);
         expect(there.outcomes, `${which}, ${who}`).toEqual(none.outcomes);
@@ -202,6 +213,35 @@ describe('a hidden league by its pages (resolveLeagueRequest)', () => {
     // A signed-in person's request reads their access for a missing league too.
     expect((await page('stranger', missing.slug)).reads).toEqual(['findLeague', 'accessOf']);
     expect((await page('visitor', missing.slug)).reads).toEqual(['findLeague']);
+  });
+
+  // Step 2.133 (O-10, T-619): a league its owner deleted tells its own people, signed in,
+  // that it was deleted, on every kind of page; a visitor or anyone not of the league is
+  // told it is not found, as for a league that never was.
+  it("tells a deleted league's own people that it was deleted, and no one else", async () => {
+    for (const who of ['owner', 'scheduler', 'scorekeeper', 'coach', 'member'] as const) {
+      const there = await page(who, leagues.binned.slug);
+      expect(
+        there.outcomes.map((o) => o.kind),
+        who,
+      ).toEqual(['league-deleted', 'league-deleted', 'league-deleted', 'league-deleted']);
+      expect(there.reads, who).toEqual(['findLeague', 'accessOf']);
+    }
+    for (const who of ['visitor', 'stranger', 'otherLeagueAdmin'] as const) {
+      const there = await page(who, leagues.binned.slug);
+      expect(
+        there.outcomes.every((o) => o.kind === 'not-found'),
+        who,
+      ).toBe(true);
+    }
+    // Never for a league in use, nor for a draft or suspended one hidden from them.
+    for (const which of ['live', 'draft', 'suspended'] as const) {
+      const outcomes = (await page('member', leagues[which].slug)).outcomes;
+      expect(
+        outcomes.some((o) => o.kind === 'league-deleted'),
+        which,
+      ).toBe(false);
+    }
   });
 
   it('still opens to those who may see it', async () => {

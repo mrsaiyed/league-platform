@@ -100,6 +100,8 @@ export async function loadLeaguePage(
       }
       return forbidden();
     case 'not-found':
+    // The league's "not found" screens say it was deleted (leagueDeletedAtAddress).
+    case 'league-deleted':
       return notFound();
     case 'account-problem': {
       // The account page explains; its name screen (step 2.128) comes back to this page.
@@ -128,6 +130,15 @@ export async function leagueViewOfAddress(): Promise<LeagueView | null> {
  * is the same worked-out request the admin's layout used, so the screen agrees with the
  * frame around it. Never used to decide access: the page has already refused.
  */
+/**
+ * For the "not found" screens under a league's address (step 2.133, T-619): whether this
+ * request was about a league its owner deleted, by one of its own people signed in.
+ */
+export async function leagueDeletedAtAddress(): Promise<boolean> {
+  const { resolved } = await resolvedRequest();
+  return resolved.kind === 'settled' && resolved.outcome.kind === 'league-deleted';
+}
+
 export async function staffViewOfAddress(): Promise<LeagueView | null> {
   const { resolved } = await resolvedRequest();
   const outcome = leaguePageOutcome(resolved, { page: 'admin', area: null });

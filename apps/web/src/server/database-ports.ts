@@ -78,6 +78,7 @@ export type DatabaseQueries = Pick<
   | 'commandTransaction'
   | 'exportsStore'
   | 'findLeagueByShortName'
+  | 'heldDeletedLeague'
   | 'findCurrentLeague'
   | 'databaseAnswers'
   | 'findAccountOfSignIn'
@@ -333,6 +334,12 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   return {
     findLeague: (shortName) =>
       database.withTransaction(db, {}, (scope) => database.findLeagueByShortName(scope, shortName)),
+    heldDeletedLeague: (leagueId, accountId) =>
+      isLeagueIdFormat(leagueId)
+        ? database.withTransaction(db, { leagueId }, (scope) =>
+            database.heldDeletedLeague(scope, accountId),
+          )
+        : Promise.resolve(false),
     findLeagueById: async (leagueId) => {
       // Not a UUID is no league, asked of no database (where it could not be cast).
       if (!isLeagueIdFormat(leagueId.toLowerCase())) return undefined;

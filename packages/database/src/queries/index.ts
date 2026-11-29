@@ -106,6 +106,7 @@ export { insertLeague, type InsertLeagueRefusal, type NewLeagueRows } from './in
 export { insertRoleGrant } from './insert-role-grant.ts';
 export { insertSeason, type NewSeasonRow } from './insert-season.ts';
 export { insertSiteRelease, type NewSiteReleaseRow } from './insert-site-release.ts';
+export { heldDeletedLeague } from './held-deleted-league.ts';
 export { listActiveGrantsOf } from './list-active-grants-of.ts';
 export { listActivityEntries } from './list-activity-entries.ts';
 export { listOpenInvitations } from './list-open-invitations.ts';

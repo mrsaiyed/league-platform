@@ -13,6 +13,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   findActivityTargets,
   hasBinnedGamePart,
+  heldDeletedLeague,
   listBinned,
   purgeBinned,
   purgeDeletedLeague,
@@ -258,5 +259,25 @@ registerIsolationCase({
       await sql`set local role ${sql.id(role)}`.execute(trx);
     }
     return purgeDeletedLeague(scope, farFuture);
+  },
+});
+
+registerIsolationCase({
+  subject: heldDeletedLeague,
+  name: "whether the target's member was part of the league, deleted just now (step 2.133)",
+  run: async (scope, target) => {
+    // As the purge's case: the league the transaction is set to is marked deleted as
+    // the tables' owner, then read as app_user.
+    const trx = transactionOf(scope);
+    const { rows } = await sql<{ role: string }>`select current_user as role`.execute(trx);
+    const role = rows[0]?.role ?? 'app_user';
+    await sql`reset role`.execute(trx);
+    try {
+      await sql`update leagues set deleted_at = now()
+        where id = public.current_league_id()`.execute(trx);
+    } finally {
+      await sql`set local role ${sql.id(role)}`.execute(trx);
+    }
+    return heldDeletedLeague(scope, target.memberId);
   },
 });

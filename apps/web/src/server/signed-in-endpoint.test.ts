@@ -8,6 +8,7 @@ const reads: string[] = [];
 const deps: ContextDeps = {
   siteOrigin: 'http://localhost:3000',
   findLeague: async (name) => (reads.push(name), undefined),
+  heldDeletedLeague: async () => false,
   findLeagueById: async (id) => (reads.push(id), undefined),
   newRequestId: () => 'request-1',
 };

@@ -94,6 +94,11 @@ export type ContextDeps = {
   /** The league a short name names: current or forwarding, or undefined. */
   readonly findLeague: (shortName: string) => Promise<FoundLeague | undefined>;
   /**
+   * Step 2.133 (T-619): whether the account was part of this league, which its owner has
+   * deleted (its owner, or a role there not taken away); false for a league not deleted.
+   */
+  readonly heldDeletedLeague: (leagueId: string, accountId: string) => Promise<boolean>;
+  /**
    * The league with this id, read in a transaction for that league; undefined when
    * there is none or it is in the bin (the database's findCurrentLeague answers this).
    */
@@ -167,6 +172,11 @@ export type ContextRefusal =
   | { readonly code: 'session-ended' }
   | AccountRefusal
   | { readonly code: 'league-not-found' }
+  /**
+   * Step 2.133 (O-10): the short name names a league its owner deleted, still in its 30
+   * days. Answered as `league-not-found` to anyone but the league's own people (T-619).
+   */
+  | { readonly code: 'league-deleted'; readonly leagueId: string }
   | {
       readonly code: 'league-moved';
       readonly to: string;
@@ -230,7 +240,8 @@ export async function requestContext(
   const shortName = first.toLowerCase();
   if (!isShortNameFormat(shortName)) return fail({ code: 'league-not-found' });
   const found = await deps.findLeague(shortName);
-  if (found === undefined || found.inBin) return fail({ code: 'league-not-found' });
+  if (found === undefined) return fail({ code: 'league-not-found' });
+  if (found.inBin) return fail({ code: 'league-deleted', leagueId: found.leagueId.toLowerCase() });
   // Served only at its one proper spelling; anything else forwards there.
   if (raw !== found.slug) {
     // A name the address builder would refuse is a fault in the data, not a page.

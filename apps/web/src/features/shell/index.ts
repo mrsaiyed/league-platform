@@ -20,7 +20,7 @@ export { LegalNote, legalNoteHref, type LegalPage } from './legal-note.tsx';
 export { membershipsInWords, MyLeaguesList } from './my-leagues-list.tsx';
 export { LeagueSitePage } from './league-site-page.tsx';
 export { NotBuilt } from './not-built.tsx';
-export { LeagueNotFound, PlatformNotFound } from './not-found-screens.tsx';
+export { LeagueDeleted, LeagueNotFound, PlatformNotFound } from './not-found-screens.tsx';
 export { DocumentShown, RefusalFresh } from './refusal-fresh.tsx';
 export { RefusalPage } from './refusal-page.tsx';
 export { refusalScreenOf, type RefusalScreen } from './refusal-screen.ts';

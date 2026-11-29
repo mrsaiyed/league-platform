@@ -582,6 +582,8 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       };
     },
     findLeagueById,
+    // The stand-in's leagues are never deleted by an owner (step 2.133).
+    heldDeletedLeague: async () => false,
     newRequestId: () => randomUUID(),
     identify,
     ownName,

@@ -91,7 +91,10 @@ export async function resolveLeagueApi(
     const accountProblem = code === 'account-problem';
     if (code !== 'renew-session' && code !== 'session-ended' && !accountProblem) {
       // Read as for a league that is there and hidden (T-449).
-      if (code === 'league-not-found') await readAccessOfNoLeague(facts, deps);
+      // A deleted league (step 2.133) is not found here for everyone, at the same cost.
+      if (code === 'league-not-found' || code === 'league-deleted') {
+        await readAccessOfNoLeague(facts, deps);
+      }
       return { ok: false, refusal: notFound };
     }
     if (signedOut === 'visitor' && facts.session !== null) {

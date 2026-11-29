@@ -13,6 +13,7 @@ const deps: LeagueApiDeps = {
   accessOf: async () => undefined,
   siteOrigin: 'http://localhost:3000',
   findLeague: async () => undefined,
+  heldDeletedLeague: async () => false,
   findLeagueById: async (id) =>
     id === leagueA || id === leagueB
       ? { id, slug: id === leagueA ? 'north' : 'south', status: 'live' }

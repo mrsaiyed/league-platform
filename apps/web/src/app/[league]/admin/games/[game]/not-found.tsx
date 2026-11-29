@@ -1,7 +1,15 @@
 import { BoxScoreNotFound } from '../../../../../features/games-area/index.ts';
-import { LeagueNotFound, PlatformNotFound } from '../../../../../features/shell/index.ts';
+import {
+  LeagueDeleted,
+  LeagueNotFound,
+  PlatformNotFound,
+} from '../../../../../features/shell/index.ts';
 import { StaffNotFound } from '../../../../../features/staff/index.ts';
-import { leagueViewOfAddress, staffViewOfAddress } from '../../../../../server/load-league-page.ts';
+import {
+  leagueDeletedAtAddress,
+  leagueViewOfAddress,
+  staffViewOfAddress,
+} from '../../../../../server/load-league-page.ts';
 
 /**
  * A game's box score address that is no game this person can open here (step 2.157): for
@@ -13,9 +21,14 @@ import { leagueViewOfAddress, staffViewOfAddress } from '../../../../../server/l
  */
 export default async function NotFoundAtBoxScore() {
   const view = await leagueViewOfAddress();
-  if (view === null) return <PlatformNotFound />;
+  if (view === null) return <NotThere deleted={await leagueDeletedAtAddress()} />;
   const staff = await staffViewOfAddress();
   if (staff === null) return <LeagueNotFound league={view.context.league} />;
   if (staff.areas.includes('games')) return <BoxScoreNotFound league={staff.context.league} />;
   return <StaffNotFound league={staff.context.league} />;
+}
+
+/** Step 2.133 (T-619): a deleted league's own people are told so; anyone else, not found. */
+function NotThere({ deleted }: { readonly deleted: boolean }) {
+  return deleted ? <LeagueDeleted /> : <PlatformNotFound />;
 }

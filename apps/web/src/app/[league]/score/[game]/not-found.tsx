@@ -1,6 +1,14 @@
-import { LeagueNotFound, PlatformNotFound } from '../../../../features/shell/index.ts';
+import {
+  LeagueDeleted,
+  LeagueNotFound,
+  PlatformNotFound,
+} from '../../../../features/shell/index.ts';
 import { TrackerGameNotFound } from '../../../../features/tracker/index.ts';
-import { leagueViewOfAddress, scorerViewOfAddress } from '../../../../server/load-league-page.ts';
+import {
+  leagueDeletedAtAddress,
+  leagueViewOfAddress,
+  scorerViewOfAddress,
+} from '../../../../server/load-league-page.ts';
 
 /**
  * A game's scoring address that is no game of this league's (step 2.157). For someone who
@@ -13,5 +21,14 @@ export default async function NotFoundAtScore() {
   const scorer = await scorerViewOfAddress();
   if (scorer !== null) return <TrackerGameNotFound view={scorer} />;
   const view = await leagueViewOfAddress();
-  return view === null ? <PlatformNotFound /> : <LeagueNotFound league={view.context.league} />;
+  return view === null ? (
+    <NotThere deleted={await leagueDeletedAtAddress()} />
+  ) : (
+    <LeagueNotFound league={view.context.league} />
+  );
+}
+
+/** Step 2.133 (T-619): a deleted league's own people are told so; anyone else, not found. */
+function NotThere({ deleted }: { readonly deleted: boolean }) {
+  return deleted ? <LeagueDeleted /> : <PlatformNotFound />;
 }
