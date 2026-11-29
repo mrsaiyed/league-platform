@@ -32,6 +32,10 @@ const allowed = new Map<string, string>([
   ],
   ['db/schema-types.ts', "the tables' types, generated from the migrations; no query"],
   [
+    'queries/list-export-people.ts',
+    "the export's people.csv (step 2.132): the birth date the admin already sees (S-142), and the child column only through isMinorSql",
+  ],
+  [
     'queries/purge-binned.ts',
     'asks whether a binned person kept for their history still holds anything to empty (T-527); returns counts only',
   ],
@@ -150,6 +154,10 @@ const peopleTable = /['"`]people\b|\b(from|join|update|into|public\.)\s*people\b
 
 /** The source outside this package that may name the columns, and why. */
 const allowedOutside = new Map<string, string>([
+  [
+    'packages/core/src/modules/exports/ports.ts',
+    "the export's column headings (step 2.132): it names the birth date column of people.csv, it reads no row",
+  ],
   [
     'packages/observability/src/logging/redact.ts',
     "the log's list of private fields: it names them to take them out, it reads none",

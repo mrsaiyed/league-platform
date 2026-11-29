@@ -44,6 +44,7 @@ import {
   type CommandContext,
   type CommandDeps,
   type CommandRequirement,
+  type ExportCommandsTx,
   type ScorekeepersTx,
   type ImportScoresTx,
   type Job,
@@ -88,6 +89,7 @@ import {
   defineSetting,
   discardFixtureImport,
   discardScheduleDraft,
+  downloadExport,
   endTrackedGame,
   engineRulesOf,
   erasePerson,
@@ -162,6 +164,8 @@ import {
   reopenTrackedGame,
   reorderDivisions,
   reorderRoster,
+  requestExport,
+  listMyExports,
   resendInvitation,
   restoreCourt,
   restoreDivision,
@@ -230,6 +234,7 @@ import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
 import { divisionsStore } from './divisions-store.ts';
+import { exportsStore } from './exports-store.ts';
 import { gamesStore } from './games-store.ts';
 import { importsStore } from './imports-store.ts';
 import { leaguesStore } from './leagues-store.ts';
@@ -301,6 +306,7 @@ let binDeps: CommandDeps<RestoreGameTx>;
 let standingsDeps: CommandDeps<StandingsTx>;
 let importsDeps: CommandDeps<ImportScoresTx>;
 let removalDeps: CommandDeps<LeagueRemovalTx>;
+let exportsDeps: CommandDeps<ExportCommandsTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -309,6 +315,7 @@ beforeAll(async () => {
     jobs: { enqueue: async (_job: Job) => {} },
     leagues: leaguesStore(scope, { platformStaff: [staffId] }),
     divisions: divisionsStore(scope),
+    exports: exportsStore(scope),
     scheduling: schedulingStore(scope),
     imports: importsStore(scope),
     games: gamesStore(scope),
@@ -325,6 +332,7 @@ beforeAll(async () => {
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
   accessDeps = { transaction, events: [], ...rest };
+  exportsDeps = { transaction, events: [], ...rest };
   leaguesDeps = { transaction, events: [], ...rest };
   schedulingDeps = { transaction, events: [], ...rest };
   gamesDeps = { transaction, events: [], ...rest };
@@ -2400,6 +2408,40 @@ const rows: readonly Row[] = [
     prepare: async () => ({ input: { name: 'Renamed', version: 1 } }),
     run: (c, i) => setLeagueName(c, i, leaguesDeps),
   },
+  // Exporting everything (step 2.132, O-9): the owner and admins (O-7).
+  {
+    command: 'exports.request',
+    name: "ask for an export of the league's data",
+    needs: 'league.export',
+    prepare: async () => ({ input: { requestKey: unique('export') } }),
+    run: (c, i) => requestExport(c, i, exportsDeps),
+  },
+  {
+    command: 'exports.list_mine',
+    name: 'list the exports one asked for',
+    needs: 'league.export',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => listMyExports(c, i, exportsDeps),
+  },
+  {
+    // T-86: only the account that asked collects it, so each caller's own ready export is
+    // made first (a visitor's is the staff account's, whom the visitor is not).
+    command: 'exports.download',
+    name: 'collect the export one asked for',
+    needs: 'league.export',
+    prepare: async () => ({ input: { exportId: randomUUID() } }),
+    run: async (c, i) => {
+      const { exportId } = i as { exportId: string };
+      await pglite.query(
+        `insert into exports (id, league_id, account_id, request_key, status, file_name, file,
+           ready_at, expires_at)
+         values ($1, $2, $3, $4, 'ready', 'export.zip', '\\x504b'::bytea, now(),
+           '2100-01-01T00:00:00Z')`,
+        [exportId, c.leagueId, c.accountId ?? staffId, unique('collect')],
+      );
+      return downloadExport(c, i, exportsDeps);
+    },
+  },
   // League settings → Profile (step 2.125): the owner and admins (U-14).
   {
     command: 'leagues.set_profile',
@@ -3458,6 +3500,11 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     // rows ask for less than the full name a new person starts with.
     case 'people.set_name_request':
       return true;
+    // U-9 (T-559): a read-only league's data is still its staff's to take away; the
+    // suspended league's banner promises the export.
+    case 'exports.request':
+    case 'exports.download':
+    case 'exports.list_mine':
     // S-139: an erasure the law requires is not refused in a read-only league; it only
     // ever shows less of the person.
     case 'people.erase_person':

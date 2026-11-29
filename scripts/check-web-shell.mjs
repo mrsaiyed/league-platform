@@ -920,6 +920,8 @@ const cases = [
       'Accepts yes or no.',
       'Accepts one of the choices shown.',
       staffFrameAt('/north-valley/admin/settings'),
+      // The Export row (step 2.132), drawn for the league's owner and admins.
+      'href="/north-valley/admin/settings/export"',
       oneHeading,
     ],
   ],
@@ -939,6 +941,31 @@ const cases = [
   ['stranger', '/north-valley/admin/settings/activity', 403, [noAccess], ['What was changed']],
   ['scorekeeper', '/north-valley/admin/settings/activity', 403, [noAccess], ['What was changed']],
   ['registrar', '/quiet-pines/admin/settings/activity', 403, [noAccess], ['What was changed']],
+  // League settings → Export (step 2.132, O-9): the owner and the league's admins open it.
+  // The stand-in holds no exports (they are made on the database): an empty list,
+  // "Prepare export" and the plain sentence why it cannot prepare one, never the error
+  // page. Everyone else is refused and is offered nothing to prepare.
+  [
+    'owner',
+    '/north-valley/admin/settings/export',
+    200,
+    [
+      'Export',
+      'Prepare export',
+      'Your exports',
+      'You have not prepared an export yet.',
+      'This copy of the app runs without a database, so it cannot prepare an export.',
+      'data-form="prepare-export"',
+      staffFrameAt('/north-valley/admin/settings'),
+      oneHeading,
+    ],
+  ],
+  ['admin', '/quiet-pines/admin/settings/export', 200, ['Export', 'Prepare export']],
+  ['scheduler', '/north-valley/admin/settings/export', 403, [noAccess], ['Prepare export']],
+  ['coach', '/north-valley/admin/settings/export', 403, [noAccess], ['Prepare export']],
+  ['stranger', '/north-valley/admin/settings/export', 403, [noAccess], ['Prepare export']],
+  ['scorekeeper', '/north-valley/admin/settings/export', 403, [noAccess], ['Prepare export']],
+  ['registrar', '/quiet-pines/admin/settings/export', 403, [noAccess], ['Prepare export']],
   // League settings → Admins (step 2.97, P4 §4): only someone who may manage access for the
   // whole league (the owner, an admin) opens it; everyone else is refused, and a refused
   // person never sees who has access.

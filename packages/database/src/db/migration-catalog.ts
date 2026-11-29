@@ -21,6 +21,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'public.command_receipts', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.courts', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.divisions', kind: 'r', owner: 'postgres', definition: null },
+    { name: 'public.exports', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.game_assignments', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.game_corrections', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.game_events', kind: 'r', owner: 'postgres', definition: null },
@@ -71,6 +72,7 @@ export const migrationCatalog: MigrationCatalog = {
     { table: 'public.command_receipts', column: 'league_id', place: 2 },
     { table: 'public.courts', column: 'league_id', place: 2 },
     { table: 'public.divisions', column: 'league_id', place: 2 },
+    { table: 'public.exports', column: 'league_id', place: 2 },
     { table: 'public.game_assignments', column: 'league_id', place: 2 },
     { table: 'public.game_corrections', column: 'league_id', place: 2 },
     { table: 'public.game_events', column: 'league_id', place: 2 },
@@ -135,6 +137,15 @@ export const migrationCatalog: MigrationCatalog = {
     {
       table: 'public.divisions',
       name: 'divisions_league_fence',
+      permissive: true,
+      command: 'all',
+      roles: 'public',
+      using: '(league_id = ( SELECT public.current_league_id() AS current_league_id))',
+      check: '(league_id = ( SELECT public.current_league_id() AS current_league_id))',
+    },
+    {
+      table: 'public.exports',
+      name: 'exports_league_fence',
       permissive: true,
       command: 'all',
       roles: 'public',
@@ -722,7 +733,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.empty_person_in_place(given_league uuid, given_person uuid)',
-      body: 'e6db3b8a0f98443768f78bf0b4466dcda8f8629cf66052bb17cd4d3d7a033de3',
+      body: '38519f4cd79ad1b7e6b76a0b65e9304ee8ec92d32e08aa59cd9a4e3f8f53ba51',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -858,7 +869,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.league_rows(wanted uuid)',
-      body: 'ec0e1c100dfa4e6158cdaf7be7c5590c20dc5cf56677d1a1f961799fc913a7c5',
+      body: '489468f881953107abd9f512b383ea0737f1703f9b31c2867f64be30f0cc7ac8',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1016,6 +1027,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.divisions',
       name: 'divisions_parent_chain',
       definition: 'a4a7bfc48061b90c44634cd0ea0d916047c686f7ae20c23966c75313a77a8da6',
+      enabled: 'O',
+    },
+    {
+      table: 'public.exports',
+      name: 'exports_on_update',
+      definition: '8d19c62b5160814fd8c74454d9aa0aebc38c6e8962d3d8bb2574d0dfd8d768e4',
       enabled: 'O',
     },
     {

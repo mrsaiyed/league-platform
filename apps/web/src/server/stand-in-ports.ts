@@ -69,6 +69,7 @@ import {
   standInSeedCast,
 } from './stand-in-cast.ts';
 import type { PicturedDesignKey } from './stand-in-designs.ts';
+import { standInExports } from './stand-in-exports.ts';
 import { standInFixtureImport } from './stand-in-fixture-import.ts';
 import { standInGames } from './stand-in-games.ts';
 import { standInLeagueSitesIn } from './stand-in-league-sites.ts';
@@ -647,6 +648,8 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       },
     },
     publicStats: standInPublicStats(world, namePolicy),
+    // Exports are made on the database only (step 2.132): the stand-in holds none.
+    exports: standInExports(accessTx, clock, options.log),
     adminAccess: standInAdminAccess(deps, world, ownNames),
     // The same made-up world's people, whom Admin → Teams puts on rosters (step 2.50).
     adminPeople: { deps: world.deps, putBack: world.deps },

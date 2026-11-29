@@ -11,6 +11,8 @@ export const enActivity = {
   'activity.access.invite': 'Invited someone as {role}',
   'activity.access.resend_invitation': 'Re-sent an invitation as {role}',
   'activity.access.revoke_grant': "Removed someone's access as {role}",
+  'activity.exports.download': 'Downloaded an export',
+  'activity.exports.request': 'Asked for an export',
   'activity.games.apply_tracker_commands': "Changed a team's players at the scorer's table",
   'activity.games.assign_scorekeeper': 'Assigned a scorekeeper to a game',
   'activity.games.cancel_game': 'Cancelled a game',

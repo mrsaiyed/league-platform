@@ -21,6 +21,7 @@ import {
   revokeGrant,
   searchActivity,
 } from './modules/access/index.ts';
+import { downloadExport, listMyExports, requestExport } from './modules/exports/index.ts';
 import {
   applyTrackerCommands,
   assignScorekeeper,
@@ -189,6 +190,7 @@ export const commands = commandRegistry([
   createVenue,
   discardFixtureImport,
   discardScheduleDraft,
+  downloadExport,
   endTrackedGame,
   erasePerson,
   getBoxScoreSheet,
@@ -209,6 +211,7 @@ export const commands = commandRegistry([
   listEarlierGames,
   listGamesNeedingResult,
   listLaterGames,
+  listMyExports,
   listMyGames,
   listPeople,
   listPostponedGames,
@@ -264,6 +267,7 @@ export const commands = commandRegistry([
   reopenTrackedGame,
   reorderDivisions,
   reorderRoster,
+  requestExport,
   resendInvitation,
   restoreCourt,
   restoreDivision,

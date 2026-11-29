@@ -32,6 +32,7 @@ describe('wireWorker', () => {
         'cache.clear',
         'imports.run',
         'bin.empty',
+        'exports.build',
       ]);
       await worker.close();
     }

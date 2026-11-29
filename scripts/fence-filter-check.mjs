@@ -64,6 +64,45 @@ const excused = new Map([
   // Step 2.114 (T-552): the kept binned people are erased by empty_binned_person, which
   // itself acts only on a binned person of the league set for the transaction.
   ['purge-binned.ts#9', "empty_binned_person erases only in the transaction's own league"],
+  // Step 2.132 (the look's L1, T-566; T-581): the export's statements. Each names the
+  // league in its where AND in every join (`.on('s.league_id', '=', scope.leagueId)`), and
+  // every join follows a composite foreign key that names the league with the key, so
+  // another league's row can neither be stored nor reach the file with any one filter out:
+  // the where's rows each join only to rows of their own league, which the joins' filters
+  // keep to the scope's; a join's row is its base row's league's (the key), which the where
+  // keeps. No test can put league B's row where only one of them stops it: the key refuses it.
+  ...exportFence('list-export-games.ts', [
+    'games_season',
+    'games_home_team',
+    'games_away_team',
+    'games_venue',
+    'the where, its inner joins to seasons and teams',
+  ]),
+  ...exportFence('list-export-rosters.ts', [
+    'roster_entries_team',
+    'teams_season',
+    'roster_entries_person',
+    'the where, its inner joins to teams, seasons and people',
+  ]),
+  ...exportFence('list-export-settings.ts', ['setting_values_program', 'setting_values_season']),
+  ...exportFence('list-export-standings.ts', [
+    'standings_rows_season',
+    'standings_rows_team',
+    'standings_rows_division',
+    'the where, its inner joins to seasons and teams',
+  ]),
+  ...exportFence('list-export-statistics.ts', [
+    'player_game_stats_game',
+    'games_season',
+    'player_game_stats_team',
+    'player_game_stats_person',
+    'the where, its four inner joins (games, seasons, teams, people)',
+  ]),
+  ...exportFence('list-export-teams.ts', [
+    'teams_season',
+    'teams_division',
+    'the where, its inner join to seasons',
+  ]),
   // Step 2.224, part 2: filters that only repeat another filter of the same statement.
   // Every row names its league with the season or game it belongs to (the composite
   // foreign keys teams_season, games_season, rounds_season, game_assignments_game), so
@@ -137,6 +176,10 @@ const excused = new Map([
   ),
   ...wholeFiles('reads no table: a savepoint around another write', 'in-savepoint.ts'),
   ...wholeFiles(
+    "reads no table: a lock keyed by the scope's own league (step 2.132, T-563)",
+    'lock-export-build.ts',
+  ),
+  ...wholeFiles(
     "reads no row: a lock whose key names the scope's league and season",
     'lock-season-standings.ts',
   ),
@@ -209,12 +252,28 @@ const excused = new Map([
 // league-filtered statement or held by a composite key (part 3); the coin flip's insert (2.56);
 // step 2.128's change-own-email.ts and email-free-for-own-account.ts (approved by the lead,
 // 2026-11-25); its read-own-name.ts and rename-own-profile.ts (decided by the lead,
-// 2026-11-26).
-const mostExcused = 101;
+// 2026-11-26); step 2.132's lock-export-build.ts (a lock, no table) and the export's 23
+// filters each fenced by the others of its statement and a composite key (T-581; its earlier
+// list-export-statistics.ts#1 is among them).
+const mostExcused = 125;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
   return files.map((file) => [file, reason]);
+}
+
+/**
+ * An export statement's filters #1 to #n (step 2.132, T-581): each join's league filter, by
+ * the composite key that already holds its row to the base row's league, and last the where,
+ * by the joins that name the league again.
+ */
+function exportFence(file, keys) {
+  return keys.map((key, i) => [
+    `${file}#${i + 1}`,
+    !key.includes('_')
+      ? `${key} name the league again; each join's composite key ties its row to the base row's`
+      : `the where keeps the base row to the league, and ${key} ties this join's row to its league`,
+  ]);
 }
 
 /** Every filter #1 to #count of one statement whose tables are joined on league_id. */
@@ -243,6 +302,12 @@ const reviewedFiles = new Map(
     ['is-person-on-roster.ts', 2, '#1:bd91ec9f #2:075519b6'],
     ['list-decided-game-lines.ts', 2, '#1:089ba6a0 #2:7a0a9c01'],
     ['list-earlier-rounds.ts', 3, '#1:c16e2061 #2:101d4ef4 #3:0140c76a'],
+    ['list-export-games.ts', 5, '#1:025837c1 #2:3a26941c #3:cb9f519c #4:6d259e1b #5:68888d85'],
+    ['list-export-rosters.ts', 4, '#1:fed4c176 #2:c714c8c6 #3:ecd1e994 #4:6a554cd0'],
+    ['list-export-settings.ts', 3, '#1:9ada63e6 #2:7459a140'],
+    ['list-export-standings.ts', 4, '#1:508c996b #2:626d3da1 #3:bb5f63b7 #4:44f9f437'],
+    ['list-export-statistics.ts', 5, '#1:6f8a026e #2:df065df8 #3:f7ac2cae #4:4f462904 #5:b4d3ed98'],
+    ['list-export-teams.ts', 3, '#1:b073d3c0 #2:ee0a2301 #3:b49125b2'],
     ['list-game-roster.ts', 4, '#1:6751b205 #2:a9a687c9 #3:f6bbf1b1 #4:eb1ec702'],
     ['list-public-schedule.ts', 1, '#1:4ccdd30a'],
     ['list-season-names.ts', 3, '#3:01b68703'],

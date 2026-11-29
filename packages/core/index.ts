@@ -8,6 +8,7 @@ export * from './src/jobs/index.ts';
 export * from './src/modules/games/index.ts';
 export * from './src/modules/leagues/index.ts';
 export * from './src/modules/imports/index.ts';
+export * from './src/modules/exports/index.ts';
 export * from './src/modules/scheduling/index.ts';
 export * from './src/modules/people/index.ts';
 export * from './src/modules/standings/index.ts';

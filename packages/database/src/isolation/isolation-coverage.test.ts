@@ -114,11 +114,16 @@ const reachNoLeagueData = new Map<unknown, string>([
   [scoringSessionSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [databasePackage.standingsStore, 'binds the standings queries (own cases) to a scope'],
   [
+    databasePackage.lockExportBuild,
+    "takes the export lock keyed by the scope's own league (T-563); reads and writes no rows",
+  ],
+  [
     databasePackage.lockSeasonStandings,
     "takes a lock keyed by the scope's own league and a season id; reads and writes no rows",
   ],
   [databasePackage.peopleStore, 'binds the people queries (own cases) to a scope'],
   [databasePackage.importsStore, 'binds the import queries (own cases) to a scope'],
+  [databasePackage.exportsStore, 'binds the export queries (own cases) to a scope'],
   [databasePackage.schedulingStore, 'binds the venue and court queries (own cases) to a scope'],
   [currentLeague, 'turns a row already read into the returned shape; runs no SQL'],
   [leagueStatusOf, "checks a state already read against core's list; runs no SQL"],
