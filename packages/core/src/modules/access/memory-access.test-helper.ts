@@ -114,7 +114,7 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
       ownership: {
         lockOwnership: async () => ownershipOf(s),
         readOwnership: async () => ownershipOf(s),
-        lockOwnAccount: async () => true,
+        lockAccounts: async () => ownershipOf(s)?.ownerAccountId,
         endScoringOf: async (accountId) => {
           const assignments = s.assignments.filter((a) => a === accountId).length;
           const leases = s.leases.filter((a) => a === accountId).length;

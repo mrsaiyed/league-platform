@@ -76,6 +76,7 @@ export const enAccount = {
   'account.leave.owner':
     'You own this league, so you cannot leave it. Hand it over to another admin, or delete it, first.',
   'account.leave.password': 'Your password',
+  'account.leave.problem.changedAtOnce': 'Something changed at the same moment. Try again.',
   'account.leave.problem.tooManyAttempts':
     'Too many wrong passwords, so you have not left. Wait a few minutes, then try again.',
   'account.leave.problem.wrongPassword':

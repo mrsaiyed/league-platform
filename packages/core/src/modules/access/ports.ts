@@ -195,21 +195,25 @@ export type OwnershipNow = {
 /** Handing a league over (O-7, step 2.133 part 3): the league row's owner and offer. */
 export type OwnershipStore = {
   /**
-   * The owner and the open offer, the league row locked for the rest of the transaction
-   * (T-708), so every command about the offer on one league runs after the one before:
+   * The owner and the open offer, the league row locked (`for no key update`, T-403) for
+   * the rest of the transaction (T-708), so every command about the offer on one league
+   * runs after the one before; always after lockAccounts (T-719):
    * undefined if the league is in the bin, deleted or out of sight.
    */
   readonly lockOwnership: () => Promise<OwnershipNow | undefined>;
   /** The same, read plainly for a screen (no lock): undefined as lockOwnership. */
   readonly readOwnership: () => Promise<OwnershipNow | undefined>;
   /**
-   * Locks the signed-in account's own row (`for key share`, the row erase_account locks
-   * `for update`) for the rest of the transaction (T-713): an erasure not yet committed
-   * finishes first, and one not yet begun waits for this transaction. Always after
-   * lockOwnership: the league row first, then the account's, everywhere. False if the
-   * account's row cannot be read.
+   * The first lock every command about the owner takes, before lockOwnership (T-719):
+   * the signed-in account's row and the league owner's, `for key share` in id order, for
+   * the rest of the transaction. erase_account locks an account row `for update` before
+   * any league row, so the one order everywhere is the account rows, then the league
+   * row: an erasure of either account runs before or after the command, never each
+   * waiting on the other (T-713). Answers the owner it read before the league row was
+   * locked (the caller checks lockOwnership still names them); undefined if the league
+   * or a row cannot be read.
    */
-  readonly lockOwnAccount: () => Promise<boolean>;
+  readonly lockAccounts: () => Promise<string | undefined>;
   /**
    * Takes the account off every game of the league it was assigned to score and gives up
    * every scoring lease it holds here, so another scorer can take the game over (R-17,

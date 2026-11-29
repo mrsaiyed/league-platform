@@ -39,6 +39,7 @@ import type { DatabaseHandle } from '@srleagues/database';
 import type { BotCheck, SignInService } from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { accessOfVia } from './access-of.ts';
+import type { OwnershipPorts } from './admin-access.ts';
 import { peopleDepsOf } from './admin-people.ts';
 import type { AccountRefusal } from './context.ts';
 import { databaseAdminAccess, type AdminAccessQueries } from './database-admin-access.ts';
@@ -95,6 +96,7 @@ export type DatabaseQueries = Pick<
   | 'listMyLeagues'
   | 'accessStore'
   | 'ownershipStore'
+  | 'onceMoreOnDeadlock'
   | 'activityLogStore'
   | 'jobsStore'
   | 'binStore'
@@ -202,7 +204,9 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   };
   // Handing the league over and leaving it (step 2.133 part 3): the same stores and the
   // league row's owner and offer.
-  const ownershipDeps: CommandDeps<OwnershipTx> = {
+  // A deadlock the database broke is run once more (T-720).
+  const ownershipDeps: OwnershipPorts = {
+    onceMoreOnDeadlock: database.onceMoreOnDeadlock,
     transaction: database.commandTransaction(db, (scope) => ({
       jobs: database.jobsStore(scope),
       activity: database.activityLogStore(scope),

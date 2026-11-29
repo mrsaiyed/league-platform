@@ -13,14 +13,20 @@
 --    the whole league in force (T-707). No other update, of any login, can move the
 --    owner; a staff transfer (O-8) will need its own way when it is built.
 --
+-- 3. A function that locks account rows first (T-719): the signed-in account's and the
+--    league owner's, `for key share` in id order, as erase_account locks an account row
+--    before the leagues it owns.
+--
 -- Every command about the offer (core's access.offer_ownership,
 -- access.withdraw_ownership_offer, access.accept_ownership, access.decline_ownership and
--- access.leave_league) first locks the league row (`for update`), so two of them on one
--- league run one after the other and each reads what the one before it left (T-708).
+-- access.leave_league) takes its locks in one order, erase_account's (T-719): the account
+-- rows first (lock_ownership_accounts), then the league row (`for no key update`, T-403),
+-- so two of them on one league run one after the other and each reads what the one
+-- before it left (T-708), and none can wait in turn on an erasure that waits on it.
 -- app_user already updates its own league (0005), within the league fence.
 --
 -- Safe to run twice: columns are added only if missing, constraints and the trigger are
--- replaced, the function is replaced. Nothing is dropped or renamed (T-183).
+-- replaced, the functions are replaced. Nothing is dropped or renamed (T-183).
 
 -- 1. The open offer ---------------------------------------------------------------------------
 
@@ -83,3 +89,55 @@ drop trigger if exists leagues_owner_moves_by_accepted_offer on public.leagues;
 create trigger leagues_owner_moves_by_accepted_offer
   before update of owner_account_id on public.leagues
   for each row execute function public.owner_moves_only_by_accepted_offer();
+
+-- 3. Account rows first, then the league (T-719) ---------------------------------------------
+
+-- The first lock every command about the offer takes: the row of the account the
+-- transaction set and the row of the owner of the league it set, `for key share`, in id
+-- order, until the transaction ends. erase_account locks its account's row `for update`
+-- before any league row, so an erasure of either account waits for this transaction, or
+-- this one for it, never each for the other. A definer only because the account fence
+-- (accounts_own_account) hides the owner's row from everyone else: it reads the owner
+-- of the transaction's own league only, which that league's readers see already, and
+-- answers it, or nothing with no league or account set, no such league, or a row missing.
+-- The caller locks the league row next and checks its owner is still the one answered.
+create or replace function public.lock_ownership_accounts()
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  me uuid := public.current_account_id();
+  here uuid := public.current_league_id();
+  owner uuid;
+  locked integer;
+begin
+  if me is null or here is null then
+    return null;
+  end if;
+  select l.owner_account_id into owner
+  from public.leagues l
+  where l.id = here and l.deleted_at is null;
+  if owner is null then
+    return null;
+  end if;
+  select count(*) into locked
+  from (
+    select a.id from public.accounts a
+    where a.id = me or a.id = owner
+    order by a.id
+    for key share
+  ) rows_locked;
+  if locked <> (case when me = owner then 1 else 2 end) then
+    return null;
+  end if;
+  return owner;
+end;
+$$;
+
+comment on function public.lock_ownership_accounts() is
+  'Locks the signed-in account''s row and its league owner''s, for key share in id order, before the league row (T-719); answers the owner.';
+
+revoke all on function public.lock_ownership_accounts() from public;
+grant execute on function public.lock_ownership_accounts() to app_user;

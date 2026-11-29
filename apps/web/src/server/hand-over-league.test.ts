@@ -3,8 +3,9 @@
 // typed on the form is confirmed (or, for an account with no password, the session proved
 // itself within the hour). Who may do each is the command's, tested with the database in
 // packages/database (stores/ownership-commands.test.ts, the races in tests/real-postgres).
-import type { CommandDeps, OwnershipTx } from '@srleagues/core';
+import { onceMoreOnDeadlock } from '@srleagues/database';
 import { describe, expect, it } from 'vitest';
+import type { OwnershipPorts } from './admin-access.ts';
 import type { LeagueRequestContext } from './context.ts';
 import {
   acceptOwnershipTyped,
@@ -38,10 +39,15 @@ function requestOf(minutesSince: number | null, hasPassword = true): LeagueReque
   };
 }
 
-function deps(calls: string[]): CommandDeps<OwnershipTx> {
+/** The ports, the database's net under them; the first `deadlocks` runs meet a deadlock. */
+function deps(calls: string[], deadlocks = 0): OwnershipPorts {
   return {
+    onceMoreOnDeadlock,
     transaction: async () => {
       calls.push('transaction');
+      if (calls.filter((call) => call === 'transaction').length <= deadlocks) {
+        throw Object.assign(new Error('made-up: deadlock detected'), { code: '40P01' });
+      }
       throw new Error('made-up: the command was run');
     },
     events: [],
@@ -59,15 +65,16 @@ type Typed = (
   context: LeagueRequestContext,
   calls: string[],
   check: TypedPasswordCheck,
+  deadlocks?: number,
 ) => Promise<unknown>;
 const actions: [string, Typed][] = [
   [
     'offer',
-    (context, calls, check) =>
+    (context, calls, check, deadlocks = 0) =>
       offerOwnershipTyped(
         context,
         { toAccountId: admin, ownerStaysAdmin: true, password: 'made-up pass' },
-        deps(calls),
+        deps(calls, deadlocks),
         checks(calls, check),
         now,
         back,
@@ -75,11 +82,11 @@ const actions: [string, Typed][] = [
   ],
   [
     'accept',
-    (context, calls, check) =>
+    (context, calls, check, deadlocks = 0) =>
       acceptOwnershipTyped(
         context,
         { password: 'made-up pass' },
-        deps(calls),
+        deps(calls, deadlocks),
         checks(calls, check),
         now,
         back,
@@ -87,11 +94,11 @@ const actions: [string, Typed][] = [
   ],
   [
     'leave',
-    (context, calls, check) =>
+    (context, calls, check, deadlocks = 0) =>
       leaveLeagueTyped(
         context,
         { password: 'made-up pass' },
-        deps(calls),
+        deps(calls, deadlocks),
         checks(calls, check),
         now,
         back,
@@ -161,4 +168,40 @@ describe('withdrawing and declining ask for no password (they only undo)', () =>
       expect(calls).toEqual(['transaction']);
     }
   });
+});
+
+describe('a deadlock the database broke is run once more (T-720)', () => {
+  const asked: [string, Typed][] = [
+    ...actions,
+    [
+      'withdraw',
+      (context, calls, _check, deadlocks = 0) =>
+        withdrawOwnershipOfferAsked(context, deps(calls, deadlocks)),
+    ],
+    [
+      'decline',
+      (context, calls, _check, deadlocks = 0) =>
+        declineOwnershipAsked(context, deps(calls, deadlocks)),
+    ],
+  ];
+  it.each(asked)('%s: once more after one, the password asked once', async (name, typed) => {
+    const calls: string[] = [];
+    await expect(typed(requestOf(1), calls, { kind: 'confirmed' }, 1)).rejects.toThrow(
+      'made-up: the command was run',
+    );
+    const typedAgain = name === 'withdraw' || name === 'decline' ? [] : ['password made-up pass'];
+    expect(calls).toEqual([...typedAgain, 'transaction', 'transaction']);
+  });
+
+  it.each(asked)(
+    '%s: after a second, "changed at once", never a third run',
+    async (name, typed) => {
+      const calls: string[] = [];
+      expect(await typed(requestOf(1), calls, { kind: 'confirmed' }, 2)).toEqual({
+        kind: 'changed-at-once',
+      });
+      const typedAgain = name === 'withdraw' || name === 'decline' ? [] : ['password made-up pass'];
+      expect(calls).toEqual([...typedAgain, 'transaction', 'transaction']);
+    },
+  );
 });

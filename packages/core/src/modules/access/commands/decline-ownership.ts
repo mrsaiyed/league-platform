@@ -18,6 +18,8 @@ export const declineOwnership = defineCommand({
   run: async ({ context, tx }): Promise<Result<{ leagueId: string }, DeclineOwnershipError>> => {
     const accountId = context.accountId;
     if (accountId === null) throw new Error('access.decline_ownership: nobody is signed in.');
+    // The locks in the one order (T-719): the account rows (lockAccounts), then the league row.
+    await tx.ownership.lockAccounts();
     const offer = (await tx.ownership.lockOwnership())?.offer ?? null;
     if (offer === null) return fail({ code: 'no-open-offer' });
     if (offer.toAccountId !== accountId) return fail({ code: 'not-the-named-admin' });

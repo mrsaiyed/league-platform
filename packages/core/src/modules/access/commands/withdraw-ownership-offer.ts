@@ -20,6 +20,8 @@ export const withdrawOwnershipOffer = defineCommand({
     context,
     tx,
   }): Promise<Result<{ toAccountId: string }, WithdrawOwnershipOfferError>> => {
+    // The locks in the one order (T-719): the account rows (lockAccounts), then the league row.
+    await tx.ownership.lockAccounts();
     const now = await tx.ownership.lockOwnership();
     if (now === undefined || now.ownerAccountId !== context.accountId) {
       return fail({ code: 'not-the-owner' });

@@ -71,6 +71,7 @@ async function answered<T>(
   page: string,
   say: (said: HandOverSaid) => Promise<void>,
   done: () => Promise<void>,
+  on?: 'offer',
 ): Promise<void> {
   if (!('kind' in answer)) return redirect(answer.to);
   switch (answer.kind) {
@@ -84,8 +85,10 @@ async function answered<T>(
       return say('wrongPassword');
     case 'too-many-attempts':
       return say('tooManyAttempts');
+    case 'changed-at-once':
+      return say('changedAtOnce');
     case 'refused': {
-      const said = saidOfRefusal(answer.code);
+      const said = saidOfRefusal(answer.code, on);
       return said === undefined ? forbidden() : say(said);
     }
   }
@@ -115,7 +118,7 @@ export async function offerOwnershipAction(form: FormData): Promise<void> {
     page,
   );
   // Offered: the page shows the open offer, whom it names and the way to withdraw it.
-  return answered(answer, page, say, async () => again(page));
+  return answered(answer, page, say, async () => again(page), 'offer');
 }
 
 /** The owner withdraws the open offer (no password: it only undoes). */
@@ -202,6 +205,8 @@ export async function leaveLeagueAction(form: FormData): Promise<void> {
       return say('wrongPassword');
     case 'too-many-attempts':
       return say('tooManyAttempts');
+    case 'changed-at-once':
+      return say('changedAtOnce');
     case 'refused':
       // The owner is told on the page to hand the league over or delete it first.
       return answer.code === 'owner-cannot-leave' ? redirect(page) : forbidden();

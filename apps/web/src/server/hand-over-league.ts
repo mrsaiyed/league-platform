@@ -17,11 +17,10 @@ import {
   readOwnershipOffer,
   withdrawOwnershipOffer,
   type AcceptedOwnership,
-  type CommandDeps,
   type LeftLeague,
   type OwnershipOfferShown,
-  type OwnershipTx,
 } from '@srleagues/core';
+import type { OwnershipPorts } from './admin-access.ts';
 import { commandContextOf, type LeagueRequestContext } from './context.ts';
 import type { TypedPasswordCheck } from './sign-in/flows.ts';
 import { passwordAgainAddress } from './sign-in/password-again.ts';
@@ -33,7 +32,9 @@ export type OwnershipAnswer<T> =
   | { readonly kind: 'password-again'; readonly to: string }
   | { readonly kind: 'wrong-password' }
   | { readonly kind: 'too-many-attempts'; readonly retryAfterSeconds: number }
-  | { readonly kind: 'sign-in-again' };
+  | { readonly kind: 'sign-in-again' }
+  /** The database broke a deadlock twice (T-720): nothing changed; try again. */
+  | { readonly kind: 'changed-at-once' };
 
 type Ran<T> =
   | { readonly ok: true; readonly value: T }
@@ -46,6 +47,7 @@ async function withPasswordAgain<T>(
   checkPassword: (password: string) => Promise<TypedPasswordCheck>,
   now: Date,
   back: string,
+  deps: OwnershipPorts,
   run: () => Promise<Ran<T>>,
 ): Promise<OwnershipAnswer<T>> {
   const account = context.account;
@@ -59,7 +61,12 @@ async function withPasswordAgain<T>(
   } else if (checked.kind !== 'confirmed') {
     return checked;
   }
-  const result = await run();
+  return answerOf(await deps.onceMoreOnDeadlock(run));
+}
+
+/** What a command came to, run once more on a deadlock (T-720). */
+function answerOf<T>(result: Ran<T> | 'changed-at-once'): OwnershipAnswer<T> {
+  if (result === 'changed-at-once') return { kind: 'changed-at-once' };
   if (!result.ok) return { kind: 'refused', code: result.error.code };
   return { kind: 'done', value: result.value };
 }
@@ -72,12 +79,12 @@ export function offerOwnershipTyped(
     readonly ownerStaysAdmin: boolean;
     readonly password: string;
   },
-  deps: CommandDeps<OwnershipTx>,
+  deps: OwnershipPorts,
   checkPassword: (password: string) => Promise<TypedPasswordCheck>,
   now: Date,
   back: string,
 ): Promise<OwnershipAnswer<{ toAccountId: string }>> {
-  return withPasswordAgain(context, typed.password, checkPassword, now, back, () =>
+  return withPasswordAgain(context, typed.password, checkPassword, now, back, deps, () =>
     offerOwnership(
       commandContextOf(context),
       { toAccountId: typed.toAccountId, ownerStaysAdmin: typed.ownerStaysAdmin },
@@ -90,12 +97,12 @@ export function offerOwnershipTyped(
 export function acceptOwnershipTyped(
   context: LeagueRequestContext,
   typed: { readonly password: string },
-  deps: CommandDeps<OwnershipTx>,
+  deps: OwnershipPorts,
   checkPassword: (password: string) => Promise<TypedPasswordCheck>,
   now: Date,
   back: string,
 ): Promise<OwnershipAnswer<AcceptedOwnership>> {
-  return withPasswordAgain(context, typed.password, checkPassword, now, back, () =>
+  return withPasswordAgain(context, typed.password, checkPassword, now, back, deps, () =>
     acceptOwnership(commandContextOf(context), {}, deps),
   );
 }
@@ -104,12 +111,12 @@ export function acceptOwnershipTyped(
 export function leaveLeagueTyped(
   context: LeagueRequestContext,
   typed: { readonly password: string },
-  deps: CommandDeps<OwnershipTx>,
+  deps: OwnershipPorts,
   checkPassword: (password: string) => Promise<TypedPasswordCheck>,
   now: Date,
   back: string,
 ): Promise<OwnershipAnswer<LeftLeague>> {
-  return withPasswordAgain(context, typed.password, checkPassword, now, back, () =>
+  return withPasswordAgain(context, typed.password, checkPassword, now, back, deps, () =>
     leaveLeague(commandContextOf(context), {}, deps),
   );
 }
@@ -117,23 +124,21 @@ export function leaveLeagueTyped(
 /** The owner withdraws the open offer (no password: it only undoes). */
 export async function withdrawOwnershipOfferAsked(
   context: LeagueRequestContext,
-  deps: CommandDeps<OwnershipTx>,
+  deps: OwnershipPorts,
 ): Promise<OwnershipAnswer<{ toAccountId: string }>> {
-  const result = await withdrawOwnershipOffer(commandContextOf(context), {}, deps);
-  return result.ok
-    ? { kind: 'done', value: result.value }
-    : { kind: 'refused', code: result.error.code };
+  return answerOf(
+    await deps.onceMoreOnDeadlock(() => withdrawOwnershipOffer(commandContextOf(context), {}, deps)),
+  );
 }
 
 /** The named admin declines the open offer (no password: nothing moves). */
 export async function declineOwnershipAsked(
   context: LeagueRequestContext,
-  deps: CommandDeps<OwnershipTx>,
+  deps: OwnershipPorts,
 ): Promise<OwnershipAnswer<unknown>> {
-  const result = await declineOwnership(commandContextOf(context), {}, deps);
-  return result.ok
-    ? { kind: 'done', value: result.value }
-    : { kind: 'refused', code: result.error.code };
+  return answerOf(
+    await deps.onceMoreOnDeadlock(() => declineOwnership(commandContextOf(context), {}, deps)),
+  );
 }
 
 /** What the hand-over page shows the person asking (O-7). */
@@ -151,7 +156,7 @@ export type HandOverShown = OwnershipOfferShown & {
  */
 export async function readHandOver(
   context: LeagueRequestContext,
-  deps: CommandDeps<OwnershipTx>,
+  deps: OwnershipPorts,
 ): Promise<HandOverShown | undefined> {
   const command = commandContextOf(context);
   const shown = await readOwnershipOffer(command, {}, deps);

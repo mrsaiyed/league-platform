@@ -9,14 +9,27 @@ import type { AccessTx, CommandDeps, OwnershipTx } from '@srleagues/core';
 import type { LogThingAsk, LogThingName } from '../features/access-area/activity-log-view.ts';
 import type { SendQueuedInvitations } from './made-up-invitation-mail.ts';
 
+/**
+ * Runs `run` once more if the database ended it to break a deadlock (T-720), answering
+ * `changed-at-once` after a second: the database's onceMoreOnDeadlock; the stand-in, which
+ * never meets one, runs it once.
+ */
+export type OnceMoreOnDeadlock = <T>(run: () => Promise<T>) => Promise<T | 'changed-at-once'>;
+
+/** Handing the league over and leaving it: the commands' deps and the net under them. */
+export type OwnershipPorts = CommandDeps<OwnershipTx> & {
+  readonly onceMoreOnDeadlock: OnceMoreOnDeadlock;
+};
+
 export type AdminAccessPorts = {
   /** Runs the access commands and reads; the context comes from the session (T-23). */
   readonly deps: CommandDeps<AccessTx>;
   /**
    * Runs handing the league over and leaving it (step 2.133 part 3, O-7, R-17): the access
-   * module's transaction with the league row's owner and offer (OwnershipStore).
+   * module's transaction with the league row's owner and offer (OwnershipStore), each
+   * action run once more on a deadlock (T-720).
    */
-  readonly ownership: CommandDeps<OwnershipTx>;
+  readonly ownership: OwnershipPorts;
   /**
    * The name each account on the league's access list has given (its owner and everyone
    * holding a grant in force), null for one that has given none (A-14: "No name yet").

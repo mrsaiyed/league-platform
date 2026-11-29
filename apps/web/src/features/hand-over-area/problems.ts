@@ -8,6 +8,7 @@ export const handOverSaid = {
   accepted: 'adminAccess.handOver.said.accepted',
   declined: 'adminAccess.handOver.said.declined',
   withdrawn: 'adminAccess.handOver.said.withdrawn',
+  changedAtOnce: 'adminAccess.handOver.problem.changedAtOnce',
   noOpenOffer: 'adminAccess.handOver.problem.noOpenOffer',
   notAnAdmin: 'adminAccess.handOver.problem.notAnAdmin',
   notTheNamedAdmin: 'adminAccess.handOver.problem.notTheNamedAdmin',
@@ -20,6 +21,7 @@ export const handOverSaid = {
 export type HandOverSaid = keyof typeof handOverSaid;
 
 export const leaveSaid = {
+  changedAtOnce: 'account.leave.problem.changedAtOnce',
   tooManyAttempts: 'account.leave.problem.tooManyAttempts',
   wrongPassword: 'account.leave.problem.wrongPassword',
 } as const satisfies Record<string, TextKey>;
@@ -38,8 +40,13 @@ export function saidOf<K extends string>(
   return said !== undefined && Object.hasOwn(names, said) ? (said as K) : undefined;
 }
 
-/** The notice for a code a hand-over command refused with; undefined: not this person's. */
-export function saidOfRefusal(code: string): HandOverSaid | undefined {
+/**
+ * The notice for a code a hand-over command refused with; undefined: not this person's.
+ * On the Offer form, `not-allowed` is the owner's own check failing (the league was handed
+ * over while the form was open), so it is said plainly as `notTheOwner`, never a 403.
+ */
+export function saidOfRefusal(code: string, on?: 'offer'): HandOverSaid | undefined {
+  if (on === 'offer' && code === 'not-allowed') return 'notTheOwner';
   switch (code) {
     case 'offer-open':
       return 'offerOpen';

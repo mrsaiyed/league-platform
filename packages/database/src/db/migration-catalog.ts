@@ -887,6 +887,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 's',
     },
     {
+      signature: 'public.lock_ownership_accounts()',
+      body: '34a03aea36d91c9958b4731be9ecf870510b62122d5977485c29f82b38da9fa3',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
       signature: 'public.my_leagues()',
       body: 'd225c30eb3614ebeda51e5b561762b3d390dab16f9d07992414f85f2266d76de',
       settings: ['search_path=pg_catalog, pg_temp'],

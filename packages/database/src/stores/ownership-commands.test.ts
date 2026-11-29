@@ -250,6 +250,29 @@ describe('leaving a league, on the real schema (R-17)', () => {
     expect(await actions(a.leagueId)).toEqual(['access.offer_ownership', 'access.leave_league']);
   });
 
+  it('leaving ends an offer naming me even when it reads as none (my admin grant gone)', async () => {
+    const { a, aAdmin } = await twoLeagues();
+    await grant(a.leagueId, aAdmin, 'editor');
+    expect(
+      await offerOwnership(as(a.leagueId, a.ownerId), { toAccountId: aAdmin }, deps),
+    ).toMatchObject({ ok: true });
+    // Their league-wide admin grant ends without touching the league row: the offer now
+    // reads as none (T-715), but its columns still name them.
+    await pglite.query(
+      `update role_grants set revoked_at = now()
+       where league_id = $1 and account_id = $2 and role = 'admin'`,
+      [a.leagueId, aAdmin],
+    );
+    expect(await readOwnershipOffer(as(a.leagueId, a.ownerId), {}, deps)).toMatchObject({
+      value: { offer: null },
+    });
+    expect(await leaveLeague(as(a.leagueId, aAdmin), {}, deps)).toMatchObject({
+      ok: true,
+      value: { endedGrants: 1, endedOffer: true },
+    });
+    expect((await leagueRow(a.leagueId)).ownership_offered_to_account_id).toBeNull();
+  });
+
   it('a scorer leaving mid-game: off their games, the lease given up, what they scored kept (T-716)', async () => {
     const { a, aAdmin } = await twoLeagues();
     const scorer = await newAccount(pglite);

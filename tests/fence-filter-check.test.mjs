@@ -54,7 +54,8 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * open-ownership-offer.ts, read-league-ownership.ts. 135 with the fix round (T-713, T-715):
  * lock-league-ownership.ts, open-ownership-offer.ts and read-league-ownership.ts now filter
  * the admin grants they read by the league and are no longer excused; lock-own-account.ts,
- * the transaction's own account row, is.
+ * the transaction's own account row, is (fix round 3, T-719: lock-ownership-accounts.ts,
+ * its one call of lock_ownership_accounts, which reads the transaction's own league).
  */
 const reviewedExcused = 135;
 

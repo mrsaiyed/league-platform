@@ -148,8 +148,8 @@ const reachNoLeagueData = new Map<unknown, string>([
   [grantFromRow, 'turns a row already read into the returned shape; runs no SQL'],
   [ownershipOfRow, 'turns a league row already read into the owner and offer; runs no SQL'],
   [
-    databasePackage.lockOwnAccount,
-    "locks only the scope's own account row, which belongs to no league (T-713)",
+    databasePackage.lockOwnershipAccounts,
+    "locks the scope's own account row and its own league's owner's, rows of no league, through 0042's lock_ownership_accounts, which reads only the transaction's league (T-713, T-719)",
   ],
   [invitationFromRow, 'turns a row already read into the returned shape; runs no SQL'],
   [invitationStatus, 'builds a column expression for the queries that use it; runs no SQL'],

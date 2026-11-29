@@ -33,13 +33,13 @@ export const enAdminAccess = {
   'adminAccess.handOver.openLeaves': 'Once they accept, you stop being an admin of this league.',
   'adminAccess.handOver.openStays': 'Once they accept, you stay an admin of this league.',
   'adminAccess.handOver.password': 'Your password',
+  'adminAccess.handOver.problem.changedAtOnce': 'Something changed at the same moment. Try again.',
   'adminAccess.handOver.problem.noOpenOffer': 'That offer is no longer open, so nothing changed.',
   'adminAccess.handOver.problem.notAnAdmin':
     'That person is not an admin of the whole league, so nothing changed.',
   'adminAccess.handOver.problem.notTheNamedAdmin':
     'That offer is to another admin, so only they can answer it. Nothing changed.',
-  'adminAccess.handOver.problem.notTheOwner':
-    'You no longer own this league, so you cannot withdraw its offer. Nothing changed.',
+  'adminAccess.handOver.problem.notTheOwner': 'You no longer own this league, so nothing changed.',
   'adminAccess.handOver.problem.offerOpen':
     'An offer is already open. Withdraw it first to offer the league to someone else.',
   'adminAccess.handOver.problem.tooManyAttempts':

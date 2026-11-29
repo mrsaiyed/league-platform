@@ -24,6 +24,12 @@ export {
 export type { DatabaseHandle } from './database-handle.ts';
 export type { AppScope, LeagueScope } from './transaction-scope.ts';
 export {
+  deadlockDetected,
+  isDeadlock,
+  onceMoreOnDeadlock,
+  type ChangedAtOnce,
+} from './once-more-on-deadlock.ts';
+export {
   withTransaction,
   type AccountContext,
   type LeagueContext,

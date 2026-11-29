@@ -6,7 +6,8 @@
 // did and played (R-17: leaving is not erasing). The owner cannot leave: they hand the
 // league over (O-7) or delete it (O-10) first. There is no following of a league to end
 // yet (no such table exists; S-187). Under the league row's lock (T-708), so leaving and
-// accepting an offer of the league cannot cross. Logged only when something ended.
+// accepting an offer of the league cannot cross; the account rows are locked before it
+// (T-719), so leaving and erasing the account cannot wait on each other in turn. Logged only when something ended.
 // Asking for the password again is the server's (T-70).
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -35,6 +36,8 @@ export const leaveLeague = defineCommand({
   run: async ({ context, tx, emit }): Promise<Result<LeftLeague, LeaveLeagueError>> => {
     const accountId = context.accountId;
     if (accountId === null) throw new Error('access.leave_league: nobody is signed in.');
+    // The locks in the one order (T-719): the account rows (lockAccounts), then the league row.
+    await tx.ownership.lockAccounts();
     const now = await tx.ownership.lockOwnership();
     if (now === undefined) throw new Error('access.leave_league: the league is gone.');
     if (now.ownerAccountId === accountId) return fail({ code: 'owner-cannot-leave' });
@@ -46,8 +49,8 @@ export const leaveLeague = defineCommand({
     }
     // Off every game they were to score, and their scoring leases given up (T-716).
     const scoring = await tx.ownership.endScoringOf(accountId);
-    const endedOffer =
-      now.offer?.toAccountId === accountId && (await tx.ownership.endOwnershipOffer(accountId));
+    // Any offer naming them ends, also one read as none because their access ended (T-715).
+    const endedOffer = await tx.ownership.endOwnershipOffer(accountId);
     let cancelledInvitations = 0;
     for (const invitation of await tx.access.listOpenInvitations()) {
       if (invitation.invitedByAccountId !== accountId) continue;

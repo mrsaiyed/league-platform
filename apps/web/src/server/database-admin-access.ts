@@ -6,10 +6,10 @@
 //
 // packages/database is handed in, not imported: Node.js loads it when the app starts
 // (container.ts), so Next.js never bundles it.
-import type { AccessTx, CommandDeps, OwnershipTx } from '@srleagues/core';
+import type { AccessTx, CommandDeps } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
-import type { AdminAccessPorts } from './admin-access.ts';
+import type { AdminAccessPorts, OwnershipPorts } from './admin-access.ts';
 import type { SendQueuedInvitations } from './made-up-invitation-mail.ts';
 
 /** What these ports use of packages/database. */
@@ -22,7 +22,7 @@ export function databaseAdminAccess(
   database: AdminAccessQueries,
   db: DatabaseHandle,
   deps: CommandDeps<AccessTx>,
-  ownership: CommandDeps<OwnershipTx>,
+  ownership: OwnershipPorts,
   sendQueuedInvitations: SendQueuedInvitations | null,
 ): AdminAccessPorts {
   return {

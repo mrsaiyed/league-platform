@@ -6,10 +6,14 @@
 // the owner only to the league-wide admin the open offer names (0042's trigger, T-707).
 // Asking for the password again is the server's (T-70).
 //
-// The locks, always in this order (T-713): the league row first (lockOwnership), then the
-// accepting account's own row (lockOwnAccount, the row erase_account locks), and only then
-// the account's grants are read. An erasure of that account not yet committed finishes
-// first and its grants are read as ended; one begun later waits, and finds it owns a league.
+// The locks, always in this order, erase_account's (T-713, T-719): first the account rows
+// (lockAccounts: the accepting account's and the owner's, `for key share` in id order,
+// the rows erase_account locks `for update`), the owner read without a lock; then the
+// league row (lockOwnership), its owner checked to be the one whose row is locked; only
+// then the account's grants are read and the old owner's admin grant is made (which
+// key-shares their row). An erasure of either account not yet committed finishes first
+// (the acceptor's grants are then read as ended); one begun later waits, and finds the
+// account owns a league.
 // Any admin of the whole league may ask (a screen left open); the command answers why
 // nothing changed (T-714): `no-open-offer` or `not-the-named-admin`.
 import { z } from 'zod';
@@ -37,14 +41,15 @@ export const acceptOwnership = defineCommand({
   run: async ({ context, tx, emit }): Promise<Result<AcceptedOwnership, AcceptOwnershipError>> => {
     const accountId = context.accountId;
     if (accountId === null) throw new Error('access.accept_ownership: nobody is signed in.');
+    const lockedOwner = await tx.ownership.lockAccounts();
     const now = await tx.ownership.lockOwnership();
     const offer = now?.offer;
-    if (now === undefined || offer === undefined || offer === null) {
+    // An owner moved since their row was locked: the offer it held was taken up meanwhile.
+    if (now === undefined || now.ownerAccountId !== lockedOwner) {
       return fail({ code: 'no-open-offer' });
     }
+    if (offer === undefined || offer === null) return fail({ code: 'no-open-offer' });
     if (offer.toAccountId !== accountId) return fail({ code: 'not-the-named-admin' });
-    // The league row is locked; now the account's own row, before its grants are read.
-    if (!(await tx.ownership.lockOwnAccount())) return fail({ code: 'not-an-admin' });
     const own = leagueAdminGrants(await tx.access.activeGrantsOf(accountId));
     // An admin whose access was removed since the offer was made cannot take it up.
     if (own.length === 0) return fail({ code: 'not-an-admin' });

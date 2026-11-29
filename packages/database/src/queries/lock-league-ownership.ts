@@ -1,6 +1,10 @@
 // The league's owner and its open offer to hand it over (O-7, 0042), the league row
 // locked for the rest of the transaction (T-708): every command about the offer takes
-// this first, so two of them on one league run one after the other. Raw SQL while the
+// it, so two of them on one league run one after the other. The second lock such a
+// command takes, after the account rows' (lockOwnershipAccounts, T-719). FOR NO KEY
+// UPDATE, as lock-league-row.ts says why (T-403): FOR UPDATE would also hold up every
+// insert of a row pointing at the league, such as the activity row a removal of someone's
+// access writes while it holds that grant row, and they would wait in turn. Raw SQL while the
 // generated schema types wait for 0040 and 0041 (Learned (eg)); the columns are 0042's.
 import { sql } from 'kysely';
 import type { OwnershipNow } from '@srleagues/core';
@@ -28,7 +32,7 @@ export async function lockLeagueOwnership(scope: LeagueScope): Promise<Ownership
            ) as offer_named_is_admin
     from public.leagues l
     where l.id = ${scope.leagueId} and l.deleted_at is null
-    for update of l`.execute(transactionOf(scope));
+    for no key update of l`.execute(transactionOf(scope));
   return ownershipOfRow(rows[0]);
 }
 

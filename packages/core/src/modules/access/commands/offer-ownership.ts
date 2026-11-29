@@ -27,6 +27,8 @@ export const offerOwnership = defineCommand({
     input,
     tx,
   }): Promise<Result<{ toAccountId: string }, OfferOwnershipError>> => {
+    // The locks in the one order (T-719): the account rows (lockAccounts), then the league row.
+    await tx.ownership.lockAccounts();
     const now = await tx.ownership.lockOwnership();
     // Checked again under the lock: an accept may have moved the owner meanwhile.
     if (now === undefined || now.ownerAccountId !== context.accountId) {

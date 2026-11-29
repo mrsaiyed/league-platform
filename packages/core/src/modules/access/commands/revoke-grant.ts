@@ -34,7 +34,9 @@ export const revokeGrant = defineCommand({
     if (grant === undefined) return fail({ code: 'grant-not-found' });
     if (grant.revokedAt !== null) return fail({ code: 'grant-already-revoked' });
     // An offer of the league to an admin whose access ends now ends with it (T-715), and
-    // first: the league row is locked before a grant row, as the offer's commands do.
+    // before the grant does. Only a league row holding an offer to them is locked by this
+    // (its update's `for no key update`, T-403, T-719), and then before the grant row, as
+    // leaving locks it before that person's grants; otherwise the grant row is the first.
     if (grant.role === 'admin' && grant.scope.type === 'league') {
       await tx.access.endOwnershipOfferTo(grant.accountId);
     }

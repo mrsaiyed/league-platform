@@ -251,11 +251,12 @@ const excused = new Map([
     'end-ownership-offer.ts',
     'hand-over-league.ts',
   ),
-  // Step 2.133 part 3, fix round (T-713): the account's own row, locked before its grants.
+  // Step 2.133 part 3, fix rounds 1 and 3 (T-713, T-719): the account rows, locked first.
   ...wholeFiles(
-    "the transaction's own account row only, by its id (accounts has no league_id), fenced" +
-      ' to that account by accounts_own_account (0005)',
-    'lock-own-account.ts',
+    'only calls lock_ownership_accounts (0042), which reads the owner of the league the' +
+      ' transaction is set to itself (current_league_id) and locks that account row and the' +
+      " transaction's own (accounts has no league_id)",
+    'lock-ownership-accounts.ts',
   ),
   ...wholeFiles(
     'only calls purge_deleted_league (0039), which reads the league the transaction is set' +

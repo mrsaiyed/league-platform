@@ -8,7 +8,7 @@ import {
   endOwnershipOffer,
   handOverLeague,
   lockLeagueOwnership,
-  lockOwnAccount,
+  lockOwnershipAccounts,
   openOwnershipOffer,
   readLeagueOwnership,
 } from '../queries/index.ts';
@@ -17,7 +17,7 @@ export function ownershipStore(scope: LeagueScope): OwnershipStore {
   return {
     lockOwnership: () => lockLeagueOwnership(scope),
     readOwnership: () => readLeagueOwnership(scope),
-    lockOwnAccount: () => lockOwnAccount(scope),
+    lockAccounts: () => lockOwnershipAccounts(scope),
     endScoringOf: async (accountId) => ({
       assignments: await deleteAccountGameAssignments(scope, accountId),
       leases: await deleteAccountScoringSessions(scope, accountId),

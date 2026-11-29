@@ -2,15 +2,18 @@
 // connections (step 2.133 part 3, O-7, R-17, T-708). PGlite has one session, so only here
 // can two commands meet. Each runs as the app runs it (core's command through app_login,
 // the stores' own queries). The first is held just after it has locked the league row
-// (OwnershipStore.lockOwnership, select ... for update); the second is started, and the
+// (OwnershipStore.lockOwnership, select ... for no key update); the second is started, and the
 // test proves it waits on that row (pg_locks, a lock not granted) before letting the first
 // commit. Then the second sees what the first did. A case whose second command did not
 // wait fails by name ("did not race"): the same calls one after the other would pass it
-// otherwise. Accepting also locks the accepting account's own row, after the league row's,
-// so it and that account's erasure (0039's erase_account) run one after the other (T-713).
+// otherwise. Every such command first locks the account rows, its own and the owner's
+// (lockAccounts), then the league row, erase_account's order (T-719): so accepting and
+// the erasure of the accepting account or of the old owner run one after the other (T-713),
+// and so does removing someone's access while they leave.
 import {
   acceptOwnership,
   leaveLeague,
+  revokeGrant,
   offerOwnership,
   withdrawOwnershipOffer,
   type CommandDeps,
@@ -89,9 +92,9 @@ const plain = depsOf(commandTransaction<OwnershipTx>(db, stores));
 
 /**
  * Commands run with these stop, once, right after they took a lock: the league row's
- * (lockOwnership) or, for accepting, the account's own row after it (lockOwnAccount).
+ * (lockOwnership) or the account rows' before it (lockAccounts).
  */
-function heldAfterTheLock(at: 'lockOwnership' | 'lockOwnAccount' = 'lockOwnership') {
+function heldAfterTheLock(at: 'lockOwnership' | 'lockAccounts' = 'lockOwnership') {
   let reached: () => void = () => {};
   const locked = new Promise<void>((resolve) => (reached = resolve));
   let open: () => void = () => {};
@@ -115,9 +118,9 @@ function heldAfterTheLock(at: 'lockOwnership' | 'lockOwnAccount' = 'lockOwnershi
             if (at === 'lockOwnership') await hold();
             return now;
           },
-          lockOwnAccount: async () => {
-            const done = await made.ownership.lockOwnAccount();
-            if (at === 'lockOwnAccount') await hold();
+          lockAccounts: async () => {
+            const done = await made.ownership.lockAccounts();
+            if (at === 'lockAccounts') await hold();
             return done;
           },
         },
@@ -280,7 +283,7 @@ describe('handing a league over, two commands at once (T-708)', () => {
 });
 
 describe('accepting a league against erasing the accepting account (T-713)', () => {
-  it('the erasure holds its lock: the accept waits, then is refused as no admin', async () => {
+  it('the erasure holds its lock: the accept waits, then finds no open offer', async () => {
     const { league, from, to } = await offeredLeague();
     const erasure = heldErasure(to);
     const settled = watched(erasure.run);
@@ -291,7 +294,8 @@ describe('accepting a league against erasing the accepting account (T-713)', () 
       expect(met && !accept.settled, 'did not race: the accept did not wait').toBe(true);
       erasure.open();
       expect(await settled.promise).toBe('erased');
-      expect(await accept.promise).toMatchObject({ ok: false, error: { code: 'not-an-admin' } });
+      // Its grants ended, so the offer to it reads as none (T-715).
+      expect(await accept.promise).toMatchObject({ ok: false, error: { code: 'no-open-offer' } });
     } finally {
       erasure.open();
     }
@@ -301,7 +305,7 @@ describe('accepting a league against erasing the accepting account (T-713)', () 
 
   it('the accept holds its lock: the erasure waits, then finds the account owns a league', async () => {
     const { league, to } = await offeredLeague();
-    const { deps, locked, open } = heldAfterTheLock('lockOwnAccount');
+    const { deps, locked, open } = heldAfterTheLock('lockAccounts');
     const accept = watched(acceptOwnership(as(league, to), {}, deps));
     try {
       await locked;
@@ -317,5 +321,112 @@ describe('accepting a league against erasing the accepting account (T-713)', () 
       open();
     }
     expect(await ownerOf(league)).toEqual({ owner: to, offeredTo: null });
+  }, 120_000);
+});
+
+describe('the one lock order, account rows then the league (T-719)', () => {
+  it('the owner removes a scheduler while the scheduler leaves: both end, no deadlock', async () => {
+    const league = await makeMadeUpLeague(`hand-${fresh()}`);
+    const from = (await ownerOf(league)).owner;
+    const scheduler = (
+      await owner.query<{ id: string }>(
+        `insert into public.accounts (email, display_name) values ($1, 'Madeup Scheduler') returning id`,
+        [`scheduler-${fresh()}@example.test`],
+      )
+    ).rows[0]!.id;
+    const grant = (
+      await owner.query<{ id: string }>(
+        `insert into public.role_grants (league_id, account_id, role)
+         values ($1, $2, 'scheduler') returning id`,
+        [league, scheduler],
+      )
+    ).rows[0]!.id;
+    // The removal is held just after it ended the grant (that grant row locked), before it
+    // writes its activity row, which points at the league row the leaving has locked.
+    let reached: () => void = () => {};
+    const ended = new Promise<void>((resolve) => (reached = resolve));
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const held = depsOf(
+      commandTransaction<OwnershipTx>(db, (scope) => {
+        const made = stores(scope);
+        return {
+          ...made,
+          access: {
+            ...made.access,
+            revokeGrant: async (id: string, by: string) => {
+              const done = await made.access.revokeGrant(id, by);
+              reached();
+              await gate;
+              return done;
+            },
+          },
+        };
+      }),
+    );
+    const revoke = watched(revokeGrant(as(league, from), { grantId: grant }, held));
+    try {
+      await ended;
+      const leave = watched(leaveLeague(as(league, scheduler), {}, plain));
+      const met = await theTwoMet();
+      expect(met && !leave.settled, 'did not race: the leaving did not wait').toBe(true);
+      open();
+      expect(await revoke.promise).toMatchObject({ ok: true, value: { grantId: grant } });
+      // The grant had ended already: the leaving ends nothing more, and says so.
+      expect(await leave.promise).toMatchObject({ ok: true, value: { endedGrants: 0 } });
+    } finally {
+      open();
+    }
+    const left = await owner.query<{ n: number }>(
+      `select count(*)::int as n from public.role_grants
+       where account_id = $1 and revoked_at is null`,
+      [scheduler],
+    );
+    expect(left.rows[0]!.n).toBe(0);
+  }, 120_000);
+
+  it("an accept (the owner staying an admin) holds its locks: the old owner's erasure waits, then erases", async () => {
+    const { league, from, to } = await offeredLeague();
+    const { deps, locked, open } = heldAfterTheLock('lockOwnership');
+    const accept = watched(acceptOwnership(as(league, to), {}, deps));
+    try {
+      await locked;
+      const erasure = watched(
+        withTransaction(db, { accountId: from }, (scope) => eraseAccount(scope)),
+      );
+      const met = await theTwoMet();
+      expect(met && !erasure.settled, 'did not race: the erasure did not wait').toBe(true);
+      open();
+      const accepted = await accept.promise;
+      expect(accepted).toMatchObject({ ok: true, value: { fromAccountId: from } });
+      // They no longer own a league, so the erasure goes ahead, their new grant with it.
+      expect(await erasure.promise).toBe('erased');
+    } finally {
+      open();
+    }
+    expect(await ownerOf(league)).toEqual({ owner: to, offeredTo: null });
+    expect(await adminGrants(league, from)).toBe(0);
+  }, 120_000);
+
+  it("the old owner's erasure holds its lock: the accept waits, then takes the league, the owner staying", async () => {
+    const { league, from, to } = await offeredLeague();
+    const erasure = heldErasure(from);
+    const settled = watched(erasure.run);
+    try {
+      await erasure.erased;
+      const accept = watched(acceptOwnership(as(league, to), {}, plain));
+      const met = await theTwoMet();
+      expect(met && !accept.settled, 'did not race: the accept did not wait').toBe(true);
+      erasure.open();
+      // They still owned the league, so nothing was erased.
+      expect(await settled.promise).toBe('owns-a-league');
+      const accepted = await accept.promise;
+      expect(accepted).toMatchObject({ ok: true, value: { fromAccountId: from } });
+      expect(accepted.ok && accepted.value.formerOwnerGrantId).not.toBe(null);
+    } finally {
+      erasure.open();
+    }
+    expect(await ownerOf(league)).toEqual({ owner: to, offeredTo: null });
+    expect(await adminGrants(league, from)).toBe(1);
   }, 120_000);
 });

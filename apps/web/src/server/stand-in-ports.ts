@@ -48,6 +48,7 @@ import { randomUUID } from 'node:crypto';
 // In alphabetical order by file, a new one in its place, never at the end (step 2.188). A
 // new area's stand-in is wired in standInPorts beside the areas like it, not at the end.
 import { accessOfVia } from './access-of.ts';
+import type { OwnershipPorts } from './admin-access.ts';
 import type { FoundLeague, LeagueById } from './context.ts';
 import { keepingSender, readKeptEmails, type KeptEmail } from './kept-emails.ts';
 import { liveListenAuthorize } from './live-listen.ts';
@@ -227,7 +228,7 @@ function ownershipTx(leagueId: string): OwnershipTx {
     ownership: {
       lockOwnership: read,
       readOwnership: read,
-      lockOwnAccount: notInTheShell('hand a league over'),
+      lockAccounts: async () => (await read())?.ownerAccountId,
       endScoringOf: notInTheShell('leave a league'),
       offerOwnership: notInTheShell('hand a league over'),
       endOwnershipOffer: notInTheShell('end an offer of a league'),
@@ -487,8 +488,10 @@ export function standInPorts(options: StandInOptions): StandInPorts {
   };
   // Handing a league over (step 2.133 part 3): the stand-in reads the owner and that no
   // offer is open; it changes nothing (handing over runs on the made-up database).
-  const ownershipDeps: CommandDeps<OwnershipTx> = {
+  const ownershipDeps: OwnershipPorts = {
     ...deps,
+    // Nothing here waits on a lock, so nothing meets a deadlock: run once.
+    onceMoreOnDeadlock: (run) => run(),
     transaction: (context, work) => work(ownershipTx(context.leagueId)),
     events: [],
   };
