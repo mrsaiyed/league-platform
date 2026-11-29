@@ -471,6 +471,27 @@ describe('restoring queues the unfinished work again (T-626 as rewritten)', () =
     expect(await waitingJobs(id, 'email.send')).toEqual([{ invitationId: made.unsent }]);
   });
 
+  it('does not queue a piece of work again while pg-boss holds its job (handed over, T-630)', async () => {
+    const made = await deletedWithWork();
+    const id = made.league.leagueId;
+    // On staging and production a job row reads handed_over while pg-boss holds it.
+    for (const [type, ids] of [
+      ['email.send', { invitationId: made.unsent }],
+      ['exports.build', { exportId: made.preparing }],
+      ['imports.run', { importId: made.reading }],
+    ] as const) {
+      await pglite.query(
+        `insert into jobs (league_id, type, ids, state, finished_at)
+         values ($1, $2, $3::jsonb, 'handed_over', now())`,
+        [id, type, JSON.stringify(ids)],
+      );
+    }
+    expect(await restoreAs(id, staffId, await slugOf(id))).toMatchObject({ ok: true });
+    for (const type of ['email.send', 'exports.build', 'imports.run']) {
+      expect(await waitingJobs(id, type)).toEqual([]);
+    }
+  });
+
   it('queues nothing when the restore is refused (too late)', async () => {
     const made = await deletedWithWork();
     const id = made.league.leagueId;
@@ -499,6 +520,11 @@ describe('erasing the account of an owner whose league is deleted (S-150)', () =
     const id = league.leagueId;
     await deleteLeague(as(id, league.ownerId), { version: await versionOf(id) }, deps);
     expect(await deletedAtOf(id)).toBe(false);
+    const deletedAt = await one<{ slug: string; real: string }>(
+      pglite,
+      `select slug, to_jsonb(deleted_at) #>> '{}' as real from leagues where id = $1`,
+      [id],
+    );
     expect(await erase(league.ownerId)).toBe('erased');
     const account = await one<{ email: string }>(
       pglite,
@@ -513,6 +539,33 @@ describe('erasing the account of an owner whose league is deleted (S-150)', () =
     });
     expect(await nightly(id, new Date())).toBe(true);
     expect(Object.values(await rowsOf(id)).every((count) => count === 0)).toBe(true);
+    // The platform log keeps the real time it was deleted, that this account's erasure
+    // ended its 30 days (the account's id only), and then the purge (T-630).
+    const entries = await pglite.query<{
+      action: string;
+      slug: string;
+      actor: string | null;
+      details: Record<string, unknown>;
+    }>(
+      `select action, league_slug as slug, actor_account_id::text as actor, details
+       from platform.activity_log where removed_league_id = $1 order by at, created_at, id`,
+      [id],
+    );
+    expect(entries.rows.map((row) => row.action)).toEqual([
+      'leagues.erasure_ended_restore_window',
+      'leagues.purge_deleted',
+    ]);
+    const [ended, purged] = entries.rows;
+    expect(ended).toEqual({
+      action: 'leagues.erasure_ended_restore_window',
+      slug: deletedAt.slug,
+      actor: league.ownerId,
+      details: { deletedAt: deletedAt.real, erasedAccountId: league.ownerId },
+    });
+    // The purge's entry has the moved date, about 30 days before the real one.
+    expect(
+      Date.parse(String(purged?.details['deletedAt'])) < Date.parse(deletedAt.real) - 29 * day,
+    ).toBe(true);
   });
 
   it('still refuses, changing nothing, while the owner also has a league that is not deleted', async () => {

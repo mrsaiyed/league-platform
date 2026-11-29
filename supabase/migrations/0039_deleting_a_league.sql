@@ -9,9 +9,11 @@
 -- found" (T-613). Nothing else is changed then, so it can be put back as it was.
 --
 -- 1. `deleted_by_account_id`: who deleted it, only while it is deleted.
--- 2. The platform log's fixed list of actions grows by the two this adds:
---    `leagues.restore_deleted` (our staff put a deleted league back) and
---    `leagues.purge_deleted` (the nightly timer erased it), each written in the same
+-- 2. The platform log's fixed list of actions grows by the three this adds:
+--    `leagues.restore_deleted` (our staff put a deleted league back),
+--    `leagues.purge_deleted` (the nightly timer erased it) and
+--    `leagues.erasure_ended_restore_window` (an owner's erasure ended the 30 days, 5
+--    below; its account is the entry's actor, T-630), each written in the same
 --    transaction as what it records. The purge is done by nobody (T-226), so the
 --    entry's staff member may be empty for that one action only (T-614).
 -- 3. `restore_deleted_league(league, typed short name, staff account)`: our staff, through
@@ -28,7 +30,9 @@
 --    the league's fence; a league not deleted, or deleted too recently, is left alone.
 --
 -- 5. `erase_account()` (0035's) refuses only an owner of a league that is not deleted;
---    erasing the owner of a deleted league ends that league's 30 days (S-150).
+--    erasing the owner of a deleted league ends that league's 30 days (S-150), and first
+--    writes a platform log entry, leagues.erasure_ended_restore_window, with the real
+--    time it was deleted (T-630).
 --
 -- Safe to run twice: the column is added only if missing, constraints are replaced,
 -- functions replaced, grants repeat. Nothing is dropped or renamed (T-183).
@@ -52,7 +56,12 @@ alter table platform.activity_log alter column actor_account_id drop not null;
 
 alter table platform.activity_log drop constraint if exists platform_activity_log_action;
 alter table platform.activity_log add constraint platform_activity_log_action check (
-  action in ('leagues.remove_draft', 'leagues.restore_deleted', 'leagues.purge_deleted')
+  action in (
+    'leagues.remove_draft',
+    'leagues.restore_deleted',
+    'leagues.purge_deleted',
+    'leagues.erasure_ended_restore_window'
+  )
 );
 
 alter table platform.activity_log drop constraint if exists platform_activity_log_actor_when;
@@ -260,7 +269,20 @@ begin
   end if;
   -- A league it owns that is deleted does not stop the erasure (S-150): its 30 days end
   -- now, so our staff can no longer put it back (restore_deleted_league answers
-  -- 'too-late') and the next nightly purge erases it whole.
+  -- 'too-late') and the next nightly purge erases it whole. Before its deleted_at moves,
+  -- the platform log keeps the real time it was deleted and that this account's erasure
+  -- ended the 30 days: the account's id only, which stays as an emptied row (T-630).
+  -- A league already past its 30 days is not moved, so it gets no entry.
+  insert into platform.activity_log
+    (action, removed_league_id, league_slug, league_name, actor_account_id, details)
+  select
+    'leagues.erasure_ended_restore_window', l.id, l.slug, l.name, me,
+    jsonb_build_object('deletedAt', l.deleted_at, 'erasedAccountId', me)
+  from public.leagues l
+  where l.owner_account_id = me
+    and l.deleted_at is not null
+    and l.deleted_at > now() - interval '30 days'
+  order by l.id;
   update public.leagues l
   set deleted_at = least(l.deleted_at, now() - interval '30 days')
   where l.owner_account_id = me and l.deleted_at is not null;
@@ -340,6 +362,6 @@ end
 $$;
 
 comment on function public.erase_account() is
-  'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0035), its invitations'' email emptied; refused while it owns a league that is not deleted, and a deleted league it owns has its 30 days ended (record 052, T-52, T-220, T-529, S-150).';
+  'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0035), its invitations'' email emptied; refused while it owns a league that is not deleted, and a deleted league it owns has its 30 days ended, with a platform log entry keeping when it was deleted (record 052, T-52, T-220, T-529, S-150, T-630).';
 
 select migration_log.revoke_hosted_api_roles();

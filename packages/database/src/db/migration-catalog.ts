@@ -742,7 +742,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.erase_account()',
-      body: '7adfe7e5f993c54652cd4560a962b6a7d2c9d1287745e1d4855bc5927a692cee',
+      body: '2f62537937aba24b730cfb087f52729798f28645b4171d74cda600f541c600d2',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
