@@ -348,6 +348,14 @@ const reachNoLeagueData = new Map<unknown, string>([
     "staff tool (step 2.150, record 063): the preview's reads again, then reaches the one league only through removeDraftLeague (own case), in a transaction set to that league and account, where remove_draft_league refuses any other (schema/league-removal.test.ts); then removes that league's owner's account only through removeUnusedAccount; tested two leagues at once in league-making/remove-league.test.ts",
   ],
   [
+    databasePackage.previewLeagueRestore,
+    "staff restore tool (step 2.133): asks the logins as removeLeague does, then as the migration login reads the one league one short name names (find_league_by_slug), that league's own row, and our staff member's account by email; changes nothing",
+  ],
+  [
+    databasePackage.restoreLeague,
+    "staff restore tool (step 2.133): the preview's reads again, then reaches the one league only through leagues.restore_deleted (own case), in a transaction set to that league and account, where restore_deleted_league refuses any other; its unfinished work is read and queued in that transaction's own league (current_league_id())",
+  ],
+  [
     databasePackage.copySeasonSetup,
     "reached only through leagues.start_season (own case), after the command found the program's current season in its own league; every read and write names scope.leagueId (step 2.130, T-378)",
   ],

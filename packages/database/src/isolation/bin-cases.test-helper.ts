@@ -13,6 +13,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   findActivityTargets,
   hasBinnedGamePart,
+  hasGameLiveNow,
   heldDeletedLeague,
   leagueIsDeleted,
   listBinned,
@@ -299,5 +300,23 @@ registerIsolationCase({
       await sql`set local role ${sql.id(role)}`.execute(trx);
     }
     return leagueIsDeleted(scope);
+  },
+});
+
+registerIsolationCase({
+  subject: hasGameLiveNow,
+  name: 'whether a game of the league is live now, for the Delete page (step 2.133)',
+  run: async (scope, target) => {
+    // The target's own game made live as the tables' owner, then read as app_user.
+    const trx = transactionOf(scope);
+    const { rows } = await sql<{ role: string }>`select current_user as role`.execute(trx);
+    const role = rows[0]?.role ?? 'app_user';
+    await sql`reset role`.execute(trx);
+    try {
+      await sql`update games set status = 'live' where id = ${target.gameId}`.execute(trx);
+    } finally {
+      await sql`set local role ${sql.id(role)}`.execute(trx);
+    }
+    return hasGameLiveNow(scope);
   },
 });

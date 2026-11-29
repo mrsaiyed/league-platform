@@ -220,6 +220,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
         hasLiveTeams: async (id) => s.divisionsWithTeams.includes(id),
       },
       leagues: {
+        hasGameLiveNow: async () => false,
         currentLeague: async () => (s.league === undefined ? undefined : { ...s.league }),
         setName: async (name, version) => {
           const next = bump(version);

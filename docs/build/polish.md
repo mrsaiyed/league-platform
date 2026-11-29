@@ -191,3 +191,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.234: a held sign-up asks recovery for a made-up address where a no-account sign-up asks magiclink (same round trips); sign_in.codes rows are never swept; 17 database-port tests depend on the order of tests in their own file.
 
 - 2.146: rows 24 and 27 (the wider R-28 scan, the two T-81 scans with dates) not built: a step of their own; a walk-up restored from the bin is no longer a walk-up; the scorer's screens are not given the walk-up mark (with the league's yes and 'scorekeepers see full names' off, a scorer sees a walk-up in full).
+
+- 2.133: the Delete page's form for an account with no password (its own path through the password-again screen) is not shown in the browser test.
+- 2.133: a second open Delete form, after the league is deleted by the first, gets a 404 frame rather than a plain "already deleted" word.
+- 2.133: a comment in the Delete area sits above the wrong function (the review's misplaced comment).

@@ -8,7 +8,10 @@
 // a league's export (ids `{ exportId }`, step 2.132) and is offered when the worker is given
 // the exports' transaction. Every handler but `bin.empty` first asks whether the job's league
 // has been deleted by its owner; for such a league it says one line and the job is done
-// (step 2.133, T-626). `bin.empty` runs the purge that erases it after 30 days, so it runs.
+// (step 2.133, T-626); the league's rows keep their unfinished state and restoring it queues
+// that work again (core's workRedoneOnRestore). The check is put on by a loop over the whole
+// map, never entry by entry, so a new kind has it without being named (T-627); `bin.empty`,
+// the one named exception, runs the purge that erases a deleted league after 30 days.
 import {
   binEmptyJob,
   exportsBuildJob,
@@ -65,20 +68,23 @@ function unlessLeagueDeleted(handler: JobHandler, check: DeletedLeagueCheck): Jo
   };
 }
 
+/** The one kind the deleted-league check is not put on: it carries the purge (T-618, T-627). */
+export const runsForDeletedLeague: ReadonlySet<string> = new Set([binEmptyJob]);
+
 export function jobHandlers(deps: JobHandlerDeps): JobHandlers {
-  const ofLiveLeague = (handler: JobHandler) => unlessLeagueDeleted(handler, deps.deletedLeague);
-  return {
-    [invitationEmailJob]: ofLiveLeague(sendInvitationEmail(deps)),
-    [pageCacheClearJob]: ofLiveLeague(runCacheClear({ pageCache: deps.pageCache })),
+  const handlers: Record<string, JobHandler> = {
+    [invitationEmailJob]: sendInvitationEmail(deps),
+    [pageCacheClearJob]: runCacheClear({ pageCache: deps.pageCache }),
     ...(deps.importsTransaction === undefined
       ? {}
-      : {
-          [importsRunJob]: ofLiveLeague(runImport({ transaction: deps.importsTransaction })),
-        }),
-    // Not wrapped: it runs the purge of a league deleted 30 days ago (T-618).
+      : { [importsRunJob]: runImport({ transaction: deps.importsTransaction }) }),
     ...(deps.bin === undefined ? {} : { [binEmptyJob]: runBinEmptying(deps.bin) }),
-    ...(deps.exports === undefined
-      ? {}
-      : { [exportsBuildJob]: ofLiveLeague(runExportBuild(deps.exports)) }),
+    ...(deps.exports === undefined ? {} : { [exportsBuildJob]: runExportBuild(deps.exports) }),
   };
+  return Object.fromEntries(
+    Object.entries(handlers).map(([type, handler]) => [
+      type,
+      runsForDeletedLeague.has(type) ? handler : unlessLeagueDeleted(handler, deps.deletedLeague),
+    ]),
+  );
 }

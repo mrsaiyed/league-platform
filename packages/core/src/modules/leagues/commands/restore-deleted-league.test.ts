@@ -3,17 +3,28 @@
 // days, the short name exactly) are tested in packages/database
 // (stores/delete-league-commands.test.ts).
 import { describe, expect, it } from 'vitest';
-import type { CommandDeps } from '../../../command/index.ts';
+import type { CommandDeps, Job } from '../../../command/index.ts';
 import type { DeletedLeagueRestore, LeagueRemovalTx } from '../ports.ts';
+import type { UnfinishedWork } from '../restore-work.ts';
 import { restoreDeletedLeague } from './restore-deleted-league.ts';
 
 const staff = 'staff-1';
 
-function deps(answer: DeletedLeagueRestore, asked: string[]): CommandDeps<LeagueRemovalTx> {
+const work: UnfinishedWork = {
+  invitationIds: ['01900000-0000-7000-8000-0000000000e1'],
+  exportIds: [],
+  importIds: ['01900000-0000-7000-8000-0000000000b1', '01900000-0000-7000-8000-0000000000b2'],
+};
+
+function deps(
+  answer: DeletedLeagueRestore,
+  asked: string[],
+  queued: Job[] = [],
+): CommandDeps<LeagueRemovalTx> {
   return {
-    transaction: async (context, work) =>
-      work({
-        jobs: { enqueue: async () => {} },
+    transaction: async (context, run) =>
+      run({
+        jobs: { enqueue: async (job) => void queued.push(job) },
         leagues: { isPlatformStaff: async () => context.accountId === staff },
         leagueRemoval: {
           removeDraftLeague: async () => {
@@ -23,6 +34,7 @@ function deps(answer: DeletedLeagueRestore, asked: string[]): CommandDeps<League
             asked.push(typedSlug);
             return answer;
           },
+          unfinishedWork: async () => work,
         },
       }),
     events: [],
@@ -31,7 +43,8 @@ function deps(answer: DeletedLeagueRestore, asked: string[]): CommandDeps<League
   };
 }
 
-const as = (accountId: string | null) => ({ leagueId: 'league-1', accountId, requestId: 'r' });
+const leagueId = '01900000-0000-7000-8000-0000000000d1';
+const as = (accountId: string | null) => ({ leagueId, accountId, requestId: 'r' });
 
 describe('restoreDeletedLeague', () => {
   it('is for our staff only', async () => {
@@ -44,11 +57,46 @@ describe('restoreDeletedLeague', () => {
       });
     }
     expect(asked).toEqual([]);
-    expect(await restoreDeletedLeague(as(staff), { typedSlug: 'hoops' }, d)).toEqual({
+    expect(await restoreDeletedLeague(as(staff), { typedSlug: 'hoops' }, d)).toMatchObject({
       ok: true,
       value: { logEntryId: 'e-1' },
     });
     expect(asked).toEqual(['hoops']);
+  });
+
+  it('queues the unfinished work again, kind by kind, and says which kind has nothing to redo', async () => {
+    const queued: Job[] = [];
+    const d = deps({ restored: true, logEntryId: 'e-1' }, [], queued);
+    const result = await restoreDeletedLeague(as(staff), { typedSlug: 'hoops' }, d);
+    expect(queued).toEqual([
+      { type: 'email.send', leagueId, ids: { invitationId: work.invitationIds[0] } },
+      { type: 'imports.run', leagueId, ids: { importId: work.importIds[0] } },
+      { type: 'imports.run', leagueId, ids: { importId: work.importIds[1] } },
+      { type: 'cache.clear', leagueId, ids: {} },
+    ]);
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        requeued: {
+          queued: [
+            { type: 'email.send', count: 1 },
+            { type: 'exports.build', count: 0 },
+            { type: 'imports.run', count: 2 },
+            { type: 'cache.clear', count: 1 },
+          ],
+          nothingToRedo: [expect.stringContaining('bin.empty: nothing to redo')],
+        },
+      },
+    });
+  });
+
+  it('queues nothing when the database refuses', async () => {
+    const queued: Job[] = [];
+    const d = deps({ restored: false, why: 'too-late' }, [], queued);
+    expect(await restoreDeletedLeague(as(staff), { typedSlug: 'hoops' }, d)).toMatchObject({
+      ok: false,
+    });
+    expect(queued).toEqual([]);
   });
 
   it('passes on each refusal of the database by its own code', async () => {

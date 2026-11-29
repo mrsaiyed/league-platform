@@ -6,6 +6,7 @@ import type { AccessReader, ActivityLog } from '../access/index.ts';
 import type { DesignDocument, SeasonRules, StartingDesignKey } from '@srleagues/contracts';
 import type { Audience, LeagueStatus, SeasonStatus } from './league-values.ts';
 import type { SettingLevel } from './settings/define-setting.ts';
+import type { UnfinishedWork } from './restore-work.ts';
 
 /** Where a setting value is kept: the league, one program or one season (record 019). */
 export type SettingPlace =
@@ -134,6 +135,8 @@ export type SeasonSetupCopied = {
 export type LeaguesStore = {
   /** The transaction's league, or undefined if it is in the bin or out of sight. */
   readonly currentLeague: () => Promise<LeagueRecord | undefined>;
+  /** Whether a game of the league is being scored right now (the Delete page warns). */
+  readonly hasGameLiveNow: () => Promise<boolean>;
   /** Sets its name if it is still at `version` (T-46): the new version, or undefined. */
   readonly setName: (name: string, version: number) => Promise<number | undefined>;
   /**
@@ -395,6 +398,8 @@ export type LeagueRemovalStore = {
    * 30 days, writing the platform log's entry; `typedSlug` must be its short name, exactly.
    */
   readonly restoreDeletedLeague: (typedSlug: string) => Promise<DeletedLeagueRestore>;
+  /** The transaction's league's unfinished work, to queue again on a restore (T-626). */
+  readonly unfinishedWork: () => Promise<UnfinishedWork>;
 };
 
 /** What putting back a deleted league came to. */

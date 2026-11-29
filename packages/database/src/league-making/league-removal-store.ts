@@ -7,6 +7,7 @@
 import type { DeletedLeagueRestore, DraftLeagueRemoval, LeagueRemovalStore } from '@srleagues/core';
 import type { SqlSession } from '../migrations/index.ts';
 import { findingOf, platformLogEntry } from './removal-queries.ts';
+import { unfinishedWork } from './unfinished-work.ts';
 
 type RemovalRow = { outcome: string; problems: string[]; entry_id: string | null };
 
@@ -75,5 +76,6 @@ export function leagueRemovalStore(session: SqlSession): LeagueRemovalStore {
       }
       throw new Error('restore_deleted_league gave an outcome this code does not know.');
     },
+    unfinishedWork: () => unfinishedWork(session),
   };
 }

@@ -66,6 +66,13 @@ export {
   type RestoreDeletedLeagueError,
 } from './commands/restore-deleted-league.ts';
 export { purgeDeletedLeague } from './purge-deleted-league.ts';
+export {
+  restoreJobs,
+  workRedoneOnRestore,
+  type RequeuedWork,
+  type RestoreWork,
+  type UnfinishedWork,
+} from './restore-work.ts';
 export { audienceChange, type AudienceChange } from './rules/audience-change.ts';
 export {
   publishSiteDesign,

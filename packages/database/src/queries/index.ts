@@ -42,6 +42,7 @@ export { loadSchedule } from './load-schedule.ts';
 export { updateScheduleDraft } from './update-schedule-draft.ts';
 export { hasLiveCourts } from './has-live-courts.ts';
 export { hasLiveSubdivisions } from './has-live-subdivisions.ts';
+export { hasGameLiveNow } from './has-game-live-now.ts';
 export { hasLiveTeams } from './has-live-teams.ts';
 export { findTeam } from './find-team.ts';
 export { findTeamGames } from './find-team-games.ts';

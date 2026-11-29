@@ -8,6 +8,7 @@ export const enAdminDelete = {
   'adminDelete.fromSettings': 'Hide the league from everyone at once. Only the owner can do this.',
   'adminDelete.hidden':
     'Deleting hides the league from everyone at once: its pages, its schedule and scores, and every admin, scorekeeper and member in it.',
+  'adminDelete.liveGame': 'A game is being scored right now; deleting stops it.',
   // {name}: the league's name, exactly as the owner must type it.
   'adminDelete.name': 'Type the league’s name, {name}, to confirm',
   'adminDelete.noPassword':

@@ -19,9 +19,11 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
+import { withTransaction } from '../db/with-transaction.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { removalTransaction } from '../league-making/removal-transaction.ts';
 import { pgliteDriver } from '../migrations/index.ts';
+import { leagueIsDeleted } from '../queries/league-is-deleted.ts';
 import {
   freshSchema,
   newAccount,
@@ -255,10 +257,12 @@ describe('leagues.delete: hidden at once, restorable for 30 days', () => {
       byId: true,
       scorerMay: true,
     });
-    // Everything as it was, its log grown by the deletion only.
+    // Everything as it was, its log grown by the deletion only, and its jobs by the one
+    // league-wide cache clear the restore queues (T-626: nothing else was unfinished).
     expect(await rowsOf(league.leagueId)).toEqual({
       ...before,
       'public.activity_log': (before['public.activity_log'] ?? 0) + 1,
+      'public.jobs': (before['public.jobs'] ?? 0) + 1,
     });
     const log = await one<{ action: string; actor: string }>(
       pglite,
@@ -291,11 +295,15 @@ describe('leagues.delete: hidden at once, restorable for 30 days', () => {
 describe('the nightly purge of a deleted league', () => {
   it('leaves it until 30 days are over, then erases it whole and nothing of league B', async () => {
     const a = await usedLeague();
+    // League B is in use, with something in its bin: the purge of A leaves every row of it.
     const b = await usedLeague();
+    const aBefore = await rowsOf(a.leagueId);
     const bBefore = await rowsOf(b.leagueId);
+    // Something was there, so "nothing left" below means the purge erased it.
+    expect(aBefore['public.games']).toBe(1);
+    expect(aBefore['public.teams']).toBe(3);
+    expect(aBefore['public.exports']).toBe(1);
     await deleteLeague(as(a.leagueId, a.ownerId), { version: await versionOf(a.leagueId) }, deps);
-    // B is deleted too, but only just: its 30 days are not over.
-    await deleteLeague(as(b.leagueId, b.ownerId), { version: await versionOf(b.leagueId) }, deps);
     const now = new Date();
 
     await backdate(a.leagueId, 29);
@@ -322,12 +330,9 @@ describe('the nightly purge of a deleted league', () => {
       [a.leagueId],
     );
     expect(entry).toEqual({ action: 'leagues.purge_deleted', actor: null });
-    // League B, deleted too and with things in its bin, is exactly as it was but its
-    // deletion's log line; a second night finds nothing of A.
-    expect(await rowsOf(b.leagueId)).toEqual({
-      ...bBefore,
-      'public.activity_log': (bBefore['public.activity_log'] ?? 0) + 1,
-    });
+    // League B, in use and with things in its bin, keeps every row; a second night finds
+    // nothing of A.
+    expect(await rowsOf(b.leagueId)).toEqual(bBefore);
     expect(await nightly(a.leagueId, now)).toBe(false);
     expect(await nightly(b.leagueId, now)).toBe(false);
   });
@@ -336,5 +341,121 @@ describe('the nightly purge of a deleted league', () => {
     const league = await usedLeague();
     expect(await nightly(league.leagueId, new Date(Date.now() + 400 * day))).toBe(false);
     expect((await rowsOf(league.leagueId))['public.teams']).toBe(3);
+  });
+});
+
+describe('restoring queues the unfinished work again (T-626 as rewritten)', () => {
+  /** A deleted league whose jobs did nothing: one unfinished piece of each kind, one done. */
+  async function deletedWithWork() {
+    const league = await usedLeague();
+    const id = league.leagueId;
+    const invite = async (email: string) =>
+      (
+        await one<{ id: string }>(
+          pglite,
+          `insert into invitations (league_id, email, role, token_hash, expires_at)
+           values ($1, $2, 'scorekeeper', repeat(md5($2), 2), now() + interval '7 days') returning id::text as id`,
+          [id, email],
+        )
+      ).id;
+    const unsent = await invite(`unsent-${id.slice(-6)}@example.test`);
+    const sent = await invite(`sent-${id.slice(-6)}@example.test`);
+    const preparing = (
+      await one<{ id: string }>(
+        pglite,
+        `insert into exports (league_id, account_id, request_key, status)
+         values ($1, $2, 'k-2', 'preparing') returning id::text as id`,
+        [id, league.ownerId],
+      )
+    ).id;
+    const reading = (
+      await one<{ id: string }>(
+        pglite,
+        `insert into imports (league_id, season_id, kind, status, account_id)
+         values ($1, $2, 'fixtures', 'reading', $3) returning id::text as id`,
+        [id, league.seasonId, league.ownerId],
+      )
+    ).id;
+    // The sent invitation's email went before the deletion.
+    await pglite.query(
+      `insert into jobs (league_id, type, ids, state, finished_at)
+       values ($1, 'email.send', jsonb_build_object('invitationId', $2::text), 'done',
+               now() - interval '1 day')`,
+      [id, sent],
+    );
+    const queuedBefore = [
+      ['email.send', { invitationId: unsent }],
+      ['exports.build', { exportId: preparing }],
+      ['imports.run', { importId: reading }],
+      ['cache.clear', {}],
+    ] as const;
+    for (const [type, ids] of queuedBefore) {
+      await pglite.query(`insert into jobs (league_id, type, ids) values ($1, $2, $3::jsonb)`, [
+        id,
+        type,
+        JSON.stringify(ids),
+      ]);
+    }
+    await deleteLeague(as(id, league.ownerId), { version: await versionOf(id) }, deps);
+    // The worker's wrap (T-627): the league is deleted, so each job does nothing and is done.
+    expect(await withTransaction(db, { leagueId: id }, (scope) => leagueIsDeleted(scope))).toBe(
+      true,
+    );
+    await pglite.query(
+      `update jobs set state = 'done', finished_at = clock_timestamp()
+       where league_id = $1 and state = 'waiting'`,
+      [id],
+    );
+    return { league, unsent, preparing, reading };
+  }
+
+  const waitingJobs = async (leagueId: string, type: string) =>
+    (
+      await pglite.query<{ ids: Record<string, string> }>(
+        `select ids from jobs where league_id = $1 and type = $2 and state = 'waiting'`,
+        [leagueId, type],
+      )
+    ).rows.map((r) => r.ids);
+
+  const expected = (made: Awaited<ReturnType<typeof deletedWithWork>>) =>
+    ({
+      'email.send': [{ invitationId: made.unsent }],
+      'exports.build': [{ exportId: made.preparing }],
+      'imports.run': [{ importId: made.reading }],
+      'cache.clear': [{}],
+    }) as Record<string, readonly Record<string, string>[]>;
+
+  it.each(['email.send', 'exports.build', 'imports.run', 'cache.clear'])(
+    '%s: nothing while deleted, queued again on the restore, and then run as for a live league',
+    async (type) => {
+      const made = await deletedWithWork();
+      const id = made.league.leagueId;
+      expect(await waitingJobs(id, type)).toEqual([]);
+      const restored = await restoreAs(id, staffId, await slugOf(id));
+      expect(restored).toMatchObject({
+        ok: true,
+        value: {
+          requeued: {
+            nothingToRedo: [expect.stringContaining('bin.empty: nothing to redo')],
+          },
+        },
+      });
+      // Exactly the unfinished piece: the invitation whose email went before is not sent again.
+      expect(await waitingJobs(id, type)).toEqual(expected(made)[type]);
+      // The worker now runs it: the league is no longer deleted.
+      expect(await withTransaction(db, { leagueId: id }, (scope) => leagueIsDeleted(scope))).toBe(
+        false,
+      );
+    },
+  );
+
+  it('queues nothing when the restore is refused (too late)', async () => {
+    const made = await deletedWithWork();
+    const id = made.league.leagueId;
+    await backdate(id, 31);
+    expect(await restoreAs(id, staffId, await slugOf(id))).toMatchObject({ ok: false });
+    for (const type of ['email.send', 'exports.build', 'imports.run', 'cache.clear']) {
+      expect(await waitingJobs(id, type)).toEqual([]);
+    }
   });
 });

@@ -32,6 +32,8 @@ export type DeleteLeagueShown = {
   readonly mayDelete: boolean;
   readonly name: string;
   readonly version: number;
+  /** A game of the league is being scored right now: the page says deleting stops it. */
+  readonly gameLiveNow: boolean;
 };
 
 /** Read in one transaction: the owner only (`league.delete`, O-7), the league as it is now. */
@@ -47,6 +49,7 @@ export async function readDeleteLeague(
       mayDelete: await mayDeleteLeague(command, tx),
       name: league.name,
       version: league.version,
+      gameLiveNow: await tx.leagues.hasGameLiveNow(),
     };
   });
 }

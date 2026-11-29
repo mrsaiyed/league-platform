@@ -60,6 +60,11 @@ export async function DeleteLeaguePage({
       )}
       <section className="staff-panel" aria-labelledby="delete-league-title">
         <h2 id="delete-league-title">{t('adminDelete.title')}</h2>
+        {shown.gameLiveNow ? (
+          <p className="ui-notice" data-kind="warning" data-delete-live-game="">
+            {t('adminDelete.liveGame')}
+          </p>
+        ) : null}
         <p>{t('adminDelete.restore')}</p>
         <p>{t('adminDelete.erased')}</p>
         {hasPassword ? null : <p className="staff-quiet">{t('adminDelete.noPassword')}</p>}

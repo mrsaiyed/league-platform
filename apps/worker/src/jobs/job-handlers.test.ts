@@ -1,11 +1,13 @@
 // T-626 (step 2.133): a job of a league its owner deleted does nothing. Each handler that
 // takes a league's id says one line and is done, never opening its league's transaction,
 // sending, or clearing a page; `bin.empty` still runs, as it carries the purge; a job of a
-// league in use runs as before.
-import type { QueuedJob } from '@srleagues/core';
+// league in use runs as before. T-627: the cases loop over the handler map itself, so a new
+// kind is covered without being named here, and every kind has its entry in core's
+// workRedoneOnRestore (what restoring the league queues again).
+import { workRedoneOnRestore, type QueuedJob } from '@srleagues/core';
 import { createLocalPageCache } from '@srleagues/providers';
 import { describe, expect, it } from 'vitest';
-import { jobHandlers, type JobHandlerDeps } from './job-handlers.ts';
+import { jobHandlers, runsForDeletedLeague, type JobHandlerDeps } from './job-handlers.ts';
 
 const deletedLeagueId = '01900000-0000-7000-8000-0000000000d1';
 const liveLeagueId = '01900000-0000-7000-8000-0000000000d2';
@@ -52,20 +54,54 @@ const job = (type: string, leagueId: string, ids: Record<string, string>): Queue
   attempt: 1,
 });
 
-const kinds: readonly (readonly [string, Record<string, string>])[] = [
-  ['email.send', { invitationId: '01900000-0000-7000-8000-0000000000e1' }],
-  [
-    'cache.clear',
-    {
-      seasonId: '01900000-0000-7000-8000-0000000000c1',
-      gameId: '01900000-0000-7000-8000-0000000000f1',
-    },
-  ],
-  ['imports.run', { importId: '01900000-0000-7000-8000-0000000000b1' }],
-  ['exports.build', { exportId: '01900000-0000-7000-8000-0000000000a1' }],
-];
+/** Ids each kind's own test gives; a kind not here gets none, and still must do nothing. */
+const idsOf: Readonly<Record<string, Record<string, string>>> = {
+  'email.send': { invitationId: '01900000-0000-7000-8000-0000000000e1' },
+  'cache.clear': {
+    seasonId: '01900000-0000-7000-8000-0000000000c1',
+    gameId: '01900000-0000-7000-8000-0000000000f1',
+  },
+  'imports.run': { importId: '01900000-0000-7000-8000-0000000000b1' },
+  'exports.build': { exportId: '01900000-0000-7000-8000-0000000000a1' },
+};
 
-describe('jobs of a deleted league (T-626)', () => {
+/** Every kind the worker carries out, with every dependency given: read from the map. */
+const everyKind = Object.keys(handlersFor().handlers);
+const kinds = everyKind
+  .filter((type) => !runsForDeletedLeague.has(type))
+  .map((type) => [type, idsOf[type] ?? {}] as const);
+
+describe('jobs of a deleted league (T-626, T-627)', () => {
+  it('reads the kinds from the map: bin.empty is the one exception, every other kind is checked', () => {
+    expect(everyKind).toContain('bin.empty');
+    expect([...runsForDeletedLeague]).toEqual(['bin.empty']);
+    expect(kinds.map(([type]) => type).sort()).toEqual(
+      ['cache.clear', 'email.send', 'exports.build', 'imports.run'].sort(),
+    );
+  });
+
+  it.each(everyKind)('%s says what restoring a league redoes of it', (type) => {
+    expect(Object.keys(workRedoneOnRestore)).toContain(type);
+  });
+
+  it.each(kinds)(
+    '%s of a restored league runs again: it reaches its own work',
+    async (type, ids) => {
+      const { handlers, reached, skipped, pageCache } = handlersFor();
+      const handler = handlers[type];
+      if (handler === undefined) throw new Error(`no ${type} handler`);
+      // Its stand-in dependencies refuse once reached; the local page cache clears.
+      const outcome = await handler(job(type, liveLeagueId, ids)).then(
+        () => 'done',
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+      if (outcome === 'done') expect(pageCache.cleared().length).toBeGreaterThan(0);
+      else expect(outcome).toMatch(/ was reached$/);
+      expect(skipped).toEqual([]);
+      expect(reached.length + pageCache.cleared().length).toBeGreaterThan(0);
+    },
+  );
+
   it.each(kinds)('%s of a deleted league says one line and is done', async (type, ids) => {
     const { handlers, reached, skipped, pageCache } = handlersFor();
     const handler = handlers[type];
@@ -93,7 +129,7 @@ describe('jobs of a deleted league (T-626)', () => {
     const { handlers, skipped, asked, pageCache } = handlersFor();
     const handler = handlers['cache.clear'];
     if (handler === undefined) throw new Error('no cache.clear handler');
-    const [, ids] = kinds[1] ?? ['', {}];
+    const ids = idsOf['cache.clear'] ?? {};
     await handler(job('cache.clear', liveLeagueId, ids));
     expect(asked).toEqual([liveLeagueId]);
     expect(skipped).toEqual([]);

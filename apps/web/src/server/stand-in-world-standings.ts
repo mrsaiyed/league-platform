@@ -496,6 +496,7 @@ export function worldLeaguesStores(
     hasRecordedChild: async () =>
       s.people.some((p) => !p.binned && minorAt(p, s.timeZone, now(), recordedOnly) === true),
     hasWalkUpOfUnknownAge: async () => s.people.some((p) => !p.binned && walkUpIn(p, s.roster)),
+    hasGameLiveNow: async () => s.games.some((g) => !g.binned && g.status === 'live'),
     // The permission check asks who the league is and whether it may be changed.
     currentLeague: async () => {
       const status = await access.leagueStatus();
