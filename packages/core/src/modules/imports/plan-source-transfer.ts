@@ -102,6 +102,8 @@ export type PlannedGame = {
   readonly date: string;
   /** The local start, hh:mm. */
   readonly time: string;
+  /** How the report names it: its week and its two teams, as the export names them. */
+  readonly label: string;
   readonly result: PlannedResult;
 };
 
@@ -114,11 +116,40 @@ export type NotPlaced =
   | { readonly kind: 'number-not-kept'; readonly name: string; readonly number: string }
   | { readonly kind: 'statistic-unknown'; readonly column: string; readonly values: number }
   | { readonly kind: 'statistic-not-shown'; readonly column: string; readonly key: string }
-  | { readonly kind: 'value-not-kept'; readonly column: string; readonly value: number }
-  | { readonly kind: 'game-without-day'; readonly season: string; readonly week: number }
-  | { readonly kind: 'line-not-on-team'; readonly season: string; readonly name: string }
-  | { readonly kind: 'did-not-play-with-stats'; readonly season: string; readonly name: string }
-  | { readonly kind: 'forfeit-lines-left-out'; readonly season: string; readonly lines: number }
+  | {
+      readonly kind: 'value-not-kept';
+      readonly season: string;
+      readonly game: string;
+      readonly column: string;
+      readonly value: number;
+    }
+  | { readonly kind: 'game-without-day'; readonly season: string; readonly game: string }
+  | {
+      readonly kind: 'line-not-on-team';
+      readonly season: string;
+      readonly game: string;
+      readonly name: string;
+    }
+  | {
+      readonly kind: 'did-not-play-with-stats';
+      readonly season: string;
+      readonly game: string;
+      readonly name: string;
+    }
+  | {
+      readonly kind: 'forfeit-lines-left-out';
+      readonly season: string;
+      readonly game: string;
+      readonly lines: number;
+    }
+  /** The platform keeps no score for a forfeit: the source's is listed, not brought. */
+  | {
+      readonly kind: 'forfeit-score-not-kept';
+      readonly season: string;
+      readonly game: string;
+      readonly home: number;
+      readonly away: number;
+    }
   | { readonly kind: 'season-totals-left-out'; readonly values: number }
   | { readonly kind: 'waiting'; readonly table: string; readonly rows: number };
 
@@ -214,6 +245,9 @@ export function planSourceTransfer(
   const notPlaced: NotPlaced[] = [];
   const seasonLabel = new Map(data.seasons.map((s) => [s.id, s.label]));
   const labelOf = (seasonId: string) => seasonLabel.get(seasonId) ?? seasonId;
+  const teamNameOf = new Map(data.teams.map((t) => [t.id, t.name]));
+  const gameLabel = (game: SourceGame) =>
+    `week ${game.week}, ${teamNameOf.get(game.homeTeamId) ?? game.homeTeamId} v ${teamNameOf.get(game.awayTeamId) ?? game.awayTeamId}`;
 
   // Seasons, in the export's order; the one marked current (the last, if several) is current.
   const currentId =
@@ -398,7 +432,11 @@ export function planSourceTransfer(
   for (const game of data.games) {
     const at = located.get(game.id) ?? firstOfWeek.get(`${game.seasonId}/${game.week}`);
     if (at === undefined) {
-      notPlaced.push({ kind: 'game-without-day', season: labelOf(game.seasonId), week: game.week });
+      notPlaced.push({
+        kind: 'game-without-day',
+        season: labelOf(game.seasonId),
+        game: gameLabel(game),
+      });
       continue;
     }
     games.push({
@@ -408,6 +446,7 @@ export function planSourceTransfer(
       awayTeamSourceId: game.awayTeamId,
       date: at.date,
       time: at.time,
+      label: gameLabel(game),
       result: resultOf(game),
     });
   }
@@ -419,7 +458,18 @@ export function planSourceTransfer(
         notPlaced.push({
           kind: 'forfeit-lines-left-out',
           season: labelOf(game.seasonId),
+          game: gameLabel(game),
           lines: stats.length,
+        });
+      }
+      // 0 to 0 is how the source leaves a forfeit's score empty: nothing to list.
+      if (game.score !== null && (game.score.home > 0 || game.score.away > 0)) {
+        notPlaced.push({
+          kind: 'forfeit-score-not-kept',
+          season: labelOf(game.seasonId),
+          game: gameLabel(game),
+          home: game.score.home,
+          away: game.score.away,
         });
       }
       return { kind: 'forfeit', forfeitingTeamSourceId: game.forfeitTeamId };
@@ -433,6 +483,7 @@ export function planSourceTransfer(
         notPlaced.push({
           kind: 'line-not-on-team',
           season: labelOf(game.seasonId),
+          game: gameLabel(game),
           name: player.name,
         });
         return undefined;
@@ -467,7 +518,13 @@ export function planSourceTransfer(
       const value = isMinutes ? Math.round(stat.value * 60) : stat.value;
       const limit = isMinutes ? 86_400 : 999;
       if (!Number.isInteger(value) || value < 0 || value > limit) {
-        notPlaced.push({ kind: 'value-not-kept', column: column.name, value: stat.value });
+        notPlaced.push({
+          kind: 'value-not-kept',
+          season: labelOf(game.seasonId),
+          game: gameLabel(game),
+          column: column.name,
+          value: stat.value,
+        });
         continue;
       }
       const entry = lineFor(stat.playerId, stat.teamId);
@@ -487,6 +544,7 @@ export function planSourceTransfer(
         notPlaced.push({
           kind: 'did-not-play-with-stats',
           season: labelOf(game.seasonId),
+          game: gameLabel(game),
           name: player.name,
         });
         continue;
@@ -534,13 +592,30 @@ export async function sourceGameId(
   seasonSourceId: string,
   gameSourceId: string,
 ): Promise<string> {
+  return nameBasedId(`source-transfer:${leagueId.toLowerCase()}:${seasonSourceId}:${gameSourceId}`);
+}
+
+/** What the transfer makes besides games, each with an id of its own kind (T-608). */
+export type SourceTransferRowKind = 'season' | 'division' | 'team' | 'person' | 'roster';
+
+/**
+ * The id the transfer gives a season, division, team, person or roster place it makes
+ * (T-608, replacing T-604's finding by name), worked out from the league and the source
+ * row's own id (for a division its season's id and name; for a roster place its team's and
+ * person's): a later run finds the row by it, whatever an admin renamed it to, and two
+ * people of one name stay two people.
+ */
+export async function sourceTransferId(
+  leagueId: string,
+  kind: SourceTransferRowKind,
+  sourceKey: string,
+): Promise<string> {
+  return nameBasedId(`source-transfer:${kind}:${leagueId.toLowerCase()}:${sourceKey}`);
+}
+
+async function nameBasedId(name: string): Promise<string> {
   const digest = new Uint8Array(
-    await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(
-        `source-transfer:${leagueId.toLowerCase()}:${seasonSourceId}:${gameSourceId}`,
-      ),
-    ),
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name)),
   );
   const hex = Array.from(digest.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
   const variant = ((parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);

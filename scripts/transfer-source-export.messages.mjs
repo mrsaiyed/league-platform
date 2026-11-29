@@ -26,6 +26,8 @@ export const problems = {
   'league-not-found': 'There is no league with that short name.',
   'account-not-found': 'There is no account with that email.',
   'league-published':
-    'That league is published. The transfer goes only into a league nobody can see yet.',
+    'That league is published (or was published while the transfer ran: it stopped there). The transfer goes only into a league nobody can see yet.',
+  'league-has-own-rows':
+    'That league already has teams, divisions, people or a season in use that this transfer did not make. The transfer goes only into an empty league (as npm run league:make leaves it) or one only it has filled, so nothing of the league is mixed up with the export. Make a new league for it.',
 };
 export const databaseLine = (folder) => `Database: ${folder}`;

@@ -4,15 +4,17 @@
 // as the league-making tool makes its own (step 2.125: the league, the account, a request
 // id of the tool's). Each command is its own transaction. The league is never published.
 //
-// Twice-safe (T-604): before each step it looks for what an earlier run made, and only
-// makes what is missing. A season is found by its short name, a division and a team by
-// name in their season, a roster place by team and person; a person through the rosters
-// of the teams the transfer made (the same name on the team made from one of their
-// source teams), or else as the one person of the league with exactly that name on no
-// roster at all (a run cut off between adding a person and rostering them, as the
-// tracker transfer does). A game has an id worked out from the source's own ids
-// (sourceGameId), so a second run finds it, and a decided game is never recorded again.
-// A dry run makes the same lookups and changes nothing.
+// Twice-safe, never by name (T-608, replacing T-604): every row it makes (season,
+// division, team, person, roster place, game) gets an id worked out from the league's id
+// and the source row's own id (sourceTransferId, sourceGameId), given to the command
+// through its internal `fixedId` (no website form sends one). A later run finds each row
+// by that id, so an admin's renames are kept and nothing is made twice, and two people of
+// one name stay two people. A run cut off at any point resumes: games already in the
+// schedule draft are taken as made, then published and scored. It refuses a league that
+// holds a team, division or person it did not make, or a season of its own with anything
+// in it (T-608); an empty league, or one only this transfer filled, is accepted. A dry run
+// makes the same lookups and changes nothing. Every write's transaction checks first that
+// the league is still unpublished.
 //
 // Made-up data only (T-201): it takes a PGlite, never an address.
 import type { PGlite } from '@electric-sql/pglite';
@@ -30,6 +32,7 @@ import {
   recordForfeit,
   setBoxScore,
   sourceGameId,
+  sourceTransferId,
   statisticsKept,
   systemClock,
   type Clock,
@@ -46,6 +49,7 @@ import {
   type SourceTransferRefusal,
   type StandingsTx,
   type TeamsTx,
+  type TransactionRunner,
 } from '@srleagues/core';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
@@ -79,16 +83,28 @@ export type SourceTransferOptions = {
   /** True: look and say, change nothing. */
   readonly dryRun: boolean;
   readonly clock?: Clock;
+  /**
+   * Called once a season's games are in its schedule draft, before it is published: where a
+   * test cuts the run off, or publishes the league part-way (M1 of the review).
+   */
+  readonly afterScheduleDraft?: (seasonSourceId: string) => Promise<void>;
 };
 
 export type SourceTransferProblem =
   | 'league-not-found'
   | 'account-not-found'
   /** The league is published: the transfer goes only into a league nobody can see yet. */
-  | 'league-published';
+  | 'league-published'
+  /** The league holds seasons, teams or people the transfer did not make (T-608). */
+  | 'league-has-own-rows';
 
 export type SourceTransferOutcome =
-  | { readonly ok: false; readonly problem: SourceTransferProblem }
+  | {
+      readonly ok: false;
+      readonly problem: SourceTransferProblem;
+      /** What was done before it stopped, when it stopped part-way (the league was published). */
+      readonly done?: SourceTransferDone;
+    }
   | { readonly ok: true; readonly plan: SourceTransferPlan; readonly done: SourceTransferDone };
 
 type Counter = { -readonly [K in keyof SourceTransferCounts]: number };
@@ -103,6 +119,24 @@ const zero = (): Counter => ({
 });
 
 const decided = (status: string) => status === 'final' || status === 'forfeit';
+
+/** Thrown inside a write's transaction when the league is no longer a draft (rolled back). */
+class LeaguePublishedDuringRun extends Error {}
+
+/**
+ * The command runner, checking inside each write's own transaction, before the command,
+ * that the league is still unpublished (review of 2.79, Low): published part-way, the
+ * write is rolled back and the run stops.
+ */
+export function whileDraft<T extends Tx>(runner: TransactionRunner<T>): TransactionRunner<T> {
+  return (context, work) =>
+    runner(context, async (tx) => {
+      if ((await tx.leagues.currentLeague())?.status !== 'draft') {
+        throw new LeaguePublishedDuringRun('league-published');
+      }
+      return work(tx);
+    });
+}
 
 export async function transferSourceExport(
   options: SourceTransferOptions,
@@ -125,6 +159,13 @@ export async function transferSourceExport(
   const leagueId = league.id;
   const q = async <T>(sql: string, params: readonly unknown[]) =>
     (await pglite.query<T>(sql, [leagueId, ...params])).rows;
+  /** Whether a row of the league with this id is there (in the bin or not: an admin's choice). */
+  const there = async (table: string, id: string) =>
+    (
+      await q<{ one: number }>(`select 1 as one from ${table} where league_id = $1 and id = $2`, [
+        id,
+      ])
+    ).length > 0;
 
   // The statistics the league's seasons show: its current season's (a new one copies it).
   const current = (
@@ -140,245 +181,345 @@ export async function transferSourceExport(
     ...(options.waiting === undefined ? {} : { waiting: options.waiting }),
   });
 
+  // Every row's id, worked out before anything is looked at (T-608).
+  const idOf = (kind: 'season' | 'division' | 'team' | 'person' | 'roster', key: string) =>
+    sourceTransferId(leagueId, kind, key);
+  const divisionKey = (seasonSourceId: string, name: string) =>
+    `${seasonSourceId}/${name.trim().toLowerCase()}`;
+  const seasonIdOf = new Map<string, string>();
+  for (const s of plan.seasons) seasonIdOf.set(s.sourceId, await idOf('season', s.sourceId));
+  const divisionIdOf = new Map<string, string>();
+  for (const d of plan.divisions) {
+    const key = divisionKey(d.seasonSourceId, d.name);
+    divisionIdOf.set(key, await idOf('division', key));
+  }
+  const teamIdOf = new Map<string, string>();
+  for (const t of plan.teams) teamIdOf.set(t.sourceId, await idOf('team', t.sourceId));
+  const personIdOf = new Map<string, string>();
+  for (const p of plan.people) personIdOf.set(p.sourceId, await idOf('person', p.sourceId));
+
+  // A league with rows of its own is never merged into (T-608).
+  const ours = (ids: Iterable<string>) => [...ids];
+  const foreign = async (table: string, ids: readonly string[]) =>
+    (
+      await q<{ n: number }>(
+        `select count(*)::int as n from ${table}
+         where league_id = $1 and deleted_at is null and not (id = any($2::uuid[]))`,
+        [ids],
+      )
+    )[0]?.n ?? 0;
+  const ownSeasonsInUse =
+    (
+      await q<{ n: number }>(
+        `select count(*)::int as n from seasons s
+         where s.league_id = $1 and s.deleted_at is null and not (s.id = any($2::uuid[]))
+           and (exists (select 1 from divisions d where d.league_id = $1 and d.season_id = s.id)
+             or exists (select 1 from teams t where t.league_id = $1 and t.season_id = s.id)
+             or exists (select 1 from games g where g.league_id = $1 and g.season_id = s.id))`,
+        [ours(seasonIdOf.values())],
+      )
+    )[0]?.n ?? 0;
+  if (
+    ownSeasonsInUse > 0 ||
+    (await foreign('divisions', ours(divisionIdOf.values()))) > 0 ||
+    (await foreign('teams', ours(teamIdOf.values()))) > 0 ||
+    (await foreign('people', ours(personIdOf.values()))) > 0
+  ) {
+    return { ok: false, problem: 'league-has-own-rows' };
+  }
+
   const clock = options.clock ?? systemClock;
   const db = createDatabase({ kind: 'pglite', pglite });
   const made = zero();
   const found = zero();
+  const skipped = zero();
   const refused: SourceTransferRefusal[] = [];
   const write = !options.dryRun;
-  const teamIds = new Map<string, string>();
-  // People counted as to make in a dry run, so one in two seasons counts once.
-  const counted = new Set<string>();
+  const done = () => ({ made, found, skipped, refused });
+  // What is there, or made now, or in a dry run would be made: what later steps may use.
+  const seasonsReady = new Set<string>();
+  const divisionsReady = new Set<string>();
+  const teamsReady = new Set<string>();
+  const peopleReady = new Set<string>();
+  const peopleTried = new Set<string>();
+  const placesReady = new Set<string>();
+  const teamOfSource = new Map(plan.teams.map((t) => [t.sourceId, t]));
+  const seasonOfSource = new Map(plan.seasons.map((s) => [s.sourceId, s]));
+  const personOfSource = new Map(plan.people.map((p) => [p.sourceId, p]));
+  const personName = (sourceId: string) => {
+    const p = personOfSource.get(sourceId);
+    return p === undefined ? sourceId : `${p.firstName} ${p.lastName}`;
+  };
   try {
     const deps: CommandDeps<Tx> = {
-      transaction: commandTransaction(db, (scope: LeagueScope) => ({
-        jobs: jobsStore(scope),
-        access: accessStore(scope),
-        activity: activityLogStore(scope),
-        leagues: leaguesStore(scope),
-        divisions: divisionsStore(scope),
-        scheduling: schedulingStore(scope),
-        games: gamesStore(scope),
-        standings: standingsStore(scope),
-        scoringSessions: scoringSessionsStore(scope),
-        teams: teamsStore(scope),
-        people: peopleStore(scope),
-        clock,
-      })),
+      transaction: whileDraft(
+        commandTransaction(db, (scope: LeagueScope) => ({
+          jobs: jobsStore(scope),
+          access: accessStore(scope),
+          activity: activityLogStore(scope),
+          leagues: leaguesStore(scope),
+          divisions: divisionsStore(scope),
+          scheduling: schedulingStore(scope),
+          games: gamesStore(scope),
+          standings: standingsStore(scope),
+          scoringSessions: scoringSessionsStore(scope),
+          teams: teamsStore(scope),
+          people: peopleStore(scope),
+          clock,
+        })),
+      ),
       events: eventHandlers,
       log: () => {},
       now: () => clock.now(),
     };
     const as: CommandContext = { leagueId, accountId: account.id, requestId: 'source-transfer' };
 
-    const seasonIds = new Map<string, string>();
-    const personIds = new Map<string, string>();
-    const teamOfSource = new Map(plan.teams.map((t) => [t.sourceId, t]));
-
     for (const season of plan.seasons) {
-      // The season, found by its short name or made.
-      let seasonId = (
-        await q<{ id: string }>(
-          'select id from seasons where league_id = $1 and slug = $2 and deleted_at is null order by created_at limit 1',
-          [season.slug],
-        )
-      )[0]?.id;
-      if (seasonId !== undefined) found.seasons += 1;
-      else {
-        made.seasons += 1;
-        if (write) {
-          const r = await createSeason(as, { slug: season.slug, name: season.name }, deps);
-          if (!r.ok) {
-            refused.push({ what: 'season', name: season.name, code: r.error.code });
-            continue;
-          }
-          seasonId = r.value.seasonId;
+      const seasonId = seasonIdOf.get(season.sourceId) ?? '';
+      if (await there('seasons', seasonId)) {
+        found.seasons += 1;
+        seasonsReady.add(season.sourceId);
+      } else {
+        const r = write
+          ? await createSeason(
+              as,
+              { slug: season.slug, name: season.name, fixedId: seasonId },
+              deps,
+            )
+          : undefined;
+        if (r !== undefined && !r.ok) {
+          refused.push({ what: 'season', name: season.name, code: r.error.code });
+        } else {
+          made.seasons += 1;
+          seasonsReady.add(season.sourceId);
         }
       }
-      if (seasonId === undefined) {
-        // A dry run, or a season the platform refused: everything of it is still to make.
-        countUnmade(season.sourceId);
-        continue;
-      }
-      seasonIds.set(season.sourceId, seasonId);
+      const seasonReady = seasonsReady.has(season.sourceId);
 
       // Divisions.
-      const divisionIds = new Map<string, string>();
       for (const division of plan.divisions.filter((d) => d.seasonSourceId === season.sourceId)) {
-        let id = (
-          await q<{ id: string }>(
-            `select id from divisions where league_id = $1 and season_id = $2
-             and lower(btrim(name)) = lower(btrim($3)) and deleted_at is null limit 1`,
-            [seasonId, division.name],
-          )
-        )[0]?.id;
-        if (id !== undefined) found.divisions += 1;
-        else {
-          made.divisions += 1;
-          if (write) {
-            const r = await createDivision(as, { seasonId, name: division.name }, deps);
-            if (!r.ok) refused.push({ what: 'division', name: division.name, code: r.error.code });
-            else id = r.value.divisionId;
-          }
+        const key = divisionKey(season.sourceId, division.name);
+        const id = divisionIdOf.get(key) ?? '';
+        if (!seasonReady) {
+          skipped.divisions += 1;
+          continue;
         }
-        if (id !== undefined) divisionIds.set(division.name.trim().toLowerCase(), id);
+        if (await there('divisions', id)) {
+          found.divisions += 1;
+          divisionsReady.add(key);
+          continue;
+        }
+        const r = write
+          ? await createDivision(as, { seasonId, name: division.name, fixedId: id }, deps)
+          : undefined;
+        if (r !== undefined && !r.ok) {
+          refused.push({ what: 'division', name: division.name, code: r.error.code });
+        } else {
+          made.divisions += 1;
+          divisionsReady.add(key);
+        }
       }
 
       // Teams, continuing their club's team of the season before.
       for (const team of plan.teams.filter((t) => t.seasonSourceId === season.sourceId)) {
-        let id = (
-          await q<{ id: string }>(
-            `select id from teams where league_id = $1 and season_id = $2
-             and lower(btrim(name)) = lower(btrim($3)) and deleted_at is null`,
-            [seasonId, team.name],
-          )
-        )[0]?.id;
-        if (id !== undefined) found.teams += 1;
-        else {
-          made.teams += 1;
-          if (write) {
-            const divisionId =
-              team.division === null
-                ? undefined
-                : divisionIds.get(team.division.trim().toLowerCase());
-            const sameTeamAs = team.sameTeamAs === null ? undefined : teamIds.get(team.sameTeamAs);
-            const r = await createTeam(
+        const id = teamIdOf.get(team.sourceId) ?? '';
+        if (!seasonReady) {
+          skipped.teams += 1;
+          continue;
+        }
+        if (await there('teams', id)) {
+          found.teams += 1;
+          teamsReady.add(team.sourceId);
+          continue;
+        }
+        const earlier = team.sameTeamAs === null ? undefined : teamOfSource.get(team.sameTeamAs);
+        const continues = team.sameTeamAs !== null && teamsReady.has(team.sameTeamAs);
+        if (earlier !== undefined && !continues) {
+          // Its club's earlier team was not made: listed, never a silent break (review, Medium).
+          const earlierSeason = seasonOfSource.get(earlier.seasonSourceId)?.name ?? '';
+          refused.push({
+            what: 'lineage',
+            name: `${team.name} (${season.name}) and ${earlier.name} (${earlierSeason})`,
+            code: 'earlier-team-missing',
+          });
+        }
+        const divisionKeyOfTeam =
+          team.division === null ? undefined : divisionKey(season.sourceId, team.division);
+        const divisionId =
+          divisionKeyOfTeam !== undefined && divisionsReady.has(divisionKeyOfTeam)
+            ? divisionIdOf.get(divisionKeyOfTeam)
+            : undefined;
+        const sameTeamAs =
+          continues && team.sameTeamAs !== null ? teamIdOf.get(team.sameTeamAs) : undefined;
+        const r = write
+          ? await createTeam(
               as,
               {
                 seasonId,
                 name: team.name,
                 shortName: team.shortName,
+                fixedId: id,
                 ...(divisionId === undefined ? {} : { divisionId }),
                 ...(sameTeamAs === undefined ? {} : { sameTeamAs }),
               },
               deps,
-            );
-            if (!r.ok) refused.push({ what: 'team', name: team.name, code: r.error.code });
-            else id = r.value.teamId;
-          }
+            )
+          : undefined;
+        if (r !== undefined && !r.ok) {
+          refused.push({ what: 'team', name: `${team.name} (${season.name})`, code: r.error.code });
+        } else {
+          made.teams += 1;
+          teamsReady.add(team.sourceId);
         }
-        if (id !== undefined) teamIds.set(team.sourceId, id);
       }
 
       // People and roster places of this season's teams.
       for (const place of plan.rosters) {
         if (teamOfSource.get(place.teamSourceId)?.seasonSourceId !== season.sourceId) continue;
-        const person = plan.people.find((p) => p.sourceId === place.personSourceId);
-        const teamId = teamIds.get(place.teamSourceId);
+        const person = personOfSource.get(place.personSourceId);
         if (person === undefined) continue;
-        let personId = personIds.get(person.sourceId);
-        if (personId === undefined) {
-          personId = await findPerson(person.sourceId, person.firstName, person.lastName);
-          if (personId !== undefined) found.people += 1;
-          else if (!counted.has(person.sourceId)) {
-            counted.add(person.sourceId);
-            made.people += 1;
-            if (write) {
-              const r = await createPerson(
-                as,
-                { firstName: person.firstName, lastName: person.lastName },
-                deps,
-              );
-              if (!r.ok) {
-                refused.push({
-                  what: 'person',
-                  name: `${person.firstName} ${person.lastName}`,
-                  code: r.error.code,
-                });
-              } else personId = r.value.personId;
+        const placeKey = `${place.teamSourceId}/${place.personSourceId}`;
+        if (!teamsReady.has(place.teamSourceId)) {
+          skipped.rosterPlaces += 1;
+          continue;
+        }
+        const personId = personIdOf.get(person.sourceId) ?? '';
+        if (!peopleTried.has(person.sourceId)) {
+          peopleTried.add(person.sourceId);
+          if (await there('people', personId)) {
+            found.people += 1;
+            peopleReady.add(person.sourceId);
+          } else {
+            const r = write
+              ? await createPerson(
+                  as,
+                  { firstName: person.firstName, lastName: person.lastName, fixedId: personId },
+                  deps,
+                )
+              : undefined;
+            if (r !== undefined && !r.ok) {
+              refused.push({
+                what: 'person',
+                name: personName(person.sourceId),
+                code: r.error.code,
+              });
+            } else {
+              made.people += 1;
+              peopleReady.add(person.sourceId);
             }
           }
-          if (personId !== undefined) personIds.set(person.sourceId, personId);
         }
-        const onTeam =
-          teamId !== undefined &&
-          personId !== undefined &&
-          (
-            await q<{ one: number }>(
-              'select 1 as one from roster_entries where league_id = $1 and team_id = $2 and person_id = $3',
-              [teamId, personId],
-            )
-          ).length > 0;
-        if (onTeam) {
+        if (!peopleReady.has(person.sourceId)) {
+          skipped.rosterPlaces += 1;
+          continue;
+        }
+        const entryId = await idOf('roster', placeKey);
+        if (await there('roster_entries', entryId)) {
           found.rosterPlaces += 1;
+          placesReady.add(placeKey);
           continue;
         }
-        made.rosterPlaces += 1;
-        if (!write || teamId === undefined || personId === undefined) continue;
-        const input = {
-          teamId,
-          personId,
-          role: place.role,
-          ...(place.jerseyNumber === null ? {} : { jerseyNumber: place.jerseyNumber }),
-        };
-        let r = await addToRoster(as, input, deps);
-        if (!r.ok && r.error.code === 'jersey-taken' && place.jerseyNumber !== null) {
-          // Two players with one number on a team where numbers are unique: added without it.
-          refused.push({
-            what: 'roster',
-            name: `${person.firstName} ${person.lastName}`,
-            code: 'jersey-taken',
-          });
-          r = await addToRoster(as, { teamId, personId, role: place.role }, deps);
-        }
-        if (!r.ok) {
-          refused.push({
-            what: 'roster',
-            name: `${person.firstName} ${person.lastName}`,
-            code: r.error.code,
-          });
-        }
-      }
-
-      // Games: each added to the season's schedule draft once, published together.
-      const games = plan.games.filter((g) => g.seasonSourceId === season.sourceId);
-      const gameIds = new Map<string, string>();
-      let added = 0;
-      for (const game of games) {
-        const gameId = await sourceGameId(leagueId, season.sourceId, game.sourceId);
-        gameIds.set(game.sourceId, gameId);
-        const there = (
-          await q<{ id: string }>(
-            'select id from games where league_id = $1 and id = $2 and deleted_at is null',
-            [gameId],
-          )
-        ).length;
-        if (there > 0) {
-          found.games += 1;
+        if (!write) {
+          made.rosterPlaces += 1;
+          placesReady.add(placeKey);
           continue;
         }
-        made.games += 1;
-        const homeTeamId = teamIds.get(game.homeTeamSourceId);
-        const awayTeamId = teamIds.get(game.awayTeamSourceId);
-        if (!write || homeTeamId === undefined || awayTeamId === undefined) continue;
-        const draft = await getScheduleDraft(as, { seasonId }, deps);
-        if (!draft.ok) {
-          refused.push({ what: 'schedule', name: game.date, code: draft.error.code });
-          continue;
-        }
-        const r = await addDraftGame(
+        const teamId = teamIdOf.get(place.teamSourceId) ?? '';
+        const input = { teamId, personId, role: place.role, fixedId: entryId };
+        const named = `${personName(person.sourceId)} on ${teamOfSource.get(place.teamSourceId)?.name ?? ''} (${season.name})`;
+        let r = await addToRoster(
           as,
           {
-            seasonId,
-            basedOnRevision: draft.value.latestRevision,
-            draftId: draft.value.draft?.id ?? null,
-            version: draft.value.draft?.version ?? null,
-            gameId,
-            homeTeamId,
-            awayTeamId,
-            roundId: null,
-            date: game.date,
-            time: game.time,
-            venueId: null,
-            court: null,
-            recording: 'box-score',
+            ...input,
+            ...(place.jerseyNumber === null ? {} : { jerseyNumber: place.jerseyNumber }),
           },
           deps,
         );
-        if (!r.ok) refused.push({ what: 'schedule', name: game.date, code: r.error.code });
-        else added += 1;
+        if (!r.ok && r.error.code === 'jersey-taken' && place.jerseyNumber !== null) {
+          // Two players with one number on a team where numbers are unique: added without it.
+          refused.push({ what: 'roster', name: named, code: 'jersey-taken' });
+          r = await addToRoster(as, input, deps);
+        }
+        if (r.ok) {
+          made.rosterPlaces += 1;
+          placesReady.add(placeKey);
+        } else if (r.error.code === 'already-on-team') {
+          // An admin put them on the team themselves: their place is kept as it is.
+          found.rosterPlaces += 1;
+          placesReady.add(placeKey);
+        } else refused.push({ what: 'roster', name: named, code: r.error.code });
       }
-      if (write && added > 0) {
+
+      // Games: each added to the season's schedule draft once, published together. A game
+      // already in the draft (a run cut off before publishing) is taken as made (M1).
+      const games = plan.games.filter((g) => g.seasonSourceId === season.sourceId);
+      const gameIds = new Map<string, string>();
+      const gamesReady = new Set<string>();
+      let toPublish = 0;
+      const gameName = (label: string) => `${season.name}, ${label}`;
+      for (const game of games) {
+        const gameId = await sourceGameId(leagueId, season.sourceId, game.sourceId);
+        gameIds.set(game.sourceId, gameId);
+        if (!teamsReady.has(game.homeTeamSourceId) || !teamsReady.has(game.awayTeamSourceId)) {
+          skipped.games += 1;
+          continue;
+        }
+        if (await there('games', gameId)) {
+          found.games += 1;
+          gamesReady.add(game.sourceId);
+          continue;
+        }
+        const inDraft =
+          (
+            await q<{ one: number }>(
+              `select 1 as one from schedule_drafts where league_id = $1 and season_id = $2
+               and position($3 in changes::text) > 0`,
+              [seasonId, gameId],
+            )
+          ).length > 0;
+        if (inDraft) {
+          found.games += 1;
+          gamesReady.add(game.sourceId);
+          toPublish += 1;
+          continue;
+        }
+        if (!write) {
+          made.games += 1;
+          gamesReady.add(game.sourceId);
+          continue;
+        }
+        const draft = await getScheduleDraft(as, { seasonId }, deps);
+        const r = draft.ok
+          ? await addDraftGame(
+              as,
+              {
+                seasonId,
+                basedOnRevision: draft.value.latestRevision,
+                draftId: draft.value.draft?.id ?? null,
+                version: draft.value.draft?.version ?? null,
+                gameId,
+                homeTeamId: teamIdOf.get(game.homeTeamSourceId) ?? '',
+                awayTeamId: teamIdOf.get(game.awayTeamSourceId) ?? '',
+                roundId: null,
+                date: game.date,
+                time: game.time,
+                venueId: null,
+                court: null,
+                recording: 'box-score',
+              },
+              deps,
+            )
+          : draft;
+        if (!r.ok)
+          refused.push({ what: 'schedule', name: gameName(game.label), code: r.error.code });
+        else {
+          made.games += 1;
+          gamesReady.add(game.sourceId);
+          toPublish += 1;
+        }
+      }
+      if (write) await options.afterScheduleDraft?.(season.sourceId);
+      if (write && toPublish > 0) {
         const draft = await getScheduleDraft(as, { seasonId }, deps);
         const r = draft.ok
           ? await publishSchedule(
@@ -398,7 +539,11 @@ export async function transferSourceExport(
       // Results: a decided game is left as it is.
       for (const game of games) {
         if (game.result.kind === 'not-played') continue;
-        const gameId = gameIds.get(game.sourceId);
+        const gameId = gameIds.get(game.sourceId) ?? '';
+        if (!gamesReady.has(game.sourceId)) {
+          skipped.results += 1;
+          continue;
+        }
         const row = (
           await q<{ status: string; version: number }>(
             'select status, version from games where league_id = $1 and id = $2 and deleted_at is null',
@@ -409,99 +554,74 @@ export async function transferSourceExport(
           found.results += 1;
           continue;
         }
-        made.results += 1;
-        if (!write || row === undefined || gameId === undefined) continue;
+        if (!write) {
+          made.results += 1;
+          continue;
+        }
+        if (row === undefined) {
+          // Not published (refused above): nothing to score.
+          skipped.results += 1;
+          continue;
+        }
         const result = game.result;
-        const r =
-          result.kind === 'forfeit'
-            ? await recordForfeit(
-                as,
-                {
-                  gameId,
-                  version: row.version,
-                  forfeitingTeamId: teamIds.get(result.forfeitingTeamSourceId) ?? '',
-                },
-                deps,
-              )
-            : await setBoxScore(
-                as,
-                {
-                  gameId,
-                  version: row.version,
-                  homeScore: result.home,
-                  awayScore: result.away,
-                  lines: result.lines.flatMap((line) => {
-                    const teamId = teamIds.get(line.teamSourceId);
-                    const personId = personIds.get(line.personSourceId);
-                    return teamId === undefined || personId === undefined
-                      ? []
-                      : [
-                          {
-                            teamId,
-                            personId,
-                            played: line.played,
-                            secondsPlayed: line.secondsPlayed,
-                            stats: { ...line.stats },
-                          },
-                        ];
-                  }),
-                },
-                deps,
-              );
-        if (!r.ok) refused.push({ what: 'result', name: game.date, code: r.error.code });
+        let r;
+        if (result.kind === 'forfeit') {
+          r = await recordForfeit(
+            as,
+            {
+              gameId,
+              version: row.version,
+              forfeitingTeamId: teamIdOf.get(result.forfeitingTeamSourceId) ?? '',
+            },
+            deps,
+          );
+        } else {
+          // A line whose roster place was not made is left out, never the game (review, Medium).
+          const lines = result.lines.flatMap((line) => {
+            if (!placesReady.has(`${line.teamSourceId}/${line.personSourceId}`)) {
+              refused.push({
+                what: 'line',
+                name: `${personName(line.personSourceId)} in ${gameName(game.label)}`,
+                code: 'player-not-on-team',
+              });
+              return [];
+            }
+            return [
+              {
+                teamId: teamIdOf.get(line.teamSourceId) ?? '',
+                personId: personIdOf.get(line.personSourceId) ?? '',
+                played: line.played,
+                secondsPlayed: line.secondsPlayed,
+                stats: { ...line.stats },
+              },
+            ];
+          });
+          r = await setBoxScore(
+            as,
+            {
+              gameId,
+              version: row.version,
+              homeScore: result.home,
+              awayScore: result.away,
+              lines,
+            },
+            deps,
+          );
+        }
+        if (r.ok) made.results += 1;
+        else refused.push({ what: 'result', name: gameName(game.label), code: r.error.code });
       }
     }
-    return { ok: true, plan, done: { made, found, refused } };
+    for (const person of plan.people) {
+      if (!peopleTried.has(person.sourceId)) skipped.people += 1;
+    }
+    return { ok: true, plan, done: done() };
+  } catch (error) {
+    if (error instanceof LeaguePublishedDuringRun) {
+      return { ok: false, problem: 'league-published', done: done() };
+    }
+    throw error;
   } finally {
     await db.close();
-  }
-
-  /** A season that is not there yet: all of it would be made. */
-  function countUnmade(seasonSourceId: string) {
-    const teams = new Set(
-      plan.teams.filter((t) => t.seasonSourceId === seasonSourceId).map((t) => t.sourceId),
-    );
-    made.divisions += plan.divisions.filter((d) => d.seasonSourceId === seasonSourceId).length;
-    made.teams += teams.size;
-    for (const place of plan.rosters.filter((p) => teams.has(p.teamSourceId))) {
-      made.rosterPlaces += 1;
-      if (!counted.has(place.personSourceId)) {
-        counted.add(place.personSourceId);
-        made.people += 1;
-      }
-    }
-    const games = plan.games.filter((g) => g.seasonSourceId === seasonSourceId);
-    made.games += games.length;
-    made.results += games.filter((g) => g.result.kind !== 'not-played').length;
-  }
-
-  /** The person an earlier run made for this source person, if any (T-604). */
-  async function findPerson(
-    sourceId: string,
-    firstName: string,
-    lastName: string,
-  ): Promise<string | undefined> {
-    const theirTeams = plan.rosters
-      .filter((p) => p.personSourceId === sourceId)
-      .map((p) => teamIds.get(p.teamSourceId))
-      .filter((id): id is string => id !== undefined);
-    if (theirTeams.length > 0) {
-      const onTeam = await q<{ id: string }>(
-        `select distinct p.id from roster_entries r
-         join people p on p.league_id = r.league_id and p.id = r.person_id
-         where r.league_id = $1 and r.team_id = any($2::uuid[])
-           and p.first_name = $3 and p.last_name = $4 and p.deleted_at is null`,
-        [theirTeams, firstName, lastName],
-      );
-      if (onTeam.length === 1) return onTeam[0]?.id;
-    }
-    const offRosters = await q<{ id: string }>(
-      `select p.id from people p
-       where p.league_id = $1 and p.first_name = $2 and p.last_name = $3
-         and p.deleted_at is null and p.merged_into_id is null
-         and not exists (select 1 from roster_entries r where r.league_id = $1 and r.person_id = p.id)`,
-      [firstName, lastName],
-    );
-    return offRosters.length === 1 ? offRosters[0]?.id : undefined;
   }
 }

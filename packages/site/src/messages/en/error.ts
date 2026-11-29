@@ -233,6 +233,8 @@ export const enError = {
     'Another player on this team already wears that number. This season asks for a different number for each player.',
   'error.teams.change_roster_entry.roster-entry-not-found': 'That roster entry is not there.',
   'error.teams.create_team.division-not-found': 'That division is not there.',
+  'error.teams.create_team.same-team-in-season':
+    'This season already has a team continuing that team.',
   'error.teams.create_team.same-team-not-found':
     'The team it continues is not there, or is of this season or another program.',
   'error.teams.create_team.season-not-found': 'That season is not there.',

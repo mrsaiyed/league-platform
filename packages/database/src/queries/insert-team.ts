@@ -7,6 +7,8 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
 
 export type NewTeamRow = {
+  /** The id to give it (T-608); the table's default when left out. */
+  fixedId?: string;
   seasonId: string;
   divisionId: string | null;
   slug: string;
@@ -17,16 +19,17 @@ export type NewTeamRow = {
   lineageId?: string;
 };
 
-/** The new team's id, or which field is taken. */
+/** The new team's id, or which field is taken (a lineage already in the season, T-608). */
 export async function insertTeam(
   scope: LeagueScope,
   team: NewTeamRow,
-): Promise<string | 'slug-taken' | 'name-taken'> {
+): Promise<string | 'slug-taken' | 'name-taken' | 'lineage-taken'> {
   try {
     const row = await transactionOf(scope)
       .insertInto('teams')
       .values({
         league_id: scope.leagueId,
+        ...(team.fixedId === undefined ? {} : { id: team.fixedId }),
         season_id: team.seasonId,
         division_id: team.divisionId,
         slug: team.slug,
@@ -42,6 +45,7 @@ export async function insertTeam(
     const constraint = constraintOf(error)?.constraint;
     if (constraint === 'teams_slug_key') return 'slug-taken';
     if (constraint === 'teams_name_key') return 'name-taken';
+    if (constraint === 'teams_one_per_lineage') return 'lineage-taken';
     throw error;
   }
 }

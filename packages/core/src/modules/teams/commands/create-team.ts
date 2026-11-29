@@ -6,7 +6,8 @@
 // team as one of an earlier season of the same program (`sameTeamAs`, step 2.79's source
 // transfer, T-605): then it takes that team's lineage, as a team carried by "Start a new
 // season" does (step 2.130). The short name and the name must each differ from every
-// other team's in the season, not in the bin.
+// other team's in the season, not in the bin, and a season holds one team of a lineage
+// (`same-team-in-season`).
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -21,6 +22,7 @@ export type CreateTeamError = {
     | 'season-not-found'
     | 'division-not-found'
     | 'same-team-not-found'
+    | 'same-team-in-season'
     | 'team-short-name-taken'
     | 'team-name-taken';
 };
@@ -38,6 +40,12 @@ export const createTeam = defineCommand({
     statsVisibility: teamStatsVisibility.optional(),
     /** A team of another season of the same program whose lineage it continues. */
     sameTeamAs: z.uuid().optional(),
+    /**
+     * Internal (T-608): the id the new row is to have, for the source transfer only, which
+     * finds it again by this id. No website form sends it: the server actions build their
+     * input from named fields (fixed-id-internal.test.ts).
+     */
+    fixedId: z.uuid().optional(),
   }),
   allowed: async (context, input, tx: TeamsTx) =>
     mayChangeTeams(context, tx, await seasonScope(tx, input.seasonId)),
@@ -75,9 +83,12 @@ export const createTeam = defineCommand({
       name: input.name,
       color: input.color ?? null,
       statsVisibility: input.statsVisibility ?? (await leagueStartingStatsLevel(tx)),
+      ...(input.fixedId === undefined ? {} : { fixedId: input.fixedId }),
     });
     if (created === 'slug-taken') return fail({ code: 'team-short-name-taken' });
     if (created === 'name-taken') return fail({ code: 'team-name-taken' });
+    // The season already holds a team of that lineage (teams_one_per_lineage, 0008).
+    if (created === 'lineage-taken') return fail({ code: 'same-team-in-season' });
     await recordActivity(tx, context, {
       action: 'teams.create_team',
       target: { type: 'team', id: created },

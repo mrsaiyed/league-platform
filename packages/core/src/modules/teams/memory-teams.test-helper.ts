@@ -189,11 +189,19 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
         create: async (t) => {
           const taken = clash({ seasonId: t.seasonId, slug: t.slug, name: t.name });
           if (taken !== undefined) return taken;
-          const id = teamUuid(s.teams.length + 1);
+          const { fixedId, lineageId, ...fields } = t;
+          // One team of a lineage in a season, as teams_one_per_lineage (0008).
+          if (
+            lineageId !== undefined &&
+            s.teams.some((x) => x.seasonId === t.seasonId && x.lineageId === lineageId && !x.binned)
+          ) {
+            return 'lineage-taken';
+          }
+          const id = fixedId ?? teamUuid(s.teams.length + 1);
           s.teams.push({
             id,
-            ...t,
-            lineageId: `lineage-${s.teams.length + 1}`,
+            ...fields,
+            lineageId: lineageId ?? `lineage-${s.teams.length + 1}`,
             left: false,
             binned: false,
             version: 1,

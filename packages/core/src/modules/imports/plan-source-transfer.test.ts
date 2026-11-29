@@ -86,7 +86,13 @@ describe('planSourceTransfer', () => {
       {
         ...data,
         teams: [...data.teams, { ...data.teams[0]!, id: ids.g4, name: 'Second Comets' }],
-        games: data.games.map((g) => (g.id === ids.g4 ? { ...g, week: 9 } : g)),
+        games: data.games.map((g) =>
+          g.id === ids.g4
+            ? { ...g, week: 9 }
+            : g.forfeitTeamId !== null
+              ? { ...g, score: { home: 20, away: 0 } }
+              : g,
+        ),
         didNotPlay: [
           ...data.didNotPlay,
           { gameId: ids.g1, playerId: '00000000-0000-4000-8000-000000000061' },
@@ -130,11 +136,31 @@ describe('planSourceTransfer', () => {
       'line-not-on-team',
       'value-not-kept',
       'forfeit-lines-left-out',
+      'forfeit-score-not-kept',
       'waiting',
     ] as const) {
       expect(kinds.has(kind), kind).toBe(true);
     }
-    const words = describeSourceTransfer(more, { made: zero, found: zero, refused: [] }, true);
+    // Every line about a game names it: its season, its week and its two teams.
+    for (const item of more.notPlaced) {
+      if ('game' in item) expect(item.game, item.kind).toMatch(/^week \d+, .+ v .+$/);
+    }
+    const words = describeSourceTransfer(
+      more,
+      {
+        made: zero,
+        found: zero,
+        skipped: zero,
+        refused: [{ what: 'team', name: 'Comets (Fall 2025)', code: 'team-short-name-taken' }],
+      },
+      true,
+    );
+    const text = words.join('\n');
+    // Refusals are said in words, never by their code (review of 2.79).
+    expect(text).toContain('another team of the season already has this short name');
+    expect(text).not.toContain('team-short-name-taken');
+    expect(text).toMatch(/In .+, week 9, .+ v .+ has no day/);
+    expect(text).toContain('the score 20 to 0');
     expect(words.join('\n')).toContain('Dunks');
     expect(words.join('\n')).toContain('Zed');
     expect(words.join('\n')).toContain('A dry run: nothing was changed.');

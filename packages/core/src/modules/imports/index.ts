@@ -105,6 +105,8 @@ export {
   planSourceTransfer,
   shortNameOf,
   sourceGameId,
+  sourceTransferId,
+  type SourceTransferRowKind,
   sourceMinutesSlug,
   sourceStatisticKeys,
   splitName,

@@ -38,6 +38,12 @@ export const createPerson = defineCommand({
     contactEmail: personEmail.optional(),
     birthDate: personBirthDate.optional(),
     isMinor: z.boolean().optional(),
+    /**
+     * Internal (T-608): the id the new row is to have, for the source transfer only, which
+     * finds it again by this id. No website form sends it: the server actions build their
+     * input from named fields (fixed-id-internal.test.ts).
+     */
+    fixedId: z.uuid().optional(),
   }),
   allowed: (context, _input, tx: PeopleTx) => mayChangePeople(context, tx, 'people.manage'),
   run: async ({ context, input, tx, emit }): Promise<Result<PersonCreated, CreatePersonError>> => {
@@ -65,6 +71,7 @@ export const createPerson = defineCommand({
       contactEmail: input.contactEmail ?? null,
       birthDate: input.birthDate ?? null,
       isMinor: input.isMinor ?? null,
+      ...(input.fixedId === undefined ? {} : { fixedId: input.fixedId }),
     });
     await recordActivity(tx, context, {
       action: 'people.create_person',
