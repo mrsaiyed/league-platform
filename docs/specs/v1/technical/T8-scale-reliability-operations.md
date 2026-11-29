@@ -139,6 +139,7 @@ A procedure that can be rehearsed with made-up data is rehearsed first by a kept
 | Database provider down             | Site unavailable                                       | Trackers keep scoring offline; cached public pages keep showing at Cloudflare; status page updated |
 | Hosting provider down              | Same                                                   | Same; the app is a standard container and can be started elsewhere                                 |
 | Cloudflare down                    | Site unreachable                                       | Rare and short; DNS can be pointed straight at the host                                            |
+| Sign-in service down at start      | Signing in shut; public pages served                   | Asked again every 30 seconds; opens with no restart once it answers "on" (T-576, step 2.212)       |
 | Email service down                 | Emails late                                            | Jobs wait and retry; inbox still works                                                             |
 | Live-update service down           | Live pages update every 5 seconds instead of instantly | Automatic fallback (T-119)                                                                         |
 | Payment provider down              | Paid registration paused                               | Registrations can be held as "payment pending"                                                     |

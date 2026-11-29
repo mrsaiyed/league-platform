@@ -42,6 +42,9 @@ import type { SessionError, SessionIdentity } from '@srleagues/providers';
  * other than plain ASCII, which could be folded into another person's address.
  * `name-needed` (R-21, step 2.128, T-445): an account of ours that has not yet given its
  * first and last name; the account page is then the one screen that asks it, once.
+ * `sign-in-unavailable` (step 2.212, T-576): the website started while the sign-in
+ * service could not answer, and it has not yet answered "on"; nobody is signed in until
+ * it has, and the cookies are kept for then.
  * Whichever, the person stays signed in, is told so plainly on the account page and
  * may sign out there.
  */
@@ -49,7 +52,8 @@ export type AccountProblem =
   | 'sign-in-link-conflict'
   | 'address-not-confirmed'
   | 'address-refused'
-  | 'name-needed';
+  | 'name-needed'
+  | 'sign-in-unavailable';
 
 export type AccountRefusal = { readonly code: 'account-problem'; readonly problem: AccountProblem };
 

@@ -101,6 +101,9 @@ export const enAccount = {
     'You are signed in, but your email address belongs to an account that is joined to a different sign-in. Nothing has been lost: this needs putting right on our side, and we have noted it. Please contact us. Until then, you can sign out here.',
   'account.problem.notConfirmed':
     'You are signed in, but your email address has not been confirmed yet, so we cannot open your account. Sign out, then sign in again. If this keeps happening, please contact us.',
+  // Step 2.212: the website started while the sign-in service could not answer.
+  'account.problem.signInUnavailable':
+    'Signing in is not available right now. Nothing has been lost. Please try again in a minute.',
   'account.problem.title': 'We cannot open your account',
   'account.role.on-a-team': 'On a team',
   'account.signInOrCreate': 'Sign in or create an account',
@@ -250,6 +253,9 @@ export const enAccount = {
   'problem.proofInvalid': 'That took too long. Start again.',
   'problem.signInAgain': 'Please sign in again.',
   'problem.signInToScore': 'Sign in to score this game.',
+  // Step 2.212: the website started while the sign-in service could not answer.
+  'problem.signInUnavailable':
+    'Signing in is not available right now. Please try again in a minute.',
   'problem.signOutEverywhereFailed':
     'We could not sign out your other devices. This one is signed out: sign in and try again.',
   // The wait in whole minutes, rounded up (record 081), and no blame (step 2.234, S-133).

@@ -50,6 +50,7 @@ import { deviceOf, safeReturnPath, type Visit } from './device.ts';
 import type { KnownDevices } from './known-device.ts';
 import { screenUrl, withNotice, type Problem } from './problems.ts';
 import type { SignInMail } from './sign-in-mail.ts';
+import { SignInNotAvailable } from './sign-in-gate.ts';
 
 export type FlowDeps = {
   readonly signIn: SignInService;
@@ -78,6 +79,26 @@ export type FlowDeps = {
 
 /** Where to send the browser next: one of our paths, or Google's address. */
 export type FlowAnswer = { readonly to: string };
+
+/**
+ * Step 2.212 (T-576): a flow run while signing in is shut (sign-in-gate.ts) is answered on
+ * its screen with "signing in is not available right now", whatever it had reached; no
+ * cookie is set, since the shut service never answered. Any other failure is not ours to
+ * word and goes on as before.
+ */
+export async function unlessSignInShut(
+  screen: 'signin' | 'signup',
+  flow: () => Promise<FlowAnswer>,
+): Promise<FlowAnswer> {
+  try {
+    return await flow();
+  } catch (error) {
+    if (error instanceof SignInNotAvailable) {
+      return { to: screenUrl(screen, { problem: 'signInUnavailable' }) };
+    }
+    throw error;
+  }
+}
 
 type Fields = Readonly<Record<string, string | undefined>>;
 

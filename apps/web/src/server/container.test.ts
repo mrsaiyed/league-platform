@@ -385,16 +385,21 @@ describe('what stops the test copy from starting, each in a plain sentence', () 
     );
   }, 120_000);
 
-  it('email confirmation unknown: the key refused, or the service not reached', async () => {
+  it('email confirmation unknown: the key refused stops it; the service not reached starts it shut (step 2.212)', async () => {
     const { settings } = await world();
     expect(
       await refusal({ ...settings, SUPABASE_SECRET_KEY: 'made-up-but-not-the-fakes-key' }),
     ).toMatch(
       /could not say whether it confirms email addresses \(it refused the key, status 401\)/,
     );
-    expect(await refusal({ ...settings, SUPABASE_URL: 'http://localhost:1' })).toMatch(
-      /could not say whether it confirms email addresses \(it could not be reached\)/,
-    );
+    // Not reached: the website serves visitors, and nobody is signed in (T-576).
+    const ports = await webPortsWith({ ...settings, SUPABASE_URL: 'http://localhost:1' });
+    expect(await ports.findLeague('lakeside')).toMatchObject({ slug: 'lakeside' });
+    expect(await ports.identify('made-up-access-token')).toEqual({
+      ok: false,
+      error: { code: 'account-problem', problem: 'sign-in-unavailable' },
+    });
+    expect(standInsReached).toEqual([]);
   }, 120_000);
 
   it('a setting missing, and settings that are wrong', async () => {

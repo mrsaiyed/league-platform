@@ -109,6 +109,11 @@ export type DatabasePortsOptions = {
   readonly db: DatabaseHandle;
   /** The sign-in service: its `accountId` is the service's own user id (record 052). */
   readonly signIn: SignInService;
+  /**
+   * Whether signing in is open (step 2.212, sign-in-gate.ts): while it is not, every
+   * session is answered `sign-in-unavailable` and nobody is signed in. Left out, it is.
+   */
+  readonly signInOpen?: () => boolean;
   readonly signInMail: SignInMail;
   /** The bot check in front of sign-in and sign-up (record 081). */
   readonly botCheck: BotCheck;
@@ -252,7 +257,10 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   // account that has not given its name is refused with `name-needed` everywhere at once,
   // and the account page asks it. Accounts made before this step are asked at their next
   // sign-in the same way; no name is ever made up for them.
+  const signInOpen = options.signInOpen ?? (() => true);
   const identify: WebPorts['identify'] = async (accessToken) => {
+    // Step 2.212: the cookies are kept, and the person told plainly on the account page.
+    if (!signInOpen()) return fail({ code: 'account-problem', problem: 'sign-in-unavailable' });
     const who = await signIn.identify({ accessToken });
     if (!who.ok) return who;
     const { accountId, email, emailConfirmed } = who.value;
@@ -265,6 +273,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   };
   const ownName: WebPorts['ownName'] = {
     accountOf: async (accessToken) => {
+      if (!signInOpen()) return undefined;
       const who = await signIn.identify({ accessToken });
       if (!who.ok) return undefined;
       const { accountId, email, emailConfirmed } = who.value;

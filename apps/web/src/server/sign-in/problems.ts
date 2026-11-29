@@ -34,6 +34,8 @@ export const problems = {
   /** The test copy does not sign in with Google (step 2.205). */
   googleOff: 'problem.googleOff',
   signInAgain: 'problem.signInAgain',
+  /** The sign-in service has not answered yet since the website started (step 2.212). */
+  signInUnavailable: 'problem.signInUnavailable',
   /** Sent from the tracker's address with no session (step 2.33). */
   signInToScore: 'problem.signInToScore',
   /** Sent from a game being scored whose sign-in ran out (step 2.33): the plays are kept. */

@@ -196,6 +196,7 @@ const problemText = {
   'address-not-confirmed': 'account.problem.notConfirmed',
   'address-refused': 'account.problem.addressRefused',
   'name-needed': 'account.name.intro',
+  'sign-in-unavailable': 'account.problem.signInUnavailable',
 } as const satisfies Record<AccountProblem, TextKey>;
 
 function ownNameWords(): OwnNameWords {

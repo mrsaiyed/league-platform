@@ -23,6 +23,7 @@ import {
   botCheckOffLine,
   hostedBotCheck,
   requireEmailConfirmation,
+  signInShutLine,
   simulatedLeagueSize,
   startWebApp,
   type DatabasePackage,
@@ -117,7 +118,7 @@ describe('startWebApp', () => {
       expect(d.database).not.toHaveBeenCalled();
       expect(d.realSignIn).not.toHaveBeenCalled();
       // The sign-in stand-in confirms every address, so it would pass the check too.
-      await expect(requireEmailConfirmation(ports.signIn)).resolves.toBeUndefined();
+      await expect(requireEmailConfirmation(ports.signIn)).resolves.toBe('on');
     }
   });
 
@@ -167,7 +168,7 @@ describe('startWebApp', () => {
       ports.answers(new Headers({ host: 'localhost:3000', 'x-forwarded-for': '192.168.1.30' })),
     ).toBe(false);
     // Its sign-in stand-in would pass the check the real service must pass (step 2.115).
-    await expect(requireEmailConfirmation(ports.signIn)).resolves.toBeUndefined();
+    await expect(requireEmailConfirmation(ports.signIn)).resolves.toBe('on');
   }, 120_000);
 
   it('loads the demo-shaped league too with LOCAL_DEMO_LEAGUE=on (step 2.59)', async () => {
@@ -598,8 +599,6 @@ describe('email confirmation on the real sign-in service (step 2.115)', () => {
 
   it('says which kind of unknown it was, so a refused key is told from a timeout', async () => {
     const kinds: [EmailConfirmation, string][] = [
-      [{ unknown: 'no-answer-in-time' }, 'it did not answer in time'],
-      [{ unknown: 'no-connection' }, 'it could not be reached'],
       [{ unknown: 'key-refused', status: 401 }, 'it refused the key, status 401'],
       [{ unknown: 'key-refused', status: 403 }, 'it refused the key, status 403'],
       [{ unknown: 'setting-missing' }, 'it answered without the setting'],
@@ -677,8 +676,32 @@ describe('email confirmation on the real sign-in service (step 2.115)', () => {
     expect(d.close).toHaveBeenCalledOnce();
   });
 
+  it('a service that cannot be reached or does not answer in time starts it shut (step 2.212)', async () => {
+    for (const unknown of ['no-answer-in-time', 'no-connection'] as const) {
+      await expect(requireEmailConfirmation(answering({ unknown }))).resolves.toBe('service-down');
+      const alarms: unknown[] = [];
+      const d = deps([], { unknown });
+      const ports = await startWebApp(configFor('staging'), {
+        ...d.given,
+        alarm: (message, fields) => alarms.push([message, fields]),
+        // Never asked again here: the test's clock never moves.
+        signInSchedule: () => {},
+      });
+      expect(alarms).toEqual([[signInShutLine, { kind: 'service-down' }]]);
+      expect(d.close).not.toHaveBeenCalled();
+      // Nobody is identified while shut, and nothing reaches the service.
+      expect(await ports.identify('made-up-access-token')).toEqual({
+        ok: false,
+        error: { code: 'account-problem', problem: 'sign-in-unavailable' },
+      });
+      // Production still stops after every check, down or not.
+      const failure = await failureOf('production', deps([], { unknown }));
+      expect(failure.message).toMatch(/"production" does not serve anyone yet/);
+    }
+  });
+
   it('requireEmailConfirmation: on passes; off, unknown and a throw stop it', async () => {
-    await expect(requireEmailConfirmation(answering('on'))).resolves.toBeUndefined();
+    await expect(requireEmailConfirmation(answering('on'))).resolves.toBe('on');
     await expect(requireEmailConfirmation(answering('off'))).rejects.toThrow(off);
     await expect(
       requireEmailConfirmation(answering({ unknown: 'setting-missing' })),
