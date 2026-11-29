@@ -10,6 +10,7 @@ import {
   type CertificateFileReader,
   type TrackerGuardFacts,
 } from '@srleagues/providers';
+import { errorReportChoices } from '@srleagues/observability';
 import { z } from 'zod';
 import { picturedDesignKeys } from './stand-in-designs.ts';
 
@@ -37,6 +38,7 @@ export const fields = {
   APP_ENV: { secret: false },
   PUBLIC_BASE_URL: { secret: false },
   LOG_LEVEL: { secret: false },
+  ERROR_REPORTS: { secret: false },
   TRUSTED_PROXY: { secret: false },
   PLATFORM_DATABASE_URL: { secret: true },
   PLATFORM_DATABASE_SSL: { secret: false },
@@ -75,6 +77,9 @@ const schema = z.object({
   APP_ENV: z.enum(appEnvs),
   PUBLIC_BASE_URL: webUrl,
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  // Where error reports go (step 2.209, record T-651): off (nothing sent) or log (one
+  // scrubbed error line each, T-86). Sentry's account is the founder's; not wired yet.
+  ERROR_REPORTS: z.enum(errorReportChoices).default('off'),
   // Whose word is taken for a visitor's address in the sign-in attempt limits (records
   // 031 and 081, device.ts): 'none' nobody's; 'one' when exactly one proxy of the host
   // appends the address it was reached from; 'cloudflare' when Cloudflare stands in
@@ -213,6 +218,7 @@ export type Config = Readonly<z.infer<typeof schema>>;
 /** Optional variables: absent or blank means "use the default" or "none", not "missing". */
 const optional: readonly ConfigName[] = [
   'LOG_LEVEL',
+  'ERROR_REPORTS',
   'TRUSTED_PROXY',
   'PLATFORM_DATABASE_URL',
   'PLATFORM_DATABASE_SSL',

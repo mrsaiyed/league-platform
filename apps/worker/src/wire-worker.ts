@@ -50,7 +50,7 @@ import {
   type DatabaseSource,
   type QueueOptions,
 } from '@srleagues/database';
-import type { Logger } from '@srleagues/observability';
+import { silentErrorReporter, type ErrorReporter, type Logger } from '@srleagues/observability';
 import {
   createLocalPageCache,
   createPageCacheOff,
@@ -63,7 +63,7 @@ import {
 } from './jobs/invitation-email-job.ts';
 import { jobHandlers } from './jobs/job-handlers.ts';
 import type { NightlyWork } from './nightly-timer.ts';
-import { jobLogger, queueErrorLogger } from './worker-log.ts';
+import { jobLogger, queueDatabaseWatch, reportingHandlers } from './worker-log.ts';
 
 export type WorkerSettings = {
   readonly appEnv: 'local' | 'test' | 'staging' | 'production';
@@ -76,6 +76,10 @@ export type WorkerSettings = {
   /** The address league mail is sent from (T7 §6, T-139). */
   readonly sendingAddress: string;
   readonly queue?: QueueOptions;
+  /** Where errors are reported (step 2.209, ERROR_REPORTS). Left out: nowhere. */
+  readonly errorReporter?: ErrorReporter;
+  /** The clock of the queue's database watch, in ms. Default Date.now. */
+  readonly now?: () => number;
 };
 
 export type WiredWorker = {
@@ -110,10 +114,22 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
           onNotKept: (kind) => logger.warn('worker.email_not_kept', { kind }),
         })
       : email.sender;
+  // Step 2.209: a lost database is told once and its return once (queueDatabaseWatch); a
+  // job that throws or fails for good goes to the error reporter as well as the log.
+  const reporter = settings.errorReporter ?? silentErrorReporter();
+  const watch = queueDatabaseWatch({ logger, reporter, now: settings.now ?? Date.now });
+  const given = settings.queue;
   const options: QueueOptions = {
-    onError: queueErrorLogger(logger),
-    log: jobLogger(logger),
-    ...settings.queue,
+    log: jobLogger(logger, reporter),
+    ...given,
+    onError: (error) => {
+      watch.onError(error);
+      given?.onError?.(error);
+    },
+    onPolled: () => {
+      watch.onPolled();
+      given?.onPolled?.();
+    },
   };
   const queue =
     settings.appEnv === 'local' || settings.appEnv === 'test'
@@ -151,30 +167,36 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
     settings.appEnv === 'local' || settings.appEnv === 'test'
       ? createLocalPageCache()
       : createPageCacheOff();
-  const handlers = jobHandlers({
-    // T-626: a job of a league its owner deleted does nothing, by its id and type only.
-    deletedLeague: {
-      isDeleted: (leagueId) => withTransaction(db, { leagueId }, (scope) => leagueIsDeleted(scope)),
-      onSkipped: (job) => logger.info('worker.league_deleted', { jobId: job.id, type: job.type }),
-    },
-    pageCache,
-    bin: {
-      transaction: binTransaction,
-      exportsTransaction: exportsTransaction,
-      now: () => new Date(),
-    },
-    exports: {
-      transaction: exportsTransaction,
-      now: () => new Date(),
-      // S-144: one line for a job whose export is not in its league, by the job's id only.
-      onNotFound: (jobId) => logger.warn('worker.export_not_found', { jobId }),
-    },
-    importsTransaction,
-    transaction,
-    email: sender,
-    siteOrigin: settings.siteOrigin,
-    sendingAddress: settings.sendingAddress,
-  });
+  // Both wraps apply to every handler: the reporting wrap (step 2.209) outside, the
+  // deleted-league check (T-626, T-627) inside jobHandlers, so a skipped job reports nothing.
+  const handlers = reportingHandlers(
+    jobHandlers({
+      // T-626: a job of a league its owner deleted does nothing, by its id and type only.
+      deletedLeague: {
+        isDeleted: (leagueId) =>
+          withTransaction(db, { leagueId }, (scope) => leagueIsDeleted(scope)),
+        onSkipped: (job) => logger.info('worker.league_deleted', { jobId: job.id, type: job.type }),
+      },
+      pageCache,
+      bin: {
+        transaction: binTransaction,
+        exportsTransaction: exportsTransaction,
+        now: () => new Date(),
+      },
+      exports: {
+        transaction: exportsTransaction,
+        now: () => new Date(),
+        // S-144: one line for a job whose export is not in its league, by the job's id only.
+        onNotFound: (jobId) => logger.warn('worker.export_not_found', { jobId }),
+      },
+      importsTransaction,
+      transaction,
+      email: sender,
+      siteOrigin: settings.siteOrigin,
+      sendingAddress: settings.sendingAddress,
+    }),
+    reporter,
+  );
   // The nightly timer's work (step 2.91, T-568): the leagues are read with no league and
   // no account set; each league's job is queued in that league's own transaction.
   const jobsTransaction = commandTransaction<Pick<BinTx, 'jobs'>>(db, (scope) => ({

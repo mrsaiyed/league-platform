@@ -85,6 +85,7 @@ describe('loadWorkerConfig', () => {
     expect(loadWorkerConfig(local)).toEqual({
       ...local,
       LOG_LEVEL: 'info',
+      ERROR_REPORTS: 'off',
       WORKER_HEALTH_PORT: defaultHealthPort,
       NIGHTLY_RUN_AT: defaultNightlyRunAt,
     });

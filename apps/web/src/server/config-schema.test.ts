@@ -24,6 +24,7 @@ const valid: Record<ConfigName, string> = {
   APP_ENV: 'test',
   PUBLIC_BASE_URL: 'http://localhost:3000',
   LOG_LEVEL: 'debug',
+  ERROR_REPORTS: 'log',
   TRUSTED_PROXY: 'one',
   PLATFORM_DATABASE_URL: 'postgres://app:hunter2-made-up@localhost:5432/x',
   PLATFORM_DATABASE_SSL: 'verify',

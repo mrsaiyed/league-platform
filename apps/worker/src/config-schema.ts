@@ -9,12 +9,14 @@ import {
   type CertificateFileReader,
   type TrackerGuardFacts,
 } from '@srleagues/providers';
+import { errorReportChoices } from '@srleagues/observability';
 import { z } from 'zod';
 
 /** Every variable, with whether it is secret. `.env.example` lists the same names. */
 export const workerFields = {
   APP_ENV: { secret: false },
   LOG_LEVEL: { secret: false },
+  ERROR_REPORTS: { secret: false },
   PLATFORM_DATABASE_URL: { secret: true },
   PLATFORM_DATABASE_CA: { secret: false },
   PUBLIC_BASE_URL: { secret: false },
@@ -39,6 +41,8 @@ export const defaultNightlyRunAt = '07:17';
 const schema = z.object({
   APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  // As the web app's (step 2.209, record T-651): off (nothing sent) or log.
+  ERROR_REPORTS: z.enum(errorReportChoices).default('off'),
   // The platform's database (R8), named apart from the Al-Hadi tracker's DATABASE_URL
   // so a settings file made for the tracker can never point the worker at it. Local
   // work and tests never open an address: they run on a made-up database in memory
@@ -98,6 +102,7 @@ export type WorkerConfig = Readonly<z.infer<typeof schema>>;
 /** Variables that may be left out: absent or blank means "use the default" or "none". */
 const optional: readonly WorkerConfigName[] = [
   'LOG_LEVEL',
+  'ERROR_REPORTS',
   'PLATFORM_DATABASE_URL',
   'PLATFORM_DATABASE_CA',
   'RESEND_API_KEY',
