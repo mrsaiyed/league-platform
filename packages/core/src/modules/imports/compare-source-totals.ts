@@ -1,0 +1,289 @@
+// The source totals check (step 2.80; P9 §1.3, F-3): each team's record and points and each
+// player's season totals, counted the way the source's own views count them, against what
+// the platform holds for the transferred league. Pure: the reader's plain data and the
+// platform's plain numbers in, the differences out, each in numbers; the words are in
+// source-totals-words.ts. No league is named here.
+import type { NotPlaced } from './plan-source-transfer.ts';
+import { sourceMinutesSlug, sourceStatisticKeys } from './plan-source-transfer.ts';
+import type { SourceData } from './source-export-types.ts';
+
+/** A team's standings row on the platform. */
+export type PlatformTeamTotals = {
+  readonly teamSourceId: string;
+  readonly gamesPlayed: number;
+  readonly wins: number;
+  readonly losses: number;
+  readonly ties: number;
+  readonly pointsFor: number;
+  readonly pointsAgainst: number;
+};
+
+/** A person's season totals row on the platform (statistic totals by the platform's keys). */
+export type PlatformPlayerTotals = {
+  readonly seasonSourceId: string;
+  readonly personSourceId: string;
+  readonly gamesPlayed: number;
+  readonly secondsPlayed: number;
+  readonly stats: Readonly<Record<string, number>>;
+};
+
+/** What the platform holds for the rows the transfer made (a row not there is left out). */
+export type PlatformTotals = {
+  readonly teams: readonly PlatformTeamTotals[];
+  readonly players: readonly PlatformPlayerTotals[];
+};
+
+/** What is compared: a record or count, a statistic's key, or the row itself being there. */
+export type TotalsWhat =
+  | 'row'
+  | 'games-played'
+  | 'wins'
+  | 'losses'
+  | 'ties'
+  | 'points-for'
+  | 'points-against'
+  | 'seconds-played'
+  | string;
+
+export type TotalsDifference = {
+  readonly scope: 'team' | 'player';
+  readonly season: string;
+  /** The team's or the player's name as the export has it. */
+  readonly name: string;
+  readonly what: TotalsWhat;
+  /** The number the source's own way of counting gives; null when there is no such row. */
+  readonly source: number | null;
+  /** The platform's number; null when the platform has no such row. */
+  readonly platform: number | null;
+  /** What the transfer listed as not placed that explains it (empty: nothing explains it). */
+  readonly explainedBy: readonly NotPlaced[];
+};
+
+export type SourceTotalsCheck = {
+  readonly teamsChecked: number;
+  readonly playersChecked: number;
+  readonly differences: readonly TotalsDifference[];
+  /** True when there is no difference nothing explains (the export and the platform agree). */
+  readonly agrees: boolean;
+};
+
+type TeamCount = {
+  games: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+  pointsAgainst: number;
+};
+type PlayerCount = {
+  name: string;
+  games: Set<string>;
+  seconds: number;
+  stats: Record<string, number>;
+};
+
+const statKeys = Object.values(sourceStatisticKeys);
+
+/** The source's way: final games only; a forfeit is a win and a loss and no points. */
+export function compareSourceTotals(
+  data: SourceData,
+  platform: PlatformTotals,
+  notPlaced: readonly NotPlaced[],
+): SourceTotalsCheck {
+  const seasonLabel = new Map(data.seasons.map((s) => [s.id, s.label]));
+  const labelOf = (id: string) => seasonLabel.get(id) ?? id;
+  const key = (a: string, b: string) => `${a}/${b}`;
+
+  // Teams.
+  const teamCount = new Map<string, TeamCount>(
+    data.teams.map((t) => [
+      t.id,
+      { games: 0, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0 },
+    ]),
+  );
+  for (const game of data.games) {
+    if (!game.final) continue;
+    const home = teamCount.get(game.homeTeamId);
+    const away = teamCount.get(game.awayTeamId);
+    if (home === undefined || away === undefined) continue;
+    home.games += 1;
+    away.games += 1;
+    if (game.forfeitTeamId !== null) {
+      const forfeiter = game.forfeitTeamId === game.homeTeamId ? home : away;
+      const winner = forfeiter === home ? away : home;
+      forfeiter.losses += 1;
+      winner.wins += 1;
+      continue;
+    }
+    if (game.score === null) continue;
+    home.pointsFor += game.score.home;
+    home.pointsAgainst += game.score.away;
+    away.pointsFor += game.score.away;
+    away.pointsAgainst += game.score.home;
+    if (game.score.home === game.score.away) {
+      home.ties += 1;
+      away.ties += 1;
+    } else if (game.score.home > game.score.away) {
+      home.wins += 1;
+      away.losses += 1;
+    } else {
+      home.losses += 1;
+      away.wins += 1;
+    }
+  }
+
+  // Players: a registration's lines in final games (a game of a forfeit counts what it holds).
+  const registrations = new Map(data.players.map((p) => [p.id, p]));
+  const finalGames = new Set(data.games.filter((g) => g.final).map((g) => g.id));
+  const columnSlug = new Map(data.statDefinitions.map((d) => [d.id, d.slug]));
+  const playerCount = new Map<string, PlayerCount>();
+  for (const player of data.players) {
+    playerCount.set(key(player.seasonId, player.personId), {
+      name: player.name.trim(),
+      games: new Set(),
+      seconds: 0,
+      stats: {},
+    });
+  }
+  for (const line of data.gameStats) {
+    if (!finalGames.has(line.gameId)) continue;
+    const registration = registrations.get(line.playerId);
+    if (registration === undefined) continue;
+    const count = playerCount.get(key(registration.seasonId, registration.personId));
+    const slug = columnSlug.get(line.statDefinitionId);
+    if (count === undefined || slug === undefined) continue;
+    const statKey = sourceStatisticKeys[slug];
+    if (slug === sourceMinutesSlug) count.seconds += Math.round(line.value * 60);
+    else if (statKey === undefined)
+      continue; // a column the platform has no place for
+    else count.stats[statKey] = (count.stats[statKey] ?? 0) + line.value;
+    count.games.add(line.gameId);
+  }
+
+  const differences: TotalsDifference[] = [];
+  let teamsChecked = 0;
+  for (const team of data.teams) {
+    const expected = teamCount.get(team.id);
+    if (expected === undefined) continue;
+    teamsChecked += 1;
+    const season = labelOf(team.seasonId);
+    const row = platform.teams.find((t) => t.teamSourceId === team.id);
+    const explain = (what: TotalsWhat) => explainTeam(notPlaced, season, team.name, what);
+    const add = (what: TotalsWhat, source: number | null, other: number | null) =>
+      differences.push({
+        scope: 'team',
+        season,
+        name: team.name,
+        what,
+        source,
+        platform: other,
+        explainedBy: explain(what),
+      });
+    if (row === undefined) {
+      if (expected.games > 0) add('row', expected.games, null);
+      continue;
+    }
+    const pairs: [TotalsWhat, number, number][] = [
+      ['games-played', expected.games, row.gamesPlayed],
+      ['wins', expected.wins, row.wins],
+      ['losses', expected.losses, row.losses],
+      ['ties', expected.ties, row.ties],
+      ['points-for', expected.pointsFor, row.pointsFor],
+      ['points-against', expected.pointsAgainst, row.pointsAgainst],
+    ];
+    for (const [what, source, other] of pairs) if (source !== other) add(what, source, other);
+  }
+
+  let playersChecked = 0;
+  for (const [id, expected] of playerCount) {
+    const [seasonId = '', personId = ''] = id.split('/');
+    const row = platform.players.find(
+      (p) => p.seasonSourceId === seasonId && p.personSourceId === personId,
+    );
+    const season = labelOf(seasonId);
+    const add = (what: TotalsWhat, source: number | null, other: number | null) =>
+      differences.push({
+        scope: 'player',
+        season,
+        name: expected.name,
+        what,
+        source,
+        platform: other,
+        explainedBy: explainPlayer(notPlaced, season, expected.name, what),
+      });
+    const nothing = expected.games.size === 0 && expected.seconds === 0;
+    if (row === undefined) {
+      if (!nothing) {
+        playersChecked += 1;
+        add('row', expected.games.size, null);
+      }
+      continue;
+    }
+    playersChecked += 1;
+    const pairs: [TotalsWhat, number, number][] = [
+      ['games-played', expected.games.size, row.gamesPlayed],
+      ['seconds-played', expected.seconds, row.secondsPlayed],
+      ...statKeys.map((k): [TotalsWhat, number, number] => [
+        k,
+        expected.stats[k] ?? 0,
+        row.stats[k] ?? 0,
+      ]),
+    ];
+    for (const [what, source, other] of pairs) if (source !== other) add(what, source, other);
+  }
+
+  return {
+    teamsChecked,
+    playersChecked,
+    differences,
+    agrees: differences.every((d) => d.explainedBy.length > 0),
+  };
+}
+
+const same = (a: string, b: string) =>
+  a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** What the transfer listed as not placed that explains a difference of a team. */
+function explainTeam(
+  notPlaced: readonly NotPlaced[],
+  season: string,
+  team: string,
+  _what: TotalsWhat,
+): readonly NotPlaced[] {
+  return notPlaced.filter((item) => {
+    switch (item.kind) {
+      case 'second-team-of-club':
+        return item.season === season && same(item.team, team);
+      case 'game-without-day':
+        return item.season === season && item.game.includes(team);
+      default:
+        return false;
+    }
+  });
+}
+
+/** What the transfer listed as not placed that explains a difference of a player. */
+function explainPlayer(
+  notPlaced: readonly NotPlaced[],
+  season: string,
+  name: string,
+  what: TotalsWhat,
+): readonly NotPlaced[] {
+  return notPlaced.filter((item) => {
+    switch (item.kind) {
+      case 'registration-on-no-team':
+      case 'name-not-split':
+      case 'line-not-on-team':
+        return item.season === season && same(item.name, name);
+      case 'value-not-kept':
+        return item.season === season;
+      case 'forfeit-lines-left-out':
+      case 'game-without-day':
+        return item.season === season;
+      case 'statistic-not-shown':
+        return item.key === what;
+      default:
+        return false;
+    }
+  });
+}

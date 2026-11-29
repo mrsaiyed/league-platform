@@ -53,7 +53,7 @@ Online registration with a form and waiver in place of whatever is used now; an 
 ### 1.3 Moving Faraj over
 
 1. We create `oursite.com/farajleague` in draft.
-2. A one-time transfer copies everything from Faraj's current database: every past season complete and unchanged (F-3), with its teams, players, rosters, games, statistics, awards, sponsors, media and editable wording. We check totals match (every team's record, every player's points) before going further.
+2. A one-time transfer copies everything from Faraj's current database: every past season complete and unchanged (F-3), with its teams, players, rosters, games, statistics, awards, sponsors, media and editable wording. We check totals match (every team's record, every player's points) before going further. `node scripts/check-source-totals.mjs --from <export> --league <short name>` does it (step 2.80): it counts the export the way Faraj's views do (final games only, a forfeit a win and a loss with no points) against the platform's standings and player totals, and lists every difference with the season, the team or player and both numbers, naming what the transfer could not place where that explains one (T-621 to T-624).
 3. The site is rebuilt in the admin from sections and design settings only.
 4. The feature list above is checked row by row, and the founder reviews old and new side by side on a phone and a laptop and signs off (C-7).
 5. Faraj's admins are invited with their own accounts. The shared password is retired.
