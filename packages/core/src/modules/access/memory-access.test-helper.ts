@@ -9,7 +9,7 @@ import {
 } from '../../command/testing/memory-transaction.ts';
 import { pageOfActivity } from './activity-search.ts';
 import { issueInvitationLink } from './invitation-link.ts';
-import type { AccessTx, ActivityEntry, Grant, Invitation } from './ports.ts';
+import type { ActivityEntry, Grant, Invitation, OwnershipTx } from './ports.ts';
 import { sameScope, type Scope } from './scopes.ts';
 
 type StoredInvitation = Omit<Invitation, 'status' | 'acceptedByAccountId'> & {
@@ -29,6 +29,8 @@ export type MemoryAccess = {
   activity: ActivityEntry[];
   /** The league's people by id, and whether each has been erased (T-527). */
   people: Record<string, { erased: boolean }>;
+  /** The open ownership offer (O-7), or null. */
+  offer: { toAccountId: string; ownerStaysAdmin: boolean } | null;
 };
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -75,12 +77,38 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
     invitations: [],
     activity: [],
     people: {},
+    offer: null,
     ...state,
   });
   const transaction = memoryTransaction(
     db,
-    (s, jobs): AccessTx => ({
+    (s, jobs): OwnershipTx => ({
       jobs,
+      ownership: {
+        lockOwnership: async () =>
+          s.ownerId === undefined
+            ? undefined
+            : {
+                ownerAccountId: s.ownerId,
+                offer: s.offer && { ...s.offer, offeredAt: '2026-11-29T12:00:00.000Z' },
+              },
+        offerOwnership: async (toAccountId, ownerStaysAdmin) => {
+          if (s.offer !== null) return false;
+          s.offer = { toAccountId, ownerStaysAdmin };
+          return true;
+        },
+        endOwnershipOffer: async (toAccountId) => {
+          if (s.offer?.toAccountId !== toAccountId) return false;
+          s.offer = null;
+          return true;
+        },
+        handOver: async (from, to) => {
+          if (s.ownerId !== from || s.offer?.toAccountId !== to) return false;
+          s.ownerId = to;
+          s.offer = null;
+          return true;
+        },
+      },
       activity: {
         record: async (entry) => void s.activity.push(entry),
         // A second apart from 13 November, in the order written.

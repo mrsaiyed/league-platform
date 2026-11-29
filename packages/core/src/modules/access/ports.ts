@@ -168,3 +168,36 @@ export type AccessTx = CommandTx & {
   readonly access: AccessStore;
   readonly activity: ActivityLog;
 };
+
+/** The league's owner and its open offer to hand the league over (O-7), read under the lock. */
+export type OwnershipNow = {
+  readonly ownerAccountId: string;
+  /** The open offer, or null with none: a league has at most one (0042). */
+  readonly offer: {
+    readonly toAccountId: string;
+    readonly offeredAt: string;
+    /** Whether the owner stays an admin once it is accepted (S-185). */
+    readonly ownerStaysAdmin: boolean;
+  } | null;
+};
+
+/** Handing a league over (O-7, step 2.133 part 3): the league row's owner and offer. */
+export type OwnershipStore = {
+  /**
+   * The owner and the open offer, the league row locked for the rest of the transaction
+   * (T-708), so every command about the offer on one league runs after the one before:
+   * undefined if the league is in the bin, deleted or out of sight.
+   */
+  readonly lockOwnership: () => Promise<OwnershipNow | undefined>;
+  /** Opens an offer to the account while none is open: false if one is. */
+  readonly offerOwnership: (toAccountId: string, ownerStaysAdmin: boolean) => Promise<boolean>;
+  /** Ends the open offer to the account (withdrawn or declined): false if it is not open. */
+  readonly endOwnershipOffer: (toAccountId: string) => Promise<boolean>;
+  /**
+   * Moves the owner from `fromAccountId` to the account the open offer names, clearing
+   * the offer in the same update: false if the owner or the offer is no longer that.
+   */
+  readonly handOver: (fromAccountId: string, toAccountId: string) => Promise<boolean>;
+};
+
+export type OwnershipTx = AccessTx & { readonly ownership: OwnershipStore };

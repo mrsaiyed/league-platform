@@ -10,16 +10,21 @@
 import { commandRegistry } from './command/index.ts';
 import {
   acceptInvitation,
+  acceptOwnership,
   cancelInvitation,
+  declineOwnership,
   erasePerson,
   invite,
+  leaveLeague,
   listAccess,
   listActivity,
   myAccess,
+  offerOwnership,
   readInvitation,
   resendInvitation,
   revokeGrant,
   searchActivity,
+  withdrawOwnershipOffer,
 } from './modules/access/index.ts';
 import { downloadExport, listMyExports, requestExport } from './modules/exports/index.ts';
 import {
@@ -168,6 +173,7 @@ import {
 
 export const commands = commandRegistry([
   acceptInvitation,
+  acceptOwnership,
   addAdjustment,
   addDraftGame,
   addDraftRound,
@@ -191,6 +197,7 @@ export const commands = commandRegistry([
   createSeason,
   createTeam,
   createVenue,
+  declineOwnership,
   discardFixtureImport,
   discardScheduleDraft,
   downloadExport,
@@ -205,6 +212,7 @@ export const commands = commandRegistry([
   getSeason,
   giveGameFormat,
   invite,
+  leaveLeague,
   listAccess,
   listActivity,
   listAdjustments,
@@ -226,6 +234,7 @@ export const commands = commandRegistry([
   markNotStarted,
   moveDraftGame,
   myAccess,
+  offerOwnership,
   openScoringSession,
   overturnResult,
   postponeGame,
@@ -310,4 +319,5 @@ export const commands = commandRegistry([
   updateSeason,
   updateTeam,
   updateVenue,
+  withdrawOwnershipOffer,
 ]);

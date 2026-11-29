@@ -40,6 +40,7 @@ import type { PGlite } from '@electric-sql/pglite';
 // In alphabetical order, a new name in its place, never at the end (step 2.188).
 import {
   type AccessTx,
+  type OwnershipTx,
   type RestoreGameTx,
   type CommandContext,
   type CommandDeps,
@@ -59,6 +60,11 @@ import {
   type TeamsTx,
   type TrackerTx,
   acceptInvitation,
+  acceptOwnership,
+  declineOwnership,
+  leaveLeague,
+  offerOwnership,
+  withdrawOwnershipOffer,
   addAdjustment,
   awardGame,
   overturnResult,
@@ -234,6 +240,7 @@ import {
   type MadeLeague,
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
+import { ownershipStore } from './ownership-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
 import { divisionsStore } from './divisions-store.ts';
@@ -297,7 +304,7 @@ const matrixNow = Date.UTC(2026, 11, 6, 18, 0, 30);
 let pglite: PGlite;
 let db: DatabaseHandle;
 let staffId: string;
-let accessDeps: CommandDeps<AccessTx>;
+let accessDeps: CommandDeps<OwnershipTx>;
 let leaguesDeps: CommandDeps<LeaguesTx & StandingsTx>;
 let schedulingDeps: CommandDeps<SchedulingTx>;
 let gamesDeps: CommandDeps<ScorekeepersTx>;
@@ -331,6 +338,7 @@ beforeAll(async () => {
     standings: standingsStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
+    ownership: ownershipStore(scope),
   }));
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
@@ -2924,6 +2932,55 @@ const rows: readonly Row[] = [
     prepare: async () => ({ input: { kind: 'teams' } }),
     run: (c, i) => searchActivity(c, i, accessDeps),
   },
+  // Handing the league over (step 2.133 part 3, O-7): the owner offers and withdraws;
+  // only the admin the offer names answers it (everyone else: notTheirs below). Leaving
+  // (R-17): anyone signed in, the owner refused.
+  {
+    command: 'access.offer_ownership',
+    name: 'offer the league to an admin (its owner only)',
+    needs: 'league.transfer_ownership',
+    prepare: async (league) => ({
+      input: { toAccountId: league.accountOf('admin'), ownerStaysAdmin: true },
+    }),
+    run: (c, i) => offerOwnership(c, i, accessDeps),
+  },
+  {
+    command: 'access.withdraw_ownership_offer',
+    name: 'withdraw the offer of the league (its owner only)',
+    needs: 'league.transfer_ownership',
+    prepare: async (league) => {
+      await offerTo(league);
+      return { input: {} };
+    },
+    run: (c, i) => withdrawOwnershipOffer(c, i, accessDeps),
+  },
+  {
+    command: 'access.accept_ownership',
+    name: 'accept the offer of the league (the admin it names only)',
+    needs: 'signed-in',
+    prepare: async (league) => {
+      await offerTo(league);
+      return { input: {} };
+    },
+    run: (c, i) => acceptOwnership(c, i, accessDeps),
+  },
+  {
+    command: 'access.decline_ownership',
+    name: 'decline the offer of the league (the admin it names only)',
+    needs: 'signed-in',
+    prepare: async (league) => {
+      await offerTo(league);
+      return { input: {} };
+    },
+    run: (c, i) => declineOwnership(c, i, accessDeps),
+  },
+  {
+    command: 'access.leave_league',
+    name: 'leave the league (anyone but its owner)',
+    needs: 'signed-in',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => leaveLeague(c, i, accessDeps),
+  },
   // Anyone signed in who holds the link (P4 §4: sign in, and they are in).
   {
     command: 'access.accept_invitation',
@@ -3115,9 +3172,26 @@ function fieldsFor(row: Row, actor: Actor): string[] {
  * recorded by the matrix's scorekeeper, so another scorekeeper, the one limited to the
  * program, holds the permission but is refused: the result is not theirs.
  */
+/** An open offer of the matrix's league to its admin (0042), made as the owner would. */
+async function offerTo(league: League): Promise<void> {
+  await pglite.query(
+    `update leagues set ownership_offered_to_account_id = $2, ownership_offered_at = now(),
+       ownership_offer_owner_stays_admin = true where id = $1`,
+    [league.leagueId, league.accountOf('admin')],
+  );
+}
+
+/** Everyone signed in but the admin an offer of the league names (O-7). */
+const offerNotTheirs: readonly Actor[] = signedIn.filter((actor) => actor !== 'admin');
+
 const notTheirs: Readonly<Record<string, { actors: readonly Actor[]; code: string }>> = {
   'games.reopen_own_result': { actors: ['program_scorekeeper'], code: 'not-recorded-by-you' },
   'games.reopen_tracked_game': { actors: ['program_scorekeeper'], code: 'not-ended-by-you' },
+  // O-7: only the admin the open offer names answers it.
+  'access.accept_ownership': { actors: offerNotTheirs, code: 'not-allowed' },
+  'access.decline_ownership': { actors: offerNotTheirs, code: 'not-allowed' },
+  // O-7: the owner hands the league over or deletes it first.
+  'access.leave_league': { actors: ['owner'], code: 'owner-cannot-leave' },
 };
 
 /**
@@ -3572,6 +3646,14 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     // Making a league changes no league that exists.
     case 'leagues.create':
       return true;
+    // S-186: handing a league over and leaving it work in any state: who runs a
+    // read-only league must still be changeable, and leaving only ever shows less.
+    case 'access.offer_ownership':
+    case 'access.withdraw_ownership_offer':
+    case 'access.accept_ownership':
+    case 'access.decline_ownership':
+    case 'access.leave_league':
+      return true;
     // S-147: the owner may delete their league in any state (an archived or suspended
     // league is still theirs to close); T-616: putting a deleted league back changes
     // nothing but its being deleted, so its state comes back with it.
@@ -3609,6 +3691,11 @@ function stateExpectation(row: Row, state: LeagueState, actor: Actor): string {
   if (readCommands.has(row.command)) return 'ok';
   if (changeToolReads.has(row.command)) return 'refused';
   const works = stillWorksIn(row, state);
+  // A command that works here still refuses those it is not for, as anywhere (notTheirs).
+  const theirs = notTheirs[row.command];
+  if (works === true && theirs?.actors.includes(actor)) {
+    return stateRefusals.includes(theirs.code) ? 'refused' : theirs.code;
+  }
   return works === true ? 'ok' : works === false ? 'refused' : works;
 }
 

@@ -35,6 +35,7 @@ import {
   type Job,
   type JobQueue,
   type LeaguesTx,
+  type OwnershipTx,
   type PeopleTx,
   type SchedulingTx,
   type ScoringTx,
@@ -49,6 +50,7 @@ import { sql } from 'kysely';
 import { openScope, transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   accessStore,
+  ownershipStore,
   activityLogStore,
   binStore,
   divisionsStore,
@@ -79,6 +81,7 @@ export type HarnessTx = BinTx &
   PeopleTx &
   TeamsTx &
   AccessTx &
+  OwnershipTx &
   StandingsTx;
 
 /** Every module's stores, bound to the run's scope. Grows with each module. */
@@ -104,6 +107,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     standings: standingsStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
+    ownership: ownershipStore(scope),
   };
 }
 

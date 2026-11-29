@@ -3,11 +3,14 @@
 // must answer before a league is known. Used only through this file.
 export { countPrograms } from './count-programs.ts';
 export { deleteSettingValue } from './delete-setting-value.ts';
+export { endOwnershipOffer } from './end-ownership-offer.ts';
 export { findCurrentLeague, type CurrentLeague } from './find-current-league.ts';
 export { findLeagueAudience } from './find-league-audience.ts';
 export { findLeagueContactEmail } from './find-league-contact-email.ts';
+export { handOverLeague } from './hand-over-league.ts';
 export { hasRecordedChild } from './has-recorded-child.ts';
 export { hasWalkUpOfUnknownAge } from './has-walk-up-of-unknown-age.ts';
+export { lockLeagueOwnership } from './lock-league-ownership.ts';
 export { lockLeagueRow } from './lock-league-row.ts';
 export { findCourt } from './find-court.ts';
 export { findPlaceGames } from './find-place-games.ts';
@@ -17,6 +20,7 @@ export { findPersonIsMinor } from './find-person-is-minor.ts';
 export { insertPerson, type NewPersonRow } from './insert-person.ts';
 export { isPersonOnRoster } from './is-person-on-roster.ts';
 export { listPeople, type PeopleSearchRow } from './list-people.ts';
+export { openOwnershipOffer } from './open-ownership-offer.ts';
 export { setPersonBinned } from './set-person-binned.ts';
 export { updatePerson, type PersonChangeRow } from './update-person.ts';
 export type { PersonSummary } from './person-summary.ts';

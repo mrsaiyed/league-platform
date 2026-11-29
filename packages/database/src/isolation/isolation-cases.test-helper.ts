@@ -24,6 +24,11 @@ import {
   renameShortName,
   resendInvitation,
   revokeGrant,
+  acceptOwnership,
+  declineOwnership,
+  leaveLeague,
+  offerOwnership,
+  withdrawOwnershipOffer,
   searchActivity,
   setCurrentSeason as setCurrentSeasonCommand,
   startSeason as startSeasonCommand,
@@ -782,4 +787,31 @@ registerCommandCase(myAccess, harnessTx, {
 registerCommandCase(readInvitation, harnessTx, {
   name: "read what the target's invitation link offers",
   input: (target) => ({ token: target.invitationToken }),
+});
+
+// Handing a league over and leaving it (step 2.133 part 3, O-7, R-17): run in the scope's
+// league, none of them can reach the target's offer, owner or grants.
+registerCommandCase(offerOwnership, harnessTx, {
+  name: "offer the scope's league to the target's member (O-7)",
+  input: () => ({ toAccountId: '01900000-0000-7000-8000-0000000000f1', ownerStaysAdmin: true }),
+});
+
+registerCommandCase(withdrawOwnershipOffer, harnessTx, {
+  name: "withdraw the scope's offer of its league (O-7)",
+  input: () => ({}),
+});
+
+registerCommandCase(acceptOwnership, harnessTx, {
+  name: "accept an offer of the scope's league (O-7)",
+  input: () => ({}),
+});
+
+registerCommandCase(declineOwnership, harnessTx, {
+  name: "decline an offer of the scope's league (O-7)",
+  input: () => ({}),
+});
+
+registerCommandCase(leaveLeague, harnessTx, {
+  name: "leave the scope's league (R-17)",
+  input: () => ({}),
 });
