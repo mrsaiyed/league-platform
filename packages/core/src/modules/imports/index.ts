@@ -76,3 +76,27 @@ export type {
 } from './tracker-transfer-data.ts';
 export { describeTransferPlan, describeTransferReport } from './tracker-transfer-words.ts';
 export { undoFixtureImport, type UndoFixtureImportError } from './undo-fixture-import.ts';
+export { describeSourceRead } from './source-export-words.ts';
+export { sourceNameKey, readSourceExport } from './read-source-export.ts';
+export {
+  sourceExportLimits,
+  type SourceClub,
+  type SourceConference,
+  type SourceData,
+  type SourceDidNotPlay,
+  type SourceExportInput,
+  type SourceFile,
+  type SourceGame,
+  type SourceGameStat,
+  type SourcePerson,
+  type SourcePlayer,
+  type SourceProblem,
+  type SourceProblemLevel,
+  type SourceReadResult,
+  type SourceRosterPlace,
+  type SourceSeason,
+  type SourceSeasonStat,
+  type SourceStatDefinition,
+  type SourceTeam,
+  type SourceWaiting,
+} from './source-export-types.ts';

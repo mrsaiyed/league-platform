@@ -1,7 +1,7 @@
 // T-558 and T-563: marks the league's ready exports past their 24 hours expired, which
 // empties their files; the rows stay. Run whenever any export of the league is asked for,
 // listed or downloaded, and by every build, so an old file never waits for the league's next
-// build to go (the nightly timer of step 2.91 will also do it). One saved by another run
+// build to go (each night's bin.empty job does it too, T-587). One saved by another run
 // meanwhile is left as it is.
 import type { ExportsStore } from './ports.ts';
 

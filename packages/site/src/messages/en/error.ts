@@ -211,6 +211,15 @@ export const enError = {
     'That season is hidden from visitors, so it was not archived: an archived season is shown to visitors and cannot be hidden again. Show it to visitors first, or leave it hidden.',
   'error.short-name-needed':
     'A short name could not be made from this name. Type a short name: lower-case letters and numbers, with single hyphens.',
+  'error.standings.restore_adjustment.adjustment-game-changed':
+    'The game it overturned has changed since, so it no longer fits. Overturn the result again from Standings if it still should be.',
+  'error.standings.restore_adjustment.adjustment-not-counted':
+    'The standings would leave it out now, as it would take a count below zero. Nothing was brought back.',
+  'error.standings.restore_adjustment.adjustment-not-found': 'That adjustment is not in the bin.',
+  'error.standings.restore_adjustment.adjustment-team-in-bin':
+    'Its team is in the bin. Bring the team back first.',
+  'error.standings.restore_adjustment.game-already-overturned':
+    'That game has been overturned again since. Take that overturn off in Standings first.',
   'error.teams.add_new_person.already-on-team':
     'That person is already on this team, so the new person was not kept in the league list.',
   'error.teams.add_new_person.invalid-input':

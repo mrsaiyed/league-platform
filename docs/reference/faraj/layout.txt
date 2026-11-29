@@ -1,0 +1,881 @@
+=============================================================================
+DATABASE LAYOUT
+=============================================================================
+
+Stack: Supabase Postgres, schema "public". The browser reads everything with
+the anon key. Every table has RLS with one "Public read" SELECT policy for
+anon (except login_attempts, see above), and no write policies. All writes go
+through Edge Functions using the service-role key, which bypasses RLS.
+
+Extensions: uuid-ossp (uuid_generate_v4 is the default on older tables. Newer
+tables use gen_random_uuid()).
+
+Two kinds of tables:
+  Season-scoped (have season_id): teams, players, games, awards, sponsors,
+    media_items, media_slots, content_blocks (where a null season_id means
+    league-wide).
+  Reached through a parent id (no season_id): rosters, game_stat_values,
+    game_dnp, game_logs, player_stat_values.
+  Global: people, franchises, stat_definitions, login_attempts.
+
+Relationship map (-> means "references"):
+
+  seasons
+    |- teams ............ season_id -> seasons (CASCADE)
+    |                     franchise_id -> franchises (NO ACTION)
+    |- players .......... season_id -> seasons (CASCADE)
+    |                     person_id -> people (NO ACTION)
+    |- games ............ season_id -> seasons (CASCADE)
+    |                     (home_team_id, season_id) -> teams(id, season_id) (NO ACTION)
+    |                     (away_team_id, season_id) -> teams(id, season_id) (NO ACTION)
+    |                     forfeit_team_id -> teams (SET NULL)
+    |- awards, sponsors, media_items, media_slots, content_blocks
+    |                     season_id -> seasons (CASCADE)
+  rosters ............... player_id -> players (CASCADE), team_id -> teams (CASCADE)
+  game_stat_values ...... game_id -> games (CASCADE), player_id -> players (NO ACTION),
+                          stat_definition_id -> stat_definitions (CASCADE),
+                          team_id -> teams (NO ACTION)
+  game_dnp .............. game_id -> games (CASCADE), player_id -> players (CASCADE)
+  game_logs ............. game_id -> games (CASCADE)   [one row per game]
+  player_stat_values .... player_id -> players (NO ACTION),
+                          stat_definition_id -> stat_definitions (CASCADE)
+
+NO ACTION on purpose: deleting a player with stats, a team with games, or a
+season with stats is refused, so history cannot be wiped by accident. Deleting a
+game still takes its stats with it.
+
+
+TABLES
+------
+seasons: one row per season
+  id uuid PK, slug text UNIQUE (e.g. 'fall2026'), label text ('Fall 2026'),
+  is_current bool (at most one true: partial unique index seasons_one_current_idx),
+  created_at timestamptz, current_week int, total_weeks int
+
+people: one row per real person across seasons (only an id; the name comes from
+  their latest players row, see the view people_directory)
+  id uuid PK, created_at timestamptz
+
+franchises: one row per club across seasons (name from latest teams row, see
+  the view franchise_directory)
+  id uuid PK, created_at timestamptz
+
+teams: a club's entry in one season
+  id uuid PK, season_id, name text, conference text ('Mecca' / 'Medina'),
+  captain text, sort_order int, logo_url text, logo_scale numeric (0 < x <= 10),
+  franchise_id uuid NOT NULL
+  UNIQUE (season_id, name_key(name)), UNIQUE (franchise_id, season_id),
+  UNIQUE (id, season_id) (the target of the games foreign keys)
+
+players: a person's registration in one season
+  id uuid PK, season_id, name text, jersey_number int, person_id uuid NOT NULL
+  UNIQUE (season_id, person_id); index on name_key(name)
+
+rosters: player on team
+  player_id, team_id, sort_order int; PK (player_id, team_id);
+  UNIQUE (player_id) (one team per player). A trigger requires the same season.
+
+games
+  id uuid PK, season_id, week int, game_index int, home_team_id, away_team_id,
+  home_score int, away_score int (null = not played; >= 0),
+  scheduled_at timestamptz, forfeit_team_id uuid (must be home or away),
+  status text (null | scheduled | live | halftime | final),
+  period int, clock_seconds int, clock_running bool, clock_updated_at timestamptz
+  UNIQUE (season_id, week, game_index); CHECK home <> away
+
+game_stat_values: per-game box score, one row per player per stat
+  game_id, player_id, stat_definition_id, value numeric (>= 0), team_id uuid
+  NOT NULL (the team the player played for in that game)
+  PK (game_id, player_id, stat_definition_id)
+
+game_dnp: players marked "did not play" for a game. PK (game_id, player_id)
+
+game_logs: the live tracker's play-by-play
+  game_id uuid PK, log jsonb { version, events[], names{} }, updated_at
+
+awards: one row per week (plus season awards on their rows)
+  id, season_id, week int, akhlaq, motm1, motm2, motm3, champ, mvp, scoring
+  (all text), akhlaq_post_url text
+
+stat_definitions: global stat columns, shared by every season
+  id, name, slug UNIQUE, unit, sort_order, scope
+  live rows: points, 3s_made, 2s_made, 1s_made, fouls, minutes
+
+player_stat_values: manual season totals (fallback). Empty.
+  player_id, stat_definition_id, value numeric >= 0; PK (player_id, stat_definition_id)
+
+sponsors: per season. type = 'title' | 'conference_mecca' | 'conference_medina'
+  id, season_id, type, name, logo_url, label
+
+media_items: id, season_id, week, title, url, type, sort_order
+media_slots: id, season_id, week, slot_key, title, url;
+  UNIQUE (season_id, week, slot_key)
+
+content_blocks: freeform site settings and content, key/value (value is TEXT,
+  often JSON text)
+  id, key, value text, season_id (null = league-wide)
+  UNIQUE (key, season_id) NULLS NOT DISTINCT
+  Keys in use: about_conf_taglines, about_intro, about_text,
+  conferences_layout, dpoy, draft_current_pick, draft_paused, draft_recap,
+  draft_remaining_seconds, draft_rounds, draft_running, draft_team_order,
+  draft_timer_seconds, hero_badge, instagram_url, media_custom_blocks,
+  media_layout, media_top_plays_title, mvp_ladder_data, playoffs_by_week,
+  playoffs_mvp, power_rankings_data, schedule_dates_by_week,
+  schedule_slots_by_week, schedule_week_labels, season_tag,
+  sponsor_tier_conf, sponsor_tier_title.
+  All 51 rows are season-scoped. There is no game_rules row yet, so the
+  site's default rules apply.
+
+login_attempts: auth-login's rate limit. id, ip text, attempted_at;
+  index (ip, attempted_at). No RLS (see the security note).
+
+
+TRIGGERS (migration 015)
+------------------------
+  players_link_person (BEFORE INSERT / UPDATE OF name on players)
+      When person_id is null, links the row to a person with the same name in
+      another season, or creates a new person. Keeps a person_id that is given.
+  players_drop_orphan_person (AFTER UPDATE / DELETE on players)
+      Deletes a person who no longer has any players rows.
+  teams_link_franchise / teams_drop_orphan_franchise
+      The same two triggers for teams and franchises.
+  rosters_same_season (BEFORE INSERT / UPDATE on rosters)
+      Refuses a player on a team from another season.
+  game_stat_values_set_team (BEFORE INSERT / UPDATE OF game_id, player_id,
+      team_id on game_stat_values)
+      Fills team_id from the roster when it is missing. Refuses a player who is
+      on neither team in the game.
+
+
+FUNCTIONS (public schema)
+-------------------------
+  name_key(text): lower-case, trimmed, single-spaced name used for matching
+  matching_person / person_for_registration / matching_franchise /
+    franchise_for_team: helpers used by the triggers (service_role only)
+  merge_people(keep, merge), split_person(player_id), merge_franchises(keep,
+    merge): manual fix-ups for the SQL editor. EXECUTE is revoked from
+    anon and authenticated.
+  try_jsonb(text), game_is_final(...), game_result(...), game_stage(season, week):
+    helpers for the views
+
+
+VIEWS (migration 016, security_invoker, read-only)
+--------------------------------------------------
+  people_directory, franchise_directory, player_game_stats, team_game_stats,
+  player_season_stats, player_franchise_stats, player_career_stats,
+  team_season_stats, franchise_stats.
+  The totals count final games only, with stage = regular | playoffs | all.
+
+
+=============================================================================
+APPENDIX: EXACT TABLE DEFINITIONS
+(psql "\d <table>" output from the restored copy)
+=============================================================================
+
+                               Table "public.seasons"
+    Column    |           Type           | Collation | Nullable |      Default       
+--------------+--------------------------+-----------+----------+--------------------
+ id           | uuid                     |           | not null | uuid_generate_v4()
+ slug         | text                     |           | not null | 
+ label        | text                     |           | not null | 
+ is_current   | boolean                  |           | not null | false
+ created_at   | timestamp with time zone |           | not null | now()
+ current_week | integer                  |           |          | 
+ total_weeks  | integer                  |           |          | 
+Indexes:
+    "seasons_pkey" PRIMARY KEY, btree (id)
+    "idx_seasons_created_at" btree (created_at DESC)
+    "seasons_one_current_idx" UNIQUE, btree (is_current) WHERE is_current
+    "seasons_slug_key" UNIQUE CONSTRAINT, btree (slug)
+Referenced by:
+    TABLE "awards" CONSTRAINT "awards_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+    TABLE "content_blocks" CONSTRAINT "content_blocks_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+    TABLE "games" CONSTRAINT "games_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+    TABLE "media_items" CONSTRAINT "media_items_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+    TABLE "media_slots" CONSTRAINT "media_slots_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+    TABLE "players" CONSTRAINT "players_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+    TABLE "sponsors" CONSTRAINT "sponsors_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+    TABLE "teams" CONSTRAINT "teams_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read seasons" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                              Table "public.people"
+   Column   |           Type           | Collation | Nullable |      Default      
+------------+--------------------------+-----------+----------+-------------------
+ id         | uuid                     |           | not null | gen_random_uuid()
+ created_at | timestamp with time zone |           | not null | now()
+Indexes:
+    "people_pkey" PRIMARY KEY, btree (id)
+Referenced by:
+    TABLE "players" CONSTRAINT "players_person_id_fkey" FOREIGN KEY (person_id) REFERENCES people(id)
+Policies:
+    POLICY "Public read people" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                            Table "public.franchises"
+   Column   |           Type           | Collation | Nullable |      Default      
+------------+--------------------------+-----------+----------+-------------------
+ id         | uuid                     |           | not null | gen_random_uuid()
+ created_at | timestamp with time zone |           | not null | now()
+Indexes:
+    "franchises_pkey" PRIMARY KEY, btree (id)
+Referenced by:
+    TABLE "teams" CONSTRAINT "teams_franchise_id_fkey" FOREIGN KEY (franchise_id) REFERENCES franchises(id)
+Policies:
+    POLICY "Public read franchises" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                        Table "public.teams"
+    Column    |  Type   | Collation | Nullable |      Default       
+--------------+---------+-----------+----------+--------------------
+ id           | uuid    |           | not null | uuid_generate_v4()
+ season_id    | uuid    |           | not null | 
+ name         | text    |           | not null | 
+ conference   | text    |           | not null | 
+ captain      | text    |           |          | 
+ sort_order   | integer |           | not null | 0
+ logo_url     | text    |           |          | 
+ logo_scale   | numeric |           |          | 
+ franchise_id | uuid    |           | not null | 
+Indexes:
+    "teams_pkey" PRIMARY KEY, btree (id)
+    "teams_id_season_key" UNIQUE CONSTRAINT, btree (id, season_id)
+    "teams_one_per_season" UNIQUE CONSTRAINT, btree (franchise_id, season_id)
+    "teams_season_name_key" UNIQUE, btree (season_id, name_key(name))
+Check constraints:
+    "teams_logo_scale_range" CHECK (logo_scale IS NULL OR logo_scale > 0::numeric AND logo_scale <= 10::numeric)
+Foreign-key constraints:
+    "teams_franchise_id_fkey" FOREIGN KEY (franchise_id) REFERENCES franchises(id)
+    "teams_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Referenced by:
+    TABLE "game_stat_values" CONSTRAINT "game_stat_values_team_id_fkey" FOREIGN KEY (team_id) REFERENCES teams(id)
+    TABLE "games" CONSTRAINT "games_away_team_fkey" FOREIGN KEY (away_team_id, season_id) REFERENCES teams(id, season_id)
+    TABLE "games" CONSTRAINT "games_forfeit_team_id_fkey" FOREIGN KEY (forfeit_team_id) REFERENCES teams(id) ON DELETE SET NULL
+    TABLE "games" CONSTRAINT "games_home_team_fkey" FOREIGN KEY (home_team_id, season_id) REFERENCES teams(id, season_id)
+    TABLE "rosters" CONSTRAINT "rosters_team_id_fkey" FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read teams" FOR SELECT
+      TO anon
+      USING (true)
+Triggers:
+    teams_drop_orphan_franchise AFTER DELETE OR UPDATE ON teams FOR EACH ROW EXECUTE FUNCTION teams_drop_orphan_franchise()
+    teams_link_franchise BEFORE INSERT OR UPDATE OF name ON teams FOR EACH ROW EXECUTE FUNCTION teams_link_franchise()
+
+
+                       Table "public.players"
+    Column     |  Type   | Collation | Nullable |      Default       
+---------------+---------+-----------+----------+--------------------
+ id            | uuid    |           | not null | uuid_generate_v4()
+ season_id     | uuid    |           | not null | 
+ name          | text    |           | not null | 
+ jersey_number | integer |           |          | 
+ person_id     | uuid    |           | not null | 
+Indexes:
+    "players_pkey" PRIMARY KEY, btree (id)
+    "players_name_key_idx" btree (name_key(name))
+    "players_one_per_season" UNIQUE CONSTRAINT, btree (season_id, person_id)
+    "players_person_id_idx" btree (person_id)
+Foreign-key constraints:
+    "players_person_id_fkey" FOREIGN KEY (person_id) REFERENCES people(id)
+    "players_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Referenced by:
+    TABLE "game_dnp" CONSTRAINT "game_dnp_player_id_fkey" FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+    TABLE "game_stat_values" CONSTRAINT "game_stat_values_player_fkey" FOREIGN KEY (player_id) REFERENCES players(id)
+    TABLE "player_stat_values" CONSTRAINT "player_stat_values_player_fkey" FOREIGN KEY (player_id) REFERENCES players(id)
+    TABLE "rosters" CONSTRAINT "rosters_player_id_fkey" FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read players" FOR SELECT
+      TO anon
+      USING (true)
+Triggers:
+    players_drop_orphan_person AFTER DELETE OR UPDATE ON players FOR EACH ROW EXECUTE FUNCTION players_drop_orphan_person()
+    players_link_person BEFORE INSERT OR UPDATE OF name ON players FOR EACH ROW EXECUTE FUNCTION players_link_person()
+
+
+                Table "public.rosters"
+   Column   |  Type   | Collation | Nullable | Default 
+------------+---------+-----------+----------+---------
+ player_id  | uuid    |           | not null | 
+ team_id    | uuid    |           | not null | 
+ sort_order | integer |           | not null | 0
+Indexes:
+    "rosters_pkey" PRIMARY KEY, btree (player_id, team_id)
+    "rosters_one_team_per_player" UNIQUE CONSTRAINT, btree (player_id)
+    "rosters_team_id_idx" btree (team_id)
+Foreign-key constraints:
+    "rosters_player_id_fkey" FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+    "rosters_team_id_fkey" FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read rosters" FOR SELECT
+      TO anon
+      USING (true)
+Triggers:
+    rosters_same_season BEFORE INSERT OR UPDATE ON rosters FOR EACH ROW EXECUTE FUNCTION rosters_same_season()
+
+
+                                  Table "public.games"
+      Column      |           Type           | Collation | Nullable |      Default       
+------------------+--------------------------+-----------+----------+--------------------
+ id               | uuid                     |           | not null | uuid_generate_v4()
+ season_id        | uuid                     |           | not null | 
+ week             | integer                  |           | not null | 
+ game_index       | integer                  |           | not null | 
+ home_team_id     | uuid                     |           | not null | 
+ away_team_id     | uuid                     |           | not null | 
+ home_score       | integer                  |           |          | 
+ away_score       | integer                  |           |          | 
+ scheduled_at     | timestamp with time zone |           |          | 
+ forfeit_team_id  | uuid                     |           |          | 
+ status           | text                     |           |          | 
+ period           | integer                  |           |          | 
+ clock_seconds    | integer                  |           |          | 
+ clock_running    | boolean                  |           | not null | false
+ clock_updated_at | timestamp with time zone |           |          | 
+Indexes:
+    "games_pkey" PRIMARY KEY, btree (id)
+    "games_away_team_id_idx" btree (away_team_id)
+    "games_home_team_id_idx" btree (home_team_id)
+    "games_one_per_slot" UNIQUE CONSTRAINT, btree (season_id, week, game_index)
+Check constraints:
+    "games_forfeit_by_a_team_in_it" CHECK (forfeit_team_id IS NULL OR forfeit_team_id = home_team_id OR forfeit_team_id = away_team_id)
+    "games_scores_not_negative" CHECK ((home_score IS NULL OR home_score >= 0) AND (away_score IS NULL OR away_score >= 0))
+    "games_status_values" CHECK (status IS NULL OR (status = ANY (ARRAY['scheduled'::text, 'live'::text, 'halftime'::text, 'final'::text])))
+    "games_two_teams" CHECK (home_team_id <> away_team_id)
+Foreign-key constraints:
+    "games_away_team_fkey" FOREIGN KEY (away_team_id, season_id) REFERENCES teams(id, season_id)
+    "games_forfeit_team_id_fkey" FOREIGN KEY (forfeit_team_id) REFERENCES teams(id) ON DELETE SET NULL
+    "games_home_team_fkey" FOREIGN KEY (home_team_id, season_id) REFERENCES teams(id, season_id)
+    "games_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Referenced by:
+    TABLE "game_dnp" CONSTRAINT "game_dnp_game_id_fkey" FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    TABLE "game_logs" CONSTRAINT "game_logs_game_id_fkey" FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    TABLE "game_stat_values" CONSTRAINT "game_stat_values_game_id_fkey" FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read games" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                Table "public.game_stat_values"
+       Column       |  Type   | Collation | Nullable | Default 
+--------------------+---------+-----------+----------+---------
+ game_id            | uuid    |           | not null | 
+ player_id          | uuid    |           | not null | 
+ stat_definition_id | uuid    |           | not null | 
+ value              | numeric |           | not null | 0
+ team_id            | uuid    |           | not null | 
+Indexes:
+    "game_stat_values_pkey" PRIMARY KEY, btree (game_id, player_id, stat_definition_id)
+    "game_stat_values_player_id_idx" btree (player_id)
+    "game_stat_values_stat_definition_id_idx" btree (stat_definition_id)
+    "game_stat_values_team_id_idx" btree (team_id)
+Check constraints:
+    "game_stat_values_not_negative" CHECK (value >= 0::numeric)
+Foreign-key constraints:
+    "game_stat_values_game_id_fkey" FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    "game_stat_values_player_fkey" FOREIGN KEY (player_id) REFERENCES players(id)
+    "game_stat_values_stat_definition_id_fkey" FOREIGN KEY (stat_definition_id) REFERENCES stat_definitions(id) ON DELETE CASCADE
+    "game_stat_values_team_id_fkey" FOREIGN KEY (team_id) REFERENCES teams(id)
+Policies:
+    POLICY "Public read game_stat_values" FOR SELECT
+      TO anon
+      USING (true)
+Triggers:
+    game_stat_values_set_team BEFORE INSERT OR UPDATE OF game_id, player_id, team_id ON game_stat_values FOR EACH ROW EXECUTE FUNCTION game_stat_values_set_team()
+
+
+              Table "public.game_dnp"
+  Column   | Type | Collation | Nullable | Default 
+-----------+------+-----------+----------+---------
+ game_id   | uuid |           | not null | 
+ player_id | uuid |           | not null | 
+Indexes:
+    "game_dnp_pkey" PRIMARY KEY, btree (game_id, player_id)
+    "game_dnp_player_id_idx" btree (player_id)
+Foreign-key constraints:
+    "game_dnp_game_id_fkey" FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    "game_dnp_player_id_fkey" FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read game_dnp" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                        Table "public.game_logs"
+   Column   |           Type           | Collation | Nullable | Default 
+------------+--------------------------+-----------+----------+---------
+ game_id    | uuid                     |           | not null | 
+ log        | jsonb                    |           | not null | 
+ updated_at | timestamp with time zone |           | not null | now()
+Indexes:
+    "game_logs_pkey" PRIMARY KEY, btree (game_id)
+Foreign-key constraints:
+    "game_logs_game_id_fkey" FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read game_logs" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                         Table "public.awards"
+     Column      |  Type   | Collation | Nullable |      Default       
+-----------------+---------+-----------+----------+--------------------
+ id              | uuid    |           | not null | uuid_generate_v4()
+ season_id       | uuid    |           | not null | 
+ week            | integer |           | not null | 
+ akhlaq          | text    |           |          | 
+ motm1           | text    |           |          | 
+ motm2           | text    |           |          | 
+ motm3           | text    |           |          | 
+ champ           | text    |           |          | 
+ mvp             | text    |           |          | 
+ scoring         | text    |           |          | 
+ akhlaq_post_url | text    |           |          | 
+Indexes:
+    "awards_pkey" PRIMARY KEY, btree (id)
+Foreign-key constraints:
+    "awards_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read awards" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                 Table "public.stat_definitions"
+   Column   |  Type   | Collation | Nullable |      Default       
+------------+---------+-----------+----------+--------------------
+ id         | uuid    |           | not null | uuid_generate_v4()
+ name       | text    |           | not null | 
+ slug       | text    |           | not null | 
+ unit       | text    |           |          | 
+ sort_order | integer |           | not null | 0
+ scope      | text    |           |          | 
+Indexes:
+    "stat_definitions_pkey" PRIMARY KEY, btree (id)
+    "stat_definitions_slug_key" UNIQUE CONSTRAINT, btree (slug)
+Referenced by:
+    TABLE "game_stat_values" CONSTRAINT "game_stat_values_stat_definition_id_fkey" FOREIGN KEY (stat_definition_id) REFERENCES stat_definitions(id) ON DELETE CASCADE
+    TABLE "player_stat_values" CONSTRAINT "player_stat_values_stat_definition_id_fkey" FOREIGN KEY (stat_definition_id) REFERENCES stat_definitions(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read stat_definitions" FOR SELECT
+      TO anon
+      USING (true)
+
+
+               Table "public.player_stat_values"
+       Column       |  Type   | Collation | Nullable | Default 
+--------------------+---------+-----------+----------+---------
+ player_id          | uuid    |           | not null | 
+ stat_definition_id | uuid    |           | not null | 
+ value              | numeric |           | not null | 0
+Indexes:
+    "player_stat_values_pkey" PRIMARY KEY, btree (player_id, stat_definition_id)
+Check constraints:
+    "player_stat_values_not_negative" CHECK (value >= 0::numeric)
+Foreign-key constraints:
+    "player_stat_values_player_fkey" FOREIGN KEY (player_id) REFERENCES players(id)
+    "player_stat_values_stat_definition_id_fkey" FOREIGN KEY (stat_definition_id) REFERENCES stat_definitions(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read player_stat_values" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                   Table "public.sponsors"
+  Column   | Type | Collation | Nullable |      Default       
+-----------+------+-----------+----------+--------------------
+ id        | uuid |           | not null | uuid_generate_v4()
+ season_id | uuid |           | not null | 
+ type      | text |           | not null | 
+ name      | text |           |          | 
+ logo_url  | text |           |          | 
+ label     | text |           |          | 
+Indexes:
+    "sponsors_pkey" PRIMARY KEY, btree (id)
+Foreign-key constraints:
+    "sponsors_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read sponsors" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                    Table "public.media_items"
+   Column   |  Type   | Collation | Nullable |      Default       
+------------+---------+-----------+----------+--------------------
+ id         | uuid    |           | not null | uuid_generate_v4()
+ season_id  | uuid    |           | not null | 
+ week       | integer |           | not null | 
+ title      | text    |           | not null | 
+ url        | text    |           | not null | 
+ type       | text    |           | not null | 
+ sort_order | integer |           | not null | 0
+Indexes:
+    "media_items_pkey" PRIMARY KEY, btree (id)
+Foreign-key constraints:
+    "media_items_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read media_items" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                   Table "public.media_slots"
+  Column   |  Type   | Collation | Nullable |      Default       
+-----------+---------+-----------+----------+--------------------
+ id        | uuid    |           | not null | uuid_generate_v4()
+ season_id | uuid    |           | not null | 
+ week      | integer |           | not null | 
+ slot_key  | text    |           | not null | 
+ title     | text    |           |          | 
+ url       | text    |           |          | 
+Indexes:
+    "media_slots_pkey" PRIMARY KEY, btree (id)
+    "media_slots_season_week_slot_key" UNIQUE CONSTRAINT, btree (season_id, week, slot_key)
+Foreign-key constraints:
+    "media_slots_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read media_slots" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                Table "public.content_blocks"
+  Column   | Type | Collation | Nullable |      Default       
+-----------+------+-----------+----------+--------------------
+ id        | uuid |           | not null | uuid_generate_v4()
+ key       | text |           | not null | 
+ value     | text |           |          | 
+ season_id | uuid |           |          | 
+Indexes:
+    "content_blocks_pkey" PRIMARY KEY, btree (id)
+    "content_blocks_key_season_key" UNIQUE, btree (key, season_id) NULLS NOT DISTINCT
+    "content_blocks_season_id_idx" btree (season_id)
+Foreign-key constraints:
+    "content_blocks_season_id_fkey" FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE
+Policies:
+    POLICY "Public read content_blocks" FOR SELECT
+      TO anon
+      USING (true)
+
+
+                           Table "public.login_attempts"
+    Column    |           Type           | Collation | Nullable |      Default      
+--------------+--------------------------+-----------+----------+-------------------
+ id           | uuid                     |           | not null | gen_random_uuid()
+ ip           | text                     |           | not null | 
+ attempted_at | timestamp with time zone |           | not null | now()
+Indexes:
+    "login_attempts_pkey" PRIMARY KEY, btree (id)
+    "idx_login_attempts_ip_time" btree (ip, attempted_at)
+
+
+======
+-- Faraj League — full database schema (structure only, no league data)
+-- Generated 2026-11-28 22:49 UTC from supabase/migrations/001_initial_schema.sql … 016_stats_views.sql, in order.
+--
+-- Run this FIRST on a brand-new, empty Supabase project (SQL Editor, or
+-- psql "<connection string>" -f faraj_schema.sql), then run faraj_data.sql.
+-- Needs PostgreSQL 15+ (every current Supabase project is) and the Supabase
+-- roles anon / authenticated / service_role, which every Supabase project has.
+--
+-- These are the exact migration files the live database was built from, joined
+-- together unchanged. The live tables' columns were checked against them and
+-- match. Note: 014 inserts five default stat_definitions rows; faraj_data.sql
+-- replaces them with the live rows (same slugs, the live ids).
+
+
+-- ==========================================================================
+-- 001_initial_schema.sql
+-- ==========================================================================
+
+-- Faraj League: Initial schema
+-- Run in Supabase Dashboard → SQL Editor (paste and execute)
+-- Or with Supabase CLI: npx supabase db push
+
+-- Enable uuid extension (Supabase has it by default)
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- seasons
+CREATE TABLE seasons (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  slug TEXT UNIQUE NOT NULL,
+  label TEXT NOT NULL,
+  is_current BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- teams
+CREATE TABLE teams (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  conference TEXT NOT NULL,
+  captain TEXT,
+  sort_order INT NOT NULL DEFAULT 0
+);
+
+-- players
+CREATE TABLE players (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  jersey_number INT
+);
+
+-- rosters (player ↔ team assignment)
+CREATE TABLE rosters (
+  player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  team_id UUID NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  PRIMARY KEY (player_id, team_id)
+);
+
+-- games
+CREATE TABLE games (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  week INT NOT NULL,
+  game_index INT NOT NULL,
+  home_team_id UUID NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  away_team_id UUID NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  home_score INT,
+  away_score INT
+);
+
+-- awards (weekly + season)
+CREATE TABLE awards (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  week INT NOT NULL,
+  akhlaq TEXT,
+  motm1 TEXT,
+  motm2 TEXT,
+  motm3 TEXT,
+  champ TEXT,
+  mvp TEXT,
+  scoring TEXT
+);
+
+-- stat_definitions (extensible stat types)
+CREATE TABLE stat_definitions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name TEXT NOT NULL,
+  slug TEXT UNIQUE NOT NULL,
+  unit TEXT,
+  sort_order INT NOT NULL DEFAULT 0
+);
+
+-- player_stat_values (flexible stats per player)
+CREATE TABLE player_stat_values (
+  player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  stat_definition_id UUID NOT NULL REFERENCES stat_definitions(id) ON DELETE CASCADE,
+  value NUMERIC NOT NULL DEFAULT 0,
+  PRIMARY KEY (player_id, stat_definition_id)
+);
+
+-- sponsors (per season)
+CREATE TABLE sponsors (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  name TEXT,
+  logo_url TEXT,
+  label TEXT
+);
+
+-- RLS: enable and allow public read for all tables
+ALTER TABLE seasons ENABLE ROW LEVEL SECURITY;
+ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
+ALTER TABLE players ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rosters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE games ENABLE ROW LEVEL SECURITY;
+ALTER TABLE awards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE stat_definitions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE player_stat_values ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sponsors ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read seasons" ON seasons FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read teams" ON teams FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read players" ON players FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read rosters" ON rosters FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read games" ON games FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read awards" ON awards FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read stat_definitions" ON stat_definitions FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read player_stat_values" ON player_stat_values FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read sponsors" ON sponsors FOR SELECT TO anon USING (true);
+
+-- ==========================================================================
+-- 002_phase3_schema.sql
+-- ==========================================================================
+
+-- Faraj League: Phase 3 schema additions
+-- Run after 001_initial_schema.sql
+-- Supabase CLI: npx supabase db push (or run via Dashboard SQL Editor)
+
+-- Add scheduled_at to games (game time)
+ALTER TABLE games ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMPTZ;
+
+-- Add current_week to seasons (admin sets which week is current)
+ALTER TABLE seasons ADD COLUMN IF NOT EXISTS current_week INT;
+
+-- media_items for Media page (Highlights & Interviews)
+CREATE TABLE IF NOT EXISTS media_items (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  week INT NOT NULL,
+  title TEXT NOT NULL,
+  url TEXT NOT NULL,
+  type TEXT NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0
+);
+
+-- content_blocks for editable page copy (About, Draft)
+CREATE TABLE IF NOT EXISTS content_blocks (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  key TEXT NOT NULL,
+  value TEXT,
+  season_id UUID REFERENCES seasons(id) ON DELETE CASCADE
+);
+
+-- RLS for new tables
+ALTER TABLE media_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE content_blocks ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read media_items" ON media_items FOR SELECT TO anon USING (true);
+CREATE POLICY "Public read content_blocks" ON content_blocks FOR SELECT TO anon USING (true);
+
+-- ==========================================================================
+-- 003_phase36_game_stat_values.sql
+-- ==========================================================================
+
+-- Faraj League: Phase 3.6 game stat sheets
+-- Run after 002_phase3_schema.sql
+-- Supabase CLI: npx supabase db push (or run via Dashboard SQL Editor)
+
+-- Add scope to stat_definitions (game = stat sheet, season = aggregates only)
+ALTER TABLE stat_definitions ADD COLUMN IF NOT EXISTS scope TEXT;
+
+-- game_stat_values: per-game, per-player stats
+CREATE TABLE IF NOT EXISTS game_stat_values (
+  game_id UUID NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  stat_definition_id UUID NOT NULL REFERENCES stat_definitions(id) ON DELETE CASCADE,
+  value NUMERIC NOT NULL DEFAULT 0,
+  PRIMARY KEY (game_id, player_id, stat_definition_id)
+);
+
+-- RLS
+ALTER TABLE game_stat_values ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read game_stat_values" ON game_stat_values FOR SELECT TO anon USING (true);
+
+-- ==========================================================================
+-- 004_phase37_media_slots.sql
+-- ==========================================================================
+
+-- Faraj League: Phase 3.7 media slots (Baseline Breakdown, Match Highlights)
+-- Run after 003_phase36_game_stat_values.sql
+-- Supabase CLI: npx supabase db push (or run via Dashboard SQL Editor)
+
+-- media_slots: editable slots per week (baseline_ep1-3, highlights_g1-3)
+CREATE TABLE IF NOT EXISTS media_slots (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  season_id UUID NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  week INT NOT NULL,
+  slot_key TEXT NOT NULL,
+  title TEXT,
+  url TEXT,
+  CONSTRAINT media_slots_season_week_slot_key UNIQUE (season_id, week, slot_key)
+);
+
+-- RLS
+ALTER TABLE media_slots ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read media_slots" ON media_slots FOR SELECT TO anon USING (true);
+
+-- ==========================================================================
+-- 005_roster_sort_order.sql
+-- ==========================================================================
+
+-- Roster sort_order: players displayed in order added to team (draft order)
+ALTER TABLE rosters ADD COLUMN IF NOT EXISTS sort_order INT NOT NULL DEFAULT 0;
+
+-- ==========================================================================
+-- 006_phase5_login_attempts.sql
+-- ==========================================================================
+
+-- Phase 5: Rate limiting for auth-login
+-- Run after 001-005. No RLS; only service_role writes.
+
+CREATE TABLE login_attempts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ip TEXT NOT NULL,
+  attempted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_login_attempts_ip_time ON login_attempts(ip, attempted_at);
+
+-- ==========================================================================
+-- 007_total_weeks.sql
+-- ==========================================================================
+
+-- Add total_weeks to seasons (admin sets how many weeks the season has)
+ALTER TABLE seasons ADD COLUMN IF NOT EXISTS total_weeks INT;
+
+-- ==========================================================================
+-- 008_game_dnp.sql
+-- ==========================================================================
+
+-- Faraj League: DNP (Did Not Play) tracking per game
+-- Run after 007_total_weeks.sql
+
+CREATE TABLE IF NOT EXISTS game_dnp (
+  game_id UUID NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  PRIMARY KEY (game_id, player_id)
+);
+
+ALTER TABLE game_dnp ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read game_dnp" ON game_dnp FOR SELECT TO anon USING (true);
+
+-- ==========================================================================
+-- 009_forfeit_team_id.sql
+-- ==========================================================================
+
+-- Add forfeit_team_id to games table.
+-- When set, the referenced team is the forfeiting team (automatic loss).
+-- Forfeit does not affect PF/PA — only W/L record.
+ALTER TABLE games ADD COLUMN IF NOT EXISTS forfeit_team_id UUID REFERENCES teams(id) ON DELETE SET NULL;
+
+-- ==========================================================================
+-- 010_seasons_multi.sql
+-- ==========================================================================
+
+-- Faraj League: multi-season support
+-- Run after 009_forfeit_team_id.sql
+
+-- Collapse any pre-existing duplicates down to the newest current season so the
+-- unique index below can be created.
+UPDATE seasons SET is_current = false
+WHERE is_current
+  AND id <> (SELECT id FROM seasons WHERE is_current ORDER BY created_at DESC LIMIT 1);
+
+-- At most one season may be current at a time. The public site loads the current
+-- season by default, so a second one would make that choice non-deterministic.
+CREATE UNIQUE INDEX IF NOT EXISTS seasons_one_current_idx
+  ON seasons (is_current) WHERE is_current;
+
+-- Season lookups by slug happen on every page load.
+CREATE INDEX IF NOT EXISTS idx_seasons_created_at ON seasons (created_at DESC);
+
+-- ==========================================================================
+-- 011_team_logo.sql
+1363 faraj_schema.sql

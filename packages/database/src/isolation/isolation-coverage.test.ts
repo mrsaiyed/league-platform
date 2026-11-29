@@ -233,6 +233,10 @@ const reachNoLeagueData = new Map<unknown, string>([
     databasePackage.createDatabaseSignInStore,
     'the sign-in store (record 052): runs as sign_in_store, which reaches only schema sign_in and no league table (schema/app-role.test.ts)',
   ],
+  [
+    databasePackage.tidySignInStore,
+    'sessions.tidy (step 2.91, T-572): runs as sign_in_store, which reaches only schema sign_in and no league table; removes what can never be used again (nightly-bin-commands.test.ts, sign-in tidy case)',
+  ],
   [databasePackage.applyMigrations, 'the migration runner (T-48): schema, as the owner'],
   [databasePackage.runMigrations, 'the migration runner (T-48): schema, as the owner'],
   [databasePackage.loadMigrations, 'reads migration files from disk'],
@@ -383,6 +387,12 @@ const narrowLookups = new Map<unknown, string>([
   [
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",
+  ],
+  // Step 2.91 (T-569): the nightly timer's one read past the fence, every league's id
+  // and nothing else; tested in stores/nightly-bin-commands.test.ts.
+  [
+    databasePackage.listLeagueIdsForNightly,
+    'every league’s id and nothing else (league_ids_for_nightly_jobs), for the worker’s nightly timer; no name, status or row of a league table',
   ],
   // Step 2.128 (T-458): a change of email, for the account set only; neither reads nor
   // writes a league's data, nor says whose an address is; tested in change-own-email.test.ts.
@@ -549,7 +559,9 @@ describe('every security-definer function in a schema app_user may use is review
           and has_schema_privilege('app_user', n.oid, 'USAGE')
         order by 1`);
       expect([...reviewedDefiners.keys()].sort()).toEqual(rows.map((row) => row.signature));
-      expect(rows.length).toBe(17);
+      // 16 before; 18 with step 2.91's two (the nightly bin and
+      // sign-in tidy), 19 with step 2.211's newest_migration().
+      expect(rows.length).toBe(19);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

@@ -104,6 +104,26 @@ export function worldStandingsStore(s: LeagueWorld): StandingsStore {
       );
       return true;
     },
+    findBinnedAdjustment: async (adjustmentId) => {
+      const found = s.adjustments.find((a) => a.id === adjustmentId && a.binned);
+      return found === undefined
+        ? undefined
+        : { seasonId: found.seasonId, gameId: found.gameId ?? null };
+    },
+    restoreAdjustment: async (seasonId, adjustmentId) => {
+      const found = s.adjustments.find(
+        (a) => a.id === adjustmentId && a.seasonId === seasonId && a.binned,
+      );
+      if (found === undefined) return [];
+      // The other half of an overturned or awarded game comes back with it (T-307).
+      const pair = (a: (typeof s.adjustments)[number]) =>
+        a.seasonId === seasonId &&
+        a.binned &&
+        (a.id === adjustmentId || a.pairedWith === adjustmentId || found.pairedWith === a.id);
+      const back = s.adjustments.filter(pair).map((a) => a.id);
+      s.adjustments = s.adjustments.map((a) => (pair(a) ? { ...a, binned: false } : a));
+      return back.sort();
+    },
     listCoinFlips: async (seasonId) =>
       s.coinFlips
         .filter((f) => f.seasonId === seasonId && !f.binned)

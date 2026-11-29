@@ -22,6 +22,8 @@
 //    the queue has looked at the jobs table once, then 200 for as long as each look
 //    keeps working (the heartbeat, T8 §7).
 // 7. The queue starts with the job handlers.
+// 8. The nightly timer starts (step 2.91): one bin.empty job per league and the sign-in
+//    store's tidy, each night at NIGHTLY_RUN_AT (UTC). It stops first on the way out.
 //
 // Not here yet: the jobs waiting and the age of the oldest (T-142) in the health
 // answer. Counting them across leagues needs an owner-run function of its own, a
@@ -43,6 +45,7 @@ import {
 import type { Logger } from '@srleagues/observability';
 import type { WorkerConfig } from './config-schema.ts';
 import { createHeartbeat, startHealthServer } from './health.ts';
+import { startNightlyTimer } from './nightly-timer.ts';
 import { wireWorker, type WiredWorker } from './wire-worker.ts';
 
 export class WorkerStartError extends Error {
@@ -251,6 +254,14 @@ export async function startWorker(
         cause === 'unknown' ? 'the queue could not start.' : workerDatabaseRefusal(error),
       );
     }
+
+    const nightly = startNightlyTimer({
+      at: config.NIGHTLY_RUN_AT,
+      work: wired.nightly,
+      logger: deps.logger,
+      now: () => new Date(),
+    });
+    closing.push(() => nightly.stop());
 
     deps.logger.info('worker.started', {
       appEnv: config.APP_ENV,

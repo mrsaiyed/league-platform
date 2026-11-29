@@ -140,7 +140,8 @@ export function thingOf(entry: ActivityRecord): LogThingAsk | undefined {
   if (byTeam.includes(entry.action) && typeof team === 'string') {
     return { kind: 'team', id: team };
   }
-  if (entry.action === 'standings.remove_adjustment' && typeof adjustment === 'string') {
+  const byAdjustment = ['standings.remove_adjustment', 'standings.restore_adjustment'];
+  if (byAdjustment.includes(entry.action) && typeof adjustment === 'string') {
     return { kind: 'adjustment', id: adjustment };
   }
   const type = entry.targetType;

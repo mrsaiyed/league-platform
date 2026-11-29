@@ -2,7 +2,8 @@
 // the bin (every kind, with what tells two of one name apart), finding teams, people and
 // games and bringing them back, with the same refusals as the database's store
 // (packages/database, bin-store.ts). Divisions, venues and courts are brought back by
-// their own commands on the schedule's and settings' stores; the nightly purge is not on
+// their own commands on the schedule's and settings' stores, standings adjustments on the
+// standings' store (stand-in-world-standings.ts); the nightly purge is not on
 // the stand-in and says so if asked.
 // A row was only marked, never changed, so whatever comes back comes back as it was.
 //
@@ -135,9 +136,40 @@ export function worldBinStore(s: LeagueWorld, now: () => Date = () => new Date()
           kept: s.games.some((g) => g.courtId === c.id),
           details: { venueName: s.venues.find((v) => v.id === c.venueId)?.name ?? '' },
         }));
-      return [...teams, ...divisions, ...venues, ...courts, ...people, ...games].sort(
-        (a, b) => b.binnedAt.localeCompare(a.binnedAt) || a.id.localeCompare(b.id),
-      );
+      // A pair once, under its first half (T-307); the second team its second name.
+      const adjustments: BinnedItem[] = s.adjustments
+        .filter(
+          (a) =>
+            a.binned && !s.adjustments.some((f) => f.binned && f.id === (a.pairedWith ?? null)),
+        )
+        .map((a) => {
+          const second = s.adjustments.find((h) => h.binned && h.pairedWith === a.id);
+          return {
+            kind: 'adjustment',
+            id: a.id,
+            name: teamName(a.teamId),
+            secondName: second === undefined ? null : teamName(second.teamId),
+            seasonId: a.seasonId,
+            binnedAt: binnedAt(a.id),
+            kept: s.adjustments.some(
+              (o) => !o.binned && (o.id === a.pairedWith || o.pairedWith === a.id),
+            ),
+            details: {
+              ...seasonOf(a.seasonId),
+              change: { wins: a.wins, losses: a.losses, ties: a.ties, points: a.points },
+              reason: a.reason,
+            },
+          };
+        });
+      return [
+        ...teams,
+        ...divisions,
+        ...venues,
+        ...courts,
+        ...people,
+        ...games,
+        ...adjustments,
+      ].sort((a, b) => b.binnedAt.localeCompare(a.binnedAt) || a.id.localeCompare(b.id));
     },
     seasonProgramId: async (seasonId) => s.seasons.find((x) => x.id === seasonId)?.programId,
     seasonArchived: async (seasonId) =>

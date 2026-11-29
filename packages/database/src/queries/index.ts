@@ -211,6 +211,8 @@ export { listTableTeams } from './list-table-teams.ts';
 export { listStandingsAdjustments } from './list-standings-adjustments.ts';
 export { insertStandingsAdjustment } from './insert-standings-adjustment.ts';
 export { binStandingsAdjustment } from './bin-standings-adjustment.ts';
+export { findBinnedStandingsAdjustment } from './find-binned-standings-adjustment.ts';
+export { restoreStandingsAdjustment } from './restore-standings-adjustment.ts';
 export { listStandingsCoinFlips } from './list-standings-coin-flips.ts';
 export { insertStandingsCoinFlip } from './insert-standings-coin-flip.ts';
 export { binStandingsCoinFlip } from './bin-standings-coin-flip.ts';
@@ -231,6 +233,7 @@ export {
   type ActivityTargetName,
 } from './find-activity-targets.ts';
 export { purgeBinned } from './purge-binned.ts';
+export { listLeagueIdsForNightly } from './list-league-ids-for-nightly.ts';
 export { restoreBinnedGame } from './restore-binned-game.ts';
 export { restoreBinnedPerson } from './restore-binned-person.ts';
 export { findExport } from './find-export.ts';

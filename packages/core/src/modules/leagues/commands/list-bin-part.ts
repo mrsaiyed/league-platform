@@ -2,7 +2,8 @@
 // may remove a kind of thing may restore it, so a scheduler, a registrar or an admin
 // limited to one program must be able to FIND what they may restore. Each thing is shown
 // when its own restore would allow this person: a team with `teams.manage`, a game with
-// `schedule.publish`, a division with `bin.restore`, each at its season's program; a
+// `schedule.publish`, a division with `bin.restore`, a standings adjustment with
+// `standings.adjust` (step 2.91), each at its season's program; a
 // person with `people.manage`, a venue or court with `venues.manage`, league-wide. The
 // owner and admins see the whole bin, as `leagues.list_bin` gives it. `kinds` says which
 // kinds this person may restore anywhere, so the screen refuses someone who may restore
@@ -30,10 +31,11 @@ const restoreNeeds: Readonly<Record<BinKind, Permission>> = {
   person: 'people.manage',
   venue: 'venues.manage',
   court: 'venues.manage',
+  adjustment: 'standings.adjust',
 };
 
 /** Things of a season are restored at its program; the rest league-wide. */
-const bySeason: ReadonlySet<BinKind> = new Set<BinKind>(['team', 'division', 'game']);
+const bySeason: ReadonlySet<BinKind> = new Set<BinKind>(['team', 'division', 'game', 'adjustment']);
 
 export const listBinPart = defineCommand({
   name: 'leagues.list_bin_part',
@@ -77,8 +79,7 @@ export const listBinPart = defineCommand({
       if (!allows(holder, restoreNeeds[item.kind], scope)) continue;
       items.push({
         ...item,
-        removedForGoodAt:
-          item.kept || item.kind === 'game' ? null : removedForGoodAt(item.binnedAt),
+        removedForGoodAt: item.kept ? null : removedForGoodAt(item.binnedAt),
       });
     }
     return ok({ keepDays: binKeepDays, kinds, items });

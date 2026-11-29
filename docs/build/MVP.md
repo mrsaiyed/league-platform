@@ -11,7 +11,7 @@ How this was judged: a step is in A when, without it, a real season cannot be ru
 Two things to know before reading:
 
 - **Faraj's own acceptance list is bigger than stage 2.** The list the founder agreed (F-1, in `docs/specs/v1/product/P9-faraj-and-tcsaal.md`) also has weekly and season awards, the draft, media by week, sponsors, the About page with Arabic text, a logo per season and "edit the site" mode. None of those are stage 2 steps; they come in stage 3. So list A is what is needed to **run games, results and standings for real**. Moving Faraj off its old site completely also needs those stage 3 parts.
-- **Step 2.78 is stuck on the founder.** Reading Faraj's export needs the layout of Faraj's current database (its "migration" files, which hold no one's data). That is already under "Needs the founder" in `docs/build/STATUS.md`.
+- **Step 2.78 is no longer stuck.** The founder sent the layout of Faraj's current database on 2026-11-29; it is in `docs/reference/faraj/` (structure only, no one's data).
 
 ---
 

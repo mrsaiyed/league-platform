@@ -15,6 +15,11 @@ export {
 export { awardGame, type AwardGameError } from './commands/award-game.ts';
 export { overturnResult, type OverturnResultError } from './commands/overturn-result.ts';
 export { removeAdjustment, type RemoveAdjustmentError } from './commands/remove-adjustment.ts';
+export {
+  restoreAdjustment,
+  type RestoreAdjustmentError,
+  type RestoredAdjustment,
+} from './commands/restore-adjustment.ts';
 export { recordCoinFlip, type RecordCoinFlipError } from './commands/record-coin-flip.ts';
 export { removeCoinFlip, type RemoveCoinFlipError } from './commands/remove-coin-flip.ts';
 export { rebuildStandings, type RebuildStandingsError } from './commands/rebuild-standings.ts';

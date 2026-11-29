@@ -18,11 +18,12 @@ describe('listBin', () => {
     expect(result.value.items[0]?.removedForGoodAt).toBe('2026-01-31T00:00:00.000Z');
   });
 
-  it('gives no such moment for what the purge leaves: games and what history points at', async () => {
+  it('gives no such moment for what the purge leaves: what history points at, a played game too', async () => {
     const binnedAt = '2026-01-01T00:00:00.000Z';
     const { deps, as } = memoryBin({
       things: [
-        { id: teamId(1), kind: 'game', name: 'A v B', binnedAt },
+        { id: teamId(1), kind: 'game', name: 'A v B', binnedAt, referenced: true },
+        { id: teamId(4), kind: 'game', name: 'C v D', binnedAt },
         { id: teamId(2), kind: 'team', name: 'Played', binnedAt, referenced: true },
         { id: teamId(3), kind: 'team', name: 'Unplayed', binnedAt },
       ],
@@ -31,6 +32,7 @@ describe('listBin', () => {
     if (!result.ok) throw new Error('refused');
     expect(result.value.items.map((i) => [i.name, i.removedForGoodAt])).toEqual([
       ['A v B', null],
+      ['C v D', '2026-01-31T00:00:00.000Z'],
       ['Played', null],
       ['Unplayed', '2026-01-31T00:00:00.000Z'],
     ]);

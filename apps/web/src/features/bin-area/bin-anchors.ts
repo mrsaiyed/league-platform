@@ -7,4 +7,5 @@ export const binAnchors = {
   divisions: 'removed-divisions',
   venues: 'removed-venues',
   courts: 'removed-courts',
+  adjustments: 'removed-adjustments',
 } as const;

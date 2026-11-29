@@ -96,6 +96,7 @@ export const enActivity = {
   'activity.standings.record_coin_flip': 'Recorded a coin flip for teams level in the standings',
   'activity.standings.remove_adjustment': 'Removed a standings adjustment',
   'activity.standings.remove_coin_flip': 'Took a coin flip off the standings',
+  'activity.standings.restore_adjustment': 'Restored a standings adjustment from the bin',
   'activity.teams.add_to_roster': 'Added a person to a roster',
   'activity.teams.change_roster_entry': "Changed a player's number or role",
   'activity.teams.create_team': 'Added a team',
@@ -167,6 +168,8 @@ export const enActivity = {
   'activityNamed.standings.rebuild_season':
     'Worked out the standings and totals of the season {name} again',
   'activityNamed.standings.remove_adjustment': 'Removed a standings adjustment for the team {name}',
+  'activityNamed.standings.restore_adjustment':
+    'Restored a standings adjustment for the team {name} from the bin',
   'activityNamed.teams.add_to_roster': 'Added a person to the roster of the team {name}',
   'activityNamed.teams.change_roster_entry': "Changed a player's number or role on the team {name}",
   'activityNamed.teams.create_team': 'Added the team {name}',

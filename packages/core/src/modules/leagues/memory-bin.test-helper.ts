@@ -176,17 +176,26 @@ export function memoryBin(state: Partial<MemoryBin> = {}) {
         restorePerson: async (id) => restore(id, ['profile-taken'] as const),
         restoreGame: async (id) => restore(id, ['game-number-taken'] as const),
         purge: async (cutoff) => {
-          const counts = { courts: 0, venues: 0, teams: 0, divisions: 0, people: 0 };
+          const counts = {
+            adjustments: 0,
+            games: 0,
+            courts: 0,
+            venues: 0,
+            teams: 0,
+            divisions: 0,
+            people: 0,
+          };
           const key = {
             court: 'courts',
             venue: 'venues',
             team: 'teams',
             division: 'divisions',
             person: 'people',
+            game: 'games',
           } as const;
           s.things = s.things.filter((t) => {
             const old = t.binnedAt !== null && Date.parse(t.binnedAt) <= cutoff.getTime();
-            if (!old || t.referenced === true || t.kind === 'game') return true;
+            if (!old || t.referenced === true) return true;
             counts[key[t.kind]]++;
             if (t.kind === 'team') delete s.rosters[t.id];
             return false;
