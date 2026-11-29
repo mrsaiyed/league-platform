@@ -158,6 +158,8 @@ export type GameRosterPlayer = {
 export type RecordedRosterPlayer = Omit<GameRosterPlayer, 'ordinal'> & {
   readonly isMinor?: boolean | null;
   readonly nameRequest?: string;
+  /** A player added at a scorer's table with no age (S-136); the names rule reads it. */
+  readonly walkUp?: true;
 };
 
 /** One reopening, with numbers only, never names (T-220). */

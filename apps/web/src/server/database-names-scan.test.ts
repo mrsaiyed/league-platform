@@ -185,6 +185,11 @@ type ScanCase = {
   readonly absentFromStats?: readonly string[];
   /** First names of players who have left their team: still in its history, marked. */
   readonly former?: readonly string[];
+  /**
+   * First names of players given a birth date since the seed, with whether the rules make
+   * them a child (R-28), written apart from any rule: the date, else the tick.
+   */
+  readonly aged?: Readonly<Record<string, { readonly birthDate: string; readonly child: boolean }>>;
 };
 
 /**
@@ -288,7 +293,10 @@ async function scan(
   const { seed } = leagueOf(slug);
   const audience = also.audience ?? seed.audience;
   const pages = await pagesOf(slug);
-  const want = seed.people.map((person, place) => {
+  const want = seed.people.map((seeded, place) => {
+    const aged = also.aged?.[seeded.firstName];
+    const person =
+      aged === undefined ? seeded : { ...seeded, birthDate: aged.birthDate, isMinor: aged.child };
     const request = requests[person.firstName] ?? 'none';
     return { person, place, request, shown: expected(person, audience, setting, request) };
   });
@@ -573,5 +581,52 @@ describe('the T-81 scan on the database: a league whose players are of mixed age
     await scan('lakeside', 'fullConfirmed', {}, { audience: 'mixed' });
     await save('lakeside', 'privacy.publicNames', 'firstNameLastInitial');
     await scan('lakeside', 'initial', {}, { audience: 'mixed' });
+  });
+});
+
+describe('the T-81 scan on the database: people aged by their birth date (D-H2, D-M10)', () => {
+  beforeAll(async () => {
+    await db.close();
+    await made.close();
+    peopleKept.clear();
+    entriesKept.clear();
+    versions.clear();
+    await open();
+  }, 120_000);
+
+  /** Gives a person of the league a birth date and a tick, as the people store saves them. */
+  async function age(slug: string, firstName: string, birthDate: string, isMinor: boolean | null) {
+    const { leagueId, ownerAccountId } = leagueOf(slug);
+    const id = (await peopleOf(slug)).find((p) => p.firstName === firstName)?.id;
+    if (id === undefined) throw new Error(`${slug} has no ${firstName}`);
+    const saved = await peopleDeps.transaction(
+      { leagueId, accountId: ownerAccountId, requestId: 'scan' },
+      async (tx) => {
+        const person = await tx.people.find(id, true);
+        if (person === undefined) throw new Error(`${firstName} is not there`);
+        return tx.people.update(id, { birthDate, isMinor }, person.version);
+      },
+    );
+    expect(saved, firstName).toBeDefined();
+  }
+
+  it('shows a child by date with no tick with care, and one still ticked though grown too', async () => {
+    // Lakeside is an adult league. Morgan: a child by date, the tick off as the seed has it
+    // turned to none. Quinn: 18 or over by date, still ticked (a child until an admin
+    // unticks, R-28). Robin: an adult by date alone.
+    await age('lakeside', 'Morgan', '2019-05-04', null);
+    await age('lakeside', 'Quinn', '1988-02-11', true);
+    await age('lakeside', 'Robin', '1985-10-23', null);
+    const aged = {
+      Morgan: { birthDate: '2019-05-04', child: true },
+      Quinn: { birthDate: '1988-02-11', child: true },
+      Robin: { birthDate: '1985-10-23', child: false },
+    };
+    const start = await scan('lakeside', 'start', {}, { aged });
+    expect(start).toEqual(expect.arrayContaining(['Example', 'Sample', '2019-05-04']));
+    await save('lakeside', 'privacy.childrenInFullConfirmed', true, true);
+    await scan('lakeside', 'fullConfirmed', {}, { aged });
+    await save('lakeside', 'privacy.publicNames', 'firstNameLastInitial');
+    await scan('lakeside', 'initial', {}, { aged });
   });
 });

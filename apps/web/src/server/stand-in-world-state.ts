@@ -71,6 +71,11 @@ export type WorldDivision = {
 export type WorldPerson = PersonRecord & {
   readonly sensitive: PersonSensitiveFields;
   readonly accountId: string | null;
+  /**
+   * Present for a person a scorer's table added: the database reads it from the table's
+   * `add-player` event, which stays when their roster place goes (S-136, step 2.254).
+   */
+  readonly addedAtTable?: true;
 };
 
 /** A roster entry, with what the scorer's table marks on it (S-6, record 058). */

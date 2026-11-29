@@ -3,7 +3,8 @@
 // player shows by number and by the name the public sees, through the one name function
 // (showName, T-81); a person's own "initials" or "removed" always holds here (R-25). The
 // league's setting "Scorekeepers see full names" (off to start) shows everyone else in
-// full. Two players who would read the same are told apart by their numbers; a player
+// full. A player added at a scorer's table with no age (S-136, `walkUp`) is held as the
+// public sees them, at first name and last initial at most, until the setting is on. Two players who would read the same are told apart by their numbers; a player
 // the number and name still do not tell apart (no number and no name to show, or the same
 // as another on the team) gets a place, "Player 1", "Player 2" in roster order, so no one
 // is impossible to pick. Nothing else of the recorded name leaves here.
@@ -38,6 +39,12 @@ export interface PlayerForScoring {
   /** The person's own request (`people.visibility`); a value not known counts as removed. */
   readonly nameRequest: NameRequest | string;
   readonly jerseyNumber: string | null;
+  /**
+   * Present, and true, only for a player added at a scorer's table with no age
+   * (walkUpOfUnknownAgeOn, S-136): with the setting off they are shown as the public sees
+   * them, whatever the parents' confirmation says; the setting shows them in full (R-33).
+   */
+  readonly walkUp?: true;
 }
 
 /**
@@ -82,6 +89,9 @@ function nameOf(player: PlayerForScoring, view: ScoringNameView): Omit<ScoringNa
       lastName: player.lastName,
       isMinor: player.isMinor,
       nameRequest: player.nameRequest as NameRequest,
+      // S-136 through the one name function, not a rule of this screen's own; the
+      // setting ("everyone else in full", R-33) is the admin's answer for the table.
+      ...(player.walkUp === true && !view.scorekeepersSeeFullNames ? { walkUp: true } : {}),
     },
     where,
   );
@@ -136,13 +146,16 @@ export function namedRoster(
       isMinor: p.isMinor ?? null,
       nameRequest: p.nameRequest ?? 'none',
       jerseyNumber: p.jerseyNumber,
+      ...(p.walkUp === true ? { walkUp: true as const } : {}),
     })),
     view,
   );
-  return players.map(({ isMinor: _minor, nameRequest: _request, ...player }, i) => ({
-    ...player,
-    firstName: names[i]?.firstName ?? '',
-    lastName: names[i]?.lastName ?? '',
-    ordinal: names[i]?.ordinal ?? null,
-  }));
+  return players.map(
+    ({ isMinor: _minor, nameRequest: _request, walkUp: _walkUp, ...player }, i) => ({
+      ...player,
+      firstName: names[i]?.firstName ?? '',
+      lastName: names[i]?.lastName ?? '',
+      ordinal: names[i]?.ordinal ?? null,
+    }),
+  );
 }
