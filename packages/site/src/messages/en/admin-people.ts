@@ -16,9 +16,9 @@ export const enAdminPeople = {
   'adminPeople.empty':
     'Everyone in the league will be listed here: players, coaches and captains, on a team or not. Add the first person.',
   'adminPeople.erase.body':
-    'This person’s record was erased: the league’s copy of their name, birth date and contact email is gone for good, and so is their family’s profile unless another league still uses it or it is the person’s own account’s profile; then that profile stays until the family or the account deletes it. Their game lines stay, shown on public pages without a name, so the team and league totals still add up.',
+    'This person’s record was erased: the league’s copy of their name, birth date and contact email is gone for good, and so is their family’s profile unless another league still uses it or it is the person’s own account’s profile; then that profile stays until the family or the account deletes it. Their game lines stay, shown on public pages without a name, so the team and league totals still add up. If they have an account, their role in this league and the invitation they accepted (with their email address on it) stay until the league’s owner removes their role or they delete their account.',
   'adminPeople.erase.cannotUndo':
-    'This cannot be undone. The league’s copy of their name, birth date and contact email is deleted for good, and so is their family’s profile unless another league still uses it or it is the person’s own account’s profile; then that profile stays until the family or the account deletes it. Their game lines stay without a name.',
+    'This cannot be undone. The league’s copy of their name, birth date and contact email is deleted for good, and so is their family’s profile unless another league still uses it or it is the person’s own account’s profile; then that profile stays until the family or the account deletes it. Their game lines stay without a name. If they have an account, their role in this league and the invitation they accepted (with their email address on it) stay until the league’s owner removes their role or they delete their account.',
   'adminPeople.erase.confirm': 'I understand this cannot be undone',
   'adminPeople.erase.done': 'Erased. Their game lines stay, without a name.',
   'adminPeople.erase.open': 'Erase this person',

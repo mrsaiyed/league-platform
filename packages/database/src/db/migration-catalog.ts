@@ -704,7 +704,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.empty_binned_person(given_person uuid)',
-      body: 'd5b4b7352cd777a32dd05c1e7ac490e9b8a75581aa3e47ac86971379c1de217c',
+      body: '01917a21fd8365346e2b9b716b6ff008772a5c72b0b2b0837a66a9dac9c75165',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -722,7 +722,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.empty_person_in_place(given_league uuid, given_person uuid)',
-      body: '0b62c24d7abd8846bf20b01834f941013f65263d23f435735f70b94d804f0d8f',
+      body: 'e6db3b8a0f98443768f78bf0b4466dcda8f8629cf66052bb17cd4d3d7a033de3',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

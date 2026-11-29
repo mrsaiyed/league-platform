@@ -139,7 +139,7 @@ begin
       cross join lateral (
         select lower(
           regexp_replace(coalesce(im.file_name, ''), '\.(csv|tsv|txt|xlsx?)$', '', 'i')
-          || ' ' || im.report::text || ' ' || im.created::text
+          || ' ' || regexp_replace(im.report::text || ' ' || im.created::text, '\\[nrtbf]', ' ', 'g')
         ) as body
       ) f
       cross join lateral (
@@ -263,7 +263,9 @@ grant execute on function public.empty_person(uuid, uuid) to app_user;
 
 -- The bin's purge (T-51) acts for nobody, so it erases a person it keeps for their
 -- history through this: only a person of the league set for the transaction who is in
--- the bin. Which of them are old enough to go is the purge's own query.
+-- the bin for longer than the bin keeps things (30 days, binKeepDays, T-51): one binned
+-- more recently, or not binned, answers not-found, so nothing but an old binned person
+-- is erased through it whoever calls it. Which of them the purge empties is its own query.
 create or replace function public.empty_binned_person(given_person uuid)
 returns text
 language plpgsql
@@ -275,7 +277,8 @@ declare
 begin
   if league is null or not exists (
     select 1 from public.people p
-    where p.league_id = league and p.id = given_person and p.deleted_at is not null
+    where p.league_id = league and p.id = given_person
+      and p.deleted_at <= now() - interval '30 days'
   ) then
     return 'not-found';
   end if;

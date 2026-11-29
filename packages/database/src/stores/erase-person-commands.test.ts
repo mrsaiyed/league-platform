@@ -449,4 +449,66 @@ describe('people.erase_person (T-527)', () => {
     expect(await call(admin)).toEqual({ erased: 'erased' });
     expect(await call(a.ownerId)).toEqual({ erased: 'already-erased' });
   });
+
+  it('reads a line break or a tab in a report as a space, both ways (T-532)', async () => {
+    const make = async (email: string) => {
+      const l = await newLeague(pglite);
+      const season = await newSeason(pglite, l.leagueId, l.defaultProgramId);
+      const personId = await newPerson(pglite, l.leagueId, { firstName: 'Al', lastName: 'Bo' });
+      await pglite.query(
+        `update people set contact_email = $2, birth_date = '2011-08-09' where id = $1`,
+        [personId, email],
+      );
+      const upload = (text: string) =>
+        one<{ id: string }>(
+          pglite,
+          `insert into imports (league_id, season_id, kind, account_id, file_name, report)
+           values ($1, $2, 'fixtures', $3, 'week.csv', $4::jsonb) returning id`,
+          [l.leagueId, season, l.ownerId, JSON.stringify({ version: 1, upload: text })],
+        );
+      return { l, personId, upload };
+    };
+    const fileOf = (id: string) => one(pglite, 'select file_name from imports where id = $1', [id]);
+
+    // The address and the name with the birth date each begin a line: cleared for al@.
+    const al = await make('al@example.test');
+    const mailed = await al.upload('contact\nal@example.test');
+    const listed = await al.upload('players\tAl Bo 2011-08-09');
+    expect(
+      await erasePerson(as(al.l), { personId: al.personId, reason: 'personAsked' }, deps),
+    ).toMatchObject({ ok: true });
+    expect(await fileOf(mailed.id)).toEqual({ file_name: null });
+    expect(await fileOf(listed.id)).toEqual({ file_name: null });
+
+    // The same report is not about nal@: the n is the line break's, not the address's.
+    const nal = await make('nal@example.test');
+    const other = await nal.upload('contact\nal@example.test');
+    expect(
+      await erasePerson(as(nal.l), { personId: nal.personId, reason: 'personAsked' }, deps),
+    ).toMatchObject({ ok: true });
+    expect(await fileOf(other.id)).toEqual({ file_name: 'week.csv' });
+  });
+
+  it('empties through the purge only a person binned longer than the bin keeps (T-552)', async () => {
+    const a = await newLeague(pglite);
+    const personId = await newPerson(pglite, a.leagueId, { firstName: 'Just', lastName: 'Binned' });
+    const binned = (when: string) =>
+      pglite.query(`update people set deleted_at = now() - $2::interval where id = $1`, [
+        personId,
+        when,
+      ]);
+    const purge = () =>
+      asApp(pglite, { league: a.leagueId }, (tx) =>
+        one<{ erased: string }>(tx, 'select public.empty_binned_person($1) as erased', [personId]),
+      );
+    await binned('1 second');
+    expect(await purge()).toEqual({ erased: 'not-found' });
+    await binned('29 days');
+    expect(await purge()).toEqual({ erased: 'not-found' });
+    expect(await one(pglite, 'select first_name from people where id = $1', [personId])).toEqual({
+      first_name: 'Just',
+    });
+    await binned('31 days');
+    expect(await purge()).toEqual({ erased: 'erased' });
+  });
 });
