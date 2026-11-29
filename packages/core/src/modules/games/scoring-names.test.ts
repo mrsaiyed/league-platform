@@ -117,6 +117,30 @@ describe('scoringNames (R-33)', () => {
     });
   });
 
+  it("holds a walk-up of unknown age as the public sees them, whatever the parents' yes, until the setting is on (S-136)", () => {
+    // The league's yes to full names: a child shows in full, a walk-up does not.
+    const yes = { ...defaultNamePolicy, names: 'full_name', childrenInFull: true } as const;
+    const child = player({ firstName: 'Sam', lastName: 'Lee', isMinor: true });
+    expect(one(child, view({ policy: yes })).firstName).toBe('Sam');
+    const walkUp = player({ firstName: 'Yusuf', lastName: 'Ali', isMinor: true, walkUp: true });
+    expect(one(walkUp, view({ policy: yes }))).toEqual({
+      firstName: 'Yusuf A.',
+      lastName: '',
+      ordinal: null,
+    });
+    // One word typed shows as its initial, as on the public pages.
+    const oneWord = player({ firstName: 'Walkington', lastName: '', isMinor: true, walkUp: true });
+    expect(one(oneWord, view({ policy: yes })).firstName).toBe('W.');
+    // An adult league says the same: the yes never covers a walk-up.
+    expect(one(walkUp, view({ policy: yes, audience: 'adult' })).firstName).toBe('Yusuf A.');
+    // "Scorekeepers see full names" shows everyone else in full, a walk-up included (R-33).
+    const on = view({ policy: yes, scorekeepersSeeFullNames: true });
+    expect(one(walkUp, on)).toEqual({ firstName: 'Yusuf', lastName: 'Ali', ordinal: null });
+    expect(one(oneWord, on)).toEqual({ firstName: 'Walkington', lastName: '', ordinal: null });
+    // Their own request still holds with the setting on.
+    expect(one({ ...walkUp, nameRequest: 'initials' }, on).firstName).toBe('Y. A.');
+  });
+
   it('tells two who would read the same apart by their numbers, else by their place', () => {
     const sam = player({ firstName: 'Sam', lastName: 'Lee', isMinor: true, jerseyNumber: '4' });
     const sal = player({ firstName: 'Sam', lastName: 'Long', isMinor: true, jerseyNumber: '5' });
