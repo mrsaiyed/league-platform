@@ -1,3 +1,10 @@
+// THE DOOR (step 2.208 part 2, T-685): with ISOLATION_ON_REAL_POSTGRES=1 in the environment,
+// openTwoLeagues opens the leagues on step 2.202's throw-away PostgreSQL instead of PGlite
+// (seeded as the tables' owner, the fixed clock on every connection: real-postgres-door.
+// test-helper.ts). Start the server first (`node scripts/real-postgres.mjs start`) and run
+// one file at a time: ISOLATION_ON_REAL_POSTGRES=1 npx vitest run --no-file-parallelism
+// packages/database/src/isolation. Without the setting nothing here changes.
+//
 // Two made-up leagues, A and B, for the two-league isolation harness (T-65). Each
 // has a row in every league table and its own people (owner, member, the member's
 // profile). Every text written for a league carries that league's marker word
@@ -10,6 +17,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { createDatabase } from '../db/create-database.ts';
 import { freshSchema, unique } from '../schema/schema.test-helper.ts';
+import { openTwoLeaguesOnRealPostgres, throughTheDoor } from './real-postgres-door.test-helper.ts';
 import {
   harnessNow,
   person,
@@ -19,6 +27,7 @@ import {
 } from '../seed/two-leagues-seed.ts';
 
 export * from '../seed/two-leagues-seed.ts';
+export { throughTheDoor } from './real-postgres-door.test-helper.ts';
 
 /**
  * Fixes SQL's clock too (step 2.224, D-M1): `now()` named in a query answers harnessNow
@@ -46,6 +55,7 @@ async function fixClock(pglite: PGlite) {
 
 /** A fresh database holding leagues A and B. Close it when done. */
 export async function openTwoLeagues(): Promise<TwoLeagues> {
+  if (throughTheDoor) return openTwoLeaguesOnRealPostgres();
   const pglite = await freshSchema();
   await fixClock(pglite);
   const shared = await person(pglite, `${unique('both')}@example.test`, 'Shared', 'Person');

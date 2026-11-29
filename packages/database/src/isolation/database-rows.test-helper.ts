@@ -6,6 +6,7 @@
 // Call these only as the tables' owner or a superuser: after `reset role` inside a
 // transaction the app opened, or in an unfenced one.
 import { sql, type Transaction } from 'kysely';
+import { holdRowTriggers, releaseRowTriggers } from './row-triggers.test-helper.ts';
 import type { Database } from '../db/schema-types.ts';
 import { normalizedUuid } from '../db/uuid.ts';
 
@@ -134,7 +135,7 @@ export async function removeRows(trx: Trx, rows: Map<string, string[]>): Promise
   const state = found[0];
   if (state === undefined) throw new Error('removeRows: could not read the transaction state');
   await sql`reset role`.execute(trx);
-  await sql`set local session_replication_role = replica`.execute(trx);
+  await holdRowTriggers(trx);
   // Every table's rows in one statement (each delete its own step of one WITH), so
   // the harness's many runs make one round trip here, not one per table.
   const deletes = [...rows].filter(([, ids]) => ids.length > 0);
@@ -147,7 +148,7 @@ export async function removeRows(trx: Trx, rows: Map<string, string[]>): Promise
       ),
     )} select 1`.execute(trx);
   }
-  await sql`set local session_replication_role = origin`.execute(trx);
+  await releaseRowTriggers(trx);
   if (state.role !== state.login) await sql`set local role ${sql.id(state.role)}`.execute(trx);
   await sql`select set_config('app.league_id', ${state.league}, true),
                    set_config('app.account_id', ${state.account}, true)`.execute(trx);
