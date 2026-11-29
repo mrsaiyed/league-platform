@@ -110,6 +110,13 @@ export type AccessStore = AccessReader & {
   readonly findGrant: (grantId: string) => Promise<Grant | undefined>;
   /** Ends a grant in force, at once: false if it was already ended. */
   readonly revokeGrant: (grantId: string, byAccountId: string) => Promise<boolean>;
+  /**
+   * Ends the league's open offer to hand it over (O-7) while it names the account, taking
+   * the league row's lock when it does: false if no open offer names it (T-715). Removing
+   * an admin's access ends an offer to them before their grant ends, so the league row is
+   * always locked before a grant row, as the offer's commands lock it (T-708).
+   */
+  readonly endOwnershipOfferTo: (accountId: string) => Promise<boolean>;
   /** Every grant in force. */
   readonly listGrants: () => Promise<readonly Grant[]>;
   /** Every invitation neither accepted nor cancelled (pending or expired). */
@@ -172,7 +179,11 @@ export type AccessTx = CommandTx & {
 /** The league's owner and its open offer to hand the league over (O-7), read under the lock. */
 export type OwnershipNow = {
   readonly ownerAccountId: string;
-  /** The open offer, or null with none: a league has at most one (0042). */
+  /**
+   * The open offer, or null with none: a league has at most one (0042). An offer whose
+   * account is no longer an admin of the whole league reads as none (T-715): it can never
+   * be accepted, so it neither shows nor stops a new one.
+   */
   readonly offer: {
     readonly toAccountId: string;
     readonly offeredAt: string;
@@ -191,6 +202,22 @@ export type OwnershipStore = {
   readonly lockOwnership: () => Promise<OwnershipNow | undefined>;
   /** The same, read plainly for a screen (no lock): undefined as lockOwnership. */
   readonly readOwnership: () => Promise<OwnershipNow | undefined>;
+  /**
+   * Locks the signed-in account's own row (`for key share`, the row erase_account locks
+   * `for update`) for the rest of the transaction (T-713): an erasure not yet committed
+   * finishes first, and one not yet begun waits for this transaction. Always after
+   * lockOwnership: the league row first, then the account's, everywhere. False if the
+   * account's row cannot be read.
+   */
+  readonly lockOwnAccount: () => Promise<boolean>;
+  /**
+   * Takes the account off every game of the league it was assigned to score and gives up
+   * every scoring lease it holds here, so another scorer can take the game over (R-17,
+   * T-716): what was scored stays. How many of each ended.
+   */
+  readonly endScoringOf: (
+    accountId: string,
+  ) => Promise<{ readonly assignments: number; readonly leases: number }>;
   /** Opens an offer to the account while none is open: false if one is. */
   readonly offerOwnership: (toAccountId: string, ownerStaysAdmin: boolean) => Promise<boolean>;
   /** Ends the open offer to the account (withdrawn or declined): false if it is not open. */

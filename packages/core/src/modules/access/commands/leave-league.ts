@@ -1,7 +1,8 @@
 // Leaving a league (R-17, step 2.133 part 3): my access to it ends, my history stays.
 // Every grant I hold in it ends now, by me; an offer of the league to me ends; and the
 // invitations I sent that are still open are cancelled, as removing someone's access
-// cancels theirs (revoke-grant.ts). Nothing else changes: my name stays on everything I
+// cancels theirs (revoke-grant.ts); I am taken off the games I was to score and give up
+// any scoring lease I hold, so another scorer takes the game over cleanly (T-716). Nothing else changes: my name stays on everything I
 // did and played (R-17: leaving is not erasing). The owner cannot leave: they hand the
 // league over (O-7) or delete it (O-10) first. There is no following of a league to end
 // yet (no such table exists; S-187). Under the league row's lock (T-708), so leaving and
@@ -20,6 +21,10 @@ export type LeftLeague = {
   readonly endedGrants: number;
   readonly cancelledInvitations: number;
   readonly endedOffer: boolean;
+  /** The games they were assigned to score, now not (T-716). */
+  readonly endedAssignments: number;
+  /** The scoring leases they gave up, so another scorer can take over (T-716). */
+  readonly endedLeases: number;
 };
 
 export const leaveLeague = defineCommand({
@@ -39,6 +44,8 @@ export const leaveLeague = defineCommand({
       endedGrants += 1;
       emit({ type: roleRevoked, leagueId: context.leagueId, grantId: grant.id });
     }
+    // Off every game they were to score, and their scoring leases given up (T-716).
+    const scoring = await tx.ownership.endScoringOf(accountId);
     const endedOffer =
       now.offer?.toAccountId === accountId && (await tx.ownership.endOwnershipOffer(accountId));
     let cancelledInvitations = 0;
@@ -46,13 +53,16 @@ export const leaveLeague = defineCommand({
       if (invitation.invitedByAccountId !== accountId) continue;
       if (await tx.access.cancelInvitation(invitation.id)) cancelledInvitations += 1;
     }
-    if (endedGrants > 0 || endedOffer || cancelledInvitations > 0) {
+    const endedAssignments = scoring.assignments;
+    const endedLeases = scoring.leases;
+    const ended = endedGrants + cancelledInvitations + endedAssignments + endedLeases;
+    if (ended > 0 || endedOffer) {
       await recordActivity(tx, context, {
         action: 'access.leave_league',
         target: { type: 'league', id: context.leagueId },
-        details: { endedGrants, cancelledInvitations, endedOffer },
+        details: { endedGrants, cancelledInvitations, endedOffer, endedAssignments, endedLeases },
       });
     }
-    return ok({ endedGrants, cancelledInvitations, endedOffer });
+    return ok({ endedGrants, cancelledInvitations, endedOffer, endedAssignments, endedLeases });
   },
 });

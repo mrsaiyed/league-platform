@@ -4,6 +4,9 @@
 export { countPrograms } from './count-programs.ts';
 export { deleteSettingValue } from './delete-setting-value.ts';
 export { endOwnershipOffer } from './end-ownership-offer.ts';
+export { deleteAccountGameAssignments } from './delete-account-game-assignments.ts';
+export { deleteAccountScoringSessions } from './delete-account-scoring-sessions.ts';
+export { lockOwnAccount } from './lock-own-account.ts';
 export { findCurrentLeague, type CurrentLeague } from './find-current-league.ts';
 export { findLeagueAudience } from './find-league-audience.ts';
 export { findLeagueContactEmail } from './find-league-contact-email.ts';

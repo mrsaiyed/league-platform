@@ -31,6 +31,10 @@ export type MemoryAccess = {
   people: Record<string, { erased: boolean }>;
   /** The open ownership offer (O-7), or null. */
   offer: { toAccountId: string; ownerStaysAdmin: boolean } | null;
+  /** The accounts assigned to score a game here, one entry per game (T-716). */
+  assignments: string[];
+  /** The accounts holding a scoring lease here, one entry per lease (T-716). */
+  leases: string[];
 };
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -68,13 +72,24 @@ export function grantOf(accountId: string, role: Grant['role'], scope: Scope = {
   return { id: nextId(), accountId, role, scope, grantedByAccountId: ownerId, revokedAt: null };
 }
 
-/** The league's owner and open offer as the store reads them. */
+/** The league's owner and open offer as the store reads them: an offer to someone no
+ * longer an admin of the whole league reads as none (T-715). */
 function ownershipOf(s: MemoryAccess): OwnershipNow | undefined {
+  const offer = s.offer;
+  const named =
+    offer !== null &&
+    s.grants.some(
+      (g) =>
+        g.accountId === offer.toAccountId &&
+        g.role === 'admin' &&
+        g.scope.type === 'league' &&
+        g.revokedAt === null,
+    );
   return s.ownerId === undefined
     ? undefined
     : {
         ownerAccountId: s.ownerId,
-        offer: s.offer && { ...s.offer, offeredAt: '2026-11-29T12:00:00.000Z' },
+        offer: named ? { ...offer, offeredAt: '2026-11-29T12:00:00.000Z' } : null,
       };
 }
 
@@ -88,6 +103,8 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
     activity: [],
     people: {},
     offer: null,
+    assignments: [],
+    leases: [],
     ...state,
   });
   const transaction = memoryTransaction(
@@ -97,8 +114,16 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
       ownership: {
         lockOwnership: async () => ownershipOf(s),
         readOwnership: async () => ownershipOf(s),
+        lockOwnAccount: async () => true,
+        endScoringOf: async (accountId) => {
+          const assignments = s.assignments.filter((a) => a === accountId).length;
+          const leases = s.leases.filter((a) => a === accountId).length;
+          s.assignments = s.assignments.filter((a) => a !== accountId);
+          s.leases = s.leases.filter((a) => a !== accountId);
+          return { assignments, leases };
+        },
         offerOwnership: async (toAccountId, ownerStaysAdmin) => {
-          if (s.offer !== null) return false;
+          if (ownershipOf(s)?.offer) return false;
           s.offer = { toAccountId, ownerStaysAdmin };
           return true;
         },
@@ -207,6 +232,11 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
           return grant;
         },
         findGrant: async (id) => s.grants.find((g) => g.id === id),
+        endOwnershipOfferTo: async (accountId) => {
+          if (s.offer?.toAccountId !== accountId) return false;
+          s.offer = null;
+          return true;
+        },
         revokeGrant: async (id) => {
           const found = s.grants.find((g) => g.id === id);
           if (found === undefined || found.revokedAt !== null) return false;

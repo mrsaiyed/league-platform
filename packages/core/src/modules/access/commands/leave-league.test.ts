@@ -54,4 +54,22 @@ describe('leaveLeague', () => {
     expect(db.state.activity).toEqual([]);
     expect(await leaveLeague(as(null), {}, deps)).toMatchObject({ error: { code: 'not-allowed' } });
   });
+
+  it('takes a scorer off their games and gives up their scoring lease; others keep theirs (T-716)', async () => {
+    const { db, deps, as } = memoryAccess({
+      grants: [grantOf(adminId, 'admin'), grantOf(strangerId, 'scorekeeper')],
+      assignments: [strangerId, adminId, strangerId],
+      leases: [strangerId, adminId],
+    });
+    expect(await leaveLeague(as(strangerId), {}, deps)).toMatchObject({
+      ok: true,
+      value: { endedGrants: 1, endedAssignments: 2, endedLeases: 1 },
+    });
+    expect(db.state.assignments).toEqual([adminId]);
+    expect(db.state.leases).toEqual([adminId]);
+    expect(db.state.activity.at(-1)).toMatchObject({
+      action: 'access.leave_league',
+      details: { endedAssignments: 2, endedLeases: 1 },
+    });
+  });
 });

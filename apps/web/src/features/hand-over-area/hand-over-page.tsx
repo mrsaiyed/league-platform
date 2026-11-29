@@ -3,7 +3,8 @@
 // first, S-185), and types the password again; while the offer is open they see whom it
 // names and may withdraw it. The admin the open offer names sees it, and accepts (the
 // password again) or declines. Anyone else is refused the page before anything of the
-// offer is drawn; the admin who has just declined sees only that it is done. What came of a form is said at the top from the screen's one-time
+// offer is drawn; an admin who has just declined, or whose page was left open after the
+// offer ended, sees only what came of it (T-714). What came of a form is said at the top from the screen's one-time
 // notice; with scripts on the page is drawn again in place and brings it into view.
 import { leagueUrl } from '@srleagues/core';
 import { PageHead } from '@srleagues/ui';
@@ -52,9 +53,10 @@ export async function HandOverPage({
   const shown = await readHandOver(view.context, ports.adminAccess.ownership);
   if (shown === undefined) return forbidden();
   const said = saidOf(handOverSaid, takeNotice(commandContextOf(view.context), 'hand-over')?.said);
-  // The admin who just declined sees only that, said in place, with the way back; anyone
-  // else who is neither the owner nor named by an open offer is refused the page.
-  if (!shown.isOwner && shown.offer === null && said !== 'declined') return forbidden();
+  // An admin told what came of their form (declined, or why nothing changed: a page left
+  // open after the offer ended, T-714) sees only that, said in place, with the way back;
+  // anyone else who is neither the owner nor named by an open offer is refused the page.
+  if (!shown.isOwner && shown.offer === null && said === undefined) return forbidden();
   const names = await ports.adminAccess.namesOf(here.id);
   const nameOf = (id: string) => names.get(id) ?? t('adminAccess.noName');
   const hasPassword = view.context.account?.hasPassword === true;

@@ -9,6 +9,8 @@ import {
   declineOwnership,
   leaveLeague,
   offerOwnership,
+  readOwnershipOffer,
+  revokeGrant,
   withdrawOwnershipOffer,
   type CommandDeps,
   type OwnershipTx,
@@ -20,7 +22,12 @@ import type { DatabaseHandle } from '../db/database-handle.ts';
 import {
   freshSchema,
   newAccount,
+  newGame,
   newLeague,
+  newProgram,
+  newSeason,
+  newStage,
+  newTeam,
   type MadeLeague,
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
@@ -213,9 +220,10 @@ describe('handing a league over, on the real schema (O-7, 0042)', () => {
         [aAdmin, a.leagueId],
       ),
     ).rejects.toThrow(/owner changes only to the admin its open offer names/);
+    // No longer in the league, and the offer to them reads as none (T-715): refused.
     expect(await acceptOwnership(as(a.leagueId, aAdmin), {}, deps)).toMatchObject({
       ok: false,
-      error: { code: 'not-an-admin' },
+      error: { code: 'not-allowed' },
     });
     expect((await leagueRow(a.leagueId)).owner_account_id).toBe(a.ownerId);
   });
@@ -240,5 +248,98 @@ describe('leaving a league, on the real schema (R-17)', () => {
     expect((await leagueRow(a.leagueId)).ownership_offered_to_account_id).toBeNull();
     expect(await activeRoles(b.leagueId, aAdmin)).toEqual(['editor']);
     expect(await actions(a.leagueId)).toEqual(['access.offer_ownership', 'access.leave_league']);
+  });
+
+  it('a scorer leaving mid-game: off their games, the lease given up, what they scored kept (T-716)', async () => {
+    const { a, aAdmin } = await twoLeagues();
+    const scorer = await newAccount(pglite);
+    await grant(a.leagueId, scorer, 'scorekeeper');
+    const seasonId = await newSeason(pglite, a.leagueId, await newProgram(pglite, a.leagueId));
+    const teams = {
+      leagueId: a.leagueId,
+      seasonId,
+      stageId: await newStage(pglite, a.leagueId, seasonId),
+      homeTeamId: await newTeam(pglite, a.leagueId, seasonId),
+      awayTeamId: await newTeam(pglite, a.leagueId, seasonId),
+    };
+    const live = await newGame(pglite, { ...teams, columns: { capture_mode: 'live' } });
+    const later = await newGame(pglite, { ...teams, columns: {} });
+    for (const [game, who] of [
+      [live, scorer],
+      [later, scorer],
+      [later, aAdmin],
+    ] as const) {
+      await pglite.query(
+        'insert into game_assignments (league_id, game_id, account_id) values ($1, $2, $3)',
+        [a.leagueId, game, who],
+      );
+    }
+    await pglite.query(
+      `insert into scoring_sessions (league_id, game_id, account_id, device_id, held_until)
+       values ($1, $2, $3, 'tablet', now() + interval '2 minutes')`,
+      [a.leagueId, live, scorer],
+    );
+    expect(await leaveLeague(as(a.leagueId, scorer), {}, deps)).toMatchObject({
+      ok: true,
+      value: { endedGrants: 1, endedAssignments: 2, endedLeases: 1 },
+    });
+    const left = await pglite.query<{ account_id: string }>(
+      'select account_id from game_assignments where league_id = $1',
+      [a.leagueId],
+    );
+    expect(left.rows).toEqual([{ account_id: aAdmin }]);
+    const leases = await pglite.query('select id from scoring_sessions where game_id = $1', [live]);
+    expect(leases.rows).toEqual([]);
+    // Another scorer can take the game over at once: the one lease per game is free.
+    await pglite.query(
+      `insert into scoring_sessions (league_id, game_id, account_id, device_id, held_until)
+       values ($1, $2, $3, 'phone', now() + interval '2 minutes')`,
+      [a.leagueId, live, aAdmin],
+    );
+    const games = await pglite.query('select id from games where id = $1', [live]);
+    expect(games.rows).toHaveLength(1);
+  });
+});
+
+describe('an offer ends with what should end it (T-715)', () => {
+  it('removing the named admin ends the offer in the same transaction', async () => {
+    const { a, aAdmin } = await twoLeagues();
+    expect(
+      await offerOwnership(as(a.leagueId, a.ownerId), { toAccountId: aAdmin }, deps),
+    ).toMatchObject({ ok: true });
+    const { rows } = await pglite.query<{ id: string }>(
+      'select id from role_grants where league_id = $1 and account_id = $2',
+      [a.leagueId, aAdmin],
+    );
+    const grantId = rows[0]?.id ?? '';
+    expect(await revokeGrant(as(a.leagueId, a.ownerId), { grantId }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect((await leagueRow(a.leagueId)).ownership_offered_to_account_id).toBeNull();
+  });
+
+  it('an offer whose admin is gone by other means reads as none and can be replaced', async () => {
+    const { a, aAdmin } = await twoLeagues();
+    const other = await newAccount(pglite);
+    await grant(a.leagueId, other);
+    expect(
+      await offerOwnership(as(a.leagueId, a.ownerId), { toAccountId: aAdmin }, deps),
+    ).toMatchObject({ ok: true });
+    // As an erasure ends the grants, without touching the league row.
+    await pglite.query(
+      'update role_grants set revoked_at = now() where league_id = $1 and account_id = $2',
+      [a.leagueId, aAdmin],
+    );
+    expect(await readOwnershipOffer(as(a.leagueId, a.ownerId), {}, deps)).toMatchObject({
+      ok: true,
+      value: { isOwner: true, offer: null },
+    });
+    expect(await withdrawOwnershipOffer(as(a.leagueId, a.ownerId), {}, deps)).toMatchObject({
+      error: { code: 'no-open-offer' },
+    });
+    expect(
+      await offerOwnership(as(a.leagueId, a.ownerId), { toAccountId: other }, deps),
+    ).toMatchObject({ ok: true });
+    expect((await leagueRow(a.leagueId)).ownership_offered_to_account_id).toBe(other);
   });
 });

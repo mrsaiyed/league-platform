@@ -8,9 +8,15 @@ import { ownershipOfRow, type OwnershipRow } from './lock-league-ownership.ts';
 
 export async function readLeagueOwnership(scope: LeagueScope): Promise<OwnershipNow | undefined> {
   const { rows } = await sql<OwnershipRow>`
-    select owner_account_id, ownership_offered_to_account_id, ownership_offered_at,
-           ownership_offer_owner_stays_admin
-    from public.leagues
-    where id = ${scope.leagueId} and deleted_at is null`.execute(transactionOf(scope));
+    select l.owner_account_id, l.ownership_offered_to_account_id, l.ownership_offered_at,
+           l.ownership_offer_owner_stays_admin,
+           exists (
+             select 1 from public.role_grants g
+             where g.league_id = l.id
+               and g.account_id = l.ownership_offered_to_account_id
+               and g.role = 'admin' and g.scope_type = 'league' and g.revoked_at is null
+           ) as offer_named_is_admin
+    from public.leagues l
+    where l.id = ${scope.leagueId} and l.deleted_at is null`.execute(transactionOf(scope));
   return ownershipOfRow(rows[0]);
 }

@@ -27,9 +27,15 @@ const activeOf = (
 describe('acceptOwnership', () => {
   it('lets only the named admin accept; the old owner stays an admin by their choice', async () => {
     const { db, deps, as } = offered(true);
-    for (const who of [ownerId, otherAdminId, strangerId, null]) {
+    for (const who of [strangerId, null]) {
       expect(await acceptOwnership(as(who), {}, deps)).toMatchObject({
         error: { code: 'not-allowed' },
+      });
+    }
+    // The owner and another admin are told it is not theirs to answer (T-714).
+    for (const who of [ownerId, otherAdminId]) {
+      expect(await acceptOwnership(as(who), {}, deps)).toMatchObject({
+        error: { code: 'not-the-named-admin' },
       });
     }
     expect(db.state.ownerId).toBe(ownerId);
@@ -42,8 +48,9 @@ describe('acceptOwnership', () => {
     expect(activeOf(db.state.grants, adminId)).toEqual([]);
     expect(activeOf(db.state.grants, ownerId)).toEqual(['admin']);
     expect(db.state.activity.map((entry) => entry.action)).toEqual(['access.accept_ownership']);
+    // A second click (a page left open) is told the offer is no longer open (T-714).
     expect(await acceptOwnership(as(adminId), {}, deps)).toMatchObject({
-      error: { code: 'not-allowed' },
+      error: { code: 'no-open-offer' },
     });
   });
 
@@ -59,20 +66,23 @@ describe('acceptOwnership', () => {
     db.state.grants = db.state.grants.map((g) =>
       g.accountId === adminId ? { ...g, revokedAt: 'then' } : g,
     );
+    // No longer in the league at all: refused, and the offer reads as gone (T-715).
     expect(await acceptOwnership(as(adminId), {}, deps)).toMatchObject({
-      error: { code: 'not-an-admin' },
+      error: { code: 'not-allowed' },
     });
     expect(db.state.ownerId).toBe(ownerId);
-    expect(db.state.offer).not.toBeNull();
   });
 });
 
 describe('declineOwnership', () => {
   it('lets only the named admin decline; the owner and the grants do not change', async () => {
     const { db, deps, as } = offered(true);
-    for (const who of [ownerId, otherAdminId, strangerId]) {
+    expect(await declineOwnership(as(strangerId), {}, deps)).toMatchObject({
+      error: { code: 'not-allowed' },
+    });
+    for (const who of [ownerId, otherAdminId]) {
       expect(await declineOwnership(as(who), {}, deps)).toMatchObject({
-        error: { code: 'not-allowed' },
+        error: { code: 'not-the-named-admin' },
       });
     }
     expect(await declineOwnership(as(adminId), {}, deps)).toMatchObject({ ok: true });
@@ -80,5 +90,8 @@ describe('declineOwnership', () => {
     expect(db.state.ownerId).toBe(ownerId);
     expect(activeOf(db.state.grants, adminId)).toEqual(['admin']);
     expect(db.state.activity.map((entry) => entry.action)).toEqual(['access.decline_ownership']);
+    expect(await declineOwnership(as(adminId), {}, deps)).toMatchObject({
+      error: { code: 'no-open-offer' },
+    });
   });
 });

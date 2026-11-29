@@ -44,11 +44,16 @@ describe('offerOwnership', () => {
     const { db, deps, as } = memoryAccess({
       offer: { toAccountId: adminId, ownerStaysAdmin: false },
     });
-    for (const who of [adminId, strangerId, null]) {
+    for (const who of [strangerId, null]) {
       expect(await withdrawOwnershipOffer(as(who), {}, deps)).toMatchObject({
         error: { code: 'not-allowed' },
       });
     }
+    // Another admin (a screen left open after a hand-over) is told why, not refused (T-714).
+    expect(await withdrawOwnershipOffer(as(adminId), {}, deps)).toMatchObject({
+      error: { code: 'not-the-owner' },
+    });
+    expect(db.state.offer).not.toBeNull();
     expect(await withdrawOwnershipOffer(as(ownerId), {}, deps)).toMatchObject({ ok: true });
     expect(db.state.offer).toBeNull();
     expect(await withdrawOwnershipOffer(as(ownerId), {}, deps)).toMatchObject({
@@ -57,5 +62,22 @@ describe('offerOwnership', () => {
     expect(db.state.activity.map((entry) => entry.action)).toEqual([
       'access.withdraw_ownership_offer',
     ]);
+  });
+
+  it('reads an offer to someone no longer an admin as none, and lets a new one replace it (T-715)', async () => {
+    const { db, deps, as } = memoryAccess({
+      grants: [grantOf(adminId, 'admin'), grantOf(registrarId, 'admin')],
+      offer: { toAccountId: adminId, ownerStaysAdmin: true },
+    });
+    db.state.grants = db.state.grants.map((g) =>
+      g.accountId === adminId ? { ...g, revokedAt: 'then' } : g,
+    );
+    expect(await withdrawOwnershipOffer(as(ownerId), {}, deps)).toMatchObject({
+      error: { code: 'no-open-offer' },
+    });
+    expect(await offerOwnership(as(ownerId), { toAccountId: registrarId }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect(db.state.offer).toMatchObject({ toAccountId: registrarId });
   });
 });

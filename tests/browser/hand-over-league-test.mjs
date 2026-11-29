@@ -165,6 +165,23 @@ if (browser) {
     );
   });
 
+  await step('the admin, on a page left open, accepts an offer already withdrawn', async () => {
+    await owner.page.goto(origin + handOverPage);
+    await send(owner.page, 'offer-ownership', '[data-ownership-offer-to]', chosenPassword);
+    const { page } = admin;
+    await page.goto(origin + handOverPage);
+    await page.locator('form[data-form="accept-ownership"]').waitFor();
+    await send(owner.page, 'withdraw-ownership-offer', '[data-hand-over-said="withdrawn"]');
+    await mark(page);
+    await send(page, 'accept-ownership', '[data-hand-over-said="noOpenOffer"]', chosenPassword);
+    note(
+      'a stale Accept: told the offer is no longer open, the page as it is now, no reload',
+      (await marked(page)) &&
+        (await page.locator('form[data-form="accept-ownership"]').count()) === 0 &&
+        (await page.locator('[role="alert"][data-hand-over-said="noOpenOffer"]').count()) === 1,
+    );
+  });
+
   await step('the owner offers again and the admin accepts', async () => {
     await owner.page.goto(origin + handOverPage);
     await send(owner.page, 'offer-ownership', '[data-ownership-offer-to]', chosenPassword);
@@ -176,6 +193,31 @@ if (browser) {
       'accepted: said in place, the new owner offered the hand-over form, with no reload',
       (await marked(page)) &&
         (await page.locator('form[data-form="offer-ownership"]').count()) === 1,
+    );
+  });
+
+  await step('the old owner, on a page left open, withdraws after the accept', async () => {
+    const { page } = owner;
+    await mark(page);
+    await send(page, 'withdraw-ownership-offer', '[data-hand-over-said="notTheOwner"]');
+    note(
+      'a stale Withdraw: told they no longer own the league, no owner form, no reload',
+      (await marked(page)) &&
+        (await page.locator('form[data-form="withdraw-ownership-offer"]').count()) === 0 &&
+        (await page.locator('form[data-form="offer-ownership"]').count()) === 0,
+    );
+    await page.goto(origin + settings);
+    note(
+      'the old owner, now an admin: League settings shows no owner-only row',
+      (await page.locator('main a[data-hand-over-league]').count()) === 0 &&
+        (await page.locator('main [data-delete-league]').count()) === 0,
+    );
+    const refused = await page.goto(origin + handOverPage);
+    note(
+      'the old owner, now an admin: the hand-over page is not theirs',
+      refused?.status() === 403 &&
+        (await page.locator('form[data-form="offer-ownership"]').count()) === 0,
+      String(refused?.status()),
     );
   });
 
@@ -196,9 +238,12 @@ if (browser) {
       page.waitForURL((url) => url.pathname === '/'),
       form.locator('button[type="submit"]').click(),
     ]);
-    await page.locator('[role="status"][data-notice="leftLeague"]').waitFor();
-    // Home is outside the league's pages (another root layout): the browser loads it.
-    note('left: told so on their own home', true);
+    const told = page.locator('[role="status"][data-notice="leftLeague"]');
+    await told.waitFor();
+    note(
+      'left: told so on their own home',
+      (await told.count()) === 1 && (await told.innerText()).trim().length > 0,
+    );
     const refused = await page.goto(origin + settings);
     note(
       'left: the admin is refused to them',

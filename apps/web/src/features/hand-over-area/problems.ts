@@ -1,6 +1,7 @@
 // What came of a hand-over or leave form (step 2.133 part 3, O-7, R-17), left as the
 // screen's one-time notice (saved-notice.ts), never in the address: only these names are
-// read back. The first three are done; the rest say why nothing changed.
+// read back. The first three are done; the rest say why nothing changed. A page left open
+// after the offer ended is told so plainly, never "you do not have access" (T-714).
 import type { TextKey } from '../../server/messages.ts';
 
 export const handOverSaid = {
@@ -9,6 +10,8 @@ export const handOverSaid = {
   withdrawn: 'adminAccess.handOver.said.withdrawn',
   noOpenOffer: 'adminAccess.handOver.problem.noOpenOffer',
   notAnAdmin: 'adminAccess.handOver.problem.notAnAdmin',
+  notTheNamedAdmin: 'adminAccess.handOver.problem.notTheNamedAdmin',
+  notTheOwner: 'adminAccess.handOver.problem.notTheOwner',
   offerOpen: 'adminAccess.handOver.problem.offerOpen',
   tooManyAttempts: 'adminAccess.handOver.problem.tooManyAttempts',
   wrongPassword: 'adminAccess.handOver.problem.wrongPassword',
@@ -44,6 +47,10 @@ export function saidOfRefusal(code: string): HandOverSaid | undefined {
       return 'notAnAdmin';
     case 'no-open-offer':
       return 'noOpenOffer';
+    case 'not-the-named-admin':
+      return 'notTheNamedAdmin';
+    case 'not-the-owner':
+      return 'notTheOwner';
     default:
       return undefined;
   }

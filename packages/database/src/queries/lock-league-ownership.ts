@@ -12,26 +12,38 @@ export type OwnershipRow = {
   ownership_offered_to_account_id: string | null;
   ownership_offered_at: Date | null;
   ownership_offer_owner_stays_admin: boolean | null;
+  /** Whether the account the offer names is an admin of the whole league in force. */
+  offer_named_is_admin: boolean;
 };
 
 export async function lockLeagueOwnership(scope: LeagueScope): Promise<OwnershipNow | undefined> {
   const { rows } = await sql<OwnershipRow>`
-    select owner_account_id, ownership_offered_to_account_id, ownership_offered_at,
-           ownership_offer_owner_stays_admin
-    from public.leagues
-    where id = ${scope.leagueId} and deleted_at is null
-    for update`.execute(transactionOf(scope));
+    select l.owner_account_id, l.ownership_offered_to_account_id, l.ownership_offered_at,
+           l.ownership_offer_owner_stays_admin,
+           exists (
+             select 1 from public.role_grants g
+             where g.league_id = l.id
+               and g.account_id = l.ownership_offered_to_account_id
+               and g.role = 'admin' and g.scope_type = 'league' and g.revoked_at is null
+           ) as offer_named_is_admin
+    from public.leagues l
+    where l.id = ${scope.leagueId} and l.deleted_at is null
+    for update of l`.execute(transactionOf(scope));
   return ownershipOfRow(rows[0]);
 }
 
-/** The owner and the open offer a row holds; undefined for no row. */
+/**
+ * The owner and the open offer a row holds; undefined for no row. An offer to an account
+ * that is no longer an admin of the whole league (its access removed, or the account
+ * erased) is read as none (T-715): it can never be accepted.
+ */
 export function ownershipOfRow(row: OwnershipRow | undefined): OwnershipNow | undefined {
   if (row === undefined) return undefined;
   const to = row.ownership_offered_to_account_id;
   return {
     ownerAccountId: row.owner_account_id,
     offer:
-      to === null || row.ownership_offered_at === null
+      to === null || row.ownership_offered_at === null || !row.offer_named_is_admin
         ? null
         : {
             toAccountId: to,

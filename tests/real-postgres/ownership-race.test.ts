@@ -6,7 +6,8 @@
 // test proves it waits on that row (pg_locks, a lock not granted) before letting the first
 // commit. Then the second sees what the first did. A case whose second command did not
 // wait fails by name ("did not race"): the same calls one after the other would pass it
-// otherwise.
+// otherwise. Accepting also locks the accepting account's own row, after the league row's,
+// so it and that account's erasure (0039's erase_account) run one after the other (T-713).
 import {
   acceptOwnership,
   leaveLeague,
@@ -19,8 +20,10 @@ import {
   accessStore,
   activityLogStore,
   commandTransaction,
+  eraseAccount,
   jobsStore,
   ownershipStore,
+  withTransaction,
   type PostgresDriver,
 } from '@srleagues/database';
 import { randomUUID } from 'node:crypto';
@@ -38,14 +41,21 @@ afterAll(async () => {
   await db.close();
 });
 
-/** True once some session waits for a row's lock; false after 10 s of none. */
-async function someoneWaitsForARow(): Promise<boolean> {
+/**
+ * True once the two racing sessions met: exactly one session waits for a lock, and exactly
+ * one other session blocks it (pg_blocking_pids), neither of them this test's own owner
+ * session. Only those two pids count, so a wait anywhere else proves nothing (pg_locks:
+ * pg_stat_activity hides another login's state). False after 10 s.
+ */
+async function theTwoMet(): Promise<boolean> {
   for (let tries = 0; tries < 100; tries += 1) {
-    const row = await owner.query<{ n: number }>(
-      `select count(*)::int as n from pg_locks
-       where not granted and locktype in ('transactionid', 'tuple')`,
+    const row = await owner.query<{ waiting: number; held: number }>(
+      `select pid as waiting, cardinality(pg_blocking_pids(pid)) as held
+       from (select distinct l.pid from pg_locks l
+             where not l.granted and l.pid <> pg_backend_pid()) w`,
     );
-    if (row.rows[0]!.n > 0) return true;
+    const only = row.rows.length === 1 ? row.rows[0]! : undefined;
+    if (only !== undefined && only.held === 1) return true;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   return false;
@@ -77,13 +87,22 @@ const depsOf = (
 });
 const plain = depsOf(commandTransaction<OwnershipTx>(db, stores));
 
-/** Commands run with these stop, once, right after they locked the league row. */
-function heldAfterTheLock() {
+/**
+ * Commands run with these stop, once, right after they took a lock: the league row's
+ * (lockOwnership) or, for accepting, the account's own row after it (lockOwnAccount).
+ */
+function heldAfterTheLock(at: 'lockOwnership' | 'lockOwnAccount' = 'lockOwnership') {
   let reached: () => void = () => {};
   const locked = new Promise<void>((resolve) => (reached = resolve));
   let open: () => void = () => {};
   const gate = new Promise<void>((resolve) => (open = resolve));
   let held = false;
+  const hold = async () => {
+    if (held) return;
+    held = true;
+    reached();
+    await gate;
+  };
   const deps = depsOf(
     commandTransaction<OwnershipTx>(db, (scope) => {
       const made = stores(scope);
@@ -93,18 +112,34 @@ function heldAfterTheLock() {
           ...made.ownership,
           lockOwnership: async () => {
             const now = await made.ownership.lockOwnership();
-            if (!held) {
-              held = true;
-              reached();
-              await gate;
-            }
+            if (at === 'lockOwnership') await hold();
             return now;
+          },
+          lockOwnAccount: async () => {
+            const done = await made.ownership.lockOwnAccount();
+            if (at === 'lockOwnAccount') await hold();
+            return done;
           },
         },
       };
     }),
   );
   return { deps, locked, open };
+}
+
+/** The account's erasure (0039's erase_account), held open after it ran until `gate`. */
+function heldErasure(accountId: string) {
+  let reached: () => void = () => {};
+  const erased = new Promise<void>((resolve) => (reached = resolve));
+  let open: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const run = withTransaction(db, { accountId }, async (scope) => {
+    const answer = await eraseAccount(scope);
+    reached();
+    await gate;
+    return answer;
+  });
+  return { run, erased, open };
 }
 
 /** A made-up league, its owner, and an admin of it the owner has offered it to. */
@@ -172,7 +207,7 @@ async function race<A, B>(
   try {
     await locked;
     const two = watched(second(plain));
-    const waited = await someoneWaitsForARow();
+    const waited = await theTwoMet();
     expect(waited && !two.settled, 'did not race: the second command did not wait').toBe(true);
     open();
     return { first: await one.promise, second: await two.promise };
@@ -203,7 +238,7 @@ describe('handing a league over, two commands at once (T-708)', () => {
       (deps) => withdrawOwnershipOffer(as(league, from), {}, deps),
     );
     expect(result.first).toMatchObject({ ok: true });
-    expect(result.second).toMatchObject({ ok: false, error: { code: 'not-allowed' } });
+    expect(result.second).toMatchObject({ ok: false, error: { code: 'not-the-owner' } });
     expect(await ownerOf(league)).toEqual({ owner: to, offeredTo: null });
   }, 120_000);
 
@@ -241,5 +276,46 @@ describe('handing a league over, two commands at once (T-708)', () => {
     expect(result.second).toMatchObject({ ok: true, value: { endedGrants: 1 } });
     expect(await ownerOf(league)).toEqual({ owner: to, offeredTo: null });
     expect(await adminGrants(league, from)).toBe(0);
+  }, 120_000);
+});
+
+describe('accepting a league against erasing the accepting account (T-713)', () => {
+  it('the erasure holds its lock: the accept waits, then is refused as no admin', async () => {
+    const { league, from, to } = await offeredLeague();
+    const erasure = heldErasure(to);
+    const settled = watched(erasure.run);
+    try {
+      await erasure.erased;
+      const accept = watched(acceptOwnership(as(league, to), {}, plain));
+      const met = await theTwoMet();
+      expect(met && !accept.settled, 'did not race: the accept did not wait').toBe(true);
+      erasure.open();
+      expect(await settled.promise).toBe('erased');
+      expect(await accept.promise).toMatchObject({ ok: false, error: { code: 'not-an-admin' } });
+    } finally {
+      erasure.open();
+    }
+    expect(await ownerOf(league)).toEqual({ owner: from, offeredTo: to });
+    expect(await adminGrants(league, to)).toBe(0);
+  }, 120_000);
+
+  it('the accept holds its lock: the erasure waits, then finds the account owns a league', async () => {
+    const { league, to } = await offeredLeague();
+    const { deps, locked, open } = heldAfterTheLock('lockOwnAccount');
+    const accept = watched(acceptOwnership(as(league, to), {}, deps));
+    try {
+      await locked;
+      const erasure = watched(
+        withTransaction(db, { accountId: to }, (scope) => eraseAccount(scope)),
+      );
+      const met = await theTwoMet();
+      expect(met && !erasure.settled, 'did not race: the erasure did not wait').toBe(true);
+      open();
+      expect(await accept.promise).toMatchObject({ ok: true });
+      expect(await erasure.promise).toBe('owns-a-league');
+    } finally {
+      open();
+    }
+    expect(await ownerOf(league)).toEqual({ owner: to, offeredTo: null });
   }, 120_000);
 });
