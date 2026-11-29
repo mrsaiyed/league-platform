@@ -12,11 +12,14 @@ import {
   acceptOwnership,
   declineOwnership,
   leaveLeague,
+  listAccess,
   offerOwnership,
+  readOwnershipOffer,
   withdrawOwnershipOffer,
   type AcceptedOwnership,
   type CommandDeps,
   type LeftLeague,
+  type OwnershipOfferShown,
   type OwnershipTx,
 } from '@srleagues/core';
 import { commandContextOf, type LeagueRequestContext } from './context.ts';
@@ -131,4 +134,35 @@ export async function declineOwnershipAsked(
   return result.ok
     ? { kind: 'done', value: result.value }
     : { kind: 'refused', code: result.error.code };
+}
+
+/** What the hand-over page shows the person asking (O-7). */
+export type HandOverShown = OwnershipOfferShown & {
+  /**
+   * For the owner, the league's other admins over the whole league (O-7: "another
+   * admin"), in the order of the access list, each once; empty for anyone else.
+   */
+  readonly admins: readonly string[];
+};
+
+/**
+ * The hand-over page's read: the open offer (a plain read, never the commands' lock) and,
+ * for the owner, whom they may offer the league to. Undefined if the league cannot be read.
+ */
+export async function readHandOver(
+  context: LeagueRequestContext,
+  deps: CommandDeps<OwnershipTx>,
+): Promise<HandOverShown | undefined> {
+  const command = commandContextOf(context);
+  const shown = await readOwnershipOffer(command, {}, deps);
+  if (!shown.ok) return undefined;
+  if (!shown.value.isOwner) return { ...shown.value, admins: [] };
+  const list = await listAccess(command, {}, deps);
+  const admins = list.ok
+    ? list.value.grants
+        .filter((g) => g.role === 'admin' && g.scope.type === 'league' && g.revokedAt === null)
+        .map((g) => g.accountId)
+        .filter((id, at, all) => id !== command.accountId && all.indexOf(id) === at)
+    : [];
+  return { ...shown.value, admins };
 }

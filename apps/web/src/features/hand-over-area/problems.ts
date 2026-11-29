@@ -1,0 +1,50 @@
+// What came of a hand-over or leave form (step 2.133 part 3, O-7, R-17), left as the
+// screen's one-time notice (saved-notice.ts), never in the address: only these names are
+// read back. The first three are done; the rest say why nothing changed.
+import type { TextKey } from '../../server/messages.ts';
+
+export const handOverSaid = {
+  accepted: 'adminAccess.handOver.said.accepted',
+  declined: 'adminAccess.handOver.said.declined',
+  withdrawn: 'adminAccess.handOver.said.withdrawn',
+  noOpenOffer: 'adminAccess.handOver.problem.noOpenOffer',
+  notAnAdmin: 'adminAccess.handOver.problem.notAnAdmin',
+  offerOpen: 'adminAccess.handOver.problem.offerOpen',
+  tooManyAttempts: 'adminAccess.handOver.problem.tooManyAttempts',
+  wrongPassword: 'adminAccess.handOver.problem.wrongPassword',
+} as const satisfies Record<string, TextKey>;
+
+export type HandOverSaid = keyof typeof handOverSaid;
+
+export const leaveSaid = {
+  tooManyAttempts: 'account.leave.problem.tooManyAttempts',
+  wrongPassword: 'account.leave.problem.wrongPassword',
+} as const satisfies Record<string, TextKey>;
+
+export type LeaveSaid = keyof typeof leaveSaid;
+
+/** Whether a notice says the thing was done (a status), not why it was not (an alert). */
+export const saidDone = (said: HandOverSaid): boolean =>
+  said === 'accepted' || said === 'declined' || said === 'withdrawn';
+
+/** The name a notice said, if it is one of `names`; else undefined. */
+export function saidOf<K extends string>(
+  names: Readonly<Record<K, TextKey>>,
+  said: string | undefined,
+): K | undefined {
+  return said !== undefined && Object.hasOwn(names, said) ? (said as K) : undefined;
+}
+
+/** The notice for a code a hand-over command refused with; undefined: not this person's. */
+export function saidOfRefusal(code: string): HandOverSaid | undefined {
+  switch (code) {
+    case 'offer-open':
+      return 'offerOpen';
+    case 'not-an-admin':
+      return 'notAnAdmin';
+    case 'no-open-offer':
+      return 'noOpenOffer';
+    default:
+      return undefined;
+  }
+}

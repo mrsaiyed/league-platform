@@ -28,6 +28,7 @@ import {
   ok,
   readSiteFacts,
   type AccessTx,
+  type OwnershipTx,
   type ExportCommandsTx,
   type RestoreGameTx,
   type CommandDeps,
@@ -93,6 +94,7 @@ export type DatabaseQueries = Pick<
   | 'isSignInRefusal'
   | 'listMyLeagues'
   | 'accessStore'
+  | 'ownershipStore'
   | 'activityLogStore'
   | 'jobsStore'
   | 'binStore'
@@ -195,6 +197,21 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     })),
     // Core's handlers, from the one place every database port takes them.
     events: coreEventHandlers<AccessTx>(),
+    log: options.log,
+    now: () => performance.now(),
+  };
+  // Handing the league over and leaving it (step 2.133 part 3): the same stores and the
+  // league row's owner and offer.
+  const ownershipDeps: CommandDeps<OwnershipTx> = {
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      activity: database.activityLogStore(scope),
+      access: database.accessStore(scope),
+      ownership: database.ownershipStore(scope),
+      standings: database.standingsStore(scope),
+      games: database.gamesStore(scope),
+    })),
+    events: coreEventHandlers<OwnershipTx>(),
     log: options.log,
     now: () => performance.now(),
   };
@@ -406,7 +423,13 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
       buildQueued: options.buildQueuedExports ?? null,
       onTheDatabase: true,
     },
-    adminAccess: databaseAdminAccess(database, db, deps, options.sendQueuedInvitations ?? null),
+    adminAccess: databaseAdminAccess(
+      database,
+      db,
+      deps,
+      ownershipDeps,
+      options.sendQueuedInvitations ?? null,
+    ),
     // The people commands and reads, on Admin → Teams' own transaction (step 2.50): every
     // one is a league transaction set to the session's league and account (T-23, T-28),
     // and a person's private fields are read only for people.read_sensitive (T-76).

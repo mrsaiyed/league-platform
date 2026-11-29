@@ -6,6 +6,7 @@
 // (a function carrying `commandName`) must have a case and be in core's registry,
 // which the apps use.
 import path from 'node:path';
+import { ownershipOfRow } from '../queries/lock-league-ownership.ts';
 import { fileURLToPath } from 'node:url';
 import { commands, eventHandlers } from '@srleagues/core';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -145,6 +146,7 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.ownershipStore, 'binds the ownership offer queries (own cases) to a scope'],
   [databasePackage.activityLogStore, 'binds the activity log queries (own cases) to a scope'],
   [grantFromRow, 'turns a row already read into the returned shape; runs no SQL'],
+  [ownershipOfRow, 'turns a league row already read into the owner and offer; runs no SQL'],
   [invitationFromRow, 'turns a row already read into the returned shape; runs no SQL'],
   [invitationStatus, 'builds a column expression for the queries that use it; runs no SQL'],
   [

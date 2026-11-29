@@ -262,6 +262,9 @@ export interface LeaguesTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
   city: string | null;
   deleted_by_account_id: string | null;
+  ownership_offered_to_account_id: string | null;
+  ownership_offered_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  ownership_offer_owner_stays_admin: boolean | null;
 }
 
 export interface PeopleTable {

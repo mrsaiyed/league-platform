@@ -35,6 +35,9 @@ export const noticeScreens = [
   'import',
   // League settings → Delete this league, why nothing was deleted (step 2.133, T-625).
   'delete-league',
+  // Handing the league over and leaving it, what came of each (step 2.133 part 3).
+  'hand-over',
+  'leave-league',
 ] as const;
 export type NoticeScreen = (typeof noticeScreens)[number];
 

@@ -7,11 +7,13 @@ import {
   handOverLeague,
   lockLeagueOwnership,
   openOwnershipOffer,
+  readLeagueOwnership,
 } from '../queries/index.ts';
 
 export function ownershipStore(scope: LeagueScope): OwnershipStore {
   return {
     lockOwnership: () => lockLeagueOwnership(scope),
+    readOwnership: () => readLeagueOwnership(scope),
     offerOwnership: (to, stays) => openOwnershipOffer(scope, to, stays),
     endOwnershipOffer: (to) => endOwnershipOffer(scope, to),
     handOver: (from, to) => handOverLeague(scope, from, to),

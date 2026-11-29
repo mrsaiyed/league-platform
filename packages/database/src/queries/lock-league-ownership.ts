@@ -6,7 +6,8 @@ import { sql } from 'kysely';
 import type { OwnershipNow } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
-type Row = {
+/** A league row's owner and offer columns (0042). */
+export type OwnershipRow = {
   owner_account_id: string;
   ownership_offered_to_account_id: string | null;
   ownership_offered_at: Date | null;
@@ -14,13 +15,17 @@ type Row = {
 };
 
 export async function lockLeagueOwnership(scope: LeagueScope): Promise<OwnershipNow | undefined> {
-  const { rows } = await sql<Row>`
+  const { rows } = await sql<OwnershipRow>`
     select owner_account_id, ownership_offered_to_account_id, ownership_offered_at,
            ownership_offer_owner_stays_admin
     from public.leagues
     where id = ${scope.leagueId} and deleted_at is null
     for update`.execute(transactionOf(scope));
-  const row = rows[0];
+  return ownershipOfRow(rows[0]);
+}
+
+/** The owner and the open offer a row holds; undefined for no row. */
+export function ownershipOfRow(row: OwnershipRow | undefined): OwnershipNow | undefined {
   if (row === undefined) return undefined;
   const to = row.ownership_offered_to_account_id;
   return {

@@ -5,13 +5,18 @@
 // once) is the product's own; and the names on the access list. container.ts chooses the
 // adapter: the stand-in (stand-in-admin-access.ts) or the database
 // (database-admin-access.ts).
-import type { AccessTx, CommandDeps } from '@srleagues/core';
+import type { AccessTx, CommandDeps, OwnershipTx } from '@srleagues/core';
 import type { LogThingAsk, LogThingName } from '../features/access-area/activity-log-view.ts';
 import type { SendQueuedInvitations } from './made-up-invitation-mail.ts';
 
 export type AdminAccessPorts = {
   /** Runs the access commands and reads; the context comes from the session (T-23). */
   readonly deps: CommandDeps<AccessTx>;
+  /**
+   * Runs handing the league over and leaving it (step 2.133 part 3, O-7, R-17): the access
+   * module's transaction with the league row's owner and offer (OwnershipStore).
+   */
+  readonly ownership: CommandDeps<OwnershipTx>;
   /**
    * The name each account on the league's access list has given (its owner and everyone
    * holding a grant in force), null for one that has given none (A-14: "No name yet").

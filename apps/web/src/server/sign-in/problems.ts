@@ -66,6 +66,8 @@ export const notices = {
   codeSentAgain: 'code.sentAgain',
   /** The owner deleted a league (O-10, T-625): said on their own home, signed in. */
   leagueDeleted: 'account.leagueDeletedNotice',
+  /** The person left a league (R-17): said on their own home, signed in. */
+  leftLeague: 'account.leftLeagueNotice',
 } as const satisfies Record<string, TextKey>;
 
 export type Notice = keyof typeof notices;

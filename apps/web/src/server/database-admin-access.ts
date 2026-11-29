@@ -6,7 +6,7 @@
 //
 // packages/database is handed in, not imported: Node.js loads it when the app starts
 // (container.ts), so Next.js never bundles it.
-import type { AccessTx, CommandDeps } from '@srleagues/core';
+import type { AccessTx, CommandDeps, OwnershipTx } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
 import type { AdminAccessPorts } from './admin-access.ts';
@@ -22,10 +22,12 @@ export function databaseAdminAccess(
   database: AdminAccessQueries,
   db: DatabaseHandle,
   deps: CommandDeps<AccessTx>,
+  ownership: CommandDeps<OwnershipTx>,
   sendQueuedInvitations: SendQueuedInvitations | null,
 ): AdminAccessPorts {
   return {
     deps,
+    ownership,
     namesOf: (leagueId) =>
       database.withTransaction(db, { leagueId }, async (scope) => {
         const rows = await database.listAccessNames(scope);

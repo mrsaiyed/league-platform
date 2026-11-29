@@ -36,6 +36,7 @@ export {
   type InvitationOffer,
   type ReadInvitationError,
 } from './queries/read-invitation.ts';
+export { readOwnershipOffer, type OwnershipOfferShown } from './queries/read-ownership-offer.ts';
 export { searchActivity, type ActivityPage } from './queries/search-activity.ts';
 export {
   activityKindOf,

@@ -126,6 +126,7 @@ import {
   markNotStarted,
   moveDraftGame,
   myAccess,
+  readOwnershipOffer,
   openScoringSession,
   postponeGame,
   previewSchedulePublish,
@@ -2975,6 +2976,16 @@ const rows: readonly Row[] = [
     run: (c, i) => declineOwnership(c, i, accessDeps),
   },
   {
+    command: 'access.read_ownership_offer',
+    name: "read the league's open offer (anyone signed in; told only what is theirs)",
+    needs: 'signed-in',
+    prepare: async (league) => {
+      await offerTo(league);
+      return { input: {} };
+    },
+    run: (c, i) => readOwnershipOffer(c, i, accessDeps),
+  },
+  {
     command: 'access.leave_league',
     name: 'leave the league (anyone but its owner)',
     needs: 'signed-in',
@@ -3539,6 +3550,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'access.list_access',
   'access.list_activity',
   'access.my_access',
+  'access.read_ownership_offer',
   'access.search_activity',
   'games.list_earlier_games',
   'games.list_games_needing_result',

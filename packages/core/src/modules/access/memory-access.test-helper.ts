@@ -9,7 +9,7 @@ import {
 } from '../../command/testing/memory-transaction.ts';
 import { pageOfActivity } from './activity-search.ts';
 import { issueInvitationLink } from './invitation-link.ts';
-import type { ActivityEntry, Grant, Invitation, OwnershipTx } from './ports.ts';
+import type { ActivityEntry, Grant, Invitation, OwnershipNow, OwnershipTx } from './ports.ts';
 import { sameScope, type Scope } from './scopes.ts';
 
 type StoredInvitation = Omit<Invitation, 'status' | 'acceptedByAccountId'> & {
@@ -68,6 +68,16 @@ export function grantOf(accountId: string, role: Grant['role'], scope: Scope = {
   return { id: nextId(), accountId, role, scope, grantedByAccountId: ownerId, revokedAt: null };
 }
 
+/** The league's owner and open offer as the store reads them. */
+function ownershipOf(s: MemoryAccess): OwnershipNow | undefined {
+  return s.ownerId === undefined
+    ? undefined
+    : {
+        ownerAccountId: s.ownerId,
+        offer: s.offer && { ...s.offer, offeredAt: '2026-11-29T12:00:00.000Z' },
+      };
+}
+
 export function memoryAccess(state: Partial<MemoryAccess> = {}) {
   const db = memoryDatabase<MemoryAccess>({
     ownerId,
@@ -85,13 +95,8 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
     (s, jobs): OwnershipTx => ({
       jobs,
       ownership: {
-        lockOwnership: async () =>
-          s.ownerId === undefined
-            ? undefined
-            : {
-                ownerAccountId: s.ownerId,
-                offer: s.offer && { ...s.offer, offeredAt: '2026-11-29T12:00:00.000Z' },
-              },
+        lockOwnership: async () => ownershipOf(s),
+        readOwnership: async () => ownershipOf(s),
         offerOwnership: async (toAccountId, ownerStaysAdmin) => {
           if (s.offer !== null) return false;
           s.offer = { toAccountId, ownerStaysAdmin };

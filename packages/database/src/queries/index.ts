@@ -11,6 +11,7 @@ export { handOverLeague } from './hand-over-league.ts';
 export { hasRecordedChild } from './has-recorded-child.ts';
 export { hasWalkUpOfUnknownAge } from './has-walk-up-of-unknown-age.ts';
 export { lockLeagueOwnership } from './lock-league-ownership.ts';
+export { readLeagueOwnership } from './read-league-ownership.ts';
 export { lockLeagueRow } from './lock-league-row.ts';
 export { findCourt } from './find-court.ts';
 export { findPlaceGames } from './find-place-games.ts';

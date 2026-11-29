@@ -914,6 +914,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.owner_moves_only_by_accepted_offer()',
+      body: '8ed0d8bc8ceed262c5226b2410748736f8d635a24c2d55ebc4d7e9b6d58f7994',
+      settings: ['search_path=""'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: false,
+      volatility: 'v',
+    },
+    {
       signature: 'public.purge_binned_games(cutoff timestamp with time zone)',
       body: '5a66f0ac15fcde09b239ba120b9aed5acb81d948e24d98b50416a68cdad991ae',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -1224,6 +1233,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.leagues',
       name: 'leagues_on_update',
       definition: 'b496862f068c5a4f3b8244f9f7ef7da86449166ca3f19dcd3074101e1c21848a',
+      enabled: 'O',
+    },
+    {
+      table: 'public.leagues',
+      name: 'leagues_owner_moves_by_accepted_offer',
+      definition: 'cc5f1993bacd79bc571c619ecb02292d5b84e312a4010dea1eda2410d0a1ee9e',
       enabled: 'O',
     },
     {

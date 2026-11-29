@@ -26,6 +26,7 @@ describe('leagueUrl (T-34)', () => {
     expect(leagueUrl(north, 'game', { game: 'g1' })).toBe('/north-league/games/g1');
     expect(leagueUrl(north, 'register')).toBe('/north-league/register');
     expect(leagueUrl(north, 'my')).toBe('/north-league/my');
+    expect(leagueUrl(north, 'leave')).toBe('/north-league/my/leave');
     expect(leagueUrl(north, 'news')).toBe('/north-league/news');
     expect(leagueUrl(north, 'news-post', { post: 'opening-day' })).toBe(
       '/north-league/news/opening-day',

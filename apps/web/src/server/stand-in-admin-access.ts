@@ -4,7 +4,7 @@
 // (record 075: the stand-in has no invitations; step 2.88 gives it some). The names are
 // made-up stand-in names, and some people have given none, so the page's "No name yet"
 // (A-14) is pictured too.
-import type { AccessTx, CommandDeps, OwnName, OwnNameStore } from '@srleagues/core';
+import type { AccessTx, CommandDeps, OwnershipTx, OwnName, OwnNameStore } from '@srleagues/core';
 import type { LogThingName } from '../features/access-area/activity-log-view.ts';
 import type { AdminAccessPorts } from './admin-access.ts';
 import { standInPeople } from './stand-in-cast.ts';
@@ -48,11 +48,13 @@ export function standInOwnNames(): OwnNameStore & { readonly names: Map<string, 
 
 export function standInAdminAccess(
   deps: CommandDeps<AccessTx>,
+  ownership: CommandDeps<OwnershipTx>,
   world: World,
   ownNames: ReturnType<typeof standInOwnNames>,
 ): AdminAccessPorts {
   return {
     deps,
+    ownership,
     namesOf: async () => {
       const names = new Map<string, string | null>();
       for (const person of Object.values(standInPeople)) {

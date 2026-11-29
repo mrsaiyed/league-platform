@@ -52,6 +52,8 @@ export const leaguePages = {
   game: { path: ['games', ':game'], level: 'program' },
   register: { path: ['register'], level: 'league' },
   my: { path: ['my'], level: 'league' },
+  /** Leaving the league (R-17, step 2.133 part 3): the person's own, signed in. */
+  leave: { path: ['my', 'leave'], level: 'private' },
   news: { path: ['news'], level: 'league' },
   'news-post': { path: ['news', ':post'], level: 'league' },
   awards: { path: ['awards'], level: 'league' },

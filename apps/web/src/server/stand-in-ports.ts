@@ -27,6 +27,7 @@ import {
   ok,
   systemClock,
   type AccessTx,
+  type OwnershipTx,
   readSiteFacts,
   type Clock,
   type CommandDeps,
@@ -209,6 +210,25 @@ function accessTx(leagueId: string): AccessTx {
           ? []
           : grants.filter((g) => g.leagueId === found.id).map((g) => g.grant),
       listOpenInvitations: async () => [],
+    },
+  };
+}
+
+/** The stand-in's access transaction with the owner and no open offer; it only reads. */
+function ownershipTx(leagueId: string): OwnershipTx {
+  const tx = accessTx(leagueId);
+  const read = async () => {
+    const owner = await tx.access.ownerAccountId();
+    return owner === undefined ? undefined : { ownerAccountId: owner, offer: null };
+  };
+  return {
+    ...tx,
+    ownership: {
+      lockOwnership: read,
+      readOwnership: read,
+      offerOwnership: notInTheShell('hand a league over'),
+      endOwnershipOffer: notInTheShell('end an offer of a league'),
+      handOver: notInTheShell('hand a league over'),
     },
   };
 }
@@ -462,6 +482,13 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     log: options.log,
     now: () => performance.now(),
   };
+  // Handing a league over (step 2.133 part 3): the stand-in reads the owner and that no
+  // offer is open; it changes nothing (handing over runs on the made-up database).
+  const ownershipDeps: CommandDeps<OwnershipTx> = {
+    ...deps,
+    transaction: (context, work) => work(ownershipTx(context.leagueId)),
+    events: [],
+  };
   const findLeagueById = async (leagueId: string): Promise<LeagueById | undefined> => {
     const found = leagues.find((l) => l.id === leagueId && !l.inBin);
     return found === undefined
@@ -654,7 +681,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     publicStats: standInPublicStats(world, namePolicy),
     // Exports are made on the database only (step 2.132): the stand-in holds none.
     exports: standInExports(accessTx, clock, options.log),
-    adminAccess: standInAdminAccess(deps, world, ownNames),
+    adminAccess: standInAdminAccess(deps, ownershipDeps, world, ownNames),
     // The same made-up world's people, whom Admin → Teams puts on rosters (step 2.50).
     adminPeople: { deps: world.deps, putBack: world.deps },
     adminTeams: standInAdminTeams(world, accessOf),

@@ -1,5 +1,5 @@
 // The two-league harness's cases for handing a league over and leaving it (step 2.133
-// part 3, O-7, R-17): the five commands and the four queries of 0042's offer. Each is
+// part 3, O-7, R-17): the five commands, the read of the offer and the five queries of 0042's offer. Each is
 // aimed at the target league (B) as it is arranged in B's own fence: its member made a
 // league-wide admin, and for the answering cases the owner swapped with the member so
 // that the run's account (B's owner) is the admin the open offer names. The control
@@ -10,6 +10,7 @@ import {
   declineOwnership,
   leaveLeague,
   offerOwnership,
+  readOwnershipOffer,
   withdrawOwnershipOffer,
 } from '@srleagues/core';
 import { sql } from 'kysely';
@@ -19,6 +20,7 @@ import {
   handOverLeague,
   lockLeagueOwnership,
   openOwnershipOffer,
+  readLeagueOwnership,
 } from '../queries/index.ts';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
@@ -111,6 +113,19 @@ registerIsolationCase({
   name: "lock the scope's league row and read its owner and offer, the target's open",
   arrange: offeredToMember,
   run: (scope) => lockLeagueOwnership(scope),
+});
+
+registerIsolationCase({
+  subject: readLeagueOwnership,
+  name: "read the scope's league owner and offer plainly, the target's open",
+  arrange: offeredToMember,
+  run: (scope) => readLeagueOwnership(scope),
+});
+
+registerCommandCase(readOwnershipOffer, harnessTx, {
+  name: "read the scope's open offer, the target's naming its admin member (O-7)",
+  arrange: offeredToMember,
+  input: () => ({}),
 });
 
 /**

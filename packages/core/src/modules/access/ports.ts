@@ -189,6 +189,8 @@ export type OwnershipStore = {
    * undefined if the league is in the bin, deleted or out of sight.
    */
   readonly lockOwnership: () => Promise<OwnershipNow | undefined>;
+  /** The same, read plainly for a screen (no lock): undefined as lockOwnership. */
+  readonly readOwnership: () => Promise<OwnershipNow | undefined>;
   /** Opens an offer to the account while none is open: false if one is. */
   readonly offerOwnership: (toAccountId: string, ownerStaysAdmin: boolean) => Promise<boolean>;
   /** Ends the open offer to the account (withdrawn or declined): false if it is not open. */
