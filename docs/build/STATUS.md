@@ -76,7 +76,6 @@ Every lane's work is on GitHub. Three at a time, by short helpers on the lead's 
 | ---------------------- | --------------- | ---------------------------------------------- |
 | 2.191-ci-parallel      | parked          | after the first test is in the founder's hands |
 | 2.133-delete-league    | pushed, GitHub  | land part 1 (Handover, item 1)                 |
-| 2.214-incidents        | pushed, GitHub  | land (Handover, item 2)                        |
 | 2.210-restore          | built           | review, fix, close, land (Handover, item 3)    |
 
 Next free: STEP 2.256, migration 0040 (0039 is 2.133's), T-680, S-180, R-34, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
