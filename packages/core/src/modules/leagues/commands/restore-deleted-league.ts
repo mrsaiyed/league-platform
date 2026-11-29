@@ -4,8 +4,8 @@
 // compared exactly. The database checks under a lock on the league that it is deleted
 // and still within its 30 days, writes the platform log's entry and clears the mark
 // (restore_deleted_league, 0039), so everything comes back as it was. The league's
-// unfinished work is read first, under the same transaction, and queued again once it
-// is restored (T-626 as rewritten, restore-work.ts): the jobs that did nothing while it
+// unfinished work is read first, in the same transaction, once the store has locked the
+// league's row (fix round 2), and queued again once it is restored (T-626 as rewritten, restore-work.ts): the jobs that did nothing while it
 // was deleted are not lost.
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';

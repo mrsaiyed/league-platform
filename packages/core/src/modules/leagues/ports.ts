@@ -398,7 +398,10 @@ export type LeagueRemovalStore = {
    * 30 days, writing the platform log's entry; `typedSlug` must be its short name, exactly.
    */
   readonly restoreDeletedLeague: (typedSlug: string) => Promise<DeletedLeagueRestore>;
-  /** The transaction's league's unfinished work, to queue again on a restore (T-626). */
+  /**
+   * The transaction's league's unfinished work, to queue again on a restore (T-626): the
+   * league's row is locked first, so what is read is what the restore then puts back.
+   */
   readonly unfinishedWork: () => Promise<UnfinishedWork>;
 };
 

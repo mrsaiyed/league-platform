@@ -55,7 +55,12 @@ export function runBinEmptying(deps: BinJobDeps): JobHandler {
     } catch (error) {
       failure ??= { error };
     }
-    await deps.exportsTransaction(context, (tx) => expirePastExports(tx, now));
+    try {
+      await deps.exportsTransaction(context, (tx) => expirePastExports(tx, now));
+    } catch (error) {
+      failure ??= { error };
+    }
+    // The first failure is the one the queue logs.
     if (failure !== undefined) throw failure.error;
   };
 }

@@ -27,6 +27,9 @@
 --    purge_binned_games (0037), so the worker's nightly bin.empty job may call it inside
 --    the league's fence; a league not deleted, or deleted too recently, is left alone.
 --
+-- 5. `erase_account()` (0035's) refuses only an owner of a league that is not deleted;
+--    erasing the owner of a deleted league ends that league's 30 days (S-150).
+--
 -- Safe to run twice: the column is added only if missing, constraints are replaced,
 -- functions replaced, grants repeat. Nothing is dropped or renamed (T-183).
 
@@ -212,5 +215,131 @@ grant execute on function public.purge_deleted_league(timestamptz) to app_user;
 
 comment on function public.purge_deleted_league(timestamptz) is
   'Erases the transaction''s league once its owner deleted it more than 30 days ago and at or before the cutoff: history through purge_league_history, then every row it holds and the league; accounts stay (step 2.133, O-10, T-220).';
+
+
+-- 5. Erasing the account of an owner whose league is deleted (S-150) --------------------------
+--
+-- 0035's erase_account, with one change: it refuses, changing nothing, only while the
+-- account owns a league that is not deleted (O-11). A league it owns that is deleted no
+-- longer stops it (the person's right to erase comes first): that league's 30 days end
+-- in the same transaction (its deleted_at is moved back to 30 days ago, or left when it
+-- is older), so our staff can no longer restore it and the next nightly purge erases it.
+-- Everything else is as 0035 made it.
+
+create or replace function public.erase_account() returns text
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  me uuid;
+  link text;
+  address text;
+  going uuid[];
+  linked record;
+begin
+  perform public.require_view_of_every_league();
+  me := public.current_account_id();
+  if me is null then
+    raise exception 'no account is set for this transaction'
+      using errcode = 'insufficient_privilege';
+  end if;
+  select a.sign_in_id, a.email into link, address from public.accounts a where a.id = me for update;
+  if not found then
+    raise exception 'the account set for this transaction does not exist'
+      using errcode = 'foreign_key_violation';
+  end if;
+  -- Every league it owns, locked first, so a restore by our staff either committed
+  -- before (and is seen below) or waits for this transaction (S-150).
+  perform 1 from public.leagues l where l.owner_account_id = me order by l.id for update;
+  -- A league it owns that is not deleted would have no one to run it (O-11).
+  if exists (
+    select 1 from public.leagues l where l.owner_account_id = me and l.deleted_at is null
+  ) then
+    return 'owns-a-league';
+  end if;
+  -- A league it owns that is deleted does not stop the erasure (S-150): its 30 days end
+  -- now, so our staff can no longer put it back (restore_deleted_league answers
+  -- 'too-late') and the next nightly purge erases it whole.
+  update public.leagues l
+  set deleted_at = least(l.deleted_at, now() - interval '30 days')
+  where l.owner_account_id = me and l.deleted_at is not null;
+
+  select coalesce(array_agg(mine.profile_id), '{}') into going
+  from public.profile_access mine
+  where mine.account_id = me
+    and not exists (
+      select 1 from public.profile_access other
+      where other.profile_id = mine.profile_id and other.account_id <> me
+    );
+  -- Each league's person first, in its own league (T-529).
+  for linked in
+    select p.league_id, p.id from public.people p
+    where p.profile_id = any (going)
+    order by p.league_id, p.id
+  loop
+    perform public.empty_person_in_place(linked.league_id, linked.id);
+  end loop;
+
+  delete from public.profile_access pa where pa.account_id = me;
+  delete from public.profiles pr where pr.id = any (going);
+
+  -- A grant made by a transaction that began after this one is dated later than
+  -- now(); it still ends no earlier than it began (role_grants_revoked_after_granted).
+  update public.role_grants g
+  set revoked_at = greatest(now(), g.created_at), revoked_by_account_id = me
+  where g.account_id = me and g.revoked_at is null;
+  delete from public.game_assignments ga where ga.account_id = me;
+  delete from public.scoring_sessions ss where ss.account_id = me;
+
+  if link is not null then
+    delete from sign_in.sessions s where s.user_id = link;
+    delete from sign_in.devices d where d.user_id = link;
+    delete from sign_in.users u where u.user_id = link;
+    delete from sign_in.proofs p where p.user_id = link;
+  end if;
+  delete from sign_in.codes c where lower(c.email) = lower(address);
+  delete from sign_in.proofs p where lower(p.email) = lower(address);
+  -- The address's own counts, and a known device's: 'known-device <id> <address>'.
+  delete from sign_in.code_requests r
+  where r.scope = 'email'
+    and (lower(r.subject) = lower(address)
+      or (left(r.subject, 13) = 'known-device '
+        and right(lower(r.subject), length(address) + 1) = ' ' || lower(address)));
+  delete from sign_in.guesses g
+  where g.scope = 'email'
+    and (lower(g.subject) = lower(address)
+      or (left(g.subject, 13) = 'known-device '
+        and right(lower(g.subject), length(address) + 1) = ' ' || lower(address)));
+  delete from sign_in.guess_locks l
+  where l.scope = 'email'
+    and (lower(l.subject) = lower(address)
+      or (left(l.subject, 13) = 'known-device '
+        and right(lower(l.subject), length(address) + 1) = ' ' || lower(address)));
+
+  -- Invitations to the address never accepted, in every league (T-529).
+  update public.invitations i
+  set email = i.id::text || '@erased.invalid',
+      cancelled_at = coalesce(i.cancelled_at, now())
+  where i.accepted_by_account_id is null
+    and lower(i.email) = lower(address);
+
+  update public.accounts a
+  set email = me::text || '@erased.invalid',
+      display_name = null,
+      phone = null,
+      last_seen_at = null,
+      sign_in_id = null
+  where a.id = me;
+  -- After the account row, which check_invitation_email_fixed reads.
+  update public.invitations i
+  set email = me::text || '@erased.invalid'
+  where i.accepted_by_account_id = me;
+  return 'erased';
+end
+$$;
+
+comment on function public.erase_account() is
+  'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0035), its invitations'' email emptied; refused while it owns a league that is not deleted, and a deleted league it owns has its 30 days ended (record 052, T-52, T-220, T-529, S-150).';
 
 select migration_log.revoke_hosted_api_roles();

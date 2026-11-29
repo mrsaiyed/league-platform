@@ -120,7 +120,13 @@ describe('jobs of a deleted league (T-626, T-627)', () => {
     await expect(
       handler(job('bin.empty', deletedLeagueId, { night: '1970-01-01' })),
     ).rejects.toThrow('the bin transaction was reached');
-    expect(reached).toEqual(['the bin transaction']);
+    // The purge's transaction first; its failure does not stop the bin's or the exports'
+    // (step 2.133 fix round 2), and the first failure is the job's.
+    expect(reached).toEqual([
+      'the bin transaction',
+      'the bin transaction',
+      'the exports transaction',
+    ]);
     expect(skipped).toEqual([]);
     expect(asked).toEqual([]);
   });

@@ -742,7 +742,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.erase_account()',
-      body: '002cf775fc855698ee07050eabcc12716d6087664b321f392cb319424a56aa5b',
+      body: '7adfe7e5f993c54652cd4560a962b6a7d2c9d1287745e1d4855bc5927a692cee',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -923,7 +923,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
-      body: '058b7832bcb1d199ad649e2ffbf3235bce030f93d03bee5358deef89ac73afa0',
+      body: 'a5500f53e9b7f15d957914d03085bff3cd24a57a6a507390e743831aa5069416',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

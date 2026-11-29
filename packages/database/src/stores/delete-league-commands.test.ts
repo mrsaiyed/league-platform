@@ -23,6 +23,7 @@ import { withTransaction } from '../db/with-transaction.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { removalTransaction } from '../league-making/removal-transaction.ts';
 import { pgliteDriver } from '../migrations/index.ts';
+import { eraseAccount } from '../queries/erase-account.ts';
 import { leagueIsDeleted } from '../queries/league-is-deleted.ts';
 import {
   freshSchema,
@@ -449,6 +450,27 @@ describe('restoring queues the unfinished work again (T-626 as rewritten)', () =
     },
   );
 
+  it('does not queue an export or an import a second time while its job still waits (fix round 2)', async () => {
+    const made = await deletedWithWork();
+    const id = made.league.leagueId;
+    // Each one's job was queued again by hand and still waits.
+    for (const [type, ids] of [
+      ['exports.build', { exportId: made.preparing }],
+      ['imports.run', { importId: made.reading }],
+    ] as const) {
+      await pglite.query(`insert into jobs (league_id, type, ids) values ($1, $2, $3::jsonb)`, [
+        id,
+        type,
+        JSON.stringify(ids),
+      ]);
+    }
+    expect(await restoreAs(id, staffId, await slugOf(id))).toMatchObject({ ok: true });
+    expect(await waitingJobs(id, 'exports.build')).toEqual([{ exportId: made.preparing }]);
+    expect(await waitingJobs(id, 'imports.run')).toEqual([{ importId: made.reading }]);
+    // The invitation, with no job waiting, is still queued again.
+    expect(await waitingJobs(id, 'email.send')).toEqual([{ invitationId: made.unsent }]);
+  });
+
   it('queues nothing when the restore is refused (too late)', async () => {
     const made = await deletedWithWork();
     const id = made.league.leagueId;
@@ -457,5 +479,89 @@ describe('restoring queues the unfinished work again (T-626 as rewritten)', () =
     for (const type of ['email.send', 'exports.build', 'imports.run', 'cache.clear']) {
       expect(await waitingJobs(id, type)).toEqual([]);
     }
+  });
+});
+
+describe('erasing the account of an owner whose league is deleted (S-150)', () => {
+  const erase = (accountId: string) =>
+    withTransaction(db, { accountId }, (scope) => eraseAccount(scope));
+  const deletedAtOf = async (leagueId: string) =>
+    (
+      await one<{ ended: boolean | null }>(
+        pglite,
+        `select deleted_at <= now() - interval '30 days' as ended from leagues where id = $1`,
+        [leagueId],
+      )
+    ).ended;
+
+  it('erases the account and ends the league’s 30 days: no restore, and the next night purges it', async () => {
+    const league = await usedLeague();
+    const id = league.leagueId;
+    await deleteLeague(as(id, league.ownerId), { version: await versionOf(id) }, deps);
+    expect(await deletedAtOf(id)).toBe(false);
+    expect(await erase(league.ownerId)).toBe('erased');
+    const account = await one<{ email: string }>(
+      pglite,
+      'select email from accounts where id = $1',
+      [league.ownerId],
+    );
+    expect(account.email).toBe(`${league.ownerId}@erased.invalid`);
+    expect(await deletedAtOf(id)).toBe(true);
+    expect(await restoreAs(id, staffId, await slugOf(id))).toMatchObject({
+      ok: false,
+      error: { code: 'too-late' },
+    });
+    expect(await nightly(id, new Date())).toBe(true);
+    expect(Object.values(await rowsOf(id)).every((count) => count === 0)).toBe(true);
+  });
+
+  it('still refuses, changing nothing, while the owner also has a league that is not deleted', async () => {
+    const deleted = await usedLeague();
+    const kept = await newLeague(pglite);
+    await pglite.query('update leagues set owner_account_id = $2 where id = $1', [
+      kept.leagueId,
+      deleted.ownerId,
+    ]);
+    await deleteLeague(
+      as(deleted.leagueId, deleted.ownerId),
+      { version: await versionOf(deleted.leagueId) },
+      deps,
+    );
+    expect(await erase(deleted.ownerId)).toBe('owns-a-league');
+    // The deleted league's 30 days run on: our staff can still put it back.
+    expect(await deletedAtOf(deleted.leagueId)).toBe(false);
+    expect(
+      await restoreAs(deleted.leagueId, staffId, await slugOf(deleted.leagueId)),
+    ).toMatchObject({ ok: true });
+  });
+});
+
+describe('a write in flight when the league is deleted (T-629)', () => {
+  it('commits into the deleted league; its job does nothing; the purge takes it', async () => {
+    const league = await usedLeague();
+    const id = league.leagueId;
+    await deleteLeague(as(id, league.ownerId), { version: await versionOf(id) }, deps);
+    // A command's transaction that began before the deletion commits after it: its row and
+    // its job land in the deleted league.
+    await pglite.query(
+      `insert into exports (league_id, account_id, request_key, status)
+       values ($1, $2, 'k-late', 'preparing')`,
+      [id, league.ownerId],
+    );
+    await pglite.query(
+      `insert into jobs (league_id, type, ids) values ($1, 'cache.clear', '{}'::jsonb)`,
+      [id],
+    );
+    // The worker's wrap (T-627) finds the league deleted, so the job does nothing.
+    expect(await withTransaction(db, { leagueId: id }, (scope) => leagueIsDeleted(scope))).toBe(
+      true,
+    );
+    await backdate(id, 31);
+    expect(await nightly(id, new Date())).toBe(true);
+    const left = await pglite.query(
+      `select 1 from exports where league_id = $1 union all select 1 from jobs where league_id = $1`,
+      [id],
+    );
+    expect(left.rows).toEqual([]);
   });
 });
