@@ -23,6 +23,7 @@ const noExports: ExportsStore = {
   find: async () => undefined,
   list: async () => [],
   listExpired: async () => [],
+  lockForBuild: needsTheDatabase,
   findFile: async () => undefined,
   save: needsTheDatabase,
   teams: needsTheDatabase,

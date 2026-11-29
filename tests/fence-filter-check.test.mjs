@@ -36,8 +36,10 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * 2026-11-25). 100 since its read-own-name.ts and rename-own-profile.ts, each keyed by the
  * transaction's own account and its 'self' profile (decided by the lead, 2026-11-26). 101
  * since purge-binned.ts#9, which empty_binned_person keeps to its own league (step 2.114).
+ * 103 since step 2.132: list-export-statistics.ts#1, a where each of its four inner joins
+ * repeats by naming the league, and lock-export-build.ts, a lock that reads no table (T-563).
  */
-const reviewedExcused = 101;
+const reviewedExcused = 103;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

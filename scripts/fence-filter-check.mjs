@@ -64,6 +64,14 @@ const excused = new Map([
   // Step 2.114 (T-552): the kept binned people are erased by empty_binned_person, which
   // itself acts only on a binned person of the league set for the transaction.
   ['purge-binned.ts#9', "empty_binned_person erases only in the transaction's own league"],
+  // Step 2.132 (the look's L1, T-566): the export's statistics. Each of the statement's four
+  // inner joins (games, seasons, teams, people) names the league itself, so with the where
+  // taken out a statistic of another league still joins to nothing (also composite keys
+  // and row-level security).
+  [
+    'list-export-statistics.ts#1',
+    'a second fence: each of its four inner joins names the league (games, seasons, teams, people)',
+  ],
   // Step 2.224, part 2: filters that only repeat another filter of the same statement.
   // Every row names its league with the season or game it belongs to (the composite
   // foreign keys teams_season, games_season, rounds_season, game_assignments_game), so
@@ -137,6 +145,10 @@ const excused = new Map([
   ),
   ...wholeFiles('reads no table: a savepoint around another write', 'in-savepoint.ts'),
   ...wholeFiles(
+    "reads no table: a lock keyed by the scope's own league (step 2.132, T-563)",
+    'lock-export-build.ts',
+  ),
+  ...wholeFiles(
     "reads no row: a lock whose key names the scope's league and season",
     'lock-season-standings.ts',
   ),
@@ -209,8 +221,9 @@ const excused = new Map([
 // league-filtered statement or held by a composite key (part 3); the coin flip's insert (2.56);
 // step 2.128's change-own-email.ts and email-free-for-own-account.ts (approved by the lead,
 // 2026-11-25); its read-own-name.ts and rename-own-profile.ts (decided by the lead,
-// 2026-11-26).
-const mostExcused = 101;
+// 2026-11-26); step 2.132's list-export-statistics.ts#1 (a where its four joins repeat) and
+// lock-export-build.ts (a lock, no table).
+const mostExcused = 103;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -243,6 +256,7 @@ const reviewedFiles = new Map(
     ['is-person-on-roster.ts', 2, '#1:bd91ec9f #2:075519b6'],
     ['list-decided-game-lines.ts', 2, '#1:089ba6a0 #2:7a0a9c01'],
     ['list-earlier-rounds.ts', 3, '#1:c16e2061 #2:101d4ef4 #3:0140c76a'],
+    ['list-export-statistics.ts', 1, '#1:b4d3ed98'],
     ['list-game-roster.ts', 4, '#1:6751b205 #2:a9a687c9 #3:f6bbf1b1 #4:eb1ec702'],
     ['list-public-schedule.ts', 1, '#1:4ccdd30a'],
     ['list-season-names.ts', 3, '#3:01b68703'],

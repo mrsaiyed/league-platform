@@ -162,6 +162,13 @@ export type ExportsStore = {
       }
     | undefined
   >;
+  /**
+   * Holds the league's export lock for the rest of the transaction (T-563): a build takes it
+   * before it reads anything, and erasing a person of the league takes the same lock, so an
+   * erasure waits for a build to commit (and then empties its file) or a build waits for an
+   * erasure to commit (and then reads the person emptied). Never one in between.
+   */
+  readonly lockForBuild: () => Promise<void>;
   /** Saves a change if the export is still at `version` (T-46): the new version, or undefined. */
   readonly save: (
     exportId: string,

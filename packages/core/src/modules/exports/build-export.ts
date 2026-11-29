@@ -8,7 +8,8 @@
 // acts for nobody (T-226), so this is a function the worker calls inside its transaction
 // for the job's league, not a command. Each run first marks the league's exports past their
 // 24 hours expired, which empties their files (T-558). An export that moved on while it was
-// built (an erasure, T-563) is not saved: the run throws and the queue tries again.
+// built (an erasure, T-563) is not saved: the run throws and the queue tries again. A run
+// first takes the league's export lock, which an erasure takes too (T-563).
 import { csvText } from './csv-file.ts';
 import { expirePastExports } from './expire-past-exports.ts';
 import {
@@ -73,6 +74,10 @@ export async function buildLeagueExport(
   exportId: string,
   now: Date,
 ): Promise<BuildExportResult> {
+  // T-563: first, before anything is read, so an erasure of a person of the league is
+  // either wholly before this build (it reads them emptied) or wholly after (it empties
+  // the file this build saves).
+  await tx.exports.lockForBuild();
   await expirePastExports(tx, now);
   const found = await tx.exports.find(exportId);
   if (found === undefined) return 'not-found';

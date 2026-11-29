@@ -16,6 +16,7 @@ function world() {
       exports: {
         list: async () => [],
         listExpired: async () => [],
+        lockForBuild: async () => {},
         find: async (id: string) => {
           seen.push({ leagueId: context.leagueId, accountId: context.accountId, exportId: id });
           return undefined;

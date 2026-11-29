@@ -245,4 +245,5 @@ export { listExportSettings } from './list-export-settings.ts';
 export { listExportStandings } from './list-export-standings.ts';
 export { listExportStatistics } from './list-export-statistics.ts';
 export { listExportTeams } from './list-export-teams.ts';
+export { lockExportBuild } from './lock-export-build.ts';
 export { updateExport } from './update-export.ts';

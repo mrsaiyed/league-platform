@@ -129,7 +129,9 @@ comment on function public.league_rows(uuid) is
 -- Erasing a person (empty_person, erase_account and the bin's purge all come here) also
 -- expires and empties every export of the person's league that holds a file, so the erased
 -- name, address and birth date cannot be downloaded for the rest of the 24 hours, nor kept
--- by a league that never exports again. The rest is 0035's text unchanged.
+-- by a league that never exports again; and it first takes the league's export lock, which
+-- an export's build takes before it reads, so the two never interleave. The rest is 0035's
+-- text unchanged.
 
 create or replace function public.empty_person_in_place(given_league uuid, given_person uuid)
 returns text
@@ -140,6 +142,11 @@ declare
   addresses text[];
   linked uuid[];
 begin
+  -- 0036 (T-563): the league's export lock, the key an export's build takes before it
+  -- reads (lock-export-build.ts), shared here so erasures do not wait on each other. A
+  -- build that is running is waited for (and its file emptied below); a build that starts
+  -- now waits for this erasure to commit and reads the person emptied.
+  perform pg_advisory_xact_lock_shared(hashtextextended('league_exports:' || given_league::text, 0));
   -- Locked first, so a second erasure at the same time (a double click, a second tab)
   -- waits for this one and then finds nothing left to empty (T-550).
   perform 1 from public.people p
@@ -279,19 +286,21 @@ begin
   -- also expires every export of the league that holds a file: the row stays, marked
   -- expired, its file gone, and a new export can be asked for. An export still being built
   -- moves on a version, so a build that read the person before this erasure cannot save
-  -- what it read (its save is at the version it read) and builds again.
+  -- what it read (its save is at the version it read) and builds again. One statement over
+  -- both: a build's save not yet committed is waited for and the row re-checked as saved,
+  -- so a row that became ready meanwhile is still expired (two statements let it slip).
   update public.exports e
-  set status = 'expired', file = null, file_name = null, version = e.version + 1
-  where e.league_id = given_league and e.status = 'ready';
-  update public.exports e
-  set version = e.version + 1
-  where e.league_id = given_league and e.status = 'preparing';
+  set status = case when e.status = 'ready' then 'expired' else e.status end,
+    file = null,
+    file_name = null,
+    version = e.version + 1
+  where e.league_id = given_league and e.status in ('ready', 'preparing');
   return 'erased';
 end
 $$;
 
 comment on function public.empty_person_in_place(uuid, uuid) is
-  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, an import that names them (their id, a whole address, or a birth date with a full name as whole words, never a full name alone) loses both (T-531, T-532), every export of the league holding a file is expired and loses it (0036, T-563), and the family profile that was linked goes once no person links to it and no account holds it as its own (S-141). Answers erased, already-erased or not-found (T-550). The tables'' owner''s only (0035, exports since 0036).';
+  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, an import that names them (their id, a whole address, or a birth date with a full name as whole words, never a full name alone) loses both (T-531, T-532), every export of the league holding a file is expired and loses it and one being built moves on a version, under the league''s export lock that a build also takes (0036, T-563), and the family profile that was linked goes once no person links to it and no account holds it as its own (S-141). Answers erased, already-erased or not-found (T-550). The tables'' owner''s only (0035, exports since 0036).';
 
 revoke all on function public.empty_person_in_place(uuid, uuid) from public;
 

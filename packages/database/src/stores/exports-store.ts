@@ -14,6 +14,7 @@ import {
   listExportStandings,
   listExportStatistics,
   listExportTeams,
+  lockExportBuild,
   updateExport,
 } from '../queries/index.ts';
 
@@ -24,6 +25,7 @@ export function exportsStore(scope: LeagueScope): ExportsStore {
     listExpired: (now) => listExpiredExports(scope, now),
     list: () => listExports(scope),
     findFile: (exportId) => findExportFile(scope, exportId),
+    lockForBuild: () => lockExportBuild(scope),
     save: (exportId, change, version) => updateExport(scope, exportId, change, version),
     teams: () => listExportTeams(scope),
     people: () => listExportPeople(scope),

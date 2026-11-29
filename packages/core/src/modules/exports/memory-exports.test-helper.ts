@@ -80,6 +80,7 @@ export function memoryExportsLeague() {
       },
       list: async () => [...stored].reverse().map(recordOf),
       listExpired: async () => [],
+      lockForBuild: async () => {},
       findFile: async (id) => {
         const found = stored.find((e) => e.id === id && e.status === 'ready');
         if (found === undefined || found.expiresAt === null) return undefined;

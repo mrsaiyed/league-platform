@@ -114,6 +114,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [scoringSessionSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [databasePackage.standingsStore, 'binds the standings queries (own cases) to a scope'],
   [
+    databasePackage.lockExportBuild,
+    "takes the export lock keyed by the scope's own league (T-563); reads and writes no rows",
+  ],
+  [
     databasePackage.lockSeasonStandings,
     "takes a lock keyed by the scope's own league and a season id; reads and writes no rows",
   ],

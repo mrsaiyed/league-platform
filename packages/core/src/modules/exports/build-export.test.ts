@@ -28,6 +28,7 @@ function memoryTx(expired: readonly { id: string; version: number }[] = []) {
       findFile: async () => undefined,
       list: async () => [],
       listExpired: async (at) => expired.map((e) => ({ ...e, at })),
+      lockForBuild: async () => {},
       save: async (id, change, version) => {
         const old = expired.find((e) => e.id === id);
         if (old !== undefined) {
@@ -159,6 +160,24 @@ describe('building an export (step 2.132)', () => {
       ['old-2', 5],
     ]);
     expect(saves.map((c) => c.status)).toEqual(['ready']);
+  });
+
+  // T-563: the lock comes before anything is read, so an erasure is wholly before or after.
+  it("takes the league's export lock before it reads anything", async () => {
+    const { tx } = memoryTx([{ id: 'old-1', version: 2 }]);
+    const calls: string[] = [];
+    const exports = Object.fromEntries(
+      Object.entries(tx.exports).map(([name, method]) => [
+        name,
+        (...args: never[]) => {
+          calls.push(name);
+          return (method as (...a: never[]) => unknown)(...args);
+        },
+      ]),
+    ) as unknown as ExportsTx['exports'];
+    expect(await buildLeagueExport({ ...tx, exports }, 'e-1', now)).toBe('built');
+    expect(calls[0]).toBe('lockForBuild');
+    expect(calls.filter((c) => c === 'lockForBuild')).toHaveLength(1);
   });
 
   it('expires the old ones even when there is nothing to build', async () => {
