@@ -33,9 +33,6 @@ import { screenUrl } from '../../server/sign-in/problems.ts';
 import { fieldsOf } from '../teams-area/run-teams-action.ts';
 import { saidOfRefusal, type HandOverSaid, type LeaveSaid } from './problems.ts';
 
-const checkPassword = async (password: string): Promise<TypedPasswordCheck> =>
-  checkTypedPassword(password, await nextVisit(), await flowDeps());
-
 /** Leaves the notice for this screen, then draws it again (scripts on) or sends it there. */
 async function sayOn(
   view: LeagueView,
@@ -105,7 +102,16 @@ export async function offerOwnershipAction(form: FormData): Promise<void> {
   };
   const answer = await unlessSignInShut(
     'signin',
-    async () => offerOwnershipTyped(view.context, typed, deps, checkPassword, new Date(), page),
+    async () =>
+      offerOwnershipTyped(
+        view.context,
+        typed,
+        deps,
+        async (password: string): Promise<TypedPasswordCheck> =>
+          checkTypedPassword(password, await nextVisit(), await flowDeps()),
+        new Date(),
+        page,
+      ),
     page,
   );
   // Offered: the page shows the open offer, whom it names and the way to withdraw it.
@@ -132,7 +138,15 @@ export async function acceptOwnershipAction(form: FormData): Promise<void> {
   const answer = await unlessSignInShut(
     'signin',
     async () =>
-      acceptOwnershipTyped(view.context, { password }, deps, checkPassword, new Date(), page),
+      acceptOwnershipTyped(
+        view.context,
+        { password },
+        deps,
+        async (password: string): Promise<TypedPasswordCheck> =>
+          checkTypedPassword(password, await nextVisit(), await flowDeps()),
+        new Date(),
+        page,
+      ),
     page,
   );
   return answered(answer, page, say, async () => say('accepted'));
@@ -164,7 +178,16 @@ export async function leaveLeagueAction(form: FormData): Promise<void> {
   const password = fields['password'] ?? '';
   const answer = await unlessSignInShut(
     'signin',
-    async () => leaveLeagueTyped(view.context, { password }, deps, checkPassword, new Date(), page),
+    async () =>
+      leaveLeagueTyped(
+        view.context,
+        { password },
+        deps,
+        async (password: string): Promise<TypedPasswordCheck> =>
+          checkTypedPassword(password, await nextVisit(), await flowDeps()),
+        new Date(),
+        page,
+      ),
     page,
   );
   if (!('kind' in answer)) return redirect(answer.to);
