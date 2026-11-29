@@ -34,6 +34,13 @@ describe('the restore rehearsal', () => {
     ).toBe(true);
     expect(lines.some((line) => /^SAME fence public\.games: .*forced yes/.test(line))).toBe(true);
     expect(lines.some((line) => /^SAME grants public\.games: .*app_user=/.test(line))).toBe(true);
+    // Never a pass on an empty list (T-677): at least one SAME line of each kind, and at
+    // least 200 comparisons in all.
+    for (const kind of ['structure', 'functions', 'sequence', 'role-attributes', 'grants', 'rows'])
+      expect(lines.some((line) => line.startsWith(`SAME ${kind} `))).toBe(true);
+    expect(lines.filter((line) => /^(SAME|DIFFERENT) /.test(line)).length).toBeGreaterThanOrEqual(
+      200,
+    );
     expect(code).toBe(0);
   }, 600_000);
 

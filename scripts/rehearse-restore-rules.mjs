@@ -404,11 +404,39 @@ export function compareCopies(before, after) {
   );
   results.push(compared('default-rights', 'all', before.defaultRights, after.defaultRights));
   results.push(compared('role-attributes', 'roles', before.roles ?? [], after.roles ?? []));
+  // A kind that both sides read nothing for compared nothing, so it is a failure by its
+  // name, never a pass on an empty list (T-677): a catalogue query that returns nothing
+  // would otherwise print no line of its kind, or only SAME lines of empty sets.
+  for (const kind of everyKind)
+    if (!results.some((r) => r.kind === kind && !readNothing(r)))
+      results.push({ kind, name: '', same: false, empty: true });
   return results;
 }
 
+/** Every kind of comparison; each must have read something on one side at least (T-677). */
+export const everyKind = [
+  'rows',
+  'fence',
+  'grants',
+  'structure',
+  'schema',
+  'functions',
+  'sequence',
+  'memberships',
+  'default-rights',
+  'role-attributes',
+];
+
+/** Whether a comparison found nothing on either side: empty sets, or no rows in a table. */
+const readNothing = (r) =>
+  'count' in r
+    ? r.count === 0 && r.onlyAfter.length === 0
+    : r.kind === 'rows' && r.before === 0 && r.after === 0;
+
 /** The line printed for one comparison. */
 export function lineFor(result) {
+  if (result.empty === true)
+    return `DIFFERENT ${result.kind}: nothing read on either side, so nothing was compared`;
   const head = `${result.same ? 'SAME' : 'DIFFERENT'} ${result.kind} ${result.name}`;
   if ('count' in result) {
     if (result.same) return `${head}: ${result.summary ?? result.count}`;

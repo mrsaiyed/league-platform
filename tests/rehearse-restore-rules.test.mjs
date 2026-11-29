@@ -73,7 +73,7 @@ const copy = (extra = {}) => ({
     { role: 'app_user', member: 'app_login', admin: false, inherit: true, set: true },
     { role: 'sign_in_store', member: 'app_login', admin: false, inherit: true, set: true },
   ],
-  defaultRights: [],
+  defaultRights: ['postgres public f =X/postgres'],
   roles: [
     'app_user nologin inherit connections -1',
     'service_role nologin bypassrls connections -1',
@@ -312,6 +312,20 @@ describe('the comparison', () => {
         'DIFFERENT role-attributes roles',
       ],
     );
+  });
+
+  it('fails a kind that both sides read nothing for, by its name (T-677)', () => {
+    const empty = copy({ roles: [], sequences: [] });
+    assert.deepEqual(differences(empty, empty), [
+      'DIFFERENT sequence: nothing read on either side, so nothing was compared',
+      'DIFFERENT role-attributes: nothing read on either side, so nothing was compared',
+    ]);
+    assert.equal(exitCodeFor(compareCopies(empty, empty), 0), 1);
+    const noRows = copy({ tables: [table('public.games', { rows: 0, structure: [] })] });
+    assert.deepEqual(differences(noRows, noRows), [
+      'DIFFERENT rows: nothing read on either side, so nothing was compared',
+      'DIFFERENT structure: nothing read on either side, so nothing was compared',
+    ]);
   });
 
   it('names a table whose rows did not come back', () => {
