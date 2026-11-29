@@ -249,6 +249,14 @@ const reachNoLeagueData = new Map<unknown, string>([
     databasePackage.tidySignInStore,
     'sessions.tidy (step 2.91, T-572): runs as sign_in_store, which reaches only schema sign_in and no league table; removes what can never be used again (nightly-bin-commands.test.ts, sign-in tidy case)',
   ],
+  [
+    databasePackage.claimSignInRemovals,
+    'the sign-in removals queue (step 2.133 part 2, T-695, 0041): no league table; sign_in.users_to_remove holds a sign-in user id only, reached through the owner-run claim_sign_in_removals with no league and no account set, by the worker alone (sign-in-removals.test.ts)',
+  ],
+  [
+    databasePackage.settleSignInRemoval,
+    'the sign-in removals queue (step 2.133 part 2, T-695, 0041): no league table; settles one removal by its id through the owner-run settle_sign_in_removal, by the worker alone (sign-in-removals.test.ts)',
+  ],
   [databasePackage.applyMigrations, 'the migration runner (T-48): schema, as the owner'],
   [databasePackage.runMigrations, 'the migration runner (T-48): schema, as the owner'],
   [databasePackage.loadMigrations, 'reads migration files from disk'],

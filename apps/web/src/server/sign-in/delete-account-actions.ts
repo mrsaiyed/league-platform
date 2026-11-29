@@ -5,7 +5,7 @@
 import { platformUrl } from '@srleagues/core';
 import { consoleSink, createLogger } from '@srleagues/observability';
 import { redirect } from 'next/navigation';
-import type { DeleteAccountFormState } from '../../features/sign-in/delete-account-state.ts';
+import type { DeleteAccountFormState } from '../../features/account-forms/delete-account-state.ts';
 import { getConfig } from '../config.ts';
 import { webPorts } from '../container.ts';
 import { deleteOwnAccount } from './delete-own-account.ts';

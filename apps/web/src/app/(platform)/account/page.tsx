@@ -15,11 +15,13 @@ import {
   changePasswordStart,
   DeleteAccountForm,
   deleteAccountStart,
-  LocalTime,
-  OwnNameForm,
   type ChangeEmailWords,
   type ChangePasswordWords,
   type DeleteAccountWords,
+} from '../../../features/account-forms/index.ts';
+import {
+  LocalTime,
+  OwnNameForm,
   type LocalTimeWords,
   type OwnNameWords,
   type SearchProps,
