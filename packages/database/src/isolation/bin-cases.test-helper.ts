@@ -306,17 +306,16 @@ registerIsolationCase({
 registerIsolationCase({
   subject: hasGameLiveNow,
   name: 'whether a game of the league is live now, for the Delete page (step 2.133)',
-  run: async (scope, target) => {
-    // The target's own game made live as the tables' owner, then read as app_user.
-    const trx = transactionOf(scope);
-    const { rows } = await sql<{ role: string }>`select current_user as role`.execute(trx);
-    const role = rows[0]?.role ?? 'app_user';
-    await sql`reset role`.execute(trx);
-    try {
-      await sql`update games set status = 'live' where id = ${target.gameId}`.execute(trx);
-    } finally {
-      await sql`set local role ${sql.id(role)}`.execute(trx);
-    }
-    return hasGameLiveNow(scope);
+  // The target's own game made live before every run (in the target's own fence), so the
+  // runs only read: made live inside the run, league B's games changed in every run but
+  // the control, and with B's rows gone there was no live game for A's scope to miss.
+  arrange: async (inTarget, target) => {
+    await transactionOf(inTarget)
+      .updateTable('games')
+      // Back from final to being scored: a live game has no end yet (0009, 0021, 0028).
+      .set({ status: 'live', finalized_at: null, finalized_by: null, overtime_periods: null })
+      .where('id', '=', target.gameId)
+      .execute();
   },
+  run: async (scope) => hasGameLiveNow(scope),
 });
