@@ -245,6 +245,86 @@ describe('the bin: the nightly purge of games and adjustments', () => {
     expect(await exists('standings_adjustments', oldB)).toBe(true);
   });
 
+  it('keeps a binned game history points at: a play, a correction, a player line, a roster entry', async () => {
+    const a = await league();
+    const [h, v] = [await team(a), await team(a)];
+    const played = await game(a, h, v, 400);
+    await pglite.query(
+      `insert into game_events (league_id, game_id, seq, command_id, type, payload, tapped_at)
+       values ($1, $2, 1, gen_random_uuid(), 'start', '{}', now())`,
+      [a.leagueId, played],
+    );
+    const corrected = await game(a, h, v, 400);
+    await pglite.query(
+      `insert into game_corrections (league_id, game_id, account_id, reason, before, after)
+       values ($1, $2, $3, 'Wrong score', '{"version": 1}', '{"version": 1}')`,
+      [a.leagueId, corrected, a.ownerId],
+    );
+    const person = async () =>
+      (
+        await one<{ id: string }>(
+          pglite,
+          `insert into people (league_id, first_name, last_name) values ($1, 'Made-up', $2)
+           returning id`,
+          [a.leagueId, `Player ${++teamNumber}`],
+        )
+      ).id;
+    const lined = await game(a, h, v, 400);
+    await pglite.query(
+      `insert into player_game_stats (league_id, game_id, team_id, person_id, played, stats)
+       values ($1, $2, $3, $4, true, '{"points": 2}')`,
+      [a.leagueId, lined, h, await person()],
+    );
+    const rostered = await game(a, h, v, 400);
+    await pglite.query(
+      `insert into roster_entries (league_id, team_id, person_id, jersey_number, added_at_game_id)
+       values ($1, $2, $3, '23', $4)`,
+      [a.leagueId, h, await person(), rostered],
+    );
+
+    expect(await nightly(a, now)).toMatchObject({ games: 0 });
+    for (const id of [played, corrected, lined, rostered]) {
+      expect(await exists('games', id)).toBe(true);
+    }
+  });
+
+  it("removes a purged game's scorekeepers, scoring session and live state with it", async () => {
+    const a = await league();
+    const [h, v] = [await team(a), await team(a)];
+    const gone = await game(a, h, v, 400);
+    const kept = await game(a, h, v, 29);
+    for (const id of [gone, kept]) {
+      await pglite.query(
+        `insert into game_assignments (league_id, game_id, account_id) values ($1, $2, $3)`,
+        [a.leagueId, id, a.ownerId],
+      );
+      await pglite.query(
+        `insert into scoring_sessions (league_id, game_id, account_id, device_id, held_until)
+         values ($1, $2, $3, 'made-up-device', now() - interval '1 day')`,
+        [a.leagueId, id, a.ownerId],
+      );
+      await pglite.query(
+        `insert into game_states (league_id, game_id, state) values ($1, $2, '{"version": 1}')`,
+        [a.leagueId, id],
+      );
+    }
+    const left = async (table: string, id: string) =>
+      (
+        await one<{ n: number }>(
+          pglite,
+          `select count(*)::int as n from ${table} where league_id = $1 and game_id = $2`,
+          [a.leagueId, id],
+        )
+      ).n;
+
+    expect(await nightly(a, now)).toMatchObject({ games: 1 });
+    expect(await exists('games', gone)).toBe(false);
+    for (const table of ['game_assignments', 'scoring_sessions', 'game_states']) {
+      expect(await left(table, gone)).toBe(0);
+      expect(await left(table, kept)).toBe(1);
+    }
+  });
+
   it('never removes early, whatever cutoff it is given', async () => {
     const a = await league();
     const [h, v] = [await team(a), await team(a)];
@@ -260,7 +340,9 @@ describe('the bin: the nightly purge of games and adjustments', () => {
 
 describe('sessions.tidy: the sign-in store, nightly', () => {
   it('forgets expired codes, ended locks, old counts and ended sessions, never a live one', async () => {
-    const at = new Date('2026-06-30T12:00:00.000Z');
+    // By the database's own clock (2.91 review L5): times are set from the real one.
+    const at = new Date();
+    const daysAgo = (days: number) => new Date(at.getTime() - days * day).toISOString();
     const session = (id: string, ended: boolean, lastActive: string) =>
       pglite.query(
         `insert into sign_in.sessions (session_id, user_id, device_label, signed_in_at,
@@ -293,7 +375,7 @@ describe('sessions.tidy: the sign-in store, nightly', () => {
       [daysAgo(2), new Date(at.getTime() - 60_000).toISOString()],
     );
 
-    expect(await tidySignInStore(db, at)).toEqual({
+    expect(await tidySignInStore(db)).toEqual({
       codes: 1,
       emailChanges: 0,
       proofs: 0,
@@ -312,7 +394,7 @@ describe('sessions.tidy: the sign-in store, nightly', () => {
     expect(await left(`select email as k from sign_in.codes`)).toEqual(['kept@example.test']);
     expect(await left(`select subject as k from sign_in.guess_locks`)).toEqual(['b']);
     // A second run does no harm.
-    expect((await tidySignInStore(db, at)).sessions).toBe(0);
+    expect((await tidySignInStore(db)).sessions).toBe(0);
   });
 });
 
@@ -325,6 +407,8 @@ describe("the nightly job's export expiry (step 2.91, T-558, T-587)", () => {
       exports: exportsStore(scope),
     }));
     const hour = 60 * 60 * 1000;
+    // The database's own clock decides (2.91 review L5), so times are set from the real one.
+    const now = new Date();
     const ready = async (l: League, key: string, endsIn: number) =>
       one<{ id: string }>(
         pglite,

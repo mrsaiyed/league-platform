@@ -1,10 +1,15 @@
 // sessions.tidy (T7 §2, step 2.91, T-572): the nightly housekeeping of the sign-in store
-// (0012). It forgets what can never be used again, as of `at`: codes and email-change
+// (0012). It forgets what can never be used again, as of the database's own clock
+// (`now()`, never the worker's, so a worker clock that runs ahead removes nothing early,
+// 2.91 review L5): codes and email-change
 // codes past their time, proofs that ran out, locks that ended, counted code requests
-// and guesses older than a day (every window that counts them is an hour or less, so
-// none is still being counted), and sessions that were ended a day or more ago, with
-// their renewing tokens (on delete cascade). A live session is never touched. Running it
+// and guesses older than a day (with the default settings every window that counts them
+// is an hour or less, signInDefaults, so none is still being counted), and sessions that
+// were ended a day or more ago, with their renewing tokens (on delete cascade). A live
+// session is never touched: a session never signed out has no end time of its own (R-9:
+// signed in until they sign out), so it stays however long it is idle. Running it
 // twice does no harm: the second run finds nothing left.
+import { sql } from 'kysely';
 import { withSignInTransaction } from '../db/sign-in-transaction.ts';
 import { signInTransactionOf } from '../db/sign-in-transaction.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
@@ -20,10 +25,9 @@ export type SignInTidyCounts = {
   readonly sessions: number;
 };
 
-const dayMs = 24 * 60 * 60 * 1000;
-
-export function tidySignInStore(db: DatabaseHandle, at: Date): Promise<SignInTidyCounts> {
-  const dayBefore = new Date(at.getTime() - dayMs);
+export function tidySignInStore(db: DatabaseHandle): Promise<SignInTidyCounts> {
+  const at = sql<Date>`now()`;
+  const dayBefore = sql<Date>`now() - interval '1 day'`;
   return withSignInTransaction(db, async (scope) => {
     const trx = signInTransactionOf(scope);
     const removed = (rows: readonly { numDeletedRows: bigint }[]) =>

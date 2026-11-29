@@ -17,7 +17,7 @@ export type NightlyWork = {
   readonly listLeagueIds: () => Promise<readonly string[]>;
   /** Queues the league's bin.empty job for the night `now` falls in, once. */
   readonly queueBinEmpty: (leagueId: string, now: Date) => Promise<void>;
-  /** The sign-in store's housekeeping, as of `now`. */
+  /** The sign-in store's housekeeping; the database's own clock decides what is old. */
   readonly tidySessions: (now: Date) => Promise<void>;
 };
 
@@ -86,21 +86,46 @@ const realAfter = (ms: number, run: () => void) => {
   return () => clearTimeout(handle);
 };
 
-/** Starts the timer: the first night is the next NIGHTLY_RUN_AT after now. */
+const hourMs = 60 * 60 * 1000;
+
+/** The UTC date a night is keyed by, as nightlyBinEmptyJob keys it. */
+const nightOf = (now: Date) => now.toISOString().slice(0, 10);
+
+/**
+ * Starts the timer. It ticks at start, at each NIGHTLY_RUN_AT and at least once an hour
+ * between. At each tick, once the day's run time has passed and this timer has not yet
+ * run that night, it runs it (2.91 review L2): a worker started, woken or redeployed
+ * after the run time still queues the night. Another worker or a restart that already
+ * queued it adds nothing (the night's dedupe key, jobs_dedupe_key_once). A night the
+ * worker was down for from start to end is not made up; the next night empties the bin
+ * of all it holds.
+ */
 export function startNightlyTimer(deps: NightlyTimerDeps): NightlyTimer {
   const after = deps.after ?? realAfter;
   let cancel: (() => void) | undefined;
   let inHand: Promise<unknown> = Promise.resolve();
   let stopped = false;
+  let lastNight: string | undefined;
   const schedule = () => {
     if (stopped) return;
     const now = deps.now();
-    const wait = nextNightlyRun(now, deps.at).getTime() - now.getTime();
-    cancel = after(wait, () => {
-      inHand = runNight(deps.work, deps.logger, deps.now()).finally(schedule);
-    });
+    const wait = Math.min(nextNightlyRun(now, deps.at).getTime() - now.getTime(), hourMs);
+    cancel = after(wait, tick);
   };
-  schedule();
+  const tick = () => {
+    if (stopped) return;
+    const now = deps.now();
+    const night = nightOf(now);
+    // Today's run time is passed once the next run is tomorrow's.
+    const passed = nightOf(nextNightlyRun(now, deps.at)) !== night;
+    if (passed && lastNight !== night) {
+      lastNight = night;
+      inHand = runNight(deps.work, deps.logger, now).finally(schedule);
+      return;
+    }
+    schedule();
+  };
+  tick();
   return {
     stop: async () => {
       stopped = true;

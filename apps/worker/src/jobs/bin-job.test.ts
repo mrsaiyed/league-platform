@@ -18,13 +18,14 @@ const none: BinCounts = {
   people: 0,
 };
 
-function world() {
+function world(purgeFails = false) {
   const seen: { leagueId: string; accountId: string | null; cutoff: Date }[] = [];
   const activity: string[] = [];
   const transaction: TransactionRunner<BinTx> = async (context, work) => {
     const tx = {
       bin: {
         purge: async (cutoff: Date) => {
+          if (purgeFails) throw new Error('made-up purge failure');
           seen.push({ leagueId: context.leagueId, accountId: context.accountId, cutoff });
           return { ...none, teams: 1 };
         },
@@ -81,6 +82,19 @@ describe('the bin.empty job', () => {
     expect(expired).toEqual([
       { leagueId: '01900000-0000-7000-8000-000000000001', accountId: null, now },
       { leagueId: '01900000-0000-7000-8000-000000000002', accountId: null, now },
+    ]);
+  });
+
+  it("still expires the league's exports when its bin fails to empty, then fails the job", async () => {
+    const { seen, expired, transaction, exportsTransaction, job } = world(true);
+    const now = new Date('2026-06-30T12:00:00.000Z');
+    const handler = runBinEmptying({ transaction, exportsTransaction, now: () => now });
+    await expect(handler(job('01900000-0000-7000-8000-000000000001'))).rejects.toThrow(
+      'made-up purge failure',
+    );
+    expect(seen).toEqual([]);
+    expect(expired).toEqual([
+      { leagueId: '01900000-0000-7000-8000-000000000001', accountId: null, now },
     ]);
   });
 

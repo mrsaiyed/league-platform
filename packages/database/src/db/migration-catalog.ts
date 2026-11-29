@@ -905,7 +905,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.purge_binned_games(cutoff timestamp with time zone)',
-      body: 'cec93997752bd56cad25871b45484d37f7402a6e62b243c6683ae3554467862d',
+      body: '5a66f0ac15fcde09b239ba120b9aed5acb81d948e24d98b50416a68cdad991ae',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

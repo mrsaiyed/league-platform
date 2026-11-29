@@ -32,7 +32,16 @@ export function runBinEmptying(deps: BinJobDeps): JobHandler {
     // No account: the worker acts for nobody (T-226). The job's id ties its log lines together.
     const context = { leagueId: job.leagueId, accountId: null, requestId: job.id };
     const now = deps.now();
-    await deps.transaction(context, (tx) => emptyBin(tx, context, now));
+    // A bin that fails to empty (its transaction rolled back) does not stop the exports'
+    // expiry, a transaction of its own (2.91 review L1); the failure is then thrown, so
+    // the queue logs it by its code (worker.job) and tries the job again.
+    let binFailure: { readonly error: unknown } | undefined;
+    try {
+      await deps.transaction(context, (tx) => emptyBin(tx, context, now));
+    } catch (error) {
+      binFailure = { error };
+    }
     await deps.exportsTransaction(context, (tx) => expirePastExports(tx, now));
+    if (binFailure !== undefined) throw binFailure.error;
   };
 }

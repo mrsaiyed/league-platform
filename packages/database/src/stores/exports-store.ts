@@ -22,7 +22,8 @@ export function exportsStore(scope: LeagueScope): ExportsStore {
   return {
     insert: (value) => insertExport(scope, value),
     find: (exportId) => findExport(scope, exportId),
-    listExpired: (now) => listExpiredExports(scope, now),
+    // The database's own clock decides (list-expired-exports.ts), not the caller's.
+    listExpired: () => listExpiredExports(scope),
     list: () => listExports(scope),
     findFile: (exportId) => findExportFile(scope, exportId),
     lockForBuild: () => lockExportBuild(scope),

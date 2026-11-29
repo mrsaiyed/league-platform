@@ -14,7 +14,11 @@
 --    a game history points at: one with plays, corrections, player lines, an
 --    adjustment or a roster entry added at it. What is the game's own goes with it: its
 --    scorekeepers, its scoring session and its live state. An adjustment goes with the
---    other half of its pair only (T-307), both old enough.
+--    other half of its pair only (T-307), both old enough. The games are locked as they
+--    are picked and every later delete repeats the whole condition, so a game restored,
+--    scored or decided meanwhile stays (2.91 review M1). `deleted_at` is set by the
+--    database's own clock wherever a row goes to the bin, so the 30 days are the
+--    database's (M2). It reaches archived seasons' binned rows too (T-570).
 -- 3. sign_in_store may delete a session (sessions.tidy, T-572): an ended session goes,
 --    with its renewing tokens (on delete cascade, 0012).
 --
@@ -71,31 +75,93 @@ begin
   )
   select count(*) into adjustment_count from gone;
 
-  select coalesce(array_agg(g.id), '{}') into going
-  from public.games g
-  where g.league_id = league and g.deleted_at <= upto
-    and g.status not in ('final', 'forfeit')
-    and g.finalized_at is null
-    and not exists (select 1 from public.game_events e
-      where e.league_id = league and e.game_id = g.id)
-    and not exists (select 1 from public.game_corrections c
-      where c.league_id = league and c.game_id = g.id)
-    and not exists (select 1 from public.player_game_stats p
-      where p.league_id = league and p.game_id = g.id)
-    and not exists (select 1 from public.standings_adjustments s
-      where s.league_id = league and s.game_id = g.id)
-    and not exists (select 1 from public.roster_entries r
-      where r.league_id = league and r.added_at_game_id = g.id);
+  -- The games are locked as they are picked (for update), so a restore, a play or a
+  -- scorekeeper added meanwhile waits for this transaction, and one that committed first
+  -- is seen when the lock is taken and the game is not picked. Every delete below then
+  -- repeats the whole condition, so none can reach a game that stopped meeting it.
+  select coalesce(array_agg(picked.id), '{}') into going
+  from (
+    select g.id from public.games g
+    where g.league_id = league and g.deleted_at <= upto
+      and g.status not in ('final', 'forfeit')
+      and g.finalized_at is null
+      and not exists (select 1 from public.game_events e
+        where e.league_id = league and e.game_id = g.id)
+      and not exists (select 1 from public.game_corrections c
+        where c.league_id = league and c.game_id = g.id)
+      and not exists (select 1 from public.player_game_stats p
+        where p.league_id = league and p.game_id = g.id)
+      and not exists (select 1 from public.standings_adjustments s
+        where s.league_id = league and s.game_id = g.id)
+      and not exists (select 1 from public.roster_entries r
+        where r.league_id = league and r.added_at_game_id = g.id)
+    for update of g
+  ) picked;
 
   delete from public.game_assignments a
-  where a.league_id = league and a.game_id = any(going);
-  delete from public.scoring_sessions s
-  where s.league_id = league and s.game_id = any(going);
-  delete from public.game_states s
-  where s.league_id = league and s.game_id = any(going);
+  where a.league_id = league and a.game_id = any(going)
+    and exists (select 1 from public.games k where k.id = a.game_id
+      and k.league_id = league and k.deleted_at <= upto
+        and k.status not in ('final', 'forfeit')
+        and k.finalized_at is null
+        and not exists (select 1 from public.game_events e
+          where e.league_id = league and e.game_id = k.id)
+        and not exists (select 1 from public.game_corrections c
+          where c.league_id = league and c.game_id = k.id)
+        and not exists (select 1 from public.player_game_stats p
+          where p.league_id = league and p.game_id = k.id)
+        and not exists (select 1 from public.standings_adjustments s
+          where s.league_id = league and s.game_id = k.id)
+        and not exists (select 1 from public.roster_entries r
+          where r.league_id = league and r.added_at_game_id = k.id));
+  delete from public.scoring_sessions z
+  where z.league_id = league and z.game_id = any(going)
+    and exists (select 1 from public.games k where k.id = z.game_id
+      and k.league_id = league and k.deleted_at <= upto
+        and k.status not in ('final', 'forfeit')
+        and k.finalized_at is null
+        and not exists (select 1 from public.game_events e
+          where e.league_id = league and e.game_id = k.id)
+        and not exists (select 1 from public.game_corrections c
+          where c.league_id = league and c.game_id = k.id)
+        and not exists (select 1 from public.player_game_stats p
+          where p.league_id = league and p.game_id = k.id)
+        and not exists (select 1 from public.standings_adjustments s
+          where s.league_id = league and s.game_id = k.id)
+        and not exists (select 1 from public.roster_entries r
+          where r.league_id = league and r.added_at_game_id = k.id));
+  delete from public.game_states z
+  where z.league_id = league and z.game_id = any(going)
+    and exists (select 1 from public.games k where k.id = z.game_id
+      and k.league_id = league and k.deleted_at <= upto
+        and k.status not in ('final', 'forfeit')
+        and k.finalized_at is null
+        and not exists (select 1 from public.game_events e
+          where e.league_id = league and e.game_id = k.id)
+        and not exists (select 1 from public.game_corrections c
+          where c.league_id = league and c.game_id = k.id)
+        and not exists (select 1 from public.player_game_stats p
+          where p.league_id = league and p.game_id = k.id)
+        and not exists (select 1 from public.standings_adjustments s
+          where s.league_id = league and s.game_id = k.id)
+        and not exists (select 1 from public.roster_entries r
+          where r.league_id = league and r.added_at_game_id = k.id));
   with gone as (
     delete from public.games g
-    where g.league_id = league and g.id = any(going)
+    where g.id = any(going)
+      and g.league_id = league and g.deleted_at <= upto
+      and g.status not in ('final', 'forfeit')
+      and g.finalized_at is null
+      and not exists (select 1 from public.game_events e
+        where e.league_id = league and e.game_id = g.id)
+      and not exists (select 1 from public.game_corrections c
+        where c.league_id = league and c.game_id = g.id)
+      and not exists (select 1 from public.player_game_stats p
+        where p.league_id = league and p.game_id = g.id)
+      and not exists (select 1 from public.standings_adjustments s
+        where s.league_id = league and s.game_id = g.id)
+      and not exists (select 1 from public.roster_entries r
+        where r.league_id = league and r.added_at_game_id = g.id)
     returning g.id
   )
   select count(*) into game_count from gone;

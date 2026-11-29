@@ -180,8 +180,9 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
       jobsTransaction({ leagueId, accountId: null, requestId: 'nightly' }, (tx) =>
         tx.jobs.enqueue(nightlyBinEmptyJob(leagueId, now)),
       ),
-    tidySessions: async (now) => {
-      await tidySignInStore(db, now);
+    // By the database's own clock, not the timer's (2.91 review L5).
+    tidySessions: async () => {
+      await tidySignInStore(db);
     },
   };
   return {
