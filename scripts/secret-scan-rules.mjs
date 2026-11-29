@@ -181,12 +181,31 @@ export function scanFiles(files, allow) {
   return { findings, unusedAllows };
 }
 
+/**
+ * T-546: the findings in the lines a range of commits added (addedLines), each scanned by
+ * itself, so a finding keeps its own commit and its line number in that commit's file
+ * (null when that cannot be told). An allow entry is unused only if no commit used it.
+ */
+export function scanHistory(added, allow) {
+  const findings = [];
+  let unusedAllows = [...allow];
+  for (const one of added) {
+    const scanned = scanFiles([{ file: one.file, text: one.text }], allow);
+    for (const finding of scanned.findings) {
+      findings.push({ ...finding, commit: one.commit, line: one.lines[finding.line - 1] ?? null });
+    }
+    unusedAllows = unusedAllows.filter((entry) => scanned.unusedAllows.includes(entry));
+  }
+  return { findings, unusedAllows };
+}
+
 /** The sentence for a finding. The text is cut, so a real secret is not printed whole. */
 export function findingLine({ file, line, what, text }) {
   const shown = text.length > 12 ? `${text.slice(0, 12)}…` : text;
   if (what === 'a .env file')
     return `FAILED: ${file} is a .env file in the repository; settings files are never committed (only *.example files are). Remove it with git rm --cached and change every key it held.`;
-  return `FAILED: ${file}:${line} has what looks like ${what} ("${shown}"). If it is real, remove it and change the key at its service at once; if it is made up for a test, add it to scripts/secret-scan-allow.json with a reason.`;
+  const where = typeof line === 'number' ? `${file}:${line}` : `${file} (added in history)`;
+  return `FAILED: ${where} has what looks like ${what} ("${shown}"). If it is real, remove it and change the key at its service at once; if it is made up for a test, add it to scripts/secret-scan-allow.json with a reason.`;
 }
 
 /** Checks the allow list's own form; returns sentences, [] when it is sound. */

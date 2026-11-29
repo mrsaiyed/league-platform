@@ -9,7 +9,14 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addedLines, allowProblems, findingLine, isText, scanFiles } from './secret-scan-rules.mjs';
+import {
+  addedLines,
+  allowProblems,
+  findingLine,
+  isText,
+  scanFiles,
+  scanHistory,
+} from './secret-scan-rules.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const allow = JSON.parse(
@@ -63,18 +70,11 @@ const added = addedLines(
     `${base}..HEAD`,
   ),
 );
-const history = scanFiles(
-  added.map(({ commit, file, text }) => ({ file, text, commit })),
-  allow,
-);
-const historyFindings = history.findings.map((finding) => {
-  const one = added.find((a) => a.file === finding.file && a.text.includes(finding.text));
-  return { ...finding, one };
-});
-for (const { one, ...finding } of historyFindings) {
-  const line = one ? one.lines[finding.line - 1] : finding.line;
+const history = scanHistory(added, allow);
+const historyFindings = history.findings;
+for (const finding of historyFindings) {
   console.log(
-    `${findingLine({ ...finding, line })} It was added by commit ${one?.commit.slice(0, 10) ?? '?'}: removing it in a later commit is not enough, the commit itself must not reach main.`,
+    `${findingLine(finding)} It was added by commit ${finding.commit.slice(0, 10)}: removing it in a later commit is not enough, the commit itself must not reach main.`,
   );
 }
 const unusedAllows = unusedInTree.filter((entry) => history.unusedAllows.includes(entry));

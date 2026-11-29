@@ -16,6 +16,7 @@ import {
   isText,
   PUBLIC_SETTING_NAMES,
   scanFiles,
+  scanHistory,
   SETTING_NAME,
 } from '../scripts/secret-scan-rules.mjs';
 
@@ -322,6 +323,27 @@ test('addedLines gives each added line with its line number in the new file', ()
   assert.deepEqual(addedLines(log), [
     { commit: 'abc123', file: 'x.ts', text: 'four\nfive', lines: [4, 5] },
   ]);
+});
+
+test('a history finding names its own commit and line, even when the file changed in several commits', () => {
+  const secret = join('postgres://made', ':up-pw', '@db.made-up.invalid/x');
+  const added = [
+    { commit: 'aaa111', file: 'x.ts', text: 'one\ntwo\nthree', lines: [1, 2, 3] },
+    { commit: 'bbb222', file: 'x.ts', text: `four\n${secret}`, lines: [40, 41] },
+    { commit: 'ccc333', file: 'x.ts', text: `five\nsix\n${secret}`, lines: [7, 8, 9] },
+  ];
+  const { findings } = scanHistory(added, []);
+  assert.deepEqual(
+    findings.map(({ commit, file, line }) => ({ commit, file, line })),
+    [
+      { commit: 'bbb222', file: 'x.ts', line: 41 },
+      { commit: 'ccc333', file: 'x.ts', line: 9 },
+    ],
+  );
+  // With no line number to give, the file is named and said to be added in history.
+  const line = findingLine({ ...findings[0], line: null });
+  assert.match(line, /^FAILED: x\.ts \(added in history\) has what looks like a database address/);
+  assert.doesNotMatch(line, /undefined/);
 });
 
 test('ci.yml checks out the whole history, so the added lines can be read (T-546)', () => {
