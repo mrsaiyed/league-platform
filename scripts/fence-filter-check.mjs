@@ -177,6 +177,7 @@ const excused = new Map([
     'erase-account.ts',
     'find-account-of-sign-in.ts',
     'find-league-by-short-name.ts',
+    'list-league-ids-for-nightly.ts',
     'list-my-leagues.ts',
     'take-jobs.ts',
   ),
@@ -210,7 +211,8 @@ const excused = new Map([
 // step 2.128's change-own-email.ts and email-free-for-own-account.ts (approved by the lead,
 // 2026-11-25); its read-own-name.ts and rename-own-profile.ts (decided by the lead,
 // 2026-11-26).
-const mostExcused = 101;
+// Step 2.91 added list-league-ids-for-nightly.ts (every league id, nothing else, T-569).
+const mostExcused = 102;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

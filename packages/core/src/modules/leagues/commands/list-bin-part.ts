@@ -77,8 +77,7 @@ export const listBinPart = defineCommand({
       if (!allows(holder, restoreNeeds[item.kind], scope)) continue;
       items.push({
         ...item,
-        removedForGoodAt:
-          item.kept || item.kind === 'game' ? null : removedForGoodAt(item.binnedAt),
+        removedForGoodAt: item.kept ? null : removedForGoodAt(item.binnedAt),
       });
     }
     return ok({ keepDays: binKeepDays, kinds, items });

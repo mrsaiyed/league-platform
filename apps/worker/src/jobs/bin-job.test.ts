@@ -8,7 +8,15 @@ import { runBinEmptying } from './bin-job.ts';
 import { jobHandlers } from './job-handlers.ts';
 
 const day = 24 * 60 * 60 * 1000;
-const none: BinCounts = { courts: 0, venues: 0, teams: 0, divisions: 0, people: 0 };
+const none: BinCounts = {
+  adjustments: 0,
+  games: 0,
+  courts: 0,
+  venues: 0,
+  teams: 0,
+  divisions: 0,
+  people: 0,
+};
 
 function world() {
   const seen: { leagueId: string; accountId: string | null; cutoff: Date }[] = [];

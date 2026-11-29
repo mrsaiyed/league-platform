@@ -53,6 +53,14 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the bin’s purge (T-51), which acts for nobody: erases in place, by empty_person_in_place, only a person of the league the transaction set who is in the bin; answers erased, already-erased or not-found (0035)',
   ],
   [
+    'public.league_ids_for_nightly_jobs()',
+    'the worker’s nightly timer (step 2.91, T-569): every league’s id and nothing else, in a fixed order, so it can queue one bin.empty job per league; no name, slug, status or row of any league table',
+  ],
+  [
+    'public.purge_binned_games(cutoff timestamp with time zone)',
+    'the bin’s purge (T-51, T-570), which acts for nobody: in the league the transaction set only, every statement naming it, removes standings adjustments (a pair together) and games that went to the bin at or before the cutoff and more than 30 days ago by the database’s clock, never a final or forfeited game nor one with plays, corrections, player lines, an adjustment or a roster entry added at it; answers two counts',
+  ],
+  [
     'public.empty_person(given_league uuid, given_person uuid)',
     'erases in place, by empty_person_in_place, a person of the league the transaction set, only when the account it set is that league’s owner or an admin (T-551), refusing anyone else; answers erased, already-erased or not-found (0035)',
   ],

@@ -231,5 +231,6 @@ export {
   type ActivityTargetName,
 } from './find-activity-targets.ts';
 export { purgeBinned } from './purge-binned.ts';
+export { listLeagueIdsForNightly } from './list-league-ids-for-nightly.ts';
 export { restoreBinnedGame } from './restore-binned-game.ts';
 export { restoreBinnedPerson } from './restore-binned-person.ts';

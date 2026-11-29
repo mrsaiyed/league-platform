@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   defaultHealthPort,
+  defaultNightlyRunAt,
   loadWorkerConfig,
   WorkerConfigError,
   workerFields,
@@ -85,6 +86,7 @@ describe('loadWorkerConfig', () => {
       ...local,
       LOG_LEVEL: 'info',
       WORKER_HEALTH_PORT: defaultHealthPort,
+      NIGHTLY_RUN_AT: defaultNightlyRunAt,
     });
   });
 

@@ -4,8 +4,10 @@
 // something else still points at stays, so history is never broken: a team with games,
 // a grant or an adjustment, a person with a roster history or statistics, a venue or
 // division a game names. A person kept so is erased in place (T-527): only the
-// nameless line stays. Games are not removed here: the app has no DELETE on games
-// (0009), so a binned game stays until the league itself is purged (record 025).
+// nameless line stays. Binned standings adjustments and games go first, through the
+// owner-run purge_binned_games (0037, step 2.91, T-570): never a final or forfeited game,
+// never one history points at; so a team, venue, court or division only a binned game
+// kept goes in the same run.
 // Every statement names the league, so it cannot reach another's rows (T-28).
 // list-binned.ts says beforehand what this leaves (`kept`): change its tests with these.
 import type { BinCounts } from '@srleagues/core';
@@ -17,6 +19,14 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
   const league = scope.leagueId;
   const at = cutoff.toISOString();
   const count = (rows: readonly unknown[]) => rows.length;
+
+  // First, so what only a binned game or adjustment kept can go below. The function
+  // names the league set for the transaction itself; never sooner than 30 days.
+  const gamesGone = await sql<{ adjustments: number; games: number }>`
+    select adjustments, games from public.purge_binned_games(${at}::timestamptz)
+  `.execute(trx);
+  const adjustments = gamesGone.rows[0]?.adjustments ?? 0;
+  const games = gamesGone.rows[0]?.games ?? 0;
 
   const courts = await sql`
     delete from courts c
@@ -111,6 +121,8 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
   `.execute(trx);
 
   return {
+    adjustments,
+    games,
     courts: count(courts.rows),
     venues: count(venues.rows),
     teams,

@@ -132,7 +132,19 @@ export async function listBinned(scope: LeagueScope): Promise<readonly BinnedIte
       from people p where p.league_id = ${league} and p.deleted_at is not null
         and p.merged_into_id is null
     union all
-    select 'game', g.id, h.name, a.name, g.season_id, g.deleted_at, null, null, true,
+    select 'game', g.id, h.name, a.name, g.season_id, g.deleted_at, null, null,
+      -- What purge_binned_games (0037) leaves: a game history points at (step 2.91).
+      g.finalized_at is not null
+        or exists (select 1 from game_events e where e.league_id = g.league_id
+          and e.game_id = g.id)
+        or exists (select 1 from game_corrections c where c.league_id = g.league_id
+          and c.game_id = g.id)
+        or exists (select 1 from player_game_stats p where p.league_id = g.league_id
+          and p.game_id = g.id)
+        or exists (select 1 from standings_adjustments s where s.league_id = g.league_id
+          and s.game_id = g.id)
+        or exists (select 1 from roster_entries r where r.league_id = g.league_id
+          and r.added_at_game_id = g.id),
       null, null, null, g.starts_at, g.round_id is null,
       (select s.name from seasons s where s.league_id = g.league_id and s.id = g.season_id),
       null, null,

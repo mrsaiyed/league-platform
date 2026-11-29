@@ -10,7 +10,10 @@ export const binKeepDays = 30;
 
 const dayMs = 24 * 60 * 60 * 1000;
 
-/** The kinds of thing the bin holds today. Final games are never among them (S-7). */
+/**
+ * The kinds of thing the bin lists today. Final games are never among them (S-7). A
+ * binned standings adjustment is not listed yet; the purge removes it (step 2.91).
+ */
 export const binKinds = ['team', 'division', 'venue', 'court', 'person', 'game'] as const;
 export type BinKind = (typeof binKinds)[number];
 
@@ -28,7 +31,8 @@ export type BinnedItem = {
   readonly binnedAt: string;
   /**
    * Whether the purge leaves it, because something outside the bin or history points
-   * at it (a team with games, a person with a roster history). Games are always kept.
+   * at it (a team with games, a person with a roster history, a game with plays or
+   * a result: step 2.91).
    */
   readonly kept: boolean;
   /**
@@ -71,6 +75,10 @@ export type BinListing = BinnedItem & { readonly removedForGoodAt: string | null
 
 /** How many things of each kind one purge removed for good. */
 export type BinCounts = {
+  /** Standings adjustments (step 2.91). */
+  readonly adjustments: number;
+  /** Games never decided that nothing in history points at (step 2.91, T-570). */
+  readonly games: number;
   readonly courts: number;
   readonly venues: number;
   readonly teams: number;

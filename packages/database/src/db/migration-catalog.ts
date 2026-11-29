@@ -848,6 +848,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.league_ids_for_nightly_jobs()',
+      body: 'a1d70d97f1b2059b8cc281c287cf86e127e50a5d3bb184f38d08b811e891c7e0',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'sql',
+      securityDefiner: true,
+      volatility: 's',
+    },
+    {
       signature: 'public.league_removal_problems(wanted uuid)',
       body: '95ce13ac9d540585db0d5702e1e5b5a42ae27184972af2d6e5a659b111c17851',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -881,6 +890,15 @@ export const migrationCatalog: MigrationCatalog = {
       owner: 'postgres',
       language: 'plpgsql',
       securityDefiner: false,
+      volatility: 'v',
+    },
+    {
+      signature: 'public.purge_binned_games(cutoff timestamp with time zone)',
+      body: 'cec93997752bd56cad25871b45484d37f7402a6e62b243c6683ae3554467862d',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
       volatility: 'v',
     },
     {
