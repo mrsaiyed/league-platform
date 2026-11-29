@@ -49,8 +49,16 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'whether no account but the one the transaction set holds an address (T-458), by lower() under the address’s lock: a yes or a no, never whose; reads accounts only, no league table (0032)',
   ],
   [
+    'public.empty_binned_person(given_person uuid)',
+    'the bin’s purge (T-51), which acts for nobody: erases in place, by empty_person_in_place, only a person of the league the transaction set who is in the bin; answers erased, already-erased or not-found (0035)',
+  ],
+  [
+    'public.empty_person(given_league uuid, given_person uuid)',
+    'erases in place, by empty_person_in_place, a person of the league the transaction set, only when the account it set is that league’s owner or an admin (T-551), refusing anyone else; answers erased, already-erased or not-found (0035)',
+  ],
+  [
     'public.erase_account()',
-    'erases the account the transaction set (T-52): refuses while it owns a league; empties in place each league’s person linked to a profile that goes, by empty_person (T-529); ends that account’s grants, removes its game assignments and scoring sessions, empties its accepted invitations’ email and its address on those never accepted, in every league; removes its sign-in user, sessions, devices and proofs and the address’s codes, proofs, code requests, guesses and locks, a known device’s under the address too (T-504); and nothing of anyone else’s (0035)',
+    'erases the account the transaction set (T-52): refuses while it owns a league; empties in place each league’s person linked to a profile that goes, by empty_person_in_place (T-529); ends that account’s grants, removes its game assignments and scoring sessions, empties its accepted invitations’ email and its address on those never accepted, in every league; removes its sign-in user, sessions, devices and proofs and the address’s codes, proofs, code requests, guesses and locks, a known device’s under the address too (T-504); and nothing of anyone else’s (0035)',
   ],
   [
     'public.find_league_by_slug(wanted text)',

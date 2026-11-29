@@ -105,8 +105,8 @@ const allowedInMigrations = new Map<string, string>([
     "writes the date an account gives on its own profile (profiles, not a league's people)",
   ],
   [
-    'public.empty_person',
-    "the erasure (T-527): empties the birth date and matches an import's text against it (T-532); answers only true or false",
+    'public.empty_person_in_place',
+    "the erasure (T-527): empties the birth date and matches an import's text against it (T-532); answers only erased, already-erased or not-found",
   ],
 ]);
 

@@ -274,6 +274,13 @@ export async function ActivityLogPage({
                 <span className="staff-row-facts">
                   <time dateTime={line.at}>{when.format(new Date(line.at))}</time>
                 </span>
+                {line.erasureReason === undefined ? null : (
+                  <span className="staff-row-facts">
+                    {t('adminAccess.log.reason', {
+                      reason: t(`adminAccess.log.erasureReason.${line.erasureReason}`),
+                    })}
+                  </span>
+                )}
                 {line.reason === undefined ? null : (
                   <span className="staff-row-facts" dir="auto">
                     {t('adminAccess.log.reason', { reason: line.reason })}

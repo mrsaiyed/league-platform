@@ -49,7 +49,7 @@ import {
 import { rosterName } from '../teams-area/index.ts';
 import { unlikelyYears } from './age-on-record.ts';
 import { wholeNameInFirst } from './whole-name.ts';
-import { peopleRefusalText } from './refusal-text.ts';
+import { erasureRefusalText, peopleRefusalText } from './refusal-text.ts';
 import { detailsAnchor, eraseAnchor, showAsAnchor } from './anchors.ts';
 import { passwordAgainAddress } from '../../server/sign-in/password-again.ts';
 import { nameRequestInputOf, nameRequestRefusalCode } from './name-request.ts';
@@ -411,15 +411,7 @@ export async function erasePersonAction(_state: FormState, form: FormData): Prom
 }
 
 function erasureRefused(code: string, typed: TypedFields): Refused {
-  const said =
-    code === 'not-confirmed' || code === 'invalid-input'
-      ? t('adminPeople.erase.refused.not-confirmed')
-      : code === 'forbidden'
-        ? t('adminPeople.erase.refused.forbidden')
-        : code === 'person-not-found'
-          ? t('adminPeople.erase.refused.person-not-found')
-          : t('adminPeople.erase.refused.other');
-  return { kind: 'refused', code, typed, wrong: [], said };
+  return { kind: 'refused', code, typed, wrong: [], said: erasureRefusalText(code) };
 }
 
 /**

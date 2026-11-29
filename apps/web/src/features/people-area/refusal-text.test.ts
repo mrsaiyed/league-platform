@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../../server/messages.ts';
-import { notPutBackText, peopleRefusalText } from './refusal-text.ts';
+import { erasureRefusalText, notPutBackText, peopleRefusalText } from './refusal-text.ts';
 
 describe('the sentence a refused People form says', () => {
   it('names who was not removed', () => {
@@ -42,5 +42,17 @@ describe('the sentence a refused People form says', () => {
       `Not put back. ${t('error.leagues.restore_person.person-not-found')}`,
     );
     expect(notPutBackText('removed', 'Ada Lovell')).toBeUndefined();
+  });
+});
+
+describe('the sentence a refused erasure says (step 2.114)', () => {
+  it("says the permission's own words for the command's not-allowed, and already-erased apart", () => {
+    expect(erasureRefusalText('not-allowed')).toBe(t('adminPeople.erase.refused.forbidden'));
+    expect(erasureRefusalText('not-allowed')).toContain('Only the league’s owner and admins');
+    expect(erasureRefusalText('already-erased')).toBe(
+      t('adminPeople.erase.refused.already-erased'),
+    );
+    expect(erasureRefusalText('already-erased')).not.toBe(t('adminPeople.erase.refused.other'));
+    expect(erasureRefusalText('something-else')).toBe(t('adminPeople.erase.refused.other'));
   });
 });

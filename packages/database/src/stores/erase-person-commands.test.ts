@@ -11,7 +11,9 @@ import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import {
+  asApp,
   freshSchema,
+  newAccount,
   newGame,
   newLeague,
   newPerson,
@@ -20,6 +22,7 @@ import {
   newStage,
   newTeam,
   one,
+  refused,
   type MadeLeague,
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
@@ -254,5 +257,132 @@ describe('people.erase_person (T-527)', () => {
     expect(await one(pglite, 'select first_name from people where id = $1', [theirs])).toEqual({
       first_name: 'Kept',
     });
+  });
+  it("deletes a child's family profile no other league's person links to, and keeps one another does (S-141)", async () => {
+    const a = await newLeague(pglite);
+    const b = await newLeague(pglite);
+    const parent = await newAccount(pglite);
+    const profileOf = async (first: string, born: string) => {
+      const { id } = await one<{ id: string }>(
+        pglite,
+        'insert into profiles (first_name, last_name, birth_date) values ($1, $2, $3) returning id',
+        [first, 'Ellis0', born],
+      );
+      await pglite.query(
+        "insert into profile_access (account_id, profile_id, relation) values ($1, $2, 'guardian')",
+        [parent, id],
+      );
+      return id;
+    };
+    const jordan = await profileOf('Jordan', '2014-02-03');
+    const riley = await profileOf('Riley', '2015-06-07');
+    const child = await newPerson(pglite, a.leagueId, { firstName: 'Jordan', lastName: 'Ellis0' });
+    const sibling = await newPerson(pglite, a.leagueId, { firstName: 'Riley', lastName: 'Ellis0' });
+    const elsewhere = await newPerson(pglite, b.leagueId, {
+      firstName: 'Riley',
+      lastName: 'Ellis0',
+    });
+    await pglite.query(
+      `update people set profile_id = case id when $1 then $3::uuid else $4::uuid end,
+         birth_date = case id when $1 then date '2014-02-03' else date '2015-06-07' end
+       where id in ($1, $2, $5)`,
+      [child, sibling, jordan, riley, elsewhere],
+    );
+    const count = async (text: string, params: unknown[]) =>
+      (await pglite.query(text, params)).rows.length;
+
+    for (const personId of [child, sibling]) {
+      expect(await erasePerson(as(a), { personId, reason: 'guardianAsked' }, deps)).toMatchObject({
+        ok: true,
+      });
+    }
+
+    // Linked to no other person: the profile and who may use it are gone with the record.
+    expect(await count('select 1 from profiles where id = $1', [jordan])).toBe(0);
+    expect(await count('select 1 from profile_access where profile_id = $1', [jordan])).toBe(0);
+    expect(await rowsHolding('2014-02-03')).toEqual([]);
+    // Another league's person still links to it: it stays, the family's (S-141).
+    expect(await count('select 1 from profiles where id = $1', [riley])).toBe(1);
+    expect(await count('select 1 from profile_access where profile_id = $1', [riley])).toBe(1);
+    expect(await one(pglite, 'select profile_id from people where id = $1', [elsewhere])).toEqual({
+      profile_id: riley,
+    });
+    // The parent's own account stays: it is the parent's, not the child's.
+    expect(await count('select 1 from accounts where id = $1', [parent])).toBe(1);
+  });
+
+  it('matches an address and a name only whole: al@ keeps sal@, "Al Bo" keeps "Hal Bot" (T-532)', async () => {
+    const a = await newLeague(pglite);
+    const season = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    const personId = await newPerson(pglite, a.leagueId, { firstName: 'Al', lastName: 'Bo' });
+    await pglite.query(
+      `update people set contact_email = 'al@example.test', birth_date = '2011-08-09' where id = $1`,
+      [personId],
+    );
+    const upload = (fileName: string, text: string) =>
+      one<{ id: string }>(
+        pglite,
+        `insert into imports (league_id, season_id, kind, account_id, file_name, report)
+         values ($1, $2, 'fixtures', $3, $4, $5::jsonb) returning id`,
+        [a.leagueId, season, a.ownerId, fileName, JSON.stringify({ version: 1, upload: text })],
+      );
+    const sal = await upload('sal@example.test.csv', 'contact\nsal@example.test');
+    const longer = await upload('week.csv', 'contact\nal@example.testing, val@example.test');
+    const hal = await upload('hal.csv', 'round\nHal Bot Cup (born 2011-08-09)');
+    const whole = await upload('al.csv', 'contact\nwrite to Al@Example.test.');
+    const reportOf = (id: string) =>
+      one(pglite, 'select file_name, report from imports where id = $1', [id]);
+    const before = await Promise.all([sal, longer, hal].map((row) => reportOf(row.id)));
+
+    expect(await erasePerson(as(a), { personId, reason: 'personAsked' }, deps)).toMatchObject({
+      ok: true,
+    });
+
+    expect(await Promise.all([sal, longer, hal].map((row) => reportOf(row.id)))).toEqual(before);
+    expect(await reportOf(whole.id)).toMatchObject({ file_name: null });
+  });
+
+  it('answers already-erased to a second erasure and logs it once (T-550)', async () => {
+    const a = await newLeague(pglite);
+    const personId = await newPerson(pglite, a.leagueId, {
+      firstName: 'Twice',
+      lastName: 'Tapped',
+    });
+    expect(await erasePerson(as(a), { personId, reason: 'personAsked' }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect(await erasePerson(as(a), { personId, reason: 'personAsked' }, deps)).toMatchObject({
+      error: { code: 'already-erased' },
+    });
+    const { rows } = await pglite.query(
+      "select 1 from activity_log where league_id = $1 and action = 'people.erase_person'",
+      [a.leagueId],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it("refuses at the database anyone but the league's owner or an admin (T-551)", async () => {
+    const a = await newLeague(pglite);
+    const personId = await newPerson(pglite, a.leagueId, { firstName: 'Kept', lastName: 'Safe' });
+    const registrar = await newAccount(pglite);
+    const admin = await newAccount(pglite);
+    await pglite.query(
+      `insert into role_grants (league_id, account_id, role) values ($1, $2, 'registrar'), ($1, $3, 'admin')`,
+      [a.leagueId, registrar, admin],
+    );
+    const call = (account: string | undefined) =>
+      asApp(pglite, { league: a.leagueId, ...(account === undefined ? {} : { account }) }, (tx) =>
+        one<{ erased: string }>(tx, 'select public.empty_person($1, $2) as erased', [
+          a.leagueId,
+          personId,
+        ]),
+      );
+    await expect(call(undefined)).rejects.toMatchObject(refused.privilege);
+    await expect(call(registrar)).rejects.toMatchObject(refused.privilege);
+    expect(await one(pglite, 'select first_name from people where id = $1', [personId])).toEqual({
+      first_name: 'Kept',
+    });
+    expect(await call(admin)).toEqual({ erased: 'erased' });
+    expect(await call(a.ownerId)).toEqual({ erased: 'already-erased' });
   });
 });

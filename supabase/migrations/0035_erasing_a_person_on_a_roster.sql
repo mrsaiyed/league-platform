@@ -7,17 +7,18 @@
 -- every page reads the lines as a nameless player (R-17). The row stays, so the game
 -- lines, the team's totals and the standings that point at it stay as they were.
 --
--- 1. public.empty_person(league, person) does it, for the person and any duplicate
---    merged into them, and blanks the address of each invitation of that league to
---    their contact email that was never accepted (and cancels it). It runs as its
---    caller (not a security definer): called by the app's login it is fenced to the
---    league set for the transaction like any query; called by erase_account it runs as
---    the tables' owner.
+-- 1. public.empty_person_in_place(league, person) does it, for the person and any
+--    duplicate merged into them, and blanks the address of each invitation of that
+--    league to their contact email that was never accepted (and cancels it); the family
+--    profile that was linked goes once no person links to it (S-141). The tables'
+--    owner's only. The app's login reaches it through empty_person (the league set for
+--    the transaction, its owner or an admin only, T-551) and the bin's purge through
+--    empty_binned_person; erase_account calls it as the owner.
 -- 2. An invitation never accepted may have its address replaced by its own placeholder
 --    ('<invitation id>@erased.invalid'), which reaches no one (T-528). The rest of the
 --    email rule (0012) is unchanged.
 -- 3. erase_account no longer refuses with 'profile-in-a-league' (T-529): each league's
---    person linked to a profile that goes is emptied first, by empty_person, and the
+--    person linked to a profile that goes is emptied first, by empty_person_in_place, and the
 --    invitations to the account's address that were never accepted lose it too.
 --
 -- Safe to run twice: functions and triggers are replaced. Nothing is dropped or renamed.
@@ -59,39 +60,63 @@ $$;
 comment on function public.check_invitation_email_fixed() is
   'BEFORE UPDATE on invitations: the email is fixed, except that an invitation never accepted may take its own placeholder (0035, T-528), and the tables'' owner may set an accepted invitation''s email to its erased accepter''s placeholder (record 052).';
 
--- Empties a league's record of a person in place (T-52, T-527). True if the league has
--- that person, false if not (nothing changed). Runs as its caller: the app's login sees
--- only the league set for the transaction (row-level security), so a person of another
--- league is not found.
-create or replace function public.empty_person(given_league uuid, given_person uuid)
-returns boolean
+-- Empties a league's record of a person in place (T-52, T-527). It answers 'erased',
+-- 'already-erased' (nothing left to empty, nothing changed: T-550) or 'not-found' (the
+-- league has no such person, nothing changed). The tables' owner's only: it checks no
+-- role, so the app's login reaches it only through empty_person (an owner or admin of
+-- the league set for the transaction, T-551), empty_binned_person (the bin's purge) or
+-- erase_account. It bypasses row-level security, so every statement names its league,
+-- except the profile's: a family profile linked to the person goes, with who may use
+-- it, when no person of any league links to it any more (S-141); one another league's
+-- person still links to stays, the family's until the family deletes it.
+create or replace function public.empty_person_in_place(given_league uuid, given_person uuid)
+returns text
 language plpgsql
 set search_path = pg_catalog, pg_temp
 as $$
 declare
   addresses text[];
+  linked uuid[];
 begin
-  select coalesce(array_agg(lower(p.contact_email)) filter (where p.contact_email is not null), '{}')
-  into addresses
+  -- Locked first, so a second erasure at the same time (a double click, a second tab)
+  -- waits for this one and then finds nothing left to empty (T-550).
+  perform 1 from public.people p
+  where p.league_id = given_league
+    and (p.id = given_person or p.merged_into_id = given_person)
+  for update;
+  if not found then
+    return 'not-found';
+  end if;
+  if not exists (
+    select 1 from public.people p
+    where p.league_id = given_league
+      and (p.id = given_person or p.merged_into_id = given_person)
+      and (p.first_name <> '' or p.last_name <> '' or p.public_name is not null
+        or p.previous_first_name is not null or p.previous_last_name is not null
+        or p.contact_email is not null or p.birth_date is not null or p.profile_id is not null
+        or p.visibility <> 'removed')
+  ) then
+    return 'already-erased';
+  end if;
+
+  select coalesce(array_agg(lower(p.contact_email)) filter (where p.contact_email is not null), '{}'),
+         coalesce(array_agg(p.profile_id) filter (where p.profile_id is not null), '{}')
+  into addresses, linked
   from public.people p
   where p.league_id = given_league
     and (p.id = given_person or p.merged_into_id = given_person);
-
-  perform 1 from public.people p
-  where p.league_id = given_league
-    and (p.id = given_person or p.merged_into_id = given_person);
-  if not found then
-    return false;
-  end if;
 
   -- An import of the league that names them (an uploaded fixture file is the admin's own
   -- text, but it could) keeps its row and what it created (ids and numbers only) and
   -- loses the file's name and its report, which says only that it was cleared (T-531).
   -- Done before the person is emptied, as it reads what they held. An import names them
-  -- if its file name, report or record of what it made holds their id, an address of
-  -- theirs, or their birth date together with a full name of theirs (now, before a
-  -- rename, or a name shown of two words or more); never a full name alone, which an
-  -- unrelated person can share (T-532).
+  -- if its file name (without a .csv, .tsv, .txt or .xls(x) ending), report or record of
+  -- what it made holds their id, an address of theirs as a whole address (between
+  -- characters that cannot be part of one, a sentence's last full stop allowed), or their
+  -- birth date together with a full name of theirs (now, before a rename, or a name
+  -- shown of two words or more), each as whole words; never a full name alone, which an
+  -- unrelated person can share (T-532). So al@ does not clear an import naming sal@, and
+  -- "Al Bo" does not clear one naming "Hal Bot".
   update public.imports im
   set file_name = null,
       report = jsonb_build_object(
@@ -110,15 +135,30 @@ begin
       select 1
       from public.people p
       cross join lateral (
-        select lower(coalesce(im.file_name, '') || ' ' || im.report::text || ' ' || im.created::text) as body
+        select lower(
+          regexp_replace(coalesce(im.file_name, ''), '\.(csv|tsv|txt|xlsx?)$', '', 'i')
+          || ' ' || im.report::text || ' ' || im.created::text
+        ) as body
       ) f
+      cross join lateral (
+        select ' ' || regexp_replace(f.body, '[^[:alnum:]]+', ' ', 'g') || ' ' as words
+      ) w
       where p.league_id = given_league
         and (p.id = given_person or p.merged_into_id = given_person)
         and (
           position(p.id::text in f.body) > 0
-          or position(lower(p.contact_email) in f.body) > 0
           or (
-            position(p.birth_date::text in f.body) > 0
+            p.contact_email is not null
+            and exists (
+              select 1
+              from regexp_split_to_table(f.body, '[^a-z0-9._%+@-]+') as t(token)
+              where lower(p.contact_email) in (t.token, rtrim(t.token, '.'))
+            )
+          )
+          or (
+            p.birth_date is not null
+            and position(' ' || regexp_replace(p.birth_date::text, '[^[:alnum:]]+', ' ', 'g') || ' '
+                         in w.words) > 0
             and exists (
               select 1
               from unnest(array[
@@ -126,7 +166,10 @@ begin
                 lower(nullif(btrim(coalesce(p.previous_first_name, '') || ' ' || coalesce(p.previous_last_name, '')), '')),
                 case when btrim(p.public_name) like '% %' then lower(btrim(p.public_name)) end
               ]) as n
-              where n is not null and position(n in f.body) > 0
+              cross join lateral (
+                select nullif(btrim(regexp_replace(n, '[^[:alnum:]]+', ' ', 'g')), '') as said
+              ) s
+              where s.said is not null and position(' ' || s.said || ' ' in w.words) > 0
             )
           )
         )
@@ -145,28 +188,100 @@ begin
   where p.league_id = given_league
     and (p.id = given_person or p.merged_into_id = given_person);
 
+  -- The family's profile that was linked (S-141), once no person of any league links to it.
+  delete from public.profile_access pa
+  where pa.profile_id = any (linked)
+    and not exists (select 1 from public.people o where o.profile_id = pa.profile_id);
+  delete from public.profiles pr
+  where pr.id = any (linked)
+    and not exists (select 1 from public.people o where o.profile_id = pr.id);
+
   update public.invitations i
   set email = i.id::text || '@erased.invalid',
       cancelled_at = coalesce(i.cancelled_at, now())
   where i.league_id = given_league
     and i.accepted_by_account_id is null
     and lower(i.email) = any (addresses);
-  return true;
+  return 'erased';
+end
+$$;
+
+comment on function public.empty_person_in_place(uuid, uuid) is
+  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, an import that names them (their id, a whole address, or a birth date with a full name as whole words, never a full name alone) loses both (T-531, T-532), and the family profile that was linked goes once no person links to it (S-141). Answers erased, already-erased or not-found (T-550). The tables'' owner''s only (0035).';
+
+revoke all on function public.empty_person_in_place(uuid, uuid) from public;
+
+-- The app's way to erase a person (people.erase_person): only for the league set for
+-- the transaction, and only when the account set for it is that league's owner or one
+-- of its admins (T-551), so a later route that slipped past the command's own check
+-- still cannot erase. Refuses otherwise, changing nothing.
+create or replace function public.empty_person(given_league uuid, given_person uuid)
+returns text
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  me uuid := public.current_account_id();
+begin
+  if me is null or not (
+    exists (select 1 from public.leagues l where l.id = given_league and l.owner_account_id = me)
+    or exists (
+      select 1 from public.role_grants g
+      where g.league_id = given_league and g.account_id = me
+        and g.role = 'admin' and g.revoked_at is null
+    )
+  ) then
+    raise exception 'only the league''s owner or an admin may erase a person'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if given_league is distinct from public.current_league_id() then
+    return 'not-found';
+  end if;
+  return public.empty_person_in_place(given_league, given_person);
 end
 $$;
 
 comment on function public.empty_person(uuid, uuid) is
-  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, and an import that names them (their id, an address, or a birth date with a full name, never a full name alone) loses both (T-531, T-532). Runs as its caller (0035).';
+  'Erases a person of the league set for the transaction (empty_person_in_place), for its owner or an admin only (T-551); refuses anyone else (0035).';
 
 revoke all on function public.empty_person(uuid, uuid) from public;
 grant execute on function public.empty_person(uuid, uuid) to app_user;
+
+-- The bin's purge (T-51) acts for nobody, so it erases a person it keeps for their
+-- history through this: only a person of the league set for the transaction who is in
+-- the bin. Which of them are old enough to go is the purge's own query.
+create or replace function public.empty_binned_person(given_person uuid)
+returns text
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  league uuid := public.current_league_id();
+begin
+  if league is null or not exists (
+    select 1 from public.people p
+    where p.league_id = league and p.id = given_person and p.deleted_at is not null
+  ) then
+    return 'not-found';
+  end if;
+  return public.empty_person_in_place(league, given_person);
+end
+$$;
+
+comment on function public.empty_binned_person(uuid) is
+  'Erases a binned person of the league set for the transaction, for the bin''s purge (empty_person_in_place, 0035).';
+
+revoke all on function public.empty_binned_person(uuid) from public;
+grant execute on function public.empty_binned_person(uuid) to app_user;
 
 -- Erasing an account (T-52, T-220, record 007): only the account set for this
 -- transaction, as its own request. Its row stays, emptied in place, so history keeps
 -- valid links. Its profiles go: its own and those it acts for as a guardian that no
 -- other account reaches; one another account still reaches stays with that account.
 -- Each league's person linked to a profile that goes is emptied in place first
--- (empty_person, T-529), so the league keeps the games as a nameless line.
+-- (empty_person_in_place, T-529), so the league keeps the games as a nameless line.
 -- Its grants in every league end now; its game assignments and the scoring sessions
 -- it holds go; the invitations it accepted keep its placeholder address instead of
 -- the one they were sent to, and those to its address never accepted take their own.
@@ -215,7 +330,7 @@ begin
     where p.profile_id = any (going)
     order by p.league_id, p.id
   loop
-    perform public.empty_person(linked.league_id, linked.id);
+    perform public.empty_person_in_place(linked.league_id, linked.id);
   end loop;
 
   delete from public.profile_access pa where pa.account_id = me;

@@ -52,6 +52,10 @@ export const enAdminAccess = {
   'adminAccess.log.kind.settings': 'Settings and seasons',
   'adminAccess.log.kind.standings': 'Standings',
   'adminAccess.log.kind.teams': 'Teams',
+  // An erasure's reason (S-140), after "Why: ".
+  'adminAccess.log.erasureReason.guardianAsked': 'a parent or guardian asked',
+  'adminAccess.log.erasureReason.leagueDecided': 'the league decided',
+  'adminAccess.log.erasureReason.personAsked': 'the person asked',
   'adminAccess.log.newer': 'Newer',
   'adminAccess.log.none': 'Nothing matches these choices. Try a wider one.',
   'adminAccess.log.noneAtAll': 'Nothing has been changed in the league yet.',

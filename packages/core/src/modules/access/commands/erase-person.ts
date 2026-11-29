@@ -22,7 +22,8 @@ import type { AccessTx } from '../ports.ts';
 export const erasureReasons = ['personAsked', 'guardianAsked', 'leagueDecided'] as const;
 export type ErasureReason = (typeof erasureReasons)[number];
 
-export type ErasePersonError = { readonly code: 'person-not-found' };
+/** 'already-erased': a second erasure (a double click, a second tab) finds nothing left (T-550). */
+export type ErasePersonError = { readonly code: 'person-not-found' | 'already-erased' };
 
 export const erasePerson = defineCommand({
   name: 'people.erase_person',
@@ -33,9 +34,10 @@ export const erasePerson = defineCommand({
   }),
   allowed: (context, _input, tx: AccessTx) => hasPermission(context, tx, 'people.erase'),
   run: async ({ context, input, tx }): Promise<Result<{ personId: string }, ErasePersonError>> => {
-    if (!(await tx.access.erasePerson(input.personId))) {
-      return fail({ code: 'person-not-found' });
-    }
+    const erased = await tx.access.erasePerson(input.personId);
+    if (erased === 'not-found') return fail({ code: 'person-not-found' });
+    // Nothing was left to empty, so nothing is logged a second time (T-550).
+    if (erased === 'already-erased') return fail({ code: 'already-erased' });
     await recordActivity(tx, context, {
       action: 'people.erase_person',
       target: { type: 'person', id: input.personId },

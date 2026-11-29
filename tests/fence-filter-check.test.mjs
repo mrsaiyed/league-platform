@@ -34,9 +34,10 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * 98 since step 2.128: change-own-email.ts and email-free-for-own-account.ts, each only
  * calling an owner-run function about the transaction's own account (approved by the lead,
  * 2026-11-25). 100 since its read-own-name.ts and rename-own-profile.ts, each keyed by the
- * transaction's own account and its 'self' profile (decided by the lead, 2026-11-26).
+ * transaction's own account and its 'self' profile (decided by the lead, 2026-11-26). 101
+ * since purge-binned.ts#9, which empty_binned_person keeps to its own league (step 2.114).
  */
-const reviewedExcused = 100;
+const reviewedExcused = 101;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

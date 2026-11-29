@@ -143,6 +143,15 @@ if (browser) {
       note(`before: ${address} names them`, text.includes(who));
     }
 
+    // A second tab with the same record and its erase form open beforehand (T-550).
+    const secondTab = await owner.context().newPage();
+    secondTab.setDefaultTimeout(60_000);
+    await secondTab.goto(record);
+    await secondTab.locator('[data-erase-open]').click();
+    const secondForm = secondTab.locator('[data-erase-form]');
+    await secondForm.locator('select[name=reason]').selectOption({ index: 1 });
+    await secondForm.locator('input[name=confirm]').check();
+
     await owner.evaluate(() => {
       window.__notLoadedAgain = true;
     });
@@ -154,7 +163,8 @@ if (browser) {
     );
     await form.locator('select[name=reason]').selectOption({ index: 1 });
     await form.locator('input[name=confirm]').check();
-    await form.getByRole('button', { name: 'Erase for good' }).click();
+    // A double click on "Erase for good" (T-550): it erases once.
+    await form.getByRole('button', { name: 'Erase for good' }).dblclick();
     try {
       await owner
         .locator('main h1', { hasText: 'Erased person' })
@@ -176,6 +186,23 @@ if (browser) {
     note('the erase button is gone', (await owner.locator('[data-erase-open]').count()) === 0);
     const problems = await accessibilityProblems(owner);
     note('the erased record passes the checks', problems.length === 0, problems.join('; '));
+
+    // The second tab's erase, sent after: a friendly "already erased", nothing logged again.
+    await secondForm.getByRole('button', { name: 'Erase for good' }).click();
+    const alert = secondForm.locator('[role=alert]', { hasText: 'Already erased.' });
+    await alert.waitFor({ state: 'visible', timeout: 15_000 });
+    note('the second tab says it was already erased', (await alert.count()) === 1);
+    await secondTab.close();
+
+    await owner.goto(`${database}/lakeside/admin/settings/activity`);
+    const log = await owner.locator('main').innerText();
+    const erasures = log.split("Erased a person's record").length - 1;
+    note('the activity log lists the erasure once', erasures === 1, `${erasures} times`);
+    note(
+      'the activity log gives the reason in words',
+      log.includes('Why: the person asked') && !log.includes('personAsked'),
+      log.slice(0, 600),
+    );
   });
 
   await step('after: nameless, and everything still adds up', async () => {

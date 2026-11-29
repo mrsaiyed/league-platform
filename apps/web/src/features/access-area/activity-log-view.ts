@@ -3,7 +3,13 @@
 // why when the entry keeps a reason, whether a season was shown to visitors or hidden
 // again, and the way to the bin while a removed thing is still in it. Plain functions,
 // tested without a server; the page fills in the words (T-187).
-import { activityKinds, type ActivityKind, type ActivityRecord } from '@srleagues/core';
+import {
+  activityKinds,
+  erasureReasons,
+  type ActivityKind,
+  type ActivityRecord,
+  type ErasureReason,
+} from '@srleagues/core';
 
 type Query = Readonly<Record<string, string | string[] | undefined>>;
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -155,6 +161,8 @@ export type LogLine = {
   readonly values: Readonly<Record<string, string>>;
   /** The reason the person gave, when the entry keeps one. */
   readonly reason?: string;
+  /** An erasure's reason, one of a fixed list (S-140), which the page says in words (T-187). */
+  readonly erasureReason?: ErasureReason;
   /** A season's status it was given: shown to visitors, or hidden from them again. */
   readonly seasonStatus?: string;
   /** The removed thing's id, while it is still in the bin. */
@@ -177,6 +185,10 @@ export function logLineOf(
     if (value !== null) values[key] = String(value);
   }
   const reason = entry.details['reason'];
+  const erasureReason =
+    entry.action === 'people.erase_person'
+      ? erasureReasons.find((known) => known === reason)
+      : undefined;
   const status = entry.details['status'];
   const removal = removals.has(entry.action);
   const target = entry.targetId;
@@ -187,7 +199,11 @@ export function logLineOf(
     actorAccountId: entry.actorAccountId,
     summary: entry.summary,
     values,
-    ...(typeof reason === 'string' && reason.trim() !== '' ? { reason } : {}),
+    ...(erasureReason !== undefined
+      ? { erasureReason }
+      : typeof reason === 'string' && reason.trim() !== '' && entry.action !== 'people.erase_person'
+        ? { reason }
+        : {}),
     ...(entry.action === 'leagues.update_season' && typeof status === 'string'
       ? { seasonStatus: status }
       : {}),

@@ -43,6 +43,21 @@ describe('erasePerson (T-527)', () => {
     }
   });
 
+  it('answers already-erased to a second erasure and logs nothing more (T-550)', async () => {
+    const { db, deps, as } = memoryAccess({ people: { [personId]: { erased: false } } });
+    expect(await erasePerson(as(ownerId), { personId, reason: 'personAsked' }, deps)).toMatchObject(
+      {
+        ok: true,
+      },
+    );
+    expect(await erasePerson(as(ownerId), { personId, reason: 'personAsked' }, deps)).toMatchObject(
+      {
+        error: { code: 'already-erased' },
+      },
+    );
+    expect(db.state.activity.filter((row) => row.action === 'people.erase_person')).toHaveLength(1);
+  });
+
   it('works in an archived or suspended league (S-139)', async () => {
     for (const status of ['archived', 'suspended']) {
       const { db, deps, as } = memoryAccess({ status, people: { [personId]: { erased: false } } });

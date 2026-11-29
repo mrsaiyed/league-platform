@@ -108,6 +108,24 @@ describe('the activity log screen (step 2.77)', () => {
     });
   });
 
+  it("gives an erasure's reason as words from the message file, never its key (S-140, T-187)", () => {
+    const line = logLineOf(
+      record({
+        action: 'people.erase_person',
+        summary: 'activity.people.erase_person',
+        details: { reason: 'personAsked' },
+      }),
+      new Set(),
+    );
+    expect(line.reason).toBeUndefined();
+    expect(line.erasureReason).toBe('personAsked');
+    const said = t('adminAccess.log.reason', {
+      reason: t(`adminAccess.log.erasureReason.${line.erasureReason ?? 'personAsked'}`),
+    });
+    expect(said).toBe('Why: the person asked');
+    expect(said).not.toContain('personAsked');
+  });
+
   it("says step 2.56's adjustments and scorekeepers in a sentence, with the reason", () => {
     const sentences: Record<string, string> = {
       'standings.add_adjustment': 'Added a standings adjustment',

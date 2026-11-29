@@ -16,12 +16,14 @@ export const enAdminPeople = {
   'adminPeople.empty':
     'Everyone in the league will be listed here: players, coaches and captains, on a team or not. Add the first person.',
   'adminPeople.erase.body':
-    'This person’s record was erased: their name, birth date, contact email and account link are gone for good. Their game lines stay, shown on public pages without a name, so the team and league totals still add up.',
+    'This person’s record was erased: the league’s copy of their name, birth date and contact email is gone for good, and so is their family’s profile unless another league still uses it; then the family’s own profile stays until the family deletes it. Their game lines stay, shown on public pages without a name, so the team and league totals still add up.',
   'adminPeople.erase.cannotUndo':
-    'This cannot be undone. Their name, birth date, contact email and account link are deleted for good. Their game lines stay without a name.',
+    'This cannot be undone. The league’s copy of their name, birth date and contact email is deleted for good, and so is their family’s profile unless another league still uses it; then the family’s own profile stays until the family deletes it. Their game lines stay without a name.',
   'adminPeople.erase.confirm': 'I understand this cannot be undone',
   'adminPeople.erase.done': 'Erased. Their game lines stay, without a name.',
   'adminPeople.erase.open': 'Erase this person',
+  'adminPeople.erase.refused.already-erased':
+    'Already erased. This person’s record was erased before, so there was nothing left to erase.',
   'adminPeople.erase.refused.forbidden':
     'Not erased. Only the league’s owner and admins can erase a person.',
   'adminPeople.erase.refused.not-confirmed':

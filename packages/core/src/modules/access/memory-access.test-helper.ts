@@ -185,9 +185,10 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
           s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),
         erasePerson: async (personId) => {
           const person = s.people[personId];
-          if (person === undefined) return false;
+          if (person === undefined) return 'not-found';
+          if (person.erased) return 'already-erased';
           person.erased = true;
-          return true;
+          return 'erased';
         },
       },
     }),
