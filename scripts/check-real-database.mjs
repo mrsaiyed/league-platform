@@ -48,6 +48,7 @@ async function run() {
     terminal: Boolean(process.stdin.isTTY && process.stdout.isTTY),
     root,
     trackerProject: trackerProjectFor(import.meta.url),
+    folder: options.folder,
   });
   if ('problems' in chosen) {
     for (const line of chosen.problems) console.error(line);

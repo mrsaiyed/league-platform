@@ -12,6 +12,9 @@ export const usage = [
   'sessions to meet), as the tables’ owner and as the app’s login, and removes them all',
   'at the end; a last case names anything it could not remove.',
   '  --strict   a known gap fails the exit code too.',
+  '  --folder   another throw-away server’s folder inside .local (default .local/pg), as',
+  '             node scripts/real-postgres.mjs start --folder takes; npm run',
+  '             rehearse:restore gives the restored copy’s. Never with --hosted.',
   '  --hosted   a hosted database, only at a terminal, under the same guard as',
   '             npm run league:make -- --hosted (MIGRATION_DATABASE_URL and',
   '             PLATFORM_DATABASE_URL given for this one command, the certificate checked).',
@@ -22,6 +25,10 @@ export const usage = [
 export const badOption = 'Unknown option. Run with --help for the options.';
 export const noPlantWhenHosted =
   'A planted fault is for this computer’s throw-away PostgreSQL only, never with --hosted.';
+export const noFolderWhenHosted =
+  'A folder names a throw-away PostgreSQL on this computer, never with --hosted.';
+export const folderNotInLocal =
+  'The folder must be a folder of its own inside .local, such as .local/pg-restore-to.';
 export const noLocalServer =
   'No throw-away PostgreSQL is running on this computer. Start one with `node scripts/real-postgres.mjs start`.';
 export const localNotPlain =

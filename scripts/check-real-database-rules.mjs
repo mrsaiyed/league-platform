@@ -31,6 +31,9 @@ export function readOptions(argv) {
         // Proving the checks (item 4 of the step): the pool's league setting is set for the
         // whole connection instead of the transaction, so it leaks into the next one.
         'plant-leaking-pool': { type: 'boolean', default: false },
+        // Another throw-away server's folder (step 2.210: the restored copy of the restore
+        // rehearsal), a folder of its own inside .local, as scripts/real-postgres.mjs takes.
+        folder: { type: 'string' },
       },
       strict: true,
       allowPositionals: false,
@@ -39,12 +42,25 @@ export function readOptions(argv) {
     return { problems: [words.badOption] };
   }
   if (values.hosted && values['plant-leaking-pool']) return { problems: [words.noPlantWhenHosted] };
+  if (values.hosted && values.folder !== undefined) return { problems: [words.noFolderWhenHosted] };
+  const folder = values.folder === undefined ? localFolder : folderInLocal(values.folder);
+  if (folder === undefined) return { problems: [words.folderNotInLocal] };
   return {
     hosted: values.hosted,
     help: values.help,
     strict: values.strict,
     plantLeakingPool: values['plant-leaking-pool'],
+    folder,
   };
+}
+
+/** `value` as a folder below `.local` (relative, no `..`), or undefined. */
+export function folderInLocal(value) {
+  if (path.isAbsolute(value) || value.includes('\\')) return undefined;
+  const parts = path.posix.normalize(value).split('/');
+  if (parts.length < 2 || parts[0] !== '.local' || parts.some((p) => p === '..' || p === ''))
+    return undefined;
+  return path.join(...parts);
 }
 
 const plainLocal = (value) => {
@@ -71,6 +87,7 @@ export function targetFor({
   terminal,
   root,
   trackerProject,
+  folder = localFolder,
   readText = (file) => readFileSync(file, 'utf8'),
   exists = existsSync,
 }) {
@@ -91,7 +108,7 @@ export function targetFor({
     const { app } = chosen.source;
     return { target: { kind: 'hosted', place: hostOf(app.url), app } };
   }
-  const file = path.join(root, localFolder, localConnectionFile);
+  const file = path.join(root, folder, localConnectionFile);
   if (!exists(file)) return { problems: [words.noLocalServer] };
   let written;
   try {

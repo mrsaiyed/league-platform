@@ -6,6 +6,8 @@ If something goes wrong, follow [responding to an incident](respond-to-an-incide
 
 > **Drilled on 2026-11-29 on made-up data** (step 2.214, T-165): what was done and found is under [The drill](#the-drill). The steps that need a real phone, the founder's accounts or the live sites are marked **not drilled: needs the founder**.
 
+> Database lost or damaged and holding real leagues: [restore the database](restore-the-database.md) (step 2.210); the test copy is made again instead.
+
 This page is for the platform's website. The Al-Hadi tracker (`apps/live-stats`) has its own game-day list in [live stats hosting](live-stats-hosting.md), "Game day"; follow that one for it.
 
 ## The day before
