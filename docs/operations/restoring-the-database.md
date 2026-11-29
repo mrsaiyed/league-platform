@@ -1,5 +1,7 @@
 # Restoring the database
 
+> **For the test copy only; never for real data (step 2.210).**
+
 > **Not yet followed, and not yet whole.** The full restore procedure is step 2.210's (audit 2.110 moved it there). This page says what is true for the first test copy until then. It counts as written only once it has been followed in the supervised session the founder starts with the lead beside them (T8 §11, T-165).
 
 ## The test copy
