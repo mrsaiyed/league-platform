@@ -28,6 +28,7 @@ import {
   ok,
   readSiteFacts,
   type AccessTx,
+  type ExportCommandsTx,
   type RestoreGameTx,
   type CommandDeps,
   type Result,
@@ -75,6 +76,7 @@ export type DatabaseQueries = Pick<
   typeof DatabaseModule,
   | 'withTransaction'
   | 'commandTransaction'
+  | 'exportsStore'
   | 'findLeagueByShortName'
   | 'findCurrentLeague'
   | 'databaseAnswers'
@@ -109,6 +111,11 @@ export type DatabasePortsOptions = {
   readonly db: DatabaseHandle;
   /** The sign-in service: its `accountId` is the service's own user id (record 052). */
   readonly signIn: SignInService;
+  /**
+   * Whether signing in is open (step 2.212, sign-in-gate.ts): while it is not, every
+   * session is answered `sign-in-unavailable` and nobody is signed in. Left out, it is.
+   */
+  readonly signInOpen?: () => boolean;
   readonly signInMail: SignInMail;
   /** The bot check in front of sign-in and sign-up (record 081). */
   readonly botCheck: BotCheck;
@@ -147,6 +154,11 @@ export type DatabasePortsOptions = {
    * sends them.
    */
   readonly sendQueuedInvitations?: SendQueuedInvitations | null;
+  /**
+   * The worker's turn for exports (step 2.132, made-up-export-build.ts): given only on the
+   * made-up database. Left out, the worker builds them.
+   */
+  readonly buildQueuedExports?: ((leagueId: string, exportId: string) => Promise<void>) | null;
 };
 
 /** How often one sign-in user's account problem is logged again: once an hour (T-86). */
@@ -252,7 +264,10 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   // account that has not given its name is refused with `name-needed` everywhere at once,
   // and the account page asks it. Accounts made before this step are asked at their next
   // sign-in the same way; no name is ever made up for them.
+  const signInOpen = options.signInOpen ?? (() => true);
   const identify: WebPorts['identify'] = async (accessToken) => {
+    // Step 2.212: the cookies are kept, and the person told plainly on the account page.
+    if (!signInOpen()) return fail({ code: 'account-problem', problem: 'sign-in-unavailable' });
     const who = await signIn.identify({ accessToken });
     if (!who.ok) return who;
     const { accountId, email, emailConfirmed } = who.value;
@@ -265,6 +280,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   };
   const ownName: WebPorts['ownName'] = {
     accountOf: async (accessToken) => {
+      if (!signInOpen()) return undefined;
       const who = await signIn.identify({ accessToken });
       if (!who.ok) return undefined;
       const { accountId, email, emailConfirmed } = who.value;
@@ -295,6 +311,23 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
   // Admin → Teams' transaction, whose people store Admin → People's commands run on too
   // (step 2.50): one people store, so a person added on People is the one Teams puts on
   // a roster; with the same event handlers.
+  // League settings → Export (step 2.132): the exports commands' own transaction, with the
+  // server's clock (exports.ts).
+  const exportsDeps: CommandDeps<ExportCommandsTx> = {
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      activity: database.activityLogStore(scope),
+      access: database.accessStore(scope),
+      exports: database.exportsStore(scope),
+      // Core's event handlers read these two whatever the command (the handlers test).
+      standings: database.standingsStore(scope),
+      games: database.gamesStore(scope),
+      clock,
+    })),
+    events: coreEventHandlers<ExportCommandsTx>(),
+    log: options.log,
+    now: () => performance.now(),
+  };
   const adminTeams = databaseAdminTeams(database, db, options.log, accessOf);
 
   return {
@@ -360,6 +393,11 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // league it lists (part 4).
     scheduleAdmin: databaseScheduleAdmin(database, db, options.log, accessOf),
     publicTeams: databasePublicTeams(database, db),
+    exports: {
+      deps: exportsDeps,
+      buildQueued: options.buildQueuedExports ?? null,
+      onTheDatabase: true,
+    },
     adminAccess: databaseAdminAccess(database, db, deps, options.sendQueuedInvitations ?? null),
     // The people commands and reads, on Admin → Teams' own transaction (step 2.50): every
     // one is a league transaction set to the session's league and account (T-23, T-28),
@@ -398,6 +436,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     testCopy: options.testCopy ?? false,
     // The health check asks the database itself (health.ts).
     databaseCheck: () => database.databaseAnswers(db),
+    signInOpen,
     // Carrying the local tools, only requests made on this computer (step 2.96).
     answers:
       options.localTools === undefined || options.localTools === null

@@ -249,9 +249,12 @@ describe("the server's own refusals (T-251)", () => {
       [401, { error: 'signed-out', redirect: '/wifi-login' }],
       [401, { error: 'account-problem' }],
       [404, { error: 'name-needed' }],
+      [500, { error: 'sign-in-unavailable' }],
     ];
     for (const [status, body] of foreign) expect(ownTrackerRefusal(status, body)).toBeNull();
-    expect(Object.values(trackerRefusalStatus).sort()).toEqual([400, 401, 403, 403, 403, 404, 404]);
+    expect(Object.values(trackerRefusalStatus).sort()).toEqual([
+      400, 401, 403, 403, 403, 404, 404, 503,
+    ]);
   });
 });
 

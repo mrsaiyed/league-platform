@@ -15,6 +15,13 @@ export const shapes = [
   { pattern: /\n?[ \t]*\.where\(\s*'(?:\w+\.)?league_id',\s*'=',\s*[\w.]+\s*\)/g, gone: '' },
   // the leagues table itself: .where('id', '=', scope.leagueId)
   { pattern: /\n?[ \t]*\.where\(\s*'(?:\w+\.)?id',\s*'=',\s*scope\.leagueId\s*\)/g, gone: '' },
+  // a join's own league filter, chained after its key (step 2.132, T-581):
+  // j.onRef('s.id', '=', 'g.season_id').on('s.league_id', '=', scope.leagueId). Only a
+  // chained one: a join whose first condition it is would be left with no condition at all.
+  {
+    pattern: /(?<=\))[ \t]*\n?[ \t]*\.on\(\s*'(?:\w+\.)?league_id',\s*'=',\s*[\w.]+\s*\)/g,
+    gone: '',
+  },
   // SQL text: t.league_id = ${scope.leagueId}, league_id = ${league}
   { pattern: /\b(?:\w+\.)?league_id\s*=\s*\$\{[^}]+\}/g, gone: 'true' },
 ];

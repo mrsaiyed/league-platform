@@ -67,6 +67,8 @@ const reads = new Set([
   // screens (step 2.56): reads.
   'standings.list_adjustments',
   'games.list_scorekeepers',
+  // League settings → Export's list of the account's own exports (step 2.132): a read.
+  'exports.list_mine',
 ]);
 // The tracker's taps (step 2.29) are not copied into the activity log: every one is
 // already kept as a game event with who sent it, and a game sends hundreds. The players

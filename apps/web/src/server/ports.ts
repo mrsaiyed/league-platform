@@ -14,6 +14,7 @@ import type {
 } from '@srleagues/core';
 import type { BotCheck, SessionIdentity, SignInService } from '@srleagues/providers';
 import type { AdminAccessPorts } from './admin-access.ts';
+import type { ExportsPorts } from './exports.ts';
 import type { AdminPeoplePorts } from './admin-people.ts';
 import type { AdminSettingsPorts } from './admin-settings.ts';
 import type { AdminTeamsPorts } from './admin-teams.ts';
@@ -82,11 +83,18 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
   readonly leaguesOfAccount: (accountId: string) => Promise<readonly AccountLeagueRow[]>;
   /** What the Admins page and the invitation's accept page run on (step 2.97). */
   readonly adminAccess: AdminAccessPorts;
+  /** League settings → Export (step 2.132): on the database only. */
+  readonly exports: ExportsPorts;
   /**
    * Whether the database answers right now, for the health check (health.ts): true or
    * false, never an error. Null on the made-up stand-in, which has no database.
    */
   readonly databaseCheck: (() => Promise<boolean>) | null;
+  /**
+   * Whether signing in is open (step 2.212, sign-in-gate.ts); for the health check only.
+   * Left out, it is.
+   */
+  readonly signInOpen?: () => boolean;
   /** What the admin's People screens run on (step 2.50). */
   readonly adminPeople: AdminPeoplePorts;
   /** What the admin's League settings screen runs on (step 2.48). */

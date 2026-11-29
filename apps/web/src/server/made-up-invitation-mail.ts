@@ -49,6 +49,11 @@ export type MadeUpInvitationMailDeps = {
   readonly sendingAddress: string;
   /** Runs every due job of the jobs table with these handlers (the table queue's runDue). */
   readonly runDue: (handlers: JobHandlers) => Promise<number>;
+  /**
+   * Other jobs the made-up database queues, handled on this turn too (the export build,
+   * step 2.132), so one met here is run, never failed for want of a handler (S-144).
+   */
+  readonly alsoHandles?: JobHandlers;
 };
 
 /** Sends the invitation emails waiting in the jobs table now: the worker's turn. */
@@ -102,11 +107,10 @@ export function madeUpInvitationMail(deps: MadeUpInvitationMailDeps): SendQueued
     );
     if (message !== undefined) await deps.email.send(message);
   };
-  // Only `email.send` is handled: on the made-up database nothing else is queued by the
-  // web app today (fixture imports are not on the database yet, the bin is the worker's
-  // nightly job), and a job of another kind would wait and be tried again, as the
-  // worker's queue does with a job it has no handler for.
+  // `email.send`, and what `alsoHandles` names (the export build): on the made-up database
+  // nothing else is queued by the web app today (fixture imports are not on the database
+  // yet, the bin is the worker's nightly job).
   return async () => {
-    await deps.runDue({ [invitationEmailJob]: handler });
+    await deps.runDue({ ...deps.alsoHandles, [invitationEmailJob]: handler });
   };
 }

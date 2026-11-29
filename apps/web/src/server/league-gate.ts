@@ -29,6 +29,7 @@ import {
 import {
   commandContextOf,
   requestContext,
+  signInShutFor,
   type ContextDeps,
   type LeagueRequestContext,
   type RequestFacts,
@@ -75,6 +76,11 @@ export type ResolvedLeagueRequest =
       readonly kind: 'league';
       readonly context: LeagueRequestContext;
       readonly holder: AccessHolder | undefined;
+      /**
+       * Step 2.212: served as a visitor's because signing in is shut; a page that needs a
+       * signed-in person is then sent to the account page, which says so.
+       */
+      readonly signInShut?: true;
     };
 
 const settled = (outcome: LeagueOutcome): ResolvedLeagueRequest => ({ kind: 'settled', outcome });
@@ -157,7 +163,9 @@ async function resolveWith(facts: RequestFacts, deps: GateDeps): Promise<Resolve
   const holder =
     context.account === null ? undefined : await deps.accessOf(commandContextOf(context));
   if (!mayOpenLeague(context.league.status, holder)) return settled({ kind: 'not-found' });
-  return { kind: 'league', context, holder };
+  return signInShutFor(facts)
+    ? { kind: 'league', context, holder, signInShut: true }
+    : { kind: 'league', context, holder };
 }
 
 /** The answer for one kind of page, from a request worked out once. */
@@ -172,7 +180,11 @@ export function leaguePageOutcome(
     want.page === 'site' ||
     (want.page === 'score' && mayOpenTracker(holder)) ||
     (want.page === 'admin' && (want.area === null ? areas.length > 0 : areas.includes(want.area)));
-  if (!allowed) return { kind: 'no-access', signedIn: context.account !== null };
+  if (!allowed) {
+    // Step 2.212: nobody can sign in just now; the account page says so plainly.
+    if (resolved.signInShut === true) return { kind: 'account-problem' };
+    return { kind: 'no-access', signedIn: context.account !== null };
+  }
   return {
     kind: 'show',
     view: { context, areas, runsTheLeague: areas.length > 0, mayScore: mayOpenTracker(holder) },

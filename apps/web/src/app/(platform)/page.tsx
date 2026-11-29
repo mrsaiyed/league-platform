@@ -5,7 +5,11 @@ import type { SearchProps } from '../../features/sign-in/index.ts';
 import { webPorts } from '../../server/container.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { noticeOf, notices, screenUrl } from '../../server/sign-in/problems.ts';
-import { leaguesOfThisRequest, signedInPerson } from '../../server/signed-in-leagues.ts';
+import {
+  leaguesOfThisRequest,
+  onPublicPage,
+  signedInPerson,
+} from '../../server/signed-in-leagues.ts';
 
 // Our front page (P2 line 67), as far as step 2.127 builds it: a signed-in person sees
 // the leagues they belong to first, each a link, with their role in each (record 066); a
@@ -25,7 +29,7 @@ const whatASiteHolds: readonly (readonly [TextKey, TextKey])[] = [
 
 export default async function Page({ searchParams }: SearchProps) {
   const notice = noticeOf(await searchParams);
-  const person = await signedInPerson();
+  const person = onPublicPage(await signedInPerson());
   if (person.kind === 'account-problem') redirect(platformUrl('account'));
   // On the test copy only, its one line at the foot of the page (step 2.205).
   const testCopy = <TestCopyLine shown={(await webPorts()).testCopy} />;

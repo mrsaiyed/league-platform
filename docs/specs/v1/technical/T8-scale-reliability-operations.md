@@ -87,7 +87,7 @@ There are three different kinds of "undo", for three different mistakes.
 ## 7. Knowing what is happening
 
 - **Errors** from the web app, the worker and visitors' browsers go to Sentry, grouped and deduplicated.
-- **Uptime checks** every minute from outside: our home page, one league page, the health check of the web app, and the worker's heartbeat. **T-286:** the web app's health check answers whether it started and whether its database answers now, within seconds (record 082).
+- **Uptime checks** every minute from outside: our home page, one league page, the health check of the web app, and the worker's heartbeat. **T-286:** the web app's health check answers whether it started and whether its database answers now, within seconds (record 082). **T-577:** it also says whether signing in is open or shut (still "ok" while shut, since the site serves visitors).
 - **A dashboard** shows: page speed, error rate, database load, oldest waiting job, live connections, email bounce rate.
 - **T-159: alerts go to a phone** for: the site down, error rate spiking, a job waiting over 10 minutes (T-142), database nearly full, bounce rate rising.
 - **A public status page** shows current state and past incidents.
@@ -139,6 +139,7 @@ A procedure that can be rehearsed with made-up data is rehearsed first by a kept
 | Database provider down             | Site unavailable                                       | Trackers keep scoring offline; cached public pages keep showing at Cloudflare; status page updated |
 | Hosting provider down              | Same                                                   | Same; the app is a standard container and can be started elsewhere                                 |
 | Cloudflare down                    | Site unreachable                                       | Rare and short; DNS can be pointed straight at the host                                            |
+| Sign-in service down at start      | Signing in shut; public pages served                   | Asked again every 30 seconds; opens with no restart once it answers "on" (T-576, step 2.212)       |
 | Email service down                 | Emails late                                            | Jobs wait and retry; inbox still works                                                             |
 | Live-update service down           | Live pages update every 5 seconds instead of instantly | Automatic fallback (T-119)                                                                         |
 | Payment provider down              | Paid registration paused                               | Registrations can be held as "payment pending"                                                     |

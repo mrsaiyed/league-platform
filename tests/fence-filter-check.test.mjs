@@ -36,8 +36,14 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * 2026-11-25). 100 since its read-own-name.ts and rename-own-profile.ts, each keyed by the
  * transaction's own account and its 'self' profile (decided by the lead, 2026-11-26). 101
  * since purge-binned.ts#9, which empty_binned_person keeps to its own league (step 2.114).
+ * 103 since step 2.132: list-export-statistics.ts#1, a where each of its four inner joins
+ * repeats by naming the league, and lock-export-build.ts, a lock that reads no table (T-563).
+ * 125 since the check knows a join's league filter (step 2.132, T-581): the export's 23
+ * filters (list-export-games #1 to #5, -rosters #1 to #4, -settings #1 and #2, -standings #1
+ * to #4, -statistics #1 to #5, -teams #1 to #3), each held by its statement's other filters
+ * and a composite foreign key that names the league; the statistics' where among them.
  */
-const reviewedExcused = 101;
+const reviewedExcused = 125;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [
@@ -125,14 +131,39 @@ test('a league_id comparison in a shape the check does not know is reported with
     '    // not a filter: where league_id = 1',
     own,
     "    .where((e) => e('seasons.league_id','=',scope.leagueId))",
+    "    .innerJoin('seasons as s', (j) => j.on('s.league_id', '=', scope.leagueId))",
     '    sql`select 1 from t where t.league_id = s.league_id and t.league_id = any(${ids})`',
   );
   assert.equal(filtersIn(text).length, 1);
   assert.deepEqual(
     unknownComparisons(text).map(({ line }) => line),
-    [9, 10],
-    'the e(...) filter and the league_id = any(...), not the join, value, comment or known filter',
+    [9, 10, 11],
+    'the e(...) filter, a join whose only condition is the league (taking it out would leave' +
+      ' the join no condition), and the league_id = any(...); not the join equality, value,' +
+      ' comment or known filter',
   );
+});
+
+test("a join's league filter chained after its key is a filter, taken out alone", () => {
+  const text = fixture(
+    "    .selectFrom('games as g')",
+    "    .innerJoin('seasons as s', (j) =>",
+    "      j.onRef('s.id', '=', 'g.season_id').on('s.league_id', '=', scope.leagueId),",
+    '    )',
+    own,
+  );
+  const filters = filtersIn(text);
+  assert.deepEqual(
+    filters.map((f) => f.text),
+    [".on('s.league_id', '=', scope.leagueId)", own.trim()],
+  );
+  const [join] = filters;
+  assert.equal(
+    text.slice(0, join.at) + join.gone + text.slice(join.at + join.length),
+    text.replace(".on('s.league_id', '=', scope.leagueId)", ''),
+    "only the .on(...) goes: the join keeps its key, j.onRef('s.id', '=', 'g.season_id')",
+  );
+  assert.deepEqual(unknownComparisons(text), []);
 });
 
 test('the excused list is no longer than reviewed, and each excuse names a filter it finds', () => {

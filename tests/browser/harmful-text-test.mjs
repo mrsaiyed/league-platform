@@ -1192,6 +1192,7 @@ const ROUTES = {
   '/[league]/admin/settings/activity': () => '/north-valley/admin/settings/activity',
   '/[league]/admin/settings/admins': () => '/north-valley/admin/settings/admins',
   '/[league]/admin/settings/bin': () => '/north-valley/admin/settings/bin',
+  '/[league]/admin/settings/export': () => '/north-valley/admin/settings/export',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',
   '/[league]/admin/teams/[team]': () => teamAdmin,
@@ -1220,6 +1221,9 @@ const ANSWERS = {
   // worker the pages it keeps; asked signed out and as the scorekeeper.
   '/[league]/score/manifest.webmanifest': [null, keeper],
   '/[league]/score/tracker-worker.js': [null, keeper],
+  // League settings → Export's download (step 2.132): the attack as the export's id is
+  // the one "not found", signed out and as the owner.
+  '/api/v1/leagues/[leagueId]/exports/[exportId]': [null, owner],
   '/api/v1/leagues/[leagueId]/games/[game]/commands': [keeper, owner],
   // The upload of a copy of a game (step 2.70).
   '/api/v1/leagues/[leagueId]/games/[game]/copy': [keeper, owner],
@@ -1589,6 +1593,7 @@ async function walkEveryRoute() {
         .replace('[leagueId]', leagueId)
         .replace('[league]', 'north-valley')
         .replace('[token]', encodeURIComponent(typed.query))
+        .replace('[exportId]', encodeURIComponent(typed.query))
         .replace('[game]', liveGame)}${
         route.endsWith('/staff-numbers')
           ? `?page=team&season=${encodeURIComponent(typed.query)}&team=${encodeURIComponent(typed.query)}`

@@ -17,7 +17,7 @@ describe('webHealth', () => {
       body: {
         status: 'ok',
         app: 'web',
-        checks: { startup: 'ok', database: 'ok' },
+        checks: { startup: 'ok', database: 'ok', signIn: 'open' },
         time: '2026-11-13T12:00:00.000Z',
       },
     });
@@ -26,7 +26,7 @@ describe('webHealth', () => {
   it('says there is no database on the made-up stand-in, and is ok', async () => {
     const answer = await webHealth({ started: async () => ({ databaseCheck: null }), now });
     expect(answer.httpStatus).toBe(200);
-    expect(answer.body.checks).toEqual({ startup: 'ok', database: 'none' });
+    expect(answer.body.checks).toEqual({ startup: 'ok', database: 'none', signIn: 'open' });
   });
 
   it('answers 503 and down when the database does not answer, fails, or takes too long', async () => {
@@ -51,7 +51,7 @@ describe('webHealth', () => {
     for (const answer of await Promise.all(answers)) {
       expect(answer.httpStatus).toBe(503);
       expect(answer.body.status).toBe('down');
-      expect(answer.body.checks).toEqual({ startup: 'ok', database: 'failed' });
+      expect(answer.body.checks).toEqual({ startup: 'ok', database: 'failed', signIn: 'open' });
       expect(JSON.stringify(answer)).not.toContain('secret-password');
     }
   });
@@ -65,7 +65,7 @@ describe('webHealth', () => {
     });
     expect(answer.httpStatus).toBe(503);
     expect(answer.body.status).toBe('down');
-    expect(answer.body.checks).toEqual({ startup: 'failed', database: 'failed' });
+    expect(answer.body.checks).toEqual({ startup: 'failed', database: 'failed', signIn: 'shut' });
     expect(JSON.stringify(answer)).not.toContain('secret-password');
   });
 
@@ -78,5 +78,15 @@ describe('webHealth', () => {
     });
     expect(answer.httpStatus).toBe(503);
     expect(answer.body.checks.startup).toBe('failed');
+  });
+
+  it('still answers "ok" while signing in is shut, and says so (T-577)', async () => {
+    const answer = await webHealth({
+      started: async () => ({ databaseCheck: async () => true, signInOpen: () => false }),
+      now: () => 0,
+    });
+    expect(answer.httpStatus).toBe(200);
+    expect(answer.body.status).toBe('ok');
+    expect(answer.body.checks).toEqual({ startup: 'ok', database: 'ok', signIn: 'shut' });
   });
 });

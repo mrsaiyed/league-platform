@@ -24,7 +24,7 @@ describe('GET /api/v1/health', () => {
     expect(await response.json()).toMatchObject({
       status: 'ok',
       app: 'web',
-      checks: { startup: 'ok', database: 'ok' },
+      checks: { startup: 'ok', database: 'ok', signIn: 'open' },
     });
     // It asks the database each time, not only at start-up.
     expect(databaseCheck).toHaveBeenCalledTimes(1);
@@ -37,7 +37,7 @@ describe('GET /api/v1/health', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toMatchObject({
       status: 'down',
-      checks: { startup: 'ok', database: 'failed' },
+      checks: { startup: 'ok', database: 'failed', signIn: 'open' },
     });
   });
 

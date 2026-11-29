@@ -42,6 +42,9 @@ import type { SessionError, SessionIdentity } from '@srleagues/providers';
  * other than plain ASCII, which could be folded into another person's address.
  * `name-needed` (R-21, step 2.128, T-445): an account of ours that has not yet given its
  * first and last name; the account page is then the one screen that asks it, once.
+ * `sign-in-unavailable` (step 2.212, T-576): the website started while the sign-in
+ * service could not answer, and it has not yet answered "on"; nobody is signed in until
+ * it has, and the cookies are kept for then.
  * Whichever, the person stays signed in, is told so plainly on the account page and
  * may sign out there.
  */
@@ -49,7 +52,8 @@ export type AccountProblem =
   | 'sign-in-link-conflict'
   | 'address-not-confirmed'
   | 'address-refused'
-  | 'name-needed';
+  | 'name-needed'
+  | 'sign-in-unavailable';
 
 export type AccountRefusal = { readonly code: 'account-problem'; readonly problem: AccountProblem };
 
@@ -171,6 +175,21 @@ export type ContextRefusal =
     }
   | { readonly code: 'forward'; readonly to: string };
 
+/**
+ * Whether this request carries a session that could not be read because signing in is
+ * shut (step 2.212, sign-in-gate.ts). Such a request is a visitor's on public pages; a
+ * page that needs a signed-in person sends it to the account page, which says so.
+ */
+export function signInShutFor(facts: Pick<RequestFacts, 'session'>): boolean {
+  const session = facts.session;
+  return (
+    session !== null &&
+    !session.ok &&
+    session.error.code === 'account-problem' &&
+    session.error.problem === 'sign-in-unavailable'
+  );
+}
+
 export async function requestContext(
   facts: RequestFacts,
   deps: ContextDeps,
@@ -181,10 +200,16 @@ export async function requestContext(
   if (facts.session !== null) {
     if (!facts.session.ok) {
       const error = facts.session.error;
-      if (error.code === 'account-problem') return fail(error);
-      return fail({ code: error.code === 'access-expired' ? 'renew-session' : 'session-ended' });
+      // Step 2.212 (T-576 amended): while signing in is shut, a session cookie is served
+      // as a visitor's on every public page and endpoint, cookies kept; only a page that
+      // needs a signed-in person says signing in is not available (signInShutFor).
+      if (!signInShutFor(facts)) {
+        if (error.code === 'account-problem') return fail(error);
+        return fail({ code: error.code === 'access-expired' ? 'renew-session' : 'session-ended' });
+      }
+    } else {
+      account = signedInAccount(facts.session.value);
     }
-    account = signedInAccount(facts.session.value);
   }
 
   const address = splitPath(facts.path);

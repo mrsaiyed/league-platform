@@ -42,6 +42,16 @@ export function personOf(facts: RequestFacts): SignedInPerson {
     : { kind: 'visitor' };
 }
 
+/**
+ * Who `person` is on a public page (step 2.212, T-576 amended): while signing in is shut,
+ * a session cookie is a visitor's there, with nothing about signing in in the page.
+ */
+export function onPublicPage(person: SignedInPerson): SignedInPerson {
+  return person.kind === 'account-problem' && person.problem === 'sign-in-unavailable'
+    ? { kind: 'visitor' }
+    : person;
+}
+
 /** The person this request's session cookie is, read once per request. */
 export async function signedInPerson(): Promise<SignedInPerson> {
   return personOf(await thisRequestFacts());
