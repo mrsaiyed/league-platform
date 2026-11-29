@@ -20,7 +20,9 @@
 //    cannot act as sign_in_store, the sign-in store's role (record 052). They then make
 //    the real sign-in service, Supabase's adapter with the store in our own database,
 //    and ask it first whether it confirms email addresses: the start stops unless it
-//    plainly says it does (requireEmailConfirmation, step 2.115). Staging then serves on
+//    plainly says it does (requireEmailConfirmation, step 2.115), except that a service
+//    that cannot be reached or does not answer in time starts it with signing in shut until
+//    it answers "on" (step 2.212, sign-in-gate.ts). Staging then serves on
 //    the database (databasePorts), with every email captured, never sent (T-140).
 //    Production stops there, with a plain reason (record 082): nothing is opened to
 //    production in this stage.
@@ -46,6 +48,13 @@ import { runsOnMadeUpData } from './made-up-mode.ts';
 import type { WebPorts } from './ports.ts';
 import { onlineEmailSender } from './online-email.ts';
 import { createSignInMail } from './sign-in/sign-in-mail.ts';
+import {
+  gateReportFailedLine,
+  realSchedule,
+  shutSignInUntilOn,
+  type Schedule,
+  type SignInGate,
+} from './sign-in/sign-in-gate.ts';
 import {
   standInMember,
   standInPorts,
@@ -169,6 +178,11 @@ export type StartupDeps = {
    * (the simulated league's, step 2.236). Left out, nothing is said.
    */
   readonly say?: (line: string) => void;
+  /**
+   * When the sign-in service is asked again while signing in is shut (step 2.212); left out,
+   * a real timer. Tests give a clock of their own.
+   */
+  readonly signInSchedule?: Schedule;
 };
 
 /** `LOCAL_SIMULATED_LEAGUE=on`: a small league, the size of a town's. */
@@ -293,13 +307,18 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
     // Step 2.115, first of all that touches sign-in: `account_for_sign_in` links an account
     // made in advance to whoever presents its address, which is safe only if the service
     // confirms addresses. Asked of the very adapter the app then signs people in with.
-    await requireEmailConfirmation(signIn);
+    // Step 2.212 (T-576): a service that cannot be reached or does not answer in time no
+    // longer stops the start; the website serves visitors with signing in shut until the
+    // service answers "on" (sign-in-gate.ts). Every other answer still stops it.
+    const confirmed = await requireEmailConfirmation(signIn, deps.signInSchedule);
     if (config.APP_ENV === 'production') throw new StartupError(productionNotOpen);
+    const gate = confirmed === 'on' ? null : signInShutUntilOn(signIn, confirmed.kind, deps);
     // Open for as long as the process runs.
     return databasePorts({
       database,
       db,
-      signIn,
+      signIn: gate === null ? signIn : gate.signIn,
+      signInOpen: gate === null ? () => true : gate.open,
       signInMail,
       botCheck,
       log: deps.log,
@@ -432,15 +451,99 @@ function refusedUnknown(answer: unknown): string {
  * fixed kind (a throw is one too). Nothing is logged, and the message names no key,
  * address or person.
  */
-export async function requireEmailConfirmation(signIn: EmailConfirmationQuestion): Promise<void> {
+export async function requireEmailConfirmation(
+  signIn: EmailConfirmationQuestion,
+  schedule: Schedule = realSchedule,
+): Promise<'on' | { readonly kind: string }> {
   let answer: EmailConfirmation | undefined;
   try {
-    answer = await signIn.emailConfirmation();
+    answer = await withinStartupLimit(signIn.emailConfirmation(), schedule);
   } catch {
     answer = undefined;
   }
-  if (answer === 'on') return;
+  if (answer === 'on') return 'on';
+  // Step 2.212 (T-576): only these say the service is down rather than set wrong.
+  if (serviceIsDown(answer)) return { kind: answer.unknown };
   throw new StartupError(answer === 'off' ? refusedOff : refusedUnknown(answer));
+}
+
+/**
+ * Step 2.212 (T-577): the start-up question waits at most 3 seconds, so a wake request and
+ * the host's health check are not held for the adapter's own, longer limit; a re-ask
+ * follows anyway. The per-request calls keep the adapter's limit.
+ */
+export const startupQuestionMilliseconds = 3_000;
+
+function withinStartupLimit(
+  question: Promise<EmailConfirmation>,
+  schedule: Schedule,
+): Promise<EmailConfirmation> {
+  return Promise.race([
+    question,
+    new Promise<EmailConfirmation>((resolve) => {
+      schedule(() => resolve({ unknown: 'no-answer-in-time' }), startupQuestionMilliseconds);
+    }),
+  ]);
+}
+
+/** The kinds of "unknown" that mean the service could not answer, not that it answered wrong. */
+const serviceDown: ReadonlySet<EmailConfirmationUnknown> = new Set<EmailConfirmationUnknown>([
+  'no-answer-in-time',
+  'no-connection',
+]);
+
+/**
+ * Step 2.212 (T-576 amended): every answer from 500 to 599 is the service down, or down behind
+ * a gateway in front of it (a gateway's own 520 to 530 included), as no answer is. Any other
+ * status stays an unexpected answer and stops.
+ */
+const isDownStatus = (status: number): boolean => status >= 500 && status <= 599;
+
+function serviceIsDown(
+  answer: EmailConfirmation | undefined,
+): answer is { readonly unknown: EmailConfirmationUnknown; readonly status?: number } {
+  if (typeof answer !== 'object' || answer === null) return false;
+  if (serviceDown.has(answer.unknown)) return true;
+  return (
+    answer.unknown === 'unexpected-answer' &&
+    answer.status !== undefined &&
+    isDownStatus(answer.status)
+  );
+}
+
+/** Said once at a shut start, then again only when a later answer's kind changes. */
+export const signInShutLine = 'sign-in service not answering: signing in is shut';
+export const signInOpenedLine = 'sign-in service answered: signing in is open';
+
+/**
+ * The website started while the sign-in service could not answer (step 2.212): signing in
+ * stays shut until the service answers "on", asked every 30 seconds. Reported by kind only.
+ */
+function signInShutUntilOn(
+  signIn: SignInService,
+  startKind: string,
+  deps: Pick<StartupDeps, 'alarm' | 'warn' | 'signInSchedule'>,
+): SignInGate {
+  // The start's own kind, so the first re-ask with the same answer raises no second alarm.
+  let lastKind = startKind;
+  deps.alarm?.(signInShutLine, { kind: lastKind });
+  return shutSignInUntilOn(signIn, {
+    ...(deps.signInSchedule === undefined ? {} : { schedule: deps.signInSchedule }),
+    stillShut: (kind) => {
+      if (kind === lastKind) return;
+      lastKind = kind;
+      deps.alarm?.(signInShutLine, { kind });
+    },
+    opened: () => deps.warn?.(signInOpenedLine, { kind: 'on' }),
+    reportFailed: () => {
+      // The alarm itself may be what failed; the warn line is the other way out.
+      try {
+        deps.warn?.(gateReportFailedLine, { kind: 'report-failed' });
+      } catch {
+        console.error(gateReportFailedLine);
+      }
+    },
+  });
 }
 
 /**

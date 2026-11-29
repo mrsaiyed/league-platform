@@ -23,6 +23,7 @@ import { leagueApiUrl, mayOpenLeague, type AccessHolder } from '@srleagues/core'
 import {
   commandContextOf,
   requestContext,
+  signInShutFor,
   type ContextDeps,
   type LeagueRequestContext,
   type RequestFacts,
@@ -41,7 +42,8 @@ export type ApiAnswer = {
 export type ApiRefusal =
   | { readonly status: 401; readonly error: 'signed-out' }
   | { readonly status: 403; readonly error: 'account-problem' | 'name-needed' }
-  | { readonly status: 404; readonly error: 'not-found' };
+  | { readonly status: 404; readonly error: 'not-found' }
+  | { readonly status: 503; readonly error: 'sign-in-unavailable' };
 
 /**
  * The refusal as the endpoint answers it: the same body the tracker's endpoints give,
@@ -116,6 +118,12 @@ export async function resolveLeagueApi(
   if (pathOnly(facts.path) !== expected) return { ok: false, refusal: notFound };
   // U-9: a league hidden from this person is not there for them, whatever the endpoint.
   if (!mayOpenLeague(context.league.status, holder)) return { ok: false, refusal: notFound };
+  // Step 2.212 (the close): a session that cannot be read while signing in is shut is a
+  // visitor's for a public read, but a command or session request says so in plain words
+  // (a scorer mid-game keeps the taps), never the visitor's refusal.
+  if (signedOut === 'refuse' && signInShutFor(facts)) {
+    return { ok: false, refusal: { status: 503, error: 'sign-in-unavailable' } };
+  }
   return { ok: true, context, holder };
 }
 

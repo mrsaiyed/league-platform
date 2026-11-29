@@ -224,6 +224,8 @@ export type TrackerControllerStatus = {
    * give it, not to sign in; the taps are held all the same and sent once named.
    */
   readonly nameNeeded: boolean;
+  /** The sign-in question is because signing in is shut (step 2.212): the screen says so. */
+  readonly signInUnavailable?: boolean;
   /** True while the server's state is being reloaded after a refusal. */
   readonly reloading: boolean;
   /**
@@ -570,6 +572,8 @@ const asksSignIn = (rejection: Rejection): boolean =>
   rejection.httpStatus === 401 ||
   // No name yet (T-460): held as for a sign-in question; the screen asks for the name.
   rejection.error === 'name-needed' ||
+  // Signing in is shut (step 2.212): held as for a sign-in question; the screen says so.
+  rejection.error === 'sign-in-unavailable' ||
   (rejection.httpStatus === 404 && rejection.error !== 'unknown-game');
 
 const reasonOfStatus = (rejection: Rejection): ReadOnlyReason => {
@@ -1116,6 +1120,8 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
   const askedFor = (rejection: Rejection): void => {
     const nameNeeded = rejection.error === 'name-needed';
     if (current.nameNeeded !== nameNeeded) update({ nameNeeded });
+    const signInUnavailable = rejection.error === 'sign-in-unavailable';
+    if ((current.signInUnavailable ?? false) !== signInUnavailable) update({ signInUnavailable });
   };
 
   /** Refused while scoring (M4, T-456): signed out, keep scoring; else read-only, taps kept. */
@@ -1144,7 +1150,7 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
   /** Signed in again: send what waited, and ask again now for what was put off. */
   const signedInAgain = (): void => {
     if (!current.signedOut) return;
-    update({ signedOut: false, nameNeeded: false });
+    update({ signedOut: false, nameNeeded: false, signInUnavailable: false });
     queue.resume();
     askAgainNow();
   };

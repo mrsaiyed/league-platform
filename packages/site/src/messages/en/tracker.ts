@@ -740,6 +740,9 @@ export const enTracker = {
   'tracker.signIn': 'Sign in',
   // Signed out while scoring (finding M2): scoring goes on, and nothing is sent until
   // the scorekeeper signs in again, so these never say "waiting to send".
+  // Step 2.212: signing in is shut while scoring; the taps are kept and sent once it opens.
+  'tracker.signInUnavailable':
+    'Signing in is not available right now. Please try again in a minute.',
   'tracker.signedOut':
     'You are signed out. Keep scoring: what you enter is kept on this device and sent once you sign in again.',
   'tracker.signedOutKept_one':

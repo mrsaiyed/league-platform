@@ -50,6 +50,7 @@ import { deviceOf, safeReturnPath, type Visit } from './device.ts';
 import type { KnownDevices } from './known-device.ts';
 import { screenUrl, withNotice, type Problem } from './problems.ts';
 import type { SignInMail } from './sign-in-mail.ts';
+import { SignInNotAvailable } from './sign-in-gate.ts';
 
 export type FlowDeps = {
   readonly signIn: SignInService;
@@ -78,6 +79,34 @@ export type FlowDeps = {
 
 /** Where to send the browser next: one of our paths, or Google's address. */
 export type FlowAnswer = { readonly to: string };
+
+/**
+ * Step 2.212 (T-576): a flow run while signing in is shut (sign-in-gate.ts) is answered on
+ * its screen with "signing in is not available right now", whatever it had reached; no
+ * cookie is set, since the shut service never answered. Any other failure is not ours to
+ * word and goes on as before. A form of the account page gives `next`, its way back. Every
+ * action and route that reaches the sign-in service goes through it (a list test,
+ * signed-in-actions-shut.test.ts, fails on one that does not).
+ */
+export async function unlessSignInShut<T = FlowAnswer>(
+  screen: 'signin' | 'signup',
+  flow: () => Promise<T>,
+  next?: string,
+): Promise<T | FlowAnswer> {
+  try {
+    return await flow();
+  } catch (error) {
+    if (error instanceof SignInNotAvailable) {
+      return {
+        to: screenUrl(screen, {
+          problem: 'signInUnavailable',
+          ...(next === undefined ? {} : { next }),
+        }),
+      };
+    }
+    throw error;
+  }
+}
 
 type Fields = Readonly<Record<string, string | undefined>>;
 
@@ -487,8 +516,14 @@ async function startSession(jar: CookieJar, session: SessionTokens, deps: FlowDe
 async function endSessionIn(jar: CookieJar, deps: FlowDeps) {
   const refreshToken = cookie(jar, cookieNames.renew);
   const accessToken = cookie(jar, cookieNames.session);
-  if (refreshToken !== undefined) await deps.signIn.signOut({ refreshToken });
-  else if (accessToken !== undefined) await deps.signIn.signOut({ accessToken });
+  try {
+    if (refreshToken !== undefined) await deps.signIn.signOut({ refreshToken });
+    else if (accessToken !== undefined) await deps.signIn.signOut({ accessToken });
+  } catch (error) {
+    // Step 2.212 (T-576 amended): while signing in is shut the service's side is skipped,
+    // and our cookies are cleared all the same. Any other failure goes on as before.
+    if (!(error instanceof SignInNotAvailable)) throw error;
+  }
   clearSessionCookies(jar);
   jar.delete(cookieNames.flow);
   jar.delete(cookieNames.typed);

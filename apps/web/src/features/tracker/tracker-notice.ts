@@ -18,6 +18,7 @@ export type TrackerNotice =
       readonly key:
         | 'tracker.signedOut'
         | 'tracker.nameNeeded'
+        | 'tracker.signInUnavailable'
         | 'tracker.reopen.doneElsewhere'
         | 'tracker.heldBySelf';
     }
@@ -55,7 +56,7 @@ export function trackerNotices(
     TrackerControllerStatus,
     'mode' | 'game' | 'notApplied' | 'notSaved' | 'signedOut' | 'waiting' | 'offlineLong'
   > &
-    Partial<Pick<TrackerControllerStatus, 'sendNotSaved' | 'nameNeeded'>>,
+    Partial<Pick<TrackerControllerStatus, 'sendNotSaved' | 'nameNeeded' | 'signInUnavailable'>>,
 ): readonly TrackerNotice[] {
   const notices: TrackerNotice[] = [];
   const { mode } = status;
@@ -78,6 +79,8 @@ export function trackerNotices(
       notices.push({ key: 'tracker.cannotOpenKept', count: kept });
     } else if (mode.reason === 'signed-out' && status.nameNeeded === true) {
       notices.push(nameNeeded());
+    } else if (mode.reason === 'signed-out' && status.signInUnavailable === true) {
+      notices.push({ key: 'tracker.signInUnavailable' });
     } else if (leftWithPlays) {
       notices.push({ key: 'tracker.releasedKept', count: status.notSaved.length });
     } else if (!showsFinalPanel(status)) {
@@ -99,9 +102,11 @@ export function trackerNotices(
     notices.push(
       status.nameNeeded === true
         ? nameNeeded()
-        : kept > 0
-          ? { key: 'tracker.signedOutKept', count: kept }
-          : { key: 'tracker.signedOut' },
+        : status.signInUnavailable === true
+          ? { key: 'tracker.signInUnavailable' }
+          : kept > 0
+            ? { key: 'tracker.signedOutKept', count: kept }
+            : { key: 'tracker.signedOut' },
     );
   }
   // Several minutes with no connection and plays waiting (T6 §4): they are only here.

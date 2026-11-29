@@ -12,7 +12,7 @@ import {
   heldToken,
   invitationRequest,
 } from '../../server/invitation-request.ts';
-import { signOut } from '../../server/sign-in/flows.ts';
+import { signOut, unlessSignInShut } from '../../server/sign-in/flows.ts';
 import { flowDeps, nextVisit } from '../../server/sign-in/next-visit.ts';
 import { screenUrl } from '../../server/sign-in/problems.ts';
 import { turnedBackTo } from './turned-back-to.ts';
@@ -57,9 +57,11 @@ export async function useAnotherAccountAction(form: FormData): Promise<never> {
   const league = form.get('league');
   const back = typeof league === 'string' ? heldInvitationPath(league) : undefined;
   if (back === undefined) {
-    await signOut({}, await nextVisit(), await flowDeps());
+    await unlessSignInShut('signin', async () => signOut({}, await nextVisit(), await flowDeps()));
     return redirect(screenUrl('signin', { next: null }));
   }
-  const answer = await signOut({ next: back, staff: 'yes' }, await nextVisit(), await flowDeps());
+  const answer = await unlessSignInShut('signin', async () =>
+    signOut({ next: back, staff: 'yes' }, await nextVisit(), await flowDeps()),
+  );
   return redirect(answer.to);
 }

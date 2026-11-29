@@ -87,6 +87,11 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    * false, never an error. Null on the made-up stand-in, which has no database.
    */
   readonly databaseCheck: (() => Promise<boolean>) | null;
+  /**
+   * Whether signing in is open (step 2.212, sign-in-gate.ts); for the health check only.
+   * Left out, it is.
+   */
+  readonly signInOpen?: () => boolean;
   /** What the admin's People screens run on (step 2.50). */
   readonly adminPeople: AdminPeoplePorts;
   /** What the admin's League settings screen runs on (step 2.48). */
