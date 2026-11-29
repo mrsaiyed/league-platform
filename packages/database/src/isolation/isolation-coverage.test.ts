@@ -142,6 +142,7 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.commandTransaction, "opens a command's fenced transaction (withTransaction)"],
   [databasePackage.leaguesStore, 'binds the leagues queries, each with its own cases, to a scope'],
   [databasePackage.accessStore, 'binds the access queries, each with its own cases, to a scope'],
+  [databasePackage.ownershipStore, 'binds the ownership offer queries (own cases) to a scope'],
   [databasePackage.activityLogStore, 'binds the activity log queries (own cases) to a scope'],
   [grantFromRow, 'turns a row already read into the returned shape; runs no SQL'],
   [invitationFromRow, 'turns a row already read into the returned shape; runs no SQL'],

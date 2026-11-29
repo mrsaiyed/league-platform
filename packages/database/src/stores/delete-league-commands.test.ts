@@ -571,10 +571,21 @@ describe('erasing the account of an owner whose league is deleted (S-150)', () =
   it('still refuses, changing nothing, while the owner also has a league that is not deleted', async () => {
     const deleted = await usedLeague();
     const kept = await newLeague(pglite);
-    await pglite.query('update leagues set owner_account_id = $2 where id = $1', [
-      kept.leagueId,
-      deleted.ownerId,
-    ]);
+    // Handed over as 0042 allows (O-7): an offer to a league-wide admin, then accepted.
+    await pglite.query(
+      `insert into role_grants (league_id, account_id, role) values ($1, $2, 'admin')`,
+      [kept.leagueId, deleted.ownerId],
+    );
+    await pglite.query(
+      `update leagues set ownership_offered_to_account_id = $2, ownership_offered_at = now(),
+         ownership_offer_owner_stays_admin = false where id = $1`,
+      [kept.leagueId, deleted.ownerId],
+    );
+    await pglite.query(
+      `update leagues set owner_account_id = $2, ownership_offered_to_account_id = null,
+         ownership_offered_at = null, ownership_offer_owner_stays_admin = null where id = $1`,
+      [kept.leagueId, deleted.ownerId],
+    );
     await deleteLeague(
       as(deleted.leagueId, deleted.ownerId),
       { version: await versionOf(deleted.leagueId) },

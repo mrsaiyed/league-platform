@@ -214,11 +214,21 @@ export function runAsApp<Tx extends CommandTx>(
 export function registerCommandCase<Tx extends CommandTx>(
   command: Command<unknown, CommandError, Tx>,
   makeTx: (scope: LeagueScope, jobs: JobQueue) => HarnessTx & Tx,
-  { name, input }: { name: string; input: (target: LeagueRecords) => unknown },
+  {
+    name,
+    input,
+    arrange,
+  }: {
+    name: string;
+    input: (target: LeagueRecords) => unknown;
+    /** Fixed rows written in the target's own fence before every run (IsolationCase). */
+    arrange?: (inTarget: LeagueScope, target: LeagueRecords) => Promise<unknown>;
+  },
 ): void {
   registerIsolationCase({
     subject: command,
     name,
+    ...(arrange === undefined ? {} : { arrange }),
     run: (scope, target) => runAsApp(command, makeTx, scope, input(target)),
   });
 }

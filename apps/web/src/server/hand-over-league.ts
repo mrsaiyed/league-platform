@@ -1,0 +1,134 @@
+// Handing a league over and leaving it (step 2.133 part 3, O-7, R-17): the password again
+// in front of the access module's commands. Offering the league, accepting it and leaving
+// it each change who may run the league, so each wants the password again (T-70, T-711):
+// typed on the action's own form and checked as the password-again screen checks it, on
+// whichever sign-in adapter the app runs (the stand-in or the real one, both behind
+// deps.signIn.confirmPassword: checkTypedPassword). An account with no password keeps
+// the hour's rule: signed in within the hour, else to the password-again screen first,
+// coming back to `back`. Withdrawing an offer and declining one only undo, and ask for no
+// password. Who asks and which league come from the session and the address (T-23), never
+// the form; who may do each is the command's, checked fresh in its transaction (T-75).
+import {
+  acceptOwnership,
+  declineOwnership,
+  leaveLeague,
+  offerOwnership,
+  withdrawOwnershipOffer,
+  type AcceptedOwnership,
+  type CommandDeps,
+  type LeftLeague,
+  type OwnershipTx,
+} from '@srleagues/core';
+import { commandContextOf, type LeagueRequestContext } from './context.ts';
+import type { TypedPasswordCheck } from './sign-in/flows.ts';
+import { passwordAgainAddress } from './sign-in/password-again.ts';
+
+/** What a hand-over action came to: done, refused by the command, or why nothing ran. */
+export type OwnershipAnswer<T> =
+  | { readonly kind: 'done'; readonly value: T }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'password-again'; readonly to: string }
+  | { readonly kind: 'wrong-password' }
+  | { readonly kind: 'too-many-attempts'; readonly retryAfterSeconds: number }
+  | { readonly kind: 'sign-in-again' };
+
+type Ran<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: { readonly code: string } };
+
+/** What the password typed on the form (or the hour's rule) and then `run` came to. */
+async function withPasswordAgain<T>(
+  context: LeagueRequestContext,
+  password: string,
+  checkPassword: (password: string) => Promise<TypedPasswordCheck>,
+  now: Date,
+  back: string,
+  run: () => Promise<Ran<T>>,
+): Promise<OwnershipAnswer<T>> {
+  const account = context.account;
+  if (account === null) return { kind: 'refused', code: 'not-allowed' };
+  const checked: TypedPasswordCheck = account.hasPassword
+    ? await checkPassword(password)
+    : { kind: 'no-password' };
+  if (checked.kind === 'no-password') {
+    const again = passwordAgainAddress(account, back, now);
+    if (again !== null) return { kind: 'password-again', to: again };
+  } else if (checked.kind !== 'confirmed') {
+    return checked;
+  }
+  const result = await run();
+  if (!result.ok) return { kind: 'refused', code: result.error.code };
+  return { kind: 'done', value: result.value };
+}
+
+/** The owner offers the league to another of its admins (O-7), the password typed again. */
+export function offerOwnershipTyped(
+  context: LeagueRequestContext,
+  typed: {
+    readonly toAccountId: string;
+    readonly ownerStaysAdmin: boolean;
+    readonly password: string;
+  },
+  deps: CommandDeps<OwnershipTx>,
+  checkPassword: (password: string) => Promise<TypedPasswordCheck>,
+  now: Date,
+  back: string,
+): Promise<OwnershipAnswer<{ toAccountId: string }>> {
+  return withPasswordAgain(context, typed.password, checkPassword, now, back, () =>
+    offerOwnership(
+      commandContextOf(context),
+      { toAccountId: typed.toAccountId, ownerStaysAdmin: typed.ownerStaysAdmin },
+      deps,
+    ),
+  );
+}
+
+/** The admin the open offer names takes the league (O-7), the password typed again. */
+export function acceptOwnershipTyped(
+  context: LeagueRequestContext,
+  typed: { readonly password: string },
+  deps: CommandDeps<OwnershipTx>,
+  checkPassword: (password: string) => Promise<TypedPasswordCheck>,
+  now: Date,
+  back: string,
+): Promise<OwnershipAnswer<AcceptedOwnership>> {
+  return withPasswordAgain(context, typed.password, checkPassword, now, back, () =>
+    acceptOwnership(commandContextOf(context), {}, deps),
+  );
+}
+
+/** I leave the league (R-17): my access ends, my history stays; the password typed again. */
+export function leaveLeagueTyped(
+  context: LeagueRequestContext,
+  typed: { readonly password: string },
+  deps: CommandDeps<OwnershipTx>,
+  checkPassword: (password: string) => Promise<TypedPasswordCheck>,
+  now: Date,
+  back: string,
+): Promise<OwnershipAnswer<LeftLeague>> {
+  return withPasswordAgain(context, typed.password, checkPassword, now, back, () =>
+    leaveLeague(commandContextOf(context), {}, deps),
+  );
+}
+
+/** The owner withdraws the open offer (no password: it only undoes). */
+export async function withdrawOwnershipOfferAsked(
+  context: LeagueRequestContext,
+  deps: CommandDeps<OwnershipTx>,
+): Promise<OwnershipAnswer<{ toAccountId: string }>> {
+  const result = await withdrawOwnershipOffer(commandContextOf(context), {}, deps);
+  return result.ok
+    ? { kind: 'done', value: result.value }
+    : { kind: 'refused', code: result.error.code };
+}
+
+/** The named admin declines the open offer (no password: nothing moves). */
+export async function declineOwnershipAsked(
+  context: LeagueRequestContext,
+  deps: CommandDeps<OwnershipTx>,
+): Promise<OwnershipAnswer<unknown>> {
+  const result = await declineOwnership(commandContextOf(context), {}, deps);
+  return result.ok
+    ? { kind: 'done', value: result.value }
+    : { kind: 'refused', code: result.error.code };
+}
