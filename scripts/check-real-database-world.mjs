@@ -11,12 +11,13 @@
 // history guard opened for one league at a time (srleagues.history_purge), and what could
 // not be removed is named in a case of its own: nothing is left without a line saying so.
 import { randomUUID } from 'node:crypto';
+import { connectPostgresDriver } from '@srleagues/database';
+// By path: the seed is not in the package's index.ts, so no app can import it (T-644).
 import {
-  connectPostgresDriver,
   seedAccountWithProfile,
   seedEveryTableLeague,
   seedProfile,
-} from '@srleagues/database';
+} from '../packages/database/src/every-table-seed/index.ts';
 import { plainTableName } from './check-real-database-rules.mjs';
 
 /** How long one statement, or a transaction left idle, may take before the server ends it. */

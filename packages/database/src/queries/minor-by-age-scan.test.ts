@@ -36,6 +36,10 @@ const allowed = new Map<string, string>([
     "the export's people.csv (step 2.132): the birth date the admin already sees (S-142), and the child column only through isMinorSql",
   ],
   [
+    'seed/two-leagues-seed.ts',
+    "the isolation harness's made-up seed (T-65), moved out of a test helper so npm run check:real-database can run it (step 2.208); writes made-up people as the tables' owner, reads no answer for anyone, and is not in the package's index.ts (T-644)",
+  ],
+  [
     'queries/purge-binned.ts',
     'asks whether a binned person kept for their history still holds anything to empty (T-527); returns counts only',
   ],
