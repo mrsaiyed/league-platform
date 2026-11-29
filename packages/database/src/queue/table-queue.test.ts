@@ -17,6 +17,13 @@ const queue = () => tableQueue(s.db, { log: (line) => void s.lines.push(line) })
 const invitationId = '0190abcd-0000-7000-8000-00000000000f';
 
 describe('tableQueue', () => {
+  it('holds no job of its own outside the jobs table (step 2.209 part 2)', async () => {
+    expect(await tableQueue(s.db).waitingOfItsOwn()).toEqual({
+      waiting: 0,
+      oldestWaitingSeconds: null,
+    });
+  });
+
   it('gives a due job to the handler for its type, ids only, and marks it done', async () => {
     const id = await s.record({ ids: { invitationId } });
     const seen: QueuedJob[] = [];

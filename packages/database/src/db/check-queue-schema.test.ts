@@ -210,6 +210,9 @@ describe('the migration where its user is not a superuser (the audit of 2.110, H
     await pglite.exec(`
       drop schema pgboss cascade;
       revoke queue_owner from made_up_worker_login;
+      -- The worker's beat is queue_owner's to execute (0040): a grant the role may not be
+      -- dropped with, put back below.
+      revoke execute on function public.record_worker_beat(integer, integer) from queue_owner;
       drop role queue_owner;
       create role made_up_migrator createrole;
       grant create on database postgres to made_up_migrator;
@@ -231,7 +234,10 @@ describe('the migration where its user is not a superuser (the audit of 2.110, H
         migrator_sets: false,
       },
     ]);
-    await pglite.exec('grant queue_owner to made_up_worker_login');
+    await pglite.exec(`
+      grant queue_owner to made_up_worker_login;
+      grant execute on function public.record_worker_beat(integer, integer) to queue_owner;
+    `);
     expect(await checkQueueSchema(db, 'made_up_worker_login')).toEqual([]);
     expect(await checkWorkerLoginRole(db, 'made_up_worker_login')).toEqual([]);
   });

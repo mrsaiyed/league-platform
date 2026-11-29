@@ -25,9 +25,11 @@
 // 8. The nightly timer starts (step 2.91): one bin.empty job per league and the sign-in
 //    store's tidy, each night at NIGHTLY_RUN_AT (UTC). It stops first on the way out.
 //
-// Not here yet: the jobs waiting and the age of the oldest (T-142) in the health
-// answer. Counting them across leagues needs an owner-run function of its own, a
-// migration (record 053).
+// 9. Once the queue runs, each look that worked also records the worker's beat in the
+//    database, with pg-boss's own waiting jobs, at most once in 15 seconds (database-beat.ts,
+//    step 2.209 part 2): the website's /api/v1/health/everything reads it with the jobs
+//    waiting and the oldest one's age (public.worker_health_figures, 0040, record 053), so
+//    one outside check covers both.
 import type { Server } from 'node:http';
 import {
   checkMigrationLevel,
@@ -37,6 +39,7 @@ import {
   serverCodeOf,
   madeUpDatabase,
   migrationLevelRefusal,
+  recordWorkerBeat,
   type DatabaseHandle,
   type DatabaseSource,
   type MadeUpDatabase,
@@ -44,6 +47,7 @@ import {
 } from '@srleagues/database';
 import { errorReporterFor, type ErrorReporter, type Logger } from '@srleagues/observability';
 import type { WorkerConfig } from './config-schema.ts';
+import { createDatabaseBeat } from './database-beat.ts';
 import { createHeartbeat, startHealthServer } from './health.ts';
 import { startNightlyTimer } from './nightly-timer.ts';
 import { wireWorker, type WiredWorker } from './wire-worker.ts';
@@ -149,7 +153,8 @@ export async function startWorker(
   try {
     let source: DatabaseSource;
     if (local) {
-      const made = await (deps.madeUpDatabase ?? madeUpDatabase)();
+      // The worker's own login, which holds queue_owner and so may beat (step 2.209 part 2).
+      const made = await (deps.madeUpDatabase ?? (() => madeUpDatabase({ as: 'worker' })))();
       closing.push(() => made.close());
       source = made.source;
     } else {
@@ -171,6 +176,9 @@ export async function startWorker(
       queue: queueKind,
       maxAgeMs: deps.heartbeatMaxAgeMs ?? 60_000,
     });
+    // The database beat starts once the queue may run (below); until then a look beats
+    // only the worker's own health check.
+    let databaseBeat: () => void = () => {};
     let wired: WiredWorker;
     try {
       wired = wireWorker(
@@ -184,7 +192,10 @@ export async function startWorker(
           sendingAddress: config.EMAIL_FROM,
           errorReporter: deps.errorReporter ?? errorReporterFor(config.ERROR_REPORTS, deps.logger),
           queue: {
-            onPolled: heartbeat.beat,
+            onPolled: () => {
+              heartbeat.beat();
+              databaseBeat();
+            },
             ...(deps.pollMs === undefined ? {} : { pollMs: deps.pollMs }),
           },
         },
@@ -245,6 +256,14 @@ export async function startWorker(
     closing.push(() => new Promise<void>((done) => server.close(() => done())));
     const address = server.address();
     const healthPort = typeof address === 'object' && address !== null ? address.port : 0;
+
+    const beat = createDatabaseBeat({
+      // The queue's own waiting jobs (pg-boss's, T-681), then the beat, as the worker's login.
+      record: async () => recordWorkerBeat(wired.db, await wired.queue.waitingOfItsOwn()),
+      logger: deps.logger,
+    });
+    databaseBeat = beat.beat;
+    closing.push(() => beat.stop());
 
     try {
       await wired.queue.start(wired.handlers);
