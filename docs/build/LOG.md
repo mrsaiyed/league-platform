@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-29 06:59 UTC — An owner or admin, after giving their password again, can ask for the whole league as one zip of CSV files (teams, people, rosters, games, statistics, standings, settings): exactly what the admin screens show, children by the R-28 rule, formula-safe cells; built by the worker, downloadable by the requester only for 24 hours; erasing a person expires and empties every export of the league, and a build and an erasure take one lock so they cannot cross.
+
 - 2026-11-29 06:52 UTC — When the sign-in service cannot be reached or answers with a server error at start, the website starts with signing in shut: visitors (and people with an old session cookie, as visitors) are served, every sign-in and signed-in action says signing in is not available right now, the scorer's taps are held, and it asks again every 30 seconds until the service says on; off or a refused key still stop the start; the health check says whether signing in is open.
 
 - 2026-11-29 04:03 UTC — Erasing a person who is on a roster: their record is emptied in place (name, contact, birth date gone; game lines kept anonymously), imports naming them by whole address cleared, an account's own profile kept, a family profile deleted when nobody else uses it, the bin's purge after 30 days uses the same emptying.
