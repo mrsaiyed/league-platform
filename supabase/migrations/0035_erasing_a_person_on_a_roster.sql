@@ -10,7 +10,8 @@
 -- 1. public.empty_person_in_place(league, person) does it, for the person and any
 --    duplicate merged into them, and blanks the address of each invitation of that
 --    league to their contact email that was never accepted (and cancels it); the family
---    profile that was linked goes once no person links to it (S-141). The tables'
+--    profile that was linked goes once no person links to it and no account holds it as
+--    its own (S-141); an adult account's own profile stays. The tables'
 --    owner's only. The app's login reaches it through empty_person (the league set for
 --    the transaction, its owner or an admin only, T-551) and the bin's purge through
 --    empty_binned_person; erase_account calls it as the owner.
@@ -67,8 +68,9 @@ comment on function public.check_invitation_email_fixed() is
 -- the league set for the transaction, T-551), empty_binned_person (the bin's purge) or
 -- erase_account. It bypasses row-level security, so every statement names its league,
 -- except the profile's: a family profile linked to the person goes, with who may use
--- it, when no person of any league links to it any more (S-141); one another league's
--- person still links to stays, the family's until the family deletes it.
+-- it, when no person of any league links to it any more and no account holds it as its
+-- own (S-141); one another league's person still links to stays, the family's until the
+-- family deletes it, and an adult account's own profile stays, the account's.
 create or replace function public.empty_person_in_place(given_league uuid, given_person uuid)
 returns text
 language plpgsql
@@ -188,13 +190,24 @@ begin
   where p.league_id = given_league
     and (p.id = given_person or p.merged_into_id = given_person);
 
-  -- The family's profile that was linked (S-141), once no person of any league links to it.
+  -- The family's profile that was linked (S-141), once no person of any league links to it
+  -- and no account holds it as its own ('self'): an adult's own profile stays, the
+  -- account's, which deletes it with erase_account. Each delete reads the rows as they
+  -- were before it, so the 'self' row a kept profile has is still seen.
   delete from public.profile_access pa
   where pa.profile_id = any (linked)
-    and not exists (select 1 from public.people o where o.profile_id = pa.profile_id);
+    and not exists (select 1 from public.people o where o.profile_id = pa.profile_id)
+    and not exists (
+      select 1 from public.profile_access own
+      where own.profile_id = pa.profile_id and own.relation = 'self'
+    );
   delete from public.profiles pr
   where pr.id = any (linked)
-    and not exists (select 1 from public.people o where o.profile_id = pr.id);
+    and not exists (select 1 from public.people o where o.profile_id = pr.id)
+    and not exists (
+      select 1 from public.profile_access own
+      where own.profile_id = pr.id and own.relation = 'self'
+    );
 
   update public.invitations i
   set email = i.id::text || '@erased.invalid',
@@ -207,7 +220,7 @@ end
 $$;
 
 comment on function public.empty_person_in_place(uuid, uuid) is
-  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, an import that names them (their id, a whole address, or a birth date with a full name as whole words, never a full name alone) loses both (T-531, T-532), and the family profile that was linked goes once no person links to it (S-141). Answers erased, already-erased or not-found (T-550). The tables'' owner''s only (0035).';
+  'Erases a league''s person in place (T-52, T-527): name, names before a rename, birth date, contact email and profile link emptied, the name request set to removed, the lines kept; the league''s unaccepted invitations to their address lose it, an import that names them (their id, a whole address, or a birth date with a full name as whole words, never a full name alone) loses both (T-531, T-532), and the family profile that was linked goes once no person links to it and no account holds it as its own (S-141). Answers erased, already-erased or not-found (T-550). The tables'' owner''s only (0035).';
 
 revoke all on function public.empty_person_in_place(uuid, uuid) from public;
 

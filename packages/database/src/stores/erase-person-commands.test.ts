@@ -310,6 +310,70 @@ describe('people.erase_person (T-527)', () => {
     // The parent's own account stays: it is the parent's, not the child's.
     expect(await count('select 1 from accounts where id = $1', [parent])).toBe(1);
   });
+  it("keeps an adult account's own profile, and still deletes a child's family profile (S-141)", async () => {
+    const a = await newLeague(pglite);
+    const adult = await newAccount(pglite, 'casey.own@example.test');
+    await pglite.query("update accounts set sign_in_id = 'made-up-sign-in-casey' where id = $1", [
+      adult,
+    ]);
+    const profileOf = async (first: string, born: string, relation: 'self' | 'guardian') => {
+      const { id } = await one<{ id: string }>(
+        pglite,
+        'insert into profiles (first_name, last_name, birth_date) values ($1, $2, $3) returning id',
+        [first, 'Owen0', born],
+      );
+      await pglite.query(
+        'insert into profile_access (account_id, profile_id, relation) values ($1, $2, $3)',
+        [adult, id, relation],
+      );
+      return id;
+    };
+    const own = await profileOf('Casey', '1990-04-05', 'self');
+    const kid = await profileOf('Sam', '2016-08-09', 'guardian');
+    const casey = await newPerson(pglite, a.leagueId, { firstName: 'Casey', lastName: 'Owen0' });
+    const sam = await newPerson(pglite, a.leagueId, { firstName: 'Sam', lastName: 'Owen0' });
+    await pglite.query(
+      `update people set profile_id = case id when $1 then $3::uuid else $4::uuid end,
+         birth_date = case id when $1 then date '1990-04-05' else date '2016-08-09' end
+       where id in ($1, $2)`,
+      [casey, sam, own, kid],
+    );
+    const count = async (text: string, params: unknown[]) =>
+      (await pglite.query(text, params)).rows.length;
+
+    for (const [personId, reason] of [
+      [casey, 'personAsked'],
+      [sam, 'guardianAsked'],
+    ] as const) {
+      expect(await erasePerson(as(a), { personId, reason }, deps)).toMatchObject({ ok: true });
+    }
+
+    // The league's copy is gone from both records.
+    expect(
+      await one(pglite, 'select first_name, profile_id from people where id = $1', [casey]),
+    ).toEqual({
+      first_name: '',
+      profile_id: null,
+    });
+    // The adult's own profile and their hold on it stay: the account's, not the league's.
+    expect(await count('select 1 from profiles where id = $1', [own])).toBe(1);
+    expect(
+      await count(
+        "select 1 from profile_access where profile_id = $1 and account_id = $2 and relation = 'self'",
+        [own, adult],
+      ),
+    ).toBe(1);
+    // The account still signs in: its row, address and sign-in link are as they were.
+    expect(
+      await one(pglite, 'select email, sign_in_id from accounts where id = $1', [adult]),
+    ).toEqual({
+      email: 'casey.own@example.test',
+      sign_in_id: 'made-up-sign-in-casey',
+    });
+    // The child's family profile, used by nobody else, still goes with the record.
+    expect(await count('select 1 from profiles where id = $1', [kid])).toBe(0);
+    expect(await count('select 1 from profile_access where profile_id = $1', [kid])).toBe(0);
+  });
 
   it('matches an address and a name only whole: al@ keeps sal@, "Al Bo" keeps "Hal Bot" (T-532)', async () => {
     const a = await newLeague(pglite);
