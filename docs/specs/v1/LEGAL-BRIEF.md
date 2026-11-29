@@ -86,7 +86,7 @@ What we need to know:
 10. Which state privacy laws apply to us at our size (Texas's, California's, others)? What do they require now, and what later as we grow?
 11. When someone leaves a league we remove their name but keep a nameless line of statistics, so team totals still add up. Is that acceptable?
 12. How long may we, or must we, keep accepted waivers and payment records?
-13. If there is a data breach, whom must we tell, and how fast? Our own procedure says affected leagues promptly, and within 72 hours.
+13. If there is a data breach, whom must we tell, and how fast? Until you answer, our procedure (S-160) is: for a league's data, we tell the league without undue delay (we aim at 24 hours from our knowing), so the league can meet its own duties, which may include telling an authority within 72 hours of its own learning; for the platform's own data (accounts, sign-in emails, logs), we may have to tell the authority and the people affected ourselves. The data is kept in the US and leagues include children under 13: which US state breach laws and children's privacy rules apply to us and to a league, and with what deadlines?
 14. We use only the cookies needed for signing in. Do we need a cookie banner?
 15. Which agreements do we need with our vendors about the data they hold for us?
 

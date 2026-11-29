@@ -126,7 +126,7 @@ Product rules are in [P6](../product/P6-registration-and-accounts.md) section 7.
 
 ## 11. If something goes wrong
 
-**T-84:** a written incident procedure before the first outside league joins: how we notice, how we stop it, how we tell affected leagues (promptly, and within 72 hours for anything involving personal data), and a written account afterwards of what happened and what changed. Until there is a team, the founder is the named person responsible.
+**T-84:** a written incident procedure before the first outside league joins: how we notice, how we stop it, how we tell affected leagues (promptly, and within 72 hours for anything involving personal data), and a written account afterwards of what happened and what changed. Until there is a team, the founder is the named person responsible. How fast we tell a league, and who tells whom, until the lawyer answers: S-160 (T8 §11).
 
 ## 12. What must be tested before each release
 
