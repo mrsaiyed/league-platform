@@ -41,7 +41,12 @@ import {
 } from './command-cases.test-helper.ts';
 import { findIsolationFailures } from './isolation-harness.test-helper.ts';
 import type { IsolationCase } from './isolation-registry.test-helper.ts';
-import { openTwoLeagues, type LeagueRecords, type TwoLeagues } from './two-leagues.test-helper.ts';
+import {
+  openTwoLeagues,
+  throughTheDoor,
+  type LeagueRecords,
+  type TwoLeagues,
+} from './two-leagues.test-helper.ts';
 
 let leagues: TwoLeagues;
 beforeAll(async () => {
@@ -58,6 +63,13 @@ const planted = (
 
 const check = async (entry: IsolationCase, on: TwoLeagues = leagues) =>
   (await findIsolationFailures(on, [entry])).map(({ run, problem }) => ({ run, problem }));
+
+/**
+ * A test that breaks its database (a planted policy, a commit) needs one of its own. Through
+ * the door (T-686) there is none: the server is shared by every file and the owner may not
+ * make databases, so those tests are skipped there and run on PGlite only.
+ */
+const onAThrowaway = throughTheDoor ? it.skip : it;
 
 /** Runs `test` on a database of its own, for a test that breaks it. */
 async function onThrowaway<T>(test: (fresh: TwoLeagues) => Promise<T>): Promise<T> {
@@ -185,22 +197,25 @@ describe('the harness', () => {
     expect(await check(adding)).toEqual([]);
   });
 
-  it('still compares times the rows already held: the latest across leagues is caught', async () => {
-    await onThrowaway(async (fresh) => {
-      await fresh.pglite.exec(`
+  onAThrowaway(
+    'still compares times the rows already held: the latest across leagues is caught',
+    async () => {
+      await onThrowaway(async (fresh) => {
+        await fresh.pglite.exec(`
         set session_replication_role = replica;
         update programs set created_at = '2030-01-01T00:00:00Z'
           where league_id = '${fresh.b.leagueId}';
         set session_replication_role = origin;`);
-      const latest = planted('the newest program, in any league', async (scope) => {
-        const { rows } = await sql<{
-          at: Date;
-        }>`select max(created_at) as at from programs`.execute(transactionOf(scope));
-        return rows[0]?.at;
+        const latest = planted('the newest program, in any league', async (scope) => {
+          const { rows } = await sql<{
+            at: Date;
+          }>`select max(created_at) as at from programs`.execute(transactionOf(scope));
+          return rows[0]?.at;
+        });
+        expect(await check(latest, fresh)).toEqual([{ run: 'code-only', problem: differs }]);
       });
-      expect(await check(latest, fresh)).toEqual([{ run: 'code-only', problem: differs }]);
-    });
-  });
+    },
+  );
   it('reports a case that never reaches its target, since it proves nothing', async () => {
     expect(await check(planted('aims at nothing', async () => []))).toEqual([
       { run: 'control', problem: expect.stringContaining('proves nothing') },
@@ -226,7 +241,7 @@ describe('the harness', () => {
     expect(failures.every((f) => f.problem.startsWith('could not be checked'))).toBe(true);
   });
 
-  it("catches a policy hole that lets an account's other leagues through", async () => {
+  onAThrowaway("catches a policy hole that lets an account's other leagues through", async () => {
     await onThrowaway(async (fresh) => {
       await fresh.pglite.exec(`
         drop policy programs_league_fence on public.programs;
@@ -242,7 +257,7 @@ describe('the harness', () => {
     });
   });
 
-  it('catches a case that commits, changing a league for good', async () => {
+  onAThrowaway('catches a case that commits, changing a league for good', async () => {
     await onThrowaway(async (fresh) => {
       const committing = planted('commit, then rename', async (scope, target) => {
         const trx = transactionOf(scope);

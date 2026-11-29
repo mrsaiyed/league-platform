@@ -120,8 +120,11 @@ describe('openTwoLeagues', () => {
       rows,
       new Map([a, b].map((league) => [league.leagueId, league.marker])),
     );
+    // Only A's and B's people: through the door (T-685) the server holds other files' leagues.
     const { rows: child } = await leagues.pglite.query<{ profile_id: string }>(
-      'select distinct profile_id from people where profile_id is not null',
+      `select distinct profile_id from people
+       where profile_id is not null and league_id = any($1::uuid[])`,
+      [[a.leagueId, b.leagueId]],
     );
     // The shared child is a person in both leagues; their profile is neither's.
     expect(child.length).toBe(1);

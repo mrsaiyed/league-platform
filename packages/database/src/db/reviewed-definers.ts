@@ -89,7 +89,15 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the number of the newest migration file applied (step 2.211, T-582): one integer from migration_log.applied, never a name, checksum or date; reads no league table and takes no argument (0038)',
   ],
   [
+    'public.record_worker_beat(queue_waiting integer, queue_oldest_seconds integer)',
+    'the worker’s beat (step 2.209 part 2): moves the one row of worker_watch.beat to now, with pg-boss’s own waiting count and oldest age, at most once in 15 seconds; executed by queue_owner only (the worker’s login), refused in a transaction with a league or account set; takes two counts, returns nothing and reads no league table (0040)',
+  ],
+  [
     'public.take_jobs(how_many integer, lease_seconds integer)',
     'the worker taking due jobs of every league (record 012): refused in a transaction with a league or account set; returns each job’s id, league, type, ids and lease, no other league data (0006)',
+  ],
+  [
+    'public.worker_health_figures()',
+    'the health answer’s figures (step 2.209 part 2, T-142): the worker’s last beat and its age, the count of due waiting jobs of every league and the oldest one’s age in seconds, and pg-boss’s own two as the worker last wrote them; counts and times only, no id, type, league or person; takes no argument (0040)',
   ],
 ]);

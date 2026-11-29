@@ -16,7 +16,10 @@ node scripts/real-postgres.mjs stop      # removes it and everything in it
 Here it also runs the cases that use the tables' owner or commit made-up leagues: two
 leagues with a row in every league table (the fence cases, which first ask the owner that
 the other league's row is there), two sessions at the same moment, the bin's nightly
-emptying, the owner's TRUNCATE in a rolled-back transaction. It removes everything it
+emptying, the owner's TRUNCATE in a rolled-back transaction, and four races of the app's
+own commands, each side on a pool of its own (two publishes of one schedule, the same tap
+twice, a take-over while the first scorer sends, in each order, two results for one game); a
+race whose two sides did not meet inside their transactions fails as "did not race". It removes everything it
 committed at the end; the last case, `everything-this-run-committed-is-removed-at-the-end`,
 names anything it could not. Every row a run commits carries one fixed prefix (`rdbchk`)
 before the run's own word. Stopped with Ctrl-C (or SIGTERM), a run closes its connections,
@@ -69,6 +72,5 @@ These need a browser, the host's cache or Supabase itself, and are checked by ha
 - what the host's cache keeps and clears;
 - Supabase's own settings: whether its fence is forced, its pool, its logins, and
   migration 0020 over a copy holding leagues;
-- the races that need committed rows on a hosted database (two publishes at once, the
-  same tap twice, the take-over, two results at once), until a part of step 2.208 or
-  step 2.133 makes and removes a committed made-up league there.
+- the four races of the app's commands on a hosted database: they commit made-up
+  leagues, so they run on this computer only (T-641).

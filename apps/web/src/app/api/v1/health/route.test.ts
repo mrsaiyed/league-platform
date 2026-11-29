@@ -30,6 +30,26 @@ describe('GET /api/v1/health', () => {
     expect(databaseCheck).toHaveBeenCalledTimes(1);
   });
 
+  it('stays 200 while the worker has not beaten: it is about the website (step 2.209 part 2)', async () => {
+    webPorts.mockResolvedValue({
+      databaseCheck: async () => true,
+      workerFigures: async () => ({
+        lastBeatAt: null,
+        secondsSinceBeat: null,
+        waitingJobs: 9,
+        oldestWaitingSeconds: 9_999,
+        queueWaitingJobs: 9,
+        queueOldestWaitingSeconds: 9_999,
+      }),
+    });
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: 'ok',
+      checks: { startup: 'ok', database: 'ok', signIn: 'open' },
+    });
+  });
+
   it('answers 503 and down, still no-store, when the database does not answer', async () => {
     webPorts.mockResolvedValue({ databaseCheck: async () => false });
     const response = await GET();

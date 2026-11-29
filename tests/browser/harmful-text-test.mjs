@@ -1218,6 +1218,8 @@ const ROUTES = {
 /** Every answer route (route.ts), at its made-up address, and who fetches it. */
 const ANSWERS = {
   '/api/v1/health': [null],
+  // The one outside check of both programs (step 2.209 part 2): four fixed words.
+  '/api/v1/health/everything': [null],
   '/api/v1/live': [null, keeper],
   // "Am I signed in?" (T-456): about no league, signed out and as the scorekeeper.
   '/api/v1/signed-in': [null, keeper],

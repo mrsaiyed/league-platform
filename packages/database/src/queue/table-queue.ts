@@ -76,5 +76,7 @@ export function tableQueue(db: DatabaseHandle, options: QueueOptions = {}): Tabl
     stop: async () => {
       await stop?.();
     },
+    // Its jobs are the jobs table's, which the health answer counts itself (0040).
+    waitingOfItsOwn: async () => ({ waiting: 0, oldestWaitingSeconds: null }),
   };
 }

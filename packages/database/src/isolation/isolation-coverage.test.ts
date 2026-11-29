@@ -187,6 +187,14 @@ const reachNoLeagueData = new Map<unknown, string>([
     'the health check: `select 1` in a transaction with no league and no account set; reads no table',
   ],
   [
+    databasePackage.workerHealthFigures,
+    'the health answer (step 2.209 part 2): public.worker_health_figures() as app_user with no league and no account set; an owner-run function that reads the waiting jobs of every league in public.jobs and returns only counts and ages (and the last beat), never a job’s id, type, league or person',
+  ],
+  [
+    databasePackage.recordWorkerBeat,
+    'the worker’s beat (step 2.209 part 2): public.record_worker_beat(count, age) as the worker’s own login (queue_owner), no league and no account set; moves one row outside public, no league table',
+  ],
+  [
     databasePackage.checkMigrationLevel,
     'the start-up comparison (step 2.211): the shipped migrations folder, then public.newest_migration() as app_user with no league and no account set, one integer; reads no league table',
   ],
@@ -586,8 +594,9 @@ describe('every security-definer function in a schema app_user may use is review
       expect([...reviewedDefiners.keys()].sort()).toEqual(rows.map((row) => row.signature));
       // 16 before; 18 with step 2.91's two (the nightly bin and
       // sign-in tidy), 19 with step 2.211's newest_migration(), 20 with step
-      // 2.133's purge_deleted_league().
-      expect(rows.length).toBe(20);
+      // 2.133's purge_deleted_league(), 22 with step 2.209 part 2's record_worker_beat()
+      // and worker_health_figures().
+      expect(rows.length).toBe(22);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }
