@@ -605,6 +605,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.check_owner_not_erased()',
+      body: '55bf5b51a10046506d7c1e68d15bb7060f616287cfe5d910a84e588ca0811e4f',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
       signature: 'public.check_person_birth_date()',
       body: '6b8d725d4e86be42b2dd13ba9588c2accbcfe4c634ff5a2dfdb726fdf4d086c7',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -888,6 +897,15 @@ export const migrationCatalog: MigrationCatalog = {
     {
       signature: 'public.my_leagues()',
       body: 'd225c30eb3614ebeda51e5b561762b3d390dab16f9d07992414f85f2266d76de',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 's',
+    },
+    {
+      signature: 'public.my_owned_leagues()',
+      body: '0964b426a634254509de0f0274edb528e654c1af46032af0fb8e05cfb883af0f',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1205,6 +1223,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.leagues',
       name: 'leagues_on_update',
       definition: 'b496862f068c5a4f3b8244f9f7ef7da86449166ca3f19dcd3074101e1c21848a',
+      enabled: 'O',
+    },
+    {
+      table: 'public.leagues',
+      name: 'leagues_owner_not_erased',
+      definition: 'e980ddbf1d08abf3684afad7502b124c1e50acbd97b1b249e50036fe4e5bde31',
       enabled: 'O',
     },
     {

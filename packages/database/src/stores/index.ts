@@ -8,6 +8,7 @@ export { importsStore } from './imports-store.ts';
 export { jobsStore } from './jobs-store.ts';
 export { leaguesStore } from './leagues-store.ts';
 export { liveGamesStore } from './live-games-store.ts';
+export { ownAccountStore } from './own-account-store.ts';
 export { peopleStore } from './people-store.ts';
 export { schedulingStore } from './scheduling-store.ts';
 export { scoringSessionsStore } from './scoring-sessions-store.ts';

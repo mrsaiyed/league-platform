@@ -850,6 +850,18 @@ export function createSupabaseSignIn(options: SupabaseSignInOptions): SignInServ
       return ok({ ended: true });
     },
 
+    async removeUser({ userId }) {
+      // Our list first, so no session of the user is taken as live once this returns.
+      await store.sessions.endSessionsOf(userId);
+      await store.codes.dropEmailChange(userId);
+      const existed = await store.accounts.accountExists(userId);
+      const removed = await auth.deleteUser(userId);
+      if (removed.ok) return ok({ removed: existed });
+      // Already gone at Supabase (a second call): nothing is left to remove.
+      if ('refusal' in removed && removed.refusal.status === 404) return ok({ removed: false });
+      return fail({ code: 'not-removed' });
+    },
+
     async signOutEverywhere({ accessToken, keepThisSession }) {
       const live = await liveSession(accessToken);
       if ('code' in live) return fail(live);

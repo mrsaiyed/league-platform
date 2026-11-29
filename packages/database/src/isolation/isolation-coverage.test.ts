@@ -142,6 +142,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.commandTransaction, "opens a command's fenced transaction (withTransaction)"],
   [databasePackage.leaguesStore, 'binds the leagues queries, each with its own cases, to a scope'],
   [databasePackage.accessStore, 'binds the access queries, each with its own cases, to a scope'],
+  [
+    databasePackage.ownAccountStore,
+    "core's OwnAccountStore (step 2.133 part 2): opens a transaction set to one account and no league and calls listMyOwnedLeagues and eraseAccount, each reviewed below; tested in own-account-store.test.ts",
+  ],
   [databasePackage.activityLogStore, 'binds the activity log queries (own cases) to a scope'],
   [grantFromRow, 'turns a row already read into the returned shape; runs no SQL'],
   [invitationFromRow, 'turns a row already read into the returned shape; runs no SQL'],
@@ -412,6 +416,12 @@ const narrowLookups = new Map<unknown, string>([
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",
   ],
+  // Step 2.133 part 2 (O-11, S-150): the leagues the account set owns, as deleting it sees
+  // them; tested in list-my-owned-leagues.test.ts.
+  [
+    databasePackage.listMyOwnedLeagues,
+    "the leagues the account set owns (my_owned_leagues): no argument, that account's own leagues only, not deleted or deleted within 30 days, id, short name, name and deleted",
+  ],
   // Step 2.91 (T-569): the nightly timer's one read past the fence, every league's id
   // and nothing else; tested in stores/nightly-bin-commands.test.ts.
   [
@@ -585,8 +595,9 @@ describe('every security-definer function in a schema app_user may use is review
       expect([...reviewedDefiners.keys()].sort()).toEqual(rows.map((row) => row.signature));
       // 16 before; 18 with step 2.91's two (the nightly bin and
       // sign-in tidy), 19 with step 2.211's newest_migration(), 20 with step
-      // 2.133's purge_deleted_league().
-      expect(rows.length).toBe(20);
+      // 2.133's purge_deleted_league(), 22 with step 2.133 part 2's my_owned_leagues() and
+      // check_owner_not_erased().
+      expect(rows.length).toBe(22);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

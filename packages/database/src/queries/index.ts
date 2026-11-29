@@ -74,6 +74,7 @@ export { createOwnProfile, type OwnProfile } from './create-own-profile.ts';
 export { readOwnName } from './read-own-name.ts';
 export { renameOwnProfile } from './rename-own-profile.ts';
 export { eraseAccount, type EraseAccountAnswer } from './erase-account.ts';
+export { listMyOwnedLeagues, type OwnedLeagueRow } from './list-my-owned-leagues.ts';
 export { erasePerson } from './erase-person.ts';
 export { changeOwnEmail, type ChangeOwnEmailAnswer } from './change-own-email.ts';
 export { emailFreeForOwnAccount } from './email-free-for-own-account.ts';

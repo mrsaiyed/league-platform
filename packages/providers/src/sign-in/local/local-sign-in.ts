@@ -687,6 +687,17 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
       return ok({ ended: true });
     },
 
+    async removeUser({ userId }) {
+      const account = [...accounts.values()].find((known) => known.id === userId);
+      if (account === undefined) return ok({ removed: false });
+      endSessions(account, undefined);
+      emailChanges.delete(account);
+      forgetProofsFor(account.email);
+      pendingCodes.delete(account.email);
+      accounts.delete(account.email);
+      return ok({ removed: true });
+    },
+
     async signOutEverywhere({ accessToken, keepThisSession }) {
       const session = liveSession(accessToken);
       if ('code' in session) return fail(session);

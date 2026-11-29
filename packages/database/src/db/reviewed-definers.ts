@@ -65,6 +65,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the purge of a deleted league (O-10, T-615), which acts for nobody: only the league the transaction set, and only once its owner deleted it at or before the cutoff and more than 30 days ago by the database’s clock, the league row locked first; writes the platform log’s entry, removes its history through purge_league_history and then every row it holds, each statement naming it, and the league; accounts and profiles stay; answers whether it purged (0039)',
   ],
   [
+    'public.check_owner_not_erased()',
+    'the trigger that refuses an erased account as a league’s new owner (step 2.133, T-693): reads one account row, the new owner’s, FOR KEY SHARE, and only whether its email is its erased placeholder; writes nothing',
+  ],
+  [
     'public.empty_person(given_league uuid, given_person uuid)',
     'erases in place, by empty_person_in_place, a person of the league the transaction set, only when the account it set is that league’s owner or an admin (T-551), refusing anyone else; answers erased, already-erased or not-found (0035)',
   ],
@@ -83,6 +87,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   [
     'public.my_leagues()',
     'the leagues of the account the transaction set (record 066): their id, short name, name, state and that account’s own roles and roster place; nothing for no account (0018)',
+  ],
+  [
+    'public.my_owned_leagues()',
+    'the leagues the account the transaction set owns (step 2.133, O-11, S-150): id, short name, name and whether deleted, only those not deleted and those deleted within 30 days; nothing for no account; writes nothing',
   ],
   [
     'public.newest_migration()',
