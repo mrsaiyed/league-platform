@@ -2934,8 +2934,10 @@ const rows: readonly Row[] = [
     run: (c, i) => searchActivity(c, i, accessDeps),
   },
   // Handing the league over (step 2.133 part 3, O-7): the owner offers and withdraws;
-  // only the admin the offer names answers it (everyone else: notTheirs below). Leaving
-  // (R-17): anyone signed in, the owner refused.
+  // only the admin the offer names answers it. Withdrawing, accepting and declining may be
+  // asked by the owner and every admin of the whole league (a screen left open, T-714):
+  // the command then says why nothing changed (notTheirs below). Leaving (R-17): anyone
+  // signed in, the owner refused.
   {
     command: 'access.offer_ownership',
     name: 'offer the league to an admin (its owner only)',
@@ -2947,8 +2949,8 @@ const rows: readonly Row[] = [
   },
   {
     command: 'access.withdraw_ownership_offer',
-    name: 'withdraw the offer of the league (its owner only)',
-    needs: 'league.transfer_ownership',
+    name: 'withdraw the offer of the league (its owner only; an admin told why not)',
+    needs: 'access.manage',
     prepare: async (league) => {
       await offerTo(league);
       return { input: {} };
@@ -2957,8 +2959,8 @@ const rows: readonly Row[] = [
   },
   {
     command: 'access.accept_ownership',
-    name: 'accept the offer of the league (the admin it names only)',
-    needs: 'signed-in',
+    name: 'accept the offer of the league (the admin it names only; the owner told why not)',
+    needs: 'access.manage',
     prepare: async (league) => {
       await offerTo(league);
       return { input: {} };
@@ -2967,8 +2969,8 @@ const rows: readonly Row[] = [
   },
   {
     command: 'access.decline_ownership',
-    name: 'decline the offer of the league (the admin it names only)',
-    needs: 'signed-in',
+    name: 'decline the offer of the league (the admin it names only; the owner told why not)',
+    needs: 'access.manage',
     prepare: async (league) => {
       await offerTo(league);
       return { input: {} };
@@ -3036,6 +3038,11 @@ const namedExceptions: Readonly<Record<string, readonly CommandRequirement[]>> =
   // Names `games.score`, for a game with only lineups and clock taps; once a basket,
   // foul or turnover is recorded it takes `games.correct` (S-40), which its own check decides.
   'games.mark_not_started': ['games.correct'],
+  // Name `signed-in`; their own check lets only the owner and the admins of the whole
+  // league ask (and, for answering, the account the offer names, an admin here), T-714.
+  'access.withdraw_ownership_offer': ['access.manage'],
+  'access.accept_ownership': ['access.manage'],
+  'access.decline_ownership': ['access.manage'],
 };
 
 describe('every role against every command (T4 §12)', () => {
@@ -3192,15 +3199,14 @@ async function offerTo(league: League): Promise<void> {
   );
 }
 
-/** Everyone signed in but the admin an offer of the league names (O-7). */
-const offerNotTheirs: readonly Actor[] = signedIn.filter((actor) => actor !== 'admin');
-
 const notTheirs: Readonly<Record<string, { actors: readonly Actor[]; code: string }>> = {
   'games.reopen_own_result': { actors: ['program_scorekeeper'], code: 'not-recorded-by-you' },
   'games.reopen_tracked_game': { actors: ['program_scorekeeper'], code: 'not-ended-by-you' },
-  // O-7: only the admin the open offer names answers it.
-  'access.accept_ownership': { actors: offerNotTheirs, code: 'not-allowed' },
-  'access.decline_ownership': { actors: offerNotTheirs, code: 'not-allowed' },
+  // O-7, T-714: only the owner withdraws the offer, and only the admin it names answers
+  // it; another who may ask is told why nothing changed.
+  'access.withdraw_ownership_offer': { actors: ['admin'], code: 'not-the-owner' },
+  'access.accept_ownership': { actors: ['owner'], code: 'not-the-named-admin' },
+  'access.decline_ownership': { actors: ['owner'], code: 'not-the-named-admin' },
   // O-7: the owner hands the league over or deletes it first.
   'access.leave_league': { actors: ['owner'], code: 'owner-cannot-leave' },
 };

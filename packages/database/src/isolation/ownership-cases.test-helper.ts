@@ -1,5 +1,5 @@
 // The two-league harness's cases for handing a league over and leaving it (step 2.133
-// part 3, O-7, R-17): the five commands, the read of the offer and the five queries of 0042's offer. Each is
+// part 3, O-7, R-17): the five commands, the read of the offer, the five queries of 0042's offer and leaving's two. Each is
 // aimed at the target league (B) as it is arranged in B's own fence: its member made a
 // league-wide admin, and for the answering cases the owner swapped with the member so
 // that the run's account (B's owner) is the admin the open offer names. The control
@@ -16,6 +16,8 @@ import {
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
+  deleteAccountGameAssignments,
+  deleteAccountScoringSessions,
   endOwnershipOffer,
   handOverLeague,
   lockLeagueOwnership,
@@ -108,18 +110,68 @@ registerCommandCase(leaveLeague, harnessTx, {
   input: () => ({}),
 });
 
+/**
+ * The account with roles in both leagues made a league-wide admin of the target too (an
+ * editor of each league besides; its grant in the target found as the editor who is
+ * neither the target's owner nor its member).
+ */
+async function sharedIsAdmin(inTarget: LeagueScope, target: LeagueRecords) {
+  const { rows } = await sql<{ account_id: string }>`
+    select account_id from role_grants
+    where league_id = ${inTarget.leagueId} and role = 'editor'
+      and account_id not in (${target.ownerId}, ${target.memberId})`.execute(
+    transactionOf(inTarget),
+  );
+  const shared = rows[0]?.account_id;
+  if (shared === undefined) throw new Error('arrange: no account with roles in both leagues');
+  await adminGrant(inTarget, '01900000-0000-7000-8000-00000000d703', shared, target.ownerId);
+}
+
+/** As offeredToMember, and the account with roles in both leagues an admin of the target. */
+async function offeredToMemberSharedAdmin(inTarget: LeagueScope, target: LeagueRecords) {
+  await offeredToMember(inTarget, target);
+  await sharedIsAdmin(inTarget, target);
+}
+
+/**
+ * In a run with row-level security out of the way (the code-only run), the run's own
+ * league's offer is made to the account with roles in both leagues, an admin of the
+ * target only (sharedIsAdmin): whether that offer is open, or stands in the way of a new
+ * one, turns on the target's grant unless the query counts only its own league's grants
+ * (T-715). The account is the one holding grants in two leagues, which no run held to a
+ * league can see; those runs, and the control, leave the offer as arranged.
+ */
+async function offerOwnLeagueToShared(scope: LeagueScope): Promise<void> {
+  const { rows } = await sql<{ account_id: string }>`
+    select account_id from role_grants where role = 'editor'
+    group by account_id having count(distinct league_id) > 1`.execute(transactionOf(scope));
+  const shared = rows[0]?.account_id;
+  if (shared === undefined || scope.leagueId === null) return;
+  await sql`update leagues
+    set ownership_offered_to_account_id = ${shared},
+        ownership_offered_at = ${arrangedAt},
+        ownership_offer_owner_stays_admin = true
+    where id = ${scope.leagueId}`.execute(transactionOf(scope));
+}
+
 registerIsolationCase({
   subject: lockLeagueOwnership,
   name: "lock the scope's league row and read its owner and offer, the target's open",
-  arrange: offeredToMember,
-  run: (scope) => lockLeagueOwnership(scope),
+  arrange: offeredToMemberSharedAdmin,
+  run: async (scope) => {
+    await offerOwnLeagueToShared(scope);
+    return lockLeagueOwnership(scope);
+  },
 });
 
 registerIsolationCase({
   subject: readLeagueOwnership,
   name: "read the scope's league owner and offer plainly, the target's open",
-  arrange: offeredToMember,
-  run: (scope) => readLeagueOwnership(scope),
+  arrange: offeredToMemberSharedAdmin,
+  run: async (scope) => {
+    await offerOwnLeagueToShared(scope);
+    return readLeagueOwnership(scope);
+  },
 });
 
 registerCommandCase(readOwnershipOffer, harnessTx, {
@@ -145,7 +197,11 @@ async function ownMember(scope: LeagueScope): Promise<string> {
 registerIsolationCase({
   subject: openOwnershipOffer,
   name: "open an offer of the scope's league to its own member (the target's is the control's)",
-  run: async (scope) => openOwnershipOffer(scope, await ownMember(scope), true),
+  arrange: sharedIsAdmin,
+  run: async (scope) => {
+    await offerOwnLeagueToShared(scope);
+    return openOwnershipOffer(scope, await ownMember(scope), true);
+  },
 });
 
 registerIsolationCase({
@@ -160,4 +216,16 @@ registerIsolationCase({
   name: "hand the scope's league from the target's owner to its offered admin member",
   arrange: offeredToMember,
   run: (scope, target) => handOverLeague(scope, target.ownerId, target.memberId),
+});
+
+registerIsolationCase({
+  subject: deleteAccountGameAssignments,
+  name: "take the target's member off the scope's games (the target's assignment stays)",
+  run: (scope, target) => deleteAccountGameAssignments(scope, target.memberId),
+});
+
+registerIsolationCase({
+  subject: deleteAccountScoringSessions,
+  name: "give up the target's member's scoring leases in the scope (the target's stays)",
+  run: (scope, target) => deleteAccountScoringSessions(scope, target.memberId),
 });
