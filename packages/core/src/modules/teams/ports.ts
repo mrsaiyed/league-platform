@@ -32,6 +32,8 @@ export type NewTeam = {
   readonly name: string;
   readonly color: string | null;
   readonly statsVisibility: string;
+  /** The lineage of the team it continues; a lineage of its own when left out. */
+  readonly lineageId?: string;
 };
 
 /** What a team change sets; a field left out stays as it is, null clears a division or color. */

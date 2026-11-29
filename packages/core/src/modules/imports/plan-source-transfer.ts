@@ -1,0 +1,548 @@
+// The source transfer's plan (step 2.79, P9 §1.3, F-3): pure. The plain data the export
+// reader gives (readSourceExport, step 2.78) goes in; what the run is to make comes out,
+// as a list of steps in the order the product's commands make them, with everything it
+// could not place and every name for the founder to confirm. Nothing is read or written
+// here: the runner (packages/database, source-transfer.ts) carries the steps out through
+// the normal commands and finds again what an earlier run made (T-604).
+//
+// - Each season becomes a season of the league, each conference of a season a division of
+//   that season (T-605). A team keeps its club's lineage: the first team of a club in a
+//   season is the same team as that club's team of the season before (as step 2.130's
+//   carried teams are); a second team of one club in one season starts its own, listed.
+// - People are linked across seasons by the source's own person id, never by name (S-145).
+//   Each person who appears in more than one season, and every two different people who
+//   share a name, are listed for the founder to confirm.
+// - A captain becomes the team's captain only when the name matches a player on that
+//   team; otherwise it is listed.
+// - Every decided game is recorded: a forfeit as a forfeit, a scored game as a box score
+//   entered afterwards (step 2.64), with its did-not-play marks. A statistic column is
+//   mapped by its slug to the platform's key; one with no key, or one the league's seasons
+//   do not show, is listed (T-606), never dropped silently.
+import type {
+  SourceData,
+  SourceGame,
+  SourcePlayer,
+  SourceSeason,
+  SourceTeam,
+} from './source-export-types.ts';
+import { sourceNameKey } from './read-source-export.ts';
+
+/** The source's statistic slugs and the platform's keys for them; minutes are seconds played. */
+export const sourceStatisticKeys: Readonly<Record<string, string>> = {
+  points: 'points',
+  '3s_made': 'fg3',
+  '2s_made': 'fg2',
+  '1s_made': 'fg1',
+  fouls: 'fouls',
+};
+export const sourceMinutesSlug = 'minutes';
+
+export type PlannedSeason = {
+  readonly sourceId: string;
+  readonly slug: string;
+  readonly name: string;
+  /**
+   * The source's current season. Nothing is made current or shown by the run: the admin
+   * shows each season and picks the current one in Season settings (S-146).
+   */
+  readonly current: boolean;
+};
+
+export type PlannedDivision = { readonly seasonSourceId: string; readonly name: string };
+
+export type PlannedTeam = {
+  readonly sourceId: string;
+  readonly seasonSourceId: string;
+  readonly name: string;
+  readonly shortName: string;
+  /** Its division's name, or null. */
+  readonly division: string | null;
+  /** The team of an earlier season it continues (the same club), or null. */
+  readonly sameTeamAs: string | null;
+};
+
+export type PlannedPerson = {
+  readonly sourceId: string;
+  readonly firstName: string;
+  readonly lastName: string;
+};
+
+export type PlannedRosterPlace = {
+  readonly teamSourceId: string;
+  readonly personSourceId: string;
+  /** The registration's number as the platform writes it, or null. */
+  readonly jerseyNumber: string | null;
+  readonly role: 'player' | 'captain';
+};
+
+export type PlannedLine = {
+  readonly teamSourceId: string;
+  readonly personSourceId: string;
+  readonly played: boolean;
+  readonly secondsPlayed: number | null;
+  readonly stats: Readonly<Record<string, number>>;
+};
+
+export type PlannedResult =
+  | {
+      readonly kind: 'box-score';
+      readonly home: number;
+      readonly away: number;
+      readonly lines: readonly PlannedLine[];
+    }
+  | { readonly kind: 'forfeit'; readonly forfeitingTeamSourceId: string }
+  | { readonly kind: 'not-played' };
+
+export type PlannedGame = {
+  readonly sourceId: string;
+  readonly seasonSourceId: string;
+  readonly homeTeamSourceId: string;
+  readonly awayTeamSourceId: string;
+  /** The day in the league's time zone, yyyy-mm-dd. */
+  readonly date: string;
+  /** The local start, hh:mm. */
+  readonly time: string;
+  readonly result: PlannedResult;
+};
+
+/** Something the transfer could not place, as the report says it in plain words. */
+export type NotPlaced =
+  | { readonly kind: 'registration-on-no-team'; readonly season: string; readonly name: string }
+  | { readonly kind: 'name-not-split'; readonly season: string; readonly name: string }
+  | { readonly kind: 'captain-not-on-team'; readonly team: string; readonly captain: string }
+  | { readonly kind: 'second-team-of-club'; readonly season: string; readonly team: string }
+  | { readonly kind: 'number-not-kept'; readonly name: string; readonly number: string }
+  | { readonly kind: 'statistic-unknown'; readonly column: string; readonly values: number }
+  | { readonly kind: 'statistic-not-shown'; readonly column: string; readonly key: string }
+  | { readonly kind: 'value-not-kept'; readonly column: string; readonly value: number }
+  | { readonly kind: 'game-without-day'; readonly season: string; readonly week: number }
+  | { readonly kind: 'line-not-on-team'; readonly season: string; readonly name: string }
+  | { readonly kind: 'did-not-play-with-stats'; readonly season: string; readonly name: string }
+  | { readonly kind: 'forfeit-lines-left-out'; readonly season: string; readonly lines: number }
+  | { readonly kind: 'season-totals-left-out'; readonly values: number }
+  | { readonly kind: 'waiting'; readonly table: string; readonly rows: number };
+
+/** A person whose seasons the founder confirms, with the name each season gave. */
+export type AcrossSeasons = {
+  readonly personSourceId: string;
+  readonly names: readonly { readonly season: string; readonly name: string }[];
+};
+
+/** Different people of the source with the same name. */
+export type SameName = { readonly name: string; readonly personSourceIds: readonly string[] };
+
+export type SourceTransferPlan = {
+  readonly seasons: readonly PlannedSeason[];
+  readonly divisions: readonly PlannedDivision[];
+  readonly teams: readonly PlannedTeam[];
+  readonly people: readonly PlannedPerson[];
+  readonly rosters: readonly PlannedRosterPlace[];
+  readonly games: readonly PlannedGame[];
+  readonly notPlaced: readonly NotPlaced[];
+  readonly acrossSeasons: readonly AcrossSeasons[];
+  readonly sameName: readonly SameName[];
+};
+
+export type SourceTransferOptions = {
+  /** The league's time zone: a game's day and time are its local ones. */
+  readonly timeZone: string;
+  /** The statistic keys the league's seasons show (statisticsKept), in order. */
+  readonly statisticsShown: readonly string[];
+  /** The export's optional tables the transfer does not bring (the reader's `waiting`). */
+  readonly waiting?: readonly { readonly table: string; readonly rows: number }[];
+};
+
+/** Lower-case letters and digits in groups joined by single hyphens, at most 60. */
+export function shortNameOf(text: string): string {
+  const slug = text
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
+  return slug === '' ? 'team' : slug;
+}
+
+/** First and last name: the last word is the last name. One word cannot be split (S-146). */
+export function splitName(name: string): { firstName: string; lastName: string } | null {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+  const lastName = words[words.length - 1] ?? '';
+  const firstName = words.slice(0, -1).join(' ');
+  if (firstName.length > 100 || lastName.length > 100) return null;
+  return { firstName, lastName };
+}
+
+/** A number the platform takes (0, 00, 1 to 99), or null. */
+function jerseyOf(number: number | null): string | null {
+  if (number === null) return null;
+  return Number.isInteger(number) && number >= 0 && number <= 99 ? String(number) : null;
+}
+
+/** The local day and time of an instant in a time zone. */
+export function localDayAndTime(
+  at: string,
+  timeZone: string,
+): { date: string; time: string } | null {
+  const ms = Date.parse(at);
+  if (Number.isNaN(ms)) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(ms));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${part('hour')}:${part('minute')}`,
+  };
+}
+
+const byOrder = <T extends { readonly sortOrder: number; readonly id: string }>(a: T, b: T) =>
+  a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export function planSourceTransfer(
+  data: SourceData,
+  options: SourceTransferOptions,
+): SourceTransferPlan {
+  const notPlaced: NotPlaced[] = [];
+  const seasonLabel = new Map(data.seasons.map((s) => [s.id, s.label]));
+  const labelOf = (seasonId: string) => seasonLabel.get(seasonId) ?? seasonId;
+
+  // Seasons, in the export's order; the one marked current (the last, if several) is current.
+  const currentId =
+    [...data.seasons].reverse().find((s) => s.isCurrent)?.id ?? data.seasons.at(-1)?.id;
+  const seasons: PlannedSeason[] = data.seasons.map((s: SourceSeason) => ({
+    sourceId: s.id,
+    slug: shortNameOf(s.slug),
+    name: s.label.trim().slice(0, 120) || s.slug,
+    current: s.id === currentId,
+  }));
+  const seasonIndex = new Map(data.seasons.map((s, i) => [s.id, i]));
+
+  const divisions: PlannedDivision[] = data.conferences.map((c) => ({
+    seasonSourceId: c.seasonId,
+    name: c.name,
+  }));
+
+  // Teams, each season in turn: the first team of a club continues its club's last team.
+  const teams: PlannedTeam[] = [];
+  const lastOfClub = new Map<string, string>();
+  for (const season of data.seasons) {
+    const ofSeason = data.teams.filter((t) => t.seasonId === season.id).sort(byOrder);
+    const clubsThisSeason = new Map<string, string>();
+    const shortNames = new Set<string>();
+    for (const team of ofSeason) {
+      let shortName = shortNameOf(team.name);
+      for (let n = 2; shortNames.has(shortName); n += 1) {
+        shortName = `${shortNameOf(team.name).slice(0, 55)}-${n}`;
+      }
+      shortNames.add(shortName);
+      let sameTeamAs: string | null = null;
+      if (clubsThisSeason.has(team.clubId)) {
+        notPlaced.push({ kind: 'second-team-of-club', season: season.label, team: team.name });
+      } else {
+        clubsThisSeason.set(team.clubId, team.id);
+        sameTeamAs = lastOfClub.get(team.clubId) ?? null;
+      }
+      teams.push({
+        sourceId: team.id,
+        seasonSourceId: season.id,
+        name: team.name,
+        shortName,
+        division: team.conference,
+        sameTeamAs,
+      });
+    }
+    for (const [club, teamId] of clubsThisSeason) lastOfClub.set(club, teamId);
+  }
+  const teamOf = new Map<string, SourceTeam>(data.teams.map((t) => [t.id, t]));
+
+  // Registrations, people and their names.
+  const playerOf = new Map<string, SourcePlayer>(data.players.map((p) => [p.id, p]));
+  const registrationsOf = new Map<string, SourcePlayer[]>();
+  for (const player of [...data.players].sort(
+    (a, b) => (seasonIndex.get(a.seasonId) ?? 0) - (seasonIndex.get(b.seasonId) ?? 0),
+  )) {
+    registrationsOf.set(player.personId, [...(registrationsOf.get(player.personId) ?? []), player]);
+  }
+  const placesOf = new Map<string, string[]>();
+  for (const place of data.rosters) {
+    placesOf.set(place.playerId, [...(placesOf.get(place.playerId) ?? []), place.teamId]);
+  }
+
+  const people: PlannedPerson[] = [];
+  const named = new Set<string>();
+  const acrossSeasons: AcrossSeasons[] = [];
+  for (const [personId, registrations] of registrationsOf) {
+    const onTeams = registrations.filter((r) => (placesOf.get(r.id) ?? []).length > 0);
+    for (const r of registrations) {
+      if ((placesOf.get(r.id) ?? []).length === 0) {
+        notPlaced.push({
+          kind: 'registration-on-no-team',
+          season: labelOf(r.seasonId),
+          name: r.name,
+        });
+      }
+    }
+    const latest = onTeams.at(-1);
+    if (latest === undefined) continue;
+    const split = splitName(latest.name);
+    if (split === null) {
+      notPlaced.push({
+        kind: 'name-not-split',
+        season: labelOf(latest.seasonId),
+        name: latest.name,
+      });
+      continue;
+    }
+    named.add(personId);
+    people.push({ sourceId: personId, ...split });
+    const seasonsOf = new Set(registrations.map((r) => r.seasonId));
+    if (seasonsOf.size > 1) {
+      acrossSeasons.push({
+        personSourceId: personId,
+        names: registrations.map((r) => ({ season: labelOf(r.seasonId), name: r.name })),
+      });
+    }
+  }
+
+  // Two different people with the same name anywhere in the export.
+  const peopleByName = new Map<string, { name: string; ids: Set<string> }>();
+  for (const player of data.players) {
+    const key = sourceNameKey(player.name);
+    const entry = peopleByName.get(key) ?? { name: player.name.trim(), ids: new Set<string>() };
+    entry.ids.add(player.personId);
+    peopleByName.set(key, entry);
+  }
+  const sameName: SameName[] = [...peopleByName.values()]
+    .filter((entry) => entry.ids.size > 1)
+    .map((entry) => ({ name: entry.name, personSourceIds: [...entry.ids].sort() }));
+
+  // Roster places; a captain is matched by name to a player of that team only.
+  const rosters: PlannedRosterPlace[] = [];
+  const onTeam = new Set<string>();
+  for (const team of teams) {
+    const source = teamOf.get(team.sourceId);
+    const places = data.rosters
+      .filter((p) => p.teamId === team.sourceId)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    const captainKey =
+      source?.captain != null && source.captain.trim() !== ''
+        ? sourceNameKey(source.captain)
+        : null;
+    let captainFound = false;
+    for (const place of places) {
+      const player = playerOf.get(place.playerId);
+      if (player === undefined || !named.has(player.personId)) continue;
+      const key = `${team.sourceId}/${player.personId}`;
+      if (onTeam.has(key)) continue;
+      onTeam.add(key);
+      const isCaptain = captainKey !== null && sourceNameKey(player.name) === captainKey;
+      captainFound ||= isCaptain;
+      const jerseyNumber = jerseyOf(player.jerseyNumber);
+      if (player.jerseyNumber !== null && jerseyNumber === null) {
+        notPlaced.push({
+          kind: 'number-not-kept',
+          name: player.name,
+          number: String(player.jerseyNumber),
+        });
+      }
+      rosters.push({
+        teamSourceId: team.sourceId,
+        personSourceId: player.personId,
+        jerseyNumber,
+        role: isCaptain ? 'captain' : 'player',
+      });
+    }
+    if (source?.captain != null && source.captain.trim() !== '' && !captainFound) {
+      notPlaced.push({ kind: 'captain-not-on-team', team: team.name, captain: source.captain });
+    }
+  }
+
+  // Statistic columns: a key for each slug, listed when there is none or it is not shown.
+  const columnOf = new Map(data.statDefinitions.map((d) => [d.id, d]));
+  const unknownCount = new Map<string, number>();
+  for (const definition of data.statDefinitions) {
+    const key = sourceStatisticKeys[definition.slug];
+    if (key !== undefined && !options.statisticsShown.includes(key)) {
+      notPlaced.push({ kind: 'statistic-not-shown', column: definition.name, key });
+    }
+  }
+
+  // Games.
+  const games: PlannedGame[] = [];
+  // A game with no time takes the day and time of its week's first game (T-607).
+  const firstOfWeek = new Map<string, { date: string; time: string }>();
+  const located = new Map<string, { date: string; time: string } | null>();
+  for (const game of data.games) {
+    const at =
+      game.scheduledAt === null ? null : localDayAndTime(game.scheduledAt, options.timeZone);
+    located.set(game.id, at);
+    const weekKey = `${game.seasonId}/${game.week}`;
+    const first = firstOfWeek.get(weekKey);
+    if (
+      at !== null &&
+      (first === undefined || `${first.date}T${first.time}` > `${at.date}T${at.time}`)
+    ) {
+      firstOfWeek.set(weekKey, at);
+    }
+  }
+  const didNotPlay = new Set(data.didNotPlay.map((d) => `${d.gameId}/${d.playerId}`));
+  for (const game of data.games) {
+    const at = located.get(game.id) ?? firstOfWeek.get(`${game.seasonId}/${game.week}`);
+    if (at === undefined) {
+      notPlaced.push({ kind: 'game-without-day', season: labelOf(game.seasonId), week: game.week });
+      continue;
+    }
+    games.push({
+      sourceId: game.id,
+      seasonSourceId: game.seasonId,
+      homeTeamSourceId: game.homeTeamId,
+      awayTeamSourceId: game.awayTeamId,
+      date: at.date,
+      time: at.time,
+      result: resultOf(game),
+    });
+  }
+
+  function resultOf(game: SourceGame): PlannedResult {
+    const stats = data.gameStats.filter((s) => s.gameId === game.id);
+    if (game.forfeitTeamId !== null) {
+      if (stats.length > 0) {
+        notPlaced.push({
+          kind: 'forfeit-lines-left-out',
+          season: labelOf(game.seasonId),
+          lines: stats.length,
+        });
+      }
+      return { kind: 'forfeit', forfeitingTeamSourceId: game.forfeitTeamId };
+    }
+    if (!game.final || game.score === null) return { kind: 'not-played' };
+    const lines = new Map<string, { line: PlannedLine; stats: Record<string, number> }>();
+    const lineFor = (playerId: string, teamId: string) => {
+      const player = playerOf.get(playerId);
+      if (player === undefined || !named.has(player.personId)) return undefined;
+      if (!onTeam.has(`${teamId}/${player.personId}`)) {
+        notPlaced.push({
+          kind: 'line-not-on-team',
+          season: labelOf(game.seasonId),
+          name: player.name,
+        });
+        return undefined;
+      }
+      const key = `${teamId}/${player.personId}`;
+      let entry = lines.get(key);
+      if (entry === undefined) {
+        const own: Record<string, number> = {};
+        entry = {
+          stats: own,
+          line: {
+            teamSourceId: teamId,
+            personSourceId: player.personId,
+            played: true,
+            secondsPlayed: null,
+            stats: own,
+          },
+        };
+        lines.set(key, entry);
+      }
+      return entry;
+    };
+    for (const stat of stats) {
+      const column = columnOf.get(stat.statDefinitionId);
+      if (column === undefined) continue;
+      const isMinutes = column.slug === sourceMinutesSlug;
+      const key = sourceStatisticKeys[column.slug];
+      if (!isMinutes && key === undefined) {
+        unknownCount.set(column.name, (unknownCount.get(column.name) ?? 0) + 1);
+        continue;
+      }
+      const value = isMinutes ? Math.round(stat.value * 60) : stat.value;
+      const limit = isMinutes ? 86_400 : 999;
+      if (!Number.isInteger(value) || value < 0 || value > limit) {
+        notPlaced.push({ kind: 'value-not-kept', column: column.name, value: stat.value });
+        continue;
+      }
+      const entry = lineFor(stat.playerId, stat.teamId);
+      if (entry === undefined) continue;
+      if (isMinutes) entry.line = { ...entry.line, secondsPlayed: value };
+      else if (key !== undefined) entry.stats[key] = value;
+    }
+    // Did-not-play marks: a line with no stats; a mark beside stats is listed, stats kept.
+    for (const mark of data.didNotPlay.filter((d) => d.gameId === game.id)) {
+      const player = playerOf.get(mark.playerId);
+      if (player === undefined) continue;
+      const team = [game.homeTeamId, game.awayTeamId].find((t) =>
+        onTeam.has(`${t}/${player.personId}`),
+      );
+      if (team === undefined) continue;
+      if (lines.has(`${team}/${player.personId}`)) {
+        notPlaced.push({
+          kind: 'did-not-play-with-stats',
+          season: labelOf(game.seasonId),
+          name: player.name,
+        });
+        continue;
+      }
+      if (!named.has(player.personId) || !didNotPlay.has(`${game.id}/${mark.playerId}`)) continue;
+      lines.set(`${team}/${player.personId}`, {
+        stats: {},
+        line: {
+          teamSourceId: team,
+          personSourceId: player.personId,
+          played: false,
+          secondsPlayed: null,
+          stats: {},
+        },
+      });
+    }
+    return {
+      kind: 'box-score',
+      home: game.score.home,
+      away: game.score.away,
+      lines: [...lines.values()].map((entry) => entry.line),
+    };
+  }
+
+  for (const [column, values] of unknownCount) {
+    notPlaced.push({ kind: 'statistic-unknown', column, values });
+  }
+  if (data.seasonStats.length > 0) {
+    notPlaced.push({ kind: 'season-totals-left-out', values: data.seasonStats.length });
+  }
+  for (const waiting of options.waiting ?? []) {
+    notPlaced.push({ kind: 'waiting', table: waiting.table, rows: waiting.rows });
+  }
+
+  return { seasons, divisions, teams, people, rosters, games, notPlaced, acrossSeasons, sameName };
+}
+
+/**
+ * The id the transfer gives the game it makes from a source game, worked out from the
+ * league and the source's own ids, as a fixtures import names its games (gameIdFor): a
+ * second run names the same game and finds it there (T-604). Shaped like a UUID.
+ */
+export async function sourceGameId(
+  leagueId: string,
+  seasonSourceId: string,
+  gameSourceId: string,
+): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(
+        `source-transfer:${leagueId.toLowerCase()}:${seasonSourceId}:${gameSourceId}`,
+      ),
+    ),
+  );
+  const hex = Array.from(digest.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+  const variant = ((parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}

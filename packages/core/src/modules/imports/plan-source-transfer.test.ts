@@ -1,0 +1,158 @@
+// Step 2.79: the source transfer's plan, on a made-up export (T-201). Pure: plain data in,
+// the steps and everything it could not place out.
+import { describe, expect, it } from 'vitest';
+import { planSourceTransfer, shortNameOf, splitName } from './plan-source-transfer.ts';
+import { ids, sampleExport } from './source-transfer-sample.test-helper.ts';
+import { describeSourceTransfer } from './source-transfer-words.ts';
+
+const options = { timeZone: 'America/Chicago', statisticsShown: ['points', 'fg3', 'fg1', 'fouls'] };
+const plan = planSourceTransfer(sampleExport(), options);
+
+describe('planSourceTransfer', () => {
+  it('makes each season, its conferences as divisions, and its teams in their club lineage', () => {
+    expect(plan.seasons.map((s) => [s.slug, s.current])).toEqual([
+      ['fall2025', false],
+      ['spring2026', true],
+    ]);
+    expect(plan.divisions).toHaveLength(4);
+    const a2 = plan.teams.find((t) => t.sourceId === ids.teamA2);
+    expect(a2).toMatchObject({
+      sameTeamAs: ids.teamA,
+      division: 'North',
+      shortName: 'made-up-comets-two',
+    });
+    expect(plan.teams.find((t) => t.sourceId === ids.teamA)?.sameTeamAs).toBeNull();
+  });
+
+  it('links people by the source person id, never by name, and lists both for the founder', () => {
+    expect(plan.people.map((p) => p.sourceId).sort()).toEqual(
+      [ids.ada, ids.bo, ids.cy, ids.otherAda].sort(),
+    );
+    expect(plan.acrossSeasons.map((a) => a.personSourceId).sort()).toEqual(
+      [ids.ada, ids.bo].sort(),
+    );
+    expect(plan.sameName).toEqual([
+      { name: 'Ada Lane', personSourceIds: [ids.ada, ids.otherAda].sort() },
+    ]);
+  });
+
+  it('makes a captain only of a matching player of the team', () => {
+    const ada = plan.rosters.find(
+      (r) => r.teamSourceId === ids.teamA && r.personSourceId === ids.ada,
+    );
+    expect(ada?.role).toBe('captain');
+    expect(plan.rosters.filter((r) => r.role === 'captain')).toHaveLength(1);
+  });
+
+  it('records scored games as box scores with minutes and did-not-play, forfeits as forfeits', () => {
+    const g1 = plan.games.find((g) => g.sourceId === ids.g1);
+    expect(g1).toMatchObject({ date: '2025-10-04', time: '18:00' });
+    if (g1?.result.kind !== 'box-score') throw new Error('g1 is a box score');
+    const adaLine = g1.result.lines.find((l) => l.personSourceId === ids.ada);
+    expect(adaLine).toMatchObject({
+      played: true,
+      secondsPlayed: 1200,
+      stats: { points: 6, fg3: 1, fg2: 1, fg1: 1, fouls: 2 },
+    });
+    expect(g1.result.lines.find((l) => l.personSourceId === ids.cy)).toMatchObject({
+      played: false,
+      stats: {},
+    });
+    expect(plan.games.find((g) => g.sourceId === ids.g2)?.result).toEqual({
+      kind: 'forfeit',
+      forfeitingTeamSourceId: ids.teamB,
+    });
+    // A game with no time takes its week's first game's day and time.
+    expect(plan.games.find((g) => g.sourceId === ids.g4)).toMatchObject({
+      date: '2026-03-07',
+      time: '17:30',
+      result: { kind: 'not-played' },
+    });
+  });
+
+  it('lists every case it could not place, in plain words', () => {
+    expect(plan.notPlaced.map((n) => n.kind).sort()).toEqual(
+      [
+        'captain-not-on-team',
+        'name-not-split',
+        'number-not-kept',
+        'registration-on-no-team',
+        'statistic-not-shown',
+        'statistic-unknown',
+      ].sort(),
+    );
+    const data = sampleExport();
+    const more = planSourceTransfer(
+      {
+        ...data,
+        teams: [...data.teams, { ...data.teams[0]!, id: ids.g4, name: 'Second Comets' }],
+        games: data.games.map((g) => (g.id === ids.g4 ? { ...g, week: 9 } : g)),
+        didNotPlay: [
+          ...data.didNotPlay,
+          { gameId: ids.g1, playerId: '00000000-0000-4000-8000-000000000061' },
+        ],
+        seasonStats: [
+          { playerId: '00000000-0000-4000-8000-000000000061', statDefinitionId: 'x', value: 3 },
+        ],
+        gameStats: [
+          ...data.gameStats,
+          {
+            gameId: ids.g1,
+            playerId: '00000000-0000-4000-8000-000000000062',
+            statDefinitionId: data.statDefinitions[0]!.id,
+            teamId: ids.teamA,
+            value: 2,
+          },
+          {
+            gameId: ids.g1,
+            playerId: '00000000-0000-4000-8000-000000000062',
+            statDefinitionId: data.statDefinitions[4]!.id,
+            teamId: ids.teamB,
+            value: 2.5,
+          },
+          {
+            gameId: ids.g2,
+            playerId: '00000000-0000-4000-8000-000000000062',
+            statDefinitionId: data.statDefinitions[0]!.id,
+            teamId: ids.teamB,
+            value: 2,
+          },
+        ],
+      },
+      { ...options, waiting: [{ table: 'awards', rows: 6 }] },
+    );
+    const kinds = new Set(more.notPlaced.map((n) => n.kind));
+    for (const kind of [
+      'second-team-of-club',
+      'game-without-day',
+      'did-not-play-with-stats',
+      'season-totals-left-out',
+      'line-not-on-team',
+      'value-not-kept',
+      'forfeit-lines-left-out',
+      'waiting',
+    ] as const) {
+      expect(kinds.has(kind), kind).toBe(true);
+    }
+    const words = describeSourceTransfer(more, { made: zero, found: zero, refused: [] }, true);
+    expect(words.join('\n')).toContain('Dunks');
+    expect(words.join('\n')).toContain('Zed');
+    expect(words.join('\n')).toContain('A dry run: nothing was changed.');
+  });
+
+  it('splits names and makes short names', () => {
+    expect(splitName('  Ada  May Lane ')).toEqual({ firstName: 'Ada May', lastName: 'Lane' });
+    expect(splitName('Zed')).toBeNull();
+    expect(shortNameOf('Ça Va — Team!')).toBe('ca-va-team');
+  });
+});
+
+const zero = {
+  seasons: 0,
+  divisions: 0,
+  teams: 0,
+  people: 0,
+  rosterPlaces: 0,
+  games: 0,
+  results: 0,
+};

@@ -13,6 +13,8 @@ export type NewTeamRow = {
   name: string;
   color: string | null;
   statsVisibility: string;
+  /** The lineage of the team it continues (T-605); the table's default when left out. */
+  lineageId?: string;
 };
 
 /** The new team's id, or which field is taken. */
@@ -31,6 +33,7 @@ export async function insertTeam(
         name: team.name,
         color: team.color,
         stats_visibility: team.statsVisibility,
+        ...(team.lineageId === undefined ? {} : { lineage_id: team.lineageId }),
       })
       .returning('id')
       .executeTakeFirstOrThrow();

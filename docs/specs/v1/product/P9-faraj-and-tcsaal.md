@@ -66,6 +66,8 @@ Online registration with a form and waiver in place of whatever is used now; an 
 
 **F-3 (agreed, changed November 12): there is no target season, and every past season is kept as it is.** Season 2 has just ended and Season 3 is next. The platform does not set Season 3's dates. Faraj moves when the platform is ready, between seasons (F-2). If Season 3 starts first, it runs on the current site and is transferred afterwards. Either way Seasons 1 and 2 (and 3 if it comes to that) are transferred whole: teams, rosters, games, statistics, awards, sponsors and media, with totals checked against the current site before anyone is moved.
 
+The transfer (step 2.79, `npm run transfer:source`) is a dry run unless told `--apply`, and a second run changes nothing (T-604). It makes seasons, conferences as divisions and teams in their club's lineage (T-605), links people only by Faraj's own person id and lists every person in several seasons and every shared name for the founder to confirm (S-145), records every scored game as a box score entered afterwards and forfeits as forfeits (T-606, T-607), and leaves the league unpublished with its seasons hidden and none made current (S-146). Everything it could not place is in its report.
+
 ### 1.4 What Faraj makes us build earlier than we otherwise would
 
 The 3D trophy, the draft with its timer, media collections, weekly awards, and right-to-left text. Each is useful to other leagues, and having them makes our first showcase league look like nobody else's. I think that is worth it. It does add roughly one stage of work before self-serve sign-up opens (see T10 stage 3).

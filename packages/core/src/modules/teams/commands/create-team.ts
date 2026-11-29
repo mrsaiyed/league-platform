@@ -2,8 +2,11 @@
 // from (T-34), a color, a division of the same season, and who sees its players'
 // numbers (S-22). The caller may state that last; when it does not, the team starts
 // at the league's starting level (everyone unless the league set another). The team gets a
-// lineage of its own, so later seasons can be tied to it. The short name and the name
-// must each differ from every other team's in the season, not in the bin.
+// lineage of its own, so later seasons can be tied to it, unless it is said to be the same
+// team as one of an earlier season of the same program (`sameTeamAs`, step 2.79's source
+// transfer, T-605): then it takes that team's lineage, as a team carried by "Start a new
+// season" does (step 2.130). The short name and the name must each differ from every
+// other team's in the season, not in the bin.
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -17,6 +20,7 @@ export type CreateTeamError = {
   readonly code:
     | 'season-not-found'
     | 'division-not-found'
+    | 'same-team-not-found'
     | 'team-short-name-taken'
     | 'team-name-taken';
 };
@@ -32,6 +36,8 @@ export const createTeam = defineCommand({
     color: teamColor.optional(),
     divisionId: z.uuid().optional(),
     statsVisibility: teamStatsVisibility.optional(),
+    /** A team of another season of the same program whose lineage it continues. */
+    sameTeamAs: z.uuid().optional(),
   }),
   allowed: async (context, input, tx: TeamsTx) =>
     mayChangeTeams(context, tx, await seasonScope(tx, input.seasonId)),
@@ -46,7 +52,23 @@ export const createTeam = defineCommand({
         return fail({ code: 'division-not-found' });
       }
     }
+    let lineageId: string | undefined;
+    if (input.sameTeamAs !== undefined) {
+      const earlier = await tx.teams.find(input.sameTeamAs);
+      // In the bin, of this season or of another program: as good as not there.
+      if (
+        earlier === undefined ||
+        earlier.binned ||
+        earlier.seasonId === input.seasonId ||
+        (await tx.teams.seasonProgramId(earlier.seasonId)) !==
+          (await tx.teams.seasonProgramId(input.seasonId))
+      ) {
+        return fail({ code: 'same-team-not-found' });
+      }
+      lineageId = earlier.lineageId;
+    }
     const created = await tx.teams.create({
+      ...(lineageId === undefined ? {} : { lineageId }),
       seasonId: input.seasonId,
       divisionId: input.divisionId ?? null,
       slug: input.shortName,
