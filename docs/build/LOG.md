@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-29 04:03 UTC — Erasing a person who is on a roster: their record is emptied in place (name, contact, birth date gone; game lines kept anonymously), imports naming them by whole address cleared, an account's own profile kept, a family profile deleted when nobody else uses it, the bin's purge after 30 days uses the same emptying.
+
 - 2026-11-29 02:26 UTC — Step 2.99 landed (lane/2.99-auto-checks, 7740ae0): GitHub now runs a dependency scan (shipped packages fail on moderate or worse, T-536; exceptions by advisory id and package, T-545), a committed-secret scan over the tree and every line added since main (T-546), a scan of the built pages, also built with made-up secrets set (T-540), the worker's type check, a public-page size budget (T-542; pages parked near 312 KB until step 2.255, T-544, T-548), weekly dependency proposals to the build branch only (T-547), and a rule against explicit any and unexplained ts-ignore (T-543). Two builders, a review (2 Highs, 7 Mediums, mended), a fix round, a small fix after merging 2.213 and 2.254; GitHub passed lane and twin.
 
 - 2026-11-29 00:47 UTC — Step 2.254 landed (lane/2.254-names-part-3, e8e3003): walk-ups and people known only by date of birth are treated as children until marked (S-136, R-28); scorer and public answers withhold their surnames; an index for the walk-up check; migration 0034. Two builders, a review (1 Medium, mended), a fix round, a look by the strongest model (no High: five walk-ups searched in every scorer and public answer, add-player attacks, 4,006 people); GitHub passed lane and twin.
