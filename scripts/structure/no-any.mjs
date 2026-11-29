@@ -15,14 +15,21 @@ const typeScript = /\.[cm]?tsx?$/;
 const explicitAny =
   /(?:[:<,|&(]|=>|\bas\b|\bkeyof\b|\bextends\b|\btype\s+[A-Za-z_$][\w$]*(?:<[^>]*>)?\s*=)\s*any\b(?!\s*[:(.?])/g;
 // The reason must hold at least one word of three letters after the directive.
-const directive = /@ts-(ignore|expect-error)\b(.*)$/gm;
+// Also `[any, …]` (a tuple) and `? any :` (a conditional type), the step 2.99 review's cases.
+const tupleOrConditional = /(?:\[\s*any\b(?=\s*[,\]])|\?\s*any\b(?=\s*:))/g;
+const directive = /@ts-(ignore|expect-error|nocheck)\b(.*)$/gm;
+
+/** Whether a directive's reason says why: four words or more, other than TODO or FIXME. */
+const explains = (reason) =>
+  (reason.match(/[A-Za-z][\w'’-]*/g) ?? []).filter((w) => !/^(?:todo|fixme)$/i.test(w)).length >= 4;
 
 export function check(repo) {
   const out = [];
   for (const file of repo.files) {
     if (!typeScript.test(file.rel) || repo.isLegacy(file.rel)) continue;
     const { bare, code } = file.lexed;
-    for (const match of bare.matchAll(explicitAny)) {
+    const anys = [...bare.matchAll(explicitAny), ...bare.matchAll(tupleOrConditional)];
+    for (const match of anys) {
       out.push(
         violation(
           rule,
@@ -35,13 +42,24 @@ export function check(repo) {
     for (const match of file.text.matchAll(directive)) {
       // Only a directive in a comment counts: where the comment-blanked code is blank.
       if (code[match.index] === file.text[match.index]) continue;
-      if (/[A-Za-z]{3,}/.test(match[2])) continue;
+      if (match[1] === 'nocheck') {
+        out.push(
+          violation(
+            rule,
+            file,
+            match.index,
+            'has @ts-nocheck, which turns type checking off for the whole file. Remove it and fix the types (T-32).',
+          ),
+        );
+        continue;
+      }
+      if (explains(match[2])) continue;
       out.push(
         violation(
           rule,
           file,
           match.index,
-          `has @ts-${match[1]} with no reason after it. Fix the type, or write why on the same ` +
+          `has @ts-${match[1]} with no reason after it (four words or more, not only TODO). Fix the type, or write why on the same ` +
             'line: `// @ts-expect-error: <why>` (T-32).',
         ),
       );

@@ -194,3 +194,26 @@ test('an unreachable registry names the cause (L4)', () => {
   const silent = judgeAudits([{ place: 'root', all: { error: {} }, shipped: clean }]);
   assert.match(silent.lines[0], /stopped: npm gave no reason, so/);
 });
+
+test('dependabot proposes npm updates to the build branch only, and no workflow edits (T-547)', () => {
+  const text = fs.readFileSync('.github/dependabot.yml', 'utf8');
+  const entries = text.split(/\n  - /).slice(1);
+  assert.deepEqual(
+    entries.map((e) => /^package-ecosystem: (\S+)/.exec(e)?.[1]),
+    ['npm', 'npm'],
+  );
+  assert.deepEqual(
+    entries.map((e) => /\n {4}directory: (\S+)/.exec(e)?.[1]),
+    ['/', '/apps/varsity-hosted'],
+  );
+  for (const e of entries) assert.match(e, /\n {4}target-branch: build\/stage-1\n/);
+  assert.doesNotMatch(text, /github-actions/);
+});
+
+test('ci.yml runs the dependency scan even when an earlier step failed (L3)', () => {
+  const ci = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
+  assert.match(
+    ci,
+    /- name: Dependency scan\n\s+if: \$\{\{ !cancelled\(\) \}\}\n\s+run: node scripts\/dependency-scan\.mjs/,
+  );
+});

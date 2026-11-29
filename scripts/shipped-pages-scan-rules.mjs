@@ -53,11 +53,20 @@ export const BUILD_ENV_SECRETS = [
 /** The setting names that are public by design and so not in BUILD_ENV_SECRETS. */
 export const PUBLIC_SETTINGS = ['TURNSTILE_SITE_KEY'];
 
-/** Whether a built file is one a browser is sent and reads as text. */
-export const isShippedText = (file) => /\.(?:js|mjs|css|json|html|txt|map)$/.test(file);
+/**
+ * Whether a built file, its path relative to apps/web/.next, is one a browser is sent and
+ * reads as text: the browser files under static/, the pages prerendered at build time under
+ * server/app/ (html, the .rsc data a page change fetches, and .body answers), and every .rsc
+ * outside the build's cache (M4). An answer made at request time is in no build output, so
+ * no build scan can cover a setting a server component hands a client component then.
+ */
+export const isShippedText = (file) =>
+  (file.startsWith('static/') && /\.(?:js|mjs|css|json|html|txt|map|rsc)$/.test(file)) ||
+  (file.startsWith('server/app/') && /\.(?:html|rsc|body)$/.test(file)) ||
+  (!file.startsWith('cache/') && file.endsWith('.rsc'));
 
 /**
- * Every finding in `files`, a list of { file, text } (paths relative to the static folder);
+ * Every finding in `files`, a list of { file, text } (paths relative to apps/web/.next);
  * `buildEnv` is BUILD_ENV_SECRETS when the build had them in its environment (T-540).
  * Returns a list of { file, what, shown }.
  */
@@ -86,4 +95,4 @@ export function scanShipped(files, buildEnv = []) {
 
 /** The sentence for a finding. */
 export const findingLine = ({ file, what, shown }) =>
-  `FAILED: apps/web/.next/static/${file} holds ${what} ("${shown}"): every visitor's browser is sent this file. A secret is read only on the server (T-30); find what put it in browser code.`;
+  `FAILED: apps/web/.next/${file} holds ${what} ("${shown}"): every visitor's browser is sent this file. A secret is read only on the server (T-30); find what put it in browser code.`;

@@ -21,7 +21,7 @@ import {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const given = args.find((a) => !a.startsWith('--'));
-const folder = path.resolve(given ?? path.join(root, 'apps/web/.next/static'));
+const folder = path.resolve(given ?? path.join(root, 'apps/web/.next'));
 const buildEnv = args.includes('--build-env') ? BUILD_ENV_SECRETS : [];
 
 let names;
@@ -37,8 +37,8 @@ const files = names
   .map((file) => file.split(path.sep).join('/'))
   .filter(isShippedText)
   .map((file) => ({ file, text: fs.readFileSync(path.join(folder, file), 'utf8') }));
-if (!files.some((f) => f.file.endsWith('.js'))) {
-  console.log(`FAILED: ${folder} holds no script files; the build there is not complete.`);
+if (!files.some((f) => f.file.startsWith('static/') && f.file.endsWith('.js'))) {
+  console.log(`FAILED: ${folder}/static holds no script files; the build there is not complete.`);
   process.exit(1);
 }
 

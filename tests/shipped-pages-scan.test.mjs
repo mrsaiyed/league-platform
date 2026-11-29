@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import {
   BUILD_ENV_SECRETS,
   MADE_UP_SECRETS,
+  isShippedText,
   PUBLIC_SETTINGS,
   scanShipped,
 } from '../scripts/shipped-pages-scan-rules.mjs';
@@ -22,12 +23,12 @@ const scan = (folder, ...flags) =>
     encoding: 'utf8',
   });
 
-/** A made-up build: a static folder with a chunk and a stylesheet. */
+/** A made-up build (apps/web/.next): a static folder with a chunk and a stylesheet. */
 function build(chunk) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'shipped-pages-'));
-  fs.mkdirSync(path.join(folder, 'chunks/app'), { recursive: true });
-  fs.writeFileSync(path.join(folder, 'chunks/app/page-1a2b.js'), chunk);
-  fs.writeFileSync(path.join(folder, 'chunks/main.css'), 'body{color:#111}');
+  fs.mkdirSync(path.join(folder, 'static/chunks/app'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'static/chunks/app/page-1a2b.js'), chunk);
+  fs.writeFileSync(path.join(folder, 'static/chunks/main.css'), 'body{color:#111}');
   return folder;
 }
 
@@ -49,7 +50,7 @@ test('every made-up value is found, and a secret shape too', () => {
   const shaped = scanShipped([{ file: 'a.js', text: ['sk_', 'live_', '51MadeUpMadeUp'].join('') }]);
   assert.deepEqual(
     shaped.map((f) => f.what),
-    ['a live Stripe key'],
+    ['a Stripe key'],
   );
 });
 
@@ -113,4 +114,32 @@ test('every secret setting the web app reads is set by the extra build', () => {
     if (!PUBLIC_SETTINGS.includes(name))
       assert.ok(set.has(name), `the extra build does not set ${name}`);
   }
+});
+
+test('prerendered pages and every .rsc are read too: the review plant fails (M4)', () => {
+  // The review's plant: a page.rsc holding two secrets, beside a clean a.js.
+  const folder = build('console.log("a page")');
+  fs.mkdirSync(path.join(folder, 'server/app/league'), { recursive: true });
+  fs.mkdirSync(path.join(folder, 'cache'), { recursive: true });
+  const both = `0:["$","p",null,{"k":"${['sb_', 'secret_', 'Qw3rTy9876abcdEF'].join('')}","r":"made-up-resend-key"}]`;
+  fs.writeFileSync(path.join(folder, 'server/app/league/page.rsc'), both);
+  fs.writeFileSync(path.join(folder, 'server/app/league.html'), '<p>made-up-resend-key</p>');
+  fs.writeFileSync(path.join(folder, 'server/app/league.body'), 'made-up-resend-key');
+  fs.writeFileSync(path.join(folder, 'server/app/league.segments.rsc'), 'made-up-resend-key');
+  fs.writeFileSync(path.join(folder, 'cache/old.rsc'), 'made-up-resend-key');
+  const run = scan(folder);
+  assert.equal(run.status, 1, run.stdout);
+  for (const file of ['league/page.rsc', 'league.html', 'league.body', 'league.segments.rsc'])
+    assert.match(
+      run.stdout,
+      new RegExp(`^FAILED: apps/web/\\.next/server/app/${file.replace('.', '\\.')} holds`, 'm'),
+      file,
+    );
+  assert.match(
+    run.stdout,
+    /page\.rsc holds what looks like a Supabase secret key|page\.rsc holds a Supabase secret key/,
+  );
+  assert.doesNotMatch(run.stdout, /cache\/old\.rsc/);
+  assert.equal(isShippedText('server/app/x.js'), false);
+  assert.equal(isShippedText('server/chunks/x.rsc'), true);
 });

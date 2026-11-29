@@ -1041,6 +1041,18 @@ test('T-32 catches an explicit any and an unexplained ts-ignore, not words or ex
         'export const e = 4;',
       ].join('\n'),
       'packages/core/src/d.mjs': 'export const h = (x /* : any */) => x;\n',
+      // The step 2.99 review's cases (M6).
+      'packages/core/src/zz-planted-review.ts': [
+        'export type C<T> = T extends string ? any : never;',
+        'export type Pair = [any, string];',
+        '// @ts-nocheck',
+        '// @ts-ignore TODO',
+        'export const z = 1;',
+        '// @ts-ignore TODO FIXME later',
+        'export const y = 2;',
+        'export type Ok<T> = T extends string ? T : never;',
+        'export const pick = (any: boolean) => (any ? 1 : 2);',
+      ].join('\n'),
     }),
     [
       ['packages/core/src/a.ts:1 [T-32]', 'uses an explicit `any`'],
@@ -1050,6 +1062,11 @@ test('T-32 catches an explicit any and an unexplained ts-ignore, not words or ex
       ['packages/core/src/a.ts:5 [T-32]'],
       ['packages/core/src/b.ts:1 [T-32]', 'has @ts-ignore with no reason after it'],
       ['packages/core/src/b.ts:3 [T-32]', 'has @ts-expect-error with no reason'],
+      ['packages/core/src/zz-planted-review.ts:1 [T-32]', 'uses an explicit `any`'],
+      ['packages/core/src/zz-planted-review.ts:2 [T-32]', 'uses an explicit `any`'],
+      ['packages/core/src/zz-planted-review.ts:3 [T-32]', 'has @ts-nocheck'],
+      ['packages/core/src/zz-planted-review.ts:4 [T-32]', 'has @ts-ignore with no reason'],
+      ['packages/core/src/zz-planted-review.ts:6 [T-32]', 'has @ts-ignore with no reason'],
     ],
   );
 });

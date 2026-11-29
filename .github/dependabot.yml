@@ -2,19 +2,22 @@
 # pull request that goes through every check like any other change, and a release is taken
 # by hand at its line's newest patch (T-283, record 079). apps/varsity-hosted is not a
 # workspace and has a lockfile of its own, so it is listed apart.
+#
+# T-547: GitHub reads this file from main, but every proposal opens against the build
+# branch, never main, the branch the live tracker is published from. There is no
+# entry for GitHub Actions: a change to a workflow can reach the live tracker, so it is a
+# release, made by the lead by hand.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    target-branch: build/stage-1
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
   - package-ecosystem: npm
     directory: /apps/varsity-hosted
+    target-branch: build/stage-1
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
