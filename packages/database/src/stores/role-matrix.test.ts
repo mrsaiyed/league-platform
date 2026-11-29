@@ -92,6 +92,7 @@ import {
   downloadExport,
   endTrackedGame,
   engineRulesOf,
+  erasePerson,
   getBoxScoreSheet,
   getFixtureImport,
   getPerson,
@@ -2799,6 +2800,15 @@ const rows: readonly Row[] = [
     run: (c, i) => cancelInvitation(c, i, accessDeps),
   },
   {
+    command: 'people.erase_person',
+    name: "erase a person's record in place (T-527)",
+    needs: 'people.erase',
+    prepare: async (league) => ({
+      input: { personId: await newPerson(pglite, league.leagueId), reason: 'personAsked' },
+    }),
+    run: (c, i) => erasePerson(c, i, accessDeps),
+  },
+  {
     command: 'access.revoke_grant',
     name: "remove someone's access",
     needs: 'access.manage',
@@ -3495,6 +3505,9 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     case 'exports.request':
     case 'exports.download':
     case 'exports.list_mine':
+    // S-139: an erasure the law requires is not refused in a read-only league; it only
+    // ever shows less of the person.
+    case 'people.erase_person':
       return true;
     // Making a league changes no league that exists.
     case 'leagues.create':

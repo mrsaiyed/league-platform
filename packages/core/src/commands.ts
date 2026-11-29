@@ -11,6 +11,7 @@ import { commandRegistry } from './command/index.ts';
 import {
   acceptInvitation,
   cancelInvitation,
+  erasePerson,
   invite,
   listAccess,
   listActivity,
@@ -191,6 +192,7 @@ export const commands = commandRegistry([
   discardScheduleDraft,
   downloadExport,
   endTrackedGame,
+  erasePerson,
   getBoxScoreSheet,
   correctTrackedBoxScore,
   readTrackedBoxScore,

@@ -12,6 +12,8 @@ import {
   nameRequestReasons,
   nameRequests,
   publicViewer,
+  erasureReasons,
+  roleHasPermission,
   showName,
   type AdminArea,
   type Audience,
@@ -26,9 +28,21 @@ import { t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { StaffTrail } from '../staff/index.ts';
-import { removePersonAction, savePersonAction, setNameRequestAction } from './actions.ts';
+import {
+  erasePersonAction,
+  removePersonAction,
+  savePersonAction,
+  setNameRequestAction,
+} from './actions.ts';
 import { treatedAsChild, treatmentOf, type Treatment } from './age-on-record.ts';
-import { addPersonAnchor, detailsAnchor, removeAnchor, showAsAnchor } from './anchors.ts';
+import {
+  addPersonAnchor,
+  detailsAnchor,
+  eraseAnchor,
+  removeAnchor,
+  showAsAnchor,
+} from './anchors.ts';
+import { EraseForm } from './erase-form.tsx';
 import { personFormWords } from './form-words.ts';
 import { readPerson, type PersonView } from './people-view.ts';
 import { PersonForm } from './person-form.tsx';
@@ -77,7 +91,17 @@ export async function PersonPage({
           ? t('adminPeople.saved', { name: person.name })
           : notice.said === 'putBack'
             ? t('adminPeople.putBack', { name: person.name })
-            : undefined;
+            : notice.said === 'erased'
+              ? t('adminPeople.erase.done')
+              : undefined;
+  // Erased (T-527): the record is emptied in place, its name gone and off public pages.
+  const erased =
+    person.firstName === '' && person.lastName === '' && person.visibility === 'removed';
+  const access = await (await webPorts()).accessOf(context);
+  const mayErase =
+    !erased &&
+    access !== undefined &&
+    (access.isOwner || access.grants.some((g) => roleHasPermission(g.role, 'people.erase')));
   // The league's own today (the ports' one clock): who is a child is measured on it (R-28).
   const leagueToday = (await (await webPorts()).publicSchedule.clockOf(here.id)).today;
   const teams = (await currentTeamsByPerson(context)).get(person.id) ?? [];
@@ -91,8 +115,19 @@ export async function PersonPage({
 
   return (
     <main className="admin-teams admin-team">
-      <StaffTrail steps={[{ href: listUrl, label: t('admin.area.people') }]} here={person.name} />
-      <PageHead title={person.name} sub={t('adminPeople.person.sub')} />
+      <StaffTrail
+        steps={[{ href: listUrl, label: t('admin.area.people') }]}
+        here={erased ? t('adminPeople.erase.title') : person.name}
+      />
+      <PageHead
+        title={erased ? t('adminPeople.erase.title') : person.name}
+        sub={t(erased ? 'adminPeople.erase.sub' : 'adminPeople.person.sub')}
+      />
+      {erased ? (
+        <p className="staff-quiet" data-person-erased="true">
+          {t('adminPeople.erase.body')}
+        </p>
+      ) : null}
 
       <section id={detailsAnchor} className="staff-panel admin-team-part">
         <h2>{t('adminPeople.details.title')}</h2>
@@ -259,6 +294,34 @@ export async function PersonPage({
           />
         )}
       </section>
+
+      {mayErase ? (
+        <section id={eraseAnchor} className="staff-panel admin-team-part" data-kind="danger">
+          <h2>{t('adminPeople.erase.open')}</h2>
+          <p className="staff-quiet">{t('adminPeople.erase.what')}</p>
+          <EraseForm
+            action={erasePersonAction}
+            permalink={`${pageUrl}#${eraseAnchor}`}
+            hidden={{
+              league: here.slug,
+              personId: person.id,
+              [requestTokenField]: crypto.randomUUID(),
+            }}
+            words={{
+              open: t('adminPeople.erase.open'),
+              cannotUndo: t('adminPeople.erase.cannotUndo'),
+              reasonLabel: t('adminPeople.showAs.reason.label'),
+              reasonChoose: t('adminPeople.showAs.reason.choose'),
+              reasons: erasureReasons.map((value) => ({
+                value,
+                label: t(`adminPeople.showAs.reason.${value}`),
+              })),
+              confirm: t('adminPeople.erase.confirm'),
+              submit: t('adminPeople.erase.submit'),
+            }}
+          />
+        </section>
+      ) : null}
     </main>
   );
 }

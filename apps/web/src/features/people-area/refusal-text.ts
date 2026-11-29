@@ -38,3 +38,24 @@ export function notPutBackText(said: string, name: string | undefined): string |
     ? t('adminPeople.putBack.notPutBack', { problem })
     : t('adminPeople.putBack.notPutBackNamed', { name: nameBeforeStop(name), problem });
 }
+
+/**
+ * "Erase this person" refused (step 2.114): the codes the command really answers, a lost
+ * permission's being `not-allowed` (define-command.ts), and `already-erased` for a second
+ * erasure (a double click, a second tab, T-550).
+ */
+export function erasureRefusalText(code: string): string {
+  switch (code) {
+    case 'not-confirmed':
+    case 'invalid-input':
+      return t('adminPeople.erase.refused.not-confirmed');
+    case 'not-allowed':
+      return t('adminPeople.erase.refused.forbidden');
+    case 'already-erased':
+      return t('adminPeople.erase.refused.already-erased');
+    case 'person-not-found':
+      return t('adminPeople.erase.refused.person-not-found');
+    default:
+      return t('adminPeople.erase.refused.other');
+  }
+}

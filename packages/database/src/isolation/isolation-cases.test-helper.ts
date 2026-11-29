@@ -10,6 +10,7 @@ import {
   acceptInvitation,
   activityMatchOf,
   cancelInvitation,
+  erasePerson as erasePersonCommand,
   clearSetting,
   clearSettingFor,
   createLeague,
@@ -42,6 +43,7 @@ import { z } from 'zod';
 import { transactionOf } from '../db/transaction-scope.ts';
 import {
   deleteSettingValue,
+  erasePerson,
   findCurrentLeague,
   findInvitation,
   findInvitationByTokenHash,
@@ -643,6 +645,12 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: erasePerson,
+  name: "erase the target's person (empty_person, T-527)",
+  run: (scope, target) => erasePerson(scope, target.personId),
+});
+
+registerIsolationCase({
   subject: markInvitationAccepted,
   name: "accept the target's invitation as the run account",
   run: (scope, target) =>
@@ -720,6 +728,11 @@ registerCommandCase(resendInvitation, harnessTx, {
 registerCommandCase(cancelInvitation, harnessTx, {
   name: "cancel the target's invitation",
   input: (target) => ({ invitationId: target.invitationId }),
+});
+
+registerCommandCase(erasePersonCommand, harnessTx, {
+  name: "erase the target's person (T-527)",
+  input: (target) => ({ personId: target.personId, reason: 'personAsked' }),
 });
 
 registerCommandCase(acceptInvitation, harnessTx, {

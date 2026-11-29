@@ -6,6 +6,12 @@ export {
   type AcceptInvitationError,
 } from './commands/accept-invitation.ts';
 export { cancelInvitation, type CancelInvitationError } from './commands/cancel-invitation.ts';
+export {
+  erasePerson,
+  erasureReasons,
+  type ErasePersonError,
+  type ErasureReason,
+} from './commands/erase-person.ts';
 export { invite, type InviteError } from './commands/invite.ts';
 export { resendInvitation, type InvitationClosedError } from './commands/resend-invitation.ts';
 export { revokeGrant, type RevokeGrantError } from './commands/revoke-grant.ts';

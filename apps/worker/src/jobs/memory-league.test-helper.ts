@@ -184,6 +184,7 @@ export function memoryLeague() {
           listGrants: async () => s.grants.filter((g) => g.revokedAt === null),
           listOpenInvitations: async () =>
             s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),
+          erasePerson: async () => 'not-found',
         },
       });
       // Commit: the copy and the jobs are kept only now.
