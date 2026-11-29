@@ -45,17 +45,43 @@ describe('the options', () => {
       help: false,
       strict: false,
       plantLeakingPool: false,
+      folder: path.join('.local', 'pg'),
     });
     assert.deepEqual(readOptions(['--hosted']), {
       hosted: true,
       help: false,
       strict: false,
       plantLeakingPool: false,
+      folder: path.join('.local', 'pg'),
     });
     assert.equal(readOptions(['--strict']).strict, true);
     assert.deepEqual(readOptions(['--plant-leaking-pool']).plantLeakingPool, true);
     assert.deepEqual(readOptions(['--db', 'x']), { problems: [words.badOption] });
     assert.deepEqual(readOptions(['extra']), { problems: [words.badOption] });
+  });
+
+  it('takes another throw-away server’s folder inside .local only, never with --hosted', () => {
+    assert.equal(
+      readOptions(['--folder', '.local/pg-restore-to']).folder,
+      path.join('.local', 'pg-restore-to'),
+    );
+    for (const folder of ['.local', '/tmp/pg', '../.local/pg', '.local/../pg', 'pg', '.local\\pg'])
+      assert.deepEqual(readOptions(['--folder', folder]), { problems: [words.folderNotInLocal] });
+    assert.deepEqual(readOptions(['--hosted', '--folder', '.local/pg']), {
+      problems: [words.noFolderWhenHosted],
+    });
+    const other = path.join(root, '.local', 'pg-restore-to', 'connection.json');
+    const chosen = targetFor({
+      hosted: false,
+      env: {},
+      root,
+      folder: path.join('.local', 'pg-restore-to'),
+      ...files({ [other]: JSON.stringify(written), [written.caFile]: 'MADE-UP CERTIFICATE' }),
+    });
+    assert.equal(chosen.target.owner.url, written.ownerUrl);
+    assert.deepEqual(local({ [other]: JSON.stringify(written) }), {
+      problems: [words.noLocalServer],
+    });
   });
 
   it('never plants a fault on a hosted database', () => {
