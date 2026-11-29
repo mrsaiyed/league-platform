@@ -139,32 +139,54 @@ async function committedLeague(app, word, side, ledger) {
 
 /**
  * Where the two sides meet, between their reads and their writes: a side goes on once
- * the other has also read, or once the other is waiting on a lock this side holds (as
- * after step 2.230, where one waits and then is refused). It gives up after `ms`. The
- * waiting is read by a connection of the app's login of its own, outside app_user: a
- * login sees what its own other connections wait on, app_user does not. A side is found
- * by its connection's process id, or, for a side that runs a command on a pool of its
- * own (the races of (d)), by its pool's application name.
+ * the other has also read, or once the other is waiting on a lock this side holds
+ * (`pg_blocking_pids`; as after step 2.230, where one waits and then is refused). It
+ * gives up after `ms`. The waiting is read by a connection of the app's login of its
+ * own, outside app_user: a login sees what its own other connections wait on, app_user
+ * does not. A side is found by its connection's process id, or, for a side that runs a
+ * command on a pool of its own (the races of (d)), by its pool's application name.
+ * `raced()`, read after both sides end: each side's count of arrivals here, and how
+ * often a side found the other inside its transaction at that moment (arrived here and
+ * not yet ended, or waiting on this side's lock); `ended(who)` marks a side's end.
  */
 function meetingPoint(watcher, ms = 10_000, sides = ['remove', 'add'], names = {}) {
   const arrived = new Set();
+  const ended = new Set();
   const pids = {};
+  const reached = Object.fromEntries(sides.map((one) => [one, 0]));
+  let sawOtherInside = 0;
   return {
     started: (who, pid) => {
       pids[who] = pid;
     },
+    ended: (who) => ended.add(who),
+    raced: () => ({
+      raced: sides.every((one) => reached[one] > 0) && sawOtherInside > 0,
+      reached: { ...reached },
+      sawOtherInside,
+    }),
     async meet(who) {
       arrived.add(who);
+      reached[who] += 1;
       const other = sides.find((one) => one !== who);
       const until = Date.now() + ms;
       for (;;) {
-        if (arrived.has(other)) return;
+        if (arrived.has(other)) {
+          if (!ended.has(other)) sawOtherInside += 1;
+          return;
+        }
         const { rows: waiting } = await watcher.query(
-          `select 1 from pg_catalog.pg_stat_activity
-           where (pid = $1 or application_name = $2) and wait_event_type = 'Lock'`,
-          [pids[other] ?? 0, names[other] ?? null],
+          `select 1 from pg_catalog.pg_stat_activity other
+           where (other.pid = $1 or other.application_name = $2) and other.wait_event_type = 'Lock'
+             and exists (select 1 from pg_catalog.pg_stat_activity me
+               where (me.pid = $3 or me.application_name = $4)
+                 and me.pid = any (pg_catalog.pg_blocking_pids(other.pid)))`,
+          [pids[other] ?? 0, names[other] ?? null, pids[who] ?? 0, names[who] ?? null],
         );
-        if (waiting.length > 0) return;
+        if (waiting.length > 0) {
+          sawOtherInside += 1;
+          return;
+        }
         if (Date.now() > until) throw Object.assign(new Error('late'), { code: 'MEETING_TIMEOUT' });
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
@@ -525,9 +547,12 @@ const meetingAt = (store, method, when) => (tx, meet) => {
 };
 
 /**
- * Two commands at once, each on its own pool, meeting where `meetAt` says. Each side's
- * answer: the command's result, or `{ thrown: code }` (a timeout at the meeting point is
- * `MEETING_TIMEOUT`, never a pass).
+ * Two commands at once, each on its own pool, meeting where `meetAt` says (one place for
+ * both, or one per side, to force which takes a lock first). Each side's answer: the
+ * command's result, or `{ thrown: code }` (a timeout at the meeting point is
+ * `MEETING_TIMEOUT`, never a pass). `raced`: whether both sides reached the meeting and
+ * one found the other inside its transaction there; a case that did not race fails by
+ * name, whatever the answers (`racedOr`).
  */
 async function race(app, word, meetAt, sides) {
   const names = Object.fromEntries(Object.keys(sides).map((who) => [who, `${word}-${who}`]));
@@ -539,20 +564,30 @@ async function race(app, word, meetAt, sides) {
     const meeting = meetingPoint(watcher, 10_000, Object.keys(sides), names);
     const answers = await Promise.all(
       Object.entries(sides).map(async ([who, call]) => {
-        const deps = commandDeps(pools[who], (tx) => meetAt(tx, () => meeting.meet(who)));
+        const at = typeof meetAt === 'function' ? meetAt : meetAt[who];
+        const deps = commandDeps(pools[who], (tx) => at(tx, () => meeting.meet(who)));
         try {
           return await call(deps);
         } catch (error) {
           return { thrown: codeOf(error) };
+        } finally {
+          meeting.ended(who);
         }
       }),
     );
-    return Object.fromEntries(Object.keys(sides).map((who, i) => [who, answers[i]]));
+    return {
+      ...Object.fromEntries(Object.keys(sides).map((who, i) => [who, answers[i]])),
+      raced: meeting.raced(),
+    };
   } finally {
     await watcher.close();
     await Promise.allSettled(Object.values(pools).map((pool) => pool.close()));
   }
 }
+
+/** A case's result, or, when its two sides did not race, a failure that says so. */
+const racedOr = (answers, result) =>
+  answers.raced.raced ? result : { 'did not race': answers.raced, ...result };
 
 /** A command's answer in one word: ok, the refusal's code, or what it threw. */
 const answerOf = (result) =>
@@ -721,7 +756,10 @@ const twoPublishesCase = {
       );
       return { revisions: revisions.n, publishedGames: await count('games') };
     });
-    return { answers: Object.values(answers).map(answerOf).sort(), ...counts };
+    return racedOr(answers, {
+      answers: [answers.first, answers.second].map(answerOf).sort(),
+      ...counts,
+    });
   },
 };
 
@@ -746,23 +784,29 @@ const sameTapTwiceCase = {
           applyTrackerCommands(asOwner(world), batchOf(gameId, sessionId, tap), deps),
       },
     );
-    const taps = Object.values(answers).map(tapsOf);
+    const taps = [answers.first, answers.second].map(tapsOf);
     taps.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-    return { taps, kept: await eventsOf(app, world, gameId, tap) };
+    return racedOr(answers, { taps, kept: await eventsOf(app, world, gameId, tap) });
   },
 };
 
-const takeOverCase = {
-  name: 'a-take-over-while-the-first-scorer-sends-refuses-its-later-taps-and-halves-none',
+/**
+ * The take-over while the first device sends, in each order, forced: the side that is to
+ * go first meets just after taking the game's lock, the other just before asking for it,
+ * so it asks only once the first holds it. Each order has its own answer (T-689).
+ */
+const takeOverCase = ({ name, short, first, sent: sentAnswer, kept: keptAnswer }) => ({
+  name,
   commits: true,
   expected: {
     takeOver: 'held-by-you',
-    sentWhole: true,
+    sent: sentAnswer,
+    kept: keptAnswer,
     laterTaps: ['refused session-not-held'],
     laterKept: 0,
   },
   run: async ({ app, word, ledger }) => {
-    const world = await committedLeague(app, `${word}take`, 'a', ledger);
+    const world = await committedLeague(app, `${word}${short}`, 'a', ledger);
     const { gameId, players } = await liveGameOf(app, world);
     const sessionId = await heldByTablet(app, world, gameId);
     // The second device is shown the holder, and confirms taking the game from it.
@@ -771,10 +815,14 @@ const takeOverCase = {
     );
     if (!shown.ok || shown.value.status !== 'held-by-other') return { setUp: answerOf(shown) };
     const sent = [lineup('home', players.home), lineup('away', players.away)];
+    const lockFirst = meetingAt('scoringSessions', 'lockGame', 'after');
+    const lockSecond = meetingAt('scoringSessions', 'lockGame', 'before');
     const answers = await race(
       app,
-      `${word}take`,
-      meetingAt('scoringSessions', 'lockGame', 'after'),
+      `${word}${short}`,
+      first === 'take-over'
+        ? { first: lockSecond, second: lockFirst }
+        : { first: lockFirst, second: lockSecond },
       {
         first: (deps) =>
           applyTrackerCommands(asOwner(world), batchOf(gameId, sessionId, sent), deps),
@@ -797,16 +845,33 @@ const takeOverCase = {
       applyTrackerCommands(asOwner(world), batchOf(gameId, sessionId, later), deps),
     );
     const kept = await eventsOf(app, world, gameId, sent);
-    return {
+    return racedOr(answers, {
       takeOver:
         answers.second.thrown ??
         (answers.second.ok ? answers.second.value.status : answerOf(answers.second)),
-      sentWhole: kept === 0 || kept === sent.length,
+      sent: tapsOf(answers.first),
+      kept,
       laterTaps: tapsOf(laterAnswer),
       laterKept: await eventsOf(app, world, gameId, later),
-    };
+    });
   },
-};
+});
+
+const takeOverFirstCase = takeOverCase({
+  name: 'a-take-over-that-takes-the-lock-first-refuses-the-taps-in-flight-and-later-ones',
+  short: 'tkf',
+  first: 'take-over',
+  sent: ['refused session-not-held', 'refused session-not-held'],
+  kept: 0,
+});
+
+const tapsFirstCase = takeOverCase({
+  name: 'taps-that-take-the-lock-before-a-take-over-are-kept-whole-and-later-ones-refused',
+  short: 'tpf',
+  first: 'taps',
+  sent: ['accepted', 'accepted'],
+  kept: 2,
+});
 
 const twoResultsCase = {
   name: 'two-results-for-one-game-at-once-keep-one',
@@ -856,12 +921,12 @@ const twoResultsCase = {
       return { row, logged: logged.n };
     });
     const kept = [after.row.home_score, after.row.away_score];
-    return {
-      answers: Object.values(answers).map(answerOf).sort(),
+    return racedOr(answers, {
+      answers: [answers.first, answers.second].map(answerOf).sort(),
       final: after.row.status === 'final',
       oneOfThem: Object.values(scores).some((pair) => pair[0] === kept[0] && pair[1] === kept[1]),
       logged: after.logged,
-    };
+    });
   },
 };
 
@@ -906,7 +971,8 @@ export const committedCases = [
   binEmptyCase,
   twoPublishesCase,
   sameTapTwiceCase,
-  takeOverCase,
+  takeOverFirstCase,
+  tapsFirstCase,
   twoResultsCase,
   truncateCase,
 ];
