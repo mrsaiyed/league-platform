@@ -88,6 +88,7 @@ There are three different kinds of "undo", for three different mistakes.
 ## 7. Knowing what is happening
 
 - **Errors** from the web app, the worker and visitors' browsers go to Sentry, grouped and deduplicated.
+  **T-651:** until the founder's Sentry account exists, both programs report through the setting `ERROR_REPORTS`: `off` (the default, nothing sent) or `log` (one scrubbed line each). Nothing personal is in a report or a log line (T-86): no name, address, token, cookie, password, internet address or request body. **T-650:** logs and reports are kept 90 days at most. **T-652:** the worker tells a lost database once, and its return once. What is watched, and at what point a phone rings: `docs/operations/what-is-watched.md`.
 - **Uptime checks** every minute from outside: our home page, one league page, the health check of the web app, and the worker's heartbeat. **T-286:** the web app's health check answers whether it started and whether its database answers now, within seconds (record 082). **T-577:** it also says whether signing in is open or shut (still "ok" while shut, since the site serves visitors).
 - **A dashboard** shows: page speed, error rate, database load, oldest waiting job, live connections, email bounce rate.
 - **T-159: alerts go to a phone** for: the site down, error rate spiking, a job waiting over 10 minutes (T-142), database nearly full, bounce rate rising.
