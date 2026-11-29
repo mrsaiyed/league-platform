@@ -1,23 +1,37 @@
 // The cases of `npm run check:real-database` (step 2.208): the checks on step 2.93's line
-// that need only a database, each one named, with its expected answer. Every case runs
-// as the app's own login (app_login, then `set local role app_user` and the league and
-// account set for the transaction only, as withTransaction does), on a connection of its
-// own, and every made-up row it needs it makes itself inside that transaction, which is
-// rolled back: nothing is left behind and no person is named. The races open several
-// connections at once. One case runs as the tables' owner, in a transaction rolled back.
+// that need only a database, each one named, with its expected answer.
+//
+// What a run leaves behind, truthfully (fix round 1). A case marked `hostedSafe` runs as
+// the app's own login (app_login, then `set local role app_user` and the league and
+// account for the transaction only, as withTransaction does) on a connection of its own,
+// every made-up row it needs made inside that transaction, which is rolled back: on a
+// hosted database only those run, and nothing is committed (T-643). On this computer's
+// throw-away PostgreSQL the other cases run too: they use the tables' owner (`usesOwner`),
+// or rows another connection can see, so they COMMIT made-up leagues (`commits`, and
+// `needsWorld`: the two leagues with a row in every league table, check-real-database-
+// world.mjs). Every one of those is in the run's ledger and removed at the end; the last
+// case names anything that could not be removed.
 //
 // The statements are written here, beside the script, as the tests in tests/real-postgres
 // write theirs: this is a check of the database, never code the app runs (T-640).
 import { randomBytes, randomUUID } from 'node:crypto';
-import { connectPostgresDriver } from '@srleagues/database';
+import { createDatabase, listTeamsOfAccount, withTransaction } from '@srleagues/database';
 import { committedCases } from './check-real-database-committed-cases.mjs';
-import { codeOf, judge, notRun, plainTableName, thrown } from './check-real-database-rules.mjs';
-
-const connect = (login) =>
-  connectPostgresDriver(login.url, {
-    ...(login.ca === undefined ? {} : { ca: login.ca }),
-    ...(login.ssl === undefined ? {} : { ssl: login.ssl }),
-  });
+import { gapOf } from './check-real-database-gaps.mjs';
+import {
+  codeOf,
+  judge,
+  notRun,
+  plainTableName,
+  thrown,
+  withKnownGap,
+} from './check-real-database-rules.mjs';
+import {
+  connectChecked as connect,
+  makeEveryTableWorld,
+  newLedger,
+  removeCommitted,
+} from './check-real-database-world.mjs';
 
 /** What a case does inside its transaction. */
 function inside(session) {
@@ -145,6 +159,13 @@ export async function leagueTables(app) {
 }
 
 const leagueColumn = (table) => (table === 'leagues' ? 'id' : 'league_id');
+
+/** One value read by the tables' owner (it passes the fence), in a transaction rolled back. */
+async function ownerSees(owner, text, params) {
+  return rolledBack(owner, async (t) => Object.values(await t.one(text, params))[0], {
+    asApp: false,
+  });
+}
 const setting = (value) => value ?? '';
 
 /** The cases, in the order they run. `tables` is what leagueTables read. */
@@ -152,6 +173,7 @@ export function caseList(tables) {
   const single = [
     {
       name: 'app-login-runs-as-app-user-without-power',
+      hostedSafe: true,
       expected: {
         role: 'app_user',
         super: false,
@@ -179,6 +201,7 @@ export function caseList(tables) {
     },
     {
       name: 'no-account-set-reads-no-account-profile-or-profile-access',
+      hostedSafe: true,
       expected: { accounts: 0, profiles: 0, profileAccess: 0 },
       run: ({ app, word }) =>
         rolledBack(app, async (t) => {
@@ -204,6 +227,7 @@ export function caseList(tables) {
     },
     {
       name: 'own-profile-read-by-its-own-account-only',
+      hostedSafe: true,
       expected: { accountA: 1, accountB: 0, noAccount: 0 },
       run: ({ app, word }) =>
         rolledBack(app, async (t) => {
@@ -227,10 +251,12 @@ export function caseList(tables) {
     },
     {
       name: 'no-league-set-reads-no-row-of-any-league-table',
+      needsWorld: true,
       expected: [],
-      run: ({ app, word }) =>
+      // The committed world has a row of both leagues in every league table.
+      run: ({ app }) =>
         rolledBack(app, async (t) => {
-          await madeUpWorld(t, word);
+          await t.set();
           const seen = [];
           for (const table of tables) {
             const { n } = await t.one(`select count(*)::int as n from public.${table}`);
@@ -241,11 +267,24 @@ export function caseList(tables) {
     },
     ...tables.map((table) => ({
       name: `fence-holds-on-${table}`,
-      expected: { rowSecurity: true, forced: true, otherLeaguesRows: 0 },
-      run: ({ app, word }) =>
-        rolledBack(app, async (t) => {
-          const world = await madeUpWorld(t, word);
-          await t.set(world.a.league, world.a.account);
+      needsWorld: true,
+      usesOwner: true,
+      expected: {
+        otherLeaguesRowThere: true,
+        rowSecurity: true,
+        forced: true,
+        otherLeaguesRows: 0,
+      },
+      run: async ({ app, owner, world }) => {
+        // First the owner: a row of league B is there, or the case proves nothing.
+        const there = await ownerSees(
+          owner,
+          `select exists (select 1 from public.${table} where ${leagueColumn(table)} = $1) as there`,
+          [world.b.leagueId],
+        );
+        if (there !== true) return { otherLeaguesRowThere: false };
+        return rolledBack(app, async (t) => {
+          await t.set(world.a.leagueId, world.a.ownerId);
           const fence = await t.one(
             `select c.relrowsecurity as on, c.relforcerowsecurity as forced
              from pg_catalog.pg_class c where c.oid = $1::regclass`,
@@ -253,13 +292,51 @@ export function caseList(tables) {
           );
           const { n } = await t.one(
             `select count(*)::int as n from public.${table} where ${leagueColumn(table)} <> $1`,
-            [world.a.league],
+            [world.a.leagueId],
           );
-          return { rowSecurity: fence.on, forced: fence.forced, otherLeaguesRows: n };
-        }),
+          return {
+            otherLeaguesRowThere: true,
+            rowSecurity: fence.on,
+            forced: fence.forced,
+            otherLeaguesRows: n,
+          };
+        });
+      },
     })),
     {
+      name: 'own-teams-read-as-the-app-does-only-in-its-own-league',
+      needsWorld: true,
+      expected: { ownLeague: true, withOtherLeagueSet: [], otherLeaguesMember: [], noAccount: [] },
+      // listTeamsOfAccount itself, through withTransaction, as the app's start page reads it.
+      run: async ({ app, world }) => {
+        const db = createDatabase({
+          kind: 'postgres',
+          url: app.url,
+          maxConnections: 1,
+          ...(app.ca === undefined ? {} : { ca: app.ca }),
+          ...(app.ssl === undefined ? {} : { ssl: app.ssl }),
+        });
+        try {
+          const teams = (leagueId, accountId, seasonId) =>
+            withTransaction(db, { leagueId, accountId }, (scope) =>
+              listTeamsOfAccount(scope, seasonId),
+            );
+          const { a, b } = world;
+          const own = await teams(a.leagueId, a.memberId, a.seasonId);
+          return {
+            ownLeague: own.includes(a.teamId),
+            withOtherLeagueSet: await teams(b.leagueId, a.memberId, b.seasonId),
+            otherLeaguesMember: await teams(a.leagueId, b.memberId, a.seasonId),
+            noAccount: await teams(a.leagueId, undefined, a.seasonId),
+          };
+        } finally {
+          await db.close();
+        }
+      },
+    },
+    {
       name: 'insert-naming-another-league-refused',
+      hostedSafe: true,
       expected: { sites: '42501', siteReleases: '42501', teams: '42501', people: '42501' },
       run: ({ app, word }) =>
         rolledBack(app, async (t) => {
@@ -288,6 +365,7 @@ export function caseList(tables) {
     },
     {
       name: 'site-cannot-point-at-another-leagues-release',
+      hostedSafe: true,
       expected: { otherLeague: '23503', ownLeague: 'allowed' },
       run: ({ app, word }) =>
         rolledBack(app, async (t) => {
@@ -303,6 +381,7 @@ export function caseList(tables) {
     },
     {
       name: 'release-is-history-for-the-app',
+      hostedSafe: true,
       expected: {
         change: '42501',
         remove: '42501',
@@ -324,6 +403,7 @@ export function caseList(tables) {
     },
     {
       name: 'staff-names-function-names-only-its-own-league',
+      hostedSafe: true,
       expected: {
         names: 1,
         ownOwner: true,
@@ -354,6 +434,7 @@ export function caseList(tables) {
     },
     {
       name: 'date-style-is-iso-and-a-birth-date-reads-back-as-written',
+      hostedSafe: true,
       expected: { dateStyle: 'ISO', birthDate: '2010-03-04' },
       run: ({ app, word }) =>
         rolledBack(app, async (t) => {
@@ -369,6 +450,7 @@ export function caseList(tables) {
     },
     {
       name: 'every-leagues-time-zone-is-known-to-the-server',
+      usesOwner: true,
       expected: { missing: [] },
       // As the tables' owner, reading only: the zone of every league there is.
       run: ({ owner }) =>
@@ -390,6 +472,7 @@ export function caseList(tables) {
     },
     {
       name: 'database-clock-agrees-with-this-computer',
+      hostedSafe: true,
       expected: { withinTwoSeconds: true },
       run: ({ app }) =>
         rolledBack(app, async (t) => {
@@ -406,6 +489,7 @@ export function caseList(tables) {
     },
     {
       name: 'release-is-history-for-the-tables-owner',
+      usesOwner: true,
       expected: { change: '23001', remove: '23001', removeWithPurge: 'allowed' },
       run: ({ owner, word }) =>
         rolledBack(
@@ -448,51 +532,85 @@ export function caseList(tables) {
   return [...single, ...races, ...committedCases];
 }
 
-/** Resolves for each caller once `count` callers are waiting: all are inside at once. */
-function meetingPoint(count) {
+/** How long the sides of a race wait for each other before the case fails. */
+const meetingLimitMs = 10_000;
+
+/**
+ * Resolves for each caller once `count` callers are waiting: all are inside at once. A
+ * caller still waiting after `ms` is refused (MEETING_TIMEOUT): the case fails, never hangs.
+ */
+function meetingPoint(count, ms = meetingLimitMs) {
   let waiting = 0;
   let open = () => {};
   const opened = new Promise((resolve) => (open = resolve));
-  return () => {
+  return async () => {
     waiting += 1;
     if (waiting === count) open();
-    return opened;
+    let timer;
+    const late = new Promise((_, refuse) => {
+      timer = setTimeout(
+        () => refuse(Object.assign(new Error('late'), { code: 'MEETING_TIMEOUT' })),
+        ms,
+      );
+    });
+    try {
+      await Promise.race([opened, late]);
+    } finally {
+      clearTimeout(timer);
+    }
   };
 }
 
 const poolSize = 5;
 const poolRequests = 50;
 
+/** What one request of the pool reads: its setting, the leagues and the people it sees. */
+const poolRead = `select current_setting('app.league_id', true) as setting,
+   array(select l.id::text from public.leagues l order by 1) as leagues,
+   array(select distinct p.league_id::text from public.people p order by 1) as people_of,
+   array(select distinct p.visibility from public.people p order by 1) as names`;
+
 const races = [
   {
     name: 'two-connections-at-once-each-keep-their-own-league',
+    needsWorld: true,
+    // Both leagues are committed, so a fence that let either through would show it.
     expected: [true, true],
-    run: ({ app, word }) => {
+    run: ({ app, world }) => {
       const meet = meetingPoint(2);
       return Promise.all(
-        ['a', 'b'].map((side) =>
+        [world.a, world.b].map((league) =>
           rolledBack(app, async (t) => {
-            const { league, account } = await madeUpLeague(t, `${word}${side}`, side, 'UTC');
-            await t.set(league, account);
+            await t.set(league.leagueId, league.ownerId);
             await meet();
-            const row = await t.one(
-              `select current_setting('app.league_id', true) as setting,
-                 array(select id::text from public.leagues) as seen`,
+            const row = await t.one(poolRead);
+            return (
+              row.setting === league.leagueId &&
+              row.leagues.length === 1 &&
+              row.leagues[0] === league.leagueId &&
+              row.people_of.length === 1 &&
+              row.people_of[0] === league.leagueId
             );
-            return row.setting === league && row.seen.length === 1 && row.seen[0] === league;
           }),
         ),
       );
     },
   },
   {
-    name: `${poolRequests}-requests-through-a-pool-each-see-their-own-league`,
-    expected: { ownLeague: poolRequests },
-    run: async ({ app, plant, shared }) => {
+    name: `${poolRequests}-requests-through-a-pool-each-see-their-own-league-and-names`,
+    needsWorld: true,
+    // Requests take turns: league A (names in full), league B (set to initials), and a
+    // request with no league at all (as a sign-in page's), which sets nothing.
+    expected: { right: poolRequests },
+    run: async ({ app, plant, shared, world }) => {
       const pool = [];
       shared.pool = pool;
       for (let i = 0; i < poolSize; i += 1) pool.push(await connect(app));
-      const leagues = [randomUUID(), randomUUID()];
+      const turns = [
+        { league: world.a.leagueId, names: ['none'] },
+        { league: world.b.leagueId, names: ['initials'] },
+        { league: undefined, names: [] },
+      ];
       const free = [...pool];
       const waiters = [];
       const take = () =>
@@ -502,6 +620,7 @@ const races = [
       const give = (session) =>
         waiters.length > 0 ? waiters.shift()(session) : free.push(session);
       const request = async (i) => {
+        const turn = turns[i % turns.length];
         const session = await take();
         try {
           const t = inside(session);
@@ -509,25 +628,29 @@ const races = [
           await session.exec('set local role app_user');
           // As withTransaction does: for this transaction only. The plant sets it for the
           // whole connection, which then leaks into whatever transaction comes next.
-          await t.set(leagues[i % 2], '', !plant.leakingPool);
-          const row = await t.one(
-            `select current_setting('app.league_id', true) as setting,
-               public.current_league_id()::text as fenced`,
-          );
+          if (turn.league !== undefined) await t.set(turn.league, '', !plant.leakingPool);
+          const row = await t.one(poolRead);
           // A transaction that wrote nothing ends as the app's does, committed, so a
           // setting made for the whole connection would outlive it.
           await session.exec('commit');
-          return row.setting === leagues[i % 2] && row.fenced === leagues[i % 2];
+          const own = turn.league === undefined ? [] : [turn.league];
+          return (
+            setting(row.setting) === (turn.league ?? '') &&
+            JSON.stringify(row.leagues) === JSON.stringify(own) &&
+            JSON.stringify(row.people_of) === JSON.stringify(own) &&
+            JSON.stringify(row.names) === JSON.stringify(turn.names)
+          );
         } finally {
           give(session);
         }
       };
       const seen = await Promise.all(Array.from({ length: poolRequests }, (_, i) => request(i)));
-      return { ownLeague: seen.filter(Boolean).length };
+      return { right: seen.filter(Boolean).length };
     },
   },
   {
     name: 'no-league-carried-to-the-next-transaction-or-a-bare-query',
+    needsWorld: true,
     expected: Array.from({ length: poolSize }, () => ({ nextTransaction: '', bareQuery: '' })),
     run: async ({ shared }) => {
       const pool = shared.pool ?? [];
@@ -552,6 +675,7 @@ const races = [
   },
   {
     name: 'held-snapshot-is-repeatable-read-and-read-only',
+    hostedSafe: true,
     expected: {
       isolation: 'repeatable read',
       readOnly: 'on',
@@ -599,32 +723,91 @@ const races = [
   },
 ];
 
-/** A failing case whose fault a later step closes says which. */
-const withGap = (result, gap) => (result.pass || gap === undefined ? result : { ...result, gap });
+/** The last case on this computer: what the run committed is gone again. */
+const removedAtTheEnd = {
+  name: 'everything-this-run-committed-is-removed-at-the-end',
+  usesOwner: true,
+  expected: { left: [] },
+  run: async ({ owner, ledger }) => {
+    const session = await connect(owner);
+    try {
+      return { left: await removeCommitted(session, ledger) };
+    } finally {
+      await session.close();
+    }
+  },
+};
 
-/** Runs every case on `target`; one result per case, in order. Throws when it cannot connect. */
-export async function runCases({ target, plant = {}, word = randomBytes(4).toString('hex') }) {
+/** May a case run on `target`? On a hosted database only one marked hostedSafe (T-643). */
+const runsOn = (one, target) => target.kind === 'local' || one.hostedSafe === true;
+
+/**
+ * Runs every case on `target`; one result per case, in order, each also handed to
+ * `onResult` as it ends. Throws when it cannot connect. Known gaps are judged against
+ * scripts/check-real-database-gaps.mjs (T-642).
+ */
+export async function runCases({
+  target,
+  plant = {},
+  word = randomBytes(4).toString('hex'),
+  onResult = () => {},
+}) {
   const tables = await leagueTables(target.app);
-  const env = { app: target.app, owner: target.owner, plant, shared: {} };
+  const ledger = newLedger();
+  const shared = {};
   const results = [];
+  const record = (result) => {
+    results.push(result);
+    onResult(result);
+  };
+  let world;
+  const worldFor = async () => {
+    if (world === undefined) {
+      const session = await connect(target.owner);
+      try {
+        world = { made: await makeEveryTableWorld(session, word, ledger) };
+      } catch (error) {
+        world = { error };
+      } finally {
+        await session.close();
+      }
+    }
+    if ('error' in world) throw world.error;
+    return world.made;
+  };
+  const list = [...caseList(tables), ...(target.kind === 'local' ? [removedAtTheEnd] : [])];
   let index = 0;
-  for (const one of caseList(tables)) {
+  for (const one of list) {
     index += 1;
-    // Rows another connection can see are committed: this computer's server only (T-641).
-    if (one.localOnly === true && target.kind !== 'local') {
-      results.push(notRun(one.name));
+    const gap = gapOf(one.name);
+    if (!runsOn(one, target)) {
+      record(notRun(one.name, gap));
       continue;
     }
     try {
-      results.push(
-        withGap(
-          judge(one.name, one.expected, await one.run({ ...env, word: `${word}-${index}` })),
-          one.gap,
-        ),
-      );
+      const env = {
+        app: target.app,
+        // The owner only to a case that says it uses it.
+        owner: one.usesOwner === true ? target.owner : undefined,
+        world: one.needsWorld === true ? await worldFor() : undefined,
+        ledger,
+        plant,
+        shared,
+        word: `${word}-${index}`,
+      };
+      record(withKnownGap(judge(one.name, one.expected, await one.run(env)), gap));
     } catch (error) {
-      results.push(withGap(thrown(one.name, error), one.gap));
+      record(withKnownGap(thrown(one.name, error), gap));
     }
   }
   return results;
 }
+
+/** Every case's name and marks, for the test that no case using the owner or committing is hostedSafe. */
+export const caseMarks = (tables) =>
+  [...caseList(tables), removedAtTheEnd].map((one) => ({
+    name: one.name,
+    hostedSafe: one.hostedSafe === true,
+    usesOwner: one.usesOwner === true,
+    commits: one.commits === true || one.needsWorld === true,
+  }));

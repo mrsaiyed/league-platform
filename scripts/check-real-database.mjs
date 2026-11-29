@@ -4,9 +4,12 @@
 //
 // Where: step 2.202's throw-away PostgreSQL on this computer, unless --hosted, which only
 // a person at a terminal may give, under the league-making tool's own guard and rules
-// (check-real-database-rules.mjs). It names no person and leaves nothing behind: every
-// made-up row is made inside a transaction that is rolled back (check-real-database-cases.mjs).
-// It never prints an error's message, which can repeat an address with its login.
+// (check-real-database-rules.mjs), where it connects only as the app's own login and runs
+// only the cases marked hostedSafe, each in a transaction rolled back (T-643). On this
+// computer it also commits made-up leagues (as the owner and the app's login) and removes
+// them at the end, a last case naming anything left (check-real-database-cases.mjs). It
+// names no person, prints each line as its case ends, and never prints an error's message,
+// which can repeat an address with its login. Known gaps (T-642) fail only with --strict.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -70,14 +73,17 @@ async function run() {
   if (options.plantLeakingPool) console.log(words.plantedLeak);
   let results;
   try {
-    results = await runCases({ target, plant: { leakingPool: options.plantLeakingPool } });
+    results = await runCases({
+      target,
+      plant: { leakingPool: options.plantLeakingPool },
+      onResult: (result) => console.log(lineFor(result)),
+    });
   } catch (error) {
     console.error(words.cannotConnect(codeOf(error)));
     return 2;
   }
-  for (const result of results) console.log(lineFor(result));
   console.log(words.summary(countsOf(results)));
-  return exitCodeFor(results);
+  return exitCodeFor(results, { strict: options.strict });
 }
 
 process.exitCode = await run();

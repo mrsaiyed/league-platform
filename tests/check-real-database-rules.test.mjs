@@ -16,7 +16,10 @@ import {
   readOptions,
   targetFor,
   thrown,
+  withKnownGap,
 } from '../scripts/check-real-database-rules.mjs';
+import { caseMarks } from '../scripts/check-real-database-cases.mjs';
+import { knownGaps } from '../scripts/check-real-database-gaps.mjs';
 import * as words from '../scripts/check-real-database.messages.mjs';
 
 const root = path.join(path.sep, 'repo');
@@ -36,13 +39,20 @@ const files = (contents) => ({
 const local = (contents) => targetFor({ hosted: false, env: {}, root, ...files(contents) });
 
 describe('the options', () => {
-  it('takes --hosted, --help and the planted leak, and nothing else', () => {
-    assert.deepEqual(readOptions([]), { hosted: false, help: false, plantLeakingPool: false });
+  it('takes --hosted, --help, --strict and the planted leak, and nothing else', () => {
+    assert.deepEqual(readOptions([]), {
+      hosted: false,
+      help: false,
+      strict: false,
+      plantLeakingPool: false,
+    });
     assert.deepEqual(readOptions(['--hosted']), {
       hosted: true,
       help: false,
+      strict: false,
       plantLeakingPool: false,
     });
+    assert.equal(readOptions(['--strict']).strict, true);
     assert.deepEqual(readOptions(['--plant-leaking-pool']).plantLeakingPool, true);
     assert.deepEqual(readOptions(['--db', 'x']), { problems: [words.badOption] });
     assert.deepEqual(readOptions(['extra']), { problems: [words.badOption] });
@@ -103,7 +113,7 @@ describe('where it connects', () => {
     assert.match(chosen.problems[0], /terminal/);
   });
 
-  it('with --hosted at a terminal, both logins are the guard’s, never a .env’s', () => {
+  it('with --hosted at a terminal, both logins pass the guard, never a .env’s; only the app’s is kept (T-643)', () => {
     const env = {
       MIGRATION_DATABASE_URL: written.ownerUrl,
       PLATFORM_DATABASE_URL: written.appUrl,
@@ -119,8 +129,9 @@ describe('where it connects', () => {
     assert.equal('target' in given, true, JSON.stringify(given));
     assert.equal(given.target.kind, 'hosted');
     assert.equal(given.target.place, 'localhost:54329');
-    assert.equal(given.target.owner.url, written.ownerUrl);
+    assert.equal('owner' in given.target, false);
     assert.equal(given.target.app.url, written.appUrl);
+    assert.match(words.checkBeforeAnswering('x').join(' '), /as the app’s own login only/);
   });
 
   it('goes ahead on a hosted database only when the person types check', () => {
@@ -165,17 +176,61 @@ describe('judging and printing', () => {
     // A case not run on a hosted database is no failure, but something must have run.
     assert.equal(exitCodeFor([judge('a', 1, 1), notRun('b')]), 0);
     assert.equal(exitCodeFor([notRun('b')]), 1);
-    assert.equal(exitCodeFor([{ ...judge('a', 1, 2), gap: '2.230' }]), 1);
     assert.match(lineFor(notRun('b')), /^NOT RUN b: /);
     assert.equal(
-      lineFor({ ...judge('a', 1, 2), gap: '2.230' }),
-      'FAIL a: saw 2 (a known gap, closed by step 2.230)',
+      lineFor(notRun('b', { name: 'b', step: '2.230', seen: '1' })),
+      'NOT RUN b: closed by step 2.230',
     );
-    assert.deepEqual(countsOf([judge('a', 1, 1), notRun('b'), judge('c', 1, 2)]), {
+  });
+
+  it('judges a known gap by its exact answer of today (T-642)', () => {
+    const gap = { name: 'a', step: '2.230', seen: '2' };
+    const today = withKnownGap(judge('a', 1, 2), gap);
+    assert.equal(lineFor(today), 'GAP a: closed by step 2.230');
+    assert.equal(exitCodeFor([today]), 0);
+    assert.equal(exitCodeFor([today], { strict: true }), 1);
+    // Another answer, a timeout's code, or a pass: each a failure.
+    const other = withKnownGap(judge('a', 1, 3), gap);
+    assert.equal(
+      lineFor(other),
+      'FAIL a: saw 3 (a known gap of step 2.230, but not the answer it gives today)',
+    );
+    assert.equal(exitCodeFor([other]), 1);
+    const late = withKnownGap(thrown('a', { code: 'MEETING_TIMEOUT' }), gap);
+    assert.equal(exitCodeFor([late]), 1);
+    const closed = withKnownGap(judge('a', 1, 1), gap);
+    assert.match(lineFor(closed), /^FAIL a: gap closed: take it off the list/);
+    assert.equal(exitCodeFor([closed]), 1);
+    assert.equal(withKnownGap(judge('b', 1, 2), undefined).knownGap, undefined);
+    assert.deepEqual(countsOf([judge('a', 1, 1), notRun('b'), judge('c', 1, 2), today]), {
       passed: 1,
+      gaps: 1,
       notRun: 1,
-      total: 3,
+      total: 4,
     });
+  });
+
+  it('lists each known gap once, with its step and today’s answer as JSON', () => {
+    const names = knownGaps.map((gap) => gap.name);
+    assert.equal(new Set(names).size, names.length);
+    for (const gap of knownGaps) {
+      assert.match(gap.step, /^2\.\d+$/);
+      assert.doesNotThrow(() => JSON.parse(gap.seen));
+    }
+  });
+
+  it('marks no case that commits or uses the tables’ owner as safe on a hosted database (T-643)', () => {
+    const marks = caseMarks(['leagues', 'teams']);
+    const wrong = marks.filter((one) => one.hostedSafe && (one.usesOwner || one.commits));
+    assert.deepEqual(wrong, []);
+    assert.equal(marks.filter((one) => one.hostedSafe).length > 0, true);
+    for (const gap of knownGaps)
+      assert.equal(marks.find((one) => one.name === gap.name)?.hostedSafe, false, gap.name);
+    for (const name of [
+      'fence-holds-on-teams',
+      'everything-this-run-committed-is-removed-at-the-end',
+    ])
+      assert.equal(marks.find((one) => one.name === name)?.hostedSafe, false, name);
   });
 
   it('puts only a plain table name into a statement', () => {

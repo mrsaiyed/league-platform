@@ -2,7 +2,8 @@
 
 `npm run check:real-database` runs the supervised session's database checks (step 2.93's
 line, step 2.208) that need only a database. It names no person and leaves nothing on a
-hosted database: every row it makes there is made inside a transaction that is rolled back.
+hosted database: there it connects only as the app's own login, runs only the cases marked
+safe there, and every row it makes is made inside a transaction that is rolled back (T-643).
 
 ## On this computer
 
@@ -12,15 +13,19 @@ npm run check:real-database
 node scripts/real-postgres.mjs stop      # removes it and everything in it
 ```
 
-Here it also runs the cases that commit made-up leagues of their own (two sessions at the
-same moment, the bin's nightly emptying, the owner's TRUNCATE in a rolled-back
-transaction); `stop` throws them away.
+Here it also runs the cases that use the tables' owner or commit made-up leagues: two
+leagues with a row in every league table (the fence cases, which first ask the owner that
+the other league's row is there), two sessions at the same moment, the bin's nightly
+emptying, the owner's TRUNCATE in a rolled-back transaction. It removes everything it
+committed at the end; the last case, `everything-this-run-committed-is-removed-at-the-end`,
+names anything it could not. A run stopped half-way can leave some; `stop` throws them away.
 
 ## On a hosted database, at the founder's terminal
 
 Only a person at a terminal, under the same guard and rules as `npm run league:make --
 --hosted`: `MIGRATION_DATABASE_URL` and `PLATFORM_DATABASE_URL` given for this one command,
-each passing the tracker's database guard, the certificate checked.
+each passing the tracker's database guard, the certificate checked. Only the app's login
+(`PLATFORM_DATABASE_URL`) is opened; the owner's address is checked by the guard, never used.
 
 ```bash
 MIGRATION_DATABASE_URL=… PLATFORM_DATABASE_URL=… npm run check:real-database -- --hosted
@@ -33,13 +38,18 @@ on the Al-Hadi tracker's project; the guard refuses it.
 
 - `PASS name`: the database answered as expected.
 - `FAIL name: saw …`: it did not; `saw` is what it answered (or `error` and a short code,
-  never a message). With `(a known gap, closed by step N)`: a fault already planned for
-  step N, which still counts as a failure until that step lands.
-- `NOT RUN name: …`: needs committed made-up rows, so it runs on this computer only.
-- The last line counts the cases. Exit code 0: every case that ran passed; 1: one failed;
-  2: it could not start or connect, and nothing was checked.
+  never a message). A case on the list of known gaps that answers anything but today's
+  answer fails too, and one that passes says "gap closed: take it off the list".
+- `GAP name: closed by step N`: a fault already planned for step N, seen exactly as today
+  (the list is `scripts/check-real-database-gaps.mjs`, T-642). It fails the exit code only
+  with `-- --strict`.
+- `NOT RUN name: …`: commits made-up rows or needs the tables' owner, so it runs on this
+  computer only (a known gap says its step).
+- Each line is printed as its case ends; a race waits at most 10 seconds and each
+  statement 20, so a hang fails by name. The last line counts the cases. Exit code 0: every
+  case that ran passed (known gaps aside); 1: one failed; 2: it could not start or connect.
 
-Today five cases fail as known gaps: the four "removed while added" pairs (step 2.230) and
+Today five cases are known gaps: the four "removed while added" pairs (step 2.230) and
 `activity-log-cannot-be-emptied-by-the-tables-owner` (step 2.231).
 
 ## What stays for the session

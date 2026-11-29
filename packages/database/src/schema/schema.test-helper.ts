@@ -4,7 +4,9 @@ import { PGlite, type Transaction } from '@electric-sql/pglite';
 import { expect } from 'vitest';
 import { applyMigrations, pgliteDriver } from '../migrations/index.ts';
 
-export type Sql = PGlite | Transaction;
+// `Sql`, `one` and `unique` live in a file without vitest, so a script can seed with them.
+import { one, unique, type Sql } from '../seed/seed-sql.ts';
+export { one, unique, type Sql };
 
 /** Opens an in-memory database and applies every migration. Throws if one fails. */
 export async function freshSchema(): Promise<PGlite> {
@@ -15,16 +17,6 @@ export async function freshSchema(): Promise<PGlite> {
 }
 
 /** The first row of a query; throws when there is none. */
-export async function one<Row>(db: Sql, sql: string, params: unknown[] = []): Promise<Row> {
-  const { rows } = await db.query<Row>(sql, params);
-  const row = rows[0];
-  if (row === undefined) throw new Error(`no row from: ${sql}`);
-  return row;
-}
-
-let counter = 0;
-/** A name nobody else in this test run has, such as `north-7`. */
-export const unique = (prefix: string) => `${prefix}-${++counter}`;
 
 /** Makes an account and returns its id. */
 export async function newAccount(db: Sql, email = `${unique('person')}@example.test`) {

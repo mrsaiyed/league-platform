@@ -9,10 +9,13 @@
 // names it. Each side runs, in order, the statements its command runs today (named
 // below), both read before either writes, as two admins' saves can. The safe answer is
 // that they never both commit and nothing live then names a thing in the bin; today both
-// commit (D-L8): each such case FAILS by name until step 2.230 (its `gap`), whose builder
-// changes the statements here to the ones that step makes the commands run.
+// commit (D-L8): each such case is a known gap (T-642, scripts/check-real-database-gaps.mjs)
+// until step 2.230, whose builder changes the statements here to the ones that step makes
+// the commands run, or better, calls the commands themselves (not done here: see the note).
 // (b) The worker's own `bin.empty` (emptyBin through the worker's stores) for one league.
-// (c) TRUNCATE of the activity log as the tables' owner: refused once step 2.231 lands.
+// (c) TRUNCATE of the activity log as the tables' owner: refused (42501) once 2.231 lands.
+// Every league these commit goes in the run's ledger, removed at the end (check-real-
+// database-world.mjs). None is run on a hosted database (T-643).
 import { randomUUID } from 'node:crypto';
 import { emptyBin } from '@srleagues/core';
 import {
@@ -20,17 +23,11 @@ import {
   activityLogStore,
   binStore,
   commandTransaction,
-  connectPostgresDriver,
   createDatabase,
   jobsStore,
 } from '@srleagues/database';
 import { codeOf } from './check-real-database-rules.mjs';
-
-const connect = (login) =>
-  connectPostgresDriver(login.url, {
-    ...(login.ca === undefined ? {} : { ca: login.ca }),
-    ...(login.ssl === undefined ? {} : { ssl: login.ssl }),
-  });
+import { connectChecked as connect } from './check-real-database-world.mjs';
 
 const rowsOf =
   (session) =>
@@ -60,7 +57,7 @@ async function committed(login, fn) {
 }
 
 /** A committed made-up league with what the four pairs of (a) need. */
-async function committedLeague(app, word, side) {
+async function committedLeague(app, word, side, ledger) {
   return committed(app, async (rows) => {
     const one = async (text, params) => (await rows(text, params))[0] ?? {};
     const { id: account } = await one('select public.account_for_sign_in($1, $2)::text as id', [
@@ -68,6 +65,9 @@ async function committedLeague(app, word, side) {
       `check-${word}-${side}@example.com`,
     ]);
     const league = randomUUID();
+    // In the ledger before it is made: removed at the end even if this fails half-way.
+    ledger.leagues.add(league);
+    ledger.accounts.add(account);
     await setFor(rows, league, account);
     await rows(
       `insert into public.leagues (id, slug, name, time_zone, audience, listed, owner_account_id)
@@ -357,11 +357,10 @@ const pairs = [
 
 const pairCases = pairs.map((pair, index) => ({
   name: pair.name,
-  gap: '2.230',
-  localOnly: true,
+  commits: true,
   expected: { bothCommitted: false, liveNamesBinned: false },
-  run: async ({ app, word }) => {
-    const world = await committedLeague(app, `${word}p${index}`, 'a');
+  run: async ({ app, word, ledger }) => {
+    const world = await committedLeague(app, `${word}p${index}`, 'a', ledger);
     const watcher = await connect(app);
     let removed;
     let added;
@@ -386,14 +385,14 @@ const pairCases = pairs.map((pair, index) => ({
 
 const binEmptyCase = {
   name: 'bin-empty-of-one-league-removes-only-that-leagues-venue',
-  localOnly: true,
+  commits: true,
   expected: { emptiedLeaguesVenue: false, otherLeaguesVenue: true },
-  run: async ({ app, word }) => {
+  run: async ({ app, word, ledger }) => {
     // Both venues to the bin at the same moment, 40 days ago (past the 30 days, T-51).
     const binnedAt = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
     const leagues = [];
     for (const which of ['a', 'b']) {
-      const world = await committedLeague(app, `${word}bin`, which);
+      const world = await committedLeague(app, `${word}bin`, which, ledger);
       await committed(app, async (rows) => {
         await setFor(rows, world.league, world.account);
         await rows('update public.venues set deleted_at = $2 where id = $1', [
@@ -443,9 +442,9 @@ const binEmptyCase = {
 
 const truncateCase = {
   name: 'activity-log-cannot-be-emptied-by-the-tables-owner',
-  gap: '2.231',
-  localOnly: true,
-  expected: { someRowsBefore: true, truncate: 'refused', rowsKept: true },
+  usesOwner: true,
+  // Refused with the code of a power not held (42501), as a revoked TRUNCATE answers.
+  expected: { someRowsBefore: true, truncate: '42501', rowsKept: true },
   run: async ({ owner }) => {
     const session = await connect(owner);
     try {
@@ -460,8 +459,8 @@ const truncateCase = {
       let truncate = 'allowed';
       try {
         await session.exec('truncate public.activity_log');
-      } catch {
-        truncate = 'refused';
+      } catch (error) {
+        truncate = codeOf(error);
         await session.exec('rollback to savepoint before_truncate');
       }
       const after = await count();

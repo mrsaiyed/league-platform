@@ -17,7 +17,7 @@ import * as words from './check-real-database.messages.mjs';
 export const localFolder = path.join('.local', 'pg');
 export const localConnectionFile = 'connection.json';
 
-/** What the person typed: `{ hosted, help, plantLeakingPool }`, or `{ problems }`. */
+/** What the person typed: `{ hosted, help, strict, plantLeakingPool }`, or `{ problems }`. */
 export function readOptions(argv) {
   let values;
   try {
@@ -26,6 +26,8 @@ export function readOptions(argv) {
       options: {
         hosted: { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
+        // A known gap (T-642) fails the exit code too.
+        strict: { type: 'boolean', default: false },
         // Proving the checks (item 4 of the step): the pool's league setting is set for the
         // whole connection instead of the transaction, so it leaks into the next one.
         'plant-leaking-pool': { type: 'boolean', default: false },
@@ -40,6 +42,7 @@ export function readOptions(argv) {
   return {
     hosted: values.hosted,
     help: values.help,
+    strict: values.strict,
     plantLeakingPool: values['plant-leaking-pool'],
   };
 }
@@ -83,10 +86,10 @@ export function targetFor({
       readText,
     });
     if ('problems' in chosen) return { problems: chosen.problems };
-    const { migration, app } = chosen.source;
-    return {
-      target: { kind: 'hosted', place: hostOf(app.url), owner: migration, app },
-    };
+    // The guard checks both addresses as it does for the league-making tool; this script
+    // opens only the app's own login on a hosted database (T-643): no owner in the target.
+    const { app } = chosen.source;
+    return { target: { kind: 'hosted', place: hostOf(app.url), app } };
   }
   const file = path.join(root, localFolder, localConnectionFile);
   if (!exists(file)) return { problems: [words.noLocalServer] };
@@ -154,26 +157,53 @@ export function judge(name, expected, seen) {
 /** A case that threw: it fails with the error's code only. */
 export const thrown = (name, error) => ({ name, pass: false, seen: `error ${codeOf(error)}` });
 
-/** A case that needs committed rows, not run on a hosted database (T-641). */
-export const notRun = (name) => ({ name, pass: false, notRun: true, seen: '' });
+/** A case not run on a hosted database (T-643); a known gap names its step (T-642). */
+export const notRun = (name, gap) => ({
+  name,
+  pass: false,
+  notRun: true,
+  seen: '',
+  ...(gap === undefined ? {} : { gap: gap.step }),
+});
 
-/** One line per case. A known gap names the step that closes it; it still fails. */
+/**
+ * A known gap's case judged (T-642): `knownGap` when it saw exactly today's answer, a
+ * failure when it saw anything else, and a failure saying the gap closed when it passed.
+ */
+export function withKnownGap(result, gap) {
+  if (gap === undefined) return result;
+  if (result.pass) return { ...result, pass: false, gap: gap.step, gapClosed: true };
+  if (result.seen === gap.seen) return { ...result, gap: gap.step, knownGap: true };
+  return { ...result, gap: gap.step };
+}
+
+/** One line per case. */
 export function lineFor(result) {
-  if (result.notRun === true) return `NOT RUN ${result.name}: ${words.notRunHosted}`;
+  if (result.notRun === true)
+    return result.gap === undefined
+      ? `NOT RUN ${result.name}: ${words.notRunHosted}`
+      : `NOT RUN ${result.name}: ${words.knownGap(result.gap)}`;
   if (result.pass) return `PASS ${result.name}`;
-  const gap = result.gap === undefined ? '' : ` (${words.knownGap(result.gap)})`;
+  if (result.knownGap === true) return `GAP ${result.name}: ${words.knownGap(result.gap)}`;
+  if (result.gapClosed === true) return `FAIL ${result.name}: ${words.gapClosed(result.gap)}`;
+  const gap = result.gap === undefined ? '' : ` (${words.notTodaysAnswer(result.gap)})`;
   return `FAIL ${result.name}: saw ${result.seen}${gap}`;
 }
 
-/** Non-zero on any failure, and when nothing ran at all. A case not run is no failure. */
-export function exitCodeFor(results) {
+/**
+ * Non-zero on any failure, and when nothing ran at all. A case not run is no failure; a
+ * known gap seen as today is none either, unless `strict`.
+ */
+export function exitCodeFor(results, { strict = false } = {}) {
   const ran = results.filter((result) => result.notRun !== true);
-  return ran.length > 0 && ran.every((result) => result.pass) ? 0 : 1;
+  const fine = (result) => result.pass || (result.knownGap === true && !strict);
+  return ran.length > 0 && ran.every(fine) ? 0 : 1;
 }
 
-/** What the last line counts: passed, failed, not run. */
+/** What the last line counts: passed, known gaps, not run. */
 export const countsOf = (results) => ({
   passed: results.filter((result) => result.pass).length,
+  gaps: results.filter((result) => result.knownGap === true).length,
   notRun: results.filter((result) => result.notRun === true).length,
   total: results.length,
 });
