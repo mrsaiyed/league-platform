@@ -26,6 +26,7 @@ import {
   waitFor,
   whatWentWrong,
 } from './web-browser-kit.mjs';
+import { printsValue } from './printed-value.mjs';
 
 const failures = [];
 const checked = [];
@@ -485,7 +486,7 @@ if (browser !== null) {
 if (server !== null) {
   server.child.kill();
   const output = server.output();
-  note('the server printed no code', code === '' || !output.includes(code));
+  note('the server printed no code', !printsValue(output, code));
   for (const value of privateValues) {
     note(
       `the server printed no private value (${value.length} characters)`,

@@ -46,6 +46,7 @@ import {
   waitFor,
   whatWentWrong,
 } from './web-browser-kit.mjs';
+import { printsValue } from './printed-value.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const pictures = process.argv.includes('--pictures');
@@ -743,12 +744,12 @@ server.child.kill();
 
 const output = server.output();
 for (const value of [...secrets, ...addresses]) {
-  if (value && output.includes(value)) failures.push(`the server printed "${value}"`);
+  if (printsValue(output, value)) failures.push(`the server printed "${value}"`);
 }
 note('the server printed no code, password or address', true);
 const leaked = visited.filter((url) => {
   const plain = decodeURIComponent(url);
-  return plain.includes('@') || [...secrets].some((secret) => secret && plain.includes(secret));
+  return plain.includes('@') || [...secrets].some((secret) => printsValue(plain, secret));
 });
 note(
   "no page's address held an email address, a code or a password",
