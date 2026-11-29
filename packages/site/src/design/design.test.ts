@@ -214,10 +214,16 @@ describe('design to CSS variables (T-90)', () => {
 
   it('refuses hostile values even when the schema was skipped', () => {
     const d = startingDesign('clean-court');
-    const hostile = (change: (x: any) => void) => {
-      const copy: any = structuredClone(d);
+    // A design as data that skipped the schema: any field may hold anything (T-32).
+    type Unchecked = {
+      [field: string]: unknown;
+      colors: Record<string, unknown>;
+      fonts: Record<string, unknown>;
+    };
+    const hostile = (change: (x: Unchecked) => void) => {
+      const copy = structuredClone(d) as unknown as Unchecked;
       change(copy);
-      return () => designToCssText(copy);
+      return () => designToCssText(copy as unknown as typeof d);
     };
     expect(hostile((x) => (x.colors.primary = 'red;} body{display:none'))).toThrow();
     expect(hostile((x) => (x.colors.text = 'url(http://evil.example)'))).toThrow();
