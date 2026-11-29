@@ -101,7 +101,30 @@ test('every exception in the allow file has an address, a ceiling, a reason and 
     assert.match(e.written, /^\d{4}-\d{2}-\d{2}$/);
     assert.match(e.reviewBy, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(e.reason.length > 40, e.address);
+    // T-548 (L1): the ceiling leaves 2 KB of growth over what was measured, no more.
+    assert.ok(Number.isInteger(e.measuredBytes), e.address);
+    assert.equal(e.ceilingKB, Math.ceil((e.measuredBytes + 2048) / 1024), e.address);
   }
+});
+
+test('every public page is measured: signing in and up, confirming, invitations, not found (M7)', () => {
+  for (const key of [
+    '/(platform)/signin/page',
+    '/(platform)/signin/forgot/page',
+    '/(platform)/signup/page',
+    '/(platform)/signup/code/page',
+    '/(platform)/signup/password/page',
+    '/(platform)/account/confirm/page',
+    '/[league]/invitation/page',
+    '/_not-found/page',
+  ])
+    assert.equal(isPublicPage(key), true, key);
+  for (const key of [
+    '/(platform)/account/page',
+    '/[league]/score/[game]/page',
+    '/[league]/admin/page',
+  ])
+    assert.equal(isPublicPage(key), false, key);
 });
 
 test('ci.yml runs the budget on verify’s build and the made-up-secrets build after the browser tests', () => {

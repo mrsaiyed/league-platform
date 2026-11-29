@@ -14,7 +14,16 @@ export const BUDGET_BYTES = 150 * 1024;
 export const isPublicPage = (key) =>
   key.endsWith('/page') &&
   (key.startsWith('/[league]/(site)/') ||
-    ['/(platform)/page', '/(platform)/privacy/page', '/(platform)/terms/page'].includes(key));
+    // Every page of signing in and signing up, now and added later (M7).
+    /^\/\(platform\)\/(?:signin|signup)(?:\/|$)/.test(key) ||
+    [
+      '/(platform)/page',
+      '/(platform)/privacy/page',
+      '/(platform)/terms/page',
+      '/(platform)/account/confirm/page',
+      '/[league]/invitation/page',
+      '/_not-found/page',
+    ].includes(key));
 
 /** The script files a page's client manifest says it loads (its entry files). */
 export function entryFiles(manifestText) {

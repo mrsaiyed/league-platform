@@ -1,89 +1,165 @@
 {
-  "about": "Public pages over the size budget (T-161) that the lead has parked (T-542): each may weigh up to its ceilingKB, compressed, until reviewBy; heavier, later, or no longer over the budget, the check fails. Never add one to get a change through.",
+  "about": "Public pages over the size budget (T-161) that the lead has parked (T-542): each may weigh up to its ceilingKB, compressed, until reviewBy; heavier, later, or no longer over the budget, the check fails. Each ceiling is measuredBytes plus 2 KB, rounded up to a whole KB (T-548). Never add one to get a change through.",
   "exceptions": [
     {
+      "address": "/account/confirm",
+      "measuredBytes": 322066,
+      "ceilingKB": 317,
+      "written": "2026-11-29",
+      "reviewBy": "2027-03-01",
+      "reason": "Added to the budget by the step 2.99 fix round (M7). Measured 314.5 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
+    },
+    {
       "address": "/",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/privacy",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
+    },
+    {
+      "address": "/signin/forgot",
+      "measuredBytes": 322066,
+      "ceilingKB": 317,
+      "written": "2026-11-29",
+      "reviewBy": "2027-03-01",
+      "reason": "Added to the budget by the step 2.99 fix round (M7). Measured 314.5 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
+    },
+    {
+      "address": "/signin",
+      "measuredBytes": 322066,
+      "ceilingKB": 317,
+      "written": "2026-11-29",
+      "reviewBy": "2027-03-01",
+      "reason": "Added to the budget by the step 2.99 fix round (M7). Measured 314.5 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
+    },
+    {
+      "address": "/signup/code",
+      "measuredBytes": 322066,
+      "ceilingKB": 317,
+      "written": "2026-11-29",
+      "reviewBy": "2027-03-01",
+      "reason": "Added to the budget by the step 2.99 fix round (M7). Measured 314.5 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
+    },
+    {
+      "address": "/signup",
+      "measuredBytes": 322066,
+      "ceilingKB": 317,
+      "written": "2026-11-29",
+      "reviewBy": "2027-03-01",
+      "reason": "Added to the budget by the step 2.99 fix round (M7). Measured 314.5 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
+    },
+    {
+      "address": "/signup/password",
+      "measuredBytes": 322066,
+      "ceilingKB": 317,
+      "written": "2026-11-29",
+      "reviewBy": "2027-03-01",
+      "reason": "Added to the budget by the step 2.99 fix round (M7). Measured 314.5 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/terms",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]/[...missing]",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]/games/[game]",
-      "ceilingKB": 390,
+      "measuredBytes": 388911,
+      "ceilingKB": 382,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 379.8 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 379.8 KB on 2026-11-29 (its own entry chunks add about 68 KB): the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]/my",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]/schedule",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]/standings",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]/stats",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]/teams/[team]",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     },
     {
       "address": "/[league]/teams",
-      "ceilingKB": 320,
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
       "written": "2026-11-28",
       "reviewBy": "2027-03-01",
-      "reason": "Measured 311.7 KB on 2026-11-28: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it."
+      "reason": "Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
+    },
+    {
+      "address": "/[league]/invitation",
+      "measuredBytes": 320170,
+      "ceilingKB": 315,
+      "written": "2026-11-29",
+      "reviewBy": "2027-03-01",
+      "reason": "Added to the budget by the step 2.99 fix round (M7). Measured 312.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
+    },
+    {
+      "address": "/_not-found",
+      "measuredBytes": 319222,
+      "ceilingKB": 314,
+      "written": "2026-11-29",
+      "reviewBy": "2027-03-01",
+      "reason": "Added to the budget by the step 2.99 fix round (M7). Measured 311.7 KB on 2026-11-29: the scripts every page loads (Next.js and React, about 160 KB, and the shared app chunks of the root layout, about 150 KB) are already over the 150 KB budget on their own. The lead decided (T-544): the shared code is slimmed by step 2.255, which lowers or removes this ceiling; until then a page may not grow past it. The ceiling is the measured size plus 2 KB, rounded up to a whole KB (T-548)."
     }
   ]
 }
