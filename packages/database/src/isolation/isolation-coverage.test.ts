@@ -186,6 +186,22 @@ const reachNoLeagueData = new Map<unknown, string>([
     'the health check: `select 1` in a transaction with no league and no account set; reads no table',
   ],
   [
+    databasePackage.checkMigrationLevel,
+    'the start-up comparison (step 2.211): the shipped migrations folder, then public.newest_migration() as app_user with no league and no account set, one integer; reads no league table',
+  ],
+  [
+    databasePackage.migrationLevelRefusal,
+    'builds the start-up sentence from a level already read; touches no database',
+  ],
+  [
+    databasePackage.madeUpShippedFolder,
+    'tests only: copies the migrations folder to a temporary one, a file more or fewer; touches no database',
+  ],
+  [
+    databasePackage.newestShippedMigration,
+    'reads the shipped migrations folder only; touches no database',
+  ],
+  [
     databasePackage.checkQueueSchema,
     "reads whether pg-boss's schema exists and the login may make tables in it, from the catalog only",
   ],
@@ -543,7 +559,9 @@ describe('every security-definer function in a schema app_user may use is review
           and has_schema_privilege('app_user', n.oid, 'USAGE')
         order by 1`);
       expect([...reviewedDefiners.keys()].sort()).toEqual(rows.map((row) => row.signature));
-      expect(rows.length).toBe(18);
+      // 16 before; 18 with step 2.91's two (the nightly bin and
+      // sign-in tidy), 19 with step 2.211's newest_migration().
+      expect(rows.length).toBe(19);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

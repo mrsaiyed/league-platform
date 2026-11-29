@@ -13,6 +13,7 @@ export type {
   MigrationRunOptions,
   MigrationRunResult,
 } from './migration-types.ts';
+export { madeUpShippedFolder, type ShippedFolder } from './made-up-shipped-folder.ts';
 export { pgliteDriver } from './pglite-driver.ts';
 export {
   connectPostgresDriver,
