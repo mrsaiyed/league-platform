@@ -111,6 +111,8 @@ export const enAccount = {
   'account.password.save': 'Change my password',
   'account.password.saved': 'Your password is changed. Every other device is signed out.',
   'account.password.wrongOld': 'Your current password is wrong. Nothing was changed.',
+  // Step 2.133 part 2 (T-699): a deleted account's old password, before its removal.
+  'account.problem.accountDeleted': 'This account was deleted.',
   'account.problem.addressRefused':
     'You are signed in, but we cannot open an account for this email address. Nothing has been lost, and we have noted it. Please contact us, or sign out and sign in with another email address.',
   'account.problem.linkConflict':

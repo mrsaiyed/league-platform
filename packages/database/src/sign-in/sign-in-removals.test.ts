@@ -5,7 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { freshSchema } from '../schema/schema.test-helper.ts';
-import { claimSignInRemovals, settleSignInRemoval } from './sign-in-removals.ts';
+import {
+  claimSignInRemovals,
+  settleSignInRemoval,
+  signInRemovalsWaiting,
+} from './sign-in-removals.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
@@ -23,7 +27,8 @@ describe('the sign-in users to remove (T-695)', () => {
     const userId = crypto.randomUUID();
     await pglite.query('insert into sign_in.users_to_remove (user_id) values ($1)', [userId]);
     const [taken] = await claimSignInRemovals(db, 10, 300);
-    expect(taken).toEqual({ removalId: expect.any(String), userId, attempt: 1 });
+    expect(taken).toEqual({ removalId: expect.any(String), userId, attempt: 1, linked: false });
+    expect(await signInRemovalsWaiting(db)).toBe(1);
     expect(await claimSignInRemovals(db, 10, 300)).toEqual([]);
     await settleSignInRemoval(db, taken?.removalId ?? '', false, 'not_removed');
     await pglite.query('update sign_in.users_to_remove set run_after = now()');
@@ -32,5 +37,18 @@ describe('the sign-in users to remove (T-695)', () => {
     await settleSignInRemoval(db, again?.removalId ?? '', true, 'removed');
     const left = await pglite.query('select 1 from sign_in.users_to_remove');
     expect(left.rows).toEqual([]);
+    expect(await signInRemovalsWaiting(db)).toBe(0);
+  });
+
+  it('a user a live account is still linked to is claimed as linked (T-699)', async () => {
+    const userId = crypto.randomUUID();
+    await pglite.query('insert into sign_in.users_to_remove (user_id) values ($1)', [userId]);
+    await pglite.query(
+      "insert into accounts (email, sign_in_id) values ('still-linked@example.test', $1)",
+      [userId],
+    );
+    const [taken] = await claimSignInRemovals(db, 10, 300);
+    expect(taken).toEqual({ removalId: expect.any(String), userId, attempt: 1, linked: true });
+    await pglite.query('delete from sign_in.users_to_remove');
   });
 });

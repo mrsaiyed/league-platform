@@ -77,6 +77,15 @@ export type GoTrueAnswer<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly refusal: GoTrueRefusal };
 
+/**
+ * Whether Supabase answered that the user does not exist: a 404 with its own code
+ * `user_not_found`, and nothing else. Any other 404 (a wrong address, a proxy's page) is
+ * not taken as "already gone" (T-701).
+ */
+export function isUserNotFound(answer: GoTrueAnswer<unknown>): boolean {
+  return !answer.ok && answer.refusal.status === 404 && answer.refusal.code === 'user_not_found';
+}
+
 /** Something Supabase answered that the adapter cannot read, or a 5xx. Carries no personal content. */
 export class SupabaseAuthUnexpected extends Error {
   readonly status: number | undefined;

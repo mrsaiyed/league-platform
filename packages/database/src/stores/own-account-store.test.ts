@@ -4,6 +4,8 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../db/create-database.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { accountForSignIn, isSignInAccountDeleted } from '../queries/account-for-sign-in.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { freshSchema, newAccount, newLeague, one } from '../schema/schema.test-helper.ts';
 import { ownAccountStore } from './own-account-store.ts';
@@ -178,6 +180,93 @@ describe('the erasure queues the sign-in user and the pages (T-695, T-696)', () 
     const [third] = await claim();
     await settle(third?.removal_id ?? '', true);
     expect(await removals(signInId)).toEqual([]);
+  });
+
+  const claimOf = async (userId: string) =>
+    (
+      await pglite.query<{ removal_id: string; user_id: string; attempt: number; linked: boolean }>(
+        'select * from public.claim_sign_in_removals(100, 300)',
+      )
+    ).rows.filter((row) => row.user_id === userId);
+  const dueNow = (userId: string) =>
+    pglite.query('update sign_in.users_to_remove set run_after = now() where user_id = $1', [
+      userId,
+    ]);
+
+  it('the old password while the removal waits makes no account: refused as deleted (T-699)', async () => {
+    const { me, signInId } = await personIn([]);
+    const address = (
+      await one<{ email: string }>(pglite, 'select email from accounts where id = $1', [me])
+    ).email;
+    await ownAccountStore(db).erase(me);
+    const signedIn = withTransaction(db, {}, (scope) => accountForSignIn(scope, signInId, address));
+    const refusal: unknown = await signedIn.then(
+      () => 'made an account',
+      (error: unknown) => error,
+    );
+    expect(isSignInAccountDeleted(refusal)).toBe(true);
+    const { n } = await one<{ n: number }>(
+      pglite,
+      'select count(*)::int as n from accounts where lower(email) = lower($1) or sign_in_id = $2',
+      [address, signInId],
+    );
+    expect(n).toBe(0);
+    // Once removed, the user is no longer refused as deleted (the service has no such user).
+    await pglite.query('delete from sign_in.users_to_remove where user_id = $1', [signInId]);
+    const again: unknown = await withTransaction(db, {}, (scope) =>
+      accountForSignIn(scope, signInId, address),
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(isSignInAccountDeleted(again)).toBe(false);
+  });
+
+  it('the claim says whether a live account is still linked to the user (T-699)', async () => {
+    const { me, signInId } = await personIn([]);
+    await ownAccountStore(db).erase(me);
+    const [first] = await claimOf(signInId);
+    expect(first?.linked).toBe(false);
+    await pglite.query(
+      "insert into accounts (email, sign_in_id) values ('linked@example.test', $1)",
+      [signInId],
+    );
+    await dueNow(signInId);
+    const [second] = await claimOf(signInId);
+    expect(second?.linked).toBe(true);
+  });
+
+  it('the wait stops growing at 2400 s: the 40th attempt settles without an error (T-700)', async () => {
+    const { me, signInId } = await personIn([]);
+    await ownAccountStore(db).erase(me);
+    await pglite.query(
+      'update sign_in.users_to_remove set attempts = 39, run_after = now() where user_id = $1',
+      [signInId],
+    );
+    const [fortieth] = await claimOf(signInId);
+    expect(fortieth?.attempt).toBe(40);
+    await pglite.query('select public.settle_sign_in_removal($1, false, $2)', [
+      fortieth?.removal_id ?? '',
+      'timed_out',
+    ]);
+    const { s: wait } = await one<{ s: number }>(
+      pglite,
+      'select round(extract(epoch from run_after - now()))::int as s from sign_in.users_to_remove where user_id = $1',
+      [signInId],
+    );
+    expect(wait).toBe(2400);
+  });
+
+  it('counts the removals waiting, due or not (T-702)', async () => {
+    const before = (
+      await one<{ n: number }>(pglite, 'select public.sign_in_removals_waiting() as n')
+    ).n;
+    const { me } = await personIn([]);
+    await ownAccountStore(db).erase(me);
+    const after = (
+      await one<{ n: number }>(pglite, 'select public.sign_in_removals_waiting() as n')
+    ).n;
+    expect(after).toBe(before + 1);
   });
 
   it('a league-wide cache.clear for every league the person appeared in, and no other', async () => {

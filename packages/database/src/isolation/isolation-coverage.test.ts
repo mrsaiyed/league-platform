@@ -133,6 +133,10 @@ const reachNoLeagueData = new Map<unknown, string>([
     "tells accountForSignIn's link refusal from an error already thrown; runs no SQL",
   ],
   [
+    databasePackage.isSignInAccountDeleted,
+    "tells accountForSignIn's refusal of an erased account's sign-in user from an error already thrown; runs no SQL",
+  ],
+  [
     databasePackage.isSignInRefusal,
     "tells accountForSignIn's refusals from faults, by an error already thrown; runs no SQL",
   ],
@@ -252,6 +256,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [
     databasePackage.claimSignInRemovals,
     'the sign-in removals queue (step 2.133 part 2, T-695, 0041): no league table; sign_in.users_to_remove holds a sign-in user id only, reached through the owner-run claim_sign_in_removals with no league and no account set, by the worker alone (sign-in-removals.test.ts)',
+  ],
+  [
+    databasePackage.signInRemovalsWaiting,
+    'the sign-in removals queue (step 2.133 part 2, T-702, 0041): no league table; a count of sign_in.users_to_remove through the owner-run sign_in_removals_waiting, by the worker alone (sign-in-removals.test.ts)',
   ],
   [
     databasePackage.settleSignInRemoval,
@@ -614,8 +622,8 @@ describe('every security-definer function in a schema app_user may use is review
       // 2.133's purge_deleted_league(), 22 with step 2.209 part 2's record_worker_beat()
       // and worker_health_figures(), 24 with step 2.133 part 2's my_owned_leagues() and
       // check_owner_not_erased(), 26 with its claim_sign_in_removals() and
-      // settle_sign_in_removal() (T-695).
-      expect(rows.length).toBe(26);
+      // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702).
+      expect(rows.length).toBe(27);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

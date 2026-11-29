@@ -8,5 +8,6 @@ export { tidySignInStore, type SignInTidyCounts } from './tidy-sign-in-store.ts'
 export {
   claimSignInRemovals,
   settleSignInRemoval,
+  signInRemovalsWaiting,
   type SignInRemoval,
 } from './sign-in-removals.ts';

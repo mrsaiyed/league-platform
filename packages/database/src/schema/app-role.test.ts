@@ -82,6 +82,7 @@ const definerFunctions = [
   'purge_deleted_league',
   'record_worker_beat',
   'settle_sign_in_removal',
+  'sign_in_removals_waiting',
   'take_jobs',
   'worker_health_figures',
 ];

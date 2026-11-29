@@ -217,6 +217,7 @@ const problemText = {
   'sign-in-link-conflict': 'account.problem.linkConflict',
   'address-not-confirmed': 'account.problem.notConfirmed',
   'address-refused': 'account.problem.addressRefused',
+  'account-deleted': 'account.problem.accountDeleted',
   'name-needed': 'account.name.intro',
   'sign-in-unavailable': 'account.problem.signInUnavailable',
 } as const satisfies Record<AccountProblem, TextKey>;

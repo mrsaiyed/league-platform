@@ -12,6 +12,8 @@ export type SignInRemoval = {
   readonly userId: string;
   /** 1 on the first run, then 2, 3... */
   readonly attempt: number;
+  /** A live account is still linked to the user: it is not removed (T-699). */
+  readonly linked: boolean;
 };
 
 /** Takes up to `howMany` due removals, each held for `leaseSeconds` from other workers. */
@@ -21,14 +23,20 @@ export function claimSignInRemovals(
   leaseSeconds: number,
 ): Promise<readonly SignInRemoval[]> {
   return withTransaction(db, {}, async (scope) => {
-    const { rows } = await sql<{ removal_id: string; user_id: string; attempt: number }>`
-      select removal_id, user_id, attempt
+    const { rows } = await sql<{
+      removal_id: string;
+      user_id: string;
+      attempt: number;
+      linked: boolean;
+    }>`
+      select removal_id, user_id, attempt, linked
       from public.claim_sign_in_removals(${howMany}::integer, ${leaseSeconds}::integer)
     `.execute(transactionOf(scope));
     return rows.map((row) => ({
       removalId: row.removal_id,
       userId: row.user_id,
       attempt: Number(row.attempt),
+      linked: row.linked === true,
     }));
   });
 }
@@ -44,5 +52,15 @@ export function settleSignInRemoval(
     await sql`
       select public.settle_sign_in_removal(${removalId}::uuid, ${removed}, ${errorCode})
     `.execute(transactionOf(scope));
+  });
+}
+
+/** How many removals wait, due or not: a count only, for the worker's log (T-702). */
+export function signInRemovalsWaiting(db: DatabaseHandle): Promise<number> {
+  return withTransaction(db, {}, async (scope) => {
+    const { rows } = await sql<{ waiting: number }>`
+      select public.sign_in_removals_waiting() as waiting
+    `.execute(transactionOf(scope));
+    return Number(rows[0]?.waiting ?? 0);
   });
 }

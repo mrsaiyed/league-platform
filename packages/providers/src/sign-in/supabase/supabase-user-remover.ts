@@ -1,7 +1,8 @@
 // Removing a sign-in user at Supabase after our erasure (step 2.133 part 2, T-695): the
 // worker's side of the removal the erasure queued. Our store's rows went with the erasure,
-// so only Supabase's own user is left: removed, already gone (404), or not removed.
-import { createGoTrueClient, type FetchLike } from './gotrue-client.ts';
+// so only Supabase's own user is left: removed, already gone (a 404 with Supabase's code
+// user_not_found, T-701), or not removed.
+import { createGoTrueClient, isUserNotFound, type FetchLike } from './gotrue-client.ts';
 
 export type UserRemovalAnswer = 'removed' | 'already-gone' | 'not-removed';
 
@@ -17,7 +18,7 @@ export function createSupabaseUserRemover(options: {
   return async (userId) => {
     const answer = await auth.deleteUser(userId);
     if (answer.ok) return 'removed';
-    if ('refusal' in answer && answer.refusal.status === 404) return 'already-gone';
+    if (isUserNotFound(answer)) return 'already-gone';
     return 'not-removed';
   };
 }

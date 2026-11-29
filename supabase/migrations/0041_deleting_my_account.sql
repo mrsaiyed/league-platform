@@ -22,6 +22,12 @@
 --    (T-695): sign_in.users_to_remove, ids only, claimed and settled by the worker.
 -- 4. erase_account (0039's) queues that removal and a league-wide cache.clear for every
 --    league the person appeared in (T-696).
+-- 5. While a removal waits, the sign-in service may still accept the old password: so
+--    account_for_sign_in (0012's) refuses a sign-in user waiting in sign_in.users_to_remove
+--    ('account_deleted'), and nothing is made (T-699). The worker's claim says whether a
+--    live account is still linked to the user; if one is, it is not removed (T-699). The
+--    wait's doubling stops growing at the fifth attempt (T-700), and the worker can count
+--    the rows waiting while it cannot remove them (T-702).
 --
 -- Safe to run twice: functions and the trigger are replaced, grants repeat. Nothing is
 -- dropped or renamed (T-183).
@@ -129,7 +135,7 @@ create policy users_to_remove_store_only on sign_in.users_to_remove
   to sign_in_store using (true) with check (true);
 
 create or replace function public.claim_sign_in_removals(how_many integer, lease_seconds integer)
-returns table (removal_id uuid, user_id text, attempt integer)
+returns table (removal_id uuid, user_id text, attempt integer, linked boolean)
 language plpgsql
 security definer
 set search_path = pg_catalog, pg_temp
@@ -148,12 +154,13 @@ begin
       run_after = now() + make_interval(secs => greatest(30, least(lease_seconds, 3600)))
   from due
   where r.id = due.id
-  returning r.id, r.user_id, r.attempts;
+  returning r.id, r.user_id, r.attempts,
+    exists (select 1 from public.accounts a where a.sign_in_id = r.user_id);
 end
 $$;
 
 comment on function public.claim_sign_in_removals(integer, integer) is
-  'The worker takes the due sign-in users to remove (T-695): each one''s run_after moves past the lease so a second worker skips it; ids only.';
+  'The worker takes the due sign-in users to remove (T-695): each one''s run_after moves past the lease so a second worker skips it; ids only, and whether a live account is still linked to the user (then it is not removed, T-699).';
 revoke all on function public.claim_sign_in_removals(integer, integer) from public;
 grant execute on function public.claim_sign_in_removals(integer, integer) to app_user;
 
@@ -170,7 +177,7 @@ begin
   end if;
   update sign_in.users_to_remove r
   set run_after = now() + make_interval(
-        secs => least(2400, 120 * power(2, greatest(r.attempts - 1, 0))::integer)),
+        secs => least(2400, 120 * power(2, least(greatest(r.attempts - 1, 0), 5))::integer)),
       last_error = case when error_code ~ '^[a-z_]{1,60}$' then error_code else 'not_removed' end
   where r.id = removal;
 end
@@ -180,6 +187,23 @@ comment on function public.settle_sign_in_removal(uuid, boolean, text) is
   'The worker settles one sign-in user to remove (T-695): removed or already gone deletes the row; otherwise it is tried again after 120 s doubling, at most 2400 s, with a fixed code.';
 revoke all on function public.settle_sign_in_removal(uuid, boolean, text) from public;
 grant execute on function public.settle_sign_in_removal(uuid, boolean, text) to app_user;
+
+-- How many removals wait, due or not: the worker logs it each round while it cannot
+-- remove them, its sign-in settings missing (T-702). A count only.
+create or replace function public.sign_in_removals_waiting()
+returns integer
+language sql
+stable
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+  select count(*)::integer from sign_in.users_to_remove
+$$;
+
+comment on function public.sign_in_removals_waiting() is
+  'How many sign-in users erasures queued wait to be removed (T-702): a count only, for the worker''s log.';
+revoke all on function public.sign_in_removals_waiting() from public;
+grant execute on function public.sign_in_removals_waiting() to app_user;
 
 
 -- 4. erase_account: 0039's, queuing the removal and the pages' clearing (T-695, T-696) ---
@@ -323,5 +347,67 @@ $$;
 
 comment on function public.erase_account() is
   'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0035), its invitations'' email emptied; refused while it owns a league that is not deleted, and a deleted league it owns has its 30 days ended, with a platform log entry keeping when it was deleted (record 052, T-52, T-220, T-529, S-150, T-630); the sign-in user queued for removal and every league the person appeared in queued a cache.clear, in the same transaction (T-695, T-696).';
+
+-- 5. account_for_sign_in: 0012's, refusing a sign-in user waiting to be removed (T-699) ---
+--
+-- erase_account cleared the account's sign_in_id and queued the user; until the worker
+-- has removed it, the service may still accept the old password. Without this, the
+-- address (no account has it now) would make a new account linked to the same user,
+-- which the worker would then remove, leaving a live row with the address.
+
+create or replace function public.account_for_sign_in(given_sign_in_id text, given_email text)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  found_id uuid;
+  found_link text;
+begin
+  perform public.require_view_of_every_league();
+  if given_sign_in_id is null or given_email is null then
+    raise exception 'a sign-in id and an email are both needed'
+      using errcode = 'null_value_not_allowed';
+  end if;
+  -- Erased accounts keep a placeholder address on the reserved .invalid domain
+  -- (record 007); no mailbox there can be proved, so none may be signed in to.
+  if lower(given_email) like '%.invalid' then
+    raise exception 'an address on the .invalid domain cannot sign in'
+      using errcode = 'check_violation', constraint = 'accounts_email_format';
+  end if;
+  -- A sign-in user whose account was erased, waiting to be removed (T-699).
+  if exists (select 1 from sign_in.users_to_remove r where r.user_id = given_sign_in_id) then
+    raise exception 'this sign-in user''s account was deleted'
+      using errcode = 'check_violation', constraint = 'account_deleted';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('account_email:' || lower(given_email), 0));
+
+  select a.id into found_id from public.accounts a where a.sign_in_id = given_sign_in_id;
+  if found then
+    return found_id;
+  end if;
+
+  select a.id, a.sign_in_id into found_id, found_link
+  from public.accounts a where lower(a.email) = lower(given_email);
+  if found then
+    if found_link is not null then
+      raise exception 'the account for this address belongs to another sign-in user'
+        using errcode = 'unique_violation', constraint = 'accounts_sign_in_id_key',
+              hint = 'The sign-in service made this person again; link the account by hand (record 052).';
+    end if;
+    update public.accounts set sign_in_id = given_sign_in_id where id = found_id;
+    return found_id;
+  end if;
+
+  insert into public.accounts (email, sign_in_id)
+  values (given_email, given_sign_in_id)
+  returning id into found_id;
+  return found_id;
+end
+$$;
+
+comment on function public.account_for_sign_in(text, text) is
+  'The account for a sign-in user whose mailbox the sign-in service has proved: linked, found by email and linked, or made (record 052). Never says which (T-68). Refuses a sign-in user whose account was erased and who waits to be removed (account_deleted, T-699).';
 
 select migration_log.revoke_hosted_api_roles();

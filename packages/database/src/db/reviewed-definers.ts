@@ -66,11 +66,15 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   ],
   [
     'public.claim_sign_in_removals(how_many integer, lease_seconds integer)',
-    'the worker’s claim of the sign-in users to remove after an erasure (step 2.133 part 2, T-695): reads and updates only sign_in.users_to_remove, moving each due row’s run_after past a lease and counting the attempt; answers ids only, never an address (0041)',
+    'the worker’s claim of the sign-in users to remove after an erasure (step 2.133 part 2, T-695): reads and updates only sign_in.users_to_remove, moving each due row’s run_after past a lease and counting the attempt; answers ids only and whether a live account is still linked to the user, never an address (0041, T-699)',
+  ],
+  [
+    'public.sign_in_removals_waiting()',
+    'the worker’s count of the sign-in users waiting to be removed (step 2.133 part 2, T-702): reads only sign_in.users_to_remove and answers a count, never an id or an address (0041)',
   ],
   [
     'public.settle_sign_in_removal(removal uuid, removed boolean, error_code text)',
-    'the worker’s settling of one sign-in user to remove (step 2.133 part 2, T-695): removed or already gone deletes that one row of sign_in.users_to_remove; otherwise moves its run_after by the queue’s doubling, at most 2400 s, keeping a fixed code only (0041)',
+    'the worker’s settling of one sign-in user to remove (step 2.133 part 2, T-695): removed or already gone deletes that one row of sign_in.users_to_remove; otherwise moves its run_after by the queue’s doubling, the exponent at most 5, at most 2400 s (T-700), keeping a fixed code only (0041)',
   ],
   [
     'public.check_owner_not_erased()',

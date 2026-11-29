@@ -68,6 +68,7 @@ import {
   type GoTrueSession,
   type GoTrueUser,
   type StartTimer,
+  isUserNotFound,
 } from './gotrue-client.ts';
 import type { PendingCode, StoredSession, SupabaseSignInStore } from './sign-in-store.ts';
 
@@ -857,8 +858,9 @@ export function createSupabaseSignIn(options: SupabaseSignInOptions): SignInServ
       // Supabase's answer decides: erase_account removed our store's user first (L4).
       const removed = await auth.deleteUser(userId);
       if (removed.ok) return ok({ removed: true });
-      // Already gone at Supabase (a second call): nothing is left to remove.
-      if ('refusal' in removed && removed.refusal.status === 404) return ok({ removed: false });
+      // Already gone at Supabase (a second call): nothing is left to remove. Only its own
+      // code says so; any other 404 is not removed (T-701).
+      if (isUserNotFound(removed)) return ok({ removed: false });
       return fail({ code: 'not-removed' });
     },
 

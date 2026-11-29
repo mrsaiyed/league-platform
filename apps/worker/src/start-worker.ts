@@ -291,16 +291,14 @@ export async function startWorker(
     closing.push(() => nightly.stop());
 
     // The sign-in users erasures queued for removal, asked again every five minutes (T-695).
-    if (wired.signInRemovals === null) {
-      deps.logger.warn('worker.sign_in_removals_off', {});
-    } else {
-      const removals = startSignInRemovals({
-        work: wired.signInRemovals,
-        logger: deps.logger,
-        everyMs: 5 * 60 * 1000,
-      });
-      closing.push(() => removals.stop());
-    }
+    // Without the sign-in settings each round logs the rows waiting instead (T-702).
+    if (wired.signInRemovals.remove === null) deps.logger.warn('worker.sign_in_removals_off', {});
+    const removals = startSignInRemovals({
+      work: wired.signInRemovals,
+      logger: deps.logger,
+      everyMs: 5 * 60 * 1000,
+    });
+    closing.push(() => removals.stop());
 
     deps.logger.info('worker.started', {
       appEnv: config.APP_ENV,

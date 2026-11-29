@@ -50,6 +50,7 @@ import {
   type DatabaseSource,
   type QueueOptions,
   claimSignInRemovals,
+  signInRemovalsWaiting,
   settleSignInRemoval,
 } from '@srleagues/database';
 import { silentErrorReporter, type ErrorReporter, type Logger } from '@srleagues/observability';
@@ -97,7 +98,7 @@ export type WiredWorker = {
    * The sign-in users erasures queued for removal (T-695): null on staging or production
    * without the sign-in service's settings, when they wait in the database.
    */
-  readonly signInRemovals: SignInRemovalWork | null;
+  readonly signInRemovals: SignInRemovalWork;
   /** The handler for each job type, for `queue.start`. */
   readonly handlers: JobHandlers;
   /** What the nightly timer does (nightly-timer.ts, step 2.91). */
@@ -235,14 +236,14 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
       : settings.appEnv === 'local' || settings.appEnv === 'test'
         ? async () => 'already-gone' as const
         : null;
-  const signInRemovals: SignInRemovalWork | null =
-    remove === null
-      ? null
-      : {
-          claim: () => claimSignInRemovals(db, 20, 300),
-          remove,
-          settle: (removalId, removed, code) => settleSignInRemoval(db, removalId, removed, code),
-        };
+  // Without the sign-in settings, nothing is claimed and each round logs the rows
+  // waiting (T-702): the settings stay optional, so a missing one never stops a start.
+  const signInRemovals: SignInRemovalWork = {
+    claim: () => claimSignInRemovals(db, 20, 300),
+    remove,
+    settle: (removalId, removed, code) => settleSignInRemoval(db, removalId, removed, code),
+    waiting: () => signInRemovalsWaiting(db),
+  };
   return {
     db,
     queue,

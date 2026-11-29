@@ -91,6 +91,7 @@ export type DatabaseQueries = Pick<
   | 'changeOwnEmail'
   | 'accountForSignIn'
   | 'isSignInLinkConflict'
+  | 'isSignInAccountDeleted'
   | 'isSignInRefusal'
   | 'listMyLeagues'
   | 'accessStore'
@@ -251,6 +252,10 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
         ),
       );
     } catch (error) {
+      // Erased, its sign-in user waiting to be removed (T-699): nothing is made.
+      if (database.isSignInAccountDeleted(error)) {
+        return fail({ code: 'account-problem', problem: 'account-deleted' });
+      }
       if (database.isSignInLinkConflict(error)) {
         warnOnce(linkConflict, signInId);
         return fail({ code: 'account-problem', problem: 'sign-in-link-conflict' });

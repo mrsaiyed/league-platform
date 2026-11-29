@@ -491,7 +491,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.account_for_sign_in(given_sign_in_id text, given_email text)',
-      body: 'ef984eb05ff2c3d6da8a973074fc0b2d962e44b7b3456f7fae637b411729b74b',
+      body: 'a48aa2b7f3f5c6fd6a630cebb0fd1170d73e3be867d1fdb93b87250e0786761c',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -689,7 +689,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.claim_sign_in_removals(how_many integer, lease_seconds integer)',
-      body: 'fcdc5215e14a608ee608481f1daa316314b6e74d14b84dfaae8ce4a625d23712',
+      body: 'a93815ecc007a04505916abde4f76af578709ab27b69a92b1cbada459de6dbe2',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1017,12 +1017,21 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.settle_sign_in_removal(removal uuid, removed boolean, error_code text)',
-      body: '22b363c7673d41b59bca30e68786ad9af41d9b57eda2470296826a866bc57951',
+      body: '0eee9d95c75049d2da8a40fa8a7567daa8646d4408562d48c089ecbe88010e81',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
       securityDefiner: true,
       volatility: 'v',
+    },
+    {
+      signature: 'public.sign_in_removals_waiting()',
+      body: '4513be2509ac33d9818dda62893ce4c83843f84c351a318d5a70cdcdce24a964',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'sql',
+      securityDefiner: true,
+      volatility: 's',
     },
     {
       signature: 'public.stamp_game_correction()',

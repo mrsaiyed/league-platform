@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { FetchLike } from './gotrue-client.ts';
 import { createSupabaseUserRemover } from './supabase-user-remover.ts';
 
-const remover = (status: number) => {
+const remover = (status: number, body?: string) => {
   const seen: string[] = [];
   const fetch: FetchLike = async (url, init) => {
     seen.push(`${init?.method ?? 'GET'} ${url}`);
-    return new Response(status === 200 ? '{}' : '{"msg":"no"}', {
+    return new Response(body ?? (status === 200 ? '{}' : '{"msg":"no"}'), {
       status,
       headers: { 'content-type': 'application/json' },
     });
@@ -22,11 +22,13 @@ const remover = (status: number) => {
 
 describe('removing a sign-in user at Supabase (T-695)', () => {
   it.each([
-    [200, 'removed'],
-    [404, 'already-gone'],
-    [403, 'not-removed'],
-  ] as const)('answered %i: %s', async (status, answer) => {
-    const { remove, seen } = remover(status);
+    [200, '{}', 'removed'],
+    [404, '{"code":"user_not_found","msg":"User not found"}', 'already-gone'],
+    [404, '{"msg":"no"}', 'not-removed'],
+    [404, '<html>Not Found</html>', 'not-removed'],
+    [403, '{"msg":"no"}', 'not-removed'],
+  ] as const)('answered %i %s: %s', async (status, body, answer) => {
+    const { remove, seen } = remover(status, body);
     expect(await remove('user-1')).toBe(answer);
     expect(seen).toEqual(['DELETE https://fake-project.supabase.test/auth/v1/admin/users/user-1']);
   });
