@@ -197,3 +197,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.133: a comment in the Delete area sits above the wrong function (the review's misplaced comment).
 
 - 2.133: a job handed to pg-boss before a league's deletion and run (doing nothing) during it may keep its row `handed_over`, so a restore does not queue that piece again; check how the row ends after the deleted-league wrap returns done (close helper's distrust). Also for 2.255: client code (format-client.ts, upload-copy-form.tsx) imports leagueApiUrl from the whole of @srleagues/core, so every new core command grows the shared chunk every public page loads; 2.133 raised the parked ceilings by T-548 (314 to 317 KB, the invitation page 315 to 318 KB).
+
+- 2.209 part 2 (confirming look, 2026-11-29): a pg-boss job that started and then hangs is not counted as waiting, so `/api/v1/health/everything` stays `ok` while it hangs (`packages/database/src/queue/pg-boss-waiting.ts:26`).
+- 2.209 part 2 (confirming look, 2026-11-29): after a switch back to the table queue, jobs pg-boss still holds are not counted (the table queue's `waitingOfItsOwn` is 0, `packages/database/src/queue/table-queue.ts:80`).
+- 2.209 part 2 (confirming look, 2026-11-29): a beat write that hangs on a dead link may keep its pool connection, since `statement_timeout` does not free a dead TCP connection (`apps/worker/src/database-beat.ts`).
