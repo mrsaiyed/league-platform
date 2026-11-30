@@ -109,7 +109,7 @@ packages/core/src/modules/games/
 
 **T-22: a module is used only through its `index.ts`.** No module reads another module's tables or internal files. If `standings` needs a game's result, it asks `games`.
 
-**T-731: an `index.ts` costs nothing for what is not used from it.** The web app (`apps/web/package.json`, `"sideEffects": ["*.css"]`) and `packages/ui` (`"sideEffects": false`) say that their modules do nothing when loaded but give their exports (the stylesheets aside), so the build leaves out of a page every browser component an `index.ts` exports and the page does not use. Without it the root layout, through the shell's and the staff frame's imports, sent every public page the tracker, the games area and the admin's forms (step 2.255). A module that must run when loaded, for its effect alone, is therefore a stylesheet or is named in that list.
+**T-731: an `index.ts` costs nothing for what is not used from it.** The web app (`apps/web/package.json`, `"sideEffects": ["*.css"]`), `packages/ui` and `packages/contracts` (`"sideEffects": false`, T-792) say that their modules do nothing when loaded but give their exports (the stylesheets aside), so the build leaves out of a page every browser component an `index.ts` exports and the page does not use. Without it the root layout, through the shell's and the staff frame's imports, sent every public page the tracker, the games area and the admin's forms (step 2.255). A module that must run when loaded, for its effect alone, is therefore a stylesheet or is named in that list.
 
 **T-23: every change to data is a command, and every command has the same shape.**
 

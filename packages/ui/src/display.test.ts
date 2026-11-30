@@ -398,7 +398,7 @@ describe('sortable statistics table', () => {
     expect(html).toMatch(
       /<th scope="row" class="ui-team-cell"><span class="ui-fold"><svg class="ui-emblem"/,
     );
-    expect(html).toContain('<span class="ui-fold ui-visually-hidden"><bdi>Owls</bdi></span>');
+    expect(html).toContain('<span class="ui-fold ui-fold-team" dir="auto">Owls</span>');
     expect(html.match(/data-folded="true"/g)).toHaveLength(2);
     expect(displayCss).toMatch(/\.ui-stats \.ui-fold \{\s*display: none;/);
     expect(displayCss).toMatch(

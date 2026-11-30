@@ -220,6 +220,8 @@ export async function loadStatsPage(
     readonly viewer?: Viewer;
     /** A player's page address, when the league shows player pages; no links without. */
     readonly playerHref?: PlayerLinks;
+    /** A team's page by its address word: each team's name leads there (step 2.164). */
+    readonly teamHref?: (slug: string) => string;
   },
 ): Promise<StatsPageData | StatsFailure> {
   const viewing = {
@@ -248,7 +250,7 @@ export async function loadStatsPage(
     if (!result.ok) return { code: result.error.code };
     boards.push(result.value);
   }
-  return pageData(table.value, boards, settings, input.by, input.playerHref);
+  return pageData(table.value, boards, settings, input.by, input.playerHref, input.teamHref);
 }
 
 function pageData(
@@ -257,7 +259,19 @@ function pageData(
   settings: PublicStatsSettings,
   by: StatsBy,
   playerHref?: PlayerLinks,
+  teamHref?: (slug: string) => string,
 ): StatsPageData {
+  const teamLink = new Map(
+    teamHref === undefined
+      ? []
+      : table.teams
+          .filter((team) => team.removed !== true)
+          .map((team) => [team.teamId, teamHref(team.slug)]),
+  );
+  const linkOf = (teamId: string | undefined): Pick<StatRow, 'links'> => {
+    const href = teamId === undefined ? undefined : teamLink.get(teamId);
+    return href === undefined ? {} : { links: { team: href } };
+  };
   const teamName = new Map(table.teams.map((team) => [team.teamId, team.name]));
   const teamColor = new Map(table.teams.map((team) => [team.teamId, team.color]));
   // A player of one team carries that team's color and letter on their mark; one who
@@ -331,6 +345,7 @@ function pageData(
             games: leader.gamesRecorded,
             value: values[index] ?? shown(leader.value, board.by),
           },
+          ...linkOf(leader.teamIds.length === 1 ? leader.teamIds[0] : undefined),
         }),
       ),
     };
@@ -373,6 +388,7 @@ function pageData(
       ? { quiet: { games: t('stats.notRankedYet') } }
       : {}),
     ...(player.teamIds.length > 1 ? { severalTeams: { team: true } } : {}),
+    ...linkOf(player.teamIds.length === 1 ? player.teamIds[0] : undefined),
   }));
   // A team's numbers come from the games where they were recorded (P7 §8), which may be
   // fewer than the games the standings count: the table says how many (step 2.195). A
@@ -381,7 +397,7 @@ function pageData(
     { key: 'team', label: t('stats.col.team') },
     {
       key: 'games',
-      label: t('stats.col.games'),
+      label: t('stats.col.teamGames'),
       fullName: t('stats.col.teamGamesFull'),
       numeric: true,
     },
@@ -403,6 +419,7 @@ function pageData(
     },
     chips: { team: team.color },
     sortValues: numbersOf(team.stats),
+    ...linkOf(team.teamId),
   }));
   // The statistic both tables open sorted by, biggest first: points where the sport counts
   // them, otherwise the first statistic it has.

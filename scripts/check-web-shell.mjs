@@ -395,7 +395,7 @@ const cases = [
     '/north-valley/teams',
     200,
     // The records are worked out from the season's results (step 2.152): the Owls are 2-1.
-    ['Owls', 'Falcons', '2-1', 'East', 'Seed', 'Record'],
+    ['Owls', 'Falcons', '2-1', 'East', 'Place', 'Record'],
     // No team of the made-up season has left the league (S-87), so none is marked.
     ['This page is not built yet.', 'data-team-left='],
   ],
@@ -632,7 +632,7 @@ const cases = [
   ['visitor', '/harbor-city/teams/rockets', 200, [], ['/players/', 'data-row-link']],
   ['visitor', '/north-valley/players/not-a-player', 404, [], ['This page is not built yet.']],
   ['visitor', '/north-valley/players/AAAAAAAAAAAAAAAAAAAAAA', 404, [], ['data-row-link']],
-  ['visitor', '/harbor-city/standings', 200, ['Level with another team', 'PTS']],
+  ['visitor', '/harbor-city/standings', 200, ['Level with another team', 'TP']],
   ['scheduler', '/north-valley/admin', 200, ['Powered by SR Leagues', '--color-primary: #96062d']],
   // Someone not signed in at the admin's home (a scorekeeper's games) is sent to sign in
   // and brought back (step 2.33), and since step 2.157 at every admin area too (U-15,

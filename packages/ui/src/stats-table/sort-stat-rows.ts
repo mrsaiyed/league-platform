@@ -31,6 +31,8 @@ export type StatRow = {
   readonly quiet?: Readonly<Record<string, string>>;
   /** Where the row's first cell links to (a player's page, step 2.131); plain text without. */
   readonly href?: string;
+  /** A page each named cell other than the first leads to, by column: a team's (step 2.164). */
+  readonly links?: Readonly<Record<string, string>>;
 };
 
 export type SortDirection = 'ascending' | 'descending';

@@ -6,6 +6,8 @@ export type GamePageTeam = {
   readonly id: string;
   readonly name: string;
   readonly slug: string;
+  /** Set when the team is in the bin: it has no page to lead to (step 2.164). */
+  readonly binned?: true;
   readonly color: string | null;
   /** As stored; statsShown reads anything it does not know as "totals only". */
   readonly statsVisibility: string;
