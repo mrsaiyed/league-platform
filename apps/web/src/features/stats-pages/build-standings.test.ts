@@ -533,7 +533,10 @@ describe('the note beside each team of the standings', () => {
       ['Comets', 30, 'Rockets', 22],
       ['Comets', 30, 'Meteors', 22],
     ];
-    const rules = { ...defaultSeasonRules(), tiebreakers: ['point-difference', 'coin-flip'] };
+    const rules = {
+      ...defaultSeasonRules(),
+      tiebreakers: ['point-difference', 'coin-flip'],
+    } satisfies SeasonRules;
     // A flip naming other teams first (recorded Nov 1 in Chicago), then the pair's (Nov 2).
     const coinFlips = [
       ['Rockets', 'Comets'],
