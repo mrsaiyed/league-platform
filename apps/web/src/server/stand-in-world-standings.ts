@@ -722,6 +722,7 @@ export function worldLeaguesStores(
     },
     // One save at a time here: the T-780 lock has nothing to wait for.
     lockToBin: async () => undefined,
+    lockShared: async (divisionId) => s.divisions.some((d) => d.id === divisionId && !d.binned),
     setBinned: async (divisionId, binned) => {
       const at = s.divisions.findIndex((d) => d.id === divisionId);
       const found = s.divisions[at];
