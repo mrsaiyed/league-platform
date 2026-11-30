@@ -23,15 +23,15 @@ import { addSeedTrackedGames } from './seed-tracked-games.ts';
 import type { SimulationOptions } from './simulate-league-plan.ts';
 import { checkSimulatedLeague, type SimulationReport } from './simulate-league-check.ts';
 import { simulateLeagueInto, type PlayedLeague } from './simulate-league.ts';
-
-/** The login role a made-up database is used as. */
-export const madeUpLoginRole = 'made_up_app_login';
-
 import {
   transferIntoDraftLeague,
   type ExportToTransfer,
   type TransferIntoDraft,
 } from './transfer-into-draft-league.ts';
+
+/** The login role a made-up database is used as. */
+export const madeUpLoginRole = 'made_up_app_login';
+
 export type MadeUpLeague = {
   readonly slug: string;
   readonly leagueId: string;

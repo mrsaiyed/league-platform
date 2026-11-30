@@ -129,11 +129,12 @@ export async function transferIntoDraftLeague(
           [leagueId, seasonId],
         )
       ).rows[0]?.version;
-    // The rules the league was made with (its first season's), as the owner would choose.
+    // The rules the league was made with (its first season's: the platform's defaults, T-812).
     const rules = (
-      await pglite.query<{ rules: SeasonRules }>('select rules from seasons where id = $1', [
-        made.made.seasonId,
-      ])
+      await pglite.query<{ rules: SeasonRules }>(
+        'select rules from seasons where league_id = $1 and id = $2',
+        [leagueId, made.made.seasonId],
+      )
     ).rows[0]?.rules;
     if (rules === undefined) return { ok: false, problem: 'no-rules' };
     for (const season of seasons) {

@@ -36,17 +36,17 @@ The first transfer line is a dry run: it changes nothing and says what it would 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 $env:LOCAL_DATA = "made-up-database"
-$env:LOCAL_SOURCE_EXPORT = "C:\Users\you\faraj-export\hand_over.json"
+$env:LOCAL_SOURCE_EXPORT = 'C:\Users\you\faraj-export\hand_over.json'
 $env:PUBLIC_BASE_URL = "http://127.0.0.1:3000"
 npm run dev:web
 ```
 
-Put your own export's path in the second line: the folder or its `hand_over.json` file, with or without the quotes that Windows' "Copy as path" adds. While it starts, the window prints the transfer's report, the same as `--apply` above, and then `Transferred league ready (a draft only its owner sees): Practice Transfer at http://127.0.0.1:3000/practice-transfer`. Then:
+Put your own export's path in the second line, the folder or its `hand_over.json` file: replace everything after the `=` with it, in single quotes (`'C:\Users\...\hand_over.json'`). Windows' "Copy as path" gives the path already in double quotes: paste it over the whole `'...'`, quotes and all, never inside it. A path with a quote mark at one end only is refused with a sentence that says so. While it starts, the window prints the transfer's report, the same as `--apply` above, and then `Transferred league ready (a draft only its owner sees): Practice Transfer at http://127.0.0.1:3000/practice-transfer`. Then:
 
 1. Open **http://127.0.0.1:3000/signin/made-up-people** and press **Be Practice Owner** (`owner@practice-transfer.example.test`). It reads the code for you; choose any password of 8 or more characters.
 2. Open **http://127.0.0.1:3000/practice-transfer**: its seasons, standings, teams and games, and a game's box score.
 
-There the practice site does what you would do next by hand: it gives each season the league's first season's rules, works out its standings and opens it (the export's current season running, the others finished). The transfer itself leaves every season a draft. Stop it with Ctrl+C. Nothing is kept: it starts over at the next start. When you are done, close the window, so the settings above go with it.
+There the practice site does what you would do next by hand: it gives each season the platform's default game rules (not the `--clock`, `--mercy-lead` and `--team-fouls-reset` you chose for `faraj-practice` above), works out its standings and opens it (the export's current season running, the others finished). The transfer itself leaves every season a draft. To look under your own rules, change a season's rules in **League settings** (its season, **Game rules**), then work out its standings again. Stop it with Ctrl+C. Nothing is kept: it starts over at the next start. When you are done, close the window, so the settings above go with it.
 
 ## 2. The test copy, then 3. the real database
 

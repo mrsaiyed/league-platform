@@ -34,6 +34,14 @@ export function exportPathFrom(
   | { readonly ok: true; readonly path: string }
   | { readonly ok: false; readonly sentence: string } {
   const bare = value.trim().replace(/^(["'])(.*)\1$/, '$2');
+  // A quote mark left over (one at an end only, or one inside) is a slip in pasting,
+  // never part of a Windows path: say so, rather than look for a file of that name.
+  if (bare.includes('"') || /^'|'$/.test(bare)) {
+    return {
+      ok: false,
+      sentence: `LOCAL_SOURCE_EXPORT has a quote mark at one end but not the other (${value.trim()}): write the path with a quote mark at both ends, or none, then start the app again.`,
+    };
+  }
   if (platform === 'win32') return { ok: true, path: path.win32.resolve(bare) };
   if (windowsPath.test(bare)) {
     return {

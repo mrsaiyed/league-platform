@@ -139,6 +139,28 @@ describe('LOCAL_SOURCE_EXPORT (step 2.260)', () => {
     });
   });
 
+  it('refuses a path with a stray quote mark, and says so', () => {
+    const sentence = (value: string) =>
+      `LOCAL_SOURCE_EXPORT has a quote mark at one end but not the other (${value}): write the path with a quote mark at both ends, or none, then start the app again.`;
+    for (const value of [
+      '"C:\\Users\\A B\\x.json',
+      'C:\\Users\\A B\\x.json"',
+      "'C:\\Users\\A B\\x.json",
+      '""C:\\Users\\A B\\x.json"',
+    ]) {
+      expect(exportPathFrom(value, 'win32')).toEqual({ ok: false, sentence: sentence(value) });
+    }
+    expect(exportPathFrom('/home/made-up/x.json"', 'linux')).toEqual({
+      ok: false,
+      sentence: sentence('/home/made-up/x.json"'),
+    });
+    // A balanced pair in single quotes, as the page writes it, is still taken.
+    expect(exportPathFrom("'C:\\Users\\A B\\x.json'", 'win32')).toEqual({
+      ok: true,
+      path: 'C:\\Users\\A B\\x.json',
+    });
+  });
+
   it('says plainly when nothing is at the path, or the file is not an export', () => {
     const nowhere = path.join(folder, 'nowhere.json');
     expect(readLocalSourceExport(nowhere)).toEqual({
