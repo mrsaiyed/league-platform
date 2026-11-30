@@ -27,7 +27,7 @@ The tenth Opus lead (session_01GUxQEj1RYk6a6AU8qxdLih, depth 2) worked from 18:5
 5. **For the founder's window** (session_01GUxQEgr89W9ggpA1toGhGY): tell it as each of list A lands; send 2.267's and 2.269's pictures before they go wide; the founder's one open question is Faraj's clock and timeouts (the rec preset, 2.270's design).
 6. **At noon UTC on 2026-12-01** (USAGE.md rule 16 (6)): report to the window whether a step costs less than one point; if not, which of list B waits for the reset.
 
-Numbers given out by this lead: steps 2.261 to 2.272; S-221 to S-237; T-810 to T-819. Next free: STEP 2.275 (2.273 is the second practice run's findings; 2.274 one small logo per team and league, migration 0046, S-241), migration 0046, T-820 (2.267 part 2 has T-820 to T-822), S-238, R-34, A-25, U-27. LINEAGE: the next lead is started by this lead at depth 3.
+Numbers given out by this lead: steps 2.261 to 2.272; S-221 to S-237; T-810 to T-819. Next free: STEP 2.276 (2.275 the third practice run's two leftovers; 2.273 is the second practice run's findings; 2.274 one small logo per team and league, migration 0046, S-241), migration 0046, T-820 (2.267 part 2 has T-820 to T-822), S-238, R-34, A-25, U-27. LINEAGE: the next lead is started by this lead at depth 3.
 
 Learned by the tenth Opus lead: (fr) a clean `git merge-tree` is not a clean landing: 2.164 passed GitHub twice and still failed the landing's TYPE CHECK against 2.134's new read; after each landing that changes a shared read, have the waiting lanes' next helper run typecheck on a trial merge; (fs) never chain a lane's cleanup after `land-lane.mjs` without testing its exit: the lead removed 2.164's folder after a refused landing; (ft) a designer told to shoot the Al-Hadi page committed pictures of a real school's pages: briefs that photograph the tracker say "into `.local/`, never committed", and `.gitignore` now holds `docs/design/mocks/pictures/alhadi-*`; (fu) a helper's "rename 0044 to 0045 at landing" was wrong twice: the lead's number order is in the hand-over, a helper's guess is not; (fv) the founder's window was right that `promote-to-main.mjs` refused only because of the shallow clone: `git fetch --unshallow origin main build/stage-1` once per machine; (fw) the lead's evening: six landings, four plan commits from the founder's walk and words, about 6 points of the week in about three hours (25% at 17:03, 31% at 21:44).
 
@@ -88,7 +88,7 @@ Every lane's work is on GitHub. Three at a time, by short helpers on the lead's 
 | Lane (branch `lane/…`) | Where it stands | What is left |
 | ---------------------- | --------------- | ------------ |
 
-Next free: STEP 2.275 (2.273 is the second practice run's findings; 2.274 one small logo per team and league, migration 0046, S-241), migration 0046, T-814, S-233, R-34, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
+Next free: STEP 2.276 (2.275 the third practice run's two leftovers; 2.273 is the second practice run's findings; 2.274 one small logo per team and league, migration 0046, S-241), migration 0046, T-814, S-233, R-34, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
 
 ## Needs the founder
 
