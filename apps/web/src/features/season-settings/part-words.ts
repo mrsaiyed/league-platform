@@ -35,8 +35,8 @@ const day = new Intl.DateTimeFormat(locale, {
 const dayText = (iso: string): string => day.format(new Date(`${iso}T00:00:00Z`));
 const minutesOf = (seconds: number): string => whole.format(seconds / 60);
 
-/** One line of what a part is set to: its name, its value, and a pill when it does nothing. */
-export type PartFact = { readonly term: string; readonly value: string; readonly unused?: string };
+/** One line of what a part is set to: its name and its value. */
+export type PartFact = { readonly term: string; readonly value: string };
 
 /** The tiebreakers in words: "Head-to-head, then point difference". */
 function tiebreakersText(tiebreakers: SeasonRules['tiebreakers']): string {
@@ -196,7 +196,6 @@ export function partFacts(part: SeasonPart, season: SeasonView): readonly PartFa
               {
                 term: say('seasonSettings.term.coinFlip'),
                 value: say('seasonSettings.coinFlipKept'),
-                unused: say('seasonSettings.notInUse'),
               },
             ]
           : []),
@@ -220,12 +219,10 @@ export function partFacts(part: SeasonPart, season: SeasonView): readonly PartFa
         {
           term: say('seasonSettings.term.rosterLimits'),
           value: limits,
-          unused: say('seasonSettings.notInUse'),
         },
         {
           term: say('seasonSettings.term.rosterLock'),
           value: locksOn === null ? say('seasonSettings.value.noLock') : dayText(locksOn),
-          unused: say('seasonSettings.notInUse'),
         },
       ];
     }
@@ -408,6 +405,14 @@ export function partGroups(part: SeasonPart, rules: SeasonRules): readonly FormG
               name: 'uniqueJerseys',
               label: label('uniqueJerseys'),
               ...help('seasonSettings.field.uniqueJerseys.help'),
+            },
+            number('rosterMin', help('seasonSettings.field.rosterMin.help')),
+            number('rosterMax', help('seasonSettings.field.rosterMax.help')),
+            {
+              kind: 'date',
+              name: 'locksOn',
+              label: label('locksOn'),
+              ...help('seasonSettings.field.locksOn.help'),
             },
           ],
         },

@@ -1,6 +1,7 @@
 // The two-league harness's cases for teams (step 2.18, T-65): every query in ../queries
 // for them and every command of the same step. Imported by isolation-cases.test-helper.ts.
 import {
+  addHistoryToRoster,
   addToRoster,
   changeRosterEntry,
   countTeamGames,
@@ -227,6 +228,11 @@ registerIsolationCase({
 // The target's person who left (so not on a roster now), and its one roster entry.
 registerCommandCase(addToRoster, harnessTx, {
   name: "put the target's former player back on the target's team",
+  input: (target) => ({ teamId: target.teamId, personId: target.formerPlayerId }),
+});
+
+registerCommandCase(addHistoryToRoster, harnessTx, {
+  name: "bring the target's former player back onto the target's team as history",
   input: (target) => ({ teamId: target.teamId, personId: target.formerPlayerId }),
 });
 

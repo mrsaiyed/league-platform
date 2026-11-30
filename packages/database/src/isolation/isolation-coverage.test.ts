@@ -8,7 +8,7 @@
 import path from 'node:path';
 import { ownershipOfRow } from '../queries/lock-league-ownership.ts';
 import { fileURLToPath } from 'node:url';
-import { commands, eventHandlers } from '@srleagues/core';
+import { callerOnlyCommands, commands, eventHandlers } from '@srleagues/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as databasePackage from '../../index.ts';
 import { reviewedDefiners } from '../db/reviewed-definers.ts';
@@ -521,7 +521,8 @@ const subjects = () => new Set<unknown>(registeredIsolationCases().map((c) => c.
 const covered = () =>
   new Set([...subjects(), ...reachNoLeagueData.keys(), ...narrowLookups.keys()]);
 
-const registered = () => new Set<unknown>(commands.values());
+const everyCommand = () => [...commands.values(), ...callerOnlyCommands.values()];
+const registered = () => new Set<unknown>(everyCommand());
 const commandFile = '../core/src/modules/leagues/commands/set-league-name.ts';
 
 describe('every query and command is in the two-league harness (T-65)', () => {
@@ -542,7 +543,7 @@ describe('every query and command is in the two-league harness (T-65)', () => {
     expect(uncoveredFunctions(coreCommands, subjects())).toEqual([]);
     expect(uncoveredFunctions(coreCommands, registered())).toEqual([]);
     const found = new Set(coreCommands.map((f) => f.value));
-    expect([...commands.values()].filter((c) => !found.has(c))).toEqual([]);
+    expect(everyCommand().filter((c) => !found.has(c))).toEqual([]);
   });
 
   it("every event handler in core is in core's eventHandlers, which the command cases run, and has a case", () => {

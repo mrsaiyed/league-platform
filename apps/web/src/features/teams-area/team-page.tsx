@@ -4,6 +4,7 @@
 // mistake (step 2.161). Every change is a plain form.
 import {
   countTeamGames,
+  getSeason,
   leagueUrl,
   listPeople,
   listRoster,
@@ -40,6 +41,7 @@ import { offTheLeagueList, putBackOffer } from './put-back-offer.ts';
 import { FindPersonForm } from './find-person-form.tsx';
 import { pickOf, pickQuery } from './person-pick.ts';
 import { saidOnLine } from './said-on-line.ts';
+import { lockDayText, rosterRuleNotes } from './roster-rule-notes.ts';
 import { numbersWornTwice, rosterName, showAsOf } from './roster-name.ts';
 import {
   addNewPersonAction,
@@ -120,6 +122,13 @@ export async function TeamPage({
   // S-44: a clash of numbers is marked on both players, for the admin to put right.
   const wornTwice = numbersWornTwice(open);
   const left = lines.filter((line) => line.leftOn !== null);
+  // The season's roster rules (step 2.138), read as Season settings reads them: someone
+  // who may not read the season's settings is told nothing here (a refusal still says why).
+  const seasonRead = roster.ok
+    ? await getSeason(context, { seasonId: season.id }, (await webPorts()).adminSettings.seasons)
+    : undefined;
+  const ruleNotes =
+    seasonRead?.ok === true ? rosterRuleNotes(lines, seasonRead.value.rules.rosters) : [];
   const listUrl = leagueUrl(here, 'admin-area', { area: 'teams' });
   // An archived season (O-12): the team and its roster are read, and nothing is offered
   // that the server would refuse.
@@ -330,6 +339,21 @@ export async function TeamPage({
       </Section>
 
       <Section title={t('adminTeams.roster.title')}>
+        {ruleNotes.map((note) =>
+          note.kind === 'lock' ? (
+            <p key={note.kind} className="staff-quiet" data-roster-rule={note.kind}>
+              {t('adminTeams.roster.locksOn', { date: lockDayText(note.day, locale) })}
+            </p>
+          ) : (
+            <div key={note.kind} className="ui-notice" data-roster-rule={note.kind}>
+              <p>
+                {note.kind === 'below'
+                  ? t('adminTeams.roster.belowSmallest', { count: note.count, min: note.min })
+                  : t('adminTeams.roster.atLargest', { max: note.max })}
+              </p>
+            </div>
+          ),
+        )}
         {!roster.ok ? (
           <StaffNotice kind="refused">{t('adminTeams.roster.readFailed')}</StaffNotice>
         ) : open.length === 0 ? (

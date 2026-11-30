@@ -104,7 +104,13 @@ afterAll(async () => {
  * team of five named players numbered 10 to 14, a visiting team with no roster, and
  * one game recorded live, held by the scorekeeper's tablet.
  */
-async function leagueWithGame({ uniqueJerseys = false } = {}) {
+async function leagueWithGame({
+  uniqueJerseys = false,
+  rosters = {},
+}: {
+  uniqueJerseys?: boolean;
+  rosters?: { maxSize?: number; locksOn?: string };
+} = {}) {
   clock.at = startOfTest;
   const l = await newLeague(pglite);
   const programId = await newProgram(pglite, l.leagueId);
@@ -112,7 +118,7 @@ async function leagueWithGame({ uniqueJerseys = false } = {}) {
   const rules = seasonRulesPreset('high-school');
   await pglite.query(`update seasons set rules = $2, status = 'active' where id = $1`, [
     seasonId,
-    JSON.stringify({ ...rules, rosters: { ...rules.rosters, uniqueJerseys } }),
+    JSON.stringify({ ...rules, rosters: { ...rules.rosters, uniqueJerseys, ...rosters } }),
   ]);
   const stageId = await newStage(pglite, l.leagueId, seasonId);
   const homeTeamId = await newTeam(pglite, l.leagueId, seasonId);
@@ -295,6 +301,24 @@ describe('players at the scorer’s table on the database (record 058)', () => {
     const twelveLine = seen.roster.lines.find((r) => r.jerseyNumber === '12');
     expect(twelveLine?.name).toEqual({ shown: false, why: 'no_name' });
     expect(JSON.stringify(seen)).not.toContain('undefined');
+  });
+
+  it('adds a walk-up to a full roster after the lock date: neither rule refuses it (S-41)', async () => {
+    // The home team's five fill the season's largest size, and rosters locked long ago.
+    const l = await leagueWithGame({ rosters: { maxSize: 5, locksOn: '2026-01-01' } });
+    const walkUp = randomUUID();
+    const commands = commandsOf([
+      { type: 'add-player', side: 'home', playerId: walkUp, jersey: '33', name: 'Sam Rivera' },
+    ]);
+    expect(statusesOf(resultsOf(await l.send(commands)))).toEqual(['accepted']);
+    const added = (await visitorsOf(l.homeTeamId)).find((r) => r.person_id === walkUp);
+    // On the roster, past its largest size, marked for the admin to review (S-6).
+    expect(added).toMatchObject({
+      jersey_number: '33',
+      added_at_game_id: l.gameId,
+      needs_review: true,
+    });
+    expect(await visitorsOf(l.homeTeamId)).toHaveLength(6);
   });
 
   it('adds each player once when the same batch is sent twice', async () => {

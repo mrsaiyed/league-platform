@@ -127,8 +127,8 @@ if (built) {
       note(`Season settings shows "${title}"`, main.includes(title));
     }
     note(
-      'the roster limits and lock date are marked "Not in use yet"',
-      (await panel(page, 'rosters').getByText('Not in use yet').count()) === 2,
+      'no rule is marked "Not in use yet": every one does what it says (step 2.138)',
+      !main.includes('Not in use yet'),
     );
     note('a league with one program never reads "program"', !/program/i.test(main));
     await accessible(page, 'Season settings');
@@ -319,6 +319,93 @@ if (built) {
       );
     }
     await accessible(visitor, "the visitor's standings");
+
+    // Step 2.138: the roster limits and the lock date are set here and seen on a team's page.
+    at = 'the owner sets a smallest roster larger than the largest';
+    const saveRosters = async (min, max, day, url) => {
+      await page.goto(`${origin}/north-valley/admin/season`);
+      await change(page, 'rosters', 'Change the roster rules');
+      await page.locator('input[name=rosterMin]').fill(min);
+      await page.locator('input[name=rosterMax]').fill(max);
+      await page.locator('input[name=locksOn]').fill(day);
+      await tap(page, page.getByRole('button', { name: 'Save the roster rules' }), url);
+    };
+    await saveRosters('5', '3', '', /edit=rosters/);
+    note(
+      'the smallest roster is marked, and says why; what was typed is kept',
+      (await page.locator('input[name=rosterMin]').getAttribute('aria-invalid')) === 'true' &&
+        (await page.locator('main').innerText()).includes(
+          'The smallest roster cannot be larger than the largest.',
+        ) &&
+        (await page.locator('input[name=rosterMax]').inputValue()) === '3',
+    );
+    await accessible(page, "the roster rules' form, refused");
+
+    at = 'the owner sets a smallest roster and a lock date, and a team under it is reminded';
+    await saveRosters('100', '', '2020-01-01', /\/admin\/season/);
+    const rosterFacts = await panel(page, 'rosters').innerText();
+    note(
+      'Season settings says the smallest roster and the lock date',
+      rosterFacts.includes('At least 100 players') && rosterFacts.includes('January 1, 2020'),
+      rosterFacts,
+    );
+    await page.goto(`${origin}/north-valley/admin/teams`);
+    await tap(page, page.locator('main a[href*="/admin/teams/"]').first(), /\/admin\/teams\/./);
+    const teamAddress = page.url().split('#')[0].split('?')[0];
+    const onRoster = await page.locator('ol.admin-roster > li').count();
+    note('the team has someone on its roster', onRoster >= 1, String(onRoster));
+    note(
+      'under the smallest size the team is reminded, and nothing is stopped',
+      /^A reminder: this roster has \d+ of the 100 players/.test(
+        (await page.locator('[data-roster-rule=below]').innerText()).trim(),
+      ),
+    );
+    note(
+      "the team's page names the lock date",
+      (await page.locator('[data-roster-rule=lock]').innerText()).includes(
+        'Rosters in this season lock on January 1, 2020.',
+      ),
+    );
+    note(
+      'a roster under its largest size is not called full',
+      (await page.locator('[data-roster-rule=full]').count()) === 0,
+    );
+    await accessible(page, "a team's page with the roster rules said");
+
+    at = 'the owner sets a largest roster of one, and nobody more can join that team';
+    await saveRosters('', '1', '', /\/admin\/season/);
+    await page.goto(teamAddress);
+    note(
+      'at the largest size the page says so, and the reminder and the lock date are gone',
+      (await page.locator('[data-roster-rule=full]').innerText()).includes(
+        'This roster is at the season’s largest size (1, coaches not counted)',
+      ) &&
+        (await page.locator('[data-roster-rule=below]').count()) === 0 &&
+        (await page.locator('[data-roster-rule=lock]').count()) === 0,
+    );
+    const newPlayer = page.locator('form[data-form=new-player]');
+    await newPlayer.locator('input[name=firstName]').fill('Walt');
+    await newPlayer.locator('input[name=lastName]').fill('Overfull');
+    await tap(page, newPlayer.getByRole('button', { name: /^Add the person/ }));
+    const refusedText = await page.locator('main').innerText();
+    note(
+      'adding a player past the largest size is refused in a plain sentence, nobody added',
+      refusedText.includes(
+        'This roster is at the season’s largest size, so nobody more can join.',
+      ) && (await page.locator('ol.admin-roster > li').count()) === onRoster,
+    );
+    note(
+      'what was typed is kept in the refused form',
+      (await page.locator('form[data-form=new-player] input[name=lastName]').inputValue()) ===
+        'Overfull',
+    );
+    await accessible(page, 'a player refused at the largest size');
+    // Left as found: the tests after this one read a season with no roster limits.
+    await saveRosters('', '', '', /\/admin\/season/);
+    note(
+      'with the boxes emptied the season has no roster limits again',
+      (await panel(page, 'rosters').innerText()).includes('No lock'),
+    );
 
     at = 'the owner, with scripts on, changes the name and dates';
     const live = await pageAs('local-owner-token', true);

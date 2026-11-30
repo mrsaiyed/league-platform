@@ -24,7 +24,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import {
   addDraftGame,
-  addToRoster,
+  addHistoryToRoster,
   createDivision,
   createPerson,
   createSeason,
@@ -461,7 +461,8 @@ export async function transferSourceExport(
         const teamId = teamIdOf.get(place.teamSourceId) ?? '';
         const input = { teamId, personId, role: place.role, fixedId: entryId };
         const named = `${personName(person.sourceId)} on ${teamOfSource.get(place.teamSourceId)?.name ?? ''} (${season.name})`;
-        let r = await addToRoster(
+        // History as it was: neither the largest size nor the lock date applies (T-744).
+        let r = await addHistoryToRoster(
           as,
           {
             ...input,
@@ -472,7 +473,7 @@ export async function transferSourceExport(
         if (!r.ok && r.error.code === 'jersey-taken' && place.jerseyNumber !== null) {
           // Two players with one number on a team where numbers are unique: added without it.
           refused.push({ what: 'roster', name: named, code: 'jersey-taken' });
-          r = await addToRoster(as, input, deps);
+          r = await addHistoryToRoster(as, input, deps);
         }
         if (r.ok) {
           made.rosterPlaces += 1;

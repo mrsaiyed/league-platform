@@ -8,6 +8,8 @@ import {
   findRosterEntry,
   findScheduleDraft,
   findSeasonProgramId,
+  findSeasonRules,
+  lockLeagueRow,
   seasonIsArchived,
   findTeam,
   findTeamGames,
@@ -50,6 +52,12 @@ export function teamsStore(scope: LeagueScope): TeamsStore {
       const today = await findLeagueToday(scope);
       if (today === undefined) throw new Error('teams store: the league is not there.');
       return today;
+    },
+    seasonRules: (seasonId) => findSeasonRules(scope, seasonId),
+    lockLeague: async () => {
+      if ((await lockLeagueRow(scope)) === undefined) {
+        throw new Error('teams store: the league is not there.');
+      }
     },
     seasonProgramId: (seasonId) => findSeasonProgramId(scope, seasonId),
     seasonArchived: (seasonId) => seasonIsArchived(scope, seasonId),

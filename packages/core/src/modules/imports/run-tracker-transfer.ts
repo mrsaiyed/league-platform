@@ -1,7 +1,7 @@
 // Carries out a transfer plan (plan-tracker-transfer.ts, step 2.58), only through the
 // product's own commands, each its own transaction: people are added with
 // people.create_person and put on their team's roster with their numbers
-// (teams.add_to_roster), and one the plan found in the league's list on no roster (a
+// (teams.add_history_to_roster: no size or lock rule, T-744), and one the plan found in the league's list on no roster (a
 // run cut off between the two) is only put on the roster; each game is opened to score on one device
 // (games.open_scoring_session), its actions are sent a few at a time through the
 // tracker's door (games.apply_tracker_commands), which ends the game when it meets the
@@ -31,7 +31,7 @@ import {
   type TrackerTx,
 } from '../games/index.ts';
 import { createPerson, type PeopleTx } from '../people/index.ts';
-import { addToRoster, type TeamsTx } from '../teams/index.ts';
+import { addHistoryToRoster, type TeamsTx } from '../teams/index.ts';
 import { isToAdd, type PlanOptions, type TransferPlan } from './plan-tracker-transfer.ts';
 import { compareLines, type ComparableLine, type LineDifference } from './tracker-lines.ts';
 import { withPeople, type Replay, type ReplayStep } from './tracker-replay.ts';
@@ -317,7 +317,8 @@ export async function runTrackerTransfer<Tx extends TrackerTransferTx>(
       personId = made.value.personId;
     }
     const jersey = person.match.jerseyNumber;
-    const placed = await addToRoster(
+    // History as it was: neither the largest size nor the lock date applies (T-744).
+    const placed = await addHistoryToRoster(
       context,
       { teamId: person.teamId, personId, ...(jersey === null ? {} : { jerseyNumber: jersey }) },
       deps,

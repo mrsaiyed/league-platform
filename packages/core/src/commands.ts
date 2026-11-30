@@ -157,6 +157,7 @@ import {
   restoreAdjustment,
 } from './modules/standings/index.ts';
 import {
+  addHistoryToRoster,
   addToRoster,
   changeRosterEntry,
   countTeamGames,
@@ -323,3 +324,10 @@ export const commands = commandRegistry([
   updateVenue,
   withdrawOwnershipOffer,
 ]);
+
+// The commands no name may reach (T-746): each is called by its own caller only, never
+// looked up. `teams.add_history_to_roster` skips the largest size and the lock date
+// (T-744), so only the two transfers of history call it, by import; it is kept out of
+// `commands`, the list the apps look a command up in by a job's or a request's name.
+// The isolation and role checks read both lists.
+export const callerOnlyCommands = commandRegistry([addHistoryToRoster]);

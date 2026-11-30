@@ -713,4 +713,31 @@ describe('the tracker transfer (step 2.58)', () => {
     );
     expect(season.rows).toEqual([{ mercy: 3 }]);
   });
+
+  it('brings every roster in as it was, past the largest size and the lock date (T-744)', async () => {
+    const league = await makeLeague(pglite, 'made-up-full');
+    // Two at most on a team, and locked since long ago: the tracker's teams hold five.
+    await pglite.query(
+      `update seasons set rules = jsonb_set(rules, '{rosters}', (rules -> 'rosters') || $2::jsonb) where id = $1`,
+      [league.seasonId, JSON.stringify({ minSize: null, maxSize: 2, locksOn: '2020-01-01' })],
+    );
+    const outcome = await run(optionsFor(league, 'made-up-full'));
+    expect(outcome.plan.ready, outcome.planText).toBe(true);
+    expect(outcome.report?.stopped, outcome.reportText).toBeNull();
+    expect(outcome.report?.transferred).toHaveLength(10);
+    const sizes = await pglite.query<{ name: string; size: number }>(
+      `select t.name, count(*)::int as size from roster_entries r
+       join teams t on t.league_id = r.league_id and t.id = r.team_id
+       where r.league_id = $1 and r.left_on is null group by t.name order by t.name`,
+      [league.leagueId],
+    );
+    expect(sizes.rows).toEqual(
+      [
+        { name: teamNames.elks, size: 5 },
+        { name: teamNames.foxes, size: 5 },
+        { name: teamNames.herons, size: 5 },
+        { name: teamNames.owls, size: 7 },
+      ].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  });
 });

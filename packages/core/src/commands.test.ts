@@ -3,12 +3,25 @@
 // is not a permission, fails here, as well as in the role-by-command test of
 // packages/database (T4 §12), which runs each role against it as the name says.
 import { describe, expect, it } from 'vitest';
-import { commands } from './commands.ts';
+import { addHistoryToRoster } from './modules/teams/index.ts';
+import { callerOnlyCommands, commands } from './commands.ts';
 import { commandsWithoutRequirement } from './modules/access/index.ts';
 
 describe('the command registry', () => {
   it('has every command name a known permission', () => {
     expect(commandsWithoutRequirement(commands.values())).toEqual([]);
+    expect(commandsWithoutRequirement(callerOnlyCommands.values())).toEqual([]);
+  });
+
+  it("refuses the transfers' roster command by name: it is not in the list names are looked up in (T-746)", () => {
+    expect(commands.get('teams.add_history_to_roster')).toBeUndefined();
+    expect(commands.get(addHistoryToRoster.commandName)).toBeUndefined();
+    expect([...commands.values()]).not.toContain(addHistoryToRoster);
+    expect(callerOnlyCommands.get('teams.add_history_to_roster')).toBe(addHistoryToRoster);
+  });
+
+  it('keeps the two lists apart: no name is in both', () => {
+    expect([...callerOnlyCommands.keys()].filter((name) => commands.has(name))).toEqual([]);
   });
 
   it('would fail on a planted command that names none', () => {

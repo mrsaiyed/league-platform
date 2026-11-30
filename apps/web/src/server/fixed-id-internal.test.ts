@@ -54,4 +54,25 @@ describe('fixedId is internal (T-608)', () => {
     walk(root);
     expect(naming).toEqual([]);
   });
+
+  // The transfers' own way onto a roster past the size and lock rules (T-744) is a command
+  // of its own, not a flag: no file of the website names it, so no person's form reaches it.
+  it("leaves the transfers' roster command to the transfers: no website file names it", () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const self = fileURLToPath(import.meta.url);
+    const naming: string[] = [];
+    const walk = (folder: string) => {
+      for (const name of readdirSync(folder)) {
+        const file = path.join(folder, name);
+        if (statSync(file).isDirectory()) walk(file);
+        else if (/\.(ts|tsx)$/.test(name) && file !== self) {
+          const text = readFileSync(file, 'utf8');
+          if (text.includes('addHistoryToRoster') || text.includes('add_history_to_roster'))
+            naming.push(file);
+        }
+      }
+    };
+    walk(root);
+    expect(naming).toEqual([]);
+  });
 });

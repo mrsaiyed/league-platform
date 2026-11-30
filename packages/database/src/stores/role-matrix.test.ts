@@ -70,6 +70,7 @@ import {
   overturnResult,
   addDraftGame,
   addDraftRound,
+  addHistoryToRoster,
   addToRoster,
   applyFixtureImport,
   applyTrackerCommands,
@@ -79,6 +80,7 @@ import {
   changeDraftRoundDate,
   changeRosterEntry,
   clearGameFormat,
+  callerOnlyCommands,
   clearSettingFor,
   commands,
   countPlaceGames,
@@ -712,6 +714,12 @@ const rosterCommandRows: readonly Row[] = [
     'put a person on a team',
     async (teamId, league) => ({ teamId, personId: await newPerson(pglite, league.leagueId) }),
     (c, i) => addToRoster(c, i, teamsDeps),
+  ),
+  ...rosterRows(
+    'teams.add_history_to_roster',
+    'bring a person onto a team as history',
+    async (teamId, league) => ({ teamId, personId: await newPerson(pglite, league.leagueId) }),
+    (c, i) => addHistoryToRoster(c, i, teamsDeps),
   ),
   ...rosterRows(
     'teams.change_roster_entry',
@@ -3048,15 +3056,17 @@ const namedExceptions: Readonly<Record<string, readonly CommandRequirement[]>> =
 describe('every role against every command (T4 §12)', () => {
   it('has a row for every command in the registry', () => {
     const covered = new Set(rows.map((row) => row.command));
-    expect([...commands.keys()].filter((name) => !covered.has(name))).toEqual([]);
-    expect([...covered].filter((name) => !commands.has(name))).toEqual([]);
+    const all = new Map([...commands, ...callerOnlyCommands]);
+    expect([...all.keys()].filter((name) => !covered.has(name))).toEqual([]);
+    expect([...covered].filter((name) => !all.has(name))).toEqual([]);
   });
 
   it('runs each command as the permission it names itself (T4 §4)', () => {
     const wrong = rows
       .filter((row) => {
         if (row.declared) return false;
-        const named = commands.get(row.command)?.permission;
+        const named = (commands.get(row.command) ?? callerOnlyCommands.get(row.command))
+          ?.permission;
         if (named === row.needs) return false;
         return !(namedExceptions[row.command] ?? []).includes(row.needs);
       })

@@ -7,6 +7,7 @@ import {
   addToRoster,
   changeRosterEntry,
   createTeam,
+  getSeason,
   markLeft,
   markTeamLeft,
   putBackOnRoster,
@@ -15,8 +16,11 @@ import {
   undoTeamLeft,
   updateTeam,
   leagueUrl,
+  type CommandContext,
   type Result,
+  type RosterRules,
 } from '@srleagues/core';
+import type { AdminTeamsPorts } from '../../server/admin-teams.ts';
 import { redirect } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
@@ -292,12 +296,31 @@ function anchorOfLine(result: FormResult, otherwise: string): string {
     : otherwise;
 }
 
+/**
+ * The current season's roster rules as Season settings reads them (T-743, T-745), or
+ * nothing for someone who may not read them: the roster command still checks them.
+ */
+async function rosterRulesHere(
+  context: CommandContext,
+  ports: { readonly currentSeason: AdminTeamsPorts['currentSeason'] },
+): Promise<RosterRules | undefined> {
+  const season = await ports.currentSeason(context);
+  if (season === undefined) return undefined;
+  const read = await getSeason(
+    context,
+    { seasonId: season.id },
+    (await webPorts()).adminSettings.seasons,
+  );
+  return read.ok ? read.value.rules.rosters : undefined;
+}
+
 /** "Someone not in the list yet": a new person, put on the roster (step 2.155). */
 export async function addNewPersonAction(_state: FormState, form: FormData): Promise<FormState> {
   return answerTeamForm(
     'newPlayer',
     form,
-    ({ context, ports, fields }) => addNewPerson(context, ports.deps, fields),
+    async ({ context, ports, fields }) =>
+      addNewPerson(context, ports.deps, fields, await rosterRulesHere(context, ports)),
     savedOnLine('added'),
     // The new line's own place, where it is said.
     (result) => anchorOfLine(result, addPlayerAnchor),

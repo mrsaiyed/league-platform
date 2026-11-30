@@ -190,6 +190,9 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
     },
     // The league's today in its own zone, by the world's own clock (as the games store's).
     leagueToday: async () => dayIn(now(), s.timeZone),
+    seasonRules: async (id) => s.seasons.find((x) => x.id === id)?.rules,
+    // One request at a time in the made-up world: nothing to wait for.
+    lockLeague: async () => {},
     seasonArchived: async (seasonId) =>
       s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,

@@ -208,3 +208,4 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.209 part 2 (confirming look, 2026-11-29): a beat write that hangs on a dead link may keep its pool connection, since `statement_timeout` does not free a dead TCP connection (`apps/worker/src/database-beat.ts`).
 
 - 2.250 review (Low): the engine's move-score and score do not check that the receiving player plays for the basket's team (only the correction path's playerNotOnTeam guards it); an older tracker bundle shows 'undefined' for a move-score row until reload.
+- 2.138 (fix round, 2026-11-30): season rules that cannot be read give no roster limits and no lock, silently (`packages/core/src/modules/teams/roster-rules.ts`, `rosterRulesOf`); the screen should say so.

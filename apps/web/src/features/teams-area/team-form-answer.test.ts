@@ -16,6 +16,21 @@ describe("a refused form of a team's page names the box it is about (step 2.155)
     expect(refusal.said.startsWith('Color: ')).toBe(true);
   });
 
+  it('says a full or a locked roster beside the button, marking no box (step 2.138)', () => {
+    for (const [form, command] of [
+      ['newPlayer', 'teams.add_new_person'],
+      ['fromList', 'teams.add_to_roster'],
+      ['entry', 'teams.change_roster_entry'],
+    ] as const) {
+      const full = teamFormRefusal(form, command, 'roster-full', {});
+      expect(full.wrong).toEqual([]);
+      expect(full.said).toMatch(/^This roster is at the season’s largest size/);
+      const locked = teamFormRefusal(form, command, 'roster-locked', {});
+      expect(locked.wrong).toEqual([]);
+      expect(locked.said).toMatch(/^Rosters in this season are locked/);
+    }
+  });
+
   it("marks a new player's number worn, or one not of the roster's shape", () => {
     const taken = teamFormRefusal('newPlayer', 'teams.add_new_person', 'jersey-taken', {});
     expect(taken.wrong).toEqual(['jerseyNumber']);

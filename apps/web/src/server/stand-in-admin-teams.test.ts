@@ -5,6 +5,8 @@ import {
   changeRosterEntry,
   createPerson,
   createTeam,
+  getSeason,
+  listBin,
   listPeople,
   listRoster,
   markLeft,
@@ -12,6 +14,7 @@ import {
   removePerson,
   removeTeam,
   reorderRoster,
+  setSeasonRosterSettings,
   setTeamStatsVisibility,
   updateTeam,
   type AccessHolder,
@@ -51,16 +54,14 @@ const ownerIn = (league: string): CommandContext => ({
 });
 
 function made(uniqueJerseys = false) {
-  const ports = standInAdminTeams(
-    testWorld(() => access, undefined, uniqueJerseys ? withUniqueJerseys : undefined),
-    accessOf,
-  );
+  const world = testWorld(() => access, undefined, uniqueJerseys ? withUniqueJerseys : undefined);
+  const ports = standInAdminTeams(world, accessOf);
   const as = (accountId: string | null): CommandContext => ({
     leagueId,
     accountId,
     requestId: 'request-1',
   });
-  return { ports, owner: as(ownerId), stranger: as(strangerId) };
+  return { world, ports, owner: as(ownerId), stranger: as(strangerId) };
 }
 
 async function seasonOf(ports: ReturnType<typeof made>['ports']): Promise<string> {
@@ -440,6 +441,37 @@ describe('the admin Teams screens over the stand-in', () => {
     expect(await listPeopleCount(m)).toBe(before);
   });
 
+  it('checks a full roster before it makes anyone, so nothing is left in the bin (T-745)', async () => {
+    const m = made();
+    const { teamId } = await teamOfTen(m);
+    // The season itself holds the largest size too, so the command would refuse the
+    // addition after the person was made, and the undo would leave them in the bin.
+    const seasonId = await seasonOf(m.ports);
+    const season = value(await getSeason(m.owner, { seasonId }, m.world.deps));
+    const limit = { seasonId, version: season.version, maxSize: 10 };
+    value(await setSeasonRosterSettings(m.owner, limit, m.world.deps));
+    const before = await listPeopleCount(m);
+    const binBefore = await binCount(m);
+    const rules = { minSize: null, maxSize: 10, locksOn: null };
+    const answer = await addNewPerson(
+      m.owner,
+      m.ports.deps,
+      { team: teamId, firstName: 'Nobody', lastName: 'Test' },
+      rules,
+    );
+    expect(answer.answer).toMatchObject({ kind: 'refused', code: 'roster-full' });
+    expect(await listPeopleCount(m)).toBe(before);
+    expect(await binCount(m)).toBe(binBefore);
+    // A coach does not count towards the size (S-192): one is still made and added.
+    const coach = await addNewPerson(
+      m.owner,
+      m.ports.deps,
+      { team: teamId, firstName: 'Coach', lastName: 'Test', role: 'coach' },
+      rules,
+    );
+    expect(coach.answer).toMatchObject({ kind: 'done' });
+  });
+
   it('refuses to move someone who is not on the open roster, or from a stale page', async () => {
     const m = made();
     const { teamId, entries } = await teamOfTen(m);
@@ -520,6 +552,13 @@ describe('the admin Teams screens over the stand-in', () => {
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { code: string } }): T {
   if (!result.ok) throw new Error(`refused: ${result.error.code}`);
   return result.value;
+}
+
+/** What is in the league's bin, read by the bin's own command (people made then taken off land there). */
+async function binCount(m: ReturnType<typeof made>): Promise<number> {
+  const bin = await listBin(m.owner, {}, m.world.deps);
+  if (!bin.ok) throw new Error(`The bin could not be read: ${bin.error.code}`);
+  return bin.value.items.length;
 }
 
 async function listPeopleCount(m: ReturnType<typeof made>): Promise<number> {
