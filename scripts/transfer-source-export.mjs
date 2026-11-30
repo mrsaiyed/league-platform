@@ -7,7 +7,8 @@
 // Where: a database folder on this computer (--db, or .local/seed-db), or with --hosted a
 // hosted database (step 2.258): its two logins only from this terminal's settings, checked
 // by transfer-hosted-source.mjs before anything connects, opened by league:make's own
-// opener; before --apply it shows where and asks for the league's short name, typed. The
+// opener; before --apply it shows where, the dry run's plan and the league as that database
+// holds it, then asks for the league's short name, typed (T-724). The
 // same transfer runs in both. It never prints an error's message (it can repeat an
 // address with its login). Made-up data only until the founder's own run (T-201).
 import fs from 'node:fs';
@@ -182,6 +183,20 @@ async function runHosted() {
     console.log(words.hosted.leagueLine(values.league));
     console.log(words.hostedDatabaseLine(placeWords(target.place)));
     if (values.apply) {
+      // First the dry run's plan and the league as that database holds it, then the question
+      // (T-724, amended): the answer is given knowing what it will do, and to which league.
+      const dry = await transferSourceExport({ ...work, dryRun: true, on: target });
+      if (!dry.ok) {
+        console.error(words.problems[dry.problem]);
+        return 1;
+      }
+      console.log('');
+      console.log(words.hosted.planHeading);
+      for (const line of describeSourceTransfer(dry.plan, dry.done, true)) {
+        if (/^(Would make|Already there|Would skip)/.test(line)) console.log(`  ${line}`);
+      }
+      console.log(words.hosted.leagueInDatabase(dry.league.name, values.league, dry.league.status));
+      console.log('');
       for (const line of checkBeforeAnswering(target.place)) console.log(line);
       const answer = await askLine(words.hosted.confirmApply);
       if (answer === null) {

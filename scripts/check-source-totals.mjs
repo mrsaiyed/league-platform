@@ -29,7 +29,7 @@ import { trackerProjectFor } from '@srleagues/providers';
 import * as words from './check-source-totals.messages.mjs';
 import { placeWords, targetProblemLines } from './make-league.messages.mjs';
 import { hostedTransferSourceFor } from './transfer-hosted-source.mjs';
-import { hosted as hostedWords } from './transfer-source-export.messages.mjs';
+import { hostedDatabaseLine, hosted as hostedWords } from './transfer-source-export.messages.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -160,11 +160,11 @@ async function checked() {
   const { target } = opened;
   try {
     const outcome = await checkSourceTotals({ ...work, on: target });
-    return { outcome, where: `Database: ${placeWords(target.place)}` };
+    return { outcome, where: hostedDatabaseLine(placeWords(target.place)) };
   } catch (error) {
     const code = typeof error === 'object' && error !== null ? error.code : undefined;
     const shown = typeof code === 'string' && /^[A-Z0-9_]{2,24}$/.test(code) ? code : undefined;
-    console.error(hostedWords.unexpected(shown));
+    console.error(words.unexpected(shown));
     return null;
   } finally {
     try {

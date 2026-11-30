@@ -71,6 +71,23 @@ const count = async (leagueId: string) => {
   return rows[0]?.n ?? -1;
 };
 
+/** Each kind the transfer makes, counted in one league: the games' lines included. */
+const kinds = async (leagueId: string) => {
+  const { rows } = await owner.query<Record<string, number>>(
+    `select (select count(*) from seasons where league_id = $1)::int as seasons,
+      (select count(*) from divisions where league_id = $1)::int as divisions,
+      (select count(*) from teams where league_id = $1)::int as teams,
+      (select count(*) from people where league_id = $1)::int as people,
+      (select count(*) from roster_entries where league_id = $1)::int as roster_places,
+      (select count(*) from games where league_id = $1)::int as games,
+      (select count(*) from games where league_id = $1
+        and status in ('final', 'forfeit'))::int as results,
+      (select count(*) from player_game_stats where league_id = $1)::int as game_lines`,
+    [leagueId],
+  );
+  return rows[0];
+};
+
 beforeAll(async () => {
   owner = await ownerSession();
 });
@@ -109,10 +126,33 @@ describe('the source transfer on a hosted database (step 2.258)', () => {
     expect(await count(leagueId)).toBe(before);
   });
 
-  it('--apply with the short name typed makes it; again changes nothing; the totals agree', async () => {
+  it('--apply shows the dry run and the league as the database holds it, then asks; it makes it; again changes nothing; the totals agree; another league is untouched', async () => {
+    const bystanderWord = fresh();
+    const bystander = await makeMadeUpLeague(bystanderWord);
+    const bystanderBefore = await count(bystander);
+
     const first = transfer(slug, handOver, ['--apply'], `${slug}\n`);
     expect(first.err).toBe('');
     expect(first.status).toBe(0);
+    // The plan and the league read from the database come before the question (T-724).
+    const asked = first.out.indexOf('To go ahead, type the league short name');
+    const heading = first.out.indexOf(
+      'What --apply will do (worked out just now by a dry run; nothing was changed yet):',
+    );
+    expect(heading).toBeGreaterThan(0);
+    const wouldMake = first.out.indexOf('  Would make: 2 seasons');
+    expect(wouldMake).toBeGreaterThan(heading);
+    const alreadyThere = first.out.indexOf('  Already there from an earlier run');
+    const inDatabase = first.out.indexOf(
+      `The league in that database: Made-up ${word} League, short name ${slug}, unpublished (a draft).`,
+    );
+    expect(asked).toBeGreaterThan(0);
+    expect(wouldMake).toBeGreaterThan(0);
+    expect(wouldMake).toBeLessThan(asked);
+    expect(alreadyThere).toBeGreaterThan(wouldMake);
+    expect(alreadyThere).toBeLessThan(asked);
+    expect(inDatabase).toBeGreaterThan(0);
+    expect(inDatabase).toBeLessThan(asked);
     const made = await count(leagueId);
     expect(made).toBeGreaterThan(before);
     const { rows } = await owner.query<{ n: number }>(
@@ -121,15 +161,38 @@ describe('the source transfer on a hosted database (step 2.258)', () => {
     );
     expect(rows[0]?.n).toBeGreaterThan(0);
 
+    const kindsMade = await kinds(leagueId);
+    expect(kindsMade.game_lines).toBeGreaterThan(0);
     const again = transfer(slug, handOver, ['--apply'], `${slug}\n`);
     expect(again.status).toBe(0);
     expect(await count(leagueId)).toBe(made);
-    expect(again.out).not.toBe(first.out);
+    const zero =
+      '0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games and 0 results.';
+    // Every kind, the games' lines with their results: nothing made, nothing refused.
+    expect(again.out).toContain(`\nMade: ${zero}\n`);
+    expect(again.out).toContain(`\n  Would make: ${zero}\n`);
+    expect(again.out).not.toContain('The platform refused these, or left them out');
+    expect(await kinds(leagueId)).toEqual(kindsMade);
 
     const check = totals(slug);
     expect(check.err).toBe('');
     expect(check.status).toBe(0);
     expect(check.out).toMatch(/Database: the database \S+ on localhost:\d+/);
+    const teamsChecked = Number(/Checked (\d+) teams' records/.exec(check.out)?.[1] ?? 0);
+    expect(teamsChecked).toBeGreaterThan(0);
+
+    // Isolation: the league next to it has nothing of the export.
+    expect(await count(bystander)).toBe(bystanderBefore);
+    expect(await kinds(bystander)).toEqual({
+      seasons: 1,
+      divisions: 0,
+      teams: 0,
+      people: 0,
+      roster_places: 0,
+      games: 0,
+      results: 0,
+      game_lines: 0,
+    });
   });
 
   it('refuses a league with rows the transfer did not make (another export)', async () => {

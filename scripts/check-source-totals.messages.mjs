@@ -31,3 +31,6 @@ export const problems = {
   'league-not-found': 'There is no league with that short name.',
 };
 export const databaseLine = (folder) => `Database: ${folder}`;
+/** The check only reads: running it again is always safe, and changes nothing. */
+export const unexpected = (code) =>
+  `Something unexpected went wrong while checking${code === undefined ? '' : ` (code ${code})`}. The check only reads: nothing was changed. Run the same check again. If it happens again, ask for help.`;

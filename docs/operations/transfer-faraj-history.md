@@ -29,30 +29,76 @@ Use your own folder and the short name and email you chose. The first transfer l
 
 ## 2. The test copy, then 3. the real database
 
-The same three commands, with `--hosted` and the two logins typed hidden first (on a Mac; on Windows use the PowerShell lines in [Making a league](make-a-league.md) with the commands below):
+The same three commands, with `--hosted`. Each one carries the two logins and the certificate file for that one command only, so they are never left set for anything else.
+
+**The certificate file** is a different file for each database, and never the same one:
+
+- For **the test copy**: download it from the test copy's project in the Supabase dashboard (its database settings, "SSL configuration", "Download certificate") and save it in this project's folder as `staging-ca.crt`.
+- For **the real database**: download it from the real project's own database settings, the same way, and save it as `real-ca.crt`. In the real run, write `real-ca.crt` wherever the lines below say `staging-ca.crt`.
+
+**Open a new terminal window for the sitting, in this project's folder** (the certificate file is found from there). Start nothing else in it, and close it when you are done: the two addresses you type live only in that window.
+
+In **Git Bash** (on a Mac, the Terminal works the same way), type the two addresses hidden first: paste each one when the cursor waits after `read`, and press Enter; nothing shows.
 
 ```bash
 read -rs MIGRATION_DATABASE_URL; echo; read -rs PLATFORM_DATABASE_URL; echo
-export MIGRATION_DATABASE_URL PLATFORM_DATABASE_URL MIGRATION_DATABASE_CA=./staging-ca.crt
-npm run transfer:source -- --hosted --from ~/faraj-export --league faraj --as owner@example.test
-npm run transfer:source -- --hosted --from ~/faraj-export --league faraj --as owner@example.test --apply
-npm run check:source-totals -- --hosted --from ~/faraj-export --league faraj
-unset MIGRATION_DATABASE_URL PLATFORM_DATABASE_URL MIGRATION_DATABASE_CA
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export --league faraj --as owner@example.test
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export --league faraj --as owner@example.test --apply
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run check:source-totals -- --hosted --from ~/faraj-export --league faraj
+unset MIGRATION_DATABASE_URL PLATFORM_DATABASE_URL
 ```
 
-With `--apply` it first shows where it is going, then waits:
+Then close the window.
+
+In **PowerShell**, the addresses are typed hidden (stars show) and last only for that window:
+
+```powershell
+$env:MIGRATION_DATABASE_URL = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Migration login address')).Password
+$env:PLATFORM_DATABASE_URL = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'App login address')).Password
+$env:MIGRATION_DATABASE_CA = '.\staging-ca.crt'
+npm run transfer:source -- --hosted --from $HOME\faraj-export --league faraj --as owner@example.test
+npm run transfer:source -- --hosted --from $HOME\faraj-export --league faraj --as owner@example.test --apply
+npm run check:source-totals -- --hosted --from $HOME\faraj-export --league faraj
+Remove-Item Env:MIGRATION_DATABASE_URL, Env:PLATFORM_DATABASE_URL, Env:MIGRATION_DATABASE_CA
+```
+
+Then close the window.
+
+The first line after the addresses is the dry run: it changes nothing. With `--apply` it works out the same plan again, shows it, shows the league as that database holds it, and only then waits:
 
 ```text
 League: faraj
 Database: the database postgres on db.abcdefghijklmnopqrst.supabase.co:5432, Supabase project abcdefghijklmnopqrst, NOT on this computer: a hosted database; ...
+
+What --apply will do (worked out just now by a dry run; nothing was changed yet):
+  Would make: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games and 3 results.
+  Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games and 0 results.
+  Would skip, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games and 0 results.
+The league in that database: Faraj League, short name faraj, unpublished (a draft).
+
 Supabase project: abcdefghijklmnopqrst
 Check that reference against the test copy’s project in the Supabase dashboard, and that it is not the one in supabase/site.json, before you answer.
 This changes a hosted database. To go ahead, type the league short name shown above:
 ```
 
-Check the project is the one you mean, then type the short name and press Enter. Anything else (even "yes") changes nothing.
+Check three things: the project is the one you mean (in the real run, the real project, never the test copy's and never the tracker's), the numbers look like Faraj's history (on a second run they are all under "Already there"), and the league's name is the league you made for it. Then type the short name and press Enter. Anything else (even "yes") changes nothing. To stop at the question, press Ctrl+C: nothing is changed.
 
-It refuses, with nothing opened, and says why: the Al-Hadi tracker's own project, an address kept in the `.env` file, a connection without its certificate checked, a run with nobody at the terminal, and an automatic run (CI). It refuses a league that is published, or that has teams, people or seasons it did not make itself: make a new league for it.
+### When it refuses before it starts
+
+It opens nothing, changes nothing, and says why. What to do:
+
+- **The Al-Hadi tracker's own project** (an address with the reference in `supabase/site.json`): you have the tracker's addresses. Stop, close the window, and take both addresses from the test copy's project (or, in the real run, the platform's own project).
+- **An address kept in the `.env` file**: take those lines out of `.env`, then type the addresses as above.
+- **A connection without its certificate checked**: set `MIGRATION_DATABASE_CA` to the certificate file as above, and do not set `MIGRATION_DATABASE_SSL`.
+- **Nobody at the terminal**, or **an automatic run (CI)**: run it yourself, typing at your own terminal window, as above.
+
+It can also stop once it has tried to connect. What to do:
+
+- **"Could not connect through …"**: it names the login and the likely cause. Check the address you pasted for that login (the user name, the password, the database name, the host), that you are online, and that the certificate file is the one of this same project. If an address was wrong, run the `read` line again (in PowerShell, the two `Read-Host` lines) to type both again, then run the same line again.
+- **"The two logins reach different databases"**: the two addresses come from two different projects. Take both from the same project's dashboard and type them again with the `read` line (in PowerShell, the two `Read-Host` lines).
+- **"… reaches a database that holds the tracker's own data"**: this is the tracker's database. Stop and close the window. Do not try again with those addresses.
+
+And it refuses a league that is published, or that has teams, people or seasons it did not make itself: make a new league for it with `npm run league:make`.
 
 ## What a good report looks like
 
@@ -88,10 +134,14 @@ Each line says what happened; most need nothing from you. What to do:
 - **is a forfeit with … statistic values** or **with the score …**: nothing; a forfeit keeps no score or numbers here.
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.
 - **is not brought by this transfer: it waits for a later step**: nothing now (awards, sponsors, photos and the like come later).
-- **The platform refused these, or left them out**: each line names the season, team, person or game and why (a name or number already taken, a tie the rules do not allow). Fix the thing it names in the league, or in a copy of the export, and run `--apply` again.
+- **The platform refused these, or left them out**: each line names the season, team, person or game and why (a name or number already taken, a tie the rules do not allow). Fix the thing it names in the league, or in a copy of the export, and run `--apply` again. Two reasons need something else:
+  - **the account the transfer acts as may not do this**: the email after `--as` is not the league's owner or one of its admins. Run it again with the owner's email (or an admin's).
+  - **the season is archived**: someone archived that season in the league, and an archived season cannot change. If you want the rest brought in, un-archive it in League settings and run `--apply` again; if it was archived on purpose, leave it.
 
-The totals check lists "Differences nothing explains": stop there, do not publish, and ask for help with that report (copy the lines; they hold names, so send them only to someone you trust).
+**"Skipped"** in the report counts what it did not even try, because something it needs was not made: a team's roster when the team was refused, a game when one of its teams was refused, a result when its game was not made. Fix the refusal listed above it and run `--apply` again: the skipped ones then come in too.
+
+If the totals check lists "Differences nothing explains": stop there, do not publish, and ask for help with that report (copy the lines; they hold names, so send them only to someone you trust).
 
 ## If it stops halfway
 
-Nothing is lost and nothing is published. Run the same `--apply` command again: it finds everything the first run made ("Already there") and carries on from where it stopped. If it says the league was published while it ran, it stopped on purpose (the transfer only goes into an unpublished league): ask for help before going on. If it stops again with "Something unexpected went wrong", stop and ask for help; do not delete anything.
+Nothing is lost and nothing is published. If you closed the window, open a new one and type the two addresses again first. Run the same `--apply` command again: it finds everything the first run made ("Already there") and carries on from where it stopped. When that `--apply` has finished without stopping, run the totals check (the `check:source-totals` line) again, so the totals are checked on what is there now. If it says the league was published while it ran, it stopped on purpose (the transfer only goes into an unpublished league): ask for help before going on. If it stops again with "Something unexpected went wrong", stop and ask for help; do not delete anything.

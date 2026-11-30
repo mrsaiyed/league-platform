@@ -129,7 +129,13 @@ export type SourceTransferOutcome =
       /** What was done before it stopped, when it stopped part-way (the league was published). */
       readonly done?: SourceTransferDone;
     }
-  | { readonly ok: true; readonly plan: SourceTransferPlan; readonly done: SourceTransferDone };
+  | {
+      readonly ok: true;
+      /** The league as the database holds it: what the script shows before --apply asks (T-724). */
+      readonly league: { readonly name: string; readonly status: string };
+      readonly plan: SourceTransferPlan;
+      readonly done: SourceTransferDone;
+    };
 
 type Counter = { -readonly [K in keyof SourceTransferCounts]: number };
 const zero = (): Counter => ({
@@ -167,8 +173,8 @@ export async function transferSourceExport(
 ): Promise<SourceTransferOutcome> {
   const session = sessionOf(options);
   const league = (
-    await session.query<{ id: string; time_zone: string; status: string }>(
-      'select id, time_zone, status from leagues where slug = $1 and deleted_at is null',
+    await session.query<{ id: string; name: string; time_zone: string; status: string }>(
+      'select id, name, time_zone, status from leagues where slug = $1 and deleted_at is null',
       [options.league],
     )
   ).rows[0];
@@ -643,7 +649,7 @@ export async function transferSourceExport(
     for (const person of plan.people) {
       if (!peopleTried.has(person.sourceId)) skipped.people += 1;
     }
-    return { ok: true, plan, done: done() };
+    return { ok: true, league: { name: league.name, status: league.status }, plan, done: done() };
   } catch (error) {
     if (error instanceof LeaguePublishedDuringRun) {
       return { ok: false, problem: 'league-published', done: done() };

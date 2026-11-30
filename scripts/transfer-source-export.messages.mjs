@@ -36,6 +36,10 @@ export const problems = {
 export const databaseLine = (folder) => `Database: ${folder}`;
 export const hostedDatabaseLine = (where) => `Database: ${where}`;
 
+/** A name read from the database, on one line: control and direction marks shown as spaces. */
+const shownName = (value) =>
+  String(value).replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ');
+
 /** The words of --hosted (step 2.258), shared with scripts/check-source-totals.mjs. */
 export const hosted = {
   hostedAndFolder: 'Say --hosted or --db <folder>, not both.',
@@ -44,6 +48,8 @@ export const hosted = {
     `${name} is for the repository's own tests only, and this is not a test run. Unset it (in this terminal: unset ${name}). Nothing was opened.`,
   switchNotLocal: (name) =>
     `${name} holds only for the tests' own server on this computer, and an address here is not on this computer. Nothing was opened.`,
+  switchNotTestCertificate: (name) =>
+    `${name} holds only with the certificate of the tests' own server (the made-up authority file in .local/pg), and MIGRATION_DATABASE_CA is another file. Nothing was opened.`,
   notInCi:
     'CI is set: an automatic run never opens a hosted database. Run it yourself, at your own terminal. Nothing was opened.',
   needsTerminal:
@@ -51,6 +57,9 @@ export const hosted = {
   tlsRequired:
     'A hosted database is reached only with its certificate checked: set MIGRATION_DATABASE_CA to the certificate file, and leave MIGRATION_DATABASE_SSL unset (or verify). Nothing was opened.',
   leagueLine: (slug) => `League: ${slug}`,
+  planHeading: 'What --apply will do (worked out just now by a dry run; nothing was changed yet):',
+  leagueInDatabase: (name, slug, status) =>
+    `The league in that database: ${shownName(name)}, short name ${slug}, ${status === 'draft' ? 'unpublished (a draft)' : `status ${shownName(status)}`}.`,
   confirmApply:
     'This changes a hosted database. To go ahead, type the league short name shown above: ',
   notApplied: 'Nothing was changed: the answer was not the league short name.',
