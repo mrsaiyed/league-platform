@@ -209,3 +209,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.250 review (Low): the engine's move-score and score do not check that the receiving player plays for the basket's team (only the correction path's playerNotOnTeam guards it); an older tracker bundle shows 'undefined' for a move-score row until reload.
 - 2.138 (fix round, 2026-11-30): season rules that cannot be read give no roster limits and no lock, silently (`packages/core/src/modules/teams/roster-rules.ts`, `rosterRulesOf`); the screen should say so.
+- 2.252 review (Low): a mercy basket scored between the scorer's On and Off inside the last minutes gives no mercy switch (the clock already runs), so overtime keeps the stop clock; as before 2.252 (`packages/sports/src/basketball/live.ts` `mercySwitch`).
+- 2.252 review (Low): a plain Off made after a window-only Off and the clock set out of the window still shows the step-2.248 "rest of the game" sentence (`apps/web/src/features/tracker/clock-mode.ts` `lastMinutesStop`).
+- 2.252 review (Low): a window-only Off undone, the clock set out of the window, then redone, does nothing until the clock is back inside the window.
+- 2.252 review (Low): the step-2.248 sentence on the scoring screen (its condition, dismissal and layout) is now only unit-tested.
