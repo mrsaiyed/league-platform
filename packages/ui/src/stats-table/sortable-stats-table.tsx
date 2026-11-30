@@ -146,7 +146,13 @@ export function SortableStatsTable({
                       {foldTeam === undefined ? null : (
                         <span className="ui-fold">{chipOf(row, foldTeam, true)}</span>
                       )}
-                      <span dir="auto">{row.cells[c.key] ?? ''}</span>
+                      {row.href === undefined ? (
+                        <span dir="auto">{row.cells[c.key] ?? ''}</span>
+                      ) : (
+                        <a href={row.href} dir="auto" data-row-link="">
+                          {row.cells[c.key] ?? ''}
+                        </a>
+                      )}
                       {foldTeam === undefined ? null : (
                         <span className="ui-fold ui-visually-hidden">
                           <bdi>{row.cells[foldTeam] ?? ''}</bdi>

@@ -228,7 +228,7 @@ function checkNotes(label, tables, { home = false } = {}) {
       const level = row.table.rows.filter((other) => other.notes.includes(text));
       const named = level.every((other) => text.includes(other.team));
       note(`${where} names every team it is beside`, named);
-      if (/ have not played yet\.$/.test(text)) {
+      if (/ (has|have) not played yet\.$/.test(text)) {
         // Only beside a team with no games (the GP column, where the table shows it).
         note(
           `${where} is beside teams with no games only`,

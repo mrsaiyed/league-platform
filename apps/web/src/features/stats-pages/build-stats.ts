@@ -4,16 +4,21 @@
 // it again as the viewer their roles make. Players of a team whose numbers this viewer may
 // not see never reach this file: core takes them out first.
 import {
+  playerPageShown,
   publicViewer,
   readStatLeaders,
   readStatisticsTable,
   type StatisticsTable,
   type StatLeader,
+  type PlayerName,
   type StatLeaders,
   type Viewer,
 } from '@srleagues/core';
 import type { Sort, StatRow, StatsColumn } from '@srleagues/ui';
+import type { PlayerLinks } from '../../server/player-address.ts';
 import type { PublicStatsSettings } from '../../server/public-stats.ts';
+
+export type { PlayerLinks };
 import type { StandingsReadStore } from '@srleagues/core';
 import { locale, t } from '../../server/messages.ts';
 
@@ -185,6 +190,25 @@ const leaderLimit = 5;
  */
 export const noLeaderCard: ReadonlySet<string> = new Set(['fouls', 'turnovers']);
 
+/**
+ * A row's link to the player's page, or nothing (step 2.131). Whether the row links is
+ * core's playerPageShown, the very rule readPlayerPage refuses a page by, so a table never
+ * links a page that answers "not found": only while pages are on, only a shown name (S-198:
+ * a nameless row's address would tie the anonymous rows together), a child only when the
+ * admin chose pages on (S-199). The tables list only the teams this viewer may see.
+ */
+export function hrefOf(
+  links: PlayerLinks | undefined,
+  player: {
+    readonly personId: string;
+    readonly name: { readonly hiddenBecause: PlayerName['hiddenBecause']; readonly child?: true };
+  },
+): { readonly href?: string } {
+  if (links === undefined || !playerPageShown(links.pages, player.name)) return {};
+  const href = links.addressOf(player.personId);
+  return href === undefined ? {} : { href };
+}
+
 export async function loadStatsPage(
   store: StandingsReadStore,
   settings: PublicStatsSettings,
@@ -194,6 +218,8 @@ export async function loadStatsPage(
     readonly by: StatsBy;
     /** Who is looking, from the server's session; the public viewer when left out. */
     readonly viewer?: Viewer;
+    /** A player's page address, when the league shows player pages; no links without. */
+    readonly playerHref?: PlayerLinks;
   },
 ): Promise<StatsPageData | StatsFailure> {
   const viewing = {
@@ -222,7 +248,7 @@ export async function loadStatsPage(
     if (!result.ok) return { code: result.error.code };
     boards.push(result.value);
   }
-  return pageData(table.value, boards, settings, input.by);
+  return pageData(table.value, boards, settings, input.by, input.playerHref);
 }
 
 function pageData(
@@ -230,6 +256,7 @@ function pageData(
   boards: readonly StatLeaders[],
   settings: PublicStatsSettings,
   by: StatsBy,
+  playerHref?: PlayerLinks,
 ): StatsPageData {
   const teamName = new Map(table.teams.map((team) => [team.teamId, team.name]));
   const teamColor = new Map(table.teams.map((team) => [team.teamId, team.color]));
@@ -337,6 +364,7 @@ function pageData(
     },
     chips: { team: colorOf(player.teamIds) },
     sortValues: numbersOf(player.stats),
+    ...hrefOf(playerHref, player),
     // Listed, not ranked: too few games for the league's leaders. Core's leaders query
     // counts, for each board, the games its statistic was recorded in, never more than
     // the games played, so a player marked here is on no board. The games played are drawn

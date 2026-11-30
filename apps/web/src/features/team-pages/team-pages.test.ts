@@ -376,6 +376,22 @@ describe('a team page', () => {
     expect(shown?.playerRows.map((r) => r.cells['player'])).toEqual(
       expect.arrayContaining(['Dana Whitfield', 'Marcus Oyelaran']),
     );
+    // Player links (S-198): every shown name links, and under hidden names no row does.
+    const linked = async (names: 'hidden' | 'full_name') =>
+      (
+        await loadTeamStats(
+          store,
+          { ...settings, namePolicy: { ...settings.namePolicy, names } },
+          {
+            leagueId: adult,
+            seasonId: s.id,
+            teamId: falcons?.teamId ?? '',
+            playerHref: { pages: 'onByChoice', addressOf: (id) => `/p/${id}` },
+          },
+        )
+      )?.playerRows.filter((r) => r.href !== undefined).length;
+    expect(await linked('full_name')).toBeGreaterThan(0);
+    expect(await linked('hidden')).toBe(0);
     // On the page a few totals are a strip of big numbers under "Team totals", not a table
     // of one row; a team whose players are hidden says so under the strip, and names none.
     if (hidden === undefined || shown === undefined) throw new Error('no statistics');

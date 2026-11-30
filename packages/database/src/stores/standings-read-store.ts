@@ -12,6 +12,7 @@ import {
   listSeasonStatKeys,
   listSeasonTeams,
   listStandingsAdjustments,
+  listStandingsCoinFlips,
   listStandingsRows,
   listTeamStatTotals,
   listTeamTurnoverGames,
@@ -64,5 +65,11 @@ export function standingsReadStore(scope: LeagueScope): StandingsReadStore {
     teamTurnoverGames: (seasonId) => listTeamTurnoverGames(scope, seasonId),
     sideAsTeamGames: (seasonId) => listSideAsTeamGames(scope, seasonId),
     people: (personIds) => listPeopleForDisplay(scope, personIds),
+    // Teams and when only: who recorded a flip, how and why stay with the admin's screen.
+    coinFlips: async (seasonId) =>
+      (await listStandingsCoinFlips(scope, seasonId)).map((flip) => ({
+        teamIds: flip.teamIds,
+        recordedAt: flip.recordedAt,
+      })),
   };
 }

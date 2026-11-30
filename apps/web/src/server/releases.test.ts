@@ -113,7 +113,6 @@ describe('which modes draw pages not built yet', () => {
       'news',
       'news-post',
       'page',
-      'player',
       'register',
       'sponsors',
     ]);

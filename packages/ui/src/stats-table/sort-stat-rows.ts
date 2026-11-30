@@ -29,6 +29,8 @@ export type StatRow = {
    * few games to be ranked keeps every number, and the games played say why no card is theirs.
    */
   readonly quiet?: Readonly<Record<string, string>>;
+  /** Where the row's first cell links to (a player's page, step 2.131); plain text without. */
+  readonly href?: string;
 };
 
 export type SortDirection = 'ascending' | 'descending';

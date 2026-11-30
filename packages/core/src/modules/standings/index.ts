@@ -61,6 +61,15 @@ export {
   type StandingsTable,
 } from './queries/read-standings.ts';
 export {
+  playerPageShown,
+  readPlayerPage,
+  type PlayerGameLine,
+  type PlayerPage,
+  type PlayerSeasonPage,
+  type PlayerTotals,
+  type ReadPlayerPageError,
+} from './queries/read-player-page.ts';
+export {
   readStatLeaders,
   statLeadersInput,
   type ReadStatLeadersError,
@@ -88,11 +97,15 @@ export type {
   DecidedGameLines,
   DecidedGameRecord,
   PersonDisplayRecord,
+  PlayerGameRecord,
+  PlayerPageSeasonRecord,
+  PlayerPageStore,
   PlayerTeamLink,
   PlayerTotalsRecord,
   SeasonDivisionRow,
   SeasonTeamRow,
   StandingsAdjustmentWithReason,
+  StandingsCoinFlipRecord,
   StandingsReadStore,
   StandingsRowRecord,
   StandingsSeasonRecord,

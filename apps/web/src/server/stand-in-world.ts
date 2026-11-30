@@ -178,7 +178,7 @@ export function madeUpWorld(options: WorldOptions): World {
       games: worldGamesStore(s, now),
       scoringSessions: worldScoringSessions(s),
       liveGames: worldLiveGames(s, now),
-      standings: worldStandingsStore(s),
+      standings: worldStandingsStore(s, now),
       teams: worldTeamsStore(s, now),
       people: worldPeopleStore(s, now),
       bin: worldBinStore(s, now),

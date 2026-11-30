@@ -113,6 +113,7 @@ export function memoryStandingsRead(): StandingsReadStore {
     ],
     teamTurnoverGames: async () => [],
     sideAsTeamGames: async () => [],
+    coinFlips: async () => [],
     people: async (ids) =>
       ids.map((id) => ({
         id,

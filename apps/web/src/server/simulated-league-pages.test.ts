@@ -98,7 +98,7 @@ describe('the simulated league’s public pages (step 2.236)', () => {
     // Home: its games and its standings.
     const home = buildHomeGames(schedule, clock, league());
     expect(home).toBeDefined();
-    const tables = buildStandingsViews(standings.value);
+    const tables = buildStandingsViews(standings.value, 'UTC');
     expect(tables).toHaveLength(1);
     // Schedule: every planned game, called off or not, listed once.
     const view = buildScheduleView(schedule, clock, league(), {});
@@ -118,7 +118,7 @@ describe('the simulated league’s public pages (step 2.236)', () => {
     const { id } = await season();
     const standings = await ports.publicStats.standingsOf(played.leagueId, id);
     if (!standings.ok) throw new Error('no standings');
-    const [table] = buildStandingsViews(standings.value);
+    const [table] = buildStandingsViews(standings.value, 'UTC');
     const [want] = database.expectedTables(played.plan, played.rules);
     if (table === undefined || want === undefined) throw new Error('no table');
     expect(table.rows).toHaveLength(want.rows.size);

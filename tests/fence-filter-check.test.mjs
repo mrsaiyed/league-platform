@@ -57,8 +57,9 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * open-ownership-offer.ts and read-league-ownership.ts now filter the admin grants they read
  * by the league and are no longer excused; lock-ownership-accounts.ts, its one call of
  * lock_ownership_accounts, which reads the transaction's own league (T-719), is.
+ * Step 2.131 added list-player-games.ts's three: one statement joined on league_id.
  */
-const reviewedExcused = 136;
+const reviewedExcused = 139;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

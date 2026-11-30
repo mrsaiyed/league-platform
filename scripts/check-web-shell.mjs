@@ -622,6 +622,16 @@ const cases = [
   ['coach', '/north-valley/stats', 200, ['Dana Whitfield'], ['Jordan', 'Castellanos', 'Brooks']],
   ['visitor', '/north-valley/stats?by=total', 200, ['Season totals']],
   ['visitor', '/harbor-city/stats', 200, ['Sam R.', 'Noor H.'], ['Rivera', 'Haddad']],
+  // Step 2.131: player pages start on in an adult league, so its names link to them; in a
+  // league with players under 18 they start off, and names link nowhere (A-15, T-757). An
+  // address that seals no player is the ordinary "not found".
+  // On the stand-in North Valley is the adult league and Harbor City the youth one.
+  ['visitor', '/north-valley/stats', 200, ['href="/north-valley/players/', 'data-row-link']],
+  ['visitor', '/north-valley/teams/herons', 200, ['href="/north-valley/players/', 'data-row-link']],
+  ['visitor', '/harbor-city/stats', 200, [], ['/players/', 'data-row-link']],
+  ['visitor', '/harbor-city/teams/rockets', 200, [], ['/players/', 'data-row-link']],
+  ['visitor', '/north-valley/players/not-a-player', 404, [], ['This page is not built yet.']],
+  ['visitor', '/north-valley/players/AAAAAAAAAAAAAAAAAAAAAA', 404, [], ['data-row-link']],
   ['visitor', '/harbor-city/standings', 200, ['Level with another team', 'PTS']],
   ['scheduler', '/north-valley/admin', 200, ['Powered by SR Leagues', '--color-primary: #96062d']],
   // Someone not signed in at the admin's home (a scorekeeper's games) is sent to sign in

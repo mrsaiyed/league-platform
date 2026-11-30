@@ -1206,6 +1206,9 @@ const ROUTES = {
   // The invitation's accept page (step 2.97): no link held, so the one "does not work" page.
   '/[league]/invitation': () => '/north-valley/invitation',
   '/[league]/my': () => '/north-valley/my',
+  // Step 2.131: a player's page, by the first link on the adult league's statistics page
+  // (player pages start off in a league with players under 18).
+  '/[league]/players/[player]': (at) => at.player,
   // Step 2.133 part 3: leaving the league (a password only).
   '/[league]/my/leave': () => '/north-valley/my/leave',
   '/[league]/schedule': () => '/north-valley/schedule',
@@ -1369,6 +1372,7 @@ async function postedByHand(who, page, form, field) {
 /** The address of a team's page, found in the teams page as a visitor sees it. */
 async function addressesFound() {
   const teams = await (await fetch(`${origin}/north-valley/teams`)).text();
+  const stats = await (await fetch(`${origin}/north-valley/stats`)).text();
   // A person's page in People, as the owner finds it.
   const people = await (
     await fetch(`${origin}/north-valley/admin/people`, { headers: asWho(owner) })
@@ -1376,6 +1380,7 @@ async function addressesFound() {
   return {
     team: /href="(\/north-valley\/teams\/[^"/?#]+)"/.exec(teams)?.[1] ?? '',
     person: /href="(\/north-valley\/admin\/people\/[^"/?#]+)"/.exec(people)?.[1] ?? '',
+    player: /href="(\/north-valley\/players\/[^"/?#]+)"/.exec(stats)?.[1] ?? '',
   };
 }
 

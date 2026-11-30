@@ -8,6 +8,7 @@ import type { Audience } from '../leagues/index.ts';
 import {
   numberInPlace,
   showName,
+  shownAsChild,
   statsShown,
   type NamePolicy,
   type TeamStatsSetting,
@@ -15,6 +16,7 @@ import {
 } from '../people/index.ts';
 import type {
   DecidedGameLines,
+  PersonDisplayRecord,
   PlayerTotalsRecord,
   SeasonTeamRow,
   StandingsReadStore,
@@ -50,6 +52,12 @@ export type PlayerName = {
    * taken off (R-17), or there is no number.
    */
   readonly number: string | null;
+  /**
+   * Present, and true, for a person shown under the children's rule (shownAsChild, or a
+   * walk-up of unknown age, S-136): they have a player's page only when the admin chose
+   * player pages `on`, never by the starting setting (S-199).
+   */
+  readonly child?: true;
 };
 
 export type VisiblePlayer = {
@@ -117,7 +125,57 @@ function teamsPlayedFor(document: unknown, linked: readonly string[]): string[] 
   return all.filter((id) => played.has(id));
 }
 
-function teamSetting(leagueId: string, team: SeasonTeamRow): TeamStatsSetting {
+/**
+ * A player's name as this viewer may see it, through the one name function (T-81), read
+ * with the setting of the team that names them; the number in its place where the league
+ * hides the name (R-24). No person or no team: no name.
+ */
+export function playerNameOf(
+  person: PersonDisplayRecord | undefined,
+  setting: TeamStatsSetting | undefined,
+  viewing: StatisticsViewing,
+  number: string | undefined,
+): PlayerName {
+  const shown =
+    person === undefined || setting === undefined
+      ? undefined
+      : showName(
+          {
+            firstName: person.firstName,
+            lastName: person.lastName,
+            isMinor: person.isMinor,
+            nameRequest: person.visibility as 'none' | 'initials' | 'removed',
+            ...(person.walkUp === true ? { walkUp: true as const } : {}),
+          },
+          {
+            audience: viewing.audience,
+            policy: viewing.policy,
+            viewer: viewing.viewer,
+            statsOf: setting,
+          },
+        );
+  return shown === undefined
+    ? { text: null, hiddenBecause: 'no_name', number: null }
+    : shown.shown
+      ? {
+          text: shown.text,
+          hiddenBecause: null,
+          number: null,
+          ...(person !== undefined &&
+          (person.walkUp === true || shownAsChild(person.isMinor, viewing.audience))
+            ? { child: true as const }
+            : {}),
+        }
+      : // A name the league hides (R-24) is worded as a removed one's, but shows the
+        // player's number in its place, as their roster does (numberInPlace).
+        {
+          text: null,
+          hiddenBecause: shown.why === 'removed' || shown.why === 'hidden' ? 'removed' : 'no_name',
+          number: numberInPlace(shown, number),
+        };
+}
+
+export function teamSetting(leagueId: string, team: SeasonTeamRow): TeamStatsSetting {
   // A value the settings do not know is read by statsShown as "totals only".
   return {
     leagueId,
@@ -312,39 +370,12 @@ export async function statisticsSource(
   const people = await store.people(rows.map((row) => row.personId));
   const personOf = new Map(people.map((p) => [p.id, p]));
   const players: VisiblePlayer[] = rows.map((row) => {
-    const person = personOf.get(row.personId);
-    const setting = settings.get(row.nameTeamId);
-    const shown =
-      person === undefined || setting === undefined
-        ? undefined
-        : showName(
-            {
-              firstName: person.firstName,
-              lastName: person.lastName,
-              isMinor: person.isMinor,
-              nameRequest: person.visibility as 'none' | 'initials' | 'removed',
-              ...(person.walkUp === true ? { walkUp: true as const } : {}),
-            },
-            {
-              audience: viewing.audience,
-              policy: viewing.policy,
-              viewer: viewing.viewer,
-              statsOf: setting,
-            },
-          );
-    const name: PlayerName =
-      shown === undefined
-        ? { text: null, hiddenBecause: 'no_name', number: null }
-        : shown.shown
-          ? { text: shown.text, hiddenBecause: null, number: null }
-          : // A name the league hides (R-24) is worded as a removed one's, but shows the
-            // player's number in its place, as their roster does (numberInPlace).
-            {
-              text: null,
-              hiddenBecause:
-                shown.why === 'removed' || shown.why === 'hidden' ? 'removed' : 'no_name',
-              number: numberInPlace(shown, numbers.get(`${row.personId}|${row.nameTeamId}`)),
-            };
+    const name = playerNameOf(
+      personOf.get(row.personId),
+      settings.get(row.nameTeamId),
+      viewing,
+      numbers.get(`${row.personId}|${row.nameTeamId}`),
+    );
     return {
       personId: row.personId,
       name,

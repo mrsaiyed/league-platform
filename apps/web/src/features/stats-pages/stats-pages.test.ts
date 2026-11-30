@@ -12,6 +12,7 @@ import { standInPublicStats } from '../../server/stand-in-public-stats.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
 import { buildStandingsViews } from './build-standings.ts';
 import {
+  hrefOf,
   loadStatsPage,
   parseBy,
   playerNameText,
@@ -60,7 +61,7 @@ describe('standings page', () => {
     const [season] = await seasonsOf(adult);
     const result = await readStandings(stats.readStoreOf(adult), { seasonId: season?.id ?? '' });
     if (!result.ok) throw new Error('expected standings');
-    const views = buildStandingsViews(result.value);
+    const views = buildStandingsViews(result.value, 'UTC');
     expect(views.map((v) => v.caption)).toEqual(['East', 'West']);
     const text = renderToStaticMarkup(createElement(StandingsTables, { tables: views }));
     expect(text).toContain(
@@ -81,7 +82,7 @@ describe('standings page', () => {
     const [season] = await seasonsOf(adult);
     const result = await readStandings(stats.readStoreOf(adult), { seasonId: season?.id ?? '' });
     if (!result.ok) throw new Error('expected standings');
-    const [east, west] = buildStandingsViews(result.value);
+    const [east, west] = buildStandingsViews(result.value, 'UTC');
     // Read as a person reads it: without the invisible joiners that hold a record's dash
     // to its numbers (U+2060; build-standings.test.ts checks the page keeps them).
     const beside = (table: typeof east, team: string) =>
@@ -114,7 +115,7 @@ describe('standings page', () => {
     const [season] = await seasonsOf(youth);
     const result = await readStandings(stats.readStoreOf(youth), { seasonId: season?.id ?? '' });
     if (!result.ok) throw new Error('expected standings');
-    const [table] = buildStandingsViews(result.value);
+    const [table] = buildStandingsViews(result.value, 'UTC');
     expect(table?.caption).toBe('All teams');
     expect(table?.columns.map((c) => c.key)).toContain('points');
     expect(table?.footnotes.map((f) => f.id)).toContain('order-still-tied');
@@ -543,6 +544,7 @@ describe('statistics page', () => {
       ],
       teamTurnoverGames: async () => [],
       sideAsTeamGames: async () => [],
+      coinFlips: async () => [],
       people: async (ids) =>
         ids.map((id) => ({
           id,
@@ -666,5 +668,62 @@ describe('a statistics line whose name is not shown (R-17, R-24, S-34)', () => {
     expect(playerNameText({ text: 'Noor H.', number: null })).toBe('Noor H.');
     expect(playerNameText({ text: null, number: '12' })).toBe('#12');
     expect(playerNameText({ text: null, number: null })).toBe('A player (name not shown)');
+  });
+
+  it("links a row to the player's page only when its name is shown (S-198)", () => {
+    const link = { pages: 'onByChoice', addressOf: (id: string) => `/x/players/${id}` } as const;
+    const row = (hiddenBecause: 'removed' | 'no_name' | null) => ({
+      personId: 'p1',
+      name: { hiddenBecause },
+    });
+    expect(hrefOf(link, row(null))).toEqual({ href: '/x/players/p1' });
+    expect(hrefOf(link, row('removed'))).toEqual({});
+    expect(hrefOf(link, row('no_name'))).toEqual({});
+    expect(hrefOf(undefined, row(null))).toEqual({});
+    expect(hrefOf({ ...link, pages: 'off' }, row(null))).toEqual({});
+  });
+
+  it('links a child only when the admin chose pages on (S-199)', () => {
+    const asked: string[] = [];
+    const links = (pages: 'onByStart' | 'onByChoice') => ({
+      pages,
+      addressOf: (id: string) => {
+        asked.push(id);
+        return `/x/players/${id}`;
+      },
+    });
+    const named = { text: 'Quinn S.', hiddenBecause: null, number: null };
+    const child = { personId: 'p1', name: { ...named, child: true as const } };
+    expect(hrefOf(links('onByStart'), child)).toEqual({});
+    expect(hrefOf(links('onByChoice'), child)).toEqual({ href: '/x/players/p1' });
+    expect(hrefOf(links('onByStart'), { personId: 'p2', name: named })).toEqual({
+      href: '/x/players/p2',
+    });
+    expect(asked).toEqual(['p1', 'p2']);
+  });
+
+  it('draws no player link at all under hidden names, and one for every row under shown ones', async () => {
+    const [season] = await seasonsOf(adult);
+    if (season === undefined) throw new Error('no season');
+    const load = async (names: 'hidden' | 'full_name') => {
+      const settings = await stats.settingsOf(adult);
+      const data = await loadStatsPage(
+        stats.readStoreOf(adult),
+        { ...settings, namePolicy: { ...settings.namePolicy, names } },
+        {
+          leagueId: adult,
+          seasonId: season.id,
+          by: 'average',
+          playerHref: { pages: 'onByChoice', addressOf: (id) => `/p/${id}` },
+        },
+      );
+      if ('code' in data) throw new Error(data.code);
+      return data.playerRows;
+    };
+    const hidden = await load('hidden');
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(hidden.filter((row) => row.href !== undefined)).toEqual([]);
+    const shown = await load('full_name');
+    expect(shown.filter((row) => row.href !== undefined).length).toBeGreaterThan(0);
   });
 });

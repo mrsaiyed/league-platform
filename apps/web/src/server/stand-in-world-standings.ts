@@ -65,7 +65,11 @@ const inStandings = (
       (g.homeTeamId === team.id || g.awayTeamId === team.id),
   );
 
-export function worldStandingsStore(s: LeagueWorld): StandingsStore {
+export function worldStandingsStore(
+  s: LeagueWorld,
+  /** The world's clock: when a coin flip is recorded. */
+  now: () => Date,
+): StandingsStore {
   return {
     // The world runs one transaction at a time (stand-in-world.ts): nothing to hold.
     lockSeason: async () => undefined,
@@ -137,7 +141,7 @@ export function worldStandingsStore(s: LeagueWorld): StandingsStore {
         throw new Error('The database refuses a coin flip naming a team of another season.');
       }
       const id = newId();
-      const recordedAt = new Date().toISOString();
+      const recordedAt = now().toISOString();
       s.coinFlips = [...s.coinFlips, { id, seasonId, binned: false, recordedAt, ...flip }];
       return id;
     },
@@ -196,6 +200,7 @@ export function worldStandingsRead(
     teamTurnoverGames: async (seasonId) => (await over()).teamTurnoverGames(seasonId),
     sideAsTeamGames: async (seasonId) => (await over()).sideAsTeamGames(seasonId),
     people: async (personIds) => (await over()).people(personIds),
+    coinFlips: async (seasonId) => (await over()).coinFlips(seasonId),
   };
 }
 
@@ -423,6 +428,12 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
           ...(walkUpIn(p, s?.roster ?? []) ? { walkUp: true as const } : {}),
           visibility: p.visibility,
         })),
+    // As list-standings-coin-flips.ts: not in the bin, in the order recorded; teams and when.
+    coinFlips: async (seasonId) =>
+      (at()?.coinFlips ?? [])
+        .filter((f) => f.seasonId === seasonId && !f.binned)
+        .sort(byId)
+        .map((f) => ({ teamIds: f.teamIds, recordedAt: f.recordedAt })),
   };
 }
 

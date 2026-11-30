@@ -148,7 +148,6 @@ export const enSite = {
   'page.home': 'Find your league, or start one',
   'page.inbox': 'Your notifications',
   'page.newsPost': 'News',
-  'page.player': 'Player',
   'page.privacy': 'Privacy',
   'page.signIn': 'Sign in',
   'page.start': 'Start a league',
@@ -230,6 +229,8 @@ export const enSite = {
   'standings.leftTeam':
     'Left the league. Its results stay in the table, as they are part of other teams’ records.',
   'standings.level.ahead.coin-flip': 'A coin flip puts {team} ahead of {other}.',
+  'standings.level.ahead.coin-flip-on':
+    '{team} is ahead of {other}, decided by a coin flip recorded on {date}.',
   'standings.level.ahead.fewest-points-allowed':
     'Fewer points allowed puts {team} ahead of {other}: {ahead} against {behind}.',
   'standings.level.ahead.point-difference':
@@ -258,6 +259,7 @@ export const enSite = {
   'standings.level.betweenPoints': 'In the games between {teams}, by points per game: {records}.',
   'standings.level.betweenPointsEven': 'In the games between {teams} ({each}): {records}.',
   'standings.level.by.coin-flip': 'A coin flip puts {team} ahead.',
+  'standings.level.by.coin-flip-on': '{team} is ahead, decided by a coin flip recorded on {date}.',
   'standings.level.by.fewest-points-allowed':
     'Fewer points allowed puts {team} ahead: {ahead} against {behind}.',
   'standings.level.by.head-to-head_one': 'The game between them puts {team} ahead.',
@@ -276,7 +278,8 @@ export const enSite = {
   'standings.level.metNone_other':
     'Head-to-head does not count here: {teams} have played none of the others.',
   // Beside a team level with others only because it has no games yet (0 counts as 0).
-  'standings.level.notPlayed': '{teams} have not played yet.',
+  'standings.level.notPlayed_one': '{teams} has not played yet.',
+  'standings.level.notPlayed_other': '{teams} have not played yet.',
   // "In the games among these four": a word up to ten, then the number.
   'standings.level.number.10': 'ten',
   'standings.level.number.3': 'three',
@@ -287,6 +290,8 @@ export const enSite = {
   'standings.level.number.8': 'eight',
   'standings.level.number.9': 'nine',
   'standings.level.order.coin-flip': 'A coin flip puts them in this order: {values}.',
+  'standings.level.order.coin-flip-on':
+    'In this order, decided by a coin flip recorded on {date}: {values}.',
   'standings.level.order.fewest-points-allowed': 'By fewest points allowed: {values}.',
   'standings.level.order.point-difference': 'By point difference: {values}.',
   'standings.level.order.points-scored': 'By points scored: {values}.',

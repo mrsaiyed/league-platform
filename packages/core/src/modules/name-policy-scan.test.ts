@@ -4,7 +4,8 @@
 // adults allowed to ask for initials (R-15), with people who asked for initials and to be removed (R-17,
 // R-25), in a youth, an adult and a mixed league. Each surface is built by the product's
 // own code over made-up stores: a team's roster line, the season statistics table, a
-// game's page (box score and plays), its snapshot and the live message cut from it.
+// game's page (box score and plays), its snapshot and the live message cut from it, and
+// each player's own page (step 2.131).
 // No made-up person's withheld name, nor any private value, may appear in any of them.
 import { defaultSeasonRules } from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
@@ -26,7 +27,12 @@ import {
   type NameRequest,
   type ShownName,
 } from './people/index.ts';
-import { readStatisticsTable, type StandingsReadStore } from './standings/index.ts';
+import {
+  readPlayerPage,
+  readStatisticsTable,
+  type PlayerPageStore,
+  type StandingsReadStore,
+} from './standings/index.ts';
 import { publicRosterLine } from './teams/index.ts';
 
 /** A stand-in for the server's player key (T-462): a new UUID-shaped key per game and player. */
@@ -196,6 +202,7 @@ const statsStore: StandingsReadStore = {
   teamStatTotals: async () => [],
   teamTurnoverGames: async () => [],
   sideAsTeamGames: async () => [],
+  coinFlips: async () => [],
   people: async (ids) =>
     people
       .filter((p) => ids.includes(p.id))
@@ -230,6 +237,34 @@ function playedState(): basketball.GameState {
   });
   return state;
 }
+
+/** The player pages' store (step 2.131): the season above and one final game each. */
+const playerStore: PlayerPageStore = {
+  findSeason: statsStore.findSeason,
+  seasonStatKeys: statsStore.seasonStatKeys,
+  teams: statsStore.teams,
+  playerTeams: statsStore.playerTeams,
+  people: statsStore.people,
+  seasons: async () => [{ id: seasonId, name: 'Made-up season' }],
+  playerGames: async (id) =>
+    people
+      .filter((p) => p.id === id)
+      .map((p) => ({
+        gameId,
+        seasonId,
+        status: 'final',
+        captureMode: 'box',
+        startsAt: null,
+        homeTeamId: home,
+        awayTeamId: away,
+        homeScore: 10,
+        awayScore: 10,
+        teamId: p.side === 'home' ? home : away,
+        played: true,
+        secondsPlayed: 60,
+        stats: { points: 2 },
+      })),
+};
 
 function gameStore(status: 'live' | 'final'): GameSnapshotStore {
   const state = playedState();
@@ -359,6 +394,20 @@ describe('every public surface under each name setting (T-81, R-24, R-25, R-29)'
       // The latest play is the last person's, and names them only as the settings allow.
       expect(message.latestPlay?.playerName ?? null).toBe(wanted.at(-1) ?? null);
 
+      // Each player's own page (step 2.131): the same name as everywhere else, and none at
+      // all for a person taken off public pages (R-17) or whose name is not shown (S-198).
+      const playerPages = await Promise.all(
+        people.map((p) =>
+          readPlayerPage(playerStore, { personId: p.id, pages: 'onByChoice', viewing }),
+        ),
+      );
+      expect(playerPages.map((read) => (read.ok ? read.value.name.text : 'not found'))).toEqual(
+        people.map((p, i) =>
+          p.nameRequest === 'removed' || wanted[i] === null ? 'not found' : wanted[i],
+        ),
+      );
+      const pagesFound = playerPages.flatMap((read) => (read.ok ? [read.value] : []));
+
       // The scan is armed: a removed child's full name would be found anywhere.
       expect(findPrivateFields({ caption: 'Omar Rahimi scored' }, { privateValues })).not.toEqual(
         [],
@@ -369,6 +418,7 @@ describe('every public surface under each name setting (T-81, R-24, R-25, R-29)'
         ['game page', page.value],
         ['snapshot', snapshot.value],
         ['live message', message],
+        ['player pages', pagesFound],
       ] as const) {
         expect(findPrivateFields(response, { privateValues }), surface).toEqual([]);
       }

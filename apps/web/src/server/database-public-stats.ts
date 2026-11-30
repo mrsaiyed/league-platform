@@ -20,6 +20,9 @@ import {
   lookupSetting,
   minimumGamesToRank,
   readNamePolicy,
+  readPlayerPage,
+  readPlayerPages,
+  type PlayerPagesState,
   readStandings,
   type StandingsReadStore,
 } from '@srleagues/core';
@@ -37,6 +40,7 @@ export type PublicStatsQueries = Pick<
   | 'findLeagueAudience'
   | 'listSettingValues'
   | 'listPublicRoster'
+  | 'playerPageStore'
 >;
 
 export class NamesOnlyWithSettings extends Error {
@@ -68,6 +72,12 @@ export function databasePublicStats(
       ),
     ).value,
   });
+  // The league's own switch for player pages (core's readPlayerPages, T-757).
+  const pagesIn = (scope: LeagueScope): Promise<PlayerPagesState> =>
+    readPlayerPages({
+      settingRows: (key, places) => database.listSettingValues(scope, key, places),
+      leagueAudience: () => database.findLeagueAudience(scope),
+    });
   return {
     seasonsOf: async (leagueId) =>
       (await inLeague(leagueId, (scope) => database.listPublicSeasons(scope))).map((season) => ({
@@ -82,6 +92,17 @@ export function databasePublicStats(
         (work) => inLeague(leagueId, (scope) => work(database.standingsReadStore(scope))),
         false,
       ),
+    playerPagesOf: (leagueId) => inLeague(leagueId, (scope) => pagesIn(scope)),
+    // The switch, the settings and every read of the page in one snapshot (T-81, T-758).
+    playerPageOf: (leagueId, personId, viewer) =>
+      inLeague(leagueId, async (scope) => {
+        const [pages, settings] = await Promise.all([pagesIn(scope), settingsIn(scope)]);
+        return readPlayerPage(database.playerPageStore(scope), {
+          personId,
+          pages,
+          viewing: { leagueId, viewer, audience: settings.audience, policy: settings.namePolicy },
+        });
+      }),
     // The standings' reads in one snapshot of the season (above), never a table half from
     // before a result and half from after it: the season, its teams, divisions, rows and
     // adjustments, and its decided games' teams when head-to-head separated two level
@@ -144,6 +165,7 @@ function readStore(
     teamStatTotals: ofSeason([], (store, id) => store.teamStatTotals(id)),
     teamTurnoverGames: ofSeason([], (store, id) => store.teamTurnoverGames(id)),
     sideAsTeamGames: ofSeason([], (store, id) => store.sideAsTeamGames(id)),
+    coinFlips: ofSeason([], (store, id) => store.coinFlips(id)),
     people: async (personIds) => {
       if (!withPeople) throw new NamesOnlyWithSettings();
       const ids = personIds.filter(isId);

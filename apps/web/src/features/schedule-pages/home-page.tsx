@@ -89,7 +89,7 @@ export async function HomePage({
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
   if (schedule === undefined) return notFound();
   const standings = await publicStats.standingsOf(addressee.id, season.id);
-  const tables = standings.ok ? buildStandingsViews(standings.value) : [];
+  const tables = standings.ok ? buildStandingsViews(standings.value, clock.timeZone) : [];
   const games = buildHomeGames(schedule, clock, addressee);
   const labels = displayLabels(t);
   const askedSeason = asked === undefined || asked === '' ? undefined : asked;

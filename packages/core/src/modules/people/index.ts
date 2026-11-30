@@ -12,6 +12,7 @@ export {
   nameForms,
   nameRequests,
   requestShowsLess,
+  shownAsChild,
   type NameForm,
   type NamePolicy,
   type NameRequest,

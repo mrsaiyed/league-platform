@@ -186,6 +186,7 @@ export { listTeamTurnoverGames } from './list-team-turnover-games.ts';
 export { listSideAsTeamGames } from './list-side-as-team-games.ts';
 export { listDecidedGames } from './list-decided-games.ts';
 export { listDecidedGameLines } from './list-decided-game-lines.ts';
+export { listPlayerGames } from './list-player-games.ts';
 export { listGameLines } from './list-game-lines.ts';
 export { replaceGameLines } from './replace-game-lines.ts';
 export { listGameRoster } from './list-game-roster.ts';
