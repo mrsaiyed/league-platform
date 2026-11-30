@@ -12,7 +12,7 @@ import { settingAtArchivedSeason } from '../archived-season.ts';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { leagueSettingChanged } from '../events.ts';
-import type { LeaguesTx, SettingPlace } from '../ports.ts';
+import type { LeaguesStore, LeaguesTx, SettingPlace } from '../ports.ts';
 import { childrenInFullConfirmed, declaredSettings } from '../settings/declarations.ts';
 import { needsConfirming, type SettingRegistry } from '../settings/define-setting.ts';
 import { changeDetails } from '../settings/logged-value.ts';
@@ -46,7 +46,11 @@ export const placeId = (place: SettingPlace, leagueId: string): string =>
       : leagueId;
 
 /** The row stored at exactly this place, if there is one. */
-export async function storedAt(tx: Pick<LeaguesTx, 'leagues'>, key: string, place: SettingPlace) {
+export async function storedAt(
+  tx: { readonly leagues: Pick<LeaguesStore, 'settingRows'> },
+  key: string,
+  place: SettingPlace,
+) {
   const rows = await tx.leagues.settingRows(
     key,
     place.level === 'program'
