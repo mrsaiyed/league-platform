@@ -143,6 +143,7 @@ function readStore(
     decidedGames: ofSeason([], (store, id) => store.decidedGames(id)),
     teamStatTotals: ofSeason([], (store, id) => store.teamStatTotals(id)),
     teamTurnoverGames: ofSeason([], (store, id) => store.teamTurnoverGames(id)),
+    sideAsTeamGames: ofSeason([], (store, id) => store.sideAsTeamGames(id)),
     people: async (personIds) => {
       if (!withPeople) throw new NamesOnlyWithSettings();
       const ids = personIds.filter(isId);

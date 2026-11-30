@@ -197,9 +197,13 @@ export async function readGameSnapshot(
     teamId: t.id,
     statsVisibility: t.statsVisibility as TeamStatsSetting['statsVisibility'],
   });
+  // The side kept as a team (T-771): a team whose numbers are not public, to everyone; its
+  // stand-ins are never listed, and no play names one.
   const shown: Record<Side, boolean> = {
-    home: statsShown(settingOf(home), viewing.viewer) === 'player_lines',
-    away: statsShown(settingOf(away), viewing.viewer) === 'player_lines',
+    home:
+      game.sideAsTeam !== 'home' && statsShown(settingOf(home), viewing.viewer) === 'player_lines',
+    away:
+      game.sideAsTeam !== 'away' && statsShown(settingOf(away), viewing.viewer) === 'player_lines',
   };
 
   const state = engineState(saved?.state);

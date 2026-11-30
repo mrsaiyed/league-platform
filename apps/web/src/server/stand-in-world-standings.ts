@@ -194,6 +194,7 @@ export function worldStandingsRead(
     decidedGames: async (seasonId) => (await over()).decidedGames(seasonId),
     teamStatTotals: async (seasonId) => (await over()).teamStatTotals(seasonId),
     teamTurnoverGames: async (seasonId) => (await over()).teamTurnoverGames(seasonId),
+    sideAsTeamGames: async (seasonId) => (await over()).sideAsTeamGames(seasonId),
     people: async (personIds) => (await over()).people(personIds),
   };
 }
@@ -370,6 +371,8 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
           };
         });
     },
+    // The stand-in world's games are all scored here: none keeps a side as a team (T-771).
+    sideAsTeamGames: async () => [],
     // As list-team-turnover-games.ts counts them: in each final game, per side, the team
     // turnovers in the saved plays less those taken back, and whether a played line of
     // the team carries turnovers.

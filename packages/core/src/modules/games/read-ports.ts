@@ -52,6 +52,12 @@ export type GamesReadStore = {
         /** The rules it is played under, as stored: its own once fixed (`format`), else
          * its season's; null or undefined when neither is stored (the starting set). */
         readonly rules: unknown;
+        /**
+         * The side the tracker's transfer kept as a team (step 2.233, T-770, T-771), when
+         * one is: its players are stand-ins, no one's, so the public is shown that side as
+         * a team whose player numbers are not public, with its totals read from the plays.
+         */
+        readonly sideAsTeam?: 'home' | 'away';
       }
     | undefined
   >;

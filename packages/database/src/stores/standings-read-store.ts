@@ -15,6 +15,7 @@ import {
   listStandingsRows,
   listTeamStatTotals,
   listTeamTurnoverGames,
+  listSideAsTeamGames,
 } from '../queries/index.ts';
 
 /** The seasons whose standings, statistics and games the public may read. */
@@ -61,6 +62,7 @@ export function standingsReadStore(scope: LeagueScope): StandingsReadStore {
       })),
     teamStatTotals: (seasonId) => listTeamStatTotals(scope, seasonId),
     teamTurnoverGames: (seasonId) => listTeamTurnoverGames(scope, seasonId),
+    sideAsTeamGames: (seasonId) => listSideAsTeamGames(scope, seasonId),
     people: (personIds) => listPeopleForDisplay(scope, personIds),
   };
 }

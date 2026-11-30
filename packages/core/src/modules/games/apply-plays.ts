@@ -25,6 +25,7 @@ import {
   platformProblem,
   playerKey,
   playerNotOnTeam,
+  playersNamed,
   teamOfSide,
   readState,
   rosterOf,
@@ -125,6 +126,18 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
   let state =
     before === undefined ? basketball.newGame(engine, 0) : withCurrentRules(before, engine);
   const roster = rosterOf(await tx.liveGames.players(gameId));
+  // The stand-ins already in the game on the side it keeps as a team (T-772), read once.
+  let standIns: ReadonlySet<string> | undefined;
+  const standInsOf = (side: basketball.Side): ReadonlySet<string> => {
+    standIns ??= new Set(
+      before === undefined
+        ? []
+        : Object.entries(basketball.derive(before).players)
+            .filter(([, line]) => line.side === side)
+            .map(([id]) => id.toLowerCase()),
+    );
+    return standIns;
+  };
   // The rosters as the batch found them, for the lines it started with.
   const rosterAtStart = new Map(roster);
   const { uniqueJerseys } = (await seasonRulesOf(tx, game.seasonId)).rosters;
@@ -264,8 +277,20 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
       };
     }
     const named = playerNotOnTeam(game, roster, input);
-    // A stand-in of the side kept as a team is taken (T-770): it is no person.
-    const standIn = named !== undefined && 'side' in input && input.side === p.sideAsTeam;
+    // A stand-in of the side kept as a team is taken (T-770): it is no person. The
+    // transfer brings them in; once the game keeps the mark, anyone who may score it may
+    // record plays for the stand-ins already in it, so a game reopened later is not stuck
+    // (T-772), but names no one new on that side.
+    const standIn =
+      named !== undefined &&
+      'side' in input &&
+      input.side === asTeam &&
+      (p.sideAsTeam === asTeam ||
+        playersNamed(input).every(
+          (id) =>
+            standInsOf(asTeam).has(id.toLowerCase()) ||
+            roster.has(playerKey(teamOfSide(game, asTeam), id.toLowerCase())),
+        ));
     const missing = standIn ? undefined : named;
     if (missing !== undefined && notAdded.has(missing)) return notAddedRefusal(missing);
     if (missing !== undefined) {

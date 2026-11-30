@@ -128,6 +128,7 @@ async function tableAfter(
       })),
     teamStatTotals: async () => [],
     teamTurnoverGames: async () => [],
+    sideAsTeamGames: async () => [],
     people: async () => [],
   };
   const read = await readStandings(store, { seasonId });

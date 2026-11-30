@@ -98,6 +98,7 @@ export type {
   StandingsSeasonRecord,
   TeamStatTotalRecord,
   TeamOwnTurnoversRecord,
+  SideAsTeamGameRecord,
 } from './read-ports.ts';
 export type {
   PlayerName,

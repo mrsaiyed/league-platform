@@ -12,7 +12,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { seasonRulesPreset } from '@srleagues/contracts';
-import { describeTransferPlan, describeTransferReport } from '@srleagues/core';
+import {
+  defaultNamePolicy,
+  describeTransferPlan,
+  describeTransferReport,
+  publicViewer,
+  readGamePage,
+  readStandings,
+  readStatisticsTable,
+} from '@srleagues/core';
 import { basketball } from '@srleagues/sports';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -26,6 +34,10 @@ import {
   newStage,
   newTeam,
 } from '../schema/schema.test-helper.ts';
+import { createDatabase } from '../db/create-database.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { gamesReadStore } from '../stores/games-read-store.ts';
+import { standingsReadStore } from '../stores/standings-read-store.ts';
 import { writeDataFolder } from './data-folder.ts';
 import { transferTrackerGames, type TransferTrackerGamesOptions } from './index.ts';
 
@@ -584,6 +596,59 @@ describe('the tracker transfer (step 2.58)', () => {
     expect(second.report?.transferred).toEqual([]);
     expect(second.report?.checked).toHaveLength(10);
     expect(await fingerprint(pglite, league.leagueId)).toEqual(after);
+  });
+
+  it('agrees with the load that made people of the other side: the standings, every team total and every game’s Total (step 2.233, T-771)', async () => {
+    /** The league's public numbers, its ids put as the names both loads share. */
+    const numbers = async (league: Awaited<ReturnType<typeof makeLeague>>) => {
+      const db = createDatabase({ kind: 'pglite', pglite });
+      const viewing = {
+        leagueId: league.leagueId,
+        viewer: publicViewer(league.leagueId),
+        audience: 'adult' as const,
+        policy: defaultNamePolicy,
+      };
+      const read = await withTransaction(db, { leagueId: league.leagueId }, async (scope) => {
+        const standings = standingsReadStore(scope);
+        const table = await readStatisticsTable(standings, {
+          seasonId: league.seasonId,
+          viewing,
+        });
+        const games = [];
+        for (const gameId of league.games) {
+          const page = await readGamePage(gamesReadStore(scope), { gameId }, viewing);
+          if (!page.ok) throw new Error('setup: a game page was not read');
+          games.push({
+            scoreboard: page.value.scoreboard,
+            totals: page.value.boxScores.map((b) => [b.side, b.totals, b.teamTurnovers]),
+          });
+        }
+        return {
+          standings: await readStandings(standings, { seasonId: league.seasonId }),
+          teams: table.ok ? table.value.teams : table.error,
+          games,
+        };
+      });
+      let text = JSON.stringify(read);
+      for (const [key, id] of Object.entries(league.teams)) text = text.replaceAll(id, key);
+      return JSON.parse(text.replaceAll(league.seasonId, 'season')) as unknown;
+    };
+    const asked = await makeLeague(pglite, 'made-up-both-sides');
+    const plain = await makeLeague(pglite, 'made-up-one-side');
+    const withPeople = await run(optionsFor(asked, 'made-up-both-sides', { withOpponents: true }));
+    const asTeam = await run(optionsFor(plain, 'made-up-one-side', { withOpponents: false }));
+    expect(withPeople.report?.transferred).toHaveLength(10);
+    expect(asTeam.report?.transferred).toHaveLength(10);
+    const both = await numbers(asked);
+    const one = await numbers(plain);
+    expect(one).toEqual(both);
+    // Not empty: every team has totals, and each game's other side has its counts.
+    expect(JSON.stringify(one)).toContain('"fouls"');
+    const marked = await pglite.query<{ n: number }>(
+      `select count(*)::int as n from game_states where league_id = $1 and side_as_team is not null`,
+      [plain.leagueId],
+    );
+    expect(marked.rows[0]?.n).toBe(10);
   });
 
   it('brings in only the tracked team’s people unless asked, and changes nothing while a game is blocked', async () => {

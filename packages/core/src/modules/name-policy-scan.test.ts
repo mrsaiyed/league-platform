@@ -195,6 +195,7 @@ const statsStore: StandingsReadStore = {
   decidedGames: async () => [],
   teamStatTotals: async () => [],
   teamTurnoverGames: async () => [],
+  sideAsTeamGames: async () => [],
   people: async (ids) =>
     people
       .filter((p) => ids.includes(p.id))

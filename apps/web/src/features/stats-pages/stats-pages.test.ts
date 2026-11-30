@@ -542,6 +542,7 @@ describe('statistics page', () => {
         { teamId: wolves, statKey: 'fouls', ...entry(1) },
       ],
       teamTurnoverGames: async () => [],
+      sideAsTeamGames: async () => [],
       people: async (ids) =>
         ids.map((id) => ({
           id,

@@ -139,6 +139,26 @@ export type TeamOwnTurnoversRecord = {
   readonly countedByLines: boolean;
 };
 
+/**
+ * A final game of the season, not in the bin, whose one side the tracker's transfer kept
+ * as a team (step 2.233, T-770): that side's stand-ins have no line, so core reads their
+ * part of the team's totals from the saved plays (unlinedCounts, T-771).
+ */
+export type SideAsTeamGameRecord = {
+  readonly gameId: string;
+  /** The team of the side kept as a team. */
+  readonly teamId: string;
+  readonly side: 'home' | 'away';
+  /** The game's saved engine state, as stored. */
+  readonly state: unknown;
+  /** That team's final score in the game; null when it has none. */
+  readonly score: number | null;
+  /** The people (lower case) with a line of that team in the game, played or not. */
+  readonly linedIds: readonly string[];
+  /** A line of that team in the game came on: the game is counted already by its lines. */
+  readonly countedByLines: boolean;
+};
+
 /** What the name function (T-81) needs to know about a person, and nothing more. */
 export type PersonDisplayRecord = {
   readonly id: string;
@@ -179,5 +199,7 @@ export type StandingsReadStore = {
   readonly teamStatTotals: (seasonId: string) => Promise<readonly TeamStatTotalRecord[]>;
   /** Each team's own turnovers in each of the season's final games, not in the bin. */
   readonly teamTurnoverGames: (seasonId: string) => Promise<readonly TeamOwnTurnoversRecord[]>;
+  /** The season's final games with a side kept as a team (step 2.233, T-771). */
+  readonly sideAsTeamGames: (seasonId: string) => Promise<readonly SideAsTeamGameRecord[]>;
   readonly people: (personIds: readonly string[]) => Promise<readonly PersonDisplayRecord[]>;
 };

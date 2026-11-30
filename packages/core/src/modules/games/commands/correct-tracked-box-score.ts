@@ -43,7 +43,15 @@ import {
   type GridCount,
   type GridPlay,
 } from '../grid-correction-plays.ts';
-import { linesOf, playerNotOnTeam, readState, rosterOf, scoreOf } from '../live-game.ts';
+import {
+  linesOf,
+  playerKey,
+  playerNotOnTeam,
+  readState,
+  rosterOf,
+  scoreOf,
+  teamOfSide,
+} from '../live-game.ts';
 import { gameScope, mayChangeGames } from '../policy.ts';
 import type { TrackerTx } from '../ports.ts';
 import { effectiveRulesOf } from '../season-rules-of.ts';
@@ -65,7 +73,8 @@ export type CorrectTrackedBoxScoreError =
         | 'team-not-in-game'
         | 'player-listed-twice'
         | 'tie-not-allowed'
-        | 'nothing-recorded';
+        | 'nothing-recorded'
+        | 'side-kept-as-team';
     }
   | { readonly code: 'too-many-plays'; readonly limit: number }
   | { readonly code: 'player-not-on-team'; readonly personId: string }
@@ -148,6 +157,17 @@ export const correctTrackedBoxScore = defineCommand({
 
     const state = readState(saved.state);
     const roster = rosterOf(await tx.liveGames.players(gameId));
+    // The side the transfer kept as a team has no lines (T-770): a line of one of its
+    // stand-ins, who are no one's people, is never corrected here (T-771).
+    const asTeam = saved.sideAsTeam;
+    const asTeamId = asTeam === undefined ? undefined : teamOfSide(game, asTeam);
+    const standInLine = input.lines.some(
+      (line) =>
+        asTeamId !== undefined &&
+        line.teamId.toLowerCase() === asTeamId.toLowerCase() &&
+        !roster.has(playerKey(asTeamId, line.personId)),
+    );
+    if (standInLine) return fail({ code: 'side-kept-as-team' });
     const made = gridCorrectionPlays(
       game,
       [...linesOf(game, roster, state, saved.sideAsTeam).values()],

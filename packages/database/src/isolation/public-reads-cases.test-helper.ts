@@ -31,6 +31,8 @@ import {
   listStandingsRows,
   listTeamStatTotals,
   listTeamTurnoverGames,
+  listSideAsTeamGames,
+  findGameSideAsTeam,
 } from '../queries/index.ts';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -93,6 +95,28 @@ registerIsolationCase({
   // control: only the query's own league filter keeps it out of the code-only run.
   name: "count the turnovers charged to a team in the target's season's final games",
   run: (scope, target) => listTeamTurnoverGames(scope, target.seasonId),
+});
+/** The target's final game's other side kept as a team (step 2.233, T-770). */
+async function markSideAsTeam(scope: LeagueScope, target: LeagueRecords) {
+  await transactionOf(scope)
+    .updateTable('game_states')
+    .set({ side_as_team: 'away' })
+    .where('league_id', '=', scope.leagueId)
+    .where('game_id', '=', target.gameId)
+    .execute();
+}
+registerIsolationCase({
+  subject: listSideAsTeamGames,
+  // Arranged in the target, so only the query's own league filter keeps it out.
+  name: "list the target's season's final games with a side kept as a team",
+  arrange: markSideAsTeam,
+  run: (scope, target) => listSideAsTeamGames(scope, target.seasonId),
+});
+registerIsolationCase({
+  subject: findGameSideAsTeam,
+  name: "read the side the target's final game keeps as a team",
+  arrange: markSideAsTeam,
+  run: (scope, target) => findGameSideAsTeam(scope, target.gameId),
 });
 registerIsolationCase({
   subject: listPeopleForDisplay,

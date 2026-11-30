@@ -148,6 +148,8 @@ export const enAdminGames = {
     'This game can no longer be edited here, so nothing was saved. Load the page again.',
   'admin.boxScore.tracked.refused.player-not-on-team':
     '{cell}: this player is not on the team’s roster for this game. Nothing was saved.',
+  'admin.boxScore.tracked.refused.side-kept-as-team':
+    'The other side of this game came in from the tracker as a team, not as players, so its players’ numbers cannot be changed here. Nothing was saved.',
   'admin.boxScore.tracked.refused.statistic-not-kept':
     '{cell}: this season does not keep that number. Nothing was saved.',
   'admin.boxScore.tracked.refused.tie-not-allowed':

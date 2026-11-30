@@ -21,6 +21,8 @@ import { memoryTracker } from '../memory-tracker.test-helper.ts';
 import type { GamePlayer } from '../ports.ts';
 import { leaseMs } from '../scoring-session.ts';
 import { applyTrackerCommands } from './apply-tracker-commands.ts';
+import { correctTrackedBoxScore } from './correct-tracked-box-score.ts';
+import { readTrackedBoxScore } from './read-tracked-box-score.ts';
 import { reopenGame } from './reopen-game.ts';
 
 const gameId = gameUuid(1);
@@ -147,5 +149,73 @@ describe('a side kept as a team (the transfer, T-770)', () => {
     const result = await applyTrackerCommands(t.as(scorekeeperId), plain, t.deps);
     expect(result).toMatchObject({ ok: false, error: { code: 'not-allowed' } });
     expect(t.db.state.events).toEqual([]);
+  });
+
+  it('reopened, takes a scorer’s plays for the stand-ins already in it, and no one new (T-772)', async () => {
+    const t = setUp(schedulerId);
+    t.clock.advance(100);
+    await applyTrackerCommands(t.as(schedulerId), batch(played, 'away'), t.deps);
+    const version = t.db.state.games[0]?.version ?? 0;
+    const reopened = await reopenGame(
+      t.as(schedulerId),
+      { gameId, version, reason: 'A made-up correction' },
+      t.deps,
+    );
+    expect(reopened.ok).toBe(true);
+    // The scoring screen's own batch: no transfer flag, the game's stored mark only.
+    const { withoutMercyOrLastMinutes: _off, ...plain } = batch([
+      { type: 'score', side: 'away', playerId: standIn, points: 2 },
+      { type: 'score', side: 'away', playerId: id(9, 77), points: 2 },
+      { type: 'score', side: 'home', playerId: standIn, points: 2 },
+      { type: 'score', side: 'home', playerId: scorer, points: 1 },
+    ]);
+    t.clock.advance(100);
+    const result = await applyTrackerCommands(t.as(schedulerId), plain, t.deps);
+    expect(result.ok && result.value.results.map((r) => r.status)).toEqual([
+      'accepted',
+      'refused',
+      'refused',
+      'accepted',
+    ]);
+    // Still no line for a stand-in, and the mark stays.
+    expect(t.db.state.liveLines.every((line) => homeIds.includes(line.personId))).toBe(true);
+    expect(t.db.state.states.find((s) => s.gameId === gameId)?.sideAsTeam).toBe('away');
+  });
+
+  it('a game with no mark takes no stand-in from a scorer either', async () => {
+    const t = setUp(schedulerId);
+    t.clock.advance(100);
+    const { withoutMercyOrLastMinutes: _off, ...plain } = batch([
+      { type: 'lineup', side: 'home', playerIds: homeIds },
+      { type: 'lineup', side: 'away', playerIds: standIns },
+    ]);
+    const result = await applyTrackerCommands(t.as(schedulerId), plain, t.deps);
+    expect(result.ok && result.value.results.map((r) => r.status)).toEqual(['accepted', 'refused']);
+  });
+
+  it('the box score grid refuses a stand-in’s line in plain words, and writes nothing (T-771)', async () => {
+    const t = setUp(schedulerId);
+    t.clock.advance(100);
+    await applyTrackerCommands(t.as(schedulerId), batch(played, 'away'), t.deps);
+    const version = t.db.state.games[0]?.version ?? 0;
+    await reopenGame(t.as(schedulerId), { gameId, version, reason: 'A made-up fix' }, t.deps);
+    const read = await readTrackedBoxScore(t.as(schedulerId), { gameId }, t.deps);
+    if (!read.ok) throw new Error('setup: the grid was not read');
+    // The grid lists no stand-in at all.
+    expect(JSON.stringify(read.value)).not.toContain(standIn);
+    const events = t.db.state.events.length;
+    const save = (personId: string, teamId: string) =>
+      correctTrackedBoxScore(
+        t.as(schedulerId),
+        { gameId, sequence: read.value.sequence, lines: [{ teamId, personId, fouls: 3 }] },
+        t.deps,
+      );
+    expect(await save(standIn, awayTeamId)).toMatchObject({
+      ok: false,
+      error: { code: 'side-kept-as-team' },
+    });
+    expect(t.db.state.events).toHaveLength(events);
+    // A home player's line is still corrected.
+    expect((await save(fouler, homeTeamId)).ok).toBe(true);
   });
 });

@@ -66,7 +66,11 @@ export async function runTrackedGridAction(
   );
   if (saved.ok) return { ok: true, plays: saved.value.written };
   const error = saved.error;
-  if (error.code === 'changed-since-read' || error.code === 'too-many-plays') {
+  if (
+    error.code === 'changed-since-read' ||
+    error.code === 'too-many-plays' ||
+    error.code === 'side-kept-as-team'
+  ) {
     return { ok: false, code: error.code };
   }
   if (error.code === 'rule' && error.problem === 'basket-not-in-plays') {
