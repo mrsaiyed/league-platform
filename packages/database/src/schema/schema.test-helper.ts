@@ -31,6 +31,33 @@ export async function newAccount(db: Sql, email = `${unique('person')}@example.t
 export type MadeLeague = { leagueId: string; ownerId: string; defaultProgramId: string };
 
 /** Makes a league and its default program in one transaction, as the leagues command will. */
+/**
+ * Makes `accountId` the league's owner the one way 0042 allows (O-7, T-707): a league-wide
+ * admin (granted if it is not one), named by an open offer, the same update clearing it.
+ */
+export async function handLeagueTo(db: PGlite, leagueId: string, accountId: string): Promise<void> {
+  await db.query(
+    `insert into role_grants (league_id, account_id, role, scope_type)
+     select $1, $2, 'admin', 'league'
+     where not exists (
+       select 1 from role_grants g
+       where g.league_id = $1 and g.account_id = $2 and g.role = 'admin'
+         and g.scope_type = 'league' and g.revoked_at is null
+     )`,
+    [leagueId, accountId],
+  );
+  await db.query(
+    `update leagues set ownership_offered_to_account_id = $2, ownership_offered_at = now(),
+       ownership_offer_owner_stays_admin = true where id = $1`,
+    [leagueId, accountId],
+  );
+  await db.query(
+    `update leagues set owner_account_id = $2, ownership_offered_to_account_id = null,
+       ownership_offered_at = null, ownership_offer_owner_stays_admin = null where id = $1`,
+    [leagueId, accountId],
+  );
+}
+
 export async function newLeague(db: PGlite, slug = unique('league')): Promise<MadeLeague> {
   const ownerId = await newAccount(db);
   return db.transaction(async (tx) => {

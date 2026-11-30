@@ -7,7 +7,13 @@ import { createDatabase } from '../db/create-database.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { accountForSignIn, isSignInAccountDeleted } from '../queries/account-for-sign-in.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
-import { freshSchema, newAccount, newLeague, one } from '../schema/schema.test-helper.ts';
+import {
+  freshSchema,
+  handLeagueTo,
+  newAccount,
+  newLeague,
+  one,
+} from '../schema/schema.test-helper.ts';
 import { ownAccountStore } from './own-account-store.ts';
 
 let pglite: PGlite;
@@ -23,8 +29,9 @@ afterAll(async () => {
 
 async function leagueOf(ownerId: string, name: string, deletedDaysAgo?: number) {
   const made = await newLeague(pglite);
+  await handLeagueTo(pglite, made.leagueId, ownerId);
   await pglite.query(
-    `update leagues set owner_account_id = $2, name = $3,
+    `update leagues set name = $3,
        deleted_at = case when $4::int is null then null else now() - make_interval(days => $4::int) end,
        deleted_by_account_id = case when $4::int is null then null else $2::uuid end
      where id = $1`,

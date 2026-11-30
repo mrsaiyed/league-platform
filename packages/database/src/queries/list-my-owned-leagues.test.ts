@@ -6,7 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
-import { freshSchema, newAccount, newLeague, one } from '../schema/schema.test-helper.ts';
+import {
+  freshSchema,
+  handLeagueTo,
+  newAccount,
+  newLeague,
+  one,
+} from '../schema/schema.test-helper.ts';
 import { eraseAccount } from './erase-account.ts';
 import { listMyOwnedLeagues } from './list-my-owned-leagues.ts';
 
@@ -29,8 +35,9 @@ const erase = (accountId: string) =>
 /** A league owned by `ownerId`, renamed so the list's names can be told apart. */
 async function leagueOf(ownerId: string, name: string, deletedDaysAgo?: number) {
   const made = await newLeague(pglite);
+  await handLeagueTo(pglite, made.leagueId, ownerId);
   await pglite.query(
-    `update leagues set owner_account_id = $2, name = $3,
+    `update leagues set name = $3,
        deleted_at = case when $4::int is null then null else now() - make_interval(days => $4::int) end,
        deleted_by_account_id = case when $4::int is null then null else $2::uuid end
      where id = $1`,
@@ -83,7 +90,7 @@ describe('an erased account never becomes an owner (T-693)', () => {
   it('a hand-over that came first: the erasure refuses and the league names it', async () => {
     const me = await newAccount(pglite);
     const handed = await leagueOf(await newAccount(pglite), 'Handed League');
-    await pglite.query('update leagues set owner_account_id = $2 where id = $1', [handed, me]);
+    await handLeagueTo(pglite, handed, me);
     expect(await erase(me)).toBe('owns-a-league');
     expect(await owned(me)).toEqual([
       { leagueId: handed, slug: expect.any(String), name: 'Handed League', deleted: false },
@@ -95,9 +102,10 @@ describe('an erased account never becomes an owner (T-693)', () => {
     const giver = await newAccount(pglite);
     const league = await leagueOf(giver, 'Kept League');
     expect(await erase(me)).toBe('erased');
-    await expect(
-      pglite.query('update leagues set owner_account_id = $2 where id = $1', [league, me]),
-    ).rejects.toThrow(/an erased account cannot own a league/);
+    // Named by an open offer as an admin, so only 0041's rule is left to refuse it.
+    await expect(handLeagueTo(pglite, league, me)).rejects.toThrow(
+      /an erased account cannot own a league/,
+    );
     expect(await ownerOf(league)).toBe(giver);
     // Another change of the league is not stopped by the rule.
     await pglite.query("update leagues set name = 'Kept League 2' where id = $1", [league]);
