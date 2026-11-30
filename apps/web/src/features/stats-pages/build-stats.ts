@@ -185,6 +185,15 @@ const leaderLimit = 5;
  */
 export const noLeaderCard: ReadonlySet<string> = new Set(['fouls', 'turnovers']);
 
+/** A row's link to the player's page, or nothing (step 2.131: only while pages are on). */
+export function hrefOf(
+  playerHref: ((personId: string) => string | undefined) | undefined,
+  personId: string,
+): { readonly href?: string } {
+  const href = playerHref?.(personId);
+  return href === undefined ? {} : { href };
+}
+
 export async function loadStatsPage(
   store: StandingsReadStore,
   settings: PublicStatsSettings,
@@ -194,6 +203,8 @@ export async function loadStatsPage(
     readonly by: StatsBy;
     /** Who is looking, from the server's session; the public viewer when left out. */
     readonly viewer?: Viewer;
+    /** A player's page address, when the league shows player pages; no links without. */
+    readonly playerHref?: (personId: string) => string | undefined;
   },
 ): Promise<StatsPageData | StatsFailure> {
   const viewing = {
@@ -222,7 +233,7 @@ export async function loadStatsPage(
     if (!result.ok) return { code: result.error.code };
     boards.push(result.value);
   }
-  return pageData(table.value, boards, settings, input.by);
+  return pageData(table.value, boards, settings, input.by, input.playerHref);
 }
 
 function pageData(
@@ -230,6 +241,7 @@ function pageData(
   boards: readonly StatLeaders[],
   settings: PublicStatsSettings,
   by: StatsBy,
+  playerHref?: (personId: string) => string | undefined,
 ): StatsPageData {
   const teamName = new Map(table.teams.map((team) => [team.teamId, team.name]));
   const teamColor = new Map(table.teams.map((team) => [team.teamId, team.color]));
@@ -337,6 +349,7 @@ function pageData(
     },
     chips: { team: colorOf(player.teamIds) },
     sortValues: numbersOf(player.stats),
+    ...hrefOf(playerHref, player.personId),
     // Listed, not ranked: too few games for the league's leaders. Core's leaders query
     // counts, for each board, the games its statistic was recorded in, never more than
     // the games played, so a player marked here is on no board. The games played are drawn

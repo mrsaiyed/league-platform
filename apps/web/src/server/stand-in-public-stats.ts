@@ -6,8 +6,9 @@
 // a score typed in the games area or a tracked game that ends moves them. A team's roster
 // (step 2.44) is the one Admin → Teams keeps, its lines made by core's one
 // publicRosterLine (names through the one name function, T-81).
-import { readStandings } from '@srleagues/core';
+import { readPlayerPage, readStandings } from '@srleagues/core';
 import type { NamePolicyOf } from './name-policy-of.ts';
+import { worldPlayerPageStore, worldPlayerPagesOn } from './stand-in-player-page.ts';
 import type { PublicStatsPorts, PublicStatsSettings } from './public-stats.ts';
 import {
   worldMinimumGames,
@@ -59,6 +60,23 @@ export function standInPublicStats(
             moment,
           ),
       });
+    },
+    playerPagesOn: async (leagueId) => worldPlayerPagesOn(await world.read(leagueId)),
+    // One page read has one "today" (R-28), as statisticsOf above.
+    playerPageOf: async (leagueId, personId, viewer) => {
+      const settings = await settingsOf(leagueId);
+      const moment = world.now();
+      return readPlayerPage(
+        worldPlayerPageStore(
+          () => world.read(leagueId),
+          () => moment,
+        ),
+        {
+          personId,
+          pagesOn: await worldPlayerPagesOn(await world.read(leagueId)),
+          viewing: { leagueId, viewer, audience: settings.audience, policy: settings.namePolicy },
+        },
+      );
     },
     standingsOf: (leagueId, seasonId) =>
       readStandings(

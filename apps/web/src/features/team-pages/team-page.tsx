@@ -7,6 +7,7 @@ import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { myTeamCookieName } from '../../server/my-team-cookie.ts';
+import { playerPageHref } from '../../server/player-address.ts';
 import { BeingCorrectedNote, countBeingCorrected, GameList } from '../schedule-pages/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import {
@@ -166,6 +167,7 @@ export async function TeamPage({
   if (season === undefined) return notFound();
   // The team's record, its statistics and its roster with the league's name settings, as
   // one snapshot (T-81, record 070): one child is never shown two ways on one page.
+  const playerHref = playerPageHref(addressee, await publicStats.playerPagesOn(addressee.id));
   const read = await publicStats.statisticsOf(
     addressee.id,
     async ({ store, settings, rosterOf }) => {
@@ -175,6 +177,7 @@ export async function TeamPage({
         leagueId: addressee.id,
         seasonId: season.id,
         teamId: head.teamId,
+        ...(playerHref === undefined ? {} : { playerHref }),
       });
       const roster = await rosterOf(head.teamId, publicViewer(addressee.id));
       return { head, stats, roster: buildRoster(roster) };

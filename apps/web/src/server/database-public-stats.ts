@@ -20,6 +20,8 @@ import {
   lookupSetting,
   minimumGamesToRank,
   readNamePolicy,
+  readPlayerPage,
+  readPlayerPages,
   readStandings,
   type StandingsReadStore,
 } from '@srleagues/core';
@@ -37,6 +39,7 @@ export type PublicStatsQueries = Pick<
   | 'findLeagueAudience'
   | 'listSettingValues'
   | 'listPublicRoster'
+  | 'playerPageStore'
 >;
 
 export class NamesOnlyWithSettings extends Error {
@@ -68,6 +71,12 @@ export function databasePublicStats(
       ),
     ).value,
   });
+  // The league's own switch for player pages (core's readPlayerPages, T-757).
+  const pagesOnIn = (scope: LeagueScope): Promise<boolean> =>
+    readPlayerPages({
+      settingRows: (key, places) => database.listSettingValues(scope, key, places),
+      leagueAudience: () => database.findLeagueAudience(scope),
+    });
   return {
     seasonsOf: async (leagueId) =>
       (await inLeague(leagueId, (scope) => database.listPublicSeasons(scope))).map((season) => ({
@@ -82,6 +91,17 @@ export function databasePublicStats(
         (work) => inLeague(leagueId, (scope) => work(database.standingsReadStore(scope))),
         false,
       ),
+    playerPagesOn: (leagueId) => inLeague(leagueId, (scope) => pagesOnIn(scope)),
+    // The switch, the settings and every read of the page in one snapshot (T-81, T-758).
+    playerPageOf: (leagueId, personId, viewer) =>
+      inLeague(leagueId, async (scope) => {
+        const [pagesOn, settings] = await Promise.all([pagesOnIn(scope), settingsIn(scope)]);
+        return readPlayerPage(database.playerPageStore(scope), {
+          personId,
+          pagesOn,
+          viewing: { leagueId, viewer, audience: settings.audience, policy: settings.namePolicy },
+        });
+      }),
     // The standings' reads in one snapshot of the season (above), never a table half from
     // before a result and half from after it: the season, its teams, divisions, rows and
     // adjustments, and its decided games' teams when head-to-head separated two level

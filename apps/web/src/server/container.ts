@@ -16,6 +16,7 @@ import { keptEmailsFolderFrom } from './kept-emails.ts';
 import { runsOnMadeUpData } from './made-up-mode.ts';
 import type { WebPorts } from './ports.ts';
 import { startWebApp, type StartupDeps } from './startup.ts';
+import { startPlayerAddress } from './player-address.ts';
 import { startPublicPlayerKey } from './player-key.ts';
 
 /**
@@ -44,6 +45,7 @@ function start(): Promise<WebPorts> {
   const config = getConfig();
   // The public snapshot's player key, under the secret T-465 chooses (T-462, step 2.225).
   startPublicPlayerKey(config);
+  startPlayerAddress(config);
   const logger = createLogger({ sink: consoleSink, level: config.LOG_LEVEL, base: { app: 'web' } });
   // Server errors go to the reporter ERROR_REPORTS names (step 2.209): off, or one scrubbed
   // line each (error-reports.ts, instrumentation.ts's onRequestError).

@@ -40,7 +40,6 @@ const platformPlaceholders: Partial<Readonly<Record<PlatformPage, TextKey>>> = {
 const leaguePlaceholders: Partial<Readonly<Record<LeaguePage, TextKey>>> = {
   news: 'nav.news',
   'news-post': 'page.newsPost',
-  player: 'page.player',
   register: 'nav.register',
 };
 

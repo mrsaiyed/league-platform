@@ -31,9 +31,6 @@ describe('unreleasedPageAt', () => {
       page: 'news-post',
       title: 'page.newsPost',
     });
-    expect(unreleasedPageAt(['north-valley', 'players', 'p1'])).toMatchObject({
-      title: 'page.player',
-    });
     expect(unreleasedPageAt(['north-valley', 'news'])).toMatchObject({ title: 'nav.news' });
   });
 
@@ -59,6 +56,8 @@ describe('unreleasedPageAt', () => {
       ['north-valley', 'teams', 'owls'],
       ['north-valley', 'register', 'more'],
       ['north-valley', 'players'],
+      // The player's page is built (step 2.131): its own route answers, never a placeholder.
+      ['north-valley', 'players', 'p1'],
       ['north-valley', 'awards'],
       ['north-valley', 'invitation', 'token'],
       ['north-valley', 'no-such-page'],
