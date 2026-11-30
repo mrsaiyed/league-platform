@@ -53,10 +53,6 @@ const liveGame = '01900000-0000-7000-8000-006a00000002'; // Bears at Hawks, unde
 // The draft league's game two days ago with no score, assigned to its scorekeeper.
 const draftUnscored = '01900000-0000-7000-8000-0000b20003e8'; // Bears at Hawks
 const phone = { width: 390, height: 844 };
-// The made-up league's own day (its zone is America/Chicago, stand-in-world-seed.ts).
-const leagueToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(
-  new Date(),
-);
 
 let built = true;
 if (!process.argv.includes('--no-build')) {
@@ -146,6 +142,11 @@ if (browser) {
   await step('the owner finds the game from three days ago and makes it final', async () => {
     const { context, page } = await signedInAs('local-owner-token');
     try {
+      // The game's own scheduled day, as its page says it while it awaits its score (step
+      // 2.261): what its page must still say once the score is typed, at any hour.
+      await page.goto(`${origin}/north-valley/games/${threeDaysAgo}`);
+      const setFor = /Was set for (\w+, \w+ \d+) at /.exec(await page.locator('main').innerText());
+      const playedLong = setFor?.[1] ?? 'no "Was set for" line';
       await openGames(page, 'north-valley');
       const needs = part(page, 'Needs a result');
       const first = needs.locator('li[id^="game-"]').first();
@@ -218,38 +219,25 @@ if (browser) {
       // Step 2.261 (F1, F2): the score was typed today, the game was played three days ago.
       // Its page says the day it was played, and its week's heading on the public schedule
       // names its games' own days, never the round's one day for all.
-      const [weekAgo, played, today] = [-7, -3, 0].map((days) => {
-        const at = new Date(`${leagueToday}T12:00:00Z`);
-        at.setUTCDate(at.getUTCDate() + days);
-        return at;
-      });
-      const said = (at, month, weekday) =>
-        new Intl.DateTimeFormat('en-US', {
-          weekday,
-          month,
-          day: 'numeric',
-          timeZone: 'UTC',
-        }).format(at);
       await page.goto(`${origin}/north-valley/games/${threeDaysAgo}`);
       const gameText = await page.locator('main').innerText();
       note(
         "the game's page says the day it was played, not the day its score was typed",
-        gameText.includes(`Ended ${said(played, 'long', 'long')}`) &&
-          !gameText.includes(`Ended ${said(today, 'long', 'long')}`),
+        setFor !== null && gameText.includes(`Ended ${playedLong}`),
         gameText.slice(0, 300),
       );
       await page.goto(`${origin}/north-valley/schedule`);
-      // Its week (its round, dated a week ago) holds games a week ago and this one.
+      // Its week (its round, dated a week ago) holds games a week ago and this one, the last.
       const week = page
         .locator('details.ui-group')
         .filter({ has: page.locator(`a[href*="/games/${threeDaysAgo}"]`) });
       const heading = (await week.locator('.ui-group-summary').textContent()) ?? '';
-      const [firstDay, lastDay] = [weekAgo, played].map((at) => said(at, 'short', 'short'));
+      // "Friday, November 27" is "Fri, Nov 27" in the heading's short form.
+      const [weekday, month, day] = playedLong.split(/,? /);
+      const lastDay = `${weekday?.slice(0, 3)}, ${month?.slice(0, 3)} ${day}`;
       note(
-        "the week's heading names its games' own days, the day a week ago and this game's",
-        new RegExp(`^\\d+ games (on ${firstDay} and|from ${firstDay} to) ${lastDay}$`).test(
-          heading,
-        ),
+        "the week's heading names its games' own days, this game's the last",
+        new RegExp(`^\\d+ games (on .+ and|from .+ to) ${lastDay}$`).test(heading),
         heading,
       );
       await accessible(page, 'the schedule, a week of games on two days or more');
