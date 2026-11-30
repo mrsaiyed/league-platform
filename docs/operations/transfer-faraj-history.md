@@ -46,7 +46,7 @@ Put your own export's path in the second line, the folder or its `hand_over.json
 1. Open **http://127.0.0.1:3000/signin/made-up-people** and press **Be Practice Owner** (`owner@practice-transfer.example.test`). It reads the code for you; choose any password of 8 or more characters.
 2. Open **http://127.0.0.1:3000/practice-transfer**: its seasons, standings, teams and games, and a game's box score.
 
-There the practice site does what you would do next by hand: it gives each season the platform's default game rules (not the `--clock`, `--mercy-lead` and `--team-fouls-reset` you chose for `faraj-practice` above), works out its standings and opens it (the export's current season running, the others finished). The transfer itself leaves every season a draft. To look under your own rules, change a season's rules in **League settings** (its season, **Game rules**), then work out its standings again. Stop it with Ctrl+C. Nothing is kept: it starts over at the next start. When you are done, close the window, so the settings above go with it.
+There, as everywhere, the transfer leaves each season ready to show (see "After the transfer" below). On the practice site the league's starting rules are the platform's default game rules (not the `--clock`, `--mercy-lead` and `--team-fouls-reset` you chose for `faraj-practice` above). To look under your own rules, change a season's rules in **League settings** (its season, **Game rules**), then work out its standings again. Stop it with Ctrl+C. Nothing is kept: it starts over at the next start. When you are done, close the window, so the settings above go with it.
 
 ## 2. The test copy, then 3. the real database
 
@@ -130,6 +130,7 @@ The transfer ran. The league is still unpublished: nothing was published.
 Made: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games and 3 results.
 Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games and 0 results.
 Skipped, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games and 0 results.
+Opened 2 seasons so publishing the league shows them: the league's starting rules where a season had none, its standings worked out, the current one running, the others finished. Each season's rules, state and the current season stay yours to change in League settings.
 
 Everything was placed.
 
@@ -139,6 +140,16 @@ For the founder to confirm (linked by the source’s own person id):
 ```
 
 Read the "For the founder to confirm" lines: check each person really is one person. Run `--apply` again and every number moves to "Already there": that is how you know it is complete. The totals check should end with "Everything matches: no difference." or "Every difference is explained: by something the transfer listed as not placed, or by a forfeit game named below." (each forfeit difference names its game, S-218)
+
+## After the transfer
+
+The transfer leaves each season it brought ready to show (S-226), so when you publish the league its seasons, standings, teams, games and box scores show with no other step. The report's "Opened … seasons" line says so. What it did, and what you may still change:
+
+- **Rules**: a season with no rules of its own got the league's starting rules (those of the league's current season when the transfer ran). Change a season's rules in **League settings** (its season, **Game rules**); its standings are worked out again when you save.
+- **Standings**: worked out under those rules. If you change a result or a rule, they follow.
+- **Seasons shown**: the export's current season is running and is the league's current season; every other season is finished. Pick another current season, or hide a running one, in **League settings** (the season). A finished season can no longer change (only a correction with a reason, as for any finished season), so the transfer finishes a past season only when it came over whole.
+- **A past season left running**: the "Opened" line names it, "left running because something of theirs is listed below". Fix what the report lists for it (below), run `--apply` again if needed, then finish it yourself in **League settings** (the season).
+- **The league itself** stays unpublished until you publish it. A season you have given rules, opened or finished yourself is left as you chose when you run `--apply` again; a season you hid is opened again by that run, so hide it after the last run.
 
 ## When the report lists something it could not place
 
@@ -151,7 +162,7 @@ Each line says what happened; most need nothing from you. What to do:
 - **number … is not one the platform takes**: give them a number in the roster if you want one.
 - **The statistic column … has no column here** or **is kept … but the league's seasons do not show it**: change "Statistics kept" in the season's settings if you want it shown.
 - **a value … is not a whole number in range**, **has a game line for a team they are not on**, **is marked as not playing but has numbers**: check that game's box score on the old site; correct it by hand if it matters.
-- **has no day, nor any game of its week**: a game not played (no final score) was not brought; add it by hand if it was played. A played, scored game, or a final forfeit, with no day is brought: the report lists it under "Brought with a day worked out", and its page says the old site did not record its day. If you know its day: open the game, reopen it (give a reason), move it to its day in the schedule, then enter its score again; the note goes away. A decided game cannot be moved in the schedule without reopening it (S-216).
+- **has no day, nor any game of its week**: a game not played (no final score) was not brought; add it by hand if it was played. Its past season is left running so you still can (see "After the transfer"). A played, scored game, or a final forfeit, with no day is brought: the report lists it under "Brought with a day worked out", and its page says the old site did not record its day. If you know its day: open the game, reopen it (give a reason), move it to its day in the schedule, then enter its score again; the note goes away. A decided game cannot be moved in the schedule without reopening it (S-216).
 - **is a forfeit with … statistic values**: the old site gave this forfeit numbers but no score; nothing to do, a forfeit counts no numbers here.
 - A forfeit the old site had scored (played, then ruled a forfeit) is not listed here: the report lists it under "Brought as the forfeit the source says", with the old score. Its page says the old site kept that score and that its numbers are not counted. The totals check names that game for each player whose totals differ because of it. If the game should count as played, open it, reopen it and enter the score (S-218).
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.

@@ -169,6 +169,8 @@ describe('planSourceTransfer', () => {
         skipped: zero,
         refused: [{ what: 'team', name: 'Comets (Fall 2025)', code: 'team-short-name-taken' }],
         ageNotKnown: ['Made-up Walk-up (Fall 2025)'],
+        seasonsShown: ['Fall 2025', 'Spring 2026'],
+        seasonsLeftRunning: ['Fall 2025'],
       },
       true,
     );
@@ -182,6 +184,12 @@ describe('planSourceTransfer', () => {
     expect(words.join('\n')).toContain('Dunks');
     expect(words.join('\n')).toContain('Zed');
     expect(words.join('\n')).toContain('A dry run: nothing was changed.');
+    // One line says what publishing the league will show (S-226).
+    const shown = words.filter((l) =>
+      l.startsWith('Would open 2 seasons so publishing the league shows them'),
+    );
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toContain('except Fall 2025, left running because');
   });
 
   it('splits names and makes short names', () => {

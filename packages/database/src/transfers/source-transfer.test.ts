@@ -6,9 +6,6 @@ import type { PGlite } from '@electric-sql/pglite';
 import { seasonRulesPreset } from '@srleagues/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ids, sampleExport, sampleTotals } from './source-transfer-sample.test-helper.ts';
-import { createDatabase } from '../db/create-database.ts';
-import { withTransaction } from '../db/with-transaction.ts';
-import { listPublicGames } from '../queries/list-public-games.ts';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
 import { transferSourceExport } from './source-transfer.ts';
 
@@ -117,12 +114,15 @@ describe('transferSourceExport', () => {
       'select slug, status, is_current from seasons where league_id = $1 order by slug',
       [leagueId],
     );
-    // Seasons are left hidden and the league's own current season stays current (S-146).
+    // Each season it brought is opened (S-226): the past one finished, the export's current
+    // one running and current. The league's own empty season is left as it was, hidden.
     expect(seasons.rows).toEqual([
-      { slug: 'fall2025', status: 'draft', is_current: false },
-      { slug: 'first', status: 'draft', is_current: true },
-      { slug: 'spring2026', status: 'draft', is_current: false },
+      { slug: 'fall2025', status: 'completed', is_current: false },
+      { slug: 'first', status: 'draft', is_current: false },
+      { slug: 'spring2026', status: 'active', is_current: true },
     ]);
+    expect(outcome.done.seasonsShown).toEqual(['Fall 2025', 'Spring 2026']);
+    expect(outcome.done.seasonsLeftRunning).toEqual([]);
     const a = await teamId('Made-up Comets', 'fall2025');
     const a2 = await teamId('Made-up Comets Two', 'spring2026');
     expect(a2.lineage_id).toBe(a.lineage_id);
@@ -197,21 +197,17 @@ describe('transferSourceExport', () => {
     expect(await counts()).toEqual(before);
   });
 
-  it('the league stays invisible to a signed-out reader', async () => {
-    const db = createDatabase({ kind: 'pglite', pglite });
-    try {
-      const season = await one<{ id: string }>(
-        pglite,
-        `select id from seasons where league_id = $1 and slug = 'spring2026'`,
-        [leagueId],
-      );
-      const games = await withTransaction(db, { leagueId }, (scope) =>
-        listPublicGames(scope, season.id),
-      );
-      expect(games).toEqual([]);
-    } finally {
-      await db.close();
-    }
+  it('the league stays unpublished, so the league gate hides it from a signed-out reader', async () => {
+    // Its seasons are opened (S-226), so what keeps the history from visitors until the
+    // admin publishes is the league's own state: a draft league is hidden by the league
+    // gate (step 2.223, apps/web league-gate-hidden.test.ts). Published, it shows
+    // (source-transfer-shows.test.ts).
+    const league = await one<{ status: string }>(
+      pglite,
+      'select status from leagues where id = $1',
+      [leagueId],
+    );
+    expect(league.status).toBe('draft');
   });
 
   it('goes only into an unpublished league', async () => {
@@ -257,6 +253,11 @@ describe('transferSourceExport and the roster rules', () => {
     // A run cut off before the rosters, into seasons that now hold one at most on a team
     // and have been locked since long ago: the rerun puts every place back all the same.
     await pglite.query('delete from roster_entries where league_id = $1', [league.leagueId]);
+    // Cut off before the rosters, the run had not yet opened its seasons (S-226).
+    await pglite.query(
+      `update seasons set status = 'draft', is_current = false where league_id = $1 and slug <> 'first'`,
+      [league.leagueId],
+    );
     const preset = seasonRulesPreset('high-school');
     const rules = { ...preset, rosters: { ...preset.rosters, maxSize: 1, locksOn: '2020-01-01' } };
     await pglite.query(`update seasons set rules = $2 where league_id = $1 and slug <> 'first'`, [

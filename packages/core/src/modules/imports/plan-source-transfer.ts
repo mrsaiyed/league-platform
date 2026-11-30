@@ -42,8 +42,9 @@ export type PlannedSeason = {
   readonly slug: string;
   readonly name: string;
   /**
-   * The source's current season. Nothing is made current or shown by the run: the admin
-   * shows each season and picks the current one in Season settings (S-146).
+   * The source's current season. The run opens each season it brings over that is still
+   * hidden: this one running and current, every other one finished (S-226). The admin can
+   * change either in Season settings.
    */
   readonly current: boolean;
 };

@@ -50,6 +50,17 @@ export type SourceTransferDone = {
    * adults' league, where they are shown as any registered adult player is.
    */
   readonly ageNotKnown: readonly string[];
+  /**
+   * The seasons the run opened (a dry run: would open) so they show once the league is
+   * published (S-226): given the league's starting rules where they had none, standings
+   * worked out, the current one running, the others finished.
+   */
+  readonly seasonsShown: readonly string[];
+  /**
+   * Past seasons of those opened that stay running, not finished, because something of
+   * theirs was refused, skipped or not brought: a finished season can no longer change (O-12).
+   */
+  readonly seasonsLeftRunning: readonly string[];
 };
 
 /** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
@@ -127,6 +138,16 @@ export const notPlacedInWords = (item: NotPlaced): string => {
 const countsLine = (counts: SourceTransferCounts) =>
   `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games and ${counts.results} results`;
 
+/** The one line on what publishing the league will show (S-226). */
+const shownLine = (seasons: number, leftRunning: readonly string[], dryRun: boolean): string =>
+  seasons === 0
+    ? 'No season was opened: each keeps the rules and state it has (League settings, the season).'
+    : `${dryRun ? 'Would open' : 'Opened'} ${seasons} ${seasons === 1 ? 'season' : 'seasons'} so publishing the league shows them: the league's starting rules where a season had none, its standings worked out, the current one running, the others finished${
+        leftRunning.length === 0
+          ? ''
+          : ` except ${leftRunning.map(echoValue).join(', ')}, left running because something of theirs is listed below (finish each in League settings once it is fixed)`
+      }. Each season's rules, state and the current season stay yours to change in League settings.`;
+
 /** The report as lines: dry run or not, the same shape. */
 export function describeSourceTransfer(
   plan: SourceTransferPlan,
@@ -144,6 +165,7 @@ export function describeSourceTransfer(
   lines.push(
     `${dryRun ? 'Would skip' : 'Skipped'}, because what they need was not made: ${countsLine(done.skipped)}.`,
   );
+  lines.push(shownLine(done.seasonsShown.length, done.seasonsLeftRunning, dryRun));
   if (done.refused.length > 0) {
     lines.push('', 'The platform refused these, or left them out:');
     for (const r of done.refused) {
