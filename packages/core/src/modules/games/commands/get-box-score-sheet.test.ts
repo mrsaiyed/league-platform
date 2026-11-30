@@ -51,8 +51,25 @@ describe('getBoxScoreSheet', () => {
         statKeys: ['points', 'fg3', 'fg1', 'fouls'],
         minutes: true,
         locked: null,
+        allowTies: false,
       },
     });
+  });
+
+  it('says whether the rules that apply to the game allow a tie (step 2.186)', async () => {
+    const { deps, as } = memoryGames({
+      games: [game(1, { format: rules((r) => void (r.allowTies = true)) }), game(2)],
+      roster,
+    });
+    for (const [n, allowTies] of [
+      [1, true],
+      [2, false],
+    ] as const) {
+      expect(await getBoxScoreSheet(as(ownerId), { gameId: gameUuid(n) }, deps)).toMatchObject({
+        ok: true,
+        value: { allowTies },
+      });
+    }
   });
 
   it('follows a points-only season, and keeps stats and minutes lines already hold', async () => {

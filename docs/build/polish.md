@@ -224,6 +224,10 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.233 (Low): in a reopened marked game the scoring screen offers no stand-in to pick; a marked game "marked not started" holds no stand-ins, so the other side cannot be recorded (players added at the table or a paper box score are the way out); the transfer does not yet compare the other side's totals with the tracker's; on the marked side a person added at the table and later taken off loses their own line (counts stay in the Total); the public statistics read loads every marked game's whole saved state.
 
 - 2.233 leftover: the scoring screen offers no stand-in to pick in a reopened tracker game (its roster read lists people only).
+- 2.186 (Low): a tied "Save final score" on the games list reads the whole box score sheet (roster, lines, names) only to learn whether the season allows ties; a small rules read would do.
+- 2.186 (Low): `PlayersPoints` re-adds its form listener on every render (`useEffect` on the whole props object, as `ScoreCheck` did); depend on the score field, the players and a stable key.
+- 2.186 (Low): a mix of digit scripts in one box ("٣0３" reads as 303) is accepted; other scripts than the five read (Eastern Arabic, Persian, Devanagari, Bengali, full-width) are refused by name.
+- 2.186 (Low): the box score's done test opens the grid by its own address (`openBoxScore`), not from the admin's home.
 - 2.139 review (Low): a word typed only in the singular makes its plural with "s" ("Classs", "Matchs", "Boxs"); say beside the Words boxes that the plural can be typed, or add "es" after s, x, z, ch, sh.
 - 2.139 review (Low): a sentence with "a" before a league word reads wrong for a vowel ("a Elder", "Add a Age group"; `en/account.ts`, `en/admin-divisions.ts`); rewrite those few so they need no article.
 - 2.139 review (Low): the Words boxes refuse the zero-width non-joiner, so a Persian word that needs U+200C cannot be typed; allow U+200C and U+200D inside a word only (`packages/contracts/src/league-wording.ts`).

@@ -22,7 +22,7 @@ import { t } from '../../server/messages.ts';
 import { scoringNameText } from '../../server/scoring-name-text.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { StaffTrail } from '../staff/index.ts';
-import { statLabel } from '../stats-pages/index.ts';
+import { columnLabel } from './column-label.ts';
 import { hasName, rosterName } from '../teams-area/index.ts';
 import { correctTrackedGridAction, endTrackedGameAgainAction } from './actions.ts';
 import { EndAgainForm } from './end-again-form.tsx';
@@ -141,13 +141,13 @@ export async function TrackedGridPage({
           points: String(row.points),
           boxes: columns.map((stat) => ({
             field: trackedGridField(row.personId, stat),
-            label: t('admin.boxScore.cellLabel', { stat: statLabel(stat).full, name: heading }),
+            label: t('admin.boxScore.cellLabel', { stat: columnLabel(stat).full, name: heading }),
             saved: String(row[stat]),
           })),
         };
       }),
   }));
-  const label = (key: string) => ({ short: statLabel(key).short, full: statLabel(key).full });
+  const label = (key: string) => ({ short: columnLabel(key).short, full: columnLabel(key).full });
   return (
     <main className="admin-games admin-sheet">
       {trail}

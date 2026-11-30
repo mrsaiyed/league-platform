@@ -19,7 +19,13 @@ import {
   type CommandDeps,
   type TrackerTx,
 } from '@srleagues/core';
-import { readBoxScoreForm, wrongBoxScoreFields, type BoxScoreFields } from './box-score-form.ts';
+import {
+  readBoxScoreForm,
+  scoresDrawnField,
+  wrongBoxScoreFields,
+  type BoxScoreFields,
+} from './box-score-form.ts';
+import { scoreFields } from './score-fields.ts';
 
 export const boxScoreActions = ['save', 'reopen', 'put-back'] as const;
 export type BoxScoreAction = (typeof boxScoreActions)[number];
@@ -116,6 +122,18 @@ export async function runBoxScoreAction(
   if (input === undefined) {
     return { ok: false, code: 'invalid-input', wrong: wrongBoxScoreFields(sheet.value, fields) };
   }
+  const scores = { home: input.homeScore, away: input.awayScore };
+  // A score box drawn with a number, sent empty (cleared by mistake): asked once, with what
+  // was typed kept and the total it would save. The page drawn again has the box empty, so
+  // the same save then keeps it (step 2.186, S-206). Scripts on or off alike. Only for a
+  // sheet that would otherwise be saved: a game locked, or a page out of date, gets the
+  // command's own answer.
+  const open = sheet.value.locked === null && sheet.value.game.version === version;
+  const drawn = (fields[scoresDrawnField] ?? '').split(' ');
+  const emptied = scoreFields.filter(
+    (field) => open && (fields[field] ?? '').trim() === '' && drawn.includes(field),
+  );
+  if (emptied.length > 0) return { ok: false, code: 'score-emptied', wrong: emptied, scores };
   const saved = await setBoxScore(context, { gameId, version, ...input }, deps);
   if (saved.ok) return { ok: true };
   const code = saved.error.code;
@@ -125,7 +143,7 @@ export async function runBoxScoreAction(
         ok: false,
         code,
         wrong: ['awayScore', 'homeScore'],
-        scores: { home: input.homeScore, away: input.awayScore },
+        scores,
       }
     : { ok: false, code };
 }

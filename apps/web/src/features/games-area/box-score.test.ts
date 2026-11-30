@@ -1,6 +1,9 @@
 import {
+  archiveSeason,
   cancelGame,
   getBoxScoreSheet,
+  getSeason,
+  setSeasonRules,
   listMyGames,
   postponeGame,
   readReopenOffer,
@@ -15,7 +18,8 @@ import { boxScoreProblemKey, gamesProblemKey } from './problem-keys.ts';
 import { buildGameRows } from './build-games-view.ts';
 import { runBoxScoreAction } from './run-box-score-action.ts';
 import { sheetReopenViewOf } from './reopen-view.ts';
-import { scoreMismatch } from './score-mismatch.ts';
+import { playersPoints, scoreMismatch } from './score-mismatch.ts';
+import { finalScoreAnswer, runGameAction, tieAnsweredAtOnce } from './run-game-action.ts';
 
 const leagueId = '01900000-0000-7000-8000-000000000001';
 const owner = '01900000-0000-7000-8000-0000000000a1';
@@ -29,13 +33,11 @@ const access: AccessReader = {
 const lionsTigers = standInGameId(1);
 
 function setup() {
-  const ports = standInGames(
-    testWorld(() => access),
-    {
-      people: {},
-      namesShownOf: namesShownOf(startingNamePolicy, () => 'adult'),
-    },
-  );
+  const world = testWorld(() => access);
+  const ports = standInGames(world, {
+    people: {},
+    namesShownOf: namesShownOf(startingNamePolicy, () => 'adult'),
+  });
   const ctx = { leagueId, accountId: owner, requestId: 'r1' };
   const games = async () => {
     const listed = await listMyGames(ctx, {}, ports.deps);
@@ -46,7 +48,7 @@ function setup() {
     if (!read.ok) throw new Error(read.error.code);
     return read.value;
   };
-  return { ports, ctx, games, sheetOf };
+  return { world, ports, ctx, games, sheetOf };
 }
 
 describe('the box score grid', () => {
@@ -177,11 +179,16 @@ describe('the box score grid', () => {
       'awayScore',
       'homeScore',
     ];
-    const unreadable = ['1-2', '8o', '1.5', '+3', '1e2', '٣', '３', '7 7', '0x1', 'seven'];
+    const unreadable = ['1-2', '8o', '1.5', '+3', '1e2', '٣-', '３.５', '7 7', '0x1', 'seven'];
     for (const name of names) {
       for (const bad of unreadable) {
         expect(wrongBoxScoreFields(sheet, { [name]: bad }), `${name} = ${bad}`).toEqual([name]);
         expect(readBoxScoreForm(sheet, { [name]: bad }), `${name} = ${bad}`).toBeUndefined();
+      }
+      // Another script's digits are read as 0 to 9 (step 2.186): a phone keypad set to
+      // Eastern Arabic, Persian or full-width digits.
+      for (const other of ['٧', '۷', '７', ' ٧ ']) {
+        expect(wrongBoxScoreFields(sheet, { [name]: other }), `${name} = ${other}`).toEqual([]);
       }
       for (const spaced of [' 7 ', '7 ', '\t7']) {
         expect(wrongBoxScoreFields(sheet, { [name]: spaced }), `${name} = ${spaced}`).toEqual([]);
@@ -197,6 +204,14 @@ describe('the box score grid', () => {
       awayScore: ' 3 ',
     });
     expect(spaced).toMatchObject({ homeScore: 7, awayScore: 3 });
+    expect(
+      readBoxScoreForm(sheet, {
+        [boxScoreField.stat(someone.personId, 'points')]: '١٢',
+        [boxScoreField.minutes(someone.personId)]: '۲۰',
+        homeScore: '１４',
+        awayScore: '٣',
+      }),
+    ).toMatchObject({ homeScore: 14, awayScore: 3 });
     expect(spaced?.lines).toContainEqual(
       expect.objectContaining({
         personId: someone.personId,
@@ -259,6 +274,121 @@ describe('the box score grid', () => {
       scores: { home: 30, away: 30 },
     });
     expect((await sheetOf(target?.id ?? '')).game.status).toBe('scheduled');
+    // Beside each empty score box: the players' points, and that they are the score saved.
+    for (const [team, players] of [
+      ['awayScore', away],
+      ['homeScore', home],
+    ] as const) {
+      const check = { scoreField: team, personIds: players.map((p) => p.personId) };
+      expect(playersPoints(check, tie)).toEqual({ points: 30, kept: true, scoreEmpty: true });
+      expect(playersPoints(check, { ...tie, [team]: '31' })).toMatchObject({
+        points: 30,
+        scoreEmpty: false,
+      });
+    }
+    expect(
+      playersPoints({ scoreField: 'homeScore', personIds: home.map((p) => p.personId) }, {}),
+    ).toEqual({ points: 0, kept: false, scoreEmpty: true });
+  });
+
+  it('refuses a tie the season does not allow at once in the games list, never asking (2.186)', async () => {
+    const { world, ports, ctx, games } = setup();
+    const target = (await games()).find((g) => g.id === lionsTigers);
+    const base = { gameId: target?.id, version: String(target?.version) };
+    const asked = (homeScore: string, awayScore: string) =>
+      tieAnsweredAtOnce({ ...base, homeScore, awayScore }, ctx, ports.deps);
+    expect(await asked('40', '40')).toBe(true);
+    expect(await asked('٤٠', '40')).toBe(true);
+    expect(await asked('41', '40')).toBe(false);
+    expect(await asked('', '')).toBe(false);
+    // In a season that allows ties the question still comes.
+    const sheet = await getBoxScoreSheet(ctx, { gameId: lionsTigers }, ports.deps);
+    const seasonId = sheet.ok ? sheet.value.game.seasonId : '';
+    const season = await getSeason(ctx, { seasonId }, world.deps);
+    if (!season.ok) throw new Error(season.error.code);
+    const { version, rules } = season.value;
+    const set = await setSeasonRules(
+      ctx,
+      { seasonId, version, rules: { ...rules, allowTies: true } },
+      world.deps,
+    );
+    expect(set.ok).toBe(true);
+    expect(await asked('40', '40')).toBe(false);
+    expect(
+      await finalScoreAnswer({ ...base, homeScore: '40', awayScore: '40' }, ctx, ports.deps),
+    ).toBe('ask');
+  });
+
+  it('a tie answered at once gets the command’s own reason, never a wrong one (2.186)', async () => {
+    const { world, ports, ctx, games } = setup();
+    const target = (await games()).find((g) => g.id === lionsTigers);
+    const v = target?.version ?? 0;
+    const tie = (version: number) => ({
+      gameId: lionsTigers,
+      version: String(version),
+      homeScore: '40',
+      awayScore: '40',
+    });
+    const answer = async (version: number) => {
+      // Typed and sent: the step that only asks, answered at once.
+      return finalScoreAnswer({ ...tie(version), step: 'ask' }, ctx, ports.deps);
+    };
+    // A game that would otherwise save: the season does not allow ties.
+    expect(await answer(v)).toEqual({ ok: false, code: 'tie-not-allowed' });
+    // The page out of date.
+    expect(await answer(v + 5)).toEqual({ ok: false, code: 'changed-since-read' });
+    // A game already final.
+    const won = { ...tie(v), homeScore: '41' };
+    expect(await runGameAction('final', won, ctx, ports.deps)).toEqual({ ok: true });
+    expect(await answer(v + 1)).toEqual({ ok: false, code: 'game-already-decided' });
+    // A season archived.
+    const sheet = await getBoxScoreSheet(ctx, { gameId: lionsTigers }, ports.deps);
+    const seasonId = sheet.ok ? sheet.value.game.seasonId : '';
+    const season = await getSeason(ctx, { seasonId }, world.deps);
+    if (!season.ok) throw new Error(season.error.code);
+    const archived = await archiveSeason(
+      ctx,
+      { seasonId, version: season.value.version },
+      world.deps,
+    );
+    expect(archived.ok).toBe(true);
+    expect(await answer(v + 1)).toEqual({ ok: false, code: 'season-archived' });
+  });
+
+  it('a tie answered at once in a cancelled game says the game is cancelled (2.186)', async () => {
+    const { ports, ctx, games } = setup();
+    const target = (await games()).find((g) => g.id === lionsTigers);
+    const v = target?.version ?? 0;
+    expect(await cancelGame(ctx, { gameId: lionsTigers, version: v }, ports.deps)).toMatchObject({
+      ok: true,
+    });
+    for (const version of [v, v + 1]) {
+      const tie = { gameId: lionsTigers, version: String(version), homeScore: '7', awayScore: '7' };
+      expect(await finalScoreAnswer({ ...tie, step: 'ask' }, ctx, ports.deps)).toEqual({
+        ok: false,
+        code: 'game-cancelled',
+      });
+    }
+  });
+
+  it('the command still refuses a tie after "Yes" when the season cannot be read first (2.186)', async () => {
+    const { ports, ctx, games } = setup();
+    const target = (await games()).find((g) => g.id === lionsTigers);
+    const tie = {
+      gameId: lionsTigers,
+      version: String(target?.version),
+      homeScore: '40',
+      awayScore: '40',
+    };
+    // Someone of another league: the sheet is not read, so the question comes.
+    const stranger = { ...ctx, accountId: '01900000-0000-7000-8000-0000000000f9' };
+    expect(await finalScoreAnswer({ ...tie, step: 'ask' }, stranger, ports.deps)).toBe('ask');
+    // Posted straight as "Yes": the command refuses the tie itself.
+    const yes = { ...tie, step: 'confirm', confirmed: 'yes' };
+    expect(await finalScoreAnswer(yes, ctx, ports.deps)).toEqual({
+      ok: false,
+      code: 'tie-not-allowed',
+    });
   });
 
   it('saves the sheet so the game is final, then reopens it to correct it', async () => {
@@ -302,6 +432,30 @@ describe('the box score grid', () => {
     const reopened = await sheetOf(target?.id ?? '');
     expect(reopened.locked).toBeNull();
     expect(reopened.lines.find((l) => l.personId === someone)?.stats).toEqual({ points: 20 });
+    // A score box drawn with a number, sent empty, is asked about once, with the total it
+    // would save (step 2.186, S-206); drawn again empty, the same save keeps it.
+    const version = String(reopened.game.version);
+    const cleared = {
+      ...fields,
+      version,
+      homeScore: '',
+      awayScore: '',
+      scoresDrawn: 'awayScore homeScore',
+    };
+    expect(await runBoxScoreAction('save', cleared, ctx, ports.deps)).toEqual({
+      ok: false,
+      code: 'score-emptied',
+      wrong: ['awayScore', 'homeScore'],
+      scores: { home: 20, away: 0 },
+    });
+    const typedAway = { ...cleared, awayScore: '18' };
+    expect(await runBoxScoreAction('save', typedAway, ctx, ports.deps)).toMatchObject({
+      code: 'score-emptied',
+      wrong: ['homeScore'],
+    });
+    const drawnEmpty = { ...typedAway, scoresDrawn: 'awayScore' };
+    expect(await runBoxScoreAction('save', drawnEmpty, ctx, ports.deps)).toEqual({ ok: true });
+    expect((await sheetOf(target?.id ?? '')).game).toMatchObject({ homeScore: 20, awayScore: 18 });
   });
 
   it('warns, but saves the typed score, when it differs from the players’ points', async () => {
