@@ -114,15 +114,16 @@ describe('transferSourceExport', () => {
       'select slug, status, is_current from seasons where league_id = $1 order by slug',
       [leagueId],
     );
-    // Each season it brought is opened (S-226): the past one finished, the export's current
-    // one running and current. The league's own empty season is left as it was, hidden.
+    // Each season it brought is opened and running (S-226), none finished: the export's
+    // current one also the league's current season. The league's own empty season is left
+    // hidden, and stops being the current one.
     expect(seasons.rows).toEqual([
-      { slug: 'fall2025', status: 'completed', is_current: false },
+      { slug: 'fall2025', status: 'active', is_current: false },
       { slug: 'first', status: 'draft', is_current: false },
       { slug: 'spring2026', status: 'active', is_current: true },
     ]);
     expect(outcome.done.seasonsShown).toEqual(['Fall 2025', 'Spring 2026']);
-    expect(outcome.done.seasonsLeftRunning).toEqual([]);
+    expect(outcome.done.seasonsLeftRunning).toEqual(['Fall 2025']);
     const a = await teamId('Made-up Comets', 'fall2025');
     const a2 = await teamId('Made-up Comets Two', 'spring2026');
     expect(a2.lineage_id).toBe(a.lineage_id);
@@ -253,11 +254,6 @@ describe('transferSourceExport and the roster rules', () => {
     // A run cut off before the rosters, into seasons that now hold one at most on a team
     // and have been locked since long ago: the rerun puts every place back all the same.
     await pglite.query('delete from roster_entries where league_id = $1', [league.leagueId]);
-    // Cut off before the rosters, the run had not yet opened its seasons (S-226).
-    await pglite.query(
-      `update seasons set status = 'draft', is_current = false where league_id = $1 and slug <> 'first'`,
-      [league.leagueId],
-    );
     const preset = seasonRulesPreset('high-school');
     const rules = { ...preset, rosters: { ...preset.rosters, maxSize: 1, locksOn: '2020-01-01' } };
     await pglite.query(`update seasons set rules = $2 where league_id = $1 and slug <> 'first'`, [

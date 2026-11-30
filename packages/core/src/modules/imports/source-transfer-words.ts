@@ -53,12 +53,13 @@ export type SourceTransferDone = {
   /**
    * The seasons the run opened (a dry run: would open) so they show once the league is
    * published (S-226): given the league's starting rules where they had none, standings
-   * worked out, the current one running, the others finished.
+   * worked out, each running, the export's current one also the league's current season.
+   * The transfer never finishes a season.
    */
   readonly seasonsShown: readonly string[];
   /**
-   * Past seasons of those opened that stay running, not finished, because something of
-   * theirs was refused, skipped or not brought: a finished season can no longer change (O-12).
+   * The past seasons among those opened, left running: finishing one cannot be undone
+   * (O-12), so the admin finishes each in League settings once they have checked it.
    */
   readonly seasonsLeftRunning: readonly string[];
 };
@@ -139,14 +140,21 @@ const countsLine = (counts: SourceTransferCounts) =>
   `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games and ${counts.results} results`;
 
 /** The one line on what publishing the league will show (S-226). */
-const shownLine = (seasons: number, leftRunning: readonly string[], dryRun: boolean): string =>
-  seasons === 0
-    ? 'No season was opened: each keeps the rules and state it has (League settings, the season).'
-    : `${dryRun ? 'Would open' : 'Opened'} ${seasons} ${seasons === 1 ? 'season' : 'seasons'} so publishing the league shows them: the league's starting rules where a season had none, its standings worked out, the current one running, the others finished${
-        leftRunning.length === 0
-          ? ''
-          : ` except ${leftRunning.map(echoValue).join(', ')}, left running because something of theirs is listed below (finish each in League settings once it is fixed)`
-      }. Each season's rules, state and the current season stay yours to change in League settings.`;
+const shownLine = (
+  shown: readonly string[],
+  leftRunning: readonly string[],
+  dryRun: boolean,
+): string => {
+  if (shown.length === 0) {
+    return 'No season was opened: each keeps the rules and state it has (League settings, the season).';
+  }
+  const names = (list: readonly string[]) => list.map(echoValue).join(', ');
+  const past =
+    leftRunning.length === 0
+      ? ''
+      : ` ${names(leftRunning)} ${leftRunning.length === 1 ? 'is a past season' : 'are past seasons'} left running: finish each in League settings (the season) once you have checked it.`;
+  return `${dryRun ? 'Would open' : 'Opened'} ${shown.length} ${shown.length === 1 ? 'season' : 'seasons'} (${names(shown)}) so publishing the league shows them: the league's starting rules where a season had none, its standings worked out, each one running, the export's current season also the league's current one. ${dryRun ? 'Nothing would be finished.' : 'Nothing was finished.'}${past} Each season's rules, state and the current season stay yours to change in League settings.`;
+};
 
 /** The report as lines: dry run or not, the same shape. */
 export function describeSourceTransfer(
@@ -165,7 +173,7 @@ export function describeSourceTransfer(
   lines.push(
     `${dryRun ? 'Would skip' : 'Skipped'}, because what they need was not made: ${countsLine(done.skipped)}.`,
   );
-  lines.push(shownLine(done.seasonsShown.length, done.seasonsLeftRunning, dryRun));
+  lines.push(shownLine(done.seasonsShown, done.seasonsLeftRunning, dryRun));
   if (done.refused.length > 0) {
     lines.push('', 'The platform refused these, or left them out:');
     for (const r of done.refused) {

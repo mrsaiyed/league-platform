@@ -130,7 +130,7 @@ The transfer ran. The league is still unpublished: nothing was published.
 Made: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games and 3 results.
 Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games and 0 results.
 Skipped, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games and 0 results.
-Opened 2 seasons so publishing the league shows them: the league's starting rules where a season had none, its standings worked out, the current one running, the others finished. Each season's rules, state and the current season stay yours to change in League settings.
+Opened 2 seasons (Fall 2025, Spring 2026) so publishing the league shows them: the league's starting rules where a season had none, its standings worked out, each one running, the export's current season also the league's current one. Nothing was finished. Fall 2025 is a past season left running: finish each in League settings (the season) once you have checked it. Each season's rules, state and the current season stay yours to change in League settings.
 
 Everything was placed.
 
@@ -147,9 +147,9 @@ The transfer leaves each season it brought ready to show (S-226), so when you pu
 
 - **Rules**: a season with no rules of its own got the league's starting rules (those of the league's current season when the transfer ran). Change a season's rules in **League settings** (its season, **Game rules**); its standings are worked out again when you save.
 - **Standings**: worked out under those rules. If you change a result or a rule, they follow.
-- **Seasons shown**: the export's current season is running and is the league's current season; every other season is finished. Pick another current season, or hide a running one, in **League settings** (the season). A finished season can no longer change (only a correction with a reason, as for any finished season), so the transfer finishes a past season only when it came over whole.
-- **A past season left running**: the "Opened" line names it, "left running because something of theirs is listed below". Fix what the report lists for it (below), run `--apply` again if needed, then finish it yourself in **League settings** (the season).
-- **The league itself** stays unpublished until you publish it. A season you have given rules, opened or finished yourself is left as you chose when you run `--apply` again; a season you hid is opened again by that run, so hide it after the last run.
+- **Seasons shown**: every season the transfer opened is running. The export's current season is also the league's current season (so the league's own starting season stops being it); every other season is a past season left running. The transfer never finishes a season. Pick another current season, or hide a running one, in **League settings** (the season).
+- **A past season left running**: the "Opened" line names each. When you have checked it, and fixed what the report lists for it (below), finish it yourself in **League settings** (the season). A finished season can no longer change (only a correction with a reason, as for any finished season), which is why the transfer leaves that to you.
+- **The league itself** stays unpublished until you publish it. When you run `--apply` again, a season you have given rules, shown, hidden or finished yourself is left as you chose: the run opens only a season it brings for the first time, or one an earlier run that was cut off left hidden and nobody has shown or hidden since.
 
 ## When the report lists something it could not place
 
@@ -162,7 +162,7 @@ Each line says what happened; most need nothing from you. What to do:
 - **number … is not one the platform takes**: give them a number in the roster if you want one.
 - **The statistic column … has no column here** or **is kept … but the league's seasons do not show it**: change "Statistics kept" in the season's settings if you want it shown.
 - **a value … is not a whole number in range**, **has a game line for a team they are not on**, **is marked as not playing but has numbers**: check that game's box score on the old site; correct it by hand if it matters.
-- **has no day, nor any game of its week**: a game not played (no final score) was not brought; add it by hand if it was played. Its past season is left running so you still can (see "After the transfer"). A played, scored game, or a final forfeit, with no day is brought: the report lists it under "Brought with a day worked out", and its page says the old site did not record its day. If you know its day: open the game, reopen it (give a reason), move it to its day in the schedule, then enter its score again; the note goes away. A decided game cannot be moved in the schedule without reopening it (S-216).
+- **has no day, nor any game of its week**: a game not played (no final score) was not brought; add it by hand if it was played. Its past season is left running, as every past season is, so you still can (see "After the transfer"). A played, scored game, or a final forfeit, with no day is brought: the report lists it under "Brought with a day worked out", and its page says the old site did not record its day. If you know its day: open the game, reopen it (give a reason), move it to its day in the schedule, then enter its score again; the note goes away. A decided game cannot be moved in the schedule without reopening it (S-216).
 - **is a forfeit with … statistic values**: the old site gave this forfeit numbers but no score; nothing to do, a forfeit counts no numbers here.
 - A forfeit the old site had scored (played, then ruled a forfeit) is not listed here: the report lists it under "Brought as the forfeit the source says", with the old score. Its page says the old site kept that score and that its numbers are not counted. The totals check names that game for each player whose totals differ because of it. If the game should count as played, open it, reopen it and enter the score (S-218).
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.

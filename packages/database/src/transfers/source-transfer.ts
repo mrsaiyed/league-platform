@@ -19,11 +19,12 @@
 // Each season it brings over is left ready to show (S-226, T-823): once its results are in,
 // a season with no rules saved is given the league's starting rules (its current season's,
 // else the platform's starting set), which works its standings out again, and a season
-// still hidden is opened, the export's current one running and current, every other one
-// finished. So publishing the league shows its history with no other step. A season an
-// admin has given rules, opened or finished since keeps what they chose; a season found
-// hidden is opened again by a re-run (the transfer cannot tell a hidden season the admin
-// chose from one it has not opened yet).
+// still hidden that nobody has shown or hidden yet is opened, running: the export's current
+// one also the league's current season, every other one a past season left running. It
+// never finishes a season: finishing cannot be undone, so it stays the admin's (S-226). So
+// publishing the league shows its history with no other step. A season whose state anyone
+// has changed (its log holds a state change, T-824), the admin's hiding included, keeps
+// what they chose on a re-run.
 //
 // Where it runs: a PGlite (a database folder on this computer, and the tests), or an opened
 // hosted target (step 2.258): the tables' owner's session for the reads outside any league's
@@ -292,11 +293,10 @@ export async function transferSourceExport(
   // A walk-up the transfer brought, in a league whose audience can hold children: their age
   // is not known, so the report asks the admin to check them (S-219).
   const ageNotKnown: string[] = [];
-  // The seasons this run opens (or in a dry run would open) for showing (S-226).
+  // The seasons this run opens (or in a dry run would open) for showing (S-226), and the
+  // past ones among them, left running: the transfer never finishes a season.
   const seasonsShown: string[] = [];
   const seasonsLeftRunning: string[] = [];
-  // How the plan's "Could not place" lines name a season: the export's own label.
-  const sourceLabelOf = new Map(options.data.seasons.map((s) => [s.id, s.label]));
   const done = () => ({
     made,
     found,
@@ -346,13 +346,8 @@ export async function transferSourceExport(
     };
     const as: CommandContext = { leagueId, accountId: account.id, requestId: 'source-transfer' };
 
-    const skippedNow = () => Object.values(skipped).reduce((a, b) => a + b, 0);
     for (const season of plan.seasons) {
       const seasonId = seasonIdOf.get(season.sourceId) ?? '';
-      // What this season's part refused or skipped: a past season is finished (read-only,
-      // O-12) only when it came over whole (S-226).
-      const refusedBefore = refused.length;
-      const skippedBefore = skippedNow();
       if (await there('seasons', seasonId)) {
         found.seasons += 1;
         seasonsReady.add(season.sourceId);
@@ -786,21 +781,32 @@ export async function transferSourceExport(
       }
 
       // Ready to show once the league is published (S-226, T-823). Only what nobody has
-      // chosen yet: rules where none are saved, a state while still hidden.
+      // chosen yet: rules where none are saved; a state only for a hidden season whose state
+      // nobody has ever changed (T-824): one this run made, or one a cut-off run made and
+      // never opened. Its log tells: every state change is logged as leagues.update_season
+      // with the status it was given, the transfer's own opening included, so a season the
+      // admin hid (after the transfer opened it) is never opened again.
       if (seasonReady) {
         const row = (
-          await q<{ status: string; version: number; rules: unknown }>(
-            `select status, version, rules from seasons
-             where league_id = $1 and id = $2 and deleted_at is null`,
+          await q<{ status: string; version: number; rules: unknown; touched: boolean }>(
+            `select status, version, rules, exists (
+               select 1 from activity_log a
+               where a.league_id = $1 and a.target_type = 'season' and a.target_id = s.id
+                 and a.action = 'leagues.update_season' and a.details ->> 'status' is not null
+             ) as touched
+             from seasons s
+             where s.league_id = $1 and s.id = $2 and s.deleted_at is null`,
             [seasonId],
           )
         )[0];
-        if (row === undefined) {
-          // Not made yet: a dry run's new season, which the run would open.
-          if (!write) seasonsShown.push(season.name);
-        } else if (!write) {
-          if (row.status === 'draft') seasonsShown.push(season.name);
-        } else {
+        const opens = row === undefined || (row.status === 'draft' && !row.touched);
+        if (!write) {
+          // A dry run's new season (no row yet) or a still untouched hidden one: would open.
+          if (opens) {
+            seasonsShown.push(season.name);
+            if (!season.current) seasonsLeftRunning.push(season.name);
+          }
+        } else if (row !== undefined) {
           let version = row.version;
           if (!readSeasonRules(row.rules).saved) {
             // Saving the rules works the season's standings out again (setSeasonRules).
@@ -812,34 +818,23 @@ export async function transferSourceExport(
             if (ruled.ok) version = ruled.value.version;
             else refused.push({ what: 'season', name: season.name, code: ruled.error.code });
           }
-          if (row.status === 'draft') {
-            // A hidden season is opened first; only an open one can be finished. A past
-            // season with something refused, skipped or a game not brought stays running, so
-            // the admin can still fix it and run again; they finish it in League settings.
-            const whole =
-              refused.length === refusedBefore &&
-              skippedNow() === skippedBefore &&
-              !plan.notPlaced.some(
-                (n) =>
-                  n.kind === 'game-without-day' && n.season === sourceLabelOf.get(season.sourceId),
-              );
-            if (!season.current && !whole) seasonsLeftRunning.push(season.name);
-            const steps = season.current
-              ? [{ status: 'active', current: true } as const]
-              : whole
-                ? [{ status: 'active' } as const, { status: 'completed' } as const]
-                : [{ status: 'active' } as const];
-            let shown = true;
-            for (const step of steps) {
-              const r = await updateSeason(as, { seasonId, version, ...step }, deps);
-              if (!r.ok) {
-                refused.push({ what: 'season', name: season.name, code: r.error.code });
-                shown = false;
-                break;
-              }
-              version = r.value.version;
-            }
-            if (shown) seasonsShown.push(season.name);
+          if (opens) {
+            // Running, never finished (S-226): the current one also the league's current
+            // season (which stops the league's own starting season being it).
+            const r = await updateSeason(
+              as,
+              {
+                seasonId,
+                version,
+                status: 'active',
+                ...(season.current ? { current: true } : {}),
+              },
+              deps,
+            );
+            if (r.ok) {
+              seasonsShown.push(season.name);
+              if (!season.current) seasonsLeftRunning.push(season.name);
+            } else refused.push({ what: 'season', name: season.name, code: r.error.code });
           }
         }
       }

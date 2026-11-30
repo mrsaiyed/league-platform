@@ -8,8 +8,8 @@
 //
 // The transfer itself leaves each season it brings ready to show (S-226, T-823): the
 // league's starting rules (here the rules the league was made with, the platform's
-// defaults, T-812), its standings worked out, the export's current season running and
-// current, every other one finished. So nothing more is done here. The league itself stays
+// defaults, T-812), its standings worked out, every season running, the export's current
+// one also the league's current season, none finished. So nothing more is done here. The league itself stays
 // a draft, which only its owner sees.
 import type { PGlite } from '@electric-sql/pglite';
 import { planNewLeague, type SourceData } from '@srleagues/core';

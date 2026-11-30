@@ -186,10 +186,14 @@ describe('planSourceTransfer', () => {
     expect(words.join('\n')).toContain('A dry run: nothing was changed.');
     // One line says what publishing the league will show (S-226).
     const shown = words.filter((l) =>
-      l.startsWith('Would open 2 seasons so publishing the league shows them'),
+      l.startsWith('Would open 2 seasons (Fall 2025, Spring 2026) so publishing the league'),
     );
     expect(shown).toHaveLength(1);
-    expect(shown[0]).toContain('except Fall 2025, left running because');
+    // The dry run names what it would open, and that it finishes nothing (review of 2.268).
+    expect(shown[0]).toContain(
+      'Nothing would be finished. Fall 2025 is a past season left running',
+    );
+    expect(shown[0]).not.toContain('the others finished');
   });
 
   it('splits names and makes short names', () => {

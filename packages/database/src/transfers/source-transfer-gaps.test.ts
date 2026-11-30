@@ -228,12 +228,7 @@ describe('the real export’s shapes (step 2.259)', () => {
   it('a run stopped between a forfeit and its old score keeps the score on the re-run (M1); a moved game is not marked again (M4)', async () => {
     const g6 = await sourceGameId(leagueId, ids.s1, gapIds.g6);
     const g5 = await sourceGameId(leagueId, ids.s1, gapIds.g5);
-    // The state a stop between the two leaves: the forfeit recorded, no old score kept, and
-    // the season not yet opened (S-226: a season is opened once its results are in).
-    await pglite.query(
-      `update seasons set status = 'draft', is_current = false where league_id = $1 and id = $2`,
-      [leagueId, await sourceTransferId(leagueId, 'season', ids.s1)],
-    );
+    // The state a stop between the two leaves: the forfeit recorded, no old score kept.
     await pglite.query(
       'update games set forfeit_old_home_score = null, forfeit_old_away_score = null where id = $1',
       [g6],
@@ -363,17 +358,8 @@ describe('the real export’s shapes (step 2.259)', () => {
         [g6],
       ),
     ).toEqual(ruling);
-    // Its season came over whole, so the transfer finished it (S-226): read-only (O-12).
-    expect(await keepForfeitOldScore(as, { gameId: g6, home: 50, away: 48 }, deps)).toEqual({
-      ok: false,
-      error: { code: 'season-archived' },
-    });
-    // In a season still running, the store itself refuses an old score on a corrected
-    // forfeit, whoever calls it.
-    await pglite.query(`update seasons set status = 'active' where league_id = $1 and id = $2`, [
-      leagueId,
-      await sourceTransferId(leagueId, 'season', ids.s1),
-    ]);
+    // Its season is left running (S-226: the transfer finishes none); the store itself
+    // refuses an old score on a corrected forfeit, whoever calls it.
     const kept = await keepForfeitOldScore(as, { gameId: g6, home: 50, away: 48 }, deps);
     expect(kept).toEqual({ ok: false, error: { code: 'game-not-found' } });
   });
