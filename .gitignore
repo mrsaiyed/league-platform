@@ -23,3 +23,7 @@ docs/build/dashboard.html
 next-env.d.ts
 # Written by `next dev` every time it starts; it is Next.js's, not ours.
 apps/web/AGENTS.md
+
+# Pictures of a real school's pages are never committed (START-HERE section 3).
+docs/design/mocks/pictures/alhadi-*
+docs/design/mocks/pictures/comparison-*
