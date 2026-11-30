@@ -20,6 +20,7 @@ import {
   waitFor,
   whatWentWrong,
 } from './web-browser-kit.mjs';
+import { liveGame } from './tracker-driver.mjs';
 
 const failures = [];
 const checked = [];
@@ -203,7 +204,7 @@ if (browser) {
       ['/admin/teams', /^\/north-valley\/admin\/teams\/[^/]+$/],
       ['/admin/people', /^\/north-valley\/admin\/people\/[^/]+$/],
     ];
-    const addresses = [...fixed.map((p) => `${nv}${p}`), `${origin}/my`];
+    const addresses = [...fixed.map((p) => `${nv}${p}`), `${nv}/my`];
     for (const [list, shape] of followed) {
       await page.goto(`${nv}${list}`, limit);
       const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')));
@@ -211,15 +212,9 @@ if (browser) {
       note(`a link to follow from ${list}`, found !== undefined);
       if (found !== undefined) addresses.push(new URL(found, origin).href);
     }
-    // A game's scoring screen and its edit page, by the first game of the admin's list.
-    const game = addresses
-      .map((a) => new URL(a).pathname)
-      .find((p) => /^\/north-valley\/admin\/games\/(?!scorekeepers$)[^/]+$/.test(p));
-    note('a game to score and edit', game !== undefined);
-    if (game !== undefined) {
-      addresses.push(`${origin}${game}/edit`);
-      addresses.push(`${nv}/score/${game.split('/').at(-1)}`);
-    }
+    // The seed's live game's scoring screen. Its edit page (the tracked grid) opens only for
+    // a game scored with the tracker, which no seed holds, so the walk cannot reach it.
+    addresses.push(`${nv}/score/${liveGame}`);
     let theirs = 0;
     for (const address of addresses) {
       const response = await page.goto(address, limit);
