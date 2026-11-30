@@ -31,7 +31,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import type { PublicSchedulePorts } from '../../server/public-schedule.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
-import { StaffNotice, StaffPill, StaffTrail } from '../staff/index.ts';
+import { StaffNotice, StaffTrail } from '../staff/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { changeVisibilityAction, savePartAction } from './actions.ts';
 import { earnedDone, earnedStateDone, problemKey, seasonAnswerOf } from './answer.ts';
@@ -291,21 +291,10 @@ function PartPanel({
         {facts.map((fact) => (
           <div key={fact.term}>
             <dt>{fact.term}</dt>
-            <dd>
-              {fact.value}
-              {fact.unused === undefined ? null : (
-                <>
-                  {' '}
-                  <StaffPill kind="wait">{fact.unused}</StaffPill>
-                </>
-              )}
-            </dd>
+            <dd>{fact.value}</dd>
           </div>
         ))}
       </dl>
-      {facts.some((fact) => fact.unused !== undefined) ? (
-        <p className="staff-quiet">{t('seasonSettings.notInUse.help')}</p>
-      ) : null}
     </section>
   );
 }

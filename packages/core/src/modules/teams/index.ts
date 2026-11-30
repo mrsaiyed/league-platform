@@ -36,6 +36,7 @@ export {
 export { statsVisibilityChoices, type TeamStatsVisibility } from './team-fields.ts';
 export type { GameWithoutResult, TeamGames } from './team-games.ts';
 export { rosterRoles } from './roster-fields.ts';
+export { belowSmallest, rosterSize, type RosterRules } from './roster-rules.ts';
 export type {
   NewRosterEntry,
   NewTeam,

@@ -2,8 +2,9 @@
 // season's name and dates or its rules document, and back. Pure: no words (the screen
 // takes them from the message files by the keys named here, T-187) and nothing read or
 // saved. Every rule a part changes is followed by the product today (step 2.138 follows
-// this one): the roster limits, the lock date and the coin flip are not fields of any
-// part (they are shown "not in use yet"), the team-foul reset is the admin's choice (each
+// this one): the roster limits and the lock date are fields of the rosters part since step
+// 2.138 (every roster command obeys them), the coin flip is not a field (a recorded flip
+// always decides last, S-89), the team-foul reset is the admin's choice (each
 // period, each half or once a game, which the tracker counts since step 2.123; S-106), and
 // "last five" is not a column (nothing works it out).
 //
@@ -53,7 +54,7 @@ export const offeredColumns: readonly Exclude<StandingsColumn, 'last-five'>[] = 
   'streak',
 ];
 
-/** The tiebreakers offered: the coin flip is not, until step 2.138 records one. */
+/** The tiebreakers offered: the coin flip is not (a recorded flip always decides last, S-89). */
 export const offeredTiebreakers: readonly Exclude<Tiebreaker, 'coin-flip'>[] = [
   'head-to-head',
   'point-difference',
@@ -92,6 +93,8 @@ export const numberBoxes = {
   pointsPerLoss: { min: 0, max: 10 },
   forfeitWinner: { min: 0, max: 200 },
   forfeitLoser: { min: 0, max: 200 },
+  rosterMin: { min: 0, max: 100, empty: true },
+  rosterMax: { min: 1, max: 100, empty: true },
 } as const satisfies Record<string, NumberLimits>;
 export type NumberBox = keyof typeof numberBoxes;
 
@@ -135,7 +138,7 @@ export function fieldsOfPart(part: SeasonPart): readonly string[] {
         'forfeitInDifference',
       ];
     case 'rosters':
-      return ['uniqueJerseys'];
+      return ['uniqueJerseys', 'rosterMin', 'rosterMax', 'locksOn'];
   }
 }
 
@@ -201,7 +204,12 @@ export function rulesFields(part: Exclude<SeasonPart, 'name'>, rules: SeasonRule
       };
     }
     case 'rosters':
-      return tickField('uniqueJerseys', rules.rosters.uniqueJerseys);
+      return {
+        ...tickField('uniqueJerseys', rules.rosters.uniqueJerseys),
+        rosterMin: shown(rules.rosters.minSize),
+        rosterMax: shown(rules.rosters.maxSize),
+        locksOn: rules.rosters.locksOn ?? '',
+      };
   }
 }
 
@@ -253,6 +261,24 @@ function readChoice<T extends string>(
 }
 
 const has = (fields: TypedFields, name: string): boolean => fields[name] === ticked;
+
+/** A day box: null when empty, the day as written year-month-day, or wrong (undefined). */
+function readDay(
+  fields: TypedFields,
+  field: string,
+  wrong: WrongField[],
+): string | null | undefined {
+  const text = (fields[field] ?? '').trim();
+  if (text === '') return null;
+  const at = new Date(`${text}T00:00:00Z`);
+  const real =
+    /^\d{4}-\d{2}-\d{2}$/.test(text) &&
+    !Number.isNaN(at.getTime()) &&
+    at.toISOString().slice(0, 10) === text;
+  if (real) return text;
+  wrong.push({ field, why: 'date' });
+  return undefined;
+}
 
 /**
  * The season's new rules from one part's form: the rules as read fresh with that part
@@ -406,12 +432,24 @@ export function rulesFromPart(
       };
       break;
     }
-    case 'rosters':
+    case 'rosters': {
+      const minSize = readNumber(fields, 'rosterMin', wrong);
+      const maxSize = readNumber(fields, 'rosterMax', wrong);
+      const locksOn = readDay(fields, 'locksOn', wrong);
+      if (
+        wrong.length > 0 ||
+        minSize === undefined ||
+        maxSize === undefined ||
+        locksOn === undefined
+      ) {
+        return { ok: false, wrong };
+      }
       rules = {
         ...base,
-        rosters: { ...base.rosters, uniqueJerseys: has(fields, 'uniqueJerseys') },
+        rosters: { minSize, maxSize, locksOn, uniqueJerseys: has(fields, 'uniqueJerseys') },
       };
       break;
+    }
   }
   const checked = SeasonRules.safeParse(rules);
   if (!checked.success) return { ok: false, wrong: contractWrong(checked.error.issues) };
@@ -452,6 +490,7 @@ export function contractWrong(
     else if (path === 'standings.pointsPerWin') at('pointsPerWin', 'pointsOrder');
     else if (path === 'clock.stopClockLastSeconds') at('lastMinutes', 'lastMinutesLong');
     else if (path === 'statistics') at('statistics', 'liveNeedsFouls');
+    else if (path === 'rosters.minSize') at('rosterMin', 'rosterSizes');
     else if (path === 'standings.columns' && issue.message.startsWith('Only a table')) {
       at('columns', 'pointsColumnUnranked');
     } else if (path === 'standings.columns' && issue.message.includes('points')) {
@@ -472,18 +511,7 @@ export function nameFromPart(fields: TypedFields): PartReading<{
   const wrong: WrongField[] = [];
   const name = (fields['name'] ?? '').trim();
   if (name === '' || name.length > 120) wrong.push({ field: 'name', why: 'name' });
-  const day = (field: string): string | null | undefined => {
-    const text = (fields[field] ?? '').trim();
-    if (text === '') return null;
-    const at = new Date(`${text}T00:00:00Z`);
-    const real =
-      /^\d{4}-\d{2}-\d{2}$/.test(text) &&
-      !Number.isNaN(at.getTime()) &&
-      at.toISOString().slice(0, 10) === text;
-    if (real) return text;
-    wrong.push({ field, why: 'date' });
-    return undefined;
-  };
+  const day = (field: string): string | null | undefined => readDay(fields, field, wrong);
   const startsOn = day('startsOn');
   const endsOn = day('endsOn');
   if (wrong.length > 0 || startsOn === undefined || endsOn === undefined) {

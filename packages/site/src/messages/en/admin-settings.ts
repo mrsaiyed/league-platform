@@ -225,6 +225,9 @@ export const enAdminSettings = {
   'seasonSettings.field.lastMinutes': 'Stop clock in the last minutes',
   'seasonSettings.field.lastMinutes.help':
     'Minutes. In these last minutes every foul stops the clock, even in a running-clock game or after the mercy rule. Leave it empty for none.',
+  'seasonSettings.field.locksOn': 'Rosters lock on',
+  'seasonSettings.field.locksOn.help':
+    'Leave it empty for no lock. From this day on only the owner and admins change a roster; a walk-up added at the scorer’s table still goes in, marked for review.',
   'seasonSettings.field.mercyLead': 'With a stop clock: running clock once a team leads by',
   'seasonSettings.field.mercyLead.help':
     'Points. Once a team leads by this many, the clock keeps running through fouls, except in the last minutes below. Leave it empty for no mercy rule.',
@@ -243,6 +246,12 @@ export const enAdminSettings = {
   'seasonSettings.field.recording': 'How games are recorded',
   'seasonSettings.field.recording.help':
     'Each game added to the schedule from now on starts this way, and Schedule can set a game otherwise. Games already on the schedule keep theirs.',
+  'seasonSettings.field.rosterMax': 'Largest roster (players)',
+  'seasonSettings.field.rosterMax.help':
+    'Leave it empty for no limit. Coaches do not count. Nobody adds a player past it, except a walk-up at the scorer’s table, who is marked for review.',
+  'seasonSettings.field.rosterMin': 'Smallest roster (players)',
+  'seasonSettings.field.rosterMin.help':
+    'Leave it empty for none. A team under it is warned, never stopped.',
   'seasonSettings.field.shortTimeouts': 'Short timeouts',
   'seasonSettings.field.startsOn': 'First day',
   'seasonSettings.field.statistics': 'Statistics kept',
@@ -296,8 +305,6 @@ export const enAdminSettings = {
   'seasonSettings.noSeason': 'This league has no season yet.',
   'seasonSettings.noSeasonStart': 'This league has no current season yet. Start one below.',
   'seasonSettings.notCurrent': '{season} is not the current season.',
-  'seasonSettings.notInUse': 'Not in use yet',
-  'seasonSettings.notInUse.help': 'Nothing checks these yet, so they cannot be changed here.',
   'seasonSettings.notSavedYet':
     'This season uses the starting rules: none of its own are saved yet.',
   'seasonSettings.option.allowTies.no': 'Not allowed: a level game goes to overtime',
@@ -565,6 +572,7 @@ export const enAdminSettings = {
     'Only a table ranked by points has a points column: untick Points (PTS), or rank by points.',
   'seasonSettings.wrong.pointsOrder':
     'A win must be worth at least a tie, and a tie at least a loss.',
+  'seasonSettings.wrong.rosterSizes': 'The smallest roster cannot be larger than the largest.',
   'seasonSettings.wrong.rules':
     'These rules cannot be saved as they are. Check each box and save again.',
   'seasonSettings.wrong.tiebreakerTwice':

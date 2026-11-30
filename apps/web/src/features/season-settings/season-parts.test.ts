@@ -254,11 +254,55 @@ describe('a part changes only its own rules', () => {
     });
   });
 
-  it('switches the unique-jersey rule, and keeps the roster limits as they are', () => {
+  it('switches the unique-jersey rule, and keeps the roster limits its form shows', () => {
     const limited = { ...base, rosters: { ...base.rosters, maxSize: 12 } };
-    const rules = saved(rulesFromPart('rosters', limited, { uniqueJerseys: ticked }));
+    const fields = { ...rulesFields('rosters', limited), uniqueJerseys: ticked };
+    const rules = saved(rulesFromPart('rosters', limited, fields));
     expect(rules.rosters).toEqual({ ...limited.rosters, uniqueJerseys: true });
-    expect(saved(rulesFromPart('rosters', rules, {})).rosters.uniqueJerseys).toBe(false);
+    const { uniqueJerseys: _off, ...unticked } = rulesFields('rosters', rules);
+    expect(saved(rulesFromPart('rosters', rules, unticked)).rosters).toEqual(limited.rosters);
+  });
+
+  it('sets the roster limits and the lock date, and empties them (step 2.138)', () => {
+    const set = saved(
+      rulesFromPart('rosters', base, { rosterMin: '5', rosterMax: ' 12 ', locksOn: '2026-12-01' }),
+    );
+    expect(set.rosters).toEqual({
+      minSize: 5,
+      maxSize: 12,
+      locksOn: '2026-12-01',
+      uniqueJerseys: false,
+    });
+    expect(rulesFields('rosters', set)).toEqual({
+      rosterMin: '5',
+      rosterMax: '12',
+      locksOn: '2026-12-01',
+    });
+    const emptied = saved(rulesFromPart('rosters', set, { rosterMin: '', rosterMax: '' }));
+    expect(emptied.rosters).toEqual({
+      ...base.rosters,
+      minSize: null,
+      maxSize: null,
+      locksOn: null,
+    });
+    // The rest of the rules are the season's own.
+    expect({ ...set, rosters: base.rosters }).toEqual(base);
+  });
+
+  it('refuses a roster size that is not one, a day that is not one, and smallest over largest', () => {
+    const typed = { rosterMin: '5', rosterMax: '12', locksOn: '' };
+    expect(wrongOf(rulesFromPart('rosters', base, { ...typed, rosterMax: '0' }))).toEqual([
+      'rosterMax:numberOrEmpty',
+    ]);
+    expect(wrongOf(rulesFromPart('rosters', base, { ...typed, rosterMin: '4.5' }))).toEqual([
+      'rosterMin:numberOrEmpty',
+    ]);
+    expect(wrongOf(rulesFromPart('rosters', base, { ...typed, locksOn: '2026-02-30' }))).toEqual([
+      'locksOn:date',
+    ]);
+    expect(wrongOf(rulesFromPart('rosters', base, { ...typed, rosterMin: '13' }))).toEqual([
+      'rosterMin:rosterSizes',
+    ]);
   });
 });
 

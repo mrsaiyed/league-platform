@@ -145,13 +145,19 @@ export const enAdminTeams = {
   'adminTeams.remove.toGames': 'Go to Games',
   'adminTeams.remove.toPublish': 'Go to publishing',
   'adminTeams.remove.toSchedule': 'Go to Schedule',
+  'adminTeams.roster.atLargest':
+    'This roster is at the season’s largest size ({max}, coaches not counted), so nobody more can join until someone is marked as having left.',
   'adminTeams.roster.backAlready':
     'They are on this roster again, so there is nothing to put back.',
+  'adminTeams.roster.belowSmallest':
+    'A reminder: this roster has {count} of the {min} players the season asks for at least. Nothing is stopped.',
   'adminTeams.roster.entryLabel': 'The roster line of {name}',
   'adminTeams.roster.leftLine': '{name}, left on {date}',
   'adminTeams.roster.leftOn': 'Left on',
   'adminTeams.roster.leftOnHelp': 'The day they left: today or a day before.',
   'adminTeams.roster.leftTitle': 'Left the team',
+  'adminTeams.roster.locksOn':
+    'Rosters in this season lock on {date}. From that day on only the owner and admins change a roster.',
   'adminTeams.roster.markLeft': 'Mark as left',
   'adminTeams.roster.moveDown': 'Move down',
   'adminTeams.roster.moveUp': 'Move up',
