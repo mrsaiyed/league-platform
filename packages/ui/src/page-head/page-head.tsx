@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { safeColor } from '../team-color.ts';
 import { Facts, type Fact } from '../facts/facts.tsx';
 
 export type PageHeadProps = {
@@ -22,6 +23,12 @@ export type PageHeadProps = {
   readonly lead?: ReactNode;
   /** What the page lets you do, beside the title on a laptop and under it on a phone. */
   readonly children?: ReactNode;
+  /**
+   * A page that wears a team's color (step 2.272): a strong bar over the head and the
+   * title in the team's own color, both already fitted to the league's design (teamTone
+   * in packages/site). `null` draws the bar in the league's own color: a team with none.
+   */
+  readonly band?: { readonly fill: string; readonly ink: string } | null;
 };
 
 /** The head of a page: one title, what it belongs to, and the page's own actions. */
@@ -34,6 +41,7 @@ export function PageHead({
   size = 'page',
   lead,
   children,
+  band,
 }: PageHeadProps) {
   if (size === 'hero') {
     return (
@@ -46,7 +54,11 @@ export function PageHead({
     );
   }
   return (
-    <header className="ui-page-head" data-phrased={kicker ? 'true' : undefined}>
+    <header
+      className="ui-page-head"
+      data-phrased={kicker ? 'true' : undefined}
+      {...bandMarks(band)}
+    >
       <div className="ui-page-head-row">
         {lead}
         <div className="ui-page-head-text">
@@ -63,4 +75,19 @@ export function PageHead({
       </div>
     </header>
   );
+}
+
+/** The marks of a head that wears a color: its two values, each a #rrggbb or dropped. */
+function bandMarks(band: PageHeadProps['band']): {
+  readonly 'data-band'?: 'team' | 'league';
+  readonly style?: CSSProperties;
+} {
+  if (band === undefined) return {};
+  const fill = safeColor(band?.fill);
+  const ink = safeColor(band?.ink);
+  if (fill === undefined || ink === undefined) return { 'data-band': 'league' };
+  return {
+    'data-band': 'team',
+    style: { '--band-fill': fill, '--band-ink': ink } as CSSProperties,
+  };
 }

@@ -17,6 +17,7 @@ import {
   type SavedNowWords,
   type TypedFields,
 } from './form-state.ts';
+import { colorFromPicture } from './color-from-picture.ts';
 import { useOneSubmit } from './use-one-submit.ts';
 
 export type ListField =
@@ -96,6 +97,17 @@ export type ListField =
       readonly noneLabel: string;
       /** "This color". */
       readonly thisLabel: string;
+      /**
+       * A team's color offered from its logo (step 2.272): a picture box, drawn once the
+       * page's scripts run, whose pixels are read in the browser; the color found fills the
+       * box and chooses "This color", and the admin keeps it or picks another before saving.
+       */
+      readonly fromLogo?: {
+        readonly label: string;
+        readonly hint: string;
+        readonly offered: string;
+        readonly none: string;
+      };
     };
 
 export type ListFormProps = {
@@ -474,10 +486,33 @@ function ColorChoice({
   readonly children: ReactNode;
 }) {
   const thisRef = useRef<HTMLInputElement>(null);
+  const colorRef = useRef<HTMLInputElement>(null);
   // The box is named by the field's own label ("Color"), so it is not a second "This color".
   const legendId = useId();
+  const logoId = useId();
   const choose = () => {
     if (thisRef.current !== null) thisRef.current.checked = true;
+  };
+  // The logo box needs the page's scripts: without them it is not drawn at all.
+  const [scripted, setScripted] = useState(false);
+  useEffect(() => setScripted(true), []);
+  const [fromLogo, setFromLogo] = useState<'offered' | 'none' | undefined>(undefined);
+  const readLogo = async (file: File | undefined) => {
+    if (file === undefined) return;
+    let found: string | null = null;
+    try {
+      found = await colorFromPicture(file);
+    } catch {
+      // A file the browser cannot draw as a picture has no color to offer; the line says so.
+      found = null;
+    }
+    if (found === null || colorRef.current === null) {
+      setFromLogo('none');
+      return;
+    }
+    colorRef.current.value = found;
+    choose();
+    setFromLogo('offered');
   };
   return (
     <fieldset className="admin-color-fields" data-color-field={field.name}>
@@ -509,10 +544,33 @@ function ColorChoice({
         type="color"
         defaultValue={color}
         aria-labelledby={legendId}
+        ref={colorRef}
         onInput={choose}
         onChange={choose}
         {...marked}
       />
+      {field.fromLogo !== undefined && scripted ? (
+        <div className="admin-field-group" data-color-from-logo={field.name}>
+          <label htmlFor={logoId}>{field.fromLogo.label}</label>
+          <input
+            id={logoId}
+            type="file"
+            accept="image/*"
+            aria-describedby={`${logoId}-hint`}
+            onChange={(event) => void readLogo(event.currentTarget.files?.[0])}
+          />
+          <small className="ui-field-help" id={`${logoId}-hint`}>
+            {field.fromLogo.hint}
+          </small>
+          <p role="status" data-logo-said={fromLogo ?? ''}>
+            {fromLogo === 'offered'
+              ? field.fromLogo.offered
+              : fromLogo === 'none'
+                ? field.fromLogo.none
+                : null}
+          </p>
+        </div>
+      ) : null}
       {children}
     </fieldset>
   );

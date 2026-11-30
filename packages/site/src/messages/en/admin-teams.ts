@@ -54,6 +54,12 @@ export const enAdminTeams = {
   'adminTeams.edit.title': 'Team details',
   'adminTeams.field.color': 'Color',
   'adminTeams.field.division': '{Word:division}',
+  // A team's color offered from its logo (step 2.272): worked out in the admin's own
+  // browser from the picture's pixels; the picture is not sent or kept, only the color.
+  'adminTeams.field.logo': "Take the color from the team's logo",
+  'adminTeams.field.logoHint': 'The picture stays on your device. Only the color is saved.',
+  'adminTeams.field.logoNoColor': 'No color was found in that picture. Pick one above.',
+  'adminTeams.field.logoOffered': 'Color taken from the logo. Keep it or pick another, then save.',
   'adminTeams.field.name': 'Name',
   // A team's color is a choice of two (step 2.170): none, the league's own colors, or this one.
   'adminTeams.field.noTeamColor': 'No team color',

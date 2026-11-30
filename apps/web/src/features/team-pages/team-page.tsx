@@ -1,9 +1,11 @@
 import { leagueApiUrl, leagueUrl, publicViewer } from '@srleagues/core';
+import { teamTone } from '@srleagues/site';
 import { Emblem, EmptyPanel, NoValue, PageHead, Section } from '@srleagues/ui';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
+import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
@@ -193,6 +195,10 @@ export async function TeamPage({
   const remembered = (await cookies()).get(myTeamCookieName(addressee.id))?.value;
   const isMine = remembered === head.team.slug;
   const seasonOption = season.isCurrent ? {} : { season: season.slug };
+  // The page wears the team's own color, fitted to the league's design so it shows and
+  // reads in a light design and a dark one; a team with none wears the league's (2.272).
+  const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
+  const band = teamTone(head.team.color, design.colors) ?? null;
   const resultsBeside = resultsBesideRoster({
     upcoming: games.upcoming.length,
     rosterLines: roster.current.length + roster.former.length,
@@ -236,6 +242,7 @@ export async function TeamPage({
               ]),
         ]}
         lead={<Emblem name={head.team.name} color={head.team.color} size="large" />}
+        band={band}
       >
         {/* S-105: the record leaves out a game of this team being corrected; one line says so. */}
         <BeingCorrectedNote count={countBeingCorrected(schedule, clock, head.team.slug)} />

@@ -289,6 +289,12 @@ export async function TeamPage({
               ownName: 'useOwnColors',
               noneLabel: t('adminTeams.field.noTeamColor'),
               thisLabel: t('adminTeams.field.thisColor'),
+              fromLogo: {
+                label: t('adminTeams.field.logo'),
+                hint: t('adminTeams.field.logoHint'),
+                offered: t('adminTeams.field.logoOffered'),
+                none: t('adminTeams.field.logoNoColor'),
+              },
             },
             {
               kind: 'select',
