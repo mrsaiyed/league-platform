@@ -6,6 +6,7 @@
 import type { TeamGameToPlay } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { decidedGameList } from './shown-statuses.ts';
 
 export async function findTeamGames(
   scope: LeagueScope,
@@ -20,7 +21,7 @@ export async function findTeamGames(
     .select([
       'g.id',
       'r.number as round',
-      sql<boolean>`g.status in ('final', 'forfeit')`.as('decided'),
+      sql<boolean>`g.status in ${decidedGameList}`.as('decided'),
       sql<string | null>`to_char(g.starts_at at time zone l.time_zone, 'YYYY-MM-DD')`.as('day'),
     ])
     .where('g.league_id', '=', scope.leagueId)

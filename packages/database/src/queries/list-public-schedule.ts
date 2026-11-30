@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { findPublicSeason } from './find-public-season.ts';
 import { listPublicGames } from './list-public-games.ts';
+import { publicSeasonStatuses } from './shown-statuses.ts';
 
 export async function listPublicSchedule(
   scope: LeagueScope,
@@ -31,7 +32,7 @@ export async function listPublicSchedule(
     .where('rounds.league_id', '=', scope.leagueId)
     .where('rounds.season_id', '=', seasonId)
     .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', ['active', 'completed'])
+    .where('seasons.status', 'in', publicSeasonStatuses)
     .orderBy('rounds.number')
     .execute();
   const { id: _id, ...choice } = found;

@@ -9,6 +9,10 @@
 // game's page and the standings show, which a typed box score can make different from what
 // its players' points add to. A player's own points stay their lines'. `linesTotal` is what
 // the players' lines add to, so the statistics page can say when a team's total differs.
+//
+// Final games only, not every decided one (`decidedGameStatuses`, T-804): a forfeit is
+// decided without being played, its score is the forfeit's and not points anyone scored,
+// so it never adds to a stat total; the numbers a person sees stay as they were.
 import { sql } from 'kysely';
 import type { TeamStatTotalRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';

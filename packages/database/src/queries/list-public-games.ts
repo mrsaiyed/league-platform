@@ -7,6 +7,7 @@ import { sql } from 'kysely';
 import { rulesOfGame, type PublicGame } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { listResultsBeingCorrected } from './list-results-being-corrected.ts';
+import { publicSeasonStatuses } from './shown-statuses.ts';
 
 /** A public game and the round it belongs to, if any. */
 export type PublicGameInRound = PublicGame & { readonly roundId: string | null };
@@ -92,7 +93,7 @@ export async function listPublicGames(
     .where('games.season_id', '=', seasonId)
     .where('games.deleted_at', 'is', null)
     .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', ['active', 'completed']);
+    .where('seasons.status', 'in', publicSeasonStatuses);
   if (teamId !== undefined) {
     query = query.where((eb) =>
       eb.or([eb('games.home_team_id', '=', teamId), eb('games.away_team_id', '=', teamId)]),

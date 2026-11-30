@@ -6,6 +6,7 @@
 import { sql } from 'kysely';
 import type { PlayerTeamLink } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { decidedGameList } from './shown-statuses.ts';
 
 export async function listPlayerTeamLinks(
   scope: LeagueScope,
@@ -22,7 +23,7 @@ export async function listPlayerTeamLinks(
           from player_game_stats s
           join games g on g.league_id = s.league_id and g.id = s.game_id
          where s.league_id = ${scope.leagueId} and g.season_id = ${seasonId}
-           and g.status in ('final', 'forfeit') and g.deleted_at is null
+           and g.status in ${decidedGameList} and g.deleted_at is null
         union all
         select r.person_id, r.team_id, nullif(btrim(r.jersey_number), ''),
                r.left_on is null

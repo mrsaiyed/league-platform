@@ -3,6 +3,7 @@
 // is still being set up).
 import { publicTeam, type PublicDisplay, type PublicTeam } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { publicSeasonStatuses } from './shown-statuses.ts';
 
 export async function findPublicTeam(
   scope: LeagueScope,
@@ -37,7 +38,7 @@ export async function findPublicTeam(
     .where('teams.slug', '=', teamSlug)
     .where('teams.deleted_at', 'is', null)
     .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', ['active', 'completed'])
+    .where('seasons.status', 'in', publicSeasonStatuses)
     .executeTakeFirst();
   if (row === undefined) return undefined;
   return publicTeam(

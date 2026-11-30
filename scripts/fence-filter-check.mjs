@@ -273,7 +273,7 @@ const excused = new Map([
     'rename-own-profile.ts',
   ),
   ...wholeFiles(
-    "the league is the transaction's own, inside public.access_list_names (0012)",
+    "the scope's league, checked against the transaction's inside public.access_list_names(scope_league) (0044, T-802)",
     'list-access-names.ts',
   ),
   ...wholeFiles(

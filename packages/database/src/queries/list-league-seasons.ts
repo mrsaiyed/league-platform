@@ -8,6 +8,7 @@
 // Built field by field (T-29).
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { publicSeasonList } from './shown-statuses.ts';
 
 export type LeagueSeasonRow = {
   readonly id: string;
@@ -33,15 +34,15 @@ export async function listLeagueSeasons(scope: LeagueScope): Promise<LeagueSeaso
       'seasons.name as name',
       'seasons.program_id as program_id',
       'seasons.is_current as is_current',
-      sql<boolean>`seasons.status in ('active', 'completed')`.as('is_public'),
+      sql<boolean>`seasons.status in ${publicSeasonList}`.as('is_public'),
     ])
     .where('seasons.league_id', '=', scope.leagueId)
     .where('seasons.deleted_at', 'is', null)
     .where('programs.deleted_at', 'is', null)
     // The public ones first, newest first as listPublicSeasons lists them; then the rest.
-    .orderBy(sql`case when seasons.status in ('active', 'completed') then 0 else 1 end`)
+    .orderBy(sql`case when seasons.status in ${publicSeasonList} then 0 else 1 end`)
     .orderBy(
-      sql`case when seasons.status in ('active', 'completed') then seasons.starts_on end desc nulls last`,
+      sql`case when seasons.status in ${publicSeasonList} then seasons.starts_on end desc nulls last`,
     )
     .orderBy('seasons.name')
     .orderBy('seasons.id')

@@ -5,6 +5,7 @@
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import type { FoundPublicSeason } from './find-public-season.ts';
+import { publicSeasonStatuses } from './shown-statuses.ts';
 
 export async function listPublicSeasons(scope: LeagueScope): Promise<FoundPublicSeason[]> {
   const rows = await transactionOf(scope)
@@ -26,7 +27,7 @@ export async function listPublicSeasons(scope: LeagueScope): Promise<FoundPublic
     ])
     .where('seasons.league_id', '=', scope.leagueId)
     .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', ['active', 'completed'])
+    .where('seasons.status', 'in', publicSeasonStatuses)
     .where('programs.deleted_at', 'is', null)
     .orderBy(sql`seasons.starts_on desc nulls last`)
     .orderBy('seasons.name')

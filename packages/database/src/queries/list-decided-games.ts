@@ -3,6 +3,7 @@
 import type { GameRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { gameSummary, gameSummaryColumns } from './game-summary.ts';
+import { decidedGameStatuses } from './shown-statuses.ts';
 
 export async function listDecidedGames(
   scope: LeagueScope,
@@ -13,7 +14,7 @@ export async function listDecidedGames(
     .select(gameSummaryColumns)
     .where('league_id', '=', scope.leagueId)
     .where('season_id', '=', seasonId)
-    .where('status', 'in', ['final', 'forfeit'])
+    .where('status', 'in', decidedGameStatuses)
     .where('deleted_at', 'is', null)
     .orderBy('id')
     .execute();

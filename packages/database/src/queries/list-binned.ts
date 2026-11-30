@@ -23,6 +23,7 @@ import {
 } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { decidedGameList } from './shown-statuses.ts';
 
 type Row = {
   kind: BinKind;
@@ -78,7 +79,7 @@ export async function listBinned(scope: LeagueScope): Promise<readonly BinnedIte
           and p.team_id = t.id)) as kept,
       (select count(*) from games g where g.league_id = t.league_id and g.deleted_at is null
           and t.id in (g.home_team_id, g.away_team_id)
-          and g.status in ('final', 'forfeit'))::int as played,
+          and g.status in ${decidedGameList})::int as played,
       (select count(*) from games g where g.league_id = t.league_id and g.deleted_at is null
           and t.id in (g.home_team_id, g.away_team_id)
           and g.status in ('scheduled', 'postponed', 'live'))::int as to_come,

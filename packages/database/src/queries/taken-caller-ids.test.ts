@@ -8,6 +8,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
+import type { LeagueScope } from '../db/transaction-scope.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import {
   freshSchema,
@@ -76,7 +77,7 @@ afterAll(async () => {
   await pglite.close();
 });
 
-const inOwn = <T>(work: Parameters<typeof withTransaction<T>>[2]) =>
+const inOwn = <T>(work: (scope: LeagueScope) => Promise<T>) =>
   withTransaction(db, { leagueId: own.leagueId }, work);
 
 describe('an id the caller supplies that is already taken (T-805)', () => {
