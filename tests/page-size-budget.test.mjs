@@ -50,11 +50,11 @@ function build(pageBytes) {
 }
 
 test('a planted heavy public page fails in plain words, naming the page and its size', () => {
-  const run = measure(build(200 * 1024));
+  const run = measure(build(300 * 1024));
   assert.equal(run.status, 1, run.stdout);
   assert.match(
     run.stdout,
-    /^FAILED: the public page \/\[league\]\/standings sends \d+\.\d KB of code to the browser \(compressed\), over its budget of 150\.0 KB \(T-161\)\. The largest files: static\/chunks\/standings\.js /m,
+    /^FAILED: the public page \/\[league\]\/standings sends \d+\.\d KB of code to the browser \(compressed\), over its budget of 200\.0 KB \(T-161\)\. The largest files: static\/chunks\/standings\.js /m,
   );
 });
 
@@ -97,7 +97,7 @@ test('every exception in the allow file has an address, a ceiling, a reason and 
   const file = JSON.parse(fs.readFileSync('scripts/page-size-budget-allow.json', 'utf8'));
   for (const e of file.exceptions) {
     assert.match(e.address, /^\//);
-    assert.equal(Number.isInteger(e.ceilingKB) && e.ceilingKB > 150, true, e.address);
+    assert.equal(Number.isInteger(e.ceilingKB) && e.ceilingKB > 200, true, e.address);
     assert.match(e.written, /^\d{4}-\d{2}-\d{2}$/);
     assert.match(e.reviewBy, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(e.reason.length > 40, e.address);

@@ -97,14 +97,14 @@ There are three different kinds of "undo", for three different mistakes.
 
 ## 8. Speed budgets
 
-| Page or action                                    | Budget                                               |
-| ------------------------------------------------- | ---------------------------------------------------- |
-| A league page on a mid-range phone on mobile data | Main content visible within 2.5 seconds              |
-| Our server's answer for a cached public page      | Under 300 ms, 95 times in 100                        |
-| The same when not cached                          | Under 800 ms, 95 times in 100                        |
-| Admin screens                                     | Under 1 second, 95 times in 100                      |
-| Code sent to the browser for a public page        | Under about 150 KB (the 3D trophy excepted, T-102)   |
-| Tracker and live pages                            | As in [T6](T6-live-stats-and-realtime.md) section 10 |
+| Page or action                                    | Budget                                                    |
+| ------------------------------------------------- | --------------------------------------------------------- |
+| A league page on a mid-range phone on mobile data | Main content visible within 2.5 seconds                   |
+| Our server's answer for a cached public page      | Under 300 ms, 95 times in 100                             |
+| The same when not cached                          | Under 800 ms, 95 times in 100                             |
+| Admin screens                                     | Under 1 second, 95 times in 100                           |
+| Code sent to the browser for a public page        | Under about 200 KB (the 3D trophy excepted, T-102; T-732) |
+| Tracker and live pages                            | As in [T6](T6-live-stats-and-realtime.md) section 10      |
 
 **T-161:** these are checked automatically on every change for a set of sample pages; a change that breaks a budget fails its checks.
 
