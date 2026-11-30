@@ -66,6 +66,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'sign_in.refresh_tokens', kind: 'r', owner: 'postgres', definition: null },
     { name: 'sign_in.sessions', kind: 'r', owner: 'postgres', definition: null },
     { name: 'sign_in.users', kind: 'r', owner: 'postgres', definition: null },
+    { name: 'sign_in.users_to_remove', kind: 'r', owner: 'postgres', definition: null },
     { name: 'worker_watch.beat', kind: 'r', owner: 'postgres', definition: null },
   ],
   leagueTables: [
@@ -490,7 +491,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.account_for_sign_in(given_sign_in_id text, given_email text)',
-      body: 'ef984eb05ff2c3d6da8a973074fc0b2d962e44b7b3456f7fae637b411729b74b',
+      body: 'a48aa2b7f3f5c6fd6a630cebb0fd1170d73e3be867d1fdb93b87250e0786761c',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -606,6 +607,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.check_owner_not_erased()',
+      body: '55bf5b51a10046506d7c1e68d15bb7060f616287cfe5d910a84e588ca0811e4f',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
       signature: 'public.check_person_birth_date()',
       body: '6b8d725d4e86be42b2dd13ba9588c2accbcfe4c634ff5a2dfdb726fdf4d086c7',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -678,6 +688,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.claim_sign_in_removals(how_many integer, lease_seconds integer)',
+      body: 'a93815ecc007a04505916abde4f76af578709ab27b69a92b1cbada459de6dbe2',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
       signature:
         'public.create_own_profile(given_first_name text, given_last_name text, given_birth_date date)',
       body: '6465e9bb397edcb6eb643764b7aa96570995a975033f45c840aac762600c8302',
@@ -743,7 +762,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.erase_account()',
-      body: '2f62537937aba24b730cfb087f52729798f28645b4171d74cda600f541c600d2',
+      body: '85880114315b3bcf442005638d2094c965c008e84d62592df5b90c66f94eacec',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -896,6 +915,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 's',
     },
     {
+      signature: 'public.my_owned_leagues()',
+      body: '0964b426a634254509de0f0274edb528e654c1af46032af0fb8e05cfb883af0f',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 's',
+    },
+    {
       signature: 'public.newest_migration()',
       body: '1322add5d6e19a6a7f9336b0b0b4172b8ff61f7b20874be0288aaf33089cc1d3',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -986,6 +1014,24 @@ export const migrationCatalog: MigrationCatalog = {
       language: 'plpgsql',
       securityDefiner: false,
       volatility: 'v',
+    },
+    {
+      signature: 'public.settle_sign_in_removal(removal uuid, removed boolean, error_code text)',
+      body: '0eee9d95c75049d2da8a40fa8a7567daa8646d4408562d48c089ecbe88010e81',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
+      signature: 'public.sign_in_removals_waiting()',
+      body: '4513be2509ac33d9818dda62893ce4c83843f84c351a318d5a70cdcdce24a964',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'sql',
+      securityDefiner: true,
+      volatility: 's',
     },
     {
       signature: 'public.stamp_game_correction()',
@@ -1224,6 +1270,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.leagues',
       name: 'leagues_on_update',
       definition: 'b496862f068c5a4f3b8244f9f7ef7da86449166ca3f19dcd3074101e1c21848a',
+      enabled: 'O',
+    },
+    {
+      table: 'public.leagues',
+      name: 'leagues_owner_not_erased',
+      definition: 'e980ddbf1d08abf3684afad7502b124c1e50acbd97b1b249e50036fe4e5bde31',
       enabled: 'O',
     },
     {

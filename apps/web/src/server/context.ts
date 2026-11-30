@@ -42,6 +42,9 @@ import type { SessionError, SessionIdentity } from '@srleagues/providers';
  * other than plain ASCII, which could be folded into another person's address.
  * `name-needed` (R-21, step 2.128, T-445): an account of ours that has not yet given its
  * first and last name; the account page is then the one screen that asks it, once.
+ * `account-deleted` (step 2.133 part 2, T-699): a sign-in user whose account was erased
+ * and who waits to be removed (the service may still take the old password); nothing is
+ * linked or made, and the account page says only that the account was deleted.
  * `sign-in-unavailable` (step 2.212, T-576): the website started while the sign-in
  * service could not answer, and it has not yet answered "on"; nobody is signed in until
  * it has, and the cookies are kept for then.
@@ -52,6 +55,7 @@ export type AccountProblem =
   | 'sign-in-link-conflict'
   | 'address-not-confirmed'
   | 'address-refused'
+  | 'account-deleted'
   | 'name-needed'
   | 'sign-in-unavailable';
 

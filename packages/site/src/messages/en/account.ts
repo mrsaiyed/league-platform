@@ -35,6 +35,20 @@ export const enAccount = {
   'access.noAccess.youAre': 'You are {roles} in this league.',
   'account.alreadySignedOutNotice':
     'This device was already signed out. To sign out your other devices, sign in and choose "Sign out everywhere" again.',
+  'account.deleteAccount.confirm': 'Delete my account for good',
+  'account.deleteAccount.endsRestore':
+    'You deleted these leagues less than 30 days ago, so they could still be put back. Deleting your account ends that at once, and they are erased for good:',
+  'account.deleteAccount.heading': 'Delete my account',
+  'account.deleteAccount.help':
+    'This erases your name, your email address and your sign-in for good, and the profiles only you manage. A league keeps its game records, with your name taken off. It cannot be undone.',
+  'account.deleteAccount.keep': 'Keep my account',
+  'account.deleteAccount.notice': 'Your account was deleted, and you are signed out.',
+  'account.deleteAccount.ownsLeagues':
+    'Your account cannot be deleted while you own a league. Hand it over or delete it first:',
+  'account.deleteAccount.password': 'Your password',
+  'account.deleteAccount.passwordHelp': 'Type your password again to delete your account.',
+  'account.deleteAccount.start': 'Delete my account',
+  'account.deleteAccount.wrongPassword': 'That is not your password. Nothing was deleted.',
   'account.devices': 'Signed-in devices',
   'account.devicesUnreadable':
     'We could not read the list of devices just now. Reload the page to try again.',
@@ -97,6 +111,8 @@ export const enAccount = {
   'account.password.save': 'Change my password',
   'account.password.saved': 'Your password is changed. Every other device is signed out.',
   'account.password.wrongOld': 'Your current password is wrong. Nothing was changed.',
+  // Step 2.133 part 2 (T-699): a deleted account's old password, before its removal.
+  'account.problem.accountDeleted': 'This account was deleted.',
   'account.problem.addressRefused':
     'You are signed in, but we cannot open an account for this email address. Nothing has been lost, and we have noted it. Please contact us, or sign out and sign in with another email address.',
   'account.problem.linkConflict':

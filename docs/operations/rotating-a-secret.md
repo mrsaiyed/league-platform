@@ -26,7 +26,7 @@ The owner's password once pasted into a chat is still to be changed this way (`S
 ## The sign-in key (`SUPABASE_SECRET_KEY`)
 
 1. Supabase dashboard, **API keys**: make a new secret key (to confirm the button's name on the day).
-2. In Render, change `SUPABASE_SECRET_KEY` to the new key, save, and deploy the same commit that is running.
+2. In Render, change `SUPABASE_SECRET_KEY` to the new key, save, and deploy the same commit that is running. Once the worker has its own service, change it there too (the worker uses it to remove the sign-in users of deleted accounts, T-695).
 3. Check: the health answer is `"ok"`; signing in on a phone works.
 4. Only then, in Supabase, delete the old key.
 

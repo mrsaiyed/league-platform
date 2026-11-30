@@ -8,7 +8,7 @@ import { platformUrl } from '@srleagues/core';
 import { consoleSink, createLogger } from '@srleagues/observability';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { ChangeEmailFormState } from '../../features/sign-in/change-email-state.ts';
+import type { ChangeEmailFormState } from '../../features/account-forms/change-email-state.ts';
 import { getConfig } from '../config.ts';
 import { webPorts } from '../container.ts';
 import { confirmOwnEmailChange } from './confirm-own-email-change.ts';

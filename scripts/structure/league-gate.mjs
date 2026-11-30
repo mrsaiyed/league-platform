@@ -54,6 +54,9 @@ export const ungatedActions = {
     "giving or changing your own name writes your account's own profile only, no league",
   'apps/web/src/server/sign-in/password-actions.ts':
     'changing your own password reaches your account only, no league',
+  // Step 2.133 part 2 (O-11): the signed-in account's own erasure, refused while it owns a league.
+  'apps/web/src/server/sign-in/delete-account-actions.ts':
+    'deleting your own account reaches your account only; the leagues it owns are only named',
   'apps/web/src/features/access-area/invitation-actions.ts':
     'an invitee must reach a draft league; a visitor at a hidden league is sent where a ' +
     'missing league sends them (turnedBackTo, T-453)',

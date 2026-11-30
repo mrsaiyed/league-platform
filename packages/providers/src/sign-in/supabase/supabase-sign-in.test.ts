@@ -866,6 +866,43 @@ describe('sessions', () => {
   });
 });
 
+describe('removing the user, once its account is erased (step 2.133 part 2, T-692)', () => {
+  it('ends every session, removes the user at Supabase, and a second call is harmless', async () => {
+    const env = setup();
+    const mine = await signUp(env, 'ana@example.test');
+    const other = value(
+      await env.sign.signIn({ email: 'ana@example.test', password: strongPassword, device: phone }),
+    );
+    const someoneElse = await signUp(env, 'ben@example.test');
+    const userId = mine.accountId;
+    expect(await env.sign.removeUser({ userId })).toEqual({ ok: true, value: { removed: true } });
+    expect(env.fake.hasUser('ana@example.test')).toBe(false);
+    for (const ended of [mine, other]) {
+      expect(errorCode(await env.sign.identify({ accessToken: ended.session.accessToken }))).toBe(
+        'session-ended',
+      );
+    }
+    expect(await env.sign.removeUser({ userId })).toEqual({ ok: true, value: { removed: false } });
+    expect(env.fake.hasUser('ben@example.test')).toBe(true);
+    expect((await env.sign.identify({ accessToken: someoneElse.session.accessToken })).ok).toBe(
+      true,
+    );
+  });
+});
+
+describe('removing the user in the real order (L4, T-695)', () => {
+  it('our store already forgot the user (erase_account ran first): Supabase removed it, so removed', async () => {
+    const env = setup();
+    const mine = await signUp(env, 'ana@example.test');
+    vi.spyOn(env.store.accounts, 'accountExists').mockResolvedValue(false);
+    expect(await env.sign.removeUser({ userId: mine.accountId })).toEqual({
+      ok: true,
+      value: { removed: true },
+    });
+    expect(env.fake.hasUser('ana@example.test')).toBe(false);
+  });
+});
+
 describe('the password again before a sensitive action (T-70)', () => {
   it('records when the password was typed, and leaves no extra session at Supabase', async () => {
     const env = setup();

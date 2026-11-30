@@ -13,10 +13,15 @@ import {
   changeEmailStart,
   ChangePasswordForm,
   changePasswordStart,
-  LocalTime,
-  OwnNameForm,
+  DeleteAccountForm,
+  deleteAccountStart,
   type ChangeEmailWords,
   type ChangePasswordWords,
+  type DeleteAccountWords,
+} from '../../../features/account-forms/index.ts';
+import {
+  LocalTime,
+  OwnNameForm,
   type LocalTimeWords,
   type OwnNameWords,
   type SearchProps,
@@ -32,11 +37,13 @@ import {
 } from '../../../server/sign-in/own-name-actions.ts';
 import { cookieNames } from '../../../server/sign-in/cookies.ts';
 import { changeEmailAction } from '../../../server/sign-in/email-actions.ts';
+import { deleteAccountAction } from '../../../server/sign-in/delete-account-actions.ts';
 import { changePasswordAction } from '../../../server/sign-in/password-actions.ts';
 import { safeReturnPath } from '../../../server/sign-in/device.ts';
 import { screenUrl } from '../../../server/sign-in/problems.ts';
 import { leaguesOfThisRequest, signedInPerson } from '../../../server/signed-in-leagues.ts';
 import { timeInWords } from '../../../server/sign-in/sign-in-mail.ts';
+import { thisRequestFacts } from '../../../server/this-request.ts';
 
 // The account page (P6 §5): the devices signed in, by device and time, with "sign
 // out" and "sign out everywhere" (T-71). Signed out, it sends the person to sign in.
@@ -53,6 +60,8 @@ import { timeInWords } from '../../../server/sign-in/sign-in-mail.ts';
 // the reader's own time ("today at 8:41 PM"), by their browser (local-time.tsx); a list that
 // could not be read says so; and "Sign out everywhere" asks first, on this page
 // (`?ask=signOutEverywhere`, so it works with scripts off), with a way back.
+// Since step 2.133 part 2 (O-11, S-150): "Delete my account" at its foot, asked first (the
+// leagues that refuse it, or the deleted ones whose 30 days it ends), then the password.
 export default async function Page({ searchParams }: SearchProps) {
   // The cookies first: this makes the page drawn per request, never at build time.
   // The session is identified once for the whole request (this-request.ts).
@@ -76,6 +85,8 @@ export default async function Page({ searchParams }: SearchProps) {
     : [];
   const leagues = await leaguesOfThisRequest();
   const name = await ports.ownName.read(who.accountId);
+  const facts = await thisRequestFacts();
+  const hasPassword = facts.session?.ok === true ? facts.session.value.hasPassword : true;
   return (
     <StandalonePage>
       <main className="ui-message ui-form-card account">
@@ -171,6 +182,17 @@ export default async function Page({ searchParams }: SearchProps) {
             </a>
           </div>
         )}
+        <section className="ui-apart account-delete" aria-labelledby="delete-account-heading">
+          <h2 id="delete-account-heading">{t('account.deleteAccount.heading')}</h2>
+          <p>{t('account.deleteAccount.help')}</p>
+          <DeleteAccountForm
+            action={deleteAccountAction}
+            initial={deleteAccountStart}
+            words={deleteAccountWords()}
+            hasPassword={hasPassword}
+            keepHref={platformUrl('account')}
+          />
+        </section>
         {/* At its foot, on the test copy only (step 2.205). */}
         <TestCopyLine shown={ports.testCopy} />
       </main>
@@ -195,6 +217,7 @@ const problemText = {
   'sign-in-link-conflict': 'account.problem.linkConflict',
   'address-not-confirmed': 'account.problem.notConfirmed',
   'address-refused': 'account.problem.addressRefused',
+  'account-deleted': 'account.problem.accountDeleted',
   'name-needed': 'account.name.intro',
   'sign-in-unavailable': 'account.problem.signInUnavailable',
 } as const satisfies Record<AccountProblem, TextKey>;
@@ -253,6 +276,22 @@ function changeEmailWords(): ChangeEmailWords {
       codeExpired: t('account.email.codeExpired'),
       tooManyAttempts: t.plural('problem.tooManyAttempts', 2, { count: hole }),
     },
+    tooManyAttemptsOne: t.plural('problem.tooManyAttempts', 1, { count: hole }),
+  };
+}
+
+function deleteAccountWords(): DeleteAccountWords {
+  const hole = '{count}';
+  return {
+    start: t('account.deleteAccount.start'),
+    ownsLeagues: t('account.deleteAccount.ownsLeagues'),
+    endsRestore: t('account.deleteAccount.endsRestore'),
+    password: t('account.deleteAccount.password'),
+    passwordHelp: t('account.deleteAccount.passwordHelp'),
+    confirm: t('account.deleteAccount.confirm'),
+    keep: t('account.deleteAccount.keep'),
+    wrongPassword: t('account.deleteAccount.wrongPassword'),
+    tooManyAttempts: t.plural('problem.tooManyAttempts', 2, { count: hole }),
     tooManyAttemptsOne: t.plural('problem.tooManyAttempts', 1, { count: hole }),
   };
 }

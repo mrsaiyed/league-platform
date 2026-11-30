@@ -35,6 +35,15 @@ export function isSignInLinkConflict(error: unknown): boolean {
 }
 
 /**
+ * Whether `error` is accountForSignIn's refusal of a sign-in user whose account was
+ * erased and who waits to be removed (T-699): nothing is linked or made.
+ */
+export function isSignInAccountDeleted(error: unknown): boolean {
+  const found = constraintOf(error);
+  return found?.code === '23514' && found.constraint === 'account_deleted';
+}
+
+/**
  * Whether `error` is the database refusing what accountForSignIn was given or would
  * make: a rule of the data broken (SQLSTATE class 23: an address on .invalid, one the
  * accounts' email format refuses, a link conflict) or a value it cannot take (class

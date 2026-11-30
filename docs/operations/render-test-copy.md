@@ -13,6 +13,8 @@ The Render services are written down as this checklist, not as a blueprint file 
 | Cloudflare in front             | **None** (T-270): Render's own `onrender.com` address | Cloudflare in front of the league addresses, `TRUSTED_PROXY=cloudflare`                      |
 | The database                    | The test copy's own Supabase project                  | Production's own Supabase project, never the tracker's                                       |
 
+**The worker's settings, when it is made:** besides its own database login, it needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, the same two the website has (values as in the table below). With them the worker removes from the sign-in service the user of an account deleted with "Delete my account" (T-695); without them it starts, logs `worker.sign_in_removals_off`, and those removals wait.
+
 All of them are built from **one image**, `platform.Dockerfile` at the top of the repository (never `./Dockerfile`, which is the Al-Hadi tracker's).
 
 ## Before you start (the founder)
