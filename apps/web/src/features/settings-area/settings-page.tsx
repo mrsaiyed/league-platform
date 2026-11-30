@@ -57,6 +57,7 @@ import {
   sectionNamed,
   sectionQuery,
   settingPlaces,
+  shortValueOf,
   settingsSections,
   type SettingsSection,
 } from './settings-sections.ts';
@@ -111,8 +112,15 @@ const rowOfProfileForm: Readonly<Record<ProfileFormName, LeagueRow>> = {
 const firstOfArea = (row: LeagueSettingRow, section: readonly LeagueSettingRow[]): boolean =>
   section.find((other) => areaOf(other.key) === areaOf(row.key))?.key === row.key;
 
-/** A declared setting's value in a few words; an empty text is "None". */
-function declaredValue(row: LeagueSettingRow, sayIt: Say): string {
+/**
+ * A declared setting's value on its row, one or two words (S-242): a choice by the section
+ * map's short word, a text by "On" or "None"; the full words are on the row's own page.
+ */
+function declaredValue(row: LeagueSettingRow, sayIt: Say, audience: string | undefined): string {
+  const short = shortValueOf(row.key, row.value, audience);
+  if (short !== undefined) return sayIt(`adminSettings.row.value.${short}`);
+  if (row.field.kind === 'text')
+    return sayIt(row.value === '' ? 'adminSettings.row.none' : 'adminSettings.row.value.on');
   const words = valueText(row, row.value, sayIt);
   return words === '' ? sayIt('adminSettings.row.none') : fewWords(words);
 }
@@ -259,6 +267,8 @@ export async function SettingsPage({
   const values: SectionValues = {
     ...(shown === undefined ? {} : await seasonValues(view)),
     ...(shown?.league === undefined ? {} : privacyValue(shown.league.status, say)),
+    // League's value is the kind of league (2.269); until a league has one, its short name.
+    ...(shown?.league === undefined ? {} : { league: shown.league.slug }),
   };
   // A section's settings as rows (T-822): each its name and its value in a few words, and a
   // link to its own form page; "Saved" beside the row just saved.
@@ -292,7 +302,7 @@ export async function SettingsPage({
       t('adminSettings.profile.whoPlays'),
       shown?.profile === undefined
         ? undefined
-        : t(`adminSettings.profile.audience.${shown.profile.audience}` as TextKey),
+        : t(`adminSettings.row.audience.${shown.profile.audience}` as TextKey),
     ),
     words: profileRow(
       'words',
@@ -342,7 +352,7 @@ export async function SettingsPage({
     ...(notes === undefined ? [] : rowsOf(section, rows)).map((row) => ({
       key: rowKeyOf(row.key),
       name: shortWords(row)?.name ?? say(row.label),
-      value: declaredValue(row, say),
+      value: declaredValue(row, say, shown?.profile?.audience),
       href: settingAddress(view.context.league, section, rowKeyOf(row.key)),
       id: settingPlace(row.key),
       said: settingSaid?.key === row.key ? settingSaid.text : undefined,

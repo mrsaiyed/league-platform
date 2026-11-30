@@ -26,7 +26,52 @@ export type SettingPlace = {
   readonly section: SettingsSection;
   readonly row: string;
   readonly line?: true;
+  /**
+   * A choice setting's value on its row, one or two words for each choice (S-242): the
+   * choice's full sentence is said on the row's own page. A value that follows who plays
+   * gives the word for an adult league and the word for any other.
+   */
+  readonly values?: Readonly<Record<string, ShortValue | AudienceValue>>;
 };
+
+/**
+ * The short values a row may show (S-242), each `adminSettings.row.value.<word>` in the
+ * message files: one or two words that fit a phone's row with no "…".
+ */
+export const shortValues = [
+  'anyGame',
+  'assigned',
+  'everyone',
+  'firstNameLastInitial',
+  'fullNames',
+  'hidden',
+  'leagueHome',
+  'off',
+  'on',
+  'ownTeam',
+  'teamStaff',
+] as const;
+export type ShortValue = (typeof shortValues)[number];
+
+/** A value that follows who plays: one word for an adult league, one for any other. */
+export type AudienceValue = { readonly adults: ShortValue; readonly others: ShortValue };
+
+/**
+ * A row's short value for a choice (S-242), or nothing when the map gives none (then the
+ * screen shows the choice's own words). `audience` is who plays, as League's profile says it.
+ */
+export function shortValueOf(
+  key: string,
+  choice: unknown,
+  audience: string | undefined,
+): ShortValue | undefined {
+  const values = Object.hasOwn(settingPlaces, key) ? settingPlaces[key]?.values : undefined;
+  if (values === undefined || typeof choice !== 'string' || !Object.hasOwn(values, choice))
+    return undefined;
+  const value = values[choice];
+  if (value === undefined || typeof value === 'string') return value;
+  return audience === 'adult' ? value.adults : value.others;
+}
 
 /**
  * Every league-level setting the product declares, by its key, in its section (design §4).
@@ -34,19 +79,44 @@ export type SettingPlace = {
  */
 export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
   'statistics.minimumGamesToRank': { section: 'scoring', row: 'minimum-games', line: true },
-  'games.whoMayScore': { section: 'scoring', row: 'who-may-score' },
+  'games.whoMayScore': {
+    section: 'scoring',
+    row: 'who-may-score',
+    values: { anyScorekeeper: 'anyGame', assignedOnly: 'assigned' },
+  },
   'games.scorekeeperReopenMinutes': { section: 'scoring', row: 'reopen-minutes', line: true },
   'games.scorekeepersMayChangeFormat': { section: 'scoring', row: 'change-format', line: true },
-  'privacy.publicNames': { section: 'privacy', row: 'public-names' },
+  'privacy.publicNames': {
+    section: 'privacy',
+    row: 'public-names',
+    values: {
+      fullName: 'fullNames',
+      firstNameLastInitial: 'firstNameLastInitial',
+      hidden: 'hidden',
+    },
+  },
   'privacy.childrenInFullConfirmed': { section: 'privacy', row: 'children-in-full', line: true },
   'privacy.playersMayAskForInitials': { section: 'privacy', row: 'ask-for-initials', line: true },
   'privacy.scorekeepersSeeFullNames': { section: 'privacy', row: 'scorekeepers-names' },
   'teams.mayChooseStatsLevel': { section: 'privacy', row: 'teams-choose-stats' },
-  'teams.startingStatsLevel': { section: 'privacy', row: 'starting-stats', line: true },
-  'site.playerPages': { section: 'privacy', row: 'player-pages' },
+  'teams.startingStatsLevel': {
+    section: 'privacy',
+    row: 'starting-stats',
+    line: true,
+    values: { everyone: 'everyone', staff: 'teamStaff' },
+  },
+  'site.playerPages': {
+    section: 'privacy',
+    row: 'player-pages',
+    values: { on: 'on', off: 'off', byAudience: { adults: 'on', others: 'off' } },
+  },
   'site.doNotIndex': { section: 'privacy', row: 'do-not-index', line: true },
   'site.notice': { section: 'privacy', row: 'site-notice' },
-  'members.startPage': { section: 'privacy', row: 'start-page' },
+  'members.startPage': {
+    section: 'privacy',
+    row: 'start-page',
+    values: { leagueHome: 'leagueHome', myTeam: 'ownTeam' },
+  },
 };
 
 /**

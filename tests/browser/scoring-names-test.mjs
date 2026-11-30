@@ -273,7 +273,7 @@ if (browser) {
     // is kept under "More about this", folded until it is opened.
     note(
       'the settings page draws "Scorekeepers see full names"',
-      words.includes('Whether scorekeepers see full names'),
+      words.includes('Scorekeepers see full names'),
       words,
     );
     const more = section.locator('details.settings-more');

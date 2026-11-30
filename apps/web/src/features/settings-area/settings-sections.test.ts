@@ -1,7 +1,12 @@
 // League settings in six sections (step 2.267, design 2.270 §4, S-234): every setting on
 // League settings and Season settings is in exactly one section, so a setting added later
 // with no section fails here; and the design's list is checked against the message files.
-import { declaredSettings, listLeagueSettings, type CommandContext } from '@srleagues/core';
+import {
+  declaredSettings,
+  describeSetting,
+  listLeagueSettings,
+  type CommandContext,
+} from '@srleagues/core';
 import { createTranslator, en } from '@srleagues/site';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -25,6 +30,8 @@ import {
   sectionOf,
   settingPlaces,
   settingsSections,
+  shortValueOf,
+  shortValues,
   type SettingsSection,
 } from './settings-sections.ts';
 
@@ -47,7 +54,7 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
   [
     'games.scorekeepersMayChangeFormat',
     'scoring',
-    "Whether scorekeepers may change a game's format",
+    "Scorekeepers may change a game's format",
     'Or they ask an admin',
   ],
   ['games.whoMayScore', 'scoring', 'Which games a scorekeeper may score'],
@@ -67,11 +74,11 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
   [
     'privacy.playersMayAskForInitials',
     'privacy',
-    'Whether adults may ask for initials',
+    'Adults may ask for initials',
     'Children always may',
   ],
-  ['privacy.scorekeepersSeeFullNames', 'privacy', 'Whether scorekeepers see full names'],
-  ['teams.mayChooseStatsLevel', 'privacy', 'Whether teams may choose who sees their statistics'],
+  ['privacy.scorekeepersSeeFullNames', 'privacy', 'Scorekeepers see full names'],
+  ['teams.mayChooseStatsLevel', 'privacy', 'Teams choose who sees their statistics'],
   [
     'teams.startingStatsLevel',
     'privacy',
@@ -79,12 +86,7 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
     'Until the team chooses',
   ],
   ['site.playerPages', 'privacy', 'Player pages'],
-  [
-    'site.doNotIndex',
-    'privacy',
-    'Asking search engines not to show the league',
-    'Never shown if children play',
-  ],
+  ['site.doNotIndex', 'privacy', 'Hide from search engines', 'Never shown if children play'],
   ['site.notice', 'privacy', 'The notice on public pages'],
   ['members.startPage', 'privacy', 'Where members land first'],
 ];
@@ -302,5 +304,43 @@ describe('league settings in six sections', () => {
       /<details class="settings-more">[^]*?Games in which a statistic must be recorded/,
     );
     expect(html).not.toMatch(/<label[^>]*>[^<]*Games in which a statistic/);
+  });
+});
+
+describe("a row's value in one or two words (S-242)", () => {
+  it('gives every choice of every placed choice setting a short value from the section map', () => {
+    for (const setting of declaredSettings.all()) {
+      const { field } = describeSetting(setting);
+      if (field.kind !== 'choice') continue;
+      const values = settingPlaces[setting.key]?.values ?? {};
+      expect(Object.keys(values).toSorted(), setting.key).toEqual([...field.choices].toSorted());
+    }
+  });
+
+  it('says each short value in at most two words that fit a phone row, with no cut', () => {
+    for (const word of shortValues) {
+      const text = say(`adminSettings.row.value.${word}`);
+      expect(has(`adminSettings.row.value.${word}`), word).toBe(true);
+      expect(text.split(' ').length, text).toBeLessThanOrEqual(2);
+      expect(text.length, text).toBeLessThanOrEqual(14);
+      expect(text, text).not.toContain('…');
+    }
+    for (const who of ['adult', 'mixed', 'youth']) {
+      expect(say(`adminSettings.row.audience.${who}`).split(' ').length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('shows the words written here by hand for each choice', () => {
+    expect(shortValueOf('privacy.publicNames', 'fullName', 'adult')).toBe('fullNames');
+    expect(shortValueOf('games.whoMayScore', 'assignedOnly', 'adult')).toBe('assigned');
+    expect(shortValueOf('members.startPage', 'myTeam', 'youth')).toBe('ownTeam');
+    expect(shortValueOf('teams.startingStatsLevel', 'staff', 'youth')).toBe('teamStaff');
+    // Player pages "as the league starts" are on in an adult league, off in any other.
+    expect(shortValueOf('site.playerPages', 'byAudience', 'adult')).toBe('on');
+    expect(shortValueOf('site.playerPages', 'byAudience', 'youth')).toBe('off');
+    expect(shortValueOf('site.playerPages', 'byAudience', 'mixed')).toBe('off');
+    expect(shortValueOf('site.playerPages', 'byAudience', undefined)).toBe('off');
+    expect(shortValueOf('privacy.publicNames', 'nonsense', 'adult')).toBeUndefined();
+    expect(shortValueOf('site.notice', 'Hello', 'adult')).toBeUndefined();
   });
 });

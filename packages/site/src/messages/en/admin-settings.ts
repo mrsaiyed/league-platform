@@ -150,10 +150,25 @@ export const enAdminSettings = {
   'adminSettings.publish.notReady': 'Put the items above right first, then publish.',
   'adminSettings.publish.title': 'Publishing',
   'adminSettings.publish.unarchive': 'Un-archive',
+  // A row's value on a phone (S-242): one or two words, never cut; the sentence is on its page.
+  'adminSettings.row.audience.adult': 'Adults',
+  'adminSettings.row.audience.mixed': 'Both',
+  'adminSettings.row.audience.youth': 'Under-18s',
   'adminSettings.row.none': 'None',
   'adminSettings.row.profile': 'Contact and place',
+  'adminSettings.row.value.anyGame': 'Any game',
+  'adminSettings.row.value.assigned': 'Assigned only',
+  'adminSettings.row.value.everyone': 'Everyone',
+  'adminSettings.row.value.firstNameLastInitial': 'Last initial',
+  'adminSettings.row.value.fullNames': 'Full names',
+  'adminSettings.row.value.hidden': 'Hidden',
+  'adminSettings.row.value.leagueHome': 'League home',
+  'adminSettings.row.value.off': 'Off',
+  'adminSettings.row.value.on': 'On',
+  'adminSettings.row.value.ownTeam': 'Own team',
+  'adminSettings.row.value.teamStaff': 'Team staff',
   'adminSettings.row.words.ours': 'Ours',
-  'adminSettings.row.words.own': 'Your own words',
+  'adminSettings.row.words.own': 'Own words',
   'adminSettings.save': 'Save',
   // Beside a saved Profile form (step 2.155 part 3), once: what was saved, named.
   'adminSettings.saved.audienceClearedFullNames':
@@ -644,8 +659,7 @@ export const enAdminSettings = {
   'setting.games.scorekeepersMayChangeFormat.label':
     "Scorekeepers may change a game's format before it starts. When this is off, they ask an admin, who can always give a game its own format from Games.",
   'setting.games.scorekeepersMayChangeFormat.line': 'Or they ask an admin',
-  'setting.games.scorekeepersMayChangeFormat.name':
-    "Whether scorekeepers may change a game's format",
+  'setting.games.scorekeepersMayChangeFormat.name': "Scorekeepers may change a game's format",
   'setting.games.whoMayScore.label':
     'Which games a scorekeeper may score: any game, or only the games they are assigned to',
   'setting.games.whoMayScore.name': 'Which games a scorekeeper may score',
@@ -668,7 +682,7 @@ export const enAdminSettings = {
   'setting.privacy.playersMayAskForInitials.label':
     'Adults may ask to appear as initials on public pages. Children always can, whatever this says: a request from a parent is always followed. Anyone can ask to have their name taken off. Switching this off only stops new requests: anyone already shown as initials stays that way until their own record is changed.',
   'setting.privacy.playersMayAskForInitials.line': 'Children always may',
-  'setting.privacy.playersMayAskForInitials.name': 'Whether adults may ask for initials',
+  'setting.privacy.playersMayAskForInitials.name': 'Adults may ask for initials',
   'setting.privacy.publicNames.label':
     "Names on public pages: how players are shown on the team pages, game pages and statistics. If a person's own request for less is recorded (initials, or their name taken off), it always wins over this setting.",
   'setting.privacy.publicNames.name': 'Names on public pages',
@@ -682,12 +696,12 @@ export const enAdminSettings = {
   // R-33: names on the scoring screens (step 2.226).
   'setting.privacy.scorekeepersSeeFullNames.label':
     "Scorekeepers see full names: the scorer's player lists, the score page and the box score sheet show everyone's full name. Off, they show each player the way the public pages do. Anyone shown as initials or with their name taken off always stays that way, whatever this says.",
-  'setting.privacy.scorekeepersSeeFullNames.name': 'Whether scorekeepers see full names',
+  'setting.privacy.scorekeepersSeeFullNames.name': 'Scorekeepers see full names',
   // The site's two settings (step 2.60, U-10, U-18).
   'setting.site.doNotIndex.label':
     'Ask search engines not to show this league. A league with children in it is never shown by search engines, whatever this says.',
   'setting.site.doNotIndex.line': 'Never shown if children play',
-  'setting.site.doNotIndex.name': 'Asking search engines not to show the league',
+  'setting.site.doNotIndex.name': 'Hide from search engines',
   'setting.site.notice.label':
     'A notice at the top of every public page, in your own words, for example "Unofficial demo". Leave it empty for none. At most 200 characters.',
   'setting.site.notice.name': 'The notice on public pages',
@@ -705,7 +719,7 @@ export const enAdminSettings = {
   'setting.statistics.minimumGamesToRank.name': 'Games needed to be ranked',
   'setting.teams.mayChooseStatsLevel.label':
     "Whether each team may choose who sees its players' statistics",
-  'setting.teams.mayChooseStatsLevel.name': 'Whether teams may choose who sees their statistics',
+  'setting.teams.mayChooseStatsLevel.name': 'Teams choose who sees their statistics',
   'setting.teams.startingStatsLevel.label':
     "Who sees a new team's players' statistics until the team chooses",
   'setting.teams.startingStatsLevel.line': 'Until the team chooses',
