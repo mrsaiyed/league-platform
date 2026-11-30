@@ -1,5 +1,5 @@
 // Step 2.231 (D-L11, T-804): "public" and "decided" are written out once. Every query file
-// that asks either question takes the words from shown-statuses.ts; this fails, naming the
+// (in queries/) that asks either question takes the words from shown-statuses.ts; this fails, naming the
 // file, if one writes the pair out by hand again.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,9 +18,11 @@ import {
   publicSeasonStatuses,
 } from './shown-statuses.ts';
 
-const folder = fileURLToPath(new URL('.', import.meta.url));
+// The lists live here in db/ because they run no SQL of their own; the files checked are
+// the queries beside this folder.
+const folder = fileURLToPath(new URL('../queries/', import.meta.url));
 const queryFiles = readdirSync(folder).filter(
-  (name) => name.endsWith('.ts') && !name.includes('.test') && name !== 'shown-statuses.ts',
+  (name) => name.endsWith('.ts') && !name.includes('.test'),
 );
 // Exactly the pair: a longer list (a game not yet started) means something else.
 const byHand = [/[[(]\s*'active',\s*'completed'\s*[\])]/, /[[(]\s*'final',\s*'forfeit'\s*[\])]/];

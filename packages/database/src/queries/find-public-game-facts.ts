@@ -6,7 +6,7 @@
 import { sql } from 'kysely';
 import type { PublicGame } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { publicSeasonStatuses } from './shown-statuses.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export type PublicGameFactsRow = Pick<
   PublicGame,

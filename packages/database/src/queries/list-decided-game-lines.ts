@@ -3,7 +3,7 @@
 // Both tables are filtered to the league (T-28), not only the games.
 import type { GameLine } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { decidedGameStatuses } from './shown-statuses.ts';
+import { decidedGameStatuses } from '../db/shown-statuses.ts';
 
 /** The counts as stored: whole numbers keyed by stat (is_stat_counts, migration 0010). */
 export function statCounts(stats: unknown): Record<string, number> {

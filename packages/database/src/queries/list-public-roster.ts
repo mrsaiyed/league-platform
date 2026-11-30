@@ -7,7 +7,7 @@ import { publicRosterLine, type PublicDisplay, type PublicRoster } from '@srleag
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { isMinorSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
-import { publicSeasonStatuses } from './shown-statuses.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export async function listPublicRoster(
   scope: LeagueScope,

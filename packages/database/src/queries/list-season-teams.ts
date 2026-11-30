@@ -5,7 +5,7 @@
 // its opponents' records add up, but it has no page and is never linked.
 import type { SeasonTeamRow } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { decidedGameStatuses, publicSeasonStatuses } from './shown-statuses.ts';
+import { decidedGameStatuses, publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export async function listSeasonTeams(
   scope: LeagueScope,

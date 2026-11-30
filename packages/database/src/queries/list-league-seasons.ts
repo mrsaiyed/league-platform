@@ -8,7 +8,7 @@
 // Built field by field (T-29).
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { publicSeasonList } from './shown-statuses.ts';
+import { publicSeasonList } from '../db/shown-statuses.ts';
 
 export type LeagueSeasonRow = {
   readonly id: string;

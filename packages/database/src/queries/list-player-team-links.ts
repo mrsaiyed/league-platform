@@ -6,7 +6,7 @@
 import { sql } from 'kysely';
 import type { PlayerTeamLink } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { decidedGameList } from './shown-statuses.ts';
+import { decidedGameList } from '../db/shown-statuses.ts';
 
 export async function listPlayerTeamLinks(
   scope: LeagueScope,

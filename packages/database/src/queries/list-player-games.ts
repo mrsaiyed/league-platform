@@ -6,7 +6,7 @@
 import type { PlayerGameRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { statCounts } from './list-decided-game-lines.ts';
-import { decidedGameStatuses } from './shown-statuses.ts';
+import { decidedGameStatuses } from '../db/shown-statuses.ts';
 
 export async function listPlayerGames(
   scope: LeagueScope,

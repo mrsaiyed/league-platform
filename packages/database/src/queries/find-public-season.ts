@@ -6,7 +6,7 @@
 import { sql } from 'kysely';
 import type { PublicSeasonChoice } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { publicSeasonStatuses } from './shown-statuses.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 /** The season as the pages show it, with the id the other public queries take. */
 export type FoundPublicSeason = PublicSeasonChoice & { readonly id: string };

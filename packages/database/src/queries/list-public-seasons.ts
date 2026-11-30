@@ -5,7 +5,7 @@
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import type { FoundPublicSeason } from './find-public-season.ts';
-import { publicSeasonStatuses } from './shown-statuses.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export async function listPublicSeasons(scope: LeagueScope): Promise<FoundPublicSeason[]> {
   const rows = await transactionOf(scope)

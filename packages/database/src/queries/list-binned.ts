@@ -23,7 +23,7 @@ import {
 } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { decidedGameList } from './shown-statuses.ts';
+import { decidedGameList } from '../db/shown-statuses.ts';
 
 type Row = {
   kind: BinKind;

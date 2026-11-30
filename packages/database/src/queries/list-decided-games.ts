@@ -3,7 +3,7 @@
 import type { GameRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { gameSummary, gameSummaryColumns } from './game-summary.ts';
-import { decidedGameStatuses } from './shown-statuses.ts';
+import { decidedGameStatuses } from '../db/shown-statuses.ts';
 
 export async function listDecidedGames(
   scope: LeagueScope,

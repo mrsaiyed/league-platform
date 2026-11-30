@@ -6,7 +6,7 @@
 // before is still counted.
 import type { TableTeam } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { decidedGameStatuses } from './shown-statuses.ts';
+import { decidedGameStatuses } from '../db/shown-statuses.ts';
 
 export async function listTableTeams(
   scope: LeagueScope,

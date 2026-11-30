@@ -3,7 +3,7 @@
 // the bin and seasons still being set up are not there.
 import { publicTeam, type PublicDisplay, type PublicTeam } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { publicSeasonStatuses } from './shown-statuses.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export async function listPublicTeams(
   scope: LeagueScope,
