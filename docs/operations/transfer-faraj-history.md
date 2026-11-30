@@ -17,15 +17,36 @@ You do it three times, in this order, and only go on when the one before went we
 
 ## 1. Practice on your own computer
 
-```bash
+In **PowerShell**, in this project's folder. Use your own export's folder in place of `$HOME\faraj-export`:
+
+```powershell
 npm run seed
-npm run league:make
-npm run transfer:source -- --from ~/faraj-export --league faraj-practice --as owner@example.test
-npm run transfer:source -- --from ~/faraj-export --league faraj-practice --as owner@example.test --apply
-npm run check:source-totals -- --from ~/faraj-export --league faraj-practice
+npm run league:make -- --name "Faraj Practice" --short-name faraj-practice --who-plays adults --city Springfield --time-zone America/Chicago --contact-email hello@example.test --owner-email owner@example.test --season "Practice season" --season-starts none --season-ends none --clock running --mercy-lead none --team-fouls-reset period --as you@example.test
+npm run transfer:source -- --from $HOME\faraj-export --league faraj-practice --as owner@example.test
+npm run transfer:source -- --from $HOME\faraj-export --league faraj-practice --as owner@example.test --apply
+npm run check:source-totals -- --from $HOME\faraj-export --league faraj-practice
 ```
 
-Use your own folder and the short name and email you chose. The first transfer line is a dry run: it changes nothing and says what it would make. The second makes it. The last line checks the totals.
+`npm run league:make` asks a question for everything its options do not give, and first lists what it is waiting for, with the option that answers each next time. The line above gives them all, so the only question left is "Make it? Type yes to go ahead": type `yes`. `--season-starts none` and `--season-ends none` leave the first season's dates out (at the question, Enter does the same). Leave out an option and it asks for that one only; press Ctrl+C at any question to stop with nothing made.
+
+The first transfer line is a dry run: it changes nothing and says what it would make. The second makes it. The last line checks the totals.
+
+**Then open the practice site and look.** The practice site brings the same export, through the same transfer, into a league of its own, `practice-transfer`, held in memory while it runs (it does not read the database folder above). In the same PowerShell window:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+$env:LOCAL_DATA = "made-up-database"
+$env:LOCAL_SOURCE_EXPORT = "C:\Users\you\faraj-export\hand_over.json"
+$env:PUBLIC_BASE_URL = "http://127.0.0.1:3000"
+npm run dev:web
+```
+
+Put your own export's path in the second line: the folder or its `hand_over.json` file, with or without the quotes that Windows' "Copy as path" adds. While it starts, the window prints the transfer's report, the same as `--apply` above, and then `Transferred league ready (a draft only its owner sees): Practice Transfer at http://127.0.0.1:3000/practice-transfer`. Then:
+
+1. Open **http://127.0.0.1:3000/signin/made-up-people** and press **Be Practice Owner** (`owner@practice-transfer.example.test`). It reads the code for you; choose any password of 8 or more characters.
+2. Open **http://127.0.0.1:3000/practice-transfer**: its seasons, standings, teams and games, and a game's box score.
+
+There the practice site does what you would do next by hand: it gives each season the league's first season's rules, works out its standings and opens it (the export's current season running, the others finished). The transfer itself leaves every season a draft. Stop it with Ctrl+C. Nothing is kept: it starts over at the next start. When you are done, close the window, so the settings above go with it.
 
 ## 2. The test copy, then 3. the real database
 
