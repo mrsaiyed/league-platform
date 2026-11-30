@@ -69,10 +69,10 @@ const severalTeams = /^(.+) are level on (win percentage|points) \(([^)]+)\)\. (
 const levelOnly = /^(.+) are level on (win percentage|points) \(([^)]+)\)\.$/;
 const columnOf = {
   'Point difference': 'DIFF',
-  'Points scored': 'PF',
+  'Points scored': 'PS',
   'Fewer points allowed': 'PA',
   'point difference': 'DIFF',
-  'points scored': 'PF',
+  'points scored': 'PS',
   'fewest points allowed': 'PA',
   'points allowed': 'PA',
 };
@@ -465,7 +465,7 @@ async function checkStats(page, width) {
   }
   note(
     `the teams' table counts its games right after the team at ${width}`,
-    /\bGP\b/.test(teams.heads[1] ?? '') && /Games with statistics/.test(teams.full[1] ?? ''),
+    /\bGS\b/.test(teams.heads[1] ?? '') && /Games with statistics/.test(teams.full[1] ?? ''),
     JSON.stringify(teams.full),
   );
   const owls = teams.rows.find((cells) => cells[0]?.includes('Owls'));

@@ -84,13 +84,21 @@ export async function GamePage({
         title: gameTitle(page),
         status: page.game.status,
         truth,
-        start: truthLine(page.game.startsAt, clock.timeZone, truth),
+        start: truthLine(page.game.startsAt, clock.timeZone, truth, listed?.localDate ?? null),
         // The zone named as it is at the game's own start (review M1).
         timesAre: timesAreText(
           { locale, timeZone: clock.timeZone },
           page.game.startsAt === null ? undefined : Date.parse(page.game.startsAt),
         ),
         corrected: correctedText(snapshot.correctedOn ?? page.game.correctedOn),
+        dayNotRecorded: page.game.dayNotRecorded === true ? t('game.dayNotRecorded') : null,
+        forfeitOldScore:
+          page.game.forfeitOldScore === undefined
+            ? null
+            : t('game.forfeitOldScore', {
+                home: String(page.game.forfeitOldScore.home),
+                away: String(page.game.forfeitOldScore.away),
+              }),
         snapshot: snapshot,
         reopenMinutes,
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.gameId, 'snapshot']),
@@ -98,6 +106,22 @@ export async function GamePage({
         boxScores: parts.boxScores ? buildBoxScores(page) : null,
         plays: parts.plays ? buildPlays(page, words) : [],
         // Back to the schedule the game is on: an earlier season's, when it is one of those.
+        // Each side's name leads to its team's page (step 2.164), drawn here on the server:
+        // the board itself is drawn on the device, and the page has no room to grow there.
+        // A team in the bin has no page (A-17): its name is plain text.
+        teamLinks: (['away', 'home'] as const).map((side) => ({
+          name: page.scoreboard[side].name,
+          ...(page.scoreboard[side].removed
+            ? {}
+            : {
+                href: leagueUrl(addressee, 'team', {
+                  team: page.scoreboard[side].slug,
+                  ...(listed === undefined || listed.season.isCurrent
+                    ? {}
+                    : { season: listed.season.slug }),
+                }),
+              }),
+        })),
         scheduleAddress: leagueUrl(
           addressee,
           'schedule',

@@ -348,7 +348,7 @@ const reviewedFiles = new Map(
     ['find-table-player.ts', 3, '#1:25235fe9 #2:9f5402e5 #3:c6fdbf4f'],
     ['games-for-lists.ts', 5, '#2:737306aa #3:53141c2d #4:25c7777a #5:4ea42f7d'],
     ['insert-published-games.ts', 7, '#4:c7893d9a #5:57bc3665 #6:06f4d20d'],
-    ['insert-roster-entry.ts', 1, '#1:95defd5a'],
+    ['insert-roster-entry.ts', 1, '#1:d7152751'],
     ['insert-table-player.ts', 1, '#1:1e47bf4f'],
     ['is-person-on-roster.ts', 2, '#1:bd91ec9f #2:075519b6'],
     ['list-decided-game-lines.ts', 2, '#1:089ba6a0 #2:7a0a9c01'],

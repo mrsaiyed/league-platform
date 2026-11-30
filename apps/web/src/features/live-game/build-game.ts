@@ -196,20 +196,30 @@ export function titleLine(
  * November 14" for a final game whose end is known; "Was set for …" for every other game
  * whose start has passed, a forfeit and a game awaiting its score or being corrected
  * among them, and for a final game whose end is not known. None with no planned time.
+ *
+ * The day a final game "Ended" is the day it was PLAYED (step 2.261, F1; T-816): its
+ * scheduled day in the league's own zone (its start, else its day with no time,
+ * `localDate`), the day the schedule says, however it was scored, whenever its score was
+ * typed or it was reopened and ended again, and past midnight too. Only a game with no
+ * day at all says the day it was decided.
  */
 export function truthLine(
   startsAt: string | null,
   timeZone: string,
   truth: PublicGameTruth,
+  localDate: string | null,
 ): string | null {
   if (truth.state === 'live' || truth.state === 'upcoming') return null;
   if (truth.state === 'final' && truth.endedAt !== null) {
-    const day = new Intl.DateTimeFormat(locale, {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      timeZone,
-    }).format(new Date(truth.endedAt));
+    const long = { weekday: 'long', month: 'long', day: 'numeric' } as const;
+    const day =
+      startsAt !== null
+        ? new Intl.DateTimeFormat(locale, { ...long, timeZone }).format(new Date(startsAt))
+        : localDate !== null && /^\d{4}-\d{2}-\d{2}$/.test(localDate)
+          ? new Intl.DateTimeFormat(locale, { ...long, timeZone: 'UTC' }).format(
+              new Date(`${localDate}T12:00:00Z`),
+            )
+          : new Intl.DateTimeFormat(locale, { ...long, timeZone }).format(new Date(truth.endedAt));
     return t('game.endedOn', { day });
   }
   if (startsAt === null) return null;

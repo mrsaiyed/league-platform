@@ -122,6 +122,8 @@ const prompt = terminal ? createInterface({ input: process.stdin, output: proces
 
 /** Thrown when Ctrl+C is pressed at a question: the run stops, with nothing made. */
 const stoppedAtQuestion = new Error('stopped at a question');
+/** Thrown when the input closes at a question (no answer can come): stopped, nothing made. */
+const inputClosed = new Error('input closed at a question');
 let stopQuestion = () => {};
 prompt?.on('SIGINT', () => stopQuestion());
 
@@ -133,6 +135,9 @@ async function ask(question) {
     return await prompt.question(question, { signal: controller.signal });
   } catch (error) {
     if (controller.signal.aborted) throw stoppedAtQuestion;
+    // The input ended (Ctrl+D, or a closed pipe at a terminal): readline gives up the
+    // question with ABORT_ERR. Never shown as that: one plain sentence (step 2.260).
+    if (error?.code === 'ABORT_ERR' || error?.code === 'ERR_USE_AFTER_CLOSE') throw inputClosed;
     throw error;
   } finally {
     stopQuestion = () => {};
@@ -155,8 +160,39 @@ async function askToMake(plan, hosted, place) {
   return answerGoesAhead(answer, { hosted, slug: plan.slug });
 }
 
+/** The option that answers each question, so the person can give it next time. */
+const optionOf = (field) =>
+  ({
+    seasonStartsOn: 'season-starts',
+    seasonEndsOn: 'season-ends',
+    seasonName: 'season',
+    staffEmail: 'as',
+  })[field] ?? field.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+// `--season-starts none` (or ends): the date left out, and the question not asked (T-813).
+for (const field of optional) {
+  if (answers[field]?.trim().toLowerCase() === 'none') answers[field] = undefined;
+}
+const leftOut = new Set(
+  [...optional].filter((field) => values[optionOf(field)]?.trim().toLowerCase() === 'none'),
+);
+
 async function askForMissing() {
+  const waiting = Object.keys(words.questions).filter(
+    (field) =>
+      !leftOut.has(field) &&
+      (answers[field] === undefined || answers[field].trim() === '') &&
+      !(field === 'mercyLead' && answers.clock?.trim().toLowerCase() === 'running'),
+  );
+  if (prompt !== null && waiting.length > 0) {
+    for (const line of words.waitingFor(
+      waiting.map((field) => ({ question: words.questions[field], option: optionOf(field) })),
+    )) {
+      console.log(line);
+    }
+  }
   for (const field of Object.keys(words.questions)) {
+    if (leftOut.has(field)) continue;
     if (answers[field] !== undefined && answers[field].trim() !== '') continue;
     // A mercy rule only applies to a stop clock (T-439): not asked under a running one.
     if (field === 'mercyLead' && answers.clock?.trim().toLowerCase() === 'running') continue;
@@ -256,7 +292,11 @@ let exitCode = 1;
 try {
   exitCode = await run(stage);
 } catch (error) {
-  if (error === stoppedAtQuestion) {
+  if (error === inputClosed) {
+    console.log('');
+    console.log(words.inputClosed);
+    exitCode = 130;
+  } else if (error === stoppedAtQuestion) {
     console.log('');
     console.log(words.stopped);
     exitCode = 130;

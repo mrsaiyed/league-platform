@@ -44,6 +44,12 @@ export type SourceTransferDone = {
   /** Not made because what it needs is missing (a team or person refused or not made). */
   readonly skipped: SourceTransferCounts;
   readonly refused: readonly SourceTransferRefusal[];
+  /**
+   * Walk-ups the transfer brought (S-217) in a league whose audience can hold children: each
+   * as "name (season)". Their age is not known; the admin checks them (S-219). Empty in an
+   * adults' league, where they are shown as any registered adult player is.
+   */
+  readonly ageNotKnown: readonly string[];
 };
 
 /** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
@@ -111,8 +117,6 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${echoValue(item.name)} is marked as not playing but has numbers: kept as playing.`;
     case 'forfeit-lines-left-out':
       return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with ${item.lines} statistic values: recorded as a forfeit, the values left out.`;
-    case 'forfeit-score-not-kept':
-      return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with the score ${item.home} to ${item.away}: the platform keeps no score for a forfeit, so it is recorded as a forfeit and the score is not brought.`;
     case 'season-totals-left-out':
       return `${item.values} season totals typed in by hand were not brought (the platform counts totals from the games).`;
     case 'waiting':
@@ -148,6 +152,43 @@ export function describeSourceTransfer(
   }
   lines.push('', plan.notPlaced.length === 0 ? 'Everything was placed.' : 'Could not place:');
   for (const item of plan.notPlaced) lines.push(`- ${notPlacedInWords(item)}`);
+  const noDay = plan.games.filter((g) => g.dayNotRecorded === true);
+  if (noDay.length > 0) {
+    lines.push(
+      '',
+      'Brought with a day worked out, marked "day not recorded" (the admin can correct it):',
+    );
+    const seasonName = new Map(plan.seasons.map((s) => [s.sourceId, s.name]));
+    for (const game of noDay) {
+      lines.push(
+        `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}: ${game.date}.`,
+      );
+    }
+  }
+  const keptScores = plan.games.flatMap((g) =>
+    g.result.kind === 'forfeit' && g.result.oldScore !== undefined
+      ? [{ game: g, old: g.result.oldScore }]
+      : [],
+  );
+  if (keptScores.length > 0) {
+    lines.push(
+      '',
+      "Brought as the forfeit the source says, the old site's score kept as a note on the game and its statistic values not counted (the admin can reopen it and record it as played):",
+    );
+    const seasonName = new Map(plan.seasons.map((s) => [s.sourceId, s.name]));
+    for (const { game, old } of keptScores) {
+      lines.push(
+        `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}: the old score ${old.home} to ${old.away}, ${old.lines} statistic values not counted.`,
+      );
+    }
+  }
+  if (done.ageNotKnown.length > 0) {
+    lines.push(
+      '',
+      'Brought as walk-ups of a game they played, age not known: check them (the admin chooses "An adult", "A child" or a birth date in Admin → People):',
+    );
+    for (const name of done.ageNotKnown) lines.push(`- ${echoValue(name)}: age not known.`);
+  }
   lines.push('', 'For the founder to confirm (linked by the source’s own person id):');
   if (plan.acrossSeasons.length === 0) lines.push('- Nobody appears in more than one season.');
   for (const person of plan.acrossSeasons) {

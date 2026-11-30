@@ -287,7 +287,7 @@ async function teamsOf(page) {
 
 /**
  * The two teams' own rows of the public standings, read signed out: by team name, its
- * wins, losses, points for and against as numbers (the columns W, L, PF and PA). A team
+ * wins, losses, points for and against as numbers (the columns W, L, PS and PA). A team
  * missing, or wins or losses not shown, throws, so the step fails. Points for and against
  * are null when the season's standings do not show them (the made-up season shows W and L
  * only), and are then compared as such.
@@ -308,7 +308,7 @@ async function standingsRows(names) {
           const cells = [...row.children].map((cell) => cell.textContent.trim());
           const at = (label) =>
             heads.includes(label) ? Number(cells[heads.indexOf(label)]) : null;
-          found[name] = { wins: at('W'), losses: at('L'), for: at('PF'), against: at('PA') };
+          found[name] = { wins: at('W'), losses: at('L'), for: at('PS'), against: at('PA') };
         }
       }
       return found;

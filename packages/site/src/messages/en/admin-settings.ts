@@ -234,7 +234,7 @@ export const enAdminSettings = {
   'seasonSettings.column.point-difference': 'Point difference (DIFF)',
   'seasonSettings.column.points': 'Points (PTS)',
   'seasonSettings.column.points-against': 'Points allowed (PA)',
-  'seasonSettings.column.points-for': 'Points scored (PF)',
+  'seasonSettings.column.points-for': 'Points scored (PS)',
   'seasonSettings.column.streak': 'Streak (STRK)',
   'seasonSettings.column.ties': 'Ties (T)',
   'seasonSettings.column.win-percentage': 'Win percentage (PCT)',

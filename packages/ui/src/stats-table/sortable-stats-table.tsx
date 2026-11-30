@@ -153,9 +153,11 @@ export function SortableStatsTable({
                           {row.cells[c.key] ?? ''}
                         </a>
                       )}
+                      {/* On a phone the team's name stands small under the player: two
+                          teams can share a shield's letter (step 2.164). */}
                       {foldTeam === undefined ? null : (
-                        <span className="ui-fold ui-visually-hidden">
-                          <bdi>{row.cells[foldTeam] ?? ''}</bdi>
+                        <span className="ui-fold ui-fold-team" dir="auto">
+                          {row.cells[foldTeam] ?? ''}
                         </span>
                       )}
                     </th>
@@ -177,7 +179,13 @@ export function SortableStatsTable({
                       ) : (
                         <>
                           {chipOf(row, c.key, emblems)}
-                          <span dir="auto">{row.cells[c.key] ?? ''}</span>
+                          {row.links?.[c.key] === undefined ? (
+                            <span dir="auto">{row.cells[c.key] ?? ''}</span>
+                          ) : (
+                            <a href={row.links[c.key]} dir="auto" data-team-link="">
+                              {row.cells[c.key] ?? ''}
+                            </a>
+                          )}
                         </>
                       )}
                     </td>

@@ -17,15 +17,36 @@ You do it three times, in this order, and only go on when the one before went we
 
 ## 1. Practice on your own computer
 
-```bash
+In **PowerShell**, in this project's folder. Use your own export's folder in place of `$HOME\faraj-export`:
+
+```powershell
 npm run seed
-npm run league:make
-npm run transfer:source -- --from ~/faraj-export --league faraj-practice --as owner@example.test
-npm run transfer:source -- --from ~/faraj-export --league faraj-practice --as owner@example.test --apply
-npm run check:source-totals -- --from ~/faraj-export --league faraj-practice
+npm run league:make -- --name "Faraj Practice" --short-name faraj-practice --who-plays adults --city Springfield --time-zone America/Chicago --contact-email hello@example.test --owner-email owner@example.test --season "Practice season" --season-starts none --season-ends none --clock running --mercy-lead none --team-fouls-reset period --as you@example.test
+npm run transfer:source -- --from $HOME\faraj-export --league faraj-practice --as owner@example.test
+npm run transfer:source -- --from $HOME\faraj-export --league faraj-practice --as owner@example.test --apply
+npm run check:source-totals -- --from $HOME\faraj-export --league faraj-practice
 ```
 
-Use your own folder and the short name and email you chose. The first transfer line is a dry run: it changes nothing and says what it would make. The second makes it. The last line checks the totals.
+`npm run league:make` asks a question for everything its options do not give, and first lists what it is waiting for, with the option that answers each next time. The line above gives them all, so the only question left is "Make it? Type yes to go ahead": type `yes`. `--season-starts none` and `--season-ends none` leave the first season's dates out (at the question, Enter does the same). Leave out an option and it asks for that one only; press Ctrl+C at any question to stop with nothing made.
+
+The first transfer line is a dry run: it changes nothing and says what it would make. The second makes it. The last line checks the totals.
+
+**Then open the practice site and look.** The practice site brings the same export, through the same transfer, into a league of its own, `practice-transfer`, held in memory while it runs (it does not read the database folder above). In the same PowerShell window:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+$env:LOCAL_DATA = "made-up-database"
+$env:LOCAL_SOURCE_EXPORT = 'C:\Users\you\faraj-export\hand_over.json'
+$env:PUBLIC_BASE_URL = "http://127.0.0.1:3000"
+npm run dev:web
+```
+
+Put your own export's path in the second line, the folder or its `hand_over.json` file: replace everything after the `=` with it, in single quotes (`'C:\Users\...\hand_over.json'`). Windows' "Copy as path" gives the path already in double quotes: paste it over the whole `'...'`, quotes and all, never inside it. A path with a quote mark at one end only is refused with a sentence that says so. While it starts, the window prints the transfer's report, the same as `--apply` above, and then `Transferred league ready (a draft only its owner sees): Practice Transfer at http://127.0.0.1:3000/practice-transfer`. Then:
+
+1. Open **http://127.0.0.1:3000/signin/made-up-people** and press **Be Practice Owner** (`owner@practice-transfer.example.test`). It reads the code for you; choose any password of 8 or more characters.
+2. Open **http://127.0.0.1:3000/practice-transfer**: its seasons, standings, teams and games, and a game's box score.
+
+There the practice site does what you would do next by hand: it gives each season the platform's default game rules (not the `--clock`, `--mercy-lead` and `--team-fouls-reset` you chose for `faraj-practice` above), works out its standings and opens it (the export's current season running, the others finished). The transfer itself leaves every season a draft. To look under your own rules, change a season's rules in **League settings** (its season, **Game rules**), then work out its standings again. Stop it with Ctrl+C. Nothing is kept: it starts over at the next start. When you are done, close the window, so the settings above go with it.
 
 ## 2. The test copy, then 3. the real database
 
@@ -117,21 +138,22 @@ For the founder to confirm (linked by the source’s own person id):
 - No two different people share a name.
 ```
 
-Read the "For the founder to confirm" lines: check each person really is one person. Run `--apply` again and every number moves to "Already there": that is how you know it is complete. The totals check should end with "Everything matches: no difference." or "Every difference is explained by something the transfer listed as not placed."
+Read the "For the founder to confirm" lines: check each person really is one person. Run `--apply` again and every number moves to "Already there": that is how you know it is complete. The totals check should end with "Everything matches: no difference." or "Every difference is explained: by something the transfer listed as not placed, or by a forfeit game named below." (each forfeit difference names its game, S-218)
 
 ## When the report lists something it could not place
 
 Each line says what happened; most need nothing from you. What to do:
 
-- **is registered … but on no team**: the old site had them signed up without a team. Add them to a team later if they played.
+- **is registered … but on no team**: the old site had them signed up without a team, and they have no game lines. Someone registered on no team who does have lines for a team is not listed here: they come over on that team as a player added at the first game they played (S-217), and Admin → Teams shows them so. They are not treated as children for that alone: their names show as any registered adult player's do under the league's audience setting. If the league is for youth or mixed, the report lists them under "age not known: check them": in Admin → People choose "An adult", "A child" or give a birth date for each (S-219).
 - **has one word for a name**: add that person by hand with a first and last name, then enter their games' numbers if they matter.
 - **The captain of … matches no player**: pick the captain in the team's page.
 - **is a second team of one club**: nothing; it starts as a team of its own.
 - **number … is not one the platform takes**: give them a number in the roster if you want one.
 - **The statistic column … has no column here** or **is kept … but the league's seasons do not show it**: change "Statistics kept" in the season's settings if you want it shown.
 - **a value … is not a whole number in range**, **has a game line for a team they are not on**, **is marked as not playing but has numbers**: check that game's box score on the old site; correct it by hand if it matters.
-- **has no day, nor any game of its week**: that game was not brought; add it by hand if it was played.
-- **is a forfeit with … statistic values** or **with the score …**: nothing; a forfeit keeps no score or numbers here.
+- **has no day, nor any game of its week**: a game not played (no final score) was not brought; add it by hand if it was played. A played, scored game, or a final forfeit, with no day is brought: the report lists it under "Brought with a day worked out", and its page says the old site did not record its day. If you know its day: open the game, reopen it (give a reason), move it to its day in the schedule, then enter its score again; the note goes away. A decided game cannot be moved in the schedule without reopening it (S-216).
+- **is a forfeit with … statistic values**: the old site gave this forfeit numbers but no score; nothing to do, a forfeit counts no numbers here.
+- A forfeit the old site had scored (played, then ruled a forfeit) is not listed here: the report lists it under "Brought as the forfeit the source says", with the old score. Its page says the old site kept that score and that its numbers are not counted. The totals check names that game for each player whose totals differ because of it. If the game should count as played, open it, reopen it and enter the score (S-218).
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.
 - **is not brought by this transfer: it waits for a later step**: nothing now (awards, sponsors, photos and the like come later).
 - **The platform refused these, or left them out**: each line names the season, team, person or game and why (a name or number already taken, a tie the rules do not allow). Fix the thing it names in the league, or in a copy of the export, and run `--apply` again. Two reasons need something else:

@@ -25,6 +25,9 @@ export const enActivity = {
   'activity.games.correct_tracked_box_score': 'Corrected a tracked game in its box score grid',
   'activity.games.end_tracked_game': 'Ended a tracked game',
   'activity.games.give_game_format': 'Gave a game its own format',
+  'activity.games.keep_forfeit_old_score':
+    "Kept the old site's score of a transferred forfeit as a note",
+  'activity.games.mark_day_not_recorded': 'Marked a transferred game "day not recorded"',
   'activity.games.mark_not_started': 'Marked a started game not started',
   'activity.games.postpone_game': 'Postponed a game',
   'activity.games.put_game_back': 'Put a cancelled game back on the schedule',

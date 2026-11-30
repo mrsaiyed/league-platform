@@ -4,6 +4,14 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-30 21:46 UTC — Step 2.164 landed (2026-11-30, the eleventh Opus lead): team names lead to the team page, and every table carries a key for its short words. Two mend rounds (two browser tests read the links wrongly; a type error against 2.134's game-page read). GitHub passed lane and twin at bd1588b4. Decisions S-211, S-212, T-792 to T-794.
+
+- 2026-11-30 21:40 UTC — Step 2.259 landed (tenth Opus lead, 2026-11-30): the real export's three gaps (scored games with no day get a worked-out day marked 'day not recorded'; a ruled forfeit keeps its old score beside the ruling; a guest's lines come over as a walk-up, not made a child by that alone). Two fix rounds and a strongest-model look (a re-run never overwrites an admin's re-ruling; the transfer mark fixed in the database). Migration 0044. S-216 to S-219, T-806 to T-809.
+
+- 2026-11-30 21:37 UTC — Step 2.261 landed (tenth Opus lead, 2026-11-30): a final game's page says its scheduled day in the league's zone (live or typed, reopened later, past midnight); a schedule week's heading names its games' own days. From the founder's first walk (F1, F2). T-816.
+
+- 2026-11-30 21:29 UTC — Step 2.260 landed (tenth Opus lead, 2026-11-30): LOCAL_SOURCE_EXPORT makes a practice league from an export with the real transfer (local and test only, refused elsewhere); league:make takes the season's dates as options and stops plainly on closed input; transfer-faraj-history.md step 1 in PowerShell. T-810 to T-813.
+
 - 2026-11-30 21:09 UTC — Step 2.270 landed (tenth Opus lead, 2026-11-30): the design of league types and their presets (docs/design/league-types-and-presets.md, six mock pictures, a strongest-model look's 14 findings applied; the Al-Hadi pictures kept off the repository); sent to the founder through their window with one question (Faraj's clock and timeouts). S-231, S-232 the founder's; S-233 to S-237 decided for them; T-814, T-815.
 
 - 2026-11-30 20:49 UTC — Step 2.191 landed (tenth Opus lead, 2026-11-30): GitHub's check runs as parallel jobs (checks, unit tests, the web shell, the image, six browser groups), every step and every browser test kept, counted against the single job; the first full run of a lane and its twin took about ten minutes.

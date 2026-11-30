@@ -62,6 +62,23 @@ describe('planSourceTransfer', () => {
       kind: 'forfeit',
       forfeitingTeamSourceId: ids.teamB,
     });
+    // Played, then ruled a forfeit (S-218): its score is kept as a note, nothing "not placed".
+    const data = sampleExport();
+    const scored = planSourceTransfer(
+      {
+        ...data,
+        games: data.games.map((g) =>
+          g.id === ids.g2 ? { ...g, score: { home: 20, away: 0 } } : g,
+        ),
+      },
+      options,
+    );
+    expect(scored.games.find((g) => g.sourceId === ids.g2)?.result).toEqual({
+      kind: 'forfeit',
+      forfeitingTeamSourceId: ids.teamB,
+      oldScore: { home: 20, away: 0, lines: 0 },
+    });
+    expect(scored.notPlaced.filter((n) => n.kind.startsWith('forfeit'))).toEqual([]);
     // A game with no time takes its week's first game's day and time.
     expect(plan.games.find((g) => g.sourceId === ids.g4)).toMatchObject({
       date: '2026-03-07',
@@ -90,7 +107,7 @@ describe('planSourceTransfer', () => {
           g.id === ids.g4
             ? { ...g, week: 9 }
             : g.forfeitTeamId !== null
-              ? { ...g, score: { home: 20, away: 0 } }
+              ? { ...g, score: null }
               : g,
         ),
         didNotPlay: [
@@ -136,7 +153,6 @@ describe('planSourceTransfer', () => {
       'line-not-on-team',
       'value-not-kept',
       'forfeit-lines-left-out',
-      'forfeit-score-not-kept',
       'waiting',
     ] as const) {
       expect(kinds.has(kind), kind).toBe(true);
@@ -152,6 +168,7 @@ describe('planSourceTransfer', () => {
         found: zero,
         skipped: zero,
         refused: [{ what: 'team', name: 'Comets (Fall 2025)', code: 'team-short-name-taken' }],
+        ageNotKnown: ['Made-up Walk-up (Fall 2025)'],
       },
       true,
     );
@@ -159,8 +176,9 @@ describe('planSourceTransfer', () => {
     // Refusals are said in words, never by their code (review of 2.79).
     expect(text).toContain('another team of the season already has this short name');
     expect(text).not.toContain('team-short-name-taken');
+    expect(text).toContain('- Made-up Walk-up (Fall 2025): age not known.');
     expect(text).toMatch(/In .+, week 9, .+ v .+ has no day/);
-    expect(text).toContain('the score 20 to 0');
+    expect(text).toMatch(/In .+, week \d+, .+ v .+ is a forfeit with \d+ statistic values/);
     expect(words.join('\n')).toContain('Dunks');
     expect(words.join('\n')).toContain('Zed');
     expect(words.join('\n')).toContain('A dry run: nothing was changed.');
@@ -182,3 +200,34 @@ const zero = {
   games: 0,
   results: 0,
 };
+
+describe('a walk-up’s game (L3 of the 2.259 review)', () => {
+  it('is the first BY DAY of their team’s own games, whatever the export’s order', () => {
+    const data = sampleExport();
+    const D = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const line = (gameId: string, teamId: string) => ({
+      gameId,
+      playerId: D(64), // Dee, registered on no team
+      statDefinitionId: D(51),
+      teamId,
+      value: 2,
+    });
+    const later = {
+      ...data,
+      // Week 2's game first in the export, and a line for a team not in week 1's game.
+      games: [...data.games].reverse(),
+      gameStats: [
+        ...data.gameStats,
+        line(ids.g2, ids.teamA),
+        { ...line(ids.g1, ids.teamA), teamId: ids.teamA2 },
+        line(ids.g1, ids.teamA),
+      ],
+    };
+    const places = planSourceTransfer(later, options).rosters.filter(
+      (r) => r.personSourceId === ids.dee,
+    );
+    expect(places.map((r) => [r.teamSourceId, r.addedAtGameSourceId])).toEqual([
+      [ids.teamA, ids.g1],
+    ]);
+  });
+});

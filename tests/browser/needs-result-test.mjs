@@ -5,11 +5,14 @@
 // web-exit-test.mjs).
 //
 // Each person starts where they start (the admin's home, signed in as the other browser
-// tests sign in) and reaches Games by tapping; no other address is typed.
+// tests sign in) and reaches Games by tapping; no other address is typed, but for the
+// public game page and schedule, opened by their addresses as a visitor's link opens them.
 //
 // - The owner opens Games the morning after: the game played three days ago with no score
 //   is the first game under "Needs a result"; two numbers and "Yes" make it final, "Saved"
-//   names it on the screen without scrolling, and it is gone from that list.
+//   names it on the screen without scrolling, and it is gone from that list. Its page
+//   says the day it was played, and its week's heading on the schedule names its games'
+//   own days (step 2.261).
 // - A game from three weeks back is found under "Earlier games" in two taps: the way to
 //   Earlier games at the top, then its round in the round picker.
 // - The archived league has 300 past games: Games still opens quickly and small, offering
@@ -139,6 +142,11 @@ if (browser) {
   await step('the owner finds the game from three days ago and makes it final', async () => {
     const { context, page } = await signedInAs('local-owner-token');
     try {
+      // The game's own scheduled day, as its page says it while it awaits its score (step
+      // 2.261): what its page must still say once the score is typed, at any hour.
+      await page.goto(`${origin}/north-valley/games/${threeDaysAgo}`);
+      const setFor = /Was set for (\w+, \w+ \d+) at /.exec(await page.locator('main').innerText());
+      const playedLong = setFor?.[1] ?? 'no "Was set for" line';
       await openGames(page, 'north-valley');
       const needs = part(page, 'Needs a result');
       const first = needs.locator('li[id^="game-"]').first();
@@ -207,6 +215,32 @@ if (browser) {
         'a reload says nothing old',
         (await page.getByText('Saved: Badgers 45, Herons 50 is final.').count()) === 0,
       );
+
+      // Step 2.261 (F1, F2): the score was typed today, the game was played three days ago.
+      // Its page says the day it was played, and its week's heading on the public schedule
+      // names its games' own days, never the round's one day for all.
+      await page.goto(`${origin}/north-valley/games/${threeDaysAgo}`);
+      const gameText = await page.locator('main').innerText();
+      note(
+        "the game's page says the day it was played, not the day its score was typed",
+        setFor !== null && gameText.includes(`Ended ${playedLong}`),
+        gameText.slice(0, 300),
+      );
+      await page.goto(`${origin}/north-valley/schedule`);
+      // Its week (its round, dated a week ago) holds games a week ago and this one, the last.
+      const week = page
+        .locator('details.ui-group')
+        .filter({ has: page.locator(`a[href*="/games/${threeDaysAgo}"]`) });
+      const heading = (await week.locator('.ui-group-summary').textContent()) ?? '';
+      // "Friday, November 27" is "Fri, Nov 27" in the heading's short form.
+      const [weekday, month, day] = playedLong.split(/,? /);
+      const lastDay = `${weekday?.slice(0, 3)}, ${month?.slice(0, 3)} ${day}`;
+      note(
+        "the week's heading names its games' own days, this game's the last",
+        new RegExp(`^\\d+ games (on .+ and|from .+ to) ${lastDay}$`).test(heading),
+        heading,
+      );
+      await accessible(page, 'the schedule, a week of games on two days or more');
     } finally {
       await context.close();
     }

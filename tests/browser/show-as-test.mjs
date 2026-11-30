@@ -92,10 +92,12 @@ if (browser) {
     await page.goto(`${origin}${address}`);
     return page.locator('main tr').evaluateAll((rows) =>
       rows.map((row) =>
-        // A statistics cell's words are its own span; the team's emblem beside them is not.
+        // A statistics cell's words are its own span, or its link (a team's name leads to
+        // its page, step 2.164); the team's emblem beside them is not, nor the team's name
+        // folded small under a player for a phone (it comes after the player's own words).
         [...row.querySelectorAll('th, td')].map((cell) =>
           (
-            cell.querySelector(':scope > span[dir="auto"]')?.textContent ??
+            cell.querySelector(':scope > :is(span, a)[dir="auto"]')?.textContent ??
             cell.textContent ??
             ''
           ).trim(),

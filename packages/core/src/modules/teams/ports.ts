@@ -116,6 +116,11 @@ export type NewRosterEntry = {
   readonly jerseyNumber: string | null;
   readonly role: string;
   readonly joinedOn: string | null;
+  /**
+   * The game they first played in as a walk-up (S-6), for a transfer of history only
+   * (S-217): someone the old site registered on no team who played for this one.
+   */
+  readonly addedAtGameId?: string;
 };
 
 /**

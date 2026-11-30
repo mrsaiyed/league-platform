@@ -69,7 +69,7 @@ describe('standings page', () => {
     );
     expect(text).toContain('Adjusted by -1 win, +1 loss');
     expect(text).toContain('Owls');
-    expect(text).toContain('Seed');
+    expect(text).toContain('Place');
   });
 
   // North Valley East (the numbers audit's case 45): Owls and Falcons both 2–1; the Owls won
@@ -568,7 +568,7 @@ describe('statistics page', () => {
     // screen readers.
     expect(data.teamColumns.slice(0, 2)).toEqual([
       { key: 'team', label: 'Team' },
-      { key: 'games', label: 'GP', fullName: 'Games with statistics', numeric: true },
+      { key: 'games', label: 'GS', fullName: 'Games with statistics', numeric: true },
     ]);
     const text = html(data);
     expect(text).toContain(

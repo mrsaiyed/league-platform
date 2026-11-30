@@ -2,7 +2,14 @@
 // Nothing here reads anything or has words of its own, so the page as everyone gets it and
 // the signed-in request after it (step 2.46) are drawn by the same pieces, on the server
 // and on the device alike.
-import { EmptyPanel, LeaderCard, LeaderSpot, Section, SortableStatsTable } from '@srleagues/ui';
+import {
+  EmptyPanel,
+  LeaderCard,
+  LeaderSpot,
+  Section,
+  SortableStatsTable,
+  TableKey,
+} from '@srleagues/ui';
 import type { StatsTableView, StatsTablesView } from './stats-tables-view.ts';
 
 function StatsTable({
@@ -27,6 +34,7 @@ function StatsTable({
         emblems
         {...(foldTeam === undefined ? {} : { foldTeam: foldTeam })}
       />
+      <TableKey columns={table.columns} />
     </Section>
   );
 }

@@ -428,6 +428,28 @@ describe('a game page', () => {
     expect(correctedText('not a date')).toBeNull();
   });
 
+  it('says in plain words when the old site recorded no day (S-216)', async () => {
+    const world = trackerWorld();
+    const { view } = await viewOf(world, games.decided);
+    expect(draw(view)).not.toContain('did not record the day');
+    const html = draw({
+      ...view,
+      dayNotRecorded: 'The old site did not record the day of this game.',
+    });
+    expect(html).toContain('game-day-not-recorded');
+    expect(html).toContain('The old site did not record the day of this game.');
+  });
+
+  it('says in plain words what a forfeit kept of the old site’s score (S-218)', async () => {
+    const world = trackerWorld();
+    const { view } = await viewOf(world, games.decided);
+    expect(draw(view)).not.toContain('game-forfeit-old-score');
+    const words = 'The old site kept a score of 50–48 for this game before it was ruled a forfeit.';
+    const html = draw({ ...view, forfeitOldScore: words });
+    expect(html).toContain('game-forfeit-old-score');
+    expect(html).toContain(words);
+  });
+
   it('lists the box scores of a tracked final game, away team first', () => {
     const page = {
       game: { recording: 'live', statKeys: ['points', 'mystery_stat', 'fouls'] },
@@ -882,7 +904,7 @@ describe('a game page', () => {
       const { view } = await viewOf(world, games.lionsTigers);
       const truth = publicGameState({ ...facts, status: 'scheduled' }, later);
       expect(truth.state).toBe('awaiting-score');
-      const start = truthLine(setFor, zone, truth);
+      const start = truthLine(setFor, zone, truth, null);
       expect(start).toBe('Was set for Saturday, November 14 at 10:00 AM');
       const html = draw({ ...view, status: 'scheduled', truth, start, board: undefined });
       expect(html).toContain('Awaiting score');
@@ -899,7 +921,7 @@ describe('a game page', () => {
         { ...facts, status: 'forfeit', homeScore: 20, awayScore: 0 },
         later,
       );
-      const start = truthLine(setFor, zone, truth);
+      const start = truthLine(setFor, zone, truth, null);
       expect(start).toBe('Was set for Saturday, November 14 at 10:00 AM');
       const { page } = await viewOf(world, games.lionsTigers);
       const parts = shownParts(truth.state);
@@ -928,7 +950,42 @@ describe('a game page', () => {
         later,
       );
       // 02:30 UTC on the 15th is the evening of the 14th in New York.
-      expect(truthLine(setFor, zone, truth)).toBe('Ended Saturday, November 14');
+      expect(truthLine(setFor, zone, truth, null)).toBe('Ended Saturday, November 14');
+    });
+
+    describe('the day a final game was played: its scheduled day (step 2.261, F1; T-816)', () => {
+      const finalAt = (finalizedAt: string, startsAt: string | null = setFor) =>
+        publicGameState(
+          { ...facts, startsAt, status: 'final', homeScore: 40, awayScore: 38, finalizedAt },
+          later,
+        );
+
+      it('a score typed a day later says the day the game was played, not the day it was typed', () => {
+        // Typed on Monday, November 16 at noon in New York; played Saturday the 14th.
+        const truth = finalAt('2026-11-16T17:00:00.000Z');
+        expect(truthLine(setFor, zone, truth, null)).toBe('Ended Saturday, November 14');
+      });
+
+      it('a game reopened and ended again on a later day still says the day it was played', () => {
+        // Scored live on Saturday the 14th, reopened and ended again on Wednesday the 18th,
+        // which restamps when it was decided.
+        const truth = finalAt('2026-11-18T20:00:00.000Z');
+        expect(truthLine(setFor, zone, truth, '2026-11-14')).toBe('Ended Saturday, November 14');
+      });
+
+      it("a live game across midnight says its scheduled day in the league's zone, as the schedule does", () => {
+        // 11:30 PM on Saturday the 14th in New York is 04:30 UTC on the 15th; scored live,
+        // it ended at 12:40 AM on Sunday the 15th in New York.
+        const lateStart = '2026-11-15T04:30:00.000Z';
+        const ended = finalAt('2026-11-15T05:40:00.000Z', lateStart);
+        expect(truthLine(lateStart, zone, ended, '2026-11-14')).toBe('Ended Saturday, November 14');
+      });
+
+      it('a game with a day and no time says that day; with no day at all, when it was decided', () => {
+        const truth = finalAt('2026-11-16T17:00:00.000Z', null);
+        expect(truthLine(null, zone, truth, '2026-11-14')).toBe('Ended Saturday, November 14');
+        expect(truthLine(null, zone, truth, null)).toBe('Ended Monday, November 16');
+      });
     });
 
     it('a game being corrected shows the result as it stood, marked "Being corrected" (S-47)', async () => {
@@ -952,7 +1009,7 @@ describe('a game page', () => {
         snapshot: { ...view.snapshot, status: 'live' },
         status: 'live',
         truth,
-        start: truthLine(setFor, zone, truth),
+        start: truthLine(setFor, zone, truth, null),
         boxScores: shownParts(truth.state).boxScores ? buildBoxScores(page) : null,
         plays: shownParts(truth.state).plays ? view.plays : [],
       });

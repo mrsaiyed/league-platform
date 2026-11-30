@@ -470,6 +470,11 @@ export const cardsCss = String.raw`
   color: var(--color-muted);
   font-size: var(--text-14);
 }
+/* A quiet line that leads to the player's team (step 2.164) keeps the quiet line's own
+   color, which is fitted to its card, and is marked as a way on by its underline alone. */
+:is(.ui-spot-detail, .ui-leader-detail) a[data-team-link] {
+  color: inherit;
+}
 /* The first of a row is a small band: the league's main color, with a band's own colors
    for its words and its number, which are fitted to it whatever the league chose. */
 .ui-spot[data-first='true'] {

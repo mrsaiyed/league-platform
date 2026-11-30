@@ -147,6 +147,8 @@ import {
   readTrackerState,
   rebuildStandings,
   recordFinalScore,
+  markDayNotRecorded,
+  keepForfeitOldScore,
   recordForfeit,
   recordImportedScores,
   releaseScoringSession,
@@ -1107,6 +1109,31 @@ const gameCommandRows: readonly Row[] = [
       return { gameId: game.gameId, version: 1, forfeitingTeamId: home.rows[0]?.home_team_id };
     },
     (c, i) => recordForfeit(c, i, gamesDeps),
+  ),
+  ...gameRows(
+    'games.mark_day_not_recorded',
+    'mark a transferred game "day not recorded"',
+    'games.results',
+    async (league, program) => ({ gameId: (await gameIn(league, program)).gameId }),
+    (c, i) => markDayNotRecorded(c, i, gamesDeps),
+  ),
+  ...gameRows(
+    'games.keep_forfeit_old_score',
+    "keep a transferred forfeit's old score",
+    'games.results',
+    async (league, program) => ({
+      gameId: (
+        await gameIn(league, program, {
+          status: 'forfeit',
+          home_score: 20,
+          away_score: 0,
+          finalized_at: '2026-12-06T19:30:00Z',
+        })
+      ).gameId,
+      home: 50,
+      away: 48,
+    }),
+    (c, i) => keepForfeitOldScore(c, i, gamesDeps),
   ),
   ...gameRows(
     'games.set_box_score',
