@@ -130,6 +130,10 @@ export type GamePage = {
     /** final-score, box-score or live, as the season's rules spell it. */
     readonly recording: ReturnType<typeof recordingOf>;
     readonly startsAt: string | null;
+    /** Present, and true, when the day was worked out because the old site recorded none (S-216). */
+    readonly dayNotRecorded?: true;
+    /** The old site's score of a game it ruled a forfeit, kept and not counted (S-218). */
+    readonly forfeitOldScore?: { readonly home: number; readonly away: number };
     readonly finalizedAt: string | null;
     /** The date a final game was last corrected, never the reason (S-7). */
     readonly correctedOn: string | null;
@@ -447,6 +451,8 @@ export async function readGamePage(
       status: game.status,
       recording: recordingOf(game.captureMode),
       startsAt: game.startsAt,
+      ...(game.dayNotRecorded === true ? { dayNotRecorded: true as const } : {}),
+      ...(game.forfeitOldScore === undefined ? {} : { forfeitOldScore: game.forfeitOldScore }),
       finalizedAt: game.finalizedAt,
       correctedOn: correctedOn ?? null,
       beingCorrected: stood ?? null,

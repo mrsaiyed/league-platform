@@ -58,6 +58,10 @@ export type GamesReadStore = {
          * a team whose player numbers are not public, with its totals read from the plays.
          */
         readonly sideAsTeam?: 'home' | 'away';
+        /** Present, and true, when the old site recorded no day for it (S-216). */
+        readonly dayNotRecorded?: true;
+        /** The old site's score of a game it ruled a forfeit, while it is one (S-218). */
+        readonly forfeitOldScore?: { readonly home: number; readonly away: number };
       }
     | undefined
   >;

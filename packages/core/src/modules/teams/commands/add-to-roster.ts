@@ -47,9 +47,15 @@ const addition = z.object({
   fixedId: z.uuid().optional(),
 });
 
+/**
+ * The transfers' addition (T-744): a person the old site registered on no team who played
+ * for this one comes over as a walk-up of the game they first played in (S-217, step 2.259).
+ */
+const historyAddition = addition.extend({ addedAtGameId: z.uuid().optional() });
+
 async function placeOnRoster(
   context: CommandContext,
-  input: z.infer<typeof addition>,
+  input: z.infer<typeof historyAddition>,
   tx: TeamsTx,
   rules: 'apply' | 'history',
 ): Promise<Result<{ rosterEntryId: string }, AddToRosterError>> {
@@ -76,6 +82,7 @@ async function placeOnRoster(
     role: input.role,
     joinedOn: input.joinedOn ?? null,
     ...(input.fixedId === undefined ? {} : { fixedId: input.fixedId }),
+    ...(input.addedAtGameId === undefined ? {} : { addedAtGameId: input.addedAtGameId }),
   });
   if (added === 'already-on-team') return fail({ code: 'already-on-team' });
   if (added === 'jersey-taken') return fail({ code: 'jersey-taken' });
@@ -102,7 +109,7 @@ export const addHistoryToRoster = defineCommand({
   name: 'teams.add_history_to_roster',
   permission: 'rosters.manage',
   refusedInArchivedSeason: teamInArchivedSeason,
-  input: addition,
+  input: historyAddition,
   allowed: async (context, input, tx: TeamsTx) =>
     mayChangeRosters(context, tx, await teamScope(tx, input.teamId)),
   run: ({ context, input, tx }) => placeOnRoster(context, input, tx, 'history'),

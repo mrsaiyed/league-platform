@@ -31,6 +31,8 @@ import {
   createTeam,
   eventHandlers,
   getScheduleDraft,
+  keepForfeitOldScore,
+  markDayNotRecorded,
   planSourceTransfer,
   publishSchedule,
   recordForfeit,
@@ -173,8 +175,14 @@ export async function transferSourceExport(
 ): Promise<SourceTransferOutcome> {
   const session = sessionOf(options);
   const league = (
-    await session.query<{ id: string; name: string; time_zone: string; status: string }>(
-      'select id, name, time_zone, status from leagues where slug = $1 and deleted_at is null',
+    await session.query<{
+      id: string;
+      name: string;
+      time_zone: string;
+      status: string;
+      audience: string;
+    }>(
+      'select id, name, time_zone, status, audience from leagues where slug = $1 and deleted_at is null',
       [options.league],
     )
   ).rows[0];
@@ -269,7 +277,10 @@ export async function transferSourceExport(
   const skipped = zero();
   const refused: SourceTransferRefusal[] = [];
   const write = !options.dryRun;
-  const done = () => ({ made, found, skipped, refused });
+  // A walk-up the transfer brought, in a league whose audience can hold children: their age
+  // is not known, so the report asks the admin to check them (S-219).
+  const ageNotKnown: string[] = [];
+  const done = () => ({ made, found, skipped, refused, ageNotKnown });
   // What is there, or made now, or in a dry run would be made: what later steps may use.
   const seasonsReady = new Set<string>();
   const divisionsReady = new Set<string>();
@@ -408,14 +419,15 @@ export async function transferSourceExport(
       }
 
       // People and roster places of this season's teams.
-      for (const place of plan.rosters) {
-        if (teamOfSource.get(place.teamSourceId)?.seasonSourceId !== season.sourceId) continue;
+      // A roster place; a walk-up's (S-217) once its first game is published.
+      const placeOne = async (place: (typeof plan.rosters)[number], addedAtGameId?: string) => {
+        if (teamOfSource.get(place.teamSourceId)?.seasonSourceId !== season.sourceId) return;
         const person = personOfSource.get(place.personSourceId);
-        if (person === undefined) continue;
+        if (person === undefined) return;
         const placeKey = `${place.teamSourceId}/${place.personSourceId}`;
         if (!teamsReady.has(place.teamSourceId)) {
           skipped.rosterPlaces += 1;
-          continue;
+          return;
         }
         const personId = personIdOf.get(person.sourceId) ?? '';
         if (!peopleTried.has(person.sourceId)) {
@@ -445,21 +457,27 @@ export async function transferSourceExport(
         }
         if (!peopleReady.has(person.sourceId)) {
           skipped.rosterPlaces += 1;
-          continue;
+          return;
         }
         const entryId = await idOf('roster', placeKey);
         if (await there('roster_entries', entryId)) {
           found.rosterPlaces += 1;
           placesReady.add(placeKey);
-          continue;
+          return;
         }
         if (!write) {
           made.rosterPlaces += 1;
           placesReady.add(placeKey);
-          continue;
+          return;
         }
         const teamId = teamIdOf.get(place.teamSourceId) ?? '';
-        const input = { teamId, personId, role: place.role, fixedId: entryId };
+        const input = {
+          teamId,
+          personId,
+          role: place.role,
+          fixedId: entryId,
+          ...(addedAtGameId === undefined ? {} : { addedAtGameId }),
+        };
         const named = `${personName(person.sourceId)} on ${teamOfSource.get(place.teamSourceId)?.name ?? ''} (${season.name})`;
         // History as it was: neither the largest size nor the lock date applies (T-744).
         let r = await addHistoryToRoster(
@@ -483,6 +501,10 @@ export async function transferSourceExport(
           found.rosterPlaces += 1;
           placesReady.add(placeKey);
         } else refused.push({ what: 'roster', name: named, code: r.error.code });
+      };
+      for (const place of plan.rosters) {
+        if (place.addedAtGameSourceId !== undefined) continue;
+        await placeOne(place);
       }
 
       // Games: each added to the season's schedule draft once, published together. A game
@@ -571,6 +593,42 @@ export async function transferSourceExport(
         if (!r.ok) refused.push({ what: 'schedule', name: season.name, code: r.error.code });
       }
 
+      // Walk-ups (S-217): on their team as players added at the first game they played.
+      for (const place of plan.rosters) {
+        if (place.addedAtGameSourceId === undefined) continue;
+        if (teamOfSource.get(place.teamSourceId)?.seasonSourceId !== season.sourceId) continue;
+        const gameId = gameIds.get(place.addedAtGameSourceId);
+        if (gameId === undefined || !gamesReady.has(place.addedAtGameSourceId)) {
+          skipped.rosterPlaces += 1;
+          continue;
+        }
+        // In a dry run the game is not there: the place is counted as it would be made.
+        await placeOne(place, write ? gameId : undefined);
+        if (
+          league.audience !== 'adult' &&
+          placesReady.has(`${place.teamSourceId}/${place.personSourceId}`)
+        ) {
+          ageNotKnown.push(`${personName(place.personSourceId)} (${season.name})`);
+        }
+      }
+
+      // A game whose day the source never recorded says so (S-216); marking twice is harmless.
+      // Only while its day and time are still the worked-out ones: a game the admin has moved
+      // since (which cleared the mark) is never marked again by a re-run (M4 of the review).
+      for (const game of games) {
+        if (game.dayNotRecorded !== true || !write) continue;
+        const gameId = gameIds.get(game.sourceId) ?? '';
+        const stillWorkedOut = await q<{ one: number }>(
+          `select 1 as one from games where league_id = $1 and id = $2 and deleted_at is null
+           and to_char(starts_at at time zone $3, 'YYYY-MM-DD HH24:MI') = $4`,
+          [gameId, league.time_zone, `${game.date} ${game.time.slice(0, 5)}`],
+        );
+        if (stillWorkedOut.length === 0) continue;
+        const r = await markDayNotRecorded(as, { gameId }, deps);
+        if (!r.ok)
+          refused.push({ what: 'schedule', name: gameName(game.label), code: r.error.code });
+      }
+
       // Results: a decided game is left as it is.
       for (const game of games) {
         if (game.result.kind === 'not-played') continue;
@@ -580,13 +638,46 @@ export async function transferSourceExport(
           continue;
         }
         const row = (
-          await q<{ status: string; version: number }>(
-            'select status, version from games where league_id = $1 and id = $2 and deleted_at is null',
+          await q<{
+            status: string;
+            version: number;
+            old_home: number | null;
+            forfeiting_team_id: string | null;
+            corrected: boolean;
+          }>(
+            `select g.status, g.version, g.forfeit_old_home_score as old_home,
+               case when g.home_score < g.away_score then g.home_team_id
+                    when g.away_score < g.home_score then g.away_team_id end as forfeiting_team_id,
+               exists (select 1 from game_corrections c
+                       where c.league_id = g.league_id and c.game_id = g.id) as corrected
+             from games g
+             where g.league_id = $1 and g.id = $2 and g.deleted_at is null`,
             [gameId],
           )
         )[0];
         if (row !== undefined && decided(row.status)) {
           found.results += 1;
+          // A run stopped between the forfeit and its old score: a re-run keeps the score now
+          // (M1 of the review; the command is safe to repeat). Only on the transfer's own
+          // forfeit as planned: the same team forfeits and nobody has corrected the game
+          // (every change of a decided game writes a correction, S-7). An admin's re-ruling
+          // keeps its own result, never the old site's score (M-A of the confirming look).
+          const result = game.result;
+          const old = result.kind === 'forfeit' ? result.oldScore : undefined;
+          const asPlanned =
+            result.kind === 'forfeit' &&
+            row.status === 'forfeit' &&
+            !row.corrected &&
+            row.forfeiting_team_id === teamIdOf.get(result.forfeitingTeamSourceId);
+          if (write && old !== undefined && asPlanned && row.old_home === null) {
+            const kept = await keepForfeitOldScore(
+              as,
+              { gameId, home: old.home, away: old.away },
+              deps,
+            );
+            if (!kept.ok)
+              refused.push({ what: 'result', name: gameName(game.label), code: kept.error.code });
+          }
           continue;
         }
         if (!write) {
@@ -610,6 +701,19 @@ export async function transferSourceExport(
             },
             deps,
           );
+          // Played, then ruled a forfeit (S-218): the old score is kept on the game as a
+          // note, in the same run; its lines are not carried (T-806).
+          const old = result.oldScore;
+          if (r.ok && old !== undefined) {
+            const kept = await keepForfeitOldScore(
+              as,
+              { gameId, home: old.home, away: old.away },
+              deps,
+            );
+            if (!kept.ok) {
+              refused.push({ what: 'result', name: gameName(game.label), code: kept.error.code });
+            }
+          }
         } else {
           // A line whose roster place was not made is left out, never the game (review, Medium).
           const lines = result.lines.flatMap((line) => {

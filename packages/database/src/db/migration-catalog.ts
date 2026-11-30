@@ -1386,7 +1386,7 @@ export const migrationCatalog: MigrationCatalog = {
     {
       table: 'public.roster_entries',
       name: 'roster_entries_on_update',
-      definition: '1ccc2d4f45137ade022605219f21de8957c8afc567e8d2a26687ef0c02a7f937',
+      definition: '0ec04841357a679102ac07b292ed50b19df883f9d5e7be23db277e4f6c8cdf86',
       enabled: 'O',
     },
     {

@@ -26,6 +26,10 @@ export async function updateGameResult(
       finalized_at: change.decided ? sql<Date>`now()` : null,
       // Who decided it by hand (0028): with every change, so it names this result only.
       finalized_by: change.decided ? (change.decidedBy ?? null) : null,
+      // A transferred forfeit's old score (S-218) belongs to that ruling only: any change of
+      // the result (a reopening, a new ruling) clears it (L2 of the 2.259 review).
+      forfeit_old_home_score: null,
+      forfeit_old_away_score: null,
       ...(change.captureMode === undefined ? {} : { capture_mode: change.captureMode }),
       ...(change.format === undefined
         ? {}

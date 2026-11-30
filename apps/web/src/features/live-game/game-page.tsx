@@ -91,6 +91,14 @@ export async function GamePage({
           page.game.startsAt === null ? undefined : Date.parse(page.game.startsAt),
         ),
         corrected: correctedText(snapshot.correctedOn ?? page.game.correctedOn),
+        dayNotRecorded: page.game.dayNotRecorded === true ? t('game.dayNotRecorded') : null,
+        forfeitOldScore:
+          page.game.forfeitOldScore === undefined
+            ? null
+            : t('game.forfeitOldScore', {
+                home: String(page.game.forfeitOldScore.home),
+                away: String(page.game.forfeitOldScore.away),
+              }),
         snapshot: snapshot,
         reopenMinutes,
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.gameId, 'snapshot']),

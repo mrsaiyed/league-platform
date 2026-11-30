@@ -23,11 +23,17 @@ export const enGame = {
   // the score after a basket, away team first as on the board above it.
   'game.col.time': 'Time',
   'game.corrected': 'Corrected on {date}',
+  // A game brought from the old site, which recorded no day for it (S-216, step 2.259).
+  'game.dayNotRecorded':
+    'The old site did not record the day of this game: the day shown is the best guess from the games around it.',
   'game.didNotPlay': 'Did not play',
   'game.endedOn': 'Ended {day}',
   'game.finalScoreOnly': 'Only the final score was recorded for this game.',
   'game.forfeit': 'This game was decided by forfeit.',
   'game.forfeitBy': '{team} forfeited this game.',
+  // A game the old site scored and then ruled a forfeit, brought as that forfeit (S-218).
+  'game.forfeitOldScore':
+    'The old site kept a score of {home}–{away} for this game before it was ruled a forfeit; its numbers are not counted here.',
   'game.jerseyOnly': '#{jersey}',
   'game.latestPlay': 'Latest play: {play}',
   'game.live': 'The game, live',

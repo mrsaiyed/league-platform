@@ -3,7 +3,18 @@
 // from the export and are only printed.
 import { echoValue } from './source-export-words.ts';
 import { notPlacedInWords } from './source-transfer-words.ts';
-import type { SourceTotalsCheck, TotalsDifference, TotalsWhat } from './compare-source-totals.ts';
+import type {
+  SourceTotalsCheck,
+  TotalsDifference,
+  TotalsExplanation,
+  TotalsWhat,
+} from './compare-source-totals.ts';
+
+/** An explanation in words: a forfeit game by its name (S-218), else what was not placed. */
+const explanationInWords = (item: TotalsExplanation): string =>
+  item.kind === 'forfeit-lines-not-counted'
+    ? `In ${echoValue(item.season)}, ${echoValue(item.game)} was ruled a forfeit: the platform counts no statistic values of a forfeit, so this game's are not counted; the game keeps the old site's score as a note.`
+    : notPlacedInWords(item);
 
 const whatWords: Readonly<Record<string, string>> = {
   row: 'games counted',
@@ -46,7 +57,7 @@ export function describeSourceTotalsCheck(check: SourceTotalsCheck): readonly st
   }
   lines.push(
     check.agrees
-      ? 'Every difference is explained by something the transfer listed as not placed.'
+      ? 'Every difference is explained: by something the transfer listed as not placed, or by a forfeit game named below.'
       : `${unexplained.length} differences have no explanation: the platform and the export disagree.`,
   );
   if (unexplained.length > 0) {
@@ -54,10 +65,13 @@ export function describeSourceTotalsCheck(check: SourceTotalsCheck): readonly st
     for (const d of unexplained) lines.push(`- ${differenceLine(d)}`);
   }
   if (explained.length > 0) {
-    lines.push('', 'Differences the transfer explains (what it could not place):');
+    lines.push(
+      '',
+      'Differences the transfer explains (what it could not place, or the forfeit game they come from):',
+    );
     for (const d of explained) {
       lines.push(`- ${differenceLine(d)}`);
-      for (const item of d.explainedBy) lines.push(`    - ${notPlacedInWords(item)}`);
+      for (const item of d.explainedBy) lines.push(`    - ${explanationInWords(item)}`);
     }
   }
   return lines;

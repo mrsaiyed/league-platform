@@ -4,6 +4,7 @@
 // packages/database (T4 §12), which runs each role against it as the name says.
 import { describe, expect, it } from 'vitest';
 import { addHistoryToRoster } from './modules/teams/index.ts';
+import { keepForfeitOldScore, markDayNotRecorded } from './modules/games/index.ts';
 import { callerOnlyCommands, commands } from './commands.ts';
 import { commandsWithoutRequirement } from './modules/access/index.ts';
 
@@ -18,6 +19,16 @@ describe('the command registry', () => {
     expect(commands.get(addHistoryToRoster.commandName)).toBeUndefined();
     expect([...commands.values()]).not.toContain(addHistoryToRoster);
     expect(callerOnlyCommands.get('teams.add_history_to_roster')).toBe(addHistoryToRoster);
+  });
+
+  it('refuses the transfers\' "day not recorded" mark by name (S-216): only a transfer calls it', () => {
+    expect(commands.get('games.mark_day_not_recorded')).toBeUndefined();
+    expect(callerOnlyCommands.get('games.mark_day_not_recorded')).toBe(markDayNotRecorded);
+  });
+
+  it("refuses the transfers' kept forfeit score by name (S-218): only a transfer calls it", () => {
+    expect(commands.get('games.keep_forfeit_old_score')).toBeUndefined();
+    expect(callerOnlyCommands.get('games.keep_forfeit_old_score')).toBe(keepForfeitOldScore);
   });
 
   it('keeps the two lists apart: no name is in both', () => {
