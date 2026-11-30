@@ -1,3 +1,4 @@
+import { leagueTranslator } from './messages.ts';
 import { describe, expect, it } from 'vitest';
 import { word } from './word.ts';
 
@@ -36,5 +37,17 @@ describe('word()', () => {
     const catalog = { 'word.division.one': 'división' };
     expect(word({}, 'division', { catalog, start: true, locale: 'es' })).toBe('División');
     expect(word({}, 'round', { catalog })).toBe('round');
+  });
+});
+
+describe('a translator in a league’s own words (T-778)', () => {
+  it('words a role the way the invitation email names it', () => {
+    const words = leagueTranslator('en', {
+      teamLeader: { one: 'coach', many: 'coaches' },
+      club: { one: 'school', many: 'schools' },
+    });
+    expect(words('role.captain')).toBe('Coach');
+    expect(words('role.club_admin')).toBe('School admin');
+    expect(leagueTranslator('en', undefined)('role.captain')).toBe('Captain');
   });
 });

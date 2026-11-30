@@ -45,3 +45,11 @@ export function word(
   const first = text.charAt(0).toLocaleUpperCase(options.locale ?? 'en');
   return first + text.slice(1);
 }
+
+/** The fill a translator uses for a league with this wording (T-778). */
+export function wordFillOf(
+  wording: LeagueWording | undefined,
+  locale: string,
+): (key: string, plural: boolean, start: boolean) => string {
+  return (key, plural, start) => word(wording, key as WordKey, { plural, start, locale });
+}

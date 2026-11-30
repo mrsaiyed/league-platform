@@ -7,7 +7,9 @@
 // ON, the owner calls its rounds "Week" (the plural left empty) and the answer is drawn
 // in place, with no new page loaded. A reload shows both kept, and the empty boxes still
 // empty. Markup typed into a box is refused, the box kept as typed and named, and nothing
-// is saved. The page passes the accessibility check.
+// is saved. The page passes the accessibility check. North Valley then takes all four
+// words, and no page the walk reaches says one of ours, in its text or its labels, hints
+// and alt text; a refusal posted there (scripts off and on) says the league's word too.
 import {
   accessibilityProblems,
   buildNext,
@@ -160,10 +162,12 @@ if (browser) {
     await page.goto(`${nv}/admin/settings`, limit);
     await box(page, 'words.division.one').fill('Conference', limit);
     await box(page, 'words.round.one').fill('Week', limit);
+    await box(page, 'words.teamLeader.one').fill('Skipper', limit);
+    await box(page, 'words.club.one').fill('School', limit);
     const answer = await settingAnswer(page, section, saveButton(page), 60_000);
     note('North Valley: its words are saved', answer.saved, answer.text);
 
-    const ours = /\b(divisions?|rounds?)\b/i;
+    const ours = /\b(divisions?|rounds?|captains?|clubs?)\b/i;
     const fixed = [
       '',
       '/schedule',
@@ -184,6 +188,9 @@ if (browser) {
       '/admin/settings/admins',
       '/admin/settings/bin',
       '/admin/settings/export',
+      '/admin/settings/hand-over',
+      '/admin/settings/delete',
+      '/invitation',
       '/admin/standings',
       '/admin/teams',
     ];
@@ -196,13 +203,22 @@ if (browser) {
       ['/admin/teams', /^\/north-valley\/admin\/teams\/[^/]+$/],
       ['/admin/people', /^\/north-valley\/admin\/people\/[^/]+$/],
     ];
-    const addresses = fixed.map((p) => `${nv}${p}`);
+    const addresses = [...fixed.map((p) => `${nv}${p}`), `${origin}/my`];
     for (const [list, shape] of followed) {
       await page.goto(`${nv}${list}`, limit);
       const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')));
       const found = hrefs.find((h) => h !== null && shape.test(new URL(h, origin).pathname));
       note(`a link to follow from ${list}`, found !== undefined);
       if (found !== undefined) addresses.push(new URL(found, origin).href);
+    }
+    // A game's scoring screen and its edit page, by the first game of the admin's list.
+    const game = addresses
+      .map((a) => new URL(a).pathname)
+      .find((p) => /^\/north-valley\/admin\/games\/(?!scorekeepers$)[^/]+$/.test(p));
+    note('a game to score and edit', game !== undefined);
+    if (game !== undefined) {
+      addresses.push(`${origin}${game}/edit`);
+      addresses.push(`${nv}/score/${game.split('/').at(-1)}`);
     }
     let theirs = 0;
     for (const address of addresses) {
@@ -215,15 +231,45 @@ if (browser) {
         // innerText of a node outside the document is its textContent: drop what is never shown.
         for (const hidden of shown.querySelectorAll('script, style, template, noscript'))
           hidden.remove();
-        return `${document.title}\n${shown.textContent ?? ''}`;
+        // What is never shown as text but is read out or shown on hover: names, hints, alt.
+        const named = [...shown.querySelectorAll('[aria-label], [title], [placeholder], [alt]')]
+          .flatMap((el) =>
+            ['aria-label', 'title', 'placeholder', 'alt'].map((a) => el.getAttribute(a)),
+          )
+          .filter((v) => v !== null);
+        return `${document.title}\n${shown.textContent ?? ''}\n${named.join('\n')}`;
       });
       const said = text.match(ours);
-      note(`${address} says neither "division" nor "round"`, said === null, said?.[0] ?? '');
-      if (/\b(Conferences?|Weeks?)\b/.test(text)) theirs += 1;
+      note(`${address} says none of our four words`, said === null, said?.[0] ?? '');
+      if (/\b(Conferences?|Weeks?|Skippers?|Schools?)\b/.test(text)) theirs += 1;
     }
     note("the league's own words show on its pages", theirs >= 5, `${theirs} pages`);
     await page.context().close();
   });
+  // An action's answer is worded outside a page render (T-778): a refusal posted in North
+  // Valley, scripts off (a page answers the post) and on (drawn in place), says "conference".
+  for (const scripts of [false, true]) {
+    await step(`scripts ${scripts ? 'on' : 'off'}: a refused post says "conference"`, async () => {
+      const page = await signedIn(scripts);
+      await page.goto(`${origin}/north-valley/admin/season/divisions`, limit);
+      const taken = await page
+        .locator('form[data-form="change"] input[name="name"]')
+        .first()
+        .inputValue(limit);
+      const add = page.locator('form[data-form="add"]');
+      await add.locator('input[name="name"]').fill(taken, limit);
+      await add.locator('button[type="submit"]').first().click(limit);
+      const alert = add.getByRole('alert');
+      await alert.waitFor(limit);
+      const said = (await alert.innerText(limit)).trim();
+      note(
+        `scripts ${scripts ? 'on' : 'off'}: the refusal says "conference", not "division"`,
+        /\bconference\b/i.test(said) && !/\bdivisions?\b/i.test(said),
+        said,
+      );
+      await page.context().close();
+    });
+  }
 }
 
 await browser?.close();

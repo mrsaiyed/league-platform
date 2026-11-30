@@ -184,10 +184,10 @@ export function placeSchedule(input: PlacementInput): PlacementResult {
     }
     const ordered = [
       ...[...keptRounds.values()].map((r) => ({ round: r, fresh: false })),
-      ...fresh.map((f) => ({ round: { id: f.id, label: '', date: f.date }, fresh: true })),
+      ...fresh.map((f) => ({ round: { id: f.id, label: null, date: f.date }, fresh: true })),
     ].sort((a, b) => compareDates(a.round.date, b.round.date));
     const rounds = ordered.map(({ round, fresh: isNew }, i) =>
-      isNew ? { ...round, label: input.roundLabel(i + 1) } : round,
+      isNew ? { ...round, label: input.roundLabel?.(i + 1) ?? null } : round,
     );
     const games: ScheduleGame[] = [
       ...locked,

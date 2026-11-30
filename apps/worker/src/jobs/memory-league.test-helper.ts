@@ -4,6 +4,7 @@
 // recorded only on commit (T-130). The same commands and step run against the real
 // database in packages/database (access-commands.test.ts). Expiry, which the
 // database works out from its own clock, is stood in for by an `expired` flag.
+import type { LeagueWording } from '@srleagues/contracts';
 import type {
   AccessTx,
   ActivityEntry,
@@ -28,6 +29,8 @@ type StoredInvitation = Omit<Invitation, 'status' | 'acceptedByAccountId'> & {
 export type MemoryLeague = {
   /** Undefined stands for a league in the bin. */
   league: LeagueRecord | undefined;
+  /** The league's own words (step 2.139); ours when undefined. */
+  wording?: LeagueWording | undefined;
   programs: string[];
   grants: Grant[];
   invitations: StoredInvitation[];
@@ -94,7 +97,7 @@ export function memoryLeague() {
       const staged: Job[] = [];
       const result = await work({
         jobs: { enqueue: async (job) => void staged.push(job) },
-        leagues: { currentLeague: async () => s.league },
+        leagues: { currentLeague: async () => s.league, leagueWording: async () => s.wording },
         activity: { record: async (entry) => void s.activity.push(entry), list: async () => [] },
         access: {
           ownerAccountId: async () => s.league?.ownerAccountId,
