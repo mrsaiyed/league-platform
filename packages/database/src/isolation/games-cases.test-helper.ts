@@ -73,7 +73,7 @@ import {
   listGameLines,
   listGameNames,
   listGameRoster,
-  listEarlierRound,
+  listEarlierGamesPage,
   listEarlierRounds,
   listGamesByIds,
   listGamesInWindow,
@@ -669,21 +669,31 @@ registerIsolationCase({
   },
 });
 
-registerIsolationCase({
-  subject: listEarlierRound,
-  name: "list the target's round's earlier games after its upcoming game was postponed days ago",
-  arrange: postponeTargetGameDaysAgo,
-  run: async (scope, target) => {
-    await postponeTargetGameDaysAgo(scope, target);
-    return listEarlierRound(
-      scope,
-      target.memberId,
-      { every: 'all', assigned: 'all' },
-      { roundId: target.roundId },
-      100,
-    );
-  },
-});
+// Step 2.264: the earlier games a page at a time, of every round, of the target's round,
+// and older than the target's game (an id of another league's game gives no page).
+const earlierPages = [
+  ['every round', () => ({})],
+  ["the target's round", (t: LeagueRecords) => ({ round: { roundId: t.roundId } })],
+  ["older than the target's game", (t: LeagueRecords) => ({ before: t.upcomingGameId })],
+] as const;
+
+for (const [pageName, filterOf] of earlierPages) {
+  registerIsolationCase({
+    subject: listEarlierGamesPage,
+    name: `list a page of earlier games, of ${pageName}, after the target's upcoming game was postponed days ago`,
+    arrange: postponeTargetGameDaysAgo,
+    run: async (scope, target) => {
+      await postponeTargetGameDaysAgo(scope, target);
+      return listEarlierGamesPage(
+        scope,
+        target.memberId,
+        { every: 'all', assigned: 'all' },
+        filterOf(target),
+        100,
+      );
+    },
+  });
+}
 
 // The same three with a narrowed reach, so the filter's own program list and assignment
 // check (inReachOf) run with the other league's programs and assignments present.
@@ -716,18 +726,12 @@ for (const [reachName, reachOf] of narrowedReaches) {
     },
   });
   registerIsolationCase({
-    subject: listEarlierRound,
-    name: `list the target's round's earlier games, of ${reachName}, after its upcoming game was postponed days ago`,
+    subject: listEarlierGamesPage,
+    name: `list a page of earlier games, of ${reachName}, after the target's upcoming game was postponed days ago`,
     arrange: postponeTargetGameDaysAgo,
     run: async (scope, target) => {
       await postponeTargetGameDaysAgo(scope, target);
-      return listEarlierRound(
-        scope,
-        target.memberId,
-        reachOf(target),
-        { roundId: target.roundId },
-        100,
-      );
+      return listEarlierGamesPage(scope, target.memberId, reachOf(target), {}, 100);
     },
   });
 }
@@ -749,6 +753,16 @@ registerIsolationCase({
   run: async (scope, target) => {
     await postponeTargetGameDaysAgo(scope, target);
     return runAsApp(listEarlierGames, harnessTx, scope, { round: `r-${target.roundId}` });
+  },
+});
+
+registerIsolationCase({
+  subject: listEarlierGames,
+  name: "list the scope's earlier games, asking for those older than the target's game",
+  arrange: postponeTargetGameDaysAgo,
+  run: async (scope, target) => {
+    await postponeTargetGameDaysAgo(scope, target);
+    return runAsApp(listEarlierGames, harnessTx, scope, { before: target.upcomingGameId });
   },
 });
 

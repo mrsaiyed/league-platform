@@ -222,6 +222,16 @@ export type EarlierRoundCount = {
 export type EarlierRoundRef = { readonly roundId: string } | { readonly seasonId: string };
 
 /**
+ * Which earlier games a page of them holds (step 2.264): those of one round, when one is
+ * named, and those older than the game named by `before` (the last game of the page
+ * before), when one is.
+ */
+export type EarlierGamesFilter = {
+  readonly round?: EarlierRoundRef;
+  readonly before?: string;
+};
+
+/**
  * The games a person may score, as the lists that stop at a limit ask the store for them
  * (step 2.156): every game of `every`, and the games assigned to them of `assigned`, each
  * the whole league ('all') or these programs (none when empty). The store keeps only these
@@ -392,13 +402,15 @@ export type GamesStore = {
     limit: number,
   ) => Promise<readonly EarlierRoundCount[]>;
   /**
-   * One round's earlier games (as EarlierRoundCount counts them) in `reach`, soonest first,
-   * at most `limit`.
+   * A page of the earlier games (as EarlierRoundCount counts them) in `reach` (step 2.264):
+   * of the round named, if one is; older than the game named by `before`, if one is (by
+   * start, then id: none at all when that game is not this league's); newest first (by start, then
+   * id, the higher first); at most `limit`.
    */
-  readonly listEarlierRound: (
+  readonly listEarlierGames: (
     accountId: string,
     reach: ScoringReach,
-    round: EarlierRoundRef,
+    filter: EarlierGamesFilter,
     limit: number,
   ) => Promise<GamesWindow>;
 };

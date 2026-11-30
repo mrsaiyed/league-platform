@@ -239,22 +239,24 @@ export const enAdminGames = {
   'admin.games.done.reopen': 'The game is reopened. Enter the right result.',
   'admin.games.done.reopenTracked':
     'The game is live again. Correct it in the tracker, then end it again.',
-  'admin.games.earlier.choose': 'Choose a {word:round}',
   'admin.games.earlier.days': '{first} to {last}',
   'admin.games.earlier.empty': 'There are no earlier games yet.',
   'admin.games.earlier.emptyYours': 'There are no earlier games you score yet.',
+  'admin.games.earlier.every': 'Every {word:round}',
   'admin.games.earlier.filters': 'Earlier games',
-  'admin.games.earlier.moreGames': 'Only the first {count} games of this {word:round} are shown.',
   'admin.games.earlier.moreRounds': 'Only the latest {count} {word:rounds} are offered.',
+  'admin.games.earlier.newest': 'Back to the newest games',
+  'admin.games.earlier.noOlder': 'There are no older games here.',
   'admin.games.earlier.noRound': 'Games outside a {word:round}',
   'admin.games.earlier.note':
-    'Finished, forfeited, postponed and cancelled games from before today, one {word:round} at a time, to look back or correct a result.',
+    'Finished, forfeited, postponed and cancelled games from before today, newest first, to look back or correct a result. Choose a {word:round} to see only its games.',
+  'admin.games.earlier.older': 'Older games',
   'admin.games.earlier.option': '{round}, {days} ({count})',
   'admin.games.earlier.optionSeason': '{round}, {season}, {days} ({count})',
-  'admin.games.earlier.pick': 'Choose a {word:round} to see its games.',
   'admin.games.earlier.round': '{Word:round}',
   'admin.games.earlier.roundNumber': '{Word:round} {number}',
   'admin.games.earlier.show': 'Show',
+  'admin.games.earlier.shownAll': 'Every {word:round}, newest first',
   'admin.games.earlier.title': 'Earlier games',
   // One wrong tap does no harm (step 2.154; A-5): the boxes open on the one game, and
   // saving asks once, naming both teams and the score, away team first as on the card.
@@ -386,6 +388,8 @@ export const enAdminGames = {
   'admin.games.saved.final': 'Saved: {result} is final.',
   'admin.games.saved.forfeit':
     'Saved: {team} forfeited {game}. {winner} win {winnerScore}–{loserScore}.',
+  'admin.games.saved.movedEarlier': 'It is now under Earlier games.',
+  'admin.games.saved.movedEarlierLink': 'See it there',
   'admin.games.saved.postpone':
     'Saved: {game} is postponed. It waits for a new date under “Waiting for a new date”.',
   'admin.games.saved.putBack': 'Saved: {game} is back on the schedule as a scheduled game.',

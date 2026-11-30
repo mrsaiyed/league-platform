@@ -1,12 +1,11 @@
 // `/{league}/admin/games`: the games that still need a result, however old, then today,
-// this week by day, and earlier games a round at a time (step 2.156), and the changes this
+// this week by day, and earlier games at once, a page at a time (steps 2.156, 2.264), and the changes this
 // person may make to each (steps 2.55, 2.154 and 2.155). Every form here is answered
 // without the address (T-271, record 067): a refusal or the question before a final score
 // is saved in the response to the post, beside the game (final-score-boxes.tsx,
 // action-form.tsx); a save by the one-time notice, read here once, which names the game
 // and is said beside it.
 import {
-  earlierRoundGamesLimit,
   earlierRoundsLimit,
   gameAnchor,
   getBoxScoreSheet,
@@ -363,7 +362,7 @@ function GameList({
   readonly rows: readonly GameRowView[];
   readonly scene: ListScene;
   /** Where these are shown (an earlier round, the later games), if not by their day. */
-  readonly round?: Readonly<Record<string, string>>;
+  readonly round?: Readonly<Record<string, string>> | undefined;
 }) {
   const { here, times, now, labels, saved } = scene;
   return (
@@ -479,19 +478,23 @@ function WaitingList({
 }
 
 /**
- * `/{league}/admin/games` (steps 2.55 and 2.156): the games that still need a result, however
- * old, then today, this week by day, and earlier games a round at a time, and the changes
- * this person may make to each. `round` is the earlier round asked for in the address
+ * `/{league}/admin/games` (steps 2.55, 2.156 and 2.264): the games that still need a result,
+ * however old, then today, this week by day, and earlier games at once, newest first, a page
+ * at a time, and the changes this person may make to each. `round` is the earlier round the
+ * list is kept to, and `before` the game the page follows, as asked for in the address
  * (navigation only, never a form's answer: record 067).
  */
 export async function GamesPage({
   league,
   round,
+  before,
   later,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
   readonly round: string | undefined;
+  /** The page of earlier games asked for (step 2.264): those older than this game. */
+  readonly before?: string | undefined;
   /** The later games asked for (step 2.56): "all", or a team's id. */
   readonly later?: string | undefined;
 }) {
@@ -505,7 +508,7 @@ export async function GamesPage({
   const listed = await listMyGames(context, {}, ports.games.deps);
   const earlier = await listEarlierGames(
     context,
-    round === undefined ? {} : { round },
+    { ...(round === undefined ? {} : { round }), ...(before === undefined ? {} : { before }) },
     ports.games.deps,
   );
   // Every postponed game, until it gets a new date (P7 §4 "Also", step 2.158): for whoever
@@ -536,12 +539,12 @@ export async function GamesPage({
     listed.ok ? listed.value.games : [],
     today,
   );
-  const shownRound = earlier.ok ? earlier.value.shown : null;
+  const earlierGames = earlier.ok ? earlier.value.games : [];
   const games = [
     ...sections.needsResult,
     ...sections.today,
     ...sections.days.flatMap((d) => d.games),
-    ...(shownRound?.games ?? []),
+    ...earlierGames,
     ...laterGames,
   ];
   const holder = await ports.accessOf(context);
@@ -577,6 +580,15 @@ export async function GamesPage({
     if (named !== undefined) others.push(gameText(named));
   }
   const saved = notice === undefined ? undefined : noticeText(notice, aboutRow ?? offPage, others);
+  // A result just saved takes its game from the top of the page to "Earlier games" (S-221,
+  // step 2.264): the notice stays at the top, in sight, with a line saying where it went
+  // and a link to it there, and is not said again beside it.
+  const movedEarlier =
+    notice !== undefined &&
+    (notice.said === 'final' || notice.said === 'forfeit') &&
+    (aboutRow === undefined
+      ? offPage !== undefined
+      : earlierGames.some((g) => g.id === aboutRow.id));
   const savedKind: SaidKind =
     notice !== undefined && notDoneOf(notice.said) !== undefined ? 'error' : 'saved';
   const scene: ListScene = {
@@ -586,7 +598,7 @@ export async function GamesPage({
     now: nowOf(clock),
     labels: displayLabels(t).game,
     saved:
-      aboutRow === undefined || saved === undefined
+      aboutRow === undefined || saved === undefined || movedEarlier
         ? undefined
         : { row: aboutRow, text: saved, kind: savedKind },
     reopenedId: notice?.said === 'reopen' ? notice.thing : undefined,
@@ -599,6 +611,8 @@ export async function GamesPage({
   const rows = (of: readonly MyGame[]) =>
     rowsOf(of).map((row) => (row.id === aboutRow?.id ? aboutRow : row));
   const earlierRounds = earlier.ok ? earlier.value.rounds : [];
+  const earlierRound = earlier.ok ? earlier.value.round : null;
+  const older = earlier.ok ? earlier.value.older : null;
   const severalSeasons = new Set(earlierRounds.map((r) => r.seasonId)).size > 1;
   const roundOptions = earlierRounds.map((r) => ({
     value: r.key,
@@ -631,8 +645,22 @@ export async function GamesPage({
       <p className="staff-quiet" data-times-zone="">
         {timesAreText(times)}
       </p>
-      {saved === undefined || aboutRow !== undefined ? null : (
-        <SaidLine kind={savedKind}>{saved}</SaidLine>
+      {saved === undefined || (aboutRow !== undefined && !movedEarlier) ? null : (
+        <SaidLine kind={savedKind}>
+          {movedEarlier ? (
+            <>
+              {saved}{' '}
+              <span data-moved-to="earlier">
+                {t('admin.games.saved.movedEarlier')}{' '}
+                <a href={aboutRow === undefined ? '#earlier' : `#${gameAnchor(aboutRow.id)}`}>
+                  {t('admin.games.saved.movedEarlierLink')}
+                </a>
+              </span>
+            </>
+          ) : (
+            saved
+          )}
+        </SaidLine>
       )}
       {games.some((g) => !g.scorable) ? (
         <p className="ui-notice">{t('admin.games.notScorable')}</p>
@@ -703,7 +731,7 @@ export async function GamesPage({
           </div>
           <div id="earlier">
             <Section title={t('admin.games.earlier.title')} note={t('admin.games.earlier.note')}>
-              {roundOptions.length === 0 ? (
+              {roundOptions.length === 0 && before === undefined ? (
                 <div className="ui-stack">
                   <EmptyPanel text={earlierEmptyText(earlier.ok && earlier.value.seesEveryGame)} />
                   {/* Never "none" alone while rounds were left out: say only the latest are offered. */}
@@ -720,9 +748,9 @@ export async function GamesPage({
                       label={t('admin.games.earlier.round')}
                       submitLabel={t('admin.games.earlier.show')}
                       action={`${list}#earlier`}
-                      value={shownRound?.round.key ?? ''}
+                      value={earlierRound?.key ?? ''}
                       options={[
-                        { value: '', label: t('admin.games.earlier.choose') },
+                        { value: '', label: t('admin.games.earlier.every') },
                         ...roundOptions,
                       ]}
                     />
@@ -732,27 +760,28 @@ export async function GamesPage({
                       {t('admin.games.earlier.moreRounds', { count: String(earlierRoundsLimit) })}
                     </p>
                   ) : null}
-                  {shownRound === null ? (
-                    <p className="ui-section-note">{t('admin.games.earlier.pick')}</p>
-                  ) : (
-                    <section className="ui-stack" aria-labelledby="earlier-round">
-                      <h3 id="earlier-round">
-                        {roundOptions.find((o) => o.value === shownRound.round.key)?.label}
-                      </h3>
+                  <section className="ui-stack" aria-labelledby="earlier-round">
+                    <h3 id="earlier-round">
+                      {earlierRound === null
+                        ? t('admin.games.earlier.shownAll')
+                        : roundOptions.find((o) => o.value === earlierRound.key)?.label}
+                    </h3>
+                    {earlierGames.length === 0 ? (
+                      <EmptyPanel text={t('admin.games.earlier.noOlder')} />
+                    ) : (
                       <GameList
-                        rows={rows(shownRound.games)}
+                        rows={rows(earlierGames)}
                         scene={scene}
-                        round={{ round: shownRound.round.key }}
+                        round={earlierPlace(earlierRound?.key, before)}
                       />
-                      {shownRound.more ? (
-                        <p className="ui-section-note">
-                          {t('admin.games.earlier.moreGames', {
-                            count: String(earlierRoundGamesLimit),
-                          })}
-                        </p>
-                      ) : null}
-                    </section>
-                  )}
+                    )}
+                    <EarlierPaging
+                      list={list}
+                      round={earlierRound?.key}
+                      paged={before !== undefined}
+                      older={older}
+                    />
+                  </section>
                 </div>
               )}
             </Section>
@@ -760,6 +789,55 @@ export async function GamesPage({
         </>
       )}
     </main>
+  );
+}
+
+/** Where a page of earlier games is, as its address says it (navigation only, record 067). */
+function earlierPlace(
+  round: string | undefined,
+  before: string | undefined,
+): Readonly<Record<string, string>> | undefined {
+  const place = {
+    ...(round === undefined ? {} : { round }),
+    ...(before === undefined ? {} : { before }),
+  };
+  return Object.keys(place).length === 0 ? undefined : place;
+}
+
+/**
+ * The ways from one page of earlier games to the next (step 2.264): "Older games" while
+ * there are more, and back to the newest from any later page; the round chosen is kept.
+ */
+function EarlierPaging({
+  list,
+  round,
+  paged,
+  older,
+}: {
+  readonly list: string;
+  readonly round: string | undefined;
+  readonly paged: boolean;
+  readonly older: string | null;
+}) {
+  if (!paged && older === null) return null;
+  const at = (before: string | undefined) => {
+    const query = new URLSearchParams(earlierPlace(round, before));
+    const search = query.toString();
+    return `${list}${search === '' ? '' : `?${search}`}#earlier`;
+  };
+  return (
+    <nav className="ui-row" aria-label={t('admin.games.earlier.title')} data-earlier-paging="">
+      {paged ? (
+        <a className="ui-more" href={at(undefined)} data-earlier-newest="">
+          {t('admin.games.earlier.newest')}
+        </a>
+      ) : null}
+      {older === null ? null : (
+        <a className="ui-more" href={at(older)} data-earlier-older="">
+          {t('admin.games.earlier.older')}
+        </a>
+      )}
+    </nav>
   );
 }
 

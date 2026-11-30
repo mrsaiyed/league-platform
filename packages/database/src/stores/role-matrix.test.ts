@@ -1348,7 +1348,7 @@ const gameCommandRows: readonly Row[] = [
   },
   {
     command: 'games.list_earlier_games',
-    name: 'see the earlier games, a round at a time',
+    name: 'see the earlier games, a page at a time',
     needs: 'games.score',
     scope: 'program',
     prepare: async () => ({ input: {} }),
@@ -3554,8 +3554,9 @@ const gameListsShow: Readonly<Record<string, readonly string[]>> = {
   'games.list_games_needing_result': ['team', 'unrecorded'],
   // Scheduled after this week, and the teams offered to choose from.
   'games.list_later_games': ['later', 'team'],
-  // Before today, decided or called off: by round, a round's games shown when asked for.
-  'games.list_earlier_games': ['round'],
+  // Before today, decided or called off, shown at once, newest first, with each game's
+  // teams, and the rounds offered as a filter (step 2.264, S-221).
+  'games.list_earlier_games': ['decided', 'postponed', 'round', 'team'],
   // Waiting to be rescheduled.
   'games.list_postponed_games': ['postponed', 'team'],
 };
