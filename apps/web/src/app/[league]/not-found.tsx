@@ -1,5 +1,14 @@
-import { LeagueDeleted, LeagueNotFound, PlatformNotFound } from '../../features/shell/index.ts';
+import type { Metadata } from 'next';
+import {
+  LeagueDeleted,
+  LeagueNotFound,
+  notTherePreview,
+  PlatformNotFound,
+} from '../../features/shell/index.ts';
 import { leagueDeletedAtAddress, leagueViewOfAddress } from '../../server/load-league-page.ts';
+
+/** A page not there previews as our site's name only, not as the page it would be (review L6). */
+export const metadata: Metadata = notTherePreview;
 
 /**
  * A page under a league's address that is not there. When the league may be shown to this
