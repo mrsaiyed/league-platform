@@ -558,6 +558,10 @@ export const tableCss = String.raw`
 }
 /* The line under a table that spells out its short words (step 2.164): quiet, small, and
    wrapping between its entries, never inside one. */
+/* A cell of a column its box's edge cuts is hidden until scrolled whole (T-794, table-edge.tsx). */
+.ui-table-wrap [data-cut] {
+  visibility: hidden;
+}
 .ui-table-key {
   display: flex;
   flex-wrap: wrap;

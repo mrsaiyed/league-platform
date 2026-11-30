@@ -69,10 +69,10 @@ const severalTeams = /^(.+) are level on (win percentage|points) \(([^)]+)\)\. (
 const levelOnly = /^(.+) are level on (win percentage|points) \(([^)]+)\)\.$/;
 const columnOf = {
   'Point difference': 'DIFF',
-  'Points scored': 'PF',
+  'Points scored': 'PS',
   'Fewer points allowed': 'PA',
   'point difference': 'DIFF',
-  'points scored': 'PF',
+  'points scored': 'PS',
   'fewest points allowed': 'PA',
   'points allowed': 'PA',
 };

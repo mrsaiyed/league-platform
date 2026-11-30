@@ -1,4 +1,4 @@
-// One line under a table that spells out each of its short words (step 2.164, T-792): a
+// One line under a table that spells out each of its short words (step 2.164, T-793): a
 // parent who does not know "GP" or "REB" reads it without tapping anything. Each column
 // that has a full name is listed, in the table's own order; the words are the page's.
 

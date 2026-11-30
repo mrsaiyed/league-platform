@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import { TableEdge } from '@srleagues/ui';
 import {
   accountMenuOf,
   currentMenuPage,
@@ -140,6 +141,7 @@ export default async function LeagueLayout({
       <LeagueNotice status={view.context.league.status} />
       <div className="site-body" id="content">
         {children}
+        <TableEdge />
       </div>
       <SiteFooter
         name={site.name}
