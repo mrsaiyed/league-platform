@@ -78,10 +78,9 @@ Learned, not yet rules elsewhere: (a) a lane that adds a page, a route, a field,
 
 Every lane's work is on GitHub. Three at a time, by short helpers on the lead's own machine.
 
-| Lane (branch `lane/…`) | Where it stands               | What is left                                   |
-| ---------------------- | ----------------------------- | ---------------------------------------------- |
-| 2.191-ci-parallel      | parked                        | after the first test is in the founder's hands |
-| 2.233-opponent-totals  | waiting for GitHub (85964ee4) | land on a pass (Handover item 1)               |
+| Lane (branch `lane/…`) | Where it stands | What is left                                   |
+| ---------------------- | --------------- | ---------------------------------------------- |
+| 2.191-ci-parallel      | parked          | after the first test is in the founder's hands |
 
 Next free: STEP 2.259, migration 0044, T-774, S-203, R-34, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
 
