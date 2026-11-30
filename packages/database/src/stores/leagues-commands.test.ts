@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import { withTransaction } from '../db/with-transaction.ts';
-import { findPublishedDesign } from '../queries/index.ts';
+import { findPublishedDesign, renameLeagueSlug } from '../queries/index.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import {
   freshSchema,
@@ -290,6 +290,25 @@ describe('renameShortName on the database', () => {
         b.leagueId,
       ]),
     ).toBe(0);
+  });
+
+  it('answers "taken" from a savepoint: the same transaction carries on (step 2.231)', async () => {
+    const a = await create(unique('hoops'));
+    const b = await create(unique('hoops'));
+    const aSlug = (await row(a.leagueId)).slug;
+    const freeSlug = unique('free');
+    const after = await withTransaction(db, { leagueId: b.leagueId }, async (scope) => {
+      expect(await renameLeagueSlug(scope, aSlug, 1, 12)).toBe('taken');
+      // Without the savepoint the transaction is aborted here and this write throws.
+      return renameLeagueSlug(scope, freeSlug, 1, 12);
+    });
+    expect(after).toBe(2);
+    expect(await row(b.leagueId)).toMatchObject({ slug: freeSlug, version: 2 });
+    expect(
+      await countOf('select count(*)::int as n from league_slug_history where league_id = $1', [
+        b.leagueId,
+      ]),
+    ).toBe(1);
   });
 
   it('lets a league take back its own old name, and refuses a stale version', async () => {
