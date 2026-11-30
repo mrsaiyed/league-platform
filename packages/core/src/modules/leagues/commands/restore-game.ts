@@ -77,7 +77,12 @@ export const restoreGame = defineCommand({
       });
     }
     if (!neverPlayed.includes(game.status)) return fail({ code: 'game-not-restorable' });
-    if (game.partInBin) return fail({ code: 'game-part-in-bin' });
+    // T-780: its teams and court are held shared before they are read, so a team or court
+    // going to the bin at the same moment either waits for this or is read here as in the bin.
+    await tx.bin.lockGamePartsShared(input.gameId);
+    if ((await tx.bin.findGame(input.gameId))?.partInBin !== false) {
+      return fail({ code: 'game-part-in-bin' });
+    }
     const restored = await tx.bin.restoreGame(input.gameId);
     if (restored === 'game-number-taken') return fail({ code: 'game-number-taken' });
     if (restored === 'external-ref-taken') return fail({ code: 'game-reference-taken' });

@@ -207,6 +207,8 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       const was = entry?.details['was'];
       return typeof was === 'string' ? was : undefined;
     },
+    // T-780's hold: one save at a time in the stand-in world, so it holds nothing.
+    lockPartsShared: async () => undefined,
     partInBin: async (gameId) => {
       const game = s.games.find((g) => g.id === gameId);
       if (game === undefined) return false;

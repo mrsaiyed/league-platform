@@ -42,6 +42,7 @@ import {
   updateDivision,
   updateVenue,
   lockCourtsShared,
+  lockGamePartsShared,
   lockRowsShared,
   lockRowToBin,
 } from '../queries/index.ts';
@@ -309,4 +310,10 @@ registerIsolationCase({
       .execute(),
   run: (scope, target) =>
     lockCourtsShared(scope, [{ venueId: target.venueId, court: heldCourtName }]),
+});
+
+registerIsolationCase({
+  subject: lockGamePartsShared,
+  name: "hold the target game's teams and court shared",
+  run: (scope, target) => lockGamePartsShared(scope, target.gameId),
 });

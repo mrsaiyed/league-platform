@@ -171,6 +171,9 @@ export function memoryBin(state: Partial<MemoryBin> = {}) {
                 partInBin: t.partInBin === true,
               };
         },
+        // T-403: one stand-in transaction at a time here, so the holds hold nothing.
+        lockTeamDivisionShared: async () => undefined,
+        lockGamePartsShared: async () => undefined,
         restoreTeam: async (id) =>
           restore(id, ['short-name-taken', 'name-taken', 'lineage-taken'] as const),
         restorePerson: async (id) => restore(id, ['profile-taken'] as const),

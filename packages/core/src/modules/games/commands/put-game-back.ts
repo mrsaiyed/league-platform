@@ -66,6 +66,9 @@ export const putGameBack = defineCommand({
     if (game.status !== 'cancelled' && game.status !== 'postponed') {
       return fail({ code: 'game-not-called-off' });
     }
+    // T-780: its teams and court are held shared before they are read, so a team or court
+    // going to the bin at the same moment either waits for this or is read here as in the bin.
+    await tx.games.lockPartsShared(game.id);
     if (await tx.games.partInBin(game.id)) return fail({ code: 'game-part-in-bin' });
     const status =
       game.status === 'cancelled' && (await tx.games.statusBeforeCancelled(game.id)) === 'postponed'

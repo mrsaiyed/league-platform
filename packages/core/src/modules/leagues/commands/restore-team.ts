@@ -36,9 +36,14 @@ export const restoreTeam = defineCommand({
     );
   },
   run: async ({ context, input, tx }): Promise<Result<{ teamId: string }, RestoreTeamError>> => {
+    const found = await tx.bin.findTeam(input.teamId);
+    if (found === undefined) return fail({ code: 'team-not-found' });
+    if (!found.binned) return ok({ teamId: input.teamId });
+    // T-780: its division is held shared before it is read, so a division going to the bin
+    // at the same moment either waits for this or is read here as in the bin.
+    await tx.bin.lockTeamDivisionShared(input.teamId);
     const team = await tx.bin.findTeam(input.teamId);
     if (team === undefined) return fail({ code: 'team-not-found' });
-    if (!team.binned) return ok({ teamId: input.teamId });
     if (team.divisionInBin) return fail({ code: 'team-division-in-bin' });
     const restored = await tx.bin.restoreTeam(input.teamId);
     if (restored === 'short-name-taken') return fail({ code: 'team-short-name-taken' });

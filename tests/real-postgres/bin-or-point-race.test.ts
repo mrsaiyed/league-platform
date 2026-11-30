@@ -18,29 +18,43 @@
 // game arriving. A division in the bin and a sub-division put under it
 // (leagues.remove_division against leagues.create_division). And a person in the bin and a new season copying a roster that names
 // them (leagues.start_season, teams and rosters carried): the copy holds the people its
-// rosters name before it reads them.
+// rosters name before it reads them. Then what comes back from the bin (review of step
+// 2.230): a team brought back into a division going to the bin (leagues.restore_team
+// against leagues.remove_division), and a game given its place back, put back after it
+// was called off or brought back from the bin, while its team or court goes to the bin
+// (games.put_game_back and leagues.restore_game against teams.remove_team and
+// scheduling.remove_court). Neither remove counts a game called off or in the bin, so
+// only the hold keeps the two apart.
 import {
   addDraftGame,
   addToRoster,
   createDivision,
   createTeam,
   publishSchedule,
+  putGameBack,
   removeCourt,
   removeDivision,
   removePerson,
   removeTeam,
+  restoreGame,
+  restoreTeam,
   startSeason,
+  type BinTx,
   type CommandDeps,
+  type GamesTx,
   type LeaguesTx,
   type PeopleTx,
+  type RestoreGameTx,
   type SchedulingTx,
   type TeamsTx,
 } from '@srleagues/core';
 import {
   accessStore,
   activityLogStore,
+  binStore,
   commandTransaction,
   divisionsStore,
+  gamesStore,
   jobsStore,
   leaguesStore,
   peopleStore,
@@ -63,19 +77,30 @@ afterAll(async () => {
   await db.close();
 });
 
-type AllTx = TeamsTx & PeopleTx & LeaguesTx & SchedulingTx;
+type AllTx = TeamsTx & PeopleTx & LeaguesTx & SchedulingTx & BinTx & GamesTx & RestoreGameTx;
+/** The rows T-780 guards, as the second command's held statement names its table. */
+type GuardedTable = 'people' | 'teams' | 'divisions' | 'courts';
 type Scope = Parameters<typeof teamsStore>[0];
 
-/** True once exactly one other session waits on a lock held by exactly one; false after 10 s. */
-async function theTwoMet(): Promise<boolean> {
+/**
+ * True once exactly one other session waits on a lock held by exactly one, and it waits on
+ * a row of `table`: PostgreSQL gives a session waiting for a row lock the lock on that row
+ * (a `tuple` lock of the table) while it waits for the holder's transaction, so a wait on
+ * some other lock met first (the league row, a draft row) does not count; false after 10 s.
+ */
+async function theTwoMet(table: GuardedTable): Promise<boolean> {
   for (let tries = 0; tries < 100; tries += 1) {
-    const row = await owner.query<{ waiting: number; held: number }>(
-      `select pid as waiting, cardinality(pg_blocking_pids(pid)) as held
+    const row = await owner.query<{ waiting: number; held: number; onTheRow: boolean }>(
+      `select w.pid as waiting, cardinality(pg_blocking_pids(w.pid)) as held,
+              exists (select 1 from pg_locks t
+                      where t.pid = w.pid and t.locktype = 'tuple'
+                        and t.relation = $1::regclass) as "onTheRow"
        from (select distinct l.pid from pg_locks l
              where not l.granted and l.pid <> pg_backend_pid()) w`,
+      [`public.${table}`],
     );
     const only = row.rows.length === 1 ? row.rows[0]! : undefined;
-    if (only !== undefined && only.held === 1) return true;
+    if (only !== undefined && only.held === 1 && only.onTheRow) return true;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   return false;
@@ -94,6 +119,8 @@ const stores = (scope: Scope): AllTx => ({
   jobs: jobsStore(scope),
   access: accessStore(scope),
   activity: activityLogStore(scope),
+  bin: binStore(scope),
+  games: gamesStore(scope),
   teams: teamsStore(scope),
   people: peopleStore(scope),
   leagues: leaguesStore(scope),
@@ -117,7 +144,10 @@ type HeldLock =
   | 'parent-shared'
   | 'team-to-bin'
   | 'court-to-bin'
-  | 'places-shared';
+  | 'places-shared'
+  | 'team-division-shared'
+  | 'bin-game-parts-shared'
+  | 'game-parts-shared';
 
 /** Commands run with these stop, once, right after they took the named T-780 lock. */
 function heldAfter(lock: HeldLock) {
@@ -165,6 +195,24 @@ function heldAfter(lock: HeldLock) {
           lockPlacesShared: async (teamIds, courts) => {
             await made.scheduling.lockPlacesShared(teamIds, courts);
             if (lock === 'places-shared') await pause();
+          },
+        },
+        bin: {
+          ...made.bin,
+          lockTeamDivisionShared: async (id) => {
+            await made.bin.lockTeamDivisionShared(id);
+            if (lock === 'team-division-shared') await pause();
+          },
+          lockGamePartsShared: async (id) => {
+            await made.bin.lockGamePartsShared(id);
+            if (lock === 'bin-game-parts-shared') await pause();
+          },
+        },
+        games: {
+          ...made.games,
+          lockPartsShared: async (id) => {
+            await made.games.lockPartsShared(id);
+            if (lock === 'game-parts-shared') await pause();
           },
         },
         teams: {
@@ -220,6 +268,8 @@ type Made = {
   readonly id: string;
   readonly draft?: { readonly draftId: string; readonly version: number };
   readonly basedOnRevision?: number | null;
+  /** What the add brings back: a team in the bin, or a game called off or in the bin. */
+  readonly back?: { readonly id: string; readonly version: number };
 };
 
 /** A schedule draft adding one game between two teams, at a court or none. */
@@ -267,7 +317,7 @@ const newDraftedTeam = async (l: League): Promise<Made> => {
   const id = await newTeamIn(l.id, l.season);
   return { id, ...(await draftGame(l, id, l.team, undefined)) };
 };
-const newDraftedCourt = async (l: League): Promise<Made> => {
+const newCourt = async (l: League) => {
   const venueId = (
     await owner.query<{ id: string }>(
       `insert into public.venues (league_id, name) values ($1, $2) returning id`,
@@ -281,9 +331,91 @@ const newDraftedCourt = async (l: League): Promise<Made> => {
       [l.id, venueId, court],
     )
   ).rows[0]!.id;
+  return { id, venueId, court };
+};
+const newDraftedCourt = async (l: League): Promise<Made> => {
+  const { id, venueId, court } = await newCourt(l);
   const away = await newTeamIn(l.id, l.season);
   return { id, ...(await draftGame(l, l.team, away, { venueId, court })) };
 };
+
+/** A published game between two teams, at a court or none, called off or in the bin. */
+async function gameOf(
+  l: League,
+  homeTeamId: string,
+  awayTeamId: string,
+  at: { readonly venueId: string; readonly id: string } | undefined,
+  state: 'cancelled' | 'binned',
+): Promise<{ readonly id: string; readonly version: number }> {
+  const stage =
+    (
+      await owner.query<{ id: string }>(
+        `select id from public.stages where season_id = $1 order by id limit 1`,
+        [l.season],
+      )
+    ).rows[0]?.id ??
+    (
+      await owner.query<{ id: string }>(
+        `insert into public.stages (league_id, season_id, name) values ($1, $2, 'Regular season')
+         returning id`,
+        [l.id, l.season],
+      )
+    ).rows[0]!.id;
+  return (
+    await owner.query<{ id: string; version: number }>(
+      `insert into public.games (league_id, season_id, stage_id, home_team_id, away_team_id,
+         capture_mode, starts_at, venue_id, court_id, status, deleted_at)
+       values ($1, $2, $3, $4, $5, 'final', '2027-03-06T18:00:00Z', $6, $7, $8,
+         case when $9 then now() end)
+       returning id, version`,
+      [
+        l.id,
+        l.season,
+        stage,
+        homeTeamId,
+        awayTeamId,
+        at?.venueId ?? null,
+        at?.id ?? null,
+        state === 'cancelled' ? 'cancelled' : 'scheduled',
+        state === 'binned',
+      ],
+    )
+  ).rows[0]!;
+}
+const teamWithGame = (state: 'cancelled' | 'binned') => async (l: League) => {
+  const id = await newTeamIn(l.id, l.season);
+  return { id, back: await gameOf(l, id, l.team, undefined, state) };
+};
+const courtWithGame = (state: 'cancelled' | 'binned') => async (l: League) => {
+  const court = await newCourt(l);
+  const away = await newTeamIn(l.id, l.season);
+  return { id: court.id, back: await gameOf(l, l.team, away, court, state) };
+};
+/** A division, and a team of it in the bin. */
+const divisionWithTeamInBin = async (l: League): Promise<Made> => {
+  const id = await newDivision(l);
+  const team = (
+    await owner.query<{ id: string }>(
+      `insert into public.teams (league_id, season_id, slug, name, stats_visibility, lineage_id,
+         division_id, deleted_at)
+       values ($1, $2, $3, $4, 'everyone', public.uuid_v7(), $5, now()) returning id`,
+      [l.id, l.season, `team-${fresh()}`, `Made-up Team ${fresh()}`, id],
+    )
+  ).rows[0]!.id;
+  return { id, back: { id: team, version: 0 } };
+};
+const backOf = (made: Made) => {
+  if (made.back === undefined) throw new Error('nothing to bring back was made');
+  return made.back;
+};
+const putBack = (l: League, made: Made, deps: CommandDeps<AllTx>) =>
+  putGameBack(
+    as(l),
+    { gameId: backOf(made).id, version: backOf(made).version, reason: 'cancelledByMistake' },
+    deps,
+  );
+const restoreTheGame = (l: League, made: Made, deps: CommandDeps<AllTx>) =>
+  restoreGame(as(l), { gameId: backOf(made).id }, deps);
 const publish = (l: League, made: Made, deps: CommandDeps<AllTx>) =>
   publishSchedule(
     as(l),
@@ -319,6 +451,8 @@ type Pair = {
   readonly make: (l: League) => Promise<Made>;
   readonly remove: (l: League, made: Made, deps: CommandDeps<AllTx>) => Promise<unknown>;
   readonly add: (l: League, made: Made, deps: CommandDeps<AllTx>) => Promise<unknown>;
+  /** The table of the row the two meet on. */
+  readonly table: GuardedTable;
   readonly removeLock: HeldLock;
   readonly addLock: HeldLock;
   /** The remove's refusal when the add committed first. */
@@ -342,6 +476,7 @@ const pairs: readonly Pair[] = [
     make: idOnly(newPerson),
     remove: (l, { id: personId }, deps) => removePerson(as(l), { personId }, deps),
     add: (l, { id: personId }, deps) => addToRoster(as(l), { teamId: l.team, personId }, deps),
+    table: 'people',
     removeLock: 'person-to-bin',
     addLock: 'person-shared',
     removeRefused: 'person-on-a-roster',
@@ -364,6 +499,7 @@ const pairs: readonly Pair[] = [
       ),
     removeLock: 'division-to-bin',
     addLock: 'division-shared',
+    table: 'divisions',
     removeRefused: 'division-has-teams',
     addRefused: 'division-not-found',
   },
@@ -379,6 +515,7 @@ const pairs: readonly Pair[] = [
       ),
     removeLock: 'division-to-bin',
     addLock: 'parent-shared',
+    table: 'divisions',
     removeRefused: 'division-has-subdivisions',
     addRefused: 'parent-not-found',
   },
@@ -387,6 +524,7 @@ const pairs: readonly Pair[] = [
     make: newDraftedTeam,
     remove: (l, { id: teamId }, deps) => removeTeam(as(l), { teamId }, deps),
     add: publish,
+    table: 'teams',
     removeLock: 'team-to-bin',
     addLock: 'places-shared',
     removeRefused: 'team-has-games-to-play',
@@ -398,12 +536,61 @@ const pairs: readonly Pair[] = [
     make: newDraftedCourt,
     remove: (l, { id: courtId }, deps) => removeCourt(as(l), { courtId }, deps),
     add: publish,
+    table: 'courts',
     removeLock: 'court-to-bin',
     addLock: 'places-shared',
     removeRefused: 'court-has-games-to-come',
     addRefused: 'unknown-court',
     namedBeforeTheRace: true,
   },
+  {
+    name: 'a division in the bin and a team of it brought back',
+    make: divisionWithTeamInBin,
+    remove: (l, { id: divisionId }, deps) => removeDivision(as(l), { divisionId }, deps),
+    add: (l, made, deps) => restoreTeam(as(l), { teamId: backOf(made).id }, deps),
+    table: 'divisions',
+    removeLock: 'division-to-bin',
+    addLock: 'team-division-shared',
+    removeRefused: 'division-has-teams',
+    addRefused: 'team-division-in-bin',
+  },
+  ...(
+    [
+      ['a team', 'teams', teamWithGame, 'team-to-bin', 'team-has-games-to-play'],
+      ['a court', 'courts', courtWithGame, 'court-to-bin', 'court-has-games-to-come'],
+    ] as const
+  ).flatMap(([what, table, make, removeLock, removeRefused]): Pair[] => {
+    const remove =
+      table === 'teams'
+        ? (l: League, { id: teamId }: Made, deps: CommandDeps<AllTx>) =>
+            removeTeam(as(l), { teamId }, deps)
+        : (l: League, { id: courtId }: Made, deps: CommandDeps<AllTx>) =>
+            removeCourt(as(l), { courtId }, deps);
+    return [
+      {
+        name: `${what} in the bin and its game put back after it was called off`,
+        make: make('cancelled'),
+        remove,
+        add: putBack,
+        table,
+        removeLock,
+        addLock: 'game-parts-shared',
+        removeRefused,
+        addRefused: 'game-part-in-bin',
+      },
+      {
+        name: `${what} in the bin and its game brought back from the bin`,
+        make: make('binned'),
+        remove,
+        add: restoreTheGame,
+        table,
+        removeLock,
+        addLock: 'bin-game-parts-shared',
+        removeRefused,
+        addRefused: 'game-part-in-bin',
+      },
+    ];
+  }),
 ];
 
 describe('two admins at the same moment (T-780)', () => {
@@ -419,7 +606,7 @@ describe('two admins at the same moment (T-780)', () => {
         try {
           await held.locked;
           const two = watched(run(first === 'remove' ? 'add' : 'remove', plain));
-          const met = await theTwoMet();
+          const met = await theTwoMet(pair.table);
           expect(met && !two.settled, 'did not race: the second command did not wait').toBe(true);
           held.open();
           if (first === 'remove' && pair.namedBeforeTheRace === true) {
@@ -473,7 +660,7 @@ describe('two admins at the same moment (T-780)', () => {
           plain,
         ),
       );
-      const met = await theTwoMet();
+      const met = await theTwoMet('people');
       expect(met && !starting.settled, 'did not race: the copy did not wait').toBe(true);
       held.open();
       expect(await removing.promise).toMatchObject({

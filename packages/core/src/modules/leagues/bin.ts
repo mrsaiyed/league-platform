@@ -133,6 +133,16 @@ export type BinStore = {
   readonly findPerson: (personId: string) => Promise<PersonInBin | undefined>;
   readonly findGame: (gameId: string) => Promise<GameInBin | undefined>;
   /**
+   * T-780: holds the team's division, shared, until the save ends, before a restore reads
+   * whether it is in the bin; nothing for a team with no division or not in this league.
+   */
+  readonly lockTeamDivisionShared: (teamId: string) => Promise<void>;
+  /**
+   * T-780: holds the game's two teams, then its court, shared, until the save ends, before
+   * a restore reads whether one of them is in the bin.
+   */
+  readonly lockGamePartsShared: (gameId: string) => Promise<void>;
+  /**
    * Brings a team back, with its roster (nothing of it was touched): false if it is
    * not in this league, which of its short name and name another team took, or
    * 'lineage-taken': another team of its season now carries on the same team.

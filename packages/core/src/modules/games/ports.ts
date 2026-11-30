@@ -291,6 +291,11 @@ export type GamesStore = {
    */
   readonly partInBin: (gameId: string) => Promise<boolean>;
   /**
+   * T-780: holds the game's two teams, then its court, shared, until the save ends, before
+   * putting it back reads whether one of them is in the bin (`partInBin`).
+   */
+  readonly lockPartsShared: (gameId: string) => Promise<void>;
+  /**
    * The games that hold the game's place now (the schedule's clash rule): not in the bin,
    * not postponed or cancelled, at exactly its start, with one of its teams or on its court.
    */

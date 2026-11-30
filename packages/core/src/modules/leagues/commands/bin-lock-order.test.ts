@@ -6,9 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { recordingTransaction, testDeps } from '../../../command/testing/memory-transaction.ts';
 import { division, divisionId, seasons } from '../division-test-data.test-helper.ts';
 import { memoryLeagues, ownerId } from '../memory-leagues.test-helper.ts';
+import { aroundTheLock } from '../../../command/testing/around-the-lock.test-helper.ts';
+import { memoryBin, teamId } from '../memory-bin.test-helper.ts';
 import { createDivision } from './create-division.ts';
 import { removeDivision } from './remove-division.ts';
 import { restoreDivision } from './restore-division.ts';
+import { restoreGame } from './restore-game.ts';
+import { restoreTeam } from './restore-team.ts';
+
+const binnedAt = '2026-01-01T00:00:00.000Z';
 
 /** The calls made of the divisions store, from the first up to and with its one lock. */
 function upToTheLock(calls: readonly string[], lock: string): string[] {
@@ -76,5 +82,35 @@ describe('the division saves take their T-780 lock before they read (T-780)', ()
     expect(calls.lastIndexOf('divisions.find')).toBeGreaterThan(
       calls.indexOf('divisions.lockShared'),
     );
+  });
+});
+
+describe('what comes back from the bin holds what it names before it reads it (T-780)', () => {
+  it('a team back: its division is held before it is read again', async () => {
+    const { deps, as } = memoryBin({
+      things: [{ id: teamId(1), kind: 'team', name: 'Hawks', binnedAt }],
+    });
+    const calls: string[] = [];
+    const recorded = testDeps(recordingTransaction(deps.transaction, calls));
+    expect(await restoreTeam(as(ownerId), { teamId: teamId(1) }, recorded)).toMatchObject({
+      ok: true,
+    });
+    const { after } = aroundTheLock(calls, 'bin.lockTeamDivisionShared');
+    expect(after).toContain('bin.findTeam');
+    expect(after.indexOf('bin.findTeam')).toBeLessThan(after.indexOf('bin.restoreTeam'));
+  });
+
+  it("a game back: its teams and court are held before the bin's rule is read again", async () => {
+    const { deps, as } = memoryBin({
+      things: [{ id: teamId(7), kind: 'game', name: 'A v B', binnedAt, status: 'scheduled' }],
+    });
+    const calls: string[] = [];
+    const recorded = testDeps(recordingTransaction(deps.transaction, calls));
+    expect(await restoreGame(as(ownerId), { gameId: teamId(7) }, recorded)).toMatchObject({
+      ok: true,
+    });
+    const { after } = aroundTheLock(calls, 'bin.lockGamePartsShared');
+    expect(after).toContain('bin.findGame');
+    expect(after.indexOf('bin.findGame')).toBeLessThan(after.indexOf('bin.restoreGame'));
   });
 });

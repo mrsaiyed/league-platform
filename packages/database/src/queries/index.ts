@@ -211,6 +211,7 @@ export { lockLiveGame } from './lock-live-game.ts';
 export { lockRowToBin, type GuardedTable } from './lock-row-to-bin.ts';
 export { lockRowsShared } from './lock-rows-shared.ts';
 export { lockCourtsShared, type NamedCourt } from './lock-courts-shared.ts';
+export { lockGamePartsShared } from './lock-game-parts-shared.ts';
 export { findSavedGameState } from './find-saved-game-state.ts';
 export { listTakenCommands } from './list-taken-commands.ts';
 export { insertGameEvents } from './insert-game-events.ts';

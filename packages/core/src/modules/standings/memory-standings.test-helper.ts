@@ -258,6 +258,7 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
       listPostponed: async () => [],
       statusBeforeCancelled: async () => undefined,
       partInBin: async () => false,
+      lockPartsShared: async () => undefined,
       clashesOf: async () => [],
       ...boxScoreStores(s),
       ...standingsStores(s, options).games,
