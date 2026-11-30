@@ -16,6 +16,13 @@ import { westernDigits } from './western-digits.ts';
 export type BoxScoreFields = Readonly<Record<string, string | undefined>>;
 
 /** The field names of one player's row. */
+/**
+ * The hidden field of a box score form that names the score boxes drawn with a number in
+ * them (step 2.186, S-206): one of them sent empty is asked about once before it is saved.
+ * The page drawn again after that has the box empty, so the same save then keeps it.
+ */
+export const scoresDrawnField = 'scoresDrawn';
+
 export const boxScoreField = {
   played: (personId: string) => `played.${personId}`,
   minutes: (personId: string) => `minutes.${personId}`,

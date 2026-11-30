@@ -432,6 +432,30 @@ describe('the box score grid', () => {
     const reopened = await sheetOf(target?.id ?? '');
     expect(reopened.locked).toBeNull();
     expect(reopened.lines.find((l) => l.personId === someone)?.stats).toEqual({ points: 20 });
+    // A score box drawn with a number, sent empty, is asked about once, with the total it
+    // would save (step 2.186, S-206); drawn again empty, the same save keeps it.
+    const version = String(reopened.game.version);
+    const cleared = {
+      ...fields,
+      version,
+      homeScore: '',
+      awayScore: '',
+      scoresDrawn: 'awayScore homeScore',
+    };
+    expect(await runBoxScoreAction('save', cleared, ctx, ports.deps)).toEqual({
+      ok: false,
+      code: 'score-emptied',
+      wrong: ['awayScore', 'homeScore'],
+      scores: { home: 20, away: 0 },
+    });
+    const typedAway = { ...cleared, awayScore: '18' };
+    expect(await runBoxScoreAction('save', typedAway, ctx, ports.deps)).toMatchObject({
+      code: 'score-emptied',
+      wrong: ['homeScore'],
+    });
+    const drawnEmpty = { ...typedAway, scoresDrawn: 'awayScore' };
+    expect(await runBoxScoreAction('save', drawnEmpty, ctx, ports.deps)).toEqual({ ok: true });
+    expect((await sheetOf(target?.id ?? '')).game).toMatchObject({ homeScore: 20, awayScore: 18 });
   });
 
   it('warns, but saves the typed score, when it differs from the players’ points', async () => {

@@ -481,6 +481,17 @@ export async function BoxScorePage({
             tiePoints: t('admin.boxScore.refused.tiePoints', {
               result: result('{homeScore}', '{awayScore}'),
             }),
+            tieOnePoints: t('admin.boxScore.refused.tieOnePoints', {
+              typedTeam: '{typedTeam}',
+              typed: '{typed}',
+              pointsTeam: '{pointsTeam}',
+              points: '{points}',
+            }),
+            scoreEmptied: t('admin.boxScore.refused.scoreEmptied', {
+              team: '{team}',
+              points: '{points}',
+            }),
+            scoreEmptiedThen: t('admin.boxScore.refused.scoreEmptiedThen'),
           }}
           {...(editable && sheet.statKeys.includes('points')
             ? {

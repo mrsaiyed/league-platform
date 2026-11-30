@@ -25,6 +25,7 @@ import { useActionState, useEffect, useId, useRef } from 'react';
 import { fillScores, sheetScoresId, untouched, type BoxScoreState } from './form-state.ts';
 import { ScoreCheck, type ScoreCheckProps } from './score-check.tsx';
 import { PlayersPoints } from './players-points.tsx';
+import { scoresDrawnField } from './box-score-form.ts';
 import { SaidLine } from '../list-forms/said-line.tsx';
 import type { ScoreField } from './score-fields.ts';
 import { useOneSubmit } from '../list-forms/use-one-submit.ts';
@@ -81,8 +82,17 @@ export type SheetTexts = {
   readonly wrongMinutes: string;
   /** A tie in a season without ties, with {awayScore} and {homeScore}. */
   readonly tie: string;
-  /** The same tie when a score box was left empty: the players' points came to it. */
+  /** The same tie when both score boxes were left empty: the players' points came to it. */
   readonly tiePoints: string;
+  /**
+   * The same tie with one score box typed and the other left empty: {typedTeam} {typed},
+   * {pointsTeam} {points}.
+   */
+  readonly tieOnePoints: string;
+  /** A score box that had a number came empty, with {team} and {points} (step 2.186). */
+  readonly scoreEmptied: string;
+  /** After those: nothing saved yet; save again to keep it. */
+  readonly scoreEmptiedThen: string;
 };
 
 export type BoxScoreSheetFormProps = {
@@ -139,12 +149,32 @@ export function BoxScoreSheetForm(props: BoxScoreSheetFormProps) {
   const firstWrong = refused?.wrong[0];
   const problem = (() => {
     if (refused === undefined) return undefined;
-    if (refused.code === 'tie-not-allowed' && refused.scores !== undefined) {
-      // A score box left empty: the tie is the players' points, and the sentence says so.
-      const fromPoints = teams.some(
-        (team) => (refused.typed[team.score.field] ?? '').trim() === '',
+    const scores = refused.scores;
+    const scoreOf = (team: SheetTeam) =>
+      team.score.field === 'homeScore' ? scores?.home : scores?.away;
+    if (scores !== undefined && refused.code === 'score-emptied') {
+      const emptied = teams.filter((team) => wrong.has(team.score.field));
+      const lines = emptied.map((team) =>
+        texts.scoreEmptied
+          .replaceAll('{team}', team.name)
+          .replaceAll('{points}', String(scoreOf(team))),
       );
-      return fillScores(fromPoints ? texts.tiePoints : texts.tie, refused.scores);
+      return [...lines, texts.scoreEmptiedThen].join(' ');
+    }
+    if (scores !== undefined && refused.code === 'tie-not-allowed') {
+      // A score box left empty: the tie is the players' points, and the sentence says so,
+      // naming which total was typed and which came from the players' points.
+      const empty = teams.filter((team) => (refused.typed[team.score.field] ?? '').trim() === '');
+      const [pointsTeam] = empty;
+      const typedTeam = teams.find((team) => team !== pointsTeam);
+      if (empty.length === 1 && pointsTeam !== undefined && typedTeam !== undefined) {
+        return texts.tieOnePoints
+          .replaceAll('{typedTeam}', typedTeam.name)
+          .replaceAll('{typed}', String(scoreOf(typedTeam)))
+          .replaceAll('{pointsTeam}', pointsTeam.name)
+          .replaceAll('{points}', String(scoreOf(pointsTeam)));
+      }
+      return fillScores(empty.length === 0 ? texts.tie : texts.tiePoints, scores);
     }
     if (refused.code !== 'invalid-input') return refused.said;
     if (firstWrong === undefined) return refused.said;
@@ -175,6 +205,12 @@ export function BoxScoreSheetForm(props: BoxScoreSheetFormProps) {
     drawn[team.score.field] = text(team.score);
     for (const row of team.rows) for (const box of row.stats) drawn[box.field] = text(box);
   }
+  const scoresDrawn = editable
+    ? teams
+        .map((team) => team.score.field)
+        .filter((field) => (drawn[field] ?? '').trim() !== '')
+        .join(' ')
+    : '';
   const pointsId = (team: SheetTeam) => `${problemId}-${team.score.field}-points`;
   const scoreMarks = (team: SheetTeam) => {
     const ids = [
@@ -202,6 +238,10 @@ export function BoxScoreSheetForm(props: BoxScoreSheetFormProps) {
       {Object.entries(props.hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
+      {/* The score boxes drawn with a number (step 2.186, S-206). */}
+      {scoresDrawn === '' ? null : (
+        <input type="hidden" name={scoresDrawnField} value={scoresDrawn} />
+      )}
       {/* Each short column name spelled out once, above the grids (step 2.103). */}
       {columns.length === 0 ? null : (
         <dl className="admin-sheet-key" aria-label={texts.columnsKey}>

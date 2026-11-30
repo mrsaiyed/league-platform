@@ -98,6 +98,14 @@ export const enAdminGames = {
     '{cell}: enter whole minutes from 0 to 1440, or leave it empty.',
   'admin.boxScore.refused.score':
     'Enter the score for {team} as a whole number from 0 to 999, or leave it empty to use the total of its players’ points.',
+  // A score box that had a number, sent empty: asked once before it is saved (step 2.186, S-206).
+  'admin.boxScore.refused.scoreEmptied':
+    'The score box for {team} is empty, so the score saved would be {points}, the total of its players’ points.',
+  'admin.boxScore.refused.scoreEmptiedThen':
+    'Nothing is saved yet. Save again to keep that, or type the score.',
+  // A tie with one score box typed and the other left empty (step 2.186).
+  'admin.boxScore.refused.tieOnePoints':
+    'The score for {typedTeam} is typed as {typed}, and the players’ points of {pointsTeam} come to {points}: a tie, and this season does not allow ties. Type each team’s score, or correct the players’ points.',
   // A tie the players' points came to, with a score box left empty (step 2.186).
   'admin.boxScore.refused.tiePoints':
     'The players’ points come to {result}: a tie, and this season does not allow ties. Type each team’s score, or correct the players’ points.',
