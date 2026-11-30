@@ -25,7 +25,7 @@ The sixth Opus lead (session_01GUxQEiX2jhF9z91h9qh9vJ) worked from 20:10 UTC on 
 3. **LANDED 2026-11-30 01:45 UTC (seventh lead).** Lane `lane/2.258-transfer-hosted` (NEW, list A, item 15a: Faraj's history into a HOSTED database, and the founder's page `docs/operations/transfer-faraj-history.md`; no migration; twin `lane/2.258-again`): the founder's window found the transfer could reach only a database folder on a computer (2026-11-29, 23:45). A builder, a review (3 Medium), a fix-and-close (5655b3ee, merged with the build branch; pushed twice by the outgoing lead). LEFT: wait, wait, land (`--step 2.258 --title "Faraj's history into a hosted database"`). Pending T-721 to T-730 (as used). Not tested: the founder's own run on the test copy (that sitting is theirs; put it under "Needs the founder").
 4. **For the founder** (at the next day's note): (a) the two worker settings of item 1; (b) the transfer is ready to try on their own computer, then the test copy, by `docs/operations/transfer-faraj-history.md`; (c) the founder declined the Faraj live-database line on 2026-11-29 ("dont care about the faraj db that much... just want to focus on its transfer"): marked done, never raised again.
 
-Then **list A of `docs/build/MVP.md`** is done once these three land; then list B in its order (2.255, public pages under the size budget, is first worth doing: every core command grows the sign-in pages, now at a 319 KB ceiling).
+LIST A IS DONE (2026-11-30 04:10 UTC; meter 17% at 04:11). Opened from list B at 04:20 UTC: 2.255 (T-731 to T-735), 2.250 (T-736 to T-740, S-190, S-191), 2.138 (T-741 to T-748, S-192 to S-195, migration 0043). Was: list A done once these three land; then list B in its order (2.255, public pages under the size budget, is first worth doing: every core command grows the sign-in pages, now at a 319 KB ceiling).
 
 Numbers given out by this lead: T-692 to T-697, T-699 to T-702, S-180 (lane 1); T-698 (2.257); T-706 to T-717, T-719, T-720, S-185 to S-188 (lane 2); T-721 to T-730 (lane 3); steps 2.257, 2.258. Next free numbers: STEP 2.259, migration 0043, T-731, S-190, R-34, A-25, U-27. Lineage: this lead was at depth 6 of 8; its successor is at depth 7 and can start one more lead (depth 8), which cannot start a session (Learned (aq)).
 
@@ -82,8 +82,11 @@ Every lane's work is on GitHub. Three at a time, by short helpers on the lead's 
 | Lane (branch `lane/…`) | Where it stands | What is left                                   |
 | ---------------------- | --------------- | ---------------------------------------------- |
 | 2.191-ci-parallel      | parked          | after the first test is in the founder's hands |
+| 2.255-public-size      | builder 1       | build, review, close, GitHub, land             |
+| 2.250-moved-basket     | builder 1       | build, review, close, GitHub, land             |
+| 2.138-season-rules     | builder 1 of 3  | database and core; then screens; review, close |
 
-Next free: STEP 2.259, migration 0043 (0042 is 2.133 part 3’s), T-731, S-190, R-34, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
+Next free: STEP 2.259, migration 0044 (0043 is held by 2.138), T-749, S-196, R-34, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
 
 ## Needs the founder
 
