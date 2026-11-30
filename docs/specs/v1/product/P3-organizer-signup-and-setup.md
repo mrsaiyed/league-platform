@@ -16,13 +16,16 @@ The organizer clicks **Start a league** on `oursite.com`. Four short steps follo
 
 ### Step 2 — Your league
 
-| Field       | Notes                                                                                                     |
-| ----------- | --------------------------------------------------------------------------------------------------------- |
-| League name | "Faraj League"                                                                                            |
-| Address     | Suggested from the name: `oursite.com/farajleague`. Checked as they type; alternatives offered if taken.  |
-| Sport       | Basketball, for now. The field exists so that other sports can be added later (B-6).                      |
-| Who plays?  | Adults, under-18s, or both. This sets privacy defaults ([P6](P6-registration-and-accounts.md) section 7). |
-| Where       | City. Time zone is filled in from the browser and can be changed.                                         |
+| Field          | Notes                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| League name    | "Faraj League"                                                                                            |
+| Address        | Suggested from the name: `oursite.com/farajleague`. Checked as they type; alternatives offered if taken.  |
+| Sport          | Basketball, for now. The field exists so that other sports can be added later (B-6).                      |
+| Kind of league | Recreational (adult), school, youth, or "I'll set it all myself". The answer brings a preset (S-228).     |
+| Who plays?     | Adults, under-18s, or both. This sets privacy defaults ([P6](P6-registration-and-accounts.md) section 7). |
+| Where          | City. Time zone is filled in from the browser and can be changed.                                         |
+
+**S-228 (agreed, the founder's own words of 2026-11-30): the kind of league brings a preset.** A preset is a named bundle of starting values, kept as data: the words for division and team, divisions or none, period length and count, the clock, the mercy rule, team fouls and the bonus, overtime, the statistics kept, how names are shown, who plays, and the tie-breakers. Recreational takes its values from Faraj's settings, school from the published UIL/NFHS rules; youth and "I'll set it all myself" are the others. Every value stays the admin's to change, and the presets' table, with the source of each value, is designed in step 2.270. The school type is also an association's shape (S-230, [P9](P9-faraj-and-tcsaal.md) section 3). Until self-serve sign-up exists, these questions are the short set-up an owner is offered in the admin (step 2.269).
 
 ### Step 3 — Your look
 
