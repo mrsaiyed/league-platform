@@ -33,7 +33,7 @@ const failing = async (plant?: { leakingPool?: boolean }) =>
     .filter((result) => !result.pass && result.knownGap !== true)
     .map((result) => result.name);
 
-// Today's known gaps (T-642): the data audit's D-L8 and D-L1, until steps 2.230 and 2.231.
+// Today's known gaps (T-642): the data audit's D-L8, until step 2.230 (D-L1 closed by 2.231).
 const knownGaps = gapList.map((gap) => gap.name);
 
 /** What the owner sees of every league and account, to show a run left nothing. */
@@ -118,7 +118,7 @@ describe('the database checks, as a script', () => {
     const failed = results.filter((result) => !result.pass);
     expect(failed.map((result) => result.name)).toEqual(knownGaps);
     expect(failed.every((result) => result.knownGap === true)).toBe(true);
-    expect(knownGaps).toHaveLength(5);
+    expect(knownGaps).toHaveLength(4);
     expect(results.at(-1)?.name).toBe('everything-this-run-committed-is-removed-at-the-end');
     const names = results.map((result) => result.name);
     for (const table of ['leagues', 'teams', 'people', 'sites', 'site_releases'])

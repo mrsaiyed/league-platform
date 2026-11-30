@@ -16,12 +16,6 @@ export const knownGaps = [
     step: '2.230',
     seen: '{"bothCommitted":true,"liveNamesBinned":true}',
   })),
-  // D-L1: the tables' owner's TRUNCATE empties the activity log.
-  {
-    name: 'activity-log-cannot-be-emptied-by-the-tables-owner',
-    step: '2.231',
-    seen: '{"rowsKept":false,"someRowsBefore":true,"truncate":"allowed"}',
-  },
 ];
 
 /** The gap of a case, or undefined. */

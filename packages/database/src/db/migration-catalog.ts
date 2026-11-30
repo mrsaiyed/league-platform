@@ -1005,6 +1005,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.refuse_history_truncate()',
+      body: '7900a9eca13d300dc0ba00e25726f9117511b2bebe16d118db4c0f5c5c904f52',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: false,
+      volatility: 'v',
+    },
+    {
       signature:
         'public.remove_draft_league(removed_league uuid, typed_slug text, staff_account uuid, shown_version integer, shown_created_at timestamp with time zone, typed_owner_email text)',
       body: '7f469f3351b368d546fe3ecb96fd3c14e067c56ed4fd334aa9f680583628cfe8',
@@ -1132,6 +1141,12 @@ export const migrationCatalog: MigrationCatalog = {
       enabled: 'O',
     },
     {
+      table: 'platform.activity_log',
+      name: 'platform_activity_log_never_emptied',
+      definition: '039f3a8e22e6111290c38a0f8d055953cf701f6b9188f5a8dcf6a7e51bf1d235',
+      enabled: 'O',
+    },
+    {
       table: 'public.accounts',
       name: 'accounts_on_update',
       definition: '69e83f095c2dd84830c1aefdaaf831d213326b3b0588303dd1c093ca2475edd2',
@@ -1144,9 +1159,21 @@ export const migrationCatalog: MigrationCatalog = {
       enabled: 'O',
     },
     {
+      table: 'public.activity_log',
+      name: 'activity_log_never_emptied',
+      definition: '18345fcb924d9a1b20dcc7e19b10af1c343ba5912045eccc941d68e1e9c0a0af',
+      enabled: 'O',
+    },
+    {
       table: 'public.command_receipts',
       name: 'command_receipts_is_history',
       definition: '2ae13726f90f0a6a2390bcaa592defbf831c143b818ee446772be4c12e044f90',
+      enabled: 'O',
+    },
+    {
+      table: 'public.command_receipts',
+      name: 'command_receipts_never_emptied',
+      definition: '2f02129f235c2b7534a036b7f156ffe185e19012513f5eb11bdb9a65a30b24cd',
       enabled: 'O',
     },
     {
@@ -1192,6 +1219,12 @@ export const migrationCatalog: MigrationCatalog = {
       enabled: 'O',
     },
     {
+      table: 'public.game_corrections',
+      name: 'game_corrections_never_emptied',
+      definition: '86527a56bff2fb141d74a10715aaddb955c0379349157b20381acc35292b06c6',
+      enabled: 'O',
+    },
+    {
       table: 'public.game_events',
       name: 'game_events_in_order',
       definition: '1d47a6e3dd6e1940f3fda7f2612758ddd941a480c4ceeec43e40511911a692d0',
@@ -1201,6 +1234,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.game_events',
       name: 'game_events_is_history',
       definition: 'c67dee8899255e366fba07d2070733a90de7571e15808501b10e131fc082beb5',
+      enabled: 'O',
+    },
+    {
+      table: 'public.game_events',
+      name: 'game_events_never_emptied',
+      definition: '351fdb29cefb0b11fd81741148c05be3c60d8fd92e531345e6311a280a7adf14',
       enabled: 'O',
     },
     {
@@ -1420,6 +1459,12 @@ export const migrationCatalog: MigrationCatalog = {
       enabled: 'O',
     },
     {
+      table: 'public.schedule_revisions',
+      name: 'schedule_revisions_never_emptied',
+      definition: '6e5532d7d54e3a97f953040ab1d7587e7a95faaed473e8fdf86453fd6ff8d99a',
+      enabled: 'O',
+    },
+    {
       table: 'public.scoring_sessions',
       name: 'scoring_sessions_on_update',
       definition: 'ddcab3b77b6364caaa254b907be0648406220b7c31debe22f1ea2ab8f06cca67',
@@ -1453,6 +1498,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.site_releases',
       name: 'site_releases_is_history',
       definition: '57439ca5c58699285f28746c99884c8a5f93fea4aef4cca2e5f539ca6d64538f',
+      enabled: 'O',
+    },
+    {
+      table: 'public.site_releases',
+      name: 'site_releases_never_emptied',
+      definition: 'd8617345497a305da3ef530ed89e83d3671b2fd30a126868354f66085f2e5241',
       enabled: 'O',
     },
     {
@@ -1507,6 +1558,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.support_access_log',
       name: 'support_access_log_is_history',
       definition: '96facbe76be4e24ba3ce332c48385f1d2e16e3721b7c2d975a63e843eec3870c',
+      enabled: 'O',
+    },
+    {
+      table: 'public.support_access_log',
+      name: 'support_access_log_never_emptied',
+      definition: '8dbf123cc42938ecf717b49d04aadbff57eff4ec008a7b209ca724fa663a21db',
       enabled: 'O',
     },
     {

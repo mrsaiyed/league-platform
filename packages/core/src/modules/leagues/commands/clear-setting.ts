@@ -22,7 +22,8 @@ import {
   settingKey,
 } from '../settings/place.ts';
 import type { FirstChildGuard } from './put-back-on-first-child.ts';
-import { placeId } from './set-setting.ts';
+import { changeDetails } from '../settings/logged-value.ts';
+import { placeId, storedAt } from './set-setting.ts';
 
 export type ClearSettingError = {
   readonly code: 'unknown-setting' | 'place-not-found' | 'changed-since-read';
@@ -51,6 +52,7 @@ export function clearSettingFor(registry: SettingRegistry) {
       if (setting === undefined) return fail({ code: 'unknown-setting' });
       const place = await findPlace(tx, input);
       if (place === undefined) return fail({ code: 'place-not-found' });
+      const cleared = await storedAt(tx, setting.key, place);
       if (!(await tx.leagues.clearSetting(place, setting.key, input.version))) {
         return fail({ code: 'changed-since-read' });
       }
@@ -61,6 +63,7 @@ export function clearSettingFor(registry: SettingRegistry) {
           key: setting.key,
           level: place.level,
           label: setting.label,
+          ...changeDetails(setting, cleared?.document, null),
           ...(await placeScopeDetails(tx, place)),
         },
       });

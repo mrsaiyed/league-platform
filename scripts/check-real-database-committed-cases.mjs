@@ -13,7 +13,7 @@
 // until step 2.230, whose builder changes the statements here to the ones that step makes
 // the commands run, or better, calls the commands themselves (not done here: see the note).
 // (b) The worker's own `bin.empty` (emptyBin through the worker's stores) for one league.
-// (c) TRUNCATE of the activity log as the tables' owner: refused (42501) once 2.231 lands.
+// (c) TRUNCATE of the activity log as the tables' owner: refused (42501) since step 2.231 (0044).
 // (d) Step 2.208 part 2: four races of the app's own commands, called from Node, each
 // side on a pool of its own (T-688): two publishes of one schedule, the same tap twice,
 // a take-over while the first scorer sends, two results for one game. None is a gap today.

@@ -16,7 +16,7 @@
 //   drops a column (even one named `identity`), are rejected;
 // - every RENAME, and SET SCHEMA (a move is a rename);
 // - TRUNCATE (it empties a table the running version still uses), but not the
-//   TRUNCATE privilege in GRANT or REVOKE;
+//   TRUNCATE privilege in GRANT or REVOKE, nor the TRUNCATE event of a CREATE TRIGGER;
 // - any dynamic SQL: EXECUTE (other than EXECUTE FUNCTION/PROCEDURE in a trigger, and
 //   GRANT/REVOKE EXECUTE ON) and format(...). This check reads SQL text with regular
 //   expressions; it cannot see what SQL built at run time will do, so it cannot prove
@@ -157,7 +157,14 @@ function findUnsafeChanges(file) {
   }
   for (const match of code.matchAll(/\bTRUNCATE\b/gi)) {
     // `GRANT TRUNCATE ON t` names a privilege; it empties nothing.
-    if (/\b(?:GRANT|REVOKE)\b/i.test(code.slice(statementStart(match.index), match.index))) {
+    const lead = code.slice(statementStart(match.index), match.index);
+    if (/\b(?:GRANT|REVOKE)\b/i.test(lead)) continue;
+    // `CREATE TRIGGER t BEFORE TRUNCATE ON h` names the event a trigger answers (0044
+    // refuses it on history tables); it empties nothing.
+    if (
+      /^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?TRIGGER\b/i.test(lead) &&
+      /\b(?:BEFORE|AFTER|OR)\s+$/i.test(lead)
+    ) {
       continue;
     }
     add(
