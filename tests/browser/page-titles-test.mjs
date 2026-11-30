@@ -19,6 +19,7 @@ import {
   buildNext,
   freePort,
   launch,
+  settingAnswer,
   startNext,
   waitFor,
   whatWentWrong,
@@ -41,13 +42,14 @@ const step = async (name, run) => {
 
 const leagues = [
   { slug: 'north-valley', name: 'North Valley League', players: true },
-  // The youth one: its seed has no players, so none of its pages names one.
+  // The youth one: its player page is checked on its own below.
   { slug: 'harbor-city', name: 'Harbor City League', players: false },
 ];
 const draft = { slug: 'quiet-pines', name: 'Quiet Pines' };
 const limit = { timeout: 60_000 };
 const robot = 'facebookexternalhit/1.1';
 const owner = 'srl_session=local-owner-token';
+const playerPages = 'section[data-setting="site.playerPages"]';
 
 let built = true;
 if (!process.argv.includes('--no-build')) {
@@ -94,9 +96,9 @@ async function marksOf(page) {
 }
 
 /** The head of a page as a link-preview robot gets it. */
-async function robotHead(address, cookie) {
+async function robotHead(address, cookie, redirect = 'follow') {
   const headers = { 'user-agent': robot, ...(cookie === undefined ? {} : { cookie }) };
-  const html = await (await fetch(address, { headers })).text();
+  const html = await (await fetch(address, { headers, redirect })).text();
   return /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? '';
 }
 
@@ -133,6 +135,27 @@ async function checkPage(page, address, title, leagueName, label, cookie) {
     head.includes('property="og:title"') && head.includes('property="og:description"'),
   );
   return marks;
+}
+
+/** How a game's page says its state, and how its preview must say it (review M1, M2, L7). */
+const gameStates = [
+  ['This game was decided by forfeit.', / was decided by forfeit\. A game of /],
+  ['forfeited this game.', / was decided by forfeit\. A game of /],
+  ['Being corrected', /^Being corrected: .+ \d+, .+ \d+ as it stood\. A game of /],
+  ['This game has been cancelled.', / has been cancelled\. A game of /],
+  ['This game has been postponed.', / has been postponed\. A game of /],
+];
+const statesSeen = new Set();
+
+/** A game whose page says it was forfeited, is being corrected, cancelled or postponed previews so. */
+async function saysAsThePage(page, marks, label) {
+  const body = await page.locator('main').innerText(limit);
+  const sentence = marks.ogDescription ?? '';
+  for (const [said, preview] of gameStates) {
+    if (!body.includes(said)) continue;
+    statesSeen.add(said);
+    note(`${label}: "${said}" previews so, not "Final"`, preview.test(sentence), sentence);
+  }
 }
 
 if (browser) {
@@ -207,6 +230,7 @@ if (browser) {
           league.name,
           `${league.slug} game ${game.split('/').pop()}`,
         );
+        await saysAsThePage(page, marks, `${league.slug} game ${game.split('/').pop()}`);
         const [, away, home] = new RegExp(`^(.+) at (.+) · `).exec(marks.title) ?? [];
         const sentence = marks.ogDescription ?? '';
         note(
@@ -217,6 +241,15 @@ if (browser) {
         if (/^Final: .+ \d+, .+ \d+\. A game of /.test(sentence)) finals += 1;
       }
       note(`${league.slug}: a final game previews with its score`, finals > 0);
+      // Every other game of the schedule: its preview says what its page says (review M1, M2, L7).
+      for (const game of games.slice(8)) {
+        await page.goto(game, limit);
+        await saysAsThePage(
+          page,
+          await marksOf(page),
+          `${league.slug} game ${game.split('/').pop()}`,
+        );
+      }
       await context.close();
     });
   }
@@ -263,6 +296,83 @@ if (browser) {
       `${heading} / ${said}`,
     );
     await context.close();
+  });
+
+  // The youth league's own player. A youth league starts with player pages off, so the test
+  // switches them on as its owner, checks, and puts the setting back as it found it. Shown as
+  // the league's name setting shows them (first name and last initial, S-198): neither the
+  // shown name nor the first name is in the title or the preview.
+  await step('a youth league player page names no one', async () => {
+    const admin = await browser.newContext({ javaScriptEnabled: false });
+    await admin.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const owner = await admin.newPage();
+    const settings = `${origin}/harbor-city/admin/settings`;
+    const setPages = async (value, label) => {
+      await owner.goto(settings, limit);
+      await owner.locator(`${playerPages} input[type=radio][value="${value}"]`).check(limit);
+      const saved = await settingAnswer(
+        owner,
+        playerPages,
+        owner.locator(`${playerPages} button[type=submit]`).first(),
+      );
+      note(label, saved.saved, saved.text);
+    };
+    await owner.goto(settings, limit);
+    const was = await owner
+      .locator(`${playerPages} input[type=radio]:checked`)
+      .getAttribute('value', limit);
+    note('harbor-city: the player pages setting is read', was !== null, String(was));
+    await setPages('on', 'harbor-city: player pages switched on for the check');
+    try {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.goto(`${origin}/harbor-city/stats`, limit);
+      const href = await page
+        .locator('main a[href*="/players/"]')
+        .first()
+        .getAttribute('href', limit);
+      await page.goto(new URL(href, origin).href, limit);
+      const heading = (await page.locator('h1').first().innerText()).trim();
+      const first = heading.split(/\s+/)[0] ?? '';
+      const marks = await marksOf(page);
+      const said = [marks.title, marks.ogTitle, marks.ogDescription, marks.description].join(' ');
+      note(
+        'youth player page: titled "Player"',
+        marks.title === 'Player · Harbor City League',
+        marks.title,
+      );
+      note(
+        'youth player page: no name in the title or the preview',
+        first.length > 1 && !said.includes(heading) && !said.includes(first),
+        `${heading} / ${said}`,
+      );
+      await context.close();
+    } finally {
+      await setPages(was ?? 'off', 'harbor-city: player pages put back as they were');
+      await admin.close();
+    }
+  });
+
+  // Signed out, the admin and "my" pages send the visitor away: their head says our site's
+  // name only (review L5). A page not there says the same (review L6).
+  await step('pages sent away from or not there preview as our site only', async () => {
+    const nowhere = '01900000-0000-7000-8000-00000000dead';
+    for (const path of [
+      '/admin/people',
+      '/my',
+      '/teams/no-such-team',
+      '/players/no-such-player',
+      `/games/${nowhere}`,
+    ]) {
+      // Not followed: the answer the robot gets at this address, a redirect's own included.
+      const head = await robotHead(`${origin}/north-valley${path}`, undefined, 'manual');
+      const title = /<title>([^<]*)<\/title>/.exec(head)?.[1] ?? '';
+      note(
+        `north-valley${path} signed out: our site's name only`,
+        title === 'SR Leagues' && !head.includes('og:') && !head.includes('North Valley'),
+        `${title} ${head.length}`,
+      );
+    }
   });
 
   await step('an admin page, for its admin', async () => {
@@ -319,6 +429,11 @@ if (browser) {
   });
 }
 
+note(
+  'a forfeit, a corrected, a cancelled or a postponed game is among those checked',
+  !browser || statesSeen.size > 0,
+  [...statesSeen].join(', '),
+);
 await browser?.close();
 server?.child.kill();
 
@@ -326,4 +441,6 @@ if (failures.length > 0) {
   console.error(`Page titles browser test failed:\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`Page titles browser test passed (${checked.length} checks).`);
+console.log(
+  `Page titles browser test passed (${checked.length} checks; game states seen: ${[...statesSeen].join(' / ')}).`,
+);
