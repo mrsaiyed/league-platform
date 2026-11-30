@@ -14,6 +14,8 @@ import {
 } from '../../people/index.ts';
 import { recordingOf } from '../game-fields.ts';
 import type { MarkResult } from '../corrected-mark.ts';
+import { boxScoreColumns } from '../box-score-columns.ts';
+import { rulesOfGame } from '../season-rules-of.ts';
 import { statisticsKept } from '../statistics-kept.ts';
 import { teamOwnCounts, unlinedCounts } from '../team-own-counts.ts';
 import type { PlayerKeyOf } from './read-game-snapshot.ts';
@@ -155,6 +157,11 @@ export type GamePage = {
      * statistics change, for games decided before it too (step 2.196).
      */
     readonly statKeys: readonly string[];
+    /**
+     * Present, and true, when the season's rules keep minutes for the box score ("Statistics
+     * kept", P7 §1): a finished game's box score then shows each player's minutes (step 2.273).
+     */
+    readonly minutes?: true;
   };
   readonly scoreboard: {
     readonly home: {
@@ -464,6 +471,9 @@ export async function readGamePage(
       beingCorrected: stood ?? null,
       overtimePeriods: game.status === 'final' ? game.overtimePeriods : null,
       statKeys: statisticsKept(season?.statKeys ?? [], season?.rules),
+      ...(boxScoreColumns(rulesOfGame(null, season?.rules).statistics).minutes
+        ? { minutes: true as const }
+        : {}),
     },
     scoreboard: {
       home: {

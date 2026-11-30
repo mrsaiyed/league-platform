@@ -120,9 +120,12 @@ describe("a box score's Total, played through core's commands (step 2.196)", () 
     expect(page.game.status).toBe('final');
     const hawksTable = tables.find((x) => x.teamName === 'Hawks');
     if (hawksTable === undefined || hawksTable.players === null) throw new Error('no Hawks');
+    // Minutes and 2-pointers too: a standard set keeps them (step 2.273, S-239).
     expect(hawksTable.columns.map((c) => c.key)).toEqual([
+      'minutes',
       'points',
       'fg3',
+      'fg2',
       'fg1',
       'fouls',
       'turnovers',
@@ -157,7 +160,14 @@ describe("a box score's Total, played through core's commands (step 2.196)", () 
     ]);
     expect(statistics.statKeys).toEqual(['points', 'fg3', 'fg1', 'fouls']);
     for (const table of tables) {
-      expect(table.columns.map((c) => c.key)).toEqual(['points', 'fg3', 'fg1', 'fouls']);
+      expect(table.columns.map((c) => c.key)).toEqual([
+        'minutes',
+        'points',
+        'fg3',
+        'fg2',
+        'fg1',
+        'fouls',
+      ]);
       expect(table.notes).toEqual([]);
     }
   });

@@ -208,6 +208,8 @@ export function truthLine(
   timeZone: string,
   truth: PublicGameTruth,
   localDate: string | null,
+  /** A game whose day the old site never recorded (S-216): its day only, never a time. */
+  dayOnly = false,
 ): string | null {
   if (truth.state === 'live' || truth.state === 'upcoming') return null;
   if (truth.state === 'final' && truth.endedAt !== null) {
@@ -227,8 +229,7 @@ export function truthLine(
     weekday: 'long',
     month: 'long',
     day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
+    ...(dayOnly ? {} : ({ hour: 'numeric', minute: '2-digit' } as const)),
     timeZone,
   }).format(new Date(startsAt));
   return t('game.wasSetFor', { when });
@@ -361,9 +362,28 @@ export function buildBoxScores(page: GamePage): BoxScoresView {
     for (const key of Object.keys(box.totals)) recorded.add(key);
     for (const p of box.players) for (const key of Object.keys(p.stats)) recorded.add(key);
   }
-  const keys = page.game.statKeys.filter((key) => hasStatLabel(key) && recorded.has(key));
+  const kept = page.game.statKeys;
+  const named = kept.filter((key) => hasStatLabel(key) && recorded.has(key));
+  // 2-pointers beside 3-pointers when the season keeps 3-pointers and free throws, as a
+  // live game's lines do (T-754), and minutes first when its rules keep them: each only
+  // when this game recorded them (step 2.273, S-239).
+  const twos =
+    kept.includes('fg3') && kept.includes('fg1') && recorded.has('fg2') && !named.includes('fg2');
+  const minutes =
+    page.game.minutes === true &&
+    page.boxScores.some((b) => b.players.some((p) => p.seconds !== null));
+  const keys = [
+    ...(minutes ? ['minutes'] : []),
+    ...named.flatMap((key) => (key === 'fg3' && twos ? [key, 'fg2'] : [key])),
+  ];
   if (keys.length === 0) return { kind: 'no-stats' };
-  const columns = keys.map(column);
+  const columns = keys.map((key) =>
+    key === 'minutes'
+      ? { key, label: t('game.col.minutes.short'), fullName: t('game.col.minutes') }
+      : key === 'fg2'
+        ? { key, label: t('game.col.fg2.short'), fullName: t('game.col.fg2') }
+        : column(key),
+  );
   const ordered = [...page.boxScores].sort((a, b) =>
     a.side === b.side ? 0 : a.side === 'away' ? -1 : 1,
   );
@@ -379,12 +399,24 @@ export function buildBoxScores(page: GamePage): BoxScoresView {
             id: `${box.side}-player-${place}`,
             jersey: p.jersey,
             name: boxScoreName(t('game.jerseyOnly'), t('game.nameNotShown'), p),
-            cells: p.stats,
+            cells:
+              minutes && p.seconds !== null
+                ? { ...p.stats, minutes: Math.round(p.seconds / 60) }
+                : p.stats,
             // A rostered player who never entered (P7 §5.6) reads so, not a row of dashes.
             ...(p.played ? {} : { note: t('game.didNotPlay') }),
           }))
         : null,
-      totals: box.totals,
+      // A team's minutes are its players' added up, as each is shown.
+      totals: minutes
+        ? {
+            ...box.totals,
+            minutes: box.players.reduce(
+              (n, p) => n + (p.seconds === null ? 0 : Math.round(p.seconds / 60)),
+              0,
+            ),
+          }
+        : box.totals,
       notes: totalNotes(box, keys),
       nothingRecorded:
         Object.keys(box.totals).length === 0 ? t('game.nothingRecordedForTeam') : null,
@@ -492,16 +524,16 @@ export function boardWhen(
   startsAt: string | null,
   timeZone: string,
   status: string,
+  /** A game whose day the old site never recorded (S-216): its day only, never a time. */
+  dayOnly = false,
 ): GameBoard['when'] {
   if (status !== 'scheduled') return undefined;
   if (startsAt === null) return { day: t('game.noDate') };
   const at = new Date(startsAt);
   const part = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(at);
-  return {
-    day: part({ weekday: 'short', month: 'short', day: 'numeric' }),
-    time: part({ hour: 'numeric', minute: '2-digit' }),
-  };
+  const day = part({ weekday: 'short', month: 'short', day: 'numeric' });
+  return dayOnly ? { day } : { day, time: part({ hour: 'numeric', minute: '2-digit' }) };
 }
 
 /** The pill of a game not played or decided off the court; undefined for every other game. */

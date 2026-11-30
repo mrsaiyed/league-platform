@@ -44,6 +44,12 @@ export type PublicGame = {
   readonly startsAt: string | null;
   /** The day it starts on in the league's own time zone (yyyy-mm-dd), or null. */
   readonly localDate: string | null;
+  /**
+   * Brought from an old site that recorded no day for it (S-216): its day is a best guess
+   * and its time is not real, so every public page shows its day with no time and the
+   * "day not recorded" mark (step 2.273). Left out otherwise.
+   */
+  readonly dayNotRecorded?: true;
   /** 'scheduled', 'live', 'final', 'postponed', 'cancelled' or 'forfeit'. */
   readonly status: string;
   readonly homeTeam: PublicGameTeam;
