@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-30 21:09 UTC — Step 2.270 landed (tenth Opus lead, 2026-11-30): the design of league types and their presets (docs/design/league-types-and-presets.md, six mock pictures, a strongest-model look's 14 findings applied; the Al-Hadi pictures kept off the repository); sent to the founder through their window with one question (Faraj's clock and timeouts). S-231, S-232 the founder's; S-233 to S-237 decided for them; T-814, T-815.
+
 - 2026-11-30 20:49 UTC — Step 2.191 landed (tenth Opus lead, 2026-11-30): GitHub's check runs as parallel jobs (checks, unit tests, the web shell, the image, six browser groups), every step and every browser test kept, counted against the single job; the first full run of a lane and its twin took about ten minutes.
 
 - 2026-11-30 20:00 UTC — Step 2.134 landed (tenth Opus lead, 2026-11-30): every page has its own title and link preview, no person named in a preview (S-213, S-214, T-796 to T-798).
