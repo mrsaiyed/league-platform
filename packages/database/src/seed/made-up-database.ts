@@ -27,6 +27,11 @@ import { simulateLeagueInto, type PlayedLeague } from './simulate-league.ts';
 /** The login role a made-up database is used as. */
 export const madeUpLoginRole = 'made_up_app_login';
 
+import {
+  transferIntoDraftLeague,
+  type ExportToTransfer,
+  type TransferIntoDraft,
+} from './transfer-into-draft-league.ts';
 export type MadeUpLeague = {
   readonly slug: string;
   readonly leagueId: string;
@@ -42,6 +47,8 @@ export type MadeUpDatabase = {
   readonly simulated?: PlayedLeague;
   /** The simulated league's self-check (the command's seven checks), run once it is played. */
   readonly simulatedReport?: SimulationReport;
+  /** How the source export went in, when `sourceExport` gave one (step 2.260). */
+  readonly transferred?: TransferIntoDraft;
   /** Ends it; everything in it is gone. */
   readonly close: () => Promise<void>;
 };
@@ -79,6 +86,11 @@ export type MadeUpOptions = {
    */
   readonly simulate?: SimulationOptions;
   /**
+   * A source export brought into a draft league of its own by the source transfer itself
+   * (transfer-into-draft-league.ts, step 2.260): for looking at a practice transfer.
+   */
+  readonly sourceExport?: ExportToTransfer;
+  /**
    * Whose login it is (step 2.209 part 2): 'worker' also holds queue_owner, as a hosted
    * worker's login does (record 053), so the worker's beat may be written (T-680). Default
    * 'website', which never holds it (checkLoginRole).
@@ -103,6 +115,10 @@ export async function madeUpDatabase(options: MadeUpOptions = {}): Promise<MadeU
     // Checked as the command checks it, while the session may still read every row.
     const simulatedReport =
       simulated === undefined ? undefined : await checkSimulatedLeague(pglite, simulated);
+    const transferred =
+      options.sourceExport === undefined
+        ? undefined
+        : await transferIntoDraftLeague(pglite, options.sourceExport);
     for (const [slug, audience] of Object.entries(options.audiences ?? {})) {
       const told = await pglite.query('update leagues set audience = $2 where slug = $1', [
         slug,
@@ -139,6 +155,7 @@ export async function madeUpDatabase(options: MadeUpOptions = {}): Promise<MadeU
       leagues: Object.freeze(rows.map((row) => Object.freeze({ ...row }))),
       ...(simulated === undefined ? {} : { simulated }),
       ...(simulatedReport === undefined ? {} : { simulatedReport }),
+      ...(transferred === undefined ? {} : { transferred }),
       close: () => pglite.close(),
     };
   } catch (error) {

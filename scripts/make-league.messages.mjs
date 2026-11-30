@@ -289,6 +289,15 @@ export const checkBeforeAnswering = (place) =>
       ];
 export const notMade = 'Nothing was made.';
 export const stopped = 'Stopped. Nothing was made.';
+/** When the input closes at a question, so no answer can come (step 2.260). */
+export const inputClosed =
+  'Stopped: a question got no answer, because the input closed. Nothing was made. Give every answer as an option instead, for example --season-starts 2026-09-01 --season-ends 2027-02-28, or --season-starts none --season-ends none to leave the dates out.';
+/** Said before the first question: what the tool waits for, and the option that skips each. */
+export const waitingFor = (missing) => [
+  `It asks ${missing.length} question(s), one at a time, and waits for your answer to each:`,
+  ...missing.map(({ question, option }) => `  ${question.split(/ \(|:/)[0]} (or give --${option})`),
+  'Give those options on the command line and it asks nothing (the dates take none to leave them out). Ctrl+C stops it, with nothing made.',
+];
 export const needsTerminal =
   'It asks before making anything, and this is not a terminal that can ask: run it in a terminal.';
 export const notInteractive =
