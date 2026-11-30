@@ -23,6 +23,9 @@ export const enGame = {
   // the score after a basket, away team first as on the board above it.
   'game.col.time': 'Time',
   'game.corrected': 'Corrected on {date}',
+  // A game brought from the old site, which recorded no day for it (S-216, step 2.259).
+  'game.dayNotRecorded':
+    'The old site did not record the day of this game: the day shown is the best guess from the games around it.',
   'game.didNotPlay': 'Did not play',
   'game.endedOn': 'Ended {day}',
   'game.finalScoreOnly': 'Only the final score was recorded for this game.',

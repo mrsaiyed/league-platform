@@ -147,6 +147,7 @@ import {
   readTrackerState,
   rebuildStandings,
   recordFinalScore,
+  markDayNotRecorded,
   recordForfeit,
   recordImportedScores,
   releaseScoringSession,
@@ -1107,6 +1108,13 @@ const gameCommandRows: readonly Row[] = [
       return { gameId: game.gameId, version: 1, forfeitingTeamId: home.rows[0]?.home_team_id };
     },
     (c, i) => recordForfeit(c, i, gamesDeps),
+  ),
+  ...gameRows(
+    'games.mark_day_not_recorded',
+    'mark a transferred game "day not recorded"',
+    'games.results',
+    async (league, program) => ({ gameId: (await gameIn(league, program)).gameId }),
+    (c, i) => markDayNotRecorded(c, i, gamesDeps),
   ),
   ...gameRows(
     'games.set_box_score',

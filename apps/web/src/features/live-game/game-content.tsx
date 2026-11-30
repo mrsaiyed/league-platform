@@ -37,6 +37,8 @@ export type GameView = {
   /** "Times are Central Time (Chicago).": said once, beside the start (step 2.165). */
   readonly timesAre: string;
   readonly corrected: string | null;
+  /** "The old site did not record the day…" (S-216), or absent. */
+  readonly dayNotRecorded?: string | null;
   readonly snapshot: GameSnapshot;
   readonly snapshotAddress: string;
   /** This page's own address, to show newer plays. */
@@ -118,6 +120,9 @@ export function GameContent({ view }: { readonly view: GameView }) {
               {view.timesAre}
             </p>
           </>
+        )}
+        {view.dayNotRecorded === undefined || view.dayNotRecorded === null ? null : (
+          <p className="ui-page-sub game-day-not-recorded">{view.dayNotRecorded}</p>
         )}
         {view.corrected === null ? null : (
           <p className="ui-page-sub game-corrected">{view.corrected}</p>

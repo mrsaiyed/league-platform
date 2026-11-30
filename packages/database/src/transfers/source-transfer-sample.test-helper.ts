@@ -234,3 +234,45 @@ export const sampleTotals = {
     { season: ids.s2, person: ids.otherAda, points: 0, games: 1 },
   ],
 } as const;
+
+/**
+ * The sample with the shapes a real export showed (step 2.259), each invented: (1) a played,
+ * scored game of the earlier season's last week with no day, nor any game of its week with
+ * one; (3) a person registered in that season on no team, with lines for a team in it.
+ */
+export const gapIds = { g5: D(45), gus: D(37), gusReg: D(69) };
+export function sampleExportWithGaps(): SourceData {
+  const data = sampleExport();
+  const { s1, teamA, teamB } = ids;
+  const { g5, gus } = gapIds;
+  return {
+    ...data,
+    people: [...data.people, { id: gus }],
+    players: [...data.players, reg(69, s1, gus, 'Gus Vale', 22)],
+    games: [
+      ...data.games,
+      {
+        id: g5,
+        seasonId: s1,
+        week: 3,
+        gameIndex: 1,
+        homeTeamId: teamA,
+        awayTeamId: teamB,
+        score: { home: 14, away: 12 },
+        final: true,
+        status: 'final',
+        scheduledAt: null,
+        forfeitTeamId: null,
+      },
+    ],
+    gameStats: [
+      ...data.gameStats,
+      ...line(g5, 61, teamA, [[stat.pts, 10]]),
+      ...line(g5, 69, teamA, [
+        [stat.pts, 4],
+        [stat.s2, 2],
+      ]),
+      ...line(g5, 62, teamB, [[stat.pts, 12]]),
+    ],
+  };
+}

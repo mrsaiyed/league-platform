@@ -10,6 +10,7 @@ import {
   findGameState,
   findSavedGameState,
   findGameSideAsTeam,
+  findGameDayNotRecorded,
   listGamePlayerLines,
   listGameTeams,
   listPeopleForDisplay,
@@ -26,6 +27,7 @@ export function gamesReadStore(scope: LeagueScope): GameSnapshotStore {
       const season = await findSeason(scope, game.seasonId);
       if (season === undefined || !publicSeasonStatuses.includes(season.status)) return undefined;
       const asTeam = await findGameSideAsTeam(scope, game.id);
+      const dayNotRecorded = await findGameDayNotRecorded(scope, game.id);
       return {
         id: game.id,
         seasonId: game.seasonId,
@@ -41,6 +43,7 @@ export function gamesReadStore(scope: LeagueScope): GameSnapshotStore {
         binned: game.binned,
         rules: game.format ?? season.rules,
         ...(asTeam === undefined ? {} : { sideAsTeam: asTeam }),
+        ...(dayNotRecorded ? { dayNotRecorded: true as const } : {}),
       };
     },
     // What the season keeps, as the statistics page reads it (standings-read-store.ts):

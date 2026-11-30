@@ -274,6 +274,8 @@ export type GamesStore = {
     format: GameFormatRules | null,
     version: number,
   ) => Promise<number | undefined>;
+  /** Marks the game as one whose day the old site never recorded (S-216): false if it is not there. */
+  readonly flagDayNotRecorded: (gameId: string) => Promise<boolean>;
   /** Writes the correction row (S-7) in this transaction; the database needs it to change a decided game. */
   readonly addCorrection: (correction: NewGameCorrection) => Promise<void>;
   /** The game's corrections, newest first (by when written, then id; step 2.229, T-368). */

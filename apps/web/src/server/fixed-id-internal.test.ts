@@ -67,7 +67,14 @@ describe('fixedId is internal (T-608)', () => {
         if (statSync(file).isDirectory()) walk(file);
         else if (/\.(ts|tsx)$/.test(name) && file !== self) {
           const text = readFileSync(file, 'utf8');
-          if (text.includes('addHistoryToRoster') || text.includes('add_history_to_roster'))
+          if (
+            [
+              'addHistoryToRoster',
+              'add_history_to_roster',
+              'markDayNotRecorded',
+              'mark_day_not_recorded',
+            ].some((n) => text.includes(n))
+          )
             naming.push(file);
         }
       }

@@ -280,6 +280,7 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
         s.games[at] = { ...found, version: found.version + 1 };
         return found.version + 1;
       },
+      flagDayNotRecorded: async (id) => s.games.some((g) => g.id === id && !g.binned),
       addCorrection: async (correction) => void s.corrections.push(correction),
       correctionsNewestFirst: async (gameId) =>
         s.corrections.filter((c) => c.gameId === gameId).reverse(),

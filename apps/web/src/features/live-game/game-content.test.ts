@@ -424,6 +424,18 @@ describe('a game page', () => {
     expect(correctedText('not a date')).toBeNull();
   });
 
+  it('says in plain words when the old site recorded no day (S-216)', async () => {
+    const world = trackerWorld();
+    const { view } = await viewOf(world, games.decided);
+    expect(draw(view)).not.toContain('did not record the day');
+    const html = draw({
+      ...view,
+      dayNotRecorded: 'The old site did not record the day of this game.',
+    });
+    expect(html).toContain('game-day-not-recorded');
+    expect(html).toContain('The old site did not record the day of this game.');
+  });
+
   it('lists the box scores of a tracked final game, away team first', () => {
     const page = {
       game: { recording: 'live', statKeys: ['points', 'mystery_stat', 'fouls'] },

@@ -228,6 +228,7 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         leagueAudience: async () => 'adult',
         givenFormat: async () => null,
         setGivenFormat: async () => undefined,
+        flagDayNotRecorded: async () => false,
         listSeasonAssignments: async () => ({ games: [], assignments: [] }),
         isAssigned: async () => false,
         assign: async () => false,

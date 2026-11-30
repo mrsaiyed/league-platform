@@ -166,6 +166,7 @@ export interface GamesTable {
   overtime_periods: number | null;
   given_format: ColumnType<JsonValue | null, JsonObject | null, JsonObject | null>;
   finalized_by: string | null;
+  day_not_recorded: Generated<boolean>;
 }
 
 export interface ImportsTable {

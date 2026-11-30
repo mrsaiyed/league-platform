@@ -170,6 +170,8 @@ export { listGameClashes } from './list-game-clashes.ts';
 export { updateGameResult } from './update-game-result.ts';
 export { updateGameNotStarted } from './update-game-not-started.ts';
 export { updateGameGivenFormat } from './update-game-given-format.ts';
+export { updateGameDayNotRecorded } from './update-game-day-not-recorded.ts';
+export { findGameDayNotRecorded } from './find-game-day-not-recorded.ts';
 export { findGameCorrectedDate } from './find-game-corrected-date.ts';
 export { listResultsBeingCorrected } from './list-results-being-corrected.ts';
 export { findGameState } from './find-game-state.ts';

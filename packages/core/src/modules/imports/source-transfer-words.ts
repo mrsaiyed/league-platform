@@ -148,6 +148,19 @@ export function describeSourceTransfer(
   }
   lines.push('', plan.notPlaced.length === 0 ? 'Everything was placed.' : 'Could not place:');
   for (const item of plan.notPlaced) lines.push(`- ${notPlacedInWords(item)}`);
+  const noDay = plan.games.filter((g) => g.dayNotRecorded === true);
+  if (noDay.length > 0) {
+    lines.push(
+      '',
+      'Brought with a day worked out, marked "day not recorded" (the admin can correct it):',
+    );
+    const seasonName = new Map(plan.seasons.map((s) => [s.sourceId, s.name]));
+    for (const game of noDay) {
+      lines.push(
+        `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}: ${game.date}.`,
+      );
+    }
+  }
   lines.push('', 'For the founder to confirm (linked by the source’s own person id):');
   if (plan.acrossSeasons.length === 0) lines.push('- Nobody appears in more than one season.');
   for (const person of plan.acrossSeasons) {

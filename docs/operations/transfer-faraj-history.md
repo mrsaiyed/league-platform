@@ -123,14 +123,14 @@ Read the "For the founder to confirm" lines: check each person really is one per
 
 Each line says what happened; most need nothing from you. What to do:
 
-- **is registered … but on no team**: the old site had them signed up without a team. Add them to a team later if they played.
+- **is registered … but on no team**: the old site had them signed up without a team, and they have no game lines. Someone registered on no team who does have lines for a team is not listed here: they come over on that team as a player added at the first game they played (S-217), and Admin → Teams shows them so.
 - **has one word for a name**: add that person by hand with a first and last name, then enter their games' numbers if they matter.
 - **The captain of … matches no player**: pick the captain in the team's page.
 - **is a second team of one club**: nothing; it starts as a team of its own.
 - **number … is not one the platform takes**: give them a number in the roster if you want one.
 - **The statistic column … has no column here** or **is kept … but the league's seasons do not show it**: change "Statistics kept" in the season's settings if you want it shown.
 - **a value … is not a whole number in range**, **has a game line for a team they are not on**, **is marked as not playing but has numbers**: check that game's box score on the old site; correct it by hand if it matters.
-- **has no day, nor any game of its week**: that game was not brought; add it by hand if it was played.
+- **has no day, nor any game of its week**: a game not played (no final score) was not brought; add it by hand if it was played. A played, scored game with no day is brought: the report lists it under "Brought with a day worked out", and its page says the old site did not record its day. Change its day in the schedule if you know it (S-216).
 - **is a forfeit with … statistic values** or **with the score …**: nothing; a forfeit keeps no score or numbers here.
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.
 - **is not brought by this transfer: it waits for a later step**: nothing now (awards, sponsors, photos and the like come later).

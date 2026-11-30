@@ -73,6 +73,12 @@ export type PlannedRosterPlace = {
   /** The registration's number as the platform writes it, or null. */
   readonly jerseyNumber: string | null;
   readonly role: 'player' | 'captain';
+  /**
+   * A person the source registered in the season on no team, with lines for this team: they
+   * come over as a walk-up of the first game they played for it (S-217, as step 2.71 keeps a
+   * player added at the scorer's table), so their lines and season totals count.
+   */
+  readonly addedAtGameSourceId?: string;
 };
 
 export type PlannedLine = {
@@ -105,6 +111,11 @@ export type PlannedGame = {
   /** How the report names it: its week and its two teams, as the export names them. */
   readonly label: string;
   readonly result: PlannedResult;
+  /**
+   * Present, and true, for a played, scored game the source gave no day (S-216): its day was
+   * worked out, and the game is marked "day not recorded" for its page and the admin.
+   */
+  readonly dayNotRecorded?: true;
 };
 
 /** Something the transfer could not place, as the report says it in plain words. */
@@ -235,6 +246,12 @@ export function localDayAndTime(
   };
 }
 
+/** A yyyy-mm-dd day moved on by a number of days. */
+function addDays(date: string, days: number): string {
+  const ms = Date.parse(`${date}T12:00:00Z`) + days * 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
 const byOrder = <T extends { readonly sortOrder: number; readonly id: string }>(a: T, b: T) =>
   a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -311,13 +328,32 @@ export function planSourceTransfer(
     placesOf.set(place.playerId, [...(placesOf.get(place.playerId) ?? []), place.teamId]);
   }
 
+  // A registration on no team that has lines for a team of its season (S-217): each such
+  // team, with the first game (in the export's order) of its lines for it.
+  const gameOrder = new Map(data.games.map((g, i) => [g.id, i]));
+  const gameSeason = new Map(data.games.map((g) => [g.id, g.seasonId]));
+  const guestOf = new Map<string, Map<string, string>>();
+  for (const stat of [...data.gameStats].sort(
+    (a, b) => (gameOrder.get(a.gameId) ?? 0) - (gameOrder.get(b.gameId) ?? 0),
+  )) {
+    const player = playerOf.get(stat.playerId);
+    if (player === undefined || (placesOf.get(player.id) ?? []).length > 0) continue;
+    if (gameSeason.get(stat.gameId) !== player.seasonId) continue;
+    if (teamOf.get(stat.teamId)?.seasonId !== player.seasonId) continue;
+    const teams = guestOf.get(player.id) ?? new Map<string, string>();
+    if (!teams.has(stat.teamId)) teams.set(stat.teamId, stat.gameId);
+    guestOf.set(player.id, teams);
+  }
+
   const people: PlannedPerson[] = [];
   const named = new Set<string>();
   const acrossSeasons: AcrossSeasons[] = [];
   for (const [personId, registrations] of registrationsOf) {
-    const onTeams = registrations.filter((r) => (placesOf.get(r.id) ?? []).length > 0);
+    const onTeams = registrations.filter(
+      (r) => (placesOf.get(r.id) ?? []).length > 0 || guestOf.has(r.id),
+    );
     for (const r of registrations) {
-      if ((placesOf.get(r.id) ?? []).length === 0) {
+      if ((placesOf.get(r.id) ?? []).length === 0 && !guestOf.has(r.id)) {
         notPlaced.push({
           kind: 'registration-on-no-team',
           season: labelOf(r.seasonId),
@@ -395,6 +431,30 @@ export function planSourceTransfer(
         role: isCaptain ? 'captain' : 'player',
       });
     }
+    // Walk-ups: registered on no team, with lines for this one (S-217).
+    for (const [registrationId, teams] of guestOf) {
+      const player = playerOf.get(registrationId);
+      const firstGame = teams.get(team.sourceId);
+      if (player === undefined || firstGame === undefined || !named.has(player.personId)) continue;
+      const key = `${team.sourceId}/${player.personId}`;
+      if (onTeam.has(key)) continue;
+      onTeam.add(key);
+      const jerseyNumber = jerseyOf(player.jerseyNumber);
+      if (player.jerseyNumber !== null && jerseyNumber === null) {
+        notPlaced.push({
+          kind: 'number-not-kept',
+          name: player.name,
+          number: String(player.jerseyNumber),
+        });
+      }
+      rosters.push({
+        teamSourceId: team.sourceId,
+        personSourceId: player.personId,
+        jerseyNumber,
+        role: 'player',
+        addedAtGameSourceId: firstGame,
+      });
+    }
     if (source?.captain != null && source.captain.trim() !== '' && !captainFound) {
       notPlaced.push({ kind: 'captain-not-on-team', team: team.name, captain: source.captain });
     }
@@ -429,8 +489,34 @@ export function planSourceTransfer(
     }
   }
   const didNotPlay = new Set(data.didNotPlay.map((d) => `${d.gameId}/${d.playerId}`));
+  // A played, scored game with no day (S-216): the same week's day (above), else the
+  // nearest earlier week's day plus seven days a week, else the season's last day.
+  const scoredWithoutDay = (game: SourceGame) =>
+    game.scheduledAt === null && game.final && game.score !== null && game.forfeitTeamId === null;
+  const dayWorkedOut = (game: SourceGame): { date: string; time: string } | undefined => {
+    for (let week = game.week - 1; week >= 0; week -= 1) {
+      const earlier = firstOfWeek.get(`${game.seasonId}/${week}`);
+      if (earlier === undefined) continue;
+      return { date: addDays(earlier.date, 7 * (game.week - week)), time: earlier.time };
+    }
+    let last: { date: string; time: string } | undefined;
+    for (const other of data.games) {
+      if (other.seasonId !== game.seasonId) continue;
+      const at = located.get(other.id);
+      if (
+        at != null &&
+        (last === undefined || `${at.date}T${at.time}` > `${last.date}T${last.time}`)
+      ) {
+        last = at;
+      }
+    }
+    return last;
+  };
   for (const game of data.games) {
-    const at = located.get(game.id) ?? firstOfWeek.get(`${game.seasonId}/${game.week}`);
+    const sameWeek = located.get(game.id) ?? firstOfWeek.get(`${game.seasonId}/${game.week}`);
+    const worked =
+      sameWeek === undefined && scoredWithoutDay(game) ? dayWorkedOut(game) : undefined;
+    const at = sameWeek ?? worked;
     if (at === undefined) {
       notPlaced.push({
         kind: 'game-without-day',
@@ -448,6 +534,7 @@ export function planSourceTransfer(
       time: at.time,
       label: gameLabel(game),
       result: resultOf(game),
+      ...(scoredWithoutDay(game) ? { dayNotRecorded: true as const } : {}),
     });
   }
 

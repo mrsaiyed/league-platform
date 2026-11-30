@@ -31,6 +31,7 @@ import {
   createTeam,
   eventHandlers,
   getScheduleDraft,
+  markDayNotRecorded,
   planSourceTransfer,
   publishSchedule,
   recordForfeit,
@@ -408,14 +409,15 @@ export async function transferSourceExport(
       }
 
       // People and roster places of this season's teams.
-      for (const place of plan.rosters) {
-        if (teamOfSource.get(place.teamSourceId)?.seasonSourceId !== season.sourceId) continue;
+      // A roster place; a walk-up's (S-217) once its first game is published.
+      const placeOne = async (place: (typeof plan.rosters)[number], addedAtGameId?: string) => {
+        if (teamOfSource.get(place.teamSourceId)?.seasonSourceId !== season.sourceId) return;
         const person = personOfSource.get(place.personSourceId);
-        if (person === undefined) continue;
+        if (person === undefined) return;
         const placeKey = `${place.teamSourceId}/${place.personSourceId}`;
         if (!teamsReady.has(place.teamSourceId)) {
           skipped.rosterPlaces += 1;
-          continue;
+          return;
         }
         const personId = personIdOf.get(person.sourceId) ?? '';
         if (!peopleTried.has(person.sourceId)) {
@@ -445,21 +447,27 @@ export async function transferSourceExport(
         }
         if (!peopleReady.has(person.sourceId)) {
           skipped.rosterPlaces += 1;
-          continue;
+          return;
         }
         const entryId = await idOf('roster', placeKey);
         if (await there('roster_entries', entryId)) {
           found.rosterPlaces += 1;
           placesReady.add(placeKey);
-          continue;
+          return;
         }
         if (!write) {
           made.rosterPlaces += 1;
           placesReady.add(placeKey);
-          continue;
+          return;
         }
         const teamId = teamIdOf.get(place.teamSourceId) ?? '';
-        const input = { teamId, personId, role: place.role, fixedId: entryId };
+        const input = {
+          teamId,
+          personId,
+          role: place.role,
+          fixedId: entryId,
+          ...(addedAtGameId === undefined ? {} : { addedAtGameId }),
+        };
         const named = `${personName(person.sourceId)} on ${teamOfSource.get(place.teamSourceId)?.name ?? ''} (${season.name})`;
         // History as it was: neither the largest size nor the lock date applies (T-744).
         let r = await addHistoryToRoster(
@@ -483,6 +491,10 @@ export async function transferSourceExport(
           found.rosterPlaces += 1;
           placesReady.add(placeKey);
         } else refused.push({ what: 'roster', name: named, code: r.error.code });
+      };
+      for (const place of plan.rosters) {
+        if (place.addedAtGameSourceId !== undefined) continue;
+        await placeOne(place);
       }
 
       // Games: each added to the season's schedule draft once, published together. A game
@@ -569,6 +581,29 @@ export async function transferSourceExport(
             )
           : draft;
         if (!r.ok) refused.push({ what: 'schedule', name: season.name, code: r.error.code });
+      }
+
+      // Walk-ups (S-217): on their team as players added at the first game they played.
+      for (const place of plan.rosters) {
+        if (place.addedAtGameSourceId === undefined) continue;
+        if (teamOfSource.get(place.teamSourceId)?.seasonSourceId !== season.sourceId) continue;
+        const gameId = gameIds.get(place.addedAtGameSourceId);
+        if (gameId === undefined || !gamesReady.has(place.addedAtGameSourceId)) {
+          skipped.rosterPlaces += 1;
+          continue;
+        }
+        // In a dry run the game is not there: the place is counted as it would be made.
+        await placeOne(place, write ? gameId : undefined);
+      }
+
+      // A game whose day the source never recorded says so (S-216); marking twice is harmless.
+      for (const game of games) {
+        if (game.dayNotRecorded !== true || !write) continue;
+        const gameId = gameIds.get(game.sourceId) ?? '';
+        if (!(await there('games', gameId))) continue;
+        const r = await markDayNotRecorded(as, { gameId }, deps);
+        if (!r.ok)
+          refused.push({ what: 'schedule', name: gameName(game.label), code: r.error.code });
       }
 
       // Results: a decided game is left as it is.

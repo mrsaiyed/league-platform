@@ -128,6 +128,7 @@ export async function GamePage({
           page.value.game.startsAt === null ? undefined : Date.parse(page.value.game.startsAt),
         ),
         corrected: correctedText(snapshot.value.correctedOn ?? page.value.game.correctedOn),
+        dayNotRecorded: page.value.game.dayNotRecorded === true ? t('game.dayNotRecorded') : null,
         snapshot: snapshot.value,
         reopenMinutes,
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.value.gameId, 'snapshot']),

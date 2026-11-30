@@ -15,6 +15,8 @@ export type NewRosterEntryRow = {
   jerseyNumber: string | null;
   role: string;
   joinedOn: string | null;
+  /** A walk-up's game (S-6), for a transfer of history only (S-217). */
+  addedAtGameId?: string;
 };
 
 export async function insertRosterEntry(
@@ -32,6 +34,7 @@ export async function insertRosterEntry(
         jersey_number: entry.jerseyNumber,
         role: entry.role,
         joined_on: entry.joinedOn,
+        ...(entry.addedAtGameId === undefined ? {} : { added_at_game_id: entry.addedAtGameId }),
         sort: sql<number>`(select coalesce(max(r.sort) + 1, 0) from roster_entries r where r.league_id = ${scope.leagueId} and r.team_id = ${entry.teamId})`,
       })
       .returning('id')

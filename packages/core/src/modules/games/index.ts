@@ -90,6 +90,10 @@ export {
 } from './commands/record-final-score.ts';
 export { recordForfeit, type RecordForfeitError } from './commands/record-forfeit.ts';
 export {
+  markDayNotRecorded,
+  type MarkDayNotRecordedError,
+} from './commands/mark-day-not-recorded.ts';
+export {
   setBoxScore,
   type BoxScoreLineInput,
   type SetBoxScoreError,
