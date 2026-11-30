@@ -135,7 +135,7 @@ defineSetting({
 - **T-98:** the admin screens for settings are generated from these declarations, so a setting cannot exist without a default, limits, a label and a permission.
 - **T-419:** beside each label key `setting.<key>.label` the message files hold a short name, `setting.<key>.name` (a few words, no full stop, "Names on public pages"), which the sentences about one setting use: "Saved: <name>.", "<name> is back to its default." and a refusal's "<name>: <why>".
 - A value is looked up from most specific to least: season, then program, then league, then our default. The values an admin sets are kept in `setting_values`, one row per key and place ([T3](T3-data-model.md) section 4, T-231).
-- **Wording** (U-4) is the same idea for labels: components ask for `word('division')` and get "Conference" in Faraj.
+- **Wording** (U-4) is the same idea for labels: components ask for `word(wording, 'division')` and get "Conference" in Faraj. A league sets four words, each for one and for more than one (division, round, team leader, club; S-203), in League settings → Words; they are plain text (S-204), kept in `leagues.wording` in the shape `packages/contracts` writes down, and `word()` sits beside the message files (T-774).
 - Settings that affect results (season rules) are versioned and locked as described in S-1.
 
 ## 7. Features

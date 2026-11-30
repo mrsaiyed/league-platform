@@ -12,8 +12,10 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
+  setLeagueWording,
   setSetting,
 } from '@srleagues/core';
+import { wordKeys } from '@srleagues/contracts';
 import { clearIntent, tickValue, valueOf, versionOf } from './form-input.ts';
 import { runArchive, runPublish } from './run-publish.ts';
 import { runSettingsAction, type SettingsAction } from './run-settings-action.ts';
@@ -29,8 +31,13 @@ import {
   typedOf,
   type FormState,
 } from '../list-forms/index.ts';
-import { profileRefusal, type ProfileFormName, type ProfileSaid } from './profile-form-answer.ts';
-import { profilePlace, settingPlace } from './profile-place.ts';
+import {
+  profileRefusal,
+  wordBox,
+  type ProfileFormName,
+  type ProfileSaid,
+} from './profile-form-answer.ts';
+import { profilePlace, settingPlace, wordsPlace } from './profile-place.ts';
 import { settingRefusal, type SettingSaid } from './setting-form-answer.ts';
 
 type SettingResult =
@@ -191,7 +198,8 @@ async function answerProfileForm(
     return answerSavedAt(context, notice, `${at}#${profilePlace}`);
   }
   const at = leagueUrl(view.context.league, 'admin-area', { area: 'settings' });
-  return answerSaved(context, notice, `${at}#${profilePlace}`);
+  const place = formName === 'words' ? wordsPlace : profilePlace;
+  return answerSaved(context, notice, `${at}#${place}`);
 }
 
 /** The name the league shows (setLeagueName). */
@@ -233,6 +241,24 @@ export async function saveLeagueProfileAction(
       kind: 'done',
       said: result.value.clearedChildrenInFull === true ? 'firstChild' : 'profile',
     };
+  });
+}
+
+/** The league's own words (step 2.139, U-4): every box as typed; an empty one is ours. */
+export async function saveLeagueWordingAction(
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return answerProfileForm('words', form, async ({ context, ports, fields }) => {
+    const words = Object.fromEntries(
+      wordKeys.map((key) => [
+        key,
+        { one: fields[wordBox(key, 'one')] ?? '', many: fields[wordBox(key, 'many')] ?? '' },
+      ]),
+    );
+    const input = { words, version: versionOf(fields) ?? Number.NaN };
+    const result = await setLeagueWording(context, input, ports.deps);
+    return result.ok ? { kind: 'done', said: 'words' } : refusedBy(setLeagueWording, result.error);
   });
 }
 

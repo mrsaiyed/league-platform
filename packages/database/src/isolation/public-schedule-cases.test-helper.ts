@@ -45,7 +45,11 @@ const displayFor = (scope: LeagueScope): PublicDisplay => ({
 export async function setTargetLeagueApart(inTarget: LeagueScope) {
   await transactionOf(inTarget)
     .updateTable('leagues')
-    .set({ time_zone: 'Pacific/Kiritimati', audience: 'youth' })
+    .set({
+      time_zone: 'Pacific/Kiritimati',
+      audience: 'youth',
+      wording: { version: 1, words: { division: { one: 'Target group' } } },
+    })
     .where('id', '=', inTarget.leagueId)
     .execute();
 }

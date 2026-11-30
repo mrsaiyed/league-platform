@@ -162,6 +162,7 @@ export const enAdminSettings = {
   'adminSettings.saved.shortName':
     'Saved: the short name. The old address forwards to the new one for 12 months.',
   'adminSettings.saved.whoPlays': 'Saved: who plays.',
+  'adminSettings.saved.words': "Saved: your league's own words.",
   // Beside a box when someone else changed the league meanwhile (T-399).
   'adminSettings.savedNow': 'Saved now:',
   'adminSettings.savedNowNothing': '(nothing)',
@@ -169,6 +170,18 @@ export const enAdminSettings = {
   'adminSettings.savedNowUnticked': 'not ticked',
   'adminSettings.usingDefault': 'Now: the default.',
   'adminSettings.usingOwn': 'Now: set for this league.',
+  'adminSettings.words.club.many': 'In place of "clubs"',
+  'adminSettings.words.club.one': 'In place of "club"',
+  'adminSettings.words.division.many': 'In place of "divisions"',
+  'adminSettings.words.division.one': 'In place of "division"',
+  'adminSettings.words.intro':
+    "Call these by your league's own words, here and on your public site: a division a conference, a round a week. Give the word for one and for more than one. Leave a box empty to keep ours. Letters, digits and spaces, at most 30 characters.",
+  'adminSettings.words.round.many': 'In place of "rounds"',
+  'adminSettings.words.round.one': 'In place of "round"',
+  'adminSettings.words.save': 'Save the words',
+  'adminSettings.words.teamLeader.many': 'In place of "team leaders"',
+  'adminSettings.words.teamLeader.one': 'In place of "team leader"',
+  'adminSettings.words.title': 'Words',
   'adminSettings.yes': 'Yes',
   'seasonSettings.archive': 'Archive this season',
   'seasonSettings.archiveAsk':

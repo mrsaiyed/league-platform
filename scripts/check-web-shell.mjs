@@ -921,6 +921,12 @@ const cases = [
       // Profile (step 2.125), with the short name's forwarding sentence.
       'Profile',
       'the old address keeps forwarding to the new one for 12 months',
+      // Words (step 2.139): the league's own words, one box for one and one for many.
+      'id="settings-words"',
+      'name="words.division.one"',
+      'name="words.round.many"',
+      'In place of &quot;team leader&quot;',
+      'Save the words',
       adminLink('north-valley', 'people'),
       adminLink('north-valley', 'teams'),
       // Drawn from the declarations (step 2.48): label, default and what it accepts.

@@ -194,6 +194,7 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
+  setLeagueWording,
   deleteLeague,
   setLeagueStatus,
   setNameRequest,
@@ -2495,6 +2496,24 @@ const rows: readonly Row[] = [
       },
     }),
     run: (c, i) => setLeagueProfile(c, i, leaguesDeps),
+  },
+  // League settings → Words (step 2.139): the owner and admins (U-4, U-14).
+  {
+    command: 'leagues.set_wording',
+    name: "change the league's own words",
+    needs: 'league.settings',
+    prepare: async () => ({
+      input: {
+        words: {
+          division: { one: 'Conference', many: 'Conferences' },
+          round: { one: 'Week', many: 'Weeks' },
+          teamLeader: { one: '', many: '' },
+          club: { one: '', many: '' },
+        },
+        version: 1,
+      },
+    }),
+    run: (c, i) => setLeagueWording(c, i, leaguesDeps),
   },
   {
     command: 'leagues.set_audience',
