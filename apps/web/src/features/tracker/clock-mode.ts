@@ -43,9 +43,11 @@ export function clockModeShown(
 }
 
 /**
- * The scorer turned the running clock On and then Off inside the last minutes (S-124):
- * the engine has no switch that ends with them (step 2.252), so the game stops its clock
- * on fouls for the rest of it, and the screen says so while that holds. Said only where
+ * The scorer turned the running clock On and then Off inside the last minutes (S-124), in
+ * a game recorded before step 2.252: that Off carries no window flag, so the game stops
+ * its clock on fouls for the rest of it, and the screen says so while that holds. Since
+ * step 2.252 the engine ends such an Off with the last minutes (it keeps the game's own
+ * clock mode running, so this finds nothing) and nothing need be said. Said only where
  * the game was on a running clock just before the scorer's taps inside the window began:
  * where it was already on a stop clock (a stop-clock season, or Off chosen before the
  * last minutes), Off only puts back the clock the game had, and "change it back" would

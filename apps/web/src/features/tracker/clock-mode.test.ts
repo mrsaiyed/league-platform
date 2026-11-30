@@ -484,8 +484,8 @@ describe('a mercy rule beside the last minutes (step 2.248, items 1 and 2; S-124
     for (const q of [1, 2, 3, 4]) expect(seen(at(period, q, 90_000))).toEqual(inside);
   });
 
-  // S-124: the switch works inside the last minutes; On then Off there leaves a stop clock
-  // for the rest of the game (until step 2.252), and the screen says so while it holds.
+  // S-124, step 2.252: the switch works inside the last minutes; On then Off there ends
+  // with them, so the next period plays on the clock the game had, and nothing need be said.
   const seasons = {
     '(a) both rules, after the mercy line': homeRuns(both()),
     '(c) a running-clock season with last minutes': tippedOff({
@@ -495,24 +495,32 @@ describe('a mercy rule beside the last minutes (step 2.248, items 1 and 2; S-124
     }),
   };
   for (const [name, game] of Object.entries(seasons)) {
-    it(`${name}: On then Off inside the last minutes is said, then and after them`, () => {
+    it(`${name}: On then Off inside the last minutes ends with them, and is not said`, () => {
       const late = at(game, 4, 90_000);
       expect(seen(late)).toMatchObject({ stop: null, now: 'stop', locked: false });
       const on = flip(late);
       expect(seen(on)).toEqual(plain('running'));
       const off = flip(on);
-      expect(seen(off)).toEqual(stopped);
-      // After the last minutes the screen still says the truth: a stop clock.
-      const after = at(off, 5, 240_000);
+      expect(seen(off)).toEqual(plain('stop'));
+      expect(clockModeShown(off).lastMinutes).toBe(true);
+      // After the last minutes the clock the game had: running.
+      expect(seen(at(off, 5, 240_000))).toEqual(plain('running'));
+      expect(seen(flip(flip(off)))).toEqual(plain('stop'));
+    });
+
+    // A game whose Off was recorded before step 2.252 (no window flag on it) still stops
+    // on fouls for the rest of the game, and the screen still says so there only.
+    it(`${name}: an Off recorded before step 2.252 is still said, then and after them`, () => {
+      const off = flip(flip(at(game, 4, 90_000)));
+      const last = off.plays.at(-1)!;
+      expect(last).toMatchObject({ type: 'clock-mode', mode: 'stop', lastMinutes: true });
+      const { lastMinutes: _flag, ...recordedBefore } = last;
+      const old = { ...off, plays: [...off.plays.slice(0, -1), recordedBefore] };
+      expect(seen(old)).toEqual(stopped);
+      expect(lastMinutesStopDismissal(lastMinutesStop(old)!)).toBe(`${recordedBefore.id}:stop`);
+      const after = at(old, 5, 240_000);
       expect(seen(after)).toEqual(stopped);
-      // One tap puts it right.
       expect(seen(flip(after))).toEqual(plain('running'));
-      // Entered again, it is a new notice: a dismissal of the first does not hide it.
-      const again = flip(flip(off));
-      expect(seen(again)).toEqual(stopped);
-      expect(lastMinutesStopDismissal(lastMinutesStop(again)!)).not.toBe(
-        lastMinutesStopDismissal(lastMinutesStop(off)!),
-      );
     });
   }
 

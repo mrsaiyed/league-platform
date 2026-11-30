@@ -691,7 +691,7 @@ export function ScoringScreen(props: ScoringScreenProps) {
   const mercy = mercySwitch(state, reading.remainingMs);
   const mercyShown = mercy !== null && mercyDismissal(mercy) !== mercyDismissed ? mercy : null;
   // In the same place (S-124): the running clock turned On then Off inside the last
-  // minutes, so a stop clock for the rest of the game. Never with the mercy notice: that
+  // minutes, recorded before step 2.252, so a stop clock for the rest of that game. Never with the mercy notice: that
   // one holds only on a running clock. Its dismissal is kept the same way.
   const stopForGame = lastMinutesStop(state);
   const stopForGameShown =

@@ -189,8 +189,10 @@ export function inLastMinutes(rules: Rules, period: number, remainingMs: number)
  * running clock there themselves (S-21: the scorer overrides anything automatic).
  * That switch holds for the rest of the window it was made in: it carries the
  * `lastMinutes` flag from when it was made, so setting the clock back does not undo
- * it, and any later change of period ends it. The tracker's switch shows this mode,
- * and a foul or a timeout follows it.
+ * it, and any later change of period ends it. A switch back Off inside the same window,
+ * where the game was on a running clock before those taps, ends with the window too
+ * (step 2.252, S-124): it carries the flag as well, and the game goes back to the clock
+ * it had. The tracker's switch shows this mode, and a foul or a timeout follows it.
  */
 export function clockModeAt(
   state: GameState,
@@ -205,9 +207,32 @@ export function clockModeAt(
     if (p.mercyClock) break;
     // A new period is a new window.
     if (p.type === 'period') break;
-    if (p.type === 'clock-mode') return p.lastMinutes ? 'running' : 'stop';
+    if (p.type === 'clock-mode') return p.lastMinutes ? p.mode : 'stop';
   }
   return 'stop';
+}
+
+/**
+ * Does a switch Off at `remainingMs` end with the last minutes (step 2.252, S-124)? Only
+ * inside them, where the running clock in force is the scorer's own switch On made in
+ * this window (a run of the scorer's taps there, none crossing a new period or the
+ * mercy rule's switch), and the game was on a running clock just before the first of
+ * those taps. Where it was on a stop clock (a stop-clock season, or Off chosen before
+ * the last minutes), Off puts back the clock it had for the rest of the game, as always.
+ */
+function offEndsWithWindow(s: GameState, d: Derived): boolean {
+  if (!inLastMinutes(s.rules, d.period, s.clock.remainingMs)) return false;
+  let first: number | null = null;
+  for (let i = s.plays.length - 1; i >= 0; i--) {
+    const p = s.plays[i]!;
+    if (p.mercyClock || p.type === 'period') break;
+    if (p.type !== 'clock-mode') continue;
+    // A switch made before the window began, in this period: the taps began before it.
+    if (p.lastMinutes !== true) break;
+    if (p.mode === 'running') first = i;
+  }
+  if (first === null) return false;
+  return derive({ ...s, plays: s.plays.slice(0, first) }).clockMode === 'running';
 }
 
 /** Players on the floor per team. */
@@ -291,7 +316,11 @@ export type Stamp = {
   /**
    * This switch to a running clock was made inside the last-minutes stop clock, so it
    * holds for the rest of that window (`clockModeAt`). Set when made, so restamping
-   * the play's clock time later does not change it.
+   * the play's clock time later does not change it. On a switch to a stop clock (step
+   * 2.252, `offEndsWithWindow`): it was made inside the same window, after the scorer's
+   * own switch On there, in a game on a running clock before those taps; it holds for
+   * the rest of the window only, and the game then goes back to that running clock. A
+   * game recorded before step 2.252 has no such play, so it reads as it always did.
    */
   lastMinutes?: true;
   /**
@@ -863,6 +892,9 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
         periodStartElapsedMs = play.elapsedMs;
         break;
       case 'clock-mode':
+        // A switch Off that ends with the last minutes leaves the game's own clock as it
+        // was (step 2.252): `clockModeAt` reads it inside them.
+        if (play.mode === 'stop' && play.lastMinutes) break;
         clockMode = play.mode;
         break;
     }
@@ -1110,8 +1142,9 @@ function record(s: GameState, input: Play, id: string, at: number) {
     s.plays.push({ ...play, ...stamp, mercyClock: true });
   } else if (
     play.type === 'clock-mode' &&
-    play.mode === 'running' &&
-    inLastMinutes(s.rules, d.period, s.clock.remainingMs)
+    (play.mode === 'running'
+      ? inLastMinutes(s.rules, d.period, s.clock.remainingMs)
+      : offEndsWithWindow(s, d))
   ) {
     s.plays.push({ ...play, ...stamp, lastMinutes: true });
   } else s.plays.push({ ...play, ...stamp });

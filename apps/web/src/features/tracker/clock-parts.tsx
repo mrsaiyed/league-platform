@@ -925,10 +925,10 @@ export function MercyNotice(props: {
 }
 
 /**
- * The scorer turned the running clock On and then Off inside the last minutes (S-124): the
- * clock now stops on fouls for the rest of the game (the engine has no switch that ends
- * with them until step 2.252), so the screen says so, in the mercy notice's own place and
- * pattern, while that holds. One answer dismisses it; it comes back if it happens again.
+ * The scorer turned the running clock On and then Off inside the last minutes (S-124), in a
+ * game whose Off was recorded before step 2.252: the clock stops on fouls for the rest of
+ * that game, so the screen says so, in the mercy notice's own place and pattern, while
+ * that holds. Since step 2.252 such an Off ends with the last minutes and is not said. One answer dismisses it; it comes back if it happens again.
  */
 export function LastMinutesStopNotice(props: {
   readonly t: Translate;
