@@ -23,6 +23,7 @@ import { profileSaved } from './profile-form-answer.ts';
 import { settingSaved } from './setting-form-answer.ts';
 import { confirmedBy, confirmedBySpan } from './confirmed-by.ts';
 import { confirmationKey, privacyNotes } from './privacy-notes.ts';
+import { HandOverRow } from '../hand-over-area/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
 import { archiveAsk, publishAsk, PublishPanel } from './publish-panel.tsx';
 import { areaOf, SettingForms, type Say } from './setting-fields.tsx';
@@ -168,6 +169,8 @@ export async function SettingsPage({
           </li>
         </ul>
       ) : null}
+      {/* Handing the league over (step 2.133 part 3): the owner's row, or the offer's. */}
+      <HandOverRow context={view.context} />
       {/* Deleting the league (step 2.133): its own page, drawn only for the owner. */}
       {mayDelete ? (
         <ul className="staff-rows settings-delete">

@@ -110,6 +110,13 @@ export type AccessStore = AccessReader & {
   readonly findGrant: (grantId: string) => Promise<Grant | undefined>;
   /** Ends a grant in force, at once: false if it was already ended. */
   readonly revokeGrant: (grantId: string, byAccountId: string) => Promise<boolean>;
+  /**
+   * Ends the league's open offer to hand it over (O-7) while it names the account, taking
+   * the league row's lock when it does: false if no open offer names it (T-715). Removing
+   * an admin's access ends an offer to them before their grant ends, so the league row is
+   * always locked before a grant row, as the offer's commands lock it (T-708).
+   */
+  readonly endOwnershipOfferTo: (accountId: string) => Promise<boolean>;
   /** Every grant in force. */
   readonly listGrants: () => Promise<readonly Grant[]>;
   /** Every invitation neither accepted nor cancelled (pending or expired). */
@@ -168,3 +175,62 @@ export type AccessTx = CommandTx & {
   readonly access: AccessStore;
   readonly activity: ActivityLog;
 };
+
+/** The league's owner and its open offer to hand the league over (O-7), read under the lock. */
+export type OwnershipNow = {
+  readonly ownerAccountId: string;
+  /**
+   * The open offer, or null with none: a league has at most one (0042). An offer whose
+   * account is no longer an admin of the whole league reads as none (T-715): it can never
+   * be accepted, so it neither shows nor stops a new one.
+   */
+  readonly offer: {
+    readonly toAccountId: string;
+    readonly offeredAt: string;
+    /** Whether the owner stays an admin once it is accepted (S-185). */
+    readonly ownerStaysAdmin: boolean;
+  } | null;
+};
+
+/** Handing a league over (O-7, step 2.133 part 3): the league row's owner and offer. */
+export type OwnershipStore = {
+  /**
+   * The owner and the open offer, the league row locked (`for no key update`, T-403) for
+   * the rest of the transaction (T-708), so every command about the offer on one league
+   * runs after the one before; always after lockAccounts (T-719):
+   * undefined if the league is in the bin, deleted or out of sight.
+   */
+  readonly lockOwnership: () => Promise<OwnershipNow | undefined>;
+  /** The same, read plainly for a screen (no lock): undefined as lockOwnership. */
+  readonly readOwnership: () => Promise<OwnershipNow | undefined>;
+  /**
+   * The first lock every command about the owner takes, before lockOwnership (T-719):
+   * the signed-in account's row and the league owner's, `for key share` in id order, for
+   * the rest of the transaction. erase_account locks an account row `for update` before
+   * any league row, so the one order everywhere is the account rows, then the league
+   * row: an erasure of either account runs before or after the command, never each
+   * waiting on the other (T-713). Answers the owner it read before the league row was
+   * locked (the caller checks lockOwnership still names them); undefined if the league
+   * or a row cannot be read.
+   */
+  readonly lockAccounts: () => Promise<string | undefined>;
+  /**
+   * Takes the account off every game of the league it was assigned to score and gives up
+   * every scoring lease it holds here, so another scorer can take the game over (R-17,
+   * T-716): what was scored stays. How many of each ended.
+   */
+  readonly endScoringOf: (
+    accountId: string,
+  ) => Promise<{ readonly assignments: number; readonly leases: number }>;
+  /** Opens an offer to the account while none is open: false if one is. */
+  readonly offerOwnership: (toAccountId: string, ownerStaysAdmin: boolean) => Promise<boolean>;
+  /** Ends the open offer to the account (withdrawn or declined): false if it is not open. */
+  readonly endOwnershipOffer: (toAccountId: string) => Promise<boolean>;
+  /**
+   * Moves the owner from `fromAccountId` to the account the open offer names, clearing
+   * the offer in the same update: false if the owner or the offer is no longer that.
+   */
+  readonly handOver: (fromAccountId: string, toAccountId: string) => Promise<boolean>;
+};
+
+export type OwnershipTx = AccessTx & { readonly ownership: OwnershipStore };

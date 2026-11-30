@@ -9,7 +9,7 @@
 import type { AccessTx, CommandDeps } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
-import type { AdminAccessPorts } from './admin-access.ts';
+import type { AdminAccessPorts, OwnershipPorts } from './admin-access.ts';
 import type { SendQueuedInvitations } from './made-up-invitation-mail.ts';
 
 /** What these ports use of packages/database. */
@@ -22,10 +22,12 @@ export function databaseAdminAccess(
   database: AdminAccessQueries,
   db: DatabaseHandle,
   deps: CommandDeps<AccessTx>,
+  ownership: OwnershipPorts,
   sendQueuedInvitations: SendQueuedInvitations | null,
 ): AdminAccessPorts {
   return {
     deps,
+    ownership,
     namesOf: (leagueId) =>
       database.withTransaction(db, { leagueId }, async (scope) => {
         const rows = await database.listAccessNames(scope);

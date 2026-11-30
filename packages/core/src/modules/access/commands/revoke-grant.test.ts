@@ -69,4 +69,21 @@ describe('revokeGrant', () => {
       error: { code: 'not-allowed' },
     });
   });
+
+  it('ends an open offer of the league to the admin whose access it removes (T-715)', async () => {
+    const { db, deps, as } = memoryAccess({
+      grants: [grantOf(adminId, 'admin'), grantOf(adminId, 'scheduler')],
+      offer: { toAccountId: adminId, ownerStaysAdmin: true },
+    });
+    const [admin, scheduler] = db.state.grants;
+    if (admin === undefined || scheduler === undefined) throw new Error('no grants');
+    expect(await revokeGrant(as(ownerId), { grantId: scheduler.id }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect(db.state.offer).not.toBeNull();
+    expect(await revokeGrant(as(ownerId), { grantId: admin.id }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect(db.state.offer).toBeNull();
+  });
 });

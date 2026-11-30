@@ -246,4 +246,12 @@ export const formCardCss = `
   grid-column: 2;
   grid-row: 1 / span 2;
 }
+/* Two ways at the far end ("Admin" and "Leave this league", step 2.133): one above the
+   other, each on its own row, never drawn over each other. */
+:is(.ui-form-card, .ui-page-card) .ui-card-grid > li > .ui-button:nth-child(3):not(:last-child) {
+  grid-row: 1;
+}
+:is(.ui-form-card, .ui-page-card) .ui-card-grid > li > .ui-button:nth-child(4) {
+  grid-row: 2;
+}
 `;

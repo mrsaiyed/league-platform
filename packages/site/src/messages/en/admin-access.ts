@@ -12,6 +12,46 @@ export const enAdminAccess = {
   // {role}: a role's name, given for one program of the league only.
   'adminAccess.forOneProgram': '{role}, for one program',
   'adminAccess.fromSettings': 'Invite someone to help run the league, or remove their access.',
+  'adminAccess.handOver.accept': 'Accept and become the owner',
+  'adminAccess.handOver.body':
+    'A league always has one owner: the one who can hand it over or delete it. Choose another admin of the whole league. Nothing changes until they accept, and you can withdraw the offer until then.',
+  'adminAccess.handOver.choose': 'The admin to hand the league to',
+  'adminAccess.handOver.decline': 'Decline',
+  'adminAccess.handOver.fromSettings':
+    'Make another admin the owner. Nothing changes until they accept.',
+  'adminAccess.handOver.noAdmins':
+    'The league has no other admin yet. Give someone the admin role for the whole league under Admins first, then hand the league to them.',
+  'adminAccess.handOver.noPassword':
+    'Your account has no password, so if you signed in more than an hour ago you are asked to sign in again first.',
+  'adminAccess.handOver.offeredBody':
+    'If you accept, you become the league’s owner: the one who can hand it over or delete it. If you decline, nothing changes.',
+  'adminAccess.handOver.offeredFromSettings':
+    'The owner has offered you this league. Open it to accept or decline.',
+  'adminAccess.handOver.offeredTitle': 'The owner has offered you this league',
+  'adminAccess.handOver.open':
+    'You offered this league to {name}. Nothing changes until they accept.',
+  'adminAccess.handOver.openLeaves': 'Once they accept, you stop being an admin of this league.',
+  'adminAccess.handOver.openStays': 'Once they accept, you stay an admin of this league.',
+  'adminAccess.handOver.password': 'Your password',
+  'adminAccess.handOver.problem.changedAtOnce': 'Something changed at the same moment. Try again.',
+  'adminAccess.handOver.problem.noOpenOffer': 'That offer is no longer open, so nothing changed.',
+  'adminAccess.handOver.problem.notAnAdmin':
+    'That person is not an admin of the whole league, so nothing changed.',
+  'adminAccess.handOver.problem.notTheNamedAdmin':
+    'That offer is to another admin, so only they can answer it. Nothing changed.',
+  'adminAccess.handOver.problem.notTheOwner': 'You no longer own this league, so nothing changed.',
+  'adminAccess.handOver.problem.offerOpen':
+    'An offer is already open. Withdraw it first to offer the league to someone else.',
+  'adminAccess.handOver.problem.tooManyAttempts':
+    'Too many wrong passwords, so nothing changed. Wait a few minutes, then try again.',
+  'adminAccess.handOver.problem.wrongPassword': 'That password is not right, so nothing changed.',
+  'adminAccess.handOver.said.accepted': 'You are now the owner of this league.',
+  'adminAccess.handOver.said.declined': 'You declined the offer. Nothing else changed.',
+  'adminAccess.handOver.said.withdrawn': 'The offer was withdrawn. Nothing else changed.',
+  'adminAccess.handOver.stay': 'Stay an admin of this league once they accept',
+  'adminAccess.handOver.submit': 'Offer the league',
+  'adminAccess.handOver.title': 'Hand over this league',
+  'adminAccess.handOver.withdraw': 'Withdraw the offer',
   'adminAccess.intro': 'The people who help run the league, and the invitations still open.',
   'adminAccess.invitation.expired': 'Ran out',
   'adminAccess.invitation.ranOut': 'The link has run out. Send it again to give them a new one.',

@@ -5,12 +5,17 @@
 // that followed it in the one file there was.
 export const enActivity = {
   'activity.access.accept_invitation': 'Joined as {role}',
+  'activity.access.accept_ownership': "Took over as the league's owner",
   'activity.access.cancel_invitation': 'Cancelled an invitation as {role}',
+  'activity.access.decline_ownership': 'Declined to take over the league',
   // Activity log lines (A-6, T-226): the key is `activity.` and the command's name;
   // the values come from the entry's details. {role} is a role's name from above.
   'activity.access.invite': 'Invited someone as {role}',
+  'activity.access.leave_league': 'Left the league',
+  'activity.access.offer_ownership': 'Offered to hand the league over',
   'activity.access.resend_invitation': 'Re-sent an invitation as {role}',
   'activity.access.revoke_grant': "Removed someone's access as {role}",
+  'activity.access.withdraw_ownership_offer': 'Withdrew the offer to hand the league over',
   'activity.exports.download': 'Downloaded an export',
   'activity.exports.request': 'Asked for an export',
   'activity.games.apply_tracker_commands': "Changed a team's players at the scorer's table",

@@ -35,6 +35,8 @@ export const enAccount = {
   'access.noAccess.youAre': 'You are {roles} in this league.',
   'account.alreadySignedOutNotice':
     'This device was already signed out. To sign out your other devices, sign in and choose "Sign out everywhere" again.',
+  'account.deleteAccount.changedAtOnce':
+    'Something changed at the same moment. Nothing was deleted. Try again.',
   'account.deleteAccount.confirm': 'Delete my account for good',
   'account.deleteAccount.endsRestore':
     'You deleted these leagues less than 30 days ago, so they could still be put back. Deleting your account ends that at once, and they are erased for good:',
@@ -81,6 +83,23 @@ export const enAccount = {
   'account.leagues': 'Your leagues',
   'account.leaguesEmpty':
     'The leagues you belong to will be listed here, with your role in each, once a league adds you.',
+  'account.leave.body':
+    'Leaving ends your access to this league and your following of it. What you did here stays: the games you scored, the changes you made and your place in past seasons.',
+  'account.leave.fromList': 'Leave this league',
+  'account.leave.handOver': 'Hand over this league',
+  'account.leave.noPassword':
+    'Your account has no password, so if you signed in more than an hour ago you are asked to sign in again first.',
+  'account.leave.owner':
+    'You own this league, so you cannot leave it. Hand it over to another admin, or delete it, first.',
+  'account.leave.password': 'Your password',
+  'account.leave.problem.changedAtOnce': 'Something changed at the same moment. Try again.',
+  'account.leave.problem.tooManyAttempts':
+    'Too many wrong passwords, so you have not left. Wait a few minutes, then try again.',
+  'account.leave.problem.wrongPassword':
+    'That password is not right, so you have not left the league.',
+  'account.leave.submit': 'Leave this league',
+  'account.leave.title': 'Leave this league',
+  'account.leftLeagueNotice': 'You left the league. What you did there stays.',
   'account.menu': 'Your account menu',
   'account.menu.account': 'Your account',
   'account.menu.admin': 'Admin',

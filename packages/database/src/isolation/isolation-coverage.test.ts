@@ -6,6 +6,7 @@
 // (a function carrying `commandName`) must have a case and be in core's registry,
 // which the apps use.
 import path from 'node:path';
+import { ownershipOfRow } from '../queries/lock-league-ownership.ts';
 import { fileURLToPath } from 'node:url';
 import { commands, eventHandlers } from '@srleagues/core';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -150,8 +151,19 @@ const reachNoLeagueData = new Map<unknown, string>([
     databasePackage.ownAccountStore,
     "core's OwnAccountStore (step 2.133 part 2): opens a transaction set to one account and no league and calls listMyOwnedLeagues and eraseAccount, each reviewed below; tested in own-account-store.test.ts",
   ],
+  [databasePackage.ownershipStore, 'binds the ownership offer queries (own cases) to a scope'],
   [databasePackage.activityLogStore, 'binds the activity log queries (own cases) to a scope'],
   [grantFromRow, 'turns a row already read into the returned shape; runs no SQL'],
+  [ownershipOfRow, 'turns a league row already read into the owner and offer; runs no SQL'],
+  [databasePackage.isDeadlock, "reads a thrown fault's code (T-720); runs no SQL"],
+  [
+    databasePackage.onceMoreOnDeadlock,
+    'runs the function it is given, once more on a deadlock (T-720); runs no SQL of its own',
+  ],
+  [
+    databasePackage.lockOwnershipAccounts,
+    "locks the scope's own account row and its own league's owner's, rows of no league, through 0042's lock_ownership_accounts, which reads only the transaction's league (T-713, T-719)",
+  ],
   [invitationFromRow, 'turns a row already read into the returned shape; runs no SQL'],
   [invitationStatus, 'builds a column expression for the queries that use it; runs no SQL'],
   [
@@ -622,8 +634,9 @@ describe('every security-definer function in a schema app_user may use is review
       // 2.133's purge_deleted_league(), 22 with step 2.209 part 2's record_worker_beat()
       // and worker_health_figures(), 24 with step 2.133 part 2's my_owned_leagues() and
       // check_owner_not_erased(), 26 with its claim_sign_in_removals() and
-      // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702).
-      expect(rows.length).toBe(27);
+      // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702),
+      // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719).
+      expect(rows.length).toBe(28);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

@@ -85,6 +85,8 @@ export const leaguePageReleases = {
   // Accepting an invitation: the email's link and the page it leads to (step 2.97).
   invitation: 'released',
   'invitation-held': 'released',
+  // Leaving a league (step 2.133 part 3, R-17).
+  leave: 'released',
 } as const satisfies Record<LeaguePage, Release>;
 
 /** The admin's areas (league-url.ts), in the menu's order. Its home is always there. */

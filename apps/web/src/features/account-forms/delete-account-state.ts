@@ -9,7 +9,7 @@ export type DeleteAccountFormState = {
   readonly stage: 'start' | 'confirm';
   readonly owned: readonly DeleteAccountLeague[];
   readonly endsRestore: readonly DeleteAccountLeague[];
-  readonly problem: 'wrongPassword' | 'tooManyAttempts' | null;
+  readonly problem: 'wrongPassword' | 'tooManyAttempts' | 'changedAtOnce' | null;
   /** Minutes to wait, for `tooManyAttempts`. */
   readonly waitMinutes: number;
   readonly round: number;

@@ -185,6 +185,8 @@ export function memoryLeague() {
           listOpenInvitations: async () =>
             s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),
           erasePerson: async () => 'not-found',
+          // This made-up league never holds an offer to hand it over (O-7).
+          endOwnershipOfferTo: async () => false,
         },
       });
       // Commit: the copy and the jobs are kept only now.

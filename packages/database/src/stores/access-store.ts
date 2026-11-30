@@ -6,6 +6,7 @@ import {
   erasePerson,
   findCurrentLeague,
   findInvitation,
+  endOwnershipOffer,
   findInvitationByTokenHash,
   findProgramId,
   findRoleGrant,
@@ -43,6 +44,7 @@ export function accessStore(scope: LeagueScope): AccessStore {
     createGrant: (grant) => insertRoleGrant(scope, grant),
     findGrant: (grantId) => findRoleGrant(scope, grantId),
     revokeGrant: (grantId, by) => revokeRoleGrant(scope, grantId, by),
+    endOwnershipOfferTo: (accountId) => endOwnershipOffer(scope, accountId),
     listGrants: () => listRoleGrants(scope),
     listOpenInvitations: () => listOpenInvitations(scope),
   };

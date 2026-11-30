@@ -75,9 +75,10 @@ export default async function Page({ searchParams }: SearchProps) {
       <main className="ui-message ui-page-card front">
         <p className="ui-kicker">{t('front.title')}</p>
         <h1>{t('account.leagues')}</h1>
-        {/* After deleting a league (T-625): the one notice said to someone signed in here. */}
-        {notice === 'leagueDeleted' ? (
-          <p role="status" data-notice="leagueDeleted">
+        {/* After deleting (T-625) or leaving (R-17) a league: the notices said to someone
+            signed in here. */}
+        {notice === 'leagueDeleted' || notice === 'leftLeague' ? (
+          <p role="status" data-notice={notice}>
             {t(notices[notice])}
           </p>
         ) : null}

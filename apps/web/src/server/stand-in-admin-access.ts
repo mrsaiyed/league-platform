@@ -6,7 +6,7 @@
 // (A-14) is pictured too.
 import type { AccessTx, CommandDeps, OwnName, OwnNameStore } from '@srleagues/core';
 import type { LogThingName } from '../features/access-area/activity-log-view.ts';
-import type { AdminAccessPorts } from './admin-access.ts';
+import type { AdminAccessPorts, OwnershipPorts } from './admin-access.ts';
 import { standInPeople } from './stand-in-cast.ts';
 import type { World } from './stand-in-world.ts';
 
@@ -48,11 +48,13 @@ export function standInOwnNames(): OwnNameStore & { readonly names: Map<string, 
 
 export function standInAdminAccess(
   deps: CommandDeps<AccessTx>,
+  ownership: OwnershipPorts,
   world: World,
   ownNames: ReturnType<typeof standInOwnNames>,
 ): AdminAccessPorts {
   return {
     deps,
+    ownership,
     namesOf: async () => {
       const names = new Map<string, string | null>();
       for (const person of Object.values(standInPeople)) {

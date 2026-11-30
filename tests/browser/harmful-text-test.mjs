@@ -1197,6 +1197,8 @@ const ROUTES = {
   '/[league]/admin/settings/bin': () => '/north-valley/admin/settings/bin',
   '/[league]/admin/settings/delete': () => '/north-valley/admin/settings/delete',
   '/[league]/admin/settings/export': () => '/north-valley/admin/settings/export',
+  // Step 2.133 part 3: handing the league over (an admin chosen from a list, a password).
+  '/[league]/admin/settings/hand-over': () => '/north-valley/admin/settings/hand-over',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',
   '/[league]/admin/teams/[team]': () => teamAdmin,
@@ -1204,6 +1206,8 @@ const ROUTES = {
   // The invitation's accept page (step 2.97): no link held, so the one "does not work" page.
   '/[league]/invitation': () => '/north-valley/invitation',
   '/[league]/my': () => '/north-valley/my',
+  // Step 2.133 part 3: leaving the league (a password only).
+  '/[league]/my/leave': () => '/north-valley/my/leave',
   '/[league]/schedule': () => '/north-valley/schedule',
   '/[league]/score/[game]': () => `/north-valley/score/${liveGame}`,
   // The upload of a copy of a game (step 2.70): its one field is a file, read by the page's

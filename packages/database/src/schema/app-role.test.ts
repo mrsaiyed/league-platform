@@ -75,6 +75,7 @@ const definerFunctions = [
   'find_league_by_slug',
   'keep_email',
   'league_ids_for_nightly_jobs',
+  'lock_ownership_accounts',
   'my_leagues',
   'my_owned_leagues',
   'newest_migration',
@@ -573,7 +574,7 @@ describe('owner-run checks refuse to run where the owner is fenced', () => {
       grant usage on schema public to fenced_owner;
       grant select on public.leagues, public.league_slug_history, public.programs to fenced_owner;
       grant execute on function public.require_view_of_every_league(),
-        public.current_league_id() to fenced_owner;
+        public.current_league_id(), public.current_account_id() to fenced_owner;
     `);
   });
   afterAll(async () => {
@@ -641,6 +642,16 @@ describe('owner-run checks refuse to run where the owner is fenced', () => {
         other.transaction(async (tx) => {
           await tx.query("select set_config('app.account_id', $1, true)", [ownerId]);
           await tx.query('select public.erase_account()');
+        }),
+      ).rejects.toMatchObject(fencedRefusal);
+    });
+    // The first lock of the commands about a league's owner (T-719): never "no owner".
+    await ownedByFencedRole('lock_ownership_accounts()', async () => {
+      await expect(
+        other.transaction(async (tx) => {
+          await tx.query("select set_config('app.account_id', $1, true)", [ownerId]);
+          await tx.query("select set_config('app.league_id', $1, true)", [leagueId]);
+          await tx.query('select public.lock_ownership_accounts()');
         }),
       ).rejects.toMatchObject(fencedRefusal);
     });

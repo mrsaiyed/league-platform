@@ -28,6 +28,7 @@ import {
   ok,
   readSiteFacts,
   type AccessTx,
+  type OwnershipTx,
   type ExportCommandsTx,
   type RestoreGameTx,
   type CommandDeps,
@@ -38,6 +39,7 @@ import type { DatabaseHandle } from '@srleagues/database';
 import type { BotCheck, SignInService } from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { accessOfVia } from './access-of.ts';
+import type { OwnershipPorts } from './admin-access.ts';
 import { peopleDepsOf } from './admin-people.ts';
 import type { AccountRefusal } from './context.ts';
 import { databaseAdminAccess, type AdminAccessQueries } from './database-admin-access.ts';
@@ -95,6 +97,8 @@ export type DatabaseQueries = Pick<
   | 'isSignInRefusal'
   | 'listMyLeagues'
   | 'accessStore'
+  | 'ownershipStore'
+  | 'onceMoreOnDeadlock'
   | 'activityLogStore'
   | 'jobsStore'
   | 'binStore'
@@ -197,6 +201,23 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     })),
     // Core's handlers, from the one place every database port takes them.
     events: coreEventHandlers<AccessTx>(),
+    log: options.log,
+    now: () => performance.now(),
+  };
+  // Handing the league over and leaving it (step 2.133 part 3): the same stores and the
+  // league row's owner and offer.
+  // A deadlock the database broke is run once more (T-720).
+  const ownershipDeps: OwnershipPorts = {
+    onceMoreOnDeadlock: database.onceMoreOnDeadlock,
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      activity: database.activityLogStore(scope),
+      access: database.accessStore(scope),
+      ownership: database.ownershipStore(scope),
+      standings: database.standingsStore(scope),
+      games: database.gamesStore(scope),
+    })),
+    events: coreEventHandlers<OwnershipTx>(),
     log: options.log,
     now: () => performance.now(),
   };
@@ -373,6 +394,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     },
     // O-11, S-150: the account set only (my_owned_leagues, erase_account; 0041).
     ownAccount: database.ownAccountStore(db),
+    onceMoreOnDeadlock: database.onceMoreOnDeadlock,
     signIn,
     signInMail: options.signInMail,
     botCheck: options.botCheck,
@@ -414,7 +436,13 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
       buildQueued: options.buildQueuedExports ?? null,
       onTheDatabase: true,
     },
-    adminAccess: databaseAdminAccess(database, db, deps, options.sendQueuedInvitations ?? null),
+    adminAccess: databaseAdminAccess(
+      database,
+      db,
+      deps,
+      ownershipDeps,
+      options.sendQueuedInvitations ?? null,
+    ),
     // The people commands and reads, on Admin → Teams' own transaction (step 2.50): every
     // one is a league transaction set to the session's league and account (T-23, T-28),
     // and a person's private fields are read only for people.read_sensitive (T-76).

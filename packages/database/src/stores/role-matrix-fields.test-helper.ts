@@ -132,6 +132,15 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'access.read_invitation': {
     all: ['kind', 'role', 'scope.type', 'sentTo'],
   },
+  // The open offer only to the owner and to the admin it names (O-7); everyone else is
+  // told there is none (`offer` is null).
+  'access.read_ownership_offer': {
+    all: ['isOwner', 'offer'],
+    byActor: {
+      owner: ['isOwner', 'offer.offeredAt', 'offer.ownerStaysAdmin', 'offer.toAccountId'],
+      admin: ['isOwner', 'offer.offeredAt', 'offer.ownerStaysAdmin', 'offer.toAccountId'],
+    },
+  },
   'access.search_activity': {
     all: [
       'entries[].action',

@@ -5,7 +5,9 @@
 // again (T-70, as deleting a league does, T-625), it erases the account, ends its user at
 // the sign-in service (or leaves that to the worker, T-695), and signs this device out. An account with no password (Google)
 // keeps the password-again rule: signed in within the hour, else the password-again
-// screen first, and nothing is erased.
+// screen first, and nothing is erased. The erasure's transaction is run once more when the
+// database ended it to break a deadlock (T-720), and a second is answered `changed-at-once`;
+// the password is not checked again.
 import {
   deleteMyAccount,
   previewMyAccountDeletion,
@@ -15,6 +17,7 @@ import {
 } from '@srleagues/core';
 import type { SessionIdentity } from '@srleagues/providers';
 import type { Result } from '@srleagues/core';
+import type { OnceMoreOnDeadlock } from '../admin-access.ts';
 import type { IdentifyError } from '../context.ts';
 import { clearSessionCookies, cookieNames } from './cookies.ts';
 import type { Visit } from './device.ts';
@@ -23,6 +26,8 @@ import { passwordAgainAddress } from './password-again.ts';
 
 export type DeleteOwnAccountDeps = FlowDeps & {
   readonly ownAccount: OwnAccountStore;
+  /** The net under the erasure's transaction (T-720): WebPorts.onceMoreOnDeadlock. */
+  readonly onceMoreOnDeadlock: OnceMoreOnDeadlock;
   /** Our account for the session (WebPorts.identify). */
   readonly identify: (accessToken: string) => Promise<Result<SessionIdentity, IdentifyError>>;
   readonly newRequestId: () => string;
@@ -39,6 +44,8 @@ export type DeleteOwnAccountAnswer =
   | { readonly kind: 'ready'; readonly endsRestore: readonly OwnedLeague[] }
   | { readonly kind: 'wrong-password' }
   | { readonly kind: 'too-many-attempts'; readonly retryAfterSeconds: number }
+  /** The erasure met a deadlock twice (T-720): nothing was erased; try again. */
+  | { readonly kind: 'changed-at-once' }
   /** Erased, and this device signed out. */
   | { readonly kind: 'deleted' };
 
@@ -73,22 +80,34 @@ export async function deleteOwnAccount(
     sendTo = passwordAgainAddress(account, back, deps.now());
     return sendTo === null ? { kind: 'confirmed' } : { kind: 'no-password' };
   };
-  const deleted = await deleteMyAccount(
-    context,
-    { password },
-    {
-      ownAccount: deps.ownAccount,
-      passwordAgain: async (typed) => {
-        if (!account.hasPassword) return withinTheHour();
-        const checked = await checkTypedPassword(typed, visit, deps);
-        return checked.kind === 'no-password' ? withinTheHour() : checked;
-      },
-      removeSignInUser: async () => {
-        const removed = await deps.signIn.removeUser({ userId: user.value.accountId });
-        return removed.ok;
-      },
+  // A deadlock rolls the erasure's transaction back whole, so only it runs again (T-720).
+  const ownAccount: OwnAccountStore = {
+    ownedLeagues: (accountId) => deps.ownAccount.ownedLeagues(accountId),
+    erase: async (accountId) => {
+      const erased = await deps.onceMoreOnDeadlock(() => deps.ownAccount.erase(accountId));
+      if (erased !== 'changed-at-once') return erased;
+      throw new ChangedAtOnce();
     },
+  };
+  const deleted = await erasedUnlessChangedAtOnce(() =>
+    deleteMyAccount(
+      context,
+      { password },
+      {
+        ownAccount,
+        passwordAgain: async (typed) => {
+          if (!account.hasPassword) return withinTheHour();
+          const checked = await checkTypedPassword(typed, visit, deps);
+          return checked.kind === 'no-password' ? withinTheHour() : checked;
+        },
+        removeSignInUser: async () => {
+          const removed = await deps.signIn.removeUser({ userId: user.value.accountId });
+          return removed.ok;
+        },
+      },
+    ),
   );
+  if (deleted === 'changed-at-once') return { kind: 'changed-at-once' };
   if (!deleted.ok) {
     const error = deleted.error;
     if (error.code === 'owns-a-league') return { kind: 'owns-a-league', leagues: error.leagues };
@@ -106,6 +125,18 @@ export async function deleteOwnAccount(
   if (!deleted.value.signInUserRemoved) deps.warn('erased_account_sign_in_user_not_removed');
   await signOutAfterErasure(visit, deps);
   return { kind: 'deleted' };
+}
+
+/** Thrown out of the erasure after a second deadlock, and caught only here. */
+class ChangedAtOnce extends Error {}
+
+async function erasedUnlessChangedAtOnce<T>(run: () => Promise<T>): Promise<T | 'changed-at-once'> {
+  try {
+    return await run();
+  } catch (thrown) {
+    if (thrown instanceof ChangedAtOnce) return 'changed-at-once';
+    throw thrown;
+  }
 }
 
 /**

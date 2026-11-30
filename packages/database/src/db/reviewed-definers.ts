@@ -97,6 +97,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the test copy’s kept emails (record 098): adds one email to a made-up address to kept_emails.emails and trims the oldest; no league column, returns nothing (0023)',
   ],
   [
+    'public.lock_ownership_accounts()',
+    'the first lock of every command about a league’s owner (T-719): refuses where its owner is fenced; reads the owner of the league the transaction set (current_league_id), not deleted, which that league’s readers see already, and locks that owner’s account row and the row of the account the transaction set, for key share in id order; answers the owner’s id, or nothing with no league or account set or a row missing; changes nothing (0042)',
+  ],
+  [
     'public.my_leagues()',
     'the leagues of the account the transaction set (record 066): their id, short name, name, state and that account’s own roles and roster place; nothing for no account (0018)',
   ],

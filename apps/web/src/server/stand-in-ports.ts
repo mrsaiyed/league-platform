@@ -27,6 +27,7 @@ import {
   ok,
   systemClock,
   type AccessTx,
+  type OwnershipTx,
   readSiteFacts,
   type Clock,
   type CommandDeps,
@@ -47,6 +48,7 @@ import { randomUUID } from 'node:crypto';
 // In alphabetical order by file, a new one in its place, never at the end (step 2.188). A
 // new area's stand-in is wired in standInPorts beside the areas like it, not at the end.
 import { accessOfVia } from './access-of.ts';
+import type { OwnershipPorts } from './admin-access.ts';
 import type { FoundLeague, LeagueById } from './context.ts';
 import { keepingSender, readKeptEmails, type KeptEmail } from './kept-emails.ts';
 import { liveListenAuthorize } from './live-listen.ts';
@@ -204,11 +206,33 @@ function accessTx(leagueId: string): AccessTx {
       createGrant: notInTheShell('give access'),
       findGrant: async () => undefined,
       revokeGrant: notInTheShell('remove access'),
+      endOwnershipOfferTo: notInTheShell('end an offer of a league'),
       listGrants: async () =>
         found === undefined
           ? []
           : grants.filter((g) => g.leagueId === found.id).map((g) => g.grant),
       listOpenInvitations: async () => [],
+    },
+  };
+}
+
+/** The stand-in's access transaction with the owner and no open offer; it only reads. */
+function ownershipTx(leagueId: string): OwnershipTx {
+  const tx = accessTx(leagueId);
+  const read = async () => {
+    const owner = await tx.access.ownerAccountId();
+    return owner === undefined ? undefined : { ownerAccountId: owner, offer: null };
+  };
+  return {
+    ...tx,
+    ownership: {
+      lockOwnership: read,
+      readOwnership: read,
+      lockAccounts: async () => (await read())?.ownerAccountId,
+      endScoringOf: notInTheShell('leave a league'),
+      offerOwnership: notInTheShell('hand a league over'),
+      endOwnershipOffer: notInTheShell('end an offer of a league'),
+      handOver: notInTheShell('hand a league over'),
     },
   };
 }
@@ -462,6 +486,15 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     log: options.log,
     now: () => performance.now(),
   };
+  // Handing a league over (step 2.133 part 3): the stand-in reads the owner and that no
+  // offer is open; it changes nothing (handing over runs on the made-up database).
+  const ownershipDeps: OwnershipPorts = {
+    ...deps,
+    // Nothing here waits on a lock, so nothing meets a deadlock: run once.
+    onceMoreOnDeadlock: (run) => run(),
+    transaction: (context, work) => work(ownershipTx(context.leagueId)),
+    events: [],
+  };
   const findLeagueById = async (leagueId: string): Promise<LeagueById | undefined> => {
     const found = leagues.find((l) => l.id === leagueId && !l.inBin);
     return found === undefined
@@ -596,6 +629,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       ownedLeagues: async () => ({ running: [], restorable: [] }),
       erase: async () => ({ kind: 'erased', endedRestore: [] }),
     },
+    onceMoreOnDeadlock: (run) => run(),
     signIn,
     signInMail,
     botCheck,
@@ -660,7 +694,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     publicStats: standInPublicStats(world, namePolicy),
     // Exports are made on the database only (step 2.132): the stand-in holds none.
     exports: standInExports(accessTx, clock, options.log),
-    adminAccess: standInAdminAccess(deps, world, ownNames),
+    adminAccess: standInAdminAccess(deps, ownershipDeps, world, ownNames),
     // The same made-up world's people, whom Admin → Teams puts on rosters (step 2.50).
     adminPeople: { deps: world.deps, putBack: world.deps },
     adminTeams: standInAdminTeams(world, accessOf),

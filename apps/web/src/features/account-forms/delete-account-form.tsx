@@ -20,6 +20,8 @@ export type DeleteAccountWords = {
   /** `{count}` is a hole for the minutes. */
   readonly tooManyAttempts: string;
   readonly tooManyAttemptsOne: string;
+  /** The erasure met a deadlock twice (T-720). */
+  readonly changedAtOnce: string;
 };
 
 export function DeleteAccountForm({
@@ -46,7 +48,9 @@ export function DeleteAccountForm({
         ? (state.waitMinutes === 1 ? words.tooManyAttemptsOne : words.tooManyAttempts)
             .split('{count}')
             .join(String(state.waitMinutes))
-        : null;
+        : state.problem === 'changedAtOnce'
+          ? words.changedAtOnce
+          : null;
   return (
     <div data-delete-account="">
       {state.owned.length === 0 ? null : (

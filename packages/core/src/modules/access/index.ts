@@ -5,6 +5,19 @@ export {
   type AcceptedInvitation,
   type AcceptInvitationError,
 } from './commands/accept-invitation.ts';
+export {
+  acceptOwnership,
+  type AcceptedOwnership,
+  type AcceptOwnershipError,
+} from './commands/accept-ownership.ts';
+export { declineOwnership, type DeclineOwnershipError } from './commands/decline-ownership.ts';
+export { leaveLeague, type LeaveLeagueError, type LeftLeague } from './commands/leave-league.ts';
+export { offerOwnership, type OfferOwnershipError } from './commands/offer-ownership.ts';
+export {
+  withdrawOwnershipOffer,
+  type WithdrawOwnershipOfferError,
+} from './commands/withdraw-ownership-offer.ts';
+export { isLeagueAdmin, mayAnswerOwnershipOffer } from './ownership-rules.ts';
 export { cancelInvitation, type CancelInvitationError } from './commands/cancel-invitation.ts';
 export {
   erasePerson,
@@ -38,6 +51,7 @@ export {
   type InvitationOffer,
   type ReadInvitationError,
 } from './queries/read-invitation.ts';
+export { readOwnershipOffer, type OwnershipOfferShown } from './queries/read-ownership-offer.ts';
 export { searchActivity, type ActivityPage } from './queries/search-activity.ts';
 export {
   activityKindOf,
@@ -79,6 +93,9 @@ export type {
   AccessReader,
   AccessStore,
   AccessTx,
+  OwnershipNow,
+  OwnershipStore,
+  OwnershipTx,
   ActivityCursor,
   ActivityEntry,
   ActivityLog,

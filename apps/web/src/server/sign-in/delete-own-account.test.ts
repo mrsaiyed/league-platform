@@ -11,6 +11,7 @@ import {
   createSignInCodeCapture,
   type SignInService,
 } from '@srleagues/providers';
+import { onceMoreOnDeadlock } from '@srleagues/database';
 import { describe, expect, it } from 'vitest';
 import { cookieNames, type CookieJar } from './cookies.ts';
 import { deleteOwnAccount, type DeleteOwnAccountDeps } from './delete-own-account.ts';
@@ -33,6 +34,8 @@ async function setup(options: {
   removeFails?: true | 'rejects' | 'shut';
   /** The sign-out after the erasure throws (the service timed out). */
   signOutThrows?: boolean;
+  /** The erasure's transaction is ended by this many deadlocks (40P01) first (T-720). */
+  deadlocks?: number;
 }) {
   const capture = createSignInCodeCapture();
   const { service } = createLocalSignInStandIn({
@@ -80,9 +83,14 @@ async function setup(options: {
     },
   };
   const erased: string[] = [];
+  let erasures = 0;
   const ownAccount: OwnAccountStore = {
     ownedLeagues: async () => ({ running: [], restorable: [] }),
     erase: async (accountId) => {
+      erasures += 1;
+      if (erasures <= (options.deadlocks ?? 0)) {
+        throw Object.assign(new Error('deadlock detected'), { code: '40P01' });
+      }
       erased.push(accountId);
       return { kind: 'erased', endedRestore: [] };
     },
@@ -104,6 +112,7 @@ async function setup(options: {
     now: () => at,
     knownDevices: knownDevicesUnder('made-up secret for tests'),
     ownAccount,
+    onceMoreOnDeadlock,
     identify: async (accessToken) => {
       const known = await service.identify({ accessToken });
       if (!known.ok) throw new Error('not signed in');
@@ -132,8 +141,53 @@ async function setup(options: {
     },
   };
   const visit: Visit = { jar, networkAddress: here, userAgent: 'Firefox' };
-  return { deps, visit, cookies, removed, erased, warned };
+  return { deps, visit, cookies, removed, erased, warned, erasures: () => erasures };
 }
+
+describe('deleteOwnAccount when the erasure meets a deadlock (T-720)', () => {
+  it('one deadlock: the erasure runs once more and the account is deleted', async () => {
+    const { deps, visit, cookies, erased, removed, erasures } = await setup({
+      signedInAt: minutesAgo(5),
+      deadlocks: 1,
+    });
+    const answer = await deleteOwnAccount('confirm', '', visit, deps, back);
+    expect(answer).toEqual({ kind: 'deleted' });
+    expect(erasures()).toBe(2);
+    expect(erased).toHaveLength(1);
+    expect(removed).toHaveLength(1);
+    expect(cookies.has(cookieNames.session)).toBe(false);
+  });
+
+  it('two deadlocks: changed-at-once, nothing erased, still signed in', async () => {
+    const { deps, visit, cookies, erased, removed, erasures } = await setup({
+      signedInAt: minutesAgo(5),
+      deadlocks: 2,
+    });
+    const answer = await deleteOwnAccount('confirm', '', visit, deps, back);
+    expect(answer).toEqual({ kind: 'changed-at-once' });
+    expect(erasures()).toBe(2);
+    expect(erased).toEqual([]);
+    expect(removed).toEqual([]);
+    expect(cookies.has(cookieNames.session)).toBe(true);
+  });
+
+  it('any other fault is thrown as it is, and run once', async () => {
+    const { deps, visit, erasures } = await setup({ signedInAt: minutesAgo(5) });
+    const failing: DeleteOwnAccountDeps = {
+      ...deps,
+      ownAccount: {
+        ...deps.ownAccount,
+        erase: async () => {
+          throw new Error('the database went away');
+        },
+      },
+    };
+    await expect(deleteOwnAccount('confirm', '', visit, failing, back)).rejects.toThrow(
+      'the database went away',
+    );
+    expect(erasures()).toBe(0);
+  });
+});
 
 describe('deleteOwnAccount with no password (T-70, O-11)', () => {
   it('signed in within the hour: erased with no password typed, the user removed, signed out', async () => {
