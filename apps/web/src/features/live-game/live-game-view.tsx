@@ -103,10 +103,22 @@ export const finalWatchMsOf = (reopenMinutes: number | undefined): number =>
   Math.max(10, reopenMinutes ?? 0) * 60_000;
 
 /**
- * How long the page may be cut off (no live connection, and its last snapshot could not be
- * had either) before it says it is reconnecting (S-197).
+ * How long the page may be cut off (its last snapshot could not be had, whatever the live
+ * connection says, cutOff) before it says it is reconnecting (S-197, T-756).
  */
 export const reconnectingAfterMs = 2_000;
+
+/**
+ * Whether a live page is cut off (2.106, M18, T-756): its latest snapshot could not be had,
+ * whatever the live connection says, since a connection can stay "open" and bring nothing
+ * (a server stopped, a phone's half-open connection). A page whose live connection is
+ * refused but whose snapshots come keeps its score current every 5 seconds (T-119):
+ * nothing to catch up, so nothing said. The line shows after `reconnectingAfterMs`.
+ */
+export const cutOff = (
+  live: boolean,
+  followed: Pick<FollowedGame, 'connection' | 'fetchFailed'>,
+): boolean => live && followed.fetchFailed === true;
 
 /** The scoreboard's facts that do not change while the game is played. */
 export type LiveGameBoard = {
@@ -365,12 +377,8 @@ export function LiveGameView({
     );
   }, [live, followed.game, gameId, words, periods, teams, board, labels]);
   useEffect(() => () => feedLivePlays(null), []);
-  // "Reconnecting.": only once the page has been cut off a few seconds (no live connection,
-  // and its snapshot could not be had), and gone as soon as either is back (2.106, M18).
-  // A page whose live connection is refused but whose snapshots come keeps its score
-  // current every 5 seconds (T-119): nothing to catch up, so nothing said.
   const [lost, setLost] = useState(false);
-  const away = live && followed.connection !== 'open' && followed.fetchFailed === true;
+  const away = cutOff(live, followed);
   useEffect(() => {
     if (!away) {
       setLost(false);

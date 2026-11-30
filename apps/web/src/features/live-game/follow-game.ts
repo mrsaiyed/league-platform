@@ -8,6 +8,7 @@
 // - at once, on a gap in the numbers (T-118), and each time the live connection opens,
 //   since messages may have been missed while it was connecting or lost;
 // - every 5 seconds while the live connection is not open and the game is live (T-119),
+//   or while the latest snapshot could not be had, the connection open or not (T-756),
 //   and only every 60 seconds for a game not live (scheduled, postponed, cancelled),
 //   which is enough to see it start;
 // - again after 2 seconds while a snapshot is behind messages already seen (the
@@ -147,7 +148,9 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
       const watchEnds = (finalSince ?? lastFetchAt) + finalWatchMs;
       return lastFetchAt + finalPollMs <= watchEnds ? finalPollMs : undefined;
     }
-    if (connection !== 'open' || messagesBehind) {
+    // A snapshot that could not be had is asked again soon even while the connection says
+    // it is open: a connection can say so and bring nothing (T-756).
+    if (connection !== 'open' || messagesBehind || fetchFailed) {
       return game.status === 'live' ? pollMs : slowPollMs;
     }
     if (game.status === 'live' && !playersAreCurrent(game)) return playersMs;

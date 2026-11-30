@@ -180,6 +180,24 @@ describe('supabaseRealtimePublisher', () => {
     await expect(publisher.publishGame(league, leaky as LiveMessage)).rejects.toMatchObject({
       code: 'invalid-message',
     });
+    // A person's field on a player's line (a birth date) is refused too, not left out.
+    const player = {
+      playerId: '01900000-0000-7000-8000-000000000123',
+      side: 'home',
+      name: null,
+      jersey: null,
+      points: 2,
+      fouls: 0,
+      onCourt: true,
+    };
+    const lined = { ...message, players: [player] };
+    await publisher.publishGame(league, lined as LiveMessage);
+    expect(calls).toHaveLength(1);
+    calls.length = 0;
+    const leakyLine = { ...message, players: [{ ...player, birthDate: '2010-01-01' }] };
+    await expect(publisher.publishGame(league, leakyLine as LiveMessage)).rejects.toMatchObject({
+      code: 'invalid-message',
+    });
     await expect(publisher.publishGame('not-a-league', message)).rejects.toMatchObject({
       code: 'invalid-message',
     });

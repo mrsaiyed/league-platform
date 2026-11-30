@@ -211,9 +211,13 @@ export async function readGameSnapshot(
   const latestNamed = shown.home && shown.away && latestPlayer !== undefined;
   const bothShown = shown.home && shown.away;
   const live = game.status === 'live' && view !== undefined;
-  // The recent plays (T-753): only while live, named by the latest play's rule.
+  // The recent plays (T-753): only while live, named by the latest play's rule. A hidden
+  // team's substitutions say only who played: left out, as the page's play-by-play leaves
+  // them out (read-game-page.ts).
   const recent = live
-    ? (state?.plays ?? []).filter((p) => !notShown.has(p.type)).slice(-recentPlaysMax)
+    ? (state?.plays ?? [])
+        .filter((p) => !notShown.has(p.type) && !(p.type === 'sub' && !shown[p.side]))
+        .slice(-recentPlaysMax)
     : [];
 
   const playersOf = (side: Side) =>

@@ -2,7 +2,8 @@
 // play drawn on the server, as it stood; each live message then carries the game's recent
 // plays (the latest 30, oldest first, T-753), and the page redraws that end of the list
 // from them: a play tapped is added, one taken back by Undo is gone, one corrected is
-// replaced. The rows older than the recent plays stay as the server drew them. No network,
+// replaced. The rows older than the recent plays stay as the list last shown had them
+// (followLivePlays). No network,
 // no React: the play tables are drawn from what this returns.
 import type { RecentPlay } from '@srleagues/contracts';
 import type { PlayRow } from '@srleagues/ui';
@@ -26,6 +27,29 @@ export type LivePlaysInput = {
 };
 
 type Row = { readonly title: string; readonly row: PlayRow };
+
+/** What the play tables last drew from a message, so the next one builds on it. */
+export type FollowedPlays = {
+  readonly feed: Omit<LivePlaysInput, 'drawn'>;
+  readonly periods: readonly PlayPeriodView[];
+  readonly shown: readonly PlayPeriodView[];
+};
+
+/**
+ * The play-by-play after a message: drawn from the list last shown, not from the one the
+ * page arrived with, so the rows older than the recent plays stay however many plays have
+ * come; only a message missed with more plays than it carries leaves a gap. The same
+ * message and page give back the same list (`last`); a page read again starts over.
+ */
+export function followLivePlays(
+  last: FollowedPlays | null,
+  periods: readonly PlayPeriodView[],
+  feed: Omit<LivePlaysInput, 'drawn'>,
+): FollowedPlays {
+  if (last !== null && last.periods === periods && last.feed === feed) return last;
+  const drawn = last !== null && last.periods === periods ? last.shown : periods;
+  return { feed, periods, shown: livePlays({ ...feed, drawn }) };
+}
 
 /** The play-by-play to draw now, newest first, grouped by period as the server groups it. */
 export function livePlays(input: LivePlaysInput): readonly PlayPeriodView[] {

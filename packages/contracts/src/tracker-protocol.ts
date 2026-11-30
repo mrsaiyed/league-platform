@@ -782,15 +782,39 @@ const liveExtras = {
     .optional(),
   players: z.array(z.strictObject(snapshotPlayerShape)).max(snapshotPlayersMax).optional(),
 };
+/**
+ * As a page reads a player's line (T-762): a part of the line out of range is left out,
+ * as a page that does not know it would leave it out, never a reason to refuse the rest.
+ */
+const snapshotPlayerReading = {
+  ...snapshotPlayerShape,
+  seconds: snapshotPlayerShape.seconds.catch(() => undefined),
+  fg3: snapshotPlayerShape.fg3.catch(() => undefined),
+  fg2: snapshotPlayerShape.fg2.catch(() => undefined),
+  fg1: snapshotPlayerShape.fg1.catch(() => undefined),
+  turnovers: snapshotPlayerShape.turnovers.catch(() => undefined),
+};
+/** A list longer than a message carries is cut to it (the latest plays, the first players). */
+const playersReading = z
+  .array(z.object(snapshotPlayerReading))
+  .transform((list) => list.slice(0, snapshotPlayersMax));
+/**
+ * What a live message adds, as a page reads it (T-762): a list too long is cut; a part it
+ * cannot read (a number out of range) is left out, as a page that does not know it would,
+ * and the rest of the message is still taken. A play is never left out of the recent plays
+ * on its own: that would read as one taken back by Undo.
+ */
 const liveExtrasReading = {
   recentPlays: z
     .array(z.object({ ...recentPlayShape, ...playReading }))
-    .max(recentPlaysMax)
-    .optional(),
+    .transform((list) => list.slice(-recentPlaysMax))
+    .optional()
+    .catch(() => undefined),
   teamStatus: z
     .object({ home: z.object(teamStatusReading), away: z.object(teamStatusReading) })
-    .optional(),
-  players: z.array(z.object(snapshotPlayerShape)).max(snapshotPlayersMax).optional(),
+    .optional()
+    .catch(() => undefined),
+  players: playersReading.optional().catch(() => undefined),
 };
 
 const liveMessageShape = {
@@ -873,7 +897,7 @@ export const GameSnapshotReading = LiveMessageReading.extend({
     .optional()
     .catch(() => undefined),
   teams: z.object({ home: z.object(teamShape), away: z.object(teamShape) }),
-  players: z.array(z.object(snapshotPlayerShape)).max(snapshotPlayersMax),
+  players: playersReading,
 });
 
 /**

@@ -3,6 +3,7 @@
 import { basketball } from '@srleagues/sports';
 import { describe, expect, it } from 'vitest';
 import { liveGameLabels } from './build-game.ts';
+import { fill } from './game-words.ts';
 import { bonusWords } from './live-game-view.tsx';
 
 const teams = { home: { name: 'Hawks' }, away: { name: 'Lions' } };
@@ -32,6 +33,15 @@ describe('the bonus on the public game page', () => {
     expect(liveGameLabels('live').teamFouls).toMatch(/^Team fouls this period:/);
     expect(liveGameLabels('live', undefined, 'half').teamFouls).toMatch(/^Team fouls this half:/);
     expect(liveGameLabels('live', undefined, 'game').teamFouls).toMatch(/^Team fouls this game:/);
+  });
+
+  it('ends the count with a full stop, so the bonus is a sentence of its own', () => {
+    const all = liveGameLabels('live');
+    const fouls = { home: 10, away: 0 };
+    const said =
+      fill(all.teamFouls, { away: 'Lions', awayFouls: 0, home: 'Hawks', homeFouls: 10 }) +
+      bonusWords(byHalf, fouls, teams, all.bonus);
+    expect(said).toBe('Team fouls this period: Lions 0, Hawks 10. Lions shoot the double bonus.');
   });
 });
 

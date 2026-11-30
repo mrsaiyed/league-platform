@@ -38,7 +38,7 @@ describe('the public player key', () => {
       expect(key).not.toBe(id);
       expect(key.slice(-12)).not.toBe(id.slice(-12));
     }
-    const reading = GameSnapshotReading.shape.players.element.shape.playerId;
+    const reading = GameSnapshotReading.shape.players.in.element.shape.playerId;
     expect(reading.safeParse(key).success).toBe(true);
   });
 

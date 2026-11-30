@@ -110,9 +110,9 @@ export const enGame = {
   'game.scheduledFor': 'Scheduled for {when}',
   'game.spokenScore': '{away} {awayScore}, {home} {homeScore}.',
   'game.startsAt': 'Starts {when}',
-  'game.teamFouls': 'Team fouls this period: {away} {awayFouls}, {home} {homeFouls}',
-  'game.teamFouls.game': 'Team fouls this game: {away} {awayFouls}, {home} {homeFouls}',
-  'game.teamFouls.half': 'Team fouls this half: {away} {awayFouls}, {home} {homeFouls}',
+  'game.teamFouls': 'Team fouls this period: {away} {awayFouls}, {home} {homeFouls}.',
+  'game.teamFouls.game': 'Team fouls this game: {away} {awayFouls}, {home} {homeFouls}.',
+  'game.teamFouls.half': 'Team fouls this half: {away} {awayFouls}, {home} {homeFouls}.',
   // Under a box score whose Total counts turnovers charged to the team itself, which are
   // in no player's line (step 2.196).
   'game.teamTurnovers_one': 'The Total includes 1 turnover charged to the team, not to a player.',

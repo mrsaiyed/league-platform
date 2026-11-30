@@ -2,7 +2,12 @@ import type { RecentPlay } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import type { PlayPeriodView } from './build-game.ts';
 import { gameWords } from './build-game.ts';
-import { livePlays, type LivePlaysInput } from './live-plays.ts';
+import {
+  followLivePlays,
+  livePlays,
+  type FollowedPlays,
+  type LivePlaysInput,
+} from './live-plays.ts';
 import { finalWatchMsOf } from './live-game-view.tsx';
 
 const play = (playId: string, extra: Partial<RecentPlay> = {}): RecentPlay => ({
@@ -67,7 +72,25 @@ describe("a live game's play-by-play on the device (step 2.104, T-755)", () => {
     expect(keys(shown)).toEqual(['e', 'c', 'b', 'sub-1', 'a']);
   });
 
-  it('more plays came than a message carries: the older rows wait for a reading again', () => {
+  it('keeps every older row however many plays come, one message after another', () => {
+    const { drawn: arrived, ...feedOf } = input([]);
+    const ids = Array.from({ length: 45 }, (_unused, n) => `p${n}`);
+    let last: FollowedPlays | null = null;
+    for (let n = 1; n <= ids.length; n += 1) {
+      // Each message carries the latest 30 plays after c, oldest first.
+      const recent = ['c', ...ids.slice(0, n)].slice(-30).map((id) => play(id));
+      last = followLivePlays(last, arrived, { ...feedOf, recent });
+    }
+    expect(keys(last?.shown ?? [])).toEqual([...[...ids].reverse(), 'c', 'b', 'sub-1', 'a']);
+    // The same message again: the same list, not drawn afresh.
+    expect(followLivePlays(last, arrived, last?.feed ?? feedOf)).toBe(last);
+    // The page read again: drawn from what it arrived with.
+    const read: PlayPeriodView[] = [{ key: 'again', title: 'Q1', rows: [row('z')] }];
+    const again = followLivePlays(last, read, { ...feedOf, recent: [play('z')] });
+    expect(keys(again.shown)).toEqual(['z']);
+  });
+
+  it('a message missed with more plays than one carries: the older rows wait for a reading again', () => {
     expect(keys(livePlays(input([play('y'), play('z')])))).toEqual(['z', 'y']);
   });
 

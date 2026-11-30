@@ -12,6 +12,8 @@
 // - the Bears show their players to their staff only: none of their names reaches a viewer;
 // - the connection is cut: "Reconnecting. The score will catch up." shows within 10
 //   seconds; restored, the line goes and the score is the one the scorekeeper made meanwhile.
+// - snapshots refused while the connection stays open: the same line within 40 seconds,
+//   gone once a snapshot comes (T-756);
 import { randomUUID } from 'node:crypto';
 import {
   accessibilityProblems,
@@ -295,6 +297,37 @@ if (browser) {
       await showsSequence(second.page, sequence, 10_000);
       note('the score is current', (await homeScore(second.page))?.trim() === '5');
       note('the first screen saw it too', (await homeScore(first.page))?.trim() === '5');
+    });
+
+    // A connection can say it is open and bring nothing (a server stopped politely, a
+    // phone's half-open connection): the page's snapshots are then what tell it (T-756).
+    await step('snapshots refused while the connection stays open says so too', async () => {
+      const line = second.page.locator('[data-reconnecting]');
+      // After the cut above the page opens its connection again on its slower refusal delays.
+      await second.page.locator('[data-live-connection="open"]').waitFor({ timeout: 60_000 });
+      const snapshots = `**/games/${gameId}/snapshot**`;
+      let refused = 0;
+      await second.context.route(snapshots, (route) => {
+        refused += 1;
+        return route.abort();
+      });
+      const cut = Date.now();
+      // The quiet game's snapshot comes every 30 seconds, the line 2 seconds after one fails.
+      await line.waitFor({ timeout: 40_000 });
+      note(
+        'the line shows within 40 seconds',
+        Date.now() - cut <= 40_000,
+        `${Date.now() - cut} ms`,
+      );
+      note('a snapshot was refused', refused > 0);
+      note(
+        'the connection still says it is open',
+        (await second.page.locator('[data-live-connection="open"]').count()) === 1,
+      );
+      await second.context.unroute(snapshots);
+      const back = Date.now();
+      await line.waitFor({ state: 'detached', timeout: 10_000 });
+      note('the line goes once a snapshot comes', Date.now() - back <= 10_000);
     });
   }
   await first?.context.close();

@@ -532,6 +532,20 @@ describe('the recent plays, the teams and whole lines while live (step 2.104)', 
     expect(text).not.toContain('Fouler');
   });
 
+  it('leaves a staff-only team’s substitutions out of the recent plays for a visitor', async () => {
+    let state = busierState();
+    state = basketball.apply(
+      state,
+      { type: 'sub', side: 'away', inId: player(16), outId: awayIds[1] ?? '' },
+      { id: 'c900', now: 9800 },
+    );
+    const hidden = await snapshot(store({ state }));
+    expect(hidden.recentPlays?.map((p) => p.playId)).not.toContain('c900');
+    expect(hidden.recentPlays?.map((p) => p.playId)).toContain('c102'); // the open team's
+    const open = await snapshot(store({ ...both, state }));
+    expect(open.recentPlays?.at(-1)).toMatchObject({ type: 'sub', side: 'away', playId: 'c900' });
+  });
+
   it('shows another league’s game to nobody: its plays never reach this league’s read', async () => {
     // Each league's store holds only its own games (the database scopes every read).
     const theirs = 'c0ffee00-0000-7000-8000-0000000b0009';

@@ -1,11 +1,11 @@
 'use client';
 // A live game's play tables (step 2.104, T-755): as the server drew them until the live
-// part of the page has a message's recent plays, then redrawn from them on each one
-// (live-plays.ts), without the page being read again.
+// part of the page has a message's recent plays, then redrawn from them on each one, each
+// time from the list last shown (live-plays.ts), without the page being read again.
 import { EmptyPanel, PlayTable, type PlayTableLabels } from '@srleagues/ui';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { PlayPeriodView } from './build-game.ts';
-import { livePlays } from './live-plays.ts';
+import { followLivePlays, type FollowedPlays } from './live-plays.ts';
 import { livePlaysNow, onLivePlays } from './live-plays-feed.ts';
 
 export function LivePlayTables({
@@ -25,7 +25,11 @@ export function LivePlayTables({
 }) {
   const feed = useSyncExternalStore(onLivePlays, livePlaysNow, () => null);
   const following = feed !== null && gameId !== undefined && feed.gameId === gameId;
-  const shown = following ? livePlays({ ...feed, drawn: periods }) : periods;
+  // Each message redraws the list last shown, so older rows stay (followLivePlays).
+  const [kept, setKept] = useState<FollowedPlays | null>(null);
+  const next = following ? followLivePlays(kept, periods, feed) : null;
+  if (next !== kept) setKept(next);
+  const shown = next === null ? periods : next.shown;
   return (
     <>
       {note === null || following ? null : <p className="ui-section-note">{note}</p>}
