@@ -15,6 +15,7 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { entryScope, mayChangeRosters } from '../policy.ts';
 import type { TeamsTx } from '../ports.ts';
 import { teamInArchivedSeason } from '../archived-season.ts';
+import { rosterRuleRefusal } from '../roster-rules.ts';
 
 export type PutBackOnRosterError = {
   readonly code:
@@ -24,7 +25,9 @@ export type PutBackOnRosterError = {
     | 'already-on-team'
     /** Only if the database refuses even the entry with no number: kept as its own word. */
     | 'jersey-taken'
-    | 'changed-since-read';
+    | 'changed-since-read'
+    | 'roster-locked'
+    | 'roster-full';
 };
 
 export type PutBackOnRosterValue = {
@@ -64,6 +67,11 @@ export const putBackOnRoster = defineCommand({
     if (roster.some((line) => line.personId === entry.personId && line.leftOn === null)) {
       return fail({ code: 'already-on-team' });
     }
+    const refused = await rosterRuleRefusal(context, tx, team.seasonId, {
+      teamId: team.id,
+      grows: entry.role !== 'coach',
+    });
+    if (refused !== undefined) return fail(refused);
     let numberDropped: string | null = null;
     let updated = await tx.teams.updateRosterEntry(entry.id, { leftOn: null }, input.version);
     if (updated === 'jersey-taken' && entry.jerseyNumber !== null) {

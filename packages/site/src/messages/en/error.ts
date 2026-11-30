@@ -229,18 +229,30 @@ export const enError = {
   'error.teams.add_new_person.not-allowed': 'You are not allowed to do that.',
   'error.teams.add_new_person.not-undone':
     'The person could not be put on the roster, and could not be taken off the league list again either, so they are still in the league list. Remove them there if they should not be.',
+  'error.teams.add_new_person.roster-full':
+    'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
+  'error.teams.add_new_person.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.add_new_person.team-not-found': 'That team is not there, so nobody was added.',
   'error.teams.add_to_roster.already-on-team': 'That person is already on this team.',
   'error.teams.add_to_roster.jersey-taken':
     'Another player on this team already wears that number. This season asks for a different number for each player.',
   'error.teams.add_to_roster.person-not-found': 'That person is not in the league list.',
   // Why a roster change was refused (T-187).
+  'error.teams.add_to_roster.roster-full':
+    'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
+  'error.teams.add_to_roster.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.add_to_roster.team-not-found': 'That team is not there.',
   'error.teams.change_roster_entry.already-left':
     'This person has left the team, so their entry can no longer be changed.',
   'error.teams.change_roster_entry.jersey-taken':
     'Another player on this team already wears that number. This season asks for a different number for each player.',
   'error.teams.change_roster_entry.roster-entry-not-found': 'That roster entry is not there.',
+  'error.teams.change_roster_entry.roster-full':
+    'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
+  'error.teams.change_roster_entry.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.create_team.division-not-found': 'That division is not there.',
   'error.teams.create_team.same-team-in-season':
     'This season already has a team continuing that team.',
@@ -256,6 +268,8 @@ export const enError = {
     'The leaving date is after today. Choose today or a day before: nobody was marked as left.',
   'error.teams.mark_left.left-before-joined': 'The leaving date is before the day they joined.',
   'error.teams.mark_left.roster-entry-not-found': 'That roster entry is not there.',
+  'error.teams.mark_left.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.put_back_on_roster.already-on-team':
     'This person is on the team again already, so they were not put back a second time.',
   'error.teams.put_back_on_roster.jersey-taken':
@@ -265,6 +279,10 @@ export const enError = {
   'error.teams.put_back_on_roster.person-not-found':
     'This person has been taken off the league list, so they cannot be put back on the roster.',
   'error.teams.put_back_on_roster.roster-entry-not-found': 'That roster entry is not there.',
+  'error.teams.put_back_on_roster.roster-full':
+    'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
+  'error.teams.put_back_on_roster.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   // A-17: the team's own page says what is true now instead (adminTeams.remove.cannot, notYet).
   'error.teams.remove_team.team-has-games-to-play':
     'This team still has games without a result. Remove them from the schedule, or cancel them, first. Do not record them as forfeited: a forfeit is a result, and a team with a result cannot be removed.',
@@ -275,6 +293,8 @@ export const enError = {
     'Someone on that list is not on this roster.',
   'error.teams.reorder_roster.roster-incomplete':
     'The roster changed while you were looking. The page now shows the latest; try again.',
+  'error.teams.reorder_roster.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.reorder_roster.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.teams-may-not-choose':

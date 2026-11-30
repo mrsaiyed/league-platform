@@ -11,9 +11,14 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { mayChangeRosters, teamScope } from '../policy.ts';
 import type { TeamsTx } from '../ports.ts';
 import { teamInArchivedSeason } from '../archived-season.ts';
+import { rosterRuleRefusal } from '../roster-rules.ts';
 
 export type ReorderRosterError = {
-  readonly code: 'team-not-found' | 'roster-entry-not-found' | 'roster-incomplete';
+  readonly code:
+    | 'team-not-found'
+    | 'roster-entry-not-found'
+    | 'roster-incomplete'
+    | 'roster-locked';
 };
 
 export type ReorderRosterResult = {
@@ -39,6 +44,11 @@ export const reorderRoster = defineCommand({
   run: async ({ context, input, tx }): Promise<Result<ReorderRosterResult, ReorderRosterError>> => {
     const team = await tx.teams.find(input.teamId);
     if (team === undefined || team.binned) return fail({ code: 'team-not-found' });
+    const refused = await rosterRuleRefusal(context, tx, team.seasonId, {
+      teamId: team.id,
+      grows: false,
+    });
+    if (refused !== undefined) return fail({ code: 'roster-locked' });
     const all = await tx.teams.listRoster(team.id);
     const known = new Set(all.map((e) => e.id));
     const open = new Set(all.filter((e) => e.leftOn === null).map((e) => e.id));

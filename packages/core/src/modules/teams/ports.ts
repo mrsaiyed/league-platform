@@ -185,6 +185,13 @@ export type TeamsStore = {
    * date cannot be after it.
    */
   readonly leagueToday: () => Promise<string>;
+  /** The season's rules as stored (read them with upgradeSeasonRules), or undefined if not here. */
+  readonly seasonRules: (seasonId: string) => Promise<unknown>;
+  /**
+   * Takes the league's row FOR NO KEY UPDATE until the transaction ends (T-741), so two
+   * additions to one roster are counted one after the other.
+   */
+  readonly lockLeague: () => Promise<void>;
   /** The program a season belongs to (where a team's permission is checked), or undefined. */
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
   /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */

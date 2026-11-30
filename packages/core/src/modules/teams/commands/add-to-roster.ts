@@ -12,9 +12,18 @@ import { mayChangeRosters, teamScope } from '../policy.ts';
 import type { TeamsTx } from '../ports.ts';
 import { jerseyNumber, rosterDate, rosterRole } from '../roster-fields.ts';
 import { teamInArchivedSeason } from '../archived-season.ts';
+import { rosterRuleRefusal } from '../roster-rules.ts';
 
 export type AddToRosterError = {
-  readonly code: 'team-not-found' | 'person-not-found' | 'already-on-team' | 'jersey-taken';
+  readonly code:
+    | 'team-not-found'
+    | 'person-not-found'
+    | 'already-on-team'
+    | 'jersey-taken'
+    /** From the season's lock date on, only the owner and admins change rosters (S-41). */
+    | 'roster-locked'
+    /** The roster is at the season's largest size (S-41). */
+    | 'roster-full';
 };
 
 export const addToRoster = defineCommand({
@@ -47,6 +56,11 @@ export const addToRoster = defineCommand({
     // holds someone who is not in the league's list.
     const person = await tx.teams.findPerson(input.personId);
     if (person === undefined || person.binned) return fail({ code: 'person-not-found' });
+    const refused = await rosterRuleRefusal(context, tx, team.seasonId, {
+      teamId: team.id,
+      grows: input.role !== 'coach',
+    });
+    if (refused !== undefined) return fail(refused);
     const added = await tx.teams.addRosterEntry({
       teamId: team.id,
       personId: person.id,
