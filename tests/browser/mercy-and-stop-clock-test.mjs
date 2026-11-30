@@ -12,9 +12,9 @@
 //   clock" sign is drawn; a foul stops the clock; the switch reads Off and works.
 // - Overtime is a new period: the running clock, the notice with its way back (not kept
 //   away by "Got it") and the switch come back. In its last minutes the switch On keeps
-//   the clock running; Off leaves a stop clock for the game, and the screen says so at
-//   every size, moving nothing (S-124); it comes back if done again; in the next overtime
-//   it still says so, and one tap puts it right.
+//   the clock running; Off there ends with them (step 2.252, S-124): the stop clock and its
+//   sign, nothing said about the rest of the game, nothing moved; the next overtime plays
+//   on the running clock the game had.
 // Builds the app first unless given --no-build, so it never runs on an old build.
 import {
   addPlayers,
@@ -24,7 +24,6 @@ import {
   league,
   owner,
   scorekeeper,
-  sizes,
   starters,
   trackerPath,
 } from './tracker-driver.mjs';
@@ -38,9 +37,6 @@ const said =
   'One team leads by 10 or more, so the clock now keeps running after fouls (the mercy rule).';
 const saidLast =
   'One team leads by 10 or more (the mercy rule), but in these last minutes the clock stops on every foul.';
-
-const saidStop =
-  'The clock now stops on fouls for the rest of the game. Tap Running clock to change it back.';
 
 const failures = [];
 let checks = 0;
@@ -155,8 +151,6 @@ try {
           .locator('[data-latest] [data-log-open]:not([data-unsent])', { hasText: /foul/i })
           .waitFor({ state: 'attached', timeout: tapLimit });
       const stopNotice = root.locator('[data-last-minutes-stop]');
-      const stopSeen = stopNotice.locator('[data-last-minutes-stop-seen]');
-      const stopWords = async () => ((await stopNotice.locator('p').textContent()) ?? '').trim();
 
       await c.pick('home', starters);
       await c.pick('away', starters);
@@ -251,8 +245,9 @@ try {
       await fouled();
       note('in overtime a foul leaves the clock running', await running());
 
-      // Overtime's own last minutes (S-124): the switch works there; On then Off leaves a
-      // stop clock for the rest of the game, and the screen says so.
+      // Overtime's own last minutes (S-124, step 2.252): the switch works there; On then
+      // Off leaves the stop clock for the rest of those last minutes only, and the next
+      // overtime plays on the running clock the game had, with nothing to say.
       await c.pauseClock();
       await c.setClock('205');
       await c.startClock();
@@ -270,7 +265,7 @@ try {
       await c.play('away', 11, 'foul');
       await fouled();
       note('in the last minutes, switched On, a foul leaves the clock running', await running());
-      // Switched Off with the clock running, as at a game; with it stopped, below.
+      // Switched Off with the clock running, as at a game.
       const boxes = async () =>
         JSON.stringify([
           await root.locator('[data-clock]').boundingBox(),
@@ -279,104 +274,36 @@ try {
       const before = await boxes();
       await flip();
       await modeIs('stop');
-      await stopNotice.waitFor({ timeout: tapLimit });
-      note('switched Off there, the screen says so', (await stopWords()) === saidStop);
-      note('the sentence moves and resizes nothing', (await boxes()) === before);
-      for (const size of sizes) {
-        await page.setViewportSize({ width: size.width, height: size.height });
-        const box = await stopNotice.boundingBox();
-        note(
-          `the sentence is in sight at ${size.name}`,
-          (await stopNotice.isVisible()) &&
-            box !== null &&
-            box.x >= 0 &&
-            box.y >= 0 &&
-            box.x + box.width <= size.width &&
-            box.y + box.height <= size.height,
-          JSON.stringify(box),
-        );
-      }
-      await page.setViewportSize({ width: 1180, height: 820 });
-      await c.pauseClock();
-      const seenLeast = await leastHeight(stopSeen);
-      const seenHeight = (await stopSeen.boundingBox())?.height ?? 0;
+      await sign.waitFor({ timeout: tapLimit });
       note(
-        'its "Got it" is a full-size answer: least height 60, the mercy answers’, and at least that tall',
-        seenLeast >= 60 && seenLeast === answerLeast && seenHeight >= seenLeast - 0.5,
-        `${seenLeast} and ${seenHeight}`,
+        'switched Off there: the "Stop clock" sign, and no sentence about the rest of the game',
+        (await stopNotice.count()) === 0 && (await notice.count()) === 0,
       );
-      await stopSeen.click();
-      await stopNotice.waitFor({ state: 'detached', timeout: tapLimit });
-      await flip();
-      await modeIs('running');
-      await flip();
-      await modeIs('stop');
-      await stopNotice.waitFor({ timeout: tapLimit });
-      note('On then Off again: the sentence comes back', (await stopWords()) === saidStop);
-
-      // Switched Off with the clock STOPPED (the second fix round): the gold line said with
-      // the tap is drawn with no box under a notice with one answer, so that answer is in
-      // sight from the first moment, at every size, and nothing else moves; the line's
-      // words are still in the page, for a screen reader.
-      for (const size of sizes) {
-        await page.setViewportSize({ width: size.width, height: size.height });
-        await flip();
-        await modeIs('running');
-        const unmoved = await boxes();
-        await flip();
-        await modeIs('stop');
-        await stopNotice.waitFor({ timeout: tapLimit });
-        const answers = [];
-        for (const answer of await stopNotice.locator('button').all()) {
-          const box = await answer.boundingBox();
-          answers.push(
-            box !== null &&
-              box.x >= 0 &&
-              box.y >= 0 &&
-              box.x + box.width <= size.width &&
-              box.y + box.height <= size.height
-              ? 'in'
-              : JSON.stringify(box),
-          );
-        }
-        const line = ((await root.locator('[data-say]').textContent()) ?? '').trim();
-        note(
-          `switched Off with the clock stopped, its answer is in sight at once at ${size.name}`,
-          answers.length === 1 && answers.every((seen) => seen === 'in'),
-          answers.join(' '),
-        );
-        note(
-          `and the line said is in the page, nothing moved, at ${size.name}`,
-          line !== '' && (await boxes()) === unmoved,
-          line,
-        );
-      }
-      await page.setViewportSize({ width: 1180, height: 820 });
-
-      // After the last minutes the screen still says the truth; one tap puts it right.
-      await c.pickPeriod(periods + 2);
-      await page.keyboard.press('Escape');
-      await modeIs('stop');
-      note(
-        'after the last minutes the sentence is still there, and no mercy notice',
-        (await stopWords()) === saidStop && (await notice.count()) === 0,
-      );
-      const after = await theSwitch();
-      note(
-        'after the last minutes the switch reads Off and can be used',
-        !after.on && after.usable,
-      );
-      await c.startClock();
+      note('switched Off there, nothing moves or resizes', (await boxes()) === before);
       await c.play('away', 3, 'foul');
       await toggle('start');
-      note('after the last minutes a foul stops the clock, as said', !(await running()));
+      note('switched Off there, a foul stops the clock', !(await running()));
+      // On then Off again, with the clock stopped: still nothing to say.
       await flip();
       await modeIs('running');
-      await stopNotice.waitFor({ state: 'detached', timeout: tapLimit });
+      await flip();
+      await modeIs('stop');
+      note('On then Off again: still no sentence', (await stopNotice.count()) === 0);
+
+      // After the last minutes: the running clock the game had; one tap still switches it.
+      await c.pickPeriod(periods + 2);
+      await page.keyboard.press('Escape');
+      await modeIs('running');
+      note(
+        'after the last minutes no sentence and no sign',
+        (await stopNotice.count()) === 0 && (await sign.count()) === 0,
+      );
+      const after = await theSwitch();
+      note('after the last minutes the switch reads On and can be used', after.on && after.usable);
       await c.startClock();
       await c.play('away', 5, 'foul');
       await fouled();
-      note('one tap puts it right: a foul leaves the clock running', await running());
+      note('after the last minutes a foul leaves the clock running', await running());
       await c.pauseClock();
     } finally {
       await context.close();
