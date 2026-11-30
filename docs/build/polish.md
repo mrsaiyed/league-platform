@@ -213,3 +213,9 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.252 review (Low): a plain Off made after a window-only Off and the clock set out of the window still shows the step-2.248 "rest of the game" sentence (`apps/web/src/features/tracker/clock-mode.ts` `lastMinutesStop`).
 - 2.252 review (Low): a window-only Off undone, the clock set out of the window, then redone, does nothing until the clock is back inside the window.
 - 2.252 review (Low): the step-2.248 sentence on the scoring screen (its condition, dismissal and layout) is now only unit-tested.
+- 2.104 browser review (Low): the "Reconnecting" line is small grey text inside the scoreboard, easy to miss beside "LIVE" and the running clock.
+- 2.104 browser review (Low): live rows say "Hawks scored 3"; once final, the newest row is redrawn as "#3 Max Hawkins scored 2 for Hawks" while older rows stay short.
+- 2.104 browser review (Low): "Show newer plays →" sits above a live play-by-play whose top row is already the newest; at phone width the timeouts line wraps mid-phrase ("Bears 2 full, 0 / short").
+- 2.104 review (Low): a stale comment in `apps/web/src/server/publish-plays.test.ts:38`; the staff's signed-in play-by-play does not follow live messages (they carry the visitors' view): needs its own signed-in live read.
+- 2.170 review (Low): the short-name rule's words do not mention core's 60-character cap (`packages/site/src/messages/en/admin-teams.ts:37`); with scripts off, "Add team" with a color picked and nothing else touched still gets no color (`list-form.tsx:486-512`).
+- 2.131 reviews (Low): the player's games table is cramped at phone width (the Game cell wraps to three lines, the result mid-score); a staff-only team's coach gets no link to their player from the statistics page (built for the public viewer); four reads per season on the player's page; the season heading repeats the team name; two-row tables still offer "Sort by".

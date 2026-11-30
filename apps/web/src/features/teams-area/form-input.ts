@@ -2,6 +2,8 @@
 // decides whether the input is right: the command checks it and refuses what is not
 // (shortNameNeeded only picks clearer words for one case the command would refuse).
 // A field left empty becomes "not given" (or "none", where the command takes null).
+import { noColorChosen } from '../list-forms/index.ts';
+
 export type Fields = Readonly<Record<string, string>>;
 
 const text = (fields: Fields, name: string): string => (fields[name] ?? '').trim();
@@ -36,7 +38,8 @@ export function shortNameNeeded(input: { readonly name: string; readonly shortNa
 
 export function newTeamInput(fields: Fields, seasonId: string) {
   const name = text(fields, 'name');
-  const color = fields['useOwnColors'] === undefined ? given(fields, 'color') : undefined;
+  // "No team color" or "This color" (step 2.170): the color is taken only with the second.
+  const color = noColorChosen(fields, 'useOwnColors') ? undefined : given(fields, 'color');
   const divisionId = given(fields, 'divisionId');
   const statsVisibility = given(fields, 'statsVisibility');
   return {
@@ -57,7 +60,7 @@ export function changeTeamInput(fields: Fields) {
     name,
     shortName: given(fields, 'shortName') ?? shortNameFrom(name),
     // null puts the league's own colors back; a division left empty takes the team out of it.
-    color: fields['useOwnColors'] === undefined ? (given(fields, 'color') ?? null) : null,
+    color: noColorChosen(fields, 'useOwnColors') ? null : (given(fields, 'color') ?? null),
     divisionId: given(fields, 'divisionId') ?? null,
   };
 }

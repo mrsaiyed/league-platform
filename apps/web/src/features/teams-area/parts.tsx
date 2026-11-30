@@ -112,22 +112,6 @@ export function TextField({
   );
 }
 
-/** A color and the choice to use the league's own: the box is checked when there is no color. */
-export function ColorFields({ color }: { readonly color: string | null }) {
-  return (
-    <p className="admin-color-fields">
-      <label className="staff-field">
-        {t('adminTeams.field.color')}
-        <input name="color" type="color" defaultValue={color ?? '#1f5fbf'} />
-      </label>{' '}
-      <label className="staff-check">
-        <input name="useOwnColors" type="checkbox" defaultChecked={color === null} />{' '}
-        {t('adminTeams.field.useOwnColors')}
-      </label>
-    </p>
-  );
-}
-
 export function DivisionField({
   divisions,
   value,

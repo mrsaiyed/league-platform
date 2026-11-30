@@ -2,6 +2,7 @@
 // a form drawn again with what was typed after a refusal, and "Saved" beside the thing.
 export { answerSaved, answerSavedAt, refusedWith, takeNotice } from './answer.ts';
 export {
+  noColorChosen,
   typedOf,
   untouched,
   type FormState,

@@ -9,7 +9,9 @@ export const enAdminDivisions = {
   'adminDivisions.field.color': 'Color',
   'adminDivisions.field.name': 'Name',
   'adminDivisions.field.nameHelp': 'Such as East, or Mecca Conference. Up to 120 letters.',
-  'adminDivisions.field.useOwnColors': 'Use the league’s own colors',
+  // A division's color is a choice of two (step 2.170), as a team's is.
+  'adminDivisions.field.noDivisionColor': 'No division color',
+  'adminDivisions.field.thisColor': 'This color',
   'adminDivisions.heldByDivisions':
     '{name} cannot be removed while divisions sit under it. Remove them first.',
   'adminDivisions.heldByTeams_one':

@@ -172,7 +172,8 @@ async function Body({
                   label: t('adminTeams.field.color'),
                   value: null,
                   ownName: 'useOwnColors',
-                  ownLabel: t('adminTeams.field.useOwnColors'),
+                  noneLabel: t('adminTeams.field.noTeamColor'),
+                  thisLabel: t('adminTeams.field.thisColor'),
                 },
                 {
                   kind: 'select',

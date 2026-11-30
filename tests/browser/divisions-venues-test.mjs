@@ -213,8 +213,12 @@ async function divisionsWithScripts() {
   // Rename and color.
   const change = south.locator('form[data-form="change"]');
   await change.getByLabel('Name').fill(`Southern ${run}`);
-  await change.getByLabel('Use the league’s own colors').uncheck();
+  // Picking a color chooses "This color" (step 2.170): nothing else is touched.
   await change.getByLabel('Color', { exact: true }).fill('#1f7a4d');
+  note(
+    'picking a color chooses "This color"',
+    await change.getByRole('radio', { name: 'This color' }).isChecked(),
+  );
   const southern = division(page, `Southern ${run}`);
   await tap(page, change.getByRole('button', { name: 'Save' }), southern.getByRole('status'), true);
   await checkSaid(
