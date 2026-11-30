@@ -262,6 +262,7 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         listPostponed: async () => [],
         statusBeforeCancelled: async () => undefined,
         partInBin: async () => false,
+        lockPartsShared: async () => undefined,
         clashesOf: async () => [],
         listDecided: async () => [],
         listDecidedLines: async () => [],

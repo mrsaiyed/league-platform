@@ -197,6 +197,9 @@ export function worldBinStore(s: LeagueWorld, now: () => Date = () => new Date()
         partInBin: gamePartInBin(game),
       };
     },
+    // T-780's holds: one save at a time in the stand-in world, so they hold nothing.
+    lockTeamDivisionShared: async () => undefined,
+    lockGamePartsShared: async () => undefined,
     restoreTeam: async (teamId) => {
       const at = s.teams.findIndex((t) => t.id === teamId);
       const team = s.teams[at];

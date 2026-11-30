@@ -37,11 +37,14 @@ export const createDivision = defineCommand({
     input,
     tx,
   }): Promise<Result<{ divisionId: string }, CreateDivisionError>> => {
+    const parentId = input.parentDivisionId ?? null;
+    // T-780: the parent first, shared, so a remove of it waits for this save or is waited for.
+    const parentLive = parentId === null || (await tx.divisions.lockShared(parentId));
     if ((await tx.leagues.seasonProgramId(input.seasonId)) === undefined) {
       return fail({ code: 'season-not-found' });
     }
-    const parentId = input.parentDivisionId ?? null;
     if (parentId !== null) {
+      if (!parentLive) return fail({ code: 'parent-not-found' });
       const parent = await tx.divisions.find(parentId);
       // A parent in the bin or in another season is as good as not there.
       if (parent === undefined || parent.binned || parent.seasonId !== input.seasonId) {

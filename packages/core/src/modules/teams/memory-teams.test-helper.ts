@@ -218,6 +218,9 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
           s.teams[at] = next;
           return next.version;
         },
+        lockToBin: async () => undefined,
+        lockPersonShared: async (id) => s.people.some((p) => p.id === id && !p.binned),
+        lockDivisionShared: async (id) => s.divisions.some((d) => d.id === id && !d.binned),
         setBinned: async (id, binned) => {
           const at = s.teams.findIndex((t) => t.id === id);
           const found = s.teams[at];

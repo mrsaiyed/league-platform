@@ -333,6 +333,13 @@ export type DivisionsStore = {
     change: DivisionChange,
     version?: number,
   ) => Promise<number | 'name-taken' | undefined>;
+  /** T-780: holds the division's row until the save ends, before reading what names it. */
+  readonly lockToBin: (divisionId: string) => Promise<void>;
+  /**
+   * T-780: holds a division a save puts another under, shared, until the save ends, before
+   * reading whether it is in the bin. False if it is not there or in the bin.
+   */
+  readonly lockShared: (divisionId: string) => Promise<boolean>;
   /**
    * Moves a division to the bin or brings it back. Bringing it back can hit a name
    * a sibling took meanwhile: 'name-taken'. False if it is not there.

@@ -66,6 +66,9 @@ async function placeOnRoster(
     });
     if (refused !== undefined) return fail(refused);
   }
+  // T-780: the person's row, shared, after the rules (which may hold the league's row
+  // first): a remove of the person waits for this save, or this save reads its bin.
+  if (!(await tx.teams.lockPersonShared(person.id))) return fail({ code: 'person-not-found' });
   const added = await tx.teams.addRosterEntry({
     teamId: team.id,
     personId: person.id,

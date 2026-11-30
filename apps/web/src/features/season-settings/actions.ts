@@ -104,9 +104,9 @@ export async function startSeasonAction(_state: FormState, form: FormData): Prom
   const fields = typedOf(form);
   const view = await loadLeaguePage(fields['league'] ?? '', 'admin', 'season');
   const context = commandContextOf(view.context);
-  const { adminSettings } = await webPorts();
+  const { adminSettings, onceMoreOnDeadlock } = await webPorts();
   const started = await sameRequestsHere<StartedSeason>().once(requestKeyOf(context, fields), () =>
-    runStartSeason(context, fields, adminSettings.deps),
+    runStartSeason(context, fields, adminSettings.deps, onceMoreOnDeadlock),
   );
   if (started.kind === 'refused') {
     return refusedWith(

@@ -30,6 +30,10 @@ export const restoreDivision = defineCommand({
     if (division === undefined) return fail({ code: 'division-not-found' });
     if (!division.binned) return ok({ divisionId: division.id });
     if (division.parentDivisionId !== null) {
+      // T-780: the parent, shared, before it is read: a remove of it waits or is waited for.
+      if (!(await tx.divisions.lockShared(division.parentDivisionId))) {
+        return fail({ code: 'division-parent-in-bin' });
+      }
       const parent = await tx.divisions.find(division.parentDivisionId);
       if (parent === undefined || parent.binned) return fail({ code: 'division-parent-in-bin' });
     }

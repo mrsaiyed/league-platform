@@ -24,6 +24,8 @@ export const restoreCourt = defineCommand({
     const court = await tx.scheduling.findCourt(input.courtId);
     if (court === undefined) return fail({ code: 'court-not-found' });
     if (!court.binned) return ok({ courtId: court.id });
+    // T-780: the venue held shared before it is read, so it cannot go to the bin meanwhile.
+    await tx.scheduling.lockVenueShared(court.venueId);
     const venue = await tx.scheduling.findVenue(court.venueId);
     if (venue === undefined || venue.binned) return fail({ code: 'court-venue-in-bin' });
     if ((await tx.scheduling.setCourtBinned(court.id, false)) === 'name-taken') {

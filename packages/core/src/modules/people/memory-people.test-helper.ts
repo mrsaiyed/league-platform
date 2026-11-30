@@ -174,6 +174,7 @@ export function memoryPeople(state: Partial<MemoryPeople> = {}) {
           };
           return found.version + 1;
         },
+        lockToBin: async () => undefined,
         setBinned: async (id, binned) => {
           const at = s.people.findIndex((p) => p.id === id);
           const found = s.people[at];

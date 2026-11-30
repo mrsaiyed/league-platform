@@ -151,6 +151,15 @@ export type TeamsStore = {
     change: TeamChange,
     version: number,
   ) => Promise<number | TeamTaken | undefined>;
+  /** T-780: holds the team's row until the save ends, before reading what names it. */
+  readonly lockToBin: (teamId: string) => Promise<void>;
+  /**
+   * T-780: holds the person's row shared until the save ends (a remove waits, or is
+   * waited for): whether they are still outside the bin.
+   */
+  readonly lockPersonShared: (personId: string) => Promise<boolean>;
+  /** T-780: as lockPersonShared, for the division a team is put in. */
+  readonly lockDivisionShared: (divisionId: string) => Promise<boolean>;
   /** Moves a team to the bin or brings it back: false if it is not in this league. */
   readonly setBinned: (teamId: string, binned: boolean) => Promise<boolean | TeamTaken>;
   /** The team's games and its season's schedule draft (A-17); none for a team not in this league. */

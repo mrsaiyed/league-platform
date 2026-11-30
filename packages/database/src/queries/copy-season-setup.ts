@@ -14,6 +14,7 @@
 // kept as it is; it only cannot grow.
 import type { JsonObject } from '../db/schema-types.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { lockRowsShared } from './lock-rows-shared.ts';
 
 export type SeasonSetupCopyRow = {
   readonly fromSeasonId: string;
@@ -108,6 +109,27 @@ export async function copySeasonSetup(
       .where('left_at', 'is', null)
       .orderBy('id')
       .execute();
+    if (copy.rosters && oldTeams.length > 0) {
+      // T-780: the people the rosters name, shared and in id order, before the rosters are
+      // read: a remove of one of them waits for this copy (and is then refused, the copy
+      // naming them) or is waited for (and the copy then leaves them behind).
+      const named = await trx
+        .selectFrom('roster_entries')
+        .select('person_id')
+        .where('league_id', '=', leagueId)
+        .where(
+          'team_id',
+          'in',
+          oldTeams.map((t) => t.id),
+        )
+        .where('left_on', 'is', null)
+        .execute();
+      await lockRowsShared(
+        scope,
+        'people',
+        named.map((r) => r.person_id),
+      );
+    }
     for (const team of oldTeams) {
       const row = await trx
         .insertInto('teams')

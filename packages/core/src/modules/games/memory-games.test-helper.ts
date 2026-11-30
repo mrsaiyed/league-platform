@@ -309,6 +309,8 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
         return typeof was === 'string' ? was : undefined;
       },
       partInBin: async (id) => s.partsInBin.includes(id),
+      // T-403: one stand-in transaction at a time here, so the hold holds nothing.
+      lockPartsShared: async () => undefined,
       // Here games have no court: the same start with a team in common.
       clashesOf: async (id) => {
         const of = s.games.find((g) => g.id === id);

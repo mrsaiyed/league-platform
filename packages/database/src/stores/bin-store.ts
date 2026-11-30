@@ -10,6 +10,8 @@ import {
   findTeam,
   hasBinnedGamePart,
   listBinned,
+  lockGamePartsShared,
+  lockRowsShared,
   purgeBinned,
   purgeDeletedLeague,
   restoreBinnedGame,
@@ -47,6 +49,13 @@ export function binStore(scope: LeagueScope): BinStore {
         status: game.status,
         partInBin: await hasBinnedGamePart(scope, gameId),
       };
+    },
+    lockTeamDivisionShared: async (teamId) => {
+      const divisionId = (await findTeam(scope, teamId))?.divisionId ?? null;
+      if (divisionId !== null) await lockRowsShared(scope, 'divisions', [divisionId]);
+    },
+    lockGamePartsShared: async (gameId) => {
+      await lockGamePartsShared(scope, gameId);
     },
     restoreTeam: async (teamId) => {
       const restored = await setTeamBinned(scope, teamId, false);

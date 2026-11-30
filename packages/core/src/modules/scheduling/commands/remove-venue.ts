@@ -20,6 +20,9 @@ export const removeVenue = defineCommand({
   input: z.object({ venueId: z.uuid() }),
   allowed: (context, _input, tx: SchedulingTx) => mayChangeSchedule(context, tx, 'venues.manage'),
   run: async ({ context, input, tx }): Promise<Result<{ venueId: string }, RemoveVenueError>> => {
+    // T-780: the venue's row first, so a court made or brought back at it, or a game
+    // published or put back there, waits or is waited for.
+    await tx.scheduling.lockVenueToBin(input.venueId);
     const venue = await tx.scheduling.findVenue(input.venueId);
     if (venue === undefined || venue.binned) return fail({ code: 'venue-not-found' });
     if (await tx.scheduling.hasLiveCourts(venue.id)) return fail({ code: 'venue-has-courts' });

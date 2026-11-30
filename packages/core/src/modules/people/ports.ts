@@ -95,6 +95,8 @@ export type PeopleStore = {
     change: PersonChange,
     version: number,
   ) => Promise<number | undefined>;
+  /** T-780: holds the person's row until the save ends, before reading what names them. */
+  readonly lockToBin: (personId: string) => Promise<void>;
   /** Moves a person to the bin or brings them back: false if they are not there. */
   readonly setBinned: (personId: string, binned: boolean) => Promise<boolean>;
   /**
