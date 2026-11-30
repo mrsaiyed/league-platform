@@ -39,6 +39,21 @@ begin
   end if;
 end $$;
 
+-- The old score is a forfeit's note only (L-C of the 2.259 look): on any other status both
+-- numbers are empty. Every change of a result clears them in the same update
+-- (update-game-result.ts), and no other write moves a game out of a forfeit.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'games_forfeit_old_score_on_forfeit'
+  ) then
+    alter table public.games add constraint games_forfeit_old_score_on_forfeit check (
+      status = 'forfeit'
+      or num_nonnulls(forfeit_old_home_score, forfeit_old_away_score) = 0
+    );
+  end if;
+end $$;
+
 comment on column public.games.forfeit_old_home_score is
   'The old site''s home score of a game it ruled a forfeit (S-218): kept, not counted.';
 comment on column public.games.forfeit_old_away_score is
@@ -55,3 +70,23 @@ alter table public.roster_entries add column if not exists added_by_transfer boo
 
 comment on column public.roster_entries.added_by_transfer is
   'True for a walk-up place a source transfer made (S-217, S-219): not counted as added at a scorer''s table for S-136.';
+
+-- The mark needs its game (L-B of the 2.259 look): a transfer's walk-up is always added at a
+-- game.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'roster_entries_added_by_transfer_has_game'
+  ) then
+    alter table public.roster_entries add constraint roster_entries_added_by_transfer_has_game
+      check (not added_by_transfer or added_at_game_id is not null);
+  end if;
+end $$;
+
+-- The mark never changes once the place is made (L-A of the 2.259 look), like the place's
+-- team, person and game (0010): flipping it would change S-136's rule for that person.
+drop trigger if exists roster_entries_on_update on public.roster_entries;
+create trigger roster_entries_on_update before update on public.roster_entries
+  for each row execute function public.on_row_update(
+    'team_id', 'person_id', 'added_at_game_id', 'added_by_transfer'
+  );

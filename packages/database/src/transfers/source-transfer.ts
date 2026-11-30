@@ -638,18 +638,38 @@ export async function transferSourceExport(
           continue;
         }
         const row = (
-          await q<{ status: string; version: number; old_home: number | null }>(
-            `select status, version, forfeit_old_home_score as old_home from games
-             where league_id = $1 and id = $2 and deleted_at is null`,
+          await q<{
+            status: string;
+            version: number;
+            old_home: number | null;
+            forfeiting_team_id: string | null;
+            corrected: boolean;
+          }>(
+            `select g.status, g.version, g.forfeit_old_home_score as old_home,
+               case when g.home_score < g.away_score then g.home_team_id
+                    when g.away_score < g.home_score then g.away_team_id end as forfeiting_team_id,
+               exists (select 1 from game_corrections c
+                       where c.league_id = g.league_id and c.game_id = g.id) as corrected
+             from games g
+             where g.league_id = $1 and g.id = $2 and g.deleted_at is null`,
             [gameId],
           )
         )[0];
         if (row !== undefined && decided(row.status)) {
           found.results += 1;
           // A run stopped between the forfeit and its old score: a re-run keeps the score now
-          // (M1 of the review; the command is safe to repeat).
-          const old = game.result.kind === 'forfeit' ? game.result.oldScore : undefined;
-          if (write && old !== undefined && row.status === 'forfeit' && row.old_home === null) {
+          // (M1 of the review; the command is safe to repeat). Only on the transfer's own
+          // forfeit as planned: the same team forfeits and nobody has corrected the game
+          // (every change of a decided game writes a correction, S-7). An admin's re-ruling
+          // keeps its own result, never the old site's score (M-A of the confirming look).
+          const result = game.result;
+          const old = result.kind === 'forfeit' ? result.oldScore : undefined;
+          const asPlanned =
+            result.kind === 'forfeit' &&
+            row.status === 'forfeit' &&
+            !row.corrected &&
+            row.forfeiting_team_id === teamIdOf.get(result.forfeitingTeamSourceId);
+          if (write && old !== undefined && asPlanned && row.old_home === null) {
             const kept = await keepForfeitOldScore(
               as,
               { gameId, home: old.home, away: old.away },

@@ -5,6 +5,14 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   describeSourceTotalsCheck,
   describeSourceTransfer,
+  eventHandlers,
+  keepForfeitOldScore,
+  recordForfeit,
+  reopenGame,
+  type CommandDeps,
+  type Job,
+  type StandingsTx,
+  type TrackerTx,
   type SourceTransferPlan,
 } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,6 +21,13 @@ import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-he
 import { sourceGameId, sourceTransferId } from '@srleagues/core';
 import { createDatabase } from '../db/create-database.ts';
 import { withTransaction } from '../db/with-transaction.ts';
+import { commandTransaction } from '../db/command-transaction.ts';
+import { accessStore } from '../stores/access-store.ts';
+import { activityLogStore } from '../stores/activity-log-store.ts';
+import { gamesStore } from '../stores/games-store.ts';
+import { liveGamesStore } from '../stores/live-games-store.ts';
+import { scoringSessionsStore } from '../stores/scoring-sessions-store.ts';
+import { standingsStore } from '../stores/standings-store.ts';
 import { hasWalkUpOfUnknownAge } from '../queries/has-walk-up-of-unknown-age.ts';
 import { transferSourceExport } from './source-transfer.ts';
 import { checkSourceTotals } from './source-totals.ts';
@@ -21,12 +36,14 @@ let pglite: PGlite;
 let slug: string;
 let email: string;
 let leagueId: string;
+let ownerId: string;
 const clock = { now: () => Date.UTC(2026, 10, 29, 12, 0, 0) };
 
 beforeAll(async () => {
   pglite = await freshSchema();
   const league = await newLeague(pglite);
   leagueId = league.leagueId;
+  ownerId = league.ownerId;
   await newSeason(pglite, leagueId, league.defaultProgramId, { slug: 'first', isCurrent: true });
   ({ slug } = await one<{ slug: string }>(pglite, 'select slug from leagues where id = $1', [
     leagueId,
@@ -281,5 +298,68 @@ describe('the real export’s shapes (step 2.259)', () => {
     expect(byForfeit('Kit Moss', 'row')).toBe(true);
     expect(of('Lou Penn', 'row')?.explainedBy).toEqual([]);
     expect(check.check.agrees).toBe(false);
+  });
+
+  it("a re-run never puts the old score back on an admin's own ruling (M-A of the confirming look)", async () => {
+    const g6 = await sourceGameId(leagueId, ids.s1, gapIds.g6);
+    const db = createDatabase({ kind: 'pglite', pglite });
+    const deps: CommandDeps<TrackerTx & StandingsTx> = {
+      transaction: commandTransaction(db, (scope) => ({
+        jobs: { enqueue: async (_job: Job) => {} },
+        games: gamesStore(scope),
+        scoringSessions: scoringSessionsStore(scope),
+        liveGames: liveGamesStore(scope),
+        clock,
+        standings: standingsStore(scope),
+        access: accessStore(scope),
+        activity: activityLogStore(scope),
+      })),
+      events: eventHandlers,
+      log: () => {},
+      now: () => 0,
+    };
+    const as = { leagueId, accountId: ownerId, requestId: 'r-1' };
+    const before = await one<{ version: number; forfeiting: string; old_home: number | null }>(
+      pglite,
+      `select version, case when home_score < away_score then home_team_id else away_team_id end
+         as forfeiting, forfeit_old_home_score as old_home from games where id = $1`,
+      [g6],
+    );
+    expect(before).toMatchObject({ old_home: 50 });
+    // The admin reopens the transfer's forfeit and rules it again, the same team forfeiting:
+    // the real commands, so a correction is written and the old score is cleared.
+    const reopened = await reopenGame(
+      as,
+      { gameId: g6, version: before.version, reason: 'Ruled again by the admin' },
+      deps,
+    );
+    if (!reopened.ok) throw new Error(reopened.error.code);
+    const ruled = await recordForfeit(
+      as,
+      { gameId: g6, version: reopened.value.version, forfeitingTeamId: before.forfeiting },
+      deps,
+    );
+    if (!ruled.ok) throw new Error(ruled.error.code);
+    const ruling = await one(
+      pglite,
+      `select status, home_score, away_score, forfeit_old_home_score, forfeit_old_away_score
+       from games where id = $1`,
+      [g6],
+    );
+    expect(ruling).toMatchObject({ status: 'forfeit', forfeit_old_home_score: null });
+    const again = await run(false);
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.refused).toEqual([]);
+    expect(
+      await one(
+        pglite,
+        `select status, home_score, away_score, forfeit_old_home_score, forfeit_old_away_score
+         from games where id = $1`,
+        [g6],
+      ),
+    ).toEqual(ruling);
+    // The store itself refuses an old score on a corrected forfeit, whoever calls it.
+    const kept = await keepForfeitOldScore(as, { gameId: g6, home: 50, away: 48 }, deps);
+    expect(kept).toEqual({ ok: false, error: { code: 'game-not-found' } });
   });
 });
