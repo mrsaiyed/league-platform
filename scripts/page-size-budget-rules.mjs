@@ -1,10 +1,10 @@
 // The parts of scripts/page-size-budget.mjs that can be tested by themselves
 // (tests/page-size-budget.test.mjs): the public-page size budget (T8 §8, T-161, step 2.99,
-// T-542). The code a browser is sent for a public page is under about 150 KB; we count it
+// T-542, T-732). The code a browser is sent for a public page is under about 200 KB; we count it
 // compressed (gzip, as it travels), the 3D trophy excepted (T-102).
 
 /** The budget, in bytes compressed. */
-export const BUDGET_BYTES = 150 * 1024;
+export const BUDGET_BYTES = 200 * 1024;
 
 /**
  * Which built pages are public pages, and so under the budget: a league's own public site

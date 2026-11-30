@@ -486,8 +486,13 @@ if (browser) {
   await step('a page not found keeps the look of where it is', async () => {
     const { context, page } = await fresh();
     try {
-      const looks = async () =>
-        page.evaluate(() => {
+      // Next.js sends a page not found as an empty shell that its script draws (record
+      // 020), and the page's browser code may still be loading when the page has loaded
+      // (step 2.255's fix round): so the title is waited for, within a limit, before it is
+      // read. A title that never comes fails the step by name.
+      const looks = async () => {
+        await page.locator('main h1').waitFor({ timeout: 10_000 });
+        return page.evaluate(() => {
           const h1 = document.querySelector('main h1');
           const root = getComputedStyle(document.documentElement);
           return {
@@ -496,6 +501,7 @@ if (browser) {
             title: h1 === null ? '' : getComputedStyle(h1).fontFamily,
           };
         });
+      };
       await page.goto(`${origin}/north-valley`);
       const league = await looks();
       await page.goto(`${origin}/no-such-page-anywhere`);
