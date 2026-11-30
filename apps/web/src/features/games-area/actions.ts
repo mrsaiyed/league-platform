@@ -62,7 +62,7 @@ import {
 } from './run-box-score-action.ts';
 import {
   runGameAction,
-  tieRefusedAtOnce,
+  finalScoreAnswer,
   type GameAction,
   type GameActionResult,
 } from './run-game-action.ts';
@@ -204,18 +204,14 @@ export async function finalScoreAction(
     );
   }
   const { games } = await webPorts();
-  // A tie the season does not allow is refused at once, both boxes marked and what was
-  // typed kept: never asked about first (step 2.186). In a season with ties the question comes.
-  if (await tieRefusedAtOnce(fields, context, games.deps)) {
-    return refused('tie-not-allowed', typed, scoreFields, t(gamesProblemKey('tie-not-allowed')));
-  }
-  if (fields['step'] !== 'confirm' || fields['confirmed'] !== 'yes') {
-    // The question names the score as a number; "No" gives back exactly what was typed.
-    return { kind: 'ask', ...scores, version, typed };
-  }
-  const result = await requests().once(requestKeyOf(context, fields), () =>
-    runGameAction('final', fields, context, games.deps),
+  // A tie the season does not allow is never asked about: the command answers at once, with
+  // its own reason, both boxes marked for a tie and what was typed kept (step 2.186). In a
+  // season with ties the question comes.
+  const result = await finalScoreAnswer(fields, context, games.deps, (run) =>
+    requests().once(requestKeyOf(context, fields), run),
   );
+  // The question names the score as a number; "No" gives back exactly what was typed.
+  if (result === 'ask') return { kind: 'ask', ...scores, version, typed };
   if (result.ok) {
     leaveNotice(context, 'games', gameId, 'final');
     await showSaved(`${list}#${gameAnchor(gameId)}`);

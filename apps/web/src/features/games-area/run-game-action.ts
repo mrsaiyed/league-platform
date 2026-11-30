@@ -159,11 +159,13 @@ async function isFinalWith(
 
 /**
  * Whether a final score typed in the games list's two boxes is a tie the game's rules do not
- * allow (step 2.186): refused at once, with what was typed kept, never asked "Make this
- * final?" first. When the game cannot be read here, the question comes and the command
- * itself refuses the tie after "Yes", as before.
+ * allow (step 2.186): then nothing is asked, "Make this final?" never comes, and the command
+ * answers at once, with what was typed kept. It cannot save such a tie, so its answer is the
+ * real reason: the season archived, the game already final or cancelled, the page out of
+ * date, or else that the season does not allow ties. When the game cannot be read here, the
+ * question comes and the command itself refuses the tie after "Yes", as before.
  */
-export async function tieRefusedAtOnce(
+export async function tieAnsweredAtOnce(
   fields: GameFields,
   context: CommandContext,
   deps: CommandDeps<TrackerTx>,
@@ -172,4 +174,21 @@ export async function tieRefusedAtOnce(
   if (homeScore === undefined || homeScore !== awayScore) return false;
   const read = await getBoxScoreSheet(context, { gameId: fields['gameId'] }, deps);
   return read.ok && !read.value.allowTies;
+}
+
+/**
+ * The games list's final score, by the step its form says (step 2.186): `'ask'` when the
+ * question "Make this final?" comes first; else the command's answer, run through `once`
+ * (a double tap runs it once). Only the question's "Yes" saves, except a tie the season
+ * does not allow, which the command answers at once with its own reason.
+ */
+export async function finalScoreAnswer(
+  fields: GameFields,
+  context: CommandContext,
+  deps: CommandDeps<TrackerTx>,
+  once: (run: () => Promise<GameActionResult>) => Promise<GameActionResult> = (run) => run(),
+): Promise<GameActionResult | 'ask'> {
+  const confirmed = fields['step'] === 'confirm' && fields['confirmed'] === 'yes';
+  if (!confirmed && !(await tieAnsweredAtOnce(fields, context, deps))) return 'ask';
+  return once(() => runGameAction('final', fields, context, deps));
 }

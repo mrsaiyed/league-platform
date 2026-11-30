@@ -1,4 +1,5 @@
 import {
+  archiveSeason,
   cancelGame,
   getBoxScoreSheet,
   getSeason,
@@ -18,7 +19,7 @@ import { buildGameRows } from './build-games-view.ts';
 import { runBoxScoreAction } from './run-box-score-action.ts';
 import { sheetReopenViewOf } from './reopen-view.ts';
 import { playersPoints, scoreMismatch } from './score-mismatch.ts';
-import { tieRefusedAtOnce } from './run-game-action.ts';
+import { finalScoreAnswer, runGameAction, tieAnsweredAtOnce } from './run-game-action.ts';
 
 const leagueId = '01900000-0000-7000-8000-000000000001';
 const owner = '01900000-0000-7000-8000-0000000000a1';
@@ -295,7 +296,7 @@ describe('the box score grid', () => {
     const target = (await games()).find((g) => g.id === lionsTigers);
     const base = { gameId: target?.id, version: String(target?.version) };
     const asked = (homeScore: string, awayScore: string) =>
-      tieRefusedAtOnce({ ...base, homeScore, awayScore }, ctx, ports.deps);
+      tieAnsweredAtOnce({ ...base, homeScore, awayScore }, ctx, ports.deps);
     expect(await asked('40', '40')).toBe(true);
     expect(await asked('٤٠', '40')).toBe(true);
     expect(await asked('41', '40')).toBe(false);
@@ -313,6 +314,81 @@ describe('the box score grid', () => {
     );
     expect(set.ok).toBe(true);
     expect(await asked('40', '40')).toBe(false);
+    expect(
+      await finalScoreAnswer({ ...base, homeScore: '40', awayScore: '40' }, ctx, ports.deps),
+    ).toBe('ask');
+  });
+
+  it('a tie answered at once gets the command’s own reason, never a wrong one (2.186)', async () => {
+    const { world, ports, ctx, games } = setup();
+    const target = (await games()).find((g) => g.id === lionsTigers);
+    const v = target?.version ?? 0;
+    const tie = (version: number) => ({
+      gameId: lionsTigers,
+      version: String(version),
+      homeScore: '40',
+      awayScore: '40',
+    });
+    const answer = async (version: number) => {
+      // Typed and sent: the step that only asks, answered at once.
+      return finalScoreAnswer({ ...tie(version), step: 'ask' }, ctx, ports.deps);
+    };
+    // A game that would otherwise save: the season does not allow ties.
+    expect(await answer(v)).toEqual({ ok: false, code: 'tie-not-allowed' });
+    // The page out of date.
+    expect(await answer(v + 5)).toEqual({ ok: false, code: 'changed-since-read' });
+    // A game already final.
+    const won = { ...tie(v), homeScore: '41' };
+    expect(await runGameAction('final', won, ctx, ports.deps)).toEqual({ ok: true });
+    expect(await answer(v + 1)).toEqual({ ok: false, code: 'game-already-decided' });
+    // A season archived.
+    const sheet = await getBoxScoreSheet(ctx, { gameId: lionsTigers }, ports.deps);
+    const seasonId = sheet.ok ? sheet.value.game.seasonId : '';
+    const season = await getSeason(ctx, { seasonId }, world.deps);
+    if (!season.ok) throw new Error(season.error.code);
+    const archived = await archiveSeason(
+      ctx,
+      { seasonId, version: season.value.version },
+      world.deps,
+    );
+    expect(archived.ok).toBe(true);
+    expect(await answer(v + 1)).toEqual({ ok: false, code: 'season-archived' });
+  });
+
+  it('a tie answered at once in a cancelled game says the game is cancelled (2.186)', async () => {
+    const { ports, ctx, games } = setup();
+    const target = (await games()).find((g) => g.id === lionsTigers);
+    const v = target?.version ?? 0;
+    expect(await cancelGame(ctx, { gameId: lionsTigers, version: v }, ports.deps)).toMatchObject({
+      ok: true,
+    });
+    for (const version of [v, v + 1]) {
+      const tie = { gameId: lionsTigers, version: String(version), homeScore: '7', awayScore: '7' };
+      expect(await finalScoreAnswer({ ...tie, step: 'ask' }, ctx, ports.deps)).toEqual({
+        ok: false,
+        code: 'game-cancelled',
+      });
+    }
+  });
+
+  it('the command still refuses a tie after "Yes" when the season cannot be read first (2.186)', async () => {
+    const { ports, ctx, games } = setup();
+    const target = (await games()).find((g) => g.id === lionsTigers);
+    const tie = {
+      gameId: lionsTigers,
+      version: String(target?.version),
+      homeScore: '40',
+      awayScore: '40',
+    };
+    // Someone of another league: the sheet is not read, so the question comes.
+    const stranger = { ...ctx, accountId: '01900000-0000-7000-8000-0000000000f9' };
+    expect(await finalScoreAnswer({ ...tie, step: 'ask' }, stranger, ports.deps)).toBe('ask');
+    // Posted straight as "Yes": the command refuses the tie itself.
+    const yes = { ...tie, step: 'confirm', confirmed: 'yes' };
+    expect(await finalScoreAnswer(yes, ctx, ports.deps)).toEqual({
+      ok: false,
+      code: 'tie-not-allowed',
+    });
   });
 
   it('saves the sheet so the game is final, then reopens it to correct it', async () => {
