@@ -49,7 +49,8 @@ export function runsSomething(memberships: readonly LeagueMembership[]): boolean
  * from the shared pieces (a grid of entries, each a button-sized link) until step 2.102.
  * Beside a league they help run, "Admin" opens its admin (step 2.194's walk: the league's
  * name opens its public home, and the admin was found only behind the menu). Beside every
- * league, "Leave this league" opens its leave page (step 2.133 part 3, R-17).
+ * league, "Leave this league" opens its leave page (step 2.133 part 3, R-17), drawn under
+ * "Admin" when both are there (form-card-css.ts).
  */
 export function MyLeaguesList({ leagues }: { readonly leagues: readonly MyLeague[] }) {
   if (leagues.length === 0) return <EmptyPanel text={t('account.leaguesEmpty')} />;
