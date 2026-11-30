@@ -40,6 +40,13 @@ export const enAdminSettings = {
   'adminSettings.limits.whole': 'Accepts a whole number from {min} to {max}.',
   'adminSettings.no': 'No',
   'adminSettings.none': 'This league has no settings to change yet.',
+  // The line before the "Player pages" switch: on or off now, and why (step 2.131).
+  'adminSettings.playerPages.now.offMixed':
+    'Now: off, the starting setting for a league with both adults and young players.',
+  'adminSettings.playerPages.now.offOwn': 'Now: off, as set for this league.',
+  'adminSettings.playerPages.now.offYouth': 'Now: off, the starting setting for a youth league.',
+  'adminSettings.playerPages.now.onAdult': 'Now: on, the starting setting for an adult league.',
+  'adminSettings.playerPages.now.onOwn': 'Now: on, as set for this league.',
   // Where adults show in full and children do not (step 2.146).
   'adminSettings.privacy.adultWithChildren':
     'Players recorded as children are shown by first name and last initial and adults in full, so the names tell who is a child. To show everyone alike, choose first name and last initial.',
@@ -637,7 +644,7 @@ export const enAdminSettings = {
     "Player pages: a page for each player with their games, season totals and career in this league. Each team's choice of who sees its players' statistics still holds. Names on public pages follow the names setting above.",
   'setting.site.playerPages.name': 'Player pages',
   'setting.site.playerPages.option.byAudience':
-    'As the league starts: off in a league with players under 18, on in an adult league',
+    'As the league starts: off in a youth league (or one with both), on in an adult league',
   'setting.site.playerPages.option.off': 'Off: no player pages',
   'setting.site.playerPages.option.on': 'On: a page for each player',
   'setting.statistics.minimumGamesToRank.label':

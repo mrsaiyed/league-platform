@@ -239,6 +239,12 @@ if (browser !== null) {
     }
     const owner = await signedInAs('owner@maple.example.test');
     await owner.page.goto(`${origin}/maple-street/admin/settings`);
+    const youthNow = await owner.page.locator(playerPages).innerText();
+    note(
+      'the switch says it is off now, as a youth league starts',
+      youthNow.includes('Now: off, the starting setting for a youth league.'),
+      youthNow.slice(0, 300),
+    );
     await owner.page.locator(`${playerPages} input[type=radio][value="on"]`).check();
     const saved = await settingAnswer(
       owner.page,
@@ -306,6 +312,12 @@ if (browser !== null) {
       await coach.context.close();
 
       await owner.page.goto(`${origin}/lakeside/admin/settings`);
+      const adultNow = await owner.page.locator(playerPages).innerText();
+      note(
+        'the switch says it is on now, as an adult league starts',
+        adultNow.includes('Now: on, the starting setting for an adult league.'),
+        adultNow.slice(0, 300),
+      );
       await owner.page.locator(`${playerPages} input[type=radio][value="off"]`).check();
       const saved = await settingAnswer(
         owner.page,
