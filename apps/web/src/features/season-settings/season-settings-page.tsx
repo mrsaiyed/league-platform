@@ -45,6 +45,10 @@ import {
   settingsListAddress,
   settingsSections,
   type SettingsSection,
+  BackToSection,
+  SettingRows,
+  settingQuery,
+  type SettingRow,
 } from '../settings-area/index.ts';
 import { seasonValuesOf } from './section-values.ts';
 import { redirect } from 'next/navigation';
@@ -54,7 +58,7 @@ import { changeVisibilityAction, savePartAction } from './actions.ts';
 import { earnedDone, earnedStateDone, problemKey, seasonAnswerOf } from './answer.ts';
 import { mayShowSeason, mayStartSeason } from './may-show-season.ts';
 import { PartForm } from './part-form.tsx';
-import { partFacts, partGroups, partTexts, teamFoulsLine } from './part-words.ts';
+import { partFacts, partGroups, partTexts, partValue, teamFoulsLine } from './part-words.ts';
 import { panelWords } from './panel-words.ts';
 import { SeasonStatePanel, StartSeasonPanel } from './season-start-panels.tsx';
 import { lastMinutesKeptNote } from './last-minutes-kept.ts';
@@ -144,6 +148,9 @@ export async function SeasonSettingsPage({
     (s) => s.isCurrent && (programId === undefined || s.programId === programId),
   );
   const mayStart = mayStartSeason(holder, programId, addressee.status);
+  // "Start a new season" is a row of Season with its own page (step 2.267 part 3, T-822).
+  const startPage = { [sectionQuery]: 'season', [settingQuery]: 'start' };
+  const startOpen = open === 'season' && firstValue(search[settingQuery]) === 'start' && mayStart;
   // The game rules asked (S-106, step 2.245) are filled with the copied season's.
   const copiedRead =
     mayStart && current !== undefined
@@ -158,7 +165,7 @@ export async function SeasonSettingsPage({
       gameRules={gameRuleAnswersOf(startRules)}
       lastMinutesKept={lastMinutesKeptNote(current?.name, startRules)}
       teamFoulsSaid={teamFoulsLine(startRules)}
-      permalink={`${seasonSettingsAddress(addressee, season?.slug)}#${startSeasonAnchor}`}
+      permalink={`${seasonSettingsAddress(addressee, season?.slug, startPage)}#${startSeasonAnchor}`}
     />
   ) : null;
   if (season === undefined) {
@@ -200,7 +207,7 @@ export async function SeasonSettingsPage({
         : sectionAddress(addressee, section),
     ]),
   ) as Record<SettingsSection, string>;
-  const say = (key: string) => t(key as TextKey);
+  const say = (key: string, params?: Readonly<Record<string, string>>) => t(key as TextKey, params);
   const panels = (section: SettingsSection) =>
     read.ok
       ? seasonPartsOf(section, seasonParts).map((part) => (
@@ -218,7 +225,7 @@ export async function SeasonSettingsPage({
   const section = open ?? 'season';
   return (
     <main className="admin-season settings-layout" data-open={section}>
-      {top}
+      {startOpen ? <PageHead title={t('admin.area.season')} /> : top}
       {/* The season picker and the season's name, in one compact row under the head. */}
       <div className="admin-season-pick">
         {seasons.length < 2 ? null : (
@@ -227,6 +234,7 @@ export async function SeasonSettingsPage({
             label={labels.season}
             submitLabel={labels.show}
             action={seasonSettingsAddress(addressee)}
+            keep={{ [sectionQuery]: section }}
             value={season.slug}
             options={seasons.map((s) => ({ value: s.slug, label: s.name }))}
           />
@@ -247,9 +255,17 @@ export async function SeasonSettingsPage({
             values={{ ...seasonValuesOf(read.value), ...privacyValue(addressee.status, say) }}
             open={section}
           />
-          <div className="settings-section-page" data-section={section}>
-            <SectionHeading section={section} say={say} back={settingsListAddress(addressee)} />
-            {section === 'season' ? (
+          <div
+            className="settings-section-page"
+            data-section={section}
+            data-setting={startOpen ? 'start' : undefined}
+          >
+            <SectionHeading
+              section={section}
+              say={say}
+              back={startOpen ? undefined : settingsListAddress(addressee)}
+            />
+            {section === 'season' && !startOpen ? (
               <>
                 <VisibilityPanel
                   season={read.value}
@@ -284,7 +300,32 @@ export async function SeasonSettingsPage({
                     <p>{t('seasonSettings.rulesUpgraded')}</p>
                   </StaffNotice>
                 ) : null}
-                {panels('season')}
+                <SettingRows
+                  rows={[
+                    ...(read.ok ? seasonPartsOf('season', seasonParts) : []).map(
+                      (part): SettingRow => ({
+                        key: part,
+                        name: t(partKey(part, 'title')),
+                        value: read.ok ? partValue(part, read.value) : undefined,
+                        href: mayChange
+                          ? partAddress(addressee, season.slug, part, partAnchor(part))
+                          : undefined,
+                        id: partAnchor(part),
+                        said: savedPart === part ? t(partKey(part, 'saved')) : undefined,
+                      }),
+                    ),
+                    ...(mayStart
+                      ? [
+                          {
+                            key: 'start',
+                            name: t('seasonSettings.start.title'),
+                            href: `${seasonSettingsAddress(addressee, season.slug, startPage)}#${startSeasonAnchor}`,
+                            id: startSeasonAnchor,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
                 {divisionsScreenBuilt ? (
                   <p>
                     <a className="ui-button" href={divisionsAddress(addressee, season.slug)}>
@@ -292,6 +333,15 @@ export async function SeasonSettingsPage({
                     </a>
                   </p>
                 ) : null}
+              </>
+            ) : null}
+            {startOpen ? (
+              <>
+                <BackToSection
+                  section="season"
+                  say={say}
+                  href={seasonSettingsAddress(addressee, season.slug, { [sectionQuery]: 'season' })}
+                />
                 {start}
               </>
             ) : null}

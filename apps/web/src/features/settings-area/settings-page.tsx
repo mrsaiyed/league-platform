@@ -9,6 +9,7 @@ import {
   readNamePolicy,
   readPlayerPages,
   searchActivity,
+  type LeagueSettingRow,
   type LeagueSettingsView,
 } from '@srleagues/core';
 import { EmptyPanel, PageHead } from '@srleagues/ui';
@@ -22,7 +23,8 @@ import { redirect } from 'next/navigation';
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import { IntoView, takeNotice } from '../list-forms/index.ts';
 import { doneKey, problemKey, statusAnswerOf } from './answer.ts';
-import { profileSaved } from './profile-form-answer.ts';
+import { profileSaved, type ProfileFormName } from './profile-form-answer.ts';
+import { profilePlace, settingPlace, wordsPlace } from './profile-place.ts';
 import { settingSaved } from './setting-form-answer.ts';
 import { confirmedBy, confirmedBySpan } from './confirmed-by.ts';
 import { joinNotes, playerPagesNote } from './player-pages-note.ts';
@@ -30,12 +32,27 @@ import { confirmationKey, privacyNotes } from './privacy-notes.ts';
 import { HandOverRow } from '../hand-over-area/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
 import { WordsPanel } from './words-panel.tsx';
-import { archiveAsk, publishAsk, PublishPanel } from './publish-panel.tsx';
-import { SettingForms, type Say, type ShortWords } from './setting-fields.tsx';
-import { privacyValue, SectionHeading, SectionsNav, type SectionValues } from './sections-nav.tsx';
-import { sectionAddress, settingsListAddress } from './section-address.ts';
+import { archiveAsk, publishAsk, PublishPanel, publishPlace } from './publish-panel.tsx';
+import { areaOf, SettingForms, valueText, type Say, type ShortWords } from './setting-fields.tsx';
 import {
+  BackToSection,
+  fewWords,
+  privacyValue,
+  SectionHeading,
+  SectionsNav,
+  SettingRows,
+  type SectionValues,
+  type SettingRow,
+} from './sections-nav.tsx';
+import { sectionAddress, settingAddress, settingsListAddress } from './section-address.ts';
+import {
+  leagueRowNamed,
+  leagueRowPlaces,
+  rowKeyOf,
   rowsOf,
+  sectionOf,
+  settingQuery,
+  type LeagueRow,
   sectionHome,
   sectionNamed,
   sectionQuery,
@@ -64,6 +81,42 @@ const shortWords = (row: {
   };
 };
 
+/** An address's one value of a name. */
+const firstOf = (value: string | string[] | undefined): string | undefined =>
+  Array.isArray(value) ? value[0] : value;
+
+/** Which Profile form each League row's page draws (the rest are not Profile's). */
+const profileFormOf: Readonly<Record<LeagueRow, Exclude<ProfileFormName, 'words'> | undefined>> = {
+  'league-name': 'name',
+  'short-name': 'shortName',
+  profile: 'profile',
+  'who-plays': 'whoPlays',
+  words: undefined,
+  publish: undefined,
+};
+
+/** The row a Profile or Words save says "Saved" beside. */
+const rowOfProfileForm: Readonly<Record<ProfileFormName, LeagueRow>> = {
+  name: 'league-name',
+  shortName: 'short-name',
+  profile: 'profile',
+  whoPlays: 'who-plays',
+  words: 'words',
+};
+
+/**
+ * Whether a setting is the first of its group in its section: the group's sentences (the
+ * names policy now, R-14) are said on its page, not again on each of the group's pages.
+ */
+const firstOfArea = (row: LeagueSettingRow, section: readonly LeagueSettingRow[]): boolean =>
+  section.find((other) => areaOf(other.key) === areaOf(row.key))?.key === row.key;
+
+/** A declared setting's value in a few words; an empty text is "None". */
+function declaredValue(row: LeagueSettingRow, sayIt: Say): string {
+  const words = valueText(row, row.value, sayIt);
+  return words === '' ? sayIt('adminSettings.row.none') : fewWords(words);
+}
+
 export async function SettingsPage({
   league,
   query,
@@ -80,8 +133,18 @@ export async function SettingsPage({
   // "Publish?" and "Archive?" are Privacy's; a section of Season settings goes there.
   const asked = sectionNamed(query[sectionQuery]);
   const asking = [publishAsk, archiveAsk].find((ask) => query[ask.name] === ask.value);
-  if (asked === undefined && asking !== undefined) {
-    redirect(sectionAddress(view.context.league, 'privacy', { [asking.name]: asking.value }));
+  // One setting's own page in its section (T-822): `&setting=<row>`. A League settings row
+  // is known by its name alone; a declared setting's row is found once the settings are read.
+  const settingAsked = firstOf(query[settingQuery]);
+  const leagueRow = asked === undefined ? undefined : leagueRowNamed(asked, settingAsked);
+  // "Publish?" and "Archive?" are asked on Publishing's own page, from any older address.
+  if (asking !== undefined && leagueRow !== 'publish') {
+    redirect(
+      sectionAddress(view.context.league, 'privacy', {
+        [settingQuery]: 'publish',
+        [asking.name]: asking.value,
+      }),
+    );
   }
   if (asked !== undefined && sectionHome(asked) === 'season') {
     redirect(sectionAddress(view.context.league, asked));
@@ -169,10 +232,24 @@ export async function SettingsPage({
     (key) => rows.find((row) => row.key === key)?.label as TextKey | undefined,
   );
   // This page's own address: forms come back here with scripts off.
+  // The declared setting whose own page this is, if any, and the row this page is for.
+  const declared =
+    open === undefined || leagueRow !== undefined || settingAsked === undefined
+      ? undefined
+      : rows.find(
+          (row) =>
+            rowKeyOf(row.key) === settingAsked &&
+            sectionOf(row.key) === open &&
+            notes?.rows?.[row.key]?.offered !== false,
+        );
+  const pageRow = leagueRow ?? (declared === undefined ? undefined : rowKeyOf(declared.key));
+  const profileForm = leagueRow === undefined ? undefined : profileFormOf[leagueRow];
   const address =
     open === undefined
       ? settingsListAddress(view.context.league)
-      : sectionAddress(view.context.league, open);
+      : pageRow === undefined
+        ? sectionAddress(view.context.league, open)
+        : settingAddress(view.context.league, open, pageRow);
   // Publish, Archive and Un-archive (step 2.155 part 6): from the same notice, never the address.
   const answered = statusAnswerOf(notice);
   const problem = problemKey(answered);
@@ -188,23 +265,102 @@ export async function SettingsPage({
     ...(shown === undefined ? {} : await seasonValues(view)),
     ...(shown?.league === undefined ? {} : privacyValue(shown.league.status, say)),
   };
-  const formsOf = (section: SettingsSection) => {
-    const these = rowsOf(section, rows);
-    return shown === undefined || notes === undefined || these.length === 0 ? null : (
-      <SettingForms
-        rows={these}
-        league={view.context.league.slug}
-        address={address}
-        say={say}
-        notes={notes}
-        saved={settingSaid}
-        short={shortWords}
-      />
-    );
+  // A section's settings as rows (T-822): each its name and its value in a few words, and a
+  // link to its own form page; "Saved" beside the row just saved.
+  const savedRow =
+    saved === undefined ? undefined : { row: rowOfProfileForm[saved.form], text: saved.text };
+  const leagueRows: Record<LeagueRow, SettingRow | undefined> = {
+    'league-name': profileRow(
+      'league-name',
+      t('adminSettings.profile.name'),
+      shown?.league?.name,
+      profilePlace,
+    ),
+    'short-name': profileRow(
+      'short-name',
+      t('adminSettings.profile.shortName'),
+      shown?.league?.slug,
+    ),
+    profile: profileRow(
+      'profile',
+      t('adminSettings.row.profile'),
+      shown?.profile === undefined
+        ? undefined
+        : fewWords(
+            [shown.profile.contactEmail, shown.profile.city]
+              .filter((part) => part !== null && part !== undefined && part !== '')
+              .join(' · ') || t('adminSettings.row.none'),
+          ),
+    ),
+    'who-plays': profileRow(
+      'who-plays',
+      t('adminSettings.profile.whoPlays'),
+      shown?.profile === undefined
+        ? undefined
+        : t(`adminSettings.profile.audience.${shown.profile.audience}` as TextKey),
+    ),
+    words: profileRow(
+      'words',
+      t('adminSettings.words.title'),
+      shown?.wording === undefined
+        ? undefined
+        : t(
+            Object.keys(shown.wording).length === 0
+              ? 'adminSettings.row.words.ours'
+              : 'adminSettings.row.words.own',
+          ),
+      wordsPlace,
+    ),
+    publish:
+      shown?.league === undefined
+        ? undefined
+        : {
+            key: 'publish',
+            name: t('adminSettings.publish.title'),
+            value: privacyValue(shown.league.status, say).privacy,
+            href: settingAddress(view.context.league, 'privacy', 'publish'),
+            id: publishPlace,
+          },
   };
+  function profileRow(
+    row: LeagueRow,
+    name: string,
+    value: string | undefined,
+    id?: string,
+  ): SettingRow | undefined {
+    if (value === undefined) return undefined;
+    return {
+      key: row,
+      name,
+      value,
+      href: settingAddress(view.context.league, leagueRowPlaces[row], row),
+      id,
+      said: savedRow?.row === row ? savedRow.text : undefined,
+    };
+  }
+  const rowsIn = (section: SettingsSection): SettingRow[] => [
+    ...(Object.keys(leagueRowPlaces) as LeagueRow[])
+      .filter((row) => leagueRowPlaces[row] === section)
+      .flatMap((row) => leagueRows[row] ?? []),
+    ...(notes === undefined ? [] : rowsOf(section, rows))
+      .filter((row) => notes?.rows?.[row.key]?.offered !== false)
+      .map((row) => ({
+        key: rowKeyOf(row.key),
+        name: shortWords(row)?.name ?? say(row.label),
+        value: declaredValue(row, say),
+        href: settingAddress(view.context.league, section, rowKeyOf(row.key)),
+        id: settingPlace(row.key),
+        said: settingSaid?.key === row.key ? settingSaid.text : undefined,
+      })),
+  ];
   return (
     <main className="admin-settings settings-layout" data-open={open}>
-      <PageHead title={t('admin.area.settings')} sub={t('adminSettings.intro')} />
+      {/* A setting's own page is short (T-822): the page's intro is said on the list and the
+          sections, not again above one setting. */}
+      <PageHead
+        title={t('admin.area.settings')}
+        {...(pageRow === undefined ? { sub: t('adminSettings.intro') } : {})}
+      />
       {/* Said at the top as before; with scripts on the page is drawn again where it was,
           so the answer brings itself into view (T-437). */}
       {problem === undefined ? null : (
@@ -234,13 +390,107 @@ export async function SettingsPage({
         />
       )}
       {shown === undefined || open === undefined ? null : (
-        <div className="settings-section-page" data-section={open}>
-          <SectionHeading section={open} say={say} back={list} />
-          {open === 'league' ? (
+        <div className="settings-section-page" data-section={open} data-setting={pageRow}>
+          {pageRow === undefined ? null : (
+            <BackToSection
+              section={open}
+              say={say}
+              href={sectionAddress(view.context.league, open)}
+            />
+          )}
+          <SectionHeading
+            section={open}
+            say={say}
+            back={pageRow === undefined ? list : undefined}
+          />
+          {pageRow === undefined ? (
             <>
-              {/* Profile (step 2.125) is the first thing in League settings (T-352); the page-step
-                checks find each settings form by the setting it names, not by its place. */}
-              {shown?.league === undefined || shown.profile === undefined ? null : (
+              {open === 'scoring' && notes !== undefined && rows.length === 0 ? (
+                <EmptyPanel text={t('adminSettings.none')} />
+              ) : null}
+              <SettingRows rows={rowsIn(open)} />
+              {open === 'league' ? (
+                <>
+                  {/* Who helps run the league (step 2.97): its own page, one row that leads to it,
+                drawn only for whoever that page answers (S-131). */}
+                  {mayOpenAdmins ? (
+                    <ul className="staff-rows settings-admins">
+                      <li className="staff-row">
+                        <span className="staff-row-words">
+                          <a
+                            className="staff-row-link"
+                            href={leagueUrl(view.context.league, 'admin-area', {
+                              area: 'settings',
+                              subpath: ['admins'],
+                            })}
+                          >
+                            {t('adminAccess.title')}
+                          </a>
+                          <span className="staff-row-facts">{t('adminAccess.fromSettings')}</span>
+                        </span>
+                      </li>
+                    </ul>
+                  ) : null}
+                  {/* Exporting everything (step 2.132): its own page, drawn only for whoever may export. */}
+                  {mayExport ? (
+                    <ul className="staff-rows settings-export">
+                      <li className="staff-row">
+                        <span className="staff-row-words">
+                          <a
+                            className="staff-row-link"
+                            href={leagueUrl(view.context.league, 'admin-area', {
+                              area: 'settings',
+                              subpath: ['export'],
+                            })}
+                          >
+                            {t('adminExport.title')}
+                          </a>
+                          <span className="staff-row-facts">{t('adminExport.fromSettings')}</span>
+                        </span>
+                      </li>
+                    </ul>
+                  ) : null}
+                  {/* Handing the league over (step 2.133 part 3): the owner's row, or the offer's. */}
+                  <HandOverRow context={view.context} />
+                  {/* Deleting the league (step 2.133): its own page, drawn only for the owner. */}
+                  {mayDelete ? (
+                    <ul className="staff-rows settings-delete">
+                      <li className="staff-row">
+                        <span className="staff-row-words">
+                          <a
+                            className="staff-row-link"
+                            data-delete-league=""
+                            href={leagueUrl(view.context.league, 'admin-area', {
+                              area: 'settings',
+                              subpath: ['delete'],
+                            })}
+                          >
+                            {t('adminDelete.title')}
+                          </a>
+                          <span className="staff-row-facts">{t('adminDelete.fromSettings')}</span>
+                        </span>
+                      </li>
+                    </ul>
+                  ) : null}
+                </>
+              ) : null}
+              {open === 'scoring' ? (
+                <p className="staff-quiet settings-also">
+                  {say('adminSettings.section.alsoOn', {
+                    section: say('adminSettings.section.scoring'),
+                  })}{' '}
+                  <a href={sectionAddress(view.context.league, 'scoring', {}, 'season')}>
+                    {t('admin.area.season')}
+                  </a>
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {/* One setting's own short form page (T-822): its save comes back to the section. */}
+              {profileForm === undefined ||
+              shown?.league === undefined ||
+              shown.profile === undefined ? null : (
                 <ProfilePanel
                   league={view.context.league.slug}
                   address={address}
@@ -251,9 +501,12 @@ export async function SettingsPage({
                   profile={shown.profile}
                   resets={shown.resets}
                   mayChange={shown.mayEdit}
+                  only={profileForm}
                 />
               )}
-              {shown?.league === undefined || shown.wording === undefined ? null : (
+              {leagueRow !== 'words' ||
+              shown?.league === undefined ||
+              shown.wording === undefined ? null : (
                 <WordsPanel
                   league={view.context.league.slug}
                   address={address}
@@ -263,92 +516,7 @@ export async function SettingsPage({
                   saved={saved}
                 />
               )}
-              {/* Step 2.269: the one "Kind of league" control goes here (design §4), and takes in
-                Season settings' "Start from a preset". Not built in 2.267. */}
-              {/* Who helps run the league (step 2.97): its own page, one row that leads to it,
-                drawn only for whoever that page answers (S-131). */}
-              {mayOpenAdmins ? (
-                <ul className="staff-rows settings-admins">
-                  <li className="staff-row">
-                    <span className="staff-row-words">
-                      <a
-                        className="staff-row-link"
-                        href={leagueUrl(view.context.league, 'admin-area', {
-                          area: 'settings',
-                          subpath: ['admins'],
-                        })}
-                      >
-                        {t('adminAccess.title')}
-                      </a>
-                      <span className="staff-row-facts">{t('adminAccess.fromSettings')}</span>
-                    </span>
-                  </li>
-                </ul>
-              ) : null}
-              {/* Exporting everything (step 2.132): its own page, drawn only for whoever may export. */}
-              {mayExport ? (
-                <ul className="staff-rows settings-export">
-                  <li className="staff-row">
-                    <span className="staff-row-words">
-                      <a
-                        className="staff-row-link"
-                        href={leagueUrl(view.context.league, 'admin-area', {
-                          area: 'settings',
-                          subpath: ['export'],
-                        })}
-                      >
-                        {t('adminExport.title')}
-                      </a>
-                      <span className="staff-row-facts">{t('adminExport.fromSettings')}</span>
-                    </span>
-                  </li>
-                </ul>
-              ) : null}
-              {/* Handing the league over (step 2.133 part 3): the owner's row, or the offer's. */}
-              <HandOverRow context={view.context} />
-              {/* Deleting the league (step 2.133): its own page, drawn only for the owner. */}
-              {mayDelete ? (
-                <ul className="staff-rows settings-delete">
-                  <li className="staff-row">
-                    <span className="staff-row-words">
-                      <a
-                        className="staff-row-link"
-                        data-delete-league=""
-                        href={leagueUrl(view.context.league, 'admin-area', {
-                          area: 'settings',
-                          subpath: ['delete'],
-                        })}
-                      >
-                        {t('adminDelete.title')}
-                      </a>
-                      <span className="staff-row-facts">{t('adminDelete.fromSettings')}</span>
-                    </span>
-                  </li>
-                </ul>
-              ) : null}
-              {formsOf('league')}
-            </>
-          ) : null}
-          {open === 'scoring' ? (
-            <>
-              {notes !== undefined && rows.length === 0 ? (
-                <EmptyPanel text={t('adminSettings.none')} />
-              ) : null}
-              {formsOf('scoring')}
-              <p className="staff-quiet settings-also">
-                {say('adminSettings.section.alsoOn', {
-                  section: say('adminSettings.section.scoring'),
-                })}{' '}
-                <a href={sectionAddress(view.context.league, 'scoring', {}, 'season')}>
-                  {t('admin.area.season')}
-                </a>
-              </p>
-            </>
-          ) : null}
-          {open === 'privacy' ? (
-            <>
-              {formsOf('privacy')}
-              {shown?.league === undefined ? null : (
+              {leagueRow !== 'publish' || shown?.league === undefined ? null : (
                 <PublishPanel
                   league={view.context.league.slug}
                   address={address}
@@ -358,10 +526,30 @@ export async function SettingsPage({
                   mayPublish={shown.mayPublish}
                   asking={query[publishAsk.name] === publishAsk.value}
                   askingArchive={query[archiveAsk.name] === archiveAsk.value}
+                  cureAt={{
+                    contactEmail: settingAddress(view.context.league, 'league', 'profile'),
+                    privacyChosen: settingAddress(
+                      view.context.league,
+                      'privacy',
+                      rowKeyOf('privacy.publicNames'),
+                    ),
+                  }}
+                />
+              )}
+              {declared === undefined || shown === undefined || notes === undefined ? null : (
+                <SettingForms
+                  rows={[declared]}
+                  areaNotes={firstOfArea(declared, rowsOf(open, rows))}
+                  league={view.context.league.slug}
+                  address={address}
+                  say={say}
+                  notes={notes}
+                  saved={settingSaid}
+                  short={shortWords}
                 />
               )}
             </>
-          ) : null}
+          )}
         </div>
       )}
     </main>

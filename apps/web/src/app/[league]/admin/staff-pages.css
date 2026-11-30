@@ -441,6 +441,68 @@
 .settings-also {
   margin-block-end: var(--step-4);
 }
+/* A section's settings as rows (step 2.267 part 3, T-822): name and value; each row opens
+   that setting's own short form page. */
+.settings-rows {
+  display: grid;
+  margin: 0 0 var(--step-4);
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+.settings-rows > li {
+  border-block-end: 1px solid var(--color-line);
+}
+.settings-rows > li:last-child {
+  border-block-end: 0;
+}
+.settings-rows > .staff-row {
+  padding: var(--step-2) var(--step-4);
+}
+.settings-row-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--step-3);
+  min-block-size: var(--tap);
+  padding: var(--step-2) var(--step-4);
+  color: var(--color-text);
+  text-decoration: none;
+}
+a.settings-row-link::after {
+  flex: none;
+  color: var(--color-muted);
+  content: '›';
+}
+.settings-row-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-weight: 600;
+}
+.settings-row-value {
+  flex: none;
+  max-inline-size: 45%;
+  color: var(--color-muted);
+  font-size: var(--text-14);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.settings-rows [data-said] {
+  margin: 0 var(--step-4) var(--step-2);
+}
+.settings-setting-back {
+  margin: 0;
+}
+.settings-setting-back a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  font-size: var(--text-14);
+}
+.settings-setting-back a::before {
+  content: '‹\00a0';
+}
 /* A setting's full sentence, folded under its few words. */
 .settings-more summary {
   min-block-size: var(--tap);

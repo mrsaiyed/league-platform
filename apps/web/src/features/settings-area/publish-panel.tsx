@@ -15,8 +15,18 @@ const cures: Readonly<Record<PublishCheckKey, { href: string; label: TextKey }>>
 };
 
 /** One item of the "Must fix" list, met or not, with where it is put right. */
-function CheckItem({ check }: { readonly check: PublishCheck }) {
-  const cure = cures[check.key];
+function CheckItem({
+  check,
+  at,
+}: {
+  readonly check: PublishCheck;
+  /** Where it is put right now each setting has its own page (T-822), if given. */
+  readonly at?: CureHrefs | undefined;
+}) {
+  const cure = {
+    ...cures[check.key],
+    ...(at?.[check.key] === undefined ? {} : { href: at[check.key] }),
+  };
   return (
     <li data-check={check.key} data-met={check.met ? 'yes' : 'no'}>
       <span className="staff-pill" data-kind={check.met ? 'good' : 'wait'}>
@@ -43,6 +53,9 @@ const withAsk = (address: string, ask: typeof publishAsk | typeof archiveAsk): s
   `${address}${address.includes('?') ? '&' : '?'}${ask.name}=${ask.value}`;
 export const publishPlace = 'publish';
 
+/** Each check's own setting page (step 2.267 part 3, T-822). */
+export type CureHrefs = Readonly<Partial<Record<PublishCheckKey, string>>>;
+
 export function PublishPanel({
   league,
   address,
@@ -52,6 +65,7 @@ export function PublishPanel({
   mayPublish,
   asking,
   askingArchive,
+  cureAt,
 }: {
   /** The route's `[league]` value, for the form. */
   readonly league: string;
@@ -60,6 +74,8 @@ export function PublishPanel({
   readonly status: LeagueStatus;
   readonly version: number;
   readonly checks: readonly PublishCheck[];
+  /** Where each check is put right, when not on this page. */
+  readonly cureAt?: CureHrefs | undefined;
   /** Whether this person may publish (the command decides; this only draws the button). */
   readonly mayPublish: boolean;
   /** Whether the person pressed Publish and is being asked. */
@@ -102,7 +118,7 @@ export function PublishPanel({
               <p>{t('adminSettings.publish.confirmPrivacyLive')}</p>
               <ul className="publish-checks">
                 {privacyOpen.map((check) => (
-                  <CheckItem key={check.key} check={check} />
+                  <CheckItem key={check.key} check={check} at={cureAt} />
                 ))}
               </ul>
             </div>
@@ -140,7 +156,7 @@ export function PublishPanel({
           <h3>{t('adminSettings.publish.mustFix')}</h3>
           <ul className="publish-checks">
             {checks.map((check) => (
-              <CheckItem key={check.key} check={check} />
+              <CheckItem key={check.key} check={check} at={cureAt} />
             ))}
           </ul>
           {!mayPublish ? null : !ready ? (

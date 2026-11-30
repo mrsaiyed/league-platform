@@ -2,7 +2,12 @@
 // address helper (T-34): `admin/settings?section=privacy`, `admin/season?section=game`.
 // Season settings adds its own `season=` (season-settings-address.ts).
 import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
-import { sectionHome, sectionQuery, type SettingsSection } from './settings-sections.ts';
+import {
+  sectionHome,
+  sectionQuery,
+  settingQuery,
+  type SettingsSection,
+} from './settings-sections.ts';
 
 export function sectionAddress(
   league: LeagueAddressee,
@@ -20,3 +25,10 @@ export function sectionAddress(
 /** League settings with no section: the list of the six sections, its top. */
 export const settingsListAddress = (league: LeagueAddressee): string =>
   leagueUrl(league, 'admin-area', { area: 'settings' });
+
+/** One setting's own form page in its section (T-822): `admin/settings?section=privacy&setting=public-names`. */
+export const settingAddress = (
+  league: LeagueAddressee,
+  section: SettingsSection,
+  row: string,
+): string => sectionAddress(league, section, { [settingQuery]: row });

@@ -9,9 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { seasonParts } from '../season-settings/index.ts';
 import { standInAdminSettings } from '../../server/stand-in-admin-settings.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
-import { SectionsNav } from './sections-nav.tsx';
+import { fewWords, SectionsNav, SettingRows } from './sections-nav.tsx';
+import { settingAddress } from './section-address.ts';
 import { SettingForms } from './setting-fields.tsx';
 import {
+  leagueRowNamed,
+  leagueRowPlaces,
+  rowKeyOf,
+  seasonRowPlaces,
   leaguePageSections,
   leaguePanelPlaces,
   rowsOf,
@@ -83,6 +88,97 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
   ['site.notice', 'privacy', 'The notice on public pages'],
   ['members.startPage', 'privacy', 'Where members land first'],
 ];
+
+/** Each declared setting's row key (T-822), written out by hand: its page's `&setting=`. */
+const rowKeys: Readonly<Record<string, string>> = {
+  'statistics.minimumGamesToRank': 'minimum-games',
+  'games.whoMayScore': 'who-may-score',
+  'games.scorekeeperReopenMinutes': 'reopen-minutes',
+  'games.scorekeepersMayChangeFormat': 'change-format',
+  'privacy.publicNames': 'public-names',
+  'privacy.childrenInFullConfirmed': 'children-in-full',
+  'privacy.playersMayAskForInitials': 'ask-for-initials',
+  'privacy.scorekeepersSeeFullNames': 'scorekeepers-names',
+  'teams.mayChooseStatsLevel': 'teams-choose-stats',
+  'teams.startingStatsLevel': 'starting-stats',
+  'site.playerPages': 'player-pages',
+  'site.doNotIndex': 'do-not-index',
+  'site.notice': 'site-notice',
+  'members.startPage': 'start-page',
+};
+
+describe('each setting a row with its own page (step 2.267 part 3, T-822)', () => {
+  it('gives every declared setting a row key, each once, apart from every other row', () => {
+    expect(Object.keys(rowKeys).toSorted()).toEqual(
+      declaredSettings
+        .all()
+        .map((s) => s.key)
+        .toSorted(),
+    );
+    for (const [key, row] of Object.entries(rowKeys)) expect(rowKeyOf(key), key).toBe(row);
+    // A setting only a test declares is keyed by itself, so it still has a page.
+    expect(rowKeyOf('made.up')).toBe('made.up');
+    const all = [
+      ...Object.values(rowKeys),
+      ...Object.keys(leagueRowPlaces),
+      ...Object.keys(seasonRowPlaces),
+      ...seasonParts,
+    ];
+    expect(new Set(all).size).toBe(all.length);
+    for (const row of all) expect(row).toMatch(/^[a-z][a-z-]*$/);
+    expect(leagueRowPlaces).toEqual({
+      'league-name': 'league',
+      'short-name': 'league',
+      profile: 'league',
+      'who-plays': 'league',
+      words: 'league',
+      publish: 'privacy',
+    });
+    expect(seasonRowPlaces).toEqual({ start: 'season' });
+  });
+
+  it('opens a League settings row only in its own section, at its own address', () => {
+    expect(leagueRowNamed('privacy', 'publish')).toBe('publish');
+    expect(leagueRowNamed('league', 'publish')).toBeUndefined();
+    expect(leagueRowNamed('league', 'league-name')).toBe('league-name');
+    expect(leagueRowNamed('league', 'name')).toBeUndefined();
+    expect(leagueRowNamed('league', 'toString')).toBeUndefined();
+    expect(leagueRowNamed('league', ['league-name'])).toBeUndefined();
+    const league = { id: 'league-1', slug: 'made-up-league', status: 'live' } as const;
+    expect(settingAddress(league, 'privacy', 'public-names')).toBe(
+      '/made-up-league/admin/settings?section=privacy&setting=public-names',
+    );
+  });
+
+  it('draws a row as its name and its value, a link to its page, and Saved once', () => {
+    const html = renderToStaticMarkup(
+      createElement(SettingRows, {
+        rows: [
+          {
+            key: 'public-names',
+            name: 'Names on public pages',
+            value: 'Initials',
+            href: '/x?section=privacy&amp;setting=public-names',
+            id: 'setting-privacy-publicNames',
+            said: 'Saved: names.',
+          },
+          { key: 'name', name: 'Season name', value: 'Fall' },
+        ],
+      }),
+    );
+    expect(html).toContain('data-row="public-names"');
+    expect(html).toContain('<span class="settings-row-name">Names on public pages</span>');
+    expect(html).toContain('<span class="settings-row-value">Initials</span>');
+    expect(html).toContain('id="setting-privacy-publicNames"');
+    expect(html).toContain('Saved: names.');
+    // A row nobody may change is its value only, not a link.
+    expect(html).toMatch(/<li[^>]*data-row="name"[^>]*><span class="settings-row-link">/);
+    expect(fewWords('Short')).toBe('Short');
+    const cut = fewWords('A notice on every public page that says the gym is closed this week');
+    expect(cut.length).toBeLessThanOrEqual(41);
+    expect(cut.endsWith('…')).toBe(true);
+  });
+});
 
 describe('league settings in six sections', () => {
   it('places every declared setting in exactly one section, and nothing else', () => {

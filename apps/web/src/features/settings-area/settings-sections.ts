@@ -17,28 +17,36 @@ export type SettingsSection = (typeof settingsSections)[number];
 /** A section's place on a page: its heading's id, which an address may end with. */
 export const sectionAnchor = (section: SettingsSection): string => `section-${section}`;
 
-/** Where a declared setting sits, and whether it has a short second line (`setting.<key>.line`). */
-export type SettingPlace = { readonly section: SettingsSection; readonly line?: true };
+/**
+ * Where a declared setting sits, its row's key (step 2.267 part 3, T-822: the section shows it
+ * as a row, and `?section=<id>&setting=<row>` is its own form's page), and whether it has a
+ * short second line (`setting.<key>.line`).
+ */
+export type SettingPlace = {
+  readonly section: SettingsSection;
+  readonly row: string;
+  readonly line?: true;
+};
 
 /**
  * Every league-level setting the product declares, by its key, in its section (design §4).
  * A setting declared later with no place here fails `settings-sections.test.ts`.
  */
 export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
-  'statistics.minimumGamesToRank': { section: 'scoring', line: true },
-  'games.whoMayScore': { section: 'scoring' },
-  'games.scorekeeperReopenMinutes': { section: 'scoring', line: true },
-  'games.scorekeepersMayChangeFormat': { section: 'scoring', line: true },
-  'privacy.publicNames': { section: 'privacy' },
-  'privacy.childrenInFullConfirmed': { section: 'privacy', line: true },
-  'privacy.playersMayAskForInitials': { section: 'privacy', line: true },
-  'privacy.scorekeepersSeeFullNames': { section: 'privacy' },
-  'teams.mayChooseStatsLevel': { section: 'privacy' },
-  'teams.startingStatsLevel': { section: 'privacy', line: true },
-  'site.playerPages': { section: 'privacy' },
-  'site.doNotIndex': { section: 'privacy', line: true },
-  'site.notice': { section: 'privacy' },
-  'members.startPage': { section: 'privacy' },
+  'statistics.minimumGamesToRank': { section: 'scoring', row: 'minimum-games', line: true },
+  'games.whoMayScore': { section: 'scoring', row: 'who-may-score' },
+  'games.scorekeeperReopenMinutes': { section: 'scoring', row: 'reopen-minutes', line: true },
+  'games.scorekeepersMayChangeFormat': { section: 'scoring', row: 'change-format', line: true },
+  'privacy.publicNames': { section: 'privacy', row: 'public-names' },
+  'privacy.childrenInFullConfirmed': { section: 'privacy', row: 'children-in-full', line: true },
+  'privacy.playersMayAskForInitials': { section: 'privacy', row: 'ask-for-initials', line: true },
+  'privacy.scorekeepersSeeFullNames': { section: 'privacy', row: 'scorekeepers-names' },
+  'teams.mayChooseStatsLevel': { section: 'privacy', row: 'teams-choose-stats' },
+  'teams.startingStatsLevel': { section: 'privacy', row: 'starting-stats', line: true },
+  'site.playerPages': { section: 'privacy', row: 'player-pages' },
+  'site.doNotIndex': { section: 'privacy', row: 'do-not-index', line: true },
+  'site.notice': { section: 'privacy', row: 'site-notice' },
+  'members.startPage': { section: 'privacy', row: 'start-page' },
 };
 
 /**
@@ -124,3 +132,43 @@ export const sectionNamed = (value: unknown): SettingsSection | undefined =>
 
 /** The address query that opens a section. */
 export const sectionQuery = 'section';
+
+/** The address query that opens one setting's own form page in its section (T-822). */
+export const settingQuery = 'setting';
+
+/** A declared setting's row key; one with no place (only a test's) is keyed by itself. */
+export const rowKeyOf = (key: string): string =>
+  Object.hasOwn(settingPlaces, key) ? (settingPlaces[key]?.row ?? key) : key;
+
+/**
+ * League settings' rows that are not declared settings (T-822), each with its own form page:
+ * Profile's four forms and Words in League, Publishing in Privacy and public site. Admins,
+ * Export, Hand over and Delete are rows already, each leading to a page of its own.
+ */
+export const leagueRowPlaces = {
+  'league-name': 'league',
+  'short-name': 'league',
+  profile: 'league',
+  'who-plays': 'league',
+  words: 'league',
+  publish: 'privacy',
+} as const satisfies Readonly<Record<string, SettingsSection>>;
+export type LeagueRow = keyof typeof leagueRowPlaces;
+
+/** A League settings row named in an address, if it is one of this section's. */
+export const leagueRowNamed = (section: SettingsSection, value: unknown): LeagueRow | undefined =>
+  typeof value === 'string' &&
+  Object.hasOwn(leagueRowPlaces, value) &&
+  leagueRowPlaces[value as LeagueRow] === section
+    ? (value as LeagueRow)
+    : undefined;
+
+/**
+ * Season settings' rows with a form page of their own in Season (T-822): "Start a new season".
+ * Each part's row opens its part's form (`&edit=<part>`, step 2.47); who can see the season
+ * and current-or-archived stay drawn in the section, where their answers are said.
+ */
+export const seasonRowPlaces = { start: 'season' } as const satisfies Readonly<
+  Record<string, SettingsSection>
+>;
+export type SeasonRow = keyof typeof seasonRowPlaces;

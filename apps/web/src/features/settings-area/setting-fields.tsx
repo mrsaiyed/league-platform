@@ -229,8 +229,11 @@ export function SettingForms({
   notes = {},
   saved,
   short,
+  areaNotes = true,
 }: {
   readonly rows: readonly LeagueSettingRow[];
+  /** Whether each group's own sentences are said (a setting's own page says them once, T-822). */
+  readonly areaNotes?: boolean;
   /** The route's `[league]` value, so the server can find the page again. */
   readonly league: string;
   /** League settings' own address, where the browser lands with scripts off. */
@@ -269,7 +272,7 @@ export function SettingForms({
           {/* With a section's few words, the section's heading names it (T-821): no group
               heading inside it. */}
           {short === undefined ? <h2>{say(`adminSettings.area.${group.area}`)}</h2> : null}
-          {lines(notes.area?.[group.area])}
+          {areaNotes ? lines(notes.area?.[group.area]) : null}
           {group.rows.map((row) => (
             <section
               key={row.key}

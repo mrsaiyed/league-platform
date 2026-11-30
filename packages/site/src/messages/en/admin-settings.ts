@@ -150,6 +150,10 @@ export const enAdminSettings = {
   'adminSettings.publish.notReady': 'Put the items above right first, then publish.',
   'adminSettings.publish.title': 'Publishing',
   'adminSettings.publish.unarchive': 'Un-archive',
+  'adminSettings.row.none': 'None',
+  'adminSettings.row.profile': 'Contact and place',
+  'adminSettings.row.words.ours': 'Ours',
+  'adminSettings.row.words.own': 'Your own words',
   'adminSettings.save': 'Save',
   // Beside a saved Profile form (step 2.155 part 3), once: what was saved, named.
   'adminSettings.saved.audienceClearedFullNames':
@@ -174,6 +178,7 @@ export const enAdminSettings = {
   // name and its few-word hint in the list at the top of League and Season settings.
   'adminSettings.section.all': 'All settings',
   'adminSettings.section.alsoOn': 'More of {section}:',
+  'adminSettings.section.backTo': 'Back to {section}',
   'adminSettings.section.game': 'Game rules',
   'adminSettings.section.game.hint': 'Clock, fouls, timeouts',
   'adminSettings.section.league': 'League',
@@ -560,6 +565,7 @@ export const enAdminSettings = {
     'Two halves of {minutes} minutes; overtime of {overtime} minutes',
   'seasonSettings.value.format.4':
     'Four quarters of {minutes} minutes; overtime of {overtime} minutes',
+  'seasonSettings.value.formatShort': '{periods} × {minutes} min',
   'seasonSettings.value.fouls': 'Bonus at {bonus} team fouls, {double}; {limit}',
   'seasonSettings.value.fouls.double': 'double bonus at {double}',
   'seasonSettings.value.fouls.limit': 'a player is out at {limit} fouls',
@@ -572,6 +578,11 @@ export const enAdminSettings = {
   'seasonSettings.value.presetNone': "None: the league's own game rules",
   'seasonSettings.value.rankBy.points':
     'Points: {win} for a win, {tie} for a tie, {loss} for a loss',
+  'seasonSettings.value.rankByShort.points': 'Points {win}-{tie}-{loss}',
+  'seasonSettings.value.rankByShort.win-percentage': 'Win percentage',
+  'seasonSettings.value.recordingShort.box-score': 'Box score',
+  'seasonSettings.value.recordingShort.final-score': 'Final score only',
+  'seasonSettings.value.recordingShort.live': 'Live tracking',
   'seasonSettings.value.rosterLimits': '{min} to {max} players',
   'seasonSettings.value.rosterMax': 'At most {max} players',
   'seasonSettings.value.rosterMin': 'At least {min} players',
