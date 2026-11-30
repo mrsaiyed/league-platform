@@ -120,7 +120,7 @@ if (built) {
     await tap(
       page,
       page.locator('nav').getByRole('link', { name: 'Season settings', exact: true }).first(),
-      /\/admin\/season$/,
+      /\/admin\/season\?section=season$/,
     );
     const main = await page.locator('main').innerText();
     for (const title of ['Name and dates', 'Game rules', 'Games and statistics', 'Standings']) {
