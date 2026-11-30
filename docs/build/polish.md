@@ -245,3 +245,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.165 review (Low): a league zone `Etc/GMT+5` reads "GMT-05:00 (GMT+5)" (an `Etc/` name has its sign reversed); write an `Etc/` zone like a zone with no city.
 - 2.165 fix (Low): a league that saves `Asia/Kolkata` is stored as `Asia/Calcutta` (the zone's old name, as the runtime gives it back), so its zone line reads "India Standard Time (Calcutta)"; keep the name the admin typed, or name the city from the current name.
 - 2.134 review (Low): a very long league or team name is not shortened in a tab title or a link preview (preview cards cut it themselves); shorten past about 60 characters with an ellipsis.
+
+- 2.134 look (Low): a signed-out visitor's /score/<id> and /upload redirects still carry a titled preview (fixed words, nothing leaks); return our site's name unless the viewer may score
