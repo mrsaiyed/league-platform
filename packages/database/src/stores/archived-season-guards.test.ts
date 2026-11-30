@@ -68,6 +68,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'games.end_tracked_game': 'game',
   'games.give_game_format': 'game',
   'games.mark_day_not_recorded': 'game',
+  'games.keep_forfeit_old_score': 'game',
   'games.mark_not_started': 'game',
   'games.open_scoring_session': 'game',
   'games.postpone_game': 'game',

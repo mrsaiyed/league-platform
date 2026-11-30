@@ -73,6 +73,8 @@ describe('fixedId is internal (T-608)', () => {
               'add_history_to_roster',
               'markDayNotRecorded',
               'mark_day_not_recorded',
+              'keepForfeitOldScore',
+              'keep_forfeit_old_score',
             ].some((n) => text.includes(n))
           )
             naming.push(file);

@@ -2,7 +2,11 @@
 // shapes a real export showed (each invented). A dry run lists none of them as not placed,
 // the run places them, and the totals check finds no difference for them.
 import type { PGlite } from '@electric-sql/pglite';
-import { describeSourceTransfer, type SourceTransferPlan } from '@srleagues/core';
+import {
+  describeSourceTotalsCheck,
+  describeSourceTransfer,
+  type SourceTransferPlan,
+} from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gapIds, ids, sampleExportWithGaps } from './source-transfer-sample.test-helper.ts';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
@@ -50,6 +54,13 @@ describe('the real export’s shapes (step 2.259)', () => {
     if (!outcome.ok) throw new Error(outcome.problem);
     const kinds = outcome.plan.notPlaced.map((n) => n.kind);
     expect(kinds).not.toContain('game-without-day');
+    expect(kinds).not.toContain('forfeit-lines-left-out');
+    // (2) Played, then ruled a forfeit: the forfeit comes over with its old score (S-218).
+    expect(planned(outcome.plan, gapIds.g6)?.result).toEqual({
+      kind: 'forfeit',
+      forfeitingTeamSourceId: ids.teamA,
+      oldScore: { home: 50, away: 48, lines: 2 },
+    });
     // Dee is registered on no team and played no game: still listed. Gus played: not.
     expect(
       outcome.plan.notPlaced
@@ -69,6 +80,7 @@ describe('the real export’s shapes (step 2.259)', () => {
     expect(noDay?.time).toBe(week2?.time);
     const words = describeSourceTransfer(outcome.plan, outcome.done, true).join('\n');
     expect(words).toContain('day not recorded');
+    expect(words).toContain('the old score 50 to 48, 2 statistic values not counted');
     expect(
       await one(pglite, 'select count(*)::int as n from games where league_id = $1', [leagueId]),
     ).toEqual({ n: 0 });
@@ -92,7 +104,44 @@ describe('the real export’s shapes (step 2.259)', () => {
     });
     const check = await checkSourceTotals({ pglite, league: slug, data: sampleExportWithGaps() });
     if (!check.ok) throw new Error(check.problem);
-    expect(check.check.differences.map((d) => [d.name, d.what])).toEqual([['Zed', 'row']]);
+    // (2) The forfeit's lines are not counted: each difference names that game.
+    const g6 = await sourceGameId(leagueId, ids.s1, gapIds.g6);
+    expect(
+      await one(
+        pglite,
+        'select status, forfeit_old_home_score, forfeit_old_away_score from games where id = $1',
+        [g6],
+      ),
+    ).toEqual({ status: 'forfeit', forfeit_old_home_score: 50, forfeit_old_away_score: 48 });
+    expect(
+      await one(pglite, 'select count(*)::int as n from player_game_stats where game_id = $1', [
+        g6,
+      ]),
+    ).toEqual({ n: 0 });
+    const byForfeit = check.check.differences.filter((d) => d.name !== 'Zed');
+    expect(byForfeit.map((d) => [d.name, d.what]).sort()).toEqual(
+      [
+        ['Ada Lane', 'games-played'],
+        ['Ada Lane', 'points'],
+        ['Bo Reed', 'games-played'],
+        ['Bo Reed', 'points'],
+      ].sort(),
+    );
+    for (const d of byForfeit) {
+      expect(d.explainedBy).toEqual([
+        {
+          kind: 'forfeit-lines-not-counted',
+          season: expect.any(String),
+          game: expect.stringMatching(/^week 1, .+ v .+$/),
+        },
+      ]);
+    }
+    expect(check.check.differences.filter((d) => d.name === 'Zed').map((d) => d.what)).toEqual([
+      'row',
+    ]);
+    const page = describeSourceTotalsCheck(check.check).join('\n');
+    expect(page).toContain('was ruled a forfeit');
+    expect(page).not.toMatch(/forfeit[^\n]*not placed/);
     // (3) The person registered on no team is on it as a walk-up of the game, and counts.
     const team = await sourceTransferId(leagueId, 'team', ids.teamA);
     const gus = await sourceTransferId(leagueId, 'person', gapIds.gus);

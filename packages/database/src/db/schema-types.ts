@@ -167,6 +167,8 @@ export interface GamesTable {
   given_format: ColumnType<JsonValue | null, JsonObject | null, JsonObject | null>;
   finalized_by: string | null;
   day_not_recorded: Generated<boolean>;
+  forfeit_old_home_score: number | null;
+  forfeit_old_away_score: number | null;
 }
 
 export interface ImportsTable {

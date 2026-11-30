@@ -276,6 +276,11 @@ export type GamesStore = {
   ) => Promise<number | undefined>;
   /** Marks the game as one whose day the old site never recorded (S-216): false if it is not there. */
   readonly flagDayNotRecorded: (gameId: string) => Promise<boolean>;
+  /** Keeps the old site's score of a game it ruled a forfeit (S-218): false if it is not there or not a forfeit. */
+  readonly storeForfeitOldScore: (
+    gameId: string,
+    score: { readonly home: number; readonly away: number },
+  ) => Promise<boolean>;
   /** Writes the correction row (S-7) in this transaction; the database needs it to change a decided game. */
   readonly addCorrection: (correction: NewGameCorrection) => Promise<void>;
   /** The game's corrections, newest first (by when written, then id; step 2.229, T-368). */

@@ -1,0 +1,51 @@
+// Isolation cases of what a transfer of history leaves on a game (step 2.259): the "day not
+// recorded" mark (S-216) and a forfeit's old score (S-218). Each reaches only its own league.
+import { sql } from 'kysely';
+import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import {
+  findGameTransferNotes,
+  updateGameDayNotRecorded,
+  updateGameForfeitOldScore,
+} from '../queries/index.ts';
+import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
+import { registerIsolationCase } from './isolation-registry.test-helper.ts';
+
+/** The target's upcoming game, ruled a forfeit and keeping an old score and the mark. */
+async function forfeitWithNotes(scope: LeagueScope, target: LeagueRecords) {
+  await transactionOf(scope)
+    .updateTable('games')
+    .set({
+      status: 'forfeit',
+      home_score: 20,
+      away_score: 0,
+      finalized_at: new Date(harnessNow),
+      // The format the target's decided game was played under (a decided game has one).
+      format: sql`(select g.format from games g where g.league_id = ${scope.leagueId} and g.id = ${target.gameId})`,
+      day_not_recorded: true,
+      forfeit_old_home_score: 50,
+      forfeit_old_away_score: 48,
+    })
+    .where('league_id', '=', scope.leagueId)
+    .where('id', '=', target.upcomingGameId)
+    .execute();
+}
+
+registerIsolationCase({
+  subject: findGameTransferNotes,
+  name: "read what the transfer left on the target's forfeit",
+  arrange: forfeitWithNotes,
+  run: (scope, target) => findGameTransferNotes(scope, target.upcomingGameId),
+});
+registerIsolationCase({
+  subject: updateGameDayNotRecorded,
+  name: 'mark the target\'s game "day not recorded"',
+  arrange: forfeitWithNotes,
+  run: (scope, target) => updateGameDayNotRecorded(scope, target.upcomingGameId),
+});
+registerIsolationCase({
+  subject: updateGameForfeitOldScore,
+  name: "keep an old score on the target's forfeit",
+  arrange: forfeitWithNotes,
+  run: (scope, target) =>
+    updateGameForfeitOldScore(scope, target.upcomingGameId, { home: 50, away: 48 }),
+});

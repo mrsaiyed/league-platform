@@ -46,6 +46,7 @@ import {
   listScorekeepers,
   listScoringOffers,
   markDayNotRecorded,
+  keepForfeitOldScore,
   markNotStarted,
   openScoringSession,
   postponeGame,
@@ -333,4 +334,8 @@ export const commands = commandRegistry([
 // (T-744), so only the two transfers of history call it, by import; it is kept out of
 // `commands`, the list the apps look a command up in by a job's or a request's name.
 // The isolation and role checks read both lists.
-export const callerOnlyCommands = commandRegistry([addHistoryToRoster, markDayNotRecorded]);
+export const callerOnlyCommands = commandRegistry([
+  addHistoryToRoster,
+  markDayNotRecorded,
+  keepForfeitOldScore,
+]);

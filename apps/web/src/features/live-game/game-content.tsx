@@ -39,6 +39,8 @@ export type GameView = {
   readonly corrected: string | null;
   /** "The old site did not record the day…" (S-216), or absent. */
   readonly dayNotRecorded?: string | null;
+  /** "The old site kept a score of 50–48…" (S-218), or absent. */
+  readonly forfeitOldScore?: string | null;
   readonly snapshot: GameSnapshot;
   readonly snapshotAddress: string;
   /** This page's own address, to show newer plays. */
@@ -123,6 +125,9 @@ export function GameContent({ view }: { readonly view: GameView }) {
         )}
         {view.dayNotRecorded === undefined || view.dayNotRecorded === null ? null : (
           <p className="ui-page-sub game-day-not-recorded">{view.dayNotRecorded}</p>
+        )}
+        {view.forfeitOldScore === undefined || view.forfeitOldScore === null ? null : (
+          <p className="ui-page-sub game-forfeit-old-score">{view.forfeitOldScore}</p>
         )}
         {view.corrected === null ? null : (
           <p className="ui-page-sub game-corrected">{view.corrected}</p>

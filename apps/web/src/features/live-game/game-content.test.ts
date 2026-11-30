@@ -436,6 +436,16 @@ describe('a game page', () => {
     expect(html).toContain('The old site did not record the day of this game.');
   });
 
+  it('says in plain words what a forfeit kept of the old site’s score (S-218)', async () => {
+    const world = trackerWorld();
+    const { view } = await viewOf(world, games.decided);
+    expect(draw(view)).not.toContain('game-forfeit-old-score');
+    const words = 'The old site kept a score of 50–48 for this game before it was ruled a forfeit.';
+    const html = draw({ ...view, forfeitOldScore: words });
+    expect(html).toContain('game-forfeit-old-score');
+    expect(html).toContain(words);
+  });
+
   it('lists the box scores of a tracked final game, away team first', () => {
     const page = {
       game: { recording: 'live', statKeys: ['points', 'mystery_stat', 'fouls'] },

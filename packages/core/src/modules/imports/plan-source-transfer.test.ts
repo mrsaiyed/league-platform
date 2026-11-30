@@ -62,6 +62,23 @@ describe('planSourceTransfer', () => {
       kind: 'forfeit',
       forfeitingTeamSourceId: ids.teamB,
     });
+    // Played, then ruled a forfeit (S-218): its score is kept as a note, nothing "not placed".
+    const data = sampleExport();
+    const scored = planSourceTransfer(
+      {
+        ...data,
+        games: data.games.map((g) =>
+          g.id === ids.g2 ? { ...g, score: { home: 20, away: 0 } } : g,
+        ),
+      },
+      options,
+    );
+    expect(scored.games.find((g) => g.sourceId === ids.g2)?.result).toEqual({
+      kind: 'forfeit',
+      forfeitingTeamSourceId: ids.teamB,
+      oldScore: { home: 20, away: 0, lines: 0 },
+    });
+    expect(scored.notPlaced.filter((n) => n.kind.startsWith('forfeit'))).toEqual([]);
     // A game with no time takes its week's first game's day and time.
     expect(plan.games.find((g) => g.sourceId === ids.g4)).toMatchObject({
       date: '2026-03-07',
@@ -90,7 +107,7 @@ describe('planSourceTransfer', () => {
           g.id === ids.g4
             ? { ...g, week: 9 }
             : g.forfeitTeamId !== null
-              ? { ...g, score: { home: 20, away: 0 } }
+              ? { ...g, score: null }
               : g,
         ),
         didNotPlay: [
@@ -136,7 +153,6 @@ describe('planSourceTransfer', () => {
       'line-not-on-team',
       'value-not-kept',
       'forfeit-lines-left-out',
-      'forfeit-score-not-kept',
       'waiting',
     ] as const) {
       expect(kinds.has(kind), kind).toBe(true);
@@ -160,7 +176,7 @@ describe('planSourceTransfer', () => {
     expect(text).toContain('another team of the season already has this short name');
     expect(text).not.toContain('team-short-name-taken');
     expect(text).toMatch(/In .+, week 9, .+ v .+ has no day/);
-    expect(text).toContain('the score 20 to 0');
+    expect(text).toMatch(/In .+, week \d+, .+ v .+ is a forfeit with \d+ statistic values/);
     expect(words.join('\n')).toContain('Dunks');
     expect(words.join('\n')).toContain('Zed');
     expect(words.join('\n')).toContain('A dry run: nothing was changed.');

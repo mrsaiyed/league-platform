@@ -238,13 +238,14 @@ export const sampleTotals = {
 /**
  * The sample with the shapes a real export showed (step 2.259), each invented: (1) a played,
  * scored game of the earlier season's last week with no day, nor any game of its week with
- * one; (3) a person registered in that season on no team, with lines for a team in it.
+ * one; (2) a game played and scored, then ruled a forfeit, with its lines kept by the old
+ * site; (3) a person registered in that season on no team, with lines for a team in it.
  */
-export const gapIds = { g5: D(45), gus: D(37), gusReg: D(69) };
+export const gapIds = { g5: D(45), g6: D(46), gus: D(37), gusReg: D(69) };
 export function sampleExportWithGaps(): SourceData {
   const data = sampleExport();
   const { s1, teamA, teamB } = ids;
-  const { g5, gus } = gapIds;
+  const { g5, g6, gus } = gapIds;
   return {
     ...data,
     people: [...data.people, { id: gus }],
@@ -264,6 +265,19 @@ export function sampleExportWithGaps(): SourceData {
         scheduledAt: null,
         forfeitTeamId: null,
       },
+      {
+        id: g6,
+        seasonId: s1,
+        week: 1,
+        gameIndex: 2,
+        homeTeamId: teamA,
+        awayTeamId: teamB,
+        score: { home: 50, away: 48 },
+        final: true,
+        status: 'final',
+        scheduledAt: '2025-10-05T01:00:00Z',
+        forfeitTeamId: teamA,
+      },
     ],
     gameStats: [
       ...data.gameStats,
@@ -273,6 +287,8 @@ export function sampleExportWithGaps(): SourceData {
         [stat.s2, 2],
       ]),
       ...line(g5, 62, teamB, [[stat.pts, 12]]),
+      ...line(g6, 61, teamA, [[stat.pts, 30]]),
+      ...line(g6, 62, teamB, [[stat.pts, 28]]),
     ],
   };
 }

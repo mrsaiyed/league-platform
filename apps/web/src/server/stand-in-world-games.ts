@@ -168,6 +168,7 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
     correctionsNewestFirst: async (gameId) =>
       s.corrections.filter((c) => c.gameId === gameId).reverse(),
     flagDayNotRecorded: async () => false,
+    storeForfeitOldScore: async () => false,
     addCorrection: async (correction) => {
       s.corrections = [...s.corrections, { ...correction, on: dayIn(now(), s.timeZone) }];
     },

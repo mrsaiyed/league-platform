@@ -268,6 +268,7 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
       givenFormat: async () => null,
       setGivenFormat: async () => undefined,
       flagDayNotRecorded: async () => false,
+      storeForfeitOldScore: async () => false,
       listSeasonAssignments: async () => ({ games: [], assignments: [] }),
       isAssigned: async () => false,
       assign: async () => false,

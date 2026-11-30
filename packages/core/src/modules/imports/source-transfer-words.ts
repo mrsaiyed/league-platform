@@ -111,8 +111,6 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${echoValue(item.name)} is marked as not playing but has numbers: kept as playing.`;
     case 'forfeit-lines-left-out':
       return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with ${item.lines} statistic values: recorded as a forfeit, the values left out.`;
-    case 'forfeit-score-not-kept':
-      return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with the score ${item.home} to ${item.away}: the platform keeps no score for a forfeit, so it is recorded as a forfeit and the score is not brought.`;
     case 'season-totals-left-out':
       return `${item.values} season totals typed in by hand were not brought (the platform counts totals from the games).`;
     case 'waiting':
@@ -158,6 +156,23 @@ export function describeSourceTransfer(
     for (const game of noDay) {
       lines.push(
         `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}: ${game.date}.`,
+      );
+    }
+  }
+  const keptScores = plan.games.flatMap((g) =>
+    g.result.kind === 'forfeit' && g.result.oldScore !== undefined
+      ? [{ game: g, old: g.result.oldScore }]
+      : [],
+  );
+  if (keptScores.length > 0) {
+    lines.push(
+      '',
+      "Brought as the forfeit the source says, the old site's score kept as a note on the game and its statistic values not counted (the admin can reopen it and record it as played):",
+    );
+    const seasonName = new Map(plan.seasons.map((s) => [s.sourceId, s.name]));
+    for (const { game, old } of keptScores) {
+      lines.push(
+        `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}: the old score ${old.home} to ${old.away}, ${old.lines} statistic values not counted.`,
       );
     }
   }

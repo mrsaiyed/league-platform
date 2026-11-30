@@ -31,6 +31,9 @@ export const enGame = {
   'game.finalScoreOnly': 'Only the final score was recorded for this game.',
   'game.forfeit': 'This game was decided by forfeit.',
   'game.forfeitBy': '{team} forfeited this game.',
+  // A game the old site scored and then ruled a forfeit, brought as that forfeit (S-218).
+  'game.forfeitOldScore':
+    'The old site kept a score of {home}–{away} for this game before it was ruled a forfeit; its numbers are not counted here.',
   'game.jerseyOnly': '#{jersey}',
   'game.latestPlay': 'Latest play: {play}',
   'game.live': 'The game, live',

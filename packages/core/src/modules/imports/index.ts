@@ -109,6 +109,7 @@ export {
   type SourceTransferRowKind,
   sourceMinutesSlug,
   sourceStatisticKeys,
+  sourceGameLabel,
   splitName,
   type AcrossSeasons,
   type NotPlaced,
@@ -133,5 +134,7 @@ export {
   type PlatformTotals,
   type SourceTotalsCheck,
   type TotalsDifference,
+  type TotalsExplanation,
+  type ForfeitLinesNotCounted,
 } from './compare-source-totals.ts';
 export { describeSourceTotalsCheck } from './source-totals-words.ts';

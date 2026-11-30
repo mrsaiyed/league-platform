@@ -31,6 +31,7 @@ import {
   createTeam,
   eventHandlers,
   getScheduleDraft,
+  keepForfeitOldScore,
   markDayNotRecorded,
   planSourceTransfer,
   publishSchedule,
@@ -645,6 +646,19 @@ export async function transferSourceExport(
             },
             deps,
           );
+          // Played, then ruled a forfeit (S-218): the old score is kept on the game as a
+          // note, in the same run; its lines are not carried (T-806).
+          const old = result.oldScore;
+          if (r.ok && old !== undefined) {
+            const kept = await keepForfeitOldScore(
+              as,
+              { gameId, home: old.home, away: old.away },
+              deps,
+            );
+            if (!kept.ok) {
+              refused.push({ what: 'result', name: gameName(game.label), code: kept.error.code });
+            }
+          }
         } else {
           // A line whose roster place was not made is left out, never the game (review, Medium).
           const lines = result.lines.flatMap((line) => {

@@ -1,4 +1,4 @@
--- 0044 (to be 0045 at landing, after step 2.231's 0044): a game whose day the old site never recorded (step 2.259 part 1, S-216; F-3).
+-- 0044 (to be 0045 at landing, after step 2.231's 0044): a game whose day the old site never recorded, and a forfeit's old score (step 2.259, S-216, S-218; F-3).
 --
 -- A source transfer brings a played, scored game that carries no day: its day is taken
 -- from the same week's other games, else the week before's day plus seven days, else the
@@ -14,3 +14,31 @@ alter table public.games add column if not exists day_not_recorded boolean not n
 
 comment on column public.games.day_not_recorded is
   'True when the transfer worked the day out because the old site recorded none (S-216); cleared when the day is changed.';
+
+-- Part 2 (S-218, T-806): a forfeit that the old site had scored and kept lines for (played,
+-- then ruled a forfeit). The platform keeps no score or lines for a forfeit, so the game
+-- comes over as the forfeit the source says, its lines are not carried, and the old site's
+-- score is kept here as two numbers, never as typed text: the game's page says in fixed
+-- words that the old site kept this score and that its numbers are not counted. Set by the
+-- transfer only (a history command); shown only while the game is a forfeit, so an admin
+-- who reopens it and records it as played sees no note.
+
+alter table public.games add column if not exists forfeit_old_home_score integer;
+alter table public.games add column if not exists forfeit_old_away_score integer;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'games_forfeit_old_score_pair'
+  ) then
+    alter table public.games add constraint games_forfeit_old_score_pair check (
+      (forfeit_old_home_score is null and forfeit_old_away_score is null)
+      or (forfeit_old_home_score >= 0 and forfeit_old_away_score >= 0)
+    );
+  end if;
+end $$;
+
+comment on column public.games.forfeit_old_home_score is
+  'The old site''s home score of a game it ruled a forfeit (S-218): kept, not counted.';
+comment on column public.games.forfeit_old_away_score is
+  'The old site''s away score of a game it ruled a forfeit (S-218): kept, not counted.';

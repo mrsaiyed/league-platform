@@ -96,7 +96,16 @@ export type PlannedResult =
       readonly away: number;
       readonly lines: readonly PlannedLine[];
     }
-  | { readonly kind: 'forfeit'; readonly forfeitingTeamSourceId: string }
+  | {
+      readonly kind: 'forfeit';
+      readonly forfeitingTeamSourceId: string;
+      /**
+       * Present for a game the old site scored and then ruled a forfeit (S-218): its score,
+       * kept on the game as a note, and how many statistic values it held (not carried:
+       * the platform keeps no lines for a forfeit, T-806).
+       */
+      readonly oldScore?: { readonly home: number; readonly away: number; readonly lines: number };
+    }
   | { readonly kind: 'not-played' };
 
 export type PlannedGame = {
@@ -152,14 +161,6 @@ export type NotPlaced =
       readonly season: string;
       readonly game: string;
       readonly lines: number;
-    }
-  /** The platform keeps no score for a forfeit: the source's is listed, not brought. */
-  | {
-      readonly kind: 'forfeit-score-not-kept';
-      readonly season: string;
-      readonly game: string;
-      readonly home: number;
-      readonly away: number;
     }
   | { readonly kind: 'season-totals-left-out'; readonly values: number }
   | { readonly kind: 'waiting'; readonly table: string; readonly rows: number };
@@ -255,6 +256,13 @@ function addDays(date: string, days: number): string {
 const byOrder = <T extends { readonly sortOrder: number; readonly id: string }>(a: T, b: T) =>
   a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** How the reports name a game: its week and its two teams, as the export names them. */
+export const sourceGameLabel = (
+  teamNameOf: ReadonlyMap<string, string>,
+  game: Pick<SourceGame, 'week' | 'homeTeamId' | 'awayTeamId'>,
+) =>
+  `week ${game.week}, ${teamNameOf.get(game.homeTeamId) ?? game.homeTeamId} v ${teamNameOf.get(game.awayTeamId) ?? game.awayTeamId}`;
+
 export function planSourceTransfer(
   data: SourceData,
   options: SourceTransferOptions,
@@ -263,8 +271,7 @@ export function planSourceTransfer(
   const seasonLabel = new Map(data.seasons.map((s) => [s.id, s.label]));
   const labelOf = (seasonId: string) => seasonLabel.get(seasonId) ?? seasonId;
   const teamNameOf = new Map(data.teams.map((t) => [t.id, t.name]));
-  const gameLabel = (game: SourceGame) =>
-    `week ${game.week}, ${teamNameOf.get(game.homeTeamId) ?? game.homeTeamId} v ${teamNameOf.get(game.awayTeamId) ?? game.awayTeamId}`;
+  const gameLabel = (game: SourceGame) => sourceGameLabel(teamNameOf, game);
 
   // Seasons, in the export's order; the one marked current (the last, if several) is current.
   const currentId =
@@ -541,6 +548,17 @@ export function planSourceTransfer(
   function resultOf(game: SourceGame): PlannedResult {
     const stats = data.gameStats.filter((s) => s.gameId === game.id);
     if (game.forfeitTeamId !== null) {
+      const forfeit = { kind: 'forfeit', forfeitingTeamSourceId: game.forfeitTeamId } as const;
+      // Played, then ruled a forfeit (S-218): the forfeit comes over, its score is kept as a
+      // note and its lines are not carried. 0 to 0 with no lines is how the source leaves a
+      // forfeit's score empty: nothing to keep.
+      const score = game.score;
+      if (score !== null && (score.home > 0 || score.away > 0 || stats.length > 0)) {
+        return {
+          ...forfeit,
+          oldScore: { home: score.home, away: score.away, lines: stats.length },
+        };
+      }
       if (stats.length > 0) {
         notPlaced.push({
           kind: 'forfeit-lines-left-out',
@@ -549,17 +567,7 @@ export function planSourceTransfer(
           lines: stats.length,
         });
       }
-      // 0 to 0 is how the source leaves a forfeit's score empty: nothing to list.
-      if (game.score !== null && (game.score.home > 0 || game.score.away > 0)) {
-        notPlaced.push({
-          kind: 'forfeit-score-not-kept',
-          season: labelOf(game.seasonId),
-          game: gameLabel(game),
-          home: game.score.home,
-          away: game.score.away,
-        });
-      }
-      return { kind: 'forfeit', forfeitingTeamSourceId: game.forfeitTeamId };
+      return forfeit;
     }
     if (!game.final || game.score === null) return { kind: 'not-played' };
     const lines = new Map<string, { line: PlannedLine; stats: Record<string, number> }>();

@@ -4,7 +4,7 @@
 // platform's plain numbers in, the differences out, each in numbers; the words are in
 // source-totals-words.ts. No league is named here.
 import type { NotPlaced } from './plan-source-transfer.ts';
-import { sourceMinutesSlug, sourceStatisticKeys } from './plan-source-transfer.ts';
+import { sourceGameLabel, sourceMinutesSlug, sourceStatisticKeys } from './plan-source-transfer.ts';
 import type { SourceData } from './source-export-types.ts';
 
 /** A team's standings row on the platform. */
@@ -55,9 +55,23 @@ export type TotalsDifference = {
   readonly source: number | null;
   /** The platform's number; null when the platform has no such row. */
   readonly platform: number | null;
-  /** What the transfer listed as not placed that explains it (empty: nothing explains it). */
-  readonly explainedBy: readonly NotPlaced[];
+  /** What explains it (empty: nothing explains it). */
+  readonly explainedBy: readonly TotalsExplanation[];
 };
+
+/**
+ * A game the source ruled a forfeit and still counts lines of (S-218): the platform counts
+ * no lines of a forfeit, so a player's totals differ by that game, named here (never as
+ * "not placed": the game itself came over).
+ */
+export type ForfeitLinesNotCounted = {
+  readonly kind: 'forfeit-lines-not-counted';
+  readonly season: string;
+  readonly game: string;
+};
+
+/** What the transfer listed as not placed, or the forfeit game a difference comes from. */
+export type TotalsExplanation = NotPlaced | ForfeitLinesNotCounted;
 
 export type SourceTotalsCheck = {
   readonly teamsChecked: number;
@@ -78,6 +92,8 @@ type TeamCount = {
 type PlayerCount = {
   name: string;
   games: Set<string>;
+  /** The forfeit games the source counts this player's lines of. */
+  forfeits: Set<string>;
   seconds: number;
   stats: Record<string, number>;
 };
@@ -135,12 +151,17 @@ export function compareSourceTotals(
   // Players: a registration's lines in final games (a game of a forfeit counts what it holds).
   const registrations = new Map(data.players.map((p) => [p.id, p]));
   const finalGames = new Set(data.games.filter((g) => g.final).map((g) => g.id));
+  const forfeitGames = new Map(
+    data.games.filter((g) => g.final && g.forfeitTeamId !== null).map((g) => [g.id, g]),
+  );
+  const teamNameOf = new Map(data.teams.map((t) => [t.id, t.name]));
   const columnSlug = new Map(data.statDefinitions.map((d) => [d.id, d.slug]));
   const playerCount = new Map<string, PlayerCount>();
   for (const player of data.players) {
     playerCount.set(key(player.seasonId, player.personId), {
       name: player.name.trim(),
       games: new Set(),
+      forfeits: new Set(),
       seconds: 0,
       stats: {},
     });
@@ -158,6 +179,7 @@ export function compareSourceTotals(
       continue; // a column the platform has no place for
     else count.stats[statKey] = (count.stats[statKey] ?? 0) + line.value;
     count.games.add(line.gameId);
+    if (forfeitGames.has(line.gameId)) count.forfeits.add(line.gameId);
   }
 
   const differences: TotalsDifference[] = [];
@@ -209,7 +231,21 @@ export function compareSourceTotals(
         what,
         source,
         platform: other,
-        explainedBy: explainPlayer(notPlaced, season, expected.name, what),
+        explainedBy: [
+          ...explainPlayer(notPlaced, season, expected.name, what),
+          ...[...expected.forfeits].flatMap((gameId): ForfeitLinesNotCounted[] => {
+            const game = forfeitGames.get(gameId);
+            return game === undefined
+              ? []
+              : [
+                  {
+                    kind: 'forfeit-lines-not-counted',
+                    season,
+                    game: sourceGameLabel(teamNameOf, game),
+                  },
+                ];
+          }),
+        ],
       });
     const nothing = expected.games.size === 0 && expected.seconds === 0;
     if (row === undefined) {
@@ -277,7 +313,6 @@ function explainPlayer(
         return item.season === season && same(item.name, name);
       case 'value-not-kept':
         return item.season === season;
-      case 'forfeit-lines-left-out':
       case 'game-without-day':
         return item.season === season;
       case 'statistic-not-shown':

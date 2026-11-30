@@ -94,6 +94,10 @@ export {
   type MarkDayNotRecordedError,
 } from './commands/mark-day-not-recorded.ts';
 export {
+  keepForfeitOldScore,
+  type KeepForfeitOldScoreError,
+} from './commands/keep-forfeit-old-score.ts';
+export {
   setBoxScore,
   type BoxScoreLineInput,
   type SetBoxScoreError,
