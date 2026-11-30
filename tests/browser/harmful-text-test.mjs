@@ -1372,7 +1372,7 @@ async function postedByHand(who, page, form, field) {
 /** The address of a team's page, found in the teams page as a visitor sees it. */
 async function addressesFound() {
   const teams = await (await fetch(`${origin}/north-valley/teams`)).text();
-  const stats = await (await fetch(`${origin}/harbor-city/stats`)).text();
+  const stats = await (await fetch(`${origin}/north-valley/stats`)).text();
   // A person's page in People, as the owner finds it.
   const people = await (
     await fetch(`${origin}/north-valley/admin/people`, { headers: asWho(owner) })
@@ -1380,7 +1380,7 @@ async function addressesFound() {
   return {
     team: /href="(\/north-valley\/teams\/[^"/?#]+)"/.exec(teams)?.[1] ?? '',
     person: /href="(\/north-valley\/admin\/people\/[^"/?#]+)"/.exec(people)?.[1] ?? '',
-    player: /href="(\/harbor-city\/players\/[^"/?#]+)"/.exec(stats)?.[1] ?? '',
+    player: /href="(\/north-valley\/players\/[^"/?#]+)"/.exec(stats)?.[1] ?? '',
   };
 }
 
