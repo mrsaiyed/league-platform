@@ -374,8 +374,14 @@ export function refusedAtOf(search: Search): RefusedAt | undefined {
 export function refusedRoundGone(
   at: RefusedAt | undefined,
   drawn: readonly { readonly id: string }[],
-  removed: readonly { readonly id: string; readonly number: number; readonly label: string }[],
-): { readonly roundId: string; readonly round?: { number: number; label: string } } | undefined {
+  removed: readonly {
+    readonly id: string;
+    readonly number: number;
+    readonly label: string | null;
+  }[],
+):
+  | { readonly roundId: string; readonly round?: { number: number; label: string | null } }
+  | undefined {
   if (at?.form !== 'round' || drawn.some((r) => r.id === at.roundId)) return undefined;
   const was = removed.find((r) => r.id === at.roundId);
   return was === undefined

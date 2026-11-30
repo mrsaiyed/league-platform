@@ -3,7 +3,12 @@
 // only ever reach the league the transaction is for (T-28).
 import type { CommandTx } from '../../command/index.ts';
 import type { AccessReader, ActivityLog } from '../access/index.ts';
-import type { DesignDocument, SeasonRules, StartingDesignKey } from '@srleagues/contracts';
+import type {
+  DesignDocument,
+  LeagueWording,
+  SeasonRules,
+  StartingDesignKey,
+} from '@srleagues/contracts';
 import type { Audience, LeagueStatus, SeasonStatus } from './league-values.ts';
 import type { SettingLevel } from './settings/define-setting.ts';
 import type { UnfinishedWork } from './restore-work.ts';
@@ -199,6 +204,10 @@ export type LeaguesStore = {
     profile: LeagueProfileChange,
     version: number,
   ) => Promise<number | undefined>;
+  /** The league's own words (step 2.139, U-4), or undefined if it is in the bin or out of sight. */
+  readonly leagueWording: () => Promise<LeagueWording | undefined>;
+  /** Keeps the league's own words at `version` (T-46): the new version, or undefined if it moved. */
+  readonly setWording: (wording: LeagueWording, version: number) => Promise<number | undefined>;
   /**
    * Sets who plays at `version`, and with `unlist` takes the league out of the finder in
    * the same write (S-96): the new version, or undefined if it moved.

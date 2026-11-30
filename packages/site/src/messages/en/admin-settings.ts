@@ -162,6 +162,7 @@ export const enAdminSettings = {
   'adminSettings.saved.shortName':
     'Saved: the short name. The old address forwards to the new one for 12 months.',
   'adminSettings.saved.whoPlays': 'Saved: who plays.',
+  'adminSettings.saved.words': "Saved: your league's own words.",
   // Beside a box when someone else changed the league meanwhile (T-399).
   'adminSettings.savedNow': 'Saved now:',
   'adminSettings.savedNowNothing': '(nothing)',
@@ -169,10 +170,22 @@ export const enAdminSettings = {
   'adminSettings.savedNowUnticked': 'not ticked',
   'adminSettings.usingDefault': 'Now: the default.',
   'adminSettings.usingOwn': 'Now: set for this league.',
+  'adminSettings.words.club.many': 'In place of "clubs"',
+  'adminSettings.words.club.one': 'In place of "club"',
+  'adminSettings.words.division.many': 'In place of "divisions"',
+  'adminSettings.words.division.one': 'In place of "division"',
+  'adminSettings.words.intro':
+    "Call these by your league's own words, here and on your public site: a division a conference, a round a week. Give the word for one and for more than one. Leave a box empty to keep ours. Letters, digits and spaces, at most 30 characters.",
+  'adminSettings.words.round.many': 'In place of "rounds"',
+  'adminSettings.words.round.one': 'In place of "round"',
+  'adminSettings.words.save': 'Save the words',
+  'adminSettings.words.teamLeader.many': 'In place of "captains"',
+  'adminSettings.words.teamLeader.one': 'In place of "captain"',
+  'adminSettings.words.title': 'Words',
   'adminSettings.yes': 'Yes',
   'seasonSettings.archive': 'Archive this season',
   'seasonSettings.archiveAsk':
-    'Archive {season}? Visitors still find it under the season picker, but it becomes read-only: no results, teams, rosters, divisions or settings can be changed in it, and only a correction with a reason changes one of its games. An archived season cannot be un-archived.',
+    'Archive {season}? Visitors still find it under the season picker, but it becomes read-only: no results, teams, rosters, {word:divisions} or settings can be changed in it, and only a correction with a reason changes one of its games. An archived season cannot be un-archived.',
   'seasonSettings.archiveHidden':
     '{season} is hidden from visitors, so it cannot be archived: an archived season is shown to visitors and cannot be hidden again. Show it to visitors first if you want to archive it.',
   'seasonSettings.archiveNo': 'No, keep it open',
@@ -208,7 +221,7 @@ export const enAdminSettings = {
     '{season} is the current season: your admin screens open on it. It is hidden, so visitors see the newest season that is shown until you show this one.',
   'seasonSettings.currentNo': 'No, leave it',
   'seasonSettings.currentYes': 'Yes, make it current',
-  'seasonSettings.divisions': 'Divisions',
+  'seasonSettings.divisions': '{Word:divisions}',
   'seasonSettings.done.archived': '{season} is archived.',
   'seasonSettings.done.current': '{season} is the current season now.',
   'seasonSettings.done.hidden': '{season} is hidden from visitors again.',
@@ -418,7 +431,7 @@ export const enAdminSettings = {
   'seasonSettings.showNo': 'No, keep it hidden',
   'seasonSettings.showYes': 'Yes, show it',
   'seasonSettings.start.about':
-    'Copied from {season}: its game rules, the statistics kept and its divisions. Not copied: its games, results, standings and schedule.',
+    'Copied from {season}: its game rules, the statistics kept and its {word:divisions}. Not copied: its games, results, standings and schedule.',
   'seasonSettings.start.aboutFresh':
     'This league has no current season, so nothing is copied: the new season starts from the usual game rules.',
   'seasonSettings.start.carry': 'Teams',

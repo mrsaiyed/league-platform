@@ -202,6 +202,12 @@ const FIELDS = {
     contactEmail: "Profile's boxes",
     city: "Profile's boxes",
     timeZone: "Profile's boxes",
+    // League settings → Words (step 2.139): the league's own words, shown on its pages.
+    ...Object.fromEntries(
+      ['division', 'round', 'teamLeader', 'club'].flatMap((key) =>
+        ['one', 'many'].map((count) => [`words.${key}.${count}`, 'the Words boxes are typed']),
+      ),
+    ),
   },
   // League settings → Admins (step 2.97): the address an invitation is sent to.
   '/[league]/admin/settings/admins': { email: 'the email boxes' },

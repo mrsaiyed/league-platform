@@ -27,6 +27,7 @@ import { joinNotes, playerPagesNote } from './player-pages-note.ts';
 import { confirmationKey, privacyNotes } from './privacy-notes.ts';
 import { HandOverRow } from '../hand-over-area/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
+import { WordsPanel } from './words-panel.tsx';
 import { archiveAsk, publishAsk, PublishPanel } from './publish-panel.tsx';
 import { areaOf, SettingForms, type Say } from './setting-fields.tsx';
 
@@ -77,6 +78,8 @@ export async function SettingsPage({
         pages: await readPlayerPages(tx.leagues),
         mayPublish: await mayChangeLeagueSettings(context, tx),
         mayEdit: await mayEditLeague(context, tx),
+        // The league's own words (step 2.139), for the Words part.
+        wording: await tx.leagues.leagueWording(),
       }))
     : undefined;
   // The league's clock, for the privacy notes: read only when the settings read answered.
@@ -229,6 +232,16 @@ export async function SettingsPage({
           profile={shown.profile}
           resets={shown.resets}
           mayChange={shown.mayEdit}
+        />
+      )}
+      {shown?.league === undefined || shown.wording === undefined ? null : (
+        <WordsPanel
+          league={view.context.league.slug}
+          address={address}
+          version={shown.league.version}
+          wording={shown.wording}
+          mayChange={shown.mayEdit}
+          saved={saved}
         />
       )}
       {shown?.league === undefined ? null : (

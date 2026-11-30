@@ -20,7 +20,7 @@ import type { LeagueSiteLookup } from './league-site.ts';
 /** What this source uses of packages/database. */
 export type LeagueSitesQueries = Pick<
   typeof DatabaseModule,
-  'withTransaction' | 'findLeagueName' | 'findPublishedDesign'
+  'withTransaction' | 'findLeagueName' | 'findPublishedDesign' | 'findLeagueWording'
 >;
 
 /** Where a design that cannot be drawn is reported: a fixed message, ids and a number. */
@@ -67,14 +67,20 @@ export function databaseLeagueSites(
       async (scope) => ({
         name: await database.findLeagueName(scope),
         published: await database.findPublishedDesign(scope),
+        wording: await database.findLeagueWording(scope),
       }),
       { snapshot: 'page' },
     );
     if (found.name === undefined) return undefined;
-    if (found.published === undefined) return { name: found.name };
+    // The league's own words (step 2.139), only when it set any.
+    const words =
+      found.wording === undefined || Object.keys(found.wording).length === 0
+        ? {}
+        : { wording: found.wording };
+    if (found.published === undefined) return { name: found.name, ...words };
     const checked = parseDesignDocument(found.published.design);
-    if (checked.ok) return { name: found.name, design: checked.design };
+    if (checked.ok) return { name: found.name, design: checked.design, ...words };
     reportOnce(id, found.published.number);
-    return { name: found.name };
+    return { name: found.name, ...words };
   };
 }

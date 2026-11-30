@@ -84,6 +84,20 @@ import { RoundFacts, RoundRemoval, roundIsEmpty } from './round-parts.tsx';
 import { ScheduleHeading } from './schedule-heading.tsx';
 import { seasonControls } from './season-controls.ts';
 
+type NamedRound = { readonly number: number; readonly label: string | null };
+
+/** A round's own name, or the league's word for a round and its number, "Week 3" (T-777). */
+function roundLabel(r: NamedRound): string {
+  return r.label ?? t('schedule.roundName', { number: r.number });
+}
+
+/** A round's heading: "Week 3: Rivalry Week", or "Week 3" for a round with no name (T-777). */
+function roundTitle(r: NamedRound): string {
+  return r.label === null
+    ? t('schedule.roundName', { number: r.number })
+    : t('schedule.admin.round', { number: r.number, label: r.label });
+}
+
 type Basis = {
   readonly league: string;
   readonly seasonSlug: string;
@@ -362,8 +376,7 @@ export async function ScheduleBuilderPage({
       besideAdd !== undefined ||
       gameRefusal !== undefined ||
       swapRefusal !== undefined);
-  const roundName = (r: GridRound) =>
-    t('schedule.admin.round', { number: r.number, label: r.label });
+  const roundName = (r: GridRound) => roundTitle(r);
   // "Saved", said beside what was saved (A-4); at the top only when that is not on the page.
   const here = savedHere(saved, grid, roundName, basis, action, {
     teams,
@@ -390,7 +403,7 @@ export async function ScheduleBuilderPage({
         {gone.round === undefined
           ? t('schedule.admin.problem', { reason: goneWhy })
           : t('schedule.admin.problemRoundGone', {
-              round: t('schedule.admin.round', gone.round),
+              round: roundTitle(gone.round),
               reason: goneWhy,
             })}
       </IntoView>
@@ -434,9 +447,7 @@ export async function ScheduleBuilderPage({
     },
     roundOf: (roundId) => {
       const round = draft.result.rounds.find((r) => r.id === roundId);
-      return round === undefined
-        ? null
-        : t('schedule.admin.round', { number: round.number, label: round.label });
+      return round === undefined ? null : roundTitle(round);
     },
   });
   const warnings =
@@ -805,9 +816,7 @@ function RoundSection({
       {/* The round's head: its name, then its day (as the public pages write a day) and
           how many games it holds, as a pill. */}
       <div className="staff-panel-head">
-        <h2 id={headingId}>
-          {t('schedule.admin.round', { number: round.number, label: round.label })}
-        </h2>
+        <h2 id={headingId}>{roundTitle(round)}</h2>
         <RoundFacts round={round} />
       </div>
       {saved}
@@ -837,7 +846,7 @@ function RoundSection({
               >
                 <input
                   name="label"
-                  defaultValue={typed?.label ?? round.label}
+                  defaultValue={typed?.label ?? round.label ?? ''}
                   required
                   maxLength={120}
                   {...marked('label')}
@@ -1042,7 +1051,7 @@ function removedLineOf(game: RemovedGridGame): string {
   if (game.status !== 'scheduled') return t(`schedule.admin.removedSince.${game.status}`);
   return game.roundGone === null
     ? t('schedule.admin.removedInDraft')
-    : t('schedule.admin.removedInDraftNoRound', { round: game.roundGone });
+    : t('schedule.admin.removedInDraftNoRound', { round: roundLabel(game.roundGone) });
 }
 
 /** A game's day, time, place and how it is recorded, as its row says them. */
@@ -1110,7 +1119,7 @@ function GameItem({
             <strong>
               {/* The day in words, as everywhere else on this page (step 2.103). */}
               {t('schedule.admin.offRoundDate', {
-                round: round.label,
+                round: roundLabel(round),
                 date: dayText(game.offRoundDate),
               })}
             </strong>
@@ -1163,9 +1172,7 @@ function GameItem({
               label={t('schedule.admin.roundField')}
               wrong={boxes.wrong('roundId')}
               now={boxes.now('roundId', game.roundId ?? '', () =>
-                round === undefined
-                  ? t('schedule.admin.noRound')
-                  : t('schedule.admin.round', { number: round.number, label: round.label }),
+                round === undefined ? t('schedule.admin.noRound') : roundTitle(round),
               )}
             >
               <select
@@ -1176,7 +1183,7 @@ function GameItem({
                 <option value="">{t('schedule.admin.noRound')}</option>
                 {rounds.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {t('schedule.admin.round', { number: r.number, label: r.label })}
+                    {roundTitle(r)}
                   </option>
                 ))}
               </select>
@@ -1663,10 +1670,10 @@ function savedHere(
       );
       const headline =
         gone !== undefined
-          ? t('schedule.admin.savedGameRemovedRoundGone', { game, round: gone.label })
+          ? t('schedule.admin.savedGameRemovedRoundGone', { game, round: roundLabel(gone) })
           : roundShown === undefined
             ? t('schedule.admin.savedGameRemovedNoRound', { game })
-            : t('schedule.admin.savedGameRemovedNamed', { game, round: roundShown.label });
+            : t('schedule.admin.savedGameRemovedNamed', { game, round: roundLabel(roundShown) });
       // A game of the published schedule stays in the grid, struck through (step 2.185): the
       // answer stands at it. One only ever in the draft is gone: it is said in its round.
       const struck = [...grid.rounds.flatMap((r) => r.removed), ...grid.looseRemoved].find(
@@ -1719,7 +1726,7 @@ function savedHere(
             ? t('schedule.admin.savedGamePutBack', { game: gameName(game) })
             : t('schedule.admin.savedGamePutBackNoRound', {
                 game: gameName(game),
-                round: gone.label,
+                round: roundLabel(gone),
               }),
         ),
       };

@@ -91,7 +91,7 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
         .map((r) => ({
           id: r.id,
           number: r.number,
-          label: r.label ?? `Round ${r.number}`,
+          label: r.label,
           date: r.date,
         })),
       games: s.games

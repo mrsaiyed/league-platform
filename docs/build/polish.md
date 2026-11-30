@@ -228,3 +228,12 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.186 (Low): `PlayersPoints` re-adds its form listener on every render (`useEffect` on the whole props object, as `ScoreCheck` did); depend on the score field, the players and a stable key.
 - 2.186 (Low): a mix of digit scripts in one box ("٣0３" reads as 303) is accepted; other scripts than the five read (Eastern Arabic, Persian, Devanagari, Bengali, full-width) are refused by name.
 - 2.186 (Low): the box score's done test opens the grid by its own address (`openBoxScore`), not from the admin's home.
+- 2.139 review (Low): a word typed only in the singular makes its plural with "s" ("Classs", "Matchs", "Boxs"); say beside the Words boxes that the plural can be typed, or add "es" after s, x, z, ch, sh.
+- 2.139 review (Low): a sentence with "a" before a league word reads wrong for a vowel ("a Elder", "Add a Age group"; `en/account.ts`, `en/admin-divisions.ts`); rewrite those few so they need no article.
+- 2.139 review (Low): the Words boxes refuse the zero-width non-joiner, so a Persian word that needs U+200C cannot be typed; allow U+200C and U+200D inside a word only (`packages/contracts/src/league-wording.ts`).
+- 2.139 review (Low): the made-up fixtures file names each round "Round n" (`simulate-league-plan.ts`) and the transfer report says "Division" (`source-transfer-words.ts`); neither is a page message; settle both with the Faraj transfer (2.79).
+- 2.139 review (Low): the platform's own pages (`/my`) name a person's role in each league in our words ("Captain"), not that league's; say so in the spec or word each row with its league's words.
+- 2.139 review (Low): nothing refuses a message with a league word worded once at module load (it would keep one league's words for all); extend `league-words-typed.test.ts` or the structure check to refuse a top-level `t()` of such a message.
+- 2.139 look (Low): inside `'use cache'` or `unstable_cache` the league's words come back as ours silently (`apps/web/src/server/messages.ts`); none used today; refuse such a use of `t` or pass the words in.
+- 2.139 look (Low): a request that reads league A, then B, then A again keeps B's words (`league-site.ts`); no request does this today.
+- 2.139 look (Low): with two Next.js versions installed the request store would be missed silently; only one is installed.

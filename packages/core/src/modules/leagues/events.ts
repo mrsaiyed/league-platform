@@ -8,6 +8,8 @@ export const leagueShortNameChanged = 'leagues.short_name_changed';
 export const leagueProfileChanged = 'leagues.profile_changed';
 /** Who plays in the league changed (step 2.125). */
 export const leagueAudienceChanged = 'leagues.audience_changed';
+/** The league's own words changed (step 2.139, U-4). */
+export const leagueWordingChanged = 'leagues.wording_changed';
 export {
   leagueSettingChanged,
   leagueStatusChanged,

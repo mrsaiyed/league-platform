@@ -32,11 +32,11 @@ import {
   type TransactionRunner,
 } from '@srleagues/core';
 import { fromHeader, invitationEmail } from '@srleagues/emails';
-import { createTranslator } from '@srleagues/site';
+import { leagueTranslator } from '@srleagues/site';
 
 /** What the job's transaction offers: the access module's stores and the league's own row. */
 export type MadeUpInvitationTx = AccessTx & {
-  readonly leagues: Pick<LeaguesStore, 'currentLeague'>;
+  readonly leagues: Pick<LeaguesStore, 'currentLeague' | 'leagueWording'>;
 };
 
 export type MadeUpInvitationMailDeps = {
@@ -62,7 +62,6 @@ export type SendQueuedInvitations = () => Promise<void>;
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function madeUpInvitationMail(deps: MadeUpInvitationMailDeps): SendQueuedInvitations {
-  const t = createTranslator('en');
   const handler = async (job: QueuedJob) => {
     const invitationId = job.ids['invitationId'];
     // As the worker: a job that is not an invitation's cannot be helped by trying again.
@@ -78,6 +77,7 @@ export function madeUpInvitationMail(deps: MadeUpInvitationMailDeps): SendQueued
       async (tx): Promise<EmailMessage | undefined> => {
         const league = await tx.leagues.currentLeague();
         if (league === undefined) return undefined;
+        const words = leagueTranslator('en', await tx.leagues.leagueWording());
         const link = await issueInvitationLink(tx, invitationId);
         if (link === undefined) return undefined;
         const acceptUrl = leagueUrl(league, 'invitation', {
@@ -87,12 +87,13 @@ export function madeUpInvitationMail(deps: MadeUpInvitationMailDeps): SendQueued
         const rendered = invitationEmail(
           {
             leagueName: league.name,
-            roleName: t(`role.${link.invitation.role}`),
+            // The role in the inviting league's own words (step 2.139): "Coach" for a captain.
+            roleName: words(`role.${link.invitation.role}`),
             acceptUrl,
             lifetimeDays: invitationLifetimeDays,
             siteUrl: deps.siteOrigin,
           },
-          t,
+          words,
         );
         const ofLink = createHash('sha256').update(`invitation-email:${link.token}`).digest('hex');
         return {

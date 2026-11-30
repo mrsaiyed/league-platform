@@ -48,10 +48,11 @@ export type PlacementInput = {
   /** The games of `current` the admin locked: they stay exactly where they are. */
   lockedGameIds?: readonly string[];
   /**
-   * The name of a new round, given its number in the season (1 for the first). Interface text
-   * lives in message files, so the caller supplies it. Rounds kept from `current` keep their names.
+   * The name of a new round, given its number in the season (1 for the first), only when the
+   * admin typed one: left out, a new round has no name of its own (label null, T-777) and a
+   * page calls it by the league's word and its number. Rounds kept from `current` keep theirs.
    */
-  roundLabel: (roundNumber: number) => string;
+  roundLabel?: (roundNumber: number) => string | null;
 };
 
 export type PlacementError =

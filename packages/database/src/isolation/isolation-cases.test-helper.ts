@@ -31,6 +31,7 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
+  setLeagueWording,
   publicNames,
   setLeagueStatus,
   deleteLeague,
@@ -77,6 +78,7 @@ import {
   updateLeagueAudience,
   updateLeagueName,
   updateLeagueProfile,
+  updateLeagueWording,
   updateLeagueStatus,
   markLeagueDeleted,
   writeSettingValue,
@@ -172,6 +174,12 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: updateLeagueWording,
+  name: "keep the scope's league's own words (step 2.139)",
+  run: (scope) => updateLeagueWording(scope, { division: { one: 'Harness group' } }, 1),
+});
+
+registerIsolationCase({
   subject: updateLeagueAudience,
   name: "change who plays in the scope's league (step 2.125)",
   run: (scope) => updateLeagueAudience(scope, 'adult', 1, true),
@@ -191,6 +199,19 @@ registerCommandCase(setLeagueProfile, harnessTx, {
     city: 'Harness town',
     timeZone: 'UTC',
     listed: true,
+    version: 1,
+  }),
+});
+
+registerCommandCase(setLeagueWording, harnessTx, {
+  name: "change the league's own words as its owner (step 2.139)",
+  input: () => ({
+    words: {
+      division: { one: 'Harness group', many: '' },
+      round: { one: '', many: '' },
+      teamLeader: { one: '', many: '' },
+      club: { one: '', many: '' },
+    },
     version: 1,
   }),
 });
