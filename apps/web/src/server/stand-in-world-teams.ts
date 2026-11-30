@@ -73,6 +73,10 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
       s.teams = replacedAt(s.teams, at, next);
       return next.version;
     },
+    // One save at a time here: the T-780 locks have nothing to wait for.
+    lockToBin: async () => undefined,
+    lockPersonShared: async (id) => s.people.some((x) => x.id === id && !x.binned),
+    lockDivisionShared: async (id) => s.divisions.some((x) => x.id === id && !x.binned),
     setBinned: async (id, binned) => {
       const at = s.teams.findIndex((t) => t.id === id);
       const found = s.teams[at];
@@ -280,6 +284,7 @@ export function worldPeopleStore(s: LeagueWorld, now: () => Date): PeopleStore {
       });
       return found.version + 1;
     },
+    lockToBin: async () => undefined,
     setBinned: async (id, binned) => {
       const at = s.people.findIndex((x) => x.id === id);
       const found = s.people[at];

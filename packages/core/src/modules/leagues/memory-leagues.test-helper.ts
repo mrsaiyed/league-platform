@@ -202,6 +202,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           s.divisions[at] = { ...found, ...change, version: found.version + 1 };
           return found.version + 1;
         },
+        lockToBin: async () => undefined,
         setBinned: async (id, binned) => {
           const at = s.divisions.findIndex((d) => d.id === id);
           const found = s.divisions[at];

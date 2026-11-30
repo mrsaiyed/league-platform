@@ -31,6 +31,9 @@ import {
   insertVenue,
   listCourts,
   listVenues,
+  lockCourtsShared,
+  lockRowsShared,
+  lockRowToBin,
   setCourtBinned,
   setVenueBinned,
   updateCourt,
@@ -77,6 +80,14 @@ export function schedulingStore(scope: LeagueScope): SchedulingStore {
     findCourt: (courtId) => findCourt(scope, courtId),
     createCourt: (court) => insertCourt(scope, court),
     updateCourt: (courtId, change, version) => updateCourt(scope, courtId, change, version),
+    lockCourtToBin: async (courtId) => {
+      await lockRowToBin(scope, 'courts', courtId);
+    },
+    // T-780: teams before courts, each in id order, in every save that holds both.
+    lockPlacesShared: async (teamIds, courts) => {
+      await lockRowsShared(scope, 'teams', teamIds);
+      await lockCourtsShared(scope, courts);
+    },
     setCourtBinned: (courtId, binned) => setCourtBinned(scope, courtId, binned),
     placeGames: () => findPlaceGames(scope),
   };

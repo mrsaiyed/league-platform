@@ -10,6 +10,8 @@ import {
   findSeasonProgramId,
   findSeasonRules,
   lockLeagueRow,
+  lockRowsShared,
+  lockRowToBin,
   seasonIsArchived,
   findTeam,
   findTeamGames,
@@ -29,6 +31,13 @@ export function teamsStore(scope: LeagueScope): TeamsStore {
     find: (teamId) => findTeam(scope, teamId),
     create: (team) => insertTeam(scope, team),
     update: (teamId, change, version) => updateTeam(scope, teamId, change, version),
+    lockToBin: async (teamId) => {
+      await lockRowToBin(scope, 'teams', teamId);
+    },
+    lockPersonShared: async (personId) =>
+      (await lockRowsShared(scope, 'people', [personId])).includes(personId),
+    lockDivisionShared: async (divisionId) =>
+      (await lockRowsShared(scope, 'divisions', [divisionId])).includes(divisionId),
     setBinned: async (teamId, binned) => {
       const done = await setTeamBinned(scope, teamId, binned);
       // Only bringing a team back can meet its lineage, and that is the bin store's.

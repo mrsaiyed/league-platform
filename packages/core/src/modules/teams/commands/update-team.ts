@@ -50,6 +50,8 @@ export const updateTeam = defineCommand({
     if (team === undefined || team.binned) return fail({ code: 'team-not-found' });
     if (team.version !== input.version) return fail({ code: 'changed-since-read' });
     if (input.divisionId !== undefined && input.divisionId !== null) {
+      // T-780: held shared first, so a remove of the division waits or is waited for.
+      await tx.teams.lockDivisionShared(input.divisionId);
       const division = await tx.teams.findDivision(input.divisionId);
       if (division === undefined || division.binned || division.seasonId !== team.seasonId) {
         return fail({ code: 'division-not-found' });

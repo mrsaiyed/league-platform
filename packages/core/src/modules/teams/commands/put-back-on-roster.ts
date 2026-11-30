@@ -72,6 +72,9 @@ export const putBackOnRoster = defineCommand({
       grows: entry.role !== 'coach',
     });
     if (refused !== undefined) return fail(refused);
+    // T-780: the person's row, shared, after the rules (add-to-roster.ts).
+    if (!(await tx.teams.lockPersonShared(entry.personId)))
+      return fail({ code: 'person-not-found' });
     let numberDropped: string | null = null;
     let updated = await tx.teams.updateRosterEntry(entry.id, { leftOn: null }, input.version);
     if (updated === 'jersey-taken' && entry.jerseyNumber !== null) {

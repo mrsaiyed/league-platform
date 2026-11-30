@@ -330,6 +330,9 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       s.courts = replacedAt(s.courts, at, next);
       return next.version;
     },
+    // One save at a time here: the T-780 locks have nothing to wait for.
+    lockCourtToBin: async () => undefined,
+    lockPlacesShared: async () => undefined,
     setCourtBinned: async (courtId, binned) => {
       const at = s.courts.findIndex((c) => c.id === courtId);
       const found = s.courts[at];

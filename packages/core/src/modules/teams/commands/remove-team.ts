@@ -29,6 +29,8 @@ export const removeTeam = defineCommand({
   allowed: async (context, input, tx: TeamsTx) =>
     mayChangeTeams(context, tx, await teamScope(tx, input.teamId)),
   run: async ({ context, input, tx }): Promise<Result<{ teamId: string }, RemoveTeamError>> => {
+    // T-780: the team's row first, so a game being published for it waits or is waited for.
+    await tx.teams.lockToBin(input.teamId);
     const team = await tx.teams.find(input.teamId);
     if (team === undefined || team.binned) return fail({ code: 'team-not-found' });
     const games = await teamGamesOf(tx, team);

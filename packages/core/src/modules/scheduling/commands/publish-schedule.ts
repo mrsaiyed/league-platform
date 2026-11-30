@@ -11,7 +11,7 @@ import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { mayPublishSchedule } from '../policy.ts';
 import type { PublishedGameChange, SchedulingTx } from '../ports.ts';
-import { planPublication, type PublishBlocker } from '../publish-plan.ts';
+import { planPublication, type PublishBlocker, type PublishPlan } from '../publish-plan.ts';
 import type { PublishSummary } from '../rules/summarize-publish.ts';
 import { seasonArchivedForSchedule } from '../archived-season.ts';
 
@@ -65,7 +65,15 @@ export const publishSchedule = defineCommand({
     }
     const latest = await store.latestRevision(input.seasonId);
     if (input.basedOnRevision !== latest) return fail({ code: 'revision-out-of-date' });
-    const plan = await planPublication(tx, input.seasonId);
+    // T-780: the teams and courts the draft gives games are held shared, then the plan is
+    // made again, so its checks of the bin read after the hold: a remove of one of them
+    // waits for this publication, or this publication reads it in the bin and refuses.
+    const first = await planPublication(tx, input.seasonId);
+    if (first !== 'no-draft' && !('unreadable' in first)) await holdPlaces(tx, first);
+    const plan =
+      first === 'no-draft' || 'unreadable' in first
+        ? first
+        : await planPublication(tx, input.seasonId);
     if (plan === 'no-draft') return fail({ code: 'draft-not-found' });
     if ('unreadable' in plan) return fail({ code: 'draft-unreadable' });
     if (plan.draft.id !== input.draftId || plan.draft.version !== input.version) {
@@ -204,3 +212,18 @@ export const publishSchedule = defineCommand({
     return ok({ revision, summary, teamCount, peopleCount: plan.peopleAffected });
   },
 });
+
+/** T-780: holds the teams and courts of the games the plan adds or moves, shared. */
+async function holdPlaces(tx: SchedulingTx, plan: PublishPlan): Promise<void> {
+  const placedIds = new Set([...plan.summary.gamesAdded, ...plan.summary.gamesMoved]);
+  const placed = plan.result.games.filter((g) => placedIds.has(g.id));
+  const courts = placed.flatMap((g) =>
+    g.venueId === null || g.venueId === undefined || g.court === null || g.court === undefined
+      ? []
+      : [{ venueId: g.venueId, court: g.court }],
+  );
+  await tx.scheduling.lockPlacesShared(
+    placed.flatMap((g) => [g.homeTeamId, g.awayTeamId]),
+    courts,
+  );
+}

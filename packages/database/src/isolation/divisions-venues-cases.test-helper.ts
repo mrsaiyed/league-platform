@@ -41,6 +41,9 @@ import {
   updateCourt,
   updateDivision,
   updateVenue,
+  lockCourtsShared,
+  lockRowsShared,
+  lockRowToBin,
 } from '../queries/index.ts';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
@@ -272,4 +275,38 @@ registerCommandCase(restoreCourt, harnessTx, {
 registerCommandCase(listVenuesCommand, harnessTx, {
   name: "list the scope's venues",
   input: () => ({}),
+});
+
+// T-780 (step 2.230): the holds a remove and an add take, never on the target's rows.
+for (const [table, idOf] of [
+  ['people', (t: { personId: string }) => t.personId],
+  ['teams', (t: { teamId: string }) => t.teamId],
+  ['divisions', (t: { divisionId: string }) => t.divisionId],
+  ['courts', (t: { courtId: string }) => t.courtId],
+] as const) {
+  registerIsolationCase({
+    subject: lockRowToBin,
+    name: `hold the target's row of ${table} to put it in the bin`,
+    run: (scope, target) => lockRowToBin(scope, table, idOf(target)),
+  });
+  registerIsolationCase({
+    subject: lockRowsShared,
+    name: `hold the target's row of ${table} shared`,
+    run: (scope, target) => lockRowsShared(scope, table, [idOf(target)]),
+  });
+}
+
+const heldCourtName = 'Harness held court';
+registerIsolationCase({
+  subject: lockCourtsShared,
+  name: "hold the target's court, named by venue and name, shared",
+  arrange: (inTarget, target) =>
+    transactionOf(inTarget)
+      .updateTable('courts')
+      .set({ name: heldCourtName })
+      .where('league_id', '=', inTarget.leagueId)
+      .where('id', '=', target.courtId)
+      .execute(),
+  run: (scope, target) =>
+    lockCourtsShared(scope, [{ venueId: target.venueId, court: heldCourtName }]),
 });

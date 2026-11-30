@@ -20,6 +20,8 @@ export const removeCourt = defineCommand({
   input: z.object({ courtId: z.uuid() }),
   allowed: (context, _input, tx: SchedulingTx) => mayChangeSchedule(context, tx, 'venues.manage'),
   run: async ({ context, input, tx }): Promise<Result<{ courtId: string }, RemoveCourtError>> => {
+    // T-780: the court's row first, so a game being published at it waits or is waited for.
+    await tx.scheduling.lockCourtToBin(input.courtId);
     const court = await tx.scheduling.findCourt(input.courtId);
     if (court === undefined || court.binned) return fail({ code: 'court-not-found' });
     if ((await gamesAtPlace(tx, court.venueId, court.id)).toCome > 0) {

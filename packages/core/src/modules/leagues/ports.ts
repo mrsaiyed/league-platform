@@ -328,6 +328,8 @@ export type DivisionsStore = {
    * Moves a division to the bin or brings it back. Bringing it back can hit a name
    * a sibling took meanwhile: 'name-taken'. False if it is not there.
    */
+  /** T-780: holds the division's row until the save ends, before reading what names it. */
+  readonly lockToBin: (divisionId: string) => Promise<void>;
   readonly setBinned: (divisionId: string, binned: boolean) => Promise<boolean | 'name-taken'>;
   /** Whether any division not in the bin sits under this one. */
   readonly hasLiveSubdivisions: (divisionId: string) => Promise<boolean>;

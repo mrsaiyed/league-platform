@@ -26,6 +26,8 @@ export const removeDivision = defineCommand({
     input,
     tx,
   }): Promise<Result<{ divisionId: string }, RemoveDivisionError>> => {
+    // T-780: the division's row first, so a team being put in it waits or is waited for.
+    await tx.divisions.lockToBin(input.divisionId);
     const division = await tx.divisions.find(input.divisionId);
     if (division === undefined || division.binned) return fail({ code: 'division-not-found' });
     if (await tx.divisions.hasLiveSubdivisions(division.id)) {

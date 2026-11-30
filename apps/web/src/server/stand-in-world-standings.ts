@@ -720,6 +720,8 @@ export function worldLeaguesStores(
       });
       return found.version + 1;
     },
+    // One save at a time here: the T-780 lock has nothing to wait for.
+    lockToBin: async () => undefined,
     setBinned: async (divisionId, binned) => {
       const at = s.divisions.findIndex((d) => d.id === divisionId);
       const found = s.divisions[at];

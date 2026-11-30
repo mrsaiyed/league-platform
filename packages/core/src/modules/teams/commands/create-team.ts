@@ -54,6 +54,8 @@ export const createTeam = defineCommand({
       return fail({ code: 'season-not-found' });
     }
     if (input.divisionId !== undefined) {
+      // T-780: held shared first, so a remove of the division waits or is waited for.
+      await tx.teams.lockDivisionShared(input.divisionId);
       const division = await tx.teams.findDivision(input.divisionId);
       // A division in the bin or in another season is as good as not there.
       if (division === undefined || division.binned || division.seasonId !== input.seasonId) {

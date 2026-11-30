@@ -13,6 +13,7 @@ import {
   lockLeagueRow,
   deleteSettingValue,
   listSettingValues,
+  lockRowToBin,
   setPersonBinned,
   updatePerson,
 } from '../queries/index.ts';
@@ -23,6 +24,9 @@ export function peopleStore(scope: LeagueScope): PeopleStore {
     list: (search) => listPeople(scope, search),
     create: (person) => insertPerson(scope, person),
     update: (personId, change, version) => updatePerson(scope, personId, change, version),
+    lockToBin: async (personId) => {
+      await lockRowToBin(scope, 'people', personId);
+    },
     setBinned: (personId, binned) => setPersonBinned(scope, personId, binned),
     isOnRoster: (personId) => isPersonOnRoster(scope, personId),
     leagueAudience: () => findLeagueAudience(scope),
