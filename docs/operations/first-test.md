@@ -33,6 +33,19 @@ technical part on that computer and tells you the address to open in your browse
 be `http://127.0.0.1:3000` or the like). Nothing is installed by hand. That address is the
 start of every address below: where this page writes `…/signin`, add `/signin` to it.
 
+**If the easy way says the computer is not available (seen on Windows, 2026-11-30).** A
+session in the cloud may be refused a computer's folder even when Remote Control lists it.
+Then start the work ON your computer instead: in the Claude desktop app, open Claude Code,
+choose your folder, and start a new session there (not a cloud one). Paste this:
+
+> Clone https://github.com/mrsaiyed/league-platform.git into this folder if it is not here,
+> check out the branch `build/stage-1`, and follow `docs/operations/first-test.md`, "By hand":
+> install, set up `.env`, build and start the practice site. Install nothing outside this
+> folder without asking me. When it is running, tell me the address to open and walk me
+> through the page from "The walk". This is made-up data only.
+
+On Windows the terminal is PowerShell: `cp` works there, and the session knows the rest.
+
 **By hand (for someone comfortable with a terminal).** You need Node.js 24 and Git. In a
 terminal:
 
