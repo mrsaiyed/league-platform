@@ -148,14 +148,37 @@ export const enSite = {
   'page.help': 'Help',
   // Our own pages (P2 §4).
   'page.home': 'Find your league, or start one',
+  // A league page's tab title inside an area: "Teams · Admin" (step 2.134).
+  'page.inArea': '{page} · {area}',
   'page.inbox': 'Your notifications',
   'page.newsPost': 'News',
+  'page.player': 'Player',
+  // What a shared link to a league page previews with (step 2.134, P5 C-12).
+  'page.preview.admin': 'The pages where {league} is run.',
+  'page.preview.game': '{away} at {home}, a game of {league}.',
+  'page.preview.gameCancelled': '{away} at {home} has been cancelled. A game of {league}.',
+  'page.preview.gameCorrected':
+    'Being corrected: {away} {awayScore}, {home} {homeScore} as it stood. A game of {league}.',
+  'page.preview.gameFinal': 'Final: {away} {awayScore}, {home} {homeScore}. A game of {league}.',
+  'page.preview.gameForfeit': '{away} at {home} was decided by forfeit. A game of {league}.',
+  'page.preview.gameLive': 'Under way: {away} {awayScore}, {home} {homeScore}. A game of {league}.',
+  'page.preview.gamePostponed': '{away} at {home} has been postponed. A game of {league}.',
+  'page.preview.home': 'The schedule, results, standings and stats of {league}.',
+  'page.preview.page': 'A page of {league}.',
+  'page.preview.schedule': 'Every game of {league}, with its day, time and place.',
+  'page.preview.standings': 'Where every team of {league} stands.',
+  'page.preview.stats': 'The numbers of {league}, game by game.',
+  'page.preview.team': 'A team of {league}: its games, results and numbers.',
+  'page.preview.teams': 'Every team of {league}.',
   'page.privacy': 'Privacy',
+  'page.score': 'Scoring',
   'page.signIn': 'Sign in',
   'page.start': 'Start a league',
   'page.status': 'Service status',
   'page.team': 'Team',
   'page.terms': 'Terms',
+  // A league page's tab title: "Schedule · Faraj League" (step 2.134).
+  'page.title': '{page} · {league}',
   'shell.archivedNotice': 'This league is archived. Everything here is kept as it was.',
   // On an archived league's staff pages, for those who may bring it back (step 2.125).
   'shell.archivedNoticeUnarchive': 'Un-archive it in League settings',
