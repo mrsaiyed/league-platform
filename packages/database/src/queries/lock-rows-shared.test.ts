@@ -7,7 +7,7 @@ import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { freshSchema, newPerson } from '../schema/schema.test-helper.ts';
-import { guardedRows, type GuardedRows } from './lock-test-world.test-helper.ts';
+import { guardedRows, type GuardedRows } from '../db/lock-test-world.test-helper.ts';
 import { lockRowsShared } from './lock-rows-shared.ts';
 
 let pglite: PGlite;
