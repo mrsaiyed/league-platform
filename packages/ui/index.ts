@@ -6,6 +6,7 @@ export * from './src/live-marker/live-marker.tsx';
 export * from './src/game-card/game-card.tsx';
 export * from './src/scoreboard/scoreboard.tsx';
 export * from './src/standings-table/standings-table.tsx';
+export * from './src/table-key/table-key.tsx';
 export * from './src/box-score-table/box-score-table.tsx';
 export * from './src/play-table/play-table.tsx';
 export * from './src/stats-table/sortable-stats-table.tsx';

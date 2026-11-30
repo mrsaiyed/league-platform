@@ -1,5 +1,5 @@
 import { leagueUrl, signedInViewer } from '@srleagues/core';
-import { PageHead, Section, SortableStatsTable, EmptyPanel } from '@srleagues/ui';
+import { PageHead, Section, SortableStatsTable, EmptyPanel, TableKey } from '@srleagues/ui';
 import { displayLabels } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
@@ -22,6 +22,7 @@ function PlayerTable({ table }: { readonly table: PlayerTableView }) {
         locale={locale}
         labels={labels.stats}
       />
+      <TableKey columns={table.columns} />
     </Section>
   );
 }

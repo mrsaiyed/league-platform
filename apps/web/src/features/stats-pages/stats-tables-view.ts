@@ -70,6 +70,7 @@ function leaderEntries(board: LeaderBoard): readonly LeaderEntry[] {
         games: t.plural('stats.leaderGames', typeof games === 'number' ? games : 0),
       }),
       value: String(row.cells['value'] ?? ''),
+      ...(row.links?.['team'] === undefined ? {} : { detailHref: row.links['team'] }),
     };
   });
 }
@@ -123,6 +124,9 @@ export function statsTablesView(
                 games: t.plural('stats.leaderGames', first.games),
               }),
               team: first.team,
+              ...(board.rows[0]?.links?.['team'] === undefined
+                ? {}
+                : { detailHref: board.rows[0].links['team'] }),
               first: board.key === firstCard,
             },
       entries: first === undefined ? entries : entries.slice(1),

@@ -1,10 +1,13 @@
 import type { CSSProperties } from 'react';
 import { Emblem } from '../emblem/emblem.tsx';
+import { TableKey } from '../table-key/table-key.tsx';
 import { safeColor } from '../team-color.ts';
 
 export type StandingsColumn = {
   readonly key: string;
   readonly label: string;
+  /** The short word spelled out, in the line under the table (step 2.164). */
+  readonly fullName?: string;
   /**
    * In a phone-wide page: `in-view` columns stand beside the team with nothing to scroll
    * (they must come first among the columns drawn there), `left-out` ones are moved out of
@@ -20,6 +23,8 @@ export type StandingsRow = {
   readonly seed?: number | null;
   readonly team: string;
   readonly color?: string | null;
+  /** The team's own page: its name leads there (step 2.164). */
+  readonly href?: string;
   /** The value shown under each column, already written by the page. */
   readonly cells: Readonly<Record<string, string | number>>;
   /** Footnote ids this row carries, such as an adjustment or the reason for a tie-break (S-9, S-10). */
@@ -152,7 +157,13 @@ export function StandingsTable({
                         (dir="auto" passes over a child that states one), and opens with a
                         space, so the cell reads "Owls Note 1", never "OwlsNote 1". */}
                     <span dir="auto">
-                      <span className="ui-team-name">{row.team}</span>
+                      {row.href === undefined ? (
+                        <span className="ui-team-name">{row.team}</span>
+                      ) : (
+                        <a className="ui-team-name" href={row.href} data-team-link="">
+                          {row.team}
+                        </a>
+                      )}
                       {marks.map((m) => (
                         <sup key={m.id} className="ui-note-mark" dir="auto">
                           <a href={`#${idPrefix}-note-${m.id}`}>
@@ -183,6 +194,7 @@ export function StandingsTable({
           </ol>
         ) : null}
       </div>
+      <TableKey columns={drawn.filter(({ key }) => !key.endsWith('-moved')).map(({ c }) => c)} />
     </div>
   );
 }

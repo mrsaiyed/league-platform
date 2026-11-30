@@ -644,6 +644,7 @@ function columnsOf(standings: Standings): StandingsColumn[] {
     return {
       key: seasonColumns[name].key,
       label: t(seasonColumns[name].label),
+      fullName: t(`${seasonColumns[name].label}Full`),
       ...(narrow === undefined ? {} : { narrow }),
     };
   });
@@ -690,6 +691,7 @@ function tableView(
   index: number,
   standings: Standings,
   timeZone: string,
+  teamHref?: (slug: string) => string,
 ): StandingsTableView {
   const footnotes: StandingsFootnote[] = table.footnotes.map((f) => ({
     id: `adjustment-${f.number}`,
@@ -768,6 +770,7 @@ function tableView(
       seed: line.seed,
       team: line.team.name,
       color: line.team.color,
+      ...(teamHref === undefined ? {} : { href: teamHref(line.team.slug) }),
       cells: cellsOf(line),
       notes: [
         ...line.footnotes.map((n) => `adjustment-${n}`),
@@ -791,6 +794,13 @@ function tableView(
  * The tables as the page draws them. `timeZone` is the league's own: the day a coin flip
  * was recorded is said in it, as the other days the public pages give (step 2.222).
  */
-export function buildStandingsViews(standings: Standings, timeZone: string): StandingsTableView[] {
-  return standings.tables.map((table, index) => tableView(table, index, standings, timeZone));
+export function buildStandingsViews(
+  standings: Standings,
+  timeZone: string,
+  /** A team's page by its address word: each team's name leads there (step 2.164). */
+  teamHref?: (slug: string) => string,
+): StandingsTableView[] {
+  return standings.tables.map((table, index) =>
+    tableView(table, index, standings, timeZone, teamHref),
+  );
 }

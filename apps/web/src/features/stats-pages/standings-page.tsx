@@ -89,7 +89,15 @@ export async function StandingsPage({
   const tables =
     result === undefined || !result.ok
       ? []
-      : buildStandingsViews(result.value, (await publicSchedule.clockOf(addressee.id)).timeZone);
+      : buildStandingsViews(
+          result.value,
+          (await publicSchedule.clockOf(addressee.id)).timeZone,
+          (team) =>
+            leagueUrl(addressee, 'team', {
+              team,
+              ...(season === undefined || season.isCurrent ? {} : { season: season.slug }),
+            }),
+        );
   const foot = (shown: { id: string; slug: string; isCurrent: boolean }): StandingsFoot => ({
     addressee,
     season: { id: shown.id, slug: shown.slug, isCurrent: shown.isCurrent },

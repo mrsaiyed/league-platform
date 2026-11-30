@@ -76,6 +76,11 @@ export async function StatsPage({
             seasonId: season.id,
             by,
             ...(playerHref === undefined ? {} : { playerHref }),
+            teamHref: (team) =>
+              leagueUrl(addressee, 'team', {
+                team,
+                ...(season.isCurrent ? {} : { season: season.slug }),
+              }),
           }),
         );
   if (data !== undefined && 'code' in data) return notFound();

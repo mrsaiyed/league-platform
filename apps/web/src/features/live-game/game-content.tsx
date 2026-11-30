@@ -5,7 +5,7 @@
 // there is nothing to list.
 import type { GameSnapshot } from '@srleagues/contracts';
 import type { PublicGameTruth } from '@srleagues/core';
-import { Section, TeamCard } from '@srleagues/ui';
+import { Section, TableKey, TeamCard } from '@srleagues/ui';
 import { t } from '../../server/messages.ts';
 import {
   boardStateText,
@@ -42,6 +42,11 @@ export type GameView = {
   readonly boxScores: BoxScoresView | null;
   /** The play-by-play, newest first, a period at a time. */
   readonly plays: readonly PlayPeriodView[];
+  /**
+   * The two teams, away team first as on the board, each with the address of its page:
+   * the way back to a team whose page the game was reached from (step 2.164).
+   */
+  readonly teamLinks?: readonly { readonly name: string; readonly href: string }[] | undefined;
   /** The way back: the league's schedule. */
   readonly scheduleAddress?: string | undefined;
   /** "Game 8", for a game the schedule numbers. */
@@ -100,6 +105,11 @@ export function GameContent({ view }: { readonly view: GameView }) {
       {view.scheduleAddress === undefined ? null : (
         <nav className="ui-crumbs">
           <a href={view.scheduleAddress}>{t('game.back')}</a>
+          {(view.teamLinks ?? []).map((team) => (
+            <a key={team.href} href={team.href} className="game-team-link" dir="auto">
+              {team.name}
+            </a>
+          ))}
         </nav>
       )}
       <header className="ui-page-head">
@@ -192,6 +202,11 @@ export function GameContent({ view }: { readonly view: GameView }) {
             ))}
           </ul>
         </Section>
+      ) : null}
+      {/* The box score's short words spelled out, drawn here on the server (step 2.164): the
+          tables themselves are drawn on the device too, and the page has no room to grow there. */}
+      {view.boxScores?.kind === 'tables' && view.boxScores.tables[0] !== undefined ? (
+        <TableKey columns={view.boxScores.tables[0].columns} />
       ) : null}
       {view.staffNumbersAddress === undefined ? (
         numbers

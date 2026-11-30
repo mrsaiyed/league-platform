@@ -4,6 +4,8 @@ export type LeaderEntry = {
   readonly name: string;
   /** A quiet line under the name: the team and the games played. */
   readonly detail?: string | undefined;
+  /** The player's team's page: the quiet line leads there (step 2.164). */
+  readonly detailHref?: string | undefined;
   /** The number, already written by the page. */
   readonly value: string;
 };
@@ -35,7 +37,13 @@ export function LeaderCard({ title, entries, afterLeader = false }: LeaderCardPr
               </span>
               {entry.detail ? (
                 <span className="ui-leader-detail" dir="auto">
-                  {entry.detail}
+                  {entry.detailHref ? (
+                    <a href={entry.detailHref} data-team-link="">
+                      {entry.detail}
+                    </a>
+                  ) : (
+                    entry.detail
+                  )}
                 </span>
               ) : null}
             </span>

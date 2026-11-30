@@ -411,6 +411,12 @@ export const tableCss = String.raw`
   .ui-stats[data-fold] [data-folded] {
     display: none;
   }
+  .ui-stats[data-fold] .ui-fold-team {
+    display: block;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-weight: 400;
+  }
   /* In a box that narrow the cells of any table of statistics stand a step closer, as a
      standings table's do, so one more column is in view. */
   .ui-stats th,
@@ -549,6 +555,33 @@ export const tableCss = String.raw`
 }
 .ui-footnotes li + li {
   margin-block-start: var(--step-1);
+}
+/* The line under a table that spells out its short words (step 2.164): quiet, small, and
+   wrapping between its entries, never inside one. */
+.ui-table-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--step-1) var(--step-3);
+  margin: 0;
+  padding-block: var(--step-2) 0;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  line-height: 1.5;
+}
+.ui-table-key b {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+/* A team's name that leads to its page reads as the name, and shows it is a way on when
+   pointed at or reached by keyboard. */
+.ui-team-cell a.ui-team-name,
+.ui-team-cell a[data-team-link] {
+  color: inherit;
+  text-decoration: none;
+}
+.ui-team-cell a.ui-team-name:hover,
+.ui-team-cell a[data-team-link]:hover {
+  text-decoration: underline;
 }
 .ui-table th:has(.ui-sort-button) {
   padding-block: 0;

@@ -72,6 +72,8 @@ export type VisiblePlayer = {
 
 export type TeamTotals = {
   readonly teamId: string;
+  /** The team's address word, for the way to its page (step 2.164). */
+  readonly slug: string;
   readonly name: string;
   readonly color: string | null;
   /** True when this viewer sees the team's player lines; false means totals only. */
@@ -412,6 +414,7 @@ export async function statisticsSource(
     players,
     teams: teams.map((team) => ({
       teamId: team.id,
+      slug: team.slug,
       name: team.name,
       color: team.color,
       playerLinesShown: shownTeam(team.id),

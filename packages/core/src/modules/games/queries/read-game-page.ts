@@ -155,11 +155,14 @@ export type GamePage = {
   readonly scoreboard: {
     readonly home: {
       readonly teamId: string;
+      /** The team's address word, for the way to its page (step 2.164). */
+      readonly slug: string;
       readonly name: string;
       readonly score: number | null;
     };
     readonly away: {
       readonly teamId: string;
+      readonly slug: string;
       readonly name: string;
       readonly score: number | null;
     };
@@ -454,8 +457,8 @@ export async function readGamePage(
       statKeys: statisticsKept(season?.statKeys ?? [], season?.rules),
     },
     scoreboard: {
-      home: { teamId: home.id, name: home.name, score: scoreOf('home') },
-      away: { teamId: away.id, name: away.name, score: scoreOf('away') },
+      home: { teamId: home.id, slug: home.slug, name: home.name, score: scoreOf('home') },
+      away: { teamId: away.id, slug: away.slug, name: away.name, score: scoreOf('away') },
       period: plays.length > 0 ? (period ?? 1) : null,
       periods: periodsRaw === 2 || periodsRaw === 4 ? periodsRaw : null,
       clock:

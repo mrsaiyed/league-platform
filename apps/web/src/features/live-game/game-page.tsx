@@ -129,6 +129,17 @@ export async function GamePage({
         boxScores: parts.boxScores ? buildBoxScores(page.value) : null,
         plays: parts.plays ? buildPlays(page.value, words) : [],
         // Back to the schedule the game is on: an earlier season's, when it is one of those.
+        // Each side's name leads to its team's page (step 2.164), drawn here on the server:
+        // the board itself is drawn on the device, and the page has no room to grow there.
+        teamLinks: (['away', 'home'] as const).map((side) => ({
+          name: page.value.scoreboard[side].name,
+          href: leagueUrl(addressee, 'team', {
+            team: page.value.scoreboard[side].slug,
+            ...(listed === undefined || listed.season.isCurrent
+              ? {}
+              : { season: listed.season.slug }),
+          }),
+        })),
         scheduleAddress: leagueUrl(
           addressee,
           'schedule',
