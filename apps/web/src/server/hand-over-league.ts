@@ -127,7 +127,9 @@ export async function withdrawOwnershipOfferAsked(
   deps: OwnershipPorts,
 ): Promise<OwnershipAnswer<{ toAccountId: string }>> {
   return answerOf(
-    await deps.onceMoreOnDeadlock(() => withdrawOwnershipOffer(commandContextOf(context), {}, deps)),
+    await deps.onceMoreOnDeadlock(() =>
+      withdrawOwnershipOffer(commandContextOf(context), {}, deps),
+    ),
   );
 }
 

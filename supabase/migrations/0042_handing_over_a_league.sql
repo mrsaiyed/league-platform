@@ -113,6 +113,8 @@ declare
   owner uuid;
   locked integer;
 begin
+  -- Refuses where its owner is fenced, rather than finding no owner and answering nothing.
+  perform public.require_view_of_every_league();
   if me is null or here is null then
     return null;
   end if;

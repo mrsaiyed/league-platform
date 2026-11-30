@@ -82,7 +82,7 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   ],
   [
     'public.lock_ownership_accounts()',
-    'the first lock of every command about a league’s owner (T-719): reads the owner of the league the transaction set (current_league_id), not deleted, which that league’s readers see already, and locks that owner’s account row and the row of the account the transaction set, for key share in id order; answers the owner’s id, or nothing with no league or account set or a row missing; changes nothing (0042)',
+    'the first lock of every command about a league’s owner (T-719): refuses where its owner is fenced; reads the owner of the league the transaction set (current_league_id), not deleted, which that league’s readers see already, and locks that owner’s account row and the row of the account the transaction set, for key share in id order; answers the owner’s id, or nothing with no league or account set or a row missing; changes nothing (0042)',
   ],
   [
     'public.my_leagues()',

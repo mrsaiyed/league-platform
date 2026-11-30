@@ -888,7 +888,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.lock_ownership_accounts()',
-      body: '34a03aea36d91c9958b4731be9ecf870510b62122d5977485c29f82b38da9fa3',
+      body: '91d0a31f04915c1a0668dff4717587c47786cd0143e4185cdaa0c700e778c85e',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

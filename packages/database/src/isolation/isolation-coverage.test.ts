@@ -147,6 +147,11 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.activityLogStore, 'binds the activity log queries (own cases) to a scope'],
   [grantFromRow, 'turns a row already read into the returned shape; runs no SQL'],
   [ownershipOfRow, 'turns a league row already read into the owner and offer; runs no SQL'],
+  [databasePackage.isDeadlock, "reads a thrown fault's code (T-720); runs no SQL"],
+  [
+    databasePackage.onceMoreOnDeadlock,
+    'runs the function it is given, once more on a deadlock (T-720); runs no SQL of its own',
+  ],
   [
     databasePackage.lockOwnershipAccounts,
     "locks the scope's own account row and its own league's owner's, rows of no league, through 0042's lock_ownership_accounts, which reads only the transaction's league (T-713, T-719)",
@@ -601,8 +606,9 @@ describe('every security-definer function in a schema app_user may use is review
       // 16 before; 18 with step 2.91's two (the nightly bin and
       // sign-in tidy), 19 with step 2.211's newest_migration(), 20 with step
       // 2.133's purge_deleted_league(), 22 with step 2.209 part 2's record_worker_beat()
-      // and worker_health_figures().
-      expect(rows.length).toBe(22);
+      // and worker_health_figures(), 23 with step 2.133 part 3's lock_ownership_accounts()
+      // (T-719).
+      expect(rows.length).toBe(23);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }
