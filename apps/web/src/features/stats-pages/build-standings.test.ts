@@ -251,7 +251,7 @@ describe('the note beside each team of the standings', () => {
   it('three teams and one game: the idle team is told it has not played, the Wolves nothing false', async () => {
     const made = await tableAfter(['Ravens', 'Wolves', 'Hawks'], [game1]);
     expect(order(made)).toEqual(['Ravens', 'Hawks', 'Wolves']);
-    const note = 'Hawks have not played yet.';
+    const note = 'Hawks has not played yet.';
     expect(levelNoteBeside(made, 'Hawks')).toBe(note);
     expect(notesBeside(made, 'Wolves')).toEqual([]);
     expect(notesBeside(made, 'Ravens')).toEqual([]);
@@ -340,7 +340,7 @@ describe('the note beside each team of the standings', () => {
   it('a team with no games (case 34): Cedar at 0–0 has not played; Birch at 0–1 carries no level note', async () => {
     const made = await tableAfter(['Ash', 'Birch', 'Cedar'], [['Ash', 60, 'Birch', 50]]);
     expect(order(made)).toEqual(['Ash', 'Cedar', 'Birch']);
-    expect(levelNoteBeside(made, 'Cedar')).toBe('Cedar have not played yet.');
+    expect(levelNoteBeside(made, 'Cedar')).toBe('Cedar has not played yet.');
     expect(notesBeside(made, 'Birch')).toEqual([]);
     nothingPlacedAbove(made);
   });
@@ -942,6 +942,26 @@ describe('the note for three or more level teams', () => {
     expect(levelNoteBeside(three, 'Ash')).toBe(
       'Cedar, Ash, and Birch have not played yet. In this order, decided by a coin flip recorded on Nov 1, 2026: Cedar, Ash, Birch.',
     );
+  });
+
+  it('one flip for a team that has not played and two that have: one dated sentence beside each (the fix round)', async () => {
+    const made = await tableAfter(
+      ['Aa', 'Bb', 'Cc', 'Dd'],
+      [
+        ['Dd', 50, 'Aa', 40],
+        ['Dd', 50, 'Bb', 40],
+      ],
+      {
+        rules: { ...defaultSeasonRules(), tiebreakers: ['coin-flip'] },
+        coinFlips: [['Cc', 'Aa', 'Bb']],
+      },
+    );
+    expect(order(made)).toEqual(['Dd', 'Cc', 'Aa', 'Bb']);
+    const flip = 'In this order, decided by a coin flip recorded on Nov 1, 2026: Cc, Aa, Bb.';
+    expect(levelNoteBeside(made, 'Cc')).toBe(`Cc has not played yet. ${flip}`);
+    const played =
+      'Aa and Bb are level on win percentage (.000). Aa is ahead, decided by a coin flip recorded on Nov 1, 2026.';
+    for (const team of ['Aa', 'Bb']) expect(levelNoteBeside(made, team)).toBe(played);
   });
 });
 

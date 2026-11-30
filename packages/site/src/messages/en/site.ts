@@ -279,7 +279,8 @@ export const enSite = {
   'standings.level.metNone_other':
     'Head-to-head does not count here: {teams} have played none of the others.',
   // Beside a team level with others only because it has no games yet (0 counts as 0).
-  'standings.level.notPlayed': '{teams} have not played yet.',
+  'standings.level.notPlayed_one': '{teams} has not played yet.',
+  'standings.level.notPlayed_other': '{teams} have not played yet.',
   // "In the games among these four": a word up to ten, then the number.
   'standings.level.number.10': 'ten',
   'standings.level.number.3': 'three',

@@ -83,13 +83,12 @@ function tiebreakerList(tiebreakers: readonly string[]): string {
 }
 
 /**
- * The day a recorded coin flip naming exactly these teams was recorded, in the league's own
- * time zone ("Nov 2, 2026"), or null when no flip of the group names exactly them.
+ * The day the recorded coin flip that placed these teams was recorded, in the league's own
+ * time zone ("Nov 2, 2026"), or null when no flip the read attached names them all. The read
+ * attaches only the flips that ordered the group (step 2.222), so a flip naming these teams
+ * and others is the one that placed them: some of its teams may have played, some not.
  */
 type FlipDate = (teamIds: readonly string[]) => string | null;
-
-const sameTeams = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((teamId) => b.includes(teamId));
 
 function flipDates(group: LevelGroup, timeZone: string): FlipDate {
   const day = new Intl.DateTimeFormat(locale, {
@@ -99,7 +98,7 @@ function flipDates(group: LevelGroup, timeZone: string): FlipDate {
     timeZone,
   });
   return (teamIds) => {
-    const flip = (group.coinFlips ?? []).find((f) => sameTeams(f.teamIds, teamIds));
+    const flip = (group.coinFlips ?? []).find((f) => teamIds.every((id) => f.teamIds.includes(id)));
     return flip === undefined ? null : day.format(new Date(flip.recordedAt));
   };
 }
@@ -444,20 +443,22 @@ function flipSentence(
   lines: readonly StandingsLine[],
   group: LevelGroup,
   flipDate: FlipDate,
+  groupLines: readonly StandingsLine[],
 ): string | null {
   const flipped = lines.filter((line) => line.orderedBy === 'coin-flip');
-  if (flipped.length < 2) return null;
-  // Each recorded flip whose teams are all among them, with its date (step 2.222), when
-  // those flips account for every team a flip placed; otherwise the one undated sentence.
   const ids = flipped.map((line) => line.team.id);
+  // Each flip the read attached that placed one of them, said whole with its date (step
+  // 2.222): every team it ordered, in the table's order, whether it has played or not, so a
+  // flip of teams that have and have not played is one sentence in each of their notes.
+  // When those flips do not account for every team a flip placed, the one undated sentence.
   const flips = (group.coinFlips ?? []).filter((flip) =>
-    flip.teamIds.every((teamId) => ids.includes(teamId)),
+    flip.teamIds.some((teamId) => ids.includes(teamId)),
   );
   const covered = new Set(flips.flatMap((flip) => flip.teamIds));
-  if (flips.length > 0 && covered.size === ids.length) {
+  if (flips.length > 0 && ids.every((teamId) => covered.has(teamId))) {
     return flips
       .map((flip) => {
-        const teams = flipped.filter((line) => flip.teamIds.includes(line.team.id));
+        const teams = groupLines.filter((line) => flip.teamIds.includes(line.team.id));
         return flipText(
           teams.map((line) => line.team.name),
           flipDate(teams.map((line) => line.team.id)),
@@ -465,6 +466,7 @@ function flipSentence(
       })
       .join(t('standings.level.sentenceJoin'));
   }
+  if (flipped.length < 2) return null;
   return flipText(
     flipped.map((line) => line.team.name),
     null,
@@ -504,6 +506,7 @@ function levelNote(
   tiebreakers: readonly string[],
   pointsPer: Standings['pointsPer'],
   flipDate: FlipDate,
+  groupLines: readonly StandingsLine[],
 ): { readonly id: string | null; readonly text: string; readonly brief?: string } {
   const stillTied = members.every((line) => line.orderedBy === 'still-tied');
   if (stillTied && new Set(members.map((line) => line.rank)).size === 1) return stillTiedNote();
@@ -566,7 +569,7 @@ function levelNote(
       t('standings.level.stillLevel', { teams: names.format(part.map((l) => l.team.name)) }),
     );
   }
-  const flip = flipSentence(members, group, flipDate);
+  const flip = flipSentence(members, group, flipDate, groupLines);
   if (flip !== null) sentences.push(flip);
   return { id: null, text: sentences.join(join), brief: level };
 }
@@ -706,6 +709,7 @@ function tableView(
   };
   table.levelGroups.forEach((group, n) => {
     const members = group.teamIds.flatMap((id) => table.lines.filter((l) => l.team.id === id));
+    const inOrder = [...members].sort((a, b) => table.lines.indexOf(a) - table.lines.indexOf(b));
     const flipDate = flipDates(group, timeZone);
     // A team that has not played is level only because none counts as 0: it is told so,
     // and is in no note about the teams that have played.
@@ -714,10 +718,11 @@ function tableView(
       .sort((a, b) => table.lines.indexOf(a) - table.lines.indexOf(b));
     const played = members.filter((line) => !group.notPlayed.includes(line.team.id));
     if (idle.length > 0) {
-      const notPlayed = t('standings.level.notPlayed', {
+      // "Cc has not played yet.", "Cc and Dd have not played yet."
+      const notPlayed = t.plural('standings.level.notPlayed', idle.length, {
         teams: names.format(idle.map((l) => l.team.name)),
       });
-      const flip = flipSentence(idle, group, flipDate);
+      const flip = flipSentence(idle, group, flipDate, inOrder);
       mark(idle, {
         id: `not-played-${n + 1}`,
         text: flip === null ? notPlayed : [notPlayed, flip].join(t('standings.level.sentenceJoin')),
@@ -725,7 +730,14 @@ function tableView(
       });
     }
     if (played.length >= 2) {
-      const note = levelNote(group, played, standings.tiebreakers, standings.pointsPer, flipDate);
+      const note = levelNote(
+        group,
+        played,
+        standings.tiebreakers,
+        standings.pointsPer,
+        flipDate,
+        inOrder,
+      );
       mark(played, {
         id: note.id ?? `level-${n + 1}`,
         text: note.text,

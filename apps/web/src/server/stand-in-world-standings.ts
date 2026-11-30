@@ -65,7 +65,11 @@ const inStandings = (
       (g.homeTeamId === team.id || g.awayTeamId === team.id),
   );
 
-export function worldStandingsStore(s: LeagueWorld): StandingsStore {
+export function worldStandingsStore(
+  s: LeagueWorld,
+  /** The world's clock: when a coin flip is recorded. */
+  now: () => Date,
+): StandingsStore {
   return {
     // The world runs one transaction at a time (stand-in-world.ts): nothing to hold.
     lockSeason: async () => undefined,
@@ -137,7 +141,7 @@ export function worldStandingsStore(s: LeagueWorld): StandingsStore {
         throw new Error('The database refuses a coin flip naming a team of another season.');
       }
       const id = newId();
-      const recordedAt = new Date().toISOString();
+      const recordedAt = now().toISOString();
       s.coinFlips = [...s.coinFlips, { id, seasonId, binned: false, recordedAt, ...flip }];
       return id;
     },
