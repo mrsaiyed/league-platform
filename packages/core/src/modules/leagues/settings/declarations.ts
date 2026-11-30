@@ -236,6 +236,27 @@ export const siteDoNotIndex = defineSetting({
   protectiveOrder: [false, true],
 });
 
+/**
+ * Whether the league shows a page for each player (step 2.131, A-15 as changed by the 2.111
+ * audit, decided for you): one of the league's feature switches (P4 §6). `byAudience`, the
+ * start, is off in a league of under-18s (youth or mixed) and on in an adult league; the
+ * admin switches it `on` or `off` either way (T-757). Off, every player page is "not found"
+ * and no name links to one. Switching toward off shows less, so it works even in an archived
+ * or suspended league (R-26). readPlayerPages reads it with the league's audience.
+ */
+export const playerPagesChoices = ['byAudience', 'on', 'off'] as const;
+
+export const playerPages = defineSetting({
+  key: 'site.playerPages',
+  type: z.enum(playerPagesChoices),
+  default: 'byAudience',
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.site.playerPages.label',
+  // From the most shown to the least: `byAudience` is `on` or `off`, never more than `on`.
+  protectiveOrder: ['on', 'byAudience', 'off'],
+});
+
 export const declaredSettings = settingRegistry([
   membersStartPage,
   whoMayScore,
@@ -250,4 +271,5 @@ export const declaredSettings = settingRegistry([
   scorekeepersSeeFullNames,
   siteNotice,
   siteDoNotIndex,
+  playerPages,
 ]);

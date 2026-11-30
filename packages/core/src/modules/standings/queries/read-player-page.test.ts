@@ -1,0 +1,223 @@
+// The player's page (step 2.131, T-758) on a hand-made league: what each viewer sees, and
+// that every number is the box score lines added up. The demo-shaped league against the
+// real database is in packages/database (stores/player-page-store.test.ts).
+import { describe, expect, it } from 'vitest';
+import { defaultNamePolicy, publicViewer, type Viewer } from '../../people/index.ts';
+import type {
+  PersonDisplayRecord,
+  PlayerGameRecord,
+  PlayerPageStore,
+  PlayerTeamLink,
+  SeasonTeamRow,
+} from '../read-ports.ts';
+import type { StatisticsViewing } from '../statistics-source.ts';
+import { readPlayerPage } from './read-player-page.ts';
+
+const league = 'league-a';
+const [oldSeason, newSeason] = ['season-old', 'season-new'];
+const team = (id: string, statsVisibility: string, removed = false): SeasonTeamRow => ({
+  id,
+  name: `Team ${id}`,
+  slug: id,
+  color: null,
+  divisionId: null,
+  statsVisibility,
+  removed,
+});
+const teamsOf: Record<string, SeasonTeamRow[]> = {
+  [oldSeason]: [team('open-old', 'everyone'), team('rival-old', 'everyone')],
+  [newSeason]: [
+    team('open', 'everyone'),
+    team('staffonly', 'staff'),
+    team('gone', 'everyone', true),
+  ],
+};
+const linksOf: Record<string, PlayerTeamLink[]> = {
+  [oldSeason]: [
+    { personId: 'p-ada', teamId: 'open-old', jerseyNumber: '4' },
+    { personId: 'p-mixed', teamId: 'open-old', jerseyNumber: '9' },
+  ],
+  [newSeason]: [
+    { personId: 'p-ada', teamId: 'open', jerseyNumber: '12' },
+    { personId: 'p-hidden', teamId: 'staffonly', jerseyNumber: '7' },
+    { personId: 'p-mixed', teamId: 'staffonly', jerseyNumber: '23' },
+    { personId: 'p-off', teamId: 'open', jerseyNumber: '3' },
+  ],
+};
+const person = (id: string, first: string, visibility = 'none', isMinor = false) =>
+  ({
+    id,
+    firstName: first,
+    lastName: 'Example',
+    isMinor,
+    visibility,
+  }) satisfies PersonDisplayRecord;
+const people = [
+  person('p-ada', 'Ada'),
+  person('p-hidden', 'Hana', 'none', true),
+  person('p-mixed', 'Max'),
+  person('p-off', 'Otto', 'removed'),
+];
+let gameNo = 0;
+const line = (
+  seasonId: string,
+  personId: string,
+  teamId: string,
+  opponent: string,
+  stats: Record<string, number>,
+  extra: Partial<PlayerGameRecord> = {},
+): PlayerGameRecord & { personId: string } => ({
+  personId,
+  gameId: `g-${(gameNo += 1)}`,
+  seasonId,
+  status: 'final',
+  captureMode: 'box',
+  startsAt: `2026-0${gameNo % 9 || 1}-0${(gameNo % 8) + 1}T18:00:00.000Z`,
+  homeTeamId: teamId,
+  awayTeamId: opponent,
+  homeScore: 50,
+  awayScore: 40,
+  teamId,
+  played: true,
+  secondsPlayed: 600,
+  stats,
+  ...extra,
+});
+const lines = [
+  line(oldSeason, 'p-ada', 'open-old', 'rival-old', { points: 10, fouls: 2 }),
+  line(oldSeason, 'p-ada', 'open-old', 'rival-old', { points: 4 }, { secondsPlayed: null }),
+  line(newSeason, 'p-ada', 'open', 'gone', { points: 21, fouls: 1 }),
+  line(
+    newSeason,
+    'p-ada',
+    'open',
+    'staffonly',
+    { points: 7 },
+    { homeTeamId: 'staffonly', awayTeamId: 'open', homeScore: 30, awayScore: 33 },
+  ),
+  // Neither counts: a forfeit's line and a line of a player who did not come on (S-11, P7 §5.6).
+  line(newSeason, 'p-ada', 'open', 'staffonly', { points: 99 }, { status: 'forfeit' }),
+  line(newSeason, 'p-ada', 'open', 'staffonly', { points: 99 }, { played: false }),
+  line(newSeason, 'p-hidden', 'staffonly', 'open', { points: 15 }),
+  line(oldSeason, 'p-mixed', 'open-old', 'rival-old', { points: 6 }),
+  line(newSeason, 'p-mixed', 'staffonly', 'open', { points: 30 }),
+  line(newSeason, 'p-off', 'open', 'staffonly', { points: 2 }),
+];
+
+const store: PlayerPageStore = {
+  seasons: async () => [
+    { id: newSeason, name: '2026–27' },
+    { id: oldSeason, name: '2025–26' },
+  ],
+  findSeason: async (id) =>
+    id === newSeason || id === oldSeason
+      ? { id, name: id === newSeason ? '2026–27' : '2025–26', rules: {} }
+      : undefined,
+  seasonStatKeys: async (id) => (id in teamsOf ? ['points', 'fouls'] : undefined),
+  teams: async (id) => teamsOf[id] ?? [],
+  playerTeams: async (id) => linksOf[id] ?? [],
+  people: async (ids) => people.filter((p) => ids.includes(p.id)),
+  playerGames: async (personId) =>
+    lines.filter((l) => l.personId === personId).map(({ personId: _, ...record }) => record),
+};
+const viewing = (
+  viewer: Viewer = publicViewer(league),
+  names = defaultNamePolicy,
+): StatisticsViewing => ({
+  leagueId: league,
+  viewer,
+  audience: 'adult',
+  policy: names,
+});
+const coach = (teamId: string): Viewer => ({
+  leagueId: league,
+  leagueAdmin: false,
+  staffOfTeamIds: [teamId],
+});
+const read = (personId: string, v = viewing(), pagesOn = true) =>
+  readPlayerPage(store, { personId, pagesOn, viewing: v });
+const notFound = { ok: false, error: { code: 'player-not-found' } };
+
+describe('readPlayerPage (step 2.131)', () => {
+  it("shows a player's name, team and number, every final game they played, and totals", async () => {
+    const page = await read('p-ada');
+    if (!page.ok) throw new Error(page.error.code);
+    expect(page.value.name).toEqual({ text: 'Ada Example', hiddenBecause: null, number: null });
+    expect(page.value.seasons.map((s) => s.seasonName)).toEqual(['2026–27', '2025–26']);
+    const [now, before] = page.value.seasons;
+    expect(now!.teams).toEqual([{ teamId: 'open', name: 'Team open', slug: 'open', number: '12' }]);
+    expect(
+      now!.games.map((g) => [g.stats, g.teamScore, g.opponentScore, g.home, g.opponentName]),
+    ).toEqual([
+      [{ points: 21, fouls: 1 }, 50, 40, true, null],
+      [{ points: 7 }, 33, 30, false, 'Team staffonly'],
+    ]);
+    expect(now!.totals.gamesPlayed).toBe(2);
+    expect(now!.totals.stats['points']).toEqual({ total: 28, gamesRecorded: 2, average: 14 });
+    expect(before!.games.map((g) => g.seconds)).toEqual([600, null]);
+    expect(before!.totals.seconds).toEqual({ total: 600, gamesRecorded: 1, average: 600 });
+    expect(page.value.career).toEqual({
+      statKeys: ['points', 'fouls'],
+      gamesPlayed: 4,
+      seconds: { total: 1800, gamesRecorded: 3, average: 600 },
+      stats: {
+        points: { total: 42, gamesRecorded: 4, average: 10.5 },
+        fouls: { total: 3, gamesRecorded: 2, average: 1.5 },
+      },
+    });
+  });
+
+  it('adds each season up from the same lines it lists, game by game', async () => {
+    const page = await read('p-ada');
+    if (!page.ok) throw new Error(page.error.code);
+    for (const season of page.value.seasons) {
+      const summed = season.games.reduce((n, g) => n + (g.stats['points'] ?? 0), 0);
+      expect(season.totals.stats['points']?.total).toBe(summed);
+      expect(season.totals.gamesPlayed).toBe(season.games.length);
+    }
+  });
+
+  it("is not found to a visitor for a staff-only team's player, and shown to its coach and admins", async () => {
+    expect(await read('p-hidden')).toEqual(notFound);
+    expect(await read('p-hidden', viewing(coach('open')))).toEqual(notFound);
+    const coachSees = await read('p-hidden', viewing(coach('staffonly')));
+    expect(coachSees).toMatchObject({ ok: true, value: { name: { text: 'Hana E.' } } });
+    const admin = await read(
+      'p-hidden',
+      viewing({ leagueId: league, leagueAdmin: true, staffOfTeamIds: [] }),
+    );
+    expect(admin.ok).toBe(true);
+  });
+
+  it('leaves out a hidden team whole: its season, name, number and lines', async () => {
+    const page = await read('p-mixed');
+    if (!page.ok) throw new Error(page.error.code);
+    expect(page.value.seasons.map((s) => s.seasonId)).toEqual([oldSeason]);
+    const text = JSON.stringify(page.value);
+    for (const leak of ['staffonly', '23', '30', newSeason]) expect(text).not.toContain(leak);
+    expect(page.value.career.stats['points']?.total).toBe(6);
+    const coachSees = await read('p-mixed', viewing(coach('staffonly')));
+    if (!coachSees.ok) throw new Error(coachSees.error.code);
+    expect(coachSees.value.career.stats['points']?.total).toBe(36);
+  });
+
+  it('is not found with the feature off, for anyone', async () => {
+    expect(await read('p-ada', viewing(), false)).toEqual(notFound);
+    const admin = viewing({ leagueId: league, leagueAdmin: true, staffOfTeamIds: [] });
+    expect(await read('p-ada', admin, false)).toEqual(notFound);
+  });
+
+  it('is not found for a person taken off public pages, an unknown id, or a viewer of another league', async () => {
+    expect(await read('p-off')).toEqual(notFound);
+    expect(await read('p-nobody')).toEqual(notFound);
+    expect(await read('p-ada', viewing(publicViewer('league-b')))).toEqual(notFound);
+  });
+
+  it('follows the name settings: hidden names show the number in their place', async () => {
+    const page = await read(
+      'p-ada',
+      viewing(publicViewer(league), { ...defaultNamePolicy, names: 'hidden' }),
+    );
+    expect(page).toMatchObject({ ok: true, value: { name: { text: null, number: '12' } } });
+  });
+});

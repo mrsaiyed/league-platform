@@ -2029,6 +2029,7 @@ const settingNeeds: Readonly<Record<string, Permission>> = {
   'site.banner': 'site.edit',
   'site.doNotIndex': 'league.settings',
   'site.notice': 'league.settings',
+  'site.playerPages': 'league.settings',
   'statistics.minimumGamesToRank': 'league.settings',
   'teams.mayChooseStatsLevel': 'league.settings',
   'teams.startingStatsLevel': 'league.settings',

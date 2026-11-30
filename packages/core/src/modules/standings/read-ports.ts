@@ -181,3 +181,39 @@ export type StandingsReadStore = {
   readonly teamTurnoverGames: (seasonId: string) => Promise<readonly TeamOwnTurnoversRecord[]>;
   readonly people: (personIds: readonly string[]) => Promise<readonly PersonDisplayRecord[]>;
 };
+
+/**
+ * One of a person's box score lines in a decided game (final or forfeit, not in the bin) of
+ * the league, with the game's teams, date and score: what the player's page (step 2.131) is
+ * built from. Never who entered it, and no field of the person beyond their id.
+ */
+export type PlayerGameRecord = {
+  readonly gameId: string;
+  readonly seasonId: string;
+  readonly status: string;
+  readonly captureMode: string;
+  /** When the game was set to start, as an ISO time; null when it had none. */
+  readonly startsAt: string | null;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  readonly homeScore: number | null;
+  readonly awayScore: number | null;
+  readonly teamId: string;
+  readonly played: boolean;
+  readonly secondsPlayed: number | null;
+  readonly stats: Readonly<Record<string, number>>;
+};
+
+/** A season a visitor may read (running or finished), newest first. */
+export type PlayerPageSeasonRecord = { readonly id: string; readonly name: string };
+
+/** What the player's page reads (step 2.131), bound to one league like the rest. */
+export type PlayerPageStore = Pick<
+  StandingsReadStore,
+  'findSeason' | 'seasonStatKeys' | 'teams' | 'playerTeams' | 'people'
+> & {
+  /** The league's seasons a visitor may read, newest first. */
+  readonly seasons: () => Promise<readonly PlayerPageSeasonRecord[]>;
+  /** The person's lines in the league's decided games, oldest first; [] for an unknown id. */
+  readonly playerGames: (personId: string) => Promise<readonly PlayerGameRecord[]>;
+};

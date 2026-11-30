@@ -632,6 +632,14 @@ export const enAdminSettings = {
   'setting.site.notice.label':
     'A notice at the top of every public page, in your own words, for example "Unofficial demo". Leave it empty for none. At most 200 characters.',
   'setting.site.notice.name': 'The notice on public pages',
+  // Player pages, a feature switch (step 2.131, A-15).
+  'setting.site.playerPages.label':
+    "Player pages: a page for each player with their games, season totals and career in this league. Each team's choice of who sees its players' statistics still holds. Names on public pages follow the names setting above.",
+  'setting.site.playerPages.name': 'Player pages',
+  'setting.site.playerPages.option.byAudience':
+    'As the league starts: off in a league with players under 18, on in an adult league',
+  'setting.site.playerPages.option.off': 'Off: no player pages',
+  'setting.site.playerPages.option.on': 'On: a page for each player',
   'setting.statistics.minimumGamesToRank.label':
     'Games in which a statistic must be recorded for a player to be ranked on its leaders board. 0 sets no minimum. A player with fewer still shows in the full table.',
   'setting.statistics.minimumGamesToRank.name': 'Games needed to be ranked',
