@@ -3,6 +3,7 @@
 // the bin and seasons still being set up are not there.
 import { publicTeam, type PublicDisplay, type PublicTeam } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export async function listPublicTeams(
   scope: LeagueScope,
@@ -35,7 +36,7 @@ export async function listPublicTeams(
     .where('teams.season_id', '=', seasonId)
     .where('teams.deleted_at', 'is', null)
     .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', ['active', 'completed'])
+    .where('seasons.status', 'in', publicSeasonStatuses)
     .orderBy('divisions.sort')
     .orderBy('teams.name')
     .orderBy('teams.id')

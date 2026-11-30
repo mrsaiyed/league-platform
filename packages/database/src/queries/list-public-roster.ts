@@ -7,6 +7,7 @@ import { publicRosterLine, type PublicDisplay, type PublicRoster } from '@srleag
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { isMinorSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export async function listPublicRoster(
   scope: LeagueScope,
@@ -53,7 +54,7 @@ export async function listPublicRoster(
     .where('roster_entries.team_id', '=', teamId)
     .where('teams.deleted_at', 'is', null)
     .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', ['active', 'completed'])
+    .where('seasons.status', 'in', publicSeasonStatuses)
     .orderBy(sql`roster_entries.left_on asc nulls first`)
     .orderBy('roster_entries.sort')
     .orderBy('roster_entries.id')

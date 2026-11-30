@@ -6,6 +6,7 @@
 import type { PlayerGameRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { statCounts } from './list-decided-game-lines.ts';
+import { decidedGameStatuses } from '../db/shown-statuses.ts';
 
 export async function listPlayerGames(
   scope: LeagueScope,
@@ -38,7 +39,7 @@ export async function listPlayerGames(
     .where('g.league_id', '=', scope.leagueId)
     .where('s.league_id', '=', scope.leagueId)
     .where('l.person_id', '=', personId)
-    .where('g.status', 'in', ['final', 'forfeit'])
+    .where('g.status', 'in', decidedGameStatuses)
     .where('g.deleted_at', 'is', null)
     .where('s.deleted_at', 'is', null)
     .orderBy('g.starts_at')

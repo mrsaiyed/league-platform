@@ -3,6 +3,7 @@
 // Both tables are filtered to the league (T-28), not only the games.
 import type { GameLine } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { decidedGameStatuses } from '../db/shown-statuses.ts';
 
 /** The counts as stored: whole numbers keyed by stat (is_stat_counts, migration 0010). */
 export function statCounts(stats: unknown): Record<string, number> {
@@ -27,7 +28,7 @@ export async function listDecidedGameLines(
     .where('l.league_id', '=', scope.leagueId)
     .where('g.league_id', '=', scope.leagueId)
     .where('g.season_id', '=', seasonId)
-    .where('g.status', 'in', ['final', 'forfeit'])
+    .where('g.status', 'in', decidedGameStatuses)
     .where('g.deleted_at', 'is', null)
     .orderBy('l.game_id')
     .orderBy('l.person_id')

@@ -643,6 +643,8 @@ test('T-183 rejects dynamic SQL but not trigger calls or privileges', (t) => {
         'grant execute on function f() to app;',
         'revoke execute on function f() from public;',
         'grant select, truncate on t to app;',
+        'create or replace trigger kept before truncate on t for each statement execute function f();',
+        'create trigger kept2 after insert or truncate on t for each statement execute function f();',
         "comment on table t is 'we never execute format(x)';",
       ].join('\n'),
     }),

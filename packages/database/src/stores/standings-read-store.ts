@@ -17,10 +17,11 @@ import {
   listTeamStatTotals,
   listTeamTurnoverGames,
   listSideAsTeamGames,
+  publicSeasonStatuses as publicSeasons,
 } from '../queries/index.ts';
 
 /** The seasons whose standings, statistics and games the public may read. */
-export const publicSeasonStatuses: readonly string[] = ['active', 'completed'];
+export const publicSeasonStatuses: readonly string[] = publicSeasons;
 
 export function standingsReadStore(scope: LeagueScope): StandingsReadStore {
   return {

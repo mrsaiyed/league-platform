@@ -72,7 +72,8 @@ describe('setLeagueAudience', () => {
     expect(db.state.settings.filter((row) => row.key === key)).toEqual([]);
     // The clearing is logged as a clearing of its own (one writer, record 065).
     expect(db.state.activity).toMatchObject([
-      { action: 'leagues.clear_setting', details: { key, level: 'league' } },
+      // T-801: the entry holds the stored value read inside the transaction, and "not set".
+      { action: 'leagues.clear_setting', details: { key, level: 'league', from: true, to: null } },
       {
         action: 'leagues.set_audience',
         details: { audience: 'mixed', clearedChildrenInFull: true },
@@ -110,6 +111,12 @@ describe('setLeagueAudience', () => {
         'leagues.clear_setting',
         'leagues.clear_setting',
         'leagues.set_audience',
+      ]);
+      // Each clearing logs what was stored (T-801): a fixed word and a yes, then "not set".
+      expect(db.state.activity.map((entry) => entry.details)).toMatchObject([
+        { key, from: true, to: null },
+        { key: 'privacy.publicNames', from: 'fullName', to: null },
+        {},
       ]);
     });
   }

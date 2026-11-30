@@ -12,9 +12,10 @@ import { settingAtArchivedSeason } from '../archived-season.ts';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { leagueSettingChanged } from '../events.ts';
-import type { LeaguesTx, SettingPlace } from '../ports.ts';
+import type { LeaguesStore, LeaguesTx, SettingPlace } from '../ports.ts';
 import { childrenInFullConfirmed, declaredSettings } from '../settings/declarations.ts';
 import { needsConfirming, type SettingRegistry } from '../settings/define-setting.ts';
+import { changeDetails } from '../settings/logged-value.ts';
 import { settingDocument } from '../settings/lookup-setting.ts';
 import {
   findPlace,
@@ -45,7 +46,11 @@ export const placeId = (place: SettingPlace, leagueId: string): string =>
       : leagueId;
 
 /** The row stored at exactly this place, if there is one. */
-async function storedAt(tx: LeaguesTx, key: string, place: SettingPlace) {
+export async function storedAt(
+  tx: { readonly leagues: Pick<LeaguesStore, 'settingRows'> },
+  key: string,
+  place: SettingPlace,
+) {
   const rows = await tx.leagues.settingRows(
     key,
     place.level === 'program'
@@ -120,12 +125,8 @@ export function setSettingFor(registry: SettingRegistry) {
       ) {
         return ok({ key: setting.key, version: kept.version });
       }
-      const version = await tx.leagues.writeSetting(
-        place,
-        setting.key,
-        settingDocument(setting, parsed.data),
-        input.version,
-      );
+      const document = settingDocument(setting, parsed.data);
+      const version = await tx.leagues.writeSetting(place, setting.key, document, input.version);
       if (version === undefined) return fail({ code: 'changed-since-read' });
       await recordActivity(tx, context, {
         action: 'leagues.set_setting',
@@ -135,6 +136,8 @@ export function setSettingFor(registry: SettingRegistry) {
           level: place.level,
           label: setting.label,
           ...(confirming ? { confirmed: true } : {}),
+          // What it held and what it holds now (T-801); a stale save was refused above.
+          ...changeDetails(setting, kept?.document, document),
           ...(await placeScopeDetails(tx, place)),
         },
       });

@@ -7,6 +7,7 @@
 import type { PlaceGamesRecord } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { decidedGameList } from '../db/shown-statuses.ts';
 
 export async function findPlaceGames(scope: LeagueScope): Promise<PlaceGamesRecord> {
   const trx = transactionOf(scope);
@@ -15,7 +16,7 @@ export async function findPlaceGames(scope: LeagueScope): Promise<PlaceGamesReco
     .select([
       'g.venue_id',
       'g.court_id',
-      sql<number>`count(*) filter (where g.status in ('final', 'forfeit'))::int`.as('played'),
+      sql<number>`count(*) filter (where g.status in ${decidedGameList})::int`.as('played'),
       sql<number>`count(*) filter (where g.status in ('scheduled', 'postponed', 'live'))::int`.as(
         'to_come',
       ),

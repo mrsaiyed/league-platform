@@ -6,6 +6,7 @@
 import { sql } from 'kysely';
 import type { PublicSeasonChoice } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 /** The season as the pages show it, with the id the other public queries take. */
 export type FoundPublicSeason = PublicSeasonChoice & { readonly id: string };
@@ -33,7 +34,7 @@ export async function findPublicSeason(
     ])
     .where('seasons.league_id', '=', scope.leagueId)
     .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', ['active', 'completed'])
+    .where('seasons.status', 'in', publicSeasonStatuses)
     .where('programs.deleted_at', 'is', null);
   if (which.seasonId !== undefined) {
     query = query.where('seasons.id', '=', which.seasonId);
