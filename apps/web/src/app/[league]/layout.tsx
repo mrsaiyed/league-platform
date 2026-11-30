@@ -81,8 +81,12 @@ export async function generateMetadata({ params }: LeagueRouteProps): Promise<Me
     siteOfThisRequest(league.id, league.slug),
     headers().then((all) => all.get(pathHeader) ?? ''),
   ]);
+  const words = pageWordsAt(league, site.name, path, {
+    signedIn: view.context.account !== null,
+    runsTheLeague: view.runsTheLeague,
+  });
   return {
-    ...leaguePageMetadata(site.name, pageWordsAt(league, site.name, path)),
+    ...(words === null ? {} : leaguePageMetadata(site.name, words)),
     ...leagueRobots(await siteFactsOfThisRequest(league.id), (await webPorts()).testCopy),
   };
 }

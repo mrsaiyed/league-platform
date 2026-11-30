@@ -39,4 +39,40 @@ describe('a game link preview (step 2.134)', () => {
       ),
     ).toBe('Lions at Hawks, a game of North Valley.');
   });
+
+  const lost = { away: { name: 'Bears', score: 0 }, home: { name: 'Hawks', score: 20 } };
+
+  it('says a forfeit was decided by forfeit, not "Final" (review M1)', () => {
+    expect(
+      gamePreviewSentence(
+        lost,
+        truth({ state: 'forfeit', result: { home: 20, away: 0, decided: 'forfeit' } }),
+        'L',
+      ),
+    ).toBe('Bears at Hawks was decided by forfeit. A game of L.');
+  });
+
+  it('says a reopened game is being corrected, with its result as it stood (review M2)', () => {
+    expect(
+      gamePreviewSentence(
+        lost,
+        truth({ state: 'being-corrected', result: { home: 20, away: 18, decided: 'final' } }),
+        'L',
+      ),
+    ).toBe('Being corrected: Bears 18, Hawks 20 as it stood. A game of L.');
+  });
+
+  it('says a cancelled or a postponed game is so (review L7)', () => {
+    expect(gamePreviewSentence(lost, truth({ state: 'cancelled' }), 'L')).toBe(
+      'Bears at Hawks has been cancelled. A game of L.',
+    );
+    expect(gamePreviewSentence(lost, truth({ state: 'postponed' }), 'L')).toBe(
+      'Bears at Hawks has been postponed. A game of L.',
+    );
+  });
+
+  it('keeps a "$" or "%s" in a name as it is', () => {
+    const odd = { away: { name: "A$'B" }, home: { name: '50%s' } };
+    expect(gamePreviewSentence(odd, truth({}), '$& Club')).toBe("A$'B at 50%s, a game of $& Club.");
+  });
 });

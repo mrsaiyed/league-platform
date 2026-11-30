@@ -156,8 +156,13 @@ export const enSite = {
   // What a shared link to a league page previews with (step 2.134, P5 C-12).
   'page.preview.admin': 'The pages where {league} is run.',
   'page.preview.game': '{away} at {home}, a game of {league}.',
+  'page.preview.gameCancelled': '{away} at {home} has been cancelled. A game of {league}.',
+  'page.preview.gameCorrected':
+    'Being corrected: {away} {awayScore}, {home} {homeScore} as it stood. A game of {league}.',
   'page.preview.gameFinal': 'Final: {away} {awayScore}, {home} {homeScore}. A game of {league}.',
+  'page.preview.gameForfeit': '{away} at {home} was decided by forfeit. A game of {league}.',
   'page.preview.gameLive': 'Under way: {away} {awayScore}, {home} {homeScore}. A game of {league}.',
+  'page.preview.gamePostponed': '{away} at {home} has been postponed. A game of {league}.',
   'page.preview.home': 'The schedule, results, standings and stats of {league}.',
   'page.preview.page': 'A page of {league}.',
   'page.preview.schedule': 'Every game of {league}, with its day, time and place.',
