@@ -298,7 +298,7 @@ export function ListForm({
             <div key={field.name} className="admin-field-group">
               {/* Each choice a line of its own, a whole line to tap (the settings' own look). */}
               <fieldset className="settings-choice" {...marked(field.name)}>
-                <legend id={legendId}>{field.label}</legend>
+                <legend>{field.label}</legend>
                 {field.options.map((option) => (
                   <p key={option.value}>
                     <label className="staff-check">
