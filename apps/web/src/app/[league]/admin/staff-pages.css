@@ -848,6 +848,16 @@
 .staff .admin-sheet-scores {
   min-inline-size: 0;
 }
+/* Each score box with its players' points under it (step 2.186). */
+.staff .admin-sheet-score {
+  display: grid;
+  gap: var(--step-2);
+}
+.staff .box-score-points {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-14);
+}
 /* A typed score that differs from the players' points (S-26): seen, not blocking. */
 .box-score-warning:empty {
   display: none;

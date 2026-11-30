@@ -15,7 +15,8 @@ import { boxScoreProblemKey, gamesProblemKey } from './problem-keys.ts';
 import { buildGameRows } from './build-games-view.ts';
 import { runBoxScoreAction } from './run-box-score-action.ts';
 import { sheetReopenViewOf } from './reopen-view.ts';
-import { scoreMismatch } from './score-mismatch.ts';
+import { playersPoints, scoreMismatch } from './score-mismatch.ts';
+import { tieRefusedAtOnce } from './run-game-action.ts';
 
 const leagueId = '01900000-0000-7000-8000-000000000001';
 const owner = '01900000-0000-7000-8000-0000000000a1';
@@ -177,11 +178,16 @@ describe('the box score grid', () => {
       'awayScore',
       'homeScore',
     ];
-    const unreadable = ['1-2', '8o', '1.5', '+3', '1e2', '٣', '３', '7 7', '0x1', 'seven'];
+    const unreadable = ['1-2', '8o', '1.5', '+3', '1e2', '٣-', '３.５', '7 7', '0x1', 'seven'];
     for (const name of names) {
       for (const bad of unreadable) {
         expect(wrongBoxScoreFields(sheet, { [name]: bad }), `${name} = ${bad}`).toEqual([name]);
         expect(readBoxScoreForm(sheet, { [name]: bad }), `${name} = ${bad}`).toBeUndefined();
+      }
+      // Another script's digits are read as 0 to 9 (step 2.186): a phone keypad set to
+      // Eastern Arabic, Persian or full-width digits.
+      for (const other of ['٧', '۷', '７', ' ٧ ']) {
+        expect(wrongBoxScoreFields(sheet, { [name]: other }), `${name} = ${other}`).toEqual([]);
       }
       for (const spaced of [' 7 ', '7 ', '\t7']) {
         expect(wrongBoxScoreFields(sheet, { [name]: spaced }), `${name} = ${spaced}`).toEqual([]);
@@ -197,6 +203,14 @@ describe('the box score grid', () => {
       awayScore: ' 3 ',
     });
     expect(spaced).toMatchObject({ homeScore: 7, awayScore: 3 });
+    expect(
+      readBoxScoreForm(sheet, {
+        [boxScoreField.stat(someone.personId, 'points')]: '١٢',
+        [boxScoreField.minutes(someone.personId)]: '۲۰',
+        homeScore: '１４',
+        awayScore: '٣',
+      }),
+    ).toMatchObject({ homeScore: 14, awayScore: 3 });
     expect(spaced?.lines).toContainEqual(
       expect.objectContaining({
         personId: someone.personId,
@@ -259,6 +273,33 @@ describe('the box score grid', () => {
       scores: { home: 30, away: 30 },
     });
     expect((await sheetOf(target?.id ?? '')).game.status).toBe('scheduled');
+    // Beside each empty score box: the players' points, and that they are the score saved.
+    for (const [team, players] of [
+      ['awayScore', away],
+      ['homeScore', home],
+    ] as const) {
+      const check = { scoreField: team, personIds: players.map((p) => p.personId) };
+      expect(playersPoints(check, tie)).toEqual({ points: 30, kept: true, scoreEmpty: true });
+      expect(playersPoints(check, { ...tie, [team]: '31' })).toMatchObject({
+        points: 30,
+        scoreEmpty: false,
+      });
+    }
+    expect(
+      playersPoints({ scoreField: 'homeScore', personIds: home.map((p) => p.personId) }, {}),
+    ).toEqual({ points: 0, kept: false, scoreEmpty: true });
+  });
+
+  it('refuses a tie the season does not allow at once in the games list, never asking (2.186)', async () => {
+    const { ports, ctx, games } = setup();
+    const target = (await games()).find((g) => g.id === lionsTigers);
+    const base = { gameId: target?.id, version: String(target?.version) };
+    const asked = (homeScore: string, awayScore: string) =>
+      tieRefusedAtOnce({ ...base, homeScore, awayScore }, ctx, ports.deps);
+    expect(await asked('40', '40')).toBe(true);
+    expect(await asked('٤٠', '40')).toBe(true);
+    expect(await asked('41', '40')).toBe(false);
+    expect(await asked('', '')).toBe(false);
   });
 
   it('saves the sheet so the game is final, then reopens it to correct it', async () => {

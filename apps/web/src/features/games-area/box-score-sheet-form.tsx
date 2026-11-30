@@ -18,9 +18,13 @@
 // number box sends text it cannot read ("1-2", "8o") as an empty box, which the server
 // would take as nothing typed (a stat of 0, a score of the players' points) and save as
 // final. A text box sends what was typed, and the server refuses it by name.
+//
+// Beside each score box, the total of its players' points (step 2.186, players-points.tsx),
+// so a tie the players' points come to is seen on the screen, not only in the sentence.
 import { useActionState, useEffect, useId, useRef } from 'react';
 import { fillScores, sheetScoresId, untouched, type BoxScoreState } from './form-state.ts';
 import { ScoreCheck, type ScoreCheckProps } from './score-check.tsx';
+import { PlayersPoints } from './players-points.tsx';
 import { SaidLine } from '../list-forms/said-line.tsx';
 import type { ScoreField } from './score-fields.ts';
 import { useOneSubmit } from '../list-forms/use-one-submit.ts';
@@ -77,6 +81,8 @@ export type SheetTexts = {
   readonly wrongMinutes: string;
   /** A tie in a season without ties, with {awayScore} and {homeScore}. */
   readonly tie: string;
+  /** The same tie when a score box was left empty: the players' points came to it. */
+  readonly tiePoints: string;
 };
 
 export type BoxScoreSheetFormProps = {
@@ -90,6 +96,11 @@ export type BoxScoreSheetFormProps = {
   readonly texts: SheetTexts;
   /** The warning while typing when a score differs from its players' points. */
   readonly check?: ScoreCheckProps;
+  /**
+   * The players' points beside each score box, when the grid has a points column and can
+   * be changed: "{points}" in each line, the second said while the score box is empty.
+   */
+  readonly points?: { readonly line: string; readonly emptyLine: string };
   /** "Saved", naming the game and its score, said beside the scores after a save. */
   readonly saved?: string;
 };
@@ -129,7 +140,11 @@ export function BoxScoreSheetForm(props: BoxScoreSheetFormProps) {
   const problem = (() => {
     if (refused === undefined) return undefined;
     if (refused.code === 'tie-not-allowed' && refused.scores !== undefined) {
-      return fillScores(texts.tie, refused.scores);
+      // A score box left empty: the tie is the players' points, and the sentence says so.
+      const fromPoints = teams.some(
+        (team) => (refused.typed[team.score.field] ?? '').trim() === '',
+      );
+      return fillScores(fromPoints ? texts.tiePoints : texts.tie, refused.scores);
     }
     if (refused.code !== 'invalid-input') return refused.said;
     if (firstWrong === undefined) return refused.said;
@@ -154,6 +169,23 @@ export function BoxScoreSheetForm(props: BoxScoreSheetFormProps) {
     ),
   );
   const shownFirst = Math.max(0, wrongTeam);
+  // What the boxes hold as the page is drawn, which the players' points are added from.
+  const drawn: Record<string, string> = {};
+  for (const team of teams) {
+    drawn[team.score.field] = text(team.score);
+    for (const row of team.rows) for (const box of row.stats) drawn[box.field] = text(box);
+  }
+  const pointsId = (team: SheetTeam) => `${problemId}-${team.score.field}-points`;
+  const scoreMarks = (team: SheetTeam) => {
+    const ids = [
+      ...(wrong.has(team.score.field) ? [problemId] : []),
+      ...(editable && props.points !== undefined ? [pointsId(team)] : []),
+    ];
+    return {
+      ...(wrong.has(team.score.field) ? { 'aria-invalid': true } : {}),
+      ...(ids.length === 0 ? {} : { 'aria-describedby': ids.join(' ') }),
+    };
+  };
 
   // A grid that cannot be changed (a final game's) is read, not filled: its boxes are drawn
   // as plain values (staff.css), and one with nothing in it shows a quiet mark, not a hole.
@@ -292,18 +324,32 @@ export function BoxScoreSheetForm(props: BoxScoreSheetFormProps) {
             boxes, the second box wrapped under the first team's label on a phone. */}
         <div className="staff-scores">
           {teams.map((team) => (
-            <label key={team.score.field} className="staff-field" data-size="figure">
-              <span>{team.score.label}</span>
-              <input
-                type="text"
-                name={team.score.field}
-                inputMode="numeric"
-                autoComplete="off"
-                defaultValue={text(team.score)}
-                disabled={!editable}
-                {...marked(team.score.field)}
-              />
-            </label>
+            <div key={team.score.field} className="admin-sheet-score">
+              <label className="staff-field" data-size="figure">
+                <span>{team.score.label}</span>
+                <input
+                  type="text"
+                  name={team.score.field}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  defaultValue={text(team.score)}
+                  disabled={!editable}
+                  {...scoreMarks(team)}
+                />
+              </label>
+              {editable && props.points !== undefined ? (
+                <PlayersPoints
+                  id={pointsId(team)}
+                  team={{
+                    scoreField: team.score.field,
+                    personIds: team.rows.map((row) => row.personId),
+                  }}
+                  line={props.points.line}
+                  emptyLine={props.points.emptyLine}
+                  drawn={drawn}
+                />
+              ) : null}
+            </div>
           ))}
         </div>
         {editable ? <p className="staff-quiet">{texts.scoreHelp}</p> : null}

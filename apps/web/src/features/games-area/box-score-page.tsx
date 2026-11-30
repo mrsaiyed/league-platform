@@ -35,7 +35,7 @@ import { locale, t } from '../../server/messages.ts';
 import { scoringNameText } from '../../server/scoring-name-text.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { StaffTrail } from '../staff/index.ts';
-import { statLabel } from '../stats-pages/index.ts';
+import { columnLabel } from './column-label.ts';
 import { hasName, rosterName } from '../teams-area/index.ts';
 import { ActionForm } from './action-form.tsx';
 import { EndAgainForm } from './end-again-form.tsx';
@@ -113,9 +113,9 @@ function rowsOf(sheet: BoxScoreSheet, players: readonly GameRosterPlayer[]): She
         : {}),
       stats: sheet.statKeys.map((key) => ({
         field: boxScoreField.stat(player.personId, key),
-        label: t('admin.boxScore.cellLabel', { stat: statLabel(key).full, name }),
+        label: t('admin.boxScore.cellLabel', { stat: columnLabel(key).full, name }),
         named: t('admin.boxScore.cellLabel', {
-          stat: statLabel(key).full,
+          stat: columnLabel(key).full,
           name: `${jersey}${name}`,
         }),
         saved: savedText(line, key),
@@ -466,7 +466,7 @@ export async function BoxScorePage({
                 }
               : {}),
             columns: sheet.statKeys.map((key) => {
-              const label = statLabel(key);
+              const label = columnLabel(key);
               return { key, short: label.short, full: label.full };
             }),
             teamShown: t('admin.boxScore.teamShown'),
@@ -478,7 +478,18 @@ export async function BoxScorePage({
             wrongCell: t('admin.boxScore.refused.cell', { cell: '{cell}' }),
             wrongMinutes: t('admin.boxScore.refused.minutes', { cell: '{cell}' }),
             tie: t('admin.games.refused.tie', { result: result('{homeScore}', '{awayScore}') }),
+            tiePoints: t('admin.boxScore.refused.tiePoints', {
+              result: result('{homeScore}', '{awayScore}'),
+            }),
           }}
+          {...(editable && sheet.statKeys.includes('points')
+            ? {
+                points: {
+                  line: t('admin.boxScore.playersPoints', { points: '{points}' }),
+                  emptyLine: t('admin.boxScore.playersPointsEmpty', { points: '{points}' }),
+                },
+              }
+            : {})}
           {...(editable && sheet.statKeys.includes('points')
             ? {
                 check: {

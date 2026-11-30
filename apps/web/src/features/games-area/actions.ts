@@ -60,7 +60,12 @@ import {
   type BoxScoreAction,
   type BoxScoreActionResult,
 } from './run-box-score-action.ts';
-import { runGameAction, type GameAction, type GameActionResult } from './run-game-action.ts';
+import {
+  runGameAction,
+  tieRefusedAtOnce,
+  type GameAction,
+  type GameActionResult,
+} from './run-game-action.ts';
 import {
   runEndAgainAction,
   runTrackedGridAction,
@@ -198,11 +203,16 @@ export async function finalScoreAction(
       t(gamesProblemKey('invalid-input')),
     );
   }
+  const { games } = await webPorts();
+  // A tie the season does not allow is refused at once, both boxes marked and what was
+  // typed kept: never asked about first (step 2.186). In a season with ties the question comes.
+  if (await tieRefusedAtOnce(fields, context, games.deps)) {
+    return refused('tie-not-allowed', typed, scoreFields, t(gamesProblemKey('tie-not-allowed')));
+  }
   if (fields['step'] !== 'confirm' || fields['confirmed'] !== 'yes') {
     // The question names the score as a number; "No" gives back exactly what was typed.
     return { kind: 'ask', ...scores, version, typed };
   }
-  const { games } = await webPorts();
   const result = await requests().once(requestKeyOf(context, fields), () =>
     runGameAction('final', fields, context, games.deps),
   );

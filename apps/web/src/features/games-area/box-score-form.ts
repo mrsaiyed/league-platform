@@ -10,6 +10,7 @@
 // - an empty team score is the total of the team's players' points (P7 §5.2): 0 when no
 //   player has points.
 import type { BoxScoreLineInput, BoxScoreSheet } from '@srleagues/core';
+import { westernDigits } from './western-digits.ts';
 
 /** What a form held: text only, by field name. */
 export type BoxScoreFields = Readonly<Record<string, string | undefined>>;
@@ -30,11 +31,11 @@ export type BoxScoreInput = {
 /**
  * A whole number from 0 to `max`, nothing for an empty box, or 'bad'. The boxes are text
  * boxes (box-score-sheet-form.tsx), so this sees exactly what was typed: spaces around it
- * are dropped, and anything else but the digits 0 to 9 ("1-2", "+3", "1e2", "1.5", another
- * script's digits) is 'bad'.
+ * are dropped, another script's digits are read as 0 to 9 (Eastern Arabic, Persian,
+ * full-width: step 2.186), and anything else but digits ("1-2", "+3", "1e2", "1.5") is 'bad'.
  */
-function cell(text: string | undefined, max: number): number | undefined | 'bad' {
-  const trimmed = (text ?? '').trim();
+export function cell(text: string | undefined, max: number): number | undefined | 'bad' {
+  const trimmed = westernDigits(text ?? '').trim();
   if (trimmed === '') return undefined;
   if (!/^[0-9]{1,4}$/.test(trimmed)) return 'bad';
   const value = Number(trimmed);

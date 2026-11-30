@@ -17,6 +17,7 @@ import {
   type CommandDeps,
   type TrackerTx,
 } from '@srleagues/core';
+import { westernDigits } from './western-digits.ts';
 
 export const gameActions = ['final', 'forfeit', 'postpone', 'cancel', 'putBack'] as const;
 export type GameAction = (typeof gameActions)[number];
@@ -44,7 +45,7 @@ export type GameActionResult =
 
 /** A whole number written in a field; undefined (so the command refuses it) when it is not. */
 function numberOf(text: string | undefined): number | undefined {
-  const trimmed = (text ?? '').trim();
+  const trimmed = westernDigits(text ?? '').trim();
   return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
 }
 
@@ -154,4 +155,21 @@ async function isFinalWith(
     read.value.game.homeScore === homeScore &&
     read.value.game.awayScore === awayScore
   );
+}
+
+/**
+ * Whether a final score typed in the games list's two boxes is a tie the game's rules do not
+ * allow (step 2.186): refused at once, with what was typed kept, never asked "Make this
+ * final?" first. When the game cannot be read here, the question comes and the command
+ * itself refuses the tie after "Yes", as before.
+ */
+export async function tieRefusedAtOnce(
+  fields: GameFields,
+  context: CommandContext,
+  deps: CommandDeps<TrackerTx>,
+): Promise<boolean> {
+  const [homeScore, awayScore] = [numberOf(fields['homeScore']), numberOf(fields['awayScore'])];
+  if (homeScore === undefined || homeScore !== awayScore) return false;
+  const read = await getBoxScoreSheet(context, { gameId: fields['gameId'] }, deps);
+  return read.ok && !read.value.allowTies;
 }
