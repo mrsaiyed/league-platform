@@ -1,9 +1,9 @@
 // The statistics a transferred season keeps (step 2.273, S-239): the box score shows the
 // columns the source export holds. The league's starting set ("Statistics kept", P7 §1)
 // is kept when it already holds every one of them; otherwise the transfer gives the
-// season the first wider set that does. 2-pointers need no set of their own: a game's
-// lines show them beside 3-pointers when the season keeps 3-pointers and free throws, as
-// a live game's do (T-754). Only a season the transfer gives its rules to (none saved) is
+// season the first wider set that does. 2-pointers and minutes, which no set names, go
+// into the season's own named list (sourceStatisticsNamed, fix 1), the one list the box
+// score and the statistics page both show. Only a season the transfer gives its rules to (none saved) is
 // set so, so a re-run never switches back on a column the admin switched off (as T-824
 // for a season's state): each set stays the admin's to change in Season settings.
 import type { SeasonRules } from '@srleagues/contracts';
@@ -60,8 +60,23 @@ export function sourceStatisticsSet(
   return widening.slice(from + 1).find((set) => holds(set, held)) ?? starting;
 }
 
-/** The statistic keys a season of that set shows, 2-pointers included as a game shows them. */
-export function statisticsShownBy(set: StatSet): readonly string[] {
+/**
+ * The season's own named list of statistics ("Statistics kept", P7 §1) a transferred
+ * season keeps (step 2.273, fix 1, S-239): the set's columns, with 2-pointers beside
+ * 3-pointers and minutes first when the export holds them and the set does not name
+ * them. Empty when the set alone keeps everything the export holds, so the season keeps
+ * no list of its own. The box score and the statistics page both draw from it
+ * (statisticsKept, L7); the admin's next save of "Statistics kept" replaces it (T-393).
+ */
+export function sourceStatisticsNamed(
+  set: StatSet,
+  data: Pick<SourceData, 'statDefinitions'>,
+): readonly string[] {
+  const held = sourceStatisticsHeld(data);
   const { statKeys } = boxScoreColumns(set);
-  return statKeys.includes('fg3') && statKeys.includes('fg1') ? [...statKeys, 'fg2'] : statKeys;
+  const twos = held.keys.includes('fg2') && !statKeys.includes('fg2');
+  if (!held.minutes && !twos) return [];
+  const keys = statKeys.flatMap((key) => (key === 'fg3' && twos ? [key, 'fg2'] : [key]));
+  const withTwos = twos && !keys.includes('fg2') ? [...keys, 'fg2'] : keys;
+  return [...(held.minutes ? ['minutes'] : []), ...withTwos];
 }

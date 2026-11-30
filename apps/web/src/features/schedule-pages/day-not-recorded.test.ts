@@ -66,9 +66,10 @@ describe("a finished game's box score with minutes and 2-pointers (step 2.273, S
     seconds,
     stats,
   });
-  const page = (minutes: boolean, statKeys: readonly string[]): GamePage =>
+  // The season's statistics (statisticsKept): its named list when it has one (S-239).
+  const page = (statKeys: readonly string[]): GamePage =>
     ({
-      game: { recording: 'box-score', statKeys, ...(minutes ? { minutes: true } : {}) },
+      game: { recording: 'box-score', statKeys },
       boxScores: (['home', 'away'] as const).map((side) => ({
         side,
         name: side,
@@ -86,16 +87,21 @@ describe("a finished game's box score with minutes and 2-pointers (step 2.273, S
     return table;
   };
 
-  it('shows minutes first and 2-pointers beside 3-pointers when the season keeps them', () => {
-    const table = tableOf(buildBoxScores(page(true, ['points', 'fg3', 'fg1', 'fouls'])));
+  it('shows minutes and 2-pointers when the season names them', () => {
+    const named = ['minutes', 'points', 'fg3', 'fg2', 'fg1', 'fouls'];
+    const table = tableOf(buildBoxScores(page(named)));
     expect(table.columns.map((c) => c.label)).toEqual(['MIN', 'PTS', '3PM', '2PM', 'FTM', 'PF']);
     expect(table.players?.[0]?.cells['minutes']).toBe(25);
     expect(table.players?.[0]?.cells['fg2']).toBe(4);
     expect(table.totals['minutes']).toBe(25);
   });
 
-  it('leaves both out when the admin keeps points and fouls only', () => {
-    const table = tableOf(buildBoxScores(page(false, ['points', 'fouls'])));
-    expect(table.columns.map((c) => c.label)).toEqual(['PTS', 'PF']);
+  it('leaves both out when the season does not keep them, whatever the game recorded (M1)', () => {
+    expect(tableOf(buildBoxScores(page(['points', 'fouls']))).columns.map((c) => c.label)).toEqual([
+      'PTS',
+      'PF',
+    ]);
+    const standard = tableOf(buildBoxScores(page(['points', 'fg3', 'fg1', 'fouls'])));
+    expect(standard.columns.map((c) => c.label)).toEqual(['PTS', '3PM', 'FTM', 'PF']);
   });
 });

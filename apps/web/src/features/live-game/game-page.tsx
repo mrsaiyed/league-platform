@@ -94,10 +94,13 @@ export async function GamePage({
           noDay,
         ),
         // The zone named as it is at the game's own start (review M1).
-        timesAre: timesAreText(
-          { locale, timeZone: clock.timeZone },
-          page.game.startsAt === null ? undefined : Date.parse(page.game.startsAt),
-        ),
+        // No time is shown for a game with no recorded day, so no time zone either (L2).
+        timesAre: noDay
+          ? null
+          : timesAreText(
+              { locale, timeZone: clock.timeZone },
+              page.game.startsAt === null ? undefined : Date.parse(page.game.startsAt),
+            ),
         corrected: correctedText(snapshot.correctedOn ?? page.game.correctedOn),
         dayNotRecorded: page.game.dayNotRecorded === true ? t('game.dayNotRecorded') : null,
         forfeitOldScore:

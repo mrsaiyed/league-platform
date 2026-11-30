@@ -664,12 +664,9 @@ describe('a game page', () => {
       const home = { totals: tracked, playersPoints: 3, players: [player(tracked)] };
       const labels = (keys: readonly string[]) =>
         tables(buildBoxScores(pageWith(keys, home)))[1]?.columns.map((c) => c.label);
-      // 2-pointers beside 3-pointers when the season keeps 3-pointers and free throws and
-      // the game recorded them (step 2.273, S-239).
-      expect(labels(standard)).toEqual(['PTS', '3PM', '2PM', 'FTM', 'PF']);
+      expect(labels(standard)).toEqual(['PTS', '3PM', 'FTM', 'PF']);
       // A full season's columns this game recorded: rebounds and the rest were not.
-      expect(labels(full)).toEqual(['PTS', '3PM', '2PM', 'FTM', 'PF', 'TO']);
-      expect(labels(['points', 'fg3', 'fouls'])).toEqual(['PTS', '3PM', 'PF']);
+      expect(labels(full)).toEqual(['PTS', '3PM', 'FTM', 'PF', 'TO']);
       // The statistics a season names itself, as the statistics page shows them.
       expect(labels(['points', 'rebounds', 'fouls'])).toEqual(['PTS', 'PF']);
     });

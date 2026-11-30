@@ -23,11 +23,6 @@ export function getConfig(): Config {
 }
 
 /**
- * Whether this process is `next build`, not a server. The build loads the app to
- * collect its pages, and must not start it: settings are a running server's, and
- * the build is run without them (record 020).
- */
-/**
  * The practice start (step 2.260, T-810): a start that brings a source export into the
  * made-up database. Its dev badge is hidden (T-831, apps/web/src/server/dev-badge.ts).
  */
@@ -35,6 +30,11 @@ export function isPracticeStart(): boolean {
   return (process.env['LOCAL_SOURCE_EXPORT'] ?? '').trim() !== '';
 }
 
+/**
+ * Whether this process is `next build`, not a server. The build loads the app to
+ * collect its pages, and must not start it: settings are a running server's, and
+ * the build is run without them (record 020).
+ */
 export function isBuildPhase(): boolean {
   return process.env['NEXT_PHASE'] === 'phase-production-build';
 }

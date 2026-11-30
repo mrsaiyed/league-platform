@@ -42,6 +42,7 @@ import {
   createTeam,
   eventHandlers,
   getScheduleDraft,
+  moveDraftGame,
   keepForfeitOldScore,
   markDayNotRecorded,
   planSourceTransfer,
@@ -52,9 +53,9 @@ import {
   setSeasonRules,
   sourceGameId,
   sourceRoundLabel,
+  sourceStatisticsNamed,
   sourceStatisticsSet,
   sourceTransferId,
-  statisticsShownBy,
   statisticsKept,
   systemClock,
   type Clock,
@@ -238,12 +239,15 @@ export async function transferSourceExport(
     ...leagueRules,
     statistics: sourceStatisticsSet(leagueRules.statistics, options.data),
   };
+  // The minutes and 2-pointers the export holds, which no set names: the season's own
+  // named list, the one list its box score and statistics page both show (fix 1, L7).
+  const startingNamed = sourceStatisticsNamed(startingRules.statistics, options.data);
   const plan = planSourceTransfer(options.data, {
     timeZone: league.time_zone,
     statisticsShown:
       (current?.stat_keys ?? []).length > 0
         ? statisticsKept(current?.stat_keys ?? [], current?.rules)
-        : statisticsShownBy(startingRules.statistics),
+        : statisticsKept(startingNamed, startingRules),
     ...(options.waiting === undefined ? {} : { waiting: options.waiting }),
   });
 
@@ -555,8 +559,11 @@ export async function transferSourceExport(
       const gameName = (label: string) => `${season.name}, ${label}`;
       // Rounds (step 2.273): each source week a round of the season, "Week N", dated its
       // first game's day, added to the draft once (by an id of its own, T-608) and published
-      // with its games. A round already there, or already in the draft, is left as it is,
-      // so an admin's rename stands; a game made by an earlier run keeps the round it has.
+      // with its games. A round the admin has touched is theirs (T-825, as T-824 for a
+      // season's state): one already there or in the draft is left as it is, so a rename
+      // stands, and one a published schedule removed (its activity names it) is never
+      // made again. A game an earlier run made is given its week's round only when it has
+      // none (fix 1, M3): a game the admin placed stays where they put it.
       const roundIdOf = new Map<number, string>();
       const firstDayOf = new Map<number, string>();
       for (const game of games) {
@@ -567,6 +574,20 @@ export async function transferSourceExport(
         const roundId = await idOf('round', `${season.sourceId}/${week}`);
         roundIdOf.set(week, roundId);
         if (!write || (await there('rounds', roundId))) continue;
+        const removed =
+          (
+            await q<{ one: number }>(
+              `select 1 as one from activity_log a
+               where a.league_id = $1 and a.target_type = 'season' and a.target_id = $2
+                 and a.action = 'scheduling.publish_schedule'
+                 and position($3 in coalesce(a.details ->> 'roundsRemoved', '')) > 0`,
+              [seasonId, roundId],
+            )
+          ).length > 0;
+        if (removed) {
+          roundIdOf.delete(week);
+          continue;
+        }
         const inDraft =
           (
             await q<{ one: number }>(
@@ -592,7 +613,8 @@ export async function transferSourceExport(
               deps,
             )
           : draft;
-        if (!r.ok) {
+        if (r.ok) toPublish += 1;
+        else {
           roundIdOf.delete(week);
           refused.push({
             what: 'schedule',
@@ -611,6 +633,34 @@ export async function transferSourceExport(
         if (await there('games', gameId)) {
           found.games += 1;
           gamesReady.add(game.sourceId);
+          const roundId = roundIdOf.get(game.week);
+          if (!write || roundId === undefined) continue;
+          // Its week's round only when the game has none, in the draft as the admin left it.
+          const draft = await getScheduleDraft(as, { seasonId }, deps);
+          const now = draft.ok ? draft.value.result.games.find((g) => g.id === gameId) : undefined;
+          // A played game's slot is not the draft's to move (publishing refuses it,
+          // game-already-started): only a game not yet played is placed so.
+          const notPlayed = now?.status === 'scheduled' || now?.status === 'postponed';
+          if (!draft.ok || now === undefined || now.roundId !== null || !notPlayed) continue;
+          const moved = await moveDraftGame(
+            as,
+            {
+              seasonId,
+              basedOnRevision: draft.value.latestRevision,
+              draftId: draft.value.draft?.id ?? null,
+              version: draft.value.draft?.version ?? null,
+              gameId,
+              roundId,
+              date: now.date,
+              time: now.time,
+              venueId: now.venueId,
+              court: now.court,
+            },
+            deps,
+          );
+          if (moved.ok) toPublish += 1;
+          else
+            refused.push({ what: 'schedule', name: gameName(game.label), code: moved.error.code });
           continue;
         }
         const inDraft =
@@ -872,7 +922,13 @@ export async function transferSourceExport(
             // Saving the rules works the season's standings out again (setSeasonRules).
             const ruled = await setSeasonRules(
               as,
-              { seasonId, version, rules: startingRules, confirmed: true },
+              {
+                seasonId,
+                version,
+                rules: startingRules,
+                confirmed: true,
+                ...(startingNamed.length > 0 ? { statKeys: startingNamed } : {}),
+              },
               deps,
             );
             if (ruled.ok) version = ruled.value.version;

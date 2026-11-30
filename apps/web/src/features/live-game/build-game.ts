@@ -362,28 +362,17 @@ export function buildBoxScores(page: GamePage): BoxScoresView {
     for (const key of Object.keys(box.totals)) recorded.add(key);
     for (const p of box.players) for (const key of Object.keys(p.stats)) recorded.add(key);
   }
-  const kept = page.game.statKeys;
-  const named = kept.filter((key) => hasStatLabel(key) && recorded.has(key));
-  // 2-pointers beside 3-pointers when the season keeps 3-pointers and free throws, as a
-  // live game's lines do (T-754), and minutes first when its rules keep them: each only
-  // when this game recorded them (step 2.273, S-239).
-  const twos =
-    kept.includes('fg3') && kept.includes('fg1') && recorded.has('fg2') && !named.includes('fg2');
+  // One rule for this page and the statistics page (L7, step 2.273 fix 1): a column is a
+  // statistic the season keeps (statisticsKept), shown when this game recorded it.
+  // Minutes are a player's time on the court, recorded when any player has it.
   const minutes =
-    page.game.minutes === true &&
+    page.game.statKeys.includes('minutes') &&
     page.boxScores.some((b) => b.players.some((p) => p.seconds !== null));
-  const keys = [
-    ...(minutes ? ['minutes'] : []),
-    ...named.flatMap((key) => (key === 'fg3' && twos ? [key, 'fg2'] : [key])),
-  ];
-  if (keys.length === 0) return { kind: 'no-stats' };
-  const columns = keys.map((key) =>
-    key === 'minutes'
-      ? { key, label: t('game.col.minutes.short'), fullName: t('game.col.minutes') }
-      : key === 'fg2'
-        ? { key, label: t('game.col.fg2.short'), fullName: t('game.col.fg2') }
-        : column(key),
+  const keys = page.game.statKeys.filter((key) =>
+    key === 'minutes' ? minutes : hasStatLabel(key) && recorded.has(key),
   );
+  if (keys.length === 0) return { kind: 'no-stats' };
+  const columns = keys.map(column);
   const ordered = [...page.boxScores].sort((a, b) =>
     a.side === b.side ? 0 : a.side === 'away' ? -1 : 1,
   );

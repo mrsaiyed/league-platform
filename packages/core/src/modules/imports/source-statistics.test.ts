@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   sourceStatisticsHeld,
   sourceStatisticsSet,
-  statisticsShownBy,
+  sourceStatisticsNamed,
 } from './source-statistics.ts';
 
 const held = (...slugs: string[]) => ({
@@ -33,8 +33,21 @@ describe('the statistics a transferred season keeps (step 2.273, S-239)', () => 
     expect(sourceStatisticsSet('points-fouls', held('points'))).toBe('points-fouls');
   });
 
-  it('counts 2-pointers as shown with 3-pointers and free throws', () => {
-    expect(statisticsShownBy('standard')).toContain('fg2');
-    expect(statisticsShownBy('points-fouls')).toEqual(['points', 'fouls']);
+  it('names 2-pointers beside 3-pointers and minutes first when the export holds them', () => {
+    const all = held('points', '3s_made', '2s_made', '1s_made', 'fouls', 'minutes');
+    expect(sourceStatisticsNamed('standard', all)).toEqual([
+      'minutes',
+      'points',
+      'fg3',
+      'fg2',
+      'fg1',
+      'fouls',
+    ]);
+    expect(sourceStatisticsNamed('points-only', held('points', 'minutes'))).toEqual([
+      'minutes',
+      'points',
+    ]);
+    // Nothing the set does not keep already: the season keeps no list of its own.
+    expect(sourceStatisticsNamed('standard', held('points', '3s_made', 'fouls'))).toEqual([]);
   });
 });

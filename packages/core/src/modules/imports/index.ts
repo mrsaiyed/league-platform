@@ -103,7 +103,7 @@ export {
 export {
   sourceStatisticsHeld,
   sourceStatisticsSet,
-  statisticsShownBy,
+  sourceStatisticsNamed,
 } from './source-statistics.ts';
 export {
   localDayAndTime,

@@ -127,6 +127,14 @@ describe('the second practice run, list A (step 2.273)', () => {
       [league.leagueId],
     );
     expect(lines.count).toBeGreaterThan(0);
+    // Minutes and 2-pointers, which no set names, are the season's own named list: the one
+    // list its box score and statistics page both show (fix 1, L7).
+    const named = await one<{ stat_keys: string[] }>(
+      pglite,
+      `select stat_keys from seasons where league_id = $1 and name = 'Spring 2026'`,
+      [league.leagueId],
+    );
+    expect(named.stat_keys).toEqual(['minutes', 'points', 'fg3', 'fg2', 'fg1', 'fouls']);
 
     // A re-run after the admin narrowed a season's statistics leaves them, and makes no
     // round twice.
@@ -151,5 +159,71 @@ describe('the second practice run, list A (step 2.273)', () => {
       [league.leagueId],
     );
     expect(rounds.count).toBe(3);
+  });
+
+  it('never brings back a round the admin renamed or removed, nor moves a game they placed (fix 1)', async () => {
+    const league = await draftLeague();
+    const first = await transfer(league);
+    if (!first.ok) throw new Error(first.problem);
+    const roundOf = (season: string, label: string) =>
+      one<{ id: string; season_id: string }>(
+        pglite,
+        `select r.id, r.season_id from rounds r join seasons s on s.id = r.season_id
+         where r.league_id = $1 and s.name = $2 and r.label = $3`,
+        [league.leagueId, season, label],
+      );
+    const week1 = await roundOf('Fall 2025', 'Week 1');
+    const week2 = await roundOf('Fall 2025', 'Week 2');
+    // The admin renames Week 1, puts Week 2's game in it and removes Week 2, as a published
+    // schedule does (its activity names the round removed).
+    await pglite.query(
+      `update rounds set label = 'Opening night' where league_id = $1 and id = $2`,
+      [league.leagueId, week1.id],
+    );
+    await pglite.query('update games set round_id = $2 where league_id = $1 and round_id = $3', [
+      league.leagueId,
+      week1.id,
+      week2.id,
+    ]);
+    await pglite.query('delete from rounds where league_id = $1 and id = $2', [
+      league.leagueId,
+      week2.id,
+    ]);
+    await pglite.query(
+      `insert into activity_log (league_id, action, target_type, target_id, summary, details)
+       values ($1, 'scheduling.publish_schedule', 'season', $2, 'Published', $3)`,
+      [league.leagueId, week2.season_id, JSON.stringify({ roundsRemoved: week2.id })],
+    );
+    // A season transferred before rounds were made: its games under no round, no round.
+    const spring = await roundOf('Spring 2026', 'Week 1');
+    await pglite.query('update games set round_id = null where league_id = $1 and round_id = $2', [
+      league.leagueId,
+      spring.id,
+    ]);
+    await pglite.query('delete from rounds where league_id = $1 and id = $2', [
+      league.leagueId,
+      spring.id,
+    ]);
+
+    const again = await transfer(league);
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.refused).toEqual([]);
+    const rounds = (
+      await pglite.query<{ season: string; label: string; games: number }>(
+        `select s.name as season, r.label,
+           (select count(*)::int from games g where g.league_id = r.league_id
+              and g.round_id = r.id) as games
+         from rounds r join seasons s on s.id = r.season_id
+         where r.league_id = $1 order by s.name, r.number`,
+        [league.leagueId],
+      )
+    ).rows.map((r) => [r.season, r.label, r.games]);
+    // The rename stands, the removed round stays removed and the placed game stays placed.
+    // The earlier season's round is made again, but its games were played: a played game's
+    // slot is not the draft's to move (publishing refuses it), so they stay under no round.
+    expect(rounds).toEqual([
+      ['Fall 2025', 'Opening night', 2],
+      ['Spring 2026', 'Week 1', 0],
+    ]);
   });
 });

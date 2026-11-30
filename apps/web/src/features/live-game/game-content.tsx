@@ -34,8 +34,11 @@ export type GameView = {
   readonly truth: PublicGameTruth;
   /** Null: a postponed or cancelled game with no date. */
   readonly start: string | null;
-  /** "Times are Central Time (Chicago).": said once, beside the start (step 2.165). */
-  readonly timesAre: string;
+  /**
+   * "Times are Central Time (Chicago).": said once, beside the start (step 2.165). Null
+   * for a game whose day the old site never recorded: it shows no time (step 2.273, L2).
+   */
+  readonly timesAre: string | null;
   readonly corrected: string | null;
   /** "The old site did not record the day…" (S-216), or absent. */
   readonly dayNotRecorded?: string | null;
@@ -137,9 +140,11 @@ export function GameContent({ view }: { readonly view: GameView }) {
         {view.start === null ? null : (
           <>
             <p className="ui-page-sub">{view.start}</p>
-            <p className="ui-page-sub" data-times-zone="">
-              {view.timesAre}
-            </p>
+            {view.timesAre === null ? null : (
+              <p className="ui-page-sub" data-times-zone="">
+                {view.timesAre}
+              </p>
+            )}
           </>
         )}
         {view.dayNotRecorded === undefined || view.dayNotRecorded === null ? null : (

@@ -59,6 +59,15 @@ export const setSeasonRules = defineCommand({
      * own named list gives way even when the choice is the one already saved (T-393).
      */
     statisticsSaved: z.boolean().default(false),
+    /**
+     * The season's own named list of statistics, saved with the rules in place of the one
+     * it held: the source transfer's minutes and 2-pointers, which no set names (step
+     * 2.273, fix 1, S-239). Absent: the list stays, or gives way as above (T-393).
+     */
+    statKeys: z
+      .array(z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/))
+      .max(40)
+      .optional(),
   }),
   allowed: async (context, input, tx: LeaguesTx & StandingsTx) =>
     mayEditLeague(context, tx, 'season.settings', await seasonScope(tx, input.seasonId)),
@@ -73,9 +82,15 @@ export const setSeasonRules = defineCommand({
     const before = readSeasonRules(season.rules);
     const changed = changedParts(before.rules, input.rules);
     if (before.saved && changed.length === 0) {
-      if (!input.statisticsSaved) return ok({ version: season.version });
-      // Nothing else to save, so nothing moves in the standings: only the list gives way.
-      const emptied = await tx.leagues.updateSeason(season.id, { statKeys: [] }, input.version);
+      if (!input.statisticsSaved && input.statKeys === undefined) {
+        return ok({ version: season.version });
+      }
+      // Nothing else to save, so nothing moves in the standings: only the list changes.
+      const emptied = await tx.leagues.updateSeason(
+        season.id,
+        { statKeys: input.statKeys ?? [] },
+        input.version,
+      );
       return emptied === undefined || emptied === 'unique-jerseys-clash'
         ? fail({ code: 'changed-since-read' })
         : ok({ version: emptied });
@@ -90,9 +105,11 @@ export const setSeasonRules = defineCommand({
     // The admin's "Statistics kept" is what the season keeps from now on, for the scoring
     // screen and the public pages alike: a named list the season held gives way (T-393).
     const change =
-      changed.includes('statistics') || input.statisticsSaved
-        ? { rules: input.rules, statKeys: [] }
-        : { rules: input.rules };
+      input.statKeys !== undefined
+        ? { rules: input.rules, statKeys: input.statKeys }
+        : changed.includes('statistics') || input.statisticsSaved
+          ? { rules: input.rules, statKeys: [] }
+          : { rules: input.rules };
     const updated = await tx.leagues.updateSeason(season.id, change, input.version);
     if (updated === 'unique-jerseys-clash') return fail({ code: 'unique-jerseys-clash' });
     if (updated === undefined) return fail({ code: 'changed-since-read' });

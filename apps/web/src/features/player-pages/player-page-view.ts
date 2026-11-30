@@ -39,8 +39,15 @@ const oneDecimal = new Intl.NumberFormat(locale, {
 });
 const whole = new Intl.NumberFormat(locale);
 
+/**
+ * The statistics a season keeps besides minutes: this page shows a player's minutes in
+ * every season in a column of its own (a season's named list may keep them too, S-239).
+ */
+const counted = (keys: readonly string[]): readonly string[] =>
+  keys.filter((key) => key !== 'minutes');
+
 const statColumns = (keys: readonly string[]): StatsColumn[] =>
-  keys.map((key) => ({
+  counted(keys).map((key) => ({
     key,
     label: statLabel(key).short,
     fullName: statLabel(key).full,
@@ -79,7 +86,7 @@ function totalsRows(totals: PlayerTotals, keys: readonly string[], prefix: strin
         what: t(kind === 'total' ? 'player.row.total' : 'player.row.average'),
         games: kind === 'total' ? totals.gamesPlayed : null,
         minutes: valueOf(minutes(totals.seconds)),
-        ...Object.fromEntries(keys.map((key) => [key, valueOf(totals.stats[key])])),
+        ...Object.fromEntries(counted(keys).map((key) => [key, valueOf(totals.stats[key])])),
       },
     };
   };
@@ -117,6 +124,15 @@ function dayOf(startsAt: string | null, timeZone: string): string | null {
     year: 'numeric',
     timeZone,
   }).format(at);
+}
+
+/** A game's day as listed: one the old site never recorded carries its mark (S-216). */
+function dateCell(startsAt: string | null, timeZone: string, notRecorded: boolean) {
+  const day = dayOf(startsAt, timeZone);
+  if (!notRecorded) return day;
+  return day === null
+    ? t('schedule.dayNotRecordedNoDate')
+    : t('schedule.dayNotRecorded', { date: day });
 }
 
 function resultOf(us: number | null, them: number | null): string | null {
@@ -169,12 +185,12 @@ export function playerPageView(
                   id: `season-${s}-game-${g}`,
                   href: gameHref(game.gameId),
                   cells: {
-                    date: dayOf(game.startsAt, timeZone),
+                    date: dateCell(game.startsAt, timeZone, game.dayNotRecorded === true),
                     game: t(game.home ? 'player.home' : 'player.away', { team: opponent }),
                     result: resultOf(game.teamScore, game.opponentScore),
                     minutes: game.seconds === null ? null : Math.round(game.seconds / 60),
                     ...Object.fromEntries(
-                      season.statKeys.map((key) => [key, game.stats[key] ?? null]),
+                      counted(season.statKeys).map((key) => [key, game.stats[key] ?? null]),
                     ),
                   },
                 };
