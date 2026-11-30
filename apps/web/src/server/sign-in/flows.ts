@@ -553,7 +553,7 @@ async function startSession(jar: CookieJar, session: SessionTokens, deps: FlowDe
  * Ends this device's session, if any, and forgets any sign-up or reset under way and any
  * address typed into a refused sign-in, so a shared device keeps no one's address.
  */
-async function endSessionIn(jar: CookieJar, deps: FlowDeps) {
+export async function endSessionIn(jar: CookieJar, deps: FlowDeps) {
   const refreshToken = cookie(jar, cookieNames.renew);
   const accessToken = cookie(jar, cookieNames.session);
   try {

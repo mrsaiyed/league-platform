@@ -780,6 +780,37 @@ describe('sessions', () => {
   });
 });
 
+describe('removing the user, once its account is erased (step 2.133 part 2, T-692)', () => {
+  it('ends every session, frees the address, and a second call is harmless', async () => {
+    const env = setup();
+    const mine = await signUp(env, 'ana@example.test');
+    const other = value(
+      await env.sign.signIn({ email: 'ana@example.test', password: strongPassword, device: phone }),
+    );
+    const someoneElse = await signUp(env, 'ben@example.test');
+    const userId = mine.accountId;
+    expect(await env.sign.removeUser({ userId })).toEqual({ ok: true, value: { removed: true } });
+    for (const ended of [mine, other]) {
+      expect(errorCode(await env.sign.identify({ accessToken: ended.session.accessToken }))).toBe(
+        'session-ended',
+      );
+    }
+    expect(
+      errorCode(
+        await env.sign.signIn({
+          email: 'ana@example.test',
+          password: strongPassword,
+          device: phone,
+        }),
+      ),
+    ).toBe('wrong-email-or-password');
+    expect(await env.sign.removeUser({ userId })).toEqual({ ok: true, value: { removed: false } });
+    expect((await env.sign.identify({ accessToken: someoneElse.session.accessToken })).ok).toBe(
+      true,
+    );
+  });
+});
+
 describe('the password again before a sensitive action (T-70)', () => {
   it('records when the password was typed', async () => {
     const env = setup();

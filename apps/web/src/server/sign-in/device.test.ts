@@ -152,6 +152,7 @@ describe('problems', () => {
 describe('notices and waits (step 2.163)', () => {
   it('reads back only the notices it writes', () => {
     expect(noticeOf({ notice: 'signedOut' })).toBe('signedOut');
+    expect(noticeOf({ notice: 'accountDeleted' })).toBe('accountDeleted');
     expect(noticeOf(new URLSearchParams('notice=codeSentAgain'))).toBe('codeSentAgain');
     for (const junk of ['toString', '<script>', '', 'signedout']) {
       expect(noticeOf({ notice: junk }), junk).toBeUndefined();

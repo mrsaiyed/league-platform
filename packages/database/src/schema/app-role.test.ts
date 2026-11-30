@@ -65,6 +65,8 @@ const definerFunctions = [
   'check_league_has_default_program',
   'check_league_slug_free',
   'check_old_slug_free',
+  'check_owner_not_erased',
+  'claim_sign_in_removals',
   'create_own_profile',
   'email_free_for_own_account',
   'empty_binned_person',
@@ -74,10 +76,13 @@ const definerFunctions = [
   'keep_email',
   'league_ids_for_nightly_jobs',
   'my_leagues',
+  'my_owned_leagues',
   'newest_migration',
   'purge_binned_games',
   'purge_deleted_league',
   'record_worker_beat',
+  'settle_sign_in_removal',
+  'sign_in_removals_waiting',
   'take_jobs',
   'worker_health_figures',
 ];
@@ -93,6 +98,7 @@ const signInTables = [
   'refresh_tokens',
   'sessions',
   'users',
+  'users_to_remove',
 ];
 
 const publicTables = async (sql: PGlite) =>

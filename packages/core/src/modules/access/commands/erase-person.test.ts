@@ -26,6 +26,10 @@ describe('erasePerson (T-527)', () => {
         targetId: personId,
         details: { reason: 'guardianAsked' },
       });
+      // Its league's pages kept at the edge are all cleared after commit (T-696).
+      expect(db.jobs).toEqual([
+        expect.objectContaining({ type: 'cache.clear', leagueId: as(who).leagueId, ids: {} }),
+      ]);
     }
   });
 

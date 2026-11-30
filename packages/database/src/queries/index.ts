@@ -69,11 +69,17 @@ export { updateVenue, type VenueChangeRow } from './update-venue.ts';
 export { findInvitation } from './find-invitation.ts';
 export { findInvitationByTokenHash } from './find-invitation-by-token-hash.ts';
 export { findLeagueByShortName, type LeagueByShortName } from './find-league-by-short-name.ts';
-export { accountForSignIn, isSignInLinkConflict, isSignInRefusal } from './account-for-sign-in.ts';
+export {
+  accountForSignIn,
+  isSignInAccountDeleted,
+  isSignInLinkConflict,
+  isSignInRefusal,
+} from './account-for-sign-in.ts';
 export { createOwnProfile, type OwnProfile } from './create-own-profile.ts';
 export { readOwnName } from './read-own-name.ts';
 export { renameOwnProfile } from './rename-own-profile.ts';
 export { eraseAccount, type EraseAccountAnswer } from './erase-account.ts';
+export { listMyOwnedLeagues, type OwnedLeagueRow } from './list-my-owned-leagues.ts';
 export { erasePerson } from './erase-person.ts';
 export { changeOwnEmail, type ChangeOwnEmailAnswer } from './change-own-email.ts';
 export { emailFreeForOwnAccount } from './email-free-for-own-account.ts';

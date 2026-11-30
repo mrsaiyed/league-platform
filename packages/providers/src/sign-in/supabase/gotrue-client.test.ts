@@ -1,6 +1,11 @@
 // How the client reads Supabase Auth's answers, against handwritten ones (record 018).
 import { describe, expect, it } from 'vitest';
-import { createGoTrueClient, SupabaseAuthUnexpected, type FetchLike } from './gotrue-client.ts';
+import {
+  createGoTrueClient,
+  isUserNotFound,
+  SupabaseAuthUnexpected,
+  type FetchLike,
+} from './gotrue-client.ts';
 
 const projectUrl = 'https://fake-project.supabase.test/';
 const secretKey = 'sb_secret_fake_for_tests_only';
@@ -211,6 +216,24 @@ describe('the Supabase Auth client', () => {
       ok: false,
       refusal: { status: 404, code: 'user_not_found' },
     });
+  });
+
+  it('takes a 404 as "the user does not exist" only with Supabase\'s code user_not_found (T-701)', async () => {
+    const answered = async (response: () => Response) =>
+      isUserNotFound(await clientAnswering(response).client.deleteUser('u-1'));
+    expect(
+      await answered(() =>
+        Response.json({ code: 'user_not_found', message: 'User not found' }, { status: 404 }),
+      ),
+    ).toBe(true);
+    expect(await answered(() => Response.json({ msg: 'Not found' }, { status: 404 }))).toBe(false);
+    expect(
+      await answered(() => Response.json({ code: 'not_found', msg: 'no' }, { status: 404 })),
+    ).toBe(false);
+    expect(await answered(() => Response.json({ code: 'user_not_found' }, { status: 403 }))).toBe(
+      false,
+    );
+    expect(await answered(() => new Response(null, { status: 204 }))).toBe(false);
   });
 
   it('reads a generated code in the newer and the older shape', async () => {

@@ -36,3 +36,8 @@ export {
 export { createSignInCodeCapture, type SignInCodeCapture } from './local/code-capture.ts';
 export type { AttemptLimits } from './sign-in-settings.ts';
 export type { PasswordHash, PasswordHasher } from './local/password-hash.ts';
+export {
+  createSupabaseUserRemover,
+  type SignInUserRemover,
+  type UserRemovalAnswer,
+} from './supabase/supabase-user-remover.ts';

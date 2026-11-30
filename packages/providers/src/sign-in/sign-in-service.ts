@@ -391,6 +391,19 @@ export type SignInService = {
     readonly code: string;
     readonly networkAddress: string;
   }) => Promise<Result<EmailChanged, ConfirmEmailChangeError>>;
+  /**
+   * The person's own user ends at the service (O-11, step 2.133 part 2, T-692): every
+   * session of it ended at once, its waiting codes and change of email dropped, and its
+   * address free to sign up afresh. Called only by "Delete my account", after the
+   * password was typed again (`confirmPassword`) and our own records of the account were
+   * erased, so it takes the user id `identify` gave before the erasure, not a token. A
+   * second call, or a user already gone, is harmless (`removed: false`). `not-removed`:
+   * the service could not be reached or refused; our erasure stands, and the caller
+   * asks again.
+   */
+  readonly removeUser: (input: {
+    readonly userId: string;
+  }) => Promise<Result<{ readonly removed: boolean }, { readonly code: 'not-removed' }>>;
   /** Ends this session. A second call is harmless. */
   readonly signOut: (input: SignOutInput) => Promise<Result<{ readonly ended: boolean }, never>>;
   /**

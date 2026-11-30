@@ -43,6 +43,11 @@ export const erasePerson = defineCommand({
       target: { type: 'person', id: input.personId },
       details: { reason: input.reason },
     });
+    // The erased name may be on the league's pages kept at the edge: all of them are
+    // cleared after commit, as a change of how names show clears them (T-696): the
+    // standings module's cache.clear (clear-page-cache.ts), named here as restore-work.ts
+    // names it, since standings imports this module.
+    await tx.jobs.enqueue({ type: 'cache.clear', leagueId: context.leagueId, ids: {} });
     return ok({ personId: input.personId });
   },
 });
