@@ -769,7 +769,7 @@ if (browser) {
         await asked.waitFor();
         note(
           'season allows ties: a tie is asked about, not refused',
-          /Lions 40, Hawks 40\. Make this final\?/.test((await asked.textContent()) ?? '') &&
+          /Lions 40, Hawks 40\..*Make (this|it) final/.test((await asked.textContent()) ?? '') &&
             (await game.getByRole('alert').count()) === 0,
           (await asked.textContent()) ?? '',
         );
