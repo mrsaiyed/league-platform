@@ -4,8 +4,21 @@ permissions:
   contents: read
 env:
   NEXT_TELEMETRY_DISABLED: '1'
+# Since step 2.191 the gate runs as several jobs side by side, not one after another: the
+# whole result is GitHub's one result for this workflow's run, which is "success" only when
+# every job below has succeeded (scripts/github-check.mjs, scripts/wait-for-github.mjs and
+# scripts/promote-to-main.mjs read that one result). No job needs another and no job is
+# skipped by a condition, so each job's failure fails the whole run. Every job starts the
+# same way the single job did: the same checkout, Node 24 with npm's cache, `npm ci`.
+# Together the jobs run every part of `npm run verify` and every browser check the single
+# job ran; tests/ci-workflow.test.mjs checks that against package.json and the single job's
+# own workflow (tests/support/ci-single-job-before.yml), and that the web
+# browser tests' groups are 1 to n, so no test is left out.
 jobs:
+  # verify's checks that are not tests: the structure check, the typecheck, the formatting,
+  # the demo build. The output also goes to a file, so the next step can say what failed.
   checks:
+    name: checks, typecheck, formatting, demo build, scans
     runs-on: ubuntu-latest
     steps:
       # The whole history, so the secret scan can read every line this branch added since
@@ -24,24 +37,121 @@ jobs:
         run: node scripts/secret-scan.mjs
       - name: Worker type check
         run: node scripts/worker-check.mjs
-      # The output also goes to a file, so the next step can say what failed.
-      - name: npm run verify
+      - name: npm run check, typecheck, format:check, build:demo
         shell: bash
         run: |
           set -o pipefail
-          npm run verify 2>&1 | tee "$RUNNER_TEMP/verify-output.txt"
+          (npm run check && npm run typecheck && npm run format:check && npm run build:demo) 2>&1 | tee "$RUNNER_TEMP/verify-output.txt"
       - name: Say what failed in verify
         if: failure()
         shell: bash
         run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
-      # verify's web check (npm run test:web) has just built the web app; what it would send
-      # to every browser holds no secret (T-30, T4 §12, T-538).
+      # Last in its job, and run even when an earlier step failed, so its result shows too
+      # (L3). Fails on a moderate or worse advisory in a shipped package, root and
+      # apps/varsity-hosted (T-536, T-283).
+      - name: Dependency scan
+        if: ${{ !cancelled() }}
+        run: node scripts/dependency-scan.mjs
+  # verify's unit tests, two jobs: node's own runner (with npm's pretest) and vitest. Neither
+  # reads what the other writes (vitest's files are listed in vitest.config.ts; the pretest
+  # writes only into apps/varsity-hosted, which vitest does not read).
+  node-tests:
+    name: unit tests (node)
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history: npm test runs the secret scan's own test, which scans the clean
+      # tree and every line this branch added since it left main (T-546).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: npm test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/verify-output.txt"
+      - name: Say what failed in verify
+        if: failure()
+        shell: bash
+        run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
+  # vitest's own --shard=k/n splits its test files into n parts, each file in one part;
+  # vitest.reporter.ts already proves each part's results (step 2.145). The number of parts
+  # is the number of entries below; they must be 1 to n.
+  vitest-tests:
+    name: unit tests (vitest ${{ matrix.shard }} of ${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: npm run test:units
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:units -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} 2>&1 | tee "$RUNNER_TEMP/verify-output.txt"
+      - name: Say what failed in verify
+        if: failure()
+        shell: bash
+        run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
+  # verify's web shell check: it builds the web app and asks the built server, no browser.
+  # The scans of what that build ships follow it in the same job, as they followed verify
+  # in the single job.
+  web-shell:
+    name: web shell check, shipped-pages scans, page size budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: npm run test:web
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:web 2>&1 | tee "$RUNNER_TEMP/verify-output.txt"
+      - name: Say what failed in verify
+        if: failure()
+        shell: bash
+        run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
+      # npm run test:web has just built the web app; what it would send to every browser
+      # holds no secret (T-30, T4 §12, T-538).
       - name: Shipped-pages scan
         run: node scripts/shipped-pages-scan.mjs
       # The same build: the code each public page sends the browser is within its budget
       # (T8 §8, T-161, T-542).
       - name: Public-page size budget
         run: node scripts/page-size-budget.mjs
+      # One more web build, with every secret setting the web app reads set to a made-up
+      # value, scanned for those values: a setting the build writes into browser code is
+      # caught too (T-540). After every step that uses the first build, which it replaces.
+      - name: Shipped-pages scan of a build with made-up secret settings
+        run: node scripts/secret-env-build.mjs
+  # The tracker's own browser checks and the demo's, in the single job's order. The demo
+  # check opens the demo verify built, so this job builds it first.
+  tracker-browser:
+    name: tracker and demo browser checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:demo
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - run: npm run test:varsity:browser
@@ -58,30 +168,40 @@ jobs:
         shell: bash
         run: node scripts/browser-failure-notes.mjs "$RUNNER_TEMP/stats-browser-output.txt"
       - run: npm run test:pages:browser
+  # The web app's browser tests, in groups side by side. Which tests a group runs is the
+  # runner's rule (scripts/web-browser-chain.mjs), never a list here: a new test file finds
+  # its group by itself. The number of groups is the number of entries below
+  # (strategy.job-total); they must be 1 to n. fail-fast is off, so one group's failure
+  # does not stop the others and hide what they found.
+  web-browser:
+    name: web browser tests ${{ matrix.group }} of ${{ strategy.job-total }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       # As for verify: the output also goes to a file, so the next step can say what failed.
-      # npm runs the chain in bash with its trace on, so bash prints "+ node tests/browser/…"
-      # before each test starts, and the notes can name the test that stopped (step 2.178).
+      # npm runs the chain in bash with its trace on, and the runner prints
+      # "+ node tests/browser/…" before each test starts, so the notes can name the test
+      # that stopped (step 2.178).
       - name: npm run test:web:browser
         id: web-browser
         shell: bash
         run: |
           set -o pipefail
-          env SHELLOPTS=xtrace npm_config_script_shell=bash npm run test:web:browser 2>&1 | tee "$RUNNER_TEMP/web-browser-output.txt"
+          env SHELLOPTS=xtrace npm_config_script_shell=bash npm run test:web:browser -- --group=${{ matrix.group }}/${{ strategy.job-total }} 2>&1 | tee "$RUNNER_TEMP/web-browser-output.txt"
       - name: Say what failed in the browser tests
         if: failure() && steps.web-browser.outcome == 'failure'
         shell: bash
         run: node scripts/browser-failure-notes.mjs "$RUNNER_TEMP/web-browser-output.txt"
-      # One more web build, with every secret setting the web app reads set to a made-up
-      # value, scanned for those values: a setting the build writes into browser code is
-      # caught too (T-540). After every step that uses the first build, which it replaces.
-      - name: Shipped-pages scan of a build with made-up secret settings
-        run: node scripts/secret-env-build.mjs
-      # Last, so a new advisory still lets every other result show, and run even when an
-      # earlier step failed, so its result shows too (L3). Fails on a moderate or
-      # worse advisory in a shipped package, root and apps/varsity-hosted (T-536, T-283).
-      - name: Dependency scan
-        if: ${{ !cancelled() }}
-        run: node scripts/dependency-scan.mjs
   hosted-build:
     runs-on: ubuntu-latest
     steps:
