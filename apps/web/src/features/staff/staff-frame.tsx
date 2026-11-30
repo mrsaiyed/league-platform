@@ -133,9 +133,10 @@ export async function StaffFrame({
   const home = leagueUrl(league, 'admin');
   const notPublic = statuses[league.status];
   // A draft's notice points to where it is published, for those who may open League
-  // settings (step 2.240); the command decides who may publish.
+  // settings (step 2.240), Publishing's own page (step 2.267, T-822); the command decides
+  // who may publish.
   const publishAt = view.areas.includes('settings')
-    ? `${leagueUrl(league, 'admin-area', { area: 'settings', query: { section: 'privacy' } })}#publish`
+    ? `${leagueUrl(league, 'admin-area', { area: 'settings', query: { section: 'privacy', setting: 'publish' } })}#publish`
     : null;
   const ports = await webPorts();
   const menu = (

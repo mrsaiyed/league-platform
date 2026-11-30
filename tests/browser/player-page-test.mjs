@@ -241,7 +241,9 @@ if (browser !== null) {
       );
     }
     const owner = await signedInAs('owner@maple.example.test');
-    await owner.page.goto(`${origin}/maple-street/admin/settings?section=privacy`);
+    await owner.page.goto(
+      `${origin}/maple-street/admin/settings?section=privacy&setting=player-pages`,
+    );
     const youthNow = await owner.page.locator(playerPages).innerText();
     note(
       'the switch says it is off now, as a youth league starts',
@@ -274,7 +276,7 @@ if (browser !== null) {
   let lakesideOwner = null;
   /** The owner sets "Player pages" to `value` on the league's settings page. */
   const setPages = async (owner, value, label) => {
-    await owner.page.goto(`${origin}/lakeside/admin/settings?section=privacy`);
+    await owner.page.goto(`${origin}/lakeside/admin/settings?section=privacy&setting=player-pages`);
     await owner.page.locator(`${playerPages} input[type=radio][value="${value}"]`).check();
     const saved = await settingAnswer(
       owner.page,
@@ -288,7 +290,7 @@ if (browser !== null) {
     // Kept open for the next step: an address signs up once, and the screens greet it then.
     lakesideOwner = await signedInAs('owner@lakeside.example.test');
     const owner = lakesideOwner;
-    await owner.page.goto(`${origin}/lakeside/admin/settings?section=privacy`);
+    await owner.page.goto(`${origin}/lakeside/admin/settings?section=privacy&setting=player-pages`);
     const adultNow = await owner.page.locator(playerPages).innerText();
     note(
       'the switch says it is on for adults only, as an adult league starts',

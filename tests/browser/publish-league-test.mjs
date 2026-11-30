@@ -72,7 +72,8 @@ if (browser) {
   owner.setDefaultTimeout(60_000);
   const visitor = await (await browser.newContext()).newPage();
   visitor.setDefaultTimeout(60_000);
-  const settings = `${origin}/${league}/admin/settings?section=privacy`;
+  // Publishing is Privacy's first row, with its own page (step 2.267, T-822).
+  const settings = `${origin}/${league}/admin/settings?section=privacy&setting=publish`;
   const panel = owner.locator('section#publish');
 
   await step('a visitor before publishing', async () => {
@@ -100,6 +101,11 @@ if (browser) {
   await step('putting each item right', async () => {
     const privacy = panel.locator('li[data-check="privacyChosen"][data-met="no"]');
     if ((await privacy.count()) > 0) {
+      // Its "put it right" link leads to the Names page (step 2.267, T-822).
+      await Promise.all([
+        owner.waitForURL(/[?&]setting=public-names(&|#|$)/),
+        privacy.locator('a').first().click(),
+      ]);
       const names = 'section[data-setting="privacy.publicNames"]';
       await owner.locator(`${names} input[type=radio][value="fullName"]`).check();
       const answer = await settingAnswer(
@@ -175,7 +181,7 @@ if (browser) {
   await step('publishing', async () => {
     // An answer is the server's one-time notice (step 2.155 part 6): a typed address says
     // nothing, so it cannot make the page say a draft is published.
-    for (const typed of ['?done=published', '?problem=leagues.set_league_status.not-allowed']) {
+    for (const typed of ['&done=published', '&problem=leagues.set_league_status.not-allowed']) {
       await owner.goto(`${settings}${typed}`);
       note(
         `a typed ${typed} says nothing`,
@@ -203,16 +209,19 @@ if (browser) {
       owner.waitForEvent('load'),
       panel.getByRole('button', { name: 'Publish' }).click(),
     ]);
-    note('the answer is not in the address', new URL(owner.url()).search === '', owner.url());
+    // A save comes back to its section, Privacy, the row saying it (step 2.267, T-822).
+    note(
+      'the answer is not in the address',
+      new URL(owner.url()).search === '?section=privacy',
+      owner.url(),
+    );
     await answered(owner, 'The league is published.');
     const said = await owner.locator('[role=status], [role=alert]').first().innerText();
     note('the screen says it is published', said.includes('The league is published.'), said);
-    const after = await panel.innerText();
-    note('the screen says the league is live', after.includes('This league is published.'));
     note(
-      'no Publish button is drawn',
-      (await panel.getByRole('link', { name: 'Publish' }).count()) === 0 &&
-        (await panel.getByRole('button', { name: 'Publish' }).count()) === 0,
+      "Publishing's row says Published",
+      (await owner.locator('li[data-row="publish"] .settings-row-value').innerText()) ===
+        'Published',
     );
     note('the draft notice is gone', (await owner.locator('.staff-status').count()) === 0);
     await owner.reload();
@@ -222,6 +231,14 @@ if (browser) {
       'Back says nothing old',
       /publish=ask/.test(owner.url()) && (await saysNothingOf(owner, 'The league is published.')),
       owner.url(),
+    );
+    await owner.goto(settings);
+    const after = await panel.innerText();
+    note('the screen says the league is live', after.includes('This league is published.'));
+    note(
+      'no Publish button is drawn',
+      (await panel.getByRole('link', { name: 'Publish' }).count()) === 0 &&
+        (await panel.getByRole('button', { name: 'Publish' }).count()) === 0,
     );
   });
 
@@ -247,6 +264,7 @@ if (browser) {
     await form.getByRole('button', { name: 'Archive' }).click();
     const refusal = page.locator('main > .ui-notice[data-kind=error][role=alert]');
     await refusal.waitFor({ timeout: 10_000 });
+    await page.goto(settings);
     note(
       'nothing was archived',
       (await page.locator('section#publish').getAttribute('data-status')) === 'live',
