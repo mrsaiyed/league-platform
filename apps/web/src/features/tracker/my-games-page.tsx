@@ -89,8 +89,11 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
         accountId={commandContextOf(view.context).accountId}
         scoreHref={leagueUrl(here, 'score', { game: heldGameMark })}
         locale={locale}
+        timeZone={times.timeZone}
         catalog={Object.fromEntries(
-          Object.entries(catalogs[locale] ?? en).filter(([key]) => key.startsWith(heldGamesPrefix)),
+          Object.entries(catalogs[locale] ?? en).filter(
+            ([key]) => key.startsWith(heldGamesPrefix) || key === 'admin.games.when',
+          ),
         )}
       />
       {!listed.ok ? (

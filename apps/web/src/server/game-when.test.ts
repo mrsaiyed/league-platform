@@ -98,4 +98,16 @@ describe('leagueZoneText and timesAreText', () => {
   it('names a zone with no city by its name alone', () => {
     expect(leagueZoneText({ locale: 'en', timeZone: 'UTC' })).toBe('Coordinated Universal Time');
   });
+  it('names a zone as it is named at the time shown, not in 1970 (review M1)', () => {
+    const lordHowe = { locale: 'en', timeZone: 'Australia/Lord_Howe' };
+    const at = Date.parse('2026-11-22T08:00:00.000Z');
+    expect(leagueZoneText(lordHowe, at)).toBe('Lord Howe Time (Lord Howe)');
+    expect(timesAreText(lordHowe, at)).toBe('Times are Lord Howe Time (Lord Howe).');
+    // Today's name by default: Lord Howe has been its own zone's name for decades.
+    expect(leagueZoneText(lordHowe)).toBe('Lord Howe Time (Lord Howe)');
+    // South of the equator, in its summer.
+    expect(leagueZoneText({ locale: 'en', timeZone: 'Australia/Sydney' }, at)).toBe(
+      'Australian Eastern Time (Sydney)',
+    );
+  });
 });

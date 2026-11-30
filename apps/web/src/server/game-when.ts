@@ -2,14 +2,12 @@
 // scorekeeper's games): in the league's own time zone and the page's language, so a
 // game at 7 pm in Chicago reads 7 pm, not the hour in UTC. The words are in the
 // message files (T-187).
+// The part that needs no message file is game-when-form.ts, so a part drawn on the device
+// writes a moment the same way.
+import { clockTimeText, momentParts, zoneNameAt, type LeagueTimes } from './game-when-form.ts';
 import { t } from './messages.ts';
 
-/** How a league writes its times: the page's language and the league's time zone. */
-export type LeagueTimes = {
-  readonly locale: string;
-  /** An IANA zone name, such as `America/Chicago`. */
-  readonly timeZone: string;
-};
+export { clockTimeText, type LeagueTimes };
 
 /**
  * A day of the league's own calendar in words, as the public pages write a day: "Fri, Oct 2"
@@ -27,15 +25,6 @@ export function leagueDayText(day: string, locale: string): string {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(at);
-}
-
-/** A time of day in the league's own zone: "7:42 PM", for a moment given in milliseconds. */
-export function clockTimeText(at: number, times: LeagueTimes): string {
-  return new Intl.DateTimeFormat(times.locale, {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: times.timeZone,
-  }).format(new Date(at));
 }
 
 /** "Sat, 5 Dec, 7:00 PM"; "Today, 7:00 PM" for a game the caller says is today. */
@@ -88,16 +77,8 @@ export function momentText(
   times: LeagueTimes,
   options: { readonly withYear?: boolean } = {},
 ): string {
-  const when = new Date(at);
-  if (Number.isNaN(when.getTime())) return String(at);
-  const day = new Intl.DateTimeFormat(times.locale, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    ...(options.withYear === true ? { year: 'numeric' } : {}),
-    timeZone: times.timeZone,
-  }).format(when);
-  return t('admin.games.when', { day, time: clockTimeText(when.getTime(), times) });
+  const parts = momentParts(at, times, options);
+  return parts === null ? String(at) : t('admin.games.when', parts);
 }
 
 /** A day of the calendar at a moment, in the league's own zone: "Nov 22, 2026". */
@@ -115,20 +96,21 @@ export function momentDayText(at: string | number, times: LeagueTimes): string {
 /**
  * The league's zone in everyday words, "Central Time (Chicago)", from its stored IANA zone
  * (`America/Chicago`): the zone's own name in the page's language, then its city. A zone
- * with no city (`UTC`) is its name alone. No league is named here: it is the league's data.
+ * with no city (`UTC`) is its name alone. The name is the one the zone has at `at` (the
+ * time shown; today by default), not an old one. No league is named here: it is the
+ * league's data.
  */
-export function leagueZoneText(times: LeagueTimes): string {
+export function leagueZoneText(times: LeagueTimes, at: number = Date.now()): string {
   const slash = times.timeZone.lastIndexOf('/');
-  const nameOf = (style: 'longGeneric' | 'long'): string =>
-    new Intl.DateTimeFormat(times.locale, { timeZone: times.timeZone, timeZoneName: style })
-      .formatToParts(new Date(0))
-      .find((part) => part.type === 'timeZoneName')?.value ?? times.timeZone;
-  if (slash < 0) return nameOf('long');
+  if (slash < 0) return zoneNameAt(times, at, 'long');
   const city = times.timeZone.slice(slash + 1).replaceAll('_', ' ');
-  return t('common.zoneName', { zone: nameOf('longGeneric'), city });
+  return t('common.zoneName', { zone: zoneNameAt(times, at, 'longGeneric'), city });
 }
 
-/** The line a page shows once beside its times: "Times are Central Time (Chicago)." */
-export function timesAreText(times: LeagueTimes): string {
-  return t('common.timesAre', { zone: leagueZoneText(times) });
+/**
+ * The line a page shows once beside its times: "Times are Central Time (Chicago).", with
+ * the zone named as it is at `at` (the one time shown; today by default).
+ */
+export function timesAreText(times: LeagueTimes, at: number = Date.now()): string {
+  return t('common.timesAre', { zone: leagueZoneText(times, at) });
 }

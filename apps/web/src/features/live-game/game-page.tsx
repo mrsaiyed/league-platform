@@ -122,7 +122,11 @@ export async function GamePage({
         status: page.value.game.status,
         truth,
         start: truthLine(page.value.game.startsAt, clock.timeZone, truth),
-        timesAre: timesAreText({ locale, timeZone: clock.timeZone }),
+        // The zone named as it is at the game's own start (review M1).
+        timesAre: timesAreText(
+          { locale, timeZone: clock.timeZone },
+          page.value.game.startsAt === null ? undefined : Date.parse(page.value.game.startsAt),
+        ),
         corrected: correctedText(snapshot.value.correctedOn ?? page.value.game.correctedOn),
         snapshot: snapshot.value,
         reopenMinutes,
