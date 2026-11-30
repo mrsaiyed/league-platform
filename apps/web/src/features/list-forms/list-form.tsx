@@ -298,7 +298,7 @@ export function ListForm({
             <div key={field.name} className="admin-field-group">
               {/* Each choice a line of its own, a whole line to tap (the settings' own look). */}
               <fieldset className="settings-choice" {...marked(field.name)}>
-                <legend>{field.label}</legend>
+                <legend id={legendId}>{field.label}</legend>
                 {field.options.map((option) => (
                   <p key={option.value}>
                     <label className="staff-check">
@@ -474,12 +474,14 @@ function ColorChoice({
   readonly children: ReactNode;
 }) {
   const thisRef = useRef<HTMLInputElement>(null);
+  // The box is named by the field's own label ("Color"), so it is not a second "This color".
+  const legendId = useId();
   const choose = () => {
     if (thisRef.current !== null) thisRef.current.checked = true;
   };
   return (
     <fieldset className="admin-color-fields" data-color-field={field.name}>
-      <legend>{field.label}</legend>
+      <legend id={legendId}>{field.label}</legend>
       <label className="staff-check">
         <input
           key={`${field.ownName}:none:${String(own)}`}
@@ -506,7 +508,7 @@ function ColorChoice({
         name={field.name}
         type="color"
         defaultValue={color}
-        aria-label={field.thisLabel}
+        aria-labelledby={legendId}
         onInput={choose}
         onChange={choose}
         {...marked}
