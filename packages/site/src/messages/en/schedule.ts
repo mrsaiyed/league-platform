@@ -12,8 +12,14 @@ export const enSchedule = {
   'schedule.dateToBeSet': 'Date to be announced',
   'schedule.empty': 'No games have been scheduled for this season yet.',
   'schedule.gameNumber': 'Game {number}',
+  // A round's heading whose games are on two days, or on three or more (step 2.261). For
+  // translators: a round on two days or more has two games at least; "_one" is never shown.
+  'schedule.gamesAcrossDays_one': '{count} game from {first} to {last}',
+  'schedule.gamesAcrossDays_other': '{count} games from {first} to {last}',
   'schedule.gamesNoDate_one': '{count} game',
   'schedule.gamesNoDate_other': '{count} games',
+  'schedule.gamesOnTwoDays_one': '{count} game on {first} and {last}',
+  'schedule.gamesOnTwoDays_other': '{count} games on {first} and {last}',
   'schedule.games_one': '{count} game on {date}',
   'schedule.games_other': '{count} games on {date}',
   // The inner pages' heads (step 2.147 part 2, second landing): a phrased title and one

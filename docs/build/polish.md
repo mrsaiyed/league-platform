@@ -250,3 +250,4 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.134 review (Low): a very long league or team name is not shortened in a tab title or a link preview (preview cards cut it themselves); shorten past about 60 characters with an ellipsis.
 
 - 2.134 look (Low): a signed-out visitor's /score/<id> and /upload redirects still carry a titled preview (fixed words, nothing leaks); return our site's name unless the viewer may score
+- 2.261 review (Low): a round's heading on the schedule counts games with no day without naming them, and names a postponed game's old day among its days ("on Sun, Nov 29 and Wed, Dec 2"); say the undated games apart and leave a postponed game's old day out.

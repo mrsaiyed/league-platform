@@ -17,6 +17,7 @@ import {
   gameView,
   overtimeWords,
   parseRound,
+  roundSummary,
 } from './build-schedule.ts';
 import { gameLinkText } from './game-link-text.ts';
 import { compactStandings } from './home-page.tsx';
@@ -341,6 +342,57 @@ describe('upcoming games', () => {
     // A game whose day has passed with no score is not a coming game: it waits apart.
     expect(home.upcoming.map((g) => g.id)).toEqual([next.id, 'no-day', 'off']);
     expect(home.awaiting.map((g) => g.id)).toEqual(['overdue']);
+  });
+
+  it("a week's heading counts and names its games' own days (step 2.261, F2)", async () => {
+    const { everyGame, schedule } = await upcomingOf();
+    const base = everyGame.find((g) => g.status === 'scheduled');
+    const firstRound = schedule.rounds[0];
+    if (base === undefined || firstRound === undefined) throw new Error('no game');
+    const clock = {
+      today: '2026-11-30',
+      now: '2026-11-30T18:00:00.000Z',
+      timeZone: 'America/Chicago',
+    };
+    const game = (id: string, startsAt: string | null, localDate: string | null) => ({
+      ...base,
+      id,
+      startsAt,
+      localDate,
+    });
+    // 7 pm on Sunday, November 29 and 7 pm on Monday, November 30 in Chicago.
+    const sunday = game('sunday', '2026-11-30T01:00:00.000Z', null);
+    const monday = game('monday', '2026-12-01T01:00:00.000Z', null);
+    // 11:30 pm on Sunday in Chicago: by UTC's date already Monday. Sunday's, in the league's zone.
+    const lateSunday = game('late-sunday', '2026-11-30T05:30:00.000Z', null);
+    const wednesday = game('wednesday', null, '2026-12-02');
+    const noDay = game('no-day', null, null);
+    // The round's own date is Monday: no longer the one day said for all.
+    expect(roundSummary([sunday, monday], '2026-11-30', clock)).toBe(
+      '2 games on Sun, Nov 29 and Mon, Nov 30',
+    );
+    expect(roundSummary([sunday, lateSunday], '2026-11-30', clock)).toBe('2 games on Sun, Nov 29');
+    expect(roundSummary([monday, lateSunday, monday], '2026-11-30', clock)).toBe(
+      '3 games on Sun, Nov 29 and Mon, Nov 30',
+    );
+    expect(roundSummary([wednesday, sunday, monday, noDay], null, clock)).toBe(
+      '4 games from Sun, Nov 29 to Wed, Dec 2',
+    );
+    // With no game on a day, the round's own date; with neither, no day.
+    expect(roundSummary([noDay], '2026-11-30', clock)).toBe('1 game on Mon, Nov 30');
+    expect(roundSummary([noDay], null, clock)).toBe('1 game');
+    // The page's own heading says it the same.
+    const view = buildScheduleView(
+      {
+        ...schedule,
+        rounds: [{ ...firstRound, date: '2026-11-30', games: [sunday, monday] }],
+        unplacedGames: [],
+      },
+      clock,
+      addressee,
+      {},
+    );
+    expect(view.rounds[0]?.summary).toBe('2 games on Sun, Nov 29 and Mon, Nov 30');
   });
 
   it("lists tonight's game ahead of one earlier today that has no result yet, by the league's own clock", async () => {
