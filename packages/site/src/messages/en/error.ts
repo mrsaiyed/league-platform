@@ -112,16 +112,16 @@ export const enError = {
   'error.leagues.rename_short_name.short-name-taken':
     'Another league already has that short name, or keeps it for forwarding. Choose another.',
   'error.leagues.restore_division.division-name-taken':
-    'Another division of the season now has this name. Rename one of them in Divisions, then bring this one back.',
+    'Another {word:division} of the season now has this name. Rename one of them in {Word:divisions}, then bring this one back.',
   'error.leagues.restore_division.division-parent-in-bin':
-    'The division it sits in is in the bin. Bring that division back first.',
+    'The {word:division} it sits in is in the bin. Bring that {word:division} back first.',
   'error.leagues.restore_game.game-not-found': 'That game is not there.',
   'error.leagues.restore_game.game-not-restorable':
     'A game that was played cannot be restored. Correct it instead.',
   'error.leagues.restore_game.game-number-taken':
     'Another game of the season now has this game number. Give that game another number in Schedule, then bring this one back.',
   'error.leagues.restore_game.game-part-in-bin':
-    'A team, division, venue or court of this game is in the bin, so this game cannot come back yet. Bring that back first, from the bin in League settings.',
+    'A team, {word:division}, venue or court of this game is in the bin, so this game cannot come back yet. Bring that back first, from the bin in League settings.',
   'error.leagues.restore_game.game-reference-taken':
     'Another game now has this outside reference. Change that game’s reference in Schedule, then bring this one back.',
   'error.leagues.restore_game.revision-out-of-date':
@@ -130,7 +130,7 @@ export const enError = {
   'error.leagues.restore_person.person-profile-taken':
     'The account of this person is now linked to someone else in this league. Bring them back once that person is taken off the league list, or add them again as someone new in People.',
   'error.leagues.restore_team.team-division-in-bin':
-    'The division of this team is in the bin. Bring the division back first.',
+    'The {word:division} of this team is in the bin. Bring the {word:division} back first.',
   'error.leagues.restore_team.team-lineage-taken':
     'This season already has a team that carries on this team from other seasons. Move that team to the bin first, then try again.',
   'error.leagues.restore_team.team-name-taken':
@@ -255,7 +255,7 @@ export const enError = {
     'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
   'error.teams.change_roster_entry.roster-locked':
     'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
-  'error.teams.create_team.division-not-found': 'That division is not there.',
+  'error.teams.create_team.division-not-found': 'That {word:division} is not there.',
   'error.teams.create_team.same-team-in-season':
     'This season already has a team continuing that team.',
   'error.teams.create_team.same-team-not-found':
@@ -303,7 +303,7 @@ export const enError = {
     'This league decides who sees the numbers; teams may not choose.',
   'error.teams.update_team.changed-since-read':
     'Someone else changed this team since you opened this page, so it was not saved. What you typed is kept, and beside each box that differs is what is saved now. Save again to replace it with yours.',
-  'error.teams.update_team.division-not-found': 'That division is not there.',
+  'error.teams.update_team.division-not-found': 'That {word:division} is not there.',
   'error.teams.update_team.team-name-taken': 'Another team of this season already has that name.',
   'error.teams.update_team.team-not-found': 'That team is not there.',
   'error.teams.update_team.team-short-name-taken':

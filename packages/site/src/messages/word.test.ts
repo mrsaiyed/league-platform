@@ -20,13 +20,13 @@ describe('word()', () => {
   });
 
   it('gives ours for a word the league did not set, and for a league with nothing set', () => {
-    expect(word(ownWords, 'teamLeader')).toBe('team leader');
+    expect(word(ownWords, 'teamLeader')).toBe('captain');
     expect(word({}, 'division', { plural: true })).toBe('divisions');
     expect(word(undefined, 'round')).toBe('round');
   });
 
   it('capitalises the first letter at the start of a sentence, and only then', () => {
-    expect(word({}, 'teamLeader', { start: true })).toBe('Team leader');
+    expect(word({}, 'teamLeader', { start: true })).toBe('Captain');
     expect(word({}, 'division', { plural: true, start: true })).toBe('Divisions');
     expect(word({ round: { one: 'week' } }, 'round', { start: true })).toBe('Week');
     expect(word({ round: { one: 'week' } }, 'round')).toBe('week');

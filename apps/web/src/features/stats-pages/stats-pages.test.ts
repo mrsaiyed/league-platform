@@ -65,7 +65,7 @@ describe('standings page', () => {
     expect(views.map((v) => v.caption)).toEqual(['East', 'West']);
     const text = renderToStaticMarkup(createElement(StandingsTables, { tables: views }));
     expect(text).toContain(
-      'Round 1 forfeit win over the Otters taken back: the Badgers were short of players too.',
+      'Opening-day forfeit win over the Otters taken back: the Badgers were short of players too.',
     );
     expect(text).toContain('Adjusted by -1 win, +1 loss');
     expect(text).toContain('Owls');
@@ -102,7 +102,7 @@ describe('standings page', () => {
     }
     expect(beside(west, 'Otters')).toEqual([]);
     expect(beside(west, 'Badgers')).toEqual([
-      'Adjusted by -1 win, +1 loss. Round 1 forfeit win over the Otters taken back: the Badgers were short of players too.',
+      'Adjusted by -1 win, +1 loss. Opening-day forfeit win over the Otters taken back: the Badgers were short of players too.',
     ]);
     const text = renderToStaticMarkup(
       createElement(StandingsTables, { tables: [east, west].flatMap((t) => (t ? [t] : [])) }),

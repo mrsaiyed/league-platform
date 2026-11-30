@@ -70,7 +70,7 @@ export const enAdminImport = {
   'admin.import.gamesReady_other': '{count} games can be added.',
   'admin.import.gamesTitle': 'Games in the file',
   'admin.import.help':
-    'Save the spreadsheet as CSV (UTF-8). Give it one row per game with columns for the date, home team and away team, and if you have them the time, venue, court, round, game number and final scores. Team and venue names must match the ones in this season.',
+    'Save the spreadsheet as CSV (UTF-8). Give it one row per game with columns for the date, home team and away team, and if you have them the time, venue, court, {word:round}, game number and final scores. Team and venue names must match the ones in this season.',
   'admin.import.intro':
     'Add many games at once from a spreadsheet. The games go into the schedule draft, so nothing reaches the public until you publish the schedule.',
   'admin.import.moreGames_one': 'And {count} more game not shown here.',

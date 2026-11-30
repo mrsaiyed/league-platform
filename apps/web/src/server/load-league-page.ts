@@ -21,6 +21,7 @@ import { headers } from 'next/headers';
 import { forbidden, notFound, permanentRedirect, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { getConfig } from './config.ts';
+import { siteOfThisRequest } from './league-site.ts';
 import { signInFirstUrl } from './sign-in-first.ts';
 import { screenUrl, type Problem } from './sign-in/problems.ts';
 import { webPorts } from './container.ts';
@@ -89,8 +90,13 @@ export async function loadLeaguePage(
 ): Promise<LeagueView> {
   const outcome = await outcomeFor(routeLeague, page, area);
   switch (outcome.kind) {
-    case 'show':
+    case 'show': {
+      // The league's name, design and words, read once per request (React cache): every
+      // message the page words after this is in the league's own words (step 2.139).
+      const { id, slug } = outcome.view.context.league;
+      await siteOfThisRequest(id, slug);
       return outcome.view;
+    }
     case 'forward':
       return permanentRedirect(outcome.to);
     case 'no-access':

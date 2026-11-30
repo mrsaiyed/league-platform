@@ -53,7 +53,7 @@ export const enAdminTeams = {
   'adminTeams.edit.submit': 'Save team details',
   'adminTeams.edit.title': 'Team details',
   'adminTeams.field.color': 'Color',
-  'adminTeams.field.division': 'Division',
+  'adminTeams.field.division': '{Word:division}',
   'adminTeams.field.name': 'Name',
   // A team's color is a choice of two (step 2.170): none, the league's own colors, or this one.
   'adminTeams.field.noTeamColor': 'No team color',
@@ -95,7 +95,7 @@ export const enAdminTeams = {
   'adminTeams.newPerson.lastName': 'Last name',
   'adminTeams.newPerson.submit': 'Add the person and put them on the roster',
   'adminTeams.newPerson.title': 'A new player, not in the league yet',
-  'adminTeams.noDivision': 'No division',
+  'adminTeams.noDivision': 'No {word:division}',
   'adminTeams.noName': 'No name yet',
   // The admin's Teams screens (step 2.51, P4 §3, P7 §2).
   'adminTeams.noSeason': 'This league has no current season yet. Add one in Season settings first.',
@@ -141,7 +141,7 @@ export const enAdminTeams = {
     '{count} person is on its roster now. Once the team is removed, they can be taken off the league list.',
   'adminTeams.remove.roster_other':
     '{count} people are on its roster now. Once the team is removed, they can be taken off the league list.',
-  'adminTeams.remove.roundDay': 'Round {round}, {day}',
+  'adminTeams.remove.roundDay': '{Word:round} {round}, {day}',
   'adminTeams.remove.submit': 'Move the team to the bin',
   'adminTeams.remove.title': 'Remove this team',
   'adminTeams.remove.toGames': 'Go to Games',
@@ -176,7 +176,7 @@ export const enAdminTeams = {
   'adminTeams.roster.readFailed':
     'The roster could not be read just now, so it is not shown. Reload the page to try again.',
   'adminTeams.roster.role': 'Role',
-  'adminTeams.roster.role.captain': 'Captain',
+  'adminTeams.roster.role.captain': '{Word:teamLeader}',
   'adminTeams.roster.role.coach': 'Coach',
   'adminTeams.roster.role.player': 'Player',
   'adminTeams.roster.saveEntry': 'Save number and role',
@@ -187,7 +187,7 @@ export const enAdminTeams = {
     'A jersey number is a whole number from 0 to 99, or 00. Leave it empty for no number.',
   'adminTeams.rule.person': 'Choose a person from the list.',
   'adminTeams.rule.personName': 'A name is needed, at most 100 characters.',
-  'adminTeams.rule.role': 'Choose one of the roles: player, captain or coach.',
+  'adminTeams.rule.role': 'Choose one of the roles: player, {word:teamLeader} or coach.',
   'adminTeams.rule.statsVisibility': 'Choose one of the choices in the list.',
   // Said on the player's own line, naming them (step 2.161; R-32 for the number).
   'adminTeams.said.added': 'Saved: {name} was added to {team}.',

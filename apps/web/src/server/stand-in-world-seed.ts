@@ -1397,7 +1397,7 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
       ties: 0,
       points: 0,
       reason:
-        'Round 1 forfeit win over the Otters taken back: the Badgers were short of players too.',
+        'Opening-day forfeit win over the Otters taken back: the Badgers were short of players too.',
       binned: false,
     },
   ];

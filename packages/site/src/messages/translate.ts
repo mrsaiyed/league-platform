@@ -43,6 +43,18 @@ export type Translate = {
 };
 
 /**
+ * The league's own words (step 2.139, U-4, T5 §6, T-775): a message never types "division",
+ * "round", "club" or "captain" itself; it holds `{word:division}` (in the middle of a
+ * sentence), `{Word:division}` (at its start), `{word:divisions}` for the plural, and the
+ * same for `round`, `club` and `teamLeader`. The translator fills them from `words`, which
+ * the server gives the league of the request (`word()`, word.ts); without it, from the
+ * catalog's own `word.<key>.one|many`, capitalised for `Word`.
+ */
+export type WordFill = (key: string, plural: boolean, start: boolean) => string;
+
+const placeholder = /\{(?:(w|W)ord:(\w+?)(s?)|(\w+))\}/g;
+
+/**
  * Looks up `locale` (then its language, e.g. "ar" for "ar-EG") in `available`, then its
  * English, then `fallback`. A key the chosen catalog lacks is an error, never a blank.
  */
@@ -50,6 +62,7 @@ export function translatorFrom(
   locale: string,
   available: Readonly<Record<string, Catalog>>,
   fallback: Catalog = {},
+  words?: WordFill,
 ): Translate {
   const tag = normalizeLocale(locale);
   const byTag = new Map<string, Catalog>(
@@ -62,14 +75,22 @@ export function translatorFrom(
     byTag.get('en') ??
     fallback;
 
-  const fill = (key: string, text: string, params?: MessageParams): string => {
-    if (!params) return text;
-    return text.replace(/\{(\w+)\}/g, (_whole, name: string) => {
+  // Without a league's words, the catalog's own `word.*` messages (capitalised for `Word`).
+  const wordOf: WordFill =
+    words ??
+    ((name, plural, start) => {
+      const text = lookup(`word.${name}.${plural ? 'many' : 'one'}`);
+      return start ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+    });
+  // One pass, so a league's word or a value put in is never read again as a placeholder.
+  const fill = (key: string, text: string, params?: MessageParams): string =>
+    text.replace(placeholder, (whole, w?: string, word?: string, s?: string, name = '') => {
+      if (word) return wordOf(word, !!s, w === 'W');
+      if (!params) return whole;
       const value = Object.hasOwn(params, name) ? params[name] : undefined;
       if (value === undefined) throw new MissingMessageError(`${key}:${name}`, tag);
       return String(value);
     });
-  };
 
   const lookup = (key: string, params?: MessageParams): string => {
     const text = own(catalog, key);

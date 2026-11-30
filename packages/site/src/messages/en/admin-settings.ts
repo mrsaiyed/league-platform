@@ -179,13 +179,13 @@ export const enAdminSettings = {
   'adminSettings.words.round.many': 'In place of "rounds"',
   'adminSettings.words.round.one': 'In place of "round"',
   'adminSettings.words.save': 'Save the words',
-  'adminSettings.words.teamLeader.many': 'In place of "team leaders"',
-  'adminSettings.words.teamLeader.one': 'In place of "team leader"',
+  'adminSettings.words.teamLeader.many': 'In place of "captains"',
+  'adminSettings.words.teamLeader.one': 'In place of "captain"',
   'adminSettings.words.title': 'Words',
   'adminSettings.yes': 'Yes',
   'seasonSettings.archive': 'Archive this season',
   'seasonSettings.archiveAsk':
-    'Archive {season}? Visitors still find it under the season picker, but it becomes read-only: no results, teams, rosters, divisions or settings can be changed in it, and only a correction with a reason changes one of its games. An archived season cannot be un-archived.',
+    'Archive {season}? Visitors still find it under the season picker, but it becomes read-only: no results, teams, rosters, {word:divisions} or settings can be changed in it, and only a correction with a reason changes one of its games. An archived season cannot be un-archived.',
   'seasonSettings.archiveHidden':
     '{season} is hidden from visitors, so it cannot be archived: an archived season is shown to visitors and cannot be hidden again. Show it to visitors first if you want to archive it.',
   'seasonSettings.archiveNo': 'No, keep it open',
@@ -221,7 +221,7 @@ export const enAdminSettings = {
     '{season} is the current season: your admin screens open on it. It is hidden, so visitors see the newest season that is shown until you show this one.',
   'seasonSettings.currentNo': 'No, leave it',
   'seasonSettings.currentYes': 'Yes, make it current',
-  'seasonSettings.divisions': 'Divisions',
+  'seasonSettings.divisions': '{Word:divisions}',
   'seasonSettings.done.archived': '{season} is archived.',
   'seasonSettings.done.current': '{season} is the current season now.',
   'seasonSettings.done.hidden': '{season} is hidden from visitors again.',
@@ -431,7 +431,7 @@ export const enAdminSettings = {
   'seasonSettings.showNo': 'No, keep it hidden',
   'seasonSettings.showYes': 'Yes, show it',
   'seasonSettings.start.about':
-    'Copied from {season}: its game rules, the statistics kept and its divisions. Not copied: its games, results, standings and schedule.',
+    'Copied from {season}: its game rules, the statistics kept and its {word:divisions}. Not copied: its games, results, standings and schedule.',
   'seasonSettings.start.aboutFresh':
     'This league has no current season, so nothing is copied: the new season starts from the usual game rules.',
   'seasonSettings.start.carry': 'Teams',

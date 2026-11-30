@@ -68,6 +68,9 @@ const inStandings = (
 
 /** Each made-up league's own words (step 2.139), set through League settings → Words. */
 const standInWording = new Map<string, LeagueWording>();
+/** A made-up league's words, for its pages (league-site.ts); undefined if it set none. */
+export const standInWordingOf = (leagueId: string): LeagueWording | undefined =>
+  standInWording.get(leagueId);
 export function worldStandingsStore(
   s: LeagueWorld,
   /** The world's clock: when a coin flip is recorded. */

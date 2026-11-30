@@ -150,6 +150,80 @@ if (browser) {
     );
     await page.context().close();
   });
+  // The done test of step 2.139: a league whose divisions are "Conference" and whose rounds
+  // are "Week" shows neither "Division" nor "Round" on any public or admin page this walk
+  // reaches, and its own words do show. North Valley has teams, divisions, games and a
+  // schedule; the Words form's own labels (which name our word it replaces) are left out.
+  await step('a league with "Conference" and "Week" shows neither word of ours', async () => {
+    const page = await signedIn(false);
+    const nv = `${origin}/north-valley`;
+    await page.goto(`${nv}/admin/settings`, limit);
+    await box(page, 'words.division.one').fill('Conference', limit);
+    await box(page, 'words.round.one').fill('Week', limit);
+    const answer = await settingAnswer(page, section, saveButton(page), 60_000);
+    note('North Valley: its words are saved', answer.saved, answer.text);
+
+    const ours = /\b(divisions?|rounds?)\b/i;
+    const fixed = [
+      '',
+      '/schedule',
+      '/standings',
+      '/teams',
+      '/stats',
+      '/admin',
+      '/admin/games',
+      '/admin/games/scorekeepers',
+      '/admin/people',
+      '/admin/schedule',
+      '/admin/schedule/import',
+      '/admin/schedule/venues',
+      '/admin/season',
+      '/admin/season/divisions',
+      '/admin/settings',
+      '/admin/settings/activity',
+      '/admin/settings/admins',
+      '/admin/settings/bin',
+      '/admin/settings/export',
+      '/admin/standings',
+      '/admin/teams',
+    ];
+    // One page of each kind that has an id, by the first link to one on its list.
+    const followed = [
+      ['/schedule', /^\/north-valley\/games\/[^/]+$/],
+      ['/teams', /^\/north-valley\/teams\/[^/]+$/],
+      ['/stats', /^\/north-valley\/players\/[^/]+$/],
+      ['/admin/games', /^\/north-valley\/admin\/games\/(?!scorekeepers$)[^/]+$/],
+      ['/admin/teams', /^\/north-valley\/admin\/teams\/[^/]+$/],
+      ['/admin/people', /^\/north-valley\/admin\/people\/[^/]+$/],
+    ];
+    const addresses = fixed.map((p) => `${nv}${p}`);
+    for (const [list, shape] of followed) {
+      await page.goto(`${nv}${list}`, limit);
+      const hrefs = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')));
+      const found = hrefs.find((h) => h !== null && shape.test(new URL(h, origin).pathname));
+      note(`a link to follow from ${list}`, found !== undefined);
+      if (found !== undefined) addresses.push(new URL(found, origin).href);
+    }
+    let theirs = 0;
+    for (const address of addresses) {
+      const response = await page.goto(address, limit);
+      const status = response?.status() ?? 0;
+      note(`${address} opens`, status === 200, String(status));
+      const text = await page.evaluate(() => {
+        const shown = document.body.cloneNode(true);
+        shown.querySelector('section#settings-words')?.remove();
+        // innerText of a node outside the document is its textContent: drop what is never shown.
+        for (const hidden of shown.querySelectorAll('script, style, template, noscript'))
+          hidden.remove();
+        return `${document.title}\n${shown.textContent ?? ''}`;
+      });
+      const said = text.match(ours);
+      note(`${address} says neither "division" nor "round"`, said === null, said?.[0] ?? '');
+      if (/\b(Conferences?|Weeks?)\b/.test(text)) theirs += 1;
+    }
+    note("the league's own words show on its pages", theirs >= 5, `${theirs} pages`);
+    await page.context().close();
+  });
 }
 
 await browser?.close();

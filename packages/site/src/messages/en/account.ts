@@ -19,8 +19,8 @@ export const enAccount = {
   // A role as the refusal names the person's own (access.noAccess.youAre), in the
   // middle of a sentence.
   'access.noAccess.role.admin': 'an admin',
-  'access.noAccess.role.captain': 'a captain',
-  'access.noAccess.role.club_admin': 'a club admin',
+  'access.noAccess.role.captain': 'a {word:teamLeader}',
+  'access.noAccess.role.club_admin': 'a {word:club} admin',
   'access.noAccess.role.coach': 'a coach',
   'access.noAccess.role.editor': 'an editor',
   'access.noAccess.role.registrar': 'a registrar',
@@ -307,8 +307,8 @@ export const enAccount = {
   'problem.wrongEmailOrPassword': 'Wrong email or password.',
   'problem.wrongPassword': 'Wrong password.',
   'role.admin': 'Admin',
-  'role.captain': 'Captain',
-  'role.club_admin': 'Club admin',
+  'role.captain': '{Word:teamLeader}',
+  'role.club_admin': '{Word:club} admin',
   'role.coach': 'Coach',
   'role.editor': 'Editor',
   // The fixed roles (A-3, P4 §4), by the name the access module gives each.

@@ -4,7 +4,7 @@
 // A comment above a key is about that key or, from before the split, about the keys
 // that followed it in the one file there was.
 export const enSchedule = {
-  'schedule.allRounds': 'All rounds',
+  'schedule.allRounds': 'All {word:rounds}',
   'schedule.allTeams': 'All teams',
   // A game whose start has passed with no result yet: not still to come, and not decided.
   'schedule.awaitingResult': 'Awaiting result',
@@ -20,7 +20,7 @@ export const enSchedule = {
   // sentence under the season's name, so the inner pages and the home page are one
   // family. Each is written to read well for any league and any sport. The plain names
   // ("Schedule", "Standings") stay for the menu and the browser's tab.
-  'schedule.heading': 'Every game, every round.',
+  'schedule.heading': 'Every game, every {word:round}.',
   'schedule.lead': 'Scores as they come in, and everything still to be played.',
   'schedule.link.awaiting': '{away} against {home}, {when}, awaiting the score',
   'schedule.link.beingCorrected': 'being corrected',
@@ -49,7 +49,7 @@ export const enSchedule = {
   'schedule.offer.score': 'Score this game',
   'schedule.offer.which': '{action}: {away} against {home}',
   'schedule.otherGames': 'Other games',
-  'schedule.phase.current': 'This round',
+  'schedule.phase.current': 'This {word:round}',
   'schedule.phase.past': 'Finished',
   'schedule.phase.upcoming': 'Coming up',
   // A finished round that still holds a game waiting for a new day says so beside its mark.
@@ -61,7 +61,7 @@ export const enSchedule = {
   // said twice, and the day still has "From" before it.
   'schedule.postponedFromDay': 'From {date}',
   'schedule.postponedNoDate': 'New date to be announced',
-  'schedule.roundName': 'Round {number}',
+  'schedule.roundName': '{Word:round} {number}',
   'schedule.showAll': 'Show every game',
   'schedule.team': 'Team',
   'schedule.title': 'Schedule',

@@ -39,7 +39,7 @@ export const enSite = {
   'display.notes': 'Notes',
   'display.player': 'Player',
   'display.postponed': 'Postponed',
-  'display.round': 'Round',
+  'display.round': '{Word:round}',
   'display.scoreboard': 'Scoreboard',
   'display.season': 'Season',
   'display.seed': 'Seed',
@@ -104,7 +104,7 @@ export const enSite = {
   // The home and schedule pages (step 2.42).
   'home.noSeason': 'There is no season to show yet.',
   'home.number.played': 'Games played',
-  'home.number.rounds': 'Rounds',
+  'home.number.rounds': '{Word:rounds}',
   // In place of "Games to play" once a season has none left.
   'home.number.scored': 'Points scored',
   'home.number.teams': 'Teams',
@@ -433,7 +433,7 @@ export const enSite = {
   'team.player': 'Player',
   'team.results': 'Results',
   'team.role': 'Role',
-  'team.role.captain': 'Captain',
+  'team.role.captain': '{Word:teamLeader}',
   'team.role.coach': 'Coach',
   'team.role.player': 'Player',
   'team.roster': 'Roster',
@@ -449,10 +449,10 @@ export const enSite = {
   // Said to a signed-in member on their own team's page, once the page has asked (step 2.168).
   'team.yours': 'This is your team.',
   'team.yoursOpensHere': 'This is your team. The league opens here for you.',
-  'teams.call.text': 'Every game of the season, round by round.',
+  'teams.call.text': 'Every game of the season, {word:round} by {word:round}.',
   // The band that closes the teams page, with the way to the schedule.
   'teams.call.title': 'See them play.',
-  'teams.col.division': 'Division',
+  'teams.col.division': '{Word:division}',
   'teams.col.record': 'Record',
   'teams.col.seed': 'Seed',
   'teams.col.team': 'Team',
@@ -461,7 +461,7 @@ export const enSite = {
   'teams.lead': 'Every team’s record, roster and games.',
   // S-87: the mark on the card of a team that has left the league.
   'teams.left': 'Left the league',
-  'teams.noDivision': 'No division',
+  'teams.noDivision': 'No {word:division}',
   'teams.noSeason': 'There is no season to show yet.',
   'teams.noSeed': 'Not seeded yet',
   'teams.record': '{wins}-{losses}',

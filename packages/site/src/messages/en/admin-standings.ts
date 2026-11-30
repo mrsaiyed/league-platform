@@ -16,7 +16,7 @@ export const enAdminStandings = {
   'adminStandings.field.pointsHelp': 'Only counts in a table ranked by points.',
   'adminStandings.field.reason': 'Reason',
   'adminStandings.field.reasonHelp':
-    'Shown under the public table, beside the change. For example: "Forfeit penalty, round 3".',
+    'Shown under the public table, beside the change. For example: "Forfeit penalty, {word:round} 3".',
   'adminStandings.field.removeReason': 'Why it comes off',
   'adminStandings.field.removeReasonHelp': 'Kept in the activity log.',
   'adminStandings.field.team': 'Team',

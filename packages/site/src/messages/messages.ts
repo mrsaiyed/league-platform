@@ -2,7 +2,7 @@
 // The lookup itself is translate.ts, which holds no message file: code that runs in the
 // browser uses that with the words its page sent, never this file (step 2.38, L9).
 import { en } from './en.ts';
-import { translatorFrom, type Catalog, type Translate } from './translate.ts';
+import { translatorFrom, type Catalog, type Translate, type WordFill } from './translate.ts';
 
 export const catalogs: Readonly<Record<string, Catalog>> = { en };
 
@@ -18,6 +18,8 @@ export function compareCatalogs(base: Catalog, other: Catalog) {
 export function createTranslator(
   locale: string,
   available: Readonly<Record<string, Catalog>> = catalogs,
+  /** The league's own words (step 2.139); the catalog's when left out. */
+  words?: WordFill,
 ): Translate {
-  return translatorFrom(locale, available, en);
+  return translatorFrom(locale, available, en, words);
 }
