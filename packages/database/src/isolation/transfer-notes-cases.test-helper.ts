@@ -1,6 +1,8 @@
 // Isolation cases of what a transfer of history leaves on a game (step 2.259): the "day not
 // recorded" mark (S-216) and a forfeit's old score (S-218). Each reaches only its own league.
+import { keepForfeitOldScore, markDayNotRecorded } from '@srleagues/core';
 import { sql } from 'kysely';
+import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   findGameTransferNotes,
@@ -48,4 +50,15 @@ registerIsolationCase({
   arrange: forfeitWithNotes,
   run: (scope, target) =>
     updateGameForfeitOldScore(scope, target.upcomingGameId, { home: 50, away: 48 }),
+});
+
+// The transfer-only commands that write them (T-806, T-807).
+registerCommandCase(markDayNotRecorded, harnessTx, {
+  name: 'mark the target\'s decided game "day not recorded" as a transfer',
+  input: (target) => ({ gameId: target.gameId }),
+});
+registerCommandCase(keepForfeitOldScore, harnessTx, {
+  name: "keep an old score on the target's forfeit as a transfer",
+  arrange: forfeitWithNotes,
+  input: (target) => ({ gameId: target.upcomingGameId, home: 50, away: 48 }),
 });
