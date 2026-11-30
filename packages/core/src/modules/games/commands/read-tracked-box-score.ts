@@ -69,7 +69,9 @@ export const readTrackedBoxScore = defineCommand({
               ? ('reason-needed' as const)
               : undefined;
     const players = await tx.liveGames.players(gameId);
-    const lines = [...settledLines(game, players, readState(saved.state)).values()].map(
+    const lines = [
+      ...settledLines(game, players, readState(saved.state), saved.sideAsTeam).values(),
+    ].map(
       (line): TrackedGridRow => ({
         teamId: line.teamId,
         personId: line.personId,

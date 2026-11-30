@@ -30,7 +30,7 @@ import {
 import type { GamePlayer, LiveGameLine, LiveGamesStore, NewGameEvent, TrackerTx } from './ports.ts';
 
 export type MemoryTracker = MemoryScoring & {
-  states: { gameId: string; seq: number; state: unknown }[];
+  states: { gameId: string; seq: number; state: unknown; sideAsTeam?: 'home' | 'away' }[];
   events: NewGameEvent[];
   liveLines: LiveGameLine[];
   players: GamePlayer[];
@@ -238,9 +238,9 @@ export function liveGamesOf(s: MemoryTracker, databaseNow: () => number): LiveGa
   return {
     findState: async (gameId) => {
       const found = s.states.find((x) => x.gameId === gameId);
-      return found === undefined
-        ? undefined
-        : { seq: found.seq, state: structuredClone(found.state) };
+      if (found === undefined) return undefined;
+      const saved = { seq: found.seq, state: structuredClone(found.state) };
+      return found.sideAsTeam === undefined ? saved : { ...saved, sideAsTeam: found.sideAsTeam };
     },
     takenCommands: async (gameId, commandIds) =>
       s.events
@@ -259,10 +259,17 @@ export function liveGamesOf(s: MemoryTracker, databaseNow: () => number): LiveGa
     wasDecided: async (gameId) =>
       s.corrections.some((c) => c.gameId === gameId) ||
       s.events.some((e) => e.gameId === gameId && (e.type === 'end' || e.type === 'reopen')),
-    saveState: async (gameId, seq, state) => {
+    saveState: async (gameId, seq, state, sideAsTeam) => {
+      // The mark is set once and never cleared (0043, T-770).
+      const side = sideAsTeam ?? s.states.find((x) => x.gameId === gameId)?.sideAsTeam;
       s.states = [
         ...s.states.filter((x) => x.gameId !== gameId),
-        { gameId, seq, state: structuredClone(state) },
+        {
+          gameId,
+          seq,
+          state: structuredClone(state),
+          ...(side === undefined ? {} : { sideAsTeam: side }),
+        },
       ];
     },
     players: async (gameId) => {

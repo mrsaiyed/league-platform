@@ -64,7 +64,7 @@ const endAgain = (t: Tracker, sequence: number, lines: object[] = [], accountId 
 function replayedLines(t: Tracker, withoutMark = false) {
   const game = t.db.state.games[0];
   if (game === undefined) throw new Error('no game');
-  return linesOf(game, rosterOf(t.db.state.players), replayedState(t, withoutMark));
+  return linesOf(game, rosterOf(t.db.state.players), replayedState(t, withoutMark), undefined);
 }
 
 /** The game's state as its event log replayed with the engine from nothing gives it. */

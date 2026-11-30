@@ -120,10 +120,16 @@ export const applyTrackerCommands = defineCommand({
      * for whoever may also correct the game.
      */
     withoutMercyOrLastMinutes: z.literal(true).optional(),
+    /**
+     * Not a tracker's either (the endpoint refuses it): the side the transfer brings in
+     * as a team, its players stand-ins rather than people (T-770, S-202). Only for
+     * whoever may also correct the game.
+     */
+    sideAsTeam: z.enum(['home', 'away']).optional(),
   }),
   allowed: async (context, input, tx: TrackerTx) =>
     (await mayScoreGame(context, tx, input.gameId)) &&
-    (input.withoutMercyOrLastMinutes !== true ||
+    ((input.withoutMercyOrLastMinutes !== true && input.sideAsTeam === undefined) ||
       (await mayChangeGames(context, tx, 'games.correct', await gameScope(tx, input.gameId)))),
   run: async ({
     context,
@@ -137,7 +143,7 @@ export const applyTrackerCommands = defineCommand({
       const refusal = buildVersionRefusal();
       return fail({ code: 'unsupported-protocol-version', accepted: refusal.accepted });
     }
-    const { gameId, withoutMercyOrLastMinutes: playedWithout, ...body } = input;
+    const { gameId, withoutMercyOrLastMinutes: playedWithout, sideAsTeam, ...body } = input;
     const parsed = reader.safeParse(body);
     if (!parsed.success) {
       const issues = parsed.error.issues.map((issue) => ({
@@ -279,6 +285,7 @@ export const applyTrackerCommands = defineCommand({
       version,
       accountId,
       playedWithout: playedWithout === true,
+      ...(sideAsTeam === undefined ? {} : { sideAsTeam }),
     });
     seq = applied.seq;
     return answer(applied.results, applied.notKept);

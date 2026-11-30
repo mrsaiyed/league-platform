@@ -41,7 +41,8 @@ export function liveGamesStore(scope: LeagueScope): LiveGamesStore {
     takenCommands: (gameId, commandIds) => listTakenCommands(scope, gameId, commandIds),
     addEvents: (events) => insertGameEvents(scope, events),
     wasDecided: (gameId) => gameWasDecided(scope, gameId),
-    saveState: (gameId, seq, state) => saveGameState(scope, gameId, seq, state),
+    saveState: (gameId, seq, state, sideAsTeam) =>
+      saveGameState(scope, gameId, seq, state, sideAsTeam),
     players: (gameId) => listGamePlayers(scope, gameId),
     lines: async (gameId) =>
       (await listGamePlayerLines(scope, gameId)).map((line) => ({

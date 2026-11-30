@@ -497,7 +497,96 @@ describe('the tracker transfer (step 2.58)', () => {
     expect(third.reportText).toMatch(/fouls 1 in the tracker, 7 here\./u);
   });
 
-  it('brings in only the tracked team unless asked, and changes nothing while a game is blocked', async () => {
+  it('brings the other side in as a team unless asked: no person of theirs, every game in, its totals the score (step 2.233, T-770)', async () => {
+    const slug = 'made-up-as-a-team';
+    const league = await makeLeague(pglite, slug);
+    const opponents = players.filter((p) => p.team !== 'owls');
+    const dry = await run(optionsFor(league, slug, { withOpponents: false, dryRun: true }));
+    expect(dry.plan.ready, dry.planText).toBe(true);
+    expect(dry.plan.games.map((g) => g.outcome.kind)).toEqual([
+      ...Array<string>(10).fill('transfer'),
+      'skip',
+    ]);
+    // The other teams' players are not looked for, matched or listed.
+    for (const p of opponents) expect(dry.planText).not.toContain(p.name);
+
+    const first = await run(optionsFor(league, slug, { withOpponents: false }));
+    expect(first.report?.stopped, first.reportText).toBeNull();
+    expect(first.report?.transferred).toHaveLength(10);
+    // The six owls not here yet, and no one else.
+    expect(first.report?.added).toHaveLength(6);
+    const people = await pglite.query<{ team_id: string | null }>(
+      `select r.team_id from people p
+       left join roster_entries r on r.league_id = p.league_id and r.person_id = p.id
+       where p.league_id = $1`,
+      [league.leagueId],
+    );
+    expect(people.rows).toHaveLength(7);
+    expect(people.rows.every((r) => r.team_id === league.teams.owls)).toBe(true);
+    // No line, roster entry or numbered play of another team; no row names one of them.
+    const owlsOnly = await pglite.query<{ n: number }>(
+      `select (select count(*) from player_game_stats where league_id = $1 and team_id <> $2)
+            + (select count(*) from roster_entries where league_id = $1 and team_id <> $2)
+            + (select count(*) from game_events where league_id = $1 and payload ? 'jersey')
+         as n`,
+      [league.leagueId, league.teams.owls],
+    );
+    expect(owlsOnly.rows[0]?.n).toBe(0);
+    const stored = await pglite.query<{ t: string }>(
+      `select coalesce(string_agg(x::text, ' '), '') as t from (
+         select to_jsonb(e) as x from game_events e where league_id = $1
+         union all select to_jsonb(s) from game_states s where league_id = $1
+         union all select to_jsonb(l) from player_game_stats l where league_id = $1
+         union all select to_jsonb(p) from people p where league_id = $1
+         union all select to_jsonb(a) from activity_log a where league_id = $1
+       ) rows`,
+      [league.leagueId],
+    );
+    const text = stored.rows[0]!.t;
+    for (const p of opponents) {
+      expect(text).not.toContain(p.name);
+      expect(text).not.toContain(p.id);
+    }
+    // Each game is final with the tracker's score, its other side kept as a team, whose
+    // totals, read from the engine's state, are its final score.
+    for (const [g, gameId] of league.games.entries()) {
+      const tracked = first.backup.games.find((game) => game.id === fixtures[g]!.id)!;
+      const row = (
+        await pglite.query<{
+          status: string;
+          home_score: number;
+          away_score: number;
+          side_as_team: string | null;
+          state: basketball.GameState;
+        }>(
+          `select g.status, g.home_score, g.away_score, s.side_as_team, s.state
+           from games g join game_states s on s.league_id = g.league_id and s.game_id = g.id
+           where g.id = $1`,
+          [gameId],
+        )
+      ).rows[0]!;
+      expect(row).toMatchObject({
+        status: 'final',
+        home_score: tracked.homeScore,
+        away_score: tracked.awayScore,
+      });
+      const side = fixtures[g]!.home === 'owls' ? 'away' : 'home';
+      expect(row.side_as_team).toBe(side);
+      const lines = Object.values(basketball.derive(row.state).players);
+      const points = lines.filter((l) => l.side === side).reduce((sum, l) => sum + l.points, 0);
+      expect(points).toBe(side === 'home' ? tracked.homeScore : tracked.awayScore);
+    }
+
+    // A second run changes nothing: the stand-ins are the same ones.
+    const after = await fingerprint(pglite, league.leagueId);
+    const second = await run(optionsFor(league, slug, { withOpponents: false }));
+    expect(second.report?.stopped, second.reportText).toBeNull();
+    expect(second.report?.transferred).toEqual([]);
+    expect(second.report?.checked).toHaveLength(10);
+    expect(await fingerprint(pglite, league.leagueId)).toEqual(after);
+  });
+
+  it('brings in only the tracked team’s people unless asked, and changes nothing while a game is blocked', async () => {
     const league = await makeLeague(pglite, 'made-up-owls-only');
     // The season asks for unique numbers, and someone on the owls wears Kai's.
     await pglite.query(
@@ -513,10 +602,10 @@ describe('the tracker transfer (step 2.58)', () => {
     );
     expect(outcome.plan.ready).toBe(false);
     expect(outcome.plan.games.slice(0, 10).every((g) => g.outcome.kind === 'blocked')).toBe(true);
-    // Kai cannot be added at all, so only the opponents are left to --with-opponents.
-    expect(outcome.planText).toContain(
-      '--with-opponents brings in 5 of them; put the others on their team’s roster here by hand first',
-    );
+    // Kai cannot be added at all; the other side comes in as a team, so no other
+    // team's player is missing and --with-opponents is not offered (T-770).
+    expect(outcome.planText).not.toContain('--with-opponents');
+    expect(outcome.planText).not.toContain('Fox One');
     expect(outcome.report?.stopped?.stop.kind).toBe('not-ready');
     expect(outcome.reportText).toContain('Nothing was changed');
     expect(await fingerprint(pglite, league.leagueId)).toEqual(start);

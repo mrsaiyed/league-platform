@@ -85,7 +85,15 @@ export const endTrackedGame = defineCommand({
       { gameId: game.id, seq, commandId, type: 'end', payload: {}, tappedAt: now, accountId },
     ]);
     await tx.liveGames.saveState(game.id, seq, state);
-    const version = await finishTrackedGame({ context, tx, emit, game, state, rules });
+    const version = await finishTrackedGame({
+      context,
+      tx,
+      emit,
+      game,
+      state,
+      rules,
+      asTeam: saved.sideAsTeam,
+    });
     return ok({ version });
   },
 });

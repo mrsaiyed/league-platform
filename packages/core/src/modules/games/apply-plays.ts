@@ -80,6 +80,13 @@ export type PlaysToApply = Pick<FinishArgs, 'context' | 'tx' | 'emit'> & {
   readonly accountId: string;
   readonly playedWithout: boolean;
   /**
+   * The side the transfer brings in as a team, not as people (T-770, S-202): a play of
+   * that side may name a player who is no one on its roster (a stand-in), and the mark
+   * is kept on the game's state, so no line is ever written for one. The transfer's
+   * only, as `playedWithout` is.
+   */
+  readonly sideAsTeam?: basketball.Side;
+  /**
    * Where the plays come from (T-408): kept in each play's payload, so the scoring
    * screen can tell a correction's play from its own. Left out for the tracker's taps.
    */
@@ -100,6 +107,8 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
   let seq = p.seq;
   const now = tx.clock.now();
   const before = saved === undefined ? undefined : readState(saved.state);
+  // The side kept as a team: this batch's (the transfer's), or the one the game keeps.
+  const asTeam = p.sideAsTeam ?? saved?.sideAsTeam;
   // S-1: until it starts, a game follows the rules it has now: its own, or its
   // season's as they stand. A state holding only line-ups takes them again
   // (withCurrentRules), so a season change before tip-off still reaches it.
@@ -254,7 +263,10 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
         reason: { code: notKeptCode, message: '' },
       };
     }
-    const missing = playerNotOnTeam(game, roster, input);
+    const named = playerNotOnTeam(game, roster, input);
+    // A stand-in of the side kept as a team is taken (T-770): it is no person.
+    const standIn = named !== undefined && 'side' in input && input.side === p.sideAsTeam;
+    const missing = standIn ? undefined : named;
     if (missing !== undefined && notAdded.has(missing)) return notAddedRefusal(missing);
     if (missing !== undefined) {
       return {
@@ -307,14 +319,14 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
   // so it is not taken for a tracked game (its box score can be entered from paper,
   // and reopening it later keeps that box score). A state it has follows the events.
   if (before === undefined && !played) return { results, seq, notKept };
-  await tx.liveGames.saveState(gameId, seq, state);
+  await tx.liveGames.saveState(gameId, seq, state, p.sideAsTeam);
   if (state.status === 'final') {
-    await finishTrackedGame({ context, tx, emit, game, state, rules });
+    await finishTrackedGame({ context, tx, emit, game, state, rules, asTeam });
     return { results, seq, notKept };
   }
   const changed = changedLines(
-    before === undefined ? new Map() : linesOf(game, rosterAtStart, before),
-    linesOf(game, roster, state),
+    before === undefined ? new Map() : linesOf(game, rosterAtStart, before, asTeam),
+    linesOf(game, roster, state, asTeam),
   );
   if (changed.lines.length > 0 || changed.removed.length > 0) {
     await tx.liveGames.saveLines(gameId, changed.lines, changed.removed);

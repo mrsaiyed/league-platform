@@ -150,7 +150,7 @@ export const correctTrackedBoxScore = defineCommand({
     const roster = rosterOf(await tx.liveGames.players(gameId));
     const made = gridCorrectionPlays(
       game,
-      [...linesOf(game, roster, state).values()],
+      [...linesOf(game, roster, state, saved.sideAsTeam).values()],
       input.lines,
       state.plays,
     );

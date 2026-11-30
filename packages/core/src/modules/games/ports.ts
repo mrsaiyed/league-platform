@@ -521,7 +521,15 @@ export type GameEventMark = {
 };
 
 /** A game's saved engine state (T3 §8 `game_states`): the last event it applied, and the document. */
-export type SavedGameState = { readonly seq: number; readonly state: unknown };
+export type SavedGameState = {
+  readonly seq: number;
+  readonly state: unknown;
+  /**
+   * The side kept as a team, not as people (T-770): its plays name stand-ins, and no box
+   * score line is written for one. Absent when both sides are people.
+   */
+  readonly sideAsTeam?: 'home' | 'away';
+};
 
 /** One tap the server took (T3 §8 `game_events`): the engine's command split into its type and the rest. */
 export type NewGameEvent = {
@@ -631,8 +639,17 @@ export type LiveGamesStore = {
    * `reopen` in its event log. Such a game is never marked not started (S-40).
    */
   readonly wasDecided: (gameId: string) => Promise<boolean>;
-  /** Writes the game's state as of event `seq`: the first time, or over the last one. */
-  readonly saveState: (gameId: string, seq: number, state: unknown) => Promise<void>;
+  /**
+   * Writes the game's state as of event `seq`: the first time, or over the last one.
+   * `sideAsTeam`, when given, marks that side as kept as a team (T-770); a save without
+   * it leaves a mark already there.
+   */
+  readonly saveState: (
+    gameId: string,
+    seq: number,
+    state: unknown,
+    sideAsTeam?: 'home' | 'away',
+  ) => Promise<void>;
   /**
    * The players of the game's two teams, as their rosters have them, each person's
    * entry on the game's day listed first.
