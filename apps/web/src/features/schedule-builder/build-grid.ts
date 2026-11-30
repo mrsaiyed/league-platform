@@ -77,7 +77,8 @@ export type GridGame = {
 export type GridRound = {
   readonly id: string;
   readonly number: number;
-  readonly label: string;
+  /** Null: the round has no name of its own (T-777). */
+  readonly label: string | null;
   readonly date: string | null;
   readonly games: readonly GridGame[];
   /**

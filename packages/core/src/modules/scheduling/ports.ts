@@ -122,7 +122,8 @@ export type PublishedGameChange = {
 export type NewRound = {
   readonly id: string;
   readonly number: number;
-  readonly label: string;
+  /** Null: the round has no name of its own (T-777). */
+  readonly label: string | null;
   /** YYYY-MM-DD, or null for none. */
   readonly date: string | null;
 };
@@ -169,7 +170,7 @@ export type SchedulingStore = {
   /**
    * The season's published schedule as the rules read it: its rounds and its games not in
    * the bin that have a date, with dates and times in the league's time zone and a game's
-   * court by name. A round with no label is called "Round n".
+   * court by name. A round with no label of its own has label null (T-777).
    */
   readonly loadSchedule: (seasonId: string) => Promise<ScheduleState>;
   /** The season's rules as stored (read them with upgradeSeasonRules), or undefined if the season is not in this league. */

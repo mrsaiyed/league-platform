@@ -1,6 +1,6 @@
 // A season's published schedule as the scheduling rules read it (P7 §4.3): its rounds and
 // its games not in the bin that have a date. Dates and times are the league's own (its
-// time zone), a game's court is its name, and a round with no label is "Round n".
+// time zone), a game's court is its name, and a round with no label has label null (T-777).
 import type { GameRecording, ScheduleGame, ScheduleState } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -57,7 +57,7 @@ export async function loadSchedule(scope: LeagueScope, seasonId: string): Promis
     rounds: rounds.map((r) => ({
       id: r.id,
       number: r.number,
-      label: r.label ?? `Round ${r.number}`,
+      label: r.label,
       date: r.day,
     })),
     games: games.map((g) => ({

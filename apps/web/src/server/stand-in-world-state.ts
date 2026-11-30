@@ -88,7 +88,7 @@ export type WorldRound = {
   readonly id: string;
   readonly seasonId: string;
   readonly number: number;
-  /** Null: shown as "Round n". */
+  /** Null: shown as the league's word for a round and its number (T-777). */
   readonly label: string | null;
   readonly date: string | null;
 };
