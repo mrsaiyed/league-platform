@@ -206,3 +206,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.209 part 2 (confirming look, 2026-11-29): a pg-boss job that started and then hangs is not counted as waiting, so `/api/v1/health/everything` stays `ok` while it hangs (`packages/database/src/queue/pg-boss-waiting.ts:26`).
 - 2.209 part 2 (confirming look, 2026-11-29): after a switch back to the table queue, jobs pg-boss still holds are not counted (the table queue's `waitingOfItsOwn` is 0, `packages/database/src/queue/table-queue.ts:80`).
 - 2.209 part 2 (confirming look, 2026-11-29): a beat write that hangs on a dead link may keep its pool connection, since `statement_timeout` does not free a dead TCP connection (`apps/worker/src/database-beat.ts`).
+
+- 2.250 review (Low): the engine's move-score and score do not check that the receiving player plays for the basket's team (only the correction path's playerNotOnTeam guards it); an older tracker bundle shows 'undefined' for a move-score row until reload.
