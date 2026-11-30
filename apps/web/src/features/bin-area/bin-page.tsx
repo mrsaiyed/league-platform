@@ -11,7 +11,7 @@ import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { forbidden } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
-import type { LeagueTimes } from '../../server/game-when.ts';
+import { timesAreText, type LeagueTimes } from '../../server/game-when.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t } from '../../server/messages.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
@@ -229,6 +229,10 @@ export async function BinPage({
   return (
     <main className="admin-teams">
       <PageHead title={t('admin.bin.title')} sub={t('admin.bin.sub')} />
+      {/* Its times are the league's own: its zone, named once (step 2.165). */}
+      <p className="staff-quiet" data-times-zone="">
+        {timesAreText(times)}
+      </p>
       {backKind === undefined ? null : (
         <StaffNotice
           key={backId}

@@ -76,6 +76,8 @@ A grid of rounds and slots (Faraj's "Edit Full Schedule" view). Drag a game to a
 
 The schedule is a draft until published. After that, every change is also a draft: the admin makes edits, sees a summary ("3 games moved, 4 teams and 38 people affected"), and publishes. Affected people are notified ([P8](P8-notifications.md)). The summary names each game that is added, moves or is removed, with its old and new day and time, and asks before publishing about anything still odd: a standing clash ("Owls: booked twice on Nov 29 at 6:00 PM. Publish anyway?", a form that reads right for any team name) or a game outside its round, neither of which stops the publish (**S-53**, **S-62**); a blocker names its game and links to it. The draft's count and "Review and publish" stay in view down the grid, and publishing is one tap from the summary. A game added to a published schedule gets the season's next game number when it is published (**S-90**, decided for you).
 
+**Times (S-209, decided for you, November 30; step 2.165).** The grid, the import's report and every list of games write a time one way, "Sun, Nov 22, 6:00 PM", in the league's own time zone, the same way the public pages write it (one helper, T-788). Every page that shows or takes a time, admin or public (home, schedule, a team, a game), says once "Times are Central Time (Chicago).": the zone's everyday name as it is at the time shown, then the city of the league's zone; a zone with no city is its name alone. The admin changes the zone in the league's settings.
+
 ### Also
 
 - **Import** a schedule from a spreadsheet, for leagues that already have one. This is how the demo league's fixtures come in.

@@ -81,7 +81,7 @@ Technical choices that are not obvious are written as a page each in `docs/archi
 
 - **T-187: English only at launch, but all interface text lives in message files from day one**, never inside components. Adding a language later is then translation work, not a rewrite.
 - **T-188:** league content can be in any language and script, including right-to-left (Faraj's Arabic).
-- Dates and times are shown in the league's time zone and a clear format; viewers in another zone see the league's time with the zone named.
+- Dates and times are shown in the league's time zone and a clear format; viewers in another zone see the league's time with the zone named. Every page writes a time through one helper (`apps/web/src/server/game-when.ts`, its device-safe part `game-when-form.ts`) in one form, "Sun, Nov 22, 6:00 PM" (**T-788**); a check (`one-time-form.test.ts`) refuses any other way of formatting a time outside it, and a time with a fixed zone anywhere. Each page with times names the zone once, "Times are Central Time (Chicago).", by the zone's name at the time shown (**S-209**).
 - **T-189:** one currency per league, set when it connects payments.
 
 ## 8. Devices and browsers

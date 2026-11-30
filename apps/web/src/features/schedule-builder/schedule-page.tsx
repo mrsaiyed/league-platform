@@ -16,7 +16,8 @@ import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { binLinkFor } from '../bin-area/index.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { timesAreText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import {
@@ -180,10 +181,11 @@ export async function ScheduleBuilderPage({
   const search = answerShown(inAddress, taken, action);
   const notice = noticeOf(search);
   const deps = ports.scheduleAdmin.deps;
-  const [drafted, listed, seasonTeams] = await Promise.all([
+  const [drafted, listed, seasonTeams, clock] = await Promise.all([
     getScheduleDraft(context, { seasonId: season.id }, deps),
     listVenues(context, {}, deps),
     ports.scheduleAdmin.teamsOf(addressee.id, season.id),
+    ports.publicSchedule.clockOf(addressee.id),
   ]);
   // What the page lets you do, at the top right of its head: bring games in from a
   // spreadsheet. "Review and publish" sits beside "Draft in progress", in the bar that stays
@@ -213,6 +215,10 @@ export async function ScheduleBuilderPage({
     <ScheduleHeading seasons={seasons} season={season} action={action} actions={headActions()}>
       {/* An archived season (O-12): read-only, so seasonControls offers no change. */}
       {season.archived ? <ArchivedSeasonNotice season={season.name} /> : null}
+      {/* The grid's days and times are the league's own: its zone, named once (step 2.165). */}
+      <p className="staff-quiet" data-times-zone="">
+        {timesAreText({ locale, timeZone: clock.timeZone })}
+      </p>
       {firstRound}
       {top}
     </ScheduleHeading>

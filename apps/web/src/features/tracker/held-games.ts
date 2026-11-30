@@ -5,6 +5,7 @@
 // server does not have, however old the game, until they are sent or dismissed.
 // No drawing here: held-games-panel.tsx draws it.
 import type { Translate } from '@srleagues/site';
+import { momentParts, type LeagueTimes } from '../../server/game-when-form.ts';
 import type { OpenedGame } from './opened-game-storage.ts';
 import { madeBy, type QueuedCommand } from './queue-storage.ts';
 
@@ -107,6 +108,15 @@ export function heldGameWords(
  * are deleted from the device and never reach the league; the ones not saved are only
  * the list of what to enter again.
  */
+/**
+ * When a held game was last tapped, "Sun, Nov 22, 6:00 PM": by the one time helper, in the
+ * league's own zone (the one the page names), never the device's (step 2.165, review H2).
+ */
+export function heldGameWhen(at: number, times: LeagueTimes, t: Translate): string {
+  const parts = momentParts(at, times);
+  return parts === null ? '' : t('admin.games.when', parts);
+}
+
 export function dismissQuestion(game: HeldGame, t: Translate): string {
   return game.waiting > 0
     ? t.plural('tracker.held.dismissWaiting', game.waiting)

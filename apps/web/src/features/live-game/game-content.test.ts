@@ -103,6 +103,7 @@ async function viewOf(world: ReturnType<typeof trackerWorld>, gameId: string) {
     leagueId: liveLeagueId,
     title: gameTitle(page.value),
     status: page.value.game.status,
+    timesAre: 'Times are Central Time (Chicago).',
     // Read on a clock before every game here, so a game still to play is upcoming.
     truth: gameTruthOf(page.value, { now: '2000-01-01T00:00:00.000Z', today: '2000-01-01' }),
     start: startText(page.value.game.startsAt, 'UTC', page.value.game.status),

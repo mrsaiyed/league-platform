@@ -20,6 +20,7 @@ import { forbidden } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { momentDayText, momentText, timesAreText } from '../../server/game-when.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere, type SavedNotice } from '../../server/saved-notice.ts';
@@ -67,19 +68,7 @@ export async function AdminsPage({ league }: { readonly league: string }) {
   const holder = noticeHolderOf(context);
   const notice = holder === undefined ? undefined : savedNoticesHere().take(holder, 'admins');
   const page = leagueUrl(here, 'admin-area', { area: 'settings', subpath: ['admins'] });
-  const day = new Intl.DateTimeFormat(locale, {
-    timeZone: clock.timeZone,
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-  const when = new Intl.DateTimeFormat(locale, {
-    timeZone: clock.timeZone,
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const times = { locale, timeZone: clock.timeZone };
   const hidden = (more: Record<string, string> = {}) => ({
     league: here.slug,
     [requestTokenField]: crypto.randomUUID(),
@@ -99,6 +88,10 @@ export async function AdminsPage({ league }: { readonly league: string }) {
         here={t('adminAccess.title')}
       />
       <PageHead title={t('adminAccess.title')} sub={t('adminAccess.intro')} />
+      {/* Its times are the league's own: its zone, named once (step 2.165). */}
+      <p className="staff-quiet" data-times-zone="">
+        {timesAreText(times)}
+      </p>
 
       <section id={adminsAnchors.invite} className="staff-panel" aria-labelledby="invite-title">
         <h2 id="invite-title">{t('adminAccess.invite.title')}</h2>
@@ -156,7 +149,7 @@ export async function AdminsPage({ league }: { readonly league: string }) {
                       {invitation.expired
                         ? t('adminAccess.invitation.ranOut')
                         : t('adminAccess.invitation.until', {
-                            date: day.format(new Date(invitation.expiresAt)),
+                            date: momentDayText(invitation.expiresAt, times),
                           })}
                     </span>
                   </span>
@@ -231,7 +224,7 @@ export async function AdminsPage({ league }: { readonly league: string }) {
                       role: entry.role === undefined ? '' : roleName(entry.role),
                     })}
                     {' · '}
-                    <time dateTime={entry.at}>{when.format(new Date(entry.at))}</time>
+                    <time dateTime={entry.at}>{momentText(entry.at, times)}</time>
                   </span>
                 </span>
               </li>

@@ -2,14 +2,12 @@
 // scorekeeper's games): in the league's own time zone and the page's language, so a
 // game at 7 pm in Chicago reads 7 pm, not the hour in UTC. The words are in the
 // message files (T-187).
+// The part that needs no message file is game-when-form.ts, so a part drawn on the device
+// writes a moment the same way.
+import { clockTimeText, momentParts, zoneNameAt, type LeagueTimes } from './game-when-form.ts';
 import { t } from './messages.ts';
 
-/** How a league writes its times: the page's language and the league's time zone. */
-export type LeagueTimes = {
-  readonly locale: string;
-  /** An IANA zone name, such as `America/Chicago`. */
-  readonly timeZone: string;
-};
+export { clockTimeText, type LeagueTimes };
 
 /**
  * A day of the league's own calendar in words, as the public pages write a day: "Fri, Oct 2"
@@ -27,15 +25,6 @@ export function leagueDayText(day: string, locale: string): string {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(at);
-}
-
-/** A time of day in the league's own zone: "7:42 PM", for a moment given in milliseconds. */
-export function clockTimeText(at: number, times: LeagueTimes): string {
-  return new Intl.DateTimeFormat(times.locale, {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: times.timeZone,
-  }).format(new Date(at));
 }
 
 /** "Sat, 5 Dec, 7:00 PM"; "Today, 7:00 PM" for a game the caller says is today. */
@@ -59,4 +48,69 @@ export function gameWhenText(
     timeZone: times.timeZone,
   }).format(when);
   return t('admin.games.when', { day, time });
+}
+
+/**
+ * A clock time of the league's own day in words, "6:00 PM" for `18:00` (step 2.165). The
+ * time is the league's already (a grid's or an import's time, typed and saved as the
+ * league's own), so it is only written, never moved by a zone: the fixed zone below is
+ * the one place a time of day is formatted without the league's zone, and it is not a
+ * moment in time. A value that is not a time is given back as it is.
+ */
+export function leagueClockText(time: string, locale: string): string {
+  const at = new Date(`1970-01-01T${time}:00.000Z`);
+  if (!/^\d{2}:\d{2}$/.test(time) || Number.isNaN(at.getTime())) return time;
+  return new Intl.DateTimeFormat(locale, {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(at);
+}
+
+/**
+ * A moment in the league's own zone, as the public pages write one: "Sun, Nov 22, 6:00 PM";
+ * with `withYear`, "Sun, Nov 22, 2026, 6:00 PM" for a record that may be years old (the
+ * activity log). Every admin page writes a moment through this or gameWhenText.
+ */
+export function momentText(
+  at: string | number,
+  times: LeagueTimes,
+  options: { readonly withYear?: boolean } = {},
+): string {
+  const parts = momentParts(at, times, options);
+  return parts === null ? String(at) : t('admin.games.when', parts);
+}
+
+/** A day of the calendar at a moment, in the league's own zone: "Nov 22, 2026". */
+export function momentDayText(at: string | number, times: LeagueTimes): string {
+  const when = new Date(at);
+  if (Number.isNaN(when.getTime())) return String(at);
+  return new Intl.DateTimeFormat(times.locale, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: times.timeZone,
+  }).format(when);
+}
+
+/**
+ * The league's zone in everyday words, "Central Time (Chicago)", from its stored IANA zone
+ * (`America/Chicago`): the zone's own name in the page's language, then its city. A zone
+ * with no city (`UTC`) is its name alone. The name is the one the zone has at `at` (the
+ * time shown; today by default), not an old one. No league is named here: it is the
+ * league's data.
+ */
+export function leagueZoneText(times: LeagueTimes, at: number = Date.now()): string {
+  const slash = times.timeZone.lastIndexOf('/');
+  if (slash < 0) return zoneNameAt(times, at, 'long');
+  const city = times.timeZone.slice(slash + 1).replaceAll('_', ' ');
+  return t('common.zoneName', { zone: zoneNameAt(times, at, 'longGeneric'), city });
+}
+
+/**
+ * The line a page shows once beside its times: "Times are Central Time (Chicago).", with
+ * the zone named as it is at `at` (the one time shown; today by default).
+ */
+export function timesAreText(times: LeagueTimes, at: number = Date.now()): string {
+  return t('common.timesAre', { zone: leagueZoneText(times, at) });
 }

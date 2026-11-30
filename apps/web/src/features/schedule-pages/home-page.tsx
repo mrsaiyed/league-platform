@@ -7,7 +7,8 @@ import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { timesAreText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
 import {
   buildStandingsViews,
   chooseSeason,
@@ -175,6 +176,10 @@ export async function HomePage({
             <div className="home-next" data-live={live.length > 0 ? 'true' : undefined}>
               <GameList leagueId={addressee.id} games={next} layout="board" across="two" />
             </div>
+            {/* Whose times these are, for a visitor in another city (step 2.165). */}
+            <p className="ui-page-sub" data-times-zone="">
+              {timesAreText({ locale, timeZone: clock.timeZone })}
+            </p>
           </Section>
         )}
         {/* A game whose start has passed with no score: a short list of its own, never

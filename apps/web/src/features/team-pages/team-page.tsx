@@ -5,7 +5,8 @@ import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { timesAreText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
 import { myTeamCookieName } from '../../server/my-team-cookie.ts';
 import { playerPageHref } from '../../server/player-address.ts';
 import { BeingCorrectedNote, countBeingCorrected, GameList } from '../schedule-pages/index.ts';
@@ -238,6 +239,10 @@ export async function TeamPage({
       >
         {/* S-105: the record leaves out a game of this team being corrected; one line says so. */}
         <BeingCorrectedNote count={countBeingCorrected(schedule, clock, head.team.slug)} />
+        {/* Whose times these are, for a visitor in another city (step 2.165). */}
+        <p className="ui-page-sub" data-times-zone="">
+          {timesAreText({ locale, timeZone: clock.timeZone })}
+        </p>
         {/* S-87: a team that has left the league keeps its page and results, marked so. */}
         {head.team.left ? (
           <p className="ui-notice" data-team-left={head.team.slug}>

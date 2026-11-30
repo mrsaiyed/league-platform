@@ -4,13 +4,16 @@
 // league does not have, however old the game, until they are sent or dismissed. The
 // server cannot see the device's storage, so this part is drawn on the device, and
 // draws nothing where nothing is held or the device has no storage. Dismiss asks first,
-// saying what is lost (dismissQuestion). The words come from the page (T-187).
+// saying what is lost (dismissQuestion). The words come from the page (T-187). The time
+// of each game's last tap is written by the one time helper's device-safe part, in the
+// league's own zone the page names (step 2.165, review H2).
 import { translatorFrom, type Catalog } from '@srleagues/site';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   dismissQuestion,
   heldGameHref,
   heldGames,
+  heldGameWhen,
   heldGameWords,
   type HeldGame,
 } from './held-games.ts';
@@ -25,7 +28,9 @@ export type HeldGamesPanelProps = {
   /** The tracker's address for `heldGameMark`, built by the address helper (held-games.ts). */
   readonly scoreHref: string;
   readonly locale: string;
-  /** The `tracker.held.` messages of the page's language. */
+  /** The league's own time zone (an IANA name): the zone the page's times are said in. */
+  readonly timeZone: string;
+  /** The `tracker.held.` messages of the page's language, and `admin.games.when`. */
   readonly catalog: Catalog;
 };
 
@@ -35,6 +40,7 @@ export function HeldGamesPanel({
   accountId,
   scoreHref,
   locale,
+  timeZone,
   catalog,
 }: HeldGamesPanelProps) {
   const t = useMemo(() => translatorFrom(locale, { [locale]: catalog }), [locale, catalog]);
@@ -79,8 +85,7 @@ export function HeldGamesPanel({
   };
 
   if (games.length === 0) return null;
-  const when = (ms: number) =>
-    new Date(ms).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const when = (ms: number) => heldGameWhen(ms, { locale, timeZone }, t);
   return (
     <section className="admin-held-games ui-stack" data-held-games="">
       <h2>{t('tracker.held.title')}</h2>

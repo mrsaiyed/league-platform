@@ -12,7 +12,8 @@ import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { timesAreText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { buildScheduleView, parseRound } from './build-schedule.ts';
 import { GameList, RoundSections } from './schedule-views.tsx';
@@ -66,6 +67,10 @@ export async function SchedulePage({
   return (
     <main>
       <PageHead title={t('schedule.heading')} kicker={season.name} sub={t('schedule.lead')} />
+      {/* Whose times these are, for a visitor in another city (step 2.165). */}
+      <p className="ui-page-sub" data-times-zone="">
+        {timesAreText({ locale, timeZone: clock.timeZone })}
+      </p>
       {built.seasonIsEmpty ? null : (
         <FilterToolbar label={labels.filters}>
           {/* Fixed ids, not React's useId: the page is drawn after the league's words are read,

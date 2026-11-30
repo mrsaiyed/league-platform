@@ -133,6 +133,16 @@ if (browser) {
       note('the address holds the import and no answer', addressHoldsNoAnswer(page));
       note('the report names the file', await shows(page, 'File: made-up-fixtures.csv'));
       note('the report counts the good games', await shows(page, '3 games can be added.'));
+      // Step 2.165: the report writes a time as the games list does, and names the zone once.
+      const table = page.getByRole('region', { name: 'Games in the file' });
+      const cells = await table.getByRole('cell').allTextContents();
+      note('the report writes 18:00 as "6:00 PM"', cells.includes('6:00 PM'), cells.join(' | '));
+      note('the report writes no time as "18:00"', !cells.includes('18:00'));
+      note('the report writes no day as "2026-11-22"', !cells.includes(first));
+      note(
+        'the import page names the zone once',
+        (await page.locator('[data-times-zone]').count()) === 1,
+      );
       const problems = await page
         .getByRole('region', { name: '2 rows will be left out' })
         .getByRole('listitem')

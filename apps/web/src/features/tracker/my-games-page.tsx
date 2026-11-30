@@ -11,7 +11,7 @@ import { catalogs, displayLabels, en, finalPillOf } from '@srleagues/site';
 import { EmptyPanel, GameCard, PageHead, type GameStatus } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
-import { gameWhenText, type LeagueTimes } from '../../server/game-when.ts';
+import { gameWhenText, timesAreText, type LeagueTimes } from '../../server/game-when.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { locale, t } from '../../server/messages.ts';
 import { readReopenViews, ReopenLine } from '../games-area/index.ts';
@@ -72,6 +72,10 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
   return (
     <main className="admin-my-games ui-stack">
       <PageHead title={t('admin.myGames.title')} sub={t('admin.myGames.intro')} />
+      {/* Its times are the league's own: its zone, named once (step 2.165). */}
+      <p className="staff-quiet" data-times-zone="">
+        {timesAreText(times)}
+      </p>
       {stopped !== null ? (
         <p className="ui-notice" role="status">
           {t(`admin.myGames.${stopped}`)}
@@ -85,8 +89,11 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
         accountId={commandContextOf(view.context).accountId}
         scoreHref={leagueUrl(here, 'score', { game: heldGameMark })}
         locale={locale}
+        timeZone={times.timeZone}
         catalog={Object.fromEntries(
-          Object.entries(catalogs[locale] ?? en).filter(([key]) => key.startsWith(heldGamesPrefix)),
+          Object.entries(catalogs[locale] ?? en).filter(
+            ([key]) => key.startsWith(heldGamesPrefix) || key === 'admin.games.when',
+          ),
         )}
       />
       {!listed.ok ? (
