@@ -7,7 +7,7 @@ import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import {
   checkSourceTotals,
-  type SourceTotalsOptions,
+  type SourceTotalsWork,
   type SourceTotalsOutcome,
 } from './source-totals.ts';
 import { isDatabaseAddress } from './transfer-in-folder.ts';
@@ -18,7 +18,7 @@ export type SourceTotalsInFolderOutcome =
 
 export async function checkSourceTotalsInFolder(
   databaseFolder: string,
-  options: Omit<SourceTotalsOptions, 'pglite'>,
+  options: SourceTotalsWork,
 ): Promise<SourceTotalsInFolderOutcome> {
   if (isDatabaseAddress(databaseFolder)) return { ok: false, problem: 'address-not-allowed' };
   const folder = path.resolve(databaseFolder);

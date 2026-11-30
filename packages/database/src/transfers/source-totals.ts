@@ -4,8 +4,7 @@
 // the transfer gave it (sourceTransferId), so a rename by an admin changes nothing. Then the
 // comparison (compareSourceTotals, packages/core) says every difference.
 //
-// Made-up data only (T-201): it takes a PGlite, never an address.
-import type { PGlite } from '@electric-sql/pglite';
+// Where it reads: a PGlite, or a hosted target's owner session (step 2.258), as the transfer.
 import {
   compareSourceTotals,
   planSourceTransfer,
@@ -18,9 +17,11 @@ import {
   type SourceTotalsCheck,
   type SourceTransferPlan,
 } from '@srleagues/core';
+import { sessionOf, type SourceTransferWhere } from './source-transfer.ts';
 
-export type SourceTotalsOptions = {
-  readonly pglite: PGlite;
+export type SourceTotalsOptions = SourceTransferWhere & SourceTotalsWork;
+
+export type SourceTotalsWork = {
   /** The league's short name. */
   readonly league: string;
   /** What the export reader gave. */
@@ -49,9 +50,9 @@ type TotalsRow = {
 export async function checkSourceTotals(
   options: SourceTotalsOptions,
 ): Promise<SourceTotalsOutcome> {
-  const { pglite } = options;
+  const session = sessionOf(options);
   const league = (
-    await pglite.query<{ id: string; time_zone: string }>(
+    await session.query<{ id: string; time_zone: string }>(
       'select id, time_zone from leagues where slug = $1 and deleted_at is null',
       [options.league],
     )
@@ -60,7 +61,7 @@ export async function checkSourceTotals(
   const leagueId = league.id;
 
   const current = (
-    await pglite.query<{ stat_keys: string[]; rules: unknown }>(
+    await session.query<{ stat_keys: string[]; rules: unknown }>(
       `select stat_keys, rules from seasons
        where league_id = $1 and is_current and deleted_at is null`,
       [leagueId],
@@ -86,7 +87,7 @@ export async function checkSourceTotals(
     personOfId.set(await sourceTransferId(leagueId, 'person', p.id), p.id);
   }
 
-  const standings = await pglite.query<{
+  const standings = await session.query<{
     team_id: string;
     games_played: number;
     wins: number;
@@ -114,7 +115,7 @@ export async function checkSourceTotals(
     });
   }
 
-  const totals = await pglite.query<TotalsRow>(
+  const totals = await session.query<TotalsRow>(
     `select season_id, person_id, games_played, seconds_played, stats
      from season_player_totals where league_id = $1`,
     [leagueId],

@@ -41,6 +41,7 @@ Two things to know before reading:
 13. **2.78 Faraj export reader.** Why: reads Faraj's current data. Blocked until the founder supplies the table layout (see above).
 14. **2.79 Faraj transfer runner.** Why: puts Faraj's past seasons, teams, players and games into the platform through the normal commands, with a dry run first.
 15. **2.80 Faraj totals check.** Why: proves every team's record and every player's totals match the old site before anyone relies on it.
+    - **15a. 2.258 Faraj's history into a hosted database.** Why: the transfer and the totals check reached only a database folder on your computer; this lets them reach the test copy and then the real database, so Faraj can run a real season with its history. Your page: `docs/operations/transfer-faraj-history.md`.
 
 ### Signing in and people
 

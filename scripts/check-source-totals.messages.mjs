@@ -3,10 +3,11 @@
 export const usage = [
   "Checks, after a source transfer, every team's record and every player's season totals on the platform against the export, and lists each difference in plain words (step 2.80). It only reads.",
   '',
-  'node scripts/check-source-totals.mjs --from <folder or hand_over.json> --league <short name> [--db <folder>] [--report <new file name>]',
+  'node scripts/check-source-totals.mjs --from <folder or hand_over.json> --league <short name> [--db <folder> | --hosted] [--report <new file name>]',
   '  --from <path>     the export: a folder with one <table>.json per table, or the single hand-over file',
   '  --league <name>   the short name of the league the export was transferred into',
   '  --db <folder>     the local database folder (.local/seed-db by default)',
+  '  --hosted          a hosted database, reached as npm run transfer:source --hosted reaches it',
   "  --report <name>   also write the report to a new file of this name inside the export's folder (refused if it exists)",
   '',
   'Exit 0 when the platform and the export agree (every difference, if any, explained by what the transfer could not place), 1 when they do not, 2 when it could not run.',
@@ -30,3 +31,6 @@ export const problems = {
   'league-not-found': 'There is no league with that short name.',
 };
 export const databaseLine = (folder) => `Database: ${folder}`;
+/** The check only reads: running it again is always safe, and changes nothing. */
+export const unexpected = (code) =>
+  `Something unexpected went wrong while checking${code === undefined ? '' : ` (code ${code})`}. The check only reads: nothing was changed. Run the same check again. If it happens again, ask for help.`;

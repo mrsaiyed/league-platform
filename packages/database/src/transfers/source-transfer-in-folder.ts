@@ -7,7 +7,7 @@ import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import {
   transferSourceExport,
-  type SourceTransferOptions,
+  type SourceTransferWork,
   type SourceTransferOutcome,
 } from './source-transfer.ts';
 import { isDatabaseAddress } from './transfer-in-folder.ts';
@@ -18,7 +18,7 @@ export type SourceTransferInFolderOutcome =
 
 export async function transferSourceExportInFolder(
   databaseFolder: string,
-  options: Omit<SourceTransferOptions, 'pglite'>,
+  options: SourceTransferWork,
 ): Promise<SourceTransferInFolderOutcome> {
   if (isDatabaseAddress(databaseFolder)) return { ok: false, problem: 'address-not-allowed' };
   const folder = path.resolve(databaseFolder);
