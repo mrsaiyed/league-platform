@@ -1,6 +1,7 @@
 // The list of every command, by name (T-23). The apps look commands up here (the
 // worker by a job's command name, receipts by theirs), and the two-league harness
-// checks that each one it lists has an isolation case (T-65).
+// checks that each one it lists has an isolation case (T-65). A command no name may reach
+// is in a list of its own (core's callerOnlyCommands, T-746).
 
 /**
  * What the registry keeps of a command: callable, its name, and the permission it

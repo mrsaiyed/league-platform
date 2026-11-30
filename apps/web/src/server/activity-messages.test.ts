@@ -2,7 +2,13 @@
 // `activity.<command name>`, and the page turns it into words from the message
 // files (T-187). Only the app sees both packages, so the check that every key core
 // writes has its words, and every role has a name, lives here.
-import { activitySummaryKey, commands, declaredSettings, roles } from '@srleagues/core';
+import {
+  activitySummaryKey,
+  callerOnlyCommands,
+  commands,
+  declaredSettings,
+  roles,
+} from '@srleagues/core';
 import { en } from '@srleagues/site';
 import { describe, expect, it } from 'vitest';
 
@@ -82,7 +88,9 @@ const workerActions = ['leagues.empty_bin'];
 
 describe('activity log messages', () => {
   it('has English words for every command that writes an entry, and no others', () => {
-    const writes = [...commands.keys()].filter((name) => !reads.has(name));
+    const writes = [...commands.keys(), ...callerOnlyCommands.keys()].filter(
+      (name) => !reads.has(name),
+    );
     const keys = Object.keys(en).filter((key) => key.startsWith('activity.'));
     const written = [...writes, ...workerActions].map(activitySummaryKey);
     expect(written.filter((key) => !Object.hasOwn(en, key))).toEqual([]);
@@ -93,7 +101,9 @@ describe('activity log messages', () => {
     const sent = 'games.apply_tracker_commands.sent-after-takeover';
     expect(Object.hasOwn(en, `activityChange.${sent}`)).toBe(true);
     expect(Object.hasOwn(en, `activityChangeNamed.${sent}`)).toBe(true);
-    const writes = new Set([...commands.keys()].filter((name) => !reads.has(name)));
+    const writes = new Set(
+      [...commands.keys(), ...callerOnlyCommands.keys()].filter((name) => !reads.has(name)),
+    );
     const changeKeys = Object.keys(en).filter((key) => /^activityChange(Named)?\./.test(key));
     const commandOf = (key: string) => key.split('.').slice(1, 3).join('.');
     expect(changeKeys.filter((key) => !writes.has(commandOf(key)))).toEqual([]);
