@@ -35,6 +35,7 @@ const valid: Record<ConfigName, string> = {
   LOCAL_DEMO_LEAGUE: 'off',
   LOCAL_EXPORT_DELAY_MS: '0',
   LOCAL_SIMULATED_LEAGUE: 'off',
+  LOCAL_SOURCE_EXPORT: '',
   LOCAL_DESIGN: 'crest-light',
   LOCAL_NOW: '2026-11-15T20:01:00Z',
   LOCAL_NO_CURRENT_SEASON: 'harbor-city',
@@ -66,6 +67,7 @@ const hosted = {
   LOCAL_DEMO_LEAGUE: undefined,
   LOCAL_EXPORT_DELAY_MS: undefined,
   LOCAL_SIMULATED_LEAGUE: undefined,
+  LOCAL_SOURCE_EXPORT: undefined,
   LOCAL_DESIGN: undefined,
   LOCAL_NOW: undefined,
   LOCAL_NO_CURRENT_SEASON: undefined,
@@ -483,6 +485,38 @@ describe('loadConfig', () => {
       expect(
         failure({ ...production, APP_ENV: appEnv, LOCAL_SIMULATED_LEAGUE: 'on' }).invalid,
       ).toEqual(['LOCAL_SIMULATED_LEAGUE: invalid, may be set only when APP_ENV is local or test']);
+    }
+  });
+
+  it('takes LOCAL_SOURCE_EXPORT in local work and tests only, with the made-up database (step 2.260)', () => {
+    const onDatabase = { ...localOnly, LOCAL_DATA: 'made-up-database' };
+    expect(loadConfig(onDatabase).LOCAL_SOURCE_EXPORT).toBeUndefined();
+    // A Windows path and a Linux one, a file or a folder, quoted or not: taken as given.
+    for (const value of [
+      'C:\\Users\\Made Up\\Downloads\\export.json',
+      '"C:\\Users\\Made Up\\export.json"',
+      '/home/made-up/export.json',
+      './made-up-export',
+    ]) {
+      expect(
+        loadConfig({ ...onDatabase, APP_ENV: 'test', LOCAL_SOURCE_EXPORT: ` ${value} ` })
+          .LOCAL_SOURCE_EXPORT,
+      ).toBe(value);
+    }
+    // Never an address.
+    for (const value of ['postgres://app:made-up@localhost/x', 'https://example.test/export']) {
+      expect(failure({ ...onDatabase, LOCAL_SOURCE_EXPORT: value }).invalid).toEqual([
+        'LOCAL_SOURCE_EXPORT: invalid, must be the path of an export file on this computer, never an address',
+      ]);
+    }
+    expect(failure({ ...localOnly, LOCAL_SOURCE_EXPORT: 'export.json' }).invalid).toEqual([
+      'LOCAL_SOURCE_EXPORT: invalid, the export is brought into the made-up database only, so it may be set only with LOCAL_DATA=made-up-database',
+    ]);
+    // Outside local and test, start is refused with a plain line.
+    for (const appEnv of ['staging', 'production']) {
+      expect(
+        failure({ ...production, APP_ENV: appEnv, LOCAL_SOURCE_EXPORT: 'export.json' }).invalid,
+      ).toEqual(['LOCAL_SOURCE_EXPORT: invalid, may be set only when APP_ENV is local or test']);
     }
   });
 

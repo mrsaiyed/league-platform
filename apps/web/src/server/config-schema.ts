@@ -49,6 +49,7 @@ export const fields = {
   LOCAL_DEMO_LEAGUE: { secret: false },
   LOCAL_EXPORT_DELAY_MS: { secret: false },
   LOCAL_SIMULATED_LEAGUE: { secret: false },
+  LOCAL_SOURCE_EXPORT: { secret: false },
   LOCAL_DESIGN: { secret: false },
   LOCAL_NOW: { secret: false },
   LOCAL_NO_CURRENT_SEASON: { secret: false },
@@ -157,6 +158,20 @@ const schema = z.object({
       `must be on, or the size in the simulate command's words, for example ${simulatedLeagueExample}`,
     )
     .optional(),
+  // The path of a source export on this computer (step 2.260): at start a draft league is
+  // made in the made-up database and the source transfer itself (step 2.79) brings the
+  // export into it, so the practice site shows it to its owner. A Windows path
+  // (C:\Users\...\export.json) or a Linux one, a file or a folder; never an address. Only
+  // with LOCAL_DATA=made-up-database, and only local and test: made-up data's choice.
+  LOCAL_SOURCE_EXPORT: z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      (value) => !/^[a-z][a-z0-9+.-]+:\/\//i.test(value),
+      'must be the path of an export file on this computer, never an address',
+    )
+    .optional(),
   // The design the first made-up league of the stand-in is drawn under, so that every
   // page can be pictured in every color set (scripts/shots.mjs --design, step 2.147): a
   // starting design, or a made-up one kept for pictures. Only local and test read it.
@@ -229,6 +244,7 @@ const optional: readonly ConfigName[] = [
   'LOCAL_DEMO_LEAGUE',
   'LOCAL_EXPORT_DELAY_MS',
   'LOCAL_SIMULATED_LEAGUE',
+  'LOCAL_SOURCE_EXPORT',
   'LOCAL_DESIGN',
   'LOCAL_NOW',
   'LOCAL_NO_CURRENT_SEASON',
@@ -271,6 +287,7 @@ const onlyIn: Readonly<Partial<Record<ConfigName, readonly string[]>>> = {
   LOCAL_DEMO_LEAGUE: ['local', 'test'],
   LOCAL_EXPORT_DELAY_MS: ['local', 'test'],
   LOCAL_SIMULATED_LEAGUE: ['local', 'test'],
+  LOCAL_SOURCE_EXPORT: ['local', 'test'],
   LOCAL_DESIGN: ['local', 'test'],
   LOCAL_NOW: ['local', 'test'],
   LOCAL_NO_CURRENT_SEASON: ['local', 'test'],
@@ -502,6 +519,18 @@ export function loadConfig(
     invalid.set(
       'LOCAL_SIMULATED_LEAGUE',
       'LOCAL_SIMULATED_LEAGUE: invalid, the simulated league is played into the made-up database only, so it may be set only with LOCAL_DATA=made-up-database',
+    );
+  }
+  // The export is brought into the made-up database only, as the simulated league is.
+  if (
+    given['LOCAL_SOURCE_EXPORT'] !== undefined &&
+    given['LOCAL_SOURCE_EXPORT'].trim() !== '' &&
+    given['LOCAL_DATA'] !== 'made-up-database' &&
+    !invalid.has('LOCAL_SOURCE_EXPORT')
+  ) {
+    invalid.set(
+      'LOCAL_SOURCE_EXPORT',
+      'LOCAL_SOURCE_EXPORT: invalid, the export is brought into the made-up database only, so it may be set only with LOCAL_DATA=made-up-database',
     );
   }
   const result = schema.safeParse(given);
