@@ -725,6 +725,15 @@ export interface SignInUsersTable {
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface SignInUsersToRemoveTable {
+  id: Generated<string>;
+  user_id: string;
+  attempts: Generated<number>;
+  run_after: ColumnType<Date, Date | string | undefined, Date | string>;
+  last_error: string | null;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 /** Every table in the sign_in schema, for Kysely. */
 export interface SignInDatabase {
   'sign_in.code_requests': SignInCodeRequestsTable;
@@ -737,4 +746,5 @@ export interface SignInDatabase {
   'sign_in.refresh_tokens': SignInRefreshTokensTable;
   'sign_in.sessions': SignInSessionsTable;
   'sign_in.users': SignInUsersTable;
+  'sign_in.users_to_remove': SignInUsersToRemoveTable;
 }

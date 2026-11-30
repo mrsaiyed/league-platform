@@ -4,7 +4,7 @@
 //
 // The imports, and each area's ports below (adminSettings to tracker), are in alphabetical
 // order: a new area's go in their place, never at the end (step 2.188, record 072).
-import type { OwnName, OwnNameStore } from '@srleagues/core';
+import type { OwnAccountStore, OwnName, OwnNameStore } from '@srleagues/core';
 import type {
   AccessHolder,
   AccountLeagueRow,
@@ -58,6 +58,11 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
     readonly isFree: (accountId: string, email: string) => Promise<boolean>;
     readonly change: (accountId: string, email: string) => Promise<'changed' | 'taken'>;
   };
+  /**
+   * The signed-in person's own account as deleting it sees it (O-11, step 2.133): the
+   * leagues it owns, and the erasure, each in one transaction set to the account only.
+   */
+  readonly ownAccount: OwnAccountStore;
   /** The sign-in service (T-6): the local stand-in, or Supabase (record 018). */
   readonly signIn: SignInService;
   /** The sign-in emails, through our own email service (T4 §3). */

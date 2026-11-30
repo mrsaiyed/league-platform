@@ -48,16 +48,17 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * round: bin-standings-adjustment.ts#2, the same shape (T-588). 131 with step 2.133's three
  * whole files: the deleted league's own row by its id (held-deleted-league.ts,
  * mark-league-deleted.ts) and the purge's one call (purge-deleted-league.ts). 132 with
- * league-is-deleted.ts, the same row by its id, asked before a job (T-626). 137 with step
- * 2.133 part 3's five whole files, the same row by its id, its owner and open offer (O-7):
- * end-ownership-offer.ts, hand-over-league.ts, lock-league-ownership.ts,
- * open-ownership-offer.ts, read-league-ownership.ts. 135 with the fix round (T-713, T-715):
- * lock-league-ownership.ts, open-ownership-offer.ts and read-league-ownership.ts now filter
- * the admin grants they read by the league and are no longer excused; lock-own-account.ts,
- * the transaction's own account row, is (fix round 3, T-719: lock-ownership-accounts.ts,
- * its one call of lock_ownership_accounts, which reads the transaction's own league).
+ * league-is-deleted.ts, the same row by its id, asked before a job (T-626). 133 with step
+ * 2.133 part 2's list-my-owned-leagues.ts, through public.my_owned_leagues (0041), which
+ * answers only for current_account_id() (T-693). 138 with step 2.133 part 3's five whole
+ * files, the same row by its id, its owner and open offer (O-7): end-ownership-offer.ts,
+ * hand-over-league.ts, lock-league-ownership.ts, open-ownership-offer.ts,
+ * read-league-ownership.ts. 136 with its fix round (T-713, T-715): lock-league-ownership.ts,
+ * open-ownership-offer.ts and read-league-ownership.ts now filter the admin grants they read
+ * by the league and are no longer excused; lock-ownership-accounts.ts, its one call of
+ * lock_ownership_accounts, which reads the transaction's own league (T-719), is.
  */
-const reviewedExcused = 135;
+const reviewedExcused = 136;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

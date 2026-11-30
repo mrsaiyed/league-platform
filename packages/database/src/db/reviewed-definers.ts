@@ -65,6 +65,22 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the purge of a deleted league (O-10, T-615), which acts for nobody: only the league the transaction set, and only once its owner deleted it at or before the cutoff and more than 30 days ago by the database’s clock, the league row locked first; writes the platform log’s entry, removes its history through purge_league_history and then every row it holds, each statement naming it, and the league; accounts and profiles stay; answers whether it purged (0039)',
   ],
   [
+    'public.claim_sign_in_removals(how_many integer, lease_seconds integer)',
+    'the worker’s claim of the sign-in users to remove after an erasure (step 2.133 part 2, T-695): reads and updates only sign_in.users_to_remove, moving each due row’s run_after past a lease and counting the attempt; answers ids only and whether a live account is still linked to the user, never an address (0041, T-699)',
+  ],
+  [
+    'public.sign_in_removals_waiting()',
+    'the worker’s count of the sign-in users waiting to be removed (step 2.133 part 2, T-702): reads only sign_in.users_to_remove and answers a count, never an id or an address (0041)',
+  ],
+  [
+    'public.settle_sign_in_removal(removal uuid, removed boolean, error_code text)',
+    'the worker’s settling of one sign-in user to remove (step 2.133 part 2, T-695): removed or already gone deletes that one row of sign_in.users_to_remove; otherwise moves its run_after by the queue’s doubling, the exponent at most 5, at most 2400 s (T-700), keeping a fixed code only (0041)',
+  ],
+  [
+    'public.check_owner_not_erased()',
+    'the trigger that refuses an erased account as a league’s new owner (step 2.133, T-693): reads one account row, the new owner’s, FOR KEY SHARE, and only whether its email is its erased placeholder; writes nothing',
+  ],
+  [
     'public.empty_person(given_league uuid, given_person uuid)',
     'erases in place, by empty_person_in_place, a person of the league the transaction set, only when the account it set is that league’s owner or an admin (T-551), refusing anyone else; answers erased, already-erased or not-found (0035)',
   ],
@@ -87,6 +103,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   [
     'public.my_leagues()',
     'the leagues of the account the transaction set (record 066): their id, short name, name, state and that account’s own roles and roster place; nothing for no account (0018)',
+  ],
+  [
+    'public.my_owned_leagues()',
+    'the leagues the account the transaction set owns (step 2.133, O-11, S-150): id, short name, name and whether deleted, only those not deleted and those deleted within 30 days; nothing for no account; writes nothing',
   ],
   [
     'public.newest_migration()',

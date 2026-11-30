@@ -5,7 +5,7 @@
 import { platformUrl } from '@srleagues/core';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { ChangePasswordFormState } from '../../features/sign-in/change-password-state.ts';
+import type { ChangePasswordFormState } from '../../features/account-forms/change-password-state.ts';
 import { changeOwnPassword, type ChangeOwnPasswordError } from './change-own-password.ts';
 import { cookieNames } from './cookies.ts';
 import { type FlowDeps, unlessSignInShut } from './flows.ts';

@@ -134,6 +134,10 @@ const reachNoLeagueData = new Map<unknown, string>([
     "tells accountForSignIn's link refusal from an error already thrown; runs no SQL",
   ],
   [
+    databasePackage.isSignInAccountDeleted,
+    "tells accountForSignIn's refusal of an erased account's sign-in user from an error already thrown; runs no SQL",
+  ],
+  [
     databasePackage.isSignInRefusal,
     "tells accountForSignIn's refusals from faults, by an error already thrown; runs no SQL",
   ],
@@ -143,6 +147,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.commandTransaction, "opens a command's fenced transaction (withTransaction)"],
   [databasePackage.leaguesStore, 'binds the leagues queries, each with its own cases, to a scope'],
   [databasePackage.accessStore, 'binds the access queries, each with its own cases, to a scope'],
+  [
+    databasePackage.ownAccountStore,
+    "core's OwnAccountStore (step 2.133 part 2): opens a transaction set to one account and no league and calls listMyOwnedLeagues and eraseAccount, each reviewed below; tested in own-account-store.test.ts",
+  ],
   [databasePackage.ownershipStore, 'binds the ownership offer queries (own cases) to a scope'],
   [databasePackage.activityLogStore, 'binds the activity log queries (own cases) to a scope'],
   [grantFromRow, 'turns a row already read into the returned shape; runs no SQL'],
@@ -256,6 +264,18 @@ const reachNoLeagueData = new Map<unknown, string>([
   [
     databasePackage.tidySignInStore,
     'sessions.tidy (step 2.91, T-572): runs as sign_in_store, which reaches only schema sign_in and no league table; removes what can never be used again (nightly-bin-commands.test.ts, sign-in tidy case)',
+  ],
+  [
+    databasePackage.claimSignInRemovals,
+    'the sign-in removals queue (step 2.133 part 2, T-695, 0041): no league table; sign_in.users_to_remove holds a sign-in user id only, reached through the owner-run claim_sign_in_removals with no league and no account set, by the worker alone (sign-in-removals.test.ts)',
+  ],
+  [
+    databasePackage.signInRemovalsWaiting,
+    'the sign-in removals queue (step 2.133 part 2, T-702, 0041): no league table; a count of sign_in.users_to_remove through the owner-run sign_in_removals_waiting, by the worker alone (sign-in-removals.test.ts)',
+  ],
+  [
+    databasePackage.settleSignInRemoval,
+    'the sign-in removals queue (step 2.133 part 2, T-695, 0041): no league table; settles one removal by its id through the owner-run settle_sign_in_removal, by the worker alone (sign-in-removals.test.ts)',
   ],
   [databasePackage.applyMigrations, 'the migration runner (T-48): schema, as the owner'],
   [databasePackage.runMigrations, 'the migration runner (T-48): schema, as the owner'],
@@ -432,6 +452,12 @@ const narrowLookups = new Map<unknown, string>([
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",
   ],
+  // Step 2.133 part 2 (O-11, S-150): the leagues the account set owns, as deleting it sees
+  // them; tested in list-my-owned-leagues.test.ts.
+  [
+    databasePackage.listMyOwnedLeagues,
+    "the leagues the account set owns (my_owned_leagues): no argument, that account's own leagues only, not deleted or deleted within 30 days, id, short name, name and deleted",
+  ],
   // Step 2.91 (T-569): the nightly timer's one read past the fence, every league's id
   // and nothing else; tested in stores/nightly-bin-commands.test.ts.
   [
@@ -606,9 +632,11 @@ describe('every security-definer function in a schema app_user may use is review
       // 16 before; 18 with step 2.91's two (the nightly bin and
       // sign-in tidy), 19 with step 2.211's newest_migration(), 20 with step
       // 2.133's purge_deleted_league(), 22 with step 2.209 part 2's record_worker_beat()
-      // and worker_health_figures(), 23 with step 2.133 part 3's lock_ownership_accounts()
-      // (T-719).
-      expect(rows.length).toBe(23);
+      // and worker_health_figures(), 24 with step 2.133 part 2's my_owned_leagues() and
+      // check_owner_not_erased(), 26 with its claim_sign_in_removals() and
+      // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702),
+      // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719).
+      expect(rows.length).toBe(28);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

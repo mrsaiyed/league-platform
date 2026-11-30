@@ -234,6 +234,7 @@ const excused = new Map([
     'find-league-by-short-name.ts',
     'list-league-ids-for-nightly.ts',
     'list-my-leagues.ts',
+    'list-my-owned-leagues.ts',
     'take-jobs.ts',
   ),
   // Step 2.133 (O-10): the leagues row is fenced by its own id, not a league_id column.
@@ -299,8 +300,10 @@ const excused = new Map([
 // and restore-standings-adjustment.ts#2 (an inner read the update's own filter fences, T-588);
 // its fix round bin-standings-adjustment.ts#2 (the same shape, T-588).
 // Step 2.133 added held-deleted-league.ts, mark-league-deleted.ts, purge-deleted-league.ts,
-// then league-is-deleted.ts (the same shape, T-626); its part 3 the five ownership files (O-7).
-const mostExcused = 137;
+// then league-is-deleted.ts (the same shape, T-626); its part 2 list-my-owned-leagues.ts
+// (public.my_owned_leagues, 0041, answers only for current_account_id(), T-693); its part 3
+// the five ownership files (O-7).
+const mostExcused = 138;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

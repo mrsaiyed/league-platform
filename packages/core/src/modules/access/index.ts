@@ -26,6 +26,21 @@ export {
   type ErasureReason,
 } from './commands/erase-person.ts';
 export { invite, type InviteError } from './commands/invite.ts';
+export {
+  deleteMyAccount,
+  type DeleteMyAccountError,
+  type DeletedAccount,
+} from './commands/delete-my-account.ts';
+export type {
+  OwnAccountContext,
+  OwnAccountDeps,
+  OwnAccountErasure,
+  OwnAccountStore,
+  OwnedLeague,
+  OwnedLeagues,
+  PasswordAgainAnswer,
+} from './own-account.ts';
+export { previewMyAccountDeletion } from './queries/preview-my-account-deletion.ts';
 export { resendInvitation, type InvitationClosedError } from './commands/resend-invitation.ts';
 export { revokeGrant, type RevokeGrantError } from './commands/revoke-grant.ts';
 export { listAccess, type AccessList } from './queries/list-access.ts';

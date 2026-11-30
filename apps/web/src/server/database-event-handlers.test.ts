@@ -96,6 +96,8 @@ function portsWithCommands(): {
  */
 const runNoCommand: Record<string, string> = {
   botCheck: 'asks the bot-check service about one form; it reads and writes nothing of ours',
+  ownAccount:
+    'deleting the own account (step 2.133) is the account’s, not a league’s: erase_account keeps the platform log itself and raises no event',
   ownEmail:
     'the own address (step 2.128) is the account’s, not a league’s: its two queries raise no event',
   ownName:

@@ -123,6 +123,7 @@ export function shutSignInUntilOn(
     confirmEmailChange: guarded('confirmEmailChange'),
     signOut: guarded('signOut'),
     signOutEverywhere: guarded('signOutEverywhere'),
+    removeUser: guarded('removeUser'),
     listSessions: guarded('listSessions'),
     emailConfirmation: () => service.emailConfirmation(),
   };

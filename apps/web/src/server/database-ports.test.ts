@@ -183,6 +183,21 @@ describe('databasePorts (record 055)', () => {
     expect(await accountOf(signedIn(email, firstSignIn))).toBe(first);
   });
 
+  it('answers a deleted account whose sign-in user waits to be removed as deleted, making nothing (T-699)', async () => {
+    const email = `deleted-${randomUUID()}@example.test`;
+    const signInId = randomUUID();
+    const accountId = await accountOf(signedIn(email, signInId));
+    expect(await database.ownAccountStore(db).erase(accountId)).toEqual({
+      kind: 'erased',
+      endedRestore: [],
+    });
+    // The old password still signs in at the service until the worker removes the user.
+    const token = signedIn(email, signInId);
+    const deleted = fail({ code: 'account-problem', problem: 'account-deleted' });
+    expect(await ports.identify(token)).toEqual(deleted);
+    expect(await ports.identify(token)).toEqual(deleted);
+  });
+
   it('refuses, without throwing, an address the database refuses, and logs only the id', async () => {
     const refused = fail({ code: 'account-problem', problem: 'address-refused' });
     for (const email of [`${randomUUID()}@erased.invalid`, 'no-at-sign.example.test']) {
