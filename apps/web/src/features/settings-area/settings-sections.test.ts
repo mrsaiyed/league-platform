@@ -1,0 +1,210 @@
+// League settings in six sections (step 2.267, design 2.270 §4, S-234): every setting on
+// League settings and Season settings is in exactly one section, so a setting added later
+// with no section fails here; and the design's list is checked against the message files.
+import { declaredSettings, listLeagueSettings, type CommandContext } from '@srleagues/core';
+import { createTranslator, en } from '@srleagues/site';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { seasonParts } from '../season-settings/index.ts';
+import { standInAdminSettings } from '../../server/stand-in-admin-settings.ts';
+import { testWorld } from '../../server/stand-in-world.test-helper.ts';
+import { SectionsNav } from './sections-nav.tsx';
+import { SettingForms } from './setting-fields.tsx';
+import {
+  leaguePageSections,
+  leaguePanelPlaces,
+  rowsOf,
+  seasonPageSections,
+  seasonPanelPlaces,
+  sectionOf,
+  settingPlaces,
+  settingsSections,
+  type SettingsSection,
+} from './settings-sections.ts';
+
+const t = createTranslator('en');
+const say = (key: string, params?: Readonly<Record<string, string | number>>) =>
+  t(key as Parameters<typeof t>[0], params);
+const has = (key: string) => Object.hasOwn(en, key);
+
+/**
+ * The design's table (docs/design/league-types-and-presets.md §4), written out by hand for
+ * the declared settings: each one's words on the page, its section and its second line.
+ */
+const designed: readonly (readonly [string, string, string, string?])[] = [
+  [
+    'games.scorekeeperReopenMinutes',
+    'scoring',
+    'How long a scorekeeper may reopen a game',
+    'To fix an early "End game"',
+  ],
+  [
+    'games.scorekeepersMayChangeFormat',
+    'scoring',
+    "Whether scorekeepers may change a game's format",
+    'Or they ask an admin',
+  ],
+  ['games.whoMayScore', 'scoring', 'Which games a scorekeeper may score'],
+  [
+    'statistics.minimumGamesToRank',
+    'scoring',
+    'Games needed to be ranked',
+    '0: ranked from the first game',
+  ],
+  ['privacy.publicNames', 'privacy', 'Names on public pages'],
+  [
+    'privacy.childrenInFullConfirmed',
+    'privacy',
+    "Children's full names",
+    "Only with parents' agreement",
+  ],
+  [
+    'privacy.playersMayAskForInitials',
+    'privacy',
+    'Whether adults may ask for initials',
+    'Children always may',
+  ],
+  ['privacy.scorekeepersSeeFullNames', 'privacy', 'Whether scorekeepers see full names'],
+  ['teams.mayChooseStatsLevel', 'privacy', 'Whether teams may choose who sees their statistics'],
+  [
+    'teams.startingStatsLevel',
+    'privacy',
+    "Who sees a new team's statistics",
+    'Until the team chooses',
+  ],
+  ['site.playerPages', 'privacy', 'Player pages'],
+  [
+    'site.doNotIndex',
+    'privacy',
+    'Asking search engines not to show the league',
+    'Never shown if children play',
+  ],
+  ['site.notice', 'privacy', 'The notice on public pages'],
+  ['members.startPage', 'privacy', 'Where members land first'],
+];
+
+describe('league settings in six sections', () => {
+  it('places every declared setting in exactly one section, and nothing else', () => {
+    const declared = declaredSettings.all().map((s) => s.key);
+    expect(Object.keys(settingPlaces).toSorted()).toEqual(declared.toSorted());
+    for (const key of declared) {
+      const found = settingsSections.filter((section) => settingPlaces[key]?.section === section);
+      expect(found, key).toHaveLength(1);
+    }
+  });
+
+  it("places each setting where the design's list does, with the design's words", () => {
+    expect(designed.map(([key]) => key).toSorted()).toEqual(Object.keys(settingPlaces).toSorted());
+    for (const [key, section, name, line] of designed) {
+      expect(sectionOf(key), key).toBe(section);
+      expect(say(`setting.${key}.name`), key).toBe(name);
+      expect(settingPlaces[key]?.line === true, `${key} has a second line`).toBe(
+        line !== undefined,
+      );
+      if (line !== undefined) expect(say(`setting.${key}.line`), key).toBe(line);
+    }
+    // The two "who sees statistics" settings are under Privacy (S-234).
+    expect(sectionOf('teams.mayChooseStatsLevel')).toBe('privacy');
+    expect(sectionOf('teams.startingStatsLevel')).toBe('privacy');
+  });
+
+  it('places every part of Season settings and every panel of League settings', () => {
+    for (const part of seasonParts) expect(Object.hasOwn(seasonPanelPlaces, part), part).toBe(true);
+    expect(seasonPanelPlaces).toEqual({
+      name: 'season',
+      visibility: 'season',
+      state: 'season',
+      rosters: 'season',
+      divisions: 'season',
+      start: 'season',
+      game: 'game',
+      recording: 'scoring',
+      standings: 'standings',
+    });
+    expect(leaguePanelPlaces).toEqual({
+      profile: 'league',
+      words: 'league',
+      kindOfLeague: 'league',
+      admins: 'league',
+      export: 'league',
+      handOver: 'league',
+      delete: 'league',
+      publish: 'privacy',
+    });
+    // Every section is drawn on one page or the other; only Scoring and stats is on both.
+    expect(leaguePageSections).toEqual(['league', 'scoring', 'privacy']);
+    expect(seasonPageSections).toEqual(['season', 'game', 'scoring', 'standings']);
+  });
+
+  it('gives each section its name and hint in the message files, and lists all six', () => {
+    for (const section of settingsSections) {
+      expect(has(`adminSettings.section.${section}`), section).toBe(true);
+      expect(has(`adminSettings.section.${section}.hint`), section).toBe(true);
+    }
+    const hrefs = Object.fromEntries(settingsSections.map((s) => [s, `#section-${s}`]));
+    const html = renderToStaticMarkup(
+      createElement(SectionsNav, {
+        hrefs: hrefs as Record<SettingsSection, string>,
+        say,
+        label: 'Settings sections',
+      }),
+    );
+    for (const words of [
+      'League',
+      'Season',
+      'Game rules',
+      'Scoring and stats',
+      'Standings',
+      'Privacy and public site',
+      'Clock, fouls, timeouts',
+    ]) {
+      expect(html).toContain(`>${words.replace("'", '&#x27;')}<`);
+    }
+    expect(html.match(/<li /g)).toHaveLength(6);
+  });
+
+  it('names a setting in a few words and keeps its full sentence folded under it', async () => {
+    const leagueId = '01900000-0000-7000-8000-000000000001';
+    const ownerId = '01900000-0000-7000-8000-0000000000a1';
+    const context: CommandContext = { leagueId, accountId: ownerId, requestId: 'request-1' };
+    const { deps } = standInAdminSettings(
+      testWorld(() => ({
+        ownerAccountId: async () => ownerId,
+        leagueStatus: async () => 'live',
+        activeGrantsOf: async () => [],
+      })),
+    );
+    const rows = await deps.transaction(context, (tx) => listLeagueSettings(tx));
+    const scoring = rowsOf('scoring', rows);
+    expect(scoring.map((r) => r.key)).toEqual([
+      'statistics.minimumGamesToRank',
+      'games.whoMayScore',
+      'games.scorekeeperReopenMinutes',
+      'games.scorekeepersMayChangeFormat',
+    ]);
+    const html = renderToStaticMarkup(
+      createElement(SettingForms, {
+        rows: scoring,
+        league: 'x',
+        address: '/x/admin/settings',
+        say,
+        short: (row) => ({
+          name: say(row.label.replace(/\.label$/, '.name')),
+          line:
+            settingPlaces[row.key]?.line === true
+              ? say(row.label.replace(/\.label$/, '.line'))
+              : undefined,
+        }),
+      }),
+    );
+    expect(html).toContain('>Games needed to be ranked<');
+    expect(html).toContain('0: ranked from the first game');
+    expect(html).toContain('<summary>More about this</summary>');
+    // The full sentence is still on the page, folded away, not the setting's name.
+    expect(html).toMatch(
+      /<details class="settings-more">[^]*?Games in which a statistic must be recorded/,
+    );
+    expect(html).not.toMatch(/<label[^>]*>[^<]*Games in which a statistic/);
+  });
+});

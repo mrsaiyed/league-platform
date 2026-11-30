@@ -7,3 +7,4 @@ export {
   startSeasonAddress,
   visibilityAnchor,
 } from './season-settings-address.ts';
+export { seasonParts } from './season-parts.ts';

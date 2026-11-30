@@ -18,6 +18,7 @@ import {
   gameRuleAnswersOf,
   getSeason,
   isLeagueHidden,
+  leagueUrl,
   readOnlyStatuses,
   type SeasonView,
 } from '@srleagues/core';
@@ -31,6 +32,15 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import type { PublicSchedulePorts } from '../../server/public-schedule.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
+import {
+  SectionHeading,
+  SectionsNav,
+  sectionAnchor,
+  seasonPageSections,
+  seasonPartsOf,
+  settingsSections,
+  type SettingsSection,
+} from '../settings-area/index.ts';
 import { StaffNotice, StaffTrail } from '../staff/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { changeVisibilityAction, savePartAction } from './actions.ts';
@@ -156,6 +166,32 @@ export async function SeasonSettingsPage({
       ? await liveGameIn(ports.publicSchedule, addressee.id, season.id)
       : false;
   const labels = displayLabels(t);
+  // The six sections (step 2.267, design 2.270 §4): Season, Game rules, Scoring and stats
+  // and Standings are drawn here; League and Privacy and public site on League settings.
+  const leaguePage = leagueUrl(addressee, 'admin-area', { area: 'settings' });
+  const hrefs = Object.fromEntries(
+    settingsSections.map((section) => [
+      section,
+      seasonPageSections.includes(section)
+        ? `#${sectionAnchor(section)}`
+        : `${leaguePage}#${sectionAnchor(section)}`,
+    ]),
+  ) as Record<SettingsSection, string>;
+  const say = (key: string) => t(key as TextKey);
+  const panels = (section: SettingsSection) =>
+    read.ok
+      ? seasonPartsOf(section, seasonParts).map((part) => (
+          <PartPanel
+            key={part}
+            part={part}
+            season={read.value}
+            change={
+              mayChange ? partAddress(addressee, season.slug, part, partAnchor(part)) : undefined
+            }
+            saved={savedPart === part}
+          />
+        ))
+      : null;
   return (
     <main className="admin-season">
       {top}
@@ -180,6 +216,8 @@ export async function SeasonSettingsPage({
       ) : null}
       {read.ok ? (
         <>
+          <SectionsNav hrefs={hrefs} say={say} label={t('adminSettings.sections')} />
+          <SectionHeading section="season" say={say} />
           <VisibilityPanel
             season={read.value}
             base={seasonSettingsAddress(addressee)}
@@ -213,17 +251,7 @@ export async function SeasonSettingsPage({
               <p>{t('seasonSettings.rulesUpgraded')}</p>
             </StaffNotice>
           ) : null}
-          {seasonParts.map((part) => (
-            <PartPanel
-              key={part}
-              part={part}
-              season={read.value}
-              change={
-                mayChange ? partAddress(addressee, season.slug, part, partAnchor(part)) : undefined
-              }
-              saved={savedPart === part}
-            />
-          ))}
+          {panels('season')}
           {divisionsScreenBuilt ? (
             <p>
               <a className="ui-button" href={divisionsAddress(addressee, season.slug)}>
@@ -232,6 +260,16 @@ export async function SeasonSettingsPage({
             </p>
           ) : null}
           {start}
+          <SectionHeading section="game" say={say} />
+          {panels('game')}
+          <SectionHeading section="scoring" say={say} />
+          {panels('scoring')}
+          <p className="staff-quiet settings-also">
+            {t('adminSettings.section.alsoOn', { section: t('adminSettings.section.scoring') })}{' '}
+            <a href={`${leaguePage}#${sectionAnchor('scoring')}`}>{t('admin.area.settings')}</a>
+          </p>
+          <SectionHeading section="standings" say={say} />
+          {panels('standings')}
         </>
       ) : (
         <StaffNotice kind="refused">

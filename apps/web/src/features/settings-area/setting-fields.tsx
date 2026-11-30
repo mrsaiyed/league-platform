@@ -77,26 +77,40 @@ export function drawnAsTick(row: LeagueSettingRow): boolean {
  * A setting's boxes, as ListForm draws them (step 2.155 part 4): its value, then, for a
  * value that asks to be confirmed (R-14), the words and the box to tick.
  */
-function fieldsOf(row: LeagueSettingRow, say: Say): ListField[] {
+function fieldsOf(row: LeagueSettingRow, say: Say, short?: ShortWords): ListField[] {
   const value = String(row.value);
   if (drawnAsTick(row)) {
     return [
+      // The box keeps its confirmation's own words (safety text); its few words name it.
+      ...(short === undefined
+        ? []
+        : [
+            {
+              kind: 'note' as const,
+              name: 'name',
+              content: <p className="settings-name">{short.name}</p>,
+            },
+          ]),
       {
         kind: 'tick',
         name: 'confirmed',
         label: say(`${wordsOf(row)}.confirm`),
         checked: row.value === true,
       },
+      ...shortNotes(row, say, short),
     ];
   }
   const { field } = row;
+  // In sections (step 2.267) a setting is named in a few words; its full sentence is kept
+  // under "More about this", and safety text (the confirmations) keeps its wording.
+  const label = short?.name ?? say(row.label);
   const control = ((): ListField | undefined => {
     switch (field.kind) {
       case 'choice':
         return {
           kind: 'choice',
           name: 'value',
-          label: say(row.label),
+          label,
           value,
           options: field.choices.map((choice) => ({
             value: choice,
@@ -110,7 +124,7 @@ function fieldsOf(row: LeagueSettingRow, say: Say): ListField[] {
         return {
           kind: 'choice',
           name: 'value',
-          label: say(row.label),
+          label,
           value,
           options: [
             { value: 'true', label: say('adminSettings.yes') },
@@ -121,7 +135,7 @@ function fieldsOf(row: LeagueSettingRow, say: Say): ListField[] {
         return {
           kind: 'number',
           name: 'value',
-          label: say(row.label),
+          label,
           value,
           limits: { min: field.min, max: field.max, whole: field.whole },
         };
@@ -129,7 +143,7 @@ function fieldsOf(row: LeagueSettingRow, say: Say): ListField[] {
         return {
           kind: 'text',
           name: 'value',
-          label: say(row.label),
+          label,
           value,
           maxLength: field.maxLength,
         };
@@ -159,7 +173,36 @@ function fieldsOf(row: LeagueSettingRow, say: Say): ListField[] {
             checked: false,
           },
         ];
-  return [...(control === undefined ? [] : [control]), ...confirm];
+  return [...(control === undefined ? [] : [control]), ...shortNotes(row, say, short), ...confirm];
+}
+
+/** A setting's few words (step 2.267): its short name and, where it needs one, a second line. */
+export type ShortWords = { readonly name: string; readonly line?: string | undefined };
+
+/** Under a setting named in a few words: its second line, and its full sentence folded away. */
+function shortNotes(row: LeagueSettingRow, say: Say, short: ShortWords | undefined): ListField[] {
+  if (short === undefined) return [];
+  return [
+    ...(short.line === undefined
+      ? []
+      : [
+          {
+            kind: 'note' as const,
+            name: 'line',
+            content: <p className="ui-field-help settings-line">{short.line}</p>,
+          },
+        ]),
+    {
+      kind: 'note' as const,
+      name: 'more',
+      content: (
+        <details className="settings-more">
+          <summary>{say('adminSettings.more')}</summary>
+          <p>{say(row.label)}</p>
+        </details>
+      ),
+    },
+  ];
 }
 
 /** What it is set to, quietly, in one line: a small pill, then its default and limits. */
@@ -183,6 +226,7 @@ export function SettingForms({
   say,
   notes = {},
   saved,
+  short,
 }: {
   readonly rows: readonly LeagueSettingRow[];
   /** The route's `[league]` value, so the server can find the page again. */
@@ -194,6 +238,8 @@ export function SettingForms({
   readonly saved?: { readonly key: string; readonly text: string } | undefined;
   /** Sentences the page adds around the settings, and settings it does not offer here. */
   readonly notes?: SettingNotes;
+  /** Each setting's few words (step 2.267); without them, each is named by its full sentence. */
+  readonly short?: (row: LeagueSettingRow) => ShortWords | undefined;
 }) {
   const lines = (said: readonly Line[] | undefined) =>
     (said ?? []).map((line) => (
@@ -238,7 +284,7 @@ export function SettingForms({
               {notes.rows?.[row.key]?.offered === false ? null : row.field.kind === 'other' ? (
                 // Nothing this screen can set: its name and how it stands, no button.
                 <div className="staff-form">
-                  <p className="settings-name">{say(row.label)}</p>
+                  <p className="settings-name">{short?.(row)?.name ?? say(row.label)}</p>
                   <About row={row} say={say} />
                 </div>
               ) : (
@@ -256,7 +302,7 @@ export function SettingForms({
                     [requestTokenField]: randomUUID(),
                   }}
                   fields={[
-                    ...fieldsOf(row, say),
+                    ...fieldsOf(row, say, short?.(row)),
                     { kind: 'note', name: 'about', content: <About row={row} say={say} /> },
                   ]}
                   about={`${row.key}-about`}

@@ -29,18 +29,36 @@ import { HandOverRow } from '../hand-over-area/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
 import { WordsPanel } from './words-panel.tsx';
 import { archiveAsk, publishAsk, PublishPanel } from './publish-panel.tsx';
-import { areaOf, SettingForms, type Say } from './setting-fields.tsx';
-
-/** The groups the settings are shown under, in the order they are drawn, each once. */
-const groupsOf = (rows: readonly { readonly key: string }[]): string[] => [
-  ...new Set(rows.map((row) => areaOf(row.key))),
-];
+import { SettingForms, type Say, type ShortWords } from './setting-fields.tsx';
+import { SectionHeading, SectionsNav } from './sections-nav.tsx';
+import {
+  leaguePageSections,
+  rowsOf,
+  sectionAnchor,
+  settingPlaces,
+  settingsSections,
+  type SettingsSection,
+} from './settings-sections.ts';
 
 export type SearchProps = {
   readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
 };
 
 const say: Say = (key, params) => t(key as TextKey, params);
+
+/** A declared setting's few words (step 2.267): its short name, and its second line if any. */
+const shortWords = (row: {
+  readonly key: string;
+  readonly label: string;
+}): ShortWords | undefined => {
+  const place = Object.hasOwn(settingPlaces, row.key) ? settingPlaces[row.key] : undefined;
+  if (place === undefined) return undefined;
+  const words = row.label.replace(/\.label$/, '');
+  return {
+    name: say(`${words}.name`),
+    line: place.line === true ? say(`${words}.line`) : undefined,
+  };
+};
 
 export async function SettingsPage({
   league,
@@ -137,9 +155,85 @@ export async function SettingsPage({
   const answered = statusAnswerOf(notice);
   const problem = problemKey(answered);
   const good = doneKey(answered);
+  // Where each of the six sections is (step 2.267): here, or on Season settings.
+  const seasonPage = leagueUrl(view.context.league, 'admin-area', { area: 'season' });
+  const hrefs = Object.fromEntries(
+    settingsSections.map((section) => [
+      section,
+      leaguePageSections.includes(section)
+        ? `#${sectionAnchor(section)}`
+        : `${seasonPage}#${sectionAnchor(section)}`,
+    ]),
+  ) as Record<SettingsSection, string>;
+  const formsOf = (section: SettingsSection) => {
+    const these = rowsOf(section, rows);
+    return shown === undefined || notes === undefined || these.length === 0 ? null : (
+      <SettingForms
+        rows={these}
+        league={view.context.league.slug}
+        address={address}
+        say={say}
+        notes={notes}
+        saved={settingSaid}
+        short={shortWords}
+      />
+    );
+  };
   return (
     <main className="admin-settings">
       <PageHead title={t('admin.area.settings')} sub={t('adminSettings.intro')} />
+      {/* Said at the top as before; with scripts on the page is drawn again where it was,
+          so the answer brings itself into view (T-437). */}
+      {problem === undefined ? null : (
+        <IntoView
+          words={t(problem)}
+          marks={{ className: 'ui-notice', 'data-kind': 'error', role: 'alert' }}
+        >
+          {t(problem)}
+        </IntoView>
+      )}
+      {problem === undefined && good !== undefined ? (
+        <IntoView
+          words={t(good)}
+          marks={{ className: 'ui-notice', 'data-kind': 'saved', role: 'status' }}
+        >
+          {t(good)}
+        </IntoView>
+      ) : null}
+      {/* The six sections (step 2.267, design 2.270 §4): a short list, then each section
+          under its own heading. Season, Game rules and Standings are on Season settings. */}
+      {/* Drawn only with the settings: an admin limited to one program sees the head only. */}
+      {shown === undefined ? null : (
+        <SectionsNav hrefs={hrefs} say={say} label={t('adminSettings.sections')} />
+      )}
+      {shown === undefined ? null : <SectionHeading section="league" say={say} />}
+      {/* Profile (step 2.125) is the first thing in League settings (T-352); the page-step
+          checks find each settings form by the setting it names, not by its place. */}
+      {shown?.league === undefined || shown.profile === undefined ? null : (
+        <ProfilePanel
+          league={view.context.league.slug}
+          address={address}
+          saved={saved}
+          name={shown.league.name}
+          slug={shown.league.slug}
+          version={shown.league.version}
+          profile={shown.profile}
+          resets={shown.resets}
+          mayChange={shown.mayEdit}
+        />
+      )}
+      {shown?.league === undefined || shown.wording === undefined ? null : (
+        <WordsPanel
+          league={view.context.league.slug}
+          address={address}
+          version={shown.league.version}
+          wording={shown.wording}
+          mayChange={shown.mayEdit}
+          saved={saved}
+        />
+      )}
+      {/* Step 2.269: the one "Kind of league" control goes here (design §4), and takes in
+          Season settings' "Start from a preset". Not built in 2.267. */}
       {/* Who helps run the league (step 2.97): its own page, one row that leads to it,
           drawn only for whoever that page answers (S-131). */}
       {mayOpenAdmins ? (
@@ -201,49 +295,20 @@ export async function SettingsPage({
           </li>
         </ul>
       ) : null}
-      {/* Said at the top as before; with scripts on the page is drawn again where it was,
-          so the answer brings itself into view (T-437). */}
-      {problem === undefined ? null : (
-        <IntoView
-          words={t(problem)}
-          marks={{ className: 'ui-notice', 'data-kind': 'error', role: 'alert' }}
-        >
-          {t(problem)}
-        </IntoView>
-      )}
-      {problem === undefined && good !== undefined ? (
-        <IntoView
-          words={t(good)}
-          marks={{ className: 'ui-notice', 'data-kind': 'saved', role: 'status' }}
-        >
-          {t(good)}
-        </IntoView>
+      {formsOf('league')}
+      {shown === undefined ? null : <SectionHeading section="scoring" say={say} />}
+      {shown !== undefined && notes !== undefined && rows.length === 0 ? (
+        <EmptyPanel text={t('adminSettings.none')} />
       ) : null}
-      {/* Profile (step 2.125) is the first thing in League settings (T-352); the page-step
-          checks find each settings form by the setting it names, not by its place. */}
-      {shown?.league === undefined || shown.profile === undefined ? null : (
-        <ProfilePanel
-          league={view.context.league.slug}
-          address={address}
-          saved={saved}
-          name={shown.league.name}
-          slug={shown.league.slug}
-          version={shown.league.version}
-          profile={shown.profile}
-          resets={shown.resets}
-          mayChange={shown.mayEdit}
-        />
+      {formsOf('scoring')}
+      {shown === undefined ? null : (
+        <p className="staff-quiet settings-also">
+          {say('adminSettings.section.alsoOn', { section: say('adminSettings.section.scoring') })}{' '}
+          <a href={`${seasonPage}#${sectionAnchor('scoring')}`}>{t('admin.area.season')}</a>
+        </p>
       )}
-      {shown?.league === undefined || shown.wording === undefined ? null : (
-        <WordsPanel
-          league={view.context.league.slug}
-          address={address}
-          version={shown.league.version}
-          wording={shown.wording}
-          mayChange={shown.mayEdit}
-          saved={saved}
-        />
-      )}
+      {shown === undefined ? null : <SectionHeading section="privacy" say={say} />}
+      {formsOf('privacy')}
       {shown?.league === undefined ? null : (
         <PublishPanel
           league={view.context.league.slug}
@@ -255,30 +320,6 @@ export async function SettingsPage({
           asking={query[publishAsk.name] === publishAsk.value}
           askingArchive={query[archiveAsk.name] === archiveAsk.value}
         />
-      )}
-      {shown === undefined || notes === undefined ? null : rows.length === 0 ? (
-        <EmptyPanel text={t('adminSettings.none')} />
-      ) : (
-        <>
-          {/* The groups, as a short row that reaches each one: the page is long. */}
-          <nav className="settings-jump" aria-label={t('adminSettings.groups')}>
-            <ul>
-              {groupsOf(rows).map((area) => (
-                <li key={area}>
-                  <a href={`#settings-${area}`}>{say(`adminSettings.area.${area}`)}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <SettingForms
-            rows={rows}
-            league={view.context.league.slug}
-            address={address}
-            say={say}
-            notes={notes}
-            saved={settingSaid}
-          />
-        </>
       )}
     </main>
   );

@@ -38,6 +38,8 @@ export const enAdminSettings = {
   'adminSettings.limits.text': 'Accepts up to {max} characters.',
   'adminSettings.limits.toggle': 'Accepts yes or no.',
   'adminSettings.limits.whole': 'Accepts a whole number from {min} to {max}.',
+  // Under a setting named in a few words (step 2.267): its full sentence, folded away.
+  'adminSettings.more': 'More about this',
   'adminSettings.no': 'No',
   'adminSettings.none': 'This league has no settings to change yet.',
   // The line before the "Player pages" switch: on or off now, and why (step 2.131).
@@ -168,6 +170,22 @@ export const enAdminSettings = {
   'adminSettings.savedNowNothing': '(nothing)',
   'adminSettings.savedNowTicked': 'ticked',
   'adminSettings.savedNowUnticked': 'not ticked',
+  // League settings in six sections (step 2.267, design 2.270 §4, S-234): each section's
+  // name and its few-word hint in the list at the top of League and Season settings.
+  'adminSettings.section.alsoOn': 'More of {section}:',
+  'adminSettings.section.game': 'Game rules',
+  'adminSettings.section.game.hint': 'Clock, fouls, timeouts',
+  'adminSettings.section.league': 'League',
+  'adminSettings.section.league.hint': 'Name, words, admins, export',
+  'adminSettings.section.privacy': 'Privacy and public site',
+  'adminSettings.section.privacy.hint': 'Names, pages, publishing',
+  'adminSettings.section.scoring': 'Scoring and stats',
+  'adminSettings.section.scoring.hint': "Who scores, what's kept",
+  'adminSettings.section.season': 'Season',
+  'adminSettings.section.season.hint': 'Dates, groups, rosters',
+  'adminSettings.section.standings': 'Standings',
+  'adminSettings.section.standings.hint': 'Ranking, tiebreakers',
+  'adminSettings.sections': 'Settings sections',
   'adminSettings.usingDefault': 'Now: the default.',
   'adminSettings.usingOwn': 'Now: set for this league.',
   'adminSettings.words.club.many': 'In place of "clubs"',
@@ -604,11 +622,14 @@ export const enAdminSettings = {
     "A team of this season already has two players wearing one number. Change one of them on the team's page first, then switch this on.",
   'setting.games.scorekeeperReopenMinutes.label':
     'Minutes after a game ends during which the scorekeeper who ended it may reopen it from the tracker, with a reason, if they tapped End game too soon. 0 means never. After that, only an admin can reopen it.',
+  // A setting's second line in sections (step 2.267): only where its name does not say it.
+  'setting.games.scorekeeperReopenMinutes.line': 'To fix an early "End game"',
   // A setting's short name (step 2.155 part 4, T-419): a few words, no full stop, used in
   // "Saved: <name>.", "<name> is back to its default." and a refusal's "<name>: <why>".
   'setting.games.scorekeeperReopenMinutes.name': 'How long a scorekeeper may reopen a game',
   'setting.games.scorekeepersMayChangeFormat.label':
     "Scorekeepers may change a game's format before it starts. When this is off, they ask an admin, who can always give a game its own format from Games.",
+  'setting.games.scorekeepersMayChangeFormat.line': 'Or they ask an admin',
   'setting.games.scorekeepersMayChangeFormat.name':
     "Whether scorekeepers may change a game's format",
   'setting.games.whoMayScore.label':
@@ -628,9 +649,11 @@ export const enAdminSettings = {
   // The parents' confirmation, a setting of its own (R-14, R-29, record 065).
   'setting.privacy.childrenInFullConfirmed.label':
     "Children's full names: shown only while names are on full names, and only with their parents' or guardians' agreement. In a youth or mixed league this also covers anyone whose age is not recorded.",
+  'setting.privacy.childrenInFullConfirmed.line': "Only with parents' agreement",
   'setting.privacy.childrenInFullConfirmed.name': "Children's full names",
   'setting.privacy.playersMayAskForInitials.label':
     'Adults may ask to appear as initials on public pages. Children always can, whatever this says: a request from a parent is always followed. Anyone can ask to have their name taken off. Switching this off only stops new requests: anyone already shown as initials stays that way until their own record is changed.',
+  'setting.privacy.playersMayAskForInitials.line': 'Children always may',
   'setting.privacy.playersMayAskForInitials.name': 'Whether adults may ask for initials',
   'setting.privacy.publicNames.label':
     "Names on public pages: how players are shown on the team pages, game pages and statistics. If a person's own request for less is recorded (initials, or their name taken off), it always wins over this setting.",
@@ -649,6 +672,7 @@ export const enAdminSettings = {
   // The site's two settings (step 2.60, U-10, U-18).
   'setting.site.doNotIndex.label':
     'Ask search engines not to show this league. A league with children in it is never shown by search engines, whatever this says.',
+  'setting.site.doNotIndex.line': 'Never shown if children play',
   'setting.site.doNotIndex.name': 'Asking search engines not to show the league',
   'setting.site.notice.label':
     'A notice at the top of every public page, in your own words, for example "Unofficial demo". Leave it empty for none. At most 200 characters.',
@@ -663,12 +687,14 @@ export const enAdminSettings = {
   'setting.site.playerPages.option.on': 'On: a page for each player',
   'setting.statistics.minimumGamesToRank.label':
     'Games in which a statistic must be recorded for a player to be ranked on its leaders board. 0 sets no minimum. A player with fewer still shows in the full table.',
+  'setting.statistics.minimumGamesToRank.line': '0: ranked from the first game',
   'setting.statistics.minimumGamesToRank.name': 'Games needed to be ranked',
   'setting.teams.mayChooseStatsLevel.label':
     "Whether each team may choose who sees its players' statistics",
   'setting.teams.mayChooseStatsLevel.name': 'Whether teams may choose who sees their statistics',
   'setting.teams.startingStatsLevel.label':
     "Who sees a new team's players' statistics until the team chooses",
+  'setting.teams.startingStatsLevel.line': 'Until the team chooses',
   'setting.teams.startingStatsLevel.name': "Who sees a new team's statistics",
   'setting.teams.startingStatsLevel.option.everyone': 'Everyone',
   'setting.teams.startingStatsLevel.option.staff': "Only the team's staff and the league's admins",
