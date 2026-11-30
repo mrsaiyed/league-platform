@@ -1,5 +1,13 @@
 import { leagueUrl } from '@srleagues/core';
-import { CallBand, EmptyPanel, Hero, Section, StandingsTable, StatStrip } from '@srleagues/ui';
+import {
+  CallBand,
+  EmptyPanel,
+  Hero,
+  Section,
+  StandingsTable,
+  StatStrip,
+  TableKey,
+} from '@srleagues/ui';
 import { displayLabels } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -110,6 +118,11 @@ export async function HomePage({
     games.recent,
     tables.map((table) => ({ rows: table.rows.length, hasNotes: table.footnotes.length > 0 })),
   );
+  const compacted = tables.map(compactStandings);
+  // Every column any of the home's tables draws, once each, in the order first drawn.
+  const keyColumns = [
+    ...new Map(compacted.flatMap((table) => table.columns).map((c) => [c.key, c])).values(),
+  ];
   const tableHeights = tables
     .filter((table) => table.rows.length > 0)
     .map((table) => ({ rows: table.rows.length, hasNotes: table.footnotes.length > 0 }));
@@ -231,8 +244,7 @@ export async function HomePage({
             {hasStandings ? (
               <>
                 <div className="home-tables">
-                  {tables.map((raw) => {
-                    const table = compactStandings(raw);
+                  {compacted.map((table) => {
                     return (
                       <StandingsTable
                         key={table.key}
@@ -243,10 +255,14 @@ export async function HomePage({
                         footnotes={table.footnotes}
                         labels={labels.standings}
                         emblems
+                        keyLine={false}
                       />
                     );
                   })}
                 </div>
+                {/* One line under all the tables spells out their short words: a line under
+                    each would make this column taller than the games beside it. */}
+                <TableKey columns={keyColumns} />
                 <BeingCorrectedNote count={countBeingCorrected(schedule, clock)} />
                 {shortened ? (
                   <p className="home-notes-more">

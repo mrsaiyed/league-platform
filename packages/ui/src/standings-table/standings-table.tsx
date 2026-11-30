@@ -57,6 +57,12 @@ export type StandingsTableProps = {
    * name, where the table otherwise draws a small chip of the team's color.
    */
   readonly emblems?: boolean;
+  /**
+   * Draws the line spelling out the short words under the table. A page that stands
+   * several tables of the same columns together draws one line under them all instead
+   * (the home page), so the column they stand in is not made taller twice.
+   */
+  readonly keyLine?: boolean;
 };
 
 /** One division's table, in the order given: the page ranks, this only shows. */
@@ -69,6 +75,7 @@ export function StandingsTable({
   idPrefix,
   labels,
   emblems = false,
+  keyLine = true,
 }: StandingsTableProps) {
   const numberOf = new Map(footnotes.map((n, i) => [n.id, i + 1]));
   const hasSeeds = rows.some((r) => r.seed !== undefined && r.seed !== null);
@@ -194,7 +201,9 @@ export function StandingsTable({
           </ol>
         ) : null}
       </div>
-      <TableKey columns={drawn.filter(({ key }) => !key.endsWith('-moved')).map(({ c }) => c)} />
+      {keyLine ? (
+        <TableKey columns={drawn.filter(({ key }) => !key.endsWith('-moved')).map(({ c }) => c)} />
+      ) : null}
     </div>
   );
 }
