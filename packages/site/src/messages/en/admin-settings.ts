@@ -31,7 +31,7 @@ export const enAdminSettings = {
   // The admin's League settings screen (step 2.48). The words for each setting itself are
   // `setting.<key>.label` and `setting.<key>.option.<choice>`, declared with the setting.
   'adminSettings.intro':
-    'These settings apply to the whole league. Each shows what it is set to now, its default and what it accepts.',
+    'These settings apply to the whole league. Tap a part to see and change its settings.',
   'adminSettings.limits.choice': 'Accepts one of the choices shown.',
   'adminSettings.limits.number': 'Accepts a number from {min} to {max}.',
   'adminSettings.limits.other': 'This setting cannot be changed on this screen.',
