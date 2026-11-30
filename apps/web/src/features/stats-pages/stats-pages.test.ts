@@ -405,7 +405,7 @@ describe('statistics page', () => {
     expect(marked.filter((row) => leaders.has(String(row.cells['player'])))).toEqual([]);
     const text = html(data);
     expect(text).toContain(
-      '<p class="ui-section-note">Every player is listed. Fewer than 3 games: not ranked yet.</p>',
+      '<p class="ui-section-note">Every player is listed. Fewer than 3 games: not ranked yet. Only team totals are shown for Owls.</p>',
     );
     expect(text.indexOf('Every player is listed.')).toBeGreaterThan(text.indexOf('All players'));
     expect(text.match(/data-quiet="true"/g)).toHaveLength(marked.length);
@@ -632,11 +632,13 @@ describe('statistics page', () => {
     });
   });
 
-  it('keeps the note about staff-only teams under the teams’ title, alone', async () => {
+  it('says the note about staff-only teams where a missed player would be: under the players, not the teams (step 2.164)', async () => {
     const text = html(await statsFor(adult));
-    expect(text).toContain(
-      '<h2>Teams</h2></div><p class="ui-section-note">Only team totals are shown for Owls.</p>',
-    );
+    const note = 'Only team totals are shown for Owls.';
+    expect(text.match(/Only team totals are shown/g)).toHaveLength(1);
+    expect(text).toContain('<h2>Teams</h2></div><div');
+    expect(text.indexOf(note)).toBeGreaterThan(text.indexOf('All players'));
+    expect(text.indexOf(note)).toBeLessThan(text.indexOf('<h2>Teams</h2>'));
   });
 
   it('names a statistic it has words for, and shows the key of one it has not', () => {

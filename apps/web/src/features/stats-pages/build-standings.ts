@@ -770,7 +770,8 @@ function tableView(
       seed: line.seed,
       team: line.team.name,
       color: line.team.color,
-      ...(teamHref === undefined ? {} : { href: teamHref(line.team.slug) }),
+      // A team in the bin has no page (A-17): its name is plain text.
+      ...(teamHref === undefined || line.team.removed ? {} : { href: teamHref(line.team.slug) }),
       cells: cellsOf(line),
       notes: [
         ...line.footnotes.map((n) => `adjustment-${n}`),

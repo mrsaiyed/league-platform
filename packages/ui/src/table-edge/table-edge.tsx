@@ -8,13 +8,27 @@ import { useEffect } from 'react';
 
 const wraps = 'div.ui-table-wrap';
 
+/** The cell of a row that stays put while the numbers scroll under it: the team's or
+ *  player's name (`.ui-team-cell`, which in the standings comes after the Place), else the
+ *  row's first cell. */
+export function fixedCellOf(row: Element | null): Element | null {
+  if (row === null) return null;
+  return row.querySelector(':scope > .ui-team-cell') ?? row.firstElementChild;
+}
+
 /** Marks with `data-cut` each cell that crosses its box's end edge, or its start edge: the
  *  box's own, or the name column's that stays over it. */
 export function markCutCells(wrap: Element): void {
   const box = wrap.getBoundingClientRect();
   for (const cell of wrap.querySelectorAll('td, th')) {
-    if (cell.matches('tr > :first-child')) continue;
-    const name = cell.parentElement?.firstElementChild?.getBoundingClientRect();
+    const fixed = fixedCellOf(cell.parentElement);
+    if (cell === fixed) continue;
+    // A cell before the fixed one (the Place) scrolls out under the box's own edge; one
+    // after it, under the fixed cell's far edge once that stays put.
+    const after =
+      fixed !== null &&
+      (fixed.compareDocumentPosition(cell) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const name = after ? fixed.getBoundingClientRect() : undefined;
     const start = Math.max(box.left, name?.right ?? box.left);
     const r = cell.getBoundingClientRect();
     const cut =

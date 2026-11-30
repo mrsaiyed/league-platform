@@ -6,22 +6,25 @@
 // the width of the page: a few in one line, many wrapping onto a second (the strip's own
 // doing). With few statistics the totals and the players' table stand side by side on a
 // laptop, so a row's numbers stay near its name; with many each takes the page's width.
-import { EmptyPanel, SortableStatsTable, StatStrip } from '@srleagues/ui';
+import { EmptyPanel, SortableStatsTable, StatStrip, TableKey } from '@srleagues/ui';
 import type { TeamStatsDrawnView } from './team-stats-view.ts';
 
 export function TeamStatsDrawn({ view }: { readonly view: TeamStatsDrawnView }) {
   if (view.kind === 'none') return <EmptyPanel text={view.text} />;
   const players =
     view.players === null ? null : (
-      <SortableStatsTable
-        caption={view.players.caption}
-        columns={view.players.columns}
-        rows={view.players.rows}
-        initialSort={view.players.initialSort}
-        locale={view.locale}
-        labels={view.labels}
-        emblems
-      />
+      <div className="team-players">
+        <SortableStatsTable
+          caption={view.players.caption}
+          columns={view.players.columns}
+          rows={view.players.rows}
+          initialSort={view.players.initialSort}
+          locale={view.locale}
+          labels={view.labels}
+          emblems
+        />
+        <TableKey columns={view.players.columns} />
+      </div>
     );
   return (
     <div className="team-stats" data-layout={view.beside && players !== null ? 'pair' : 'stack'}>

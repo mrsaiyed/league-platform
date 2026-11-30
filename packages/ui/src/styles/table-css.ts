@@ -558,9 +558,13 @@ export const tableCss = String.raw`
 }
 /* The line under a table that spells out its short words (step 2.164): quiet, small, and
    wrapping between its entries, never inside one. */
-/* A cell of a column its box's edge cuts is hidden until scrolled whole (T-794, table-edge.tsx). */
+/* A cell of a column its box's edge cuts is hidden until scrolled whole (T-794, table-edge.tsx):
+   by look only, so a screen reader still reads its number and Tab still reaches its sort
+   button (focusing it scrolls the box, which shows it whole). A tap goes through it, to the
+   name that stays put over it. */
 .ui-table-wrap [data-cut] {
-  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 .ui-table-key {
   display: flex;

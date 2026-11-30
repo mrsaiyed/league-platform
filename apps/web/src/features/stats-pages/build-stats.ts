@@ -262,7 +262,11 @@ function pageData(
   teamHref?: (slug: string) => string,
 ): StatsPageData {
   const teamLink = new Map(
-    teamHref === undefined ? [] : table.teams.map((team) => [team.teamId, teamHref(team.slug)]),
+    teamHref === undefined
+      ? []
+      : table.teams
+          .filter((team) => team.removed !== true)
+          .map((team) => [team.teamId, teamHref(team.slug)]),
   );
   const linkOf = (teamId: string | undefined): Pick<StatRow, 'links'> => {
     const href = teamId === undefined ? undefined : teamLink.get(teamId);

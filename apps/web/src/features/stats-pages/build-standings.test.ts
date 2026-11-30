@@ -40,6 +40,7 @@ async function tableAfter(
     readonly coinFlips?: readonly CoinFlip[];
     readonly binned?: readonly string[];
     readonly kept?: readonly string[];
+    readonly teamHref?: (slug: string) => string;
     /** Teams that have left the league (S-87): kept, with their results, marked. */
     readonly left?: readonly string[];
     readonly stored?: (rows: StoredRow[]) => StoredRow[];
@@ -140,7 +141,7 @@ async function tableAfter(
   };
   const read = await readStandings(store, { seasonId });
   if (!read.ok) throw new Error('expected standings');
-  const [view] = buildStandingsViews(read.value, 'America/Chicago');
+  const [view] = buildStandingsViews(read.value, 'America/Chicago', options.teamHref);
   if (view === undefined) throw new Error('expected a table');
   return {
     view,
@@ -200,6 +201,24 @@ function drawnBeside({ view, html }: Made, team: string, text: string) {
 // 6; game 2 a week later, Ravens at Wolves, typed in as 50 to 45 for the Wolves.
 const game1: Game = ['Ravens', 7, 'Wolves', 6];
 const game2: Game = ['Wolves', 50, 'Ravens', 45];
+
+describe("a team's name in the standings (step 2.164)", () => {
+  it('leads to its page, but a team in the bin, kept for its results, has no page: plain text', async () => {
+    const made = await tableAfter(
+      ['Ash', 'Birch', 'Cedar'],
+      [
+        ['Ash', 50, 'Birch', 40],
+        ['Cedar', 45, 'Ash', 40],
+      ],
+      { kept: ['Cedar'], teamHref: (slug) => `/x/teams/${slug}` },
+    );
+    const hrefOf = (team: string) => made.view.rows.find((r) => r.team === team)?.href;
+    expect(hrefOf('Ash')).toBe('/x/teams/ash');
+    expect(hrefOf('Birch')).toBe('/x/teams/birch');
+    expect(hrefOf('Cedar')).toBeUndefined();
+    expect(made.html).not.toContain('/x/teams/cedar');
+  });
+});
 
 describe('the note beside each team of the standings', () => {
   // The lead's review, item 3: one number, one way. The PCT column writes a win percentage
