@@ -197,28 +197,27 @@ export function titleLine(
  * whose start has passed, a forfeit and a game awaiting its score or being corrected
  * among them, and for a final game whose end is not known. None with no planned time.
  *
- * The day a final game "Ended" is the day it was PLAYED (step 2.261, F1): a game scored
- * live keeps the day its scoring ended, across midnight too; a game whose score was typed
- * in afterwards (a final score or a box score) says its scheduled day in the league's own
- * zone, never the day the score was typed. Only a typed game with no day at all says the
- * day it was decided.
+ * The day a final game "Ended" is the day it was PLAYED (step 2.261, F1; T-816): its
+ * scheduled day in the league's own zone (its start, else its day with no time,
+ * `localDate`), the day the schedule says, however it was scored, whenever its score was
+ * typed or it was reopened and ended again, and past midnight too. Only a game with no
+ * day at all says the day it was decided.
  */
 export function truthLine(
   startsAt: string | null,
   timeZone: string,
   truth: PublicGameTruth,
-  played: PlayedFacts = { localDate: null, scoredLive: true },
+  localDate: string | null,
 ): string | null {
   if (truth.state === 'live' || truth.state === 'upcoming') return null;
   if (truth.state === 'final' && truth.endedAt !== null) {
     const long = { weekday: 'long', month: 'long', day: 'numeric' } as const;
-    const day = played.scoredLive
-      ? new Intl.DateTimeFormat(locale, { ...long, timeZone }).format(new Date(truth.endedAt))
-      : startsAt !== null
+    const day =
+      startsAt !== null
         ? new Intl.DateTimeFormat(locale, { ...long, timeZone }).format(new Date(startsAt))
-        : played.localDate !== null && /^\d{4}-\d{2}-\d{2}$/.test(played.localDate)
+        : localDate !== null && /^\d{4}-\d{2}-\d{2}$/.test(localDate)
           ? new Intl.DateTimeFormat(locale, { ...long, timeZone: 'UTC' }).format(
-              new Date(`${played.localDate}T12:00:00Z`),
+              new Date(`${localDate}T12:00:00Z`),
             )
           : new Intl.DateTimeFormat(locale, { ...long, timeZone }).format(new Date(truth.endedAt));
     return t('game.endedOn', { day });
@@ -256,22 +255,6 @@ export const gameTruthOf = (
     },
     clock,
   );
-
-/**
- * What says which day a final game was played on (step 2.261): its day with no time, when it
- * has one (the published schedule's), and whether it was scored live. A game was scored live
- * when the season records live and the scoring screen saved its own plays; a score or a box
- * score typed in afterwards has none (an admin's correction plays are not the screen's).
- */
-export type PlayedFacts = {
-  readonly localDate: string | null;
-  readonly scoredLive: boolean;
-};
-
-export const playedFactsOf = (page: GamePage, localDate: string | null = null): PlayedFacts => ({
-  localDate,
-  scoredLive: page.game.recording === 'live' && page.plays.some((p) => p.correction !== true),
-});
 
 /**
  * Which of a game's server-drawn parts its page shows in each public state: box scores only
