@@ -268,6 +268,12 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
     let next: basketball.GameState;
     try {
       next = basketball.apply(state, input, { id: commandId, now: at });
+      // A basket an admin's correction added is marked on the play, so the public play
+      // list says so (step 2.250, T-737). The engine never reads the mark.
+      const last = next.plays.at(-1);
+      if (p.source !== undefined && input.type === 'score' && last?.id === commandId) {
+        next = { ...next, plays: [...next.plays.slice(0, -1), { ...last, source: p.source }] };
+      }
     } catch (thrown) {
       if (thrown instanceof basketball.TrackerError) return refused(thrown.message);
       throw thrown;

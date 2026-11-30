@@ -39,6 +39,9 @@ export function platformProblem(input: TrackerInput, source?: PlaySource): strin
   // An earlier basket is taken back by an admin's correction (T-433), never a tap.
   if (input.type === 'unscore' && source !== correctionPlaySource)
     return 'A basket is taken back by correcting the game, not a tap.';
+  // So is a basket moved to a teammate (T-736).
+  if (input.type === 'move-score' && source !== correctionPlaySource)
+    return 'A basket is moved to another player by correcting the game, not a tap.';
   if (input.type === 'rules') return 'The game’s rules come from the league’s settings.';
   if (input.type === 'reopen') return 'A final game is reopened by an admin, with a reason.';
   if (input.type === 'reset') return 'A game is marked not started with its own button, not a tap.';
@@ -61,6 +64,8 @@ export function withLowerIds(input: TrackerInput): TrackerInput {
       return { ...input, playerIds: input.playerIds.map(lower) };
     case 'sub':
       return { ...input, inId: lower(input.inId), outId: lower(input.outId) };
+    case 'move-score':
+      return { ...input, playerId: lower(input.playerId), fromId: lower(input.fromId) };
     case 'score':
     case 'unscore':
     case 'foul':
@@ -115,6 +120,8 @@ export function playersNamed(input: TrackerInput): readonly string[] {
       return input.playerIds;
     case 'sub':
       return [input.inId, input.outId];
+    case 'move-score':
+      return [input.playerId, input.fromId];
     case 'score':
     case 'unscore':
     case 'foul':
@@ -272,7 +279,7 @@ export function changedLines(
  * Plays that do not make a period played: the period picked and the clock mode switched
  * (S-40), and a basket's take-back (T-432), which records no play of the game.
  */
-const notPlayed: ReadonlySet<string> = new Set(['period', 'clock-mode', 'unscore']);
+const notPlayed: ReadonlySet<string> = new Set(['period', 'clock-mode', 'unscore', 'move-score']);
 
 /**
  * How many overtime periods a state's game was played in (P7 §5.6): the latest period past

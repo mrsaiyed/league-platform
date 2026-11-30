@@ -94,10 +94,14 @@ export function replayedOf(rows: readonly TrackedGridRow[]) {
 /** A play the grid made, as the notice carries it: "foul:{person}", "score2:{person}". */
 export function playMark(play: GridPlay & { readonly basketPeriod?: number }): string {
   const kind =
-    play.type === 'score' || play.type === 'unscore' ? `${play.type}${play.points}` : play.type;
-  // A basket taken back carries the period it was made in (step 2.247, L3).
+    play.type === 'score' || play.type === 'unscore' || play.type === 'move-score'
+      ? `${play.type}${play.points}`
+      : play.type;
+  // A basket taken back or moved carries the period it was made in (step 2.247, L3).
   const period = play.basketPeriod === undefined ? '' : `:${play.basketPeriod}`;
-  return `${kind}:${play.playerId}${period}`;
+  // A basket moved to a teammate also carries whose it was (step 2.250): "move-score2:{to}:{period}:{from}".
+  const from = play.type === 'move-score' ? `${period === '' ? ':' : ''}:${play.fromId}` : '';
+  return `${kind}:${play.playerId}${period}${from}`;
 }
 
 /** The message key of a play's sentence, by its mark's first part. */
@@ -108,6 +112,9 @@ const sentenceKeys = {
   score2: 'admin.boxScore.tracked.added.score2',
   score3: 'admin.boxScore.tracked.added.score3',
   unfoul: 'admin.boxScore.tracked.removed.foul',
+  'move-score1': 'admin.boxScore.tracked.moved.score1',
+  'move-score2': 'admin.boxScore.tracked.moved.score2',
+  'move-score3': 'admin.boxScore.tracked.moved.score3',
   unscore1: 'admin.boxScore.tracked.removed.score1',
   unscore2: 'admin.boxScore.tracked.removed.score2',
   unscore3: 'admin.boxScore.tracked.removed.score3',
@@ -120,17 +127,20 @@ export type PlaySentenceKey = (typeof sentenceKeys)[keyof typeof sentenceKeys];
 export function playSentences(marks: readonly string[]): readonly {
   readonly key: PlaySentenceKey;
   readonly personId: string;
-  /** A basket taken back: the period it was made in. */
+  /** A basket taken back or moved: the period it was made in. */
   readonly period?: string;
+  /** A basket moved to a teammate: the player it was taken from. */
+  readonly fromPersonId?: string;
 }[] {
   return marks.flatMap((mark) => {
-    const [kind = '', personId = '', period = ''] = mark.split(':');
+    const [kind = '', personId = '', period = '', fromPersonId = ''] = mark.split(':');
     return Object.hasOwn(sentenceKeys, kind) && personId !== ''
       ? [
           {
             key: sentenceKeys[kind as keyof typeof sentenceKeys],
             personId,
             ...(/^[1-9][0-9]?$/.test(period) ? { period } : {}),
+            ...(fromPersonId === '' ? {} : { fromPersonId }),
           },
         ]
       : [];

@@ -120,8 +120,14 @@ export const enAdminGames = {
   'admin.boxScore.tracked.help':
     'Change a player’s numbers and save. Each change is saved as a play in the game’s list of plays, so the list still explains the numbers. Minutes and points come from the plays and cannot be typed here.',
   'admin.boxScore.tracked.lower':
-    'Lowering a player’s baskets takes back their latest baskets of that kind, as plays in the list. To move points to another player, lower one and raise the other. You can also correct the game on the scoring screen.',
+    'Lowering a player’s baskets takes back their latest baskets of that kind, as plays in the list. To move points to a teammate, lower one and raise the other: the basket keeps the period it was made in. You can also correct the game on the scoring screen.',
   'admin.boxScore.tracked.lowerLink': 'Open the scoring screen',
+  'admin.boxScore.tracked.moved.score1':
+    'Gave the made free throw of {from} from period {period} to {name}.',
+  'admin.boxScore.tracked.moved.score2':
+    'Gave the 2-point basket of {from} from period {period} to {name}.',
+  'admin.boxScore.tracked.moved.score3':
+    'Gave the 3-point basket of {from} from period {period} to {name}.',
   'admin.boxScore.tracked.noChange': 'Nothing was changed: the grid already matched the plays.',
   'admin.boxScore.tracked.notCorrectable.game-final':
     'This game is final. To edit its box score, reopen it with a reason first.',

@@ -377,4 +377,30 @@ describe('the grid’s words', () => {
     expect(en['admin.boxScore.tracked.removed.score3']).toMatch(/\{name\}.*\{period\}/);
     expect(playSentences(['unscore2:a:x'])[0]?.period).toBeUndefined();
   });
+
+  it('says a basket moved to a teammate with both players and its period (step 2.250)', () => {
+    const moved = {
+      type: 'move-score',
+      side: 'home',
+      playerId: 'to',
+      fromId: 'from',
+      points: 2,
+      playId: 'p',
+    } as const;
+    expect(playMark({ ...moved, basketPeriod: 1 })).toBe('move-score2:to:1:from');
+    expect(playMark(moved)).toBe('move-score2:to::from');
+    expect(playSentences([playMark({ ...moved, basketPeriod: 1 })])).toEqual([
+      {
+        key: 'admin.boxScore.tracked.moved.score2',
+        personId: 'to',
+        period: '1',
+        fromPersonId: 'from',
+      },
+    ]);
+    for (const value of [1, 2, 3] as const) {
+      expect(en[`admin.boxScore.tracked.moved.score${value}`]).toMatch(
+        /\{from\}.*\{period\}.*\{name\}/,
+      );
+    }
+  });
 });

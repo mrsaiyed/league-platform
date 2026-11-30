@@ -520,6 +520,8 @@ export const enTracker = {
   'tracker.play.foul': 'Foul on {player}',
   'tracker.play.lineup': '{team} starters: {players}',
   'tracker.play.lineup.separator': ', ',
+  'tracker.play.move-score':
+    'Basket moved by a correction: {from} +{points} now counts for {player}',
   'tracker.play.period': 'Start of {period}',
   // A play in the tracker's words, for the play log, Undo and the "not saved" lists
   // (finding M3): one for each kind of play the engine has, matched by engine-words.ts.
@@ -533,6 +535,7 @@ export const enTracker = {
   'tracker.play.short.clock-mode.stop': 'Stop clock',
   'tracker.play.short.foul': 'Foul {who}',
   'tracker.play.short.lineup': 'Starters {team}',
+  'tracker.play.short.move-score': '{from} → {who} +{points}',
   'tracker.play.short.period': 'Start {period}',
   'tracker.play.short.score': '+{points} {who}',
   'tracker.play.short.sub': 'Sub {who}',

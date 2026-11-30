@@ -4,10 +4,13 @@
 // numbers. One more foul is a foul, one fewer is the tracker's own take-back (unfoul);
 // turnovers the same; one more basket of 1, 2 or 3 is that basket. One fewer basket is
 // the engine's take-back of one earlier basket (`unscore`, T-432), naming it by its play
-// ID (step 2.247, T-436): the player's newest standing basket of that value first, so a
-// basket moved from one player to another is a take-back and a new basket. Minutes are
-// the clock's, never typed. Pure: the command judges and applies the plays.
-import type { basketball } from '@srleagues/sports';
+// ID (step 2.247, T-436): the player's newest standing basket of that value first. Points
+// moved from one player to a teammate (one fewer basket of a value, one more of the same
+// value on the same team) are the engine's move of that basket (`move-score`, step 2.250,
+// T-738), which keeps its period and clock time; a move to the other team is still a
+// take-back and a new basket. Minutes are the clock's, never typed. Pure: the command
+// judges and applies the plays.
+import { basketball } from '@srleagues/sports';
 
 /** The counts the grid can change on a tracked game: the tracker's own. */
 export const gridCounts = ['fg1', 'fg2', 'fg3', 'fouls', 'turnovers'] as const;
@@ -38,6 +41,15 @@ export type GridPlay =
       readonly type: 'unscore';
       readonly side: basketball.Side;
       readonly playerId: string;
+      readonly points: 1 | 2 | 3;
+      readonly playId: string;
+    }
+  | {
+      /** One earlier basket given to a teammate, where it was made (T-736). */
+      readonly type: 'move-score';
+      readonly side: basketball.Side;
+      readonly playerId: string;
+      readonly fromId: string;
       readonly points: 1 | 2 | 3;
       readonly playId: string;
     }
@@ -84,19 +96,24 @@ function standingBaskets(
 ): string[] {
   const takenBack = new Set<string>();
   for (const play of plays) if (play.type === 'unscore') takenBack.add(play.playId);
+  // Whose a basket is now: a basket moved before counts for the player it was moved to.
+  const owner = basketball.basketOwners(plays);
   const ids: string[] = [];
   for (const play of plays) {
     if (play.type !== 'score' || takenBack.has(play.id)) continue;
     if (play.side !== side || play.points !== value) continue;
-    if (play.playerId.toLowerCase() === playerId) ids.push(play.id);
+    if ((owner.get(play.id) ?? play.playerId).toLowerCase() === playerId) ids.push(play.id);
   }
   return ids.reverse();
 }
 
 /**
  * The plays, in order: every take-back first (so a foul moved from one player to another
- * never counts as one too many on the way), then every foul and turnover added, then every
- * basket. Players in the grid's order. Nothing changed gives no plays.
+ * never counts as one too many on the way), then every basket moved to a teammate, then
+ * every foul and turnover added, then every basket. A lowered count of a value is paired
+ * with a raised count of the same value on the same team, both in the grid's order, and
+ * each pair is a move; what is left over is a take-back or a new basket. Players in the
+ * grid's order. Nothing changed gives no plays.
  */
 export function gridCorrectionPlays(
   teams: { readonly homeTeamId: string; readonly awayTeamId: string },
@@ -109,7 +126,9 @@ export function gridCorrectionPlays(
   const problems: GridProblem[] = [];
   const takeBacks: GridPlay[] = [];
   const added: GridPlay[] = [];
-  const baskets: GridPlay[] = [];
+  // Per team and value: the baskets lowered (with their owner) and the players raised.
+  const lowered = new Map<string, { playerId: string; playId: string }[]>();
+  const raised = new Map<string, string[]>();
   const seen = new Set<string>();
   for (const line of wanted) {
     const teamId = line.teamId.toLowerCase();
@@ -146,16 +165,35 @@ export function gridCorrectionPlays(
           problems.push({ problem: 'basket-not-in-plays', personId: line.personId, stat });
           continue;
         }
-        for (const playId of ids) {
-          takeBacks.push({ type: 'unscore', side, playerId, points: value, playId });
-        }
+        const list = lowered.get(`${side}|${value}`) ?? [];
+        for (const playId of ids) list.push({ playerId, playId });
+        lowered.set(`${side}|${value}`, list);
       } else {
-        for (let i = 0; i < change; i += 1) {
-          baskets.push({ type: 'score', side, playerId, points: points[stat] });
-        }
+        const list = raised.get(`${side}|${points[stat]}`) ?? [];
+        for (let i = 0; i < change; i += 1) list.push(playerId);
+        raised.set(`${side}|${points[stat]}`, list);
       }
     }
   }
   if (problems.length > 0) return { ok: false, problems };
-  return { ok: true, plays: [...takeBacks, ...added, ...baskets] };
+  const moves: GridPlay[] = [];
+  const baskets: GridPlay[] = [];
+  for (const side of basketball.SIDES) {
+    for (const value of [1, 2, 3] as const) {
+      const down = lowered.get(`${side}|${value}`) ?? [];
+      const up = raised.get(`${side}|${value}`) ?? [];
+      down.forEach(({ playerId: fromId, playId }, i) => {
+        const to = up[i];
+        if (to === undefined) {
+          takeBacks.push({ type: 'unscore', side, playerId: fromId, points: value, playId });
+        } else {
+          moves.push({ type: 'move-score', side, playerId: to, fromId, points: value, playId });
+        }
+      });
+      for (const playerId of up.slice(down.length)) {
+        baskets.push({ type: 'score', side, playerId, points: value });
+      }
+    }
+  }
+  return { ok: true, plays: [...takeBacks, ...moves, ...added, ...baskets] };
 }

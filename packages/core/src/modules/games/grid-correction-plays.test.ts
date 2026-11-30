@@ -78,7 +78,7 @@ describe('the plays a box score grid makes on a tracked game (step 2.65, T-122)'
     });
   });
 
-  it('moves two points from one player to another: the basket taken back, then the new one (T-436)', () => {
+  it('moves two points to a teammate as one move of that basket, which keeps its period (step 2.250, T-738)', () => {
     const wanted = [
       { teamId: 'team-h', personId: 'p1', fg2: 0 },
       { teamId: 'team-h', personId: 'p2', fg2: 2 },
@@ -86,10 +86,95 @@ describe('the plays a box score grid makes on a tracked game (step 2.65, T-122)'
     expect(gridCorrectionPlays(teams, replayed, wanted, plays)).toEqual({
       ok: true,
       plays: [
+        {
+          type: 'move-score',
+          side: 'home',
+          playerId: 'p2',
+          fromId: 'p1',
+          points: 2,
+          playId: 'b-p1-2',
+        },
+      ],
+    });
+  });
+
+  it('moves only what pairs up: of one value, on one team; the rest is a take-back or a new basket', () => {
+    // p1's 2 goes to q1 of the other team: a take-back and a new basket, as before.
+    const across = [
+      { teamId: 'team-h', personId: 'p1', fg2: 0 },
+      { teamId: 'team-a', personId: 'q1', fg2: 2 },
+    ];
+    expect(gridCorrectionPlays(teams, replayed, across, plays)).toEqual({
+      ok: true,
+      plays: [
         { type: 'unscore', side: 'home', playerId: 'p1', points: 2, playId: 'b-p1-2' },
+        { type: 'score', side: 'away', playerId: 'q1', points: 2 },
+      ],
+    });
+    // p1's 3 lowered and p2 given a 2 more: not the same value, so nothing moves.
+    const otherValue = [
+      { teamId: 'team-h', personId: 'p1', fg3: 0 },
+      { teamId: 'team-h', personId: 'p2', fg2: 2 },
+    ];
+    expect(gridCorrectionPlays(teams, replayed, otherValue, plays)).toEqual({
+      ok: true,
+      plays: [
+        { type: 'unscore', side: 'home', playerId: 'p1', points: 3, playId: 'b-p1-3' },
         { type: 'score', side: 'home', playerId: 'p2', points: 2 },
       ],
     });
+    // One lowered, two raised: one move, and one new basket.
+    const more = [
+      { teamId: 'team-h', personId: 'p1', fg2: 0 },
+      { teamId: 'team-h', personId: 'p2', fg2: 3 },
+    ];
+    expect(gridCorrectionPlays(teams, replayed, more, plays)).toEqual({
+      ok: true,
+      plays: [
+        {
+          type: 'move-score',
+          side: 'home',
+          playerId: 'p2',
+          fromId: 'p1',
+          points: 2,
+          playId: 'b-p1-2',
+        },
+        { type: 'score', side: 'home', playerId: 'p2', points: 2 },
+      ],
+    });
+  });
+
+  it('counts a basket moved before as the teammate’s it was moved to', () => {
+    const moved = [
+      ...plays,
+      stamped(
+        {
+          type: 'move-score',
+          side: 'home',
+          playerId: 'p2',
+          fromId: 'p1',
+          points: 2,
+          playId: 'b-p1-2',
+        },
+        'm1',
+        2,
+      ),
+    ];
+    const lines = [line('team-h', 'p1', { fg2: 0, fg3: 1 }), line('team-h', 'p2', { fg2: 2 })];
+    // p2 now has two 2s: the newest standing one is p2's own (b-p2-2), then the moved one.
+    const lower = (fg2: number) =>
+      gridCorrectionPlays(teams, lines, [{ teamId: 'team-h', personId: 'p2', fg2 }], moved);
+    expect(lower(0)).toEqual({
+      ok: true,
+      plays: [
+        { type: 'unscore', side: 'home', playerId: 'p2', points: 2, playId: 'b-p2-2' },
+        { type: 'unscore', side: 'home', playerId: 'p2', points: 2, playId: 'b-p1-2' },
+      ],
+    });
+    // p1 has none left to lower.
+    expect(
+      gridCorrectionPlays(teams, lines, [{ teamId: 'team-h', personId: 'p1', fg2: -1 }], moved).ok,
+    ).toBe(false);
   });
 
   it("takes back the player's newest standing basket of that value first", () => {

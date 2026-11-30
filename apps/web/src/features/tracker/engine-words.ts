@@ -40,6 +40,9 @@ const refusals: Readonly<Record<string, RefusalKey>> = {
   'That basket is not in this game.': 'tracker.refusal.basketNotInGame',
   'That play is not a basket.': 'tracker.refusal.notABasket',
   'That basket is already taken back.': 'tracker.refusal.basketAlreadyTakenBack',
+  'Pick the basket to move.': 'tracker.refusal.pickBasketToMove',
+  'Pick the player the basket is moved to.': 'tracker.refusal.pickMoveTo',
+  'That basket is taken back.': 'tracker.refusal.basketMoveTakenBack',
   'That basket was not made by that player for those points.': 'tracker.refusal.basketNotTheirs',
   'Pick a player.': 'tracker.refusal.pickPlayer',
   'That player has no foul to take back.': 'tracker.refusal.noFoulToTakeBack',
@@ -99,6 +102,7 @@ export const playKeys = {
   foul: 'tracker.play.foul',
   unfoul: 'tracker.play.unfoul',
   unscore: 'tracker.play.unscore',
+  'move-score': 'tracker.play.move-score',
   turnover: 'tracker.play.turnover',
   unturnover: 'tracker.play.unturnover',
   'team-turnover': 'tracker.play.team-turnover',
@@ -179,6 +183,12 @@ export function playShortText(
       return t('tracker.play.short.score', { who: who(play.playerId), points: play.points });
     case 'unscore':
       return t('tracker.play.short.unscore', { who: who(play.playerId), points: play.points });
+    case 'move-score':
+      return t('tracker.play.short.move-score', {
+        from: who(play.fromId),
+        who: who(play.playerId),
+        points: play.points,
+      });
     case 'foul':
     case 'unfoul':
     case 'turnover':
@@ -214,6 +224,12 @@ export function playText(
       return t(playKeys.score, { player: player(play.playerId), points: play.points });
     case 'unscore':
       return t(playKeys.unscore, { player: player(play.playerId), points: play.points });
+    case 'move-score':
+      return t(playKeys['move-score'], {
+        from: player(play.fromId),
+        player: player(play.playerId),
+        points: play.points,
+      });
     case 'foul':
     case 'unfoul':
     case 'turnover':

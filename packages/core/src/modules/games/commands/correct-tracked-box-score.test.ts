@@ -198,7 +198,7 @@ describe('games.correct_tracked_box_score (step 2.65, T-122)', () => {
     expect(t.db.state.events.length).toBe(events);
   });
 
-  it('two points moved from one player to another: a take-back and a basket, and the replay agrees (T-436)', async () => {
+  it('two points moved to a teammate: one move of the basket, and the replay agrees (step 2.250, T-738)', async () => {
     const t = setUp();
     await reopened(t);
     const before = await grid(t);
@@ -211,11 +211,12 @@ describe('games.correct_tracked_box_score (step 2.65, T-122)', () => {
       { teamId: homeTeamId, personId: h0, fg2: 1 },
     ]);
     expect(result.ok).toBe(true);
-    // The save names the basket it took back with the period it was made in (L3).
+    // The save names the basket it moved with the period it was made in (L3).
     const madeIn = t.db.state.events.find((e) => e.commandId === basket.commandId);
     expect(result.ok && result.value.written[0]).toMatchObject({
-      type: 'unscore',
-      playerId: h1,
+      type: 'move-score',
+      playerId: h0,
+      fromId: h1,
       points: 2,
       basketPeriod: expect.any(Number),
     });
@@ -223,8 +224,10 @@ describe('games.correct_tracked_box_score (step 2.65, T-122)', () => {
     const mark = { [playSourceKey]: correctionPlaySource };
     const added = t.db.state.events.filter((e) => e.seq > before.sequence);
     expect(added.map((e) => [e.type, e.payload])).toEqual([
-      ['unscore', { side: 'home', playerId: h1, points: 2, playId: basket.commandId, ...mark }],
-      ['score', { side: 'home', playerId: h0, points: 2, ...mark }],
+      [
+        'move-score',
+        { side: 'home', playerId: h0, fromId: h1, points: 2, playId: basket.commandId, ...mark },
+      ],
     ]);
     const after = await grid(t);
     const pointsOf = (id: string) => after.lines.find((l) => l.personId === id)?.points;
@@ -240,6 +243,56 @@ describe('games.correct_tracked_box_score (step 2.65, T-122)', () => {
     expect(basketball.scoreByPeriod(state.plays)).toEqual(basketball.scoreByPeriod(again.plays));
     expect(basketball.scoreByPeriod(again.plays)).toEqual({ home: [5], away: [2] });
     expect(basketball.derive(again).teams.home.score).toBe(5);
+  });
+
+  it('a basket of an earlier period moved to a teammate leaves the score by period as it was (step 2.250)', async () => {
+    const t = setUp();
+    await tap(t, [
+      { type: 'lineup', side: 'home', playerIds: homeIds },
+      { type: 'lineup', side: 'away', playerIds: awayIds },
+      { type: 'start' },
+      { type: 'score', side: 'home', playerId: h1, points: 2 },
+      { type: 'period', period: 2 },
+      { type: 'score', side: 'away', playerId: a0, points: 3 },
+    ]);
+    t.clock.advance(1800);
+    expect(await tap(t, [{ type: 'end' }])).toEqual(['accepted']);
+    const reopen = await reopenGame(
+      t.as(ownerId),
+      { gameId, version: versionOf(t), reason: 'The basket was the other player’s' },
+      t.deps,
+    );
+    expect(reopen.ok).toBe(true);
+    const stateOf = () => {
+      const saved = t.db.state.states.find((s) => s.gameId === gameId);
+      if (saved === undefined) throw new Error('no state');
+      return readState(saved.state);
+    };
+    const byPeriod = basketball.scoreByPeriod(stateOf().plays);
+    expect(byPeriod).toEqual({ home: [2, 0], away: [0, 3] });
+    const before = await grid(t);
+    const result = await correct(t, before.sequence, [
+      { teamId: homeTeamId, personId: h1, fg2: 0 },
+      { teamId: homeTeamId, personId: h0, fg2: 1, fg1: 1 },
+    ]);
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.value.written[0]).toMatchObject({
+      type: 'move-score',
+      basketPeriod: 1,
+    });
+    const after = stateOf();
+    // The free throw the grid added counts in the period the game stands in (S-122) and
+    // is marked as the correction's on the play; the moved basket stays in period 1.
+    expect(basketball.scoreByPeriod(after.plays)).toEqual({ home: [2, 1], away: [0, 3] });
+    expect(basketball.scoreByPeriod(replayedState(t).plays)).toEqual(
+      basketball.scoreByPeriod(after.plays),
+    );
+    expect(after.plays.filter((p) => p.source === 'correction').map((p) => p.type)).toEqual([
+      'score',
+    ]);
+    const lines = await grid(t);
+    const pointsOf = (id: string) => lines.lines.find((l) => l.personId === id)?.points;
+    expect([pointsOf(h0), pointsOf(h1)]).toEqual([3, 0]);
   });
 
   it('refuses a grid read before something else was recorded', async () => {

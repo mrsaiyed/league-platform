@@ -42,6 +42,10 @@ export function gameWords(): GameWords {
       unscore: t('game.play.unscore'),
       unscoreOne: t('game.play.unscoreOne'),
       unscoreTeam: t('game.play.unscoreTeam'),
+      moveScore: t('game.play.moveScore'),
+      moveScoreOne: t('game.play.moveScoreOne'),
+      moveScoreTeam: t('game.play.moveScoreTeam'),
+      correction: t('game.play.correction'),
       turnover: t('game.play.turnover'),
       turnoverTeam: t('game.play.turnoverTeam'),
       unturnover: t('game.play.unturnover'),
@@ -59,6 +63,7 @@ export function gameWords(): GameWords {
         unfoul: t('game.play.noTeam.unfoul'),
         unscore: t('game.play.noTeam.unscore'),
         unscoreOne: t('game.play.noTeam.unscoreOne'),
+        moveScore: t('game.play.noTeam.moveScore'),
         turnover: t('game.play.noTeam.turnover'),
         unturnover: t('game.play.noTeam.unturnover'),
         timeout: t('game.play.noTeam.timeout'),
@@ -409,7 +414,16 @@ export function buildPlays(page: GamePage, words: GameWords): readonly PlayPerio
         points: line.points,
         playerIn: playerOf(words, line.playersIn[0]),
         playerOut: playerOf(words, line.playersOut[0]),
-        period: line.period === null ? null : periodName(words, line.period, periods),
+        period:
+          line.type === 'move-score'
+            ? line.basketPeriod === undefined
+              ? null
+              : periodName(words, line.basketPeriod, periods)
+            : line.period === null
+              ? null
+              : periodName(words, line.period, periods),
+        ...(line.playerFrom === undefined ? {} : { playerFrom: playerOf(words, line.playerFrom) }),
+        ...(line.correction === true ? { correction: true } : {}),
       }),
       ...(line.side === null ? {} : { team: { color: colorOf(line.side) } }),
       // A basket taken back says the corrected score after it (T-432).

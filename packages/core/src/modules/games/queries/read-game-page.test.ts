@@ -156,6 +156,53 @@ describe('readGamePage', () => {
     expect(result.value.plays.at(-1)?.player?.name).toBe('Hana Player');
   });
 
+  it('says a basket moved to a teammate as a correction with its period, and a basket the grid added as one (step 2.250)', async () => {
+    const plays = [
+      { type: 'period', period: 1 },
+      { id: 'b1', type: 'score', side: 'home', playerId: 'someone-else', points: 2, period: 1 },
+      { type: 'period', period: 4 },
+      {
+        id: 'm1',
+        type: 'move-score',
+        side: 'home',
+        playerId: homePlayer,
+        fromId: 'someone-else',
+        points: 2,
+        playId: 'b1',
+        period: 4,
+      },
+      {
+        id: 'b2',
+        type: 'score',
+        side: 'home',
+        playerId: homePlayer,
+        points: 1,
+        period: 4,
+        source: 'correction',
+      },
+    ];
+    const live = store({ state: async () => ({ status: 'live', rules: { periods: 4 }, plays }) });
+    const result = await readGamePage(live, { gameId }, viewing(publicViewer(leagueId)));
+    if (!result.ok) throw new Error('expected a page');
+    const said = result.value.plays.map((p) => [
+      p.type,
+      p.points,
+      p.score.home,
+      p.correction ?? false,
+    ]);
+    expect(said).toEqual([
+      ['period', null, 0, false],
+      ['score', 2, 2, false],
+      ['period', null, 2, false],
+      ['move-score', 2, 2, true],
+      ['score', 1, 3, true],
+    ]);
+    const moved = result.value.plays[3];
+    expect(moved?.basketPeriod).toBe(1);
+    expect(moved?.player?.name).toBe('Hana Player');
+    expect(moved?.playerFrom?.name).toBe('Avery Player');
+  });
+
   it("shows a visitor the staff-only team's totals, no player lines, and no names in the plays", async () => {
     const result = await readGamePage(store(), { gameId }, viewing(publicViewer(leagueId)));
     if (!result.ok) throw new Error('expected a page');
