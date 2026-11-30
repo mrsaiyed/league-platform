@@ -81,6 +81,7 @@ function season(players: readonly Player[]): StandingsReadStore {
     decidedGames: async () => [],
     teamStatTotals: async () => [],
     teamTurnoverGames: async () => [],
+    sideAsTeamGames: async () => [],
     coinFlips: async () => [],
     people: async (ids) =>
       ids.flatMap((id) => {

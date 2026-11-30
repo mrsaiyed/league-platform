@@ -15,7 +15,7 @@ import {
 import { recordingOf } from '../game-fields.ts';
 import type { MarkResult } from '../corrected-mark.ts';
 import { statisticsKept } from '../statistics-kept.ts';
-import { teamOwnCounts } from '../team-own-counts.ts';
+import { teamOwnCounts, unlinedCounts } from '../team-own-counts.ts';
 import type { PlayerKeyOf } from './read-game-snapshot.ts';
 import type {
   GamePageTeam,
@@ -244,9 +244,12 @@ export async function readGamePage(
     teamId: t.id,
     statsVisibility: t.statsVisibility as TeamStatsSetting['statsVisibility'],
   });
+  // The side kept as a team (T-771) is shown as a team whose numbers are not public, to
+  // everyone: its players are stand-ins, no one's, and never named or listed.
+  const asTeam = game.sideAsTeam;
   const shown: Record<Side, boolean> = {
-    home: statsShown(settingOf(home), viewing.viewer) === 'player_lines',
-    away: statsShown(settingOf(away), viewing.viewer) === 'player_lines',
+    home: asTeam !== 'home' && statsShown(settingOf(home), viewing.viewer) === 'player_lines',
+    away: asTeam !== 'away' && statsShown(settingOf(away), viewing.viewer) === 'player_lines',
   };
 
   // Everyone whose name may be needed: the lines and the plays of teams that are shown.
@@ -314,6 +317,13 @@ export async function readGamePage(
     for (const line of own) {
       if (!line.played) continue;
       for (const [key, value] of Object.entries(countsOf(line.stats))) {
+        totals[key] = (totals[key] ?? 0) + value;
+      }
+    }
+    // What the stand-ins of a side kept as a team did, from the plays (T-771).
+    if (side === asTeam) {
+      const lined = new Set(own.map((l) => l.personId.toLowerCase()));
+      for (const [key, value] of Object.entries(unlinedCounts(state, side, lined).counts)) {
         totals[key] = (totals[key] ?? 0) + value;
       }
     }

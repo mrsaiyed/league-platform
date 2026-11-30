@@ -134,6 +134,7 @@ export interface GameStatesTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  side_as_team: string | null;
 }
 
 export interface GamesTable {

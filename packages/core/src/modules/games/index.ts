@@ -105,7 +105,13 @@ export { statisticsKept } from './statistics-kept.ts';
 // What the scoring screen offers and the server takes (S-93, step 2.241).
 export { keptForScoring, statisticOfTap, tapNotKept } from './statistic-of-tap.ts';
 // A team's own count, from the saved plays: in its Total and its season's (step 2.196).
-export { teamOwnCounts, type TeamOwnCount, type TeamOwnCounts } from './team-own-counts.ts';
+export {
+  teamOwnCounts,
+  unlinedCounts,
+  type TeamOwnCount,
+  type TeamOwnCounts,
+  type UnlinedCounts,
+} from './team-own-counts.ts';
 export { reopenGame, type ReopenGameError } from './commands/reopen-game.ts';
 // Correcting a tracked game in its box score grid: the grid's edits become plays (step 2.65, T-122).
 export {

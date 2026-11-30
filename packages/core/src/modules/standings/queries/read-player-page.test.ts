@@ -218,6 +218,32 @@ describe('readPlayerPage (step 2.131)', () => {
     expect(await read('p-ada', viewing(publicViewer('league-b')))).toEqual(notFound);
   });
 
+  it('is not found for a stand-in of a side kept as a team (step 2.233), to an admin too, even with a line', async () => {
+    // A stand-in id (imports/stand-in-id.ts) is no person's: it has no page, and the page
+    // links nobody but people. Even a line under it, which is never written, makes none.
+    const standIn = '1f0c2a9b-77d4-8e21-9a3c-5b6d7e8f9a0b';
+    const withStandInLine: PlayerPageStore = {
+      ...store,
+      playerGames: async (personId) =>
+        personId === standIn
+          ? [line(newSeason, standIn, 'rival-old', 'open', { points: 8 })].map(
+              ({ personId: _, ...record }) => record,
+            )
+          : store.playerGames(personId),
+    };
+    const admin = viewing({ leagueId: league, leagueAdmin: true, staffOfTeamIds: [] });
+    for (const v of [viewing(), admin]) {
+      expect(
+        await readPlayerPage(withStandInLine, {
+          personId: standIn,
+          pages: 'onByChoice',
+          viewing: v,
+        }),
+      ).toEqual(notFound);
+    }
+    expect(JSON.stringify(await read('p-ada', admin))).not.toContain(standIn);
+  });
+
   it('is not found for a name the league hides (S-198), to an admin too: the public name is the one shown', async () => {
     const hidden = { ...defaultNamePolicy, names: 'hidden' as const };
     expect(await read('p-ada', viewing(publicViewer(league), hidden))).toEqual(notFound);

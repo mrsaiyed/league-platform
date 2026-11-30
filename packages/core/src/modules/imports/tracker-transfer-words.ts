@@ -67,7 +67,10 @@ const valueWords = (value: string) =>
 
 /** One line that differs, in plain words. */
 export function differenceLine(words: Words, difference: LineDifference): string {
-  const who = playerName(words, difference.playerId);
+  const who =
+    difference.team === undefined
+      ? playerName(words, difference.playerId)
+      : `${teamName(words, difference.team)} (as a team)`;
   switch (difference.what) {
     case 'missing':
       return `${who}: has a box score line in the tracker but none here.`;

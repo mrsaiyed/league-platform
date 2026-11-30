@@ -49,3 +49,38 @@ export function teamOwnCounts(stored: unknown): TeamOwnCounts {
     away: { turnovers: derived.teams.away.teamTurnovers, playersPlayed: played('away') },
   };
 }
+
+/** The counts a box score line keeps (live-game.ts, `linesOf`). */
+const lineCounts = ['points', 'fg1', 'fg2', 'fg3', 'fouls', 'turnovers'] as const;
+
+export type UnlinedCounts = {
+  /** Each count of a line, added up over the side's players who came on and have none. */
+  readonly counts: Readonly<Record<string, number>>;
+  /** Some such player came on: the side has numbers here that no line holds. */
+  readonly appeared: boolean;
+};
+
+/**
+ * What the players of a side kept as a team did (step 2.233, T-771): the side the
+ * tracker's transfer brings in as a team keeps no line for its stand-ins (T-770), so its
+ * players' part of the team's totals is read here, by the engine, from the game's saved
+ * plays, as a line would have held it. `lined`: the people (lower case) who have a line
+ * of this side in the game, counted there already. A game's page and the season's team
+ * totals both add it, so both agree with a load that made people of that side.
+ */
+export function unlinedCounts(
+  stored: unknown,
+  side: basketball.Side,
+  lined: ReadonlySet<string>,
+): UnlinedCounts {
+  const state = engineState(stored);
+  const counts: Record<string, number> = {};
+  if (state === undefined) return { counts, appeared: false };
+  let appeared = false;
+  for (const [id, line] of Object.entries(basketball.derive(state).players)) {
+    if (line.side !== side || !line.appeared || lined.has(id.toLowerCase())) continue;
+    appeared = true;
+    for (const key of lineCounts) counts[key] = (counts[key] ?? 0) + line[key];
+  }
+  return { counts, appeared };
+}

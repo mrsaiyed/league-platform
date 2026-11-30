@@ -1043,6 +1043,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 'v',
     },
     {
+      signature: 'public.side_as_team_set_once()',
+      body: 'fbc35d8e7632307e5b7722886bf36f6996cc604f761073a46a05be2d04ff8ae3',
+      settings: ['search_path=""'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: false,
+      volatility: 'v',
+    },
+    {
       signature: 'public.sign_in_removals_waiting()',
       body: '4513be2509ac33d9818dda62893ce4c83843f84c351a318d5a70cdcdce24a964',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -1198,6 +1207,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.game_states',
       name: 'game_states_on_update',
       definition: 'e7b0fb8b79c8d6fd123d43cbbf2c3514e27d1ca1aaae0952b0e78db4af759e40',
+      enabled: 'O',
+    },
+    {
+      table: 'public.game_states',
+      name: 'game_states_side_as_team_set_once',
+      definition: 'da324ee67b569cf9e677c36d121d3c2dcd8f9146200a79453864fc66b468e25f',
       enabled: 'O',
     },
     {

@@ -280,3 +280,19 @@ describe('a game played without the mercy rule is the transfer’s to say (recor
     expect((await send(world, plain)).answer.status).toBe(200);
   });
 });
+
+describe('a side kept as a team is the transfer’s to say (step 2.233, T-770)', () => {
+  it('turns away a body that says so, whoever sends it, and saves nothing', async () => {
+    const world = trackerWorld();
+    const sessionId = await openSession(world, games.hawksBears);
+    const body = { protocolVersion: 2, sessionId, commands: tipOff(), sideAsTeam: 'away' };
+    for (const as of ['scorekeeper', 'owner'] as const) {
+      const sent = await send(world, body, { as });
+      expect(sent.answer).toEqual({ status: 400, body: { error: 'invalid-input', issues: [] } });
+      expect(sent.afterwards).toBeNull();
+    }
+    // Without it the same batch is taken.
+    const { sideAsTeam: _off, ...plain } = body;
+    expect((await send(world, plain)).answer.status).toBe(200);
+  });
+});

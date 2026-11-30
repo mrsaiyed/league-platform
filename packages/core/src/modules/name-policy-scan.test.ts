@@ -201,6 +201,7 @@ const statsStore: StandingsReadStore = {
   decidedGames: async () => [],
   teamStatTotals: async () => [],
   teamTurnoverGames: async () => [],
+  sideAsTeamGames: async () => [],
   coinFlips: async () => [],
   people: async (ids) =>
     people

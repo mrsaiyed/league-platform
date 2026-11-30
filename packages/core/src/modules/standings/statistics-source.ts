@@ -3,7 +3,7 @@
 // before anything is ranked, so a rank, a gap in ranks or a count can never show that a
 // hidden player exists. Names come only through the one name function (T-81).
 import { seasonTotals, type CaptureMode, type StatsGame } from '@srleagues/sports';
-import { statisticsKept } from '../games/index.ts';
+import { statisticsKept, unlinedCounts } from '../games/index.ts';
 import type { Audience } from '../leagues/index.ts';
 import {
   numberInPlace,
@@ -21,6 +21,7 @@ import type {
   SeasonTeamRow,
   StandingsReadStore,
   TeamOwnTurnoversRecord,
+  SideAsTeamGameRecord,
   TeamStatTotalRecord,
 } from './read-ports.ts';
 
@@ -259,6 +260,39 @@ function addTeamTurnovers(
   }
 }
 
+/**
+ * The side a tracked game kept as a team (step 2.233, T-771) has no line for its
+ * stand-ins, so what they did is added to its team's totals from the game's saved plays,
+ * as the lines of a load that made people of them would have counted it: each count, and
+ * the game once among the games recorded unless a line of the team counted it already.
+ * Points are the team's final score, as listTeamStatTotals counts them. Returns the
+ * games and teams so added, whose own turnovers are then counted by these lines.
+ */
+function addSideAsTeamCounts(
+  totalsByTeam: Map<string, Record<string, StatEntry>>,
+  records: readonly SideAsTeamGameRecord[],
+): ReadonlySet<string> {
+  const added = new Set<string>();
+  for (const game of records) {
+    const own = unlinedCounts(game.state, game.side, new Set(game.linedIds));
+    if (!own.appeared) continue;
+    added.add(`${game.gameId}|${game.teamId}`);
+    const stats = totalsByTeam.get(game.teamId) ?? {};
+    for (const [key, value] of Object.entries(own.counts)) {
+      const before = stats[key];
+      const counted = game.countedByLines && before !== undefined;
+      // A game its lines counted has its score as its points already.
+      const total = key === 'points' ? (counted ? 0 : (game.score ?? value)) : value;
+      stats[key] = entryOf(
+        (before?.total ?? 0) + total,
+        (before?.gamesRecorded ?? 0) + (counted ? 0 : 1),
+      );
+    }
+    totalsByTeam.set(game.teamId, stats);
+  }
+  return added;
+}
+
 /** Undefined when the season is not in this league. */
 export async function statisticsSource(
   store: StandingsReadStore,
@@ -270,12 +304,13 @@ export async function statisticsSource(
   if (season === undefined || named === undefined) return undefined;
   // "Statistics kept" (P7 §1): the same answer a game's box score draws its columns from.
   const keys = statisticsKept(named, season.rules);
-  const [teams, totals, links, teamTotalRows, teamTurnoverGames] = await Promise.all([
+  const [teams, totals, links, teamTotalRows, teamTurnoverGames, asTeamGames] = await Promise.all([
     store.teams(season.id),
     store.playerTotals(season.id),
     store.playerTeams(season.id),
     store.teamStatTotals(season.id),
     store.teamTurnoverGames(season.id),
+    store.sideAsTeamGames(season.id),
   ]);
   // A team in the bin, kept in the standings for its results (A-17), is not in the statistics.
   const settings = new Map(
@@ -363,7 +398,13 @@ export async function statisticsSource(
       differs(row.teamId, row.statKey);
     }
   }
-  addTeamTurnovers(totalsByTeam, teamTurnoverGames);
+  const asTeam = addSideAsTeamCounts(totalsByTeam, asTeamGames);
+  addTeamTurnovers(
+    totalsByTeam,
+    teamTurnoverGames.map((own) =>
+      asTeam.has(`${own.gameId}|${own.teamId}`) ? { ...own, countedByLines: true } : own,
+    ),
+  );
   for (const own of teamTurnoverGames) if (own.turnovers > 0) differs(own.teamId, 'turnovers');
   return {
     seasonId: season.id,

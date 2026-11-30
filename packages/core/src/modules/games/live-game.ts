@@ -175,16 +175,20 @@ export function playerNotOnTeam(
 /**
  * The box score lines a state gives, by person: whether they played, their time on
  * court in whole seconds, and the counts the Al-Hadi tracker keeps (T3 §8). The number
- * is the one on their roster entry.
+ * is the one on their roster entry. On the side kept as a team (`asTeam`, T-770) a
+ * player who is no one on its roster is a stand-in, never a person: they get no line,
+ * and their plays count in the team's totals only, which are read from the state.
  */
 export function linesOf(
   game: GameRecord,
   roster: ReadonlyMap<string, GamePlayer>,
   state: basketball.GameState,
+  asTeam: basketball.Side | undefined,
 ): ReadonlyMap<string, LiveGameLine> {
   const lines = new Map<string, LiveGameLine>();
   for (const [personId, line] of Object.entries(basketball.derive(state).players)) {
     const teamId = teamOfSide(game, line.side);
+    if (line.side === asTeam && !roster.has(keyOf(teamId, personId.toLowerCase()))) continue;
     lines.set(personId.toLowerCase(), {
       gameId: game.id,
       teamId,
@@ -216,9 +220,10 @@ export function settledLines(
   game: GameRecord,
   players: readonly GamePlayer[],
   state: basketball.GameState,
+  asTeam: basketball.Side | undefined,
 ): ReadonlyMap<string, LiveGameLine> {
   const roster = rosterOf(players);
-  const lines = new Map(linesOf(game, roster, state));
+  const lines = new Map(linesOf(game, roster, state, asTeam));
   for (const player of roster.values()) {
     const personId = player.personId.toLowerCase();
     if (!player.onGameDay || lines.has(personId)) continue;

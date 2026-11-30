@@ -128,6 +128,7 @@ async function tableAfter(
       })),
     teamStatTotals: async () => [],
     teamTurnoverGames: async () => [],
+    sideAsTeamGames: async () => [],
     people: async () => [],
     // Each flip recorded a day apart, from 03:00 UTC on Nov 2 (the evening before in the
     // league's own Chicago), in the order given (step 2.222).
