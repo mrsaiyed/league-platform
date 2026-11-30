@@ -637,7 +637,7 @@ describe('every security-definer function in a schema app_user may use is review
       // check_owner_not_erased(), 26 with its claim_sign_in_removals() and
       // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702),
       // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719).
-      expect(rows.length).toBe(28);
+      expect(rows.length).toBe(29);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

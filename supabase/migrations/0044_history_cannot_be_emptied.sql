@@ -59,3 +59,42 @@ revoke all on function public.refuse_history_truncate() from public;
 
 -- Supabase's API roles get none of it.
 select migration_log.revoke_hosted_api_roles();
+
+-- 3. The fence's loose ends (data audit D-L10, D-L11; T-221, T-802) ---------------------
+--
+-- `public.access_list_names(scope_league)`: the Admins page's names, as the one without
+-- an argument (0012), but the caller names the league its scope holds and the function
+-- refuses (42501) unless it is the league set for the transaction. A scope and a
+-- transaction that disagree are a fault, never an answer for the other league. The one
+-- without an argument stays for the version running while this one is released (T-49).
+create or replace function public.access_list_names(scope_league uuid)
+returns table (account_id uuid, display_name text)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+begin
+  if scope_league is null or scope_league is distinct from public.current_league_id() then
+    raise exception 'the names asked for are not of the league set for this transaction'
+      using errcode = 'insufficient_privilege';
+  end if;
+  return query
+    select a.id, a.display_name
+    from public.accounts a
+    where a.id in (
+      select g.account_id from public.role_grants g
+      where g.league_id = scope_league and g.revoked_at is null
+      union
+      select l.owner_account_id from public.leagues l
+      where l.id = scope_league
+    )
+    order by a.id;
+end
+$$;
+
+comment on function public.access_list_names(uuid) is
+  'Display names on the access list of the named league, which must be the league set for this transaction (step 2.231, T-802; record 008, record 052).';
+
+revoke all on function public.access_list_names(uuid) from public;
+grant execute on function public.access_list_names(uuid) to app_user;

@@ -79,4 +79,21 @@ describe('listAccessNames (record 052)', () => {
     });
     expect(rows).toEqual([]);
   });
+
+  it('refuses a scope whose league is not the one set for the transaction (T-802)', async () => {
+    await expect(
+      withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+        sql`select * from public.access_list_names(${b.leagueId}::uuid)`.execute(
+          transactionOf(scope),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      withTransaction(db, { accountId: admin }, (scope) =>
+        sql`select * from public.access_list_names(${a.leagueId}::uuid)`.execute(
+          transactionOf(scope),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
 });

@@ -57,35 +57,41 @@ const historyTables = [
  * worker's one row, at most once in 15 s, T-680) and worker_health_figures (three counts and
  * times for the health answer, no league or person, T-681) (db/worker-health.test.ts).
  */
+/** Every owner-run function in every schema but the system's, as `schema.name`. */
+const ownerRunFunctions = `select n.nspname || '.' || p.proname as name from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where p.prosecdef and n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+  order by 1`;
 const definerFunctions = [
-  'access_list_names',
-  'account_for_sign_in',
-  'account_of_sign_in',
-  'change_own_email',
-  'check_league_has_default_program',
-  'check_league_slug_free',
-  'check_old_slug_free',
-  'check_owner_not_erased',
-  'claim_sign_in_removals',
-  'create_own_profile',
-  'email_free_for_own_account',
-  'empty_binned_person',
-  'empty_person',
-  'erase_account',
-  'find_league_by_slug',
-  'keep_email',
-  'league_ids_for_nightly_jobs',
-  'lock_ownership_accounts',
-  'my_leagues',
-  'my_owned_leagues',
-  'newest_migration',
-  'purge_binned_games',
-  'purge_deleted_league',
-  'record_worker_beat',
-  'settle_sign_in_removal',
-  'sign_in_removals_waiting',
-  'take_jobs',
-  'worker_health_figures',
+  'public.access_list_names',
+  'public.access_list_names',
+  'public.account_for_sign_in',
+  'public.account_of_sign_in',
+  'public.change_own_email',
+  'public.check_league_has_default_program',
+  'public.check_league_slug_free',
+  'public.check_old_slug_free',
+  'public.check_owner_not_erased',
+  'public.claim_sign_in_removals',
+  'public.create_own_profile',
+  'public.email_free_for_own_account',
+  'public.empty_binned_person',
+  'public.empty_person',
+  'public.erase_account',
+  'public.find_league_by_slug',
+  'public.keep_email',
+  'public.league_ids_for_nightly_jobs',
+  'public.lock_ownership_accounts',
+  'public.my_leagues',
+  'public.my_owned_leagues',
+  'public.newest_migration',
+  'public.purge_binned_games',
+  'public.purge_deleted_league',
+  'public.record_worker_beat',
+  'public.settle_sign_in_removal',
+  'public.sign_in_removals_waiting',
+  'public.take_jobs',
+  'public.worker_health_figures',
 ];
 /** The sign-in store's tables (record 052): schema sign_in, reached only by sign_in_store. */
 const signInTables = [
@@ -557,11 +563,27 @@ describe('every table is behind row-level security (gate for future tables)', ()
          and not coalesce('security_invoker=true' = any (c.reloptions), false)`,
     );
     expect(views).toEqual([]);
-    const { rows: definers } = await db.query<{ name: string }>(
-      `select proname as name from pg_proc
-       where pronamespace = 'public'::regnamespace and prosecdef order by 1`,
-    );
+    const { rows: definers } = await db.query<{ name: string }>(ownerRunFunctions);
+    // Every schema, not public alone (step 2.231, T-803): a definer in another schema is
+    // as able to read past the fence.
     expect(definers.map((r) => r.name)).toEqual(definerFunctions);
+  });
+});
+
+describe('the reviewed list of owner-run functions (T-803)', () => {
+  it('sees an owner-run function outside public, and so refuses an unreviewed one there', async () => {
+    const other = await freshSchema();
+    try {
+      await other.exec(`
+        create function platform.made_up_definer() returns int language sql
+          security definer set search_path = pg_catalog as 'select 1';
+      `);
+      const { rows } = await other.query<{ name: string }>(ownerRunFunctions);
+      expect(rows.map((r) => r.name)).toContain('platform.made_up_definer');
+      expect(rows.map((r) => r.name)).not.toEqual(definerFunctions);
+    } finally {
+      await other.close();
+    }
   });
 });
 
