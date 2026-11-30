@@ -229,9 +229,16 @@ export async function readPlayerPage(
     });
   }
   if (pages.length === 0 || naming === undefined) return notFound;
+  const name = playerNameOf(person, naming.setting, viewing, naming.number);
+  // S-198: a page is drawn only for a name this viewer is shown. A name the league hides
+  // (R-24, a child's under its names setting), a person taken off (R-17) or one with no name
+  // recorded has none: a career joined across seasons would tie together the rows the name
+  // setting keeps apart. Whoever is shown the name sees the page; the public name function
+  // shows staff no more than a visitor, so under hidden names nobody has one.
+  if (name.hiddenBecause !== null) return notFound;
   return ok({
     personId,
-    name: playerNameOf(person, naming.setting, viewing, naming.number),
+    name,
     seasons: pages,
     career: careerOf(pages),
   });

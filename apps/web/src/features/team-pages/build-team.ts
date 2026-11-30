@@ -259,7 +259,7 @@ export async function loadTeamStats(
   // An opaque row key: a person's id does not go into the page.
   const playerRows: StatRow[] = players.map((player, index) => ({
     id: `player-${index}`,
-    ...hrefOf(input.playerHref, player.personId),
+    ...hrefOf(input.playerHref, player),
     cells: {
       player: playerNameText(player.name),
       games: player.gamesPlayed,

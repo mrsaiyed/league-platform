@@ -213,11 +213,14 @@ describe('readPlayerPage (step 2.131)', () => {
     expect(await read('p-ada', viewing(publicViewer('league-b')))).toEqual(notFound);
   });
 
-  it('follows the name settings: hidden names show the number in their place', async () => {
-    const page = await read(
-      'p-ada',
-      viewing(publicViewer(league), { ...defaultNamePolicy, names: 'hidden' }),
-    );
-    expect(page).toMatchObject({ ok: true, value: { name: { text: null, number: '12' } } });
+  it('is not found for a name the league hides (S-198), to an admin too: the public name is the one shown', async () => {
+    const hidden = { ...defaultNamePolicy, names: 'hidden' as const };
+    expect(await read('p-ada', viewing(publicViewer(league), hidden))).toEqual(notFound);
+    const admin: Viewer = { leagueId: league, leagueAdmin: true, staffOfTeamIds: [] };
+    expect(await read('p-ada', viewing(admin, hidden))).toEqual(notFound);
+    expect(await read('p-ada', viewing(admin))).toMatchObject({
+      ok: true,
+      value: { name: { text: 'Ada Example', hiddenBecause: null } },
+    });
   });
 });

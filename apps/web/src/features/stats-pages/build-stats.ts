@@ -185,12 +185,18 @@ const leaderLimit = 5;
  */
 export const noLeaderCard: ReadonlySet<string> = new Set(['fouls', 'turnovers']);
 
-/** A row's link to the player's page, or nothing (step 2.131: only while pages are on). */
+/**
+ * A row's link to the player's page, or nothing (step 2.131: only while pages are on).
+ * Only a row whose name is shown links (S-198): a nameless row (a person taken off, R-17,
+ * a name the league hides, R-24, or none recorded) has no page, and its address would be
+ * the same on every page and season, tying the anonymous rows together.
+ */
 export function hrefOf(
   playerHref: ((personId: string) => string | undefined) | undefined,
-  personId: string,
+  player: { readonly personId: string; readonly name: { readonly hiddenBecause: unknown } },
 ): { readonly href?: string } {
-  const href = playerHref?.(personId);
+  if (player.name.hiddenBecause !== null) return {};
+  const href = playerHref?.(player.personId);
   return href === undefined ? {} : { href };
 }
 
@@ -349,7 +355,7 @@ function pageData(
     },
     chips: { team: colorOf(player.teamIds) },
     sortValues: numbersOf(player.stats),
-    ...hrefOf(playerHref, player.personId),
+    ...hrefOf(playerHref, player),
     // Listed, not ranked: too few games for the league's leaders. Core's leaders query
     // counts, for each board, the games its statistic was recorded in, never more than
     // the games played, so a player marked here is on no board. The games played are drawn
