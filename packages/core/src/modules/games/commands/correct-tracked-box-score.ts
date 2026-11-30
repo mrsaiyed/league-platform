@@ -258,10 +258,11 @@ export const correctTrackedBoxScore = defineCommand({
         ...scopeDetails(await gameScope(tx, gameId)),
       },
     });
-    // A basket taken back is said with the period it was made in (step 2.247, L3).
+    // A basket taken back or moved is said with the period it was made in (step 2.247, L3).
     const periodOf = new Map(state.plays.map((p) => [p.id, p.period]));
     const written = made.plays.map((p): WrittenPlay => {
-      const basketPeriod = p.type === 'unscore' ? periodOf.get(p.playId) : undefined;
+      const basketPeriod =
+        p.type === 'unscore' || p.type === 'move-score' ? periodOf.get(p.playId) : undefined;
       return basketPeriod === undefined ? p : { ...p, basketPeriod };
     });
     return ok({ sequence: applied.seq, plays: made.plays.length, ended: end, written });

@@ -42,12 +42,21 @@ export const enGame = {
   'game.periodHalf': 'Half {number}',
   'game.periodOvertime': 'OT{number}',
   'game.periodQuarter': 'Q{number}',
+  // A play an admin's correction added (step 2.250): said after the play.
+  'game.play.correction': '{play} (added by a correction)',
   'game.play.foul': 'Foul on {player} ({team})',
   'game.play.foulTeam': 'Foul on {team}',
   'game.play.lineup': 'Starting players, {team}',
+  // A basket moved to a teammate by a correction (step 2.250): where it was made, it still counts.
+  'game.play.moveScore':
+    'Correction: {from}’s {points} points from {period} now count for {player} ({team})',
+  'game.play.moveScoreOne':
+    'Correction: {from}’s free throw from {period} now counts for {player} ({team})',
+  'game.play.moveScoreTeam': 'Correction: {points} points for {team} now count for another player',
   'game.play.noTeam.foul': 'Foul',
   'game.play.noTeam.lineup': 'Starting players',
   // A team's play whose team is not known: said without one.
+  'game.play.noTeam.moveScore': 'Correction: {points} points now count for another player',
   'game.play.noTeam.score': '{points} points scored',
   'game.play.noTeam.scoreOne': '1 point scored',
   'game.play.noTeam.sub': 'Substitution',

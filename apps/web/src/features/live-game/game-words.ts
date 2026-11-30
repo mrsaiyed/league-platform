@@ -24,6 +24,12 @@ export type GameWords = {
     readonly unscore: string;
     readonly unscoreOne: string;
     readonly unscoreTeam: string;
+    /** A basket moved to a teammate (step 2.250): whose it was and is, its period; one point; no player. */
+    readonly moveScore: string;
+    readonly moveScoreOne: string;
+    readonly moveScoreTeam: string;
+    /** A play an admin's correction added: "{play} (added by a correction)". */
+    readonly correction: string;
     readonly turnover: string;
     readonly turnoverTeam: string;
     readonly unturnover: string;
@@ -43,6 +49,7 @@ export type GameWords = {
       readonly unfoul: string;
       readonly unscore: string;
       readonly unscoreOne: string;
+      readonly moveScore: string;
       readonly turnover: string;
       readonly unturnover: string;
       readonly timeout: string;
@@ -118,6 +125,7 @@ export type PlayFacts = {
     | LatestPlay['type']
     | 'lineup'
     | 'unscore'
+    | 'move-score'
     | 'unfoul'
     | 'unturnover'
     | 'team-turnover'
@@ -131,8 +139,12 @@ export type PlayFacts = {
   /** A substitution's players, when shown. */
   readonly playerIn?: string | null;
   readonly playerOut?: string | null;
-  /** The period a "period" play starts, as periodName gives it. */
+  /** The period a "period" play starts, or the one a moved basket was made in, as periodName gives it. */
   readonly period?: string | null;
+  /** A basket moved to a teammate: whose it was, as playerText gives it. */
+  readonly playerFrom?: string | null;
+  /** A play an admin's correction added (step 2.250, T-737). */
+  readonly correction?: boolean;
 };
 
 /** A team's play with no team known, said without one; null for any other play. */
@@ -145,6 +157,8 @@ function withoutTeam(words: GameWords, play: PlayFacts): string | null {
       return n.foul;
     case 'unscore':
       return play.points === 1 ? n.unscoreOne : fill(n.unscore, { points: play.points ?? '' });
+    case 'move-score':
+      return fill(n.moveScore, { points: play.points ?? '' });
     case 'unfoul':
       return n.unfoul;
     case 'turnover':
@@ -166,8 +180,15 @@ function withoutTeam(words: GameWords, play: PlayFacts): string | null {
   }
 }
 
-/** One play in a sentence. */
+/** One play in a sentence; a play an admin's correction added says so. */
 export function playSentence(words: GameWords, play: PlayFacts): string {
+  const said = sentenceOf(words, play);
+  return play.correction === true && play.type !== 'move-score'
+    ? fill(words.play.correction, { play: said })
+    : said;
+}
+
+function sentenceOf(words: GameWords, play: PlayFacts): string {
   const w = words.play;
   if (play.team === null) {
     const said = withoutTeam(words, play);
@@ -191,6 +212,19 @@ export function playSentence(words: GameWords, play: PlayFacts): string {
         points,
         player: play.player,
       });
+    case 'move-score': {
+      const from = play.playerFrom ?? null;
+      const period = play.period ?? null;
+      if (play.player === null || from === null || period === null)
+        return fill(w.moveScoreTeam, { team, points });
+      return fill(play.points === 1 ? w.moveScoreOne : w.moveScore, {
+        team,
+        points,
+        player: play.player,
+        from,
+        period,
+      });
+    }
     case 'unfoul':
       return fill(w.unfoul, { team });
     case 'turnover':

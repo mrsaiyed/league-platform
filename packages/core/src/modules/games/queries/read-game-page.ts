@@ -77,6 +77,7 @@ export const playTypes = [
   'lineup',
   'score',
   'unscore',
+  'move-score',
   'foul',
   'unfoul',
   'turnover',
@@ -104,6 +105,15 @@ export type PlayLine = {
   readonly playersIn: readonly PlayerRef[];
   readonly playersOut: readonly PlayerRef[];
   readonly score: { readonly home: number; readonly away: number };
+  /**
+   * A play an admin's correction wrote (step 2.250, T-737): a basket the grid added, and
+   * every basket moved to a teammate. Absent for the scoring screen's own plays.
+   */
+  readonly correction?: true;
+  /** A basket moved to a teammate: the period it was made in, where it still counts. */
+  readonly basketPeriod?: number;
+  /** A basket moved to a teammate: whose it was; null for a hidden team (`player` is whose it is now). */
+  readonly playerFrom?: PlayerRef | null;
 };
 
 export type GamePage = {
@@ -244,7 +254,8 @@ export async function readGamePage(
     if (!isRecord(play)) continue;
     const side = sideOf(play['side']);
     if (side === null || !shown[side]) continue;
-    for (const id of [play['playerId'], play['inId'], play['outId'], ...idsOf(play['playerIds'])]) {
+    const ids = [play['playerId'], play['fromId'], play['inId'], play['outId']];
+    for (const id of [...ids, ...idsOf(play['playerIds'])]) {
       if (typeof id === 'string') needed.add(id);
     }
   }
@@ -347,6 +358,12 @@ export async function readGamePage(
 
   // Play-by-play from the engine's saved plays, with a running score.
   const runningScore = { home: 0, away: 0 };
+  const periodOfPlay = new Map<string, number>();
+  for (const raw of plays) {
+    const at = isRecord(raw) ? count(raw['period']) : null;
+    if (isRecord(raw) && typeof raw['id'] === 'string' && at !== null)
+      periodOfPlay.set(raw['id'], at);
+  }
   const playLines: PlayLine[] = [];
   let period: number | null = null;
   for (const raw of plays) {
@@ -364,13 +381,21 @@ export async function readGamePage(
     // A hidden team's substitutions and line-ups say only who played: left out.
     if (side !== null && !open && (type === 'sub' || type === 'lineup')) continue;
     const playerId = typeof raw['playerId'] === 'string' ? raw['playerId'] : null;
+    const fromId = typeof raw['fromId'] === 'string' ? raw['fromId'] : null;
+    const movedFrom =
+      type === 'move-score' && typeof raw['playId'] === 'string'
+        ? periodOfPlay.get(raw['playId'])
+        : undefined;
+    // A basket moved, or a basket the grid added, says it is a correction (T-737).
+    const correction =
+      type === 'move-score' || (type === 'score' && raw['source'] === 'correction');
     playLines.push({
       number: playLines.length + 1,
       type,
       side,
       period: count(raw['period']) ?? period,
       clockMs: count(raw['clockMs']),
-      points: type === 'score' || type === 'unscore' ? points : null,
+      points: type === 'score' || type === 'unscore' || type === 'move-score' ? points : null,
       timeoutSeconds: raw['seconds'] === 30 || raw['seconds'] === 60 ? raw['seconds'] : null,
       player: side !== null && open && playerId !== null ? refOf(side, playerId) : null,
       playersIn:
@@ -385,6 +410,11 @@ export async function readGamePage(
           ? [refOf(side, raw['outId'])]
           : [],
       score: { home: runningScore.home, away: runningScore.away },
+      ...(correction ? { correction: true as const } : {}),
+      ...(movedFrom === undefined ? {} : { basketPeriod: movedFrom }),
+      ...(type === 'move-score'
+        ? { playerFrom: side !== null && open && fromId !== null ? refOf(side, fromId) : null }
+        : {}),
     });
   }
 

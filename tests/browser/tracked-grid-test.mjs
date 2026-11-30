@@ -13,11 +13,11 @@
 //   and the device then shows the server's numbers (or says in words why it cannot). Its
 //   Undo takes that tap back; the next Undo, on the correction's foul, asks first (T-408),
 //   (once, for a fast double tap) and "Leave it" keeps the foul on the server.
-// - A basket moved from one player to another is a take-back and a basket (step 2.247):
-//   3 points, then 2 (the saved sentence names the basket taken back; the grid's lines and
-//   both totals); the scoring screen's Undo afterwards takes back its own tap alone; the
-//   public page reads each take-back as one, with the grid's totals; a move within a team
-//   leaves the standings, and a take-back that changes the winner changes them back;
+// - A basket moved to a teammate is one move of that basket (step 2.250, was a take-back
+//   and a basket in step 2.247): 3 points, then 2 (the saved sentence names both players
+//   and the basket's period; the grid's lines and both totals); the scoring screen's Undo
+//   afterwards takes back its own tap alone; the public page reads each move as a
+//   correction, with the grid's totals; a move within a team leaves the standings, and a take-back that changes the winner changes them back;
 //   a grid left open while the game changed in a second tab is refused at the top
 //   with "Load it again", everything typed kept, and the second tab's change alone saved.
 // - The owner ends it again from the grid ("End the game again", T-407) while a device
@@ -565,10 +565,10 @@ try {
   );
   await device.context.close();
 
-  // Step 2.247 (T-436): points moved from one player to another are a take-back of the
-  // first player's newest basket of that value and a new basket for the other.
+  // Step 2.250 (T-738): points moved to a teammate are one move of the first player's
+  // newest basket of that value, which keeps its period and clock time.
   await step(
-    'a 3-point basket moved from number 9 to number 11 is a take-back and a basket',
+    'a 3-point basket moved from number 9 to number 11 is one move of that basket',
     async () => {
       await open(page, gridPage);
       const before = await serverPlays();
@@ -581,17 +581,16 @@ try {
       await page.getByRole('button', { name: words.save }).click();
       await page.locator('[data-grid-saved]').waitFor({ timeout: pageLimit });
       const after = await serverPlays();
-      const [takeBack, added] = after.slice(before.length);
+      const [move] = after.slice(before.length);
       note(
-        'the event log holds the take-back of that basket, then the new basket',
-        after.length === before.length + 2 &&
-          takeBack?.type === 'unscore' &&
-          takeBack.playId === basket?.id &&
-          takeBack.points === 3 &&
-          added?.type === 'score' &&
-          added.points === 3 &&
-          added.playerId !== basket?.playerId,
-        JSON.stringify([takeBack, added]),
+        'the event log holds one move of that basket to number 11',
+        after.length === before.length + 1 &&
+          move?.type === 'move-score' &&
+          move.playId === basket?.id &&
+          move.points === 3 &&
+          move.fromId === basket?.playerId &&
+          move.playerId === ids[11],
+        JSON.stringify([move, basket]),
       );
       await open(page, gridPage);
       const nine = await boxOf(page, 9, '3-pointers made');
@@ -604,72 +603,67 @@ try {
     },
   );
 
-  // Step 2.247: two points moved within home, from number 5 to number 7.
+  // Step 2.250: two points moved within home, from number 5 to number 7.
   let gridTotals = [];
-  await step(
-    'two points moved from number 5 to number 7 are a take-back and a basket',
-    async () => {
-      await open(page, gridPage);
-      const before = await serverPlays();
-      const totals = await teamTotals(page);
-      const five = await countBox(page, 5, 'fg2');
-      const seven = await countBox(page, 7, 'fg2');
-      note(
-        'number 5 has one 2-point basket and number 7 none',
-        five.value === '1' && seven.value === '0',
-        JSON.stringify([five.value, seven.value]),
-      );
-      const basket = before.findLast(
-        (p) => p.type === 'score' && p.points === 2 && p.playerId === ids[5],
-      );
-      await five.input.fill('0');
-      await seven.input.fill('1');
-      await page.getByRole('button', { name: words.save }).click();
-      const saved = page.locator('[data-grid-saved]');
-      await saved.waitFor({ timeout: pageLimit });
-      const sentences = await saved.locator('li').allTextContents();
-      // The game never left period 1, so the basket taken back was made there.
-      note(
-        'the saved sentences name the basket taken back, then the new one',
-        JSON.stringify(sentences) ===
-          JSON.stringify([
-            `Took back a 2-point basket of ${five.heading}, the one made in period 1.`,
-            `Added a 2-point basket for ${seven.heading}.`,
-          ]),
-        JSON.stringify(sentences),
-      );
-      const [takeBack, added, ...more] = (await serverPlays()).slice(before.length);
-      note(
-        'the event log holds the take-back of number 5’s basket, then number 7’s new one',
-        more.length === 0 &&
-          takeBack?.type === 'unscore' &&
-          takeBack.playId === basket?.id &&
-          takeBack.playerId === ids[5] &&
-          takeBack.points === 2 &&
-          added?.type === 'score' &&
-          added.points === 2 &&
-          added.playerId === ids[7],
-        JSON.stringify({ takeBack, added, more, basket }),
-      );
-      await open(page, gridPage);
-      const lines = [await countBox(page, 5, 'fg2'), await countBox(page, 7, 'fg2')].map((b) => [
-        b.value,
-        b.points,
-      ]);
-      note(
-        'the grid read again gives number 5 no basket and number 7 the 2 points',
-        JSON.stringify(lines) === '[["0","0"],["1","2"]]',
-        JSON.stringify(lines),
-      );
-      gridTotals = await teamTotals(page);
-      note(
-        'both teams’ totals are as before the move, home 6 and away 0',
-        JSON.stringify(gridTotals) === JSON.stringify(totals) &&
-          JSON.stringify(gridTotals) === '[0,6]',
-        JSON.stringify({ totals, gridTotals }),
-      );
-    },
-  );
+  await step('two points moved from number 5 to number 7 are one move of that basket', async () => {
+    await open(page, gridPage);
+    const before = await serverPlays();
+    const totals = await teamTotals(page);
+    const five = await countBox(page, 5, 'fg2');
+    const seven = await countBox(page, 7, 'fg2');
+    note(
+      'number 5 has one 2-point basket and number 7 none',
+      five.value === '1' && seven.value === '0',
+      JSON.stringify([five.value, seven.value]),
+    );
+    const basket = before.findLast(
+      (p) => p.type === 'score' && p.points === 2 && p.playerId === ids[5],
+    );
+    await five.input.fill('0');
+    await seven.input.fill('1');
+    await page.getByRole('button', { name: words.save }).click();
+    const saved = page.locator('[data-grid-saved]');
+    await saved.waitFor({ timeout: pageLimit });
+    const sentences = await saved.locator('li').allTextContents();
+    // The game never left period 1, so the basket moved was made there.
+    note(
+      'the saved sentence names both players and the period the basket was made in',
+      JSON.stringify(sentences) ===
+        JSON.stringify([
+          `Gave the 2-point basket of ${five.heading} from period 1 to ${seven.heading}.`,
+        ]),
+      JSON.stringify(sentences),
+    );
+    const [move, ...more] = (await serverPlays()).slice(before.length);
+    note(
+      'the event log holds one move of number 5’s basket to number 7',
+      more.length === 0 &&
+        move?.type === 'move-score' &&
+        move.playId === basket?.id &&
+        move.fromId === ids[5] &&
+        move.points === 2 &&
+        move.playerId === ids[7] &&
+        move.period === basket?.period,
+      JSON.stringify({ move, more, basket }),
+    );
+    await open(page, gridPage);
+    const lines = [await countBox(page, 5, 'fg2'), await countBox(page, 7, 'fg2')].map((b) => [
+      b.value,
+      b.points,
+    ]);
+    note(
+      'the grid read again gives number 5 no basket and number 7 the 2 points',
+      JSON.stringify(lines) === '[["0","0"],["1","2"]]',
+      JSON.stringify(lines),
+    );
+    gridTotals = await teamTotals(page);
+    note(
+      'both teams’ totals are as before the move, home 6 and away 0',
+      JSON.stringify(gridTotals) === JSON.stringify(totals) &&
+        JSON.stringify(gridTotals) === '[0,6]',
+      JSON.stringify({ totals, gridTotals }),
+    );
+  });
 
   await step(
     'on the scoring screen, Undo takes the last play back and never brings back the basket taken back',
@@ -871,15 +865,16 @@ try {
   });
 
   await step(
-    'the public game page reads each take-back as one, with the grid’s totals',
+    'the public game page reads each move as a correction, with the grid’s totals',
     async () => {
       const { plays, scores } = await publicPlays();
-      const takenBack = plays.filter((text) => text.includes('Basket taken back:'));
+      const moves = plays.filter((text) => text.startsWith('Correction:'));
       note(
-        'the play list reads the 3-point and the 2-point take-backs as take-backs',
-        takenBack.length === 2 &&
-          takenBack.some((text) => text.includes('3 points for')) &&
-          takenBack.some((text) => text.includes('2 points for')),
+        'the play list reads the 3-point and the 2-point moves as corrections, from the first half',
+        moves.length === 2 &&
+          moves.some((text) => text.includes('’s 3 points from Half 1 now count for')) &&
+          moves.some((text) => text.includes('’s 2 points from Half 1 now count for')) &&
+          !plays.some((text) => text.includes('Basket taken back:')),
         JSON.stringify(plays),
       );
       note(
@@ -911,8 +906,8 @@ try {
     await page.locator('[data-grid-saved]').waitFor({ timeout: pageLimit });
     const added = (await serverPlays()).slice(before).map((p) => p.type);
     note(
-      'the move was a take-back and a basket',
-      JSON.stringify(added) === '["unscore","score"]',
+      'the move was one move of the basket',
+      JSON.stringify(added) === '["move-score"]',
       JSON.stringify(added),
     );
     await endAgainIn('[data-end-again]');

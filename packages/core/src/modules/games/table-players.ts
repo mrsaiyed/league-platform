@@ -154,6 +154,8 @@ export function namedInState(state: basketball.GameState, personId: string): boo
         return play.playerIds.some((id) => id.toLowerCase() === personId);
       case 'sub':
         return play.inId.toLowerCase() === personId || play.outId.toLowerCase() === personId;
+      case 'move-score':
+        return play.playerId.toLowerCase() === personId || play.fromId.toLowerCase() === personId;
       case 'score':
       case 'unscore':
       case 'foul':

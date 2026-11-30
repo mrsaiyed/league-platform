@@ -226,6 +226,20 @@ export type Play =
    * the basket's (T-432). Written by a correction; the Al-Hadi tracker never sends it.
    */
   | { type: 'unscore'; side: Side; playerId: string; points: 1 | 2 | 3; playId: string }
+  /**
+   * Gives one earlier basket, named by its play ID, to a teammate (`playerId`), from the
+   * player who has it now (`fromId`): its period, its clock time and the team's numbers
+   * stay as they were; only whose points they are changes (S-122, T-736). Written by a
+   * correction; the Al-Hadi tracker never sends it.
+   */
+  | {
+      type: 'move-score';
+      side: Side;
+      playerId: string;
+      fromId: string;
+      points: 1 | 2 | 3;
+      playId: string;
+    }
   | { type: 'foul'; side: Side; playerId: string }
   | { type: 'unfoul'; side: Side; playerId: string }
   | { type: 'turnover'; side: Side; playerId: string }
@@ -286,8 +300,27 @@ export type Stamp = {
    * are reckoned from it again whenever the clock is set (`reckon`).
    */
   ranMs?: number;
+  /**
+   * A basket an admin's correction added (T-408, T-737): the platform marks it so the
+   * public play list can say so. The engine never reads it.
+   */
+  source?: 'correction';
 };
 export type LoggedPlay = Play & Stamp;
+
+/**
+ * Who each basket counts for now, by its play ID: the newest `move-score` naming it
+ * gives it to its player (T-736); a basket never moved is its scorer's. Baskets only.
+ */
+export function basketOwners(plays: readonly LoggedPlay[]): Map<string, string> {
+  const owner = new Map<string, string>();
+  for (const play of plays) {
+    if (play.type === 'score') owner.set(play.id, play.playerId);
+    else if (play.type === 'move-score' && owner.has(play.playId))
+      owner.set(play.playId, play.playerId);
+  }
+  return owner;
+}
 
 export type Clock = {
   remainingMs: number;
@@ -729,6 +762,8 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
   // Baskets a later `unscore` takes back read as never made (T-432).
   const takenBack = new Set<string>();
   for (const play of state.plays) if (play.type === 'unscore') takenBack.add(play.playId);
+  // A basket moved to a teammate counts for them, where it was made (T-736).
+  const owner = basketOwners(state.plays);
   const line = (id: string, side: Side) => (players[id] ??= emptyLine(side));
   const bank = (id: string, side: Side, at: number) => {
     const from = since[id];
@@ -755,7 +790,7 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
           if (play.mercyClock) clockMode = 'running';
           break;
         }
-        const l = line(play.playerId, play.side);
+        const l = line(owner.get(play.id) ?? play.playerId, play.side);
         l.points += play.points;
         if (play.points === 1) l.fg1 += 1;
         else if (play.points === 2) l.fg2 += 1;
@@ -766,6 +801,7 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
         break;
       }
       case 'unscore':
+      case 'move-score':
         break;
       case 'foul': {
         const l = line(play.playerId, play.side);
@@ -955,6 +991,7 @@ export function apply(state: GameState, command: Command, { id, now }: Context):
     case 'lineup':
     case 'score':
     case 'unscore':
+    case 'move-score':
     case 'foul':
     case 'unfoul':
     case 'turnover':
@@ -1158,9 +1195,31 @@ function checkPlay(
       if (basket.type !== 'score') fail('That play is not a basket.');
       if (plays.some((p) => p.type === 'unscore' && p.playId === playId))
         fail('That basket is already taken back.');
-      if (basket.side !== side || basket.playerId !== playerId || basket.points !== points)
+      if (
+        basket.side !== side ||
+        basketOwners(plays).get(playId) !== playerId ||
+        basket.points !== points
+      )
         fail('That basket was not made by that player for those points.');
       return { type: 'unscore', side, playerId, points, playId };
+    }
+    case 'move-score': {
+      const { playId, playerId, fromId, points } = input;
+      if (!isId(playId)) fail('Pick the basket to move.');
+      if (!isId(playerId) || !isId(fromId) || playerId === fromId)
+        fail('Pick the player the basket is moved to.');
+      const basket = plays.find((p) => p.id === playId);
+      if (!basket) fail('That basket is not in this game.');
+      if (basket.type !== 'score') fail('That play is not a basket.');
+      if (plays.some((p) => p.type === 'unscore' && p.playId === playId))
+        fail('That basket is taken back.');
+      if (
+        basket.side !== side ||
+        basketOwners(plays).get(playId) !== fromId ||
+        basket.points !== points
+      )
+        fail('That basket was not made by that player for those points.');
+      return { type: 'move-score', side, playerId, fromId, points, playId };
     }
     case 'foul':
       if (!isId(input.playerId)) fail('Pick a player.');
@@ -1346,6 +1405,8 @@ export function describePlay(
       return `${nameOf(play.playerId)} +${play.points}`;
     case 'unscore':
       return `Basket taken back — ${nameOf(play.playerId)} +${play.points}`;
+    case 'move-score':
+      return `Basket moved — ${nameOf(play.fromId)} +${play.points} to ${nameOf(play.playerId)}`;
     case 'foul':
       return `Foul — ${nameOf(play.playerId)}`;
     case 'unfoul':

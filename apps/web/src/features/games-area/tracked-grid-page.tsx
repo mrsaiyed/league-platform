@@ -118,7 +118,11 @@ export async function TrackedGridPage({
     mine === undefined
       ? undefined
       : playSentences(mine.about ?? []).map((s) =>
-          t(s.key, { name: nameOf(s.personId), period: s.period ?? '' }),
+          t(s.key, {
+            name: nameOf(s.personId),
+            period: s.period ?? '',
+            from: nameOf(s.fromPersonId ?? ''),
+          }),
         );
   const columns = trackedGridColumns(sheet.statKeys);
   const teams: readonly TrackedGridTeam[] = [

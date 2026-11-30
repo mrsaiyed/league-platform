@@ -113,6 +113,15 @@ export const PlatformCommand = z.discriminatedUnion('type', [
     points: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     playId: Id,
   }),
+  // One earlier basket given to a teammate (T-736): only a correction sends it.
+  z.strictObject({
+    type: z.literal('move-score'),
+    side: Side,
+    playerId: Id,
+    fromId: Id,
+    points: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    playId: Id,
+  }),
 ]);
 
 /**
