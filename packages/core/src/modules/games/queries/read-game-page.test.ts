@@ -257,6 +257,26 @@ describe('readGamePage', () => {
     });
   });
 
+  it('marks a side whose team is in the bin, which has no page to lead to (step 2.164)', async () => {
+    const binned = store({
+      teams: async () => [
+        { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
+        {
+          id: away,
+          name: 'Away',
+          slug: 'a',
+          binned: true,
+          color: null,
+          statsVisibility: 'staff',
+        },
+      ],
+    });
+    const result = await readGamePage(binned, { gameId }, viewing(publicViewer(leagueId)));
+    if (!result.ok) throw new Error('expected a page');
+    expect(result.value.scoreboard.away.removed).toBe(true);
+    expect(result.value.scoreboard.home.removed).toBeUndefined();
+  });
+
   it('keeps a person who asked to be removed nameless and finds no binned or missing game', async () => {
     const removed = store({
       people: async (ids) =>

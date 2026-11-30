@@ -100,6 +100,7 @@ import './league-removal-cases.test-helper.ts';
 import './game-format-cases.test-helper.ts';
 import './grid-correction-cases.test-helper.ts';
 import './not-started-cases.test-helper.ts';
+import './transfer-notes-cases.test-helper.ts';
 import './ownership-cases.test-helper.ts';
 import './people-cases.test-helper.ts';
 import './public-reads-cases.test-helper.ts';

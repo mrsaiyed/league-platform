@@ -42,6 +42,8 @@ export async function updatePublishedGame(
               where c.league_id = ${scope.leagueId} and c.venue_id = ${slot.venueId}
                 and c.name = ${slot.court} and c.deleted_at is null)`,
             starts_at: sql<Date>`(${slot.date}::date + ${slot.time}::time) at time zone ${zone}`,
+            // A day the admin gives is a day recorded (S-216).
+            day_not_recorded: false,
           }),
     })
     .where('league_id', '=', scope.leagueId)

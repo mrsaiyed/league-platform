@@ -1,0 +1,153 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history, so the secret scan can read every line this branch added since
+      # it left main (T-546).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      # Step 2.99 (T9 §3): the checks verify does not hold, each a step of its own, so a
+      # failure is named as what it is. Each script's test plants a case and sees it fail.
+      - name: Committed-secret scan
+        run: node scripts/secret-scan.mjs
+      - name: Worker type check
+        run: node scripts/worker-check.mjs
+      # The output also goes to a file, so the next step can say what failed.
+      - name: npm run verify
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run verify 2>&1 | tee "$RUNNER_TEMP/verify-output.txt"
+      - name: Say what failed in verify
+        if: failure()
+        shell: bash
+        run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
+      # verify's web check (npm run test:web) has just built the web app; what it would send
+      # to every browser holds no secret (T-30, T4 §12, T-538).
+      - name: Shipped-pages scan
+        run: node scripts/shipped-pages-scan.mjs
+      # The same build: the code each public page sends the browser is within its budget
+      # (T8 §8, T-161, T-542).
+      - name: Public-page size budget
+        run: node scripts/page-size-budget.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: npm run test:varsity:browser
+      # As for the web's browser tests: the tracker's own browser check runs in bash with its
+      # trace on and its output kept, so the next step can say what failed (step 2.175).
+      - name: npm run test:stats:browser
+        id: stats-browser
+        shell: bash
+        run: |
+          set -o pipefail
+          env SHELLOPTS=xtrace npm_config_script_shell=bash npm run test:stats:browser 2>&1 | tee "$RUNNER_TEMP/stats-browser-output.txt"
+      - name: Say what failed in the tracker's browser check
+        if: failure() && steps.stats-browser.outcome == 'failure'
+        shell: bash
+        run: node scripts/browser-failure-notes.mjs "$RUNNER_TEMP/stats-browser-output.txt"
+      - run: npm run test:pages:browser
+      # As for verify: the output also goes to a file, so the next step can say what failed.
+      # npm runs the chain in bash with its trace on, so bash prints "+ node tests/browser/…"
+      # before each test starts, and the notes can name the test that stopped (step 2.178).
+      - name: npm run test:web:browser
+        id: web-browser
+        shell: bash
+        run: |
+          set -o pipefail
+          env SHELLOPTS=xtrace npm_config_script_shell=bash npm run test:web:browser 2>&1 | tee "$RUNNER_TEMP/web-browser-output.txt"
+      - name: Say what failed in the browser tests
+        if: failure() && steps.web-browser.outcome == 'failure'
+        shell: bash
+        run: node scripts/browser-failure-notes.mjs "$RUNNER_TEMP/web-browser-output.txt"
+      # One more web build, with every secret setting the web app reads set to a made-up
+      # value, scanned for those values: a setting the build writes into browser code is
+      # caught too (T-540). After every step that uses the first build, which it replaces.
+      - name: Shipped-pages scan of a build with made-up secret settings
+        run: node scripts/secret-env-build.mjs
+      # Last, so a new advisory still lets every other result show, and run even when an
+      # earlier step failed, so its result shows too (L3). Fails on a moderate or
+      # worse advisory in a shipped package, root and apps/varsity-hosted (T-536, T-283).
+      - name: Dependency scan
+        if: ${{ !cancelled() }}
+        run: node scripts/dependency-scan.mjs
+  hosted-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/varsity-hosted/package-lock.json
+      - run: npm ci
+      - run: npm run prepare:varsity:hosted
+      - run: npm --prefix apps/varsity-hosted ci
+      - run: node node_modules/typescript/bin/tsc --noEmit
+        working-directory: apps/varsity-hosted
+      - run: npm run build
+        working-directory: apps/varsity-hosted
+  # The platform's one image (platform.Dockerfile, step 2.95, record 101), proved on every
+  # push and published nowhere: no registry, no secret, no permission beyond reading the
+  # code; the image stays on this machine and goes with it. The host builds its own copy
+  # from the commit it is told to deploy (2.110, M20). Without a database or a sign-in
+  # service the staging start-up must refuse in its own words; the health address is asked
+  # in the made-up stand-in mode (.env.example), which needs neither.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the platform's image
+        run: docker build --file platform.Dockerfile --tag srleagues-platform:check .
+      - name: Start it in staging mode, which refuses without its settings
+        shell: bash
+        run: |
+          set +e
+          timeout 120 docker run --rm --env APP_ENV=staging --env PUBLIC_BASE_URL=https://staging.example.test \
+            --env TRUSTED_PROXY=none srleagues-platform:check > staging.txt 2>&1
+          code=$?
+          cat staging.txt
+          set -e
+          test "$code" -ne 0 -a "$code" -ne 124
+          grep -q 'PLATFORM_DATABASE_URL' staging.txt
+          ! grep -qE 'ERR_MODULE_NOT_FOUND|Cannot find module|ERR_UNKNOWN_FILE_EXTENSION' staging.txt
+      - name: Start the web app on made-up data and ask its health address
+        shell: bash
+        run: |
+          docker run --detach --name web --env-file .env.example srleagues-platform:check
+          for attempt in $(seq 1 60); do
+            if docker exec web node -e "fetch('http://127.0.0.1:3000/api/v1/health').then(async (r) => { console.log(r.status, await r.text()); process.exit(r.status === 200 ? 0 : 1); }, () => process.exit(1))" > health.txt 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          docker logs web
+          cat health.txt
+          grep -q '"app":"web"' health.txt
+          grep -q '^200 ' health.txt
+      - name: Load the worker's code from the same image
+        shell: bash
+        run: |
+          set +e
+          timeout 120 docker run --rm --env APP_ENV=staging srleagues-platform:check \
+            node --disable-warning=ExperimentalWarning apps/worker/src/main.ts > worker.txt 2>&1
+          code=$?
+          cat worker.txt
+          set -e
+          test "$code" -ne 124 -a -s worker.txt
+          ! grep -qE 'ERR_MODULE_NOT_FOUND|Cannot find module|ERR_UNKNOWN_FILE_EXTENSION' worker.txt
+      - name: Remove the container
+        if: always()
+        run: docker rm --force web || true

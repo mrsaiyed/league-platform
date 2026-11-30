@@ -9,7 +9,7 @@ export const enPlayer = {
   'player.col.date': 'Date',
   'player.col.game': 'Game',
   'player.col.minutes': 'MIN',
-  'player.col.minutesFull': 'Minutes played',
+  'player.col.minutesFull': 'Minutes',
   'player.col.result': 'Result',
   'player.col.what': 'Over',
   'player.games': 'Games',

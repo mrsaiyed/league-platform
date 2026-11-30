@@ -11,6 +11,8 @@ export type LeaderSpotProps = {
   readonly name: string;
   /** A quiet line under the name: the team and the games played. */
   readonly detail?: string | undefined;
+  /** The player's team's page: the quiet line leads there (step 2.164). */
+  readonly detailHref?: string | undefined;
   /** The player's team, for its shield in the card's corner. */
   readonly team?: { readonly name: string; readonly color?: string | null } | undefined;
   /** The first of a row carries the league's main color, as a band does. */
@@ -33,6 +35,7 @@ export function LeaderSpot({
   unit,
   name,
   detail,
+  detailHref,
   team,
   first = false,
   headingLevel = 3,
@@ -52,7 +55,13 @@ export function LeaderSpot({
         </Name>
         {detail ? (
           <p className="ui-spot-detail" dir="auto">
-            {detail}
+            {detailHref ? (
+              <a href={detailHref} data-team-link="">
+                {detail}
+              </a>
+            ) : (
+              detail
+            )}
           </p>
         ) : null}
       </div>

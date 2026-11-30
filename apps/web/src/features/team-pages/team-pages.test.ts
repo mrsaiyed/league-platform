@@ -115,7 +115,7 @@ describe('the teams list', () => {
     const store = standInPublicStats(own, startingNamePolicy).readStoreOf(adult);
     const cards = await loadTeamCards(store, addressee, past, past.isCurrent);
     expect(cards?.every((c) => c.href.endsWith('?season=spring-2026'))).toBe(true);
-    expect(cards?.find((c) => c.slug === 'owls')?.seedText).toBe('Not seeded yet');
+    expect(cards?.find((c) => c.slug === 'owls')?.seedText).toBe('No place yet');
   });
 });
 
@@ -144,7 +144,7 @@ describe('the team cards', () => {
     const text = html([card('comets', null), card('rockets', null)]);
     expect(text).not.toContain('Division');
     expect(text).not.toContain('No division');
-    expect(text).toContain('Seed');
+    expect(text).toContain('Place');
   });
 
   it('say which team has no division in a league that has them', () => {
@@ -213,7 +213,7 @@ describe('a team page', () => {
     const s = await season(adult);
     const head = await loadTeamHead(stats.readStoreOf(adult), adult, s.id, 'falcons');
     expect(head?.team.name).toBe('Falcons');
-    expect(head?.seedText).toBe('Seed 2');
+    expect(head?.seedText).toBe('Place 2');
     // The seed alone, for the row of facts under the team's name.
     expect(head?.seedValue).toBe('2');
     expect(head?.team.divisionName).toBe('East');

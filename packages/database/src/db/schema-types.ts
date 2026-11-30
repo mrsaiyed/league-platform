@@ -166,6 +166,9 @@ export interface GamesTable {
   overtime_periods: number | null;
   given_format: ColumnType<JsonValue | null, JsonObject | null, JsonObject | null>;
   finalized_by: string | null;
+  day_not_recorded: Generated<boolean>;
+  forfeit_old_home_score: number | null;
+  forfeit_old_away_score: number | null;
 }
 
 export interface ImportsTable {
@@ -368,6 +371,7 @@ export interface RosterEntriesTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
   added_at_game_id: string | null;
   needs_review: Generated<boolean>;
+  added_by_transfer: Generated<boolean>;
 }
 
 export interface RoundsTable {

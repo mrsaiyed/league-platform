@@ -343,6 +343,10 @@ const reachNoLeagueData = new Map<unknown, string>([
     "staff tool (step 2.79): takes a PGlite and one league's short name, not a scope; reaches that one draft league only through its own commands (own cases), each in a transaction set to that league, rechecking it is unpublished inside each; refuses a league holding rows it did not make; tested two leagues at once in transfers/source-transfer.test.ts",
   ],
   [
+    databasePackage.transferIntoDraftLeague,
+    "development-only (step 2.260, LOCAL_SOURCE_EXPORT, read only in local work and tests and only with LOCAL_DATA=made-up-database): takes a PGlite, not a scope, so the harness cannot run it; makes its own draft league with makeLeague, runs transferSourceExport into it, then as that league's owner the scoped commands setSeasonRules, rebuildStandings and updateSeason (own cases); its two reads name the league; tested beside the seed leagues in seed/transfer-into-draft-league.test.ts, which wants every other league's rows unchanged",
+  ],
+  [
     databasePackage.transferSourceExportInFolder,
     'opens a PGlite folder on disk (never an address) and runs transferSourceExport on it',
   ],

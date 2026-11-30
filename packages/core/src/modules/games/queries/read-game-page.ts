@@ -130,6 +130,10 @@ export type GamePage = {
     /** final-score, box-score or live, as the season's rules spell it. */
     readonly recording: ReturnType<typeof recordingOf>;
     readonly startsAt: string | null;
+    /** Present, and true, when the day was worked out because the old site recorded none (S-216). */
+    readonly dayNotRecorded?: true;
+    /** The old site's score of a game it ruled a forfeit, kept and not counted (S-218). */
+    readonly forfeitOldScore?: { readonly home: number; readonly away: number };
     readonly finalizedAt: string | null;
     /** The date a final game was last corrected, never the reason (S-7). */
     readonly correctedOn: string | null;
@@ -155,11 +159,17 @@ export type GamePage = {
   readonly scoreboard: {
     readonly home: {
       readonly teamId: string;
+      /** The team's address word, for the way to its page (step 2.164). */
+      readonly slug: string;
+      /** Set when the team is in the bin: it has no page, so its name is plain text. */
+      readonly removed?: true;
       readonly name: string;
       readonly score: number | null;
     };
     readonly away: {
       readonly teamId: string;
+      readonly slug: string;
+      readonly removed?: true;
       readonly name: string;
       readonly score: number | null;
     };
@@ -447,6 +457,8 @@ export async function readGamePage(
       status: game.status,
       recording: recordingOf(game.captureMode),
       startsAt: game.startsAt,
+      ...(game.dayNotRecorded === true ? { dayNotRecorded: true as const } : {}),
+      ...(game.forfeitOldScore === undefined ? {} : { forfeitOldScore: game.forfeitOldScore }),
       finalizedAt: game.finalizedAt,
       correctedOn: correctedOn ?? null,
       beingCorrected: stood ?? null,
@@ -454,8 +466,20 @@ export async function readGamePage(
       statKeys: statisticsKept(season?.statKeys ?? [], season?.rules),
     },
     scoreboard: {
-      home: { teamId: home.id, name: home.name, score: scoreOf('home') },
-      away: { teamId: away.id, name: away.name, score: scoreOf('away') },
+      home: {
+        teamId: home.id,
+        slug: home.slug,
+        ...(home.binned ? { removed: true as const } : {}),
+        name: home.name,
+        score: scoreOf('home'),
+      },
+      away: {
+        teamId: away.id,
+        slug: away.slug,
+        ...(away.binned ? { removed: true as const } : {}),
+        name: away.name,
+        score: scoreOf('away'),
+      },
       period: plays.length > 0 ? (period ?? 1) : null,
       periods: periodsRaw === 2 || periodsRaw === 4 ? periodsRaw : null,
       clock:

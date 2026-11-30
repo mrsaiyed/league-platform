@@ -72,10 +72,14 @@ export type VisiblePlayer = {
 
 export type TeamTotals = {
   readonly teamId: string;
+  /** The team's address word, for the way to its page (step 2.164). */
+  readonly slug: string;
   readonly name: string;
   readonly color: string | null;
   /** True when this viewer sees the team's player lines; false means totals only. */
   readonly playerLinesShown: boolean;
+  /** Set when the team is in the bin: it has no page, so its name leads nowhere (step 2.164). */
+  readonly removed?: true;
   readonly stats: Readonly<Record<string, StatEntry>>;
   /**
    * The statistics, of those the season keeps, whose team total is not what the team's
@@ -412,9 +416,11 @@ export async function statisticsSource(
     players,
     teams: teams.map((team) => ({
       teamId: team.id,
+      slug: team.slug,
       name: team.name,
       color: team.color,
       playerLinesShown: shownTeam(team.id),
+      ...(team.removed ? { removed: true as const } : {}),
       stats: totalsByTeam.get(team.id) ?? {},
       // Said only of a team whose players' numbers this viewer sees: nothing to add up else.
       countsMoreThanPlayers: shownTeam(team.id)

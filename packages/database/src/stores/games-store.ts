@@ -35,6 +35,8 @@ import {
   replaceGameLines,
   updateGameNotStarted,
   updateGameGivenFormat,
+  updateGameDayNotRecorded,
+  updateGameForfeitOldScore,
   updateGameResult,
 } from '../queries/index.ts';
 
@@ -48,6 +50,8 @@ export function gamesStore(scope: LeagueScope): GamesStore {
     givenFormat: (gameId) => findGameGivenFormat(scope, gameId),
     setGivenFormat: (gameId, format, version) =>
       updateGameGivenFormat(scope, gameId, format, version),
+    flagDayNotRecorded: (gameId) => updateGameDayNotRecorded(scope, gameId),
+    storeForfeitOldScore: (gameId, score) => updateGameForfeitOldScore(scope, gameId, score),
     addCorrection: (correction) => insertGameCorrection(scope, correction),
     correctionsNewestFirst: (gameId) => listGameCorrectionsNewestFirst(scope, gameId),
     listPostponed: (seasonId) => listPostponedGames(scope, seasonId),

@@ -6,6 +6,8 @@ export type GamePageTeam = {
   readonly id: string;
   readonly name: string;
   readonly slug: string;
+  /** Set when the team is in the bin: it has no page to lead to (step 2.164). */
+  readonly binned?: true;
   readonly color: string | null;
   /** As stored; statsShown reads anything it does not know as "totals only". */
   readonly statsVisibility: string;
@@ -58,6 +60,10 @@ export type GamesReadStore = {
          * a team whose player numbers are not public, with its totals read from the plays.
          */
         readonly sideAsTeam?: 'home' | 'away';
+        /** Present, and true, when the old site recorded no day for it (S-216). */
+        readonly dayNotRecorded?: true;
+        /** The old site's score of a game it ruled a forfeit, while it is one (S-218). */
+        readonly forfeitOldScore?: { readonly home: number; readonly away: number };
       }
     | undefined
   >;

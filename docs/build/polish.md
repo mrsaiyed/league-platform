@@ -240,7 +240,26 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.230 review (Low): `leagues.start_season` holds every rostered person `FOR SHARE` for the whole copy (`copy-season-setup.ts`), so `update_person` and the tracker renaming a player at the table wait until the season is started; against a batch renaming two of them it can deadlock, which the deadlock net retries (T-782); say it in T-780 if the copy ever grows long.
 - 2.230 confirming look (Low): a rename at the scorer's table that waits behind a hold of that person keeps the game lock meanwhile, so that game's other saves queue behind it (plays, scores and public reads do not); short for a roster save, as long as the copy for a season start.
 - 2.230 confirming look (Low): `bin-store.ts` `lockTeamDivisionShared` reads the team's division, then holds it (two reads apart); safe while a team in the bin cannot be moved, and `restore_team` reads again after the hold. A later "move a binned team" must hold first.
+- 2.164: the staff redraw of the statistics (`staff-numbers-endpoint.ts`) passes no team links, so a signed-in coach sees team names as plain text after the redraw: pass `teamHref` as the public page does
+- 2.164 review (Low): `TableEdge` measures left and right only, so on a right-to-left page nothing is ever marked cut (no harm, no help): pick the end edge from the box's `direction`.
+- 2.164 review (Low): `TableEdge` sits in the league layout and measures every cell of every table on any change in `body` (forced layout, often on a live game page): run only where a `.ui-table-wrap` overflows, batched in one animation frame.
+- 2.164 review (Low): on a phone the players' table folds the team column and shows the team's name small under the player as plain text, not a link (`sortable-stats-table.tsx`).
+- 2.164 review (Low): `one-meaning-short-words.test.ts` reads only message pairs: a short word with no `Full`/`.short` partner, or a full name built in code, escapes it (none today).
+- 2.164 review (Low): the scoreboard's sides are not links (a top line of links instead, T-793), which S-211 should say for a product reader; one key line serves both box scores (`game-content.tsx`, from `tables[0]`).
+- 2.164 review (Low): a game outside the public schedule (`listed` undefined) links its teams to the current season's pages, whatever season the game is in (`game-page.tsx`).
 - 2.165 review (Low): on the night clocks go back, two games an hour apart read the same ("Sun, Nov 1, 1:30 AM" in Chicago) and the zone line names no offset; say "(CDT)"/"(CST)" beside a time on that night.
 - 2.165 review (Low): a time typed into the grid inside the spring gap (02:30 on 2027-03-14, Chicago) is saved as another hour (`insert-published-games.ts`, `at time zone`) and read back as "3:30 AM" with no word; refuse a time in the gap.
 - 2.165 review (Low): a league zone `Etc/GMT+5` reads "GMT-05:00 (GMT+5)" (an `Etc/` name has its sign reversed); write an `Etc/` zone like a zone with no city.
 - 2.165 fix (Low): a league that saves `Asia/Kolkata` is stored as `Asia/Calcutta` (the zone's old name, as the runtime gives it back), so its zone line reads "India Standard Time (Calcutta)"; keep the name the admin typed, or name the city from the current name.
+- 2.260 review (Low): `apps/web/src/server/local-source-export.ts` repeats `scripts/transfer-source-export.mjs`'s file reading and size limits line for line; two copies of the reader's input to keep equal, share one.
+- 2.260 review (Low): `tests/make-league-ask.test.mjs` skips where util-linux `script` is missing (macOS, Windows), and its closed-input case waits `sleep 4` before Ctrl+D; on a slow runner the Ctrl+D may land before the question (handled, same sentence).
+- 2.260 review (Low): `npm run league:make` stops with exit code 130 at a closed input (`scripts/make-league.mjs`), the Ctrl+C code, not the usual meaning of end of input (stated in T-813).
+- 2.259 review (Low, L4): a source transfer's first week with no day takes the season's last day (`plan-source-transfer.ts`, `dayWorkedOut`); try the nearest later dated week minus seven days first, and check a worked-out day against the season's end and today.
+- 2.259 review (Low, L5): the league's own export (`list-export-games.ts`) carries neither `games.day_not_recorded` nor a forfeit's old score, so both notes are lost on a round trip; add them.
+- 2.259 review (Low, L2 aside): `find-game-transfer-notes.ts` reads without `deleted_at is null` (harmless today: read only for a game already found); add it.
+- 2.134 review (Low): a very long league or team name is not shortened in a tab title or a link preview (preview cards cut it themselves); shorten past about 60 characters with an ellipsis.
+
+- 2.134 look (Low): a signed-out visitor's /score/<id> and /upload redirects still carry a titled preview (fixed words, nothing leaks); return our site's name unless the viewer may score
+- 2.261 review (Low): a round's heading on the schedule counts games with no day without naming them, and names a postponed game's old day among its days ("on Sun, Nov 29 and Wed, Dec 2"); say the undated games apart and leave a postponed game's old day out.
+
+- 2.164: on the home page the standings column still ends about one key line below the games beside it (web-exit-test measures to the last table)

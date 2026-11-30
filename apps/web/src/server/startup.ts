@@ -28,6 +28,7 @@
 //    the database (databasePorts), with every email captured, never sent (T-140).
 //    Production stops there, with a plain reason (record 082): nothing is opened to
 //    production in this stage.
+import { readLocalSourceExport } from './local-source-export.ts';
 import type { CommandLogLine } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
@@ -41,7 +42,7 @@ import {
   type SignInService,
   type SupabaseSignInStore,
 } from '@srleagues/providers';
-import { exportsBuildJob, leagueUrl } from '@srleagues/core';
+import { describeSourceTransfer, exportsBuildJob, leagueUrl } from '@srleagues/core';
 import { simulatedLeagueExample, type Config } from './config-schema.ts';
 import { databasePorts, type DatabaseQueries } from './database-ports.ts';
 import { madeUpExportBuild } from './made-up-export-build.ts';
@@ -128,6 +129,7 @@ export type DatabasePackage = Pick<
   | 'madeUpDatabase'
   | 'seedLeagues'
   | 'simulatedOwner'
+  | 'transferredLeague'
   | 'simulationDefaults'
   | 'simulationOptionsFrom'
   | 'tableQueue'
@@ -242,6 +244,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
         exportDelayMs: config.LOCAL_EXPORT_DELAY_MS,
         simulatedLeague:
           config.LOCAL_SIMULATED_LEAGUE === 'off' ? undefined : config.LOCAL_SIMULATED_LEAGUE,
+        sourceExport: config.LOCAL_SOURCE_EXPORT,
       });
     }
     const ports = standInPorts(options);
@@ -620,13 +623,15 @@ type MadeUpChoices = {
   readonly exportDelayMs: number;
   /** LOCAL_SIMULATED_LEAGUE, when set: a simulated league of that size (step 2.236). */
   readonly simulatedLeague: string | undefined;
+  /** LOCAL_SOURCE_EXPORT, when set: the export brought into a draft league (step 2.260). */
+  readonly sourceExport?: string | undefined;
 };
 
 /** Local work and tests on the made-up database in memory (record 055). */
 async function onMadeUpDatabase(
   options: StandInOptions,
   deps: StartupDeps,
-  { demoLeague, exportDelayMs, simulatedLeague }: MadeUpChoices,
+  { demoLeague, exportDelayMs, simulatedLeague, sourceExport }: MadeUpChoices,
 ): Promise<WebPorts> {
   // The sign-in stand-in first: it refuses a site address that is not local or a test name.
   const signIn = standInSignIn(options);
@@ -644,6 +649,14 @@ async function onMadeUpDatabase(
       `Playing a simulated league at start: ${size.teams} teams in ${size.divisions} division(s), ${size.rounds} rounds, ${size.tracked} tracked, seed ${size.seed}. This takes ${slow}.`,
     );
   }
+  // The export is read before anything is made, so a wrong path stops the start at once.
+  const exported = sourceExport === undefined ? undefined : readLocalSourceExport(sourceExport);
+  if (exported !== undefined && !exported.ok) throw new StartupError(exported.sentence);
+  if (exported !== undefined) {
+    deps.say?.(
+      `Bringing the export at ${exported.from} into a draft league, through the same transfer as npm run transfer:source. This takes some seconds.`,
+    );
+  }
   const started = performance.now();
   // Each seed league's season under way, with its venue and one game scored live, so the
   // public pages have something to show; with LOCAL_DEMO_LEAGUE=on only, the seed's
@@ -655,7 +668,25 @@ async function onMadeUpDatabase(
     tracked: true,
     demo: demoLeague,
     ...(size === undefined ? {} : { simulate: size }),
+    ...(exported === undefined
+      ? {}
+      : { sourceExport: { data: exported.data, waiting: exported.waiting } }),
   });
+  const transferred = made.transferred;
+  if (transferred !== undefined && !transferred.ok) {
+    await made.close();
+    throw new StartupError(
+      `the export could not be brought into a draft league (${transferred.problem}). Nothing was kept: the made-up database lives only while the app runs.`,
+    );
+  }
+  if (transferred !== undefined && transferred.ok) {
+    const base = options.publicBaseUrl.replace(/\/$/, '');
+    const { plan, done } = transferred.outcome;
+    for (const line of describeSourceTransfer(plan, done, false)) deps.say?.(line);
+    deps.say?.(
+      `Transferred league ready (a draft only its owner sees): ${database.transferredLeague.name} at ${base}${leagueUrl(database.transferredLeague, 'home')}. Sign in as its owner at ${base}/signin/made-up-people.`,
+    );
+  }
   const simulated = made.simulated;
   const report = made.simulatedReport;
   if (simulated !== undefined && report !== undefined) {
@@ -718,6 +749,17 @@ async function onMadeUpDatabase(
         [
           ...(demoLeague ? madeUpPeopleLeagues(database) : database.seedLeagues),
           // The simulated league's owner, who acts for it (simulate-league.ts, step 2.236).
+          // The transferred league's owner, who sees the draft (step 2.260).
+          ...(transferred === undefined
+            ? []
+            : [
+                {
+                  slug: database.transferredLeague.slug,
+                  name: database.transferredLeague.name,
+                  owner: database.transferredLeague.owner,
+                  members: [],
+                },
+              ]),
           ...(simulated === undefined
             ? []
             : [

@@ -106,6 +106,10 @@ async function clippedCells(page) {
           out.push(`${name}: its text is cut by the cell`);
           continue;
         }
+        // A cell its box's edge cuts is drawn not at all until scrolled whole (T-794): marked
+        // `data-cut` and of no opacity, it is out of view, not half in it. Marked but still
+        // drawn, it is judged as any other.
+        if (cell.hasAttribute('data-cut') && own.opacity === '0') continue;
         let clip = null;
         for (let e = cell.parentElement; e && e !== document.body; e = e.parentElement) {
           if (getComputedStyle(e).overflowX !== 'visible') {
@@ -240,7 +244,13 @@ if (browser) {
   // is whole or scrolls in its own box, and no team's name is broken inside a word.
   const phoneTables = async (page, label, width) => {
     note(`${label} at ${width}: has a table`, (await page.locator('main table').count()) > 0);
-    const cut = await clippedCells(page);
+    // The page's script marks a cut column once it has started (T-794), which can be a
+    // moment after the page loaded: looked at again for up to 5 s, the last look decides.
+    let cut = await clippedCells(page);
+    for (const until = Date.now() + 5_000; cut.length > 0 && Date.now() < until; ) {
+      await page.waitForTimeout(100);
+      cut = await clippedCells(page);
+    }
     note(
       `${label} at ${width}: every table cell is on the screen or in a box that scrolls`,
       cut.length === 0,

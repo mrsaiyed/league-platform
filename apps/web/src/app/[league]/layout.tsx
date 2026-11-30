@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import { TableEdge } from '@srleagues/ui';
 import {
   accountMenuOf,
   currentMenuPage,
   DesignStyle,
   headerSeason,
   LeagueNotice,
+  leaguePageMetadata,
+  pageWordsAt,
   SignedOutNotice,
   MyTeamEntry,
   signInHrefFrom,
@@ -26,6 +29,7 @@ import { siteOfThisRequest } from '../../server/league-site.ts';
 import { leagueRobots, siteFactsOfThisRequest } from '../../server/league-search-marks.ts';
 import { leagueView, signedInEmail } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
+import { shownHere } from '../../server/releases.ts';
 import { pathHeader } from '../../server/request-facts-header.ts';
 import './league-site.css';
 
@@ -66,13 +70,30 @@ async function MyTeamOfPerson({
  * U-10, U-18) says so in its head, once here for all of them (step 2.60). A league the
  * page may not show gets nothing of its own.
  */
+/**
+ * Each page's tab title and link preview are its own, with the league's name (step 2.134):
+ * worked out here from the address as it arrived, for a league the page may show only. A
+ * league that is hidden (a draft, to a visitor) keeps the site's own title and nothing else.
+ */
 export async function generateMetadata({ params }: LeagueRouteProps): Promise<Metadata> {
   const view = await leagueView((await params).league, 'site');
   if (view === null) return {};
-  return leagueRobots(
-    await siteFactsOfThisRequest(view.context.league.id),
-    (await webPorts()).testCopy,
+  const league = view.context.league;
+  const [site, path] = await Promise.all([
+    siteOfThisRequest(league.id, league.slug),
+    headers().then((all) => all.get(pathHeader) ?? ''),
+  ]);
+  const words = pageWordsAt(
+    league,
+    site.name,
+    path,
+    { signedIn: view.context.account !== null, runsTheLeague: view.runsTheLeague },
+    shownHere().adminArea,
   );
+  return {
+    ...(words === null ? {} : leaguePageMetadata(site.name, words)),
+    ...leagueRobots(await siteFactsOfThisRequest(league.id), (await webPorts()).testCopy),
+  };
 }
 
 export default async function LeagueLayout({
@@ -140,6 +161,7 @@ export default async function LeagueLayout({
       <LeagueNotice status={view.context.league.status} />
       <div className="site-body" id="content">
         {children}
+        <TableEdge />
       </div>
       <SiteFooter
         name={site.name}
