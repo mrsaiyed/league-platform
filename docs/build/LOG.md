@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-30 23:00 UTC — Step 2.231 landed (2026-11-30, the eleventh Opus lead): history that cannot be emptied (migration 0045), a log that says what was saved, and the fence's loose ends. Closed after 2.259 (0044) landed; GitHub then failed the fence check on a shared constant kept among the queries, moved to packages/database/src/db (Learned (fk) again). GitHub passed lane and twin at 2f5c959f. Decisions T-800 to T-805.
+
 - 2026-11-30 22:46 UTC — Step 2.268 landed (2026-11-30, the eleventh Opus lead): a transfer opens every season it brings (the export's current one current, the past ones running), gives each the league's starting rules and rebuilds its standings, so publishing the league shows its history with no other step. It finishes nothing (finishing cannot be undone: the admin does it per season, S-226); a re-run never changes a season someone showed or hid (T-824). One review (a High: a re-run could finish a hidden season), one fix round. GitHub passed lane and twin at 1a540dd3. Decisions S-226, T-823, T-824; T-812 replaced; S-146's row corrected.
 
 - 2026-11-30 21:46 UTC — Step 2.164 landed (2026-11-30, the eleventh Opus lead): team names lead to the team page, and every table carries a key for its short words. Two mend rounds (two browser tests read the links wrongly; a type error against 2.134's game-page read). GitHub passed lane and twin at bd1588b4. Decisions S-211, S-212, T-792 to T-794.
