@@ -155,10 +155,6 @@ export function statsTablesView(
             ? t.plural('stats.listedNotRanked', data.minimumGames)
             : undefined,
           data.recordedInFewer ? t.plural('stats.recordedNotRanked', data.minimumGames) : undefined,
-          // Said where a missed player would be: under the players, not the teams (step 2.164).
-          data.totalsNoteTeams.length > 0
-            ? t('stats.teamsTotalsOnly', { teams: data.totalsNoteTeams.join(t('stats.teamsJoin')) })
-            : undefined,
         ]
           .filter((sentence) => sentence !== undefined)
           .join(t('stats.noteJoin')) || null,
@@ -168,7 +164,10 @@ export function statsTablesView(
     },
     teams: {
       title: t('stats.teams'),
-      note: null,
+      note:
+        data.totalsNoteTeams.length > 0
+          ? t('stats.teamsTotalsOnly', { teams: data.totalsNoteTeams.join(t('stats.teamsJoin')) })
+          : null,
       columns: data.teamColumns,
       rows: data.teamRows,
       initialSort: data.openingSort,
