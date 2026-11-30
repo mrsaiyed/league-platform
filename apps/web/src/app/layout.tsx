@@ -8,13 +8,16 @@ import { locale, t } from '../server/messages.ts';
 import './font-faces.css';
 
 /**
- * The site's name, and outside production every page's own "do not index" mark in its head
+ * The site's name and icon, and outside production every page's own "do not index" mark in its head
  * (`<meta name="robots" content="noindex, nofollow">`, record 082), beside the header the
  * proxy sends with it. Read when the page is drawn, from the server's own settings.
  */
 export function generateMetadata(): Metadata {
   return {
     title: t('shell.siteName'),
+    // Our icon in the tab and on the phone's home screen, on every page (step 2.134). A
+    // league's own icon or logo takes its place once uploaded images are served (T-797).
+    icons: { icon: '/favicon.ico', apple: '/tracker-icon-192.png' },
     ...(doNotIndex() ? { robots: { index: false, follow: false } } : {}),
   };
 }

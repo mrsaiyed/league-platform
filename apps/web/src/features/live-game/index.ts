@@ -4,3 +4,4 @@ export * from './clock.ts';
 export * from './viewer-state.ts';
 export { followGame, type FollowedGame, type FollowGameOptions } from './follow-game.ts';
 export { GamePage } from './game-page.tsx';
+export { gamePreview, gamePreviewSentence } from './game-preview.ts';

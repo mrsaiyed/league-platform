@@ -32,3 +32,4 @@ export { TestCopyLine } from './test-copy-line.tsx';
 
 /** What Next.js gives every page and layout under `[league]`. */
 export type LeagueRouteProps = { readonly params: Promise<{ readonly league: string }> };
+export { leaguePageMetadata, pageWordsAt, type PageWords } from './page-title.ts';
