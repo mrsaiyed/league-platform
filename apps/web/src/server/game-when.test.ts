@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { gameWhenText, leagueDayText } from './game-when.ts';
+import {
+  gameWhenText,
+  leagueClockText,
+  leagueDayText,
+  leagueZoneText,
+  momentDayText,
+  momentText,
+  timesAreText,
+} from './game-when.ts';
 
 describe('leagueDayText', () => {
   it('writes a day of the league’s calendar as the public pages write a day', () => {
@@ -40,5 +48,54 @@ describe('gameWhenText', () => {
     expect(gameWhenText('2026-12-06T01:00:00.000Z', { locale: 'en-GB', timeZone: 'UTC' })).toMatch(
       /^Sun,? 6 Dec, /,
     );
+  });
+});
+
+// Step 2.165: every time of the admin in the public pages' form, in the league's zone.
+const chicago = { locale: 'en', timeZone: 'America/Chicago' };
+
+describe('leagueClockText', () => {
+  it('writes the league’s own clock time as the public pages write it', () => {
+    expect(leagueClockText('19:00', 'en')).toBe('7:00 PM');
+    expect(leagueClockText('18:00', 'en')).toBe('6:00 PM');
+    expect(leagueClockText('00:05', 'en')).toBe('12:05 AM');
+  });
+  it('gives back a value that is not a time as it is', () => {
+    expect(leagueClockText('', 'en')).toBe('');
+    expect(leagueClockText('7pm', 'en')).toBe('7pm');
+    expect(leagueClockText('25:00', 'en')).toBe('25:00');
+  });
+});
+
+describe('momentText', () => {
+  it('writes a moment in the league’s zone, not the server’s or UTC', () => {
+    // 01:00 UTC on Nov 23 is 7:00 PM on Sunday Nov 22 in Chicago.
+    expect(momentText('2026-11-23T01:00:00.000Z', chicago)).toBe('Sun, Nov 22, 7:00 PM');
+    expect(momentText(Date.parse('2026-11-23T01:00:00.000Z'), chicago, { withYear: true })).toBe(
+      'Sun, Nov 22, 2026, 7:00 PM',
+    );
+    expect(momentText('2026-11-23T01:00:00.000Z', { locale: 'en', timeZone: 'Asia/Dubai' })).toBe(
+      'Mon, Nov 23, 5:00 AM',
+    );
+  });
+  it('writes the same moment as the games list does', () => {
+    const at = '2026-12-06T01:00:00.000Z';
+    expect(momentText(at, chicago)).toBe(gameWhenText(at, chicago));
+  });
+  it('writes the day of a moment in the league’s zone', () => {
+    expect(momentDayText('2026-11-23T01:00:00.000Z', chicago)).toBe('Nov 22, 2026');
+  });
+});
+
+describe('leagueZoneText and timesAreText', () => {
+  it('names the league’s zone in everyday words with its city', () => {
+    expect(leagueZoneText(chicago)).toBe('Central Time (Chicago)');
+    expect(leagueZoneText({ locale: 'en', timeZone: 'America/New_York' })).toBe(
+      'Eastern Time (New York)',
+    );
+    expect(timesAreText(chicago)).toBe('Times are Central Time (Chicago).');
+  });
+  it('names a zone with no city by its name alone', () => {
+    expect(leagueZoneText({ locale: 'en', timeZone: 'UTC' })).toBe('Coordinated Universal Time');
   });
 });

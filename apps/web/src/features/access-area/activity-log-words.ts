@@ -3,6 +3,7 @@
 // admin's People page names them (rosterName); a game by its two teams and its day in the
 // league's time zone. When the thing can no longer be found (it was removed for good) or
 // has no name left, the entry says its plain sentence: never an id, never a blank.
+import { momentDayText } from '../../server/game-when.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { rosterName, hasName } from '../teams-area/roster-name.ts';
 import type { PersonLine } from './access-view.ts';
@@ -19,12 +20,7 @@ export function thingNameOf(
     if (thing.startsAt === null) {
       return t('adminAccess.log.gameNameNoDate', { home: thing.homeName, away: thing.awayName });
     }
-    const date = new Intl.DateTimeFormat(times.locale, {
-      timeZone: times.timeZone,
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(thing.startsAt));
+    const date = momentDayText(thing.startsAt, times);
     return t('adminAccess.log.gameName', { home: thing.homeName, away: thing.awayName, date });
   }
   return thing.name.trim() === '' ? undefined : thing.name;

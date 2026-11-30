@@ -16,7 +16,8 @@ import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { isGameIdFormat } from '../../server/league-api.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { timesAreText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
 import { publicPlayerKey } from '../../server/player-key.ts';
 import { placeOf } from '../schedule-pages/index.ts';
 import { staffNumbersAddress } from '../staff-numbers/index.ts';
@@ -121,6 +122,7 @@ export async function GamePage({
         status: page.value.game.status,
         truth,
         start: truthLine(page.value.game.startsAt, clock.timeZone, truth),
+        timesAre: timesAreText({ locale, timeZone: clock.timeZone }),
         corrected: correctedText(snapshot.value.correctedOn ?? page.value.game.correctedOn),
         snapshot: snapshot.value,
         reopenMinutes,

@@ -24,6 +24,7 @@ import { forbidden } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { momentText, timesAreText } from '../../server/game-when.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import { momentIn } from '../../server/stand-in-world-clock.ts';
 import { binAnchors } from '../bin-area/index.ts';
@@ -137,15 +138,6 @@ export async function ActivityLogPage({
   /** The filters already chosen, but for the ones a form itself asks. */
   const keepBut = (...asks: readonly string[]) =>
     Object.fromEntries(Object.entries(logQueryOf(asked)).filter(([name]) => !asks.includes(name)));
-  const when = new Intl.DateTimeFormat(locale, {
-    timeZone: clock.timeZone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
   const filtered =
     asked.who !== undefined ||
     asked.kind !== undefined ||
@@ -174,6 +166,10 @@ export async function ActivityLogPage({
         here={t('adminAccess.log.title')}
       />
       <PageHead title={t('adminAccess.log.title')} sub={t('adminAccess.log.intro')} />
+      {/* Each line's time is the league's own: its zone, named once (step 2.165). */}
+      <p className="staff-quiet" data-times-zone="">
+        {timesAreText(times)}
+      </p>
 
       {/* DESIGN 15: with scripts on a choice applies at once; "Show" is for scripts off. */}
       <FilterToolbar label={t('adminAccess.log.filters')}>
@@ -272,7 +268,7 @@ export async function ActivityLogPage({
                     : ` ${t(`adminAccess.log.season.${line.seasonStatus}` as TextKey)}`}
                 </span>
                 <span className="staff-row-facts">
-                  <time dateTime={line.at}>{when.format(new Date(line.at))}</time>
+                  <time dateTime={line.at}>{momentText(line.at, times, { withYear: true })}</time>
                 </span>
                 {line.erasureReason === undefined ? null : (
                   <span className="staff-row-facts">
