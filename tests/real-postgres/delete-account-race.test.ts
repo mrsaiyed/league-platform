@@ -2,7 +2,8 @@
 // connections (step 2.133 part 2, T-693). PGlite has one session, so only here can the
 // two meet. The erasure runs as the web server runs it (the own-account store and
 // erase_account through app_login); the change of owner is a plain update of the league's
-// row as the tables' owner, as a hand-over (O-7) will make it. Both orders, each proving
+// row as the tables' owner, as an accepted hand-over (O-7, 0042) makes it: to a league-wide
+// admin the open offer names, the same update clearing the offer. Both orders, each proving
 // the other side waited on a row (a run one after the other fails "did not race"):
 // - the erasure first: the change of owner waits for its commit, then is refused by
 //   0041's trigger (check_violation), and the league keeps its owner;
@@ -49,6 +50,33 @@ async function madeUpAccount(): Promise<{ id: string; email: string }> {
   return { id: row.rows[0]!.id, email };
 }
 
+/** Makes `account` a league-wide admin, if it is not one, and opens an offer to it. */
+async function offerTo(account: string): Promise<void> {
+  await owner.query(
+    `insert into public.role_grants (league_id, account_id, role)
+     select $1, $2, 'admin'
+     where not exists (
+       select 1 from public.role_grants g
+       where g.league_id = $1 and g.account_id = $2 and g.role = 'admin'
+         and g.scope_type = 'league' and g.revoked_at is null
+     )`,
+    [league, account],
+  );
+  await owner.query(
+    `update public.leagues
+     set ownership_offered_to_account_id = $2, ownership_offered_at = now(),
+         ownership_offer_owner_stays_admin = true
+     where id = $1`,
+    [league, account],
+  );
+}
+
+/** The change of owner an accepted offer makes ($1 the league, $2 the named admin). */
+const acceptedOffer = `update public.leagues
+  set owner_account_id = $2, ownership_offered_to_account_id = null,
+      ownership_offered_at = null, ownership_offer_owner_stays_admin = null
+  where id = $1`;
+
 const ownerNow = async (): Promise<string> =>
   (
     await owner.query<{ id: string }>(
@@ -90,6 +118,7 @@ function watched<T>(promise: Promise<T>) {
 describe('deleting my account while a league is being handed to me (T-693)', () => {
   it('the erasure first: the change of owner waits, then is refused; the league keeps its owner', async () => {
     const me = await madeUpAccount();
+    await offerTo(me.id);
     let reached: () => void = () => {};
     const erased = new Promise<void>((resolve) => (reached = resolve));
     let open: () => void = () => {};
@@ -105,12 +134,7 @@ describe('deleting my account while a league is being handed to me (T-693)', () 
     try {
       // An erasure that throws before the gate fails here, not by the test's time limit.
       await Promise.race([erased, erasing.promise]);
-      const handed = watched(
-        handing.query('update public.leagues set owner_account_id = $2 where id = $1', [
-          league,
-          me.id,
-        ]),
-      );
+      const handed = watched(handing.query(acceptedOffer, [league, me.id]));
       await theyMet();
       expect(handed.settled).toBe(false);
       open();
@@ -122,16 +146,20 @@ describe('deleting my account while a league is being handed to me (T-693)', () 
     }
     expect(await ownerNow()).toBe(leagueOwner);
     expect(await emailNow(me.id)).toBe(`${me.id}@erased.invalid`);
+    // The offer to the erased account is ended, so the next case opens its own.
+    await owner.query(
+      `update public.leagues set ownership_offered_to_account_id = null,
+         ownership_offered_at = null, ownership_offer_owner_stays_admin = null where id = $1`,
+      [league],
+    );
   }, 60_000);
 
   it('the change of owner first: the erasure waits, then refuses naming the league', async () => {
     const me = await madeUpAccount();
+    await offerTo(me.id);
     await handing.exec('begin');
     try {
-      await handing.query('update public.leagues set owner_account_id = $2 where id = $1', [
-        league,
-        me.id,
-      ]);
+      await handing.query(acceptedOffer, [league, me.id]);
       const erasing = watched(ownAccountStore(db).erase(me.id));
       await theyMet();
       expect(erasing.settled).toBe(false);
@@ -146,9 +174,7 @@ describe('deleting my account while a league is being handed to me (T-693)', () 
     }
     expect(await emailNow(me.id)).toBe(me.email);
     // Put back, so the next case starts from the league's first owner.
-    await owner.query('update public.leagues set owner_account_id = $2 where id = $1', [
-      league,
-      leagueOwner,
-    ]);
+    await offerTo(leagueOwner);
+    await owner.query(acceptedOffer, [league, leagueOwner]);
   }, 60_000);
 });
