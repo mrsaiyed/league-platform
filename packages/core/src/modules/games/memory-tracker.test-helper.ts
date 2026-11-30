@@ -261,7 +261,7 @@ export function liveGamesOf(s: MemoryTracker, databaseNow: () => number): LiveGa
       s.events.some((e) => e.gameId === gameId && (e.type === 'end' || e.type === 'reopen')),
     saveState: async (gameId, seq, state, sideAsTeam) => {
       // The mark is set once and never cleared (0043, T-770).
-      const side = sideAsTeam ?? s.states.find((x) => x.gameId === gameId)?.sideAsTeam;
+      const side = s.states.find((x) => x.gameId === gameId)?.sideAsTeam ?? sideAsTeam;
       s.states = [
         ...s.states.filter((x) => x.gameId !== gameId),
         {

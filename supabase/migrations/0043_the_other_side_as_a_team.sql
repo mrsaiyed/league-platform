@@ -13,8 +13,13 @@
 --    every later reopening and correction of the game reads it, so none tries to write
 --    a line for a stand-in.
 --
--- Safe to run twice: the column is added only if missing and its check is replaced.
--- Nothing is dropped or renamed (T-183).
+-- 2. The mark is set once: a trigger refuses any update that changes or clears a mark
+--    already set, whoever sends it (the door refuses such a batch first, in plain words;
+--    the save keeps a set mark). A mark set later on an unmarked row is the door's to
+--    refuse (it reads the game's plays), not this trigger's.
+--
+-- Safe to run twice: the column is added only if missing, its check and trigger are
+-- replaced. Nothing is dropped or renamed (T-183).
 
 alter table public.game_states add column if not exists side_as_team text;
 
@@ -24,3 +29,27 @@ alter table public.game_states add constraint game_states_side_as_team_side
 
 comment on column public.game_states.side_as_team is
   'The side of the game kept as a team, not as people (T-770): its plays name stand-ins, and no box score line is written for one. Empty when both sides are people.';
+
+create or replace function public.side_as_team_set_once()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.side_as_team is not null
+    and new.side_as_team is distinct from old.side_as_team
+  then
+    raise exception 'a game''s side kept as a team is set once and never changed or cleared'
+      using errcode = 'check_violation', constraint = 'game_states_side_as_team_set_once';
+  end if;
+  return new;
+end;
+$$;
+
+comment on function public.side_as_team_set_once() is
+  'Refuses changing or clearing a game''s side kept as a team once set (T-770).';
+
+drop trigger if exists game_states_side_as_team_set_once on public.game_states;
+create trigger game_states_side_as_team_set_once
+  before update of side_as_team on public.game_states
+  for each row execute function public.side_as_team_set_once();

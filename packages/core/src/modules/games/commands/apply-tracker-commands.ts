@@ -79,7 +79,12 @@ export type ApplyTrackerCommandsError =
   | {
       readonly code: 'invalid-input';
       readonly issues: readonly { readonly path: string; readonly problem: string }[];
-    };
+    }
+  /**
+   * The transfer's `sideAsTeam` on a game whose kept side is already another, or on a
+   * game already played with both sides as people (T-770): the mark is set once only.
+   */
+  | { readonly code: 'side-as-team-fixed'; readonly message: string };
 
 /**
  * How each protocol version's batch is read, into the current shape (T-127). When
@@ -182,6 +187,24 @@ export const applyTrackerCommands = defineCommand({
       return ok(reply(0, refuseAll('unknown-game', messages['unknown-game'], new Set())));
     }
     const saved = await tx.liveGames.findState(gameId);
+    // T-770: the side kept as a team is set once, by the batch that first plays the
+    // game, and never changed or cleared: a later reopening, end or correction reads it,
+    // so a different one would write lines for stand-ins (no one's people).
+    if (sideAsTeam !== undefined && saved?.sideAsTeam !== sideAsTeam) {
+      if (saved?.sideAsTeam !== undefined) {
+        return fail({
+          code: 'side-as-team-fixed',
+          message: `This game keeps its ${saved.sideAsTeam} side as a team, and that cannot be changed.`,
+        });
+      }
+      if (await tx.games.hasPlays(gameId)) {
+        return fail({
+          code: 'side-as-team-fixed',
+          message:
+            'This game was already played with both sides as people, so neither side can be kept as a team now.',
+        });
+      }
+    }
     const taken = new Set(await tx.liveGames.takenCommands(gameId, ids));
     // Adds refused before are kept as events (record 058): answered again the same way,
     // never as duplicates, and still named by the commands that name their player.

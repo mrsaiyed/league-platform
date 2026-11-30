@@ -182,6 +182,72 @@ describe('a side kept as a team (the transfer, T-770)', () => {
     expect(t.db.state.states.find((s) => s.gameId === gameId)?.sideAsTeam).toBe('away');
   });
 
+  it('the mark is set once: a batch naming the other side is refused in plain words, and nothing changes', async () => {
+    const t = setUp(schedulerId);
+    t.clock.advance(100);
+    await applyTrackerCommands(t.as(schedulerId), batch(played, 'away'), t.deps);
+    const version = t.db.state.games[0]?.version ?? 0;
+    const reopened = await reopenGame(
+      t.as(schedulerId),
+      { gameId, version, reason: 'A made-up correction' },
+      t.deps,
+    );
+    expect(reopened.ok).toBe(true);
+    const events = t.db.state.events.length;
+    const lines = structuredClone(t.db.state.liveLines);
+    // A crafted call by a holder of `games.correct`: the home side as a team, then the end.
+    t.clock.advance(100);
+    const result = await applyTrackerCommands(
+      t.as(schedulerId),
+      batch([{ type: 'end' }], 'home'),
+      t.deps,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'side-as-team-fixed', message: expect.stringContaining('cannot be changed') },
+    });
+    expect(t.db.state.states.find((s) => s.gameId === gameId)?.sideAsTeam).toBe('away');
+    expect(t.db.state.events).toHaveLength(events);
+    expect(t.db.state.liveLines).toEqual(lines);
+    expect(t.db.state.games[0]?.status).toBe('live');
+    // The same side again is the transfer's own rerun: taken.
+    const again = await applyTrackerCommands(
+      t.as(schedulerId),
+      batch([{ type: 'end' }], 'away'),
+      t.deps,
+    );
+    expect(again.ok && again.value.results.map((r) => r.status)).toEqual(['accepted']);
+    expect(t.db.state.liveLines.every((line) => homeIds.includes(line.personId))).toBe(true);
+  });
+
+  it('a game already played with both sides as people takes no mark later', async () => {
+    const t = setUp(schedulerId);
+    t.clock.advance(100);
+    const { withoutMercyOrLastMinutes: _off, ...plain } = batch([
+      { type: 'lineup', side: 'home', playerIds: homeIds },
+      { type: 'start' },
+      { type: 'score', side: 'home', playerId: scorer, points: 2 },
+    ]);
+    const first = await applyTrackerCommands(t.as(schedulerId), plain, t.deps);
+    expect(first.ok && first.value.results.every((r) => r.status === 'accepted')).toBe(true);
+    const events = t.db.state.events.length;
+    t.clock.advance(100);
+    const result = await applyTrackerCommands(
+      t.as(schedulerId),
+      batch([{ type: 'lineup', side: 'away', playerIds: standIns }], 'away'),
+      t.deps,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'side-as-team-fixed',
+        message: expect.stringContaining('both sides as people'),
+      },
+    });
+    expect(t.db.state.states.find((s) => s.gameId === gameId)?.sideAsTeam).toBeUndefined();
+    expect(t.db.state.events).toHaveLength(events);
+  });
+
   it('a game with no mark takes no stand-in from a scorer either', async () => {
     const t = setUp(schedulerId);
     t.clock.advance(100);

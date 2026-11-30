@@ -44,7 +44,5 @@ describe('listSideAsTeamGames', () => {
     expect(row?.state).toBeTypeOf('object');
     // Another league's game is never listed, even asked by its season.
     expect(await listedIn(a.leagueId, b.seasonId)).toEqual([]);
-    await mark(a.gameId, null);
-    await mark(b.gameId, null);
   });
 });

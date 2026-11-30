@@ -108,8 +108,9 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
   let seq = p.seq;
   const now = tx.clock.now();
   const before = saved === undefined ? undefined : readState(saved.state);
-  // The side kept as a team: this batch's (the transfer's), or the one the game keeps.
-  const asTeam = p.sideAsTeam ?? saved?.sideAsTeam;
+  // The side kept as a team: the one the game keeps, else this batch's (the transfer's
+  // first). The door refuses a batch naming another (T-770), and the save never changes it.
+  const asTeam = saved?.sideAsTeam ?? p.sideAsTeam;
   // S-1: until it starts, a game follows the rules it has now: its own, or its
   // season's as they stand. A state holding only line-ups takes them again
   // (withCurrentRules), so a season change before tip-off still reaches it.
