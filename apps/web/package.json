@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "dependencies": {
     "@fontsource-variable/cinzel": "5.3.0",
     "@fontsource-variable/gelasio": "5.3.0",
