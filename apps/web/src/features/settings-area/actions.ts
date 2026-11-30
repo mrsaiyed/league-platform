@@ -18,6 +18,8 @@ import {
 import { wordKeys } from '@srleagues/contracts';
 import { clearIntent, tickValue, valueOf, versionOf } from './form-input.ts';
 import { runArchive, runPublish } from './run-publish.ts';
+import { sectionAddress } from './section-address.ts';
+import { sectionOf } from './settings-sections.ts';
 import { runSettingsAction, type SettingsAction } from './run-settings-action.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
@@ -115,7 +117,7 @@ export async function saveSettingAction(_state: FormState, form: FormData): Prom
     return refusedWith(result.code, fields, refusal.wrong, refusal.said, savedNow);
   }
   const notice = { screen: 'settings', thing: key, said: result.said } as const;
-  const at = leagueUrl(view.context.league, 'admin-area', { area: 'settings' });
+  const at = sectionAddress(view.context.league, sectionOf(key));
   return answerSaved(context, notice, `${at}#${settingPlace(key)}`);
 }
 
@@ -194,10 +196,10 @@ async function answerProfileForm(
   if (result.slug !== undefined) {
     // A new short name is a new address: the browser goes there, scripts on or off.
     const league = { ...view.context.league, slug: result.slug };
-    const at = leagueUrl(league, 'admin-area', { area: 'settings' });
+    const at = sectionAddress(league, 'league');
     return answerSavedAt(context, notice, `${at}#${profilePlace}`);
   }
-  const at = leagueUrl(view.context.league, 'admin-area', { area: 'settings' });
+  const at = sectionAddress(view.context.league, 'league');
   const place = formName === 'words' ? wordsPlace : profilePlace;
   return answerSaved(context, notice, `${at}#${place}`);
 }

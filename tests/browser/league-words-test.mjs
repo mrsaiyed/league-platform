@@ -49,7 +49,7 @@ let browser;
 const origin = `http://localhost:${await freePort()}`;
 const limit = { timeout: 60_000 };
 const league = 'quiet-pines';
-const settings = `${origin}/${league}/admin/settings`;
+const settings = `${origin}/${league}/admin/settings?section=league`;
 const box = (page, name) => page.locator(`form[data-form="league-words"] input[name="${name}"]`);
 const section = 'section#settings-words';
 const saveButton = (page) => page.locator(`${section} form[data-form="league-words"] button`);
@@ -160,7 +160,7 @@ if (browser) {
   await step('a league with "Conference" and "Week" shows neither word of ours', async () => {
     const page = await signedIn(false);
     const nv = `${origin}/north-valley`;
-    await page.goto(`${nv}/admin/settings`, limit);
+    await page.goto(`${nv}/admin/settings?section=league`, limit);
     await box(page, 'words.division.one').fill('Conference', limit);
     await box(page, 'words.round.one').fill('Week', limit);
     await box(page, 'words.teamLeader.one').fill('Skipper', limit);
@@ -184,7 +184,7 @@ if (browser) {
       '/admin/schedule/venues',
       '/admin/season',
       '/admin/season/divisions',
-      '/admin/settings',
+      '/admin/settings?section=league',
       '/admin/settings/activity',
       '/admin/settings/admins',
       '/admin/settings/bin',

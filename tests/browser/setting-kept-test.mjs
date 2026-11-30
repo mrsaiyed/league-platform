@@ -43,7 +43,7 @@ async function journey(browser, origin, scripts) {
   // The setting's short name (T-419), and each sentence checked whole.
   const named = scripts ? 'Games needed to be ranked' : 'How long a scorekeeper may reopen a game';
   const section = `section[data-setting="${key}"]`;
-  const settings = `${origin}/north-valley/admin/settings`;
+  const settings = `${origin}/north-valley/admin/settings?section=scoring`;
   const context = await browser.newContext({ javaScriptEnabled: scripts, viewport: phone });
   await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
   const page = await context.newPage();
@@ -117,7 +117,7 @@ async function journey(browser, origin, scripts) {
     note(
       `${how}: a reload says nothing old`,
       (await page.locator('[data-said]').count()) === 0 &&
-        (await page.locator(`${section}`).innerText(limit)).includes('Now: set for this league.'),
+        (await page.locator(`${section}`).textContent(limit)).includes('Now: set for this league.'),
     );
 
     // Saved meanwhile in a second tab: this tab's save keeps what was typed.
@@ -152,7 +152,7 @@ async function journey(browser, origin, scripts) {
     );
     note(
       `${how}: the pill says the default`,
-      (await page.locator(section).innerText(limit)).includes('Now: the default.'),
+      (await page.locator(section).textContent(limit)).includes('Now: the default.'),
     );
   } finally {
     await context.close();

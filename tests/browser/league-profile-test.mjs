@@ -74,7 +74,7 @@ if (browser) {
   await ownerContext.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
   const owner = await ownerContext.newPage();
   owner.setDefaultTimeout(60_000);
-  const settings = () => `${origin}/${league}/admin/settings`;
+  const settings = (section = 'league') => `${origin}/${league}/admin/settings?section=${section}`;
   const profile = owner.locator('section#settings-profile');
   const panel = owner.locator('section#publish');
   const form = (mark) => owner.locator(`form[data-form="${mark}"]`);
@@ -87,7 +87,7 @@ if (browser) {
   const submit = async (button, words) => {
     await Promise.all([owner.waitForEvent('load', limit), button.click(limit)]);
     const landed = new URL(owner.url());
-    if (landed.search !== '' || !landed.pathname.endsWith('/admin/settings')) {
+    if (landed.search !== '?section=privacy' || !landed.pathname.endsWith('/admin/settings')) {
       throw new Error(`landed on ${owner.url()}, not League settings with nothing in its address`);
     }
     await answered(owner, words);
@@ -113,7 +113,7 @@ if (browser) {
   /** The hidden fields of the owner's form `mark` (its action among them), as drawn now. */
   const hiddenOf = async (mark) => {
     // The Archive form is drawn only while it asks (?archive=ask).
-    await owner.goto(`${settings()}${mark === 'archive' ? '?archive=ask' : ''}`, limit);
+    await owner.goto(mark === 'archive' ? `${settings('privacy')}&archive=ask` : settings(), limit);
     return form(mark)
       .locator('input[type=hidden]')
       .evaluateAll((inputs) => inputs.map((input) => [input.name, input.value]));
@@ -217,7 +217,7 @@ if (browser) {
       owner.locator(`${names} button[type=submit]`).first(),
     );
     note('names on public pages is saved, said beside it', named.saved, named.text);
-    await owner.goto(settings(), limit);
+    await owner.goto(settings('privacy'), limit);
     note(
       'every item is met once the choice is made',
       (await panel.locator('li[data-met="no"]').count()) === 0,
@@ -409,10 +409,10 @@ if (browser) {
       full.locator('button[type=submit]').first(),
     );
     note('the confirmation is saved, said beside it', confirmed.saved, confirmed.text);
-    await owner.goto(settings(), limit);
+    await owner.goto(settings('privacy'), limit);
     note(
       'children in full is confirmed',
-      (await full.innerText(limit)).includes('Now: set for this league.'),
+      (await full.textContent(limit)).includes('Now: set for this league.'),
     );
     const warning = plays.locator('[data-says="clears-full-names"]');
     note(
@@ -446,10 +446,10 @@ if (browser) {
     await plays.locator('input[type=radio][value="adult"]').check(limit);
     await plays.locator('input[name="confirmed"]').check(limit);
     await saveProfile('who-plays');
-    await owner.goto(settings(), limit);
+    await owner.goto(settings('privacy'), limit);
     note(
       'children in full was cleared',
-      (await full.innerText(limit)).includes('Now: the default.'),
+      (await full.textContent(limit)).includes('Now: the default.'),
     );
     note(
       'so nothing says it clears them now',
@@ -512,7 +512,7 @@ if (browser) {
   });
 
   await step('archive and un-archive', async () => {
-    await owner.goto(settings(), limit);
+    await owner.goto(settings('privacy'), limit);
     await Promise.all([
       owner.waitForURL(/archive=ask/, limit),
       panel.getByRole('link', { name: 'Archive' }).click(limit),
@@ -607,7 +607,7 @@ if (browser) {
     await saveProfile('league-profile');
     await form('who-plays').locator('input[type=radio][value="mixed"]').check(limit);
     await saveProfile('who-plays');
-    await owner.goto(`${settings()}?archive=ask`, limit);
+    await owner.goto(`${settings('privacy')}&archive=ask`, limit);
     await submit(panel.getByRole('button', { name: 'Archive' }), 'The league is archived.');
     const after = await counts();
     for (const kind of Object.keys(kinds)) {

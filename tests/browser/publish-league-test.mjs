@@ -72,7 +72,7 @@ if (browser) {
   owner.setDefaultTimeout(60_000);
   const visitor = await (await browser.newContext()).newPage();
   visitor.setDefaultTimeout(60_000);
-  const settings = `${origin}/${league}/admin/settings`;
+  const settings = `${origin}/${league}/admin/settings?section=privacy`;
   const panel = owner.locator('section#publish');
 
   await step('a visitor before publishing', async () => {
@@ -120,7 +120,7 @@ if (browser) {
   // The owner's own publish form, as the asking state draws it, is posted by hand with
   // another person's sign-in (or none): only the command's own check stands in the way.
   await step('a scheduler, a scorekeeper and a signed-out visitor cannot publish', async () => {
-    await owner.goto(`${settings}?publish=ask`);
+    await owner.goto(`${settings}&publish=ask`);
     const fields = await panel
       .locator('form input')
       .evaluateAll((inputs) => inputs.map((input) => [input.name, input.value]));
@@ -148,7 +148,7 @@ if (browser) {
       const context = await browser.newContext({ javaScriptEnabled: false });
       await context.addCookies([{ name: 'srl_session', value: token, url: origin }]);
       const page = await context.newPage();
-      await page.goto(`${settings}?publish=ask`);
+      await page.goto(`${settings}&publish=ask`);
       const part = page.locator('section#publish');
       const buttons =
         (await part.getByRole('link', { name: 'Publish' }).count()) +
@@ -238,7 +238,7 @@ if (browser) {
     await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
-    await page.goto(`${settings}?archive=ask`);
+    await page.goto(`${settings}&archive=ask`);
     const form = page.locator('section#publish form[data-form=archive]');
     // As if someone else had changed the league since this page was drawn.
     await form.locator('input[name=version]').evaluate((input) => {

@@ -117,7 +117,7 @@ async function startSeason(page, { name, slug, clock, mercyLead, teamFoulsReset,
 
 try {
   await waitFor(`${origin}/`, server, [
-    { address: `/${league}/admin/season`, cookie: `${owner.name}=${owner.value}` },
+    { address: `/${league}/admin/season?section=season`, cookie: `${owner.name}=${owner.value}` },
   ]);
   browser = await launch();
   const page = await ownerPage();

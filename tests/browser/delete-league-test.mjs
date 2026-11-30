@@ -40,8 +40,9 @@ const step = async (name, run) => {
 };
 
 const { slug } = demoLeague;
-const settings = `/${slug}/admin/settings`;
-const deletePage = `${settings}/delete`;
+const settingsArea = `/${slug}/admin/settings`;
+const settings = `${settingsArea}?section=league`;
+const deletePage = `${settingsArea}/delete`;
 const leaguePage = `/${slug}/standings`;
 const chosenPassword = 'a made-up chosen password';
 
@@ -110,8 +111,9 @@ if (browser) {
       if (lakeside === undefined || admin === undefined) {
         throw new Error('the seed leagues have no Lakeside admin');
       }
-      const itsSettings = `/${lakeside.slug}/admin/settings`;
-      const itsDeletePage = `${itsSettings}/delete`;
+      const itsArea = `/${lakeside.slug}/admin/settings`;
+      const itsSettings = `${itsArea}?section=league`;
+      const itsDeletePage = `${itsArea}/delete`;
       const { context, page } = await signedInAs(admin.email);
       await page.goto(origin + itsSettings);
       await page.getByRole('heading', { level: 1, name: 'League settings' }).waitFor();

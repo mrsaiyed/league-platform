@@ -108,3 +108,19 @@ export const seasonPartsOf = <Part extends SeasonPanel>(
   section: SettingsSection,
   parts: readonly Part[],
 ): Part[] => parts.filter((part) => seasonPanelPlaces[part] === section);
+
+/**
+ * Which page holds a section (step 2.267 part 2, T-820): League, Scoring and stats and
+ * Privacy and public site on League settings (`admin/settings`), Season, Game rules and
+ * Standings on Season settings (`admin/season`), each at `?section=<id>`. The season's own
+ * part of Scoring and stats is on Season settings at `?section=scoring`, linked from League's.
+ */
+export const sectionHome = (section: SettingsSection): 'settings' | 'season' =>
+  section === 'season' || section === 'game' || section === 'standings' ? 'season' : 'settings';
+
+/** A section named in an address (`?section=`), or nothing when it names none. */
+export const sectionNamed = (value: unknown): SettingsSection | undefined =>
+  (settingsSections as readonly unknown[]).includes(value) ? (value as SettingsSection) : undefined;
+
+/** The address query that opens a section. */
+export const sectionQuery = 'section';

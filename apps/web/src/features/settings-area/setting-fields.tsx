@@ -199,6 +199,8 @@ function shortNotes(row: LeagueSettingRow, say: Say, short: ShortWords | undefin
         <details className="settings-more">
           <summary>{say('adminSettings.more')}</summary>
           <p>{say(row.label)}</p>
+          {/* How it stands, its default and limits (step 2.267 part 2, T-821): folded too. */}
+          <About row={row} say={say} />
         </details>
       ),
     },
@@ -264,7 +266,9 @@ export function SettingForms({
           id={`settings-${group.area}`}
           data-area={group.area}
         >
-          <h2>{say(`adminSettings.area.${group.area}`)}</h2>
+          {/* With a section's few words, the section's heading names it (T-821): no group
+              heading inside it. */}
+          {short === undefined ? <h2>{say(`adminSettings.area.${group.area}`)}</h2> : null}
           {lines(notes.area?.[group.area])}
           {group.rows.map((row) => (
             <section
@@ -303,7 +307,15 @@ export function SettingForms({
                   }}
                   fields={[
                     ...fieldsOf(row, say, short?.(row)),
-                    { kind: 'note', name: 'about', content: <About row={row} say={say} /> },
+                    ...(short?.(row) === undefined
+                      ? [
+                          {
+                            kind: 'note' as const,
+                            name: 'about',
+                            content: <About row={row} say={say} />,
+                          },
+                        ]
+                      : []),
                   ]}
                   about={`${row.key}-about`}
                   button={say('adminSettings.save')}

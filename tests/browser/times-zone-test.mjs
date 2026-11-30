@@ -148,7 +148,7 @@ if (browser) {
     };
     /** Sets the league's zone in League settings → Profile and waits for it to be saved. */
     const setZone = async (zone) => {
-      await owner.goto(`${origin}${league}/admin/settings`, limit);
+      await owner.goto(`${origin}${league}/admin/settings?section=league`, limit);
       const form = owner.locator('form[data-form="league-profile"]');
       await form.locator('input[name="timeZone"]').fill(zone, limit);
       await form.getByRole('button').click(limit);

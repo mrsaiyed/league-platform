@@ -37,6 +37,10 @@ function CheckItem({ check }: { readonly check: PublishCheck }) {
 export const publishAsk = { name: 'publish', value: 'ask' } as const;
 /** The query that asks once before archiving (step 2.125). */
 export const archiveAsk = { name: 'archive', value: 'ask' } as const;
+
+/** The panel's address with one question asked: the section's address may already have a query. */
+const withAsk = (address: string, ask: typeof publishAsk | typeof archiveAsk): string =>
+  `${address}${address.includes('?') ? '&' : '?'}${ask.name}=${ask.value}`;
 export const publishPlace = 'publish';
 
 export function PublishPanel({
@@ -123,7 +127,7 @@ export function PublishPanel({
               <a
                 className="ui-button"
                 data-kind="quiet"
-                href={`${address}?${archiveAsk.name}=${archiveAsk.value}#${publishPlace}`}
+                href={`${withAsk(address, archiveAsk)}#${publishPlace}`}
               >
                 {t('adminSettings.publish.archive')}
               </a>
@@ -160,7 +164,7 @@ export function PublishPanel({
               <a
                 className="ui-button"
                 data-kind="main"
-                href={`${address}?${publishAsk.name}=${publishAsk.value}#${publishPlace}`}
+                href={`${withAsk(address, publishAsk)}#${publishPlace}`}
               >
                 {t('adminSettings.publish.button')}
               </a>

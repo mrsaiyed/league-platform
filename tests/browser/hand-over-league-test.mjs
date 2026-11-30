@@ -36,8 +36,9 @@ const lakeside = seedLeagues.find((league) => league.slug === 'lakeside');
 if (lakeside === undefined) throw new Error('the seed leagues have no Lakeside');
 const { slug } = lakeside;
 const adminEmail = lakeside.members.find((member) => member.role === 'admin')?.email ?? '';
-const settings = `/${slug}/admin/settings`;
-const handOverPage = `${settings}/hand-over`;
+const settingsArea = `/${slug}/admin/settings`;
+const settings = `${settingsArea}?section=league`;
+const handOverPage = `${settingsArea}/hand-over`;
 const leavePage = `/${slug}/my/leave`;
 const chosenPassword = 'a made-up chosen password';
 

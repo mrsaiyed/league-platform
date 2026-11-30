@@ -72,7 +72,7 @@ if (browser) {
   admin.setDefaultTimeout(60_000);
   page.setDefaultTimeout(60_000);
 
-  const settings = (league) => `${origin}/${league}/admin/settings`;
+  const settings = (league) => `${origin}/${league}/admin/settings?section=privacy`;
   // "Saved: <the setting's short name>." whole (T-419), beside the setting itself (step 2.155 part 4).
   const saved = (label, answer, setting) => {
     const said = answer.text;

@@ -60,7 +60,7 @@ if (built) {
   try {
     const owner = 'srl_session=local-owner-token';
     await waitFor(`${origin}/`, server, [
-      { address: '/north-valley/admin/season', cookie: owner },
+      { address: '/north-valley/admin/season?section=season', cookie: owner },
       { address: '/north-valley/admin/teams', cookie: owner },
     ]);
     browser = await launch();

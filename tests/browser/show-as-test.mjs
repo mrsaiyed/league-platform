@@ -155,7 +155,7 @@ if (browser) {
     );
   };
   const choose = async (league, value) => {
-    await admin.goto(`${origin}/${league}/admin/settings`);
+    await admin.goto(`${origin}/${league}/admin/settings?section=privacy`);
     await admin.locator(`${names} input[type=radio][value="${value}"]`).check();
     const answer = await settingAnswer(
       admin,
@@ -165,7 +165,7 @@ if (browser) {
     note(`${league} saves ${value}`, answer.saved, answer.text);
   };
   const confirmationOffered = async (league) => {
-    await admin.goto(`${origin}/${league}/admin/settings`);
+    await admin.goto(`${origin}/${league}/admin/settings?section=privacy`);
     return (await admin.locator(`${confirmation} input[type=checkbox]`).count()) === 1;
   };
 
@@ -233,7 +233,7 @@ if (browser) {
       admin.locator(`${confirmation} button[type=submit]`).first(),
     );
     note('the confirmation is saved', ticked.saved, ticked.text);
-    await admin.goto(`${origin}/harbor-city/admin/settings`);
+    await admin.goto(`${origin}/harbor-city/admin/settings?section=privacy`);
     const privacy = await admin.locator('section[data-area="privacy"]').innerText();
     note(
       'confirmed: the screen says the day and who gave it, from the activity log',

@@ -264,7 +264,7 @@ if (browser) {
   });
 
   await step('Scorekeepers see full names, switched on by the owner', async () => {
-    await ownerPage.goto(`${origin}/${league}/admin/settings`);
+    await ownerPage.goto(`${origin}/${league}/admin/settings?section=privacy`);
     const section = ownerPage.locator(fullNames);
     const words = await section.innerText();
     // In sections (step 2.267) the setting is named in a few words, and its plain sentence
@@ -335,7 +335,7 @@ if (browser) {
       await page.evaluate(() => {
         window.leftOpen = true;
       });
-      await ownerPage.goto(`${origin}/${league}/admin/settings`);
+      await ownerPage.goto(`${origin}/${league}/admin/settings?section=privacy`);
       const section = ownerPage.locator(fullNames);
       const asSelect = section.locator('select[name="value"]');
       if ((await asSelect.count()) > 0) await asSelect.selectOption('false');
@@ -373,7 +373,7 @@ if (browser) {
   );
 
   await step('switched off again: a reload holds the full names no longer (T-487)', async () => {
-    await ownerPage.goto(`${origin}/${league}/admin/settings`);
+    await ownerPage.goto(`${origin}/${league}/admin/settings?section=privacy`);
     const section = ownerPage.locator(fullNames);
     const asSelect = section.locator('select[name="value"]');
     if ((await asSelect.count()) > 0) await asSelect.selectOption('false');

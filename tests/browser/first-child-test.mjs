@@ -54,7 +54,10 @@ if (built) {
 try {
   if (server === undefined) throw new Error('no server');
   await waitFor(`${origin}/`, server, [
-    { address: `/${league}/admin/settings`, cookie: 'srl_session=local-owner-token' },
+    {
+      address: `/${league}/admin/settings?section=privacy`,
+      cookie: 'srl_session=local-owner-token',
+    },
     { address: `/${league}/admin/people`, cookie: 'srl_session=local-owner-token' },
   ]);
   browser = await launch();
@@ -64,7 +67,7 @@ try {
   const visitor = await (await browser.newContext()).newPage();
   page.setDefaultTimeout(60_000);
   visitor.setDefaultTimeout(60_000);
-  const settings = `${origin}/${league}/admin/settings`;
+  const settings = `${origin}/${league}/admin/settings?section=privacy`;
   const said = () => page.locator('main [role=status], main [role=alert]').first().innerText();
   const submit = async (button, url = /done=|problem=/) => {
     try {

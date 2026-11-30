@@ -101,7 +101,7 @@ const leaksIn = (body, keys) => [
   ...keys.filter((key) => body.includes(key)),
 ];
 
-const settingsAddress = `/${draftLeague}/admin/settings`;
+const settingsAddress = `/${draftLeague}/admin/settings?section=league`;
 /** The setting keys the owner's page draws, to look for in the program admin's. */
 let ownerSettingKeys = [];
 

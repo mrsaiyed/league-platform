@@ -58,7 +58,7 @@ if (built) {
     const owner = 'srl_session=local-owner-token';
     await waitFor(`${origin}/`, server, [
       { address: '/north-valley/admin', cookie: owner },
-      { address: '/north-valley/admin/season', cookie: owner },
+      { address: '/north-valley/admin/season?section=season', cookie: owner },
       { address: '/north-valley/admin/season?season=fall-2026&edit=game', cookie: owner },
       { address: '/north-valley/standings?season=fall-2026' },
     ]);

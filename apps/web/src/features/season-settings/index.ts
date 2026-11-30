@@ -8,3 +8,4 @@ export {
   visibilityAnchor,
 } from './season-settings-address.ts';
 export { seasonParts } from './season-parts.ts';
+export { seasonSectionValues } from './section-values.ts';

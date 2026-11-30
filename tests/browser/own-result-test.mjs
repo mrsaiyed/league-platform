@@ -363,7 +363,7 @@ if (browser) {
   await step('after the minutes, they read that their time is over', async () => {
     const owner = await signedIn('local-owner-token');
     try {
-      await owner.page.goto(`${origin}/north-valley/admin/settings`);
+      await owner.page.goto(`${origin}/north-valley/admin/settings?section=scoring`);
       const section = '[data-setting="games.scorekeeperReopenMinutes"]';
       const setting = owner.page.locator(section);
       await setting.locator('input:not([type="hidden"])').first().fill('1');
