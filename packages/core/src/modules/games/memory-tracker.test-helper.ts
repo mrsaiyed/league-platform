@@ -7,7 +7,7 @@
 // `lockingTracker` runs transactions over one shared state with a real lock per game,
 // to show batches for different games never wait for each other (T-112): PGlite has
 // one connection and runs transactions one after another, so it cannot show that.
-import { refusedAddEventType } from '@srleagues/contracts';
+import { correctionPlaySource, playSourceKey, refusedAddEventType } from '@srleagues/contracts';
 import type {
   DomainEvent,
   EventHandler,
@@ -30,7 +30,7 @@ import {
 import type { GamePlayer, LiveGameLine, LiveGamesStore, NewGameEvent, TrackerTx } from './ports.ts';
 
 export type MemoryTracker = MemoryScoring & {
-  states: { gameId: string; seq: number; state: unknown }[];
+  states: { gameId: string; seq: number; state: unknown; sideAsTeam?: 'home' | 'away' }[];
   events: NewGameEvent[];
   liveLines: LiveGameLine[];
   players: GamePlayer[];
@@ -81,6 +81,7 @@ function tablePlayersOf(
   | 'changeTablePlayer'
   | 'removeTablePlayer'
   | 'lastEventSeq'
+  | 'eventsAfter'
   | 'refusedAdds'
 > {
   const split = (entryId: string) => {
@@ -206,6 +207,20 @@ function tablePlayersOf(
         })),
     lastEventSeq: async (gameId) =>
       Math.max(0, ...s.events.filter((e) => e.gameId === gameId).map((e) => e.seq)),
+    eventsAfter: async (gameId, afterSeq, limit) =>
+      s.events
+        .filter((e) => e.gameId === gameId && e.seq > afterSeq)
+        .sort((a, b) => a.seq - b.seq)
+        .slice(0, limit)
+        .map((e) => ({
+          seq: e.seq,
+          commandId: e.commandId,
+          type: e.type,
+          accountId: e.accountId,
+          ...(e.payload[playSourceKey] === correctionPlaySource
+            ? { source: correctionPlaySource }
+            : {}),
+        })),
   };
 }
 
@@ -223,9 +238,9 @@ export function liveGamesOf(s: MemoryTracker, databaseNow: () => number): LiveGa
   return {
     findState: async (gameId) => {
       const found = s.states.find((x) => x.gameId === gameId);
-      return found === undefined
-        ? undefined
-        : { seq: found.seq, state: structuredClone(found.state) };
+      if (found === undefined) return undefined;
+      const saved = { seq: found.seq, state: structuredClone(found.state) };
+      return found.sideAsTeam === undefined ? saved : { ...saved, sideAsTeam: found.sideAsTeam };
     },
     takenCommands: async (gameId, commandIds) =>
       s.events
@@ -244,10 +259,17 @@ export function liveGamesOf(s: MemoryTracker, databaseNow: () => number): LiveGa
     wasDecided: async (gameId) =>
       s.corrections.some((c) => c.gameId === gameId) ||
       s.events.some((e) => e.gameId === gameId && (e.type === 'end' || e.type === 'reopen')),
-    saveState: async (gameId, seq, state) => {
+    saveState: async (gameId, seq, state, sideAsTeam) => {
+      // The mark is set once and never cleared (0043, T-770).
+      const side = s.states.find((x) => x.gameId === gameId)?.sideAsTeam ?? sideAsTeam;
       s.states = [
         ...s.states.filter((x) => x.gameId !== gameId),
-        { gameId, seq, state: structuredClone(state) },
+        {
+          gameId,
+          seq,
+          state: structuredClone(state),
+          ...(side === undefined ? {} : { sideAsTeam: side }),
+        },
       ];
     },
     players: async (gameId) => {
@@ -272,6 +294,25 @@ export function liveGamesOf(s: MemoryTracker, databaseNow: () => number): LiveGa
         ? undefined
         : Math.max(0, databaseNow() - Date.parse(decided));
     },
+    decidedBy: async (gameId) => s.deciders[gameId] ?? null,
+    handResults: async (gameIds) => {
+      s.handResultReads += 1;
+      return s.games
+        .filter((g) => gameIds.includes(g.id) && !g.binned)
+        .map((g) => ({
+          gameId: g.id,
+          status: g.status,
+          decidedBy: s.deciders[g.id] ?? null,
+          ago:
+            g.finalizedAt === null || g.finalizedAt === undefined
+              ? undefined
+              : Math.max(0, databaseNow() - Date.parse(g.finalizedAt)),
+          overturned: g.overturned === true,
+          tracked:
+            s.states.some((x) => x.gameId === g.id) &&
+            (s.tracked.includes(g.id) || hasPlaysPastMarker(s.events, g.id)),
+        }));
+    },
     findEvent: async (gameId, commandId) => {
       const found = s.events.find((e) => e.gameId === gameId && e.commandId === commandId);
       return found === undefined
@@ -292,7 +333,11 @@ const trackerTxOf = (
     ...gamesTxOf(s, jobs),
     clock,
     // The session commands take the same lock, so a takeover and a batch race for real.
-    scoringSessions: sessionsOf(s, lock === undefined ? {} : { lockGame: lock }),
+    scoringSessions: sessionsOf(s, {
+      ...(lock === undefined ? {} : { lockGame: lock }),
+      lastEventSeq: (gameId) =>
+        Math.max(0, ...s.events.filter((e) => e.gameId === gameId).map((e) => e.seq)),
+    }),
     // The stand-in's database keeps the test's clock.
     liveGames: liveGamesOf(s, clock.now),
   });

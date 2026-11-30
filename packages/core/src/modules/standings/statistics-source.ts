@@ -3,10 +3,12 @@
 // before anything is ranked, so a rank, a gap in ranks or a count can never show that a
 // hidden player exists. Names come only through the one name function (T-81).
 import { seasonTotals, type CaptureMode, type StatsGame } from '@srleagues/sports';
-import { boxScoreColumns, rulesOfGame } from '../games/index.ts';
+import { statisticsKept, unlinedCounts } from '../games/index.ts';
 import type { Audience } from '../leagues/index.ts';
 import {
+  numberInPlace,
   showName,
+  shownAsChild,
   statsShown,
   type NamePolicy,
   type TeamStatsSetting,
@@ -14,9 +16,12 @@ import {
 } from '../people/index.ts';
 import type {
   DecidedGameLines,
+  PersonDisplayRecord,
   PlayerTotalsRecord,
   SeasonTeamRow,
   StandingsReadStore,
+  TeamOwnTurnoversRecord,
+  SideAsTeamGameRecord,
   TeamStatTotalRecord,
 } from './read-ports.ts';
 
@@ -40,11 +45,25 @@ export type PlayerName = {
   /** Null when the person asked to be taken off, or no name was recorded. */
   readonly text: string | null;
   readonly hiddenBecause: 'removed' | 'no_name' | null;
+  /**
+   * The jersey number to show in its place, as "#12" with the team, when the league hides
+   * the name (R-24) or none was recorded (S-34): from the player's roster place with the
+   * team whose setting names them. Null when the name is shown, the person asked to be
+   * taken off (R-17), or there is no number.
+   */
+  readonly number: string | null;
+  /**
+   * Present, and true, for a person shown under the children's rule (shownAsChild, or a
+   * walk-up of unknown age, S-136): they have a player's page only when the admin chose
+   * player pages `on`, never by the starting setting (S-199).
+   */
+  readonly child?: true;
 };
 
 export type VisiblePlayer = {
   readonly personId: string;
   readonly name: PlayerName;
+  /** The teams the player has numbers with: never a team they had only a roster place on. */
   readonly teamIds: readonly string[];
   readonly gamesPlayed: number;
   readonly seconds: StatEntry;
@@ -58,6 +77,12 @@ export type TeamTotals = {
   /** True when this viewer sees the team's player lines; false means totals only. */
   readonly playerLinesShown: boolean;
   readonly stats: Readonly<Record<string, StatEntry>>;
+  /**
+   * The statistics, of those the season keeps, whose team total is not what the team's
+   * players' lines add to (step 2.196): turnovers charged to the team itself, or points
+   * that are final scores entered as other than its players' points. Empty for most.
+   */
+  readonly countsMoreThanPlayers: readonly string[];
 };
 
 export const entryOf = (total: number, gamesRecorded: number): StatEntry => ({
@@ -83,7 +108,74 @@ function statsOf(document: unknown): Record<string, StatEntry> {
   return out;
 }
 
-function teamSetting(leagueId: string, team: SeasonTeamRow): TeamStatsSetting {
+/**
+ * The teams the stored totals say the player played for (the document's `teamIds`, written
+ * with the totals), kept to the teams the player is linked to; the links alone when the
+ * document names none. A roster place on a team a player left before its first game puts
+ * that team in the links, which decide whose numbers may be shown (S-22), but not here.
+ */
+function teamsPlayedFor(document: unknown, linked: readonly string[]): string[] {
+  const named: unknown =
+    typeof document === 'object' && document !== null
+      ? (document as { teamIds?: unknown }).teamIds
+      : undefined;
+  const all = [...new Set(linked)].sort();
+  if (!Array.isArray(named)) return all;
+  const played = new Set(named.filter((id): id is string => typeof id === 'string'));
+  return all.filter((id) => played.has(id));
+}
+
+/**
+ * A player's name as this viewer may see it, through the one name function (T-81), read
+ * with the setting of the team that names them; the number in its place where the league
+ * hides the name (R-24). No person or no team: no name.
+ */
+export function playerNameOf(
+  person: PersonDisplayRecord | undefined,
+  setting: TeamStatsSetting | undefined,
+  viewing: StatisticsViewing,
+  number: string | undefined,
+): PlayerName {
+  const shown =
+    person === undefined || setting === undefined
+      ? undefined
+      : showName(
+          {
+            firstName: person.firstName,
+            lastName: person.lastName,
+            isMinor: person.isMinor,
+            nameRequest: person.visibility as 'none' | 'initials' | 'removed',
+            ...(person.walkUp === true ? { walkUp: true as const } : {}),
+          },
+          {
+            audience: viewing.audience,
+            policy: viewing.policy,
+            viewer: viewing.viewer,
+            statsOf: setting,
+          },
+        );
+  return shown === undefined
+    ? { text: null, hiddenBecause: 'no_name', number: null }
+    : shown.shown
+      ? {
+          text: shown.text,
+          hiddenBecause: null,
+          number: null,
+          ...(person !== undefined &&
+          (person.walkUp === true || shownAsChild(person.isMinor, viewing.audience))
+            ? { child: true as const }
+            : {}),
+        }
+      : // A name the league hides (R-24) is worded as a removed one's, but shows the
+        // player's number in its place, as their roster does (numberInPlace).
+        {
+          text: null,
+          hiddenBecause: shown.why === 'removed' || shown.why === 'hidden' ? 'removed' : 'no_name',
+          number: numberInPlace(shown, number),
+        };
+}
+
+export function teamSetting(leagueId: string, team: SeasonTeamRow): TeamStatsSetting {
   // A value the settings do not know is read by statsShown as "totals only".
   return {
     leagueId,
@@ -144,14 +236,61 @@ async function recompute(
 }
 
 /**
- * The statistics a season's rules keep ("Statistics kept", P7 §1): the columns the box
- * score grid asks for, its rules read as the games module reads them (rules that cannot
- * be read, or none saved, are the starting set), so the page shows what was asked for. A
- * season that names its statistics itself keeps those; one that names none (no command
- * writes the list, record 070) keeps its rules' set.
+ * A team's season total counts everything the team did (step 2.196, the numbers audit's
+ * H1): the turnovers charged to the team itself, which are in no player's line, are
+ * added to its turnovers, counted from each game's saved plays as the game's page counts
+ * them. A game counts once among the games a team's turnovers were recorded in: it is
+ * counted already when a line of one of the team's players carries turnovers (a tracked
+ * game's lines always do), and added when none does.
  */
-function keptByRules(rules: unknown): readonly string[] {
-  return boxScoreColumns(rulesOfGame(null, rules).statistics).statKeys;
+function addTeamTurnovers(
+  totalsByTeam: Map<string, Record<string, StatEntry>>,
+  records: readonly TeamOwnTurnoversRecord[],
+): void {
+  for (const own of records) {
+    if (own.turnovers <= 0) continue;
+    const stats = totalsByTeam.get(own.teamId) ?? {};
+    const before = stats['turnovers'];
+    const counted = own.countedByLines && before !== undefined;
+    stats['turnovers'] = entryOf(
+      (before?.total ?? 0) + own.turnovers,
+      (before?.gamesRecorded ?? 0) + (counted ? 0 : 1),
+    );
+    totalsByTeam.set(own.teamId, stats);
+  }
+}
+
+/**
+ * The side a tracked game kept as a team (step 2.233, T-771) has no line for its
+ * stand-ins, so what they did is added to its team's totals from the game's saved plays,
+ * as the lines of a load that made people of them would have counted it: each count, and
+ * the game once among the games recorded unless a line of the team counted it already.
+ * Points are the team's final score, as listTeamStatTotals counts them. Returns the
+ * games and teams so added, whose own turnovers are then counted by these lines.
+ */
+function addSideAsTeamCounts(
+  totalsByTeam: Map<string, Record<string, StatEntry>>,
+  records: readonly SideAsTeamGameRecord[],
+): ReadonlySet<string> {
+  const added = new Set<string>();
+  for (const game of records) {
+    const own = unlinedCounts(game.state, game.side, new Set(game.linedIds));
+    if (!own.appeared) continue;
+    added.add(`${game.gameId}|${game.teamId}`);
+    const stats = totalsByTeam.get(game.teamId) ?? {};
+    for (const [key, value] of Object.entries(own.counts)) {
+      const before = stats[key];
+      const counted = game.countedByLines && before !== undefined;
+      // A game its lines counted has its score as its points already.
+      const total = key === 'points' ? (counted ? 0 : (game.score ?? value)) : value;
+      stats[key] = entryOf(
+        (before?.total ?? 0) + total,
+        (before?.gamesRecorded ?? 0) + (counted ? 0 : 1),
+      );
+    }
+    totalsByTeam.set(game.teamId, stats);
+  }
+  return added;
 }
 
 /** Undefined when the season is not in this league. */
@@ -163,21 +302,32 @@ export async function statisticsSource(
   const season = await store.findSeason(seasonId);
   const named = season === undefined ? undefined : await store.seasonStatKeys(season.id);
   if (season === undefined || named === undefined) return undefined;
-  const keys = named.length > 0 ? named : keptByRules(season.rules);
-  const [teams, totals, links, teamTotalRows] = await Promise.all([
+  // "Statistics kept" (P7 §1): the same answer a game's box score draws its columns from.
+  const keys = statisticsKept(named, season.rules);
+  const [teams, totals, links, teamTotalRows, teamTurnoverGames, asTeamGames] = await Promise.all([
     store.teams(season.id),
     store.playerTotals(season.id),
     store.playerTeams(season.id),
     store.teamStatTotals(season.id),
+    store.teamTurnoverGames(season.id),
+    store.sideAsTeamGames(season.id),
   ]);
-  const settings = new Map(teams.map((team) => [team.id, teamSetting(viewing.leagueId, team)]));
+  // A team in the bin, kept in the standings for its results (A-17), is not in the statistics.
+  const settings = new Map(
+    teams
+      .filter((team) => !team.removed)
+      .map((team) => [team.id, teamSetting(viewing.leagueId, team)]),
+  );
   const shownTeam = (teamId: string): boolean => {
     const setting = settings.get(teamId);
     return setting !== undefined && statsShown(setting, viewing.viewer) === 'player_lines';
   };
   const teamsOf = new Map<string, string[]>();
+  const numbers = new Map<string, string>();
   for (const link of links) {
     teamsOf.set(link.personId, [...(teamsOf.get(link.personId) ?? []), link.teamId]);
+    const number = link.jerseyNumber ?? null;
+    if (number !== null) numbers.set(`${link.personId}|${link.teamId}`, number);
   }
   // A player with no known team is left out (fail closed). A player whose teams are all
   // shown keeps the stored totals. A player on both a shown and a hidden team has the
@@ -198,52 +348,34 @@ export async function statisticsSource(
   const rows: Array<{
     personId: string;
     teamIds: string[];
+    /** The team whose setting the name function reads: the first the player is linked to. */
+    nameTeamId: string;
     gamesPlayed: number;
     seconds: StatEntry;
     stats: Record<string, StatEntry>;
   }> = [
-    ...stored.map((row) => ({
-      personId: row.personId,
-      teamIds: [...new Set(teamsOf.get(row.personId) ?? [])].sort(),
-      gamesPlayed: row.gamesPlayed,
-      seconds: entryOf(row.secondsPlayed, row.secondsGames),
-      stats: statsOf(row.stats),
-    })),
-    ...recomputed,
+    ...stored.map((row) => {
+      const linked = [...new Set(teamsOf.get(row.personId) ?? [])].sort();
+      return {
+        personId: row.personId,
+        teamIds: teamsPlayedFor(row.stats, linked),
+        nameTeamId: linked[0] ?? '',
+        gamesPlayed: row.gamesPlayed,
+        seconds: entryOf(row.secondsPlayed, row.secondsGames),
+        stats: statsOf(row.stats),
+      };
+    }),
+    ...recomputed.map((row) => ({ ...row, nameTeamId: row.teamIds[0] ?? '' })),
   ].sort((x, y) => (x.personId < y.personId ? -1 : x.personId > y.personId ? 1 : 0));
   const people = await store.people(rows.map((row) => row.personId));
   const personOf = new Map(people.map((p) => [p.id, p]));
   const players: VisiblePlayer[] = rows.map((row) => {
-    const person = personOf.get(row.personId);
-    const setting = settings.get(row.teamIds[0] ?? '');
-    const shown =
-      person === undefined || setting === undefined
-        ? undefined
-        : showName(
-            {
-              firstName: person.firstName,
-              lastName: person.lastName,
-              isMinor: person.isMinor,
-              nameRequest: person.visibility as 'none' | 'initials' | 'removed',
-            },
-            {
-              audience: viewing.audience,
-              policy: viewing.policy,
-              viewer: viewing.viewer,
-              statsOf: setting,
-            },
-          );
-    const name: PlayerName =
-      shown === undefined
-        ? { text: null, hiddenBecause: 'no_name' }
-        : shown.shown
-          ? { text: shown.text, hiddenBecause: null }
-          : // A name the league hides (R-24) is worded as a removed one's: no name at all.
-            {
-              text: null,
-              hiddenBecause:
-                shown.why === 'removed' || shown.why === 'hidden' ? 'removed' : 'no_name',
-            };
+    const name = playerNameOf(
+      personOf.get(row.personId),
+      settings.get(row.nameTeamId),
+      viewing,
+      numbers.get(`${row.personId}|${row.nameTeamId}`),
+    );
     return {
       personId: row.personId,
       name,
@@ -254,11 +386,26 @@ export async function statisticsSource(
     };
   });
   const totalsByTeam = new Map<string, Record<string, StatEntry>>();
+  /** By team, the statistics whose total is not its players' lines added up. */
+  const notLines = new Map<string, Set<string>>();
+  const differs = (teamId: string, key: string) =>
+    notLines.set(teamId, new Set([...(notLines.get(teamId) ?? []), key]));
   for (const row of teamTotalRows as readonly TeamStatTotalRecord[]) {
     const own = totalsByTeam.get(row.teamId) ?? {};
     own[row.statKey] = entryOf(row.total, row.gamesRecorded);
     totalsByTeam.set(row.teamId, own);
+    if (row.linesTotal !== undefined && row.linesTotal !== row.total) {
+      differs(row.teamId, row.statKey);
+    }
   }
+  const asTeam = addSideAsTeamCounts(totalsByTeam, asTeamGames);
+  addTeamTurnovers(
+    totalsByTeam,
+    teamTurnoverGames.map((own) =>
+      asTeam.has(`${own.gameId}|${own.teamId}`) ? { ...own, countedByLines: true } : own,
+    ),
+  );
+  for (const own of teamTurnoverGames) if (own.turnovers > 0) differs(own.teamId, 'turnovers');
   return {
     seasonId: season.id,
     statKeys: keys,
@@ -269,6 +416,10 @@ export async function statisticsSource(
       color: team.color,
       playerLinesShown: shownTeam(team.id),
       stats: totalsByTeam.get(team.id) ?? {},
+      // Said only of a team whose players' numbers this viewer sees: nothing to add up else.
+      countsMoreThanPlayers: shownTeam(team.id)
+        ? keys.filter((key) => notLines.get(team.id)?.has(key) === true)
+        : [],
     })),
   };
 }

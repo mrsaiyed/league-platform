@@ -3,15 +3,36 @@
 // only ever reach the league the transaction is for (T-28).
 import type { CommandTx } from '../../command/index.ts';
 import type { AccessReader, ActivityLog } from '../access/index.ts';
-import type { DesignDocument, SeasonRules, StartingDesignKey } from '@srleagues/contracts';
+import type {
+  DesignDocument,
+  LeagueWording,
+  SeasonRules,
+  StartingDesignKey,
+} from '@srleagues/contracts';
 import type { Audience, LeagueStatus, SeasonStatus } from './league-values.ts';
 import type { SettingLevel } from './settings/define-setting.ts';
+import type { UnfinishedWork } from './restore-work.ts';
 
 /** Where a setting value is kept: the league, one program or one season (record 019). */
 export type SettingPlace =
   | { readonly level: 'league' }
   | { readonly level: 'program'; readonly programId: string }
   | { readonly level: 'season'; readonly seasonId: string };
+
+/**
+ * What League settings → Profile changes besides the name and short name (step 2.125
+ * part 2): how people reach the league, where it plays, its clock, and whether it is
+ * listed in `/find` (U-10). The same limits as the leagues table (0003, 0014).
+ */
+export type LeagueProfileChange = {
+  readonly contactEmail: string | null;
+  readonly city: string | null;
+  readonly timeZone: string;
+  readonly listed: boolean;
+};
+
+/** The profile as it is kept, with who plays in the league (record 065). */
+export type LeagueProfile = LeagueProfileChange & { readonly audience: Audience };
 
 /** A stored value at a place, as it is kept: `{version, value}`, and the row's own version. */
 export type StoredSettingRow = {
@@ -55,11 +76,19 @@ export type NewLeague = {
 };
 
 export type NewSeason = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly programId: string;
   readonly slug: string;
   readonly name: string;
   readonly startsOn: string | null;
   readonly endsOn: string | null;
+  /**
+   * Its rules, saved in the statement that makes it (T-430): left out, the season holds
+   * the database's starting document. Given, the season's version is what a just-made
+   * season's always is, so a league made with its game rules stays removable.
+   */
+  readonly rules?: SeasonRules;
 };
 
 /** A season as it is kept. `rules` is the stored document, which may be of an older version. */
@@ -84,11 +113,35 @@ export type SeasonChange = {
   readonly status?: SeasonStatus;
   readonly isCurrent?: boolean;
   readonly rules?: SeasonRules;
+  /**
+   * The season's own named list of statistics (`seasons.stat_keys`, record 070); `[]`
+   * names none, so the rules' "Statistics kept" is what the season keeps (T-393).
+   */
+  readonly statKeys?: readonly string[];
+};
+
+/** What "Start a new season" copies from one season into another (step 2.130, T-378). */
+export type SeasonSetupCopy = {
+  readonly fromSeasonId: string;
+  readonly toSeasonId: string;
+  /** Carry the teams, each keeping its lineage. */
+  readonly teams: boolean;
+  /** Carry their rosters too (only with the teams). */
+  readonly rosters: boolean;
+};
+
+/** How many of each "Start a new season" copied. */
+export type SeasonSetupCopied = {
+  readonly divisions: number;
+  readonly teams: number;
+  readonly rosterEntries: number;
 };
 
 export type LeaguesStore = {
   /** The transaction's league, or undefined if it is in the bin or out of sight. */
   readonly currentLeague: () => Promise<LeagueRecord | undefined>;
+  /** Whether a game of the league is being scored right now (the Delete page warns). */
+  readonly hasGameLiveNow: () => Promise<boolean>;
   /** Sets its name if it is still at `version` (T-46): the new version, or undefined. */
   readonly setName: (name: string, version: number) => Promise<number | undefined>;
   /**
@@ -103,6 +156,23 @@ export type LeaguesStore = {
    * some (record 065). It says yes or no and nothing about who.
    */
   readonly hasRecordedChild: () => Promise<boolean>;
+  /**
+   * Whether anyone in the league, not in the bin, counts as a child only because they were
+   * added at a scorer's table with no age (S-136 as amended in step 2.146's fix round): an
+   * adult league's Privacy settings then offer the confirmation too, and say how to mark
+   * them. Never the S-109 put-back's question, which stays with what an admin recorded.
+   */
+  readonly hasWalkUpOfUnknownAge: () => Promise<boolean>;
+  /**
+   * T-403: holds the league's own row until the transaction ends, so the saves S-109 and
+   * T-402 guard run one after another for one league. The first thing such a save does.
+   */
+  readonly lockLeague: () => Promise<void>;
+  /**
+   * How people reach the league (given when it is made), or null when it never was:
+   * publishing waits for one (P3 §3, step 2.240).
+   */
+  readonly leagueContactEmail: () => Promise<string | null>;
   /** Whether the acting account is one of our own staff (named in the app settings; not a league role). */
   readonly isPlatformStaff: () => Promise<boolean>;
   /** Creates the transaction's league and its default program together. */
@@ -120,6 +190,33 @@ export type LeaguesStore = {
   ) => Promise<number | 'taken' | undefined>;
   /** Sets the state at `version`: the new version, or undefined. */
   readonly setStatus: (status: LeagueStatus, version: number) => Promise<number | undefined>;
+  /**
+   * Deletes the league at `version` (O-10, step 2.133): marks it deleted now, by the
+   * database's clock, and by `accountId`, so every read treats it as in the bin from this
+   * moment; nothing else changes, so our staff can put it back within 30 days. The new
+   * version, or undefined if it moved on, is already deleted or is out of sight.
+   */
+  readonly deleteLeague: (version: number, accountId: string) => Promise<number | undefined>;
+  /** The league's profile (step 2.125), or undefined if it is in the bin or out of sight. */
+  readonly leagueProfile: () => Promise<LeagueProfile | undefined>;
+  /** Sets the profile at `version`: the new version, or undefined if it moved. */
+  readonly setProfile: (
+    profile: LeagueProfileChange,
+    version: number,
+  ) => Promise<number | undefined>;
+  /** The league's own words (step 2.139, U-4), or undefined if it is in the bin or out of sight. */
+  readonly leagueWording: () => Promise<LeagueWording | undefined>;
+  /** Keeps the league's own words at `version` (T-46): the new version, or undefined if it moved. */
+  readonly setWording: (wording: LeagueWording, version: number) => Promise<number | undefined>;
+  /**
+   * Sets who plays at `version`, and with `unlist` takes the league out of the finder in
+   * the same write (S-96): the new version, or undefined if it moved.
+   */
+  readonly setAudience: (
+    audience: Audience,
+    version: number,
+    unlist: boolean,
+  ) => Promise<number | undefined>;
   /** The program with this id, or the default program when none is given. */
   readonly findProgram: (
     programId: string | undefined,
@@ -144,6 +241,10 @@ export type LeaguesStore = {
   ) => Promise<number | 'unique-jerseys-clash' | undefined>;
   /** Makes the season the current one of its program, and no other: false if it is not found. */
   readonly setCurrentSeason: (seasonId: string) => Promise<boolean>;
+  /** The id of the program's current season, not in the bin, or undefined (step 2.130). */
+  readonly currentSeasonOf: (programId: string) => Promise<string | undefined>;
+  /** Copies a season's setup, and its teams and rosters if asked, into a new one (T-378). */
+  readonly copySeasonSetup: (copy: SeasonSetupCopy) => Promise<SeasonSetupCopied>;
   /**
    * The stored values of one key at the league, and at the program and season given:
    * at most one row per place.
@@ -199,6 +300,8 @@ export type DivisionRecord = {
 };
 
 export type NewDivision = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly seasonId: string;
   readonly parentDivisionId: string | null;
   readonly name: string;
@@ -230,6 +333,13 @@ export type DivisionsStore = {
     change: DivisionChange,
     version?: number,
   ) => Promise<number | 'name-taken' | undefined>;
+  /** T-780: holds the division's row until the save ends, before reading what names it. */
+  readonly lockToBin: (divisionId: string) => Promise<void>;
+  /**
+   * T-780: holds a division a save puts another under, shared, until the save ends, before
+   * reading whether it is in the bin. False if it is not there or in the bin.
+   */
+  readonly lockShared: (divisionId: string) => Promise<boolean>;
   /**
    * Moves a division to the bin or brings it back. Bringing it back can hit a name
    * a sibling took meanwhile: 'name-taken'. False if it is not there.
@@ -299,7 +409,25 @@ export type LeagueRemovalStore = {
    * removes it, all in this transaction; or refuses with nothing changed.
    */
   readonly removeDraftLeague: (asked: DraftLeagueRemovalAsked) => Promise<DraftLeagueRemoval>;
+  /**
+   * Puts back the transaction's league its owner deleted (O-10, step 2.133), within its
+   * 30 days, writing the platform log's entry; `typedSlug` must be its short name, exactly.
+   */
+  readonly restoreDeletedLeague: (typedSlug: string) => Promise<DeletedLeagueRestore>;
+  /**
+   * The transaction's league's unfinished work, to queue again on a restore (T-626): the
+   * league's row is locked first, so what is read is what the restore then puts back.
+   */
+  readonly unfinishedWork: () => Promise<UnfinishedWork>;
 };
+
+/** What putting back a deleted league came to. */
+export type DeletedLeagueRestore =
+  | { readonly restored: true; readonly logEntryId: string }
+  | {
+      readonly restored: false;
+      readonly why: 'not-found' | 'short-name-differs' | 'not-deleted' | 'too-late';
+    };
 
 /** What the person was shown and typed. */
 export type DraftLeagueRemovalAsked = {

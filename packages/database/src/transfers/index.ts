@@ -21,3 +21,22 @@ export type {
   TrackerBackup,
   TrackerBackupProblem,
 } from './tracker-backup.ts';
+export { transferSourceExport } from './source-transfer.ts';
+export type {
+  SourceTransferOptions,
+  SourceTransferOutcome,
+  SourceTransferProblem,
+  SourceTransferTarget,
+  SourceTransferWhere,
+  SourceTransferWork,
+} from './source-transfer.ts';
+export { transferSourceExportInFolder } from './source-transfer-in-folder.ts';
+export type { SourceTransferInFolderOutcome } from './source-transfer-in-folder.ts';
+export { checkSourceTotals } from './source-totals.ts';
+export type {
+  SourceTotalsOptions,
+  SourceTotalsOutcome,
+  SourceTotalsWork,
+} from './source-totals.ts';
+export { checkSourceTotalsInFolder } from './source-totals-in-folder.ts';
+export type { SourceTotalsInFolderOutcome } from './source-totals-in-folder.ts';

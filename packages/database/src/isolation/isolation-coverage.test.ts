@@ -6,10 +6,13 @@
 // (a function carrying `commandName`) must have a case and be in core's registry,
 // which the apps use.
 import path from 'node:path';
+import { ownershipOfRow } from '../queries/lock-league-ownership.ts';
 import { fileURLToPath } from 'node:url';
-import { commands, eventHandlers } from '@srleagues/core';
+import { callerOnlyCommands, commands, eventHandlers } from '@srleagues/core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as databasePackage from '../../index.ts';
+import { reviewedDefiners } from '../db/reviewed-definers.ts';
+import { freshSchema } from '../schema/schema.test-helper.ts';
 import {
   grantFromRow,
   invitationFromRow,
@@ -20,6 +23,12 @@ import { constraintOf } from '../queries/constraint-of.ts';
 import { inSavepoint } from '../queries/in-savepoint.ts';
 import { currentLeague } from '../queries/find-current-league.ts';
 import { leagueStatusOf } from '../queries/league-status-of.ts';
+import {
+  isMinorSql,
+  minorOfRecordedAndWalkUp,
+  tickedButGrownSql,
+  walkUpOfUnknownAgeSql,
+} from '../queries/minor-by-age-sql.ts';
 import { divisionSummary } from '../queries/division-summary.ts';
 import { gameSummary } from '../queries/game-summary.ts';
 import { gameInList, gamesForLists, inReachOf } from '../queries/games-for-lists.ts';
@@ -67,9 +76,24 @@ const reachNoLeagueData = new Map<unknown, string>([
   [venueSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [courtSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [teamSummary, 'turns a row already read into the returned shape; runs no SQL'],
+  // Step 2.128: the account's own name. Both run in a transaction opened for an account,
+  // on its personal tables only (profiles, profile_access, accounts), each fenced to that
+  // account (0005); tested in read-own-name.test.ts.
+  [
+    databasePackage.readOwnName,
+    "the own name of the account set: its own profile's first and last name, no league's data",
+  ],
+  [
+    databasePackage.renameOwnProfile,
+    "renames the own profile of the account set and its display name: that account's personal rows only",
+  ],
   [
     databasePackage.seedLeaguesInto,
     'development-only bootstrap: takes a PGlite, not a scope; runs the scoped commands (own cases) per league and writes accounts and role grants directly',
+  ],
+  [
+    databasePackage.seedAllLeaguesInto,
+    'development-only bootstrap (`npm run seed`): takes a PGlite, not a scope; seedLeaguesInto, then per league the scoped commands (own cases), the fixture import, the rounds and the tracker transfer, each in its league; like seedLeaguesInto, the demo-shaped league also writes its accounts directly and its role grants through the access store, without a command',
   ],
   [rosterEntrySummary, 'turns a row already read into the returned shape; runs no SQL'],
   [databasePackage.binStore, 'binds the bin queries (own cases) to a scope'],
@@ -91,11 +115,16 @@ const reachNoLeagueData = new Map<unknown, string>([
   [scoringSessionSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [databasePackage.standingsStore, 'binds the standings queries (own cases) to a scope'],
   [
+    databasePackage.lockExportBuild,
+    "takes the export lock keyed by the scope's own league (T-563); reads and writes no rows",
+  ],
+  [
     databasePackage.lockSeasonStandings,
     "takes a lock keyed by the scope's own league and a season id; reads and writes no rows",
   ],
   [databasePackage.peopleStore, 'binds the people queries (own cases) to a scope'],
   [databasePackage.importsStore, 'binds the import queries (own cases) to a scope'],
+  [databasePackage.exportsStore, 'binds the export queries (own cases) to a scope'],
   [databasePackage.schedulingStore, 'binds the venue and court queries (own cases) to a scope'],
   [currentLeague, 'turns a row already read into the returned shape; runs no SQL'],
   [leagueStatusOf, "checks a state already read against core's list; runs no SQL"],
@@ -103,6 +132,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [
     databasePackage.isSignInLinkConflict,
     "tells accountForSignIn's link refusal from an error already thrown; runs no SQL",
+  ],
+  [
+    databasePackage.isSignInAccountDeleted,
+    "tells accountForSignIn's refusal of an erased account's sign-in user from an error already thrown; runs no SQL",
   ],
   [
     databasePackage.isSignInRefusal,
@@ -114,10 +147,41 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.commandTransaction, "opens a command's fenced transaction (withTransaction)"],
   [databasePackage.leaguesStore, 'binds the leagues queries, each with its own cases, to a scope'],
   [databasePackage.accessStore, 'binds the access queries, each with its own cases, to a scope'],
+  [
+    databasePackage.ownAccountStore,
+    "core's OwnAccountStore (step 2.133 part 2): opens a transaction set to one account and no league and calls listMyOwnedLeagues and eraseAccount, each reviewed below; tested in own-account-store.test.ts",
+  ],
+  [databasePackage.ownershipStore, 'binds the ownership offer queries (own cases) to a scope'],
   [databasePackage.activityLogStore, 'binds the activity log queries (own cases) to a scope'],
   [grantFromRow, 'turns a row already read into the returned shape; runs no SQL'],
+  [ownershipOfRow, 'turns a league row already read into the owner and offer; runs no SQL'],
+  [databasePackage.isDeadlock, "reads a thrown fault's code (T-720); runs no SQL"],
+  [
+    databasePackage.onceMoreOnDeadlock,
+    'runs the function it is given, once more on a deadlock (T-720); runs no SQL of its own',
+  ],
+  [
+    databasePackage.lockOwnershipAccounts,
+    "locks the scope's own account row and its own league's owner's, rows of no league, through 0042's lock_ownership_accounts, which reads only the transaction's league (T-713, T-719)",
+  ],
   [invitationFromRow, 'turns a row already read into the returned shape; runs no SQL'],
   [invitationStatus, 'builds a column expression for the queries that use it; runs no SQL'],
+  [
+    isMinorSql,
+    "builds R-28's column expression for the queries that use it (own cases); runs no SQL",
+  ],
+  [
+    tickedButGrownSql,
+    "builds the finder's column expression for list-people.ts (own cases); runs no SQL",
+  ],
+  [
+    walkUpOfUnknownAgeSql,
+    "builds S-136's walk-up expression for the queries that use it (own cases); runs no SQL",
+  ],
+  [
+    minorOfRecordedAndWalkUp,
+    "puts R-28's answer together from two columns already read (own cases); runs no SQL",
+  ],
   [scopeColumns, 'turns a scope into its two column values; runs no SQL'],
   [databasePackage.jobsStore, 'binds insertJob, which has its own case, to a scope'],
   // The worker's one look across leagues, by design (record 012), so no league case
@@ -134,16 +198,84 @@ const reachNoLeagueData = new Map<unknown, string>([
   [databasePackage.createDatabase, 'opens connections; reads no rows'],
   [databasePackage.checkLoginRole, "reads the login role's facts from pg_roles only"],
   [
+    databasePackage.checkWorkerLoginRole,
+    "checkLoginRole for the worker's login (T-490): the same facts from the catalog only; reads no league's rows",
+  ],
+  [
+    databasePackage.databaseAnswers,
+    'the health check: `select 1` in a transaction with no league and no account set; reads no table',
+  ],
+  [
+    databasePackage.workerHealthFigures,
+    'the health answer (step 2.209 part 2): public.worker_health_figures() as app_user with no league and no account set; an owner-run function that reads the waiting jobs of every league in public.jobs and returns only counts and ages (and the last beat), never a job’s id, type, league or person',
+  ],
+  [
+    databasePackage.recordWorkerBeat,
+    'the worker’s beat (step 2.209 part 2): public.record_worker_beat(count, age) as the worker’s own login (queue_owner), no league and no account set; moves one row outside public, no league table',
+  ],
+  [
+    databasePackage.checkMigrationLevel,
+    'the start-up comparison (step 2.211): the shipped migrations folder, then public.newest_migration() as app_user with no league and no account set, one integer; reads no league table',
+  ],
+  [
+    databasePackage.migrationLevelRefusal,
+    'builds the start-up sentence from a level already read; touches no database',
+  ],
+  [
+    databasePackage.madeUpShippedFolder,
+    'tests only: copies the migrations folder to a temporary one, a file more or fewer; touches no database',
+  ],
+  [
+    databasePackage.newestShippedMigration,
+    'reads the shipped migrations folder only; touches no database',
+  ],
+  [
     databasePackage.checkQueueSchema,
     "reads whether pg-boss's schema exists and the login may make tables in it, from the catalog only",
+  ],
+  [
+    databasePackage.checkSignInStoreLogin,
+    'reads whether the login is a member of sign_in_store from pg_roles, then opens one empty sign-in store transaction (record 052); no league rows',
   ],
   [
     databasePackage.madeUpDatabase,
     'development-only: a new in-memory database built as its owner (migrations, seedLeaguesInto), then used as a member of app_user; takes nothing and reads no league for anyone',
   ],
   [
+    databasePackage.serveMadeUpDatabase,
+    'tests only: madeUpDatabase served as a PostgreSQL server on 127.0.0.1 (record 082); takes nothing and reads no league for anyone',
+  ],
+  [
+    databasePackage.keepEmail,
+    'the test copy’s kept emails (step 2.204, record 098): a platform table outside public, no league; it only runs public.keep_email, which adds a row and returns nothing (schema/kept-emails.test.ts)',
+  ],
+  [
+    databasePackage.keepFailureOf,
+    'tells keepEmail’s refusals from faults, by an error already thrown; runs no SQL',
+  ],
+  [
+    databasePackage.newestKeptEmail,
+    'the test copy’s kept emails (step 2.204, record 098): a platform table, no league; read as the tables’ owner by scripts/read-kept-emails.mjs only, which the app’s role cannot run (no grant on kept_emails)',
+  ],
+  [
     databasePackage.createDatabaseSignInStore,
     'the sign-in store (record 052): runs as sign_in_store, which reaches only schema sign_in and no league table (schema/app-role.test.ts)',
+  ],
+  [
+    databasePackage.tidySignInStore,
+    'sessions.tidy (step 2.91, T-572): runs as sign_in_store, which reaches only schema sign_in and no league table; removes what can never be used again (nightly-bin-commands.test.ts, sign-in tidy case)',
+  ],
+  [
+    databasePackage.claimSignInRemovals,
+    'the sign-in removals queue (step 2.133 part 2, T-695, 0041): no league table; sign_in.users_to_remove holds a sign-in user id only, reached through the owner-run claim_sign_in_removals with no league and no account set, by the worker alone (sign-in-removals.test.ts)',
+  ],
+  [
+    databasePackage.signInRemovalsWaiting,
+    'the sign-in removals queue (step 2.133 part 2, T-702, 0041): no league table; a count of sign_in.users_to_remove through the owner-run sign_in_removals_waiting, by the worker alone (sign-in-removals.test.ts)',
+  ],
+  [
+    databasePackage.settleSignInRemoval,
+    'the sign-in removals queue (step 2.133 part 2, T-695, 0041): no league table; settles one removal by its id through the owner-run settle_sign_in_removal, by the worker alone (sign-in-removals.test.ts)',
   ],
   [databasePackage.applyMigrations, 'the migration runner (T-48): schema, as the owner'],
   [databasePackage.runMigrations, 'the migration runner (T-48): schema, as the owner'],
@@ -158,8 +290,69 @@ const reachNoLeagueData = new Map<unknown, string>([
   ],
   [databasePackage.TrackerBackupError, 'the reader error class; runs nothing'],
   [
+    databasePackage.SeedPartlyLoaded,
+    "the seed's error class for a partly loaded league; runs nothing",
+  ],
+  [
+    databasePackage.simulateLeagueInto,
+    'development-only (`npm run simulate`, and a local start with LOCAL_SIMULATED_LEAGUE): takes a PGlite, not a scope; makes its one made-up league with createLeague and from then on calls only the scoped commands (own cases) as that league’s owner; like seedLeaguesInto it writes its made-up accounts directly',
+  ],
+  [
+    databasePackage.rebuildSimulatedStandings,
+    'development-only, for the simulator’s tests: runs the standings rebuild (own case) as the simulated league’s owner, in that league',
+  ],
+  [
+    databasePackage.checkSimulatedLeague,
+    'development-only: reads the one simulated league’s numbers (the scoped queries and stores, own cases, and that league’s stored rows, every statement fenced by its league id) to compare them with the plan; changes nothing',
+  ],
+  [
+    databasePackage.simulationReportLines,
+    'turns the checks’ results into lines of text; runs no SQL',
+  ],
+  [
+    databasePackage.expectedTables,
+    'works a simulated league’s expected tables out from its plan alone; runs no SQL',
+  ],
+  [
+    databasePackage.expectedGame,
+    'works one game’s expected state and score out from the plan alone; runs no SQL',
+  ],
+  [
+    databasePackage.expectedBoxScore,
+    'works a tracked game’s expected box score out from the plan’s plays; runs no SQL',
+  ],
+  [
+    databasePackage.expectedPlayerTotals,
+    'adds up players’ expected totals from the plan’s plays; runs no SQL',
+  ],
+  [
+    databasePackage.planSimulation,
+    'makes the seeded plan of a simulated league; pure, runs no SQL',
+  ],
+  [databasePackage.simulationOptionsFrom, 'reads the simulate command’s options; runs no SQL'],
+  [
+    databasePackage.simulationProblem,
+    'says what is wrong with a simulation’s options; runs no SQL',
+  ],
+  [
     databasePackage.transferTrackerGames,
     'development tool (step 2.58): takes a PGlite, not a scope; finds one league, season and account by name, then reaches that one league only through stores fenced to it (each transaction sets its league) and its commands (own cases)',
+  ],
+  [
+    databasePackage.transferSourceExport,
+    "staff tool (step 2.79): takes a PGlite and one league's short name, not a scope; reaches that one draft league only through its own commands (own cases), each in a transaction set to that league, rechecking it is unpublished inside each; refuses a league holding rows it did not make; tested two leagues at once in transfers/source-transfer.test.ts",
+  ],
+  [
+    databasePackage.transferSourceExportInFolder,
+    'opens a PGlite folder on disk (never an address) and runs transferSourceExport on it',
+  ],
+  [
+    databasePackage.checkSourceTotals,
+    "staff check (step 2.80): takes a PGlite and one league's short name, not a scope; only reads, every query carries the league's id (standings_rows, season_player_totals, seasons); tested in transfers/source-totals.test.ts",
+  ],
+  [
+    databasePackage.checkSourceTotalsInFolder,
+    'opens a PGlite folder on disk (never an address) and runs checkSourceTotals on it',
   ],
   [
     databasePackage.transferTrackerGamesInFolder,
@@ -167,8 +360,24 @@ const reachNoLeagueData = new Map<unknown, string>([
   ],
   [databasePackage.isDatabaseAddress, 'tells an address from a folder name; runs nothing'],
   [
+    databasePackage.connectCauseOf,
+    'reads a failed connection’s error code (record 082); runs nothing and reads no row',
+  ],
+  [
+    databasePackage.serverCodeOf,
+    'reads the server’s own code from a failed connection (step 2.203); runs nothing and reads no row',
+  ],
+  [
     databasePackage.openLeagueMakingTarget,
     'staff tool (step 2.125, record 057): opens a PGlite folder, or the migration login and the app login of a hosted database; each reads the catalog only (live_stats, current_database, the server start time); no league rows',
+  ],
+  [
+    databasePackage.countLiveGames,
+    'release command (step 2.95, T-158): as the migration login, one count of the games marked live across every league, read before any change is applied; returns a number only, no league, game or person',
+  ],
+  [
+    databasePackage.openMigrationTarget,
+    'release command (step 2.95, record 101): opens a PGlite folder, or the migration login alone of a hosted database; reads the catalog only (live_stats, current_database, the server start time); no league rows',
   ],
   [
     databasePackage.previewNewLeague,
@@ -185,6 +394,26 @@ const reachNoLeagueData = new Map<unknown, string>([
   [
     databasePackage.removeLeague,
     "staff tool (step 2.150, record 063): the preview's reads again, then reaches the one league only through removeDraftLeague (own case), in a transaction set to that league and account, where remove_draft_league refuses any other (schema/league-removal.test.ts); then removes that league's owner's account only through removeUnusedAccount; tested two leagues at once in league-making/remove-league.test.ts",
+  ],
+  [
+    databasePackage.previewLeagueRestore,
+    "staff restore tool (step 2.133): asks the logins as removeLeague does, then as the migration login reads the one league one short name names (find_league_by_slug), that league's own row, and our staff member's account by email; changes nothing",
+  ],
+  [
+    databasePackage.restoreLeague,
+    "staff restore tool (step 2.133): the preview's reads again, then reaches the one league only through leagues.restore_deleted (own case), in a transaction set to that league and account, where restore_deleted_league refuses any other; its unfinished work is read and queued in that transaction's own league (current_league_id())",
+  ],
+  [
+    databasePackage.copySeasonSetup,
+    "reached only through leagues.start_season (own case), after the command found the program's current season in its own league; every read and write names scope.leagueId (step 2.130, T-378)",
+  ],
+  [
+    databasePackage.findCurrentSeasonId,
+    "one id, its read filtered by scope.leagueId; reached only through leagues.start_season (own case); the harness's target season is not current, so a case of its own would reach nothing (step 2.130)",
+  ],
+  [
+    databasePackage.seasonIsArchived,
+    'a yes or no about one season, its read filtered by scope.leagueId; reached through the archived-season checks of the commands that have cases (step 2.130, T-377)',
   ],
 ]);
 
@@ -203,8 +432,9 @@ const narrowLookups = new Map<unknown, string>([
   // Record 052: the account functions of record 008. Each answers for one sign-in or
   // one account only. The first three read or write no league's data; eraseAccount
   // does write across leagues, by design: in every league it ends that one account's
-  // grants, removes its game assignments and scoring sessions, and empties the email
-  // on the invitations it accepted, and nothing of anyone else's.
+  // grants, removes its game assignments and scoring sessions, empties the email on
+  // the invitations it accepted and its address on those never accepted, and empties in
+  // place each league's person linked to a profile that goes (T-529); nothing else.
   [
     databasePackage.findAccountOfSignIn,
     'the account one sign-in id is (account_of_sign_in): the account id only, no email taken',
@@ -222,9 +452,31 @@ const narrowLookups = new Map<unknown, string>([
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",
   ],
+  // Step 2.133 part 2 (O-11, S-150): the leagues the account set owns, as deleting it sees
+  // them; tested in list-my-owned-leagues.test.ts.
+  [
+    databasePackage.listMyOwnedLeagues,
+    "the leagues the account set owns (my_owned_leagues): no argument, that account's own leagues only, not deleted or deleted within 30 days, id, short name, name and deleted",
+  ],
+  // Step 2.91 (T-569): the nightly timer's one read past the fence, every league's id
+  // and nothing else; tested in stores/nightly-bin-commands.test.ts.
+  [
+    databasePackage.listLeagueIdsForNightly,
+    'every league’s id and nothing else (league_ids_for_nightly_jobs), for the worker’s nightly timer; no name, status or row of a league table',
+  ],
+  // Step 2.128 (T-458): a change of email, for the account set only; neither reads nor
+  // writes a league's data, nor says whose an address is; tested in change-own-email.test.ts.
+  [
+    databasePackage.emailFreeForOwnAccount,
+    'whether no other account holds an address (email_free_for_own_account): a yes or a no only',
+  ],
+  [
+    databasePackage.changeOwnEmail,
+    "moves the address of the account set (change_own_email): that account's own row only, or taken",
+  ],
   [
     databasePackage.eraseAccount,
-    "erases the account set (erase_account): its personal rows and sign-in rows, and writes across leagues by design (T-52): that account's grants ended, its game assignments and scoring sessions removed, its accepted invitations' email emptied; tested in erase-account.test.ts",
+    "erases the account set (erase_account): its personal rows and sign-in rows, and writes across leagues by design (T-52): that account's grants ended, its game assignments and scoring sessions removed, its accepted invitations' email emptied and its address taken off those never accepted, and each league's person linked to a profile that goes emptied in place (T-529); tested in erase-account.test.ts",
   ],
 ]);
 
@@ -269,7 +521,8 @@ const subjects = () => new Set<unknown>(registeredIsolationCases().map((c) => c.
 const covered = () =>
   new Set([...subjects(), ...reachNoLeagueData.keys(), ...narrowLookups.keys()]);
 
-const registered = () => new Set<unknown>(commands.values());
+const everyCommand = () => [...commands.values(), ...callerOnlyCommands.values()];
+const registered = () => new Set<unknown>(everyCommand());
 const commandFile = '../core/src/modules/leagues/commands/set-league-name.ts';
 
 describe('every query and command is in the two-league harness (T-65)', () => {
@@ -290,7 +543,7 @@ describe('every query and command is in the two-league harness (T-65)', () => {
     expect(uncoveredFunctions(coreCommands, subjects())).toEqual([]);
     expect(uncoveredFunctions(coreCommands, registered())).toEqual([]);
     const found = new Set(coreCommands.map((f) => f.value));
-    expect([...commands.values()].filter((c) => !found.has(c))).toEqual([]);
+    expect(everyCommand().filter((c) => !found.has(c))).toEqual([]);
   });
 
   it("every event handler in core is in core's eventHandlers, which the command cases run, and has a case", () => {
@@ -357,5 +610,39 @@ describe('every query and command is in the two-league harness (T-65)', () => {
       ['../core/src/x.ts', { onRename: { type: 'leagues.name_changed', handle: () => {} } }],
     ]);
     expect(handlersIn(planted)).toEqual(['../core/src/x.ts: onRename']);
+  });
+});
+
+// Step 2.238 (T-469): a SECURITY DEFINER function runs as its owner, past the league
+// fence, so each one the app's role may run is a review. Its reason stands beside it in
+// reviewed-definers.ts, which the start-up guard reads; this holds that list to exactly
+// the security-definer functions, of any return type, in a schema app_user may use, whoever
+// may run them (T-499).
+describe('every security-definer function in a schema app_user may use is reviewed (T-469, T-499)', () => {
+  it('lists each, with its reason, and nothing the migrations do not make', async () => {
+    const db = await freshSchema();
+    try {
+      const { rows } = await db.query<{ signature: string }>(`
+        select quote_ident(n.nspname) || '.' || quote_ident(p.proname) || '(' ||
+          pg_get_function_identity_arguments(p.oid) || ')' as signature
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where p.prosecdef and n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+          and has_schema_privilege('app_user', n.oid, 'USAGE')
+        order by 1`);
+      expect([...reviewedDefiners.keys()].sort()).toEqual(rows.map((row) => row.signature));
+      // 16 before; 18 with step 2.91's two (the nightly bin and
+      // sign-in tidy), 19 with step 2.211's newest_migration(), 20 with step
+      // 2.133's purge_deleted_league(), 22 with step 2.209 part 2's record_worker_beat()
+      // and worker_health_figures(), 24 with step 2.133 part 2's my_owned_leagues() and
+      // check_owner_not_erased(), 26 with its claim_sign_in_removals() and
+      // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702),
+      // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719).
+      expect(rows.length).toBe(28);
+      for (const [signature, reason] of reviewedDefiners) {
+        expect(reason.length, signature).toBeGreaterThan(40);
+      }
+    } finally {
+      await db.close();
+    }
   });
 });

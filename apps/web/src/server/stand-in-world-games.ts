@@ -8,13 +8,14 @@
 // numbers with no gaps, a number worn once where the season asks) are stood in for by the
 // checks made here. Only the storage is made up: every rule is the games commands' own.
 // A table is never changed in place: each write gives it a new array (stand-in-world-rows.ts).
-import { refusedAddEventType } from '@srleagues/contracts';
+import { correctionPlaySource, playSourceKey, refusedAddEventType } from '@srleagues/contracts';
 import {
   earlierRoundsOf,
   hasPlaysPastMarker,
   inEarlierRound,
   inScoringReach,
   isEarlierGame,
+  namedRoster,
   needsResult,
   oldestFirst,
   rulesOfGame,
@@ -30,7 +31,7 @@ import {
   type TablePlayerRefusal,
 } from '@srleagues/core';
 import { newId } from './stand-in-world-ids.ts';
-import { addDays, dayIn, momentIn } from './stand-in-world-clock.ts';
+import { addDays, dayIn, minorAt, momentIn, walkUpIn } from './stand-in-world-clock.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
 import type { LeagueWorld, WorldGame, WorldRosterEntry } from './stand-in-world-state.ts';
 
@@ -113,11 +114,19 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       const at = s.games.findIndex((g) => g.id === gameId);
       const found = s.games[at];
       if (found === undefined || found.binned || found.version !== version) return undefined;
+      s.deciders = { ...s.deciders, [gameId]: change.decided ? (change.decidedBy ?? null) : null };
+      // As 0021 refuses it: only a final game has an overtime count, of 0 to 18.
+      const overtime = change.overtimePeriods;
+      if (overtime !== null && (change.status !== 'final' || overtime < 0 || overtime > 18)) {
+        throw new Error('The database refuses an overtime count on a game that is not final.');
+      }
       s.games = replacedAt(s.games, at, {
         ...found,
         status: change.status,
         homeScore: change.homeScore,
         awayScore: change.awayScore,
+        // Written with every change of a result, as the database's update does.
+        overtimePeriods: overtime,
         finalizedAt: change.decided ? now().toISOString() : null,
         format: found.format ?? change.format ?? null,
         captureMode: change.captureMode ?? found.captureMode,
@@ -142,6 +151,22 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       });
       return found.version + 1;
     },
+    givenFormat: async (gameId) =>
+      s.games.some((g) => g.id === gameId) ? (s.givenFormats?.[gameId] ?? null) : undefined,
+    // As the database does it (0028): only a game never started, scheduled or postponed.
+    setGivenFormat: async (gameId, format, version) => {
+      const at = s.games.findIndex((g) => g.id === gameId);
+      const found = s.games[at];
+      if (found === undefined || found.binned || found.version !== version) return undefined;
+      if (found.format !== null || !['scheduled', 'postponed'].includes(found.status)) {
+        return undefined;
+      }
+      s.givenFormats = { ...s.givenFormats, [gameId]: format };
+      s.games = replacedAt(s.games, at, { ...found, version: found.version + 1 });
+      return found.version + 1;
+    },
+    correctionsNewestFirst: async (gameId) =>
+      s.corrections.filter((c) => c.gameId === gameId).reverse(),
     addCorrection: async (correction) => {
       s.corrections = [...s.corrections, { ...correction, on: dayIn(now(), s.timeZone) }];
     },
@@ -155,6 +180,64 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
         )
         .sort((a, b) => (a.startsAt ?? '~').localeCompare(b.startsAt ?? '~'))
         .map(gameRecordOf),
+    // Step 2.56, as packages/database's listSeasonAssignments reads the same tables.
+    listSeasonAssignments: async (seasonId) => {
+      const games = s.games
+        .filter(
+          (g) =>
+            g.seasonId === seasonId &&
+            !g.binned &&
+            !['final', 'forfeit', 'cancelled'].includes(g.status),
+        )
+        .sort(
+          (a, b) =>
+            (a.startsAt ?? '~').localeCompare(b.startsAt ?? '~') || a.id.localeCompare(b.id),
+        );
+      const ids = new Set(games.map((g) => g.id));
+      return {
+        games: games.map(gameRecordOf),
+        assignments: s.assignments.filter((a) => ids.has(a.gameId)),
+      };
+    },
+    // Step 2.158, as packages/database's queries read the same tables.
+    statusBeforeCancelled: async (gameId) => {
+      const entry = s.activity
+        .filter((a) => a.action === 'games.cancel_game' && a.targetId === gameId)
+        .at(-1);
+      const was = entry?.details['was'];
+      return typeof was === 'string' ? was : undefined;
+    },
+    // T-780's hold: one save at a time in the stand-in world, so it holds nothing.
+    lockPartsShared: async () => undefined,
+    partInBin: async (gameId) => {
+      const game = s.games.find((g) => g.id === gameId);
+      if (game === undefined) return false;
+      return (
+        s.teams.some((t) => t.binned && (t.id === game.homeTeamId || t.id === game.awayTeamId)) ||
+        s.divisions.some((d) => d.binned && d.id === game.divisionId) ||
+        s.venues.some((v) => v.binned && v.id === game.venueId) ||
+        s.courts.some((c) => c.binned && c.id === game.courtId)
+      );
+    },
+    clashesOf: async (gameId) => {
+      const of = s.games.find((g) => g.id === gameId);
+      if (of === undefined || of.startsAt === null) return [];
+      const teams = [of.homeTeamId, of.awayTeamId];
+      return s.games
+        .filter(
+          (g) =>
+            g.id !== gameId &&
+            !g.binned &&
+            g.status !== 'postponed' &&
+            g.status !== 'cancelled' &&
+            g.startsAt === of.startsAt &&
+            (teams.includes(g.homeTeamId) ||
+              teams.includes(g.awayTeamId) ||
+              (of.courtId !== null && g.courtId === of.courtId)),
+        )
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((g) => ({ id: g.id, homeTeamId: g.homeTeamId, awayTeamId: g.awayTeamId }));
+    },
     listDecided: async (seasonId) => decidedOf(seasonId).map(gameRecordOf),
     listDecidedLines: async (seasonId) => {
       const ids = new Set(decidedOf(seasonId).map((g) => g.id));
@@ -179,9 +262,16 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       }
       s.lines = [...s.lines.filter((l) => l.gameId !== gameId), ...lines];
     },
-    listRoster: async (gameId) => {
+    // Both still here, one of them in the bin, as games-store.ts reads it.
+    inBin: async ({ teamId, personId }) => {
+      const person = s.people.find((p) => p.id === personId);
+      const team = s.teams.find((t) => t.id === teamId);
+      return person !== undefined && team !== undefined && (person.binned || team.binned);
+    },
+    // Named by the scoring screens' rule, as list-game-roster.ts names them (R-33).
+    listRoster: async (gameId, names) => {
       const teams = teamsOfGame(s, gameId);
-      return s.roster
+      const recorded = s.roster
         .filter((e) => teams.includes(e.teamId) && playing.includes(e.role))
         .map((e) => ({ e, p: s.people.find((x) => x.id === e.personId) }))
         .sort(
@@ -196,14 +286,21 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
           personId: e.personId,
           firstName: p?.firstName ?? '',
           lastName: p?.lastName ?? '',
+          isMinor: p === undefined ? null : minorAt(p, s.timeZone, now(), s.roster),
+          nameRequest: p?.visibility ?? 'none',
+          ...(p !== undefined && walkUpIn(p, s.roster) ? { walkUp: true as const } : {}),
           jerseyNumber: e.jerseyNumber,
           left: e.leftOn !== null,
           addedAtGameId: e.addedAtGameId,
           needsReview: e.needsReview,
         }));
+      return namedRoster(recorded, names);
     },
+    leagueAudience: async () => s.audience,
     // Plays past the last "not started" marker, by core's one rule; the players the
     // scorer's table changed are events too, but not plays (records 058, 061).
+    seasonArchived: async (seasonId) =>
+      s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     hasPlays: async (gameId) =>
       s.playsBefore.includes(gameId) || hasPlaysPastMarker(s.events, gameId),
     findSeason: async (seasonId) => {
@@ -245,6 +342,19 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
                 (g.startsAt !== null && g.startsAt >= from && g.startsAt < until)),
           )
           .sort(oldestFirst)
+          .map((g) => entryOf(g, accountId, today)),
+      };
+    },
+    // As list-games-by-ids.ts: the games of these ids not in the bin, of a season here.
+    listByIds: async (accountId, gameIds) => {
+      const today = dayIn(now(), s.timeZone);
+      return {
+        today,
+        games: s.games
+          .filter(
+            (g) =>
+              gameIds.includes(g.id) && !g.binned && s.seasons.some((x) => x.id === g.seasonId),
+          )
           .map((g) => entryOf(g, accountId, today)),
       };
     },
@@ -307,12 +417,15 @@ export function worldScoringSessions(s: LeagueWorld): ScoringSessionsStore {
       if (current(session.gameId) !== undefined) return undefined;
       const started: ScoringSession = { ...session, id: newId() };
       s.sessions = [...s.sessions, started];
+      // Heard at the game's last event when it begins (insert-scoring-session.ts).
+      const seqs = s.events.filter((e) => e.gameId === session.gameId).map((e) => e.seq);
+      s.sessionsHeard = { ...s.sessionsHeard, [started.id]: Math.max(0, ...seqs) };
       return started;
     },
-    extend: async (gameId, sessionId, heldUntil) => {
+    extend: async (gameId, sessionId, heldUntil, dueBefore) => {
       const at = s.sessions.findIndex((x) => x.gameId === gameId && x.id === sessionId);
       const found = s.sessions[at];
-      if (found === undefined) return false;
+      if (found === undefined || found.heldUntil >= dueBefore) return false;
       s.sessions = replacedAt(s.sessions, at, { ...found, heldUntil });
       return true;
     },
@@ -322,6 +435,34 @@ export function worldScoringSessions(s: LeagueWorld): ScoringSessionsStore {
       if (lapsedBy !== undefined && found.heldUntil > lapsedBy) return false;
       s.sessions = s.sessions.filter((x) => x !== found);
       return true;
+    },
+    lose: async (gameId, sessionId, _at, lapsedBy) => {
+      const found = s.sessions.find((x) => x.gameId === gameId && x.id === sessionId);
+      if (found === undefined) return false;
+      if (lapsedBy !== undefined && found.heldUntil > lapsedBy) return false;
+      s.sessions = s.sessions.filter((x) => x !== found);
+      const heardSeq = s.sessionsHeard[found.id] ?? 0;
+      s.lostSessions = [
+        ...s.lostSessions,
+        { id: found.id, gameId, accountId: found.accountId, heardSeq },
+      ];
+      return true;
+    },
+    heard: async (gameId, sessionId, seq) => {
+      if (current(gameId)?.id === sessionId) {
+        s.sessionsHeard = { ...s.sessionsHeard, [sessionId]: seq };
+      }
+    },
+    findLost: async (gameId, sessionId) => {
+      const found = s.lostSessions.find((x) => x.gameId === gameId && x.id === sessionId);
+      if (found === undefined) return undefined;
+      const { id, accountId, heardSeq, sentSeq } = found;
+      return { id, accountId, heardSeq, ...(sentSeq === undefined ? {} : { sentSeq }) };
+    },
+    sent: async (gameId, sessionId, seq) => {
+      s.lostSessions = s.lostSessions.map((x) =>
+        x.gameId === gameId && x.id === sessionId ? { ...x, sentSeq: seq } : x,
+      );
     },
   };
 }
@@ -422,6 +563,25 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
       const decidedAt = s.games.find((g) => g.id === gameId)?.finalizedAt ?? null;
       return decidedAt === null ? undefined : Math.max(0, now().getTime() - Date.parse(decidedAt));
     },
+    decidedBy: async (gameId) => s.deciders[gameId] ?? null,
+    // As the database's one read for a list (list-hand-results.ts, T-349), from the same
+    // rows the reads above use.
+    handResults: async (gameIds) =>
+      s.games
+        .filter((g) => gameIds.includes(g.id) && !g.binned)
+        .map((g) => ({
+          gameId: g.id,
+          status: g.status,
+          decidedBy: s.deciders[g.id] ?? null,
+          ago:
+            g.finalizedAt === null
+              ? undefined
+              : Math.max(0, now().getTime() - Date.parse(g.finalizedAt)),
+          overturned: gameRecordOf(g).overturned === true,
+          tracked:
+            s.states.some((x) => x.gameId === g.id) &&
+            (s.playsBefore.includes(g.id) || hasPlaysPastMarker(s.events, g.id)),
+        })),
     findEvent: async (gameId, commandId) => {
       const found = s.events.find((e) => e.gameId === gameId && e.commandId === commandId);
       return found === undefined
@@ -461,6 +621,7 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
           version: 1,
           sensitive: { contactEmail: null, birthDate: null, isMinor: null },
           accountId: null,
+          addedAtTable: true,
         },
       ];
       const mine = s.roster.filter((e) => e.teamId === teamId);
@@ -535,5 +696,19 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
         })),
     lastEventSeq: async (gameId) =>
       Math.max(0, ...s.events.filter((e) => e.gameId === gameId).map((e) => e.seq)),
+    eventsAfter: async (gameId, afterSeq, limit) =>
+      s.events
+        .filter((e) => e.gameId === gameId && e.seq > afterSeq)
+        .sort((a, b) => a.seq - b.seq)
+        .slice(0, limit)
+        .map((e) => ({
+          seq: e.seq,
+          commandId: e.commandId,
+          type: e.type,
+          accountId: e.accountId,
+          ...(e.payload[playSourceKey] === correctionPlaySource
+            ? { source: correctionPlaySource }
+            : {}),
+        })),
   };
 }

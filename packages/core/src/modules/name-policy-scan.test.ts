@@ -4,7 +4,8 @@
 // adults allowed to ask for initials (R-15), with people who asked for initials and to be removed (R-17,
 // R-25), in a youth, an adult and a mixed league. Each surface is built by the product's
 // own code over made-up stores: a team's roster line, the season statistics table, a
-// game's page (box score and plays), its snapshot and the live message cut from it.
+// game's page (box score and plays), its snapshot and the live message cut from it, and
+// each player's own page (step 2.131).
 // No made-up person's withheld name, nor any private value, may appear in any of them.
 import { defaultSeasonRules } from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
@@ -14,18 +15,39 @@ import {
   readGamePage,
   readGameSnapshot,
   type GameSnapshotStore,
+  type PlayerKeyOf,
 } from './games/index.ts';
 import { audiences, type Audience, type StoredSettingRow } from './leagues/index.ts';
 import {
   findPrivateFields,
+  isMinorOn,
   privateValuesOf,
   publicViewer,
   readNamePolicy,
   type NameRequest,
   type ShownName,
 } from './people/index.ts';
-import { readStatisticsTable, type StandingsReadStore } from './standings/index.ts';
+import {
+  readPlayerPage,
+  readStatisticsTable,
+  type PlayerPageStore,
+  type StandingsReadStore,
+} from './standings/index.ts';
 import { publicRosterLine } from './teams/index.ts';
+
+/** A stand-in for the server's player key (T-462): a new UUID-shaped key per game and player. */
+function madeUpKeys(): PlayerKeyOf {
+  const keys = new Map<string, string>();
+  return (game, playerId) => {
+    const asked = `${game}|${playerId}`;
+    const made =
+      keys.get(asked) ??
+      `aaaaaaaa-bbbb-8ccc-8ddd-${(keys.size + 1).toString(16).padStart(12, '0')}`;
+    keys.set(asked, made);
+    return made;
+  };
+}
+const keyOf = madeUpKeys();
 
 const leagueId = '01900000-0000-7000-8000-000000000001';
 const seasonId = '01900000-0000-7000-8000-0000000c0001';
@@ -43,7 +65,12 @@ type MadeUp = {
   readonly nameRequest: NameRequest;
   readonly birthDate: string;
   readonly side: 'home' | 'away';
+  /** Whether they are a child, in plain words apart from the rule (R-28); null: not known. */
+  readonly child: boolean | null;
 };
+
+/** The league's day the dated people below are judged on (R-28: "under 18 today"). */
+const today = '2027-01-15';
 
 /**
  * Children, people of unknown age and adults, each with a request of their own. Under
@@ -62,15 +89,41 @@ const people: readonly MadeUp[] = [
   ['Priya', 'Raman', null, 'initials'],
   ['Kofi', 'Mensah', true, 'none'],
   ['Gita', 'Shah', null, 'removed'],
-].map(([firstName, lastName, isMinor, nameRequest], i) => ({
-  id: personId(i + 1),
-  firstName: firstName as string,
-  lastName: lastName as string,
-  isMinor: isMinor as boolean | null,
-  nameRequest: nameRequest as NameRequest,
-  birthDate: `2011-0${(i % 9) + 1}-1${i % 10}`,
-  side: i < 5 ? 'home' : 'away',
-}));
+]
+  .map(([firstName, lastName, isMinor, nameRequest], i) => ({
+    id: personId(i + 1),
+    firstName: firstName as string,
+    lastName: lastName as string,
+    isMinor: isMinor as boolean | null,
+    nameRequest: nameRequest as NameRequest,
+    birthDate: `2011-0${(i % 9) + 1}-1${i % 10}`,
+    side: (i < 5 ? 'home' : 'away') as MadeUp['side'],
+    child: isMinor as boolean | null,
+  }))
+  .concat(
+    // Step 2.254 (row 27): people whose age the date decides, through core's own rule
+    // (isMinorOn) as the stores give it: a child by date with no tick, an adult by date
+    // still ticked a child, an adult by date and tick, an adult by date alone, and a date
+    // that cannot be read (a child, R-28).
+    (
+      [
+        ['Zuri', 'Bakr', '2015-03-04', null, 'none', true],
+        ['Hugo', 'Marsh', '1990-05-06', true, 'none', true],
+        ['Nia', 'Osei', '1988-07-08', false, 'none', false],
+        ['Elif', 'Kaya', '1991-01-02', null, 'none', false],
+        ['Ivo', 'Brandt', '2012-02-30', null, 'none', true],
+      ] as const
+    ).map(([firstName, lastName, birthDate, tick, nameRequest, child], i) => ({
+      id: personId(i + 11),
+      firstName,
+      lastName,
+      isMinor: isMinorOn({ birthDate, isMinor: tick }, today, { addedAtTable: false }),
+      nameRequest,
+      birthDate,
+      side: (i % 2 === 0 ? 'home' : 'away') as MadeUp['side'],
+      child,
+    })),
+  );
 const jerseyOf = (p: MadeUp) => String(people.indexOf(p) + 4);
 
 /**
@@ -85,7 +138,7 @@ function expectedName(
 ): ShownName {
   if (p.nameRequest === 'removed') return { shown: false, why: 'removed' };
   const initials = `${p.firstName[0]}. ${p.lastName[0]}.`;
-  const child = p.isMinor === true || (p.isMinor === null && audience !== 'adult');
+  const child = p.child === true || (p.child === null && audience !== 'adult');
   // Nothing stored: every league starts on full names (record 065).
   const choice = stored ?? 'fullName';
   if (choice === 'hidden') return { shown: false, why: 'hidden' };
@@ -129,6 +182,7 @@ const statsStore: StandingsReadStore = {
       color: null,
       divisionId: null,
       statsVisibility: 'everyone',
+      removed: false,
     })),
   divisions: async () => [],
   standingsRows: async () => [],
@@ -144,7 +198,11 @@ const statsStore: StandingsReadStore = {
   playerTeams: async () =>
     people.map((p) => ({ personId: p.id, teamId: p.side === 'home' ? home : away })),
   decidedGamesOf: async () => [],
+  decidedGames: async () => [],
   teamStatTotals: async () => [],
+  teamTurnoverGames: async () => [],
+  sideAsTeamGames: async () => [],
+  coinFlips: async () => [],
   people: async (ids) =>
     people
       .filter((p) => ids.includes(p.id))
@@ -165,7 +223,12 @@ function playedState(): basketball.GameState {
     n += 1;
     state = basketball.apply(state, command, { id: `c${n}`, now: at });
   };
-  const ids = (side: 'home' | 'away') => people.filter((p) => p.side === side).map((p) => p.id);
+  // Five a side on court (the engine's limit); the rest score from the bench.
+  const ids = (side: 'home' | 'away') =>
+    people
+      .filter((p) => p.side === side)
+      .map((p) => p.id)
+      .slice(0, 5);
   tap({ type: 'lineup', side: 'home', playerIds: ids('home') }, 1000);
   tap({ type: 'lineup', side: 'away', playerIds: ids('away') }, 1000);
   tap({ type: 'start' }, 2000);
@@ -174,6 +237,34 @@ function playedState(): basketball.GameState {
   });
   return state;
 }
+
+/** The player pages' store (step 2.131): the season above and one final game each. */
+const playerStore: PlayerPageStore = {
+  findSeason: statsStore.findSeason,
+  seasonStatKeys: statsStore.seasonStatKeys,
+  teams: statsStore.teams,
+  playerTeams: statsStore.playerTeams,
+  people: statsStore.people,
+  seasons: async () => [{ id: seasonId, name: 'Made-up season' }],
+  playerGames: async (id) =>
+    people
+      .filter((p) => p.id === id)
+      .map((p) => ({
+        gameId,
+        seasonId,
+        status: 'final',
+        captureMode: 'box',
+        startsAt: null,
+        homeTeamId: home,
+        awayTeamId: away,
+        homeScore: 10,
+        awayScore: 10,
+        teamId: p.side === 'home' ? home : away,
+        played: true,
+        secondsPlayed: 60,
+        stats: { points: 2 },
+      })),
+};
 
 function gameStore(status: 'live' | 'final'): GameSnapshotStore {
   const state = playedState();
@@ -190,11 +281,13 @@ function gameStore(status: 'live' | 'final'): GameSnapshotStore {
             captureMode: 'live',
             homeScore: 10,
             awayScore: 10,
+            overtimePeriods: null,
             finalizedAt: null,
             binned: false,
             rules: null,
           }
         : undefined,
+    seasonStatistics: async () => ({ statKeys: [], rules: null }),
     teams: async () => [
       { id: home, name: 'Home', slug: 'home', color: null, statsVisibility: 'everyone' },
       { id: away, name: 'Away', slug: 'away', color: null, statsVisibility: 'everyone' },
@@ -221,6 +314,7 @@ function gameStore(status: 'live' | 'final'): GameSnapshotStore {
           visibility: p.nameRequest,
         })),
     correctedOn: async () => undefined,
+    resultBeingCorrected: async () => undefined,
   };
 }
 
@@ -292,13 +386,27 @@ describe('every public surface under each name setting (T-81, R-24, R-25, R-29)'
 
       // A game: its page (box score and plays), its snapshot and the live message.
       const page = await readGamePage(gameStore('final'), { gameId }, viewing);
-      const snapshot = await readGameSnapshot(gameStore('live'), { gameId }, viewing, now);
+      const snapshot = await readGameSnapshot(gameStore('live'), { gameId }, viewing, now, keyOf);
       if (!page.ok || !snapshot.ok) throw new Error('expected the game');
       const message = liveMessageOf(snapshot.value);
       const inSnapshot = new Map(snapshot.value.players.map((p) => [p.playerId, p.name]));
-      expect(people.map((p) => inSnapshot.get(p.id) ?? null)).toEqual(wanted);
+      expect(people.map((p) => inSnapshot.get(keyOf(gameId, p.id)) ?? null)).toEqual(wanted);
       // The latest play is the last person's, and names them only as the settings allow.
       expect(message.latestPlay?.playerName ?? null).toBe(wanted.at(-1) ?? null);
+
+      // Each player's own page (step 2.131): the same name as everywhere else, and none at
+      // all for a person taken off public pages (R-17) or whose name is not shown (S-198).
+      const playerPages = await Promise.all(
+        people.map((p) =>
+          readPlayerPage(playerStore, { personId: p.id, pages: 'onByChoice', viewing }),
+        ),
+      );
+      expect(playerPages.map((read) => (read.ok ? read.value.name.text : 'not found'))).toEqual(
+        people.map((p, i) =>
+          p.nameRequest === 'removed' || wanted[i] === null ? 'not found' : wanted[i],
+        ),
+      );
+      const pagesFound = playerPages.flatMap((read) => (read.ok ? [read.value] : []));
 
       // The scan is armed: a removed child's full name would be found anywhere.
       expect(findPrivateFields({ caption: 'Omar Rahimi scored' }, { privateValues })).not.toEqual(
@@ -310,6 +418,7 @@ describe('every public surface under each name setting (T-81, R-24, R-25, R-29)'
         ['game page', page.value],
         ['snapshot', snapshot.value],
         ['live message', message],
+        ['player pages', pagesFound],
       ] as const) {
         expect(findPrivateFields(response, { privateValues }), surface).toEqual([]);
       }

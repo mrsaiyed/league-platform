@@ -31,6 +31,15 @@ const isTime = (v: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 const fail = (error: ChangeError): ApplyChangeResult => ({ ok: false, error });
 
+/** The state's record of removed games without this one, if it has a record at all. */
+const withoutRemoved = (
+  state: ScheduleState,
+  gameId: string,
+): Pick<ScheduleState, 'removedGames'> =>
+  state.removedGames === undefined
+    ? {}
+    : { removedGames: state.removedGames.filter((g) => g.id !== gameId) };
+
 /** The highest number a round can have: the database numbers a season's rounds 1 to 1000. */
 export const maxRounds = 1000;
 
@@ -81,7 +90,16 @@ export function applyDraftChange(
       }
       const bad = badSlot(g);
       if (bad) return bad;
-      return done({ ...state, games: [...state.games, { ...g }] }, [g.id]);
+      // A game added with the id of one the draft removed is that game again (how "Put it
+      // back" was saved before step 2.185): the draft no longer removes it.
+      return done(
+        {
+          ...state,
+          games: [...state.games, { ...g }],
+          ...withoutRemoved(state, g.id),
+        },
+        [g.id],
+      );
     }
     case 'move-game': {
       if (!find(change.gameId)) return fail({ code: 'unknown-game', gameId: change.gameId });
@@ -91,7 +109,26 @@ export function applyDraftChange(
       }
       const bad = badSlot(to);
       if (bad) return bad;
-      const games = state.games.map((g) => (g.id === change.gameId ? { ...g, ...slotOf(to) } : g));
+      // A postponed game given a new slot is a game to be played again (P7 §4 "Also", S-49,
+      // T-326): it holds its place from here, so the clash rules see it as any other game.
+      const games = state.games.map((g) =>
+        g.id === change.gameId
+          ? {
+              ...g,
+              ...slotOf(to),
+              ...(g.status === 'postponed' ? { status: 'scheduled' as const } : {}),
+            }
+          : g,
+      );
+      return done({ ...state, games }, [change.gameId]);
+    }
+    case 'take-back-date': {
+      if (!find(change.gameId)) return fail({ code: 'unknown-game', gameId: change.gameId });
+      // The draft's new date taken back (step 2.53): the game is again as it is published,
+      // its slot and its status, so publishing changes nothing of it.
+      const games = state.games.map((g) =>
+        g.id === change.gameId ? { ...g, ...slotOf(change.to), status: change.status } : g,
+      );
       return done({ ...state, games }, [change.gameId]);
     }
     case 'swap-games': {
@@ -100,14 +137,44 @@ export function applyDraftChange(
       if (!a) return fail({ code: 'unknown-game', gameId: change.gameId });
       if (!b) return fail({ code: 'unknown-game', gameId: change.otherGameId });
       if (a.id === b.id) return fail({ code: 'swap-with-itself', gameId: a.id });
+      // A postponed game swapped into another slot is given a new date, as by a move.
+      const scheduled = (g: ScheduleGame): Partial<ScheduleGame> =>
+        g.status === 'postponed' ? { status: 'scheduled' } : {};
       const games = state.games.map((g) =>
-        g.id === a.id ? { ...g, ...slotOf(b) } : g.id === b.id ? { ...g, ...slotOf(a) } : g,
+        g.id === a.id
+          ? { ...g, ...slotOf(b), ...scheduled(g) }
+          : g.id === b.id
+            ? { ...g, ...slotOf(a), ...scheduled(g) }
+            : g,
       );
       return done({ ...state, games }, [a.id, b.id]);
     }
     case 'remove-game': {
-      if (!find(change.gameId)) return fail({ code: 'unknown-game', gameId: change.gameId });
-      return done({ ...state, games: state.games.filter((g) => g.id !== change.gameId) }, []);
+      const game = find(change.gameId);
+      if (!game) return fail({ code: 'unknown-game', gameId: change.gameId });
+      return done(
+        {
+          ...state,
+          games: state.games.filter((g) => g.id !== change.gameId),
+          removedGames: [...(withoutRemoved(state, game.id).removedGames ?? []), game],
+        },
+        [],
+      );
+    }
+    case 'put-back-game': {
+      if (find(change.gameId)) return fail({ code: 'game-exists', gameId: change.gameId });
+      const was = state.removedGames?.find((g) => g.id === change.gameId);
+      if (!was) return fail({ code: 'unknown-game', gameId: change.gameId });
+      // Its round removed since: it comes back with no round, as from the bin (S-60).
+      const roundId = was.roundId !== null && hasRound(was.roundId) ? was.roundId : null;
+      return done(
+        {
+          ...state,
+          games: [...state.games, { ...was, roundId }],
+          ...withoutRemoved(state, was.id),
+        },
+        [was.id],
+      );
     }
     case 'set-recording': {
       if (!find(change.gameId)) return fail({ code: 'unknown-game', gameId: change.gameId });

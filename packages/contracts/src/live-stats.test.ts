@@ -36,6 +36,24 @@ describe('clock mode (T-128)', () => {
   });
 });
 
+describe('a basket taken back (step 2.247, T-432)', () => {
+  const unscore = { type: 'unscore', side: 'home', playerId: id, points: 2, playId: id };
+
+  it('the platform shape takes it, and only with all its fields', () => {
+    expect(PlatformCommand.safeParse(unscore).success).toBe(true);
+    expect(PlatformCommand.safeParse({ ...unscore, points: 4 }).success).toBe(false);
+    const { playId: _, ...noPlay } = unscore;
+    expect(PlatformCommand.safeParse(noPlay).success).toBe(false);
+  });
+
+  it('the shape the current tracker uses refuses it, alone and in an envelope', () => {
+    expect(Command.safeParse(unscore).success).toBe(false);
+    const envelope = { commandId: id, at: 5, input: unscore };
+    expect(Envelope.safeParse(envelope).success).toBe(false);
+    expect(PlatformEnvelope.safeParse(envelope).success).toBe(true);
+  });
+});
+
 describe('last-minutes stop clock, mercy lead and foul limit (step 2.67)', () => {
   const extras = {
     stopClockLastSeconds: 120,
@@ -65,6 +83,20 @@ describe('last-minutes stop clock, mercy lead and foul limit (step 2.67)', () =>
       const input = { type: 'rules', rules: { ...rules, [key]: value } };
       expect(Command.safeParse(input).success).toBe(false);
       expect(PlatformCommand.safeParse(input).success).toBe(true);
+    }
+  });
+});
+
+describe('when team fouls reset (step 2.123)', () => {
+  it('the platform shape takes each reset and refuses another; the current tracker refuses it', () => {
+    for (const teamFoulsReset of ['period', 'half', 'game']) {
+      const input = { type: 'rules', rules: { ...rules, teamFoulsReset } };
+      expect(PlatformCommand.safeParse(input).success).toBe(true);
+      expect(Command.safeParse(input).success).toBe(false);
+    }
+    for (const teamFoulsReset of ['quarter', null, 2]) {
+      const input = { type: 'rules', rules: { ...rules, teamFoulsReset } };
+      expect(PlatformCommand.safeParse(input).success).toBe(false);
     }
   });
 });

@@ -1,0 +1,4 @@
+{
+  "about": "Public pages over the size budget (T-161) that the lead has parked (T-542): each may weigh up to its ceilingKB, compressed, until reviewBy; heavier, later, or no longer over the budget, the check fails. Each ceiling is measuredBytes plus 2 KB, rounded up to a whole KB (T-548). Never add one to get a change through.",
+  "exceptions": []
+}

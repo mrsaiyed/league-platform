@@ -1,0 +1,519 @@
+'use client';
+// One form of the divisions and venues screens (step 2.49): its hidden values, its fields
+// (each label above its box, help quiet beneath), at most one "Yes, …" tick that a removal
+// needs before it runs, and its one button. It goes quiet once sent. A refusal is said in
+// the response to the post itself (T-271, record 067): every box is drawn again with what
+// was typed, the wrong one is marked and the sentence stands beside it (or beside the
+// button when no box is wrong). With scripts off React's form state does the same in the
+// page that answers the post, at the form's own place (`permalink`). Every word comes from
+// the server, from the message files (T-187).
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  chosenOf,
+  noColorChosen,
+  thisColorValue,
+  untouched,
+  type FormState,
+  type SavedNowWords,
+  type TypedFields,
+} from './form-state.ts';
+import { useOneSubmit } from './use-one-submit.ts';
+
+export type ListField =
+  | {
+      readonly kind: 'text' | 'url' | 'email' | 'date';
+      readonly name: string;
+      readonly label: string;
+      readonly value: string;
+      readonly required?: boolean;
+      readonly maxLength?: number;
+      readonly minLength?: number;
+      /** What the browser checks before sending (a short name's letters); the server decides. */
+      readonly pattern?: string;
+      readonly help?: string;
+    }
+  | {
+      /** One box to tick (step 2.155: a league's listing, the tick toward adults). */
+      readonly kind: 'tick';
+      readonly name: string;
+      readonly label: string;
+      /** Ticked as drawn from what is saved. */
+      readonly checked: boolean;
+      /** How the page and its tests find the tick's line: `data-says`. */
+      readonly says?: string;
+    }
+  | {
+      /** One of a few choices, each a round button under one heading (who plays). */
+      readonly kind: 'choice';
+      readonly name: string;
+      readonly label: string;
+      readonly value: string;
+      readonly options: readonly { readonly value: string; readonly label: string }[];
+    }
+  | {
+      /** Words between the boxes, drawn by the server (what a change puts back). */
+      readonly kind: 'note';
+      readonly name: string;
+      readonly content: ReactNode;
+    }
+  | {
+      /** A whole number (step 2.56: an adjustment's wins or points), typed with the keypad. */
+      readonly kind: 'number';
+      readonly name: string;
+      readonly label: string;
+      readonly value: string;
+      readonly help?: string;
+      /**
+       * A number with limits (a league setting, step 2.155 part 4): drawn as the browser's
+       * own number box, with them. Left out, a text box (a deduction needs a minus sign).
+       */
+      readonly limits?: { readonly min: number; readonly max: number; readonly whole: boolean };
+    }
+  | {
+      /** One of a short list (step 2.56: the team an adjustment is for). */
+      readonly kind: 'select';
+      readonly name: string;
+      readonly label: string;
+      readonly value: string;
+      readonly options: readonly { readonly value: string; readonly label: string }[];
+      readonly help?: string;
+      /** False where one of the options is "none" (a team with no division); true when left out. */
+      readonly required?: boolean;
+    }
+  | {
+      /**
+       * A color as a choice of two (step 2.170): "No team color" (the league's own colors)
+       * or "This color" with its box; picking a color in the box chooses "This color".
+       */
+      readonly kind: 'color';
+      readonly name: string;
+      readonly label: string;
+      /** #rrggbb, or null for the league's own colors. */
+      readonly value: string | null;
+      /** The choice's name: it sends `yes` for no color, `no` for this color. */
+      readonly ownName: string;
+      /** "No team color". */
+      readonly noneLabel: string;
+      /** "This color". */
+      readonly thisLabel: string;
+    };
+
+export type ListFormProps = {
+  readonly action: (state: FormState, form: FormData) => Promise<FormState>;
+  /** Where the browser lands with scripts off: the thing's place on the screen. */
+  readonly permalink: string;
+  readonly hidden: Readonly<Record<string, string>>;
+  readonly fields?: readonly ListField[];
+  /** The tick a removal needs ("Yes, remove East"). */
+  readonly confirm?: string;
+  readonly button: string;
+  /** A button that takes something away is drawn as one; a small step (move up) is quiet. */
+  readonly kind?: 'danger' | 'quiet' | 'main';
+  /** What the form is about, for a screen reader: "Change East". */
+  readonly label: string;
+  /** How the test and the page find the form: `data-form="rename"`. */
+  readonly name: string;
+  /** The form's own look where it is not a stacked form (a roster line's, step 2.155). */
+  readonly className?: string;
+  /** Drawn greyed, nothing to change: someone who may look but not change (League settings). */
+  readonly disabled?: boolean;
+  /**
+   * A second button, quieter, that sends `name=value` with the same boxes and asks the
+   * browser to check none of them (a setting's "Go back to the default", step 2.155 part 4).
+   */
+  readonly second?: { readonly label: string; readonly name: string; readonly value: string };
+  /** The id of words every box is also described by (a setting's default and limits). */
+  readonly about?: string;
+};
+
+/** "yes" is what a tick sends when ticked. */
+const tickedValue = 'yes';
+
+/** A colour the color box can show: the league's own colors show a calm grey to start from. */
+const colorOrStart = (value: string | null | undefined) =>
+  value !== null && value !== undefined && /^#[0-9a-f]{6}$/i.test(value) ? value : '#5a6270';
+
+/**
+ * What is saved now in a box, as the page shows it, when it differs from what was typed
+ * (T-399); undefined when they are the same.
+ */
+function savedNowOf(
+  field: ListField,
+  typed: TypedFields,
+  words: SavedNowWords,
+): string | undefined {
+  const { nothing } = words;
+  if (field.kind === 'color') {
+    const savedOwn = field.value === null;
+    const typedOwn = noColorChosen(typed, field.ownName);
+    const sameColor = (typed[field.name] ?? '').toLowerCase() === (field.value ?? '').toLowerCase();
+    if (savedOwn === typedOwn && (savedOwn || sameColor)) return undefined;
+    return field.value ?? field.noneLabel;
+  }
+  if (field.kind === 'note') return undefined;
+  if (field.kind === 'tick') {
+    // The words beside a tick name what it means, so only whether it is ticked now differs.
+    const typedTick = typed[field.name] === tickedValue;
+    if (typedTick === field.checked) return undefined;
+    return field.checked ? (words.ticked ?? field.label) : (words.unticked ?? nothing);
+  }
+  if ((typed[field.name] ?? '') === field.value) return undefined;
+  if (field.kind === 'choice') {
+    return field.options.find((option) => option.value === field.value)?.label ?? nothing;
+  }
+  if (field.kind === 'select') {
+    return field.options.find((option) => option.value === field.value)?.label ?? nothing;
+  }
+  return field.value === '' ? nothing : field.value;
+}
+
+export function ListForm({
+  action,
+  permalink,
+  hidden,
+  fields = [],
+  confirm,
+  button,
+  kind,
+  label,
+  name,
+  className = 'staff-form',
+  disabled = false,
+  second,
+  about,
+}: ListFormProps) {
+  const [state, dispatch, pending] = useActionState(action, untouched, permalink);
+  const onSubmit = useOneSubmit(pending, state);
+  const formRef = useRef<HTMLFormElement>(null);
+  // After a refusal the first wrong box has the focus, so the keyboard and the screen
+  // reader are where the sentence is (step 2.155, as the games area's boxes).
+  useEffect(() => {
+    if (state.kind !== 'refused') return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
+  // A mark that changes with every answer (step 2.155 part 4): two refusals in a row that
+  // read the same are still two answers, drawn as a new line each, so a person's screen
+  // reader says the second one and a test can tell it from the first.
+  const [answers, setAnswers] = useState({ state, count: 0 });
+  if (answers.state !== state) setAnswers({ state, count: answers.count + 1 });
+  const base = useId();
+  const problemId = `${base}-problem`;
+  const refused = state.kind === 'refused' ? state : undefined;
+  const wrongField = fields.find((f) => refused?.wrong.includes(f.name) === true)?.name;
+  const typed = (field: string) => refused?.typed[field];
+  const problem =
+    refused === undefined ? null : (
+      <p
+        key={answers.count}
+        id={problemId}
+        className="ui-field-error"
+        role="alert"
+        data-problem={name}
+        data-answer={answers.count}
+      >
+        {refused.said}
+      </p>
+    );
+  // Someone else changed it meanwhile (T-399): what is saved now, beside each box that differs.
+  const savedNow = (field: ListField): ReactNode => {
+    const words = refused?.savedNow;
+    if (refused === undefined || words === undefined) return null;
+    const shown = savedNowOf(field, refused.typed, words);
+    return shown === undefined ? null : (
+      <small className="ui-field-help" data-saved-now={field.name}>
+        {words.label} {shown}
+      </small>
+    );
+  };
+  const marked = (field: string) =>
+    wrongField === field
+      ? {
+          'aria-invalid': true,
+          'aria-describedby': about === undefined ? problemId : `${problemId} ${about}`,
+        }
+      : about === undefined
+        ? {}
+        : { 'aria-describedby': about };
+  return (
+    <form
+      ref={formRef}
+      action={dispatch}
+      onSubmit={onSubmit}
+      className={className}
+      aria-label={label}
+      data-form={name}
+    >
+      {Object.entries(hidden).map(([field, value]) => (
+        <input key={field} type="hidden" name={field} value={value} />
+      ))}
+      {fields.map((field) => {
+        if (field.kind === 'color') {
+          return (
+            <ColorChoice
+              key={field.name}
+              field={field}
+              own={
+                refused === undefined
+                  ? field.value === null
+                  : noColorChosen(refused.typed, field.ownName)
+              }
+              color={colorOrStart(typed(field.name) ?? field.value)}
+              marked={marked(field.name)}
+            >
+              {savedNow(field)}
+              {wrongField === field.name ? problem : null}
+            </ColorChoice>
+          );
+        }
+        if (field.kind === 'note') {
+          return <div key={field.name}>{field.content}</div>;
+        }
+        if (field.kind === 'tick') {
+          const ticked = refused === undefined ? field.checked : typed(field.name) === tickedValue;
+          return (
+            <div key={field.name} className="admin-field-group">
+              <label
+                className="staff-check"
+                {...(field.says === undefined ? {} : { 'data-says': field.says })}
+              >
+                <input
+                  key={`${field.name}:${String(ticked)}`}
+                  type="checkbox"
+                  name={field.name}
+                  value={tickedValue}
+                  defaultChecked={ticked}
+                  disabled={disabled}
+                  {...marked(field.name)}
+                />{' '}
+                {field.label}
+              </label>
+              {savedNow(field)}
+              {wrongField === field.name ? problem : null}
+            </div>
+          );
+        }
+        if (field.kind === 'choice') {
+          const chosen = chosenOf(field.options, typed(field.name), field.value);
+          return (
+            <div key={field.name} className="admin-field-group">
+              {/* Each choice a line of its own, a whole line to tap (the settings' own look). */}
+              <fieldset className="settings-choice" {...marked(field.name)}>
+                <legend>{field.label}</legend>
+                {field.options.map((option) => (
+                  <p key={option.value}>
+                    <label className="staff-check">
+                      <input
+                        key={`${option.value}:${String(option.value === chosen)}`}
+                        type="radio"
+                        name={field.name}
+                        value={option.value}
+                        defaultChecked={option.value === chosen}
+                        disabled={disabled}
+                      />{' '}
+                      {option.label}
+                    </label>
+                  </p>
+                ))}
+              </fieldset>
+              {savedNow(field)}
+              {wrongField === field.name ? problem : null}
+            </div>
+          );
+        }
+        const value = typed(field.name) ?? field.value;
+        const help =
+          field.help === undefined ? null : <small className="ui-field-help">{field.help}</small>;
+        if (field.kind === 'select') {
+          return (
+            <div key={field.name} className="admin-field-group">
+              <label className="staff-field">
+                <span>{field.label}</span>
+                <select
+                  key={`${field.name}:${value}`}
+                  name={field.name}
+                  defaultValue={value}
+                  required={field.required ?? true}
+                  {...marked(field.name)}
+                >
+                  {field.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {help}
+              </label>
+              {savedNow(field)}
+              {wrongField === field.name ? problem : null}
+            </div>
+          );
+        }
+        if (field.kind === 'number') {
+          return (
+            <div key={field.name} className="admin-field-group">
+              <label className="staff-field">
+                <span>{field.label}</span>
+                <input
+                  key={`${field.name}:${value}`}
+                  name={field.name}
+                  // Text, not a number box: a phone's number keypad has no minus sign, and
+                  // a deduction needs one. The server checks the number either way.
+                  {...(field.limits === undefined
+                    ? { type: 'text', size: 6 }
+                    : {
+                        type: 'number',
+                        min: field.limits.min,
+                        max: field.limits.max,
+                        step: field.limits.whole ? 1 : 'any',
+                        required: true,
+                      })}
+                  defaultValue={value}
+                  autoComplete="off"
+                  disabled={disabled}
+                  {...marked(field.name)}
+                />
+                {help}
+              </label>
+              {savedNow(field)}
+              {wrongField === field.name ? problem : null}
+            </div>
+          );
+        }
+        return (
+          <div key={field.name} className="admin-field-group">
+            <label className="staff-field">
+              <span>{field.label}</span>
+              <input
+                key={`${field.name}:${value}`}
+                name={field.name}
+                type={field.kind}
+                inputMode={field.kind === 'url' || field.kind === 'email' ? field.kind : undefined}
+                defaultValue={value}
+                required={field.required}
+                maxLength={field.maxLength}
+                minLength={field.minLength}
+                pattern={field.pattern}
+                disabled={disabled}
+                autoComplete="off"
+                {...marked(field.name)}
+              />
+              {field.help === undefined ? null : (
+                <small className="ui-field-help">{field.help}</small>
+              )}
+            </label>
+            {savedNow(field)}
+            {wrongField === field.name ? problem : null}
+          </div>
+        );
+      })}
+      {confirm === undefined ? null : (
+        <p>
+          <label className="staff-check">
+            <input
+              key={`confirm:${String(typed('confirm') === 'yes')}`}
+              type="checkbox"
+              name="confirm"
+              value="yes"
+              defaultChecked={typed('confirm') === 'yes'}
+              required
+            />{' '}
+            {confirm}
+          </label>
+        </p>
+      )}
+      <p className="staff-buttons">
+        <button
+          type="submit"
+          className="ui-button"
+          data-kind={kind}
+          disabled={disabled}
+          {...(refused !== undefined && wrongField === undefined
+            ? { 'aria-describedby': problemId }
+            : {})}
+        >
+          {button}
+        </button>
+        {second === undefined ? null : (
+          <>
+            {' '}
+            <button
+              type="submit"
+              className="ui-button"
+              data-kind="quiet"
+              name={second.name}
+              value={second.value}
+              formNoValidate
+              disabled={disabled}
+            >
+              {second.label}
+            </button>
+          </>
+        )}
+      </p>
+      {wrongField === undefined ? problem : null}
+    </form>
+  );
+}
+
+/**
+ * A color field (step 2.170): "No team color" or "This color", the box beside the second.
+ * Picking a color in the box chooses "This color", so a color picked is never dropped
+ * because the other choice was left as it came.
+ */
+function ColorChoice({
+  field,
+  own,
+  color,
+  marked,
+  children,
+}: {
+  readonly field: Extract<ListField, { readonly kind: 'color' }>;
+  readonly own: boolean;
+  readonly color: string;
+  readonly marked: { readonly 'aria-invalid'?: boolean; readonly 'aria-describedby'?: string };
+  readonly children: ReactNode;
+}) {
+  const thisRef = useRef<HTMLInputElement>(null);
+  // The box is named by the field's own label ("Color"), so it is not a second "This color".
+  const legendId = useId();
+  const choose = () => {
+    if (thisRef.current !== null) thisRef.current.checked = true;
+  };
+  return (
+    <fieldset className="admin-color-fields" data-color-field={field.name}>
+      <legend id={legendId}>{field.label}</legend>
+      <label className="staff-check">
+        <input
+          key={`${field.ownName}:none:${String(own)}`}
+          name={field.ownName}
+          type="radio"
+          value="yes"
+          defaultChecked={own}
+        />{' '}
+        {field.noneLabel}
+      </label>{' '}
+      <label className="staff-check">
+        <input
+          key={`${field.ownName}:this:${String(own)}`}
+          ref={thisRef}
+          name={field.ownName}
+          type="radio"
+          value={thisColorValue}
+          defaultChecked={!own}
+        />{' '}
+        {field.thisLabel}
+      </label>{' '}
+      <input
+        key={`${field.name}:${color}`}
+        name={field.name}
+        type="color"
+        defaultValue={color}
+        aria-labelledby={legendId}
+        onInput={choose}
+        onChange={choose}
+        {...marked}
+      />
+      {children}
+    </fieldset>
+  );
+}

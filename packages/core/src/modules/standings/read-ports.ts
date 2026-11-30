@@ -3,7 +3,11 @@
 // (T-28). Every shape is a row of words and numbers: no contact field, birth date or
 // account id can be in one (T-29, T-81).
 
-/** A team of a season, not in the bin, with who may see its players' numbers (S-22). */
+/**
+ * A team of a season with who may see its players' numbers (S-22): one not in the bin, or
+ * one in the bin with a final or forfeited result in a game not in the bin, `removed` (A-17):
+ * its row stays in the standings, so its opponents' records add up, but it has no page.
+ */
 export type SeasonTeamRow = {
   readonly id: string;
   readonly name: string;
@@ -12,6 +16,10 @@ export type SeasonTeamRow = {
   readonly divisionId: string | null;
   /** As stored; statsShown reads anything it does not know as "totals only". */
   readonly statsVisibility: string;
+  /** In the bin, kept for its results: listed in the standings only, never linked. */
+  readonly removed: boolean;
+  /** Has left the league mid-season (S-87): listed with its results, marked; absent: playing. */
+  readonly left?: boolean;
 };
 
 /** A division of a season, not in the bin. */
@@ -39,6 +47,12 @@ export type StandingsRowRecord = {
   readonly streakLength: number | null;
   /** What put the team where it is: a tiebreaker, 'still-tied', or nothing (its record). */
   readonly decidedBy: string | null;
+  /**
+   * How the teams level with it were ordered (step 2.198): the engine's document as
+   * stored, null for a team level with nobody and on rows saved before it. Read with
+   * care: whatever is not that document gives the note it gave before.
+   */
+  readonly level: unknown;
 };
 
 /** An adjustment an admin entered, with its reason (S-10), not in the bin. Never who entered it. */
@@ -64,7 +78,16 @@ export type PlayerTotalsRecord = {
 };
 
 /** A team a person has numbers or a roster place with in the season. */
-export type PlayerTeamLink = { readonly personId: string; readonly teamId: string };
+export type PlayerTeamLink = {
+  readonly personId: string;
+  readonly teamId: string;
+  /**
+   * The number on the person's roster place with the team: what a line shows in place of
+   * a name the league hides (R-24) or never recorded (S-34). Null or absent when there is
+   * none, as for a team the person has only box score lines with.
+   */
+  readonly jerseyNumber?: string | null;
+};
 
 /** A decided game with the box score lines of some players: what a mixed-team player's totals are recomputed from. */
 export type DecidedGameLines = {
@@ -82,13 +105,58 @@ export type DecidedGameLines = {
   }[];
 };
 
+/** A decided game of the season, its teams only: what the standings' notes count meetings from. */
+export type DecidedGameRecord = {
+  readonly gameId: string;
+  readonly status: string;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+};
+
 /** One stat of one team over its final games, summed over its players' lines. */
 export type TeamStatTotalRecord = {
   readonly teamId: string;
   readonly statKey: string;
   readonly total: number;
+  /** What the players' lines add to, where it is not `total` (a team's points are its
+   * final scores, step 2.196); left out, the same as `total`. */
+  readonly linesTotal?: number | undefined;
   /** Final games in which any of the team's players had this stat recorded. */
   readonly gamesRecorded: number;
+};
+
+/**
+ * The turnovers charged to a team rather than a player in one final game (step 2.196),
+ * as they stand in its saved plays: the engine's count, the one the game's page shows.
+ */
+export type TeamOwnTurnoversRecord = {
+  readonly gameId: string;
+  readonly teamId: string;
+  /** More than 0: a team charged none in a game has no record. */
+  readonly turnovers: number;
+  /** A line of one of the team's players who came on carries turnovers: the game is
+   * counted already among the games the team's turnovers were recorded in. */
+  readonly countedByLines: boolean;
+};
+
+/**
+ * A final game of the season, not in the bin, whose one side the tracker's transfer kept
+ * as a team (step 2.233, T-770): that side's stand-ins have no line, so core reads their
+ * part of the team's totals from the saved plays (unlinedCounts, T-771).
+ */
+export type SideAsTeamGameRecord = {
+  readonly gameId: string;
+  /** The team of the side kept as a team. */
+  readonly teamId: string;
+  readonly side: 'home' | 'away';
+  /** The game's saved engine state, as stored. */
+  readonly state: unknown;
+  /** That team's final score in the game; null when it has none. */
+  readonly score: number | null;
+  /** The people (lower case) with a line of that team in the game, played or not. */
+  readonly linedIds: readonly string[];
+  /** A line of that team in the game came on: the game is counted already by its lines. */
+  readonly countedByLines: boolean;
 };
 
 /** What the name function (T-81) needs to know about a person, and nothing more. */
@@ -97,8 +165,19 @@ export type PersonDisplayRecord = {
   readonly firstName: string;
   readonly lastName: string;
   readonly isMinor: boolean | null;
+  /** Present, and true, only for a walk-up of unknown age (S-136): showName's `walkUp`. */
+  readonly walkUp?: true;
   /** The person's own request (R-15, R-17), as stored. */
   readonly visibility: string;
+};
+
+/**
+ * A coin flip recorded for the season (S-89), not in the bin: its teams, winner first, and
+ * when it was recorded (an ISO instant). Never who recorded it, how, or why (T-29).
+ */
+export type StandingsCoinFlipRecord = {
+  readonly teamIds: readonly string[];
+  readonly recordedAt: string;
 };
 
 export type StandingsSeasonRecord = {
@@ -124,6 +203,50 @@ export type StandingsReadStore = {
     seasonId: string,
     personIds: readonly string[],
   ) => Promise<readonly DecidedGameLines[]>;
+  /** The season's decided games (not in the bin), their teams only, no box score line. */
+  readonly decidedGames: (seasonId: string) => Promise<readonly DecidedGameRecord[]>;
   readonly teamStatTotals: (seasonId: string) => Promise<readonly TeamStatTotalRecord[]>;
+  /** Each team's own turnovers in each of the season's final games, not in the bin. */
+  readonly teamTurnoverGames: (seasonId: string) => Promise<readonly TeamOwnTurnoversRecord[]>;
+  /** The season's final games with a side kept as a team (step 2.233, T-771). */
+  readonly sideAsTeamGames: (seasonId: string) => Promise<readonly SideAsTeamGameRecord[]>;
   readonly people: (personIds: readonly string[]) => Promise<readonly PersonDisplayRecord[]>;
+  /** The season's coin flips not in the bin, in the order recorded (step 2.222). */
+  readonly coinFlips: (seasonId: string) => Promise<readonly StandingsCoinFlipRecord[]>;
+};
+
+/**
+ * One of a person's box score lines in a decided game (final or forfeit, not in the bin) of
+ * the league, with the game's teams, date and score: what the player's page (step 2.131) is
+ * built from. Never who entered it, and no field of the person beyond their id.
+ */
+export type PlayerGameRecord = {
+  readonly gameId: string;
+  readonly seasonId: string;
+  readonly status: string;
+  readonly captureMode: string;
+  /** When the game was set to start, as an ISO time; null when it had none. */
+  readonly startsAt: string | null;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  readonly homeScore: number | null;
+  readonly awayScore: number | null;
+  readonly teamId: string;
+  readonly played: boolean;
+  readonly secondsPlayed: number | null;
+  readonly stats: Readonly<Record<string, number>>;
+};
+
+/** A season a visitor may read (running or finished), newest first. */
+export type PlayerPageSeasonRecord = { readonly id: string; readonly name: string };
+
+/** What the player's page reads (step 2.131), bound to one league like the rest. */
+export type PlayerPageStore = Pick<
+  StandingsReadStore,
+  'findSeason' | 'seasonStatKeys' | 'teams' | 'playerTeams' | 'people'
+> & {
+  /** The league's seasons a visitor may read, newest first. */
+  readonly seasons: () => Promise<readonly PlayerPageSeasonRecord[]>;
+  /** The person's lines in the league's decided games, oldest first; [] for an unknown id. */
+  readonly playerGames: (personId: string) => Promise<readonly PlayerGameRecord[]>;
 };

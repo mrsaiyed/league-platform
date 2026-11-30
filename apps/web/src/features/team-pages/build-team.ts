@@ -17,13 +17,20 @@ import {
   type PublicSchedule,
   type StandingsReadStore,
   type TeamStanding,
+  type Viewer,
 } from '@srleagues/core';
 import type { StatRow, StatsColumn } from '@srleagues/ui';
 import type { LeagueClock } from '../../server/public-schedule.ts';
 import type { PublicStatsSettings } from '../../server/public-stats.ts';
 import { locale, t } from '../../server/messages.ts';
-import { comingOrder, gameView, type GameView } from '../schedule-pages/index.ts';
-import { statLabel } from '../stats-pages/index.ts';
+import {
+  comingOrder,
+  gameTruth,
+  gameView,
+  hasResult,
+  type GameView,
+} from '../schedule-pages/index.ts';
+import { hrefOf, playerNameText, statLabel, type PlayerLinks } from '../stats-pages/index.ts';
 
 export type TeamCard = {
   readonly slug: string;
@@ -33,6 +40,8 @@ export type TeamCard = {
   readonly seedText: string;
   readonly recordText: string;
   readonly divisionName: string | null;
+  /** Has left the league mid-season (S-87): the card is marked "Left the league". */
+  readonly left: boolean;
 };
 
 export function recordText(record: TeamStanding): string {
@@ -73,6 +82,7 @@ function cardOf(
     recordText: recordText(record),
     divisionName:
       record.team.divisionId === null ? null : (divisions.get(record.team.divisionId) ?? null),
+    left: record.team.left,
   };
 }
 
@@ -117,15 +127,10 @@ function dayText(day: string): string {
 }
 
 function nameText(line: PublicRosterLine): string {
-  // A child the league hides (R-24), and a player added at the scorer's table by number
-  // only, who has no name at all (S-34), are shown by their number, like "#12"; with no
-  // number, as a removed person is.
-  const byNumber = !line.name.shown && (line.name.why === 'hidden' || line.name.why === 'no_name');
-  const name = line.name.shown
-    ? line.name.text
-    : byNumber && line.jerseyNumber !== null && line.jerseyNumber !== ''
-      ? t('team.byNumber', { number: line.jerseyNumber })
-      : t('team.nameNotShown');
+  // A name not shown is a nameless entry. A child the league hides (R-24), or a player
+  // added at the scorer's table by number only (S-34), is told apart by the number in the
+  // roster's own number column, printed there once, never again as the name.
+  const name = line.name.shown ? line.name.text : t('team.nameNotShown');
   return line.leftOn === null ? name : t('team.nameLeft', { name, date: dayText(line.leftOn) });
 }
 
@@ -148,6 +153,8 @@ export function rosterRow(line: PublicRosterLine, index: number): RosterRowView 
 export type TeamGames = {
   readonly upcoming: readonly GameView[];
   readonly results: readonly GameView[];
+  /** Games whose start has passed with no score, latest first: a list of their own (2.159). */
+  readonly awaiting: readonly GameView[];
 };
 
 const timeOf = (g: PublicGame): number | undefined =>
@@ -164,25 +171,26 @@ export function buildTeamGames(
   clock: LeagueClock,
   league: LeagueAddressee,
 ): TeamGames {
-  if (schedule === undefined) return { upcoming: [], results: [] };
+  if (schedule === undefined) return { upcoming: [], results: [], awaiting: [] };
   const mine = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames].filter(
     (g) => g.homeTeam.slug === teamSlug || g.awayTeam.slug === teamSlug,
   );
-  const decided = (g: PublicGame) => g.status === 'final' || g.status === 'forfeit';
+  // The one truth of each game (T-382), as on its own page, the home page and the schedule.
+  const states = new Map(mine.map((g) => [g.id, gameTruth(g, clock).state]));
+  const decided = (g: PublicGame) => hasResult(states.get(g.id) ?? 'upcoming');
+  const latest = (a: PublicGame, b: PublicGame) =>
+    (timeOf(b) ?? Number.NEGATIVE_INFINITY) - (timeOf(a) ?? Number.NEGATIVE_INFINITY);
   const view = (g: PublicGame) => gameView(g, clock, league, schedule.season.slug);
-  const results = mine
-    .filter(decided)
-    .sort(
-      (a, b) => (timeOf(b) ?? Number.NEGATIVE_INFINITY) - (timeOf(a) ?? Number.NEGATIVE_INFINITY),
-    )
-    .map(view);
+  const results = mine.filter(decided).sort(latest).map(view);
+  const waiting = (g: PublicGame) => states.get(g.id) === 'awaiting-score';
+  const awaiting = mine.filter(waiting).sort(latest).map(view);
   // The next game the team can go to comes first; a postponed game, which has no day to
   // come, comes last (comingOrder), never first on the strength of its old date.
   const upcoming = mine
-    .filter((g) => !decided(g) && g.status !== 'cancelled')
+    .filter((g) => !decided(g) && !waiting(g) && g.status !== 'cancelled')
     .sort(comingOrder(clock))
     .map(view);
-  return { upcoming, results };
+  return { upcoming, results, awaiting };
 }
 
 export type TeamStatsView = {
@@ -193,21 +201,34 @@ export type TeamStatsView = {
   readonly totalsColumns: readonly StatsColumn[];
   readonly totalsRows: readonly StatRow[];
   readonly hasNumbers: boolean;
+  /**
+   * Said under the totals when one of them is not the players' numbers added up (step
+   * 2.196: the team's own turnovers, its final scores as entered); null otherwise.
+   */
+  readonly totalsNote: string | null;
 };
 
 const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
-/** The team's totals and, when its setting lets the public see them, its players' lines. */
+/** The team's totals and, when its setting lets this viewer see them, its players' lines. */
 export async function loadTeamStats(
   store: StandingsReadStore,
   settings: PublicStatsSettings,
-  input: { readonly leagueId: string; readonly seasonId: string; readonly teamId: string },
+  input: {
+    readonly leagueId: string;
+    readonly seasonId: string;
+    readonly teamId: string;
+    /** Who is looking, from the server's session; the public viewer when left out (step 2.46). */
+    readonly viewer?: Viewer;
+    /** A player's page address, when the league shows player pages; no links without. */
+    readonly playerHref?: PlayerLinks;
+  },
 ): Promise<TeamStatsView | undefined> {
   const table = await readStatisticsTable(store, {
     seasonId: input.seasonId,
     viewing: {
       leagueId: input.leagueId,
-      viewer: publicViewer(input.leagueId),
+      viewer: input.viewer ?? publicViewer(input.leagueId),
       audience: settings.audience,
       policy: settings.namePolicy,
     },
@@ -238,8 +259,9 @@ export async function loadTeamStats(
   // An opaque row key: a person's id does not go into the page.
   const playerRows: StatRow[] = players.map((player, index) => ({
     id: `player-${index}`,
+    ...hrefOf(input.playerHref, player),
     cells: {
-      player: player.name.text ?? t('stats.unnamedPlayer'),
+      player: playerNameText(player.name),
       games: player.gamesPlayed,
       ...Object.fromEntries(
         table.value.statKeys.map((key) => {
@@ -284,7 +306,19 @@ export async function loadTeamStats(
     totalsRows.some((row) =>
       Object.entries(row.cells).some(([key, value]) => key !== 'team' && value !== null),
     );
-  return { playerLinesShown, playerColumns, playerRows, totalsColumns, totalsRows, hasNumbers };
+  const totalsNote =
+    team !== undefined && team.countsMoreThanPlayers.length > 0
+      ? t('stats.teamTotalsCountTeam')
+      : null;
+  return {
+    playerLinesShown,
+    playerColumns,
+    playerRows,
+    totalsColumns,
+    totalsRows,
+    hasNumbers,
+    totalsNote,
+  };
 }
 
 export type TeamPageData = {
@@ -293,6 +327,8 @@ export type TeamPageData = {
     readonly name: string;
     readonly color: string | null;
     readonly divisionName: string | null;
+    /** Has left the league mid-season (S-87): the page says so under its head. */
+    readonly left: boolean;
   };
   readonly teamId: string;
   readonly seedText: string;
@@ -340,6 +376,7 @@ export async function loadTeamHead(
       name: row.name,
       color: row.color,
       divisionName: division?.name ?? null,
+      left: record.team.left,
     },
     teamId: row.id,
     seedText,

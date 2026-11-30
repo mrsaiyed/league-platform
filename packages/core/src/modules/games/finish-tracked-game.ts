@@ -21,6 +21,7 @@ import {
   changedLines,
   linesByPerson,
   linesOf,
+  overtimePeriodsOf,
   readState,
   rosterOf,
   scoreOf,
@@ -65,11 +66,13 @@ export async function finishTrackedGame(args: {
   readonly game: GameRecord;
   readonly state: basketball.GameState;
   readonly rules: SeasonRules;
+  /** The side kept as a team (T-770): no line for its stand-ins. */
+  readonly asTeam: 'home' | 'away' | undefined;
 }): Promise<number> {
   const { context, tx, game, state } = args;
   if (state.status !== 'final') throw new Error('Only an ended game is settled.');
   const players = await tx.liveGames.players(game.id);
-  await saveLinesAs(tx, game.id, settledLines(game, players, state));
+  await saveLinesAs(tx, game.id, settledLines(game, players, state, args.asTeam));
   const score = scoreOf(state);
   const updated = await tx.games.setResult(
     game.id,
@@ -78,6 +81,9 @@ export async function finishTrackedGame(args: {
       homeScore: score.home,
       awayScore: score.away,
       decided: true,
+      // The period the engine ended the game in, less regulation: 0 for a game won in
+      // regulation, 1 for the first overtime (P7 §5.6).
+      overtimePeriods: overtimePeriodsOf(state),
       ...(game.format === null ? { format: args.rules } : {}),
     },
     game.version,
@@ -122,6 +128,6 @@ export async function handBackTrackedGame(
     await tx.liveGames.saveState(game.id, seq, state);
   }
   const roster = rosterOf(await tx.liveGames.players(game.id));
-  await saveLinesAs(tx, game.id, linesOf(game, roster, state));
+  await saveLinesAs(tx, game.id, linesOf(game, roster, state, saved.sideAsTeam));
   return liveResultOf(state);
 }

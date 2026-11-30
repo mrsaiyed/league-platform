@@ -30,7 +30,14 @@ const games = [
   game(6, { startsAt: null }),
   // Of the other season's program.
   game(7, { startsAt: '2026-12-08T18:00:00.000Z', seasonId: otherSeasonId }),
-  game(8, { startsAt: '2026-12-06T12:00:00.000Z', status: 'final' }),
+  // Won in the first overtime (step 2.200).
+  game(8, {
+    startsAt: '2026-12-06T12:00:00.000Z',
+    status: 'final',
+    homeScore: 52,
+    awayScore: 50,
+    overtimePeriods: 1,
+  }),
 ];
 const grants = [scorekeeperGrant, schedulerGrant, editorGrant, programScorekeeperGrant];
 
@@ -69,11 +76,22 @@ describe('listMyGames', () => {
       status: 'scheduled',
       homeScore: null,
       awayScore: null,
+      overtimePeriods: null,
       recording: 'final-score',
       assignedToMe: true,
       scorable: true,
+      inArchivedSeason: false,
+      leagueScores: true,
+      viewable: true,
       hasPlays: false,
       version: 1,
+      // The starting rules' forfeit score (step 2.158: the forfeit's question says it).
+      forfeitScore: { winner: 20, loser: 0 },
+    });
+    // The final game keeps its overtime periods for its card (step 2.200).
+    expect(result.ok && result.value.games[0]).toMatchObject({
+      status: 'final',
+      overtimePeriods: 1,
     });
     expect(result.ok && result.value.games[3]).toMatchObject({
       day: '2026-12-12',
@@ -156,6 +174,59 @@ describe('listMyGames', () => {
         ['2', false],
       ]);
     }
+  });
+
+  it('lets an archived league be viewed, a suspended one only by its owner and admins (T-519, T-520)', async () => {
+    const viewable = async (status: string, account: string) => {
+      const { deps, as } = memoryGames({ games, grants, status });
+      const result = await listMyGames(as(account), {}, deps);
+      return result.ok && [...new Set(result.value.games.map((g) => g.viewable))];
+    };
+    expect(await viewable('live', scorekeeperId)).toEqual([true]);
+    expect(await viewable('archived', scorekeeperId)).toEqual([true]);
+    expect(await viewable('archived', ownerId)).toEqual([true]);
+    expect(await viewable('suspended', ownerId)).toEqual([true]);
+    expect(await viewable('suspended', scorekeeperId)).toEqual([false]);
+  });
+
+  it("marks an archived season's games not scorable, but while a correction is open for those who may correct games (T-389)", async () => {
+    const reopened = {
+      gameId: gameUuid(1),
+      accountId: ownerId,
+      reason: 'The score was wrong',
+      before: { version: 1, status: 'final', homeScore: 50, awayScore: 48 },
+      after: { version: 1, status: 'scheduled', homeScore: null, awayScore: null },
+    } as const;
+    const { deps, as, db } = memoryGames({ games, grants, corrections: [reopened] });
+    db.state.seasons = db.state.seasons.map((x) =>
+      x.id === otherSeasonId ? x : { ...x, status: 'completed' },
+    );
+    const scorable = async (account: string) => {
+      const result = await listMyGames(as(account), {}, deps);
+      return result.ok && result.value.games.map((g) => [g.id.slice(-1), g.scorable]);
+    };
+    expect(await scorable(scorekeeperId)).toEqual([
+      ['8', false],
+      ['1', false],
+      ['7', true],
+      ['2', false],
+    ]);
+    expect(await scorable(ownerId)).toEqual([
+      ['8', false],
+      ['1', true],
+      ['7', true],
+      ['2', false],
+    ]);
+    // Its season archived, by the commands' own check, correction open or not (T-390).
+    const listed = await listMyGames(as(ownerId), {}, deps);
+    expect(
+      listed.ok && listed.value.games.map((g) => [g.id.slice(-1), g.inArchivedSeason]),
+    ).toEqual([
+      ['8', true],
+      ['1', true],
+      ['7', false],
+      ['2', true],
+    ]);
   });
 
   it('refuses anyone who scores nowhere, a removed scorekeeper at once, and a visitor', async () => {

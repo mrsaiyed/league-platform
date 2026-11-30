@@ -6,8 +6,9 @@
 // a score typed in the games area or a tracked game that ends moves them. A team's roster
 // (step 2.44) is the one Admin → Teams keeps, its lines made by core's one
 // publicRosterLine (names through the one name function, T-81).
-import { readStandings } from '@srleagues/core';
+import { readPlayerPage, readStandings } from '@srleagues/core';
 import type { NamePolicyOf } from './name-policy-of.ts';
+import { worldPlayerPageStore, worldPlayerPages } from './stand-in-player-page.ts';
 import type { PublicStatsPorts, PublicStatsSettings } from './public-stats.ts';
 import {
   worldMinimumGames,
@@ -37,24 +38,49 @@ export function standInPublicStats(
   return {
     seasonsOf: async (leagueId) => worldPublicSeasons(await world.read(leagueId)),
     settingsOf,
-    readStoreOf: (leagueId) => worldStandingsRead(() => world.read(leagueId)),
+    readStoreOf: (leagueId) => worldStandingsRead(() => world.read(leagueId), world.now),
     // The world runs one transaction at a time: its reads and its settings agree already.
     // A roster's names follow the same settings the statistics are shown by.
+    // One page read has one "today" (R-28): the statistics and the roster read who is a
+    // child on the same day, as the database's one snapshot transaction does.
     statisticsOf: async (leagueId, work) => {
       const settings = await settingsOf(leagueId);
+      const moment = world.now();
       return work({
-        store: worldStandingsRead(() => world.read(leagueId)),
+        store: worldStandingsRead(
+          () => world.read(leagueId),
+          () => moment,
+        ),
         settings,
         rosterOf: async (teamId, viewer) =>
-          worldPublicRoster(await world.read(leagueId), teamId, {
-            viewer,
-            policy: settings.namePolicy,
-          }),
+          worldPublicRoster(
+            await world.read(leagueId),
+            teamId,
+            { viewer, policy: settings.namePolicy },
+            moment,
+          ),
       });
+    },
+    playerPagesOf: async (leagueId) => worldPlayerPages(await world.read(leagueId)),
+    // One page read has one "today" (R-28), as statisticsOf above.
+    playerPageOf: async (leagueId, personId, viewer) => {
+      const settings = await settingsOf(leagueId);
+      const moment = world.now();
+      return readPlayerPage(
+        worldPlayerPageStore(
+          () => world.read(leagueId),
+          () => moment,
+        ),
+        {
+          personId,
+          pages: await worldPlayerPages(await world.read(leagueId)),
+          viewing: { leagueId, viewer, audience: settings.audience, policy: settings.namePolicy },
+        },
+      );
     },
     standingsOf: (leagueId, seasonId) =>
       readStandings(
-        worldStandingsRead(() => world.read(leagueId)),
+        worldStandingsRead(() => world.read(leagueId), world.now),
         { seasonId },
       ),
   };

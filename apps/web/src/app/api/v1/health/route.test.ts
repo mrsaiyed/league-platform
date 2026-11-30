@@ -15,12 +15,50 @@ beforeEach(() => {
 
 describe('GET /api/v1/health', () => {
   it('answers 200, ok and no-store once the app has started, and asks webPorts', async () => {
-    webPorts.mockResolvedValue({});
+    const databaseCheck = vi.fn(async () => true);
+    webPorts.mockResolvedValue({ databaseCheck });
     const response = await GET();
     expect(webPorts).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toMatchObject({ status: 'ok', app: 'web' });
+    expect(await response.json()).toMatchObject({
+      status: 'ok',
+      app: 'web',
+      checks: { startup: 'ok', database: 'ok', signIn: 'open' },
+    });
+    // It asks the database each time, not only at start-up.
+    expect(databaseCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays 200 while the worker has not beaten: it is about the website (step 2.209 part 2)', async () => {
+    webPorts.mockResolvedValue({
+      databaseCheck: async () => true,
+      workerFigures: async () => ({
+        lastBeatAt: null,
+        secondsSinceBeat: null,
+        waitingJobs: 9,
+        oldestWaitingSeconds: 9_999,
+        queueWaitingJobs: 9,
+        queueOldestWaitingSeconds: 9_999,
+      }),
+    });
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: 'ok',
+      checks: { startup: 'ok', database: 'ok', signIn: 'open' },
+    });
+  });
+
+  it('answers 503 and down, still no-store, when the database does not answer', async () => {
+    webPorts.mockResolvedValue({ databaseCheck: async () => false });
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toMatchObject({
+      status: 'down',
+      checks: { startup: 'ok', database: 'failed', signIn: 'open' },
+    });
   });
 
   it('answers 503 and down, still no-store, when start-up fails', async () => {

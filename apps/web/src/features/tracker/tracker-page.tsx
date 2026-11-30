@@ -9,7 +9,10 @@
 // - the game's: the staff read of its rosters (games.read_tracker_rosters, T-258) runs
 //   only for whoever may score this game (mayScoreGame, read fresh, T-75), so a
 //   scorekeeper limited to assigned games is refused one not theirs: the tracker's own
-//   refusal, with the way back to their games. So is a game that is not this league's.
+//   refusal, with the way back to their games. A game that is not this league's, another
+//   league's among them, is "Page not found" with status 404 in the same look
+//   (TrackerGameNotFound, app/[league]/score/[game]/not-found.tsx; step 2.157), and says
+//   nothing of the other league.
 //
 // In a league that is archived or suspended nothing is scored (U-9): the page says which,
 // rather than "you do not have access".
@@ -29,22 +32,26 @@
 import { catalogs, en } from '@srleagues/site';
 import { MessagePage } from '@srleagues/ui';
 import { leagueUrl, listMyGames, platformUrl, readTrackerRosters } from '@srleagues/core';
-import { forbidden } from 'next/navigation';
+import { forbidden, notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AccountButton, accountMenuOf, DesignStyle } from '../shell/index.ts';
 import { webPorts } from '../../server/container.ts';
+import type { LeagueView } from '../../server/league-gate.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { gameWhenText } from '../../server/game-when.ts';
 import { isGameIdFormat } from '../../server/league-api.ts';
-import { leagueSites, siteOf } from '../../server/league-site.ts';
+import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage, signedInEmail } from '../../server/load-league-page.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
-import { signInFirstUrl } from '../../server/sign-in-first.ts';
+import { giveNameFirstUrl, signInFirstUrl } from '../../server/sign-in-first.ts';
 import { deviceRosters } from './device-rosters.ts';
 import { trackerRostersReply } from '../../server/tracker-rosters-reply.ts';
 import { notScoredBecause, scoresOnly } from './my-games.ts';
 import { trackerCatalog } from './tracker-catalog.ts';
 import { TrackerOpening } from './tracker-opening.tsx';
+import { isDevelopmentServer } from '../../server/config.ts';
+import { trackerHeadOf } from './tracker-install.ts';
+import { trackerAccountMetaName } from './tracker-worker-rules.ts';
 
 export async function TrackerPage({
   league,
@@ -57,11 +64,17 @@ export async function TrackerPage({
 }) {
   const view = await loadLeaguePage(league, 'score', null, { problem: 'signInToScore' });
   const here = view.context.league;
+  // The account this page is made for, in its head (T-321): the worker shows a kept copy
+  // of a tracker page only while the same account is signed in.
+  const signedInAs = commandContextOf(view.context).accountId;
+  const accountMark =
+    signedInAs === null ? null : <meta name={trackerAccountMetaName} content={signedInAs} />;
   const backHref = scoresOnly(view.areas)
     ? leagueUrl(here, 'admin')
     : leagueUrl(here, 'admin-area', { area: 'games' });
   const refusal = (message: TextKey, enter?: { readonly href: string }) => (
     <LeagueLook league={here}>
+      {accountMark}
       <TrackerRefusal
         message={message}
         backHref={backHref}
@@ -71,7 +84,7 @@ export async function TrackerPage({
   );
   // Only someone who scores in this league is this far, so saying there is no such game
   // gives nothing away.
-  if (!isGameIdFormat(game)) return refusal('tracker.unknownGame');
+  if (!isGameIdFormat(game)) return notFound();
   // The league's gate let only someone who scores here this far; nothing of the game is read.
   const stopped = notScoredBecause(here.status);
   if (stopped !== null) return refusal(`admin.myGames.${stopped}`);
@@ -79,9 +92,8 @@ export async function TrackerPage({
   const context = commandContextOf(view.context);
   const read = await readTrackerRosters(context, { gameId: game }, ports.games.deps);
   if (!read.ok) {
-    return refusal(
-      read.error.code === 'not-allowed' ? 'tracker.notAssigned' : 'tracker.unknownGame',
-    );
+    if (read.error.code !== 'not-allowed') return notFound();
+    return refusal('tracker.notAssigned');
   }
   // Only a signed-in account may score, so the read above already refused a visitor.
   if (context.accountId === null) return forbidden();
@@ -111,21 +123,35 @@ export async function TrackerPage({
   // The account button of step 2.127, in the tracker's own frame (DESIGN.md section 7,
   // line 11): a shared tablet is signed out from here, leaving the game first.
   const menu = accountMenuOf(view, await signedInEmail(), trackerHref);
+  // Installable, and opens with no signal once loaded (step 2.38, T-115): React puts the
+  // manifest's link and the frame's colour in the page's head.
+  const head = trackerHeadOf(here, read.value.gameId);
   return (
-    <TrackerOpening
-      leagueId={here.id}
-      accountId={context.accountId}
-      gameId={read.value.gameId}
-      rosters={deviceRosters(trackerRostersReply(read.value), names.teams)}
-      when={when}
-      watchHref={leagueUrl(here, 'game', { game: read.value.gameId })}
-      backHref={backHref}
-      accountHref={platformUrl('account')}
-      account={menu === null ? null : <AccountButton account={menu} />}
-      signInHref={signInFirstUrl(trackerHref, { problem: 'signInAgain' })}
-      locale={locale}
-      catalog={trackerCatalog(catalogs[locale] ?? en)}
-    />
+    <>
+      <link rel="manifest" href={head.manifestHref} />
+      <meta name="theme-color" content={head.colour} />
+      {accountMark}
+      <TrackerOpening
+        leagueId={here.id}
+        accountId={context.accountId}
+        gameId={read.value.gameId}
+        rosters={deviceRosters(trackerRostersReply(read.value), names.teams)}
+        when={when}
+        watchHref={leagueUrl(here, 'game', { game: read.value.gameId })}
+        uploadHref={leagueUrl(here, 'score-upload', { game: read.value.gameId })}
+        backHref={backHref}
+        accountHref={platformUrl('account')}
+        account={menu === null ? null : <AccountButton account={menu} />}
+        signInHref={signInFirstUrl(trackerHref, { problem: 'backToYourGame' })}
+        nameHref={giveNameFirstUrl(trackerHref)}
+        // Whoever works in more areas than scoring may correct games: only the words of
+        // the Mark not started question follow from it. The league stays the judge (S-40).
+        mayCorrect={!scoresOnly(view.areas)}
+        locale={locale}
+        catalog={trackerCatalog(catalogs[locale] ?? en)}
+        workerHref={isDevelopmentServer() ? null : head.workerHref}
+      />
+    </>
   );
 }
 
@@ -141,7 +167,7 @@ async function LeagueLook({
   readonly league: { readonly id: string; readonly slug: string };
   readonly children: ReactNode;
 }) {
-  const site = await siteOf(league, await leagueSites());
+  const site = await siteOfThisRequest(league.id, league.slug);
   return (
     <div className="league-site ui-root">
       <DesignStyle design={site.design} />
@@ -184,5 +210,35 @@ function TrackerRefusal({
         {t('tracker.back')}
       </a>
     </MessagePage>
+  );
+}
+
+/**
+ * "Page not found" at a game's scoring address, for someone who scores in this league
+ * (step 2.157): a game that is not this league's (another league's included) or an
+ * address that is no game's. It is the tracker's own refusal in the league's look, with
+ * the way back to their games, answered with status 404 by Next.js. Nothing of any other
+ * league is read or said.
+ */
+export async function TrackerGameNotFound({ view }: { readonly view: LeagueView }) {
+  const here = view.context.league;
+  const backHref = scoresOnly(view.areas)
+    ? leagueUrl(here, 'admin')
+    : leagueUrl(here, 'admin-area', { area: 'games' });
+  const site = await siteOfThisRequest(here.id, here.slug);
+  // In the league's look, centred on the screen in the same place as SR Leagues' own plain
+  // "Page not found" (ui-standalone), with none of the page body's padding around it.
+  return (
+    <div className="league-site ui-root">
+      <DesignStyle design={site.design} />
+      <div className="ui-standalone">
+        <MessagePage
+          title={t('common.notFoundTitle')}
+          action={{ href: backHref, label: t('tracker.back') }}
+        >
+          <p>{t('tracker.unknownGame')}</p>
+        </MessagePage>
+      </div>
+    </div>
   );
 }

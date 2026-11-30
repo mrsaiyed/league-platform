@@ -99,9 +99,13 @@ defineSection({
 3. The result is cached at Cloudflare and in the app, labeled with what it depends on: the release number, and data labels such as `league:{id}:standings`.
 4. When something changes, only the matching labels are cleared: publishing the site clears the release label; finalizing a game clears `standings`, `results` and `stats` for that season.
 
+**T-309 (step 2.26, [record 106](../../../architecture/decisions/106-page-cache-labels.md)):** every label starts with its league (T-66) and holds ids only: `league:{id}` on every shared answer of the league, `league:{id}:season:{id}:standings` (and `:results`, `:stats`) on a season's pages, `league:{id}:game:{id}` on a game's page and its snapshot. Deciding or reopening a game records one `cache.clear` job in the result's transaction (ids: the season and the game, T-130, T-131); after commit the worker clears that season's three labels and the game's, nothing of another season or league. A league's status changing (published, unpublished, suspended, brought back) and the setting for how players' names show being saved or cleared record a league-wide `cache.clear` job with no ids in the same transaction, and the worker clears `league:{id}`. The labels are sent in the `Cache-Tag` header and cleared through the page cache in `packages/providers` (a local stand-in that records what it clears; Cloudflare's purge by tag, not verified against the live service; nothing, where no zone is given yet). Today only the game snapshot is shared (2 seconds, T-119); every page answers `private, no-store`, and a check walks every page for every kind of person to prove it (`npm run test:web`).
+
+Before any page is cached longer than the snapshot, two things must be in place (record 106). First, every other change that alters what visitors see must clear its labels; today these clear nothing: a team's statistics visibility, adding or removing a standings adjustment, overturning or awarding a result, changing a season's rules, rebuilding standings, a game moved to or from the bin, a game cancelled or postponed, and a person or team restored. Second, the worker in staging and production uses a page cache that does nothing ("off", `apps/worker/src/wire-worker.ts`), so the step that caches pages must give it a real adapter there.
+
 Clearing by label is a Cloudflare feature, and which plans include it is checked when stage 1 starts. The fallback is clearing by address prefix (everything under `/farajleague/`), which is coarser but just as correct.
 
-**T-95:** personal additions (the bell, "my next game", my team highlighted) are loaded separately after the cached page, with the visitor's session. The cached page is identical for everyone.
+**T-95:** personal additions (the bell, "my next game", my team highlighted) are loaded separately after the cached page, with the visitor's session. The cached page is identical for everyone. The first is a staff-only team's numbers for its staff and the league's admins (step 2.46, T-287): the statistics, team and game pages ask `/api/v1/leagues/{leagueId}/staff-numbers` after they arrive.
 
 Not yet (step 2.127, [record 066](../../../architecture/decisions/066-the-leagues-a-person-belongs-to.md)): the account button's signed-in form and the "You are signed in as …" line of the refusal screen are drawn into the page, so every page is drawn per request and answers `private, no-store`, and no shared cache may keep a league page until a later step reads those two after the page.
 
@@ -129,8 +133,9 @@ defineSetting({
 ```
 
 - **T-98:** the admin screens for settings are generated from these declarations, so a setting cannot exist without a default, limits, a label and a permission.
+- **T-419:** beside each label key `setting.<key>.label` the message files hold a short name, `setting.<key>.name` (a few words, no full stop, "Names on public pages"), which the sentences about one setting use: "Saved: <name>.", "<name> is back to its default." and a refusal's "<name>: <why>".
 - A value is looked up from most specific to least: season, then program, then league, then our default. The values an admin sets are kept in `setting_values`, one row per key and place ([T3](T3-data-model.md) section 4, T-231).
-- **Wording** (U-4) is the same idea for labels: components ask for `word('division')` and get "Conference" in Faraj.
+- **Wording** (U-4) is the same idea for labels: components ask for `word(wording, 'division')` and get "Conference" in Faraj. A league sets four words, each for one and for more than one (division, round, team leader, club; S-203), in League settings → Words; they are plain text (S-204), kept in `leagues.wording` in the shape `packages/contracts` writes down, and `word()` sits beside the message files (T-774). A message never types one of the words: it holds `{word:division}`, `{Word:rounds}` and the like, which the translator fills from the league of the request (T-775), kept for that request on the framework's own store so that a server action's answers are in the league's words too, while a job such as the invitation email words with the league it read itself (T-778); a test of the message files fails the build on a word typed outside them (T-776). The team-leader word is the captain, our own word "captain" (S-205).
 - Settings that affect results (season rules) are versioned and locked as described in S-1.
 
 ## 7. Features
@@ -138,7 +143,7 @@ defineSetting({
 An optional feature (awards, draft, sponsors, media, news, registration fees, player pages) is declared with its key, what it depends on, whether it has to be part of the league's agreement with us, and what it brings: section types, standard pages, an admin area, notification types.
 
 - **T-99:** switching a feature off hides all of that and stops its jobs. Its tables and data are untouched, so switching it back on restores everything.
-- **T-100:** three separate questions are never mixed: does the league's **agreement** with us include it, has the league **switched it on**, and have **we** released it yet (a rollout flag we control). A feature shows only when all three are yes.
+- **T-100:** three separate questions are never mixed: does the league's **agreement** with us include it, has the league **switched it on**, and have **we** released it yet (a rollout flag we control). A feature shows only when all three are yes. The third is, for now, one list in code for every league (T-289).
 
 ## 8. Sports
 

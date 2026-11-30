@@ -16,12 +16,14 @@ export const enErrorScheduling = {
   'error.scheduling.add_draft_game.revision-out-of-date':
     'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
   'error.scheduling.add_draft_game.season-not-found': 'That season is not there.',
+  'error.scheduling.add_draft_game.team-left':
+    'One of those teams has left the league, so no new game is made for it.',
   'error.scheduling.add_draft_game.unknown-court': 'That court is not at the chosen venue.',
   'error.scheduling.add_draft_game.unknown-team':
     'One of those teams is not a team of this season.',
   'error.scheduling.add_draft_game.unknown-venue': 'That venue is not there.',
   'error.scheduling.add_draft_round.change-refused':
-    'That round cannot be added to the schedule as it stands.',
+    'That {word:round} cannot be added to the schedule as it stands.',
   'error.scheduling.add_draft_round.changed-since-read':
     'Someone else changed the schedule draft since you opened it. Reload it to see their changes.',
   'error.scheduling.add_draft_round.draft-too-large':
@@ -88,15 +90,30 @@ export const enErrorScheduling = {
   'error.scheduling.publish_schedule.revision-out-of-date':
     'The schedule was published since this draft was started. Discard the draft and start again from the published schedule.',
   'error.scheduling.publish_schedule.round-cannot-be-updated':
-    'A round the draft renames or re-dates is no longer in this season. Discard the draft and start again.',
+    'A {word:round} the draft renames or re-dates is no longer in this season. Discard the draft and start again.',
   // Why publishing the schedule, or previewing it, was refused (P7 §4.4, T-187).
   'error.scheduling.publish_schedule.season-not-found': 'That season is not there.',
+  'error.scheduling.publish_schedule.team-left':
+    'A game new in the draft is for a team that has left the league, so the draft cannot be published. Remove the game from the draft, or undo “Left the league” on the team’s page.',
   'error.scheduling.publish_schedule.unknown-court':
     'A game in the draft names a court that is not at its venue.',
   'error.scheduling.publish_schedule.unknown-team':
     'A game in the draft names a team that is no longer in this season.',
   'error.scheduling.publish_schedule.unknown-venue':
     'A game in the draft names a venue that is no longer there.',
+  'error.scheduling.put_back_draft_game.change-refused':
+    'That game is not removed in the draft, so there is nothing to put back.',
+  'error.scheduling.put_back_draft_game.changed-since-read':
+    'Someone else changed the schedule draft since you opened it. Reload it to see their changes.',
+  'error.scheduling.put_back_draft_game.draft-too-large':
+    'The schedule draft has grown too large. Publish it or discard it before adding more.',
+  'error.scheduling.put_back_draft_game.draft-unreadable':
+    'The saved schedule draft cannot be read. Discard it and start again.',
+  'error.scheduling.put_back_draft_game.revision-out-of-date':
+    'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
+  'error.scheduling.put_back_draft_game.season-not-found': 'That season is not there.',
+  'error.scheduling.put_back_draft_game.team-left':
+    'That game is new to the schedule and one of its teams has left the league, so it is not put back.',
   'error.scheduling.remove_draft_game.change-refused':
     'That change cannot be made to the schedule as it stands.',
   'error.scheduling.remove_draft_game.changed-since-read':
@@ -109,7 +126,7 @@ export const enErrorScheduling = {
     'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
   'error.scheduling.remove_draft_game.season-not-found': 'That season is not there.',
   'error.scheduling.remove_draft_round.change-refused':
-    'That round cannot be removed from the schedule as it stands.',
+    'That {word:round} cannot be removed from the schedule as it stands.',
   'error.scheduling.remove_draft_round.changed-since-read':
     'Someone else changed the schedule draft since you opened it. Reload it to see their changes.',
   'error.scheduling.remove_draft_round.draft-too-large':
@@ -119,7 +136,7 @@ export const enErrorScheduling = {
   'error.scheduling.remove_draft_round.revision-out-of-date':
     'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
   'error.scheduling.remove_draft_round.round-in-use':
-    'A game that is in the bin, has no date yet or was removed in this draft is still in this round, so it cannot be removed.',
+    'A game with no date yet is still in this {word:round}, so it cannot be removed.',
   'error.scheduling.remove_draft_round.season-not-found': 'That season is not there.',
   'error.scheduling.rename_draft_round.change-refused':
     'That change cannot be made to the schedule as it stands.',

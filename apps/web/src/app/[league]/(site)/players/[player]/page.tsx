@@ -1,6 +1,10 @@
-import { LeagueSitePage, type LeagueRouteProps } from '../../../../../features/shell/index.ts';
+import { PlayerPage } from '../../../../../features/player-pages/index.ts';
 
-export default async function Page({ params }: LeagueRouteProps) {
-  const { league } = await params;
-  return <LeagueSitePage league={league} title="page.player" />;
+export default async function Page({
+  params,
+}: {
+  readonly params: Promise<{ readonly league: string; readonly player: string }>;
+}) {
+  const { league, player } = await params;
+  return <PlayerPage league={league} player={player} />;
 }

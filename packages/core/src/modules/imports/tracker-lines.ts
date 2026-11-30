@@ -24,6 +24,11 @@ export type ComparableLine = {
 export type LineDifference = {
   /** The tracker player the line is for, or null for a line here that is no one's there. */
   readonly playerId: string | null;
+  /**
+   * The tracker team whose totals differ, for the side kept as a team (T-770): its
+   * players have no lines here, so its totals are compared instead.
+   */
+  readonly team?: string;
   readonly what: 'missing' | 'extra' | 'team' | 'number' | 'played' | 'seconds' | TrackerStatKey;
   /** The value in the tracker and here, as plain text; '' when there is none. */
   readonly tracker: string;

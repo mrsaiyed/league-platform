@@ -7,6 +7,7 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { divisionColor, divisionName, divisionSort } from '../division-fields.ts';
 import { mayEditLeague, seasonScope } from '../policy.ts';
 import type { LeaguesTx } from '../ports.ts';
+import { seasonIsArchived } from '../archived-season.ts';
 
 export type CreateDivisionError = {
   readonly code: 'season-not-found' | 'parent-not-found' | 'division-name-taken';
@@ -15,12 +16,19 @@ export type CreateDivisionError = {
 export const createDivision = defineCommand({
   name: 'leagues.create_division',
   permission: 'divisions.manage',
+  refusedInArchivedSeason: seasonIsArchived,
   input: z.object({
     seasonId: z.uuid(),
     parentDivisionId: z.uuid().optional(),
     name: divisionName,
     color: divisionColor.optional(),
     sort: divisionSort.optional(),
+    /**
+     * Internal (T-608): the id the new row is to have, for the source transfer only, which
+     * finds it again by this id. No website form sends it: the server actions build their
+     * input from named fields (fixed-id-internal.test.ts).
+     */
+    fixedId: z.uuid().optional(),
   }),
   allowed: async (context, input, tx: LeaguesTx) =>
     mayEditLeague(context, tx, 'divisions.manage', await seasonScope(tx, input.seasonId)),
@@ -29,11 +37,14 @@ export const createDivision = defineCommand({
     input,
     tx,
   }): Promise<Result<{ divisionId: string }, CreateDivisionError>> => {
+    const parentId = input.parentDivisionId ?? null;
+    // T-780: the parent first, shared, so a remove of it waits for this save or is waited for.
+    const parentLive = parentId === null || (await tx.divisions.lockShared(parentId));
     if ((await tx.leagues.seasonProgramId(input.seasonId)) === undefined) {
       return fail({ code: 'season-not-found' });
     }
-    const parentId = input.parentDivisionId ?? null;
     if (parentId !== null) {
+      if (!parentLive) return fail({ code: 'parent-not-found' });
       const parent = await tx.divisions.find(parentId);
       // A parent in the bin or in another season is as good as not there.
       if (parent === undefined || parent.binned || parent.seasonId !== input.seasonId) {
@@ -56,6 +67,7 @@ export const createDivision = defineCommand({
       name: input.name,
       color: input.color ?? null,
       sort,
+      ...(input.fixedId === undefined ? {} : { fixedId: input.fixedId }),
     });
     if (created === 'name-taken') return fail({ code: 'division-name-taken' });
     await recordActivity(tx, context, {

@@ -1,6 +1,7 @@
 // The leagues module's bin store (core's BinStore), bound to one league scope.
 import type { BinStore } from '@srleagues/core';
 import type { LeagueScope } from '../db/transaction-scope.ts';
+import { peopleStore } from './people-store.ts';
 import {
   findDivision,
   findGame,
@@ -9,16 +10,21 @@ import {
   findTeam,
   hasBinnedGamePart,
   listBinned,
+  lockGamePartsShared,
+  lockRowsShared,
   purgeBinned,
+  purgeDeletedLeague,
   restoreBinnedGame,
   restoreBinnedPerson,
   setTeamBinned,
+  seasonIsArchived,
 } from '../queries/index.ts';
 
 export function binStore(scope: LeagueScope): BinStore {
   return {
     list: () => listBinned(scope),
     seasonProgramId: (seasonId) => findSeasonProgramId(scope, seasonId),
+    seasonArchived: (seasonId) => seasonIsArchived(scope, seasonId),
     findTeam: async (teamId) => {
       const team = await findTeam(scope, teamId);
       if (team === undefined) return undefined;
@@ -44,13 +50,23 @@ export function binStore(scope: LeagueScope): BinStore {
         partInBin: await hasBinnedGamePart(scope, gameId),
       };
     },
+    lockTeamDivisionShared: async (teamId) => {
+      const divisionId = (await findTeam(scope, teamId))?.divisionId ?? null;
+      if (divisionId !== null) await lockRowsShared(scope, 'divisions', [divisionId]);
+    },
+    lockGamePartsShared: async (gameId) => {
+      await lockGamePartsShared(scope, gameId);
+    },
     restoreTeam: async (teamId) => {
       const restored = await setTeamBinned(scope, teamId, false);
       if (restored === 'slug-taken') return 'short-name-taken';
       return restored;
     },
     restorePerson: (personId) => restoreBinnedPerson(scope, personId),
+    // S-109: read and cleared as the people store does (one writer, record 065).
+    firstChild: peopleStore(scope),
     restoreGame: (gameId) => restoreBinnedGame(scope, gameId),
     purge: (cutoff) => purgeBinned(scope, cutoff),
+    purgeDeletedLeague: (cutoff) => purgeDeletedLeague(scope, cutoff),
   };
 }

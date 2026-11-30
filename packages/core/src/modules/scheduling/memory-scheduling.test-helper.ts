@@ -16,6 +16,7 @@ import type {
   NewPublishedGame,
   NewRound,
   NewScheduleRevision,
+  PlacePublishedGames,
   PublishedGameChange,
   SchedulingTx,
   VenueRecord,
@@ -29,7 +30,7 @@ export type MemoryScheduling = {
   grants: Grant[];
   activity: ActivityEntry[];
   /** Seasons that exist, with their program. */
-  seasons: { id: string; programId: string }[];
+  seasons: { id: string; programId: string; status?: string }[];
   /** The published revision numbers of the season (a revision is published by raising this). */
   latestRevision: number | null;
   draft: DraftRecord | undefined;
@@ -39,6 +40,8 @@ export type MemoryScheduling = {
   schedule: ScheduleState;
   /** The teams of the season. */
   teamIds: string[];
+  /** The teams of the season that have left the league (S-87). */
+  leftTeamIds: string[];
   /** Games that exist besides the published schedule's (in the bin, undated, scored). */
   otherGames: GameFacts[];
   /** The season's rules as stored; none yet by default. */
@@ -53,11 +56,19 @@ export type MemoryScheduling = {
   /** Rounds publishing created and removed, in order. */
   roundsAdded: NewRound[];
   roundsRemoved: string[];
-  /** Games outside the published schedule (in the bin, undated) and the round each is in. */
+  /** Ids games of another league have: the database makes no second game with one. */
+  takenElsewhere: string[];
+  /** Games outside the published schedule and the bin (no date yet) and the round each is in. */
   gamesInOtherRounds: GameInRound[];
+  /** Games in the bin and the round each is in: they do not hold it (S-60). */
+  binnedInRounds: GameInRound[];
+  /** Games in the bin that lost their round when publishing removed it, in order. */
+  roundsCleared: string[];
   revisions: NewScheduleRevision[];
   /** Makes every round update find no such round, to test the refusal. */
   roundsMissing?: boolean;
+  /** The published games by venue and court, as the database counts them (step 2.49). */
+  placed: PlacePublishedGames[];
 };
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -117,6 +128,7 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
     status: 'draft',
     venues: [],
     courts: [],
+    placed: [],
     grants: [],
     activity: [],
     seasons: [{ id: seasonId, programId }],
@@ -125,6 +137,7 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
     draftsStarted: 0,
     schedule: { rounds: [], games: [] },
     teamIds: [],
+    leftTeamIds: [],
     otherGames: [],
     seasonRules: undefined,
     people: 0,
@@ -134,7 +147,10 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
     roundChanges: [],
     roundsAdded: [],
     roundsRemoved: [],
+    takenElsewhere: [],
     gamesInOtherRounds: [],
+    binnedInRounds: [],
+    roundsCleared: [],
     revisions: [],
     ...state,
   });
@@ -159,6 +175,8 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
       },
       scheduling: {
         findSeason: async (id) => s.seasons.find((x) => x.id === id),
+        seasonArchived: async (seasonId) =>
+          s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
         latestRevision: async () => s.latestRevision,
         findDraft: async () => s.draft,
         insertDraft: async (season, changes: DraftDocument, basedOnRevision) => {
@@ -192,7 +210,12 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
           ...s.otherGames.filter((g) => ids.includes(g.id)),
         ],
         countPeopleOnTeams: async () => s.people,
-        insertPublishedGames: async (_season, games) => void s.inserted.push(...games),
+        insertPublishedGames: async (_season, games) => {
+          // An id another league's game has is not made, as on the database.
+          const made = games.filter((g) => !s.takenElsewhere.includes(g.id));
+          s.inserted.push(...made);
+          return made.length;
+        },
         updatePublishedGame: async (_season, gameId, change) => {
           const game = s.schedule.games.find((g) => g.id === gameId);
           if (game === undefined || ['live', 'final', 'forfeit'].includes(game.status)) {
@@ -220,19 +243,29 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
           return fresh.length;
         },
         deleteRounds: async (_season, ids) => {
-          // A game publishing moved is in its new round; one it binned stays in its own.
+          // As delete-rounds.ts: a game publishing moved is in its new round; one in the bin
+          // (binned by this publication or before) does not hold its round, and loses it.
           const roundNow = (g: { id: string; roundId: string | null }) =>
             s.updated.findLast((u) => u.gameId === g.id && u.change.slot !== undefined)?.change.slot
               ?.roundId ?? g.roundId;
           const named = new Set([
-            ...s.schedule.games.map(roundNow),
+            ...s.schedule.games.filter((g) => !s.binned.includes(g.id)).map(roundNow),
             ...s.inserted.map((g) => g.roundId),
             ...s.gamesInOtherRounds.map((g) => g.roundId),
           ]);
           const gone = ids.filter((id) => !named.has(id));
+          const inBin = [
+            ...s.schedule.games.filter((g) => s.binned.includes(g.id)),
+            ...s.binnedInRounds,
+          ];
+          const cleared = inBin
+            .filter((g) => g.roundId !== null && gone.includes(g.roundId))
+            .map((g) => g.id);
+          s.roundsCleared.push(...cleared);
           s.roundsRemoved.push(...gone);
-          return gone.length;
+          return { roundIds: [...gone].sort(), gameIds: [...cleared].sort() };
         },
+        // As list-games-in-rounds.ts: games not in the bin, dated or not.
         gamesInRounds: async (_season, ids) => [
           ...s.schedule.games
             .filter((g) => g.roundId !== null && ids.includes(g.roundId))
@@ -246,6 +279,7 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
           return true;
         },
         teamsOfSeason: async (_season, ids) => ids.filter((t) => s.teamIds.includes(t)),
+        leftTeamsOfSeason: async (_season, ids) => ids.filter((t) => s.leftTeamIds.includes(t)),
         findVenue: async (id) => s.venues.find((v) => v.id === id),
         listVenues: async () =>
           s.venues
@@ -299,6 +333,10 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
           s.courts[at] = { ...found, ...change, version: found.version + 1 };
           return found.version + 1;
         },
+        lockCourtToBin: async () => undefined,
+        lockVenueToBin: async () => undefined,
+        lockVenueShared: async () => undefined,
+        lockPlacesShared: async () => undefined,
         setCourtBinned: async (id, binned) => {
           const at = s.courts.findIndex((c) => c.id === id);
           const found = s.courts[at];
@@ -307,6 +345,11 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
           s.courts[at] = { ...found, binned, version: found.version + 1 };
           return true;
         },
+        placeGames: async () => ({
+          published: structuredClone(s.placed),
+          drafts:
+            s.draft === undefined ? [] : [{ seasonId: s.draft.seasonId, changes: s.draft.changes }],
+        }),
       },
     };
   });

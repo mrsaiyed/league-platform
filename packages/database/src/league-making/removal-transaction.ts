@@ -6,6 +6,8 @@
 // (0017) runs only for the tables' owner and only for the league and account this
 // transaction is set to. Our staff member is staff for this run only, in memory
 // (`platformStaff`), as the maker names them (record 057): no grant is written.
+// Removing a league records no jobs; restoring a deleted one queues its unfinished
+// work again (T-626), into the jobs table of the transaction's league.
 import type { LeagueRemovalTx, TransactionRunner } from '@srleagues/core';
 import type { MigrationDriver } from '../migrations/index.ts';
 import { leagueRemovalStore } from './league-removal-store.ts';
@@ -22,8 +24,12 @@ export function removalTransaction(
       );
       return work({
         jobs: {
-          enqueue: async () => {
-            throw new Error('Removing a league records no jobs.');
+          enqueue: async (job) => {
+            await session.query(
+              `insert into public.jobs (league_id, type, ids)
+               values (public.current_league_id(), $1, $2::jsonb)`,
+              [job.type, JSON.stringify(job.ids)],
+            );
           },
         },
         leagues: {

@@ -4,14 +4,26 @@
 //
 // The imports, and each area's ports below (adminSettings to tracker), are in alphabetical
 // order: a new area's go in their place, never at the end (step 2.188, record 072).
-import type { AccessHolder, AccountLeagueRow, CommandContext, Result } from '@srleagues/core';
-import type { SessionIdentity, SignInService } from '@srleagues/providers';
+import type { OwnAccountStore, OwnName, OwnNameStore } from '@srleagues/core';
+import type {
+  AccessHolder,
+  AccountLeagueRow,
+  CommandContext,
+  Result,
+  SiteFacts,
+} from '@srleagues/core';
+import type { WorkerHealthFigures } from '@srleagues/database';
+import type { BotCheck, SessionIdentity, SignInService } from '@srleagues/providers';
+import type { AdminAccessPorts, OnceMoreOnDeadlock } from './admin-access.ts';
+import type { ExportsPorts } from './exports.ts';
+import type { AdminPeoplePorts } from './admin-people.ts';
 import type { AdminSettingsPorts } from './admin-settings.ts';
 import type { AdminTeamsPorts } from './admin-teams.ts';
 import type { ContextDeps, IdentifyError } from './context.ts';
 import type { FixtureImportPorts } from './fixture-import-ports.ts';
 import type { GamesAreaPorts } from './games-area-ports.ts';
 import type { LeagueSiteLookup } from './league-site.ts';
+import type { LocalTools } from './local-tools.ts';
 import type { PublicSchedulePorts } from './public-schedule.ts';
 import type { PublicStatsPorts } from './public-stats.ts';
 import type { PublicTeamsPorts } from './public-teams.ts';
@@ -28,10 +40,43 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    * our accounts' (record 055).
    */
   readonly identify: (accessToken: string) => Promise<Result<SessionIdentity, IdentifyError>>;
+  /**
+   * The signed-in person's own name (R-21, step 2.128, T-445). `accountOf` is the session's
+   * account before the name gate (identify refuses a nameless account with `name-needed`),
+   * for the one screen that asks the name; nothing else calls it.
+   */
+  readonly ownName: {
+    readonly accountOf: (accessToken: string) => Promise<string | undefined>;
+    readonly read: (accountId: string) => Promise<OwnName | undefined>;
+    readonly store: OwnNameStore;
+  };
+  /**
+   * Our own account's address (T-73, T-458): whether no other account in our records holds
+   * one, a yes or a no only; and moving it once the sign-in service confirmed a change.
+   */
+  readonly ownEmail: {
+    readonly isFree: (accountId: string, email: string) => Promise<boolean>;
+    readonly change: (accountId: string, email: string) => Promise<'changed' | 'taken'>;
+  };
+  /**
+   * The signed-in person's own account as deleting it sees it (O-11, step 2.133): the
+   * leagues it owns, and the erasure, each in one transaction set to the account only.
+   */
+  readonly ownAccount: OwnAccountStore;
+  /**
+   * Runs `run` once more if the database ended it to break a deadlock (T-720): the erasure's
+   * transaction; the stand-in, which never meets one, runs it once.
+   */
+  readonly onceMoreOnDeadlock: OnceMoreOnDeadlock;
   /** The sign-in service (T-6): the local stand-in, or Supabase (record 018). */
   readonly signIn: SignInService;
   /** The sign-in emails, through our own email service (T4 §3). */
   readonly signInMail: SignInMail;
+  /**
+   * The bot check in front of sign-in and sign-up (T4 §6, record 081): the local stand-in
+   * on made-up data, Cloudflare Turnstile in staging and production (botCheckFor).
+   */
+  readonly botCheck: BotCheck;
   /** The service's renew, shared for requests sent at once (renew-session.ts). */
   readonly renewSession: Renew;
   /**
@@ -47,6 +92,28 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    * myLeagues may turn them into a list, in its one caller (signed-in-leagues.ts).
    */
   readonly leaguesOfAccount: (accountId: string) => Promise<readonly AccountLeagueRow[]>;
+  /** What the Admins page and the invitation's accept page run on (step 2.97). */
+  readonly adminAccess: AdminAccessPorts;
+  /** League settings → Export (step 2.132): on the database only. */
+  readonly exports: ExportsPorts;
+  /**
+   * Whether the database answers right now, for the health check (health.ts): true or
+   * false, never an error. Null on the made-up stand-in, which has no database.
+   */
+  readonly databaseCheck: (() => Promise<boolean>) | null;
+  /**
+   * The worker's last beat, the waiting jobs and the oldest one's age, for the health
+   * check (step 2.209 part 2): null when they could not be read, never an error. Null on
+   * the made-up stand-in, which has no database and no worker.
+   */
+  readonly workerFigures: (() => Promise<WorkerHealthFigures | null>) | null;
+  /**
+   * Whether signing in is open (step 2.212, sign-in-gate.ts); for the health check only.
+   * Left out, it is.
+   */
+  readonly signInOpen?: () => boolean;
+  /** What the admin's People screens run on (step 2.50). */
+  readonly adminPeople: AdminPeoplePorts;
   /** What the admin's League settings screen runs on (step 2.48). */
   readonly adminSettings: AdminSettingsPorts;
   /** What the admin's Teams screens read and run (step 2.51). */
@@ -57,6 +124,16 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
   readonly games: GamesAreaPorts;
   /** Each league's name and design, as its pages show them (league-site.ts). */
   readonly leagueSites: LeagueSiteLookup;
+  /**
+   * Each league's site notice and whether its public pages ask search engines not to
+   * index them (step 2.60, core's readSiteFacts): read as no one, in one page snapshot.
+   */
+  readonly siteFactsOf: (leagueId: string) => Promise<SiteFacts>;
+  /**
+   * The kept emails' page and "be this made-up person" (step 2.96, local-tools.ts): only on
+   * made-up data, null on a real database. The pages ask the app's mode first (local-only.ts).
+   */
+  readonly localTools: LocalTools | null;
   /** What the public home and schedule pages read (step 2.42). */
   readonly publicSchedule: PublicSchedulePorts;
   /** What the public standings and statistics pages read (step 2.43). */
@@ -80,9 +157,17 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    */
   readonly madeUpWorld: boolean;
   /**
-   * Whether a request with these headers may be answered at all. The made-up world answers
-   * only one addressed to this computer's names (or its own `.test` name) and not passed
-   * on by another server (stand-in-ports.ts, answersOnlyHere); a database always answers.
+   * Whether this is the test copy (APP_ENV staging, step 2.205): a real database that holds
+   * only made-up data. Its pages say so in one line, and sign-up and a password reset take
+   * only a made-up address (isMadeUpAddress), refused before the sign-in service is asked.
+   * Production and local work: false.
+   */
+  readonly testCopy: boolean;
+  /**
+   * Whether a request with these headers may be answered at all. The made-up world, and any
+   * ports that carry the local tools (the made-up database's), answer only one addressed to
+   * this computer's names (or its own `.test` name) and not passed on by another server
+   * (this-computer.ts, answersOnlyHere); a real database always answers.
    */
   readonly answers: (headers: Headers) => boolean;
 };

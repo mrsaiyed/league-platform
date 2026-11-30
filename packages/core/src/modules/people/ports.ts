@@ -2,7 +2,7 @@
 // one transaction for one league, so none of these take a league id (T-28).
 import type { CommandTx } from '../../command/index.ts';
 import type { AccessReader, ActivityLog } from '../access/index.ts';
-import type { Audience, StoredSettingRow } from '../leagues/index.ts';
+import type { Audience, FirstChildGuard, StoredSettingRow } from '../leagues/index.ts';
 import type { NameRequest } from './rules/name-policy.ts';
 
 /** What only people allowed to see sensitive fields are given (R-16, T-76). */
@@ -12,6 +12,11 @@ export type PersonSensitiveFields = {
   readonly birthDate: string | null;
   /** Null when the league does not know. */
   readonly isMinor: boolean | null;
+  /**
+   * Present, and true, only for someone who counts as a child because they were added at
+   * a scorer's table with no age (walkUpOfUnknownAgeOn, S-136): their record says why.
+   */
+  readonly walkUp?: true;
 };
 
 /**
@@ -35,6 +40,8 @@ export type PersonRecord = {
 };
 
 export type NewPerson = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly firstName: string;
   readonly lastName: string;
   readonly publicName: string | null;
@@ -53,12 +60,23 @@ export type PersonChange = {
 };
 
 export type PeopleSearch = {
-  /** Part of a name (and, when `sensitive`, of a contact email), in any capitals. */
+  /** Part of a name, in any capitals; never part of an email, whoever asks. */
   readonly search?: string;
   readonly limit: number;
   readonly offset: number;
   /** Whether the sensitive columns are selected at all. */
   readonly sensitive: boolean;
+  /**
+   * Only people ticked as children whose birth date makes them 18 or over (tickedButGrownOn),
+   * worked out where the dates are kept; asked only together with `sensitive`.
+   */
+  readonly tickedButGrown?: boolean;
+  /**
+   * Only people added at a scorer's table with no birth date and no tick
+   * (walkUpOfUnknownAgeOn, S-136), worked out where the dates are kept; asked only together
+   * with `sensitive`.
+   */
+  readonly walkUps?: boolean;
 };
 
 export type PeopleStore = {
@@ -77,6 +95,8 @@ export type PeopleStore = {
     change: PersonChange,
     version: number,
   ) => Promise<number | undefined>;
+  /** T-780: holds the person's row until the save ends, before reading what names them. */
+  readonly lockToBin: (personId: string) => Promise<void>;
   /** Moves a person to the bin or brings them back: false if they are not there. */
   readonly setBinned: (personId: string, binned: boolean) => Promise<boolean>;
   /**
@@ -90,9 +110,21 @@ export type PeopleStore = {
    * counts as youth: the careful reading.
    */
   readonly leagueAudience: () => Promise<Audience>;
+  /**
+   * Whether the person counts as a child (R-28, the rule isMinorOn states), on the league's
+   * own today by the database's clock: true, false, or null where the league does not know.
+   * Worked out where the birth date is kept, so the date never leaves it (record 080). A
+   * person not in this league counts as a child: the careful reading.
+   */
+  readonly isMinor: (personId: string) => Promise<boolean | null>;
+  /**
+   * The league's own today (yyyy-mm-dd) in its own time zone, by the store's clock: a
+   * birth date may not be after it (the day R-28 measures an age on).
+   */
+  readonly leagueToday: () => Promise<string>;
   /** The league's own stored values of one setting (the name policy's, R-25). */
   readonly leagueSettingRows: (key: string) => Promise<readonly StoredSettingRow[]>;
-};
+} & FirstChildGuard;
 
 /** A people command's transaction: its store, the permission reader and the activity log. */
 export type PeopleTx = CommandTx & {

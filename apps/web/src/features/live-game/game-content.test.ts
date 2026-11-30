@@ -3,9 +3,11 @@
 // finished game's box scores, and "corrected" with the date and never the reason (S-7).
 import {
   defaultNamePolicy,
+  publicGameState,
   publicViewer,
   readGamePage,
   readGameSnapshot,
+  readStatisticsTable,
   type GamePage,
 } from '@srleagues/core';
 import { readFileSync } from 'node:fs';
@@ -16,9 +18,11 @@ import { scoringSessionRequest } from '../../server/scoring-session-endpoint.ts'
 import { sendTrackerCommands } from '../../server/tracker-commands-endpoint.ts';
 import {
   bears,
+  bearsBench,
   bearsNames,
   games,
   hawks,
+  keepingTurnovers,
   liveLeagueId,
   tap,
   trackerWorld,
@@ -33,13 +37,17 @@ import {
   correctedText,
   forfeitNote,
   gameTitle,
+  gameTruthOf,
+  shownParts,
   gameWords,
   startText,
   titleLine,
+  truthLine,
 } from './build-game.ts';
 import { GameContent, type GameView } from './game-content.tsx';
-import { latestPlayText, redrawsFor } from './live-game-view.tsx';
+import { latestPlayText, redrawsFor, redrawsWhileHeld } from './live-game-view.tsx';
 import type { ViewerGame } from './viewer-state.ts';
+import { publicPlayerKey } from '../../server/player-key.ts';
 
 const viewing = {
   leagueId: liveLeagueId,
@@ -88,13 +96,16 @@ async function scoreHawksBears(world: ReturnType<typeof trackerWorld>) {
 
 async function viewOf(world: ReturnType<typeof trackerWorld>, gameId: string) {
   const store = world.tracker.snapshotStoreOf(liveLeagueId);
-  const snapshot = await readGameSnapshot(store, { gameId }, viewing, Date.now());
+  const snapshot = await readGameSnapshot(store, { gameId }, viewing, Date.now(), publicPlayerKey);
   const page = await readGamePage(store, { gameId }, viewing);
   if (!snapshot.ok || !page.ok) throw new Error('no game');
   const view: GameView = {
     leagueId: liveLeagueId,
     title: gameTitle(page.value),
     status: page.value.game.status,
+    timesAre: 'Times are Central Time (Chicago).',
+    // Read on a clock before every game here, so a game still to play is upcoming.
+    truth: gameTruthOf(page.value, { now: '2000-01-01T00:00:00.000Z', today: '2000-01-01' }),
     start: startText(page.value.game.startsAt, 'UTC', page.value.game.status),
     corrected: correctedText(snapshot.value.correctedOn),
     snapshot: snapshot.value,
@@ -159,7 +170,13 @@ describe('a game page', () => {
       const store = world.tracker.snapshotStoreOf(leagueId);
       const as = { ...viewing, leagueId, viewer: publicViewer(leagueId) };
       for (const game of listed) {
-        const shot = await readGameSnapshot(store, { gameId: game.id }, as, Date.now());
+        const shot = await readGameSnapshot(
+          store,
+          { gameId: game.id },
+          as,
+          Date.now(),
+          publicPlayerKey,
+        );
         const page = await readGamePage(store, { gameId: game.id }, as);
         if (!shot.ok || !page.ok) throw new Error(`no page for ${game.id}`);
         expect(page.value.scoreboard.home.name).toBe(game.homeTeam.name);
@@ -199,7 +216,7 @@ describe('a game page', () => {
     ] as const) {
       const html = draw({ ...view, status, start: startText(when, 'UTC', status) });
       expect(html).toContain(says);
-      expect(html).toContain('It was set for');
+      expect(html).toContain('Was set for');
       expect(html).not.toContain('This game has not started yet.');
       expect(html).not.toContain('Starts ');
       expect(startText(null, 'UTC', status)).toBeNull();
@@ -232,7 +249,7 @@ describe('a game page', () => {
     expect(boardWhen(when, 'UTC', 'scheduled')).toEqual({ day: 'Fri, Nov 20', time: '6:00 PM' });
     // Every other game keeps its line.
     expect(titleLine(when, 'UTC', 'final')).toMatch(/^Played /);
-    expect(titleLine(when, 'UTC', 'postponed')).toMatch(/^It was set for /);
+    expect(titleLine(when, 'UTC', 'postponed')).toMatch(/^Was set for /);
     // Drawn: a live game's page has its title and then the board, nothing between.
     const world = trackerWorld();
     await scoreHawksBears(world);
@@ -253,6 +270,7 @@ describe('a game page', () => {
     if (listed === undefined) throw new Error('no listed game');
     expect(await publicSchedule.gameFactsOf(liveLeagueId, season, listed.id)).toEqual({
       number: listed.number,
+      localDate: listed.localDate,
       venue: listed.venue,
       courtName: listed.courtName,
       season: { slug: 'fall-2026', isCurrent: true },
@@ -318,6 +336,16 @@ describe('a game page', () => {
     const play = { side: 'home', playerName: null, jersey: null } as const;
     expect(latestPlayText(game({ ...play, type: 'other' }), gameWords(), labels)).toBe('');
     expect(latestPlayText(game(null), gameWords(), labels)).toBe('');
+    // A basket taken back by a correction says so (T-432), with or without its player.
+    const unscore = { ...play, type: 'unscore', points: 2 } as const;
+    expect(latestPlayText(game(unscore), gameWords(), labels)).toBe(
+      'Latest play: Basket taken back: 2 points for Hawks no longer count',
+    );
+    expect(
+      latestPlayText(game({ ...unscore, playerName: 'Avery Scorer' }), gameWords(), labels),
+    ).toMatch(
+      /^Latest play: Basket taken back: .*Avery Scorer.* 2 points for Hawks no longer count$/,
+    );
     expect(latestPlayText(game({ ...play, type: 'timeout' }), gameWords(), labels)).toBe(
       'Latest play: Timeout, Hawks',
     );
@@ -398,13 +426,15 @@ describe('a game page', () => {
 
   it('lists the box scores of a tracked final game, away team first', () => {
     const page = {
-      game: { recording: 'live' },
+      game: { recording: 'live', statKeys: ['points', 'mystery_stat', 'fouls'] },
       boxScores: [
         {
           side: 'home',
           name: 'Hawks',
           playerLinesShown: true,
           totals: { points: 5, mystery_stat: 1 },
+          playersPoints: 5,
+          teamTurnovers: 0,
           players: [
             {
               personId: 'p',
@@ -431,6 +461,8 @@ describe('a game page', () => {
           name: 'Bears',
           playerLinesShown: false,
           totals: { points: 2 },
+          playersPoints: 2,
+          teamTurnovers: 0,
           players: [],
         },
       ],
@@ -441,6 +473,25 @@ describe('a game page', () => {
     expect(built.tables[0]?.players).toBeNull();
     expect(built.tables[1]?.players?.map((p) => p.name)).toEqual(['Name not shown', '#12']);
     expect(built.tables[0]?.columns.map((c) => c.label)).toEqual(['PTS']);
+    // Rows are keyed by their place in the table, never by the person's id (step 2.225).
+    expect(built.tables[1]?.players?.map((p) => p.id)).toEqual(['home-player-0', 'home-player-1']);
+  });
+
+  it("holds no person's id, in its drawn page or in what it hands the browser (step 2.225)", async () => {
+    const world = trackerWorld();
+    await scoreHawksBears(world);
+    const { view, page } = await viewOf(world, games.hawksBears);
+    // The box scores drawn as a final game draws them, beside the live snapshot.
+    const shown = { ...view, boxScores: buildBoxScores(page) };
+    const built = shown.boxScores;
+    if (built.kind !== 'tables') throw new Error(built.kind);
+    expect(built.tables.some((table) => (table.players?.length ?? 0) > 0)).toBe(true);
+    expect(view.snapshot.players.length).toBeGreaterThan(0);
+    const served = `${draw(shown)}${JSON.stringify(shown)}`;
+    for (const id of [...hawks, ...bears, bearsBench]) {
+      expect(served).not.toContain(id);
+      expect(served).not.toContain(id.toUpperCase());
+    }
   });
 
   it('draws the play-by-play as a table a period: clock, team mark, and the score after a basket', async () => {
@@ -536,14 +587,394 @@ describe('a game page', () => {
     );
   });
 
+  describe("a box score's Total counts everything the team did (step 2.196)", () => {
+    /** A finished game's page with these lines for the home team, as core reads it. */
+    const pageWith = (
+      statKeys: readonly string[],
+      home: Partial<GamePage['boxScores'][number]>,
+    ): GamePage =>
+      ({
+        game: { recording: 'live', statKeys },
+        boxScores: [
+          {
+            side: 'home',
+            name: 'Hawks',
+            playerLinesShown: true,
+            totals: {},
+            playersPoints: null,
+            teamTurnovers: 0,
+            players: [],
+            ...home,
+          },
+          {
+            side: 'away',
+            name: 'Bears',
+            playerLinesShown: true,
+            totals: { points: 2, fouls: 0, fg1: 0, fg3: 0, turnovers: 0 },
+            playersPoints: 2,
+            teamTurnovers: 0,
+            players: [],
+          },
+        ],
+      }) as unknown as GamePage;
+    const player = (stats: Record<string, number>) => ({
+      personId: 'p1',
+      name: 'Pia',
+      jersey: '9',
+      unnamed: false,
+      played: true,
+      seconds: 60,
+      stats,
+    });
+    const tracked = { points: 3, fg1: 1, fg3: 0, fg2: 1, fouls: 1, turnovers: 1 };
+    const tables = (built: ReturnType<typeof buildBoxScores>) => {
+      if (built.kind !== 'tables') throw new Error(built.kind);
+      return built.tables;
+    };
+    const standard = ['points', 'fg3', 'fg1', 'fouls'];
+    const full = [...standard, 'rebounds', 'assists', 'steals', 'blocks', 'turnovers'];
+
+    it('draws the columns the season keeps, in its order: no TO in a standard season, TO in a full one', () => {
+      const home = { totals: tracked, playersPoints: 3, players: [player(tracked)] };
+      const labels = (keys: readonly string[]) =>
+        tables(buildBoxScores(pageWith(keys, home)))[1]?.columns.map((c) => c.label);
+      expect(labels(standard)).toEqual(['PTS', '3PM', 'FTM', 'PF']);
+      // A full season's columns this game recorded: rebounds and the rest were not.
+      expect(labels(full)).toEqual(['PTS', '3PM', 'FTM', 'PF', 'TO']);
+      // The statistics a season names itself, as the statistics page shows them.
+      expect(labels(['points', 'rebounds', 'fouls'])).toEqual(['PTS', 'PF']);
+    });
+
+    it("case 18 in a full season: the Total's 2 turnovers, and a sentence for the team's own", () => {
+      const lines = { points: 0, fouls: 0, fg1: 0, fg3: 0, turnovers: 1 };
+      const built = buildBoxScores(
+        pageWith(full, {
+          totals: { ...lines, turnovers: 2 },
+          playersPoints: 0,
+          teamTurnovers: 1,
+          players: [player(lines)],
+        }),
+      );
+      const hawks = tables(built)[1];
+      expect(hawks?.totals['turnovers']).toBe(2);
+      expect(hawks?.notes).toEqual([
+        'The Total includes 1 turnover charged to the team, not to a player.',
+      ]);
+      expect(tables(built)[0]?.notes).toEqual([]);
+      // In a standard season there is no TO column, so nothing to explain.
+      const quiet = buildBoxScores(
+        pageWith(standard, {
+          totals: { ...lines, turnovers: 2 },
+          playersPoints: 0,
+          teamTurnovers: 1,
+          players: [player(lines)],
+        }),
+      );
+      expect(tables(quiet)[1]?.notes).toEqual([]);
+      expect(
+        buildBoxScores(
+          pageWith(full, {
+            totals: { ...lines, turnovers: 4 },
+            teamTurnovers: 3,
+            playersPoints: 0,
+            players: [player(lines)],
+          }),
+        ),
+      ).toMatchObject({
+        tables: [
+          {},
+          { notes: ['The Total includes 3 turnovers charged to the team, not to a player.'] },
+        ],
+      });
+    });
+
+    it('case 40: the Total shows the typed 50, and one sentence says the players add to 48', async () => {
+      const built = buildBoxScores(
+        pageWith(standard, {
+          totals: { points: 50, fouls: 2 },
+          playersPoints: 48,
+          players: [
+            player({ points: 30, fouls: 1 }),
+            { ...player({ points: 18, fouls: 1 }), personId: 'p2' },
+          ],
+        }),
+      );
+      const hawks = tables(built)[1];
+      expect(hawks?.totals['points']).toBe(50);
+      expect(hawks?.notes).toEqual([
+        "The players' points add to 48. The final score was entered as 50.",
+      ]);
+      // Drawn on the page under the table, and no "Team" row is made up for the 2 points:
+      // the Hawks' table has its two players and its Total, nothing else.
+      const { view } = await viewOf(trackerWorld(), games.decided);
+      const html = draw({ ...view, boxScores: built });
+      const hawksTable = html.slice(html.lastIndexOf('<table'), html.lastIndexOf('</table>'));
+      expect(hawksTable).toContain('<caption dir="auto">Hawks</caption>');
+      expect(hawksTable.match(/<tr>/g)).toHaveLength(1 + 2 + 1);
+      expect(html.slice(html.lastIndexOf('</table>'))).toContain(
+        '<p class="ui-table-notice" dir="auto">The players&#x27; points add to 48. The final score was entered as 50.</p>',
+      );
+    });
+
+    it('says it as plainly when the players add to more than the score entered', () => {
+      const built = buildBoxScores(
+        pageWith(standard, {
+          totals: { points: 40 },
+          playersPoints: 44,
+          players: [player({ points: 44 })],
+        }),
+      );
+      expect(tables(built)[1]?.notes).toEqual([
+        "The players' points add to 44. The final score was entered as 40.",
+      ]);
+    });
+
+    it('leaves out the table of a team nothing was recorded for, with one sentence, not a Total of dashes', async () => {
+      // A box score typed for the Hawks only: the Bears' score is on the board.
+      const built = buildBoxScores({
+        ...pageWith(standard, {
+          totals: { points: 50 },
+          playersPoints: 50,
+          players: [player({ points: 50 })],
+        }),
+        boxScores: [
+          {
+            side: 'home',
+            name: 'Hawks',
+            playerLinesShown: true,
+            totals: { points: 50 },
+            playersPoints: 50,
+            teamTurnovers: 0,
+            players: [player({ points: 50 })],
+          },
+          {
+            side: 'away',
+            name: 'Bears',
+            playerLinesShown: true,
+            totals: {},
+            playersPoints: null,
+            teamTurnovers: 0,
+            players: [],
+          },
+        ],
+      } as unknown as GamePage);
+      const [bears, hawks] = tables(built);
+      expect(bears?.nothingRecorded).toBe('No player numbers were recorded for this team.');
+      expect(hawks?.nothingRecorded).toBeNull();
+      const { view } = await viewOf(trackerWorld(), games.decided);
+      const html = draw({ ...view, boxScores: built });
+      expect(html.match(/<table class="ui-table ui-box-score"/g)).toHaveLength(1);
+      expect(html).toContain(
+        '<div class="ui-empty"><p class="ui-empty-title">Bears</p><p>No player numbers were recorded for this team.</p></div>',
+      );
+    });
+
+    it('says nothing where the players are hidden: there is no column to add up', () => {
+      const built = buildBoxScores(
+        pageWith(full, {
+          playerLinesShown: false,
+          totals: { points: 50, turnovers: 2 },
+          playersPoints: 48,
+          teamTurnovers: 1,
+        }),
+      );
+      expect(tables(built)[1]?.notes).toEqual([]);
+    });
+
+    it("a game scored on the tablet with a team turnover: every Total adds up from the page, and the season's team totals count it", async () => {
+      // The season's "Statistics kept" keeps turnovers, so the tablet's are taken (S-93).
+      const world = trackerWorld({ deps: keepingTurnovers });
+      const teamTurnoversOf = async (seasonId: string) =>
+        world.ports.publicStats.statisticsOf(liveLeagueId, async ({ store }) => {
+          const table = await readStatisticsTable(store, { seasonId, viewing });
+          if (!table.ok) throw new Error('no statistics');
+          return table.value.teams.find((team) => team.name === 'Hawks')?.stats['turnovers'];
+        });
+      const context = (part: string) =>
+        world.contextAs('scorekeeper', 'live', ['games', games.hawksBears, part]);
+      const opened = await scoringSessionRequest(
+        await context('session'),
+        games.hawksBears,
+        { type: 'open', deviceId: 'tablet-1' },
+        world.tracker,
+      );
+      const { sessionId } = opened.body as { sessionId: string };
+      const sent = await sendTrackerCommands(
+        await context('commands'),
+        games.hawksBears,
+        {
+          protocolVersion: 1,
+          sessionId,
+          commands: [
+            tap({ type: 'lineup', side: 'home', playerIds: hawks }),
+            tap({ type: 'lineup', side: 'away', playerIds: bears }),
+            tap({ type: 'start' }),
+            tap({ type: 'score', side: 'home', playerId: hawks[0], points: 3 }),
+            // The audit's case 18: one charged to the team, one to a player.
+            tap({ type: 'team-turnover', side: 'home' }),
+            tap({ type: 'turnover', side: 'home', playerId: hawks[2] }),
+            tap({ type: 'score', side: 'away', playerId: bears[0], points: 2 }),
+            tap({ type: 'end' }),
+          ],
+        },
+        world.tracker,
+        world.publishPlays,
+      );
+      expect(sent.answer.status).toBe(200);
+      const { page } = await viewOf(world, games.hawksBears);
+      expect(page.game.status).toBe('final');
+      const hawksBox = page.boxScores.find((box) => box.name === 'Hawks');
+      expect(hawksBox?.teamTurnovers).toBe(1);
+      expect(hawksBox?.totals['turnovers']).toBe(2);
+      // The season's team totals count the same 2 (the made-up season's other games
+      // recorded no turnovers).
+      expect(await teamTurnoversOf(page.game.seasonId)).toMatchObject({ total: 2 });
+      // The page's own builder, in this season that keeps no turnovers (it names points,
+      // rebounds and fouls): no TO column, so every Total it shows is exactly its column
+      // added up and no sentence is wanted. The full-set case, where the sentence is
+      // required word for word, is box-score-totals.test.ts.
+      for (const table of tables(buildBoxScores(page))) {
+        expect(table.columns.map((c) => c.key)).not.toContain('turnovers');
+        expect(table.notes).toEqual([]);
+        if (table.players === null) continue;
+        for (const column of table.columns) {
+          const sum = table.players.reduce((n, p) => n + Number(p.cells[column.key] ?? 0), 0);
+          expect(table.totals[column.key], `${table.teamName} ${column.key}`).toBe(sum);
+        }
+      }
+    });
+  });
+
   it('leaves out a statistic with no words, and has no stats if that was all', () => {
     const page = {
-      game: { recording: 'box-score' },
+      game: { recording: 'box-score', statKeys: ['odd', 'points'] },
       boxScores: [
         { side: 'home', name: 'Hawks', playerLinesShown: true, totals: { odd: 1 }, players: [] },
         { side: 'away', name: 'Bears', playerLinesShown: true, totals: {}, players: [] },
       ],
     } as unknown as GamePage;
     expect(buildBoxScores(page)).toEqual({ kind: 'no-stats' });
+  });
+
+  describe('the one truth in every state (step 2.159)', () => {
+    it('a page held at the result as it stood is drawn again only once the game is final again', () => {
+      expect(redrawsWhileHeld({ sequence: 4 }, { status: 'live', sequence: 9 })).toBe(false);
+      expect(redrawsWhileHeld({ sequence: 4 }, { status: 'scheduled', sequence: 9 })).toBe(false);
+      // A correction by hand, ended again: no play saved, the same sequence, final again.
+      expect(redrawsWhileHeld({ sequence: 4 }, { status: 'final', sequence: 4 })).toBe(true);
+      // An older snapshot (a cached one) is not news.
+      expect(redrawsWhileHeld({ sequence: 4 }, { status: 'final', sequence: 3 })).toBe(false);
+      expect(redrawsWhileHeld({ sequence: 4 }, { status: 'final', sequence: 5 })).toBe(true);
+    });
+
+    // Saturday, November 14 at 10:00 AM in New York.
+    const setFor = '2026-11-14T15:00:00.000Z';
+    const zone = 'America/New_York';
+    const later = { now: '2026-11-21T15:00:00.000Z', today: '2026-11-21' };
+    const facts = { startsAt: setFor, homeScore: null, awayScore: null, finalizedAt: null };
+
+    it('a past game with no score is awaiting it, never "has not started yet"', async () => {
+      const world = trackerWorld();
+      const { view } = await viewOf(world, games.lionsTigers);
+      const truth = publicGameState({ ...facts, status: 'scheduled' }, later);
+      expect(truth.state).toBe('awaiting-score');
+      const start = truthLine(setFor, zone, truth);
+      expect(start).toBe('Was set for Saturday, November 14 at 10:00 AM');
+      const html = draw({ ...view, status: 'scheduled', truth, start, board: undefined });
+      expect(html).toContain('Awaiting score');
+      expect(html).toContain('Was set for Saturday, November 14 at 10:00 AM');
+      expect(html).toContain('No score has been entered yet.');
+      expect(html).not.toContain('has not started yet');
+      expect(html).not.toContain('Starts ');
+    });
+
+    it('a forfeit says when it was set for, never "Played", and has no box scores', async () => {
+      const world = trackerWorld();
+      const { view } = await viewOf(world, games.lionsTigers);
+      const truth = publicGameState(
+        { ...facts, status: 'forfeit', homeScore: 20, awayScore: 0 },
+        later,
+      );
+      const start = truthLine(setFor, zone, truth);
+      expect(start).toBe('Was set for Saturday, November 14 at 10:00 AM');
+      const { page } = await viewOf(world, games.lionsTigers);
+      const parts = shownParts(truth.state);
+      expect(parts.boxScores).toBe(false);
+      const html = draw({
+        ...view,
+        status: 'forfeit',
+        truth,
+        start,
+        boxScores: parts.boxScores ? buildBoxScores(page) : null,
+      });
+      expect(html).not.toContain('Played');
+      expect(html).not.toContain('Box scores');
+      expect(html).toContain('Forfeit');
+    });
+
+    it('a finished game shows the day it ended, not its planned time', () => {
+      const truth = publicGameState(
+        {
+          ...facts,
+          status: 'final',
+          homeScore: 40,
+          awayScore: 38,
+          finalizedAt: '2026-11-15T02:30:00.000Z',
+        },
+        later,
+      );
+      // 02:30 UTC on the 15th is the evening of the 14th in New York.
+      expect(truthLine(setFor, zone, truth)).toBe('Ended Saturday, November 14');
+    });
+
+    it('a game being corrected shows the result as it stood, marked "Being corrected" (S-47)', async () => {
+      const world = trackerWorld();
+      await scoreHawksBears(world);
+      const { view, page } = await viewOf(world, games.hawksBears);
+      // A tracked game reopened: live again, the board held at 40 to 38.
+      const truth = publicGameState(
+        {
+          ...facts,
+          status: 'live',
+          homeScore: 2,
+          awayScore: 0,
+          beingCorrected: { status: 'final', homeScore: 40, awayScore: 38 },
+        },
+        later,
+      );
+      const html = draw({
+        ...view,
+        // The snapshot is live again too: what a scorekeeper's reopen leaves (step 2.159).
+        snapshot: { ...view.snapshot, status: 'live' },
+        status: 'live',
+        truth,
+        start: truthLine(setFor, zone, truth),
+        boxScores: shownParts(truth.state).boxScores ? buildBoxScores(page) : null,
+        plays: shownParts(truth.state).plays ? view.plays : [],
+      });
+      expect(shownParts(truth.state)).toEqual({ boxScores: false, plays: false });
+      // A final game, by the same rule, shows both.
+      expect(shownParts('final')).toEqual({ boxScores: true, plays: true });
+      expect(html).toContain('Being corrected');
+      expect(html).toContain('>40<');
+      expect(html).toContain('>38<');
+      expect(html).toContain('data-live-status="final"');
+      expect(html).not.toContain('has not started yet');
+      expect(html).not.toContain('Latest play');
+      // No plays while it is corrected, not even the live game's empty "Play by play".
+      expect(html).not.toContain('Play by play');
+      expect(html).not.toContain('Show newer plays');
+    });
+
+    it('a player who did not play reads "Did not play"', async () => {
+      const world = trackerWorld();
+      await scoreHawksBears(world);
+      const { page } = await viewOf(world, games.hawksBears);
+      const [box] = page.boxScores;
+      const benched = { ...box, players: box.players.map((p) => ({ ...p, played: false })) };
+      const boxes = buildBoxScores({ ...page, boxScores: [benched, page.boxScores[1]] });
+      const players = boxes.kind === 'tables' ? boxes.tables.flatMap((x) => x.players ?? []) : [];
+      expect(players.some((p) => p.note === 'Did not play')).toBe(true);
+    });
   });
 });

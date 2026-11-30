@@ -49,11 +49,13 @@ export type DraftEditError =
         | 'unknown-venue'
         | 'unknown-court'
         /**
-         * A game the draft does not hold is in the round: one in the bin, one with no
-         * date, or one the draft removes (step 2.160).
+         * A game the draft does not hold is in the round: one with no date yet (steps
+         * 2.160 and 2.181). A game in the bin, or one the draft removes, does not hold it.
          */
         | 'round-in-use';
     }
+  /** A team of the new game has left the league (S-87): no new game is made for it. */
+  | { readonly code: 'team-left'; readonly teamIds: readonly string[] }
   | { readonly code: 'change-refused'; readonly reason: ChangeError };
 
 export type DraftEditValue = {
@@ -90,14 +92,15 @@ export async function editDraft(args: {
     version: number | null;
     draftId: string | null;
   };
-  change: DraftChange;
+  /** The change, or how to make it from the published schedule (a take-back copies it). */
+  change: DraftChange | ((published: ScheduleState) => DraftChange | DraftEditError);
   /**
    * Further checks on what the change names, run once the basis is known to be current,
-   * on the schedule as the draft so far leaves it.
+   * on the schedule as the draft so far leaves it (and as it is published).
    */
-  check?: (sofar: ScheduleState) => Promise<DraftEditError | undefined>;
+  check?: (sofar: ScheduleState, published: ScheduleState) => Promise<DraftEditError | undefined>;
 }): Promise<Result<DraftEditValue, DraftEditError>> {
-  const { context, tx, input, change } = args;
+  const { context, tx, input } = args;
   const store = tx.scheduling;
   if ((await store.findSeason(input.seasonId)) === undefined) {
     return fail({ code: 'season-not-found' });
@@ -124,9 +127,12 @@ export async function editDraft(args: {
   // The draft so far is replayed on the published schedule; the new change must fit on it.
   const published = await store.loadSchedule(input.seasonId);
   const sofar = applyDraft(published, document.changes, []).state;
-  const refused = await args.check?.(sofar);
+  const refused = await args.check?.(sofar, published);
   if (refused !== undefined) return fail(refused);
 
+  const made = typeof args.change === 'function' ? args.change(published) : args.change;
+  if ('code' in made) return fail(made);
+  const change: DraftChange = made;
   const applied = applyDraftChange(sofar, change, []);
   if (!applied.ok) return fail({ code: 'change-refused', reason: applied.error });
 

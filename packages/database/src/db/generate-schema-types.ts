@@ -32,6 +32,9 @@ const columnTypes: Record<string, { read: string; write: string }> = {
   date: { read: 'string', write: 'string' },
   timestamptz: { read: 'Date', write: 'Date | string' },
   jsonb: { read: 'JsonValue', write: 'JsonObject' },
+  // An export's file (0036): pg reads a Buffer and PGlite a Uint8Array, a Buffer being one;
+  // both write either (T-554).
+  bytea: { read: 'Uint8Array', write: 'Uint8Array' },
 };
 
 /** Element types an array column may have. */

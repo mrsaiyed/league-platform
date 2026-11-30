@@ -17,15 +17,20 @@
 // The menu is in the page twice, as the public header's is: once in the phone's panel and
 // once at the side. Only one of the two is ever drawn, whatever the width, so the keyboard
 // and a screen reader meet it once.
+//
+// The menu lists only the areas that may be shown here (step 2.140, server/releases.ts): in
+// staging and production an area with no screen yet is not in it at all; in local work and
+// tests it is, marked "Not ready". Who may open which area is the league gate's alone.
 import { leagueUrl, type LeagueStatus } from '@srleagues/core';
 import { staffCssText, type DesignDocument } from '@srleagues/site';
 import { Emblem } from '@srleagues/ui';
 import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
-import { leagueSites, siteOf } from '../../server/league-site.ts';
+import { siteOfThisRequest } from '../../server/league-site.ts';
 import { requestPath, signedInEmail } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
+import { shownHere } from '../../server/releases.ts';
 import { accountMenuOf, displayStylesheet, SiteFooter } from '../shell/index.ts';
 import { CloseWhenLeft } from './close-when-left.tsx';
 import { staffPlaceAt } from './staff-area.ts';
@@ -54,8 +59,46 @@ const statuses: Readonly<
   suspended: { pill: 'admin.status.suspended', says: 'shell.suspendedNotice' },
 };
 
+/**
+ * The link from a draft's notice to Publish, and from an archived league's to Un-archive,
+ * in League settings (steps 2.240, 2.125). Drawn in the pill's sentence and in the phone's
+ * strip, the copy a phone shows: there it is out of the tab order, as the strip is hidden
+ * from screen readers, which meet the pill's own link.
+ */
+function StatusLink({
+  status,
+  publishAt,
+  inStrip = false,
+}: {
+  readonly status: LeagueStatus;
+  readonly publishAt: string | null;
+  readonly inStrip?: boolean;
+}) {
+  const words =
+    status === 'draft'
+      ? t('shell.draftNoticePublish')
+      : status === 'archived'
+        ? t('shell.archivedNoticeUnarchive')
+        : null;
+  return words === null || publishAt === null ? null : (
+    <>
+      {' '}
+      <a href={publishAt} tabIndex={inStrip ? -1 : undefined}>
+        {words}
+      </a>
+    </>
+  );
+}
+
 /** A league that is not public, as a pill that opens the whole sentence (U-9). */
-function StaffStatus({ status }: { readonly status: LeagueStatus }) {
+function StaffStatus({
+  status,
+  publishAt,
+}: {
+  readonly status: LeagueStatus;
+  /** Where a draft is published, for those who may open League settings (step 2.240). */
+  readonly publishAt: string | null;
+}) {
   const found = statuses[status];
   return found === null ? null : (
     <details className="staff-status" data-status={status}>
@@ -64,7 +107,10 @@ function StaffStatus({ status }: { readonly status: LeagueStatus }) {
           {t(found.pill)}
         </span>
       </summary>
-      <p className="staff-status-says">{t(found.says)}</p>
+      <p className="staff-status-says">
+        {t(found.says)}
+        <StatusLink status={status} publishAt={publishAt} />
+      </p>
     </details>
   );
 }
@@ -78,15 +124,23 @@ export async function StaffFrame({
   readonly children: ReactNode;
 }) {
   const league = view.context.league;
-  const site = await siteOf(league, await leagueSites());
+  const site = await siteOfThisRequest(league.id, league.slug);
   const path = await requestPath();
-  const place = staffPlaceAt(league, path, view.areas);
+  const shown = shownHere();
+  const areas = view.areas.filter(shown.adminArea);
+  const place = staffPlaceAt(league, path, areas);
   const account = accountMenuOf(view, await signedInEmail(), path);
   const home = leagueUrl(league, 'admin');
   const notPublic = statuses[league.status];
+  // A draft's notice points to where it is published, for those who may open League
+  // settings (step 2.240); the command decides who may publish.
+  const publishAt = view.areas.includes('settings')
+    ? `${leagueUrl(league, 'admin-area', { area: 'settings' })}#publish`
+    : null;
+  const ports = await webPorts();
   const menu = (
     <>
-      <StaffNav league={league} areas={view.areas} current={place} />
+      <StaffNav league={league} areas={areas} current={place} />
       <StaffFoot league={league} account={account} />
     </>
   );
@@ -108,7 +162,7 @@ export async function StaffFrame({
             )}
           </span>
         </a>
-        <StaffStatus status={league.status} />
+        <StaffStatus status={league.status} publishAt={publishAt} />
         <details className="staff-menu">
           <summary>
             <span className="staff-menu-icon" aria-hidden="true" />
@@ -123,6 +177,7 @@ export async function StaffFrame({
       {notPublic === null ? null : (
         <p className="staff-status-band" data-status={league.status} aria-hidden="true">
           {t(notPublic.says)}
+          <StatusLink status={league.status} publishAt={publishAt} inStrip />
         </p>
       )}
       {/* The side's dark ground runs the height of the page; what it holds stays on the
@@ -138,7 +193,7 @@ export async function StaffFrame({
               <span className="staff-side-label">{t('admin.title')}</span>
             </span>
           </a>
-          <StaffStatus status={league.status} />
+          <StaffStatus status={league.status} publishAt={publishAt} />
           {menu}
         </div>
       </aside>
@@ -146,7 +201,7 @@ export async function StaffFrame({
         <div className="staff-body" id="content">
           {children}
         </div>
-        <SiteFooter madeUp={(await webPorts()).madeUpWorld} />
+        <SiteFooter from={path} madeUp={ports.madeUpWorld} testCopy={ports.testCopy} />
       </div>
     </div>
   );

@@ -5,6 +5,43 @@ import { safeColor } from '../team-color.ts';
 
 export type GameStatus = 'scheduled' | 'live' | 'final' | 'forfeit' | 'postponed' | 'cancelled';
 
+/**
+ * A final game's pill in more words than "Final", already written by the page (P7 §5.6):
+ * what is drawn ("Final, OT") and what a screen reader is told in its place ("Final after
+ * overtime"), so nobody hears bare letters.
+ */
+export type FinalPill = { readonly text: string; readonly said: string };
+
+/** The pill's words: drawn for the eye, said in full to a screen reader. */
+export function FinalPillWords({ pill }: { readonly pill: FinalPill }) {
+  return (
+    <>
+      <span aria-hidden="true">{pill.text}</span>
+      <span className="ui-visually-hidden">{pill.said}</span>
+    </>
+  );
+}
+
+/**
+ * A final game's state by itself, outside a card: the same quiet pill as on its card,
+ * "Final", or "Final, OT" for a game won in overtime (P7 §5.6). For a page about one game
+ * that draws no card or board, such as its box score sheet.
+ */
+export function FinalStatePill({
+  label,
+  finalPill,
+}: {
+  /** "Final". */
+  readonly label: string;
+  readonly finalPill?: FinalPill | undefined;
+}) {
+  return (
+    <span className="ui-game-state" data-kind="quiet">
+      {finalPill ? <FinalPillWords pill={finalPill} /> : label}
+    </span>
+  );
+}
+
 export type GameCardTeam = {
   readonly name: string;
   /** Null until the team has a score to show. */
@@ -29,6 +66,12 @@ export type GameCardProps = {
   readonly home: GameCardTeam;
   readonly away: GameCardTeam;
   readonly status: GameStatus;
+  /**
+   * What a final game's pill says in place of "Final": "Final, OT" for a game won in
+   * overtime (P7 §5.6), "Final after overtime" to a screen reader. Drawn exactly as
+   * "Final" is, and only while the game is final.
+   */
+  readonly finalPill?: FinalPill | undefined;
   /** The date and time, already written for the reader by the page. */
   readonly whenText: string;
   /** Where it is played, already written by the page; drawn on a line of its own. */
@@ -52,9 +95,15 @@ export type GameCardProps = {
   readonly layout?: 'rows' | 'board';
   /**
    * A quiet word about a game still marked to be played, already written by the page:
-   * "Awaiting result" for one whose start has passed. Drawn where a state's pill would be.
+   * "Awaiting result" for one whose start has passed (the admin's games list). Drawn where a
+   * state's pill would be, and only when no `pill` is given.
    */
   readonly note?: string | undefined;
+  /**
+   * A pill of the game's public truth, drawn in place of its state's own whatever its
+   * status (step 2.159): "Awaiting score", "Being corrected".
+   */
+  readonly pill?: string | undefined;
   /** A board picked out from the others: the game being played now. Larger figures. */
   readonly featured?: boolean;
   /**
@@ -68,6 +117,13 @@ export type GameCardProps = {
    * with its own two names and its own score.
    */
   readonly room?: BoardRoom | undefined;
+  /**
+   * A second thing to do with the game, for one person only, already drawn by the page:
+   * "Score this game" for someone who may score it. It stands at the card's foot, over the
+   * card's link and after it, so the card and the button are each tapped and reached by
+   * keyboard on their own, and no link is ever inside another.
+   */
+  readonly action?: ReactNode;
 };
 
 /** What a board's sum of the width its teams need side by side is made from. */
@@ -247,6 +303,7 @@ export function GameCard({
   home,
   away,
   status,
+  finalPill,
   whenText,
   placeText,
   numberText,
@@ -255,15 +312,31 @@ export function GameCard({
   labels,
   layout = 'rows',
   note,
+  pill,
   featured = false,
   marks = 'chip',
   room,
+  action,
 }: GameCardProps) {
   const winner = winnerOf(status, home, away);
   let state: ReactNode = null;
-  if (status === 'live') state = <LiveMarker label={labels.live} />;
+  if (pill)
+    state = (
+      <span className="ui-game-state" data-kind="truth">
+        {pill}
+      </span>
+    );
+  else if (status === 'live') state = <LiveMarker label={labels.live} />;
   else if (status !== 'scheduled')
-    state = <span className="ui-game-state">{labels[statusKey[status]]}</span>;
+    state = (
+      <span className="ui-game-state">
+        {status === 'final' && finalPill ? (
+          <FinalPillWords pill={finalPill} />
+        ) : (
+          labels[statusKey[status]]
+        )}
+      </span>
+    );
   else if (note)
     state = (
       <span className="ui-game-state" data-kind="quiet">
@@ -284,10 +357,21 @@ export function GameCard({
       )}
     </a>
   ) : null;
+  // After the card's link, so the keyboard reaches the card first and the button is drawn
+  // over the link that covers the card.
+  const second =
+    action === undefined || action === null ? null : <div className="ui-game-action">{action}</div>;
   if (layout === 'board') {
     const scored = hasScore({ status, home, away });
     // The sum is made from the list's room where the list gave one, else from this game.
     const letters = room?.letters ?? Math.max(nameMeasure(home.name), nameMeasure(away.name));
+    const foot = placeText ? (
+      <footer className="ui-game-foot">
+        <span className="ui-game-place" dir="auto">
+          {placeText}
+        </span>
+      </footer>
+    ) : null;
     const figures =
       room === undefined
         ? scored
@@ -340,14 +424,22 @@ export function GameCard({
             <Side team={home} isWinner={winner === 'home'} scored={scored} labels={labels} />
           </div>
         </div>
-        {placeText ? (
-          <footer className="ui-game-foot">
-            <span className="ui-game-place" dir="auto">
-              {placeText}
-            </span>
-          </footer>
-        ) : null}
-        {link}
+        {second === null ? (
+          <>
+            {foot}
+            {link}
+          </>
+        ) : (
+          <>
+            {link}
+            {/* The board's third part holds the place and the button together, so a list
+                that shares its cards' parts across a row still has three of them. */}
+            <div className="ui-game-end">
+              {foot}
+              {second}
+            </div>
+          </>
+        )}
       </article>
     );
   }
@@ -370,6 +462,7 @@ export function GameCard({
         <Team team={home} isWinner={winner === 'home'} labels={labels} marks={marks} />
       </ul>
       {link}
+      {second}
     </article>
   );
 }

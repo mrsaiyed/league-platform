@@ -15,11 +15,17 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { gameReopened, type GameReopened } from '../../../events/game-events.ts';
 import { correctionReason, gameVersion, isDecided } from '../game-fields.ts';
 import { handBackTrackedGame } from '../finish-tracked-game.ts';
+import { sheetToKeep } from '../kept-sheet.ts';
 import { gameScope, mayChangeGames } from '../policy.ts';
 import type { TrackerTx } from '../ports.ts';
 
 export type ReopenGameError = {
-  readonly code: 'game-not-found' | 'changed-since-read' | 'game-not-decided' | 'not-allowed';
+  readonly code:
+    | 'game-not-found'
+    | 'changed-since-read'
+    | 'game-not-decided'
+    | 'not-allowed'
+    | 'result-overturned';
 };
 
 export const reopenGame = defineCommand({
@@ -41,6 +47,8 @@ export const reopenGame = defineCommand({
     // A correction names who made it; with no account there is no one to name.
     if (context.accountId === null) return fail({ code: 'not-allowed' });
     if (!isDecided(game.status)) return fail({ code: 'game-not-decided' });
+    // An overturn rules on this result: a correction could flip it the wrong way (S-85).
+    if (game.overturned === true) return fail({ code: 'result-overturned' });
     // The result before is kept in the correction. By hand: back to scheduled with the
     // scores cleared. Tracked: back to the tracker, live with its plays' score.
     // A game whose only events are players added at its table, then entered from paper,
@@ -52,6 +60,10 @@ export const reopenGame = defineCommand({
       saved === undefined
         ? { status: 'scheduled', homeScore: null, awayScore: null }
         : await handBackTrackedGame(tx, game, saved, context.accountId, crypto.randomUUID());
+    // By hand, the box score's lines are kept too, ids and numbers only, so the save after
+    // this may remove or replace them and the sheet can still be put back (T-365). A
+    // tracked game's lines follow its plays, which stay.
+    const sheet = saved === undefined ? await sheetToKeep(tx, game) : undefined;
     await tx.games.addCorrection({
       gameId: game.id,
       accountId: context.accountId,
@@ -61,10 +73,16 @@ export const reopenGame = defineCommand({
         status: game.status,
         homeScore: game.homeScore,
         awayScore: game.awayScore,
+        ...(sheet === undefined ? {} : { sheet }),
       },
       after: { version: 1 as const, ...after },
     });
-    const updated = await tx.games.setResult(game.id, { ...after, decided: false }, input.version);
+    // A game reopened is not final: it loses its overtime count until it ends again.
+    const updated = await tx.games.setResult(
+      game.id,
+      { ...after, decided: false, overtimePeriods: null },
+      input.version,
+    );
     if (updated === undefined) return fail({ code: 'changed-since-read' });
     await recordActivity(tx, context, {
       action: 'games.reopen_game',

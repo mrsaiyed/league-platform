@@ -3,25 +3,37 @@ import type { LeagueStatus, LeaguesStore, SeasonStatus } from '@srleagues/core';
 import type { JsonObject, JsonValue } from '../db/schema-types.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
+  copySeasonSetup,
   countPrograms,
   deleteSettingValue,
-  findSeason,
   findCurrentLeague,
+  findCurrentSeasonId,
   findLeagueAudience,
-  findPublishedDesign,
+  findLeagueContactEmail,
+  findLeagueProfile,
+  findLeagueWording,
   findProgramId,
-  hasRecordedChild,
+  findPublishedDesign,
+  findSeason,
   findSeasonProgramId,
+  hasGameLiveNow,
+  hasRecordedChild,
+  hasWalkUpOfUnknownAge,
   insertLeague,
   insertSeason,
   insertSiteRelease,
   listSettingValues,
+  lockLeagueRow,
+  markLeagueDeleted,
   renameLeagueSlug,
   setCurrentSeason,
+  type SeasonChangeRow,
+  updateLeagueAudience,
   updateLeagueName,
+  updateLeagueProfile,
+  updateLeagueWording,
   updateLeagueStatus,
   updateSeason,
-  type SeasonChangeRow,
   writeSettingValue,
 } from '../queries/index.ts';
 
@@ -39,20 +51,40 @@ export function leaguesStore(
 ): LeaguesStore {
   return {
     currentLeague: () => findCurrentLeague(scope),
+    hasGameLiveNow: () => hasGameLiveNow(scope),
     setName: (name, version) => updateLeagueName(scope, name, version),
     leagueAudience: () => findLeagueAudience(scope),
     hasRecordedChild: () => hasRecordedChild(scope),
+    hasWalkUpOfUnknownAge: () => hasWalkUpOfUnknownAge(scope),
+    // T-403: a save that could not hold its league's row must not go on unguarded.
+    lockLeague: async () => {
+      if ((await lockLeagueRow(scope)) === undefined) {
+        throw new Error('lockLeague: the league row could not be held.');
+      }
+    },
+    leagueContactEmail: () => findLeagueContactEmail(scope),
     isPlatformStaff: async () =>
       scope.accountId !== null && platformStaff.includes(scope.accountId),
     createLeague: (league) => insertLeague(scope, league),
     renameShortName: (slug, version, forwardMonths) =>
       renameLeagueSlug(scope, slug, version, forwardMonths),
     setStatus: (status: LeagueStatus, version) => updateLeagueStatus(scope, status, version),
+    deleteLeague: (version, accountId) => markLeagueDeleted(scope, version, accountId),
+    leagueProfile: () => findLeagueProfile(scope),
+    setProfile: (profile, version) => updateLeagueProfile(scope, profile, version),
+    leagueWording: () => findLeagueWording(scope),
+    setWording: (wording, version) => updateLeagueWording(scope, wording, version),
+    setAudience: (audience, version, unlist) =>
+      updateLeagueAudience(scope, audience, version, unlist),
     findProgram: async (programId) => {
       const id = await findProgramId(scope, programId);
       return id === undefined ? undefined : { id };
     },
-    createSeason: (season) => insertSeason(scope, season),
+    createSeason: ({ rules, ...season }) =>
+      insertSeason(
+        scope,
+        rules === undefined ? season : { ...season, rules: toJson(rules) as JsonObject },
+      ),
     findSeason: async (seasonId) => {
       const season = await findSeason(scope, seasonId);
       return season === undefined
@@ -68,6 +100,8 @@ export function leaguesStore(
       return updateSeason(scope, seasonId, row, version);
     },
     seasonProgramId: (seasonId) => findSeasonProgramId(scope, seasonId),
+    currentSeasonOf: (programId) => findCurrentSeasonId(scope, programId),
+    copySeasonSetup: (copy) => copySeasonSetup(scope, copy),
     setCurrentSeason: (seasonId) => setCurrentSeason(scope, seasonId),
     settingRows: (key, places) => listSettingValues(scope, key, places),
     writeSetting: (place, key, document, version) =>

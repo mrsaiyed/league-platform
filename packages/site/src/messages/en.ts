@@ -7,52 +7,85 @@
 //     signIn, signUp
 //   activity.ts: activity
 //   admin.ts: admin
+//   admin-access.ts: adminAccess, invitation
+//   admin-delete.ts: adminDelete
+//   admin-divisions.ts: adminDivisions
+//   admin-export.ts: adminExport
 //   admin-games.ts: admin.games, admin.boxScore, admin.myGames
 //   admin-import.ts: admin.import
+//   admin-people.ts: adminPeople
+//   admin-scorekeepers.ts: adminScorekeepers
 //   admin-settings.ts: adminSettings, seasonSettings, setting
+//   admin-standings.ts: adminStandings
 //   admin-teams.ts: adminTeams
+//   admin-venues.ts: adminVenues
 //   error.ts: error
 //   error-scheduling.ts: error.scheduling
 //   game.ts: game, stat
+//   legal.ts: legal
+//   player.ts: player
 //   schedule.ts: schedule
 //   schedule-admin.ts: schedule.admin
 //   site.ts: common, display, footer, front, home, nav, page, shell, site, standIn, standings,
 //     stats, team, teams
 //   tracker.ts: tracker
 //   tracker-states.ts: tracker.refusal, tracker.notStarted, tracker.readOnly, tracker.reopen
+//   word.ts: word (only through the word() helper, ../word.ts)
 // A new area of its own gets a file here, joined below in alphabetical order.
 import { enAccount } from './en/account.ts';
 import { enActivity } from './en/activity.ts';
 import { enAdmin } from './en/admin.ts';
+import { enAdminAccess } from './en/admin-access.ts';
+import { enAdminDelete } from './en/admin-delete.ts';
+import { enAdminDivisions } from './en/admin-divisions.ts';
+import { enAdminExport } from './en/admin-export.ts';
 import { enAdminGames } from './en/admin-games.ts';
 import { enAdminImport } from './en/admin-import.ts';
+import { enAdminPeople } from './en/admin-people.ts';
+import { enAdminScorekeepers } from './en/admin-scorekeepers.ts';
 import { enAdminSettings } from './en/admin-settings.ts';
+import { enAdminStandings } from './en/admin-standings.ts';
 import { enAdminTeams } from './en/admin-teams.ts';
+import { enAdminVenues } from './en/admin-venues.ts';
 import { enError } from './en/error.ts';
 import { enErrorScheduling } from './en/error-scheduling.ts';
 import { enGame } from './en/game.ts';
+import { enLegal } from './en/legal.ts';
+import { enPlayer } from './en/player.ts';
 import { enSchedule } from './en/schedule.ts';
 import { enScheduleAdmin } from './en/schedule-admin.ts';
 import { enSite } from './en/site.ts';
 import { enTracker } from './en/tracker.ts';
 import { enTrackerStates } from './en/tracker-states.ts';
+import { enWord } from './en/word.ts';
 
 export const en = {
   ...enAccount,
   ...enActivity,
   ...enAdmin,
+  ...enAdminAccess,
+  ...enAdminDelete,
+  ...enAdminDivisions,
+  ...enAdminExport,
   ...enAdminGames,
   ...enAdminImport,
+  ...enAdminPeople,
+  ...enAdminScorekeepers,
   ...enAdminSettings,
+  ...enAdminStandings,
   ...enAdminTeams,
+  ...enAdminVenues,
   ...enError,
   ...enErrorScheduling,
   ...enGame,
+  ...enLegal,
+  ...enPlayer,
   ...enSchedule,
   ...enScheduleAdmin,
   ...enSite,
   ...enTracker,
   ...enTrackerStates,
+  ...enWord,
 } as const;
 
 export type MessageKey = keyof typeof en;

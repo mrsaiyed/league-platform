@@ -1,6 +1,7 @@
 import { GameSnapshot } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import { gameSnapshot } from './game-snapshot-endpoint.ts';
+import { publicPlayerKey } from './player-key.ts';
 import { scoringSessionRequest } from './scoring-session-endpoint.ts';
 import { sendTrackerCommands } from './tracker-commands-endpoint.ts';
 import {
@@ -30,7 +31,9 @@ async function read(
     carriesSignIn?: boolean;
   },
 ) {
-  const context = await world.contextAs(as, league, ['games', game, 'snapshot']);
+  // A hidden league never gets past the gate (step 2.223): the snapshot's own answer
+  // there is tested past it, and the gate's own in league-gate-hidden.test.ts.
+  const context = await world.contextPastTheGate(as, league, ['games', game, 'snapshot']);
   return gameSnapshot(
     { context, holder: await world.holderOf(context), carriesSignIn },
     game,
@@ -70,12 +73,32 @@ async function play(world: ReturnType<typeof trackerWorld>) {
 }
 
 describe('GET …/games/{game}/snapshot', () => {
+  it("carries each player's key in this game, never a person's id (T-462, step 2.225)", async () => {
+    const world = trackerWorld();
+    await play(world);
+    const answer = await read(world);
+    const shot = GameSnapshot.parse(answer.body);
+    const scorer = shot.players.find((p) => p.points === 2);
+    expect(scorer?.playerId).toBe(publicPlayerKey(games.hawksBears, hawks[0] ?? ''));
+    const served = JSON.stringify(answer.body);
+    for (const id of [...hawks, ...bears]) {
+      expect(served).not.toContain(id);
+      expect(served).not.toContain(id.toUpperCase());
+    }
+  });
+
   it("gives the game as it stands, without a staff-only team's players, cached for 2 seconds", async () => {
     const world = trackerWorld();
     await play(world);
     const answer = await read(world);
     expect(answer.status).toBe(200);
-    expect(answer.headers).toEqual({ 'Cache-Control': 'public, max-age=0, s-maxage=2' });
+    expect(answer.headers).toEqual({
+      'Cache-Control': 'public, max-age=0, s-maxage=2',
+      // Labeled by its league and its game, so a final clears it at once (step 2.26).
+      'Cache-Tag': expect.stringMatching(
+        new RegExp(`^league:([0-9a-f-]{36}),league:\\1:game:${games.hawksBears}$`),
+      ) as unknown as string,
+    });
     const snapshot = GameSnapshot.parse(answer.body);
     expect(snapshot).toMatchObject({
       gameId: games.hawksBears,
@@ -133,6 +156,9 @@ describe('GET …/games/{game}/snapshot', () => {
     const world = trackerWorld();
     const hidden = await read(world, { league: 'draft' });
     expect(hidden.status).toBe(404);
+    await expect(
+      world.contextAs('visitor', 'draft', ['games', games.hawksBears, 'snapshot']),
+    ).rejects.toThrow('no context: not-found');
     // Its staff may open the draft league, which has the same made-up games
     // (stand-in-ports.ts): they get the game, never cached, even with no sign-in cookie.
     for (const carriesSignIn of [true, false]) {

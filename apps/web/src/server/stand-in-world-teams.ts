@@ -13,7 +13,8 @@ import type {
   TeamRecord,
   TeamsStore,
 } from '@srleagues/core';
-import { dayIn } from './stand-in-world-clock.ts';
+import { tickedButGrownOn } from '@srleagues/core';
+import { dayIn, minorAt, recordedOnly, walkUpIn } from './stand-in-world-clock.ts';
 import { newId } from './stand-in-world-ids.ts';
 import { uniqueJerseysOf } from './stand-in-world-games.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
@@ -56,7 +57,10 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
       const taken = clash(t);
       if (taken !== undefined) return taken;
       const id = newId();
-      s.teams = [...s.teams, { id, ...t, lineageId: newId(), binned: false, version: 1 }];
+      s.teams = [
+        ...s.teams,
+        { id, ...t, lineageId: newId(), binned: false, left: false, version: 1 },
+      ];
       return id;
     },
     update: async (id, change, version) => {
@@ -69,6 +73,10 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
       s.teams = replacedAt(s.teams, at, next);
       return next.version;
     },
+    // One save at a time here: the T-780 locks have nothing to wait for.
+    lockToBin: async () => undefined,
+    lockPersonShared: async (id) => s.people.some((x) => x.id === id && !x.binned),
+    lockDivisionShared: async (id) => s.divisions.some((x) => x.id === id && !x.binned),
     setBinned: async (id, binned) => {
       const at = s.teams.findIndex((t) => t.id === id);
       const found = s.teams[at];
@@ -79,6 +87,26 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
       }
       s.teams = replacedAt(s.teams, at, { ...found, binned, version: found.version + 1 });
       return true;
+    },
+    // As queries/find-team-games.ts and the season's draft (A-17).
+    games: async (teamId, seasonId) => {
+      const mine = s.games
+        .filter((g) => !g.binned && (g.homeTeamId === teamId || g.awayTeamId === teamId))
+        .sort(
+          (a, b) =>
+            (a.startsAt ?? '9999').localeCompare(b.startsAt ?? '9999') || a.id.localeCompare(b.id),
+        );
+      return {
+        played: mine.filter((g) => g.status === 'final' || g.status === 'forfeit').length,
+        toPlay: mine
+          .filter((g) => ['scheduled', 'postponed', 'live'].includes(g.status))
+          .map((g) => ({
+            id: g.id,
+            date: g.localDate,
+            round: s.rounds.find((r) => r.id === g.roundId)?.number ?? null,
+          })),
+        draftChanges: s.drafts.find((d) => d.seasonId === seasonId)?.changes ?? null,
+      };
     },
     findPerson: async (id) => {
       const p = s.people.find((x) => x.id === id);
@@ -107,6 +135,7 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
             lastName: p?.lastName ?? '',
             publicName: p?.publicName ?? null,
             needsReview: e.needsReview,
+            nameRequest: p?.visibility ?? 'none',
           };
         }),
     addRosterEntry: async (e) => {
@@ -165,6 +194,11 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
     },
     // The league's today in its own zone, by the world's own clock (as the games store's).
     leagueToday: async () => dayIn(now(), s.timeZone),
+    seasonRules: async (id) => s.seasons.find((x) => x.id === id)?.rules,
+    // One request at a time in the made-up world: nothing to wait for.
+    lockLeague: async () => {},
+    seasonArchived: async (seasonId) =>
+      s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
     findDivision: async (id) => {
       const d = s.divisions.find((x) => x.id === id);
@@ -173,35 +207,47 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
   };
 }
 
-const shown = (p: WorldPerson, sensitive: boolean): PersonRecord => {
+const shown = (p: WorldPerson, sensitive: boolean, roster: LeagueWorld['roster']): PersonRecord => {
   const { sensitive: kept, accountId: _account, ...plain } = p;
-  return sensitive ? { ...plain, sensitive: kept } : plain;
+  // S-136: a walk-up with no age is told apart on their record, as find-person.ts does.
+  const walkUp = walkUpIn(p, roster) ? { walkUp: true as const } : {};
+  return sensitive ? { ...plain, sensitive: { ...kept, ...walkUp } } : plain;
 };
 
-export function worldPeopleStore(s: LeagueWorld): PeopleStore {
+/** The people store over one league's world; `now` is the world's one clock (stand-in-world.ts). */
+export function worldPeopleStore(s: LeagueWorld, now: () => Date): PeopleStore {
   return {
     find: async (id, sensitive) => {
       const p = s.people.find((x) => x.id === id);
-      return p === undefined ? undefined : shown(p, sensitive);
+      return p === undefined ? undefined : shown(p, sensitive, s.roster);
     },
-    list: async ({ search, limit, offset, sensitive }) => {
+    list: async ({ search, limit, offset, sensitive, tickedButGrown, walkUps }) => {
       const needle = search?.toLowerCase();
-      return s.people
-        .filter((p) => !p.binned)
-        .filter(
-          (p) =>
-            needle === undefined ||
-            `${p.firstName} ${p.lastName}`.toLowerCase().includes(needle) ||
-            (p.publicName ?? '').toLowerCase().includes(needle),
-        )
-        .sort(
-          (a, b) =>
-            a.lastName.localeCompare(b.lastName) ||
-            a.firstName.localeCompare(b.firstName) ||
-            a.id.localeCompare(b.id),
-        )
-        .slice(offset, offset + limit)
-        .map((p) => shown(p, sensitive));
+      const today = dayIn(now(), s.timeZone);
+      return (
+        s.people
+          .filter((p) => !p.binned)
+          // Step 2.146: by core's one rule, as list-people.ts asks the database.
+          .filter((p) => tickedButGrown !== true || tickedButGrownOn(p.sensitive, today))
+          .filter((p) => walkUps !== true || walkUpIn(p, s.roster))
+          .filter(
+            (p) =>
+              needle === undefined ||
+              `${p.firstName} ${p.lastName}\n${p.publicName ?? ''}`
+                .toLowerCase()
+                .replace(/[\u2018\u2019]/g, "'")
+                .includes(needle),
+          )
+          .sort(
+            (a, b) =>
+              // Without regard to capitals, as the database's lower() order.
+              a.lastName.toLowerCase().localeCompare(b.lastName.toLowerCase()) ||
+              a.firstName.toLowerCase().localeCompare(b.firstName.toLowerCase()) ||
+              a.id.localeCompare(b.id),
+          )
+          .slice(offset, offset + limit)
+          .map((p) => shown(p, sensitive, s.roster))
+      );
     },
     create: async (p) => {
       const id = newId();
@@ -238,6 +284,7 @@ export function worldPeopleStore(s: LeagueWorld): PeopleStore {
       });
       return found.version + 1;
     },
+    lockToBin: async () => undefined,
     setBinned: async (id, binned) => {
       const at = s.people.findIndex((x) => x.id === id);
       const found = s.people[at];
@@ -254,9 +301,28 @@ export function worldPeopleStore(s: LeagueWorld): PeopleStore {
           s.teams.some((t) => t.id === r.teamId && !t.binned),
       ),
     leagueAudience: async () => s.audience,
+    // R-28 on the league's own today, by the world's one clock (find-person-is-minor.ts).
+    isMinor: async (personId) => {
+      const p = s.people.find((x) => x.id === personId);
+      return p === undefined ? true : minorAt(p, s.timeZone, now(), s.roster);
+    },
+    // The league's today in its own zone, by the world's one clock (as the teams store's).
+    leagueToday: async () => dayIn(now(), s.timeZone),
     leagueSettingRows: async (key) =>
       s.settings
         .filter((r) => r.key === key && r.place.level === 'league')
         .map((r) => ({ level: r.place.level, document: r.document, version: r.version })),
+    // S-109, as has-recorded-child.ts and delete-setting-value.ts in the database.
+    // T-403: the stand-in runs one save at a time, so the lock holds nothing.
+    lockLeague: async () => undefined,
+    hasRecordedChild: async () =>
+      s.people.some((p) => !p.binned && minorAt(p, s.timeZone, now(), recordedOnly) === true),
+    clearLeagueSetting: async (key, version) => {
+      const before = s.settings.length;
+      s.settings = s.settings.filter(
+        (r) => !(r.key === key && r.place.level === 'league' && r.version === version),
+      );
+      return s.settings.length < before;
+    },
   };
 }

@@ -3,8 +3,11 @@
 // divisions (a parent only once its sub-divisions are gone), then people. Anything
 // something else still points at stays, so history is never broken: a team with games,
 // a grant or an adjustment, a person with a roster history or statistics, a venue or
-// division a game names. Games are not removed here: the app has no DELETE on games
-// (0009), so a binned game stays until the league itself is purged (record 025).
+// division a game names. A person kept so is erased in place (T-527): only the
+// nameless line stays. Binned standings adjustments and games go first, through the
+// owner-run purge_binned_games (0037, step 2.91, T-570): never a final or forfeited game,
+// never one history points at; so a team, venue, court or division only a binned game
+// kept goes in the same run.
 // Every statement names the league, so it cannot reach another's rows (T-28).
 // list-binned.ts says beforehand what this leaves (`kept`): change its tests with these.
 import type { BinCounts } from '@srleagues/core';
@@ -16,6 +19,14 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
   const league = scope.leagueId;
   const at = cutoff.toISOString();
   const count = (rows: readonly unknown[]) => rows.length;
+
+  // First, so what only a binned game or adjustment kept can go below. The function
+  // names the league set for the transaction itself; never sooner than 30 days.
+  const gamesGone = await sql<{ adjustments: number; games: number }>`
+    select adjustments, games from public.purge_binned_games(${at}::timestamptz)
+  `.execute(trx);
+  const adjustments = gamesGone.rows[0]?.adjustments ?? 0;
+  const games = gamesGone.rows[0]?.games ?? 0;
 
   const courts = await sql`
     delete from courts c
@@ -96,7 +107,22 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
     returning p.id
   `.execute(trx);
 
+  // A person kept for their history is erased in place instead of kept whole (step
+  // 2.114, T-527): name, birth date, contact email and profile link emptied by
+  // empty_binned_person (0035), the lines kept nameless. One already emptied is left alone.
+  await sql`
+    select public.empty_binned_person(p.id)
+    from people p
+    where p.league_id = ${league} and p.deleted_at <= ${at}::timestamptz
+      and (p.first_name <> '' or p.last_name <> '' or p.public_name is not null
+        or p.previous_first_name is not null or p.previous_last_name is not null
+        or p.contact_email is not null or p.birth_date is not null or p.profile_id is not null
+        or p.visibility <> 'removed')
+  `.execute(trx);
+
   return {
+    adjustments,
+    games,
     courts: count(courts.rows),
     venues: count(venues.rows),
     teams,

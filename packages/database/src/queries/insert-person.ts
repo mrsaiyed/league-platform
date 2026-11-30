@@ -3,6 +3,8 @@
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export type NewPersonRow = {
+  /** The id to give it (T-608); the table's default when left out. */
+  fixedId?: string;
   firstName: string;
   lastName: string;
   publicName: string | null;
@@ -17,6 +19,7 @@ export async function insertPerson(scope: LeagueScope, person: NewPersonRow): Pr
     .insertInto('people')
     .values({
       league_id: scope.leagueId,
+      ...(person.fixedId === undefined ? {} : { id: person.fixedId }),
       first_name: person.firstName,
       last_name: person.lastName,
       public_name: person.publicName,

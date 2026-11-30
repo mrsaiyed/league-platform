@@ -67,6 +67,43 @@ describe('the words of a game', () => {
     expect(play({ type: 'period', period: 'Q2' })).toBe('Start of Q2');
   });
 
+  it('words a basket taken back as no longer counting (T-432)', () => {
+    const play = (p: Partial<Parameters<typeof playSentence>[1]>) =>
+      playSentence(words, { type: 'unscore', team: 'Lions', player: 'Ada', points: 2, ...p });
+    expect(play({})).toBe('Basket taken back: Ada’s 2 points for Lions no longer count');
+    expect(play({ points: 1 })).toBe(
+      'Free throw taken back: Ada’s 1 point for Lions no longer counts',
+    );
+    expect(play({ player: null })).toBe('Basket taken back: 2 points for Lions no longer count');
+    expect(play({ team: null, player: null })).toBe('Basket taken back: 2 points no longer count');
+  });
+
+  it('words a basket moved to a teammate, and a basket a correction added, as corrections (step 2.250)', () => {
+    const play = (p: Partial<Parameters<typeof playSentence>[1]>) =>
+      playSentence(words, {
+        type: 'move-score',
+        team: 'Lions',
+        player: 'Ada',
+        playerFrom: 'Bo',
+        period: 'Q1',
+        points: 2,
+        correction: true,
+        ...p,
+      });
+    expect(play({})).toBe('Correction: Bo’s 2 points from Q1 now count for Ada (Lions)');
+    expect(play({ points: 1 })).toBe(
+      'Correction: Bo’s free throw from Q1 now counts for Ada (Lions)',
+    );
+    expect(play({ playerFrom: null })).toBe(
+      'Correction: 2 points for Lions now count for another player',
+    );
+    expect(play({ team: null })).toBe('Correction: 2 points now count for another player');
+    expect(play({ type: 'score', correction: true })).toBe(
+      'Ada scored 2 for Lions (added by a correction)',
+    );
+    expect(play({ type: 'score', correction: false })).toBe('Ada scored 2 for Lions');
+  });
+
   it('leaves a name with no value as it is', () => {
     expect(fill('{a} and {b}', { a: 1 })).toBe('1 and {b}');
   });

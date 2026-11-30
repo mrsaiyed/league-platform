@@ -14,6 +14,8 @@ import type { ImportRecord, ImportScoresTx } from './ports.ts';
 import type { SeasonNames } from './read-fixtures.ts';
 
 export type MemoryImports = {
+  /** Teams marked as having left the league (S-87). */
+  leftTeamIds?: string[];
   status: string;
   grants: Grant[];
   activity: ActivityEntry[];
@@ -85,6 +87,7 @@ export function game(id: string, fields: Partial<GameRecord> = {}): GameRecord {
     captureMode: 'final',
     homeScore: null,
     awayScore: null,
+    overtimePeriods: null,
     format: null,
     finalizedAt: null,
     binned: false,
@@ -126,6 +129,7 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
       activity: { record: async (entry) => void s.activity.push(entry), list: async () => [] },
       imports: {
         findSeason: async (id) => s.seasons.find((x) => x.id === id),
+        seasonArchived: async () => false,
         seasonNames: async () => s.names,
         insert: async (value) => {
           if (!s.seasons.some((x) => x.id === value.seasonId)) return 'no-season';
@@ -194,6 +198,8 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         loadSchedule: async () => structuredClone(s.schedule),
         teamsOfSeason: async (_season, ids) =>
           ids.filter((t) => s.names.teams.some((x) => x.id === t)),
+        leftTeamsOfSeason: async (_season, ids) =>
+          ids.filter((t) => (s.leftTeamIds ?? []).includes(t)),
         findVenue: async (id) => {
           const venue = s.names.venues.find((v) => v.id === id);
           return venue === undefined
@@ -219,10 +225,15 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
       },
       games: {
         leagueSettingRows: async () => [],
+        leagueAudience: async () => 'adult',
+        givenFormat: async () => null,
+        setGivenFormat: async () => undefined,
+        listSeasonAssignments: async () => ({ games: [], assignments: [] }),
         isAssigned: async () => false,
         assign: async () => false,
         unassign: async () => false,
         listWindow: async () => ({ today: '2026-12-20', games: [] }),
+        listByIds: async () => ({ today: '2026-12-20', games: [] }),
         listNeedingResult: async () => ({ today: '2026-12-20', games: [] }),
         listEarlierRounds: async () => [],
         listEarlierRound: async () => ({ today: '2026-12-20', games: [] }),
@@ -237,6 +248,7 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
             status: change.status,
             homeScore: change.homeScore,
             awayScore: change.awayScore,
+            overtimePeriods: change.overtimePeriods,
             finalizedAt: change.decided ? '2026-12-06T20:00:00.000Z' : null,
             format: found.format ?? change.format ?? null,
             captureMode: change.captureMode ?? found.captureMode,
@@ -246,12 +258,19 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         },
         markNotStarted: async () => undefined,
         addCorrection: async () => undefined,
+        correctionsNewestFirst: async () => [],
         listPostponed: async () => [],
+        statusBeforeCancelled: async () => undefined,
+        partInBin: async () => false,
+        lockPartsShared: async () => undefined,
+        clashesOf: async () => [],
         listDecided: async () => [],
         listDecidedLines: async () => [],
         listLines: async () => [],
         replaceLines: async () => undefined,
         listRoster: async () => [],
+        inBin: async () => false,
+        seasonArchived: async () => false,
         hasPlays: async (gameId) => s.tracked.includes(gameId),
         findSeason: async (id) => {
           const season = s.seasons.find((x) => x.id === id);

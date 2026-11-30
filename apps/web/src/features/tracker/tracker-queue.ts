@@ -31,8 +31,12 @@ import {
   trackerProtocolVersion,
   type BatchCommand,
   type CommandBatch,
+  isTapRefusal,
+  knownRefusals,
   type RefusalCode,
+  type TapRefusalCode,
   type TableNotice,
+  type TrackerRefusal,
 } from '@srleagues/contracts';
 import type { CommandTransport, TransportOutcome } from './command-transport.ts';
 import {
@@ -44,6 +48,7 @@ import {
   type QueueErrorCode,
   type QueueStorage,
   type QueuedCommand,
+  type TakenTap,
 } from './queue-storage.ts';
 import { defaultRetryTiming, retryDelayMs, type RetryTiming } from './retry-delay.ts';
 
@@ -70,11 +75,16 @@ export const browserClock: QueueClock = {
 /** Why the queue has stopped sending until `resume`. */
 export type QueueHalt =
   /** A command was refused for a reason every later one shares (T-113, T-116). */
-  | { readonly kind: 'refused'; readonly code: Exclude<RefusalCode, 'rule'> }
+  | { readonly kind: 'refused'; readonly code: Exclude<RefusalCode, TapRefusalCode> }
   /** The server no longer speaks the version these taps were made under (T-127). */
   | { readonly kind: 'version-refused'; readonly accepted: readonly number[] }
   /** The server turned the request away whole: signed out (401), not allowed (403), no such game (404). */
-  | { readonly kind: 'rejected'; readonly httpStatus: number };
+  | {
+      readonly kind: 'rejected';
+      readonly httpStatus: number;
+      /** The refusal's code: a 404 is "no such game" only with `unknown-game` (T-453). */
+      readonly error?: TrackerRefusal['error'];
+    };
 
 /**
  * A change of players the server took with something to say (record 058, S-44): a
@@ -127,6 +137,12 @@ export type QueueStatus = {
   readonly savedAt: number | null;
 };
 
+/**
+ * The server's answer to a batch of a session that still held the game (T-335, T-338):
+ * the game's sequence then, and how many of the batch's commands it took as new events.
+ */
+export type HeldAnswer = { readonly sequence: number; readonly took: number };
+
 export type StorageFailure = { readonly code: QueueErrorCode; readonly since: number };
 
 export type TrackerQueueOptions = {
@@ -145,6 +161,23 @@ export type TrackerQueueOptions = {
   readonly sendTimeoutMs?: number;
   /** A number from 0 to 1, for spreading the waits. */
   readonly random?: () => number;
+  /**
+   * False when the device knows it has no network (the browser's `navigator.onLine`): a
+   * batch sent then cannot have reached the server. Otherwise a batch with no answer may
+   * have, and `withdraw` will not drop its taps (lane 2.37, fix round, F2).
+   */
+  readonly reachable?: () => boolean;
+};
+
+/** What `withdraw` did with each tap it was asked to take back. */
+export type Withdrawn = {
+  /** Dropped: never sent, or sent only while the device knew it had no network. */
+  readonly dropped: readonly string[];
+  /**
+   * Still waiting, and kept: each was sent and no answer came, so the server may have it.
+   * The next answer settles it (`duplicate` means the server had it).
+   */
+  readonly unsure: readonly string[];
 };
 
 export type TrackerQueue = {
@@ -165,6 +198,11 @@ export type TrackerQueue = {
    */
   resume(): void;
   /**
+   * The server answered another request (the session, a read): with nothing waiting to
+   * send, the device is not offline, though no send has said so (the review by use, M2).
+   */
+  heard(): void;
+  /**
    * Drops taps for good: refused ones the scorekeeper has been told about, or waiting
    * ones after another device took over and they were shown as not saved (T6 §5).
    * A halt is cleared once no waiting tap is left for it to hold back.
@@ -172,14 +210,37 @@ export type TrackerQueue = {
   forget(commandIds: readonly string[]): Promise<void>;
   /**
    * Keeps waiting taps as not saved: never sent, still stored until `forget`, so the
-   * list survives a reload (T6 §5). A halt is cleared as `forget` clears it.
+   * list survives a reload (T6 §5). A halt is cleared as `forget` clears it. Given
+   * `notSavedSince`, the sequence they were made on, it is kept with them (T-337).
    */
-  setAside(commandIds: readonly string[]): Promise<void>;
+  setAside(commandIds: readonly string[], notSavedSince?: number): Promise<void>;
+  /**
+   * Keeps this device's own taps the server already took as taken (T-372): stored beside
+   * the not-saved list, never sent, so "Send these plays" names them after a reload too.
+   * `forget` removes them.
+   */
+  keepTaken(taps: readonly TakenTap[]): Promise<void>;
+  /**
+   * Sends waiting taps made under an earlier session of this device under `sessionId`
+   * (step 2.38): the tracker has checked that nobody else scored since that one ended.
+   */
+  carryOn(commandIds: readonly string[], sessionId: string): Promise<void>;
+  /**
+   * Takes waiting taps back before they are sent (step 2.37: "Take back End game"). No
+   * batch goes out while this runs: it waits for the one on its way, then drops those of
+   * `commandIds` the device still holds waiting and the server cannot have. A tap the
+   * server took meanwhile is in neither list, and stays taken; one sent with no answer
+   * yet is `unsure`, and stays waiting.
+   */
+  withdraw(commandIds: readonly string[]): Promise<Withdrawn>;
   /** The scorekeeper has seen these notices (record 058): they are dropped. */
   dismissNotices(commandIds: readonly string[]): void;
   status(): QueueStatus;
-  /** Called with the new status after every change. Returns the unsubscribe. */
-  subscribe(listener: (status: QueueStatus) => void): () => void;
+  /**
+   * Called with the new status after every change, and with `answer` when that change is
+   * the server's answer to a batch while this device held the game. Returns the unsubscribe.
+   */
+  subscribe(listener: (status: QueueStatus, answer?: HeldAnswer) => void): () => void;
   /** Stops sending: the page is leaving the game. What is stored stays stored. */
   stop(): void;
   /** Resolves when the queue is not in the middle of sending. For tests. */
@@ -202,6 +263,7 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
     retry = defaultRetryTiming,
     sendTimeoutMs = 15_000,
     random = Math.random,
+    reachable = () => globalThis.navigator?.onLine !== false,
   } = options;
   const size = Math.min(Math.max(Math.trunc(batchSize), 1), maxCommandsPerBatch);
 
@@ -217,7 +279,7 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
     sequence: null,
     savedAt: null,
   };
-  const listeners = new Set<(status: QueueStatus) => void>();
+  const listeners = new Set<(status: QueueStatus, answer?: HeldAnswer) => void>();
   let started = false;
   let stopped = false;
   let failures = 0;
@@ -226,13 +288,20 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
   let singlesLeft = 0;
   let cancelRetry: (() => void) | null = null;
   let pumping: Promise<void> | null = null;
+  /** Taps are being taken back (`withdraw`): nothing is sent until that is done. */
+  let withdrawing = 0;
   let again = false;
   let readsStarted = 0;
   let readsShown = 0;
+  /**
+   * Taps sent with no answer back, while the device did not know it was offline: the
+   * server may have them. Each leaves this set with the server's next word about it.
+   */
+  const unsure = new Set<string>();
 
-  const update = (change: Partial<QueueStatus>): void => {
+  const update = (change: Partial<QueueStatus>, answer?: HeldAnswer): void => {
     current = { ...current, ...change };
-    for (const listener of listeners) listener(current);
+    for (const listener of listeners) listener(current, answer);
   };
 
   /** Runs one storage call, keeping `storageFailure` true to how the last one went. */
@@ -275,6 +344,7 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
 
   const kick = (): void => {
     if (!started || stopped || current.halted !== null || cancelRetry !== null) return;
+    if (withdrawing > 0) return;
     if (pumping !== null) {
       again = true;
       return;
@@ -304,17 +374,25 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
   };
 
   /** The server answered: whatever it said, the device is not offline. */
-  const answered = (change: Partial<QueueStatus> = {}): void => {
+  const answered = (change: Partial<QueueStatus> = {}, answer?: HeldAnswer): void => {
     failures = 0;
-    update({ unansweredSince: null, ...change });
+    update({ unansweredSince: null, ...change }, answer);
   };
 
   const settle = (
     remove: readonly string[],
     refuse: readonly RefusedEntry[],
     notSaved: readonly string[] = [],
+    notSavedSince?: number,
   ): Promise<void> =>
-    stored('storage-write-failed', () => storage.settle(gameId, { remove, refuse, notSaved }));
+    stored('storage-write-failed', () =>
+      storage.settle(gameId, {
+        remove,
+        refuse,
+        notSaved,
+        ...(notSavedSince === undefined ? {} : { notSavedSince }),
+      }),
+    );
 
   const nextBatch = (list: readonly QueuedCommand[], session: string): CommandBatch | null => {
     // A tap made under another session is never sent under this one (T6 §5, record 049):
@@ -330,9 +408,25 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
     const commands: BatchCommand[] = [];
     for (const entry of waiting) {
       if (entry.protocolVersion !== first.protocolVersion || commands.length === most) break;
+      // One maker a batch (T-327): the server refuses a batch whose maker is not the
+      // account of its session, so another account's tap is never sent under this one.
+      if (entry.accountId !== first.accountId) break;
       commands.push(entry.command);
     }
-    return { protocolVersion: first.protocolVersion, sessionId: session, commands };
+    // The maker is said from version 2 on; a version 1 batch stays as it was (T-127).
+    const maker =
+      first.accountId === undefined || first.protocolVersion < 2
+        ? {}
+        : { accountId: first.accountId };
+    // So are the refusal codes about one tap this tracker reads (T-391, step 2.241).
+    const reads = first.protocolVersion < 2 ? {} : { knownRefusals: [...knownRefusals] };
+    return {
+      protocolVersion: first.protocolVersion,
+      sessionId: session,
+      commands,
+      ...maker,
+      ...reads,
+    };
   };
 
   const send = async (batch: CommandBatch): Promise<TransportOutcome> => {
@@ -362,7 +456,9 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
         answered({ halted: { kind: 'version-refused', accepted: outcome.refusal.accepted } });
         return false;
       case 'rejected':
-        answered({ halted: { kind: 'rejected', httpStatus: outcome.httpStatus } });
+        answered({
+          halted: { kind: 'rejected', httpStatus: outcome.httpStatus, error: outcome.error },
+        });
         return false;
       case 'batch-refused': {
         const [only, ...rest] = batch.commands;
@@ -393,6 +489,7 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
     let halt: QueueHalt | null = null;
     for (const result of outcome.reply.results) {
       if (!sent.delete(result.commandId)) continue;
+      unsure.delete(result.commandId);
       if (result.status !== 'refused') {
         remove.push(result.commandId);
         // A change of players taken with something to say (S-44): kept for the screen.
@@ -402,7 +499,7 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
         continue;
       }
       const { code, message, problem, wornBy, playerId, follows } = result.reason;
-      // Only a game rule is about the tap. Any other reason is about the request (the
+      // Only a game rule, or a statistic the season does not keep (S-93), is about the tap. Any other reason is about the request (the
       // session, the game, the person): the tap stays waiting for `resume`. A play or a
       // change of players keeps why (record 058); a wearer's name is never stored.
       const why = {
@@ -413,7 +510,7 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
         ...(playerId === undefined ? {} : { playerId }),
         ...(follows === undefined ? {} : { follows }),
       };
-      if (code === 'rule') {
+      if (isTapRefusal(code)) {
         refuse.push({ commandId: result.commandId, refusal: { code, message, ...why } });
       } else halt ??= { kind: 'refused', code };
     }
@@ -425,11 +522,21 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
     if (remove.length > 0 || refuse.length > 0) await settle(remove, refuse);
     if (notices.length > 0) update({ notices: [...current.notices, ...notices] });
     if (singlesLeft > 0) singlesLeft = Math.max(singlesLeft - batch.commands.length, 0);
-    answered({
-      sequence: Math.max(current.sequence ?? 0, outcome.reply.sequence),
-      ...(halt === null ? {} : { halted: halt }),
-      ...(remove.length === 0 ? {} : { savedAt: clock.now() }),
-    });
+    // Only an answer while this device still held the game moves its sequence (T-335): one
+    // saying the game is no longer held carries the new holder's plays, which the plays
+    // kept here were never made on.
+    const took = outcome.reply.results.filter(
+      (r) => r.status === 'accepted' && batch.commands.some((c) => c.commandId === r.commandId),
+    ).length;
+    answered(
+      {
+        ...(halt === null
+          ? { sequence: Math.max(current.sequence ?? 0, outcome.reply.sequence) }
+          : { halted: halt }),
+        ...(remove.length === 0 ? {} : { savedAt: clock.now() }),
+      },
+      halt === null ? { sequence: outcome.reply.sequence, took } : undefined,
+    );
     await refresh();
     return halt === null;
   };
@@ -439,7 +546,7 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
     try {
       for (;;) {
         again = false;
-        if (stopped || current.halted !== null) return;
+        if (stopped || current.halted !== null || withdrawing > 0) return;
         const session = sessionId();
         if (session === null) return;
         const batch = nextBatch(await refresh(), session);
@@ -448,7 +555,15 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
           if (current.unansweredSince !== null) update({ unansweredSince: null });
           return;
         }
-        if (!(await apply(batch, await send(batch)))) return;
+        const known = reachable();
+        const outcome = await send(batch);
+        const ids = batch.commands.map((command) => command.commandId);
+        // No answer while the device had a network: the batch may have reached the server.
+        // Any answer about the batch as a whole says it did not take it.
+        if (outcome.kind === 'unanswered') {
+          if (known) for (const id of ids) unsure.add(id);
+        } else if (outcome.kind !== 'reply') for (const id of ids) unsure.delete(id);
+        if (!(await apply(batch, outcome))) return;
       }
     } catch {
       // The storage could not be read or written (`storageFailure` says so). What it
@@ -461,8 +576,13 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
   };
 
   /** Drops taps, or keeps them as not saved; either way they are never sent. */
-  const putAway = async (remove: readonly string[], notSaved: readonly string[]) => {
-    await settle(remove, [], notSaved);
+  const putAway = async (
+    remove: readonly string[],
+    notSaved: readonly string[],
+    notSavedSince?: number,
+  ) => {
+    await settle(remove, [], notSaved, notSavedSince);
+    for (const id of [...remove, ...notSaved]) unsure.delete(id);
     const list = await refresh();
     // Nothing left for the halt to hold back: the queue is free again.
     if (current.halted !== null && !list.some((entry) => entry.state === 'waiting')) {
@@ -489,19 +609,20 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
       const added = await stored('storage-write-failed', () =>
         storage.add(gameId, { protocolVersion, command, ...madeUnder, ...madeAt }),
       );
-      // Stored: whatever happens next, the tap is kept. If the read after it fails, the
-      // count goes up by hand, so the screen never shows fewer waiting than are held.
-      const shown = readsShown;
-      try {
-        await refresh();
-      } catch {
-        if (added === 'added' && readsShown === shown) {
-          update({
-            waiting: current.waiting + 1,
-            waitingTaps: [...current.waitingTaps, { command, moment: moment ?? null }],
-          });
-        }
+      // Stored: whatever happens next, the tap is kept, and shown waiting at once from
+      // memory (step 2.37, part 2): the screen's count never lags the read of every
+      // waiting tap, which takes a tenth of a second with 500 waiting. A read begun
+      // before the tap was stored is not shown over it; the read after it confirms.
+      if (added === 'added') {
+        readsShown = readsStarted;
+        update({
+          waiting: current.waiting + 1,
+          waitingTaps: [...current.waitingTaps, { command, moment: moment ?? null }],
+        });
       }
+      // The read after the write keeps the count true to what is held (another tab, say);
+      // if it fails, the count from memory stands.
+      await refresh().catch(() => undefined);
       kick();
     },
 
@@ -516,9 +637,47 @@ export function createTrackerQueue(options: TrackerQueueOptions): TrackerQueue {
       kick();
     },
 
+    heard() {
+      // With taps waiting, only their own send can say the device is back (a session
+      // may be answered while sends still fail); with none, nothing else would say it.
+      if (current.unansweredSince !== null && current.waiting === 0) answered();
+    },
+
     forget: (commandIds) => putAway(commandIds, []),
 
-    setAside: (commandIds) => putAway([], commandIds),
+    setAside: (commandIds, notSavedSince) => putAway([], commandIds, notSavedSince),
+
+    keepTaken: (taken) =>
+      taken.length === 0
+        ? Promise.resolve()
+        : stored('storage-write-failed', () => storage.settle(gameId, { taken })),
+
+    async carryOn(commandIds, session) {
+      await stored('storage-write-failed', () =>
+        storage.settle(gameId, { carryOn: { commandIds, sessionId: session } }),
+      );
+      await refresh();
+      kick();
+    },
+
+    async withdraw(commandIds) {
+      withdrawing += 1;
+      try {
+        while (pumping !== null) await pumping;
+        const list = await refresh();
+        const held = new Set(
+          list.flatMap((entry) => (entry.state === 'waiting' ? [entry.command.commandId] : [])),
+        );
+        // A tap sent with no answer yet may be on the server: it is not taken back.
+        const dropped = commandIds.filter((id) => held.has(id) && !unsure.has(id));
+        const kept = commandIds.filter((id) => held.has(id) && unsure.has(id));
+        if (dropped.length > 0) await putAway(dropped, []);
+        return { dropped, unsure: kept };
+      } finally {
+        withdrawing -= 1;
+        kick();
+      }
+    },
 
     dismissNotices(commandIds) {
       const seen = new Set(commandIds);

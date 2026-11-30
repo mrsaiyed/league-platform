@@ -18,8 +18,9 @@
 import type { Translate } from '@srleagues/site';
 import { basketball } from '@srleagues/sports';
 import { Fragment, type MouseEvent } from 'react';
+import type { ClockModeShown, MercySwitch } from './clock-mode.ts';
 import { periodText } from './engine-words.ts';
-import type { ClockEntry, PeriodChoice } from './game-clock.ts';
+import type { ClockEntry, MinutesMoved, PeriodChoice, SetEffect } from './game-clock.ts';
 import type { TimeoutCall } from './scoring-moves.ts';
 import type { ScoringView, Side, TakenTimeout, TeamPanel } from './scoring-view.ts';
 
@@ -35,6 +36,8 @@ export type CourtClock = {
    * stopped; null while it is not offered.
    */
   readonly start: { readonly tipOff: boolean; readonly why: string } | null;
+  /** The clock mode in force, and whether the last-minutes stop clock holds (step 2.69). */
+  readonly mode: ClockModeShown;
 };
 
 /** The form that sets the clock and picks the period, while it is open. */
@@ -42,11 +45,12 @@ export type ClockSheet = {
   /** What is typed on its keys so far, and what that means. */
   readonly entry: ClockEntry;
   /**
-   * What setting the time typed takes off the players' minutes ("0:30"), and whether
-   * that is all this period has run; null when it takes nothing off. The engine's own
-   * figure (game-clock.ts), so the form never says more than is then done.
+   * What setting the time typed does to the players' minutes: what comes off ("0:30") and
+   * whether that is all this period has run, what is added, or that the period will start
+   * there; null when the minutes do not move. The engine's own helper (`setEffect` of
+   * game-clock.ts), so the form never says other than what is then done.
    */
-  readonly minutesBack: { readonly back: string; readonly wholePeriod: boolean } | null;
+  readonly effect: SetEffect | null;
   /** "20:00": how long the period being played is, said when a longer time is typed. */
   readonly periodLength: string;
   readonly periods: readonly PeriodChoice[];
@@ -64,6 +68,8 @@ export type ClockHandlers = {
   readonly clockKey: (key: string) => void;
   readonly setClock: () => void;
   readonly pickPeriod: (period: number) => void;
+  /** The running-clock switch: the other mode from the one in force (S-21). */
+  readonly switchClock: () => void;
   /** Opens both teams' timeouts in the pad, or closes them. */
   readonly timeouts: () => void;
   readonly callTimeout: (call: TimeoutCall, event: MouseEvent<HTMLButtonElement>) => void;
@@ -79,12 +85,19 @@ export const clockSheetId = 'court-clock-sheet';
 const period = (view: ScoringView, t: Translate, number = view.period): string =>
   periodText(number, view.periods, t);
 
+/** The words for what the team-foul count counts: this period, this half or the game. */
+const foulsCountedKey = {
+  period: 'tracker.fouls.thisPeriod',
+  half: 'tracker.fouls.thisHalf',
+  game: 'tracker.fouls.thisGame',
+} as const;
+
 /** What a team's scoreboard box says to a screen reader: the score, its fouls, its bonus. */
 export function teamBoardLabel(team: TeamPanel, t: Translate): string {
   const values = {
     team: team.name,
     score: team.score,
-    fouls: t.plural('tracker.fouls.thisPeriod', team.teamFouls),
+    fouls: t.plural(foulsCountedKey[team.foulsCounted], team.teamFouls),
   };
   return team.bonus === 0
     ? t('tracker.court.teamBoard', values)
@@ -144,6 +157,7 @@ export function ClockButton(props: {
       data-clock=""
       data-zero={clock.over ? '' : undefined}
       data-running={clock.running ? '' : undefined}
+      data-clock-mode={clock.mode.now}
       aria-haspopup="dialog"
       aria-expanded={props.open}
       aria-controls={clockSheetId}
@@ -155,8 +169,18 @@ export function ClockButton(props: {
       </span>
       <span className="court-clock-period" data-period={view.period}>
         {period(view, t)}
+        {/* The last-minutes stop clock holds: said beside the period, in a word, so the
+            scoreboard is no taller (step 2.69). A screen reader is told in full. */}
+        {clock.mode.lastMinutes ? (
+          <span className="court-clock-last" data-last-minutes="" aria-hidden="true">
+            {t('tracker.clock.lastMinutes')}
+          </span>
+        ) : null}
         <span className="court-caret" aria-hidden="true" />
       </span>
+      {clock.mode.lastMinutes ? (
+        <span className="court-sr">{t('tracker.clock.lastMinutesLabel')}</span>
+      ) : null}
       <span className="court-sr">{t('tracker.clock.set')}</span>
     </button>
   );
@@ -572,6 +596,76 @@ function TeamTimeouts(props: {
 
 const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'] as const;
 
+/** What the form says a set will do to the minutes, before it is done. */
+function effectSaid(t: Translate, effect: SetEffect): string {
+  // Taking back an earlier change to this period's clock: said as that, then what is
+  // left over as a new correction, if anything.
+  if (effect.kind !== 'start' && effect.takenBack !== null) {
+    if (effect.rest === null) return t('tracker.clockSheet.takesBack', { time: effect.takenBack });
+    return t(
+      effect.kind === 'back'
+        ? 'tracker.clockSheet.takesBackPutsBack'
+        : 'tracker.clockSheet.takesBackAdds',
+      { time: effect.takenBack, more: effect.rest },
+    );
+  }
+  switch (effect.kind) {
+    case 'back':
+      return t(
+        effect.wholePeriod ? 'tracker.clockSheet.putsBackAll' : 'tracker.clockSheet.putsBack',
+        { back: effect.time },
+      );
+    case 'added':
+      return t('tracker.clockSheet.adds', { time: effect.time });
+    case 'start':
+      return t('tracker.clockSheet.startsAt', { clock: effect.clock });
+  }
+}
+
+/**
+ * The sentence said once the clock is set to `clock` ("12:00"): what truly came off or was
+ * added to the minutes (`minutesMoved` of game-clock.ts), or only the time it was set to.
+ * Where the minutes moved, with a short form of one line for a phone short of room
+ * ("Clock 12:00 · 4:55 added"); where a player moved by less than the figure, the short
+ * form says only the time, and the full sentence (what a screen reader hears) the rest.
+ */
+export function clockSetSaid(
+  t: Translate,
+  clock: string,
+  moved: MinutesMoved | null,
+): string | { readonly text: string; readonly short: string } {
+  const plain = t('tracker.say.clockSet', { clock });
+  if (moved === null) return plain;
+  // An earlier change taken back: the minutes go back to the players they came from, so
+  // no even figure is promised; the short form names only the clock's change taken back.
+  if (moved.takenBack !== null) {
+    if (moved.rest === null)
+      return {
+        text: t('tracker.say.clockSetTakesBack', { clock, time: moved.takenBack }),
+        short: t('tracker.say.clockSetTakesBackShort', { clock, time: moved.takenBack }),
+      };
+    return {
+      text: t(
+        moved.kind === 'back'
+          ? 'tracker.say.clockSetTakesBackBack'
+          : 'tracker.say.clockSetTakesBackAdded',
+        { clock, time: moved.takenBack, more: moved.rest },
+      ),
+      short: plain,
+    };
+  }
+  const text =
+    moved.kind === 'back'
+      ? t('tracker.say.clockSetBack', { clock, back: moved.time })
+      : t('tracker.say.clockSetAdded', { clock, time: moved.time });
+  if (!moved.even) return { text, short: plain };
+  const short =
+    moved.kind === 'back'
+      ? t('tracker.say.clockSetBackShort', { clock, back: moved.time })
+      : t('tracker.say.clockSetAddedShort', { clock, time: moved.time });
+  return { text, short };
+}
+
 /**
  * The form that sets the clock and picks the period (T5, T6): large number keys in place
  * of the browser's own box, the time filling from the right as on a scoreboard's
@@ -583,7 +677,10 @@ export function ClockSheetView(props: {
   readonly view: ScoringView;
   readonly clock: CourtClock;
   readonly sheet: ClockSheet;
-  readonly on: Pick<ClockHandlers, 'clockSheet' | 'clockKey' | 'setClock' | 'pickPeriod'>;
+  readonly on: Pick<
+    ClockHandlers,
+    'clockSheet' | 'clockKey' | 'setClock' | 'pickPeriod' | 'switchClock'
+  >;
 }) {
   const { t, view, clock, sheet, on } = props;
   const { entry } = sheet;
@@ -598,13 +695,8 @@ export function ClockSheetView(props: {
               period: period(view, t),
               length: sheet.periodLength,
             })
-          : sheet.minutesBack !== null
-            ? t(
-                sheet.minutesBack.wholePeriod
-                  ? 'tracker.clockSheet.putsBackAll'
-                  : 'tracker.clockSheet.putsBack',
-                { back: sheet.minutesBack.back },
-              )
+          : sheet.effect !== null
+            ? effectSaid(t, sheet.effect)
             : t(clock.running ? 'tracker.clockSheet.stops' : 'tracker.clockSheet.keysHelp');
   return (
     <div className="court-sheet-wrap" data-clock-sheet="">
@@ -618,6 +710,7 @@ export function ClockSheetView(props: {
       >
         <div className="court-sheet-head">
           <h2 id="court-clock-title">{t('tracker.clockSheet.title')}</h2>
+          <ClockModeSwitch t={t} mode={clock.mode} on={on} />
           <button
             type="button"
             className="court-close"
@@ -731,6 +824,129 @@ export function ClockSheetView(props: {
               : t('tracker.clockSheet.setTo', { clock: entry.text })}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The running-clock switch (step 2.69; P7 section 5.2, S-21): on or off at any moment of
+ * the game, whatever the season's rule says. It shows the mode in force, so inside the
+ * last-minutes stop clock it reads Off and a tap keeps the clock running there. It sits
+ * in the form's first row, beside its title, where it takes no height: the form is whole
+ * on a phone's screen with nothing scrolling (DESIGN.md section 7, line 8).
+ */
+function ClockModeSwitch(props: {
+  readonly t: Translate;
+  readonly mode: ClockModeShown;
+  readonly on: Pick<ClockHandlers, 'switchClock'>;
+}) {
+  const { t, mode } = props;
+  const running = mode.now === 'running';
+  return (
+    <>
+      <button
+        type="button"
+        role="switch"
+        className="court-opt court-clock-mode"
+        data-clock-switch=""
+        aria-checked={running}
+        aria-describedby="court-clock-mode-help"
+        onClick={props.on.switchClock}
+      >
+        <span className="court-clock-mode-word">{t('tracker.clockMode.label')}</span>
+        <span className="court-clock-mode-state" data-on={running ? '' : undefined}>
+          {t(running ? 'tracker.clockMode.on' : 'tracker.clockMode.off')}
+        </span>
+      </button>
+      <p className="court-sr" id="court-clock-mode-help" data-clock-mode-help="">
+        {t(
+          running
+            ? 'tracker.clockMode.helpRunning'
+            : mode.lastMinutes
+              ? 'tracker.clockMode.helpLastMinutes'
+              : 'tracker.clockMode.helpStop',
+        )}
+      </p>
+    </>
+  );
+}
+
+/**
+ * The mercy rule switched the clock to running (step 2.69): a plain sentence, and the way
+ * back in one tap. Kept until it is dismissed or the clock is switched by hand. Inside the
+ * last minutes (step 2.248) it says the clock stops there and offers only "Got it": the
+ * engine would refuse the way back, the stop clock being in force already. It comes
+ * up as a basket is taken, under the finger that took it, so its answers rest for a moment
+ * (the screen marks them `data-resting`) and it is drawn in the pad at rest at every size,
+ * where it moves nothing (the step's fix round).
+ */
+export function MercyNotice(props: {
+  readonly t: Translate;
+  readonly mercy: MercySwitch;
+  readonly back: (event: MouseEvent<HTMLButtonElement>) => void;
+  readonly keep: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const { t } = props;
+  return (
+    <div className="court-notice court-mercy" role="status" data-mercy-notice="">
+      {props.mercy.lastMinutes ? (
+        <>
+          <p data-mercy-last-minutes="">
+            {t('tracker.mercy.saidLastMinutes', { lead: props.mercy.lead })}
+          </p>
+          <div className="court-mercy-acts">
+            <button type="button" className="court-button" data-mercy-keep="" onClick={props.keep}>
+              {t('tracker.mercy.seen')}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>{t('tracker.mercy.said', { lead: props.mercy.lead })}</p>
+          <div className="court-mercy-acts">
+            <button
+              type="button"
+              className="court-button"
+              data-kind="main"
+              data-mercy-back=""
+              onClick={props.back}
+            >
+              {t('tracker.mercy.back')}
+            </button>
+            <button type="button" className="court-button" data-mercy-keep="" onClick={props.keep}>
+              {t('tracker.mercy.keep')}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The scorer turned the running clock On and then Off inside the last minutes (S-124), in a
+ * game whose Off was recorded before step 2.252: the clock stops on fouls for the rest of
+ * that game, so the screen says so, in the mercy notice's own place and pattern, while
+ * that holds. Since step 2.252 such an Off ends with the last minutes and is not said. One answer dismisses it; it comes back if it happens again.
+ */
+export function LastMinutesStopNotice(props: {
+  readonly t: Translate;
+  readonly seen: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const { t } = props;
+  return (
+    <div className="court-notice court-mercy" role="status" data-last-minutes-stop="">
+      <p>{t('tracker.clockMode.stopForGame')}</p>
+      <div className="court-mercy-acts">
+        <button
+          type="button"
+          className="court-button"
+          data-last-minutes-stop-seen=""
+          onClick={props.seen}
+        >
+          {t('tracker.mercy.seen')}
+        </button>
       </div>
     </div>
   );

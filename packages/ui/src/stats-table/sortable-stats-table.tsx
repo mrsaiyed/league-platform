@@ -95,6 +95,13 @@ export function SortableStatsTable({
         <table
           className="ui-table ui-stats"
           data-fold={foldTeam === undefined ? undefined : 'true'}
+          // How many columns follow the name on a phone (the folded team is not one): a
+          // table they all fit beside the name gives the name the rest (table-css.ts).
+          style={
+            {
+              '--ui-cols': columns.slice(1).filter((c) => c.key !== foldTeam).length,
+            } as CSSProperties
+          }
         >
           <caption dir="auto" className={captionHidden ? 'ui-visually-hidden' : undefined}>
             {caption}
@@ -139,7 +146,13 @@ export function SortableStatsTable({
                       {foldTeam === undefined ? null : (
                         <span className="ui-fold">{chipOf(row, foldTeam, true)}</span>
                       )}
-                      <span dir="auto">{row.cells[c.key] ?? ''}</span>
+                      {row.href === undefined ? (
+                        <span dir="auto">{row.cells[c.key] ?? ''}</span>
+                      ) : (
+                        <a href={row.href} dir="auto" data-row-link="">
+                          {row.cells[c.key] ?? ''}
+                        </a>
+                      )}
                       {foldTeam === undefined ? null : (
                         <span className="ui-fold ui-visually-hidden">
                           <bdi>{row.cells[foldTeam] ?? ''}</bdi>

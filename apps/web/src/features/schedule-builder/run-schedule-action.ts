@@ -10,6 +10,7 @@ import {
   getScheduleDraft,
   moveDraftGame,
   publishSchedule,
+  putBackDraftGame,
   removeDraftGame,
   removeDraftRound,
   renameDraftRound,
@@ -41,7 +42,12 @@ export type ScheduleActionKind =
  */
 export type SavedDetail =
   | { readonly what: 'round-added' | 'round-saved'; readonly roundId: string }
-  | { readonly what: 'round-removed'; readonly afterRoundId: string | null }
+  | {
+      readonly what: 'round-removed';
+      readonly afterRoundId: string | null;
+      /** The round removed, so a second "Remove this round" is answered as the first. */
+      readonly roundId?: string;
+    }
   | { readonly what: 'game-saved'; readonly gameId: string }
   /** A game went to another round and its date was left as it was: the grid offers the round's. */
   | { readonly what: 'game-round'; readonly gameId: string }
@@ -50,18 +56,64 @@ export type SavedDetail =
    * so the grid can offer to put it back (step 2.161). What it was is read from the draft
    * on the server, never from the address.
    */
-  | { readonly what: 'game-removed'; readonly roundId: string | null; readonly gameId?: string }
-  /** A removed game was put back in the draft as it was. */
-  | { readonly what: 'game-put-back'; readonly gameId: string };
+  | {
+      readonly what: 'game-removed';
+      readonly roundId: string | null;
+      readonly gameId?: string;
+      /**
+       * A game of the published schedule: it stays in the grid, struck through, and the
+       * answer is said at it (step 2.185). One only in the draft is said in its round.
+       */
+      readonly stays?: true;
+    }
+  /**
+   * A removed game was put back in the draft as it was; with `fromRoundId`, the round it was
+   * in has since been removed from the draft, so it came back with no round (S-60).
+   */
+  | { readonly what: 'game-put-back'; readonly gameId: string; readonly fromRoundId?: string }
+  /**
+   * "Put it back" on a game the draft holds already (a second tap, or a page from before
+   * the first): nothing was added, and the grid says the game is already back (step 2.185).
+   */
+  | { readonly what: 'game-already-back'; readonly gameId: string };
 
 /** Which form a refusal belongs beside: the new round's, or one round's own. */
 export type RefusedAt =
   | { readonly form: 'add-round'; readonly label: string; readonly date: string }
-  | { readonly form: 'round'; readonly roundId: string };
+  /** A round's own form; a refused new name or day as typed (step 2.155). */
+  | {
+      readonly form: 'round';
+      readonly roundId: string;
+      readonly label?: string;
+      readonly date?: string;
+    }
+  /** A game's own form, with what was typed in it (step 2.155). */
+  | { readonly form: 'game'; readonly gameId: string; readonly typed: GameTyped }
+  /** A round's "Add a game" (its round in `typed.roundId`; '': "Games with no round"). */
+  | { readonly form: 'add-game'; readonly typed: GameTyped }
+  /** A game's "Swap with", with the game chosen in it (step 2.155). */
+  | { readonly form: 'swap'; readonly gameId: string; readonly otherGameId: string };
+
+/** What a game's form held, text only: each goes back into its own box, never shown (T-187). */
+export type GameTyped = {
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  readonly roundId: string;
+  readonly date: string;
+  readonly time: string;
+  readonly place: string;
+  readonly recording: string;
+};
 
 export type ScheduleActionOutcome =
   | { readonly kind: 'saved'; readonly detail?: SavedDetail }
-  | { readonly kind: 'published' | 'discarded' }
+  | {
+      readonly kind: 'published';
+      readonly removed?: number;
+      /** Sent again after it worked (a second tap): published already, said calmly (step 2.53). */
+      readonly already?: true;
+    }
+  | { readonly kind: 'discarded' }
   | {
       readonly kind: 'refused';
       /** The command's error code, or `invalid-input`. */
@@ -106,6 +158,21 @@ function refusal(result: Extract<Result<unknown, { code: string }>, { ok: false 
 /** The draft's place after an edit: what the next edit names as its basis. */
 type Moved = { draftId: string; version: number; basedOnRevision: number | null };
 
+/**
+ * A publish refused because the draft is gone and a later revision is out (step 2.53 fix
+ * round): the same publish sent twice, its first one done. Said as "published already",
+ * never as a refusal. A draft discarded and nothing published still reads as a refusal.
+ */
+async function publishedSince(
+  context: CommandContext,
+  basis: Basis,
+  deps: CommandDeps<SchedulingTx>,
+): Promise<boolean> {
+  const now = await getScheduleDraft(context, { seasonId: basis.seasonId }, deps);
+  if (!now.ok || now.value.draft !== null || now.value.latestRevision === null) return false;
+  return basis.basedOnRevision === null || now.value.latestRevision > basis.basedOnRevision;
+}
+
 export async function runScheduleAction(
   kind: ScheduleActionKind,
   form: FormData,
@@ -128,6 +195,17 @@ export async function runScheduleAction(
     court: place.court,
   };
   const gameId = text(form, 'gameId');
+  // A refused game form opens again with every box as it was typed (step 2.155).
+  const typed: GameTyped = {
+    homeTeamId: text(form, 'homeTeamId'),
+    awayTeamId: text(form, 'awayTeamId'),
+    roundId: text(form, 'roundId'),
+    date: slot.date,
+    time: text(form, 'time'),
+    place: text(form, 'place'),
+    recording: text(form, 'recording'),
+  };
+  const gameAt: RefusedAt = { form: 'game', gameId, typed };
 
   switch (kind) {
     case 'add-game': {
@@ -144,9 +222,21 @@ export async function runScheduleAction(
         },
         deps,
       );
-      return done.ok ? { kind: 'saved', detail: { what: 'game-saved', gameId } } : refusal(done);
+      return done.ok
+        ? { kind: 'saved', detail: { what: 'game-saved', gameId } }
+        : { ...refusal(done), at: { form: 'add-game', typed } };
     }
     case 'save-game': {
+      // "Take back the new date" on the waiting list (step 2.53 fix round): the game goes
+      // back to where and how it is published; the slot is not read.
+      if (text(form, 'takeBack') === 'yes') {
+        const back = await moveDraftGame(
+          context,
+          { ...basis, gameId, ...slot, takeBack: true },
+          deps,
+        );
+        return back.ok ? { kind: 'saved', detail: { what: 'game-saved', gameId } } : refusal(back);
+      }
       // Only what changed is sent, so a game that was not touched adds nothing to the draft.
       const wasSlot = text(form, 'wasSlot');
       const nowSlot = [slot.roundId ?? '', slot.date, slot.time ?? '', text(form, 'place')].join(
@@ -156,7 +246,7 @@ export async function runScheduleAction(
       let movedSlot = false;
       if (wasSlot !== nowSlot) {
         const moved = await moveDraftGame(context, { ...current, gameId, ...slot }, deps);
-        if (!moved.ok) return refusal(moved);
+        if (!moved.ok) return { ...refusal(moved), at: gameAt };
         current = next(current, moved.value);
         movedSlot = true;
       }
@@ -164,7 +254,9 @@ export async function runScheduleAction(
       if (recording !== '' && recording !== text(form, 'wasRecording')) {
         const set = await setDraftRecording(context, { ...current, gameId, recording }, deps);
         // The move above is already in the draft: say so rather than a plain "not saved".
-        if (!set.ok) return movedSlot ? { ...refusal(set), partial: true } : refusal(set);
+        if (!set.ok) {
+          return { ...refusal(set), at: gameAt, ...(movedSlot ? { partial: true as const } : {}) };
+        }
       }
       // Into another round with the date left as it was: the grid offers the round's date.
       const [wasRound, wasDate] = wasSlot.split('~');
@@ -193,16 +285,37 @@ export async function runScheduleAction(
       return done.ok
         ? {
             kind: 'saved',
-            detail: { what: 'round-removed', afterRoundId: orNull(text(form, 'afterRoundId')) },
+            detail: {
+              what: 'round-removed',
+              afterRoundId: orNull(text(form, 'afterRoundId')),
+              roundId,
+            },
           }
         : { ...refusal(done), at: { form: 'round', roundId } };
     }
     case 'remove-game': {
       const done = await removeDraftGame(context, { ...basis, gameId }, deps);
-      if (!done.ok) return refusal(done);
-      // Said in the round the game was in when the form was drawn.
+      // A second tap (a double tap) finds the draft moved on by the first: when the draft
+      // now removes the game, it is answered as the first was (step 2.185), never
+      // "someone else changed the draft".
+      if (!done.ok && done.error.code !== 'changed-since-read') return refusal(done);
+      const read = await getScheduleDraft(context, { seasonId: basis.seasonId }, deps);
+      if (!done.ok && !(read.ok && read.value.removed.some((g) => g.id === gameId))) {
+        return refusal(done);
+      }
+      // Said in the round the game was in when the form was drawn; at the game itself when
+      // it stays in the grid, struck through.
       const [wasRound = ''] = text(form, 'wasSlot').split('~');
-      return { kind: 'saved', detail: { what: 'game-removed', roundId: orNull(wasRound), gameId } };
+      const stays = read.ok && read.value.published.games.some((g) => g.id === gameId);
+      return {
+        kind: 'saved',
+        detail: {
+          what: 'game-removed',
+          roundId: orNull(wasRound),
+          gameId,
+          ...(stays ? { stays: true as const } : {}),
+        },
+      };
     }
     case 'put-back-game':
       return putBackGame(gameId, basis.seasonId, context, deps);
@@ -210,7 +323,9 @@ export async function runScheduleAction(
       const otherGameId = text(form, 'otherGameId');
       if (otherGameId === '') return invalid;
       const done = await swapDraftGames(context, { ...basis, gameId, otherGameId }, deps);
-      return done.ok ? { kind: 'saved', detail: { what: 'game-saved', gameId } } : refusal(done);
+      return done.ok
+        ? { kind: 'saved', detail: { what: 'game-saved', gameId } }
+        : { ...refusal(done), at: { form: 'swap', gameId, otherGameId } };
     }
     case 'rename-round':
     case 'change-round-date': {
@@ -225,7 +340,16 @@ export async function runScheduleAction(
             );
       return done.ok
         ? { kind: 'saved', detail: { what: 'round-saved', roundId } }
-        : { ...refusal(done), at: { form: 'round', roundId } };
+        : {
+            ...refusal(done),
+            at: {
+              form: 'round',
+              roundId,
+              ...(kind === 'rename-round'
+                ? { label: text(form, 'label') }
+                : { date: text(form, 'date') }),
+            },
+          };
     }
     case 'publish': {
       if (basis.draftId === null || basis.version === null) return invalid;
@@ -239,7 +363,13 @@ export async function runScheduleAction(
         },
         deps,
       );
-      return done.ok ? { kind: 'published' } : refusal(done);
+      return done.ok
+        ? done.value.summary.gamesRemoved.length === 0
+          ? { kind: 'published' }
+          : { kind: 'published', removed: done.value.summary.gamesRemoved.length }
+        : (await publishedSince(context, basis, deps))
+          ? { kind: 'published', already: true }
+          : refusal(done);
     }
     case 'discard': {
       if (basis.draftId === null || basis.version === null) return invalid;
@@ -254,9 +384,9 @@ export async function runScheduleAction(
 }
 
 /**
- * "Put it back" (step 2.161): adds a game removed from the draft again exactly as it was,
- * read from the draft on the server by its id (the game as it stood just before it was
- * removed), never from the page's address. Its basis is the draft as it is now, so a page
+ * "Put it back" (steps 2.161 and 2.185): drops the draft's removal of a game, so the draft
+ * holds it again as it stood just before it was removed (putBackDraftGame), named by its
+ * id only, never by the page's address. Its basis is the draft as it is now, so a page
  * reloaded or tapped twice is not told someone else changed the draft: a game already back
  * is answered "put back"; one the draft no longer removes (published or discarded since,
  * or never removed) is refused in words, and nothing is added.
@@ -270,14 +400,23 @@ async function putBackGame(
   const read = await getScheduleDraft(context, { seasonId }, deps);
   if (!read.ok) return refusal(read);
   const view = read.value;
+  // No draft (published or discarded since): nothing to put back, said first, before the
+  // game is found in the published schedule and taken for "already back".
+  if (view.draft === null) return { kind: 'refused', code: 'nothing-to-put-back' };
   if (view.result.games.some((g) => g.id === gameId)) {
-    return { kind: 'saved', detail: { what: 'game-put-back', gameId } };
+    return { kind: 'saved', detail: { what: 'game-already-back', gameId } };
   }
+  // Whatever has happened to the game since (played, postponed, cancelled), dropping the
+  // removal only gives the draft the game back (step 2.185).
   const was = view.removed.find((g) => g.id === gameId);
-  if (was === undefined || view.draft === null || was.status !== 'scheduled') {
-    return { kind: 'refused', code: 'nothing-to-put-back' };
-  }
-  const done = await addDraftGame(
+  if (was === undefined) return { kind: 'refused', code: 'nothing-to-put-back' };
+  // Its round removed from the draft since (step 2.181): it comes back with no round, as a
+  // game brought back from the bin does (S-60), never refused for a round that is gone.
+  const fromRoundId =
+    was.roundId !== null && !view.result.rounds.some((r) => r.id === was.roundId)
+      ? was.roundId
+      : undefined;
+  const done = await putBackDraftGame(
     context,
     {
       seasonId,
@@ -285,16 +424,17 @@ async function putBackGame(
       draftId: view.draft.id,
       version: view.draft.version,
       gameId,
-      homeTeamId: was.homeTeamId,
-      awayTeamId: was.awayTeamId,
-      roundId: was.roundId,
-      date: was.date,
-      time: was.time,
-      venueId: was.venueId,
-      court: was.court,
-      recording: was.recording ?? null,
     },
     deps,
   );
-  return done.ok ? { kind: 'saved', detail: { what: 'game-put-back', gameId } } : refusal(done);
+  return done.ok
+    ? {
+        kind: 'saved',
+        detail: {
+          what: 'game-put-back',
+          gameId,
+          ...(fromRoundId === undefined ? {} : { fromRoundId }),
+        },
+      }
+    : refusal(done);
 }

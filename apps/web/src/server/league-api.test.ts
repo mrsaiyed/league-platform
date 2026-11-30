@@ -1,17 +1,19 @@
 import { ownTrackerRefusal } from '@srleagues/contracts';
 import { leagueApiUrl, ok } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
-import type { ContextDeps, RequestFacts } from './context.ts';
-import { refusalAnswer, resolveLeagueApi } from './league-api.ts';
+import type { RequestFacts } from './context.ts';
+import { refusalAnswer, resolveLeagueApi, type LeagueApiDeps } from './league-api.ts';
 
 const leagueA = '01900000-0000-7000-8000-00000000000a';
 const leagueB = '01900000-0000-7000-8000-00000000000b';
 const game = '01900000-0000-7000-8000-0000000b0001';
 const parts = ['games', game, 'commands'];
 
-const deps: ContextDeps = {
+const deps: LeagueApiDeps = {
+  accessOf: async () => undefined,
   siteOrigin: 'http://localhost:3000',
   findLeague: async () => undefined,
+  heldDeletedLeague: async () => false,
   findLeagueById: async (id) =>
     id === leagueA || id === leagueB
       ? { id, slug: id === leagueA ? 'north' : 'south', status: 'live' }
@@ -109,6 +111,25 @@ describe('resolveLeagueApi', () => {
       expect(resolved).toMatchObject({
         ok: true,
         context: { kind: 'league', account: null, league: { id: leagueA } },
+      });
+    }
+  });
+
+  it('is "name needed" for a signed-in person with no name yet, told only about their own account (T-460)', async () => {
+    const session = {
+      ok: false,
+      error: { code: 'account-problem', problem: 'name-needed' },
+    } as const;
+    const resolved = await resolveLeagueApi(
+      facts(leagueApiUrl({ id: leagueA }, parts), session),
+      parts,
+      deps,
+    );
+    expect(resolved).toEqual({ ok: false, refusal: { status: 403, error: 'name-needed' } });
+    if (!resolved.ok) {
+      expect(refusalAnswer(resolved.refusal)).toEqual({
+        status: 403,
+        body: { error: 'name-needed' },
       });
     }
   });

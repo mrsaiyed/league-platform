@@ -4,7 +4,8 @@
 //
 // Invitations the person sent, which they could no longer send, are cancelled with
 // it: removing an admin must not leave their open invitations able to bring people
-// in. (Accepting checks the sender again too, as a second guard.) Works in an
+// in. (Accepting checks the sender again too, as a second guard.) An open offer of the
+// league to an admin whose access is removed ends too (T-715). Works in an
 // archived or suspended league: removing access must always be possible.
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -31,7 +32,15 @@ export const revokeGrant = defineCommand({
     if (by === null) throw new Error('access.revoke_grant: nobody is signed in.');
     const grant = await tx.access.findGrant(input.grantId);
     if (grant === undefined) return fail({ code: 'grant-not-found' });
-    if (grant.revokedAt !== null || !(await tx.access.revokeGrant(grant.id, by))) {
+    if (grant.revokedAt !== null) return fail({ code: 'grant-already-revoked' });
+    // An offer of the league to an admin whose access ends now ends with it (T-715), and
+    // before the grant does. Only a league row holding an offer to them is locked by this
+    // (its update's `for no key update`, T-403, T-719), and then before the grant row, as
+    // leaving locks it before that person's grants; otherwise the grant row is the first.
+    if (grant.role === 'admin' && grant.scope.type === 'league') {
+      await tx.access.endOwnershipOfferTo(grant.accountId);
+    }
+    if (!(await tx.access.revokeGrant(grant.id, by))) {
       return fail({ code: 'grant-already-revoked' });
     }
     // What the person still holds, read after the grant ended.

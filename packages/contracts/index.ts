@@ -7,4 +7,7 @@ export * from './src/tracker-protocol.ts';
 export * from './src/reopen-game.ts';
 export * from './src/live-channels.ts';
 export * from './src/not-started.ts';
+export * from './src/game-format-api.ts';
 export * from './src/site-design.ts';
+export * from './src/game-copy.ts';
+export * from './src/league-wording.ts';

@@ -370,6 +370,24 @@ html:has(.staff) {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The clipped copy holds the one link a keyboard reaches (the strip's copy is hidden from
+   screen readers, its link out of the tab order): while that link has the focus, the copy
+   is drawn as a box under the bar, so the focus can be seen (step 2.125 fix round). */
+.staff .staff-bar .staff-status-says:focus-within {
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 2;
+  inline-size: min(20rem, calc(100vw - 2 * var(--step-4)));
+  block-size: auto;
+  padding-block: var(--step-3);
+  padding-inline: var(--step-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-small);
+  overflow: visible;
+  clip-path: none;
+  background: var(--color-panel);
+  white-space: normal;
+}
 .staff .staff-status-band {
   display: none;
   margin: 0;
@@ -546,8 +564,18 @@ html:has(.staff) {
   text-decoration: underline;
 }
 .staff .site-footer .powered-by {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  color: var(--color-muted);
   font-size: var(--text-12);
   letter-spacing: 0.04em;
+  text-decoration: none;
+}
+/* Our mark leads to our front page (U-8, step 2.135), like the footer's other links. */
+.staff .site-footer .powered-by:hover {
+  color: var(--color-text);
+  text-decoration: underline;
 }
 .staff .site-footer-made-up {
   flex: 1 1 100%;
@@ -623,8 +651,11 @@ html:has(.staff) {
   text-decoration: underline;
 }
 .staff-trail [aria-current] {
+  min-inline-size: 0;
   color: var(--color-text);
   font-weight: 600;
+  /* A 60-letter one-word name breaks, as the title does, rather than push the page wide. */
+  overflow-wrap: anywhere;
 }
 
 /* A small uppercase label over a group of things. */
@@ -672,6 +703,34 @@ html:has(.staff) {
 }
 .staff .ui-button[data-kind='quiet'] {
   background: transparent;
+}
+/* A question's "Yes" not ready yet (step 2.221): it takes no tap until the wait is over.
+   Drawn as its quiet, unfilled form on every kind, so it reads as not ready by its shape
+   and not by colour alone: no fill, a 2px dashed edge in its words' colour (the padding a
+   pixel less, so nothing moves when it fills), the words in a colour that reads on the
+   panel. Under the pointer it stays so. It fills, at once, when the wait is over. */
+.staff [data-question] .ui-button[data-kind][data-resting],
+.staff [data-question] .ui-button[data-kind][data-resting]:hover {
+  padding-block: calc(var(--step-2) - 1px);
+  padding-inline: calc(var(--step-4) - 1px);
+  border: 2px dashed currentColor;
+  background: var(--color-panel);
+  color: var(--color-text);
+  cursor: progress;
+  transition: none;
+}
+.staff [data-question] .ui-button[data-kind='main'][data-resting],
+.staff [data-question] .ui-button[data-kind='main'][data-resting]:hover {
+  color: var(--color-primary-text);
+}
+.staff [data-question] .ui-button[data-kind='danger'][data-resting],
+.staff [data-question] .ui-button[data-kind='danger'][data-resting]:hover {
+  color: var(--color-danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .staff [data-question] .ui-button {
+    transition: none;
+  }
 }
 /* A button that opens a form to add something. */
 .staff .ui-button[data-icon='plus']::before {
@@ -1089,6 +1148,8 @@ html:has(.staff) {
   color: var(--color-text);
   font-weight: 600;
   text-decoration: none;
+  /* A long one-word name breaks inside the row, as the title does, never past its edge. */
+  overflow-wrap: anywhere;
 }
 .staff-row-link::after {
   content: '';

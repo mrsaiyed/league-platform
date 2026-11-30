@@ -21,6 +21,14 @@ export function saidOnLine(
   const name = rosterName(line);
   const said = (text: string): SaidOnLine => ({ entry: line.id, text });
   switch (found.done) {
+    // A player just added, said on their new line (step 2.155).
+    case 'added':
+      return line.leftOn !== null
+        ? undefined
+        : said(t('adminTeams.said.added', { name, team: teamName }));
+    // A line's number and role saved, said on that line (step 2.155).
+    case 'entrySaved':
+      return line.leftOn !== null ? undefined : said(t('adminTeams.said.entrySaved', { name }));
     case 'left':
       return line.leftOn === null
         ? undefined

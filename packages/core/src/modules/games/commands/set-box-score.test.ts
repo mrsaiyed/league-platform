@@ -13,11 +13,11 @@ import {
   editorGrant,
   editorId,
 } from '../memory-games.test-helper.ts';
-import type { GameRosterPlayer } from '../ports.ts';
+import type { RecordedRosterPlayer } from '../ports.ts';
 import { setBoxScore } from './set-box-score.ts';
 
 const person = (n: number) => `01900000-0000-7000-8000-0000000d${String(n).padStart(4, '0')}`;
-const player = (n: number, teamId: string, fields: Partial<GameRosterPlayer> = {}) => ({
+const player = (n: number, teamId: string, fields: Partial<RecordedRosterPlayer> = {}) => ({
   teamId,
   personId: person(n),
   firstName: `First${n}`,
@@ -65,6 +65,8 @@ describe('setBoxScore', () => {
       captureMode: 'box',
       homeScore: 30,
       awayScore: 18,
+      // A sheet from paper says nothing of overtime yet: no count, so no mark (step 2.200).
+      overtimePeriods: null,
     });
     expect(db.state.games[0]?.format).toMatchObject({ version: 1 });
     expect(db.state.lines).toEqual(input.lines.map((l) => ({ gameId: gameUuid(1), ...l })));
@@ -136,6 +138,20 @@ describe('setBoxScore', () => {
       ok: false,
       error: { code: 'game-is-tracked' },
     });
+  });
+
+  it('refuses a postponed game, which has not been played (step 2.158, M32)', async () => {
+    const { db, deps, as, events } = memoryGames({
+      games: [game(1, { status: 'postponed' })],
+      roster,
+    });
+    expect(await setBoxScore(as(ownerId), input, deps)).toEqual({
+      ok: false,
+      error: { code: 'game-postponed' },
+    });
+    expect(db.state.games[0]).toMatchObject({ status: 'postponed', homeScore: null });
+    expect(db.state.lines).toEqual([]);
+    expect(events).toEqual([]);
   });
 
   it('refuses a decided game (reopen it first), a moved-on one and a tie', async () => {

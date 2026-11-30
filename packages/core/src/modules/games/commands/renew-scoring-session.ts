@@ -20,12 +20,14 @@ import {
   type ScorableGameError,
   type ScoringSessionReply,
 } from '../scoring-session.ts';
+import { gameInArchivedSeasonNotReopened } from '../archived-season.ts';
 
 export type RenewScoringSessionError = ScorableGameError;
 
 export const renewScoringSession = defineCommand({
   name: 'games.renew_scoring_session',
   permission: 'games.score',
+  refusedInArchivedSeason: gameInArchivedSeasonNotReopened,
   input: z.object({ gameId: lowerId, sessionId: lowerId }),
   allowed: (context, input, tx: ScoringTx) => mayScoreGame(context, tx, input.gameId),
   run: async ({
@@ -39,7 +41,7 @@ export const renewScoringSession = defineCommand({
     const game = await scorableGame(tx, input.gameId);
     if (!game.ok) return game;
     const now = tx.clock.now();
-    const standing = await sessionStanding(tx, game.value, input.sessionId, scorerOf(context));
+    const standing = await sessionStanding(tx, game.value.id, input.sessionId, scorerOf(context));
     if (!standing.held) return ok({ status: 'ended', reason: standing.reason, sentAt: now });
     const kept = await keepSession(tx, standing.session, now);
     // Ended by another request between reading it and renewing it.

@@ -95,8 +95,11 @@ describe('openTwoLeagues', () => {
         ])),
         ...(await texts('select file_name as t from imports where league_id = $1', [leagueId])),
       ];
-      // 25 since step 2.160 gave the season a second, empty round.
-      expect(found.length).toBe(25);
+      // 25 since step 2.160 gave the season a second, empty round; 26 since step 2.181 gave
+      // it a third, whose only game is in the bin; 28 since step 2.56 gave it two level teams;
+      // 29 since step 2.148 kept a session its upcoming game was taken from (0027); 30 since
+      // step 2.91 gave the team an adjustment in the bin.
+      expect(found.length).toBe(30);
       for (const text of found) expect(text.toLowerCase()).toContain(marker);
     }
     const shared = await texts(
@@ -117,8 +120,11 @@ describe('openTwoLeagues', () => {
       rows,
       new Map([a, b].map((league) => [league.leagueId, league.marker])),
     );
+    // Only A's and B's people: through the door (T-685) the server holds other files' leagues.
     const { rows: child } = await leagues.pglite.query<{ profile_id: string }>(
-      'select distinct profile_id from people where profile_id is not null',
+      `select distinct profile_id from people
+       where profile_id is not null and league_id = any($1::uuid[])`,
+      [[a.leagueId, b.leagueId]],
     );
     // The shared child is a person in both leagues; their profile is neither's.
     expect(child.length).toBe(1);
@@ -143,8 +149,12 @@ describe('openTwoLeagues', () => {
     for (const league of [a, b]) {
       const own = prints.get(league.leagueId)?.rows;
       expect(own?.get('stages')).toEqual([league.stageId]);
-      expect(own?.get('rounds')?.sort()).toEqual([league.roundId, league.emptyRoundId].sort());
-      expect(own?.get('games')?.sort()).toEqual([league.gameId, league.upcomingGameId].sort());
+      expect(own?.get('rounds')?.sort()).toEqual(
+        [league.roundId, league.emptyRoundId, league.binnedRoundId].sort(),
+      );
+      expect(own?.get('games')?.sort()).toEqual(
+        [league.gameId, league.upcomingGameId, league.binnedGameId].sort(),
+      );
       expect(own?.get('schedule_revisions')).toEqual([league.scheduleRevisionId]);
       expect(own?.get('schedule_drafts')).toEqual([league.scheduleDraftId]);
       expect(own?.get('game_assignments')).toEqual([league.gameAssignmentId]);
@@ -166,10 +176,15 @@ describe('openTwoLeagues', () => {
       expect(own?.get('game_events')?.sort()).toEqual([...league.gameEventIds].sort());
       expect(own?.get('game_states')).toEqual([league.gameStateId]);
       expect(own?.get('player_game_stats')).toEqual([league.playerGameStatsId]);
-      expect(own?.get('scoring_sessions')).toEqual([league.scoringSessionId]);
+      expect(own?.get('scoring_sessions')?.sort()).toEqual(
+        [league.scoringSessionId, league.lostScoringSessionId].sort(),
+      );
       expect(own?.get('roster_entries')).toContain(league.walkUpRosterEntryId);
       expect(own?.get('standings_rows')).toEqual([league.standingsRowId]);
-      expect(own?.get('standings_adjustments')).toEqual([league.standingsAdjustmentId]);
+      expect(own?.get('standings_adjustments')).toEqual(
+        [league.standingsAdjustmentId, league.binnedAdjustmentId].sort(),
+      );
+      expect(own?.get('standings_coin_flips')).toEqual([league.standingsCoinFlipId]);
       expect(own?.get('season_player_totals')).toEqual([league.seasonPlayerTotalsId]);
       expect(own?.get('imports')?.sort()).toEqual(
         [league.importId, league.readyImportId, league.readingImportId].sort(),

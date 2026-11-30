@@ -13,12 +13,16 @@ import type { RosterEntryRecord, TeamRecord, TeamsTx } from './ports.ts';
 export type MemoryTeams = {
   status: string;
   /** Seasons and the program each belongs to. */
-  seasons: { id: string; programId: string }[];
+  seasons: { id: string; programId: string; status?: string; rules?: unknown }[];
   divisions: { id: string; seasonId: string; binned: boolean }[];
   teams: TeamRecord[];
   /** People of the league (not merged away), in or out of the bin. */
   people: { id: string; firstName: string; lastName: string; binned: boolean }[];
   roster: RosterEntryRecord[];
+  /** Games of the league's teams (A-17): who plays, their state, and whether in the bin. */
+  games: MemoryGame[];
+  /** Each season's schedule draft as stored, by season id. */
+  drafts: Record<string, unknown>;
   /** The season asks for unique jersey numbers in a team (0008). */
   uniqueJerseys: boolean;
   /** The league's today in its own time zone (yyyy-mm-dd). */
@@ -30,6 +34,33 @@ export type MemoryTeams = {
   settings: Record<string, StoredSetting[]>;
   activity: ActivityEntry[];
 };
+
+export type MemoryGame = {
+  id: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  status: string;
+  binned: boolean;
+  /** Its day (yyyy-mm-dd) and round's number, or null. */
+  date: string | null;
+  round: number | null;
+};
+
+export const gameUuid = (n: number) =>
+  `01900000-0000-7000-8000-0000000c${String(n).padStart(4, '0')}`;
+
+/** Game n between two of the numbered teams, in a state; not in the bin unless asked. */
+export function game(n: number, home: number, away: number, status: string, binned = false) {
+  return {
+    id: gameUuid(n),
+    homeTeamId: teamUuid(home),
+    awayTeamId: teamUuid(away),
+    status,
+    binned,
+    date: `2026-12-${String(n).padStart(2, '0')}`,
+    round: n,
+  };
+}
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
 export const ownerId = '01900000-0000-7000-8000-0000000000a1';
@@ -65,6 +96,7 @@ export function team(n: number, fields: Partial<TeamRecord> = {}): TeamRecord {
     color: null,
     statsVisibility: 'everyone',
     lineageId: `lineage-${n}`,
+    left: false,
     binned: false,
     version: 1,
     ...fields,
@@ -118,6 +150,8 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
     teams: [],
     people: [],
     roster: [],
+    games: [],
+    drafts: {},
     uniqueJerseys: false,
     today: '2026-11-15',
     waitingForReview: [],
@@ -155,11 +189,20 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
         create: async (t) => {
           const taken = clash({ seasonId: t.seasonId, slug: t.slug, name: t.name });
           if (taken !== undefined) return taken;
-          const id = teamUuid(s.teams.length + 1);
+          const { fixedId, lineageId, ...fields } = t;
+          // One team of a lineage in a season, as teams_one_per_lineage (0008).
+          if (
+            lineageId !== undefined &&
+            s.teams.some((x) => x.seasonId === t.seasonId && x.lineageId === lineageId && !x.binned)
+          ) {
+            return 'lineage-taken';
+          }
+          const id = fixedId ?? teamUuid(s.teams.length + 1);
           s.teams.push({
             id,
-            ...t,
-            lineageId: `lineage-${s.teams.length + 1}`,
+            ...fields,
+            lineageId: lineageId ?? `lineage-${s.teams.length + 1}`,
+            left: false,
             binned: false,
             version: 1,
           });
@@ -175,12 +218,29 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
           s.teams[at] = next;
           return next.version;
         },
+        lockToBin: async () => undefined,
+        lockPersonShared: async (id) => s.people.some((p) => p.id === id && !p.binned),
+        lockDivisionShared: async (id) => s.divisions.some((d) => d.id === id && !d.binned),
         setBinned: async (id, binned) => {
           const at = s.teams.findIndex((t) => t.id === id);
           const found = s.teams[at];
           if (found === undefined) return false;
           s.teams[at] = { ...found, binned, version: found.version + 1 };
           return true;
+        },
+        // As queries/find-team-games.ts: its games not in the bin, and its season's draft.
+        games: async (teamId, seasonId) => {
+          const mine = s.games.filter(
+            (g) => !g.binned && (g.homeTeamId === teamId || g.awayTeamId === teamId),
+          );
+          return {
+            played: mine.filter((g) => g.status === 'final' || g.status === 'forfeit').length,
+            toPlay: mine
+              .filter((g) => ['scheduled', 'postponed', 'live'].includes(g.status))
+              .map((g) => ({ id: g.id, date: g.date, round: g.round }))
+              .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')),
+            draftChanges: s.drafts[seasonId] ?? null,
+          };
         },
         findPerson: async (id) => s.people.find((p) => p.id === id),
         findRosterEntry: async (id) => s.roster.find((e) => e.id === id),
@@ -262,6 +322,10 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
           return next.version;
         },
         leagueToday: async () => s.today,
+        seasonRules: async (id) => s.seasons.find((x) => x.id === id)?.rules,
+        lockLeague: async () => {},
+        seasonArchived: async (seasonId) =>
+          s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
         seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
         findDivision: async (id) => s.divisions.find((d) => d.id === id),
       },

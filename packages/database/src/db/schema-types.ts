@@ -73,6 +73,22 @@ export interface DivisionsTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface ExportsTable {
+  id: Generated<string>;
+  league_id: string;
+  account_id: string;
+  request_key: string;
+  status: Generated<string>;
+  file_name: string | null;
+  file: Uint8Array | null;
+  failure: string | null;
+  ready_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  expires_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  version: Generated<number>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface GameAssignmentsTable {
   id: Generated<string>;
   league_id: string;
@@ -118,6 +134,7 @@ export interface GameStatesTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  side_as_team: string | null;
 }
 
 export interface GamesTable {
@@ -146,6 +163,9 @@ export interface GamesTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  overtime_periods: number | null;
+  given_format: ColumnType<JsonValue | null, JsonObject | null, JsonObject | null>;
+  finalized_by: string | null;
 }
 
 export interface ImportsTable {
@@ -242,6 +262,10 @@ export interface LeaguesTable {
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
   city: string | null;
+  deleted_by_account_id: string | null;
+  ownership_offered_to_account_id: string | null;
+  ownership_offered_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  ownership_offer_owner_stays_admin: boolean | null;
 }
 
 export interface PeopleTable {
@@ -390,6 +414,9 @@ export interface ScoringSessionsTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  heard_seq: Generated<number>;
+  lost_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  sent_seq: number | null;
 }
 
 export interface SeasonPlayerTotalsTable {
@@ -490,6 +517,23 @@ export interface StandingsAdjustmentsTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  games_played: Generated<number>;
+  paired_with: string | null;
+  game_id: string | null;
+}
+
+export interface StandingsCoinFlipsTable {
+  id: Generated<string>;
+  league_id: string;
+  season_id: string;
+  team_ids: ColumnType<(string | null)[], string[], string[]>;
+  method: string;
+  note: string | null;
+  account_id: string;
+  deleted_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  version: Generated<number>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
 export interface StandingsRowsTable {
@@ -513,6 +557,7 @@ export interface StandingsRowsTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  level: ColumnType<JsonValue | null, JsonObject | null, JsonObject | null>;
 }
 
 export interface SupportAccessLogTable {
@@ -540,6 +585,7 @@ export interface TeamsTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  left_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
 }
 
 export interface VenuesTable {
@@ -561,6 +607,7 @@ export interface Database {
   command_receipts: CommandReceiptsTable;
   courts: CourtsTable;
   divisions: DivisionsTable;
+  exports: ExportsTable;
   game_assignments: GameAssignmentsTable;
   game_corrections: GameCorrectionsTable;
   game_events: GameEventsTable;
@@ -590,6 +637,7 @@ export interface Database {
   sites: SitesTable;
   stages: StagesTable;
   standings_adjustments: StandingsAdjustmentsTable;
+  standings_coin_flips: StandingsCoinFlipsTable;
   standings_rows: StandingsRowsTable;
   support_access_log: SupportAccessLogTable;
   teams: TeamsTable;
@@ -608,12 +656,21 @@ export interface SignInCodesTable {
   verify_type: string | null;
   expires_at: ColumnType<Date, Date | string, Date | string>;
   attempts_left: number;
+  known_device: string | null;
 }
 
 export interface SignInDevicesTable {
   user_id: string;
   device_id: string;
   first_seen_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
+export interface SignInEmailChangesTable {
+  user_id: string;
+  new_email: string;
+  code_hash: string;
+  expires_at: ColumnType<Date, Date | string, Date | string>;
+  attempts_left: number;
 }
 
 export interface SignInGuessLocksTable {
@@ -669,15 +726,26 @@ export interface SignInUsersTable {
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface SignInUsersToRemoveTable {
+  id: Generated<string>;
+  user_id: string;
+  attempts: Generated<number>;
+  run_after: ColumnType<Date, Date | string | undefined, Date | string>;
+  last_error: string | null;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 /** Every table in the sign_in schema, for Kysely. */
 export interface SignInDatabase {
   'sign_in.code_requests': SignInCodeRequestsTable;
   'sign_in.codes': SignInCodesTable;
   'sign_in.devices': SignInDevicesTable;
+  'sign_in.email_changes': SignInEmailChangesTable;
   'sign_in.guess_locks': SignInGuessLocksTable;
   'sign_in.guesses': SignInGuessesTable;
   'sign_in.proofs': SignInProofsTable;
   'sign_in.refresh_tokens': SignInRefreshTokensTable;
   'sign_in.sessions': SignInSessionsTable;
   'sign_in.users': SignInUsersTable;
+  'sign_in.users_to_remove': SignInUsersToRemoveTable;
 }

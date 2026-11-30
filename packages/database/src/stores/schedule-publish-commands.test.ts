@@ -15,6 +15,8 @@ import {
   removeDraftGame,
   removeDraftRound,
   renameDraftRound,
+  restoreGame,
+  type RestoreGameTx,
   type CommandDeps,
   type Job,
   type SchedulingTx,
@@ -41,17 +43,21 @@ import {
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
+import { binStore } from './bin-store.ts';
+import { gamesStore } from './games-store.ts';
 import { schedulingStore } from './scheduling-store.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
-let deps: CommandDeps<SchedulingTx>;
+let deps: CommandDeps<SchedulingTx & RestoreGameTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
   const transaction = commandTransaction(db, (scope) => ({
     jobs: { enqueue: async (_job: Job) => {} },
     scheduling: schedulingStore(scope),
+    bin: binStore(scope),
+    games: gamesStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
   }));
@@ -151,6 +157,33 @@ async function draftState(s: Season) {
     [s.leagueId],
   );
   return row;
+}
+
+type Edit = (b: ReturnType<typeof basis>) => Promise<{ ok: boolean }>;
+
+/** Starts a draft on `revision` with `first`, makes the other edits, and publishes it. */
+async function publishDraft(s: Season, revision: number, first: Edit, more: Edit[] = []) {
+  const at = (version: number | null, draftId: string | null) => ({
+    ...basis(s, version, draftId),
+    basedOnRevision: revision,
+  });
+  expect(await first(at(null, null))).toMatchObject({ ok: true });
+  for (const edit of more) {
+    const draft = await draftState(s);
+    expect(await edit(at(draft.version, draft.id))).toMatchObject({ ok: true });
+  }
+  const draft = await draftState(s);
+  const published = await publishSchedule(
+    s.as,
+    {
+      seasonId: s.seasonId,
+      basedOnRevision: revision,
+      draftId: draft.id,
+      version: draft.version,
+    },
+    deps,
+  );
+  expect(published).toMatchObject({ ok: true, value: { revision: revision + 1 } });
 }
 
 /** The season's games by id, as the tests compare them. */
@@ -428,6 +461,79 @@ describe('publishing against the database', () => {
     expect(stages.rows).toEqual([{ type: 'regular', name: 'Regular season' }]);
   });
 
+  it('schedules a postponed game again on its new slot, and leaves a cancelled one called off (T-326)', async () => {
+    const s = await season();
+    const postponed = await s.game(s.teams.a, s.teams.b, {
+      starts_at: '2026-12-07T00:30:00Z',
+      status: 'postponed',
+    });
+    const moved = await moveDraftGame(
+      s.as,
+      {
+        ...basis(s),
+        gameId: postponed,
+        roundId: s.round2,
+        date: '2026-12-13',
+        time: '19:00',
+        venueId: s.venueId,
+        court: 'Court B',
+      },
+      deps,
+    );
+    expect(moved.ok).toBe(true);
+    const draft = await draftState(s);
+    const before = await gameRow(postponed);
+    expect(
+      await publishSchedule(
+        s.as,
+        { seasonId: s.seasonId, basedOnRevision: 1, draftId: draft.id, version: draft.version },
+        deps,
+      ),
+    ).toMatchObject({ ok: true });
+    const row = await gameRow(postponed);
+    expect(row.status).toBe('scheduled');
+    expect(row.court_name).toBe('Court B');
+    expect(row.version).toBeGreaterThan(before.version);
+  });
+
+  it("numbers added games after the season's highest, a binned game included, in date order (step 2.53)", async () => {
+    const s = await season();
+    await s.game(s.teams.a, s.teams.b, { starts_at: '2026-12-07T00:30:00Z', game_number: 5 });
+    await s.game(s.teams.a, s.teams.b, {
+      starts_at: '2026-12-08T00:30:00Z',
+      game_number: 40,
+      deleted_at: '2026-12-01T00:00:00Z',
+    });
+    const later = randomUUID();
+    const sooner = randomUUID();
+    const add = (gameId: string, date: string) => (b: ReturnType<typeof basis>) =>
+      addDraftGame(
+        s.as,
+        {
+          ...b,
+          gameId,
+          homeTeamId: s.teams.a,
+          awayTeamId: s.teams.b,
+          roundId: s.round2,
+          date,
+          time: '18:00',
+          venueId: s.venueId,
+          court: null,
+        },
+        deps,
+      );
+    // Added later-first: the numbers follow the dates, not the order of the edits.
+    await publishDraft(s, 1, add(later, '2026-12-20'), [add(sooner, '2026-12-13')]);
+    const numbers = await pglite.query<{ id: string; game_number: number | null }>(
+      'select id, game_number from games where id = any($1) order by game_number',
+      [[later, sooner]],
+    );
+    expect(numbers.rows).toEqual([
+      { id: sooner, game_number: 41 },
+      { id: later, game_number: 42 },
+    ]);
+  });
+
   it('never moves, removes or re-records a live or decided game', async () => {
     const s = await season();
     const final = await s.game(s.teams.a, s.teams.b, {
@@ -504,6 +610,55 @@ describe('publishing against the database', () => {
     });
   });
 
+  it("refuses in words, changing nothing, an added game whose id another league's game has (step 2.185)", async () => {
+    const s = await season();
+    const other = await season();
+    const theirs = await other.game(other.teams.a, other.teams.b, {
+      starts_at: '2026-12-07T00:30:00Z',
+    });
+    expect(
+      await addDraftGame(
+        s.as,
+        {
+          ...basis(s),
+          gameId: theirs,
+          homeTeamId: s.teams.a,
+          awayTeamId: s.teams.b,
+          roundId: s.round1,
+          date: '2026-12-06',
+          time: '18:00',
+          venueId: s.venueId,
+          court: null,
+        },
+        deps,
+      ),
+    ).toMatchObject({ ok: true });
+    // The preview cannot see another league's game; publishing finds the id taken.
+    const preview = await previewSchedulePublish(s.as, { seasonId: s.seasonId }, deps);
+    expect(preview).toMatchObject({ ok: true, value: { canPublish: true } });
+    const draft = await draftState(s);
+    expect(
+      await publishSchedule(
+        s.as,
+        { seasonId: s.seasonId, basedOnRevision: 1, draftId: draft.id, version: draft.version },
+        deps,
+      ),
+    ).toEqual({ ok: false, error: { code: 'game-id-taken' } });
+    // Rolled back: the draft is still there, no revision 2, and their game is as it was.
+    expect(await draftState(s)).toEqual(draft);
+    const revisions = await pglite.query<{ n: number }>(
+      'select count(*)::int as n from schedule_revisions where league_id = $1',
+      [s.leagueId],
+    );
+    expect(revisions.rows[0]?.n).toBe(1);
+    const row = await one<{ league_id: string; deleted_at: Date | null }>(
+      pglite,
+      'select league_id, deleted_at from games where id = $1',
+      [theirs],
+    );
+    expect(row).toEqual({ league_id: other.leagueId, deleted_at: null });
+  });
+
   it('adds rounds numbered after the others and removes an empty one, as the preview said (step 2.160)', async () => {
     const s = await season();
     const week3 = randomUUID();
@@ -577,12 +732,120 @@ describe('publishing against the database', () => {
     expect(revision.summary).toMatchObject({ roundsAdded: 2, roundsRemoved: 1 });
   });
 
-  it('keeps a round a game in the bin is still in (step 2.160)', async () => {
+  it('removes a round whose only games are in the bin; they keep teams, date and number, and come back with no round (S-60)', async () => {
     const s = await season();
-    await s.game(s.teams.a, s.teams.b, {
+    // Week 2's two games, as the walk of 2026-11-16 found them: removed and published.
+    const first = await s.game(s.teams.a, s.teams.b, {
+      round_id: s.round2,
+      game_number: 7,
+      starts_at: '2026-12-14T00:30:00Z',
+    });
+    const second = await s.game(s.teams.c, s.teams.d, {
+      round_id: s.round2,
+      game_number: 8,
+      starts_at: '2026-12-14T01:30:00Z',
+    });
+    // A game in the bin in Week 1, which stays: it keeps its round.
+    const stays = await s.game(s.teams.a, s.teams.c, {
+      starts_at: '2026-12-07T00:30:00Z',
+      deleted_at: '2026-12-01T00:00:00Z',
+    });
+    const before = await gameRow(first);
+    await publishDraft(s, 1, (b) => removeDraftGame(s.as, { ...b, gameId: first }, deps), [
+      (b) => removeDraftGame(s.as, { ...b, gameId: second }, deps),
+    ]);
+    expect((await gameRow(first)).deleted_at).not.toBeNull();
+    // Week 2 shows no game, and the tap that says it can go does.
+    const view = await getScheduleDraft(s.as, { seasonId: s.seasonId }, deps);
+    expect(view).toMatchObject({ ok: true, value: { undated: [] } });
+    if (!view.ok) throw new Error('no draft view');
+    expect(view.value.result.games.filter((g) => g.roundId === s.round2)).toEqual([]);
+    await publishDraft(s, 2, (b) => removeDraftRound(s.as, { ...b, roundId: s.round2 }, deps));
+
+    const rounds = await pglite.query<{ id: string }>(
+      'select id from rounds where league_id = $1 order by number',
+      [s.leagueId],
+    );
+    expect(rounds.rows).toEqual([{ id: s.round1 }]);
+    const numbers = await pglite.query<{ id: string; game_number: number | null }>(
+      'select id, game_number from games where id = any($1) order by game_number',
+      [[first, second]],
+    );
+    expect(numbers.rows).toEqual([
+      { id: first, game_number: 7 },
+      { id: second, game_number: 8 },
+    ]);
+    const after = await gameRow(first);
+    expect(after).toMatchObject({
+      round_id: null,
+      starts_at: before.starts_at,
+      status: 'scheduled',
+      stage_id: before.stage_id,
+      court_name: before.court_name,
+    });
+    expect(after.deleted_at).not.toBeNull();
+    const teamsOf = await one<{ home_team_id: string; away_team_id: string }>(
+      pglite,
+      'select home_team_id, away_team_id from games where id = $1',
+      [second],
+    );
+    expect(teamsOf).toEqual({ home_team_id: s.teams.c, away_team_id: s.teams.d });
+    expect((await gameRow(stays)).round_id).toBe(s.round1);
+    // The publication's log entry keeps which round went and which games lost it (S-60).
+    const logged = await one<{ details: Record<string, unknown> }>(
+      pglite,
+      `select details from activity_log where league_id = $1
+         and action = 'scheduling.publish_schedule' and details->>'revision' = '3'`,
+      [s.leagueId],
+    );
+    expect(logged.details).toMatchObject({
+      roundsRemoved: s.round2,
+      gamesLeftWithoutRound: [first, second].sort().join(' '),
+    });
+
+    // Brought back from the bin, it has no round.
+    expect(await restoreGame(s.as, { gameId: first }, deps)).toEqual({
+      ok: true,
+      value: {
+        gameId: first,
+        seasonId: expect.any(String),
+        revision: 4,
+        teamCount: 2,
+        peopleCount: 2,
+        clashes: [],
+      },
+    });
+    expect(await gameRow(first)).toMatchObject({ deleted_at: null, round_id: null });
+  });
+
+  it('removes a round and its games in one draft: they go to the bin, then lose their round (S-60)', async () => {
+    const s = await season();
+    const game = await s.game(s.teams.a, s.teams.b, {
+      round_id: s.round2,
+      starts_at: '2026-12-14T00:30:00Z',
+    });
+    await publishDraft(s, 1, (b) => removeDraftGame(s.as, { ...b, gameId: game }, deps), [
+      (b) => removeDraftRound(s.as, { ...b, roundId: s.round2 }, deps),
+    ]);
+    const row = await gameRow(game);
+    expect(row.round_id).toBeNull();
+    expect(row.deleted_at).not.toBeNull();
+    const kept = await pglite.query('select id from rounds where id = $1', [s.round2]);
+    expect(kept.rows).toEqual([]);
+  });
+
+  it('refuses a round a game with no date is in, and the draft view shows that game in it (step 2.181)', async () => {
+    const s = await season();
+    const undated = await s.game(s.teams.a, s.teams.b, { round_id: s.round2 });
+    // One in the bin beside it changes nothing: the game with no date holds the round.
+    await s.game(s.teams.c, s.teams.d, {
       round_id: s.round2,
       starts_at: '2026-12-14T00:30:00Z',
       deleted_at: '2026-12-01T00:00:00Z',
+    });
+    expect(await getScheduleDraft(s.as, { seasonId: s.seasonId }, deps)).toMatchObject({
+      ok: true,
+      value: { undated: [{ id: undated, roundId: s.round2 }] },
     });
     const refused = await removeDraftRound(s.as, { ...basis(s), roundId: s.round2 }, deps);
     expect(refused).toEqual({ ok: false, error: { code: 'round-in-use' } });
@@ -603,6 +866,7 @@ describe('publishing against the database', () => {
     });
     const kept = await pglite.query('select id from rounds where id = $1', [s.round2]);
     expect(kept.rows).toHaveLength(1);
+    expect((await gameRow(undated)).round_id).toBe(s.round2);
   });
 
   it('shows another league nothing: a season of another league is not found', async () => {

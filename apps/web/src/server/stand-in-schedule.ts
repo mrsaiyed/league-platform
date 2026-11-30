@@ -14,9 +14,9 @@ export function standInSchedule(world: World): ScheduleAdminPorts {
     deps: world.deps,
     teamsOf: async (leagueId, seasonId) =>
       ((await world.read(leagueId))?.teams ?? [])
-        .filter((t) => t.seasonId === seasonId && !t.binned)
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(({ id, name }) => ({ id, name })),
+        .filter((t) => t.seasonId === seasonId)
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+        .map(({ id, name, binned, left }) => ({ id, name, removed: binned, left })),
     seasonsOf: async (leagueId, holder) => {
       const s = await world.read(leagueId);
       const all = s?.seasons ?? [];
@@ -32,9 +32,15 @@ export function standInSchedule(world: World): ScheduleAdminPorts {
           isCurrent: s?.currentSeasonId === x.id,
           isPublic: false,
           programId: x.programId,
+          archived: x.status === 'completed',
         }));
       const listed: readonly ScheduleSeason[] = [
-        ...shown.map((x) => ({ ...x, isPublic: true, programId: programOf(x.id) })),
+        ...shown.map((x) => ({
+          ...x,
+          isPublic: true,
+          programId: programOf(x.id),
+          archived: all.some((y) => y.id === x.id && y.status === 'completed'),
+        })),
         ...hidden,
       ];
       // Only what this holder may be told of: the scheduling module's one rule (P4 §4).

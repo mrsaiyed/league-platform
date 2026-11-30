@@ -67,7 +67,7 @@ async function tables(): Promise<string[]> {
 }
 
 describe('every table', () => {
-  it('is one of the tables of steps 1.6, 1.19 (jobs), 2.1 (divisions to settings), 2.2 (people to rosters), 2.3 (schedule and games), 2.4 (live game, calculated tables, imports) and 2.187 (a site for each league)', async () => {
+  it('is one of the tables of steps 1.6, 1.19 (jobs), 2.1 (divisions to settings), 2.2 (people to rosters), 2.3 (schedule and games), 2.4 (live game, calculated tables, imports), 2.187 (a site for each league) and 2.132 (exports)', async () => {
     expect(await tables()).toEqual(
       [
         'accounts',
@@ -75,6 +75,7 @@ describe('every table', () => {
         'command_receipts',
         'courts',
         'divisions',
+        'exports',
         'game_assignments',
         'game_corrections',
         'game_events',
@@ -104,6 +105,7 @@ describe('every table', () => {
         'sites',
         'stages',
         'standings_adjustments',
+        'standings_coin_flips',
         'standings_rows',
         'support_access_log',
         'teams',

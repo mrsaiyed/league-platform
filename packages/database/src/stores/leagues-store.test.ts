@@ -4,6 +4,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   onEvent,
   setLeagueName,
+  setLeagueWording,
   type CommandDeps,
   type CommandLogLine,
   type EventHandler,
@@ -114,5 +115,51 @@ describe('setLeagueName on the database', () => {
     await setLeagueName(as(a.ownerId), { name: 'Second', version: 1 }, deps([queueing]));
     expect(await league()).toEqual({ name: 'Second', version: 2 });
     expect(jobs).toEqual([{ type: 'cache.clear', leagueId: a.leagueId, ids: {} }]);
+  });
+});
+
+describe('setLeagueWording on the database (step 2.139)', () => {
+  const empty = { one: '', many: '' };
+  const words = {
+    division: { one: 'Conference', many: 'Conferences' },
+    round: { one: 'Week', many: '' },
+    teamLeader: empty,
+    club: empty,
+  };
+
+  it('keeps the words as a versioned document and reads them back', async () => {
+    const { a, deps, as } = await setUp();
+    expect(await setLeagueWording(as(a.ownerId), { words, version: 1 }, deps())).toEqual({
+      ok: true,
+      value: { version: 2 },
+    });
+    const row = await one<{ wording: unknown }>(
+      pglite,
+      'select wording from leagues where id = $1',
+      [a.leagueId],
+    );
+    expect(row.wording).toEqual({
+      version: 1,
+      words: { division: { one: 'Conference', many: 'Conferences' }, round: { one: 'Week' } },
+    });
+    const read = await deps().transaction(as(a.ownerId), (tx) => tx.leagues.leagueWording());
+    expect(read).toEqual({
+      division: { one: 'Conference', many: 'Conferences' },
+      round: { one: 'Week' },
+    });
+  });
+
+  it('refuses a stranger and a stale version, and keeps the words as they were', async () => {
+    const { a, deps, as } = await setUp();
+    const stranger = await setLeagueWording(as(strangerId), { words, version: 1 }, deps());
+    expect(stranger).toEqual({ ok: false, error: { code: 'not-allowed' } });
+    const stale = await setLeagueWording(as(a.ownerId), { words, version: 7 }, deps());
+    expect(stale).toEqual({ ok: false, error: { code: 'changed-since-read' } });
+    const row = await one<{ wording: unknown }>(
+      pglite,
+      'select wording from leagues where id = $1',
+      [a.leagueId],
+    );
+    expect(row.wording).toEqual({ version: 1 });
   });
 });

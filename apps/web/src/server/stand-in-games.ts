@@ -31,11 +31,27 @@ export type StandInGames = GamesAreaPorts & {
 
 export function standInGames(world: World, options: StandInGamesOptions): StandInGames {
   const deps = world.deps;
+  const snapshotStoreOf = (leagueId: string) =>
+    worldGameSnapshot(() => world.read(leagueId), world.now);
   return {
     deps,
+    // The world's one transaction holds the standings' stores too (step 2.56).
+    standingsDeps: deps,
+    // And the grants in force, for who may be assigned to score (T-305).
+    scorekeepersDeps: deps,
     tracker: {
       deps,
-      snapshotStoreOf: (leagueId) => worldGameSnapshot(() => world.read(leagueId)),
+      snapshotStoreOf,
+      // The world's game reads with its league's name settings (record 076), and one
+      // "today" for the whole read (R-28): who is a child is read on one day.
+      gameReadsOf: async (leagueId, work) => {
+        const moment = world.now();
+        const store = worldGameSnapshot(
+          () => world.read(leagueId),
+          () => moment,
+        );
+        return work({ store, ...(await options.namesShownOf(leagueId)) });
+      },
       namesShownOf: options.namesShownOf,
       displayNameOf: async (leagueId, accountId) =>
         (await world.read(leagueId)) === undefined ? '' : (options.people[accountId] ?? ''),
@@ -43,15 +59,18 @@ export function standInGames(world: World, options: StandInGamesOptions): StandI
     },
     namesOf: async (leagueId): Promise<GameNames> => {
       const s = await world.read(leagueId);
-      if (s === undefined) return { teams: {}, scorekeepers: {}, seasons: {} };
+      if (s === undefined)
+        return { teams: {}, removedTeams: [], scorekeepers: {}, seasons: {}, people: {} };
       const scorekeepers: Record<string, string[]> = {};
       for (const a of s.assignments) {
         (scorekeepers[a.gameId] ??= []).push(options.people[a.accountId] ?? '');
       }
       return {
         teams: Object.fromEntries(s.teams.map((t) => [t.id, t.name])),
+        removedTeams: s.teams.filter((t) => t.binned).map((t) => t.id),
         scorekeepers,
         seasons: Object.fromEntries(s.seasons.map((x) => [x.id, x.name])),
+        people: options.people,
       };
     },
   };

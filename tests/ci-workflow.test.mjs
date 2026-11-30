@@ -9,8 +9,12 @@
 //     the "say what failed" steps' own `if: failure()…`;
 //   - each matrix has one dimension of 1 to n, so GitHub's job-total is n and the command is
 //     given n, and the web browser groups together hold every test once;
-//   - no job waits on another, each starts as the single job did, hosted-build is there with
-//     its steps, and the workflow never becomes one that reaches the live tracker.
+//   - every command the single job ran (tests/support/ci-single-job-before.yml, the build
+//     branch's ci.yml when the jobs were split) is run by a step with the same condition, the
+//     scans of the web build after the build in its job, the secret scan on the whole history;
+//   - no job waits on another, each starts as the single job did, hosted-build and image are
+//     there exactly as they were, and the workflow never becomes one that reaches the live
+//     tracker.
 // Each rule is proved by a copy of the real workflow with a fault put in (the faults below),
 // which must fail it.
 import assert from 'node:assert/strict';
@@ -25,6 +29,10 @@ import { readWorkflow } from '../scripts/workflow-reader.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const file = '.github/workflows/ci.yml';
+/** The single job's workflow, as the build branch had it when the jobs were split. */
+const before = fs
+  .readFileSync(path.join(root, 'tests/support/ci-single-job-before.yml'), 'utf8')
+  .replace(/\r\n/g, '\n');
 const real = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 const scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts;
 
@@ -36,31 +44,24 @@ const jobIds = [
   'tracker-browser',
   'web-browser',
   'hosted-build',
+  'image',
 ];
+/**
+ * Test scripts GitHub has never run: the single job did not either. test:real-postgres
+ * starts a PostgreSQL from programs on the computer it runs on (step 2.202), run by hand.
+ */
+const notOnGitHub = ['test:real-postgres'];
+/** Jobs the split leaves exactly as the single job's workflow had them. */
+const keptWhole = ['hosted-build', 'image'];
+/** Commands that read the web app test:web built: after it, in its job. */
+const readTheBuild = ['node scripts/shipped-pages-scan.mjs', 'node scripts/page-size-budget.mjs'];
+/** The command that replaces that build: after every command that reads it. */
+const rebuild = 'node scripts/secret-env-build.mjs';
 const jobKeys = ['name', 'runs-on', 'strategy', 'steps'];
 const stepKeys = ['name', 'id', 'uses', 'with', 'run', 'shell', 'if', 'working-directory'];
 const checkout = { uses: 'actions/checkout@v4' };
 const setupNode = { uses: 'actions/setup-node@v4', with: { 'node-version': '24', cache: 'npm' } };
 const npmCi = { run: 'npm ci' };
-const hostedBuild = [
-  checkout,
-  {
-    uses: 'actions/setup-node@v4',
-    with: {
-      'node-version': '24',
-      cache: 'npm',
-      'cache-dependency-path': 'apps/varsity-hosted/package-lock.json',
-    },
-  },
-  npmCi,
-  { run: 'npm run prepare:varsity:hosted' },
-  { run: 'npm --prefix apps/varsity-hosted ci' },
-  {
-    run: 'node node_modules/typescript/bin/tsc --noEmit',
-    'working-directory': 'apps/varsity-hosted',
-  },
-  { run: 'npm run build', 'working-directory': 'apps/varsity-hosted' },
-];
 /** The two commands that run a part: in which job, by which matrix dimension, with what. */
 const parts = {
   'npm run test:units': {
@@ -78,6 +79,8 @@ const parts = {
 const notesStep =
   /^node scripts\/(?:verify|browser)-failure-notes\.mjs "\$RUNNER_TEMP\/[\w-]+\.txt"$/;
 const notesCondition = /^failure\(\)(?: && steps\.([\w-]+)\.outcome == 'failure')?$/;
+/** A simple command as a step runs it, without the 2>&1 that sends its errors to tee. */
+const bare = (command) => command.replace(/ 2>&1$/, '');
 
 /** A shell body's simple commands, without comments, `env` and leading NAME=value words. */
 const commandsOf = (body) =>
@@ -95,7 +98,7 @@ const commandsOf = (body) =>
     .filter(Boolean);
 
 /** What is wrong with a copy of the gate workflow, as sentences; [] when nothing is. */
-function gateProblems(text) {
+function gateProblems(text, old = before) {
   const problems = [];
   const say = (why) => problems.push(why);
   let workflow;
@@ -116,15 +119,24 @@ function gateProblems(text) {
   if (reachesLiveSite(file, text)) say('the workflow reaches the live tracker');
   if (/secrets\./.test(JSON.stringify(workflow))) say('the workflow uses a secret');
 
+  const single = readWorkflow(old).jobs;
   const jobs = workflow.jobs ?? {};
   for (const id of jobIds) if (!Object.hasOwn(jobs, id)) say(`the job ${id} is missing`);
-  if (jobs['hosted-build'] && !isDeepStrictEqual(jobs['hosted-build'].steps, hostedBuild)) {
-    say('hosted-build does not have its steps');
+  for (const id of Object.keys(jobs)) if (!jobIds.includes(id)) say(`a job ${id} nobody knows`);
+  for (const id of keptWhole) {
+    if (jobs[id] && !isDeepStrictEqual(jobs[id], single[id])) say(`${id} is not as it was`);
   }
+  /** The single job's steps that have a condition: a step may keep exactly that one. */
+  const oldConditions = single.checks.steps
+    .filter((step) => 'if' in step && typeof step.run === 'string')
+    .map((step) => `${step.if}\n${step.run}`);
+  /** Every simple command of every step, in order, with its job, place and condition. */
+  const everyCommand = [];
 
   /** The simple commands of the steps that always run, with their job. */
   const gate = [];
   for (const [id, job] of Object.entries(jobs)) {
+    if (keptWhole.includes(id)) continue;
     for (const key of Object.keys(job)) {
       if (key === 'if') say(`${id} has a condition of its own, so it can be skipped`);
       else if (key === 'needs') say(`${id} waits on another job, so it can be skipped`);
@@ -134,7 +146,14 @@ function gateProblems(text) {
     if (job['runs-on'] !== 'ubuntu-latest') say(`${id} does not run on ubuntu-latest`);
     const steps = Array.isArray(job.steps) ? job.steps : [];
     if (steps.length === 0) say(`${id} has no steps`);
-    if (!isDeepStrictEqual(steps[0], checkout)) say(`${id} does not start with the checkout`);
+    const fullHistory = { ...checkout, with: { 'fetch-depth': 0 } };
+    if (!isDeepStrictEqual(steps[0], checkout) && !isDeepStrictEqual(steps[0], fullHistory)) {
+      say(`${id} does not start with the checkout`);
+    }
+    const scansHistory = JSON.stringify(steps).includes('node scripts/secret-scan.mjs');
+    if (scansHistory && !isDeepStrictEqual(steps[0], fullHistory)) {
+      say(`${id} runs the secret scan without the whole history`);
+    }
     if (
       steps[1]?.uses !== setupNode.uses ||
       steps[1]?.with?.['node-version'] !== '24' ||
@@ -158,7 +177,10 @@ function gateProblems(text) {
       }
       if ('shell' in step && step.shell !== 'bash') say(`${label} has a shell other than bash`);
       const notes = typeof step.run === 'string' && notesStep.test(step.run.trim());
-      if ('if' in step) {
+      const kept = oldConditions.includes(`${step.if}\n${step.run}`);
+      if ('if' in step && kept) {
+        // The single job had this very step with this very condition.
+      } else if ('if' in step) {
         const condition = notesCondition.exec(String(step.if));
         if (!notes) say(`${label} has a condition, so it can be skipped`);
         else if (!condition) say(`${label} has a condition other than failure()`);
@@ -187,8 +209,11 @@ function gateProblems(text) {
       if (commands.some((command) => /^npm run test:[\w:]*browser\b/.test(command))) {
         if (browser < 0) browser = place;
       }
-      if (!('if' in step) && !('working-directory' in step)) {
-        for (const command of commands) gate.push({ job: id, command });
+      if (!('working-directory' in step)) {
+        for (const command of commands) {
+          everyCommand.push({ job: id, place, condition: step.if, command: bare(command) });
+          if (!('if' in step)) gate.push({ job: id, command });
+        }
       }
     });
     if (browser >= 0 && !(install >= 0 && install < browser)) {
@@ -250,10 +275,39 @@ function gateProblems(text) {
   const verify = scripts.verify.split('&&').map((part) => part.trim());
   if (verify.length < 7) say(`verify has only ${verify.length} parts`);
   for (const part of verify) if (!runs(part)) say(`${part} is in verify but no job runs it`);
-  const tests = Object.keys(scripts).filter((name) => name === 'test' || name.startsWith('test:'));
+  const tests = Object.keys(scripts)
+    .filter((name) => name === 'test' || name.startsWith('test:'))
+    .filter((name) => !notOnGitHub.includes(name));
+  for (const name of notOnGitHub) {
+    if (old.includes(name)) say(`the single job ran ${name}, which is listed as not on GitHub`);
+  }
   for (const name of tests) {
     const npm = name === 'test' ? 'npm test' : `npm run ${name}`;
     if (!runs(npm)) say(`${npm} is a test script but no job runs it`);
+  }
+
+  // Every command the single job ran, run by a step with the same condition. `npm run
+  // verify` is its parts (above); a part command is run as its matrix's parts (above).
+  for (const step of single.checks.steps) {
+    if (typeof step.run !== 'string') continue;
+    for (const command of commandsOf(step.run).map(bare)) {
+      if (command === 'npm run verify' || Object.hasOwn(parts, command)) continue;
+      const found = everyCommand.some(
+        (seen) => seen.command === command && seen.condition === step.if,
+      );
+      if (!found) say(`the single job ran "${command}" but no job runs it`);
+    }
+  }
+  // What reads the web build comes after test:web in its job; the rebuild after all of them.
+  const built = everyCommand.find((seen) => seen.command === 'npm run test:web');
+  for (const command of readTheBuild) {
+    const reads = everyCommand.filter((seen) => seen.command === command);
+    const afterBuild = (seen) => built && seen.job === built.job && seen.place > built.place;
+    if (!reads.every(afterBuild)) say(`"${command}" does not follow npm run test:web in its job`);
+    const replaced = everyCommand.filter((seen) => seen.command === rebuild);
+    const beforeRebuild = (seen) =>
+      replaced.every((other) => other.job !== seen.job || other.place > seen.place);
+    if (!reads.every(beforeRebuild)) say(`"${command}" reads the build after ${rebuild}`);
   }
   return problems;
 }
@@ -318,7 +372,11 @@ const faults = {
     /node-tests has a condition of its own/,
   ],
   'a job that needs another': [
-    put(real, '    name: web shell check\n', '    name: web shell check\n    needs: checks\n'),
+    put(
+      real,
+      '    name: web shell check, shipped-pages scans, page size budget\n',
+      '    name: web shell check, shipped-pages scans, page size budget\n    needs: checks\n',
+    ),
     /web-shell waits on another job/,
   ],
   'continue-on-error: true on a step': [
@@ -328,8 +386,8 @@ const faults = {
   'continue-on-error: true on a job': [
     put(
       real,
-      '    name: web shell check\n',
-      '    name: web shell check\n    continue-on-error: true\n',
+      '    name: web shell check, shipped-pages scans, page size budget\n',
+      '    name: web shell check, shipped-pages scans, page size budget\n    continue-on-error: true\n',
     ),
     /web-shell has continue-on-error/,
   ],
@@ -395,15 +453,81 @@ const faults = {
   'the hosted-build job deleted': [real.slice(0, hostedFrom), /the job hosted-build is missing/],
   'a step of hosted-build deleted': [
     put(real, '      - run: npm run build\n        working-directory: apps/varsity-hosted\n', ''),
-    /hosted-build does not have its steps/,
+    /hosted-build is not as it was/,
+  ],
+  'a step of image deleted': [
+    put(real, '      - name: Remove the container\n        if: always()\n', '      - name: Gone\n'),
+    /image is not as it was/,
+  ],
+  'the committed-secret scan gone': [
+    put(real, '        run: node scripts/secret-scan.mjs\n', '        run: echo\n'),
+    /the single job ran "node scripts\/secret-scan.mjs" but no job runs it/,
+  ],
+  'the worker type check gone': [
+    put(real, '        run: node scripts/worker-check.mjs\n', '        run: echo\n'),
+    /the single job ran "node scripts\/worker-check.mjs"/,
+  ],
+  'the rebuild with made-up secret settings gone': [
+    put(real, '        run: node scripts/secret-env-build.mjs\n', '        run: echo\n'),
+    /the single job ran "node scripts\/secret-env-build.mjs"/,
+  ],
+  'the dependency scan gone': [
+    put(real, '        run: node scripts/dependency-scan.mjs\n', '        run: echo\n'),
+    /the single job ran "node scripts\/dependency-scan.mjs"/,
+  ],
+  'the dependency scan only when everything before passed': [
+    put(real, '        if: ${{ !cancelled() }}\n', ''),
+    /the single job ran "node scripts\/dependency-scan.mjs"/,
+  ],
+  'the dependency scan under another condition': [
+    put(real, '        if: ${{ !cancelled() }}\n', '        if: always()\n'),
+    /the step "Dependency scan" has a condition, so it can be skipped/,
+  ],
+  'the secret scan on one commit only': [
+    put(
+      real,
+      '      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n',
+      '      - uses: actions/checkout@v4\n',
+    ),
+    /checks runs the secret scan without the whole history/,
+  ],
+  'the shipped-pages scan before the build it reads': [
+    put(
+      real,
+      '      - name: Shipped-pages scan\n        run: node scripts/shipped-pages-scan.mjs\n',
+      '',
+    ).replace(
+      '      - name: Worker type check\n',
+      '      - name: Shipped-pages scan\n        run: node scripts/shipped-pages-scan.mjs\n      - name: Worker type check\n',
+    ),
+    /"node scripts\/shipped-pages-scan.mjs" does not follow npm run test:web in its job/,
+  ],
+  'the size budget after the rebuild that replaces its build': [
+    put(
+      real,
+      '      - name: Public-page size budget\n        run: node scripts/page-size-budget.mjs\n',
+      '',
+    ).replace(
+      '        run: node scripts/secret-env-build.mjs\n',
+      '        run: node scripts/secret-env-build.mjs\n      - name: Public-page size budget\n        run: node scripts/page-size-budget.mjs\n',
+    ),
+    /"node scripts\/page-size-budget.mjs" reads the build after/,
+  ],
+  'a job the gate does not know': [
+    put(
+      real,
+      '  hosted-build:\n',
+      '  extra:\n    runs-on: ubuntu-latest\n    steps: []\n  hosted-build:\n',
+    ),
+    /a job extra nobody knows/,
   ],
   'a second dimension in the web groups matrix': [
     put(
       real,
-      '        group: [1, 2, 3]\n',
-      '        group: [1, 2, 3]\n        browser: [chromium, firefox]\n',
+      '        group: [1, 2, 3, 4, 5, 6]\n',
+      '        group: [1, 2, 3, 4, 5, 6]\n        browser: [chromium, firefox]\n',
     ),
-    /web-browser's matrix has the dimensions group, browser[\s\S]*web-browser's job-total would be 6, not its 3 groups/,
+    /web-browser's matrix has the dimensions group, browser[\s\S]*web-browser's job-total would be 12, not its 6 groups/,
   ],
   'a second dimension in the vitest shards matrix': [
     put(
@@ -416,8 +540,8 @@ const faults = {
   'an include in the web groups matrix': [
     put(
       real,
-      '        group: [1, 2, 3]\n',
-      '        group: [1, 2, 3]\n        include:\n          - group: 4\n',
+      '        group: [1, 2, 3, 4, 5, 6]\n',
+      '        group: [1, 2, 3, 4, 5, 6]\n        include:\n          - group: 7\n',
     ),
     /web-browser's matrix has the dimensions group, include/,
   ],
@@ -430,7 +554,7 @@ const faults = {
     /vitest-tests's matrix has the dimensions shard, exclude/,
   ],
   'web groups that are not 1 to n': [
-    put(real, '        group: [1, 2, 3]\n', '        group: [1, 2, 2]\n'),
+    put(real, '        group: [1, 2, 3, 4, 5, 6]\n', '        group: [1, 2, 3, 4, 5, 5]\n'),
     /web-browser's groups are not 1 to n/,
   ],
   'vitest shards that are not 1 to n': [
@@ -480,10 +604,10 @@ const faults = {
   'a job that skips npm ci': [
     put(
       real,
-      '          cache: npm\n      - run: npm ci\n      - name: npm run check',
-      '          cache: npm\n      - name: npm run check',
+      '          cache: npm\n      - run: npm ci\n      - name: npm test\n',
+      '          cache: npm\n      - name: npm test\n',
     ),
-    /checks does not run npm ci third/,
+    /node-tests does not run npm ci third/,
   ],
   'more permissions': [
     put(real, '  contents: read\n', '  contents: write\n'),
@@ -558,4 +682,16 @@ test('a step counts as run only by its run: body, never by its name or a comment
     'npm run c -- --d=1/2 2>&1',
     'tee y',
   ]);
+});
+
+test('a test script listed as not on GitHub must not be one the single job ran', () => {
+  const ran = before.replace('npm run test:pages:browser', 'npm run test:real-postgres');
+  assert.match(
+    gateProblems(real, ran).join('\n'),
+    /the single job ran test:real-postgres, which is listed as not on GitHub/,
+  );
+});
+
+test('the single job kept for comparison is a whole workflow with the jobs it had', () => {
+  assert.deepEqual(Object.keys(readWorkflow(before).jobs), ['checks', 'hosted-build', 'image']);
 });

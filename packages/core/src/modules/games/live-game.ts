@@ -2,7 +2,7 @@
 // saved state, the box score lines a state gives, and the checks the platform makes on
 // a command before the engine sees it. The engine (packages/sports) is used as it is
 // (T-110); the Al-Hadi tracker's server makes the same player check (apps/live-stats).
-import type { TrackerCommand } from '@srleagues/contracts';
+import { correctionPlaySource, type PlaySource, type TrackerCommand } from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
 import type { GamePlayer, GameRecord, LiveGameLine } from './ports.ts';
 
@@ -35,7 +35,13 @@ export function readState(stored: unknown): basketball.GameState {
  * need a reason and leaves a trace in the activity log, so a game is marked not
  * started through its own command (games.mark_not_started, S-40), not a tap.
  */
-export function platformProblem(input: TrackerInput): string | undefined {
+export function platformProblem(input: TrackerInput, source?: PlaySource): string | undefined {
+  // An earlier basket is taken back by an admin's correction (T-433), never a tap.
+  if (input.type === 'unscore' && source !== correctionPlaySource)
+    return 'A basket is taken back by correcting the game, not a tap.';
+  // So is a basket moved to a teammate (T-736).
+  if (input.type === 'move-score' && source !== correctionPlaySource)
+    return 'A basket is moved to another player by correcting the game, not a tap.';
   if (input.type === 'rules') return 'The game’s rules come from the league’s settings.';
   if (input.type === 'reopen') return 'A final game is reopened by an admin, with a reason.';
   if (input.type === 'reset') return 'A game is marked not started with its own button, not a tap.';
@@ -58,7 +64,10 @@ export function withLowerIds(input: TrackerInput): TrackerInput {
       return { ...input, playerIds: input.playerIds.map(lower) };
     case 'sub':
       return { ...input, inId: lower(input.inId), outId: lower(input.outId) };
+    case 'move-score':
+      return { ...input, playerId: lower(input.playerId), fromId: lower(input.fromId) };
     case 'score':
+    case 'unscore':
     case 'foul':
     case 'unfoul':
     case 'turnover':
@@ -83,13 +92,24 @@ export function withCurrentRules(
     return state;
   }
   const untouched = state.clock.remainingMs === basketball.periodMs(state.rules, 1);
-  return {
+  const moved = {
     ...state,
     rules: { ...rules },
     clock: {
       ...state.clock,
       remainingMs: untouched ? basketball.periodMs(rules, 1) : state.clock.remainingMs,
     },
+  };
+  // A state saved before minutes followed the game clock, moved onto it now (record 077):
+  // it gains that rule's facts, the clock's running time and, if the scorer set the clock
+  // before tip-off, that set as made at the period's first moment, where the period starts.
+  if (rules.minutesFollow !== 'game-clock' || state.rules.minutesFollow === 'game-clock') {
+    return moved;
+  }
+  return {
+    ...moved,
+    clock: { ...moved.clock, ranMs: 0 },
+    clockSets: untouched ? [] : [{ segment: 0, ranMs: 0, ms: state.clock.remainingMs }],
   };
 }
 
@@ -100,7 +120,10 @@ export function playersNamed(input: TrackerInput): readonly string[] {
       return input.playerIds;
     case 'sub':
       return [input.inId, input.outId];
+    case 'move-score':
+      return [input.playerId, input.fromId];
     case 'score':
+    case 'unscore':
     case 'foul':
     case 'unfoul':
     case 'turnover':
@@ -152,16 +175,20 @@ export function playerNotOnTeam(
 /**
  * The box score lines a state gives, by person: whether they played, their time on
  * court in whole seconds, and the counts the Al-Hadi tracker keeps (T3 §8). The number
- * is the one on their roster entry.
+ * is the one on their roster entry. On the side kept as a team (`asTeam`, T-770) a
+ * player who is no one on its roster is a stand-in, never a person: they get no line,
+ * and their plays count in the team's totals only, which are read from the state.
  */
 export function linesOf(
   game: GameRecord,
   roster: ReadonlyMap<string, GamePlayer>,
   state: basketball.GameState,
+  asTeam: basketball.Side | undefined,
 ): ReadonlyMap<string, LiveGameLine> {
   const lines = new Map<string, LiveGameLine>();
   for (const [personId, line] of Object.entries(basketball.derive(state).players)) {
     const teamId = teamOfSide(game, line.side);
+    if (line.side === asTeam && !roster.has(keyOf(teamId, personId.toLowerCase()))) continue;
     lines.set(personId.toLowerCase(), {
       gameId: game.id,
       teamId,
@@ -193,9 +220,10 @@ export function settledLines(
   game: GameRecord,
   players: readonly GamePlayer[],
   state: basketball.GameState,
+  asTeam: basketball.Side | undefined,
 ): ReadonlyMap<string, LiveGameLine> {
   const roster = rosterOf(players);
-  const lines = new Map(linesOf(game, roster, state));
+  const lines = new Map(linesOf(game, roster, state, asTeam));
   for (const player of roster.values()) {
     const personId = player.personId.toLowerCase();
     if (!player.onGameDay || lines.has(personId)) continue;
@@ -250,6 +278,37 @@ export function changedLines(
   });
   const removed = [...before.keys()].filter((personId) => !after.has(personId));
   return { lines, removed };
+}
+
+/**
+ * Plays that do not make a period played: the period picked and the clock mode switched
+ * (S-40), and a basket's take-back (T-432), which records no play of the game.
+ */
+const notPlayed: ReadonlySet<string> = new Set(['period', 'clock-mode', 'unscore', 'move-score']);
+
+/**
+ * How many overtime periods a state's game was played in (P7 §5.6): the latest period past
+ * regulation that holds a standing play other than a clock tap (a basket, a foul, a
+ * turnover, a timeout, a substitution, a line-up), less the regulation periods of its
+ * rules; 0 when nothing stands past regulation. Not the period the screen stands on when
+ * End is tapped: a game reopened and put right in an earlier period keeps the overtime it
+ * was won in, and an overtime picked by mistake with nothing in it counts for nothing.
+ * Undone plays are not standing and count for nothing; nor do a take-back and the basket
+ * it takes back, which reads as never made (T-432): an overtime whose only play is a basket
+ * taken back counts for nothing, as the engine's score by period has no column for it. The
+ * two do not always agree: an overtime holding a basket taken back and a foul counts 1.
+ * Read when the tracker ends a game.
+ */
+export function overtimePeriodsOf(state: basketball.GameState): number {
+  const regulation = state.rules.periods;
+  const takenBack = new Set<string>();
+  for (const play of state.plays) if (play.type === 'unscore') takenBack.add(play.playId);
+  let latest: number = regulation;
+  for (const play of state.plays) {
+    if (notPlayed.has(play.type) || takenBack.has(play.id)) continue;
+    if (play.period > latest) latest = play.period;
+  }
+  return latest - regulation;
 }
 
 /** The score each side has in a state. */

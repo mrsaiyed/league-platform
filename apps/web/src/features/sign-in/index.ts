@@ -1,10 +1,17 @@
 // The sign-in screens' pieces (step 1.14). The forms post to the server actions in
 // server/sign-in/actions.ts.
+export { AlreadySignedIn } from './already-signed-in.tsx';
+export { LocalTime, localWhen, type LocalTimeWords } from './local-time.tsx';
 export {
+  BotCheckField,
   EmailField,
+  fieldRefusal,
   NextField,
+  OrLine,
   PasswordField,
   SignInScreen,
   SubmitButton,
   type SearchProps,
 } from './sign-in-parts.tsx';
+export { OwnNameForm, type OwnNameWords } from './own-name-form.tsx';
+export type { OwnNameFormState } from './own-name-state.ts';

@@ -12,8 +12,11 @@ import {
   listSeasonStatKeys,
   listSeasonTeams,
   listStandingsAdjustments,
+  listStandingsCoinFlips,
   listStandingsRows,
   listTeamStatTotals,
+  listTeamTurnoverGames,
+  listSideAsTeamGames,
 } from '../queries/index.ts';
 
 /** The seasons whose standings, statistics and games the public may read. */
@@ -50,7 +53,23 @@ export function standingsReadStore(scope: LeagueScope): StandingsReadStore {
         lines: lines.filter((line) => line.gameId === game.id && wanted.has(line.personId)),
       }));
     },
+    // Its teams only, for the standings' notes: no box score line is read.
+    decidedGames: async (seasonId) =>
+      (await listDecidedGames(scope, seasonId)).map((game) => ({
+        gameId: game.id,
+        status: game.status,
+        homeTeamId: game.homeTeamId,
+        awayTeamId: game.awayTeamId,
+      })),
     teamStatTotals: (seasonId) => listTeamStatTotals(scope, seasonId),
+    teamTurnoverGames: (seasonId) => listTeamTurnoverGames(scope, seasonId),
+    sideAsTeamGames: (seasonId) => listSideAsTeamGames(scope, seasonId),
     people: (personIds) => listPeopleForDisplay(scope, personIds),
+    // Teams and when only: who recorded a flip, how and why stay with the admin's screen.
+    coinFlips: async (seasonId) =>
+      (await listStandingsCoinFlips(scope, seasonId)).map((flip) => ({
+        teamIds: flip.teamIds,
+        recordedAt: flip.recordedAt,
+      })),
   };
 }

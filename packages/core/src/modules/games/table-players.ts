@@ -42,6 +42,7 @@ import { recordActivity } from '../access/index.ts';
 import type { CommandContext } from '../../command/index.ts';
 import { playerKey, teamOfSide } from './live-game.ts';
 import type { GamePlayer, GameRecord, TablePlayer, TrackerTx } from './ports.ts';
+import { scoringNameSettingsOf } from './queries/read-scoring-name-view.ts';
 
 /** A change turned away: why, the log's sentence, and who wears a number already worn. */
 export type TableRefusal = {
@@ -118,7 +119,7 @@ async function wearerOf(
   jersey: string,
   personId: string,
 ): Promise<WornBy | undefined> {
-  const wearer = (await tx.games.listRoster(game.id)).find(
+  const wearer = (await tx.games.listRoster(game.id, await scoringNameSettingsOf(tx))).find(
     (p) =>
       p.teamId === teamId &&
       !p.left &&
@@ -153,7 +154,10 @@ export function namedInState(state: basketball.GameState, personId: string): boo
         return play.playerIds.some((id) => id.toLowerCase() === personId);
       case 'sub':
         return play.inId.toLowerCase() === personId || play.outId.toLowerCase() === personId;
+      case 'move-score':
+        return play.playerId.toLowerCase() === personId || play.fromId.toLowerCase() === personId;
       case 'score':
+      case 'unscore':
       case 'foul':
       case 'unfoul':
       case 'turnover':

@@ -31,6 +31,7 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { mayEditLeague, seasonScope } from '../policy.ts';
 import type { LeaguesTx } from '../ports.ts';
 import { readSeasonRules } from './season-view.ts';
+import { seasonIsArchived } from '../archived-season.ts';
 
 export type SetSeasonRulesError =
   | { readonly code: 'season-not-found' | 'changed-since-read' | 'unique-jerseys-clash' }
@@ -46,12 +47,18 @@ function changedParts(before: SeasonRules, after: SeasonRules): string[] {
 export const setSeasonRules = defineCommand({
   name: 'leagues.set_season_rules',
   permission: 'season.settings',
+  refusedInArchivedSeason: seasonIsArchived,
   input: z.object({
     seasonId: z.uuid(),
     version: z.number().int().positive(),
     rules: SeasonRules,
     /** The admin has seen what the change moves and agrees (S-1). */
     confirmed: z.boolean().default(false),
+    /**
+     * The admin saved "Statistics kept" (the settings page's recording part): the season's
+     * own named list gives way even when the choice is the one already saved (T-393).
+     */
+    statisticsSaved: z.boolean().default(false),
   }),
   allowed: async (context, input, tx: LeaguesTx & StandingsTx) =>
     mayEditLeague(context, tx, 'season.settings', await seasonScope(tx, input.seasonId)),
@@ -65,7 +72,14 @@ export const setSeasonRules = defineCommand({
     if (season.version !== input.version) return fail({ code: 'changed-since-read' });
     const before = readSeasonRules(season.rules);
     const changed = changedParts(before.rules, input.rules);
-    if (before.saved && changed.length === 0) return ok({ version: season.version });
+    if (before.saved && changed.length === 0) {
+      if (!input.statisticsSaved) return ok({ version: season.version });
+      // Nothing else to save, so nothing moves in the standings: only the list gives way.
+      const emptied = await tx.leagues.updateSeason(season.id, { statKeys: [] }, input.version);
+      return emptied === undefined || emptied === 'unique-jerseys-clash'
+        ? fail({ code: 'changed-since-read' })
+        : ok({ version: emptied });
+    }
     // Hold the season's standings first, so the preview is worked out one after the
     // other with any result being saved at the same time, and not from a stale table.
     await tx.standings.lockSeason(season.id);
@@ -73,7 +87,13 @@ export const setSeasonRules = defineCommand({
     const preview = await previewRulesChange(tx, season.id, input.rules);
     const moves = preview?.gamesDecided === true ? preview.moves : [];
     if (moves.length > 0 && !input.confirmed) return fail({ code: 'confirmation-needed', moves });
-    const updated = await tx.leagues.updateSeason(season.id, { rules: input.rules }, input.version);
+    // The admin's "Statistics kept" is what the season keeps from now on, for the scoring
+    // screen and the public pages alike: a named list the season held gives way (T-393).
+    const change =
+      changed.includes('statistics') || input.statisticsSaved
+        ? { rules: input.rules, statKeys: [] }
+        : { rules: input.rules };
+    const updated = await tx.leagues.updateSeason(season.id, change, input.version);
     if (updated === 'unique-jerseys-clash') return fail({ code: 'unique-jerseys-clash' });
     if (updated === undefined) return fail({ code: 'changed-since-read' });
     await rebuildSeason(tx, season.id);

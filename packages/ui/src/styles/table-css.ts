@@ -256,6 +256,16 @@ export const tableCss = String.raw`
   color: var(--color-text);
   font-weight: 600;
 }
+/* A row's name that opens its own page (a player's, from a team's or the statistics
+   table) is a finger's height: the room above and below its line is the link's, and is
+   taken back from the cell's own padding, so the row stands exactly as tall as a row
+   whose name is not a link. */
+.ui-table tbody th a[data-row-link] {
+  /* Ten pixels above and below the line of 1.5rem: 44 in all (the line is fixed above). */
+  padding-block: calc(var(--step-3) - var(--step-1) / 2);
+  margin-block: calc(var(--step-1) / 2 - var(--step-3));
+  min-block-size: var(--tap);
+}
 /* The name a row is about, and the heading over it: they stay in view while the numbers
    scroll under them. */
 .ui-team-cell {
@@ -370,6 +380,11 @@ export const tableCss = String.raw`
 .ui-no-value {
   color: var(--color-muted);
 }
+/* A box score's row of a player who did not play says so in one cell across its numbers,
+   in the same quiet color as a cell with nothing to show (step 2.159). */
+.ui-box-score td.ui-box-note {
+  color: var(--color-muted);
+}
 /* The column a table is sorted by is picked out quietly: its numbers are heavier, and its
    heading is in the text color with the arrow of its direction. */
 .ui-stats td[data-sorted='true'] {
@@ -411,6 +426,71 @@ export const tableCss = String.raw`
   /* The name gives up what the shield takes, as a standings table's does. */
   .ui-stats[data-fold] .ui-team-cell > [dir] {
     max-inline-size: calc(45cqi - var(--step-6) - var(--step-3));
+  }
+  /* Every number column has one width, and the name column takes at least two fifths of the
+     box and whatever is left over after the whole columns that fit beside it: so at rest the
+     columns in view are whole (the games played and the column the table opens sorted by
+     among them) and the first one to scroll to starts at the box's edge. A browser that
+     cannot work out the leftover (mod) sizes the columns by their contents, and the far
+     edge's fade still marks the column cut there. */
+  .ui-stats {
+    --ui-name-least: 40cqi;
+    /* A table whose number columns all fit beside the name's two fifths at no less than a
+       standings number column's width (the table says how many: sortable-stats-table.tsx)
+       shares the room out and fits whole, with nothing to scroll; only a table with more
+       columns than fit gives each one the fixed width. --ui-too-many is 0 when they fit and a
+       great length when they do not, and --ui-few the other way round. */
+    --ui-num-least: calc(var(--step-6) + var(--step-3));
+    --ui-num-wide: calc(var(--step-7) + var(--step-3));
+    --ui-share: calc((100cqi - var(--ui-name-least)) / var(--ui-cols, 99));
+    --ui-too-many: clamp(0px, (var(--ui-num-least) - var(--ui-share)) * 100000, 100000px);
+    --ui-few: clamp(0px, (var(--ui-share) - var(--ui-num-least) + 0.01px) * 100000, 100000px);
+    --ui-num-col: max(
+      min(var(--ui-num-wide), var(--ui-share)),
+      min(var(--ui-too-many), var(--ui-num-wide))
+    );
+  }
+  .ui-stats th,
+  .ui-stats td {
+    box-sizing: border-box;
+  }
+  .ui-stats .ui-num {
+    inline-size: var(--ui-num-col);
+    min-inline-size: var(--ui-num-col);
+  }
+  /* In a table that goes on, the last column in view stands clear of the far edge's fade:
+     its figures by the fade's whole width, its heading ("3PM", in the small face) by all but
+     a sliver, taking from its other side the room the sorted heading's arrow needs. */
+  .ui-stats td.ui-num {
+    padding-inline-end: max(var(--step-2), min(var(--ui-too-many), var(--step-4)));
+  }
+  .ui-stats th.ui-num {
+    padding-inline: min(var(--ui-few), var(--step-1))
+      max(var(--step-2), min(var(--ui-too-many), var(--step-3)));
+  }
+  .ui-stats .ui-team-cell {
+    /* A table whose columns all fit beside the name gives the name the rest, and fits. */
+    --ui-name-col: max(
+      calc(
+        var(--ui-name-least) + mod(100cqi - var(--ui-name-least), var(--ui-num-col)) -
+          var(--ui-few)
+      ),
+      calc(100cqi - var(--ui-cols, 99) * var(--ui-num-col))
+    );
+    inline-size: var(--ui-name-col);
+    /* In a table that fits, the name gives up the little a heading needs beyond its share
+       (the sorted one's arrow), so the table is never wider than its box. */
+    min-inline-size: calc(var(--ui-name-col) - var(--ui-few));
+  }
+  .ui-table.ui-stats {
+    inline-size: 100%;
+  }
+  /* The name's words: the column less its two paddings, the shield and its gap. */
+  .ui-table.ui-stats .ui-team-cell > [dir] {
+    max-inline-size: calc(
+      var(--ui-name-col) - var(--step-4) - var(--step-2) - var(--step-5) - var(--step-1) -
+        var(--step-2)
+    );
   }
 }
 /* A note's number sits beside the name without making its row taller than the others. */
@@ -518,5 +598,125 @@ th[aria-sort='ascending'] .ui-sort-button::after {
 th[aria-sort='descending'] .ui-sort-button::after {
   content: '\25BC' / '';
   font-size: 0.7em;
+}
+/* A standings table on a phone-wide page: the place, the team and the columns marked to be
+   in view (the record and what the table is ordered by) fill the box exactly, with nothing
+   to scroll; a column left to the wide layout is not drawn, and any other is reached by
+   scrolling inside the box, starting at its edge, so no column stands half in view at rest.
+   Every number column has one width, and the team column takes what is left (the table
+   says how many columns are in view and whether it has places: standings-table.tsx), so
+   the columns of every division stand under each other. The page's width decides, not the
+   box's, so a laptop's narrow home column keeps its layout. */
+/* Worked out once, on the table, in the table's own face: a cell in a smaller face (the
+   headings) inherits the length rather than working out a narrower one of its own. */
+@property --ui-last-col {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+/* A left-out column's second copy, after the in-view ones, is drawn only there. */
+.ui-standings .ui-moved {
+  display: none;
+}
+/* The least the team column holds: a name's longest single word of about eleven letters,
+   in the table's own face, worked out once on the table like the last column. */
+@property --ui-name-least {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@media (max-width: 30rem) {
+  .ui-standings[data-narrow] {
+    --ui-num-col: calc(var(--step-6) + var(--step-1));
+    /* The last column in view (what the table is ordered by: a percentage such as "1.000",
+       or the points) is wide enough for five figures in the table's own face, whatever that
+       face is, and the fade's width after them, so it never grows past its share and stands
+       half out of the box, and no figure of it is faded. */
+    --ui-last-col: max(var(--ui-num-col), calc(5ch + 6 * var(--step-1)));
+    --ui-place-col: var(--step-7);
+    /* Beside the name's words: the column's two paddings, the shield and its gap. */
+    --ui-name-beside: calc(2 * var(--step-2) + var(--step-5) + var(--step-1) + var(--step-2));
+    --ui-name-least: calc(11ch + var(--ui-name-beside));
+    /* What the box leaves the name beside the place and every column in view. */
+    --ui-name-fit: calc(
+      100cqi - var(--ui-seed-col, 0) * var(--ui-place-col) - (var(--ui-in-view, 1) - 1) *
+        var(--ui-num-col) - var(--ui-last-col)
+    );
+    /* Too narrow for that least: the last column in view (the percentage, or the points)
+       joins the columns scrolled to, starting at the box's edge, and the name has its room
+       but for the fade's room kept at the end of the column before it. A name is never
+       squeezed below its least: its words wrap between them, never inside one. Here
+       --ui-too-many is 0 when the name fits beside them all and a great length when not. */
+    --ui-too-many: clamp(
+      0px,
+      (var(--ui-name-least) - var(--ui-name-fit)) * 100000,
+      100000px
+    );
+    --ui-name-col: max(
+      var(--ui-name-least),
+      calc(
+        var(--ui-name-fit) + min(var(--ui-too-many), calc(var(--ui-last-col) - var(--step-3)))
+      )
+    );
+    /* The name's own words: the column less what stands beside them. */
+    --ui-name-words: calc(var(--ui-name-col) - var(--ui-name-beside));
+  }
+  .ui-standings[data-narrow] .ui-left-out {
+    display: none;
+  }
+  .ui-standings[data-narrow] .ui-moved {
+    display: table-cell;
+  }
+  .ui-standings[data-narrow] th,
+  .ui-standings[data-narrow] td {
+    box-sizing: border-box;
+  }
+  /* A number column holds three or four figures; its cells stand a step closer still. */
+  .ui-standings[data-narrow] .ui-num,
+  .ui-standings[data-narrow] tr > .ui-num:last-child {
+    inline-size: var(--ui-num-col);
+    min-inline-size: var(--ui-num-col);
+    padding-inline: var(--step-1);
+  }
+  .ui-standings[data-narrow] .ui-num.ui-last-in-view {
+    inline-size: var(--ui-last-col);
+    min-inline-size: var(--ui-last-col);
+    /* Its figures stand clear of the far edge's fade, which lies over it while the table
+       goes on (to the columns reached by scrolling). */
+    padding-inline: var(--step-1) var(--step-4);
+  }
+  /* Then the column before it is the last in view, and its figures keep clear of the fade. */
+  .ui-standings[data-narrow] .ui-num.ui-next-to-last {
+    inline-size: calc(var(--ui-num-col) + min(var(--ui-too-many), var(--step-3)));
+    min-inline-size: calc(var(--ui-num-col) + min(var(--ui-too-many), var(--step-3)));
+    padding-inline-end: max(var(--step-1), min(var(--ui-too-many), var(--step-4)));
+  }
+  .ui-standings[data-narrow] tr > .ui-num:first-child {
+    inline-size: var(--ui-place-col);
+    min-inline-size: var(--ui-place-col);
+    padding-inline: var(--step-2) var(--step-1);
+  }
+  .ui-table.ui-standings[data-narrow] .ui-team-cell {
+    padding-inline: var(--step-2);
+  }
+  .ui-table.ui-standings[data-narrow] .ui-team-cell,
+  .ui-table.ui-standings[data-narrow][data-emblems='true'] .ui-team-cell {
+    inline-size: var(--ui-name-col);
+    min-inline-size: var(--ui-name-col);
+  }
+  .ui-table.ui-standings[data-narrow] .ui-team-cell > [dir],
+  .ui-table.ui-standings[data-narrow][data-emblems='true'] .ui-team-cell > [dir] {
+    max-inline-size: var(--ui-name-words);
+  }
+  /* There a note's mark takes its own room in the line, after the last word, and no room is
+     kept for it beside the name: the name has the whole width, so a word is not broken. */
+  .ui-table.ui-standings[data-narrow] .ui-team-cell > [dir]:has(> .ui-note-mark),
+  .ui-table.ui-standings[data-narrow][data-emblems='true'] .ui-team-cell > [dir]:has(> .ui-note-mark) {
+    max-inline-size: var(--ui-name-words);
+    padding-inline-end: 0;
+  }
+  .ui-table.ui-standings[data-narrow] .ui-team-cell > [dir]:has(> .ui-note-mark) > .ui-note-mark:last-child a {
+    margin-inline-end: 0;
+  }
 }
 `;

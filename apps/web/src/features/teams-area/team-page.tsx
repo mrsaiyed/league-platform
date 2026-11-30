@@ -3,53 +3,70 @@
 // as having left (R-17: they stay in the team's history), and put back when that was a
 // mistake (step 2.161). Every change is a plain form.
 import {
+  countTeamGames,
+  getSeason,
   leagueUrl,
   listPeople,
   listRoster,
   rosterRoles,
+  statsVisibilityChoices,
   type PersonRecord,
   type RosterLine,
 } from '@srleagues/core';
 import { PageHead } from '@srleagues/ui';
+import { randomUUID } from 'node:crypto';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
-import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { StaffField, StaffNotice, StaffTrail } from '../staff/index.ts';
+import { holdsHere, loadLeaguePage } from '../../server/load-league-page.ts';
+import { binnedTeamPage } from '../bin-area/index.ts';
+import { ArchivedSeasonNotice, StaffField, StaffNotice, StaffTrail } from '../staff/index.ts';
 import { leagueDayText } from '../../server/game-when.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
-import { doneAtOf, entryAnchor, leavingAtOf, problemKey } from './answer.ts';
-import { putBackOffer } from './put-back-offer.ts';
+import {
+  doneAtOf,
+  entryAnchor,
+  leavingAtOf,
+  problemKey,
+  removeRefusalOf,
+  removeTeamAnchor,
+  addPlayerAnchor,
+  fromListAnchor,
+  teamDetailsAnchor,
+  teamStatsAnchor,
+} from './answer.ts';
+import { removePanel, tapRefusal, type RemoveWayOn } from './remove-team-words.ts';
+import { backToTeamParam, publishAnchor } from '../schedule-builder/index.ts';
+import { offTheLeagueList, putBackOffer } from './put-back-offer.ts';
+import { FindPersonForm } from './find-person-form.tsx';
+import { pickOf, pickQuery } from './person-pick.ts';
 import { saidOnLine } from './said-on-line.ts';
-import { numbersWornTwice, rosterName } from './roster-name.ts';
+import { lockDayText, rosterRuleNotes } from './roster-rule-notes.ts';
+import { numbersWornTwice, rosterName, showAsOf } from './roster-name.ts';
 import {
   addNewPersonAction,
-  addToRosterAction,
+  addFromListAction,
   changeEntryAction,
+  findPersonAction,
   markLeftAction,
   moveEntryAction,
   putBackAction,
-  removePersonAction,
   removeTeamAction,
   saveTeamAction,
+  markTeamLeftAction,
   saveTeamStatsAction,
+  undoTeamLeftAction,
 } from './actions.ts';
-import {
-  ColorFields,
-  DivisionField,
-  LeagueField,
-  Notice,
-  Section,
-  StatsVisibilityField,
-  Swatch,
-  TextField,
-} from './parts.tsx';
+import { LeagueField, Notice, Section, Swatch } from './parts.tsx';
+import { answerQueryOf } from './answer-notice.ts';
+
+import { IntoView, ListForm, SaidLine, takeNotice } from '../list-forms/index.ts';
+import { requestTokenField } from '../../server/same-request.ts';
 
 /** Where "Add a player", the page's main action, leads: the form's own place on the page. */
-const addPlayerAnchor = 'add-player';
 
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** How many of the league list one page reads. */
+/** How many of the league list one page reads (step 2.90: then by search or the next page). */
 const peopleShown = 200;
 
 const roleText = (role: string): string =>
@@ -63,7 +80,7 @@ const nameOf = rosterName;
 export async function TeamPage({
   league,
   teamId,
-  query,
+  query: asked,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
@@ -75,43 +92,140 @@ export async function TeamPage({
   const here = view.context.league;
   if (!uuidShape.test(teamId)) return notFound();
   const ports = (await webPorts()).adminTeams;
-  const season = await ports.currentSeason(here.id);
+  const context = commandContextOf(view.context);
+  const season = await ports.currentSeason(context);
   if (season === undefined) return notFound();
   const [teams, divisions] = await Promise.all([
-    ports.teams(here.id, season.id),
-    ports.divisions(here.id, season.id),
+    ports.teams(context, season.id),
+    ports.divisions(context, season.id),
   ]);
   const team = teams.find((candidate) => candidate.id === teamId.toLowerCase());
-  if (team === undefined) return notFound();
+  // A team in the bin: its way back, for staff who may see the bin (step 2.77).
+  if (team === undefined) {
+    return (await binnedTeamPage(here, context, teamId.toLowerCase())) ?? notFound();
+  }
 
-  const context = commandContextOf(view.context);
+  // A team just added: "Saved" at the top, beside its name, once (step 2.155).
+  // This team's notice only: another team's waits for its own page.
+  const notice = takeNotice(context, 'teams', team.id);
+  const justAdded = notice?.thing === team.id && notice.said === 'created';
+  // The details saved, said beside them; a player added, said on their new line (step 2.155).
+  const saved = notice?.thing === team.id ? notice.said : undefined;
+  // A line added or its number and role saved: said on that line (step 2.155).
+  const savedEntry = saved === 'added' || saved === 'entrySaved' ? notice?.about?.[0] : undefined;
+  // Every other answer of this team's forms, from the same notice, never the address (T-435).
+  const query = answerQueryOf(notice, team.id);
+  const teamUrl = leagueUrl(here, 'admin-area', { area: 'teams', subpath: [team.id] });
   const roster = await listRoster(context, { teamId: team.id }, ports.deps);
   const lines: readonly RosterLine[] = roster.ok ? roster.value : [];
   const open = lines.filter((line) => line.leftOn === null);
   // S-44: a clash of numbers is marked on both players, for the admin to put right.
   const wornTwice = numbersWornTwice(open);
   const left = lines.filter((line) => line.leftOn !== null);
-  const people = await listPeople(context, { limit: peopleShown }, ports.deps);
-  const everyone: readonly PersonRecord[] = people.ok ? people.value : [];
-  const leagueList = people.ok
-    ? { ids: new Set(everyone.map((person) => person.id)), complete: everyone.length < peopleShown }
+  // The season's roster rules (step 2.138), read as Season settings reads them: someone
+  // who may not read the season's settings is told nothing here (a refusal still says why).
+  const seasonRead = roster.ok
+    ? await getSeason(context, { seasonId: season.id }, (await webPorts()).adminSettings.seasons)
     : undefined;
-  // A read that fails is shown as such, never as an empty roster or list.
-  const readFailed = !roster.ok || !people.ok;
+  const ruleNotes =
+    seasonRead?.ok === true ? rosterRuleNotes(lines, seasonRead.value.rules.rosters) : [];
+  const listUrl = leagueUrl(here, 'admin-area', { area: 'teams' });
+  // An archived season (O-12): the team and its roster are read, and nothing is offered
+  // that the server would refuse.
+  if (season.archived) {
+    return (
+      <main className="admin-teams admin-team">
+        <StaffTrail steps={[{ href: listUrl, label: t('admin.area.teams') }]} here={team.name} />
+        <PageHead title={team.name} sub={t('adminTeams.team.sub')} lead={<Swatch team={team} />} />
+        <ArchivedSeasonNotice season={season.name} />
+        <Section title={t('adminTeams.roster.title')}>
+          {!roster.ok ? (
+            <StaffNotice kind="refused">{t('adminTeams.roster.readFailed')}</StaffNotice>
+          ) : open.length === 0 ? (
+            <p className="staff-quiet">{t('adminTeams.roster.none')}</p>
+          ) : (
+            <ol className="admin-roster">
+              {open.map((line) => (
+                <li key={line.id} id={entryAnchor(line.id)}>
+                  <p className="admin-roster-name">
+                    <strong dir="auto">{nameOf(line)}</strong>
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Section>
+      </main>
+    );
+  }
+  // Names only: the page shows no private field, so none is read (T-76).
+  // A page of 200 at most, or the people whose name holds what was searched for (step
+  // 2.90): on the server, in this league only, so a league of any size can pick anyone.
+  const pick = pickOf(asked);
+  const people = await listPeople(
+    context,
+    {
+      ...(pick.search === undefined ? {} : { search: pick.search }),
+      limit: peopleShown,
+      offset: (pick.page - 1) * peopleShown,
+      privateFields: false,
+    },
+    ports.deps,
+  );
+  const everyone: readonly PersonRecord[] = people.ok ? people.value : [];
+  // The whole list was read only when nothing was searched and the first page held it all.
+  const leagueList = people.ok
+    ? {
+        ids: new Set(everyone.map((person) => person.id)),
+        complete: pick.search === undefined && pick.page === 1 && everyone.length < peopleShown,
+      }
+    : undefined;
+  const pickUrl = (page: number) =>
+    `${leagueUrl(here, 'admin-area', {
+      area: 'teams',
+      subpath: [team.id],
+      query: pickQuery(pick, page),
+    })}`;
+  const morePeople = everyone.length === peopleShown;
+  // A role that may not read the league's list of people (a club admin) is told so, in
+  // calm words; a read that fails is shown as such, never as an empty roster or list.
+  const peopleNotAllowed = !people.ok && people.error.code === 'not-allowed';
+  // No form that could only be refused (step 2.157): someone whose role may not add a
+  // person to the league (a club admin) is not offered "Someone not in the list yet", and
+  // when they can neither choose nor add anyone, the head's "Add a player" is not drawn.
+  const mayAddPeople = await holdsHere('people.manage');
+  const mayAddPlayer = mayAddPeople || !peopleNotAllowed;
+  const readFailed = !roster.ok || (!people.ok && !peopleNotAllowed);
   const onRoster = new Set(open.map((line) => line.personId));
   const available = everyone.filter((person) => !onRoster.has(person.id));
-  const listUrl = leagueUrl(here, 'admin-area', { area: 'teams' });
+  const personUrl = view.areas.includes('people')
+    ? (personId: string) => leagueUrl(here, 'admin-area', { area: 'people', subpath: [personId] })
+    : undefined;
   // A refused leaving date is said beside the line it was typed in, with the date kept.
   const leaving = leavingAtOf(query);
   const besideEntry = open.some((line) => line.id === leaving?.entry) ? leaving : undefined;
   const leavingProblem = besideEntry === undefined ? undefined : problemKey(query);
   // What went well on one line is said on that line, naming the player (step 2.161).
-  const onLine = saidOnLine(doneAtOf(query), lines, team.name);
+  const onLine = saidOnLine(
+    savedEntry === undefined || (saved !== 'added' && saved !== 'entrySaved')
+      ? doneAtOf(query)
+      : { done: saved, at: { entry: savedEntry } },
+    lines,
+    team.name,
+  );
+  // What the team has of games, and why "Remove this team" was refused, said in its panel (A-17).
+  const counted = await countTeamGames(context, { teamId: team.id }, ports.deps);
+  const games = counted.ok ? counted.value : undefined;
+  const panel = removePanel(team.name, games);
+  // A tap's refusal from the address is said only where the panel does not already say
+  // what is true now (a box not ticked, a team gone): never a refusal outliving its cause.
+  const removeCode = removeRefusalOf(query);
+  const tapRefused = removeCode === undefined ? undefined : tapRefusal(removeCode);
   const saidHere = (entryId: string) =>
     onLine?.entry !== entryId ? null : (
-      <StaffNotice kind="saved" data={{ 'data-said-on': entryId }}>
-        {onLine.text}
-      </StaffNotice>
+      <div data-said-on={entryId}>
+        <SaidLine kind="saved">{onLine.text}</SaidLine>
+      </div>
     );
 
   return (
@@ -120,61 +234,127 @@ export async function TeamPage({
           the page is for, and its main action at the top right (step 2.103). */}
       <StaffTrail steps={[{ href: listUrl, label: t('admin.area.teams') }]} here={team.name} />
       <PageHead title={team.name} sub={t('adminTeams.team.sub')} lead={<Swatch team={team} />}>
-        <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addPlayerAnchor}`}>
-          {t('adminTeams.add.title')}
-        </a>
+        {mayAddPlayer ? (
+          <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addPlayerAnchor}`}>
+            {t('adminTeams.add.title')}
+          </a>
+        ) : null}
       </PageHead>
-      <Notice query={query} saidBeside={leavingProblem !== undefined || onLine !== undefined} />
+      {justAdded ? (
+        <SaidLine kind="saved">{t('adminTeams.create.saved', { name: team.name })}</SaidLine>
+      ) : null}
+      <Notice
+        query={query}
+        binHref={leagueUrl(here, 'admin-area', { area: 'settings', subpath: ['bin'] })}
+        saidBeside={
+          leavingProblem !== undefined || onLine !== undefined || removeCode !== undefined
+        }
+      />
 
-      <Section title={t('adminTeams.edit.title')}>
-        <form action={saveTeamAction} className="staff-form">
-          <LeagueField league={here.slug} />
-          <input type="hidden" name="team" value={team.id} />
-          <input type="hidden" name="version" value={team.version} />
-          <TextField
-            name="name"
-            label={t('adminTeams.field.name')}
-            defaultValue={team.name}
-            required
-            maxLength={120}
-          />
-          <TextField
-            name="shortName"
-            label={t('adminTeams.field.shortName')}
-            defaultValue={team.slug}
-            hint={t('adminTeams.field.shortNameHint')}
-            maxLength={60}
-          />
-          <ColorFields color={team.color} />
-          <DivisionField divisions={divisions} value={team.divisionId} />
-          {/* The page's one filled button is "Add a player", at its head and on the form
-              it leads to; every other save here is outlined (step 2.103). */}
-          <p className="staff-buttons">
-            <button type="submit" className="ui-button">
-              {t('adminTeams.edit.submit')}
-            </button>
-          </p>
-        </form>
+      <Section title={t('adminTeams.edit.title')} id={teamDetailsAnchor}>
+        {saved === 'details' ? (
+          <SaidLine kind="saved">{t('adminTeams.saved.details', { name: team.name })}</SaidLine>
+        ) : null}
+        <ListForm
+          action={saveTeamAction}
+          permalink={`${teamUrl}#${teamDetailsAnchor}`}
+          hidden={{
+            league: here.slug,
+            team: team.id,
+            version: String(team.version),
+            [requestTokenField]: randomUUID(),
+          }}
+          fields={[
+            {
+              kind: 'text',
+              name: 'name',
+              label: t('adminTeams.field.name'),
+              value: team.name,
+              required: true,
+              maxLength: 120,
+            },
+            {
+              kind: 'text',
+              name: 'shortName',
+              label: t('adminTeams.field.shortName'),
+              value: team.slug,
+              maxLength: 60,
+              help: t('adminTeams.field.shortNameHint'),
+            },
+            {
+              kind: 'color',
+              name: 'color',
+              label: t('adminTeams.field.color'),
+              value: team.color,
+              ownName: 'useOwnColors',
+              noneLabel: t('adminTeams.field.noTeamColor'),
+              thisLabel: t('adminTeams.field.thisColor'),
+            },
+            {
+              kind: 'select',
+              name: 'divisionId',
+              label: t('adminTeams.field.division'),
+              value: team.divisionId ?? '',
+              required: false,
+              options: [
+                { value: '', label: t('adminTeams.noDivision') },
+                ...divisions.map((division) => ({ value: division.id, label: division.name })),
+              ],
+            },
+          ]}
+          button={t('adminTeams.edit.submit')}
+          label={t('adminTeams.edit.title')}
+          name="team-details"
+        />
       </Section>
 
-      <Section title={t('adminTeams.stats.title')}>
-        <form action={saveTeamStatsAction} className="staff-form">
-          <LeagueField league={here.slug} />
-          <input type="hidden" name="team" value={team.id} />
-          <input type="hidden" name="version" value={team.version} />
-          <StatsVisibilityField
-            label={t('adminTeams.field.statsVisibility')}
-            value={team.statsVisibility}
-          />
-          <p className="staff-buttons">
-            <button type="submit" className="ui-button">
-              {t('adminTeams.stats.submit')}
-            </button>
-          </p>
-        </form>
+      <Section title={t('adminTeams.stats.title')} id={teamStatsAnchor}>
+        {saved === 'stats' ? (
+          <SaidLine kind="saved">{t('adminTeams.saved.stats', { name: team.name })}</SaidLine>
+        ) : null}
+        <ListForm
+          action={saveTeamStatsAction}
+          permalink={`${teamUrl}#${teamStatsAnchor}`}
+          hidden={{
+            league: here.slug,
+            team: team.id,
+            version: String(team.version),
+            [requestTokenField]: randomUUID(),
+          }}
+          fields={[
+            {
+              kind: 'select',
+              name: 'statsVisibility',
+              label: t('adminTeams.field.statsVisibility'),
+              value: team.statsVisibility,
+              options: statsVisibilityChoices.map((choice) => ({
+                value: choice,
+                label: t(`adminTeams.stats.${choice}` as TextKey),
+              })),
+            },
+          ]}
+          button={t('adminTeams.stats.submit')}
+          label={t('adminTeams.stats.title')}
+          name="team-stats"
+        />
       </Section>
 
       <Section title={t('adminTeams.roster.title')}>
+        {ruleNotes.map((note) =>
+          note.kind === 'lock' ? (
+            <p key={note.kind} className="staff-quiet" data-roster-rule={note.kind}>
+              {t('adminTeams.roster.locksOn', { date: lockDayText(note.day, locale) })}
+            </p>
+          ) : (
+            <div key={note.kind} className="ui-notice" data-roster-rule={note.kind}>
+              <p>
+                {note.kind === 'below'
+                  ? t('adminTeams.roster.belowSmallest', { count: note.count, min: note.min })
+                  : t('adminTeams.roster.atLargest', { max: note.max })}
+              </p>
+            </div>
+          ),
+        )}
         {!roster.ok ? (
           <StaffNotice kind="refused">{t('adminTeams.roster.readFailed')}</StaffNotice>
         ) : open.length === 0 ? (
@@ -185,9 +365,26 @@ export async function TeamPage({
               <li key={line.id} id={entryAnchor(line.id)}>
                 {/* The player's line: their name, then what needs a look, in its own color. */}
                 <p className="admin-roster-name">
-                  <strong dir="auto">{nameOf(line)}</strong>
+                  {/* The name leads to the person's record in People (step 2.50), where a
+                      misspelt name is put right; only for someone People is open to. */}
+                  <strong dir="auto">
+                    {personUrl === undefined ? (
+                      nameOf(line)
+                    ) : (
+                      <a href={personUrl(line.personId)}>{nameOf(line)}</a>
+                    )}
+                  </strong>
+                  {showAsOf(line) === undefined ? null : (
+                    <span className="staff-quiet" data-show-as={line.nameRequest}>
+                      {' '}
+                      {showAsOf(line)}
+                    </span>
+                  )}
                   {line.needsReview === true ? (
                     <span data-flag="review"> {t('adminTeams.roster.toReview')}</span>
+                  ) : null}
+                  {offTheLeagueList(line.personId, leagueList) ? (
+                    <span data-flag="off-the-list"> {t('adminTeams.roster.notOnTheList')}</span>
                   ) : null}
                   {line.jerseyNumber !== null && wornTwice.has(line.jerseyNumber) ? (
                     <span data-flag="clash">
@@ -197,30 +394,30 @@ export async function TeamPage({
                   ) : null}
                 </p>
                 {saidHere(line.id)}
-                <form action={changeEntryAction} className="admin-roster-form">
-                  <LeagueField league={here.slug} />
-                  <input type="hidden" name="team" value={team.id} />
-                  <input type="hidden" name="entry" value={line.id} />
-                  <input type="hidden" name="version" value={line.version} />
-                  <p className="admin-roster-fields">
-                    <StaffField label={t('adminTeams.roster.number')} size="figure">
-                      <input
-                        name="jerseyNumber"
-                        type="text"
-                        inputMode="numeric"
-                        size={3}
-                        maxLength={2}
-                        defaultValue={line.jerseyNumber ?? ''}
-                        placeholder={t('adminTeams.roster.noNumber')}
-                        autoComplete="off"
-                      />
-                    </StaffField>{' '}
-                    <RoleSelect value={line.role} />{' '}
-                    <button type="submit" className="ui-button">
-                      {t('adminTeams.roster.saveEntry')}
-                    </button>
-                  </p>
-                </form>
+                <ListForm
+                  action={changeEntryAction}
+                  permalink={`${teamUrl}#${entryAnchor(line.id)}`}
+                  hidden={{
+                    league: here.slug,
+                    team: team.id,
+                    entry: line.id,
+                    version: String(line.version),
+                    [requestTokenField]: randomUUID(),
+                  }}
+                  fields={[
+                    {
+                      kind: 'text',
+                      name: 'jerseyNumber',
+                      label: t('adminTeams.roster.number'),
+                      value: line.jerseyNumber ?? '',
+                    },
+                    roleField(line.role),
+                  ]}
+                  button={t('adminTeams.roster.saveEntry')}
+                  label={t('adminTeams.roster.entryLabel', { name: nameOf(line) })}
+                  name="roster-entry"
+                  className="admin-roster-form"
+                />
                 <form action={markLeftAction} className="admin-roster-form">
                   <LeagueField league={here.slug} />
                   <input type="hidden" name="team" value={team.id} />
@@ -291,92 +488,202 @@ export async function TeamPage({
         )}
       </Section>
 
-      <Section title={t('adminTeams.add.title')} id={addPlayerAnchor}>
+      {/* A new player first: it is what an admin with an empty league does first (step
+          2.194's walk). Each form under its own heading, so a number typed in one is never
+          meant for the other. The "Add a player" button at the top leads to the first. */}
+      {mayAddPeople ? (
+        <Section title={t('adminTeams.newPerson.title')} id={addPlayerAnchor}>
+          <ListForm
+            action={addNewPersonAction}
+            permalink={`${teamUrl}#${addPlayerAnchor}`}
+            hidden={{ league: here.slug, team: team.id, [requestTokenField]: randomUUID() }}
+            fields={[
+              {
+                kind: 'text',
+                name: 'firstName',
+                label: t('adminTeams.newPerson.firstName'),
+                value: '',
+                required: true,
+                maxLength: 100,
+              },
+              {
+                kind: 'text',
+                name: 'lastName',
+                label: t('adminTeams.newPerson.lastName'),
+                value: '',
+                required: true,
+                maxLength: 100,
+              },
+              {
+                kind: 'text',
+                name: 'jerseyNumber',
+                label: t('adminTeams.add.number'),
+                value: '',
+              },
+              {
+                kind: 'select',
+                name: 'role',
+                label: t('adminTeams.roster.role'),
+                value: 'player',
+                options: rosterRoles.map((role) => ({ value: role, label: roleText(role) })),
+              },
+            ]}
+            button={t('adminTeams.newPerson.submit')}
+            kind="main"
+            label={t('adminTeams.newPerson.title')}
+            name="new-player"
+          />
+        </Section>
+      ) : null}
+
+      <Section
+        title={t('adminTeams.add.fromLeague')}
+        {...(mayAddPeople ? {} : { id: addPlayerAnchor })}
+      >
+        {/* Step 2.90: a person is found by name on the server, so a league of more than
+            200 can pick anyone; the select holds what was found, 200 to a page. */}
+        {readFailed || peopleNotAllowed ? null : (
+          <div id={fromListAnchor} data-find-person="true">
+            <FindPersonForm action={findPersonAction} to={teamUrl} anchor={fromListAnchor}>
+              <LeagueField league={here.slug} />
+              <input type="hidden" name="team" value={team.id} />
+              <StaffField label={t('adminTeams.find.label')}>
+                <input
+                  className="ui-input"
+                  type="search"
+                  name="q"
+                  maxLength={100}
+                  defaultValue={pick.search ?? ''}
+                />
+              </StaffField>
+              <button type="submit" className="ui-button">
+                {t('adminTeams.find.submit')}
+              </button>
+            </FindPersonForm>
+            {pick.byNameOnly ? (
+              <p className="staff-quiet" data-found-by-name="true">
+                {t('adminTeams.find.byNameOnly')}
+              </p>
+            ) : null}
+            {pick.search === undefined ? null : (
+              <p className="staff-quiet" data-found-for="true">
+                {t('adminTeams.find.foundFor', { search: pick.search })}{' '}
+                <a href={`${teamUrl}#${fromListAnchor}`}>{t('adminTeams.find.clear')}</a>
+              </p>
+            )}
+            {morePeople || pick.page > 1 ? (
+              <p className="staff-quiet" data-person-pages="true">
+                {t('adminTeams.find.page', { page: String(pick.page) })}{' '}
+                {pick.page > 1 ? (
+                  <a href={`${pickUrl(pick.page - 1)}#${fromListAnchor}`}>
+                    {t('adminTeams.find.previous')}
+                  </a>
+                ) : null}{' '}
+                {morePeople ? (
+                  <a href={`${pickUrl(pick.page + 1)}#${fromListAnchor}`}>
+                    {t('adminTeams.find.next')}
+                  </a>
+                ) : null}
+              </p>
+            ) : null}
+          </div>
+        )}
         {readFailed ? (
           <StaffNotice kind="refused">{t('adminTeams.add.readFailed')}</StaffNotice>
+        ) : peopleNotAllowed ? (
+          <p className="staff-quiet">{t('adminTeams.add.notAllowed')}</p>
+        ) : everyone.length === 0 && (pick.search !== undefined || pick.page > 1) ? (
+          <p className="staff-quiet">{t('adminTeams.find.nobody')}</p>
+        ) : everyone.length === 0 ? (
+          <p className="staff-quiet">{t('adminTeams.add.nobody')}</p>
+        ) : available.length === 0 && (pick.search !== undefined || pick.page > 1) ? (
+          <p className="staff-quiet">{t('adminTeams.find.allOnRoster')}</p>
         ) : available.length === 0 ? (
           <p className="staff-quiet">{t('adminTeams.add.noOne')}</p>
         ) : (
-          <form action={addToRosterAction} className="staff-form">
-            <LeagueField league={here.slug} />
-            <input type="hidden" name="team" value={team.id} />
-            <p>
-              <StaffField label={t('adminTeams.add.person')}>
-                <select name="personId" required defaultValue="">
-                  <option value="" disabled>
-                    {t('adminTeams.add.choose')}
-                  </option>
-                  {available.map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {nameOf(person)}
-                    </option>
-                  ))}
-                </select>
-              </StaffField>
-            </p>
-            <NumberAndRole />
-            <p className="staff-buttons">
-              <button type="submit" className="ui-button" data-kind="main">
-                {t('adminTeams.add.submit')}
-              </button>
-            </p>
-          </form>
+          <ListForm
+            action={addFromListAction}
+            // The search and page shown ride with the add, so with no script the answer
+            // is this same search and page, the person chosen still in the select.
+            permalink={`${pickUrl(pick.page)}#${addPlayerAnchor}`}
+            hidden={{
+              league: here.slug,
+              team: team.id,
+              ...pickQuery(pick),
+              [requestTokenField]: randomUUID(),
+            }}
+            fields={[
+              {
+                kind: 'select',
+                name: 'personId',
+                label: t('adminTeams.add.person'),
+                value: '',
+                options: [
+                  { value: '', label: t('adminTeams.add.choose') },
+                  ...available.map((person) => ({ value: person.id, label: nameOf(person) })),
+                ],
+              },
+              {
+                kind: 'text',
+                name: 'jerseyNumber',
+                label: t('adminTeams.add.number'),
+                value: '',
+              },
+              roleField('player'),
+            ]}
+            button={t('adminTeams.add.submit')}
+            label={t('adminTeams.add.fromLeague')}
+            name="from-list"
+          />
         )}
       </Section>
 
-      <Section title={t('adminTeams.newPerson.title')}>
-        <form action={addNewPersonAction} className="staff-form">
-          <LeagueField league={here.slug} />
-          <input type="hidden" name="team" value={team.id} />
-          <TextField
-            name="firstName"
-            label={t('adminTeams.newPerson.firstName')}
-            required
-            maxLength={100}
-          />
-          <TextField
-            name="lastName"
-            label={t('adminTeams.newPerson.lastName')}
-            required
-            maxLength={100}
-          />
-          <NumberAndRole />
-          <p className="staff-buttons">
-            <button type="submit" className="ui-button">
-              {t('adminTeams.newPerson.submit')}
-            </button>
-          </p>
-        </form>
-      </Section>
+      <LeftLeaguePanel
+        league={here.slug}
+        teamId={team.id}
+        version={team.version}
+        left={team.left}
+        laterGamesHref={
+          view.areas.includes('games')
+            ? `${leagueUrl(here, 'admin-area', { area: 'games' })}?later=${team.id}#later`
+            : undefined
+        }
+      />
 
-      <Section title={t('adminTeams.people.title')}>
-        <p className="staff-quiet">{t('adminTeams.people.body')}</p>
-        {people.ok ? null : (
-          <StaffNotice kind="refused">{t('adminTeams.people.readFailed')}</StaffNotice>
-        )}
-        <ul className="staff-rows admin-people">
-          {everyone.map((person) => (
-            <li key={person.id}>
-              <span className="staff-row-name" dir="auto">
-                {nameOf(person)}
-              </span>
-              <form action={removePersonAction} className="admin-person-form">
-                <LeagueField league={here.slug} />
-                <input type="hidden" name="team" value={team.id} />
-                <input type="hidden" name="personId" value={person.id} />
-                <ConfirmBox />
-                <button type="submit" className="ui-button" data-kind="danger">
-                  {t('adminTeams.people.remove')}
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      <Section title={t('adminTeams.remove.title')} kind="danger">
+      <Section title={t('adminTeams.remove.title')} kind="danger" id={removeTeamAnchor}>
         <p className="staff-quiet">{t('adminTeams.remove.body')}</p>
-        {/* How many people the bin would take with the team, said before it is confirmed. */}
+        {panel.kind === 'held' ? (
+          // A team with games cannot go to the bin (A-17): said up front, with what it has
+          // and the way on, and no tick or button that could only be refused.
+          <div className="ui-notice" data-remove-held={games?.played === 0 ? 'yet' : 'season'}>
+            <p>{panel.why}</p>
+            {panel.lines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+            {panel.ways.length === 0 ? null : (
+              <p className="staff-buttons">
+                {panel.ways.map((way) => (
+                  <a
+                    key={way.label}
+                    className="ui-button"
+                    href={wayOnHref(here, way, team.id)}
+                    data-way-on={way.anchor ?? way.area}
+                  >
+                    {t(way.label)}
+                  </a>
+                ))}
+              </p>
+            )}
+          </div>
+        ) : (
+          // What the team has of games, and how many people the bin would take with it,
+          // said before anything is confirmed.
+          panel.lines.map((line) => (
+            <p key={line} className="staff-quiet" data-remove-games="">
+              {line}
+            </p>
+          ))
+        )}
         <p className="staff-quiet" data-remove-roster-count={open.length}>
           {!roster.ok
             ? t('adminTeams.remove.rosterUnknown')
@@ -384,18 +691,101 @@ export async function TeamPage({
               ? t('adminTeams.remove.rosterNone')
               : t.plural('adminTeams.remove.roster', open.length)}
         </p>
-        <form action={removeTeamAction} className="staff-form">
-          <LeagueField league={here.slug} />
-          <input type="hidden" name="team" value={team.id} />
-          <ConfirmBox />
-          <p className="staff-buttons">
-            <button type="submit" className="ui-button" data-kind="danger">
-              {t('adminTeams.remove.submit')}
-            </button>
-          </p>
-        </form>
+        {tapRefused === undefined ? null : (
+          <StaffNotice
+            kind="refused"
+            data={{ 'data-remove-refused': removeCode ?? '' }}
+            intoView={tapRefused}
+          >
+            <p>{tapRefused}</p>
+          </StaffNotice>
+        )}
+        {panel.kind === 'held' ? null : <RemoveForm league={here.slug} teamId={team.id} />}
       </Section>
     </main>
+  );
+}
+
+/** Where a way on from "Remove this team" leads, with the team to come back to (Schedule). */
+function wayOnHref(
+  league: Parameters<typeof leagueUrl>[0],
+  way: RemoveWayOn,
+  teamId: string,
+): string {
+  const address = leagueUrl(league, 'admin-area', { area: way.area });
+  if (way.area !== 'schedule') return address;
+  return `${address}?${backToTeamParam}=${teamId}${way.anchor === 'publish' ? `#${publishAnchor}` : ''}`;
+}
+
+/**
+ * "A team that has left the league" (S-87): what marking it does, said plainly, and one
+ * button: mark it, or, once marked, take the mark off. Its games still to come are the
+ * admin's to forfeit or cancel, each, from Games' "Later games" for this team.
+ */
+function LeftLeaguePanel({
+  league,
+  teamId,
+  version,
+  left,
+  laterGamesHref,
+}: {
+  readonly league: string;
+  readonly teamId: string;
+  readonly version: number;
+  readonly left: boolean;
+  /** Admin → Games' "Later games" for this team; undefined when Games is not open to them. */
+  readonly laterGamesHref: string | undefined;
+}) {
+  return (
+    <Section
+      title={t(left ? 'adminTeams.leftLeague.titleLeft' : 'adminTeams.leftLeague.title')}
+      id={leftLeagueAnchor}
+    >
+      <div data-team-left-panel={left ? 'left' : 'playing'}>
+        <p className={left ? undefined : 'staff-quiet'}>
+          {t(left ? 'adminTeams.leftLeague.isLeft' : 'adminTeams.leftLeague.body')}
+        </p>
+        {left ? <p className="staff-quiet">{t('adminTeams.leftLeague.undoBody')}</p> : null}
+        <form action={left ? undoTeamLeftAction : markTeamLeftAction} className="staff-form">
+          <LeagueField league={league} />
+          <input type="hidden" name="team" value={teamId} />
+          <input type="hidden" name="version" value={version} />
+          <p className="staff-buttons">
+            <button
+              type="submit"
+              className="ui-button"
+              data-team-left-button={left ? 'undo' : 'mark'}
+            >
+              {t(left ? 'adminTeams.leftLeague.undo' : 'adminTeams.leftLeague.mark')}
+            </button>
+            {laterGamesHref === undefined ? null : (
+              <a className="ui-button" href={laterGamesHref} data-team-later-games={teamId}>
+                {t('adminTeams.leftLeague.toLaterGames')}
+              </a>
+            )}
+          </p>
+        </form>
+      </div>
+    </Section>
+  );
+}
+
+/** Where the browser lands on the team page: the panel of a team leaving the league. */
+const leftLeagueAnchor = 'left-league';
+
+/** The tick and "Move the team to the bin", for a team with no games (or none read). */
+function RemoveForm({ league, teamId }: { readonly league: string; readonly teamId: string }) {
+  return (
+    <form action={removeTeamAction} className="staff-form">
+      <LeagueField league={league} />
+      <input type="hidden" name="team" value={teamId} />
+      <ConfirmBox />
+      <p className="staff-buttons">
+        <button type="submit" className="ui-button" data-kind="danger">
+          {t('adminTeams.remove.submit')}
+        </button>
+      </p>
+    </form>
   );
 }
 
@@ -429,9 +819,17 @@ function LeavingDate({
         </StaffField>
       </p>
       {problem === undefined ? null : (
-        <p id={errorId} className="ui-field-error" role="alert" data-left-on-problem={entryId}>
+        <IntoView
+          words={problem}
+          marks={{
+            id: errorId,
+            className: 'ui-field-error',
+            role: 'alert',
+            'data-left-on-problem': entryId,
+          }}
+        >
           {problem}
-        </p>
+        </IntoView>
       )}
       <p id={helpId} className="ui-field-help">
         {t('adminTeams.roster.leftOnHelp')}
@@ -456,36 +854,15 @@ function ConfirmBox() {
   );
 }
 
-function RoleSelect({ value }: { readonly value: string }) {
-  return (
-    <StaffField label={t('adminTeams.roster.role')}>
-      <select name="role" defaultValue={value}>
-        {rosterRoles.map((role) => (
-          <option key={role} value={role}>
-            {roleText(role)}
-          </option>
-        ))}
-      </select>
-    </StaffField>
-  );
-}
-
-function NumberAndRole() {
-  return (
-    <p className="admin-roster-fields">
-      <StaffField label={t('adminTeams.add.number')} size="figure">
-        <input
-          name="jerseyNumber"
-          type="text"
-          inputMode="numeric"
-          size={3}
-          maxLength={2}
-          autoComplete="off"
-        />
-      </StaffField>{' '}
-      <RoleSelect value="player" />
-    </p>
-  );
+/** A roster line's role, as a box of a form that keeps what was typed (step 2.155). */
+function roleField(value: string) {
+  return {
+    kind: 'select' as const,
+    name: 'role',
+    label: t('adminTeams.roster.role'),
+    value,
+    options: rosterRoles.map((role) => ({ value: role, label: roleText(role) })),
+  };
 }
 
 /** Up and down, each its own small form; the first has no up and the last no down. */

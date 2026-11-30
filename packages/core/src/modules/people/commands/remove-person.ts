@@ -17,6 +17,10 @@ export const removePerson = defineCommand({
   input: z.object({ personId: z.uuid() }),
   allowed: (context, _input, tx: PeopleTx) => mayChangePeople(context, tx, 'people.manage'),
   run: async ({ context, input, tx }): Promise<Result<{ personId: string }, RemovePersonError>> => {
+    // T-403: the league's row first, before anything is read, so guarded saves take turns.
+    await tx.people.lockLeague();
+    // T-780: then the person's own row, so a roster place being added waits or is waited for.
+    await tx.people.lockToBin(input.personId);
     const person = await tx.people.find(input.personId, false);
     if (person === undefined || person.binned) return fail({ code: 'person-not-found' });
     if (await tx.people.isOnRoster(person.id)) return fail({ code: 'person-on-a-roster' });

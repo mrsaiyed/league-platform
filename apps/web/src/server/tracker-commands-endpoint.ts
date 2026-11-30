@@ -28,6 +28,7 @@ import { applyTrackerCommands } from '@srleagues/core';
 import { commandContextOf, type LeagueRequestContext } from './context.ts';
 import { isGameIdFormat, type ApiAnswer } from './league-api.ts';
 import type { TrackerPorts } from './tracker-ports.ts';
+import { wordedTrackerReply } from './worded-tracker-reply.ts';
 
 /** What the route does once it has answered: publish the game's new state, or nothing. */
 export type CommandsOutcome = {
@@ -55,12 +56,13 @@ export async function sendTrackerCommands(
   publish: PublishPlays,
 ): Promise<CommandsOutcome> {
   if (context.account === null) return refuse({ error: 'signed-out' });
-  if (!isGameIdFormat(game)) return refuse({ error: 'not-found' });
+  if (!isGameIdFormat(game)) return refuse({ error: 'unknown-game' });
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return refuse({ error: 'invalid-input', issues: [] });
   }
-  // Not a tracker's to say: only the transfer plays a game without those rules (record 062).
-  if (Object.hasOwn(body, 'withoutMercyOrLastMinutes')) {
+  // Not a tracker's to say: only the transfer plays a game without those rules (record 062)
+  // or brings a side in as a team (T-770).
+  if (Object.hasOwn(body, 'withoutMercyOrLastMinutes') || Object.hasOwn(body, 'sideAsTeam')) {
     return refuse({ error: 'invalid-input', issues: [] });
   }
   // The address names the game: anything the body says about it is put aside.
@@ -78,15 +80,26 @@ export async function sendTrackerCommands(
         return answer(400, { ...buildVersionRefusal(), accepted: [...error.accepted] });
       case 'invalid-input':
         return refuse({ error: 'invalid-input', issues: [...error.issues] });
+      // The transfer's alone (T-770): this endpoint refuses `sideAsTeam` before the door,
+      // so it never meets this; answered as the same input refused.
+      case 'side-as-team-fixed':
+        return refuse({
+          error: 'invalid-input',
+          issues: [{ path: 'sideAsTeam', problem: error.message }],
+        });
+      // The game's season is archived and the game has no correction (O-12, step 2.130).
+      case 'season-archived':
+        return answer(409, { error: 'season-archived' });
     }
   }
-  const reply = result.value;
+  // The refusals the games module gives as plain data, worded (T-187, step 2.241).
+  const reply = wordedTrackerReply(result.value);
   // No such game in this league: the whole batch is turned away, as for any address
   // that names nothing.
   const noGame = reply.results.every(
     (r) => r.status === 'refused' && r.reason.code === 'unknown-game',
   );
-  if (noGame) return refuse({ error: 'not-found' });
+  if (noGame) return refuse({ error: 'unknown-game' });
   const saved = reply.results.some((r) => r.status === 'accepted');
   const leagueId = context.league.id;
   return {

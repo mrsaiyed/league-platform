@@ -34,13 +34,37 @@ describe('recordFinalScore', () => {
       ok: true,
       value: { version: 2 },
     });
-    expect(db.state.games[0]).toMatchObject({ status: 'final', homeScore: 52, awayScore: 48 });
+    // Two numbers alone say nothing of overtime: no count, so no mark (step 2.200).
+    expect(db.state.games[0]).toMatchObject({
+      status: 'final',
+      homeScore: 52,
+      awayScore: 48,
+      overtimePeriods: null,
+    });
     expect(db.state.games[0]?.finalizedAt).not.toBeNull();
     expect(db.state.games[0]?.format).toMatchObject({ version: 1 });
     expect(db.state.activity.map((a) => a.action)).toEqual(['games.record_final_score']);
     expect(events).toEqual([
       { type: 'games.finalized', leagueId: expect.any(String), gameId: gameUuid(1), seasonId },
     ]);
+  });
+
+  it('keeps how many overtimes a typed final went to, 0 for none (step 2.56, S-86)', async () => {
+    for (const overtimePeriods of [0, 2, 18]) {
+      const { db, deps, as } = memoryGames({ games: [game(1)] });
+      expect(
+        await recordFinalScore(as(ownerId), { ...input, overtimePeriods }, deps),
+      ).toMatchObject({ ok: true });
+      expect(db.state.games[0]).toMatchObject({ status: 'final', overtimePeriods });
+    }
+    for (const overtimePeriods of [-1, 19, 1.5]) {
+      const { db, deps, as } = memoryGames({ games: [game(1)] });
+      expect(
+        await recordFinalScore(as(ownerId), { ...input, overtimePeriods }, deps),
+        String(overtimePeriods),
+      ).toMatchObject({ ok: false });
+      expect(db.state.games[0]?.status).toBe('scheduled');
+    }
   });
 
   it('clears the old lines of a box score game saved now as a final score only', async () => {
@@ -149,6 +173,17 @@ describe('recordFinalScore', () => {
     expect(await code({})).toBe('changed-since-read');
     expect(await code({ homeScore: -1 })).toBe('invalid-input');
     expect(await code({ awayScore: 1000 })).toBe('invalid-input');
+  });
+
+  it('refuses a postponed game: it is scored once it is played on its new date (step 2.158)', async () => {
+    const { db, deps, as, events } = memoryGames({ games: [game(1, { status: 'postponed' })] });
+    expect(await recordFinalScore(as(ownerId), input, deps)).toEqual({
+      ok: false,
+      error: { code: 'game-postponed' },
+    });
+    expect(db.state.games[0]).toMatchObject({ status: 'postponed', homeScore: null });
+    expect(db.state.activity).toEqual([]);
+    expect(events).toEqual([]);
   });
 
   it('needs games.score: scorekeepers and schedulers may, an editor may not, nor in a read-only league', async () => {

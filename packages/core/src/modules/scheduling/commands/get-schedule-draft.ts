@@ -7,9 +7,14 @@ import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { parseDraftDocument } from '../draft-document.ts';
 import { maySeeSchedule } from '../policy.ts';
-import type { SchedulingTx } from '../ports.ts';
+import type { GameInRound, SchedulingTx } from '../ports.ts';
+import { undatedGamesIn } from '../round-use.ts';
 import { applyDraft, type ApplyDraftResult } from '../rules/apply-draft.ts';
-import { summarizePublish, type PublishSummary } from '../rules/summarize-publish.ts';
+import {
+  publishChangeCount,
+  summarizePublish,
+  type PublishSummary,
+} from '../rules/summarize-publish.ts';
 
 export type ScheduleDraftView = {
   readonly latestRevision: number | null;
@@ -19,7 +24,12 @@ export type ScheduleDraftView = {
     readonly basedOnRevision: number | null;
     /** A revision was published since the draft was started: it must be discarded. */
     readonly outOfDate: boolean;
-    readonly changeCount: number;
+    /**
+     * How many edits the draft holds, as saved: not what publishing would change (a game
+     * removed and put back is two edits and no change). The screen never shows it; it
+     * shows `toPublish`.
+     */
+    readonly savedEdits: number;
   } | null;
   readonly published: ApplyDraftResult['state'];
   /** The published schedule with the draft's changes applied (the published one if no draft). */
@@ -28,7 +38,17 @@ export type ScheduleDraftView = {
   readonly clashes: ApplyDraftResult['clashes'];
   /** Games the draft removes, as they were just before: what "Put it back" adds again. */
   readonly removed: ApplyDraftResult['removed'];
+  /**
+   * Games with no date yet, by the round they are in (step 2.181): the draft does not hold
+   * them, but they keep their round, so the grid shows them in it.
+   */
+  readonly undated: readonly GameInRound[];
   readonly summary: PublishSummary;
+  /**
+   * How many things publishing would change (publishChangeCount of the summary, as the
+   * preview counts them): 0 with no draft, or with one that changes nothing (step 2.185).
+   */
+  readonly toPublish: number;
 };
 
 export type GetScheduleDraftError = { readonly code: 'season-not-found' | 'draft-unreadable' };
@@ -49,6 +69,7 @@ export const getScheduleDraft = defineCommand({
     const document = draft === undefined ? undefined : parseDraftDocument(draft.changes);
     if (draft !== undefined && document === undefined) return fail({ code: 'draft-unreadable' });
     const applied = applyDraft(published, document?.changes ?? [], []);
+    const summary = summarizePublish(published, applied.state);
     return ok({
       latestRevision,
       draft:
@@ -59,14 +80,21 @@ export const getScheduleDraft = defineCommand({
               version: draft.version,
               basedOnRevision: draft.basedOnRevision,
               outOfDate: draft.basedOnRevision !== latestRevision,
-              changeCount: document.changes.length,
+              savedEdits: document.changes.length,
             },
       published,
       result: applied.state,
       rejected: applied.rejected,
       clashes: applied.clashes,
       removed: applied.removed,
-      summary: summarizePublish(published, applied.state),
+      undated: await undatedGamesIn(
+        tx,
+        input.seasonId,
+        applied.state.rounds.map((r) => r.id),
+        published,
+      ),
+      summary,
+      toPublish: publishChangeCount(summary),
     });
   },
 });

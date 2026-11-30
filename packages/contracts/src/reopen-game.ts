@@ -44,10 +44,14 @@ export const reopenNotOfferedCodes = [
   'not-ended-by-tracker',
   /** The league lets no scorekeeper reopen a game (its setting is 0). */
   'scorekeepers-may-not-reopen',
+  /** Its season is archived, so read-only (O-12, step 2.130): only a correction with a reason. */
+  'season-archived',
   /** Another account ended it; `endedBy` names them. */
   'not-ended-by-you',
   /** Longer ago than the league allows. */
   'reopen-time-over',
+  /** It could be reopened, but an overturn rules on its result (S-85). */
+  'result-overturned',
 ] as const;
 export const ReopenNotOffered = z.enum(reopenNotOfferedCodes);
 export type ReopenNotOffered = z.infer<typeof ReopenNotOffered>;
@@ -77,6 +81,8 @@ export const reopenRefusalStatus: Readonly<Record<ReopenRefusalCode, number>> = 
   'scorekeepers-may-not-reopen': 403,
   'not-ended-by-you': 403,
   'reopen-time-over': 403,
+  'result-overturned': 409,
+  'season-archived': 409,
   'not-allowed': 403,
   'game-not-found': 404,
   'changed-since-read': 409,

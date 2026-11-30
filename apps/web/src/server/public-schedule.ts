@@ -20,12 +20,17 @@ export type LeagueClock = {
  * number, where it is played, and which season's schedule it is on. One game's facts, so
  * the page does not read and build a whole season to learn them.
  */
-export type PublicGameFacts = Pick<PublicGame, 'number' | 'venue' | 'courtName'> & {
+export type PublicGameFacts = Pick<PublicGame, 'number' | 'localDate' | 'venue' | 'courtName'> & {
   readonly season: { readonly slug: string; readonly isCurrent: boolean };
 };
 
 export type PublicSchedulePorts = {
   readonly clockOf: (leagueId: string) => Promise<LeagueClock>;
+  /**
+   * The league's own games.scorekeeperReopenMinutes (S-36): how long a game's page keeps
+   * checking a game it saw final, in case it is reopened (step 2.104, S-197).
+   */
+  readonly reopenMinutesOf: (leagueId: string) => Promise<number>;
   /**
    * One published game's number, place and season; undefined when the season is not one
    * the public may see or the game is not on its schedule. A database-backed source

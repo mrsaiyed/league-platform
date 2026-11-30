@@ -2,26 +2,39 @@
 import type { GamesStore } from '@srleagues/core';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
+  findPerson,
+  findTeam,
   deleteGameAssignment,
   findGame,
+  findLeagueAudience,
+  findGameGivenFormat,
   findSeason,
+  findStatusBeforeCancelled,
   gameHasPlays,
+  seasonIsArchived,
+  hasBinnedGamePart,
+  lockGamePartsShared,
   insertGameAssignment,
   insertGameCorrection,
+  listGameCorrectionsNewestFirst,
   isGameAssigned,
   listDecidedGameLines,
   listDecidedGames,
+  listGameClashes,
   listGameLines,
   listGameRoster,
   listEarlierRound,
   listEarlierRounds,
+  listGamesByIds,
   listGamesInWindow,
   listGamesNeedingResult,
   listPostponedGames,
+  listSeasonAssignments,
   listSettingValues,
   lockLiveGame,
   replaceGameLines,
   updateGameNotStarted,
+  updateGameGivenFormat,
   updateGameResult,
 } from '../queries/index.ts';
 
@@ -32,13 +45,35 @@ export function gamesStore(scope: LeagueScope): GamesStore {
     lockGame: (gameId) => lockLiveGame(scope, gameId),
     setResult: (gameId, change, version) => updateGameResult(scope, gameId, change, version),
     markNotStarted: (gameId, version) => updateGameNotStarted(scope, gameId, version),
+    givenFormat: (gameId) => findGameGivenFormat(scope, gameId),
+    setGivenFormat: (gameId, format, version) =>
+      updateGameGivenFormat(scope, gameId, format, version),
     addCorrection: (correction) => insertGameCorrection(scope, correction),
+    correctionsNewestFirst: (gameId) => listGameCorrectionsNewestFirst(scope, gameId),
     listPostponed: (seasonId) => listPostponedGames(scope, seasonId),
+    statusBeforeCancelled: (gameId) => findStatusBeforeCancelled(scope, gameId),
+    partInBin: (gameId) => hasBinnedGamePart(scope, gameId),
+    // T-780: teams before courts, each in id order, as publish_schedule holds them.
+    lockPartsShared: async (gameId) => {
+      await lockGamePartsShared(scope, gameId);
+    },
+    clashesOf: (gameId) => listGameClashes(scope, gameId),
     listDecided: (seasonId) => listDecidedGames(scope, seasonId),
     listDecidedLines: (seasonId) => listDecidedGameLines(scope, seasonId),
     listLines: (gameId) => listGameLines(scope, gameId),
     replaceLines: (gameId, lines) => replaceGameLines(scope, gameId, lines),
-    listRoster: (gameId) => listGameRoster(scope, gameId),
+    listRoster: (gameId, names) => listGameRoster(scope, gameId, names),
+    // The one reviewed read of it, as the people and leagues stores use (youth if unknown).
+    leagueAudience: () => findLeagueAudience(scope),
+    // Both still in the league, one of them in the bin: a restore brings the player back.
+    inBin: async ({ teamId, personId }) => {
+      const [person, team] = [
+        await findPerson(scope, personId, false),
+        await findTeam(scope, teamId),
+      ];
+      return person !== undefined && team !== undefined && (person.binned || team.binned);
+    },
+    seasonArchived: (seasonId) => seasonIsArchived(scope, seasonId),
     hasPlays: (gameId) => gameHasPlays(scope, gameId),
     findSeason: async (seasonId) => {
       const season = await findSeason(scope, seasonId);
@@ -48,10 +83,12 @@ export function gamesStore(scope: LeagueScope): GamesStore {
     },
     // The league level only: no program or season is named, so only the league's row comes back.
     leagueSettingRows: (key) => listSettingValues(scope, key, {}),
+    listSeasonAssignments: (seasonId) => listSeasonAssignments(scope, seasonId),
     isAssigned: (gameId, accountId) => isGameAssigned(scope, gameId, accountId),
     assign: (gameId, accountId) => insertGameAssignment(scope, gameId, accountId),
     unassign: (gameId, accountId) => deleteGameAssignment(scope, gameId, accountId),
     listWindow: (accountId, days) => listGamesInWindow(scope, accountId, days),
+    listByIds: (accountId, gameIds) => listGamesByIds(scope, accountId, gameIds),
     listNeedingResult: (accountId, reach, limit) =>
       listGamesNeedingResult(scope, accountId, reach, limit),
     listEarlierRounds: (accountId, reach, limit) =>

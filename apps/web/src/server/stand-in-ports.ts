@@ -22,17 +22,24 @@
 // area reads and writes through the product's own commands; it is made again each time
 // the server starts.
 import {
+  fail,
+  myLeagues,
   ok,
   systemClock,
   type AccessTx,
+  type OwnershipTx,
+  readSiteFacts,
   type Clock,
   type CommandDeps,
+  type EmailSender,
   type Grant,
   type Role,
   type Scope,
 } from '@srleagues/core';
 import {
   captureEmail,
+  createLocalBotCheck,
+  createMadeUpTurnstileBotCheck,
   createLocalLiveHub,
   createLocalSignInStandIn,
   type SessionIdentity,
@@ -41,14 +48,20 @@ import { randomUUID } from 'node:crypto';
 // In alphabetical order by file, a new one in its place, never at the end (step 2.188). A
 // new area's stand-in is wired in standInPorts beside the areas like it, not at the end.
 import { accessOfVia } from './access-of.ts';
+import type { OwnershipPorts } from './admin-access.ts';
 import type { FoundLeague, LeagueById } from './context.ts';
+import { keepingSender, readKeptEmails, type KeptEmail } from './kept-emails.ts';
 import { liveListenAuthorize } from './live-listen.ts';
+import type { CodeWatch } from './local-tools.ts';
+import { runsOnMadeUpData } from './made-up-mode.ts';
 import { namePolicyOf, namesShownOf } from './name-policy-of.ts';
 import type { WebPorts } from './ports.ts';
 import { createPlayPublisher } from './publish-plays.ts';
 import { sharedRenewal } from './sign-in/renew-session.ts';
 import { createSignInMail } from './sign-in/sign-in-mail.ts';
+import { standInAdminAccess, standInOwnNames } from './stand-in-admin-access.ts';
 import { standInAdminSettings } from './stand-in-admin-settings.ts';
+import { standInAnswersTo, standInNamesOf, standInStatusOf } from './stand-in-league-states.ts';
 import { standInAdminTeams } from './stand-in-admin-teams.ts';
 import {
   castId,
@@ -58,6 +71,7 @@ import {
   standInSeedCast,
 } from './stand-in-cast.ts';
 import type { PicturedDesignKey } from './stand-in-designs.ts';
+import { standInExports } from './stand-in-exports.ts';
 import { standInFixtureImport } from './stand-in-fixture-import.ts';
 import { standInGames } from './stand-in-games.ts';
 import { standInLeagueSitesIn } from './stand-in-league-sites.ts';
@@ -71,13 +85,19 @@ import {
   standInMemberAccountId,
   standInStaffSignIns,
 } from './stand-in-sign-ins.ts';
-import { madeUpLeagues } from './stand-in-world-seed.ts';
+import { madeUpLeagues, standInOwlsTeamId } from './stand-in-world-seed.ts';
 import { madeUpWorld } from './stand-in-world.ts';
+import { binTeamOfFirstLeague } from './stand-in-world-binned-team.ts';
+import { withScoringNames } from './stand-in-world-scoring-names.ts';
+import { leaveWithoutCurrentSeason } from './stand-in-world-no-current-season.ts';
+import { answersOnlyHere, isLocalOrTestHost } from './this-computer.ts';
 import type { TrackerPorts } from './tracker-ports.ts';
 
 export { standInDraftProgramId, standInLeagues, standInPeople } from './stand-in-cast.ts';
-
 type MadeUpPerson = { readonly accountId: string; readonly token: string };
+
+/** How long "be this made-up person" waits for the code it asked for to be captured. */
+const codeWaitMs = 5000;
 
 const id = castId;
 
@@ -117,10 +137,24 @@ const grants = [
     type: 'program',
     id: standInDraftProgramId,
   }),
-  grantOf(12, standInPeople.otherAdmin.accountId, 'admin', standInLeagues.otherDraft.id),
+  grantOf(12, standInPeople.otherAdmin.accountId, 'admin', standInLeagues.empty.id),
   // A scorekeeper still holding the role in an archived league is told it is archived,
   // not "no access" (step 2.33).
   grantOf(13, scorekeeper.accountId, 'scorekeeper', standInLeagues.archived.id),
+  // A scheduler with a long address, in the first league only (step 2.157).
+  grantOf(14, standInPeople.longAddress.accountId, 'scheduler', standInLeagues.live.id),
+  // The Owls' coach, by a role on that one team (stand-in-world-seed.ts, adultTeams).
+  grantOf(15, standInPeople.teamCoach.accountId, 'coach', standInLeagues.live.id, {
+    type: 'team',
+    id: standInOwlsTeamId,
+  }),
+  // An admin of one program of the draft league (step 2.227, T-474).
+  grantOf(16, standInPeople.programAdmin.accountId, 'admin', standInLeagues.draft.id, {
+    type: 'program',
+    id: standInDraftProgramId,
+  }),
+  // The made-up person with no name yet (step 2.128), an admin of the empty league only.
+  grantOf(17, standInPeople.unnamed.accountId, 'admin', standInLeagues.empty.id),
 ];
 
 const leagues: readonly (typeof standInLeagues)[keyof typeof standInLeagues][] =
@@ -152,7 +186,7 @@ function accessTx(leagueId: string): AccessTx {
     activity: { record: notInTheShell('write the activity log'), list: async () => [] },
     access: {
       ownerAccountId: async () => found?.ownerAccountId,
-      leagueStatus: async () => found?.status,
+      leagueStatus: async () => (found === undefined ? undefined : standInStatusOf(found)),
       activeGrantsOf: async (accountId) =>
         found === undefined
           ? []
@@ -167,15 +201,38 @@ function accessTx(leagueId: string): AccessTx {
       renewInvitation: notInTheShell('re-send invitations'),
       replaceInvitationLink: notInTheShell('make invitation links'),
       cancelInvitation: notInTheShell('cancel invitations'),
+      erasePerson: notInTheShell('erase people'),
       acceptInvitation: notInTheShell('accept invitations'),
       createGrant: notInTheShell('give access'),
       findGrant: async () => undefined,
       revokeGrant: notInTheShell('remove access'),
+      endOwnershipOfferTo: notInTheShell('end an offer of a league'),
       listGrants: async () =>
         found === undefined
           ? []
           : grants.filter((g) => g.leagueId === found.id).map((g) => g.grant),
       listOpenInvitations: async () => [],
+    },
+  };
+}
+
+/** The stand-in's access transaction with the owner and no open offer; it only reads. */
+function ownershipTx(leagueId: string): OwnershipTx {
+  const tx = accessTx(leagueId);
+  const read = async () => {
+    const owner = await tx.access.ownerAccountId();
+    return owner === undefined ? undefined : { ownerAccountId: owner, offer: null };
+  };
+  return {
+    ...tx,
+    ownership: {
+      lockOwnership: read,
+      readOwnership: read,
+      lockAccounts: async () => (await read())?.ownerAccountId,
+      endScoringOf: notInTheShell('leave a league'),
+      offerOwnership: notInTheShell('hand a league over'),
+      endOwnershipOffer: notInTheShell('end an offer of a league'),
+      handOver: notInTheShell('hand a league over'),
     },
   };
 }
@@ -196,12 +253,35 @@ export type StandInOptions = {
    * design, so every page can be pictured in every color set (scripts/shots.mjs).
    */
   readonly localDesign?: PicturedDesignKey | undefined;
+  /** LOCAL_BOT_CHECK: the hidden-field stand-in (the default), or the made-up Turnstile. */
+  readonly localBotCheck?: 'made-up-turnstile' | 'stand-in' | undefined;
   /**
    * LOCAL_NOW: the moment the one made-up world's clock starts at (step 2.179), so a test
    * runs as if at that hour; the world is seeded then and its clock runs on from there.
    * Only the world reads it; sign-in and sessions keep this computer's clock.
    */
   readonly worldStartsAt?: string;
+  /**
+   * LOCAL_BINNED_TEAM (step 2.180): the short name of a team of the first made-up league's
+   * current season, put in the bin as the world is made, with its games and results.
+   */
+  readonly binnedTeam?: string;
+  /**
+   * LOCAL_NO_CURRENT_SEASON (step 2.130): the short name of a made-up league left with no
+   * current season as the world is made, its seasons kept.
+   */
+  readonly noCurrentSeason?: string;
+  /**
+   * LOCAL_SCORING_NAMES (step 2.226): the short name of a made-up league made a youth
+   * league, its game under way given a removed child (#12) and an adult shown as initials.
+   */
+  readonly scoringNames?: string;
+  /**
+   * The working folder's `.local/captured-email` (kept-emails.ts, step 2.96): once the app
+   * has started, a copy of each email to a made-up address is written there for the kept
+   * emails' page. Left out (the unit tests), nothing is written.
+   */
+  readonly keptEmailsFolder?: string | null;
 };
 
 /** A clock that reads `startsAt` now and runs on from it as this computer's does. */
@@ -218,9 +298,31 @@ function clockStartingAt(startsAt: string): Clock {
  * computer's loopback address only, whatever LOCAL_DATA says (scripts/web-listen.mjs).
  */
 export const standInMember = {
+  /** Their name on "be this made-up person" (step 2.96), on the stand-in and the made-up database. */
+  name: 'Morgan Member',
   email: 'member@example.test',
   password: 'made-up member password',
 } as const;
+
+/** The made-up people who sign in with a password, for "be this made-up person" (step 2.96). */
+function madeUpSignInChoices() {
+  return [
+    ...Object.entries(standInStaffSignIns).map(([key, made]) => ({
+      key,
+      name: made.name,
+      email: made.email,
+      password: made.password,
+      accountId: standInPeople[made.person].accountId,
+    })),
+    {
+      key: 'member',
+      name: standInMember.name,
+      email: standInMember.email,
+      password: standInMember.password,
+      accountId: standInMemberAccountId,
+    },
+  ];
+}
 
 export type StandInPorts = WebPorts & {
   /** Gives standInMember an account, through the sign-in service's own steps. */
@@ -230,12 +332,33 @@ export type StandInPorts = WebPorts & {
    * accounts on the sign-in stand-in, through the same steps. The stand-in only.
    */
   readonly signUpMadeUpStaff: () => Promise<void>;
+  /** From now on emails to made-up addresses are written to the kept emails' folder. */
+  readonly startKeeping: () => void;
 };
 
 /** The sign-in stand-in and its emails, for the stand-in and for the made-up database. */
-export type StandInSignIn = Pick<StandInPorts, 'signIn' | 'signInMail' | 'signUpMadeUpMember'> & {
+export type StandInSignIn = Pick<
+  StandInPorts,
+  'botCheck' | 'signIn' | 'signInMail' | 'signUpMadeUpMember'
+> & {
   /** Gives one made-up address an account with this password, through the service's steps. */
   readonly signUpMadeUp: (email: string, password: string) => Promise<void>;
+  /** The newest kept emails in the folder, newest first (the kept emails' page). */
+  readonly keptEmails: () => Promise<readonly KeptEmail[]>;
+  /**
+   * Waits for the next email to `email`, captured in memory and kept, and the code in it,
+   * from now on ("be this made-up person" on the made-up database, and the made-up people's
+   * sign-ups).
+   */
+  readonly watchForCode: (email: string) => CodeWatch;
+  /** From now on emails to made-up addresses are written to the folder (after startup). */
+  readonly startKeeping: () => void;
+  /**
+   * The same capture the sign-in emails go to, which keeps a copy of each email to a
+   * made-up address once started: the made-up database's invitation emails go here too
+   * (step 2.97, made-up-invitation-mail.ts).
+   */
+  readonly mail: EmailSender;
 };
 
 /**
@@ -244,7 +367,7 @@ export type StandInSignIn = Pick<StandInPorts, 'signIn' | 'signInMail' | 'signUp
  * database (record 055) signs people in with it too.
  */
 export function standInSignIn(options: StandInOptions): StandInSignIn {
-  if (options.appEnv !== 'local' && options.appEnv !== 'test') {
+  if (!runsOnMadeUpData(options.appEnv)) {
     throw new Error(
       `The web app's made-up stand-in is for local work and tests only, not "${options.appEnv}".`,
     );
@@ -257,8 +380,25 @@ export function standInSignIn(options: StandInOptions): StandInSignIn {
   }
   const now = () => new Date();
   const outbox = captureEmail({ now });
+  // A copy of each email to a made-up address in the working folder, once started (step 2.96).
+  const folder = options.keptEmailsFolder ?? null;
+  const keeping = keepingSender(outbox, folder, {
+    now,
+    onNotKept: () => options.warn?.('email not kept', { kind: 'kept-email' }),
+  });
+  // Who waits for the next email to an address (watchForCode): told as each one is captured
+  // and kept, so a code given is already on the kept emails page (step 2.234, GitHub).
+  const waiting = new Set<{ readonly address: string; readonly arrived: (text: string) => void }>();
+  const telling: EmailSender = {
+    send: async (message) => {
+      const sent = await keeping.sender.send(message);
+      const address = message.to.trim().toLowerCase();
+      for (const waiter of waiting) if (waiter.address === address) waiter.arrived(message.text);
+      return sent;
+    },
+  };
   const signInMail = createSignInMail({
-    sender: outbox,
+    sender: telling,
     fromAddress: options.emailFrom,
     siteOrigin: options.publicBaseUrl,
     onNoticeFailed: (kind) => options.warn?.('sign-in email not sent', { kind }),
@@ -275,13 +415,38 @@ export function standInSignIn(options: StandInOptions): StandInSignIn {
     returnOrigins: [options.publicBaseUrl],
     now,
   });
+  // The code email is handed over without waiting (sign-in-mail.ts), so it may reach the
+  // capture a moment after the ask returns: only an email captured after the watch was
+  // made is taken, so an earlier email's code is never given (review of step 2.96, L9).
+  const watchForCode = (email: string): CodeWatch => {
+    const address = email.trim().toLowerCase();
+    let settle: (text: string | undefined) => void = () => {};
+    const next = new Promise<string | undefined>((resolve) => {
+      settle = resolve;
+    });
+    const waiter = { address, arrived: (text: string) => settle(text) };
+    waiting.add(waiter);
+    const stop = () => {
+      waiting.delete(waiter);
+      settle(undefined);
+    };
+    return {
+      stop,
+      code: async () => {
+        const timer = setTimeout(stop, codeWaitMs);
+        const text = await next;
+        clearTimeout(timer);
+        waiting.delete(waiter);
+        return /\b(\d{6})\b/.exec(text ?? '')?.[1];
+      },
+    };
+  };
   const signUpMadeUp = async (email: string, password: string) => {
     const here = '127.0.0.1';
+    const watch = watchForCode(email);
     const asked = await signIn.startSignUp({ email, networkAddress: here });
-    // The code email is handed over without waiting: let it reach the capture.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const sent = outbox.messages().findLast((m) => m.to === email);
-    const code = /\b(\d{6})\b/.exec(sent?.text ?? '')?.[1];
+    if (!asked.ok) watch.stop();
+    const code = await watch.code();
     if (!asked.ok || code === undefined) throw new Error('A made-up person got no code.');
     const proved = await signIn.verifyCode({ email, code, networkAddress: here });
     if (!proved.ok) throw new Error('A made-up person could not be proved.');
@@ -294,15 +459,25 @@ export function standInSignIn(options: StandInOptions): StandInSignIn {
     await signIn.signOut({ accessToken: set.value.session.accessToken });
   };
   return {
+    // The bot check's stand-in (record 081): it too refuses anything but local work and tests.
+    botCheck:
+      options.localBotCheck === 'made-up-turnstile'
+        ? createMadeUpTurnstileBotCheck({ appEnv: options.appEnv })
+        : createLocalBotCheck({ appEnv: options.appEnv }),
     signIn,
     signInMail,
     signUpMadeUp,
     signUpMadeUpMember: () => signUpMadeUp(standInMember.email, standInMember.password),
+    keptEmails: async () => (folder === null ? [] : readKeptEmails(folder, options.publicBaseUrl)),
+    watchForCode,
+    startKeeping: keeping.startKeeping,
+    mail: telling,
   };
 }
 
 export function standInPorts(options: StandInOptions): StandInPorts {
-  const { signIn, signInMail, signUpMadeUpMember, signUpMadeUp } = standInSignIn(options);
+  const made = standInSignIn(options);
+  const { botCheck, signIn, signInMail, signUpMadeUpMember, signUpMadeUp } = made;
   const people: readonly MadeUpPerson[] = Object.values(standInPeople);
   const now = () => new Date();
   const deps: CommandDeps<AccessTx> = {
@@ -311,13 +486,33 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     log: options.log,
     now: () => performance.now(),
   };
+  // Handing a league over (step 2.133 part 3): the stand-in reads the owner and that no
+  // offer is open; it changes nothing (handing over runs on the made-up database).
+  const ownershipDeps: OwnershipPorts = {
+    ...deps,
+    // Nothing here waits on a lock, so nothing meets a deadlock: run once.
+    onceMoreOnDeadlock: (run) => run(),
+    transaction: (context, work) => work(ownershipTx(context.leagueId)),
+    events: [],
+  };
   const findLeagueById = async (leagueId: string): Promise<LeagueById | undefined> => {
     const found = leagues.find((l) => l.id === leagueId && !l.inBin);
     return found === undefined
       ? undefined
-      : { id: found.id, slug: found.slug, status: found.status };
+      : { id: found.id, slug: standInNamesOf(found).slug, status: standInStatusOf(found) };
   };
-  const identify: WebPorts['identify'] = async (accessToken) => {
+  // The made-up world's own names (R-21, step 2.128): the made-up people, and the made-up
+  // member (standInMember.name), have answered before (T-446), but for one
+  // (standInPeople.unnamed), so the gate below asks only them and someone who signs up
+  // through the form.
+  const ownNames = standInOwnNames();
+  const madeUpIds = new Set([
+    ...Object.values(standInPeople)
+      .filter((p) => p !== standInPeople.unnamed)
+      .map((p) => p.accountId),
+    standInMemberAccountId,
+  ]);
+  const identifyAccount: WebPorts['identify'] = async (accessToken) => {
     const person = people.find((p) => p.token === accessToken);
     if (person !== undefined) return ok(identityOf(person));
     const who = await signIn.identify({ accessToken });
@@ -327,13 +522,36 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     const madeUp = madeUpAccountOf(who.value.email, standInMember.email, standInPeople);
     return madeUp === undefined ? who : ok({ ...who.value, accountId: madeUp });
   };
+  const identify: WebPorts['identify'] = async (accessToken) => {
+    const who = await identifyAccount(accessToken);
+    if (!who.ok || madeUpIds.has(who.value.accountId)) return who;
+    if (ownNames.names.has(who.value.accountId)) return who;
+    return fail({ code: 'account-problem', problem: 'name-needed' });
+  };
+  const ownName: WebPorts['ownName'] = {
+    accountOf: async (accessToken) => {
+      const who = await identifyAccount(accessToken);
+      return who.ok ? who.value.accountId : undefined;
+    },
+    read: async (accountId) => ownNames.names.get(accountId),
+    store: ownNames,
+  };
   const accessOf = accessOfVia(deps);
   // The one made-up world: every area below reads and writes the same rows (step 2.152).
   const clock =
     options.worldStartsAt === undefined ? systemClock : clockStartingAt(options.worldStartsAt);
+  const worldLeagues = madeUpLeagues(standInSeedCast, new Date(clock.now()));
+  if (options.binnedTeam !== undefined) binTeamOfFirstLeague(worldLeagues, options.binnedTeam);
+  if (options.noCurrentSeason !== undefined) {
+    leaveWithoutCurrentSeason(worldLeagues, options.noCurrentSeason);
+  }
+  if (options.scoringNames !== undefined) {
+    withScoringNames(worldLeagues, options.scoringNames, new Date(clock.now()).toISOString());
+  }
   const world = madeUpWorld({
-    leagues: madeUpLeagues(standInSeedCast, new Date(clock.now())),
+    leagues: worldLeagues,
     accessOf: (leagueId) => accessTx(leagueId).access,
+    listGrantsOf: (leagueId) => accessTx(leagueId).access.listGrants,
     log: options.log,
     clock,
   });
@@ -365,42 +583,59 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     }),
   });
   const tracker: TrackerPorts = { ...games.tracker, publisher: hub };
+  const leaguesOf = standInMyLeagues({
+    leagues,
+    accessOf: (leagueId) => accessTx(leagueId).access,
+    // Roster places are the world's rows: the made-up coach is the person on a team of
+    // each seeded league there (standInSeedCast.memberAccountId).
+    world,
+    // The made-up member who signs in with a password is no person in the world's rows.
+    // They play in both public leagues, and in the draft league, which they may not see
+    // before it is published (U-9).
+    placesBeyondTheWorld: {
+      [standInMemberAccountId]: [
+        standInLeagues.live.id,
+        standInLeagues.other.id,
+        standInLeagues.draft.id,
+      ],
+    },
+  });
   return {
     findLeague: async (shortName): Promise<FoundLeague | undefined> => {
-      const found = leagues.find((l) => l.slug === shortName || l.formerSlugs.includes(shortName));
+      // A short name given up in League settings forwards as a former one does (step 2.125).
+      const found = leagues.find((l) => standInAnswersTo(l, shortName));
       if (found === undefined) return undefined;
+      const { slug } = standInNamesOf(found);
       return {
         leagueId: found.id,
-        slug: found.slug,
-        status: found.status,
+        slug,
+        status: standInStatusOf(found),
         inBin: found.inBin,
-        forwarded: found.slug !== shortName,
+        forwarded: slug !== shortName,
       };
     },
     findLeagueById,
+    // The stand-in's leagues are never deleted by an owner (step 2.133).
+    heldDeletedLeague: async () => false,
     newRequestId: () => randomUUID(),
     identify,
+    ownName,
+    // The stand-in keeps no addresses of its own: the sign-in stand-in holds every one, and
+    // itself answers a taken one as a free one (T-455, T-458).
+    ownEmail: { isFree: async () => true, change: async () => 'changed' },
+    // The stand-in's leagues have no owner among its accounts, and it keeps no account
+    // records of its own: the sign-in stand-in holds them, and removeUser forgets them.
+    ownAccount: {
+      ownedLeagues: async () => ({ running: [], restorable: [] }),
+      erase: async () => ({ kind: 'erased', endedRestore: [] }),
+    },
+    onceMoreOnDeadlock: (run) => run(),
     signIn,
     signInMail,
+    botCheck,
     renewSession: sharedRenewal((refreshToken) => signIn.renew({ refreshToken }), now),
     accessOf,
-    leaguesOfAccount: standInMyLeagues({
-      leagues,
-      accessOf: (leagueId) => accessTx(leagueId).access,
-      // Roster places are the world's rows: the made-up coach is the person on a team of
-      // each seeded league there (standInSeedCast.memberAccountId).
-      world,
-      // The made-up member who signs in with a password is no person in the world's rows.
-      // They play in both public leagues, and in the draft league, which they may not see
-      // before it is published (U-9).
-      placesBeyondTheWorld: {
-        [standInMemberAccountId]: [
-          standInLeagues.live.id,
-          standInLeagues.other.id,
-          standInLeagues.draft.id,
-        ],
-      },
-    }),
+    leaguesOfAccount: leaguesOf,
     games,
     tracker,
     publishPlays: createPlayPublisher({
@@ -409,80 +644,70 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     }),
     liveFeed: (request) => hub.serve(request),
     madeUpWorld: true,
+    // Local work and tests, never the test copy (step 2.205).
+    testCopy: false,
+    // The made-up world in memory: no database for the health check to ask.
+    databaseCheck: null,
+    // No worker beats beside the made-up world: the health answer says 'none'.
+    workerFigures: null,
     // The made-up owner's cookie is in the code and the world takes writes. Other computers
     // cannot connect at all: the server listens on the loopback address alone
     // (scripts/web-listen.mjs). This keeps out what can still arrive on this computer
-    // (review 2, M1): a request for another name, or one passed on by another server.
+    // (review 2, M1): a request for another name, or one passed on by another server
+    // (this-computer.ts). The local tools below need it too (step 2.96).
     answers: answersOnlyHere(options.publicBaseUrl),
     fixtureImport: standInFixtureImport(world),
     leagueSites: standInLeagueSitesIn(options.localDesign),
+    // The notice and "do not index" (step 2.60), read as no one from the saved settings.
+    siteFactsOf: (leagueId) =>
+      adminSettings.deps.transaction({ leagueId, accountId: null, requestId: 'site-facts' }, (tx) =>
+        readSiteFacts(tx.leagues),
+      ),
+    // The kept emails and "be this made-up person" (step 2.96): the made-up people who sign
+    // in with a password, each with the leagues they may see, read as the front page reads
+    // them (core's myLeagues over the same rows).
+    localTools: {
+      keptEmails: made.keptEmails,
+      watchForCode: made.watchForCode,
+      madeUpPeople: async () =>
+        Promise.all(
+          madeUpSignInChoices().map(async (choice) => ({
+            key: choice.key,
+            name: choice.name,
+            email: choice.email,
+            places: (await myLeagues(choice.accountId, () => leaguesOf(choice.accountId))).map(
+              (league) => ({
+                slug: league.slug,
+                name: league.name,
+                memberships: league.memberships,
+              }),
+            ),
+          })),
+        ),
+      madeUpSignInOf: (key) => {
+        const choice = madeUpSignInChoices().find((c) => c.key === key);
+        return choice === undefined
+          ? undefined
+          : { kind: 'password', email: choice.email, password: choice.password };
+      },
+    },
     publicStats: standInPublicStats(world, namePolicy),
-    adminTeams: standInAdminTeams(world),
+    // Exports are made on the database only (step 2.132): the stand-in holds none.
+    exports: standInExports(accessTx, clock, options.log),
+    adminAccess: standInAdminAccess(deps, ownershipDeps, world, ownNames),
+    // The same made-up world's people, whom Admin → Teams puts on rosters (step 2.50).
+    adminPeople: { deps: world.deps, putBack: world.deps },
+    adminTeams: standInAdminTeams(world, accessOf),
     adminSettings,
     publicSchedule: standInPublicSchedule(world),
     scheduleAdmin: standInSchedule(world),
     publicTeams: standInPublicTeams(world),
     signUpMadeUpMember,
+    startKeeping: made.startKeeping,
     signUpMadeUpStaff: async () => {
       for (const person of Object.values(standInStaffSignIns)) {
         await signUpMadeUp(person.email, person.password);
       }
     },
-  };
-}
-
-/** A Host header that is only a name or an address, and a port: nothing a URL reads otherwise. */
-const plainHost =
-  /^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:]+\]|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?$/i;
-
-/**
- * The loopback address as the server's own socket gives it. Next.js writes it into
- * X-Forwarded-For when a request carries none, so it alone says nothing was passed on.
- */
-const loopbackAddresses = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
-
-/** A URL's host name in small letters, or '' when it is not a URL. */
-function hostnameOf(address: string): string {
-  try {
-    return new URL(address).hostname.toLowerCase();
-  } catch {
-    return '';
-  }
-}
-
-/** This computer's own names: they reach only the loopback address. */
-function isThisComputer(host: string): boolean {
-  return (
-    host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost')
-  );
-}
-
-/** Whether `address` is on this computer, or on a name kept for tests (`.test`). */
-export function isLocalOrTestHost(address: string): boolean {
-  const host = hostnameOf(address);
-  return isThisComputer(host) || host.endsWith('.test');
-}
-
-/**
- * Which requests the made-up stand-in answers (step 2.152, review 2 M1). Only one
- * addressed by its Host header to this computer's own names, or to the one `.test` name
- * PUBLIC_BASE_URL gives (review 2 L1), and carrying no sign of having been passed on by
- * another server: no Forwarded or Via header, no X-Forwarded-Host other than its own Host,
- * no X-Forwarded-For other than the loopback address Next.js itself writes. A program on
- * this computer that passes requests on and removes those headers is not told apart: the
- * loopback address is what keeps other computers out.
- */
-export function answersOnlyHere(publicBaseUrl: string): (headers: Headers) => boolean {
-  const ownTestName = hostnameOf(publicBaseUrl);
-  return (headers) => {
-    const host = headers.get('host') ?? '';
-    if (!plainHost.test(host)) return false;
-    const name = hostnameOf(`http://${host}`);
-    if (!isThisComputer(name) && !(name.endsWith('.test') && name === ownTestName)) return false;
-    if (headers.has('forwarded') || headers.has('via')) return false;
-    const forwardedHost = headers.get('x-forwarded-host');
-    if (forwardedHost !== null && forwardedHost !== host) return false;
-    const forwardedFor = headers.get('x-forwarded-for');
-    return forwardedFor === null || loopbackAddresses.has(forwardedFor.trim());
   };
 }

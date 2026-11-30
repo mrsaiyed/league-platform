@@ -1,14 +1,22 @@
 import { leagueUrl } from '@srleagues/core';
-import { EmptyPanel, FilterToolbar, OptionPicker, PageHead, RoundPicker } from '@srleagues/ui';
+import {
+  EmptyPanel,
+  FilterToolbar,
+  OptionPicker,
+  PageHead,
+  RoundPicker,
+  Section,
+} from '@srleagues/ui';
 import { displayLabels } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { timesAreText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { buildScheduleView, parseRound } from './build-schedule.ts';
-import { RoundSections } from './schedule-views.tsx';
+import { GameList, RoundSections } from './schedule-views.tsx';
 
 /**
  * `/{league}/schedule`: past rounds closed, the current one open, then the coming ones. The
@@ -59,9 +67,17 @@ export async function SchedulePage({
   return (
     <main>
       <PageHead title={t('schedule.heading')} kicker={season.name} sub={t('schedule.lead')} />
+      {/* Whose times these are, for a visitor in another city (step 2.165). */}
+      <p className="ui-page-sub" data-times-zone="">
+        {timesAreText({ locale, timeZone: clock.timeZone })}
+      </p>
       {built.seasonIsEmpty ? null : (
         <FilterToolbar label={labels.filters}>
+          {/* Fixed ids, not React's useId: the page is drawn after the league's words are read,
+              and a signed-in person's header can then be numbered first, so generated ids
+              would differ by who asked (step 2.139). */}
           <RoundPicker
+            id="schedule-round"
             label={labels.round}
             submitLabel={labels.show}
             action={action}
@@ -70,6 +86,7 @@ export async function SchedulePage({
             keep={{ ...keepSeason, ...(team === '' ? {} : { team }) }}
           />
           <OptionPicker
+            id="schedule-team"
             name="team"
             label={t('schedule.team')}
             submitLabel={labels.show}
@@ -97,7 +114,26 @@ export async function SchedulePage({
           }}
         />
       ) : (
-        <RoundSections leagueId={addressee.id} rounds={built.rounds} />
+        <>
+          {/* Games whose start has passed with no score, apart from the rest (step 2.159);
+              each is in its own round too. */}
+          {built.awaiting.length === 0 ? null : (
+            <Section
+              title={t('schedule.waitingForScore')}
+              kicker={t('schedule.waitingForScore.kicker')}
+            >
+              <div data-awaiting-list="">
+                <GameList
+                  leagueId={addressee.id}
+                  games={built.awaiting}
+                  layout="board"
+                  across="two"
+                />
+              </div>
+            </Section>
+          )}
+          <RoundSections leagueId={addressee.id} rounds={built.rounds} />
+        </>
       )}
     </main>
   );

@@ -12,6 +12,13 @@ import { defineConfig } from 'vitest/config';
 // the machine until tests time out. Inside a lane folder a run takes a small share instead.
 const inLane = process.cwd().split('\\').join('/').includes('/.local/lanes/');
 
+// The isolation harness's door (step 2.208 part 2, T-685): ISOLATION_ON_REAL_POSTGRES=1 opens
+// the two-league harness on step 2.202's throw-away PostgreSQL. Settings are read only in
+// config files (T-30), so this one is read here and handed to the tests (inject), and the
+// files then run one at a time, as the door needs (T-686).
+const isolationDoor = process.env.ISOLATION_ON_REAL_POSTGRES === '1';
+const realPostgresFolder = process.env.REAL_POSTGRES_FOLDER ?? '';
+
 try {
   setPriority(0, constants.priority.PRIORITY_ABOVE_NORMAL);
 } catch {
@@ -21,6 +28,8 @@ try {
 export default defineConfig({
   test: {
     ...(inLane ? { maxWorkers: 2, minWorkers: 1 } : {}),
+    ...(isolationDoor ? { fileParallelism: false } : {}),
+    provide: { isolationDoor, realPostgresFolder },
     include: [
       'vitest.reporter.test.ts',
       'apps/web/**/*.test.ts',
@@ -29,7 +38,7 @@ export default defineConfig({
       'packages/contracts/**/*.test.ts',
       'packages/sports/src/{stats,standings}/**/*.test.ts',
       'packages/sports/src/*.test.ts',
-      'packages/database/src/{migrations,schema,db,queries,stores,isolation,queue,seed,transfers,sign-in,league-making}/**/*.test.ts',
+      'packages/database/src/{migrations,schema,db,queries,stores,isolation,queue,seed,transfers,sign-in,league-making,kept-emails,live-stats}/**/*.test.ts',
     ],
     exclude: ['**/node_modules/**'],
     setupFiles: ['./vitest.setup.ts'],

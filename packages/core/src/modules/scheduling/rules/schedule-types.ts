@@ -38,7 +38,11 @@ export type ScheduleRound = {
    * (PlannedRound).
    */
   number: number;
-  label: string;
+  /**
+   * The round's own name, or null when it has none: the page then calls it by the league's
+   * word for a round and its number ("Week 3", T-777). Core holds no words of its own.
+   */
+  label: string | null;
   /** The round's date, or null when it has none. */
   date: string | null;
 };
@@ -64,13 +68,34 @@ export type ScheduleState = {
    * number and id, so neither is given to a round added after.
    */
   removedRounds?: readonly ScheduleRound[];
+  /**
+   * Games the draft has removed, each as it was just before it was removed (step 2.185):
+   * what "Put it back" gives the draft again, whatever has happened to the game since.
+   */
+  removedGames?: readonly ScheduleGame[];
 };
 
 export type DraftChange =
   | { kind: 'add-game'; game: ScheduleGame }
   | { kind: 'move-game'; gameId: string; to: ScheduleSlot }
+  /**
+   * Takes back the draft's new date of a game (step 2.53): the game goes back to the slot
+   * and status it has in the published schedule, which the command copies in.
+   */
+  | {
+      kind: 'take-back-date';
+      gameId: string;
+      to: ScheduleSlot;
+      status: 'scheduled' | 'postponed';
+    }
   | { kind: 'swap-games'; gameId: string; otherGameId: string }
   | { kind: 'remove-game'; gameId: string }
+  /**
+   * Drops the draft's removal of a game (step 2.185): the game comes back as the draft last
+   * held it, with no round if its round has been removed since (S-60). Always allowed while
+   * the draft removes the game: it only gives the draft the game back.
+   */
+  | { kind: 'put-back-game'; gameId: string }
   | { kind: 'set-recording'; gameId: string; recording: GameRecording }
   | { kind: 'rename-round'; roundId: string; label: string }
   | { kind: 'change-round-date'; roundId: string; date: string }

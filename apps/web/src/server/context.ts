@@ -40,10 +40,24 @@ import type { SessionError, SessionIdentity } from '@srleagues/providers';
  * `address-refused`: an address no account may be linked or made for: one the database
  * refuses (on .invalid, or not in the accounts' email format), or one with characters
  * other than plain ASCII, which could be folded into another person's address.
+ * `name-needed` (R-21, step 2.128, T-445): an account of ours that has not yet given its
+ * first and last name; the account page is then the one screen that asks it, once.
+ * `account-deleted` (step 2.133 part 2, T-699): a sign-in user whose account was erased
+ * and who waits to be removed (the service may still take the old password); nothing is
+ * linked or made, and the account page says only that the account was deleted.
+ * `sign-in-unavailable` (step 2.212, T-576): the website started while the sign-in
+ * service could not answer, and it has not yet answered "on"; nobody is signed in until
+ * it has, and the cookies are kept for then.
  * Whichever, the person stays signed in, is told so plainly on the account page and
  * may sign out there.
  */
-export type AccountProblem = 'sign-in-link-conflict' | 'address-not-confirmed' | 'address-refused';
+export type AccountProblem =
+  | 'sign-in-link-conflict'
+  | 'address-not-confirmed'
+  | 'address-refused'
+  | 'account-deleted'
+  | 'name-needed'
+  | 'sign-in-unavailable';
 
 export type AccountRefusal = { readonly code: 'account-problem'; readonly problem: AccountProblem };
 
@@ -83,6 +97,11 @@ export type ContextDeps = {
   readonly siteOrigin: string;
   /** The league a short name names: current or forwarding, or undefined. */
   readonly findLeague: (shortName: string) => Promise<FoundLeague | undefined>;
+  /**
+   * Step 2.133 (T-619): whether the account was part of this league, which its owner has
+   * deleted (its owner, or a role there not taken away); false for a league not deleted.
+   */
+  readonly heldDeletedLeague: (leagueId: string, accountId: string) => Promise<boolean>;
   /**
    * The league with this id, read in a transaction for that league; undefined when
    * there is none or it is in the bin (the database's findCurrentLeague answers this).
@@ -157,6 +176,11 @@ export type ContextRefusal =
   | { readonly code: 'session-ended' }
   | AccountRefusal
   | { readonly code: 'league-not-found' }
+  /**
+   * Step 2.133 (O-10): the short name names a league its owner deleted, still in its 30
+   * days. Answered as `league-not-found` to anyone but the league's own people (T-619).
+   */
+  | { readonly code: 'league-deleted'; readonly leagueId: string }
   | {
       readonly code: 'league-moved';
       readonly to: string;
@@ -164,6 +188,21 @@ export type ContextRefusal =
       readonly status: LeagueStatus;
     }
   | { readonly code: 'forward'; readonly to: string };
+
+/**
+ * Whether this request carries a session that could not be read because signing in is
+ * shut (step 2.212, sign-in-gate.ts). Such a request is a visitor's on public pages; a
+ * page that needs a signed-in person sends it to the account page, which says so.
+ */
+export function signInShutFor(facts: Pick<RequestFacts, 'session'>): boolean {
+  const session = facts.session;
+  return (
+    session !== null &&
+    !session.ok &&
+    session.error.code === 'account-problem' &&
+    session.error.problem === 'sign-in-unavailable'
+  );
+}
 
 export async function requestContext(
   facts: RequestFacts,
@@ -175,10 +214,16 @@ export async function requestContext(
   if (facts.session !== null) {
     if (!facts.session.ok) {
       const error = facts.session.error;
-      if (error.code === 'account-problem') return fail(error);
-      return fail({ code: error.code === 'access-expired' ? 'renew-session' : 'session-ended' });
+      // Step 2.212 (T-576 amended): while signing in is shut, a session cookie is served
+      // as a visitor's on every public page and endpoint, cookies kept; only a page that
+      // needs a signed-in person says signing in is not available (signInShutFor).
+      if (!signInShutFor(facts)) {
+        if (error.code === 'account-problem') return fail(error);
+        return fail({ code: error.code === 'access-expired' ? 'renew-session' : 'session-ended' });
+      }
+    } else {
+      account = signedInAccount(facts.session.value);
     }
-    account = signedInAccount(facts.session.value);
   }
 
   const address = splitPath(facts.path);
@@ -199,7 +244,8 @@ export async function requestContext(
   const shortName = first.toLowerCase();
   if (!isShortNameFormat(shortName)) return fail({ code: 'league-not-found' });
   const found = await deps.findLeague(shortName);
-  if (found === undefined || found.inBin) return fail({ code: 'league-not-found' });
+  if (found === undefined) return fail({ code: 'league-not-found' });
+  if (found.inBin) return fail({ code: 'league-deleted', leagueId: found.leagueId.toLowerCase() });
   // Served only at its one proper spelling; anything else forwards there.
   if (raw !== found.slug) {
     // A name the address builder would refuse is a fault in the data, not a page.
@@ -264,8 +310,11 @@ function signedInAccount(identity: SessionIdentity): SignedInAccount {
   };
 }
 
-/** Whether `host` is our site's host, port included; a missing default port is the same. */
-function isOurHost(host: string, siteOrigin: string): boolean {
+/**
+ * Whether `host` is our site's host, port included; a missing default port is the same.
+ * The proxy asks it too, of a page's data drawn for another host (other-host-render.ts).
+ */
+export function isOurHost(host: string, siteOrigin: string): boolean {
   const ours = new URL(siteOrigin);
   if (host === '' || /[\s/\\?#@]/.test(host)) return false;
   let given: URL;

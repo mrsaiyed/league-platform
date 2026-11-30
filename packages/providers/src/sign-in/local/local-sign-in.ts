@@ -34,6 +34,12 @@ import type {
   TooManyAttempts,
 } from '../sign-in-service.ts';
 import { signInDefaults, type SignInSettings } from '../sign-in-settings.ts';
+import {
+  checkedDevice,
+  codeAskLimits,
+  codeGuessSubject,
+  limitSubjects,
+} from '../limit-subjects.ts';
 import { createAttemptLimiter } from './attempt-limiter.ts';
 import { sampleLeakedPasswords } from './leaked-passwords.ts';
 import { scryptPasswordHasher, type PasswordHash, type PasswordHasher } from './password-hash.ts';
@@ -87,7 +93,8 @@ export type LocalSignInStandIn = {
 
 type Account = {
   readonly id: string;
-  readonly email: string;
+  /** Changes only by a confirmed change of email (T-73). */
+  email: string;
   hash: PasswordHash | undefined;
   readonly devices: Set<string>;
 };
@@ -97,7 +104,12 @@ type PendingCode = {
   readonly code: string | null;
   readonly expiresAt: number;
   attemptsLeft: number;
+  /** The known device that asked for it (T-510), else null: each asker's entry is its own (T-511). */
+  readonly knownDevice: string | null;
 };
+
+/** A change of email asked and not yet confirmed (T-455): the account's own, one at a time. */
+type PendingEmailChange = Omit<PendingCode, 'knownDevice'> & { readonly newEmail: string };
 
 type Session = {
   readonly id: string;
@@ -148,7 +160,8 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
   const returnRules = { allowedOrigins: options.returnOrigins ?? [], allowLocalHttp: true };
 
   const accounts = new Map<string, Account>();
-  const pendingCodes = new Map<string, PendingCode>();
+  // Each address's codes by the known device that asked, or null (T-511).
+  const pendingCodes = new Map<string, Map<string | null, PendingCode>>();
   const codeRequestsByEmail = new Map<string, number[]>();
   const codeRequestsByNetwork = new Map<string, number[]>();
   const proofs = new Map<string, { email: string; expiresAt: number }>();
@@ -156,6 +169,7 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
   const accessTokens = new Map<string, { session: Session; expiresAt: number }>();
   const refreshTokens = new Map<string, Session>();
   const external = new Map<string, PendingExternal>();
+  const emailChanges = new Map<Account, PendingEmailChange>();
   const guessesPerEmail = createAttemptLimiter(settings.guessesPerEmail, now);
   const guessesPerNetwork = createAttemptLimiter(settings.guessesPerNetwork, now);
 
@@ -174,32 +188,54 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
     return Math.max(1, Math.ceil((oldest + hour - at) / 1000));
   };
 
-  const requestCode = async (rawEmail: string, rawNetwork: string, purpose: CodePurpose) => {
+  const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
+
+  /** Counts a request for a code against the address and the network (T-225); the wait if over. */
+  const countCodeRequest = (counted: ReturnType<typeof codeAskLimits>): number | null => {
+    const { email, network } = counted;
+    // Counted whether or not an account exists, so the limit looks the same (T-68).
+    const waits = [
+      hourlyWait(codeRequestsByEmail, email, counted.perEmail),
+      hourlyWait(codeRequestsByNetwork, network, counted.perNetwork),
+    ].filter((w) => w !== null);
+    if (waits.length) return Math.max(...waits);
+    const at = now().getTime();
+    codeRequestsByEmail.get(email)?.push(at);
+    codeRequestsByNetwork.get(network)?.push(at);
+    return null;
+  };
+
+  const requestCode = async (
+    rawEmail: string,
+    rawNetwork: string,
+    purpose: CodePurpose,
+    knownDevice: string | undefined,
+  ) => {
     const network = parseNetwork(rawNetwork);
     const parsed = signInEmail.safeParse(rawEmail);
     if (!parsed.success) return fail({ code: 'invalid-email' as const });
     const email = parsed.data;
-    // Counted whether or not an account exists, so the limit looks the same (T-68).
-    const waits = [
-      hourlyWait(codeRequestsByEmail, email, settings.codesPerHour),
-      hourlyWait(codeRequestsByNetwork, network, settings.codesPerHourPerNetwork),
-    ].filter((w) => w !== null);
-    if (waits.length) return fail(tooMany(Math.max(...waits)));
+    // Every ask, a known device's too, is counted on the address and the network (T-509).
+    const device = checkedDevice(knownDevice) ?? null;
+    const wait = countCodeRequest(codeAskLimits(email, network, purpose, settings));
+    if (wait !== null) return fail(tooMany(wait));
     const at = now().getTime();
-    codeRequestsByEmail.get(email)?.push(at);
-    codeRequestsByNetwork.get(network)?.push(at);
 
     const account = accounts.get(email);
+    // An unknown device never replaces a code a known device asked for while it works
+    // (T-510). Its ask is held (T-511): it gets an entry of its own with no code, its own
+    // attempts and its own expiry, as a reset for an address with no account does.
+    const entries = pendingCodes.get(email) ?? new Map<string | null, PendingCode>();
+    const held =
+      device === null &&
+      [...entries.values()].some((other) => other.knownDevice !== null && at < other.expiresAt);
     const expiresAt = at + settings.codeValidMinutes * minute;
     // Sign-up always sends a code: to an address that already has an account it is
     // the reset route (T-67). Reset has a code only if there is an account. Either
     // way the sender gets a message (one with no code sends nothing), so asking costs
     // the same work, and the address gets a pending entry, so guessing behaves the
     // same (T-68).
-    const code =
-      purpose === 'sign-up' || account !== undefined
-        ? String(randomInt(0, 1_000_000)).padStart(6, '0')
-        : null;
+    const code = !held && (purpose === 'sign-up' || account !== undefined) ? newCode() : null;
     const sent = await options.codeSender.send({
       to: email,
       purpose,
@@ -209,7 +245,18 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
     });
     // A code no one received is not kept.
     if (!sent.ok) return fail({ code: 'code-not-sent' as const });
-    pendingCodes.set(email, { code, expiresAt, attemptsLeft: settings.attemptsPerCode });
+    // A new code ends the others' codes, as Supabase keeps only the newest; their
+    // entries, attempts and expiry stay theirs.
+    if (code !== null) {
+      for (const [asker, other] of entries) entries.set(asker, { ...other, code: null });
+    }
+    entries.set(device, {
+      code,
+      expiresAt,
+      attemptsLeft: settings.attemptsPerCode,
+      knownDevice: device,
+    });
+    pendingCodes.set(email, entries);
     return ok({ codeValidMinutes: settings.codeValidMinutes });
   };
 
@@ -294,38 +341,54 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
     };
   };
 
-  /** Ends other proofs and codes for the address once its password is set. */
+  /**
+   * Ends other proofs for the address once its password is set, and the owner's own codes
+   * (a known device's). Every other asker's entry stays, its code removed and its attempts
+   * and expiry unchanged, so a stranger hears what an address with no account says (T-522).
+   */
   const forgetProofsFor = (email: string) => {
     for (const [proof, held] of proofs) if (held.email === email) proofs.delete(proof);
-    pendingCodes.delete(email);
+    const entries = pendingCodes.get(email);
+    for (const [asker, pending] of entries ?? []) {
+      if (asker !== null) entries?.delete(asker);
+      else entries?.set(asker, { ...pending, code: null });
+    }
   };
 
   const service: SignInService = {
-    startSignUp: ({ email, networkAddress }) => requestCode(email, networkAddress, 'sign-up'),
-    startReset: ({ email, networkAddress }) => requestCode(email, networkAddress, 'reset'),
+    startSignUp: ({ email, networkAddress, knownDevice }) =>
+      requestCode(email, networkAddress, 'sign-up', knownDevice),
+    startReset: ({ email, networkAddress, knownDevice }) =>
+      requestCode(email, networkAddress, 'reset', knownDevice),
 
-    async verifyCode({ email: rawEmail, code: rawCode, networkAddress }) {
+    async verifyCode({ email: rawEmail, code: rawCode, networkAddress, knownDevice }) {
       const network = parseNetwork(networkAddress);
-      const allowed = guessesPerNetwork.check(network);
+      // Wrong codes are counted apart from wrong passwords (T-506).
+      const codeKey = codeGuessSubject(network, knownDevice);
+      const allowed = guessesPerNetwork.check(codeKey);
       if (!allowed.allowed) {
         return fail({ code: 'too-many-attempts', retryAfterSeconds: allowed.retryAfterSeconds });
       }
       const email = signInEmail.safeParse(rawEmail);
-      const pending = email.success ? pendingCodes.get(email.data) : undefined;
+      // Each asker reads and spends only its own entry (T-511).
+      const asker = checkedDevice(knownDevice) ?? null;
+      const pending = email.success ? pendingCodes.get(email.data)?.get(asker) : undefined;
       if (!email.success || !pending || now().getTime() >= pending.expiresAt) {
         return fail({ code: 'code-expired' });
       }
       if (pending.attemptsLeft <= 0) return fail({ code: 'too-many-attempts' });
       const code = emailCode.safeParse(rawCode);
       if (pending.code !== null && code.success && code.data === pending.code) {
-        pendingCodes.delete(email.data);
+        pendingCodes.get(email.data)?.delete(asker);
         const proof = token();
         const expiresAt = now().getTime() + settings.proofValidMinutes * minute;
         proofs.set(proof, { email: email.data, expiresAt });
-        return ok({ proof, proofExpiresAt: new Date(expiresAt) });
+        // Said only now, to the holder of the mailbox (R-31).
+        const accountExists = accounts.has(email.data);
+        return ok({ proof, proofExpiresAt: new Date(expiresAt), accountExists });
       }
       pending.attemptsLeft--;
-      guessesPerNetwork.recordFailure(network);
+      guessesPerNetwork.recordFailure(codeKey);
       return fail({ code: pending.attemptsLeft <= 0 ? 'too-many-attempts' : 'code-wrong' });
     },
 
@@ -371,12 +434,14 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
       });
     },
 
-    async signIn({ email: rawEmail, password, device }) {
+    async signIn({ email: rawEmail, password, device, knownDevice }) {
       const where = parseDevice(device);
       const parsedEmail = signInEmail.safeParse(rawEmail);
       // An address that is not one has no account and no count of its own.
       const email = parsedEmail.success ? parsedEmail.data : null;
-      const reserved = reserveGuess(email, where.networkAddress);
+      // A device that has signed in to this address before is counted on its own (T-504).
+      const counted = limitSubjects(email, where.networkAddress, knownDevice);
+      const reserved = reserveGuess(counted.email, counted.network);
       if ('limited' in reserved) return fail(reserved.limited);
       const attempt = passwordAttempt.safeParse(password);
       const account = email === null ? undefined : accounts.get(email);
@@ -492,6 +557,126 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
       return ok({ passwordEnteredAt: at });
     },
 
+    async changePassword({ accessToken, oldPassword, newPassword: typedNew, networkAddress }) {
+      const network = parseNetwork(networkAddress);
+      const session = liveSession(accessToken);
+      if ('code' in session) return fail(session);
+      const { account } = session;
+      if (account.hash === undefined) return fail({ code: 'no-password' });
+      // The new one first, by setPassword's rule: a refused new one spends no guess.
+      const checked = newPassword.safeParse(typedNew);
+      if (!checked.success) {
+        const tooLong = checked.error.issues.some((issue) => issue.message === 'too-long');
+        return fail({ code: tooLong ? 'password-too-long' : 'password-too-short' });
+      }
+      if (leaked.has(checked.data.toLowerCase())) return fail({ code: 'password-leaked' });
+      // The old one exactly as confirmPassword checks it (T-85, T-225).
+      const reserved = reserveGuess(account.email, network);
+      if ('limited' in reserved) return fail(reserved.limited);
+      const attempt = passwordAttempt.safeParse(oldPassword);
+      const hashUsed = account.hash;
+      const matches = await hasher.matches(attempt.success ? attempt.data : '', hashUsed);
+      if (session.ended) return fail({ code: 'session-ended' });
+      if (!matches || !attempt.success || account.hash !== hashUsed) {
+        return fail({ code: 'wrong-password' });
+      }
+      reserved.forgive();
+      const hash = await hasher.hash(checked.data);
+      // From here to the return nothing is awaited: no other change can slip between.
+      if (session.ended) return fail({ code: 'session-ended' });
+      if (account.hash !== hashUsed) return fail({ code: 'wrong-password' });
+      account.hash = hash;
+      forgetProofsFor(account.email);
+      // A new password ends a waiting change of email too (L2): it must be asked again.
+      emailChanges.delete(account);
+      // T-85: every other device is signed out; this one stays.
+      const endedSessions = endSessions(account, session);
+      const at = now();
+      session.passwordEnteredAt = at;
+      session.lastSignInAt = at;
+      return ok({ endedSessions });
+    },
+
+    async startEmailChange({ accessToken, password, newEmail, takenElsewhere, networkAddress }) {
+      const network = parseNetwork(networkAddress);
+      const session = liveSession(accessToken);
+      if ('code' in session) return fail(session);
+      const { account } = session;
+      if (account.hash === undefined) return fail({ code: 'no-password' });
+      const parsed = signInEmail.safeParse(newEmail);
+      if (!parsed.success) return fail({ code: 'invalid-email' });
+      const email = parsed.data;
+      if (email === account.email) return fail({ code: 'same-email' });
+      // The password exactly as confirmPassword checks it (T-85, T-225).
+      const reserved = reserveGuess(account.email, network);
+      if ('limited' in reserved) return fail(reserved.limited);
+      const attempt = passwordAttempt.safeParse(password);
+      const hashUsed = account.hash;
+      const matches = await hasher.matches(attempt.success ? attempt.data : '', hashUsed);
+      if (session.ended) return fail({ code: 'session-ended' });
+      if (!matches || !attempt.success || account.hash !== hashUsed) {
+        return fail({ code: 'wrong-password' });
+      }
+      reserved.forgive();
+      session.passwordEnteredAt = now();
+      const wait = countCodeRequest(codeAskLimits(email, network, 'email-change', settings));
+      if (wait !== null) return fail(tooMany(wait));
+      // Another account's address gets no code and the same answer (T-68): the sender is
+      // handed a message either way, and one with no code sends nothing.
+      const taken = takenElsewhere || accounts.has(email);
+      const code = taken ? null : newCode();
+      const expiresAt = now().getTime() + settings.codeValidMinutes * minute;
+      const sent = await options.codeSender.send({
+        to: email,
+        purpose: 'email-change',
+        code,
+        accountExists: taken,
+        expiresAt: new Date(expiresAt),
+      });
+      if (!sent.ok) return fail({ code: 'code-not-sent' });
+      emailChanges.set(account, {
+        newEmail: email,
+        code,
+        expiresAt,
+        attemptsLeft: settings.attemptsPerCode,
+      });
+      return ok({ codeValidMinutes: settings.codeValidMinutes });
+    },
+
+    async confirmEmailChange({ accessToken, code: rawCode, networkAddress }) {
+      const network = parseNetwork(networkAddress);
+      const session = liveSession(accessToken);
+      if ('code' in session) return fail(session);
+      const codeKey = codeGuessSubject(network, undefined);
+      const allowed = guessesPerNetwork.check(codeKey);
+      if (!allowed.allowed) {
+        return fail({ code: 'too-many-attempts', retryAfterSeconds: allowed.retryAfterSeconds });
+      }
+      const { account } = session;
+      // Only this account's own pending change: a code asked by another matches nothing.
+      const pending = emailChanges.get(account);
+      if (!pending || now().getTime() >= pending.expiresAt) return fail({ code: 'code-expired' });
+      if (pending.attemptsLeft <= 0) return fail({ code: 'too-many-attempts' });
+      const code = emailCode.safeParse(rawCode);
+      const right = pending.code !== null && code.success && code.data === pending.code;
+      // Taken since it was asked: nothing changes, and the answer is a wrong code's (T-455).
+      if (!right || accounts.has(pending.newEmail)) {
+        pending.attemptsLeft--;
+        guessesPerNetwork.recordFailure(codeKey);
+        return fail({ code: pending.attemptsLeft <= 0 ? 'too-many-attempts' : 'code-wrong' });
+      }
+      emailChanges.delete(account);
+      const oldEmail = account.email;
+      forgetProofsFor(oldEmail);
+      forgetProofsFor(pending.newEmail);
+      accounts.delete(oldEmail);
+      account.email = pending.newEmail;
+      accounts.set(account.email, account);
+      // T-73: like a changed password, every other device is signed out; this one stays.
+      const endedSessions = endSessions(account, session);
+      return ok({ oldEmail, newEmail: account.email, endedSessions });
+    },
+
     async signOut(input) {
       const session =
         'accessToken' in input
@@ -500,6 +685,17 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
       if (!session || session.ended) return ok({ ended: false });
       session.ended = true;
       return ok({ ended: true });
+    },
+
+    async removeUser({ userId }) {
+      const account = [...accounts.values()].find((known) => known.id === userId);
+      if (account === undefined) return ok({ removed: false });
+      endSessions(account, undefined);
+      emailChanges.delete(account);
+      forgetProofsFor(account.email);
+      pendingCodes.delete(account.email);
+      accounts.delete(account.email);
+      return ok({ removed: true });
     },
 
     async signOutEverywhere({ accessToken, keepThisSession }) {
@@ -529,6 +725,10 @@ export function createLocalSignInStandIn(options: LocalSignInOptions): LocalSign
         }));
       return ok(list);
     },
+
+    // Every address is proved here by a right code, or by the made-up Google consent:
+    // there is no way in that skips the mailbox (step 2.115).
+    emailConfirmation: async () => 'on',
   };
 
   return {

@@ -2,7 +2,13 @@
 // `activity.<command name>`, and the page turns it into words from the message
 // files (T-187). Only the app sees both packages, so the check that every key core
 // writes has its words, and every role has a name, lives here.
-import { activitySummaryKey, commands, declaredSettings, roles } from '@srleagues/core';
+import {
+  activitySummaryKey,
+  callerOnlyCommands,
+  commands,
+  declaredSettings,
+  roles,
+} from '@srleagues/core';
 import { en } from '@srleagues/site';
 import { describe, expect, it } from 'vitest';
 
@@ -11,22 +17,38 @@ const reads = new Set([
   'access.list_access',
   'access.list_activity',
   'access.my_access',
+  'access.read_invitation',
+  // The activity log's own screen, by person, kind and time (step 2.77): a read.
+  'access.search_activity',
   'leagues.list_divisions',
   'leagues.list_bin',
+  'leagues.list_bin_part',
+  'people.get_person',
   'people.list_people',
   'games.list_postponed_games',
   'games.list_my_games',
   // The games list's "Needs a result" and "Earlier games" (step 2.156): reads.
   'games.list_games_needing_result',
+  'games.list_later_games',
   'games.list_earlier_games',
+  // Which of a public page's games the person may score (step 2.153): a read.
+  'games.list_scoring_offers',
   'leagues.get_season',
+  // What Admin → League settings draws, checked in core (step 2.227): a read.
+  'leagues.read_league_settings',
   'leagues.preview_season_rules',
   'scheduling.list_venues',
+  // How many games each venue and court has, for the venues screen (step 2.49): a read.
+  'scheduling.count_place_games',
   'scheduling.get_schedule_draft',
   'imports.get_fixture_import',
   'scheduling.preview_schedule_publish',
   'teams.list_roster',
+  // What a team has of games, said before it is removed (A-17): a read.
+  'teams.count_team_games',
   'games.get_box_score_sheet',
+  // The grid of a tracked game, to correct it (step 2.65): a read.
+  'games.read_tracked_box_score',
   // Holding a game to score (T-116): the tracker opens, renews every half minute and
   // leaves, which would flood the log. Only taking over a game from someone is logged.
   'games.open_scoring_session',
@@ -40,7 +62,21 @@ const reads = new Set([
   // The rosters stored on the scorekeeper's device when it opens a game (T-258): a read.
   'games.read_tracker_rosters',
   // Whether the device may offer Reopen, before the tap (step 2.120): a read.
+  'games.read_own_result_offer',
+  'games.read_own_result_offers',
+  // Whether "Put the sheet back as it was" is offered, before the tap (step 2.229): a read.
+  'games.read_sheet_put_back_offer',
   'games.read_reopen_offer',
+  // Every rule of one game, at the tracker's start and in the games area (step 2.119): a read.
+  'games.read_game_format',
+  // A season's standings adjustments and the games' scorekeepers, for their admin
+  // screens (step 2.56): reads.
+  'standings.list_adjustments',
+  'games.list_scorekeepers',
+  // League settings → Export's list of the account's own exports (step 2.132): a read.
+  'exports.list_mine',
+  // The league's open offer, for the hand-over and leave screens (step 2.133 part 3): a read.
+  'access.read_ownership_offer',
 ]);
 // The tracker's taps (step 2.29) are not copied into the activity log: every one is
 // already kept as a game event with who sent it, and a game sends hundreds. The players
@@ -52,11 +88,25 @@ const workerActions = ['leagues.empty_bin'];
 
 describe('activity log messages', () => {
   it('has English words for every command that writes an entry, and no others', () => {
-    const writes = [...commands.keys()].filter((name) => !reads.has(name));
+    const writes = [...commands.keys(), ...callerOnlyCommands.keys()].filter(
+      (name) => !reads.has(name),
+    );
     const keys = Object.keys(en).filter((key) => key.startsWith('activity.'));
     const written = [...writes, ...workerActions].map(activitySummaryKey);
     expect(written.filter((key) => !Object.hasOwn(en, key))).toEqual([]);
     expect(keys.filter((key) => !written.includes(key))).toEqual([]);
+  });
+
+  it('has words for plays sent after a takeover, and change words only for commands that write (step 2.148)', () => {
+    const sent = 'games.apply_tracker_commands.sent-after-takeover';
+    expect(Object.hasOwn(en, `activityChange.${sent}`)).toBe(true);
+    expect(Object.hasOwn(en, `activityChangeNamed.${sent}`)).toBe(true);
+    const writes = new Set(
+      [...commands.keys(), ...callerOnlyCommands.keys()].filter((name) => !reads.has(name)),
+    );
+    const changeKeys = Object.keys(en).filter((key) => /^activityChange(Named)?\./.test(key));
+    const commandOf = (key: string) => key.split('.').slice(1, 3).join('.');
+    expect(changeKeys.filter((key) => !writes.has(commandOf(key)))).toEqual([]);
   });
 
   it('has words for the label of every declared setting (T-98, T-187)', () => {

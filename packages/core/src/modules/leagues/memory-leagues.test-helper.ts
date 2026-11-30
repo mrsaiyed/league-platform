@@ -7,6 +7,7 @@ import {
   memoryTransaction,
   testDeps,
 } from '../../command/testing/memory-transaction.ts';
+import type { LeagueWording } from '@srleagues/contracts';
 import type { ActivityEntry, Grant } from '../access/index.ts';
 import type { StandingsTx } from '../standings/index.ts';
 import {
@@ -43,6 +44,8 @@ export type MemoryLeagues = {
     endsOn?: string | null;
     status?: SeasonStatus;
     rules?: unknown;
+    /** The season's own named list of statistics (`seasons.stat_keys`). */
+    statKeys?: readonly string[];
     version?: number;
     /** A team of the season already has a number worn twice (the database refuses the switch). */
     jerseyClash?: boolean;
@@ -63,6 +66,18 @@ export type MemoryLeagues = {
   audience: Audience;
   /** Whether anyone in the league is recorded as a child (record 065). */
   recordedChild: boolean;
+  /** Whether someone counts as a child only for being added at a scorer's table (S-136). */
+  walkUpOfUnknownAge?: boolean;
+  /** A time zone in which someone a day short of 18 is a child (S-109); none to start. */
+  childOnlyIn?: string;
+  /** How people reach the league; given unless a test says otherwise. */
+  contactEmail: string | null;
+  /** Where the league plays, its clock and its listing (step 2.125's Profile). */
+  city: string | null;
+  timeZone: string;
+  listed: boolean;
+  /** The league's own words (step 2.139); none to start. */
+  wording?: LeagueWording;
   activity: ActivityEntry[];
   /** The season's teams, results, adjustments and saved standings (the standings module's). */
   standing: Omit<StandingsData, 'seasons'>;
@@ -117,6 +132,10 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
     settings: [],
     audience: 'youth',
     recordedChild: false,
+    contactEmail: 'hello@example.org',
+    city: null,
+    timeZone: 'America/New_York',
+    listed: false,
     activity: [],
     standing: {
       teams: [],
@@ -186,6 +205,8 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           s.divisions[at] = { ...found, ...change, version: found.version + 1 };
           return found.version + 1;
         },
+        lockToBin: async () => undefined,
+        lockShared: async (id) => s.divisions.some((d) => d.id === id && !d.binned),
         setBinned: async (id, binned) => {
           const at = s.divisions.findIndex((d) => d.id === id);
           const found = s.divisions[at];
@@ -204,6 +225,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
         hasLiveTeams: async (id) => s.divisionsWithTeams.includes(id),
       },
       leagues: {
+        hasGameLiveNow: async () => false,
         currentLeague: async () => (s.league === undefined ? undefined : { ...s.league }),
         setName: async (name, version) => {
           const next = bump(version);
@@ -212,7 +234,47 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           return next;
         },
         leagueAudience: async () => s.audience,
-        hasRecordedChild: async () => s.recordedChild,
+        hasRecordedChild: async () => s.recordedChild || s.timeZone === s.childOnlyIn,
+        hasWalkUpOfUnknownAge: async () => s.walkUpOfUnknownAge === true,
+        // T-403: one stand-in transaction at a time here, so the lock holds nothing.
+        lockLeague: async () => undefined,
+        leagueContactEmail: async () => s.contactEmail,
+        leagueProfile: async () =>
+          s.league === undefined
+            ? undefined
+            : {
+                contactEmail: s.contactEmail,
+                city: s.city,
+                timeZone: s.timeZone,
+                listed: s.listed,
+                audience: s.audience,
+              },
+        setProfile: async (profile, version) => {
+          const next = bump(version);
+          if (next === undefined || s.league === undefined) return undefined;
+          s.league = { ...s.league, version: next };
+          s.contactEmail = profile.contactEmail;
+          s.city = profile.city;
+          s.timeZone = profile.timeZone;
+          s.listed = profile.listed;
+          return next;
+        },
+        leagueWording: async () => (s.league === undefined ? undefined : (s.wording ?? {})),
+        setWording: async (wording, version) => {
+          const next = bump(version);
+          if (next === undefined || s.league === undefined) return undefined;
+          s.league = { ...s.league, version: next };
+          s.wording = wording;
+          return next;
+        },
+        setAudience: async (audience, version, unlist) => {
+          const next = bump(version);
+          if (next === undefined || s.league === undefined) return undefined;
+          s.league = { ...s.league, version: next };
+          s.audience = audience;
+          if (unlist) s.listed = false;
+          return next;
+        },
         isPlatformStaff: async () => accountId !== null && s.staff.includes(accountId),
         createLeague: async (league) => {
           if (s.league !== undefined) return 'league-exists';
@@ -243,6 +305,13 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           s.league = { ...s.league, status, version: next };
           return next;
         },
+        // Deleted is out of sight to every read (O-10), as the database's deleted_at is.
+        deleteLeague: async (version) => {
+          const next = bump(version);
+          if (next === undefined || s.league === undefined) return undefined;
+          s.league = undefined;
+          return next;
+        },
         findProgram: async (programId) =>
           s.programs.find((p) => (programId === undefined ? p.isDefault : p.id === programId)),
         createSeason: async (season) => {
@@ -258,6 +327,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
             name: season.name,
             startsOn: season.startsOn,
             endsOn: season.endsOn,
+            ...(season.rules === undefined ? {} : { rules: season.rules }),
           });
           return id;
         },
@@ -292,6 +362,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           if (change.endsOn !== undefined) x.endsOn = change.endsOn;
           if (change.status !== undefined) x.status = change.status;
           if (change.rules !== undefined) x.rules = change.rules;
+          if (change.statKeys !== undefined) x.statKeys = change.statKeys;
           if (change.isCurrent !== undefined) {
             if (change.isCurrent) {
               for (const other of s.seasons) {
@@ -304,6 +375,9 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           return x.version;
         },
         seasonProgramId: async (seasonId) => s.seasons.find((x) => x.id === seasonId)?.programId,
+        currentSeasonOf: async (programId) =>
+          s.seasons.find((x) => x.programId === programId && x.isCurrent)?.id,
+        copySeasonSetup: async () => ({ divisions: 0, teams: 0, rosterEntries: 0 }),
         setCurrentSeason: async (seasonId) => {
           const season = s.seasons.find((x) => x.id === seasonId);
           if (season === undefined) return false;

@@ -20,12 +20,14 @@
 import {
   eventHandlers,
   importsRunJob,
+  pageOfActivity,
   readFixtureImport,
   rebuildSeason,
   systemClock,
   type AccessReader,
   type ActivityLog,
   type Audience,
+  type BinTx,
   type Clock,
   type CommandContext,
   type CommandLogLine,
@@ -38,10 +40,12 @@ import {
   type SchedulingTx,
   type StandingsTx,
   type TeamsTx,
+  type ScorekeepersTx,
   type TrackerTx,
   type TransactionRunner,
 } from '@srleagues/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { worldBinStore } from './stand-in-world-bin.ts';
 import { worldGamesStore, worldLiveGames, worldScoringSessions } from './stand-in-world-games.ts';
 import { deepFreeze } from './stand-in-world-rows.ts';
 import { worldImportsStore, worldSchedulingStore } from './stand-in-world-scheduling.ts';
@@ -51,12 +55,14 @@ import { worldPeopleStore, worldTeamsStore } from './stand-in-world-teams.ts';
 
 /** Every store of every module, in one transaction: what the database's transaction offers. */
 export type WorldTx = TrackerTx &
+  ScorekeepersTx &
   StandingsTx &
   TeamsTx &
   PeopleTx &
   SchedulingTx &
   ImportScoresTx &
-  LeaguesTx;
+  LeaguesTx &
+  BinTx;
 
 /** What every area's transaction has: the core handlers find the rest of the world from it. */
 type AnyAreaTx = CommandTx & { readonly activity: ActivityLog };
@@ -87,6 +93,11 @@ export type WorldOptions = {
   readonly leagues: readonly LeagueWorld[];
   /** What a permission check reads for one league: its owner, state and grants. */
   readonly accessOf: (leagueId: string) => AccessReader;
+  /**
+   * Every grant in force in one league, for who may be assigned to score (step 2.56); a
+   * world given none knows only the owner as one.
+   */
+  readonly listGrantsOf?: (leagueId: string) => ScorekeepersTx['access']['listGrants'];
   /** Where the commands' T-196 lines go. */
   readonly log: (line: CommandLogLine) => void;
   /**
@@ -143,12 +154,21 @@ export function madeUpWorld(options: WorldOptions): World {
   const inside = new AsyncLocalStorage<true>();
 
   const txOf = (leagueId: string, s: LeagueWorld, jobs: Job[]): WorldTx => {
-    const access = options.accessOf(leagueId);
+    const reader = options.accessOf(leagueId);
+    const access: ScorekeepersTx['access'] = {
+      ownerAccountId: reader.ownerAccountId,
+      leagueStatus: reader.leagueStatus,
+      activeGrantsOf: reader.activeGrantsOf,
+      listGrants: options.listGrantsOf?.(leagueId) ?? (async () => []),
+    };
     const activity: ActivityLog = {
+      // An id that grows with each entry, so entries of the same moment keep their order.
       record: async (entry) => {
-        s.activity = [...s.activity, entry];
+        const id = `01900000-0000-7000-8000-${String(s.activity.length + 1).padStart(12, '0')}`;
+        s.activity = [...s.activity, { ...entry, id, at: now().toISOString() }];
       },
-      list: async () => [],
+      list: async (limit, before, scope, search) =>
+        pageOfActivity(s.activity, limit, before, scope, search),
     };
     const tx: WorldTx = {
       jobs: { enqueue: async (job) => void jobs.push(job) },
@@ -158,9 +178,10 @@ export function madeUpWorld(options: WorldOptions): World {
       games: worldGamesStore(s, now),
       scoringSessions: worldScoringSessions(s),
       liveGames: worldLiveGames(s, now),
-      standings: worldStandingsStore(s),
+      standings: worldStandingsStore(s, now),
       teams: worldTeamsStore(s, now),
-      people: worldPeopleStore(s),
+      people: worldPeopleStore(s, now),
+      bin: worldBinStore(s, now),
       scheduling: worldSchedulingStore(s),
       imports: worldImportsStore(s, now),
       ...worldLeaguesStores(s, access, now),

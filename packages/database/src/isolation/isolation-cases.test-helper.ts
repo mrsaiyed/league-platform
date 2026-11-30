@@ -8,7 +8,9 @@
 // that is checked: every case runs on its own and is rolled back.
 import {
   acceptInvitation,
+  activityMatchOf,
   cancelInvitation,
+  erasePerson as erasePersonCommand,
   clearSetting,
   clearSettingFor,
   createLeague,
@@ -18,20 +20,32 @@ import {
   listAccess,
   listActivity,
   myAccess,
+  readInvitation,
   renameShortName,
   resendInvitation,
   revokeGrant,
+  searchActivity,
   setCurrentSeason as setCurrentSeasonCommand,
+  startSeason as startSeasonCommand,
+  archiveSeason as archiveSeasonCommand,
+  setLeagueAudience,
   setLeagueName,
+  setLeagueProfile,
+  setLeagueWording,
+  publicNames,
   setLeagueStatus,
+  deleteLeague,
   setSetting,
   setSettingFor,
   settingRegistry,
 } from '@srleagues/core';
 import { createHash, randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import { z } from 'zod';
+import { transactionOf } from '../db/transaction-scope.ts';
 import {
   deleteSettingValue,
+  erasePerson,
   findCurrentLeague,
   findInvitation,
   findInvitationByTokenHash,
@@ -61,8 +75,12 @@ import {
   revokeRoleGrant,
   setCurrentSeason,
   settleJob,
+  updateLeagueAudience,
   updateLeagueName,
+  updateLeagueProfile,
+  updateLeagueWording,
   updateLeagueStatus,
+  markLeagueDeleted,
   writeSettingValue,
 } from '../queries/index.ts';
 import './bin-cases.test-helper.ts';
@@ -73,11 +91,16 @@ import {
   runAsApp,
 } from './command-cases.test-helper.ts';
 import './divisions-venues-cases.test-helper.ts';
+import './exports-cases.test-helper.ts';
 import './games-cases.test-helper.ts';
 import './imports-cases.test-helper.ts';
+import { moveOwnLeagueRowLast, setTargetLeagueApart } from './public-schedule-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import './league-removal-cases.test-helper.ts';
+import './game-format-cases.test-helper.ts';
+import './grid-correction-cases.test-helper.ts';
 import './not-started-cases.test-helper.ts';
+import './ownership-cases.test-helper.ts';
 import './people-cases.test-helper.ts';
 import './public-reads-cases.test-helper.ts';
 import './public-schedule-cases.test-helper.ts';
@@ -108,7 +131,11 @@ registerIsolationCase({
 registerIsolationCase({
   subject: findCurrentLeague,
   name: "read the scope's league",
-  run: (scope) => findCurrentLeague(scope),
+  arrange: setTargetLeagueApart,
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    return findCurrentLeague(scope);
+  },
 });
 
 registerIsolationCase({
@@ -135,6 +162,29 @@ registerIsolationCase({
   run: (scope) => updateLeagueName(scope, 'Renamed by the harness', 1),
 });
 
+registerIsolationCase({
+  subject: updateLeagueProfile,
+  name: "change the scope's league's profile (step 2.125)",
+  run: (scope) =>
+    updateLeagueProfile(
+      scope,
+      { contactEmail: 'harness@example.org', city: 'Harness town', timeZone: 'UTC', listed: true },
+      1,
+    ),
+});
+
+registerIsolationCase({
+  subject: updateLeagueWording,
+  name: "keep the scope's league's own words (step 2.139)",
+  run: (scope) => updateLeagueWording(scope, { division: { one: 'Harness group' } }, 1),
+});
+
+registerIsolationCase({
+  subject: updateLeagueAudience,
+  name: "change who plays in the scope's league (step 2.125)",
+  run: (scope) => updateLeagueAudience(scope, 'adult', 1, true),
+});
+
 // Commands -----------------------------------------------------------------------
 
 registerCommandCase(setLeagueName, harnessTx, {
@@ -142,14 +192,69 @@ registerCommandCase(setLeagueName, harnessTx, {
   input: () => ({ name: 'Renamed by the harness', version: 1 }),
 });
 
+registerCommandCase(setLeagueProfile, harnessTx, {
+  name: "change the league's profile as its owner (step 2.125)",
+  input: () => ({
+    contactEmail: 'harness@example.org',
+    city: 'Harness town',
+    timeZone: 'UTC',
+    listed: true,
+    version: 1,
+  }),
+});
+
+registerCommandCase(setLeagueWording, harnessTx, {
+  name: "change the league's own words as its owner (step 2.139)",
+  input: () => ({
+    words: {
+      division: { one: 'Harness group', many: '' },
+      round: { one: '', many: '' },
+      teamLeader: { one: '', many: '' },
+      club: { one: '', many: '' },
+    },
+    version: 1,
+  }),
+});
+
+registerCommandCase(setLeagueAudience, harnessTx, {
+  name: 'change who plays in the league as its owner (step 2.125)',
+  input: () => ({ audience: 'adult' as const, confirmed: true, version: 1 }),
+});
+
 registerCommandCase(renameShortName, harnessTx, {
   name: "rename the league's short name as its owner",
   input: () => ({ slug: 'harness-renamed', version: 1 }),
 });
 
-registerCommandCase(setLeagueStatus, harnessTx, {
+// Publishing waits for the league's privacy choice (step 2.240), and the harness's league
+// records a child: this case reads that choice as made, so it judges where publishing
+// writes. What the checks read is in the harness itself (findLeagueContactEmail and the
+// rest).
+const namesChosenTx: typeof harnessTx = (scope, jobs) => {
+  const tx = harnessTx(scope, jobs);
+  const chosen = {
+    level: 'league' as const,
+    document: { version: 1, value: 'fullName' },
+    version: 1,
+  };
+  return {
+    ...tx,
+    leagues: {
+      ...tx.leagues,
+      settingRows: async (key, places) =>
+        key === publicNames.key ? [chosen] : tx.leagues.settingRows(key, places),
+    },
+  };
+};
+
+registerCommandCase(setLeagueStatus, namesChosenTx, {
   name: 'publish the league as its owner',
   input: () => ({ status: 'live', version: 1 }),
+});
+
+registerCommandCase(deleteLeague, harnessTx, {
+  name: 'delete the league as its owner (step 2.133)',
+  input: () => ({ version: 1 }),
 });
 
 registerCommandCase(createSeason, harnessTx, {
@@ -232,6 +337,21 @@ registerCommandCase(setCurrentSeasonCommand, harnessTx, {
   input: (target) => ({ seasonId: target.seasonId, version: 1 }),
 });
 
+registerCommandCase(startSeasonCommand, harnessTx, {
+  name: "start a new season in the target's program, its teams and rosters carried",
+  input: (target) => ({
+    programId: target.programId,
+    slug: 'harness-next-season',
+    name: 'Harness next season',
+    carry: 'teams-and-rosters',
+  }),
+});
+
+registerCommandCase(archiveSeasonCommand, harnessTx, {
+  name: "archive the target's season",
+  input: (target) => ({ seasonId: target.seasonId, version: 1 }),
+});
+
 // Creating a league acts in a league that does not exist yet (its id is set first,
 // record 008), so these two cases run in a fresh league inside the run's transaction,
 // owned by the run's own account. The control run reaches the target through its
@@ -275,16 +395,56 @@ registerIsolationCase({
     }),
 });
 
+// Step 2.224, part 3: the scope's league row is moved after the target's (which the
+// database then reads first) and the target's version made the one the scope's row then
+// has (2: the arrange holds the trigger that counts versions), so a read or a rename that
+// lost its `where id = scope.leagueId` meets the target's row: the old name kept for
+// forwarding is then the target's, or both rows take the new name and the database refuses
+// it. That refusal leaves the transaction unusable, as the caller would roll it back: the
+// case rolls back to a savepoint, so the run can still be judged.
 registerIsolationCase({
   subject: renameLeagueSlug,
-  name: "rename the scope's league",
-  run: (scope) => renameLeagueSlug(scope, 'harness-renamed', 1, 12),
+  name: "rename the scope's league, its row moved after the target's",
+  arrange: (inTarget) =>
+    transactionOf(inTarget)
+      .updateTable('leagues')
+      .set({ version: 2 })
+      .where('id', '=', inTarget.leagueId)
+      .execute(),
+  compareWrites: true,
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    const trx = transactionOf(scope);
+    const own = await trx
+      .selectFrom('leagues')
+      .select('version')
+      .where('id', '=', scope.leagueId)
+      .executeTakeFirst();
+    await sql`savepoint rename_league`.execute(trx);
+    try {
+      const renamed = await renameLeagueSlug(scope, 'harness-renamed', own?.version ?? 1, 12);
+      await sql`${sql.raw(renamed === 'taken' ? 'rollback to' : 'release')} savepoint rename_league`.execute(
+        trx,
+      );
+      return renamed;
+    } catch (thrown) {
+      await sql`rollback to savepoint rename_league`.execute(trx);
+      throw thrown;
+    }
+  },
 });
 
 registerIsolationCase({
   subject: updateLeagueStatus,
   name: "set the scope's league's state",
   run: (scope) => updateLeagueStatus(scope, 'live', 1),
+});
+
+registerIsolationCase({
+  subject: markLeagueDeleted,
+  name: "mark the scope's league deleted (step 2.133)",
+  run: (scope) =>
+    markLeagueDeleted(scope, 1, scope.accountId ?? '01900000-0000-7000-8000-0000000000ff'),
 });
 
 registerIsolationCase({
@@ -521,6 +681,12 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: erasePerson,
+  name: "erase the target's person (empty_person, T-527)",
+  run: (scope, target) => erasePerson(scope, target.personId),
+});
+
+registerIsolationCase({
   subject: markInvitationAccepted,
   name: "accept the target's invitation as the run account",
   run: (scope, target) =>
@@ -558,6 +724,24 @@ registerIsolationCase({
   run: (scope) => listActivityEntries(scope, 50, undefined, { type: 'league' }),
 });
 
+registerIsolationCase({
+  subject: listActivityEntries,
+  name: "search the scope's activity log by kind and time (step 2.77)",
+  run: (scope) =>
+    listActivityEntries(
+      scope,
+      50,
+      undefined,
+      { type: 'league' },
+      {
+        // The seeded entry is `league.renamed`.
+        match: { ...activityMatchOf('access'), also: ['league.renamed'] },
+        from: '2000-01-01T00:00:00Z',
+        after: { at: '2000-01-01T00:00:00Z', id: '00000000-0000-7000-8000-000000000000' },
+      },
+    ),
+});
+
 registerCommandCase(invite, harnessTx, {
   name: 'invite someone to the league as its owner',
   input: () => ({ email: 'harness-invitee@example.test', role: 'editor' }),
@@ -582,6 +766,11 @@ registerCommandCase(cancelInvitation, harnessTx, {
   input: (target) => ({ invitationId: target.invitationId }),
 });
 
+registerCommandCase(erasePersonCommand, harnessTx, {
+  name: "erase the target's person (T-527)",
+  input: (target) => ({ personId: target.personId, reason: 'personAsked' }),
+});
+
 registerCommandCase(acceptInvitation, harnessTx, {
   name: "accept the target's invitation with its link",
   input: (target) => ({ token: target.invitationToken }),
@@ -602,7 +791,17 @@ registerCommandCase(listActivity, harnessTx, {
   input: () => ({}),
 });
 
+registerCommandCase(searchActivity, harnessTx, {
+  name: "search the league's activity log",
+  input: () => ({}),
+});
+
 registerCommandCase(myAccess, harnessTx, {
   name: "read the run account's own access",
   input: () => ({}),
+});
+
+registerCommandCase(readInvitation, harnessTx, {
+  name: "read what the target's invitation link offers",
+  input: (target) => ({ token: target.invitationToken }),
 });

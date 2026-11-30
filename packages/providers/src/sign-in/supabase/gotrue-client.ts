@@ -7,7 +7,12 @@
 // is thrown as unexpected, never guessed at. Nothing thrown carries an address,
 // a password, a code or a token (T-86).
 
-/** The part of `fetch` the adapter uses, so tests can pass a fake Supabase. */
+/**
+ * The part of `fetch` the adapter uses, so tests can pass a fake Supabase. Every call
+ * is sent with `redirect: 'manual'`: the real `fetch` would otherwise follow a redirect
+ * with the same headers, carrying the secret key (`apikey`) to wherever it points and
+ * reading that place's answer as Supabase's. A redirect is a failed call instead.
+ */
 export type FetchLike = (
   url: string,
   init: {
@@ -15,6 +20,7 @@ export type FetchLike = (
     readonly headers: Record<string, string>;
     readonly body?: string;
     readonly signal?: AbortSignal;
+    readonly redirect?: 'manual';
   },
 ) => Promise<Response>;
 
@@ -71,6 +77,15 @@ export type GoTrueAnswer<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly refusal: GoTrueRefusal };
 
+/**
+ * Whether Supabase answered that the user does not exist: a 404 with its own code
+ * `user_not_found`, and nothing else. Any other 404 (a wrong address, a proxy's page) is
+ * not taken as "already gone" (T-701).
+ */
+export function isUserNotFound(answer: GoTrueAnswer<unknown>): boolean {
+  return !answer.ok && answer.refusal.status === 404 && answer.refusal.code === 'user_not_found';
+}
+
 /** Something Supabase answered that the adapter cannot read, or a 5xx. Carries no personal content. */
 export class SupabaseAuthUnexpected extends Error {
   readonly status: number | undefined;
@@ -83,6 +98,16 @@ export class SupabaseAuthUnexpected extends Error {
     this.name = 'SupabaseAuthUnexpected';
     this.status = status;
     this.code = code;
+  }
+}
+
+/**
+ * No answer within the time limit: the same unexpected answer to every caller, told
+ * apart only where the kind is reported (`email-confirmation.ts`, step 2.115).
+ */
+export class SupabaseAuthTimedOut extends SupabaseAuthUnexpected {
+  constructor(what: string) {
+    super(`${what}: no answer in time`);
   }
 }
 
@@ -122,6 +147,11 @@ function claimsOf(accessToken: string): { sessionId: string; exp: number } | und
   }
 }
 
+// A to Z only: toLowerCase() folds some other characters into ASCII (the Kelvin sign
+// into k), which would turn one mailbox's address into another's (record 055).
+const asciiLower = (email: string) =>
+  email.replace(/[A-Z]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) + 32));
+
 function userOf(value: unknown, what: string): GoTrueUser {
   if (!isObject(value)) throw new SupabaseAuthUnexpected(what);
   const id = text(value['id']);
@@ -132,9 +162,7 @@ function userOf(value: unknown, what: string): GoTrueUser {
   const confirmedAt = confirmed === undefined ? null : new Date(confirmed);
   return {
     id,
-    // A to Z only: toLowerCase() folds some other characters into ASCII (the Kelvin
-    // sign into k), which would turn one mailbox's address into another's (record 055).
-    email: email.replace(/[A-Z]/g, (letter) => String.fromCharCode(letter.charCodeAt(0) + 32)),
+    email: asciiLower(email),
     emailConfirmedAt:
       confirmedAt === null || Number.isNaN(confirmedAt.getTime()) ? null : confirmedAt,
   };
@@ -181,6 +209,20 @@ function refusalOf(status: number, body: unknown, headers: Headers): GoTrueRefus
   };
 }
 
+/** The project's address must be https, or plain http to this machine when allowed (development only). */
+export function checkProjectUrl(projectUrl: string, allowLocalHttp: boolean) {
+  let url: URL;
+  try {
+    url = new URL(projectUrl);
+  } catch {
+    throw new Error('The Supabase project address is not an address.');
+  }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(allowLocalHttp && local && url.protocol === 'http:')) {
+    throw new Error('The Supabase project address must use https.');
+  }
+}
+
 export type GoTrueClient = ReturnType<typeof createGoTrueClient>;
 
 export function createGoTrueClient(options: GoTrueClientOptions) {
@@ -198,7 +240,7 @@ export function createGoTrueClient(options: GoTrueClientOptions) {
     let timedOut = false;
     let giveUp: () => void = () => {};
     const timeout = new Promise<never>((_, reject) => {
-      giveUp = () => reject(new SupabaseAuthUnexpected(`${what}: no answer in time`));
+      giveUp = () => reject(new SupabaseAuthTimedOut(what));
     });
     const stop = startTimer(timeoutMs, () => {
       timedOut = true;
@@ -208,18 +250,24 @@ export function createGoTrueClient(options: GoTrueClientOptions) {
     const exchange = (async () => {
       let response: Response;
       try {
-        response = await options.fetch(url, { ...init, signal: controller.signal });
+        // Never followed: the key would go with it (FetchLike). The 3xx, or the status 0
+        // a browser's fetch gives for one, is then thrown below like any answer it cannot use.
+        response = await options.fetch(url, {
+          ...init,
+          redirect: 'manual',
+          signal: controller.signal,
+        });
       } catch {
-        throw new SupabaseAuthUnexpected(
-          timedOut ? `${what}: no answer in time` : `${what}: no connection`,
-        );
+        throw timedOut
+          ? new SupabaseAuthTimedOut(what)
+          : new SupabaseAuthUnexpected(`${what}: no connection`);
       }
       try {
         return { response, raw: await response.text() };
       } catch {
-        throw new SupabaseAuthUnexpected(
-          timedOut ? `${what}: no answer in time` : `${what}: the answer was cut off`,
-        );
+        throw timedOut
+          ? new SupabaseAuthTimedOut(what)
+          : new SupabaseAuthUnexpected(`${what}: the answer was cut off`);
       }
     })();
     // The loser of the race must not be left rejecting with no one listening.
@@ -234,12 +282,12 @@ export function createGoTrueClient(options: GoTrueClientOptions) {
 
   /**
    * One call. `bearer` is the person's access token, or the secret key for the admin
-   * calls. A 4xx comes back as a refusal; a 5xx, a failed connection or no answer in
-   * time is thrown.
+   * calls. A 4xx comes back as a refusal; a redirect (never followed), a 5xx, a failed
+   * connection or no answer in time is thrown.
    */
   async function call(
     what: string,
-    method: 'GET' | 'POST' | 'PUT',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     bearer: string,
     body?: Json,
@@ -305,6 +353,21 @@ export function createGoTrueClient(options: GoTrueClientOptions) {
       });
     },
 
+    /**
+     * Sets the address of the user with this id, at once and confirmed
+     * (`PUT /admin/users/{id}`, T-455): called only after our own check of the person's
+     * code has passed. Supabase keeps no pending change and sends nothing. Refused with
+     * `email_exists` when another user holds the address.
+     */
+    async setUserEmail(userId: string, email: string) {
+      const what = 'admin user update';
+      const answer = await call(what, 'PUT', `/admin/users/${encodeURIComponent(userId)}`, admin, {
+        email,
+        email_confirm: true,
+      });
+      return mapAnswer(answer, (body) => userOf(body, what));
+    },
+
     /** Checks an emailed code; a right one gives a session. */
     async verifyCode(type: GoTrueVerifyType, email: string, code: string) {
       const what = 'verify';
@@ -365,6 +428,30 @@ export function createGoTrueClient(options: GoTrueClientOptions) {
     /** Ends this session (`local`), every other one (`others`) or all (`global`). */
     async signOut(accessToken: string, scope: 'local' | 'others' | 'global') {
       const answer = await call('logout', 'POST', `/logout?scope=${scope}`, accessToken);
+      return mapAnswer(answer, () => null);
+    },
+
+    /**
+     * The project's public sign-in settings (`GET /settings`): the same answer any
+     * visitor with the project's key gets, so it needs no power the app does not hold.
+     * Read by `email-confirmation.ts`; the body is handed back as it came.
+     */
+    async settings() {
+      return call('settings', 'GET', '/settings', admin);
+    },
+
+    /**
+     * Removes a user and its sessions (`DELETE /admin/users/{id}`): the adapter's
+     * removeUser after an account is erased, the worker's retry of it (T-695), and the
+     * sign-in service check (step 2.206), which removes the one made-up user it makes.
+     */
+    async deleteUser(userId: string) {
+      const answer = await call(
+        'delete user',
+        'DELETE',
+        `/admin/users/${encodeURIComponent(userId)}`,
+        admin,
+      );
       return mapAnswer(answer, () => null);
     },
 

@@ -50,6 +50,52 @@ describe('the browser clock (finding M3)', () => {
 });
 
 describe('tracker queue: storing taps (T-114)', () => {
+  it('shows a stored tap waiting at once, before the read of every waiting tap ends (step 2.37, part 2)', async () => {
+    const memory = createMemoryQueueStorage();
+    let readsHeld = false;
+    const reads: (() => void)[] = [];
+    const storage: QueueStorage = {
+      ...memory,
+      list: async (gameId) => {
+        if (readsHeld) await new Promise<void>((go) => reads.push(go));
+        return memory.list(gameId);
+      },
+    };
+    const { queue, server } = setup({}, { storage, clock: createManualClock() });
+    server.mode = 'down';
+    await queue.start();
+    readsHeld = true;
+    const counts: number[] = [];
+    queue.subscribe((status) => counts.push(status.waiting));
+    const storing = queue.enqueue(tap(1));
+    while (reads.length === 0) await Promise.resolve();
+    // The read after the write has not ended: the count is up already, from memory.
+    expect(queue.status().waiting).toBe(1);
+    expect(queue.status().waitingTaps.map((t) => t.command.commandId)).toEqual([commandId(1)]);
+    readsHeld = false;
+    for (const go of reads.splice(0)) go();
+    await storing;
+    expect(queue.status().waiting).toBe(1);
+    // Never shown fewer than are held on the way.
+    expect(counts.every((n) => n >= 1)).toBe(true);
+  });
+
+  it('is no longer offline once the server answers another request with nothing left to send (the review by use, M2)', async () => {
+    const { queue, server } = setup();
+    server.mode = 'down';
+    await queue.start();
+    await queue.enqueue(tap(1));
+    await queue.idle();
+    expect(queue.status().unansweredSince).not.toBeNull();
+    // The session was answered, but a tap still waits: only its own send can say.
+    queue.heard();
+    expect(queue.status().unansweredSince).not.toBeNull();
+    // The game was lost and taken back: the tap is listed as not saved, nothing waits.
+    await queue.setAside([commandId(1)]);
+    queue.heard();
+    expect(queue.status().unansweredSince).toBeNull();
+  });
+
   it('has stored a tap by the time enqueue resolves, with no network at all', async () => {
     const { queue, server, storage } = setup();
     server.mode = 'down';
@@ -196,6 +242,18 @@ describe('tracker queue: sending', () => {
     expect(server.received.map((b) => [b.protocolVersion, b.commands.length])).toEqual([
       [1, 2],
       [2, 1],
+    ]);
+  });
+
+  it('sends one maker a batch, each batch saying its maker (T-327)', async () => {
+    const { queue, server, storage } = setup({ protocolVersion: 2 });
+    await storage.add(game, { protocolVersion: 2, command: tap(1), accountId: 'account-a' });
+    await storage.add(game, { protocolVersion: 2, command: tap(2), accountId: 'account-b' });
+    await queue.start();
+    await queue.idle();
+    expect(server.received.map((b) => [b.accountId, b.commands.length])).toEqual([
+      ['account-a', 1],
+      ['account-b', 1],
     ]);
   });
 
@@ -524,11 +582,11 @@ describe('tracker queue: the done test, each case left in a known state', () => 
     await queue.enqueue(tap(1));
     await clock.advance(5_000);
     expect(queue.status().unansweredSince).not.toBeNull();
-    server.answerWith = { kind: 'rejected', httpStatus: 403 };
+    server.answerWith = { kind: 'rejected', httpStatus: 403, error: 'not-allowed' };
     queue.wake();
     await queue.idle();
     expect(queue.status()).toMatchObject({
-      halted: { kind: 'rejected', httpStatus: 403 },
+      halted: { kind: 'rejected', httpStatus: 403, error: 'not-allowed' },
       unansweredSince: null,
     });
     expect(clock.pending()).toBe(0);
@@ -574,10 +632,14 @@ describe('tracker queue: the done test, each case left in a known state', () => 
     expect(queue.status().halted).toEqual({ kind: 'version-refused', accepted: [2, 3] });
     expect(await held(storage)).toEqual([[commandId(1), 'waiting']]);
 
-    server.answerWith = { kind: 'rejected', httpStatus: 401 };
+    server.answerWith = { kind: 'rejected', httpStatus: 401, error: 'signed-out' };
     queue.resume();
     await queue.idle();
-    expect(queue.status().halted).toEqual({ kind: 'rejected', httpStatus: 401 });
+    expect(queue.status().halted).toEqual({
+      kind: 'rejected',
+      httpStatus: 401,
+      error: 'signed-out',
+    });
     expect(await held(storage)).toEqual([[commandId(1), 'waiting']]);
 
     server.answerWith = null;

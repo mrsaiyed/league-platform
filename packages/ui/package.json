@@ -3,7 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./index.ts"
+  },
+  "dependencies": {
+    "react": "19.3.1"
   }
 }

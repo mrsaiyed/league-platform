@@ -23,7 +23,8 @@ export type DecideGameError = {
     | 'game-cancelled'
     | 'tie-not-allowed'
     | 'team-not-in-game'
-    | 'game-is-tracked';
+    | 'game-is-tracked'
+    | 'game-postponed';
 };
 
 /** A game that can still be decided, or the reason it cannot. */
@@ -54,12 +55,37 @@ export async function openGameByHand(
   gameId: string,
   /** The version the caller saw; the game's own, as read under the lock, when left out. */
   version: number | undefined,
+  /**
+   * A forfeit's: a game that is not live may be decided though the tracker holds its
+   * line-ups (step 2.56, a no-show after line-ups were set). The engine keeps a game
+   * scheduled until a play other than a line-up or the clock mode, so a game not live
+   * holds nothing a forfeit would contradict.
+   */
+  lineupsAllowed = false,
 ): Promise<Result<GameRecord, DecideGameError>> {
   if (!(await tx.games.lockGame(gameId))) return fail({ code: 'game-not-found' });
   const found = await tx.games.find(gameId);
   const open = openGame(found, version ?? found?.version ?? 0);
   if (!open.ok) return open;
+  if (lineupsAllowed && open.value.status !== 'live') return open;
   if (await tx.games.hasPlays(open.value.id)) return fail({ code: 'game-is-tracked' });
+  return open;
+}
+
+/**
+ * A game that can be given a score by hand, or the reason it cannot: openGameByHand's, or
+ * that it is postponed (`game-postponed`, step 2.158, S-75): a postponed game has no score
+ * until it is played on a new date. The one door of every way of typing a score (a final
+ * score, a box score, an imported score); a forfeit is the one decision a postponed game
+ * takes, so record_forfeit opens it through openGameByHand.
+ */
+export async function openGameToScore(
+  tx: GamesTx,
+  gameId: string,
+  version: number | undefined,
+): Promise<Result<GameRecord, DecideGameError>> {
+  const open = await openGameByHand(tx, gameId, version);
+  if (open.ok && open.value.status === 'postponed') return fail({ code: 'game-postponed' });
   return open;
 }
 
@@ -75,6 +101,8 @@ export async function decideGame(args: {
   readonly awayScore: number;
   /** How the game is now recorded, when deciding it changes that (a box score: `box`). */
   readonly captureMode?: 'final' | 'box' | 'live';
+  /** How many overtime periods it went to, when the person deciding it says (a typed final). */
+  readonly overtimePeriods?: number;
 }): Promise<Result<{ version: number }, DecideGameError>> {
   const { context, tx, game } = args;
   const rules = await seasonRulesOf(tx, game.seasonId);
@@ -85,6 +113,11 @@ export async function decideGame(args: {
       homeScore: args.homeScore,
       awayScore: args.awayScore,
       decided: true,
+      // Who decided it, so they may reopen it within the league's minutes (S-52).
+      decidedBy: context.accountId,
+      // Decided by hand: a typed final score says whether it went to overtime (step 2.56,
+      // S-86); a box score, an import and a forfeit say nothing, so it is not known.
+      overtimePeriods: args.overtimePeriods ?? null,
       ...(game.format === null ? { format: rules } : {}),
       ...(args.captureMode === undefined ? {} : { captureMode: args.captureMode }),
     },

@@ -14,6 +14,13 @@ export type BoxScorePlayer = {
   readonly jersey?: string | null;
   readonly name: string;
   readonly cells: Readonly<Record<string, string | number>>;
+  /**
+   * Beside the name: a dot, and these words for screen readers and on hover, for example
+   * "On the floor" in a live game's lines. Left out, nothing.
+   */
+  readonly mark?: string | undefined;
+  /** Drawn across the statistics in place of them: "Did not play" (P7 §5.6). */
+  readonly note?: string | undefined;
 };
 
 export type BoxScoreLabels = {
@@ -45,6 +52,11 @@ export type BoxScoreTableProps = {
   readonly totals: Readonly<Record<string, string | number>>;
   /** Said under the table when the players are hidden. */
   readonly hiddenNotice?: string;
+  /**
+   * Sentences under the table, each its own line: why a Total is not what its column
+   * adds up to (a typed score, a turnover charged to the team itself). Left out, none.
+   */
+  readonly notes?: readonly string[] | undefined;
   readonly labels: BoxScoreLabels;
   /**
    * The letters of the longest name in the tables this one is read beside (the two box
@@ -69,6 +81,7 @@ export function BoxScoreTable({
   players,
   totals,
   hiddenNotice,
+  notes,
   labels,
   nameRoom,
 }: BoxScoreTableProps) {
@@ -133,12 +146,24 @@ export function BoxScoreTable({
                   <td className="ui-num">{p.jersey ?? ''}</td>
                   <th scope="row" className="ui-team-cell">
                     <span dir="auto">{p.name}</span>
+                    {p.mark === undefined ? null : (
+                      <span className="ui-mark" title={p.mark}>
+                        <span aria-hidden="true"> ●</span>
+                        <span className="ui-visually-hidden">{p.mark}</span>
+                      </span>
+                    )}
                   </th>
-                  {columns.map((c) => (
-                    <td key={c.key} className="ui-num">
-                      {valueOrDash(p.cells[c.key], labels.noValue)}
+                  {p.note === undefined ? (
+                    columns.map((c) => (
+                      <td key={c.key} className="ui-num">
+                        {valueOrDash(p.cells[c.key], labels.noValue)}
+                      </td>
+                    ))
+                  ) : (
+                    <td colSpan={columns.length} className="ui-box-note">
+                      {p.note}
                     </td>
-                  ))}
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -160,6 +185,11 @@ export function BoxScoreTable({
           </tfoot>
         </table>
         {!players && hiddenNotice ? <p className="ui-table-notice">{hiddenNotice}</p> : null}
+        {(notes ?? []).map((note) => (
+          <p key={note} className="ui-table-notice" dir="auto">
+            {note}
+          </p>
+        ))}
       </div>
     </div>
   );

@@ -10,9 +10,10 @@
 // module's rule (mayListSeason): a season not public yet only to someone with
 // `schedule.read` at its program.
 //
-// A coach is not here: a coach's grant is for a team, which the database does not take
-// yet (role_grants_scope_available), so no coach can exist on it; the stand-in's coach
-// holds nothing in Admin either.
+// A coach is not here: a coach's grant is for one team, and a coach holds nothing in
+// League settings, Season settings or the schedule, on the database as on the stand-in.
+// The database does take a coach's grant for a team of the league (role_grants_scope_
+// available); database-games.test.ts makes one and finds it refused in the games area.
 import {
   addDraftGame,
   addDraftRound,
@@ -28,24 +29,31 @@ import {
   moveDraftGame,
   ok,
   previewSchedulePublish,
+  previewSeasonRules,
   publicViewer,
   publishSchedule,
   removeDraftGame,
   removeDraftRound,
   renameDraftRound,
   setDraftRecording,
+  setSeasonRules,
   setSetting,
   swapDraftGames,
   updateSeason,
   type CommandContext,
 } from '@srleagues/core';
 import * as database from '@srleagues/database';
-import type { SessionIdentity, SignInService } from '@srleagues/providers';
+import {
+  createLocalBotCheck,
+  type SessionIdentity,
+  type SignInService,
+} from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databasePorts } from './database-ports.ts';
 import type { WebPorts } from './ports.ts';
 import type { SignInMail } from './sign-in/sign-in-mail.ts';
+import { identifyNamed } from './named-identify.test-helper.ts';
 
 const actors = [
   'owner',
@@ -84,7 +92,7 @@ async function accountFor(email: string): Promise<string> {
     passwordEnteredAt: null,
     lastSignInAt: new Date('2026-11-01T10:00:00Z'),
   });
-  const who = await ports.identify(token);
+  const who = await identifyNamed(ports, token);
   if (!who.ok) throw new Error(`${email} not signed in: ${who.error.code}`);
   return who.value.accountId;
 }
@@ -107,6 +115,7 @@ beforeAll(async () => {
       },
     } as unknown as SignInService,
     signInMail: {} as SignInMail,
+    botCheck: createLocalBotCheck({ appEnv: 'test' }),
     log: () => {},
     warn: () => {},
   });
@@ -296,6 +305,42 @@ describe('League settings and Season settings on the database ports, role by rol
     expect(back).toMatchObject({ ok: true });
   });
 
+  it.each(actors)(
+    "saves a season's rules only as the owner or an admin, standings stores and all: %s",
+    async (actor) => {
+      const before = await seasonNow(winterId);
+      // A change to the standings part, which works the season's standings out again.
+      const tiebreakers =
+        before.rules.tiebreakers[0] === 'points-scored'
+          ? (['head-to-head', 'point-difference'] as const)
+          : (['points-scored', 'head-to-head'] as const);
+      const rules = { ...before.rules, tiebreakers: [...tiebreakers] };
+      const preview = await previewSeasonRules(
+        contextOf(actor),
+        { seasonId: winterId, rules },
+        ports.adminSettings.seasons,
+      );
+      const saved = await setSeasonRules(
+        contextOf(actor),
+        { seasonId: winterId, version: before.version, rules, confirmed: false },
+        ports.adminSettings.seasons,
+      );
+      if (!settingsPeople.includes(actor)) {
+        expect(preview).toEqual({ ok: false, error: { code: 'not-allowed' } });
+        expect(saved).toEqual({ ok: false, error: { code: 'not-allowed' } });
+        expect((await seasonNow(winterId)).rules).toEqual(before.rules);
+        return;
+      }
+      // No game of the season is decided: nothing moves, so it simply saves (S-1).
+      expect(preview).toEqual({ ok: true, value: { gamesDecided: false, moves: [] } });
+      expect(saved).toMatchObject({ ok: true });
+      const after = await seasonNow(winterId);
+      expect(after.rules.tiebreakers).toEqual([...tiebreakers]);
+      expect(after.rulesSaved).toBe(true);
+      expect(after.version).toBeGreaterThan(before.version);
+    },
+  );
+
   it("never finds another league's season, even for its own owner", async () => {
     const maple = made.leagues.find((l) => l.slug === 'maple-street');
     const read = await getSeason(
@@ -319,8 +364,8 @@ describe("the seasons each person is told of (mayListSeason, the schedule admin'
     // A scheduler limited to one program is told only of that program's season.
     programScheduler: ['Winter Season'],
     otherProgramScheduler: ['Camp 2027'],
-    // A scorekeeper reads the schedule league-wide (P4 §4).
-    scorekeeper: ['Camp 2027', 'Winter Season'],
+    // A scorekeeper does not read the schedule (P4 §4 "their games and nothing else", T-472).
+    scorekeeper: [],
     stranger: [],
     otherLeagueAdmin: [],
   };
@@ -404,16 +449,11 @@ describe("the seasons each person is told of (mayListSeason, the schedule admin'
 
 // Admin → Schedule (half 2): every command the grid sends, through scheduleAdmin.deps, on
 // the seed's Winter Season (of the default program). Reading the schedule is the owner's,
-// the admins', the schedulers' at its program and the scorekeepers' (P4 §4,
-// `schedule.read`); editing the draft and publishing it the owner's, the admins' and the
-// schedulers' at its program (`schedule.edit`, `schedule.publish`).
-const readers: readonly Actor[] = [
-  'owner',
-  'admin',
-  'scheduler',
-  'programScheduler',
-  'scorekeeper',
-];
+// the admins' and the schedulers' at its program (P4 §4, `schedule.read`), never a
+// scorekeeper's, who sees "their games and nothing else" (step 2.227, T-472); editing the
+// draft and publishing it the owner's, the admins' and the schedulers' at its program
+// (`schedule.edit`, `schedule.publish`).
+const readers: readonly Actor[] = ['owner', 'admin', 'scheduler', 'programScheduler'];
 const editors: readonly Actor[] = ['owner', 'admin', 'scheduler', 'programScheduler'];
 
 /** The Winter Season's schedule as the owner reads it. */
@@ -670,9 +710,30 @@ describe('Admin → Schedule on the database ports, role by role', () => {
       'Lakeside Owls',
       'Lakeside Pines',
     ]);
+    expect(named.every((t) => !t.removed)).toBe(true);
     expect(await ports.scheduleAdmin.teamsOf(leagueId, campSeasonId)).toEqual([]);
     expect(await ports.scheduleAdmin.teamsOf(otherLeagueId, winterId)).toEqual([]);
     expect(await ports.scheduleAdmin.teamsOf(leagueId, 'not-an-id')).toEqual([]);
+  });
+
+  it('names a team in the bin too, marked removed, so the grid never shows its id (A-17)', async () => {
+    const asOwner = { leagueId, accountId: accountOf.get('owner') ?? '', requestId: randomUUID() };
+    const kept = await database.withTransaction(db, asOwner, async (scope) => {
+      const id = await database.insertTeam(scope, {
+        seasonId: campSeasonId,
+        divisionId: null,
+        slug: 'binned-wrens',
+        name: 'Binned Wrens',
+        color: null,
+        statsVisibility: 'everyone',
+      });
+      if (typeof id !== 'string' || id.endsWith('-taken')) throw new Error(`no team: ${id}`);
+      await database.setTeamBinned(scope, id, true);
+      return id;
+    });
+    expect(await ports.scheduleAdmin.teamsOf(leagueId, campSeasonId)).toEqual([
+      { id: kept, name: 'Binned Wrens', removed: true, left: false },
+    ]);
   });
 
   it.each(actors)('runs each command of the grid only for those it is for: %s', async (actor) => {
@@ -841,7 +902,7 @@ describe('Admin → Schedule on the database ports, role by role', () => {
     );
     expect(done).toMatchObject({ ok: true });
     const after = await campView();
-    expect(after.draft?.changeCount).toBe((before.draft?.changeCount ?? 0) + 1);
+    expect(after.draft?.savedEdits).toBe((before.draft?.savedEdits ?? 0) + 1);
     expect(after.result.rounds.map((r) => r.label)).toContain('Camp week 1');
   });
 

@@ -6,8 +6,15 @@ import {
   findLeagueToday,
   findPerson,
   findRosterEntry,
+  findScheduleDraft,
   findSeasonProgramId,
+  findSeasonRules,
+  lockLeagueRow,
+  lockRowsShared,
+  lockRowToBin,
+  seasonIsArchived,
   findTeam,
+  findTeamGames,
   insertRosterEntry,
   insertTeam,
   listRoster,
@@ -24,12 +31,23 @@ export function teamsStore(scope: LeagueScope): TeamsStore {
     find: (teamId) => findTeam(scope, teamId),
     create: (team) => insertTeam(scope, team),
     update: (teamId, change, version) => updateTeam(scope, teamId, change, version),
+    lockToBin: async (teamId) => {
+      await lockRowToBin(scope, 'teams', teamId);
+    },
+    lockPersonShared: async (personId) =>
+      (await lockRowsShared(scope, 'people', [personId])).includes(personId),
+    lockDivisionShared: async (divisionId) =>
+      (await lockRowsShared(scope, 'divisions', [divisionId])).includes(divisionId),
     setBinned: async (teamId, binned) => {
       const done = await setTeamBinned(scope, teamId, binned);
       // Only bringing a team back can meet its lineage, and that is the bin store's.
       if (done === 'lineage-taken') throw new Error('teams_one_per_lineage');
       return done;
     },
+    games: async (teamId, seasonId) => ({
+      ...(await findTeamGames(scope, teamId)),
+      draftChanges: (await findScheduleDraft(scope, seasonId))?.changes ?? null,
+    }),
     findPerson: async (personId) => {
       const person = await findPerson(scope, personId, false);
       return person === undefined ? undefined : { id: person.id, binned: person.binned };
@@ -44,7 +62,14 @@ export function teamsStore(scope: LeagueScope): TeamsStore {
       if (today === undefined) throw new Error('teams store: the league is not there.');
       return today;
     },
+    seasonRules: (seasonId) => findSeasonRules(scope, seasonId),
+    lockLeague: async () => {
+      if ((await lockLeagueRow(scope)) === undefined) {
+        throw new Error('teams store: the league is not there.');
+      }
+    },
     seasonProgramId: (seasonId) => findSeasonProgramId(scope, seasonId),
+    seasonArchived: (seasonId) => seasonIsArchived(scope, seasonId),
     findDivision: async (divisionId) => {
       const division = await findDivision(scope, divisionId);
       return division === undefined

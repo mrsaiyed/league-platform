@@ -16,6 +16,8 @@ import {
   jobsStore,
   leaguesStore,
   madeUpDatabase,
+  workerHealthFigures,
+  madeUpShippedFolder,
   type MadeUpDatabase,
 } from '@srleagues/database';
 import { createLogger, memorySink } from '@srleagues/observability';
@@ -45,7 +47,8 @@ async function eventually(check: () => Promise<boolean> | boolean, ms = 20_000) 
 
 /** A made-up database the test keeps hold of, and whether the worker closed it. */
 async function trackedDatabase() {
-  const made = await madeUpDatabase();
+  // Logged in as the worker's login, which may beat (step 2.209 part 2).
+  const made = await madeUpDatabase({ as: 'worker' });
   let closed = false;
   const tracked: MadeUpDatabase = {
     ...made,
@@ -126,12 +129,16 @@ describe('startWorker', () => {
       app: 'worker',
       queue: 'table',
     });
+    // Its beat reaches the database, where the website's health answer reads it (0040).
+    await eventually(async () => (await workerHealthFigures(running.db))?.lastBeatAt !== null);
 
     const leagueId = await inviteSomeone(running, made);
-    await eventually(() =>
-      parsed().some((line) => line['msg'] === 'worker.job' && line['outcome'] === 'done'),
-    );
-    expect(parsed().find((line) => line['msg'] === 'worker.job')).toMatchObject({
+    // The email's job, by its type: a worker started after NIGHTLY_RUN_AT also runs that
+    // night's bin.empty jobs at once (2.91 review L2), which may come first.
+    const emailJob = (line: Record<string, unknown>) =>
+      line['msg'] === 'worker.job' && line['type'] === 'email.send';
+    await eventually(() => parsed().some((line) => emailJob(line) && line['outcome'] === 'done'));
+    expect(parsed().find(emailJob)).toMatchObject({
       level: 'info',
       type: 'email.send',
       leagueId,
@@ -177,7 +184,7 @@ describe('startWorker', () => {
     const start = startWorker(settings(), { logger, madeUpDatabase: async () => made });
     await expect(start).rejects.toThrow(WorkerStartError);
     await expect(start).rejects.toThrow('not fit for the worker');
-    await expect(start).rejects.toThrow('it is a superuser');
+    await expect(start).rejects.toThrow('postgres is a superuser: alter role postgres nosuperuser');
     expect(closed()).toBe(true);
     expect(parsed().some((line) => line['msg'] === 'worker.started')).toBe(false);
   }, 60_000);
@@ -199,7 +206,39 @@ describe('startWorker', () => {
     expect(Object.keys(unreachable[0] ?? {})).not.toContain('message');
     expect(Object.keys(unreachable[0] ?? {})).not.toContain('error');
   }, 60_000);
+  it('refuses a database one change behind its shipped folder, starts level and one ahead (step 2.211)', async () => {
+    const ahead = await madeUpShippedFolder('ahead');
+    const behind = await madeUpShippedFolder('behind');
+    cleanup.push(ahead.remove, behind.remove);
+    {
+      const { made, closed } = await trackedDatabase();
+      const { logger, parsed } = logged();
+      const start = startWorker(settings(), {
+        logger,
+        madeUpDatabase: async () => made,
+        migrationsFolder: ahead.folder,
+      });
+      await expect(start).rejects.toThrow(
+        /^The worker cannot start: the database is behind this version, with 1 database change missing: it holds migration \d{4} and this version needs \d{4}; apply the migrations first, as docs\/operations\/releasing-and-going-back\.md says, then start the worker again\.$/,
+      );
+      expect(closed()).toBe(true);
+      expect(parsed().some((line) => line['msg'] === 'worker.started')).toBe(false);
+    }
+    for (const folder of [undefined, behind.folder]) {
+      const { made } = await trackedDatabase();
+      const { logger } = logged();
+      const running = await startWorker(settings(), {
+        logger,
+        madeUpDatabase: async () => made,
+        ...(folder === undefined ? {} : { migrationsFolder: folder }),
+      });
+      await running.stop();
+    }
+  }, 120_000);
 });
+
+/** The migration level check answering level (step 2.211), for the checks after it. */
+const level = async () => ({ state: 'level', held: 38, shipped: 38 }) as const;
 
 describe('startWorker on a hosted database (staging and production)', () => {
   // A made-up address nothing listens on. The checks are replaced, so it is never
@@ -221,6 +260,7 @@ describe('startWorker on a hosted database (staging and production)', () => {
       const { logger, parsed } = logged();
       const start = startWorker(hosted(appEnv), {
         logger,
+        checkMigrationLevel: level,
         checkLoginRole: async () => {
           asked.push('login role');
           return [];
@@ -241,6 +281,7 @@ describe('startWorker on a hosted database (staging and production)', () => {
     const asked: string[] = [];
     const start = startWorker(hosted('staging'), {
       logger: logged().logger,
+      checkMigrationLevel: level,
       checkLoginRole: async () => ['the login role is a superuser'],
       checkQueueSchema: async () => {
         asked.push('queue schema');

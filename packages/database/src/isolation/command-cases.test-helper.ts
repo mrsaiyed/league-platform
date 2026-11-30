@@ -35,6 +35,7 @@ import {
   type Job,
   type JobQueue,
   type LeaguesTx,
+  type OwnershipTx,
   type PeopleTx,
   type SchedulingTx,
   type ScoringTx,
@@ -42,15 +43,18 @@ import {
   type TeamsTx,
   type TrackerTx,
   type TransactionRunner,
+  type ExportCommandsTx,
 } from '@srleagues/core';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { openScope, transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   accessStore,
+  ownershipStore,
   activityLogStore,
   binStore,
   divisionsStore,
+  exportsStore,
   gamesStore,
   importsStore,
   jobsStore,
@@ -67,6 +71,7 @@ import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
 
 /** Every module's store, as the apps' transaction offers them. Grows with each module. */
 export type HarnessTx = BinTx &
+  ExportCommandsTx &
   ImportScoresTx &
   LeaguesTx &
   SchedulingTx &
@@ -76,6 +81,7 @@ export type HarnessTx = BinTx &
   PeopleTx &
   TeamsTx &
   AccessTx &
+  OwnershipTx &
   StandingsTx;
 
 /** Every module's stores, bound to the run's scope. Grows with each module. */
@@ -87,6 +93,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     jobs,
     leagues: leaguesStore(scope, { platformStaff }),
     divisions: divisionsStore(scope),
+    exports: exportsStore(scope),
     scheduling: schedulingStore(scope),
     games: gamesStore(scope),
     scoringSessions: scoringSessionsStore(scope),
@@ -100,6 +107,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     standings: standingsStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
+    ownership: ownershipStore(scope),
   };
 }
 
@@ -206,11 +214,21 @@ export function runAsApp<Tx extends CommandTx>(
 export function registerCommandCase<Tx extends CommandTx>(
   command: Command<unknown, CommandError, Tx>,
   makeTx: (scope: LeagueScope, jobs: JobQueue) => HarnessTx & Tx,
-  { name, input }: { name: string; input: (target: LeagueRecords) => unknown },
+  {
+    name,
+    input,
+    arrange,
+  }: {
+    name: string;
+    input: (target: LeagueRecords) => unknown;
+    /** Fixed rows written in the target's own fence before every run (IsolationCase). */
+    arrange?: (inTarget: LeagueScope, target: LeagueRecords) => Promise<unknown>;
+  },
 ): void {
   registerIsolationCase({
     subject: command,
     name,
+    ...(arrange === undefined ? {} : { arrange }),
     run: (scope, target) => runAsApp(command, makeTx, scope, input(target)),
   });
 }
@@ -225,14 +243,17 @@ export function registerHandlerCase(
   {
     name,
     event,
+    group,
   }: {
     name: string;
     event: (scope: LeagueScope, target: LeagueRecords) => DomainEvent;
+    /** Told apart from another handler of the same event (the group's name). */
+    group?: string;
   },
 ): void {
   registerIsolationCase({
     subject: handler.handle,
-    subjectName: `the ${handler.type} handler`,
+    subjectName: `the ${handler.type} handler${group === undefined ? '' : ` (${group})`}`,
     name,
     compareWrites: true,
     run: (scope, target) => runHandler(handler, harnessTx, scope, event(scope, target)),

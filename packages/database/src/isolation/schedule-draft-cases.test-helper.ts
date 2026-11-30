@@ -11,6 +11,7 @@ import {
   moveDraftGame,
   previewSchedulePublish,
   publishSchedule,
+  putBackDraftGame,
   removeDraftGame,
   removeDraftRound,
   renameDraftRound,
@@ -18,6 +19,7 @@ import {
   swapDraftGames,
   type DraftDocument,
 } from '@srleagues/core';
+import { sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
@@ -42,6 +44,7 @@ import {
 } from '../queries/index.ts';
 import { harnessTx, registerCommandCase, runAsApp } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
+import { moveOwnLeagueRowLast, setTargetLeagueApart } from './public-schedule-cases.test-helper.ts';
 import type { LeagueRecords } from './two-leagues.test-helper.ts';
 
 // A write needs a season of the scope's own league: a refusal naming the target's ids
@@ -79,6 +82,92 @@ registerIsolationCase({
   run: (scope, target) => loadSchedule(scope, target.seasonId),
 });
 
+// Step 2.224, part 3: the league's own time zone. The target is set to another (its day
+// and hour differ from the scope's) and the scope's league row moved after it, so a read
+// of the time zone that lost its `where id = scope.leagueId` meets the target's first:
+// the scope's own season is then read, or its games written, at the target's hours.
+registerIsolationCase({
+  subject: loadSchedule,
+  name: "load the scope's own season's schedule, its league row moved after the target's",
+  arrange: setTargetLeagueApart,
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    return loadSchedule(scope, await ownSeasonId(scope));
+  },
+});
+
+/**
+ * A game of the scope's own league not yet played, with its date and hour as its own
+ * league reads them, so writing the same slot back gives a time the database already holds.
+ */
+async function ownUpcomingGameInOwnTime(scope: LeagueScope) {
+  const { rows } = await sql<{
+    id: string;
+    season_id: string;
+    round_id: string | null;
+    venue_id: string | null;
+    home_team_id: string;
+    away_team_id: string;
+    day: string;
+    clock: string;
+  }>`
+    select g.id, g.season_id, g.round_id, g.venue_id, g.home_team_id, g.away_team_id,
+      to_char(g.starts_at at time zone l.time_zone, 'YYYY-MM-DD') as day,
+      to_char(g.starts_at at time zone l.time_zone, 'HH24:MI') as clock
+    from games g join leagues l on l.id = g.league_id
+    where g.league_id = ${scope.leagueId} and g.deleted_at is null
+      and g.starts_at is not null and g.status not in ('live', 'final', 'forfeit')
+    order by g.starts_at, g.id
+    limit 1`.execute(transactionOf(scope));
+  return rows[0];
+}
+
+registerIsolationCase({
+  subject: insertPublishedGames,
+  name: "create a game in the scope's own season at an hour its league already has a game, its league row moved after the target's",
+  arrange: setTargetLeagueApart,
+  compareWrites: true,
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    const own = await ownUpcomingGameInOwnTime(scope);
+    if (own === undefined) return 'no game of its own in sight';
+    return insertPublishedGames(scope, own.season_id, [
+      {
+        id: randomUUID(),
+        roundId: own.round_id,
+        date: own.day,
+        time: own.clock,
+        venueId: own.venue_id,
+        court: null,
+        homeTeamId: own.home_team_id,
+        awayTeamId: own.away_team_id,
+        captureMode: 'final',
+      },
+    ]);
+  },
+});
+
+registerIsolationCase({
+  subject: updatePublishedGame,
+  name: "move the scope's own upcoming game to the hour it has, its league row moved after the target's",
+  arrange: setTargetLeagueApart,
+  compareWrites: true,
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    const own = await ownUpcomingGameInOwnTime(scope);
+    if (own === undefined) return 'no game of its own in sight';
+    return updatePublishedGame(scope, own.season_id, own.id, {
+      slot: {
+        roundId: own.round_id,
+        date: own.day,
+        time: own.clock,
+        venueId: own.venue_id,
+        court: null,
+      },
+    });
+  },
+});
+
 registerIsolationCase({
   subject: listTeamsOfSeason,
   name: "ask which of the target's teams are the target's season's",
@@ -102,6 +191,15 @@ registerIsolationCase({
 registerIsolationCase({
   subject: insertScheduleDraft,
   name: "start a draft for the target's season, then for the scope's own after discarding its seeded one",
+  // Step 2.224 (D-M1): the target's own draft is discarded first, inside its own fence, so
+  // an insert that lost its league filter would write a draft into the target's league,
+  // not meet the draft already there and do nothing.
+  arrange: (scope, target) =>
+    transactionOf(scope)
+      .deleteFrom('schedule_drafts')
+      .where('league_id', '=', scope.leagueId)
+      .where('id', '=', target.scheduleDraftId)
+      .execute(),
   run: async (scope, target) => {
     // The target's season: it has a draft already, so a run that can reach it is told so,
     // and one that cannot is told there is no such season, naming nothing of it.
@@ -169,6 +267,25 @@ registerCommandCase(swapDraftGames, harnessTx, {
 registerCommandCase(removeDraftGame, harnessTx, {
   name: "remove the target's upcoming game in its draft",
   input: (target) => ({ ...basis(target), gameId: target.upcomingGameId }),
+});
+
+// The seeded draft removes nothing, so the case first removes the upcoming game in it (a
+// run in another league finds no such draft and changes nothing), then puts it back.
+registerIsolationCase({
+  subject: putBackDraftGame,
+  name: "put the target's upcoming game back in its draft",
+  run: async (scope, target) => {
+    const removal: DraftDocument = {
+      version: 1,
+      changes: [{ kind: 'remove-game', gameId: target.upcomingGameId }],
+    };
+    await updateScheduleDraft(scope, target.seasonId, target.scheduleDraftId, removal, 1);
+    return runAsApp(putBackDraftGame, harnessTx, scope, {
+      ...basis(target),
+      version: 2,
+      gameId: target.upcomingGameId,
+    });
+  },
 });
 
 registerCommandCase(renameDraftRound, harnessTx, {
@@ -300,6 +417,14 @@ registerIsolationCase({
   name: "remove the target's empty round and its round with games",
   run: (scope, target) =>
     deleteRounds(scope, target.seasonId, [target.emptyRoundId, target.roundId]),
+});
+
+registerIsolationCase({
+  subject: deleteRounds,
+  name: "remove the target's round whose only game is in the bin, which loses its round",
+  // The seed's third round holds only a game in the bin (S-60, step 2.181): the control run
+  // removes the round and clears that game's round; any other run must change neither.
+  run: (scope, target) => deleteRounds(scope, target.seasonId, [target.binnedRoundId]),
 });
 
 registerIsolationCase({

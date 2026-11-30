@@ -5,15 +5,18 @@
 // games.list_my_games's own rule: in a league that scores assigned games only, only the
 // games the scorekeeper is assigned to (P7 §5.1). Shown on the admin's home to anyone
 // whose only area of the admin is Games; everyone else gets the admin's home as before.
+// Above the list, the games this device still holds plays for (held-games-panel.tsx).
 import { leagueUrl, listMyGames, platformUrl, type MyGame } from '@srleagues/core';
-import { displayLabels } from '@srleagues/site';
+import { catalogs, displayLabels, en, finalPillOf } from '@srleagues/site';
 import { EmptyPanel, GameCard, PageHead, type GameStatus } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
-import { gameWhenText, type LeagueTimes } from '../../server/game-when.ts';
+import { gameWhenText, timesAreText, type LeagueTimes } from '../../server/game-when.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { locale, t } from '../../server/messages.ts';
 import { readReopenViews, ReopenLine } from '../games-area/index.ts';
+import { heldGameMark, heldGamesPrefix } from './held-games.ts';
+import { HeldGamesPanel } from './held-games-panel.tsx';
 import {
   entersScoreInGames,
   gameNightOrder,
@@ -69,6 +72,10 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
   return (
     <main className="admin-my-games ui-stack">
       <PageHead title={t('admin.myGames.title')} sub={t('admin.myGames.intro')} />
+      {/* Its times are the league's own: its zone, named once (step 2.165). */}
+      <p className="staff-quiet" data-times-zone="">
+        {timesAreText(times)}
+      </p>
       {stopped !== null ? (
         <p className="ui-notice" role="status">
           {t(`admin.myGames.${stopped}`)}
@@ -76,6 +83,19 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
       ) : games.some((g) => !g.scorable) ? (
         <p className="ui-notice">{t('admin.games.notScorable')}</p>
       ) : null}
+      {/* Plays this device still holds for any game, however old (step 2.38; S-88). */}
+      <HeldGamesPanel
+        leagueId={here.id}
+        accountId={commandContextOf(view.context).accountId}
+        scoreHref={leagueUrl(here, 'score', { game: heldGameMark })}
+        locale={locale}
+        timeZone={times.timeZone}
+        catalog={Object.fromEntries(
+          Object.entries(catalogs[locale] ?? en).filter(
+            ([key]) => key.startsWith(heldGamesPrefix) || key === 'admin.games.when',
+          ),
+        )}
+      />
       {!listed.ok ? (
         <p className="ui-notice" data-kind="error" role="alert">
           {t('admin.games.listProblem')}
@@ -92,6 +112,7 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
                   home={{ name: names[game.homeTeamId] ?? '', score: game.homeScore }}
                   away={{ name: names[game.awayTeamId] ?? '', score: game.awayScore }}
                   status={statusOf(game.status)}
+                  finalPill={finalPillOf(t, game.overtimePeriods)}
                   whenText={gameWhenText(game.startsAt, times, { today: game.isToday })}
                   labels={labels}
                 />
@@ -103,6 +124,13 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
                       href={leagueUrl(here, 'score', { game: game.id })}
                     >
                       {t('admin.myGames.score')}
+                    </a>{' '}
+                    {/* A copy saved on a device that cannot get back online (step 2.70). */}
+                    <a
+                      data-upload-copy-link=""
+                      href={leagueUrl(here, 'score-upload', { game: game.id })}
+                    >
+                      {t('tracker.upload.link')}
                     </a>
                   </p>
                 ) : null}

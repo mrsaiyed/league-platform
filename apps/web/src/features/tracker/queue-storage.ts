@@ -59,6 +59,17 @@ export type QueuedCommand = {
   readonly sessionId?: string;
   /** Where in the game the tap was made (finding I). Absent on a tap stored before this was kept. */
   readonly moment?: GameMoment;
+  /**
+   * The league the game is in, so "Your games" lists the tap in its own league however
+   * old the game is (step 2.38, T-317). Absent on a tap stored before this was kept.
+   */
+  readonly leagueId?: string;
+  /**
+   * The signed-in account that made the tap (T-321): only that account's tracker sends it
+   * and only that account's "Your games" lists it. Absent on a tap stored before this was
+   * kept, which is listed for whoever is signed in, as it was then.
+   */
+  readonly accountId?: string;
 } & (
   | { readonly state: 'waiting' }
   /** Refused: kept so the scorekeeper can be told, never sent again. */
@@ -67,8 +78,33 @@ export type QueuedCommand = {
    * Not saved: made under a session that lost the game, so never sent (T6 §5). Kept
    * until the scorekeeper has seen the list, so a reload does not lose it.
    */
-  | { readonly state: 'not-saved' }
+  | {
+      readonly state: 'not-saved';
+      /**
+       * The sequence of the server's state the tap was made on, when the device knew it
+       * as the game was lost (T-335, T-337): kept with the list, so "Send these plays" is
+       * still offered after a reload, to the account that made the tap only (T-327).
+       */
+      readonly notSavedSince?: number;
+    }
+  /**
+   * Taken: this device's own tap the server already has (an uploaded copy took it, or it
+   * was answered while the device lost the game), kept beside a not-saved list only so
+   * "Send these plays" still names it as the device's own after a reload (T-372). Never
+   * sent by the queue, never listed, removed with the list.
+   */
+  | { readonly state: 'taken' }
 );
+
+/** A tap kept as taken (T-372): stored as it is if the device no longer holds it. */
+export type TakenTap = {
+  readonly protocolVersion: number;
+  readonly command: BatchCommand;
+  readonly sessionId?: string;
+  /** The league and the maker, as `inLeague` stores them, so the maker still lists it (T-373). */
+  readonly leagueId?: string;
+  readonly accountId?: string;
+};
 
 /** What one answer from the server changes, written together or not at all. */
 export type QueueSettlement = {
@@ -77,6 +113,18 @@ export type QueueSettlement = {
   readonly refuse?: readonly { readonly commandId: string; readonly refusal: CommandRefusal }[];
   /** Commands to keep as not saved: never sent again, kept until they are removed. */
   readonly notSaved?: readonly string[];
+  /** The sequence the `notSaved` taps were made on, kept with each of them (T-337). */
+  readonly notSavedSince?: number;
+  /**
+   * Waiting commands to send under another session of the same device and account
+   * (step 2.38): its earlier one ended while it was away, and nobody else scored since.
+   */
+  readonly carryOn?: { readonly commandIds: readonly string[]; readonly sessionId: string };
+  /**
+   * The device's own taps the server already took, kept as `taken` (T-372): a held one
+   * changes state in its place, one no longer held is stored at the end.
+   */
+  readonly taken?: readonly TakenTap[];
 };
 
 /**
@@ -131,10 +179,58 @@ export interface QueueStorage {
       readonly command: BatchCommand;
       readonly sessionId?: string;
       readonly moment?: GameMoment;
+      readonly leagueId?: string;
+      readonly accountId?: string;
     },
   ): Promise<AddResult>;
   /** The game's queue, oldest tap first. */
   list(gameId: string): Promise<readonly QueuedCommand[]>;
   /** Applies one answer in a single write. IDs the queue no longer holds are ignored. */
   settle(gameId: string, settlement: QueueSettlement): Promise<void>;
+}
+
+/**
+ * The queue read across games, for "Your games" (step 2.38, T-317): every tap the device
+ * holds that the server does not have, of any game however old, and letting go of a
+ * game's taps when the scorekeeper dismisses them (S-88). Both storages give it.
+ */
+export interface HeldPlaysStorage {
+  /** Every tap held on the device, of every game, oldest first. */
+  listAll(): Promise<readonly QueuedCommand[]>;
+  /**
+   * Deletes every tap held for the game, in one write: they are never sent. Given an
+   * account, only the taps `madeBy` it (T-321): another account's stay.
+   */
+  forget(gameId: string, accountId?: string | null): Promise<void>;
+}
+
+/** The queue's storage as the browser gives it: a game's queue and the reads across games. */
+export type DeviceQueueStorage = QueueStorage & HeldPlaysStorage;
+
+/**
+ * Whether `entry` is the account's own (T-321, T-327): made by it. Another account's taps
+ * are never sent, listed or dismissed under this one. A tap stored before the maker was
+ * kept is nobody's: never sent, listed to nobody; it goes with the device's 14-day keep.
+ */
+export function madeBy(entry: Pick<QueuedCommand, 'accountId'>, accountId: string | null): boolean {
+  return entry.accountId !== undefined && accountId !== null && entry.accountId === accountId;
+}
+
+/**
+ * `storage` as the signed-in account's own: every tap it stores keeps `leagueId` (T-317)
+ * and `accountId` (T-321), and a game's queue lists only the account's own taps.
+ */
+export function inLeague(storage: QueueStorage, leagueId: string, accountId: string): QueueStorage {
+  return {
+    add: (gameId, entry) => storage.add(gameId, { ...entry, leagueId, accountId }),
+    list: async (gameId) =>
+      (await storage.list(gameId)).filter((entry) => madeBy(entry, accountId)),
+    settle: (gameId, { taken, ...settlement }) =>
+      storage.settle(
+        gameId,
+        taken === undefined
+          ? settlement
+          : { ...settlement, taken: taken.map((tap) => ({ ...tap, leagueId, accountId })) },
+      ),
+  };
 }

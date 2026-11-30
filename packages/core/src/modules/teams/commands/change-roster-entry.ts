@@ -9,14 +9,24 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { entryScope, mayChangeRosters } from '../policy.ts';
 import type { RosterEntryChange, TeamsTx } from '../ports.ts';
 import { jerseyNumber, rosterRole } from '../roster-fields.ts';
+import { entryInArchivedSeason } from '../archived-season.ts';
+import { rosterRuleRefusal } from '../roster-rules.ts';
 
 export type ChangeRosterEntryError = {
-  readonly code: 'roster-entry-not-found' | 'already-left' | 'jersey-taken' | 'changed-since-read';
+  readonly code:
+    | 'roster-entry-not-found'
+    | 'already-left'
+    | 'jersey-taken'
+    | 'changed-since-read'
+    | 'roster-locked'
+    /** A coach made a player or captain on a roster at its largest size (S-41). */
+    | 'roster-full';
 };
 
 export const changeRosterEntry = defineCommand({
   name: 'teams.change_roster_entry',
   permission: 'rosters.manage',
+  refusedInArchivedSeason: entryInArchivedSeason,
   input: z
     .object({
       rosterEntryId: z.uuid(),
@@ -52,6 +62,11 @@ export const changeRosterEntry = defineCommand({
       changed.push('role');
     }
     if (changed.length === 0) return ok({ version: entry.version });
+    const refused = await rosterRuleRefusal(context, tx, team.seasonId, {
+      teamId: team.id,
+      grows: entry.role === 'coach' && change.role !== undefined && change.role !== 'coach',
+    });
+    if (refused !== undefined) return fail(refused);
     const updated = await tx.teams.updateRosterEntry(entry.id, change, input.version);
     if (updated === 'jersey-taken') return fail({ code: 'jersey-taken' });
     if (updated === 'already-on-team') {

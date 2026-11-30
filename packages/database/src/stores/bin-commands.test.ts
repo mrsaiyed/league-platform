@@ -13,7 +13,7 @@ import {
   restoreGame,
   restorePerson,
   restoreTeam,
-  type BinTx,
+  type RestoreGameTx,
   type CommandDeps,
   type Job,
   type PeopleTx,
@@ -27,10 +27,12 @@ import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-he
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
+import { gamesStore } from './games-store.ts';
 import { peopleStore } from './people-store.ts';
+import { schedulingStore } from './scheduling-store.ts';
 import { teamsStore } from './teams-store.ts';
 
-type Tx = BinTx & TeamsTx & PeopleTx;
+type Tx = RestoreGameTx & TeamsTx & PeopleTx;
 
 let pglite: PGlite;
 let db: DatabaseHandle;
@@ -42,6 +44,8 @@ beforeAll(async () => {
   run = commandTransaction(db, (scope) => ({
     jobs: { enqueue: async (_job: Job) => {} },
     bin: binStore(scope),
+    scheduling: schedulingStore(scope),
+    games: gamesStore(scope),
     teams: teamsStore(scope),
     people: peopleStore(scope),
     access: accessStore(scope),
@@ -143,6 +147,58 @@ describe('the bin: restoring', () => {
     expect(value(await listBin(l.as, {}, deps)).items.map((i) => i.id)).toEqual([teamId]);
   });
 
+  it('refuses a team whose name another team of the season took meanwhile (S-83)', async () => {
+    const l = await league();
+    const { teamId } = value(await createTeam(l.as, { ...hawks, seasonId: l.seasonId }, deps));
+    value(await removeTeam(l.as, { teamId }, deps));
+    value(await createTeam(l.as, { ...hawks, shortName: 'hawks-2', seasonId: l.seasonId }, deps));
+    expect(await restoreTeam(l.as, { teamId }, deps)).toEqual({
+      ok: false,
+      error: { code: 'team-name-taken' },
+    });
+    expect(value(await listBin(l.as, {}, deps)).items.map((i) => i.id)).toEqual([teamId]);
+  });
+
+  it("tells a team's games played and to come, and who on its roster is in the bin too", async () => {
+    const l = await league();
+    const a = value(await createTeam(l.as, { ...hawks, seasonId: l.seasonId }, deps)).teamId;
+    const b = value(
+      await createTeam(
+        l.as,
+        { ...hawks, name: 'Owls', shortName: 'owls', seasonId: l.seasonId },
+        deps,
+      ),
+    ).teamId;
+    const { personId } = value(
+      await createPerson(l.as, { firstName: 'Sam', lastName: 'Player' }, deps),
+    );
+    value(await addToRoster(l.as, { teamId: a, personId, jerseyNumber: '7' }, deps));
+    const stage = await one<{ id: string }>(
+      pglite,
+      `insert into stages (league_id, season_id, type, name) values ($1, $2, 'regular', 'Regular') returning id`,
+      [l.leagueId, l.seasonId],
+    );
+    await pglite.query(
+      `insert into games (league_id, season_id, stage_id, home_team_id, away_team_id, status,
+         capture_mode, home_score, away_score, finalized_at, format)
+       values ($1, $2, $3, $4, $5, 'final', 'final', 5, 4, now(), '{"version": 1, "periods": 2}'),
+              ($1, $2, $3, $5, $4, 'scheduled', 'final', null, null, null, null),
+              ($1, $2, $3, $4, $5, 'scheduled', 'final', null, null, null, null)`,
+      [l.leagueId, l.seasonId, stage.id, a, b],
+    );
+    // As a team could reach the bin before A-17, and its player off the list after (A-16).
+    await age('teams', a, 1);
+    await age('people', personId, 0);
+    const team = value(await listBin(l.as, {}, deps)).items.find((i) => i.id === a);
+    expect(team?.details).toEqual({
+      gamesPlayed: 1,
+      gamesToCome: 2,
+      rosterInBin: [personId],
+      seasonName: expect.any(String),
+      divisionName: null,
+    });
+  });
+
   it('brings back a person, and a game nobody played, but never a played one', async () => {
     const l = await league();
     const { personId } = value(
@@ -176,14 +232,58 @@ describe('the bin: restoring', () => {
       );
     const planned = await game('scheduled', '');
     const played = await game('final', 'x');
-    // The purge never removes a game, so the bin gives it no date to go.
+    // A game nobody played goes for good after 30 days like the rest (step 2.91).
     expect(
       value(await listBin(l.as, {}, deps)).items.map((i) => [i.id, i.removedForGoodAt]),
-    ).toEqual([[planned.id, null]]);
-    value(await restoreGame(l.as, { gameId: planned.id }, deps));
+    ).toEqual([[planned.id, expect.any(String)]]);
+    // With no round and no date, the bin says it comes back with no round (S-60).
+    expect(value(await listBin(l.as, {}, deps)).items[0]?.details).toEqual({
+      startsAt: null,
+      withoutRound: true,
+      seasonName: expect.any(String),
+      teamsInBin: [],
+    });
+    // With its home team in the bin too, the game names the team that must come back first.
+    await age('teams', a, 0);
+    const held = value(await listBin(l.as, {}, deps)).items.find((i) => i.id === planned.id);
+    expect(held?.details?.teamsInBin).toEqual([{ id: a, name: hawks.name }]);
+    await pglite.query(`update teams set deleted_at = null where id = $1`, [a]);
+    // A-19: bringing it back is a schedule change, with a revision of its own.
+    expect(value(await restoreGame(l.as, { gameId: planned.id }, deps)).revision).toBe(1);
     expect(await restoreGame(l.as, { gameId: played.id }, deps)).toMatchObject({
       error: { code: 'game-not-restorable' },
     });
+  });
+
+  it('names a game that took a restored game’s time with a team in common, and brings it back all the same (A-19)', async () => {
+    const l = await league();
+    const team = async (name: string, shortName: string) =>
+      value(await createTeam(l.as, { ...hawks, name, shortName, seasonId: l.seasonId }, deps))
+        .teamId;
+    const a = await team('Hawks', 'hawks');
+    const b = await team('Owls', 'owls');
+    const c = await team('Larks', 'larks');
+    const stage = await one<{ id: string }>(
+      pglite,
+      `insert into stages (league_id, season_id, type, name) values ($1, $2, 'regular', 'Regular') returning id`,
+      [l.leagueId, l.seasonId],
+    );
+    const at = '2027-01-09T18:00:00.000Z';
+    const game = (home: string, away: string, binned: boolean) =>
+      one<{ id: string }>(
+        pglite,
+        `insert into games (league_id, season_id, stage_id, home_team_id, away_team_id, status,
+           capture_mode, starts_at, deleted_at)
+         values ($1, $2, $3, $4, $5, 'scheduled', 'final', $6, ${binned ? 'now()' : 'null'})
+         returning id`,
+        [l.leagueId, l.seasonId, stage.id, home, away, at],
+      );
+    const removed = await game(a, b, true);
+    const taken = await game(a, c, false);
+    const restored = value(await restoreGame(l.as, { gameId: removed.id }, deps));
+    expect(restored).toMatchObject({ seasonId: l.seasonId, revision: 1, teamCount: 2 });
+    expect(restored.clashes).toEqual([{ id: taken.id }]);
+    expect(await exists('games', removed.id)).toBe(true);
   });
 });
 
@@ -263,6 +363,8 @@ describe('the bin: the nightly emptying', () => {
     await age('divisions', child.id, 40);
 
     expect(await nightly(l, now)).toEqual({
+      adjustments: 0,
+      games: 0,
       courts: 1,
       venues: 1,
       teams: 1,
@@ -302,8 +404,32 @@ describe('the bin: the nightly emptying', () => {
       new Date(Date.parse(daysAgo(90)) + 30 * day).toISOString(),
     );
 
+    await pglite.query(
+      `update people set contact_email = 'sam@example.test', birth_date = '2011-05-06' where id = $1`,
+      [personId],
+    );
+
     expect(await nightly(l, now)).toMatchObject({ people: 1 });
     expect(await exists('people', personId)).toBe(true);
     expect(await exists('people', loose)).toBe(false);
+    // The person kept for their history is kept nameless, not whole (step 2.114, T-527).
+    const kept = await pglite.query(
+      `select first_name, last_name, contact_email, birth_date, profile_id, visibility
+       from people where id = $1`,
+      [personId],
+    );
+    expect(kept.rows).toEqual([
+      {
+        first_name: '',
+        last_name: '',
+        contact_email: null,
+        birth_date: null,
+        profile_id: null,
+        visibility: 'removed',
+      },
+    ]);
+    expect(
+      (await pglite.query('select 1 from roster_entries where person_id = $1', [personId])).rows,
+    ).toHaveLength(1);
   });
 });

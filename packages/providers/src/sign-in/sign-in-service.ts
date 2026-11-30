@@ -18,8 +18,11 @@ import type { Result } from '@srleagues/core';
 
 export type { SignInDevice };
 
-/** What a code was asked for. Sign-up proves a new address; reset is the forgotten-password route (T-67). */
-export type CodePurpose = 'sign-up' | 'reset';
+/**
+ * What a code was asked for. Sign-up proves a new address; reset is the forgotten-password
+ * route (T-67); email-change proves the new address of a signed-in account (T-73, T-455).
+ */
+export type CodePurpose = 'sign-up' | 'reset' | 'email-change';
 
 /**
  * One sign-in email to send, through our own email service (T4 §3: not the vendor's
@@ -135,8 +138,18 @@ export type TooManyAttempts = {
 
 export type CodeRequestError = { readonly code: 'invalid-email' } | TooManyAttempts | CodeNotSent;
 
-/** Proof that the person holds the mailbox, good for one `setPassword`. */
-export type CodeProof = { readonly proof: string; readonly proofExpiresAt: Date };
+/**
+ * Proof that the person holds the mailbox, good for one `setPassword`. `accountExists`
+ * says whether the address already has an account, so the password screen can say that
+ * saving changes its password and signs out its other devices (R-31). It is given only
+ * after a right code, to whoever holds the mailbox, which the code's email already tells
+ * (`SignInCodeMessage.accountExists`): before the code nothing differs (T-68).
+ */
+export type CodeProof = {
+  readonly proof: string;
+  readonly proofExpiresAt: Date;
+  readonly accountExists: boolean;
+};
 
 /**
  * `code-expired` covers a code past its time and an address no code was asked for;
@@ -178,25 +191,119 @@ export type ConfirmPasswordError =
   | TooManyAttempts
   | SessionError;
 
+/**
+ * Why a password change changed nothing (T-85, step 2.128). `wrong-password`: the old one
+ * is wrong, counted as `confirmPassword`'s guesses are. The `password-*` refusals are the
+ * new one's, by `setPassword`'s rule. `no-password`: as for `confirmPassword`.
+ */
+export type ChangePasswordError =
+  | ConfirmPasswordError
+  | { readonly code: 'password-too-short' }
+  | { readonly code: 'password-too-long' }
+  | { readonly code: 'password-leaked' };
+
+/** A changed password: every other session ended, this one kept (T-70, T-85). */
+export type PasswordChanged = { readonly endedSessions: number };
+
+/**
+ * Why asking to change the email sent nothing (T-73, T-455). The password's refusals are
+ * `confirmPassword`'s, counted the same. `same-email`: the account's own address, nothing
+ * to change. An address another account holds is never a refusal: it answers as a free one
+ * does, with no code sent (T-68).
+ */
+export type StartEmailChangeError =
+  | ConfirmPasswordError
+  | { readonly code: 'invalid-email' }
+  | { readonly code: 'same-email' }
+  | CodeNotSent;
+
+/**
+ * Why a code changed nothing. As `verifyCode`'s: `code-expired` also covers no waiting
+ * change (none asked, or ended by a new password). An address the service gives another
+ * account answers `code-wrong`, exactly as a wrong code does (T-455).
+ */
+export type ConfirmEmailChangeError = VerifyCodeError | SessionError;
+
+/** A changed email: every other session ended, this one kept (T-73, T-70). */
+export type EmailChanged = {
+  readonly oldEmail: string;
+  readonly newEmail: string;
+  readonly endedSessions: number;
+};
+
 /** Signing out by either token: the access token may have run out; the refresh token is in the cookie. */
 export type SignOutInput = { readonly accessToken: string } | { readonly refreshToken: string };
+
+/**
+ * Whether the service itself holds an address as proved only once its owner has shown
+ * they hold the mailbox (step 2.115). `on`: it does. `off`: it takes an address as
+ * proved without that, so anyone could sign up with another person's address by
+ * typing it. `unknown`: the service could not be asked, or answered in a shape we do
+ * not know, and why, as one of a few fixed kinds. Unknown is never taken as `on`.
+ */
+export type EmailConfirmation =
+  | 'on'
+  | 'off'
+  | {
+      readonly unknown: EmailConfirmationUnknown;
+      /**
+       * The answer's status number, for `key-refused` and an `unexpected-answer` that
+       * had one. Nothing else of the answer is ever kept: never its words, never an
+       * address, a key or a token.
+       */
+      readonly status?: number;
+    };
+
+/**
+ * Why a service could not say whether it confirms addresses (step 2.115), so that the
+ * person starting the app can tell a refused key from a timeout:
+ * - `no-answer-in-time`: it did not answer within the time limit;
+ * - `no-connection`: it could not be reached, or its answer was cut off;
+ * - `key-refused`: it refused the key the app holds (401 or 403);
+ * - `setting-missing`: it answered, but not with the setting as a plain yes or no;
+ * - `unexpected-answer`: any other answer, such as a redirect, a 404 or a 5xx.
+ */
+export type EmailConfirmationUnknown =
+  | 'no-answer-in-time'
+  | 'no-connection'
+  | 'key-refused'
+  | 'setting-missing'
+  | 'unexpected-answer';
 
 export type SignInService = {
   /** Emails a 6-digit code, valid 10 minutes, to prove the address (T-67). */
   readonly startSignUp: (input: {
     readonly email: string;
     readonly networkAddress: string;
+    /**
+     * This device's id when the app vouches that it has signed in to this address
+     * before (its signed cookie, T-505): its tries are then counted apart from
+     * strangers' (T-504). Trusted for nothing more.
+     */
+    readonly knownDevice?: string | undefined;
   }) => Promise<Result<CodeRequested, CodeRequestError>>;
   /** The forgotten-password route: the same code, sent only if the address has an account. */
   readonly startReset: (input: {
     readonly email: string;
     readonly networkAddress: string;
+    /**
+     * This device's id when the app vouches that it has signed in to this address
+     * before (its signed cookie, T-505): its tries are then counted apart from
+     * strangers' (T-504). Trusted for nothing more.
+     */
+    readonly knownDevice?: string | undefined;
   }) => Promise<Result<CodeRequested, CodeRequestError>>;
-  /** Checks a code; a few attempts per code, and wrong codes are limited per network (T-67, T-225). */
+  /** Checks a code; a few attempts per code, and wrong codes are limited per network apart from wrong passwords (T-67, T-225, T-506). */
   readonly verifyCode: (input: {
     readonly email: string;
     readonly code: string;
     readonly networkAddress: string;
+    /**
+     * This device's id when the app vouches that it has signed in to this address
+     * before (its signed cookie, T-505): its tries are then counted apart from
+     * strangers' (T-504). Trusted for nothing more.
+     */
+    readonly knownDevice?: string | undefined;
   }) => Promise<Result<CodeProof, VerifyCodeError>>;
   /** Creates the account, or replaces its password, and signs this device in. */
   readonly setPassword: (input: {
@@ -209,6 +316,12 @@ export type SignInService = {
     readonly email: string;
     readonly password: string;
     readonly device: SignInDevice;
+    /**
+     * This device's id when the app vouches that it has signed in to this address
+     * before (its signed cookie, T-505): its tries are then counted apart from
+     * strangers' (T-504). Trusted for nothing more.
+     */
+    readonly knownDevice?: string | undefined;
   }) => Promise<Result<SignedIn, SignInError>>;
   /** Where to send the browser for Google (T-67). The return address must be one of ours. */
   readonly startExternalSignIn: (input: {
@@ -236,6 +349,61 @@ export type SignInService = {
     readonly password: string;
     readonly networkAddress: string;
   }) => Promise<Result<{ readonly passwordEnteredAt: Date }, ConfirmPasswordError>>;
+  /**
+   * The signed-in person's own change of password (T-85, step 2.128, T-451): the old one,
+   * whose wrong guesses count as for `confirmPassword`, and the new one, by `setPassword`'s
+   * rule (judged first as far as the service can without the old one, so a new one too
+   * short or, on the stand-in, leaked spends no guess). On success
+   * every other session of the account is ended at once and this one stays signed in. A
+   * refusal changes nothing. The caller emails the account.
+   */
+  readonly changePassword: (input: {
+    readonly accessToken: string;
+    readonly oldPassword: string;
+    readonly newPassword: string;
+    readonly networkAddress: string;
+  }) => Promise<Result<PasswordChanged, ChangePasswordError>>;
+  /**
+   * The signed-in person asks to move their account to `newEmail` (T-73, step 2.128, T-455):
+   * the password first, counted as `confirmPassword`'s guesses, then a code for the new
+   * address under every code's limits (T-225). An address the service gives another
+   * account, or `takenElsewhere` (the caller's own records do), gets no code and the same
+   * answer (T-68). The waiting change is the adapter's own, one per account, the code
+   * hashed (T-455): asking again replaces it, so the older code is dead. Nothing changes
+   * yet; the caller tells the old address.
+   */
+  readonly startEmailChange: (input: {
+    readonly accessToken: string;
+    readonly password: string;
+    readonly newEmail: string;
+    readonly takenElsewhere: boolean;
+    readonly networkAddress: string;
+  }) => Promise<Result<CodeRequested, StartEmailChangeError>>;
+  /**
+   * The code from the new address, checked against this account's own waiting change only
+   * (by the session, never by address). Only after that check is the service asked to set
+   * the address of this account. A right one moves the account's address, ends every
+   * other session and keeps this one; a wrong one spends an attempt and counts against the
+   * network, as for `verifyCode`. Any refusal changes nothing (T-455).
+   */
+  readonly confirmEmailChange: (input: {
+    readonly accessToken: string;
+    readonly code: string;
+    readonly networkAddress: string;
+  }) => Promise<Result<EmailChanged, ConfirmEmailChangeError>>;
+  /**
+   * The person's own user ends at the service (O-11, step 2.133 part 2, T-692): every
+   * session of it ended at once, its waiting codes and change of email dropped, and its
+   * address free to sign up afresh. Called only by "Delete my account", after the
+   * password was typed again (`confirmPassword`) and our own records of the account were
+   * erased, so it takes the user id `identify` gave before the erasure, not a token. A
+   * second call, or a user already gone, is harmless (`removed: false`). `not-removed`:
+   * the service could not be reached or refused; our erasure stands, and the caller
+   * asks again.
+   */
+  readonly removeUser: (input: {
+    readonly userId: string;
+  }) => Promise<Result<{ readonly removed: boolean }, { readonly code: 'not-removed' }>>;
   /** Ends this session. A second call is harmless. */
   readonly signOut: (input: SignOutInput) => Promise<Result<{ readonly ended: boolean }, never>>;
   /**
@@ -250,4 +418,15 @@ export type SignInService = {
   readonly listSessions: (input: {
     readonly accessToken: string;
   }) => Promise<Result<readonly SessionSummary[], SessionError>>;
+  /**
+   * "Does this service confirm email addresses before a sign-in counts?" (step 2.115).
+   * Linking an account made in advance to whoever presents its address
+   * (`account_for_sign_in`, record 052) is safe only when it does, so the web app
+   * refuses to start on a real service that answers anything but `on`. Never throws:
+   * a failure to ask is `unknown`, with its kind. Says nothing about any person.
+   */
+  readonly emailConfirmation: () => Promise<EmailConfirmation>;
 };
+
+/** The one question start-up asks a sign-in service before it serves anyone (step 2.115). */
+export type EmailConfirmationQuestion = Pick<SignInService, 'emailConfirmation'>;

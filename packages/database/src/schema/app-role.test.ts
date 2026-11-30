@@ -41,31 +41,65 @@ const historyTables = [
  * create_own_profile and erase_account (only the account set for the transaction),
  * and access_list_names (display names on the set league's access list only). Step
  * 2.127 added my_leagues (record 066): the leagues of the account set, no argument.
+ * Step 2.204 added keep_email (record 098): adds one email to a made-up address to the
+ * test copy's kept emails, outside public, keeps the newest 300, and returns nothing, so
+ * it reads no row of anyone's (schema/kept-emails.test.ts). Step 2.128 added
+ * email_free_for_own_account and change_own_email (T-458): the account set only, a yes or
+ * a no, never whose address (queries/change-own-email.test.ts). Step 2.114 added
+ * empty_person (the league set only, for its owner or an admin, T-551) and
+ * empty_binned_person (the bin's purge: a binned person of the league set only, T-552)
+ * (stores/erase-person-commands.test.ts, stores/bin-commands.test.ts). Step 2.91 added
+ * league_ids_for_nightly_jobs (every league's id, nothing else, T-569) and
+ * purge_binned_games (the bin's purge of the league set only, T-570)
+ * (stores/nightly-bin-commands.test.ts). Step 2.133 added purge_deleted_league (a league
+ * its owner deleted over 30 days ago, the league set only, T-615)
+ * (stores/delete-league-commands.test.ts). Step 2.209 part 2 added record_worker_beat (the
+ * worker's one row, at most once in 15 s, T-680) and worker_health_figures (three counts and
+ * times for the health answer, no league or person, T-681) (db/worker-health.test.ts).
  */
 const definerFunctions = [
   'access_list_names',
   'account_for_sign_in',
   'account_of_sign_in',
+  'change_own_email',
   'check_league_has_default_program',
   'check_league_slug_free',
   'check_old_slug_free',
+  'check_owner_not_erased',
+  'claim_sign_in_removals',
   'create_own_profile',
+  'email_free_for_own_account',
+  'empty_binned_person',
+  'empty_person',
   'erase_account',
   'find_league_by_slug',
+  'keep_email',
+  'league_ids_for_nightly_jobs',
+  'lock_ownership_accounts',
   'my_leagues',
+  'my_owned_leagues',
+  'newest_migration',
+  'purge_binned_games',
+  'purge_deleted_league',
+  'record_worker_beat',
+  'settle_sign_in_removal',
+  'sign_in_removals_waiting',
   'take_jobs',
+  'worker_health_figures',
 ];
 /** The sign-in store's tables (record 052): schema sign_in, reached only by sign_in_store. */
 const signInTables = [
   'code_requests',
   'codes',
   'devices',
+  'email_changes',
   'guess_locks',
   'guesses',
   'proofs',
   'refresh_tokens',
   'sessions',
   'users',
+  'users_to_remove',
 ];
 
 const publicTables = async (sql: PGlite) =>
@@ -540,7 +574,7 @@ describe('owner-run checks refuse to run where the owner is fenced', () => {
       grant usage on schema public to fenced_owner;
       grant select on public.leagues, public.league_slug_history, public.programs to fenced_owner;
       grant execute on function public.require_view_of_every_league(),
-        public.current_league_id() to fenced_owner;
+        public.current_league_id(), public.current_account_id() to fenced_owner;
     `);
   });
   afterAll(async () => {
@@ -611,6 +645,30 @@ describe('owner-run checks refuse to run where the owner is fenced', () => {
         }),
       ).rejects.toMatchObject(fencedRefusal);
     });
+    // The first lock of the commands about a league's owner (T-719): never "no owner".
+    await ownedByFencedRole('lock_ownership_accounts()', async () => {
+      await expect(
+        other.transaction(async (tx) => {
+          await tx.query("select set_config('app.account_id', $1, true)", [ownerId]);
+          await tx.query("select set_config('app.league_id', $1, true)", [leagueId]);
+          await tx.query('select public.lock_ownership_accounts()');
+        }),
+      ).rejects.toMatchObject(fencedRefusal);
+    });
+  });
+
+  it('a change of email refuses instead of finding no other account (T-458)', async () => {
+    const { ownerId } = await newLeague(other);
+    for (const call of ['email_free_for_own_account', 'change_own_email']) {
+      await ownedByFencedRole(`${call}(text)`, async () => {
+        await expect(
+          other.transaction(async (tx) => {
+            await tx.query("select set_config('app.account_id', $1, true)", [ownerId]);
+            await tx.query(`select public.${call}('fenced@example.test')`);
+          }),
+        ).rejects.toMatchObject(fencedRefusal);
+      });
+    }
   });
 
   // Record 066: fenced, my_leagues would see no league and tell everyone they belong to

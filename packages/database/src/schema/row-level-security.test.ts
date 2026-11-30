@@ -501,6 +501,26 @@ const leagueTables: LeagueTable[] = [
     ],
   },
   {
+    table: 'standings_coin_flips',
+    key: 'league_id',
+    touch: 'update standings_coin_flips set deleted_at = deleted_at where league_id = $1',
+    canUpdate: true,
+    // Taken-off coin flips go to the bin.
+    canDelete: false,
+    insert: (leagueId, { ownerId }) => [
+      `with season as (
+         select season_id as id from teams where league_id = $1
+         group by season_id having count(*) >= 2 order by season_id limit 1
+       )
+       insert into standings_coin_flips (league_id, season_id, team_ids, method, account_id)
+       values ($1, (select id from season),
+         array(select id from teams where league_id = $1
+           and season_id = (select id from season) order by id limit 2),
+         'by-hand', $2)`,
+      [leagueId, ownerId],
+    ],
+  },
+  {
     table: 'season_player_totals',
     key: 'league_id',
     touch: 'update season_player_totals set games_played = games_played where league_id = $1',
@@ -527,6 +547,19 @@ const leagueTables: LeagueTable[] = [
     insert: (leagueId, { ownerId }) => [
       `insert into imports (league_id, kind, account_id, file_name)
        values ($1, 'people', $2, 'people.csv')`,
+      [leagueId, ownerId],
+    ],
+  },
+  {
+    table: 'exports',
+    key: 'league_id',
+    touch: 'update exports set status = status where league_id = $1',
+    canUpdate: true,
+    // The record of what left the product stays; only its file goes (0036).
+    canDelete: false,
+    insert: (leagueId, { ownerId }) => [
+      `insert into exports (league_id, account_id, request_key)
+       values ($1, $2, gen_random_uuid()::text)`,
       [leagueId, ownerId],
     ],
   },

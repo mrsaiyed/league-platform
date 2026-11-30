@@ -25,6 +25,12 @@ export const createSeason = defineCommand({
       name: z.string().trim().min(1).max(120),
       startsOn: day.optional(),
       endsOn: day.optional(),
+      /**
+       * Internal (T-608): the id the new row is to have, for the source transfer only, which
+       * finds it again by this id. No website form sends it: the server actions build their
+       * input from named fields (fixed-id-internal.test.ts).
+       */
+      fixedId: z.uuid().optional(),
     })
     .refine((s) => s.startsOn === undefined || s.endsOn === undefined || s.endsOn >= s.startsOn, {
       path: ['endsOn'],
@@ -45,6 +51,7 @@ export const createSeason = defineCommand({
       name: input.name,
       startsOn: input.startsOn ?? null,
       endsOn: input.endsOn ?? null,
+      ...(input.fixedId === undefined ? {} : { fixedId: input.fixedId }),
     });
     if (created === 'slug-taken') return fail({ code: 'season-slug-taken' });
     await recordActivity(tx, context, {

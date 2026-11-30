@@ -39,16 +39,52 @@
 //   the steady clock (iPads, Macs) is told from the wall clock running ahead of it and
 //   carried over at once; `awake()` then measures again. Taps are timed by it, and the
 //   screens paint the clock from it.
+// - Undo, Redo and End game are taps like any other (step 2.37): applied at once, kept,
+//   sent in order. An End the server does not have yet can be taken back on the device
+//   alone (`takeBackEnd`). Reopening and marking not started are not taps: each is asked
+//   of the server once nothing is waiting to send (`reopen`, `markNotStarted`), and on
+//   success the device takes the session again and carries on in place.
 import {
   isTablePlayerCommand,
+  maxCommandsPerBatch,
   sessionRenewSeconds,
+  knownRefusals,
+  trackerProtocolVersion,
   type BatchCommand,
+  type CommandBatch,
+  type CommandReply,
+  type NotStartedReason,
+  type NotStartedRefusal,
+  type ReopenOffer,
+  type ReopenRefusalCode,
   type SessionReply,
   type SessionRequest,
+  TablePlayerCommand,
   type TrackerCommand,
+  type TrackerRefusal,
 } from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
+import { againCommandId } from './again-command-id.ts';
 import type { CommandTransport } from './command-transport.ts';
+import { commandsSince } from './commands-since.ts';
+import { freshOverKept, refreshedRosters } from './device-rosters.ts';
+import type { GameDoors } from './game-doors.ts';
+import { mayEnterAgain } from './kept-plays.ts';
+import { sameData } from '../game-format/index.ts';
+import {
+  formatOf,
+  type DeviceRosters,
+  type DeviceScoring,
+  type GameFormat,
+} from './opened-game-storage.ts';
+import {
+  changeIsIn,
+  deviceProblem,
+  playerChangesIn,
+  withChanges,
+  type DeviceProblem,
+  type PlayerChange,
+} from './roster-changes.ts';
 import {
   QueueError,
   keptTap,
@@ -59,6 +95,7 @@ import {
   type QueuedCommand,
 } from './queue-storage.ts';
 import { defaultRetryTiming, retryDelayMs, type RetryTiming } from './retry-delay.ts';
+import type { SignedInCheck } from './fetch-signed-in.ts';
 import type { ServerOutcome, ServerState, TrackerServer } from './tracker-server.ts';
 import {
   browserClock,
@@ -69,6 +106,7 @@ import {
   type RefusedCommand,
   type TrackerQueue,
   type TrackerQueueOptions,
+  type Withdrawn,
 } from './tracker-queue.ts';
 
 /** A tap as the screens make it. The rules, reopening and resetting are not taps (record 038). */
@@ -106,16 +144,38 @@ export type ReadOnlyReason =
    * not saved: they are never sent under another person's name.
    */
   | 'signed-in-as-other'
+  /**
+   * Signed in, and the league answers "not found" all the same (T-456): this account can
+   * no longer open the game (removed from a draft league while scoring, or a league
+   * suspended mid-game). Every tap not yet saved stays on the device, and a copy can be
+   * saved for the league's admin. Never a loss: nothing is listed as not saved.
+   */
+  | 'cannot-open'
   /** The server no longer speaks this tracker's version (T-127): reload the page. */
   | 'update-needed';
 
 export type ControllerMode =
   /** Taking the session and loading the game; while offline it keeps trying. */
   | { readonly kind: 'opening' }
-  /** Another device holds the game; `takeOver` after the scorekeeper confirms. */
+  /**
+   * The takeover question (S-42): another device holds the game, its lease run out or
+   * not if the game is under way; `takeOver` after the scorekeeper says "Yes, take
+   * over". `lastHeardAt` (server time) is when that device was last heard from;
+   * `sameAccount` is the server's mark that it is this account on another device.
+   */
   | {
       readonly kind: 'held-by-other';
-      readonly holder: { readonly displayName: string; readonly since: number };
+      readonly holder: {
+        readonly displayName: string;
+        readonly since: number;
+        readonly lastHeardAt?: number | undefined;
+        readonly sameAccount?: true | undefined;
+      };
+      /**
+       * This device has just reopened the game, and another holds it: the screen says
+       * the game is open again before who is scoring it (the review by use, M3).
+       */
+      readonly reopened?: true;
     }
   | { readonly kind: 'scoring' }
   | { readonly kind: 'read-only'; readonly reason: ReadOnlyReason };
@@ -126,6 +186,8 @@ export type TrackerControllerStatus = {
   readonly game: basketball.GameState | null;
   /** The sequence number of the server's state the game was last rebuilt on. */
   readonly serverSequence: number | null;
+  /** The plays a correction wrote, as the server's state named them (T-408): Undo asks first. */
+  readonly corrections: readonly string[];
   /** Taps the server refused, oldest first, until `dismissNotApplied` (T-113). */
   readonly notApplied: readonly RefusedCommand[];
   /**
@@ -135,6 +197,14 @@ export type TrackerControllerStatus = {
    * once the game shown has been rebuilt without it.
    */
   readonly notSaved: readonly KeptTap[];
+  /** Whether "Send these plays" is offered for `notSaved` (S-43, T-335): `sendNotSaved`. */
+  readonly sendNotSaved: SendNotSavedOffer;
+  /**
+   * The taps in `notSaved` were listed because the device could not tell whether
+   * somebody else scored meanwhile (T-357): more commands came in than the server's lists
+   * name. The safe side: listed, never sent unasked. False once the list is empty.
+   */
+  readonly cannotTell: boolean;
   /**
    * The taps not on the server yet, oldest first (finding L1), each with the period and
    * game clock it was made at (finding I): the plays whose `id` is one of these command
@@ -148,8 +218,21 @@ export type TrackerControllerStatus = {
    * signed in again. The screen offers a sign-in that comes back to this game.
    */
   readonly signedOut: boolean;
+  /**
+   * The sign-in question (`signedOut`, or read-only `signed-out`) is the name gate's
+   * (T-460): this person is signed in but has not given their name. The screen says to
+   * give it, not to sign in; the taps are held all the same and sent once named.
+   */
+  readonly nameNeeded: boolean;
+  /** The sign-in question is because signing in is shut (step 2.212): the screen says so. */
+  readonly signInUnavailable?: boolean;
   /** True while the server's state is being reloaded after a refusal. */
   readonly reloading: boolean;
+  /**
+   * Plays have waited with no answer for `offlineLongMs` (T6 §4, step 2.37 part 2): the
+   * screen says plainly that they are only on this device. False once an answer comes.
+   */
+  readonly offlineLong: boolean;
   readonly queue: QueueStatus;
   /**
    * The server's time now, in milliseconds (T-121, finding M1). The clock is painted
@@ -162,7 +245,46 @@ export type TrackerControllerStatus = {
    * `now()` is the device's time.
    */
   readonly clockErrorMs: number | null;
+  /**
+   * The game's two rosters as the Players panel lists them (step 2.118): the rosters the
+   * device keeps (the page's, or the last fetched) with every change of players this
+   * device has waiting on top, so a reload with no signal lists what was typed. Null when
+   * the controller was given no rosters.
+   */
+  readonly rosters: DeviceRosters | null;
+  /**
+   * The format this device plays now, when an answer of the server brought rules other
+   * than those it was playing (T-344): the format was changed elsewhere, or taps waited
+   * offline on the old one. Said until `dismissFormatChanged`; null otherwise.
+   */
+  readonly formatChangedTo: GameFormat | null;
 };
+
+/** A change of players asked for (step 2.118): it has every promise a tap has. */
+export type PlayersResult =
+  | {
+      readonly ok: true;
+      readonly commandIds: readonly string[];
+      /** The player each change names, in order: a new player's id for an add. */
+      readonly playerIds: readonly string[];
+    }
+  | { readonly ok: false; readonly reason: 'not-scoring' }
+  /** `changes[index]` does not fit the contract (a number that is not one): nothing stored. */
+  | { readonly ok: false; readonly reason: 'invalid'; readonly index: number }
+  /** The device's own no, as the server would say it (S-37, S-45): nothing stored. */
+  | {
+      readonly ok: false;
+      readonly reason: 'rule';
+      readonly index: number;
+      readonly problem: DeviceProblem;
+    }
+  /** The storage failed after `stored` of the changes were kept (they stay, in order). */
+  | {
+      readonly ok: false;
+      readonly reason: 'storage';
+      readonly code: QueueErrorCode;
+      readonly stored: number;
+    };
 
 export type TapResult =
   | { readonly ok: true; readonly commandId: string }
@@ -173,12 +295,88 @@ export type TapResult =
   /** The tap could not be stored, so it is not shown (T-114). */
   | { readonly ok: false; readonly reason: 'storage'; readonly code: QueueErrorCode };
 
+export type EnterAgainResult =
+  | TapResult
+  /** No such play on either list, or one that is not entered again (the clock, Undo…). */
+  | { readonly ok: false; readonly reason: 'not-kept' }
+  /**
+   * Entered again, but it could not be taken off its list (the storage failed): it
+   * is still listed, and entering it again once more does not record it twice.
+   */
+  | { readonly ok: false; readonly reason: 'not-taken-off' };
+
+/**
+ * "Send these plays" for the plays listed as not saved (S-43, T-335). Never done by the
+ * device itself: only `sendNotSaved`, the scorekeeper's own tap, sends them.
+ */
+export type SendNotSavedOffer =
+  /** Nothing listed, or the device does not know the state they were made on (a reload). */
+  | 'none'
+  | 'offered'
+  | 'sending'
+  /**
+   * The server refused them: something was recorded since. Each is entered again
+   * (`enterAgain`, S-77) by whoever holds the game.
+   */
+  | 'game-moved';
+
+export type SendNotSavedResult =
+  /** Sent: `saved` are on the server now; any the engine refused stay listed. */
+  | { readonly ok: true; readonly saved: number }
+  | { readonly ok: false; readonly reason: 'not-offered' }
+  /** Something was recorded since they were made: enter each again. */
+  | { readonly ok: false; readonly reason: 'game-moved' }
+  /** No answer, or the server turned the request away: still offered. */
+  | { readonly ok: false; readonly reason: 'unanswered' | 'refused' };
+
 export type TakeOverResult =
   | { readonly ok: true }
   /** Not asked: the device is not being shown another holder. */
   | { readonly ok: false; readonly reason: 'not-offered' }
   /** No answer: try again when the network is back. */
   | { readonly ok: false; readonly reason: 'unanswered' };
+
+/** Taking back an End game tap the server does not have yet (step 2.37). */
+export type TakeBackEndResult =
+  | { readonly ok: true }
+  /** The game shown was not ended on this device, or its End is no longer waiting. */
+  | { readonly ok: false; readonly reason: 'not-waiting' }
+  /** The server took the End while it was being taken back: the game is final; Reopen is the way. */
+  | { readonly ok: false; readonly reason: 'already-saved' }
+  /**
+   * The End was sent and no answer came back: the server may have it, so it is not taken
+   * back. It stays waiting; the next answer says it was saved (lane 2.37, fix round, F2).
+   */
+  | { readonly ok: false; readonly reason: 'maybe-saved' }
+  | { readonly ok: false; readonly reason: 'storage' };
+
+/** Why a door (Reopen, Mark not started) did not open, when the server did not say. */
+export type DoorProblem =
+  /** This device has no doors (a test without them), or no game is loaded. */
+  | 'not-offered'
+  /** Plays are still waiting to send: the door is asked only once the server has them all. */
+  | 'plays-waiting'
+  /** No answer: no connection. Tapping again asks again. */
+  | 'unanswered'
+  | 'signed-out'
+  /** The server turned the request away whole (not allowed, no such game, not a request). */
+  | 'rejected';
+
+export type ReopenResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: DoorProblem }
+  /** The server's own refusal, and who ended the game when that is why. */
+  | {
+      readonly ok: false;
+      readonly reason: 'refused';
+      readonly code: ReopenRefusalCode;
+      readonly endedBy: string | null;
+    };
+
+export type MarkNotStartedResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: DoorProblem }
+  | { readonly ok: false; readonly reason: 'refused'; readonly code: NotStartedRefusal };
 
 export type TrackerControllerOptions = {
   readonly gameId: string;
@@ -187,6 +385,17 @@ export type TrackerControllerOptions = {
   readonly storage: QueueStorage;
   readonly transport: CommandTransport;
   readonly server: TrackerServer;
+  /**
+   * "Am I signed in?", asked of the address about no league (T-456, fetch-signed-in.ts)
+   * when a league answers "not found" without `unknown-game`. Left out, or with no
+   * answer, such a refusal is "signed out", as before.
+   */
+  readonly signedIn?: SignedInCheck;
+  /**
+   * Reopening and marking not started (game-doors.ts). Left out, neither is offered:
+   * the calls answer `not-offered`.
+   */
+  readonly doors?: GameDoors;
   /** The steady clock the server's time is measured against (finding M3), and the timers. */
   readonly clock?: QueueClock;
   /**
@@ -204,7 +413,41 @@ export type TrackerControllerOptions = {
   /** How often the session is renewed while this device holds it. */
   readonly renewEveryMs?: number;
   /** Passed on to the queue. */
-  readonly queue?: Pick<TrackerQueueOptions, 'batchSize' | 'retry' | 'sendTimeoutMs'>;
+  readonly queue?: Pick<TrackerQueueOptions, 'batchSize' | 'retry' | 'sendTimeoutMs' | 'reachable'>;
+  /**
+   * What the device kept of the game (step 2.38, finding M5; T-248, T-253): the server's
+   * state as last loaded and how this device was scoring it. When the session gets no
+   * answer on opening, scoring starts from them at once, under the kept session, and
+   * settles with the server once it answers. Left out, opening waits for the server.
+   */
+  readonly kept?: { readonly state: ServerState | null; readonly scoring: DeviceScoring | null };
+  /** Keeps how the device is scoring the game, each time it changes (step 2.38). */
+  readonly keepScoring?: (scoring: DeviceScoring) => Promise<void>;
+  /**
+   * Forgets the kept scoring: the device lost the game, so a reload with no signal does
+   * not score on under the lost session (step 2.38, review M3).
+   */
+  readonly forgetScoring?: () => Promise<void>;
+  /**
+   * The game's rosters (step 2.118): those the page brought, those the device kept for
+   * this account (started from when opening gets no answer, so a reload with no signal
+   * keeps what an earlier fetch had), and where each fetched one is kept.
+   */
+  readonly rosters?: {
+    readonly page: DeviceRosters;
+    readonly kept?: DeviceRosters | null;
+    readonly keep?: (rosters: DeviceRosters) => Promise<void>;
+  };
+  /** How often the rosters are asked again while this device holds the game (T-489). */
+  readonly rostersEveryMs?: number;
+  /**
+   * Asks the service worker to replace its kept page of the game (T-489): called when a
+   * fresh rosters answer changed what is stored, and when the network is back, so the
+   * kept page never holds a name the stored rosters no longer hold.
+   */
+  readonly renewKeptPage?: () => void;
+  /** A new player's id: a random (version 4) UUID, as the contract wants. */
+  readonly newPlayerId?: () => string;
 };
 
 export type TrackerController = {
@@ -212,6 +455,15 @@ export type TrackerController = {
   start(): Promise<void>;
   /** Applies a tap at once, stores it, and lets the queue send it (T-114). */
   tap(input: TapInput): Promise<TapResult>;
+  /**
+   * Adds, renumbers, renames or takes off players at the table (step 2.118), in order:
+   * each change is a command with every promise a tap has (timed by the server's time,
+   * checked against the contract and the rules, stored before it is shown, refused when
+   * not scoring, listed not saved on a loss), in the same queue, in order with the taps.
+   * Several changes (a line of numbers) are checked together: one that is not right
+   * stores none.
+   */
+  changePlayers(changes: readonly PlayerChange[]): Promise<PlayersResult>;
   /** Takes the game from the holder shown, after the scorekeeper confirmed (T6 §5). */
   takeOver(): Promise<TakeOverResult>;
   /**
@@ -224,14 +476,62 @@ export type TrackerController = {
   /**
    * The page is shown again (`visibilitychange` to visible): the device may have slept.
    * The server's time is carried on across the sleep at once, then the session renewed
-   * and what waits sent, as `online` does, so the time is measured again. The tracker
-   * page wires it (step 2.38); this lane has no page.
+   * and what waits sent, as `online` does, so the time is measured again. The checks on
+   * the session, stopped by `hidden`, start again from that renewal (T-295).
    */
   awake(): void;
-  /** The scorekeeper has seen the refused taps: they are dropped for good. */
-  dismissNotApplied(): Promise<void>;
+  /**
+   * The page is hidden (`visibilitychange` to hidden): the checks on the session stop, so
+   * a tab nobody looks at asks nothing; `awake` asks at once when it is shown (T-295).
+   */
+  hidden(): void;
+  /**
+   * Takes back an End game tap that has not reached the server (step 2.37): on the device
+   * alone, with no reason asked and with no signal. The game shown is live again, as it
+   * was before the tap. If the server took the End meanwhile, nothing is taken back.
+   */
+  takeBackEnd(): Promise<TakeBackEndResult>;
+  /**
+   * Asks whether Reopen is offered to this account now and until when (S-36), so nobody
+   * types a reason and is then told it is too late. Null when there was no answer.
+   */
+  reopenOffer(): Promise<ReopenOffer | null>;
+  /**
+   * Reopens a game the server has as final (step 2.120), once nothing is waiting to
+   * send, and carries on scoring in place: the session is taken again and the game
+   * loaded, with no "game over" notice between and no reload.
+   */
+  reopen(reason: string): Promise<ReopenResult>;
+  /**
+   * Marks a game that went live by mistake "not started" (step 2.121), once nothing is
+   * waiting to send, and carries on in place with the scheduled game the server now has.
+   */
+  markNotStarted(reason?: NotStartedReason): Promise<MarkNotStartedResult>;
+  /** The game was given a format before its first play (step 2.119): its state is read again. */
+  formatChanged(): Promise<void>;
+  /** The scorekeeper has read that the format was changed (T-344). */
+  dismissFormatChanged(): Promise<void>;
+  /**
+   * The scorekeeper has seen the refused taps: they are dropped for good. `only`: just
+   * these (an End game the screen has said was refused), the rest stay listed.
+   */
+  dismissNotApplied(only?: readonly string[]): Promise<void>;
   /** The scorekeeper has seen the taps not saved: they are dropped for good. */
   dismissNotSaved(): Promise<void>;
+  /**
+   * "Enter again" on a kept play, not saved or not applied (step 2.37, part 2; S-77):
+   * only while this device holds the game, it is made again as a new play now, by the
+   * path of `tap` (the same checks, and Undo takes it back), and leaves its list. The
+   * clock, Undo, Redo, End game and changes of players are never entered again.
+   */
+  enterAgain(commandId: string): Promise<EnterAgainResult>;
+  /**
+   * "Send these plays" (S-43, T-335), offered while `status().sendNotSaved` is
+   * `offered`: sends the plays listed as not saved, in order, telling the server the
+   * state they were made on. The server takes them only if nothing was recorded since;
+   * those taken leave the list. Otherwise they stay, to be entered again.
+   */
+  sendNotSaved(): Promise<SendNotSavedResult>;
   /**
    * Leaves the game. The session is released only when nothing is waiting to send;
    * otherwise its lease runs out by itself, and the same device opening the game again
@@ -255,8 +555,30 @@ const isTap = (command: BatchCommand): command is TrackerCommand & { input: TapI
   command.input.type !== 'reopen' &&
   command.input.type !== 'reset';
 
-const reasonOfStatus = (httpStatus: number): ReadOnlyReason => {
-  if (httpStatus === 401) return 'signed-out';
+/** The server's own refusal, as a door or the queue hands it on. */
+type Rejection = {
+  readonly httpStatus: number;
+  readonly error?: TrackerRefusal['error'] | undefined;
+};
+
+/**
+ * Whether a refusal means "sign in again", the taps held (M4): a 401, or any 404 that
+ * does not say in its body that the game is gone (T-453). A league hidden from the
+ * person (a draft or suspended one, a scorer signed out in another tab) is "not found"
+ * at the league gate, the same answer as a missing league; only past the gate, to a
+ * person who may open the league, does the server say `unknown-game`.
+ */
+const asksSignIn = (rejection: Rejection): boolean =>
+  rejection.httpStatus === 401 ||
+  // No name yet (T-460): held as for a sign-in question; the screen asks for the name.
+  rejection.error === 'name-needed' ||
+  // Signing in is shut (step 2.212): held as for a sign-in question; the screen says so.
+  rejection.error === 'sign-in-unavailable' ||
+  (rejection.httpStatus === 404 && rejection.error !== 'unknown-game');
+
+const reasonOfStatus = (rejection: Rejection): ReadOnlyReason => {
+  const { httpStatus } = rejection;
+  if (asksSignIn(rejection)) return 'signed-out';
   if (httpStatus === 403) return 'not-allowed';
   if (httpStatus === 404) return 'unknown-game';
   if (httpStatus === 409) return 'game-not-live';
@@ -266,13 +588,36 @@ const reasonOfStatus = (httpStatus: number): ReadOnlyReason => {
 const reasonOfHalt = (halt: QueueHalt): ReadOnlyReason | 'check-session' => {
   switch (halt.kind) {
     case 'refused':
-      return halt.code === 'session-not-held' ? 'check-session' : halt.code;
+      // `game-moved` answers only "send these plays", which the queue never sends.
+      return halt.code === 'session-not-held' || halt.code === 'game-moved'
+        ? 'check-session'
+        : halt.code;
     case 'version-refused':
       return 'update-needed';
     case 'rejected':
-      return reasonOfStatus(halt.httpStatus);
+      return reasonOfStatus(halt);
   }
 };
+
+/**
+ * How long plays wait with no answer before the screen says they are only on this
+ * device (T6 §4: "after several minutes offline"; S-77 in step 2.37, part 2).
+ */
+export const offlineLongMs = 5 * 60_000;
+
+/**
+ * How often a device showing a final game asks whether it still is, while its page is
+ * shown (T-295): another device may have reopened it and scored, or ended it again.
+ */
+export const finalCheckMs = 15_000;
+
+/**
+ * How often an open game asks for its rosters again while this device holds it (T-489):
+ * a name that should have gone (a setting switched off, a request now "removed") stays
+ * on an open device with signal no longer than this. Carried on the session's renewal,
+ * never a timer of its own; a page shown again and the network back ask at once.
+ */
+export const rostersAgainMs = 5 * 60_000;
 
 /** The reasons that mean another device may be scoring the game now. */
 const lostTheGame: ReadonlySet<ReadOnlyReason> = new Set([
@@ -289,8 +634,13 @@ const lostTheGame: ReadonlySet<ReadOnlyReason> = new Set([
  */
 const gameGone: ReadonlySet<ReadOnlyReason> = new Set(['game-not-live', 'unknown-game']);
 
+/**
+ * A game that is over is loaded whether or not this device had it (step 2.37, part 2):
+ * a device that did not end it shows the final panel too (the score, who won, Reopen
+ * for as long as the league allows; the review of the two doors, point 3).
+ */
 const losesTheGame = (reason: ReadOnlyReason, hadGame: boolean): boolean =>
-  lostTheGame.has(reason) || (gameGone.has(reason) && hadGame);
+  lostTheGame.has(reason) || reason === 'game-not-live' || (gameGone.has(reason) && hadGame);
 
 /** `more` added to the end of `list`, leaving out any already in it. */
 const withTaps = (list: readonly KeptTap[], more: readonly KeptTap[]): KeptTap[] => {
@@ -306,6 +656,9 @@ const withTaps = (list: readonly KeptTap[], more: readonly KeptTap[]): KeptTap[]
 /** `list` without the taps whose command IDs are in `ids`. */
 const withoutTaps = (list: readonly KeptTap[], ids: ReadonlySet<string>): KeptTap[] =>
   list.filter((t) => !ids.has(t.command.commandId));
+
+/** How often "Send these plays" sends its list at most, while it is refused (T-374). */
+const sendPasses = 3;
 
 const keptIn = (list: readonly QueuedCommand[], state: QueuedCommand['state']) =>
   list.filter((entry) => entry.state === state).map(keptTap);
@@ -344,10 +697,13 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     server,
     clock = browserClock,
     newCommandId = lowerUuid,
+    newPlayerId = lowerUuid,
     random = Math.random,
     retry = defaultRetryTiming,
     requestTimeoutMs = 15_000,
     renewEveryMs = sessionRenewSeconds * 1000,
+    rostersEveryMs = rostersAgainMs,
+    renewKeptPage = () => {},
     wallClock = () => Date.now(),
   } = options;
 
@@ -407,6 +763,8 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
   let made: BatchCommand[] = [];
   /** Every tap the server refused: never replayed. */
   const refusedIds = new Set<string>();
+  /** Set while opening is settled: the last judging of the commands since could not tell. */
+  let couldNotTell = false;
   let stopped = false;
   let failures = 0;
   let cancelTimer: (() => void) | null = null;
@@ -433,15 +791,22 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     mode: { kind: 'opening' },
     game: null,
     serverSequence: null,
+    corrections: [],
     notApplied: [],
     notSaved: [],
+    cannotTell: false,
+    sendNotSaved: 'none',
     waiting: [],
     lastSavedAt: null,
     signedOut: false,
+    nameNeeded: false,
     reloading: false,
+    offlineLong: false,
     queue: queue.status(),
     now: serverNow,
     clockErrorMs: null,
+    rosters: options.rosters?.page ?? null,
+    formatChangedTo: null,
   };
 
   const update = (change: Partial<TrackerControllerStatus>): void => {
@@ -523,6 +888,8 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
   const session = (request: SessionRequest) => {
     const sent = clock.now();
     return ask((signal) => server.session(request, signal)).then((outcome) => {
+      // Answered: the banner no longer says "No connection" for sends of long ago (M2).
+      if (outcome.kind !== 'unanswered') queue.heard();
       if (outcome.kind === 'answer') timeServer(sent, clock.now(), outcome.value.sentAt);
       return outcome;
     });
@@ -549,9 +916,115 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     return state;
   };
 
+  /** The kept scoring, written one after another so an older one never lands last. */
+  let keeping: Promise<void> = Promise.resolve();
+  const keepScoringNow = (): void => {
+    const keep = options.keepScoring;
+    if (keep === undefined || sessionId === null) return;
+    const scoring: DeviceScoring = { sessionId, onTop: [...made] };
+    // Best effort: the taps themselves are in the queue, which says when storage fails.
+    keeping = keeping.then(() => keep(scoring)).catch(() => undefined);
+  };
+  /** After every keeping under way, so a kept scoring never lands after the forgetting. */
+  const forgetScoringNow = (): Promise<void> => {
+    const forget = options.forgetScoring;
+    if (forget === undefined) return Promise.resolve();
+    keeping = keeping.then(() => forget()).catch(() => undefined);
+    return keeping;
+  };
+
   const showGame = (): void => {
     if (base === null) return;
-    update({ game: replay(base, made), serverSequence: base.sequence });
+    update({
+      game: replay(base, made),
+      serverSequence: base.sequence,
+      corrections: base.corrections ?? [],
+    });
+    keepScoringNow();
+  };
+
+  /**
+   * The server did not answer on opening (step 2.38, finding M5): with the state and the
+   * session the device kept, scoring starts from them at once, the kept taps on top,
+   * under the kept session, so a reload with no signal carries on within seconds. The
+   * queue sends under that session as the network allows, and the server takes them if
+   * nobody took the game (T-248); opening goes on being asked, and once answered the
+   * game is settled as on any opening (`hold`, then the server's state; T-253).
+   */
+  let fromDevice = false;
+  /**
+   * The kept session scored under until opening is answered. A send or renewal under it
+   * that the server refuses (it ended while the device was away) decides nothing: the
+   * device's taps are settled by opening (`hold`), which knows whether the server gave
+   * this device a new session or somebody else holds the game. Treated as a loss, the
+   * taps were listed not saved though nobody took the game (step 2.38, part 6).
+   */
+  let keptSession: string | null = null;
+  /** Openings under way (asked, or answered and being settled). */
+  let opening = 0;
+  const settleByOpening = async (): Promise<void> => {
+    if (opening > 0 || stopped) return;
+    clearTimer();
+    return open();
+  };
+  const startFromDevice = async (): Promise<void> => {
+    const kept = options.kept;
+    if (fromDevice || stopped || base !== null || kept === undefined) return;
+    const { state, scoring } = kept;
+    if (state === null || scoring === null || state.state.status === 'final') return;
+    fromDevice = true;
+    let waiting: BatchCommand[];
+    // A kept tap the queue holds as not saved or refused was listed when the game was
+    // lost: it is never counted again on the screen (review M3).
+    let settled: Set<string>;
+    try {
+      const held = await storage.list(gameId);
+      waiting = held
+        .filter(
+          (entry) =>
+            entry.state === 'waiting' &&
+            (entry.sessionId === undefined || entry.sessionId === scoring.sessionId),
+        )
+        .map((entry) => entry.command);
+      settled = new Set(
+        held.filter((entry) => entry.state !== 'waiting').map((entry) => entry.command.commandId),
+      );
+    } catch {
+      return;
+    }
+    if (stopped || base !== null || current.mode.kind !== 'opening') return;
+    const onTop = new Set(scoring.onTop.map((c) => c.commandId));
+    // A kept tap the kept state has already (its load was kept, the scoring not yet) is
+    // not counted twice.
+    const inState = new Set(state.state.recent.map((id) => id.toLowerCase()));
+    made = [...scoring.onTop, ...waiting.filter((c) => !onTop.has(c.commandId))].filter(
+      (c) =>
+        !refusedIds.has(c.commandId) &&
+        !settled.has(c.commandId) &&
+        !inState.has(c.commandId.toLowerCase()),
+    );
+    base = state;
+    sessionId = scoring.sessionId;
+    lastHeldSession = scoring.sessionId;
+    keptSession = scoring.sessionId;
+    // The rosters this device last kept for this account, not the page's copy, which a
+    // worker may have kept from before a fetch (step 2.118).
+    // A fresh answer since opening wins for names (T-487): the kept copy only adds a
+    // player the server does not know yet, one added at the table whose change waits.
+    const keptRosters = options.rosters?.kept;
+    if (keptRosters !== undefined && keptRosters !== null) {
+      if (rostersFetched && storedRosters !== null) {
+        const adds = new Set(
+          waiting
+            .filter(isTablePlayerCommand)
+            .filter((c) => c.input.type === 'add-player')
+            .map((c) => c.input.playerId.toLowerCase()),
+        );
+        keepRosters(freshOverKept(storedRosters, keptRosters, adds));
+      } else keepRosters(keptRosters);
+    }
+    showGame();
+    update({ mode: { kind: 'scoring' } });
   };
 
   const clearTimer = (): void => {
@@ -573,10 +1046,12 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     });
   };
 
+  /** The page is hidden: the session is not checked until it is shown (T-295). */
+  let pageHidden = false;
   const scheduleRenew = (): void => {
     cancelRenew?.();
     cancelRenew = null;
-    if (stopped || sessionId === null) return;
+    if (stopped || sessionId === null || pageHidden) return;
     cancelRenew = clock.after(renewEveryMs, () => {
       cancelRenew = null;
       void track(renew());
@@ -611,11 +1086,56 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     stopScoring();
     update({ mode: { kind: 'read-only', reason }, signedOut: false });
     if (gameWasLost || losesTheGame(reason, hadGame)) await lost();
+    // Shown final: asked about again, as another device may reopen it (T-295).
+    scheduleFinalCheck();
   };
 
   /** Signed out while scoring (finding M4): keep scoring, hold the taps, keep the session. */
   const signedOutWhileScoring = (): void => {
     if (!current.signedOut) update({ signedOut: true });
+  };
+
+  /**
+   * Whether a refusal that reads as "signed out" came to a person who is signed in
+   * (T-456): only a 404, asked once at a time, and only when the server answers. Then
+   * this account can no longer open the game, and asking for sign-in would loop for ever.
+   */
+  let askingSignedIn = false;
+  const stillSignedIn = async (rejection: Rejection): Promise<boolean> => {
+    const check = options.signedIn;
+    if (check === undefined || rejection.httpStatus !== 404 || askingSignedIn) return false;
+    askingSignedIn = true;
+    try {
+      const answer = await ask(async (signal): Promise<ServerOutcome<boolean>> => {
+        const signedIn = await check(signal);
+        return signedIn === null ? { kind: 'unanswered' } : { kind: 'answer', value: signedIn };
+      });
+      return !stopped && answer.kind === 'answer' && answer.value;
+    } finally {
+      askingSignedIn = false;
+    }
+  };
+
+  /** Whether this sign-in question is the name gate's (T-460), for the screen's words. */
+  const askedFor = (rejection: Rejection): void => {
+    const nameNeeded = rejection.error === 'name-needed';
+    if (current.nameNeeded !== nameNeeded) update({ nameNeeded });
+    const signInUnavailable = rejection.error === 'sign-in-unavailable';
+    if ((current.signInUnavailable ?? false) !== signInUnavailable) update({ signInUnavailable });
+  };
+
+  /** Refused while scoring (M4, T-456): signed out, keep scoring; else read-only, taps kept. */
+  const refusedWhileScoring = async (rejection: Rejection): Promise<void> => {
+    askedFor(rejection);
+    if (await stillSignedIn(rejection)) return readOnly('cannot-open');
+    signedOutWhileScoring();
+  };
+
+  /** Why a refusal turns the tracker read-only, asking who is signed in for a 404 (T-456). */
+  const refusedReason = async (rejection: Rejection): Promise<ReadOnlyReason> => {
+    const reason = reasonOfStatus(rejection);
+    if (reason === 'signed-out') askedFor(rejection);
+    return reason === 'signed-out' && (await stillSignedIn(rejection)) ? 'cannot-open' : reason;
   };
 
   /** Runs at once what was waiting to be asked again. */
@@ -630,7 +1150,7 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
   /** Signed in again: send what waited, and ask again now for what was put off. */
   const signedInAgain = (): void => {
     if (!current.signedOut) return;
-    update({ signedOut: false });
+    update({ signedOut: false, nameNeeded: false, signInUnavailable: false });
     queue.resume();
     askAgainNow();
   };
@@ -650,7 +1170,70 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
 
   /** Shows `list` as the taps not saved, less any the scorekeeper has dismissed. */
   const listNotSaved = (list: readonly KeptTap[]): void => {
-    update({ notSaved: withoutTaps(list, dismissed) });
+    showNotSaved(withoutTaps(list, dismissed));
+  };
+
+  /**
+   * "Send these plays" (S-43, T-335): the sequence of the server's state the plays
+   * listed as not saved were made on, once a loss listed them on this device; null
+   * when unknown (listed before a reload), when "Send these plays" is not offered.
+   */
+  let notSavedSince: number | null = null;
+  /** Plays of that list the server took meanwhile (an uploaded copy): sent along, as own (T-370). */
+  let takenOfList: KeptTap['command'][] = [];
+  /** The last session this device held: the batch names it, though the server goes by the sequence. */
+  let lastHeldSession: string | null = null;
+  /** The session the list was made under (T-373): named by its send, not one taken since. */
+  let listSession: string | null = null;
+  /** Keeps taps of the list the server took as taken, so a reload still sends them (T-373). */
+  const keepTaken = (taps: readonly KeptTap['command'][]): Promise<void> =>
+    queue
+      .keepTaken(taps.map((command) => ({ protocolVersion: trackerProtocolVersion, command })))
+      .catch(() => undefined);
+
+  /**
+   * Keeps waiting taps as not saved, with the sequence the list was made on when it is
+   * known, so "Send these plays" is still offered after a reload (T-337).
+   */
+  const putAside = (commandIds: readonly string[]): Promise<void> =>
+    queue.setAside(commandIds, notSavedSince ?? undefined);
+
+  /**
+   * After a reload: the sequence the kept list was made on, and the session it was made
+   * under, as the storage kept them with it (T-337). The earliest any of them names, so a
+   * send is refused rather than a play counted twice; unknown when one names none.
+   */
+  const restoreNotSavedSince = (held: readonly QueuedCommand[]): void => {
+    const kept = held.filter((entry) => entry.state === 'not-saved');
+    if (kept.length === 0 || current.notSaved.length > 0) return;
+    let since: number | null = null;
+    let session: string | null = null;
+    for (const entry of kept) {
+      if (entry.state !== 'not-saved' || entry.notSavedSince === undefined) return;
+      if (entry.sessionId === undefined) return;
+      if (since === null || entry.notSavedSince < since) {
+        since = entry.notSavedSince;
+        session = entry.sessionId;
+      }
+    }
+    notSavedSince = since;
+    listSession = session;
+    takenOfList = tapsIn(held, 'taken');
+  };
+
+  /** Lists `list` as not saved, and says whether "Send these plays" is offered for it. */
+  const showNotSaved = (list: readonly KeptTap[]): void => {
+    if (list.length === 0) {
+      // Taken taps are kept only beside a list: gone with it (T-373).
+      const gone = takenOfList.map((c) => c.commandId);
+      [notSavedSince, takenOfList, listSession] = [null, [], null];
+      if (gone.length > 0) void queue.forget(gone).catch(() => undefined);
+    }
+    if (list.length === 0 && current.cannotTell) update({ cannotTell: false });
+    const was = current.sendNotSaved;
+    const sendNotSaved: SendNotSavedOffer =
+      list.length === 0 || notSavedSince === null ? 'none' : was === 'none' ? 'offered' : was;
+    update({ notSaved: list, sendNotSaved });
   };
 
   /**
@@ -664,9 +1247,140 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       .map((t) => t.command.commandId)
       .filter((id) => taken.has(id.toLowerCase()));
     if (saved.length === 0) return;
-    update({ notSaved: withoutTaps(current.notSaved, new Set(saved)) });
-    await queue.forget(saved).catch(() => undefined);
+    const took = current.notSaved
+      .filter((t) => saved.includes(t.command.commandId))
+      .map((t) => t.command);
+    takenOfList.push(...took);
+    showNotSaved(withoutTaps(current.notSaved, new Set(saved)));
+    if (current.notSaved.length > 0) await keepTaken(took);
+    else await queue.forget(saved).catch(() => undefined);
   };
+
+  // --- The rosters (step 2.118): kept, fetched, and listed with the waiting changes. ---
+
+  /** The rosters the device keeps: the page's, a fetched one, with changes taken since. */
+  let storedRosters: DeviceRosters | null = options.rosters?.page ?? null;
+  /** The server has answered a fetch of the rosters since opening (T-487). */
+  let rostersFetched = false;
+  /** Fetches of the rosters begun so far: a change taken is laid on those begun before. */
+  let rosterAsks = 0;
+  /** Changes the server took, each with the fetches begun when it was taken. */
+  let takenSince: { readonly command: TablePlayerCommand; readonly asks: number }[] = [];
+  let keepingRosters: Promise<void> = Promise.resolve();
+
+  /** The kept rosters with this device's waiting changes on top: what is listed. */
+  const showRosters = (): void => {
+    if (storedRosters === null) return;
+    const waiting = playerChangesIn(queue.status().waitingTaps);
+    update({ rosters: withChanges(storedRosters, waiting, gameId) });
+  };
+  const keepRosters = (rosters: DeviceRosters): void => {
+    storedRosters = rosters;
+    const keep = options.rosters?.keep;
+    // Best effort, one after another: the changes themselves are in the queue.
+    if (keep !== undefined)
+      keepingRosters = keepingRosters.then(() => keep(rosters)).catch(() => undefined);
+    showRosters();
+  };
+
+  /**
+   * A change of players listed as not saved that the server's rosters already show (an
+   * add whose player is there, a fix they wear, a take-off whose player is gone) was
+   * taken though its answer never came back: it is saved, and leaves the list and the
+   * storage.
+   */
+  const changesTakenIn = (rosters: DeviceRosters, list: readonly KeptTap[]): string[] =>
+    playerChangesIn(list)
+      .filter((c) => changeIsIn(rosters, c.input))
+      .map((c) => c.commandId);
+
+  let fetchingRosters: Promise<DeviceRosters | null> | null = null;
+  let fetchRostersAgain = false;
+  /** When the rosters were last asked for (steady clock), null before the first (T-489). */
+  let rostersAskedAt: number | null = null;
+  /**
+   * Fetches the rosters (on opening, taking over, after a loss, after a refused change,
+   * back online): kept, with the changes taken since the fetch began laid on them. One
+   * at a time; asked again meanwhile, it fetches once more. The rosters fetched, or null.
+   */
+  const refreshRosters = (): Promise<DeviceRosters | null> => {
+    const load = server.loadRosters?.bind(server);
+    if (load === undefined || storedRosters === null || stopped) return Promise.resolve(null);
+    if (fetchingRosters !== null) {
+      fetchRostersAgain = true;
+      return fetchingRosters;
+    }
+    const run = async (): Promise<DeviceRosters | null> => {
+      let fetched: DeviceRosters | null = null;
+      do {
+        fetchRostersAgain = false;
+        rosterAsks += 1;
+        rostersAskedAt = clock.now();
+        const asks = rosterAsks;
+        const outcome = await ask((signal) => load(signal));
+        // No answer: nothing changes, the next moment asks again (T-489).
+        if (outcome.kind !== 'answer' || storedRosters === null || stopped) continue;
+        const before = JSON.stringify(storedRosters);
+        fetched = refreshedRosters(storedRosters, outcome.value);
+        rostersFetched = true;
+        takenSince = takenSince.filter((t) => t.asks >= asks);
+        keepRosters(
+          withChanges(
+            fetched,
+            takenSince.map((t) => t.command),
+            gameId,
+          ),
+        );
+        // What is stored changed: the worker's kept page carries the old (T-489).
+        if (JSON.stringify(storedRosters) !== before) renewKeptPage();
+        const saved = changesTakenIn(fetched, current.notSaved);
+        if (saved.length > 0) {
+          showNotSaved(withoutTaps(current.notSaved, new Set(saved)));
+          await queue.forget(saved).catch(() => undefined);
+        }
+      } while (fetchRostersAgain);
+      return fetched;
+    };
+    const running = track(run()).finally(() => {
+      fetchingRosters = null;
+    });
+    fetchingRosters = running;
+    return running;
+  };
+
+  // The queue's changes of players: one taken is laid on the kept rosters; a refused one
+  // has the rosters fetched again (the server's are the truth).
+  let seenWaitingChanges: TablePlayerCommand[] = [];
+  /** The stale changes `hold` sets aside before it lists them: never counted as taken. */
+  const settingAside = new Set<string>();
+  const seenRefusedChanges = new Set<string>();
+  queue.subscribe((status) => {
+    const waiting = playerChangesIn(status.waitingTaps);
+    const stillWaiting = new Set(waiting.map((c) => c.commandId));
+    const refused = new Set(status.refused.map((r) => r.command.commandId));
+    const listed = new Set(current.notSaved.map((t) => t.command.commandId));
+    // Gone from the waiting ones, neither refused, nor listed as not saved, nor being set
+    // aside to be listed (`hold`): taken.
+    const taken = seenWaitingChanges.filter(
+      (c) =>
+        !stillWaiting.has(c.commandId) &&
+        !refused.has(c.commandId) &&
+        !listed.has(c.commandId) &&
+        !settingAside.has(c.commandId),
+    );
+    seenWaitingChanges = waiting;
+    const refusedNow = status.refused.filter(
+      (r) => isTablePlayerCommand(r.command) && !seenRefusedChanges.has(r.command.commandId),
+    );
+    for (const r of refusedNow) seenRefusedChanges.add(r.command.commandId);
+    if (taken.length > 0 && storedRosters !== null) {
+      takenSince = [...takenSince, ...taken.map((command) => ({ command, asks: rosterAsks }))];
+      keepRosters(withChanges(storedRosters, taken, gameId));
+    } else {
+      showRosters();
+    }
+    if (refusedNow.length > 0) void refreshRosters();
+  });
 
   /**
    * The game was lost (T6 §5): what this device had not sent is listed as not saved,
@@ -675,18 +1389,40 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
    * be scoring it, or the game is over.
    */
   const lost = async (): Promise<void> => {
+    // The server's state as this device last knew it, before anything here loads the
+    // new holder's: what its waiting taps were made on, for "Send these plays" (T-335).
+    const madeOn = knownSequence();
+    // What the device kept of its scoring under the lost session goes (review M3).
+    await forgetScoringNow();
     // A batch already on its way may still be taken: wait for its answer, so a tap the
     // server took is not listed. Nothing more is sent, as the session is let go.
     await queue.idle();
     const held = await storage.list(gameId).catch(() => null);
     if (!stillLost()) return;
     if (held !== null) {
-      const waiting = keptIn(held, 'waiting');
-      const unsent = new Set(waiting.map((t) => t.command.commandId));
+      // A change of players the server took whose answer was lost (an add, a fix, a
+      // take-off) is checked against its rosters before it is called not saved (step
+      // 2.118); unanswered, it is listed.
+      const unsentAll = keptIn(held, 'waiting');
+      const changes = playerChangesIn(unsentAll).length > 0;
+      const rosters = changes ? await refreshRosters() : null;
+      if (!stillLost()) return;
+      const takenAdds = new Set(rosters === null ? [] : changesTakenIn(rosters, unsentAll));
+      const waiting = unsentAll.filter((t) => !takenAdds.has(t.command.commandId));
+      const unsent = new Set(unsentAll.map((t) => t.command.commandId));
       made = made.filter((c) => !unsent.has(c.commandId));
-      listNotSaved(withTaps(withTaps(current.notSaved, keptIn(held, 'not-saved')), waiting));
+      // Known only for a first loss whose taps were all waiting here: a list that already
+      // held plays (listed before a reload, or an earlier loss) keeps what it had.
+      const keptNotSaved = keptIn(held, 'not-saved');
+      if (current.notSaved.length === 0 && keptNotSaved.length === 0 && waiting.length > 0) {
+        notSavedSince = madeOn;
+        listSession = lastHeldSession;
+      }
+      listNotSaved(withTaps(withTaps(current.notSaved, keptNotSaved), waiting));
       // If this fails they are still listed, and never sent under another session.
-      if (waiting.length > 0) await queue.setAside([...unsent]).catch(() => undefined);
+      if (unsent.size > 0) await putAside([...unsent]).catch(() => undefined);
+      // Saved after all: never sent again, never listed.
+      if (takenAdds.size > 0) await queue.forget([...takenAdds]).catch(() => undefined);
       if (!stillLost()) return;
     }
     showGame();
@@ -694,9 +1430,47 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     if (loaded.kind !== 'answer' || !stillLost()) return;
     await dropTaken(loaded.value);
     if (!stillLost()) return;
+    // This device's taps the server took since its base go with "Send these plays" (T-370):
+    // every one it answered (none is still waiting here), not only those among the state's
+    // recent ids, which name the last 300 plays only (T-374).
+    if (current.notSaved.length > 0) {
+      const answered = made.filter((c) => !refusedIds.has(c.commandId));
+      takenOfList.push(...answered);
+      await keepTaken(answered);
+    }
     base = loaded.value;
     made = [];
     showGame();
+  };
+
+  /** Sends plays listed as not saved, by "Send these plays" only (T-335), through the commands door. */
+  const sendPlays = (batch: CommandBatch) =>
+    ask(async (signal): Promise<ServerOutcome<CommandReply>> => {
+      const sent = await transport.send(batch, signal);
+      if (sent.kind === 'reply') return { kind: 'answer', value: sent.reply };
+      if (sent.kind === 'unanswered') return { kind: 'unanswered' };
+      if (sent.kind === 'rejected') {
+        return { kind: 'rejected', httpStatus: sent.httpStatus, error: sent.error };
+      }
+      return { kind: 'rejected', httpStatus: 'httpStatus' in sent ? sent.httpStatus : 426 };
+    });
+
+  const scoringNow = (): boolean => current.mode.kind === 'scoring';
+
+  /** After "Send these plays": the server's game shown again, as it is now. */
+  const showServerGame = async (): Promise<void> => {
+    if (current.mode.kind === 'scoring') {
+      await load();
+      return;
+    }
+    const loaded = await ask((signal) => server.loadState(signal));
+    // Taken back while the state was asked for: scoring loads it its own way.
+    if (loaded.kind !== 'answer' || scoringNow()) return;
+    await serially(() => {
+      base = loaded.value;
+      made = [];
+      showGame();
+    });
   };
 
   /**
@@ -710,7 +1484,15 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     switch (reply.status) {
       case 'held-by-other': {
         stopScoring();
-        update({ mode: { kind: 'held-by-other', holder: reply.holder } });
+        // Still held by the same device after a reopen from here: that is still said.
+        const was = current.mode;
+        const reopened =
+          was.kind === 'held-by-other' &&
+          was.reopened === true &&
+          was.holder.displayName === reply.holder.displayName
+            ? ({ reopened: true } as const)
+            : {};
+        update({ mode: { kind: 'held-by-other', holder: reply.holder, ...reopened } });
         return lost();
       }
       case 'ended':
@@ -721,7 +1503,12 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
           gameWasLost,
         );
       case 'refused':
-        return readOnly(reply.code, gameWasLost);
+        // An archived season's game cannot be scored now: the tracker says so as for a
+        // game that is over (T-390).
+        return readOnly(
+          reply.code === 'season-archived' ? 'game-not-live' : reply.code,
+          gameWasLost,
+        );
     }
   };
 
@@ -742,12 +1529,13 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     const loaded = await ask((signal) => server.loadState(signal));
     if (loaded.kind === 'unanswered') return false;
     if (loaded.kind === 'rejected') {
-      if (loaded.httpStatus === 401 && current.mode.kind === 'scoring') {
+      if (asksSignIn(loaded) && current.mode.kind === 'scoring') {
         // Still scoring (M4): asked again later, and at once on signing in again.
-        signedOutWhileScoring();
-        return false;
+        // Signed in all the same (T-456): this account can no longer open the game.
+        await refusedWhileScoring(loaded);
+        return current.mode.kind !== 'scoring';
       }
-      await readOnly(reasonOfStatus(loaded.httpStatus));
+      await readOnly(await refusedReason(loaded));
       return true;
     }
     await serially(() => {
@@ -763,7 +1551,12 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
           !refusedIds.has(c.commandId) &&
           (!madeBefore.has(c.commandId) || waiting === null || waiting.has(c.commandId)),
       );
+      const playing = base?.state.rules;
       base = loaded.value;
+      // The server's rules are taken at once; told when they are not those played (T-344).
+      if (playing !== undefined && !sameData(playing, base.state.rules)) {
+        update({ formatChangedTo: formatOf(base.state.rules) });
+      }
       showGame();
     });
     // A tap listed as not saved that the state has is saved after all (finding M1).
@@ -779,6 +1572,8 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       return;
     }
     sessionId = held;
+    lastHeldSession = held;
+    keptSession = null;
     resumedAfterNotHeld = 0;
     scheduleRenew();
     const loading = async (): Promise<void> => {
@@ -789,6 +1584,50 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       queue.resume();
     };
     await loading();
+  };
+
+  /**
+   * The server gave this device a new session `held` while taps made under its earlier
+   * one wait (step 2.38): that one ended with the device away (released as the page
+   * reloaded with no signal, say). The server gives a session only to this device and
+   * account, so if nobody else scored since the state the device last knew, the taps
+   * fit the game as it is: they are moved to the new session in the storage and sent,
+   * neither lost nor listed. Otherwise somebody else took the game, and they are listed
+   * as not saved. With no answer, opening is asked again before anything is decided.
+   * Whose the commands since were is judged by ID (T-357): this device's own are those it
+   * made, kept or stored, refused ones included. When the server's lists are too short to
+   * tell, somebody else may have scored: listed (`cannotTell`) to enter again, never sent
+   * and never offered to send (T-358).
+   */
+  const carryOnTaps = async (
+    held: string,
+    stale: readonly KeptTap[],
+    stored: ReadonlySet<string>,
+  ): Promise<'carried' | 'taken' | 'unanswered'> => {
+    couldNotTell = false;
+    const from = base ?? options.kept?.state ?? null;
+    if (from === null) return 'taken';
+    const loaded = await ask((signal) => server.loadState(signal));
+    if (loaded.kind === 'unanswered') return 'unanswered';
+    if (loaded.kind === 'rejected') return 'taken';
+    const ownCommands = [
+      ...made,
+      ...(options.kept?.scoring?.onTop ?? []),
+      ...stale.map((t) => t.command),
+    ];
+    const own = new Set(
+      [...ownCommands.map((c) => c.commandId), ...stored, ...refusedIds].map((id) =>
+        id.toLowerCase(),
+      ),
+    );
+    const since = commandsSince(from, loaded.value, own);
+    if (since === 'cannot-tell') couldNotTell = true;
+    if (since !== 'own') return 'taken';
+    await queue.carryOn(
+      stale.map((t) => t.command.commandId),
+      held,
+    );
+    return 'carried';
   };
 
   /**
@@ -804,41 +1643,122 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     // A batch the old session sent may still be on its way, and be taken: wait for its
     // answer first, so a tap the server took is never listed (finding M1), as `lost` does.
     await queue.idle();
-    let waiting: QueuedCommand[];
     let stale: KeptTap[];
     let setAside: KeptTap[];
+    let stored: Set<string>;
     try {
       const list = await storage.list(gameId);
-      waiting = list.filter((entry) => entry.state === 'waiting');
+      stored = new Set(list.map((entry) => entry.command.commandId));
       setAside = keptIn(list, 'not-saved');
-      stale = waiting.filter((entry) => !madeUnder(entry)).map(keptTap);
-      if (stale.length > 0) await queue.setAside(stale.map((t) => t.command.commandId));
+      stale = list.filter((entry) => entry.state === 'waiting' && !madeUnder(entry)).map(keptTap);
     } catch {
       // Not known to be dropped, so nothing may be sent: the session is not used, and
       // its lease runs out unless opening again (into the same session) gets this far.
       return readOnly('storage-failed');
     }
-    // Not scoring, so every tap of this device's the server lacks is waiting in the
-    // queue: the game shown is rebuilt from it, so what will be sent is what is shown
-    // (one hidden when the game was lost, say, then kept on opening again into it).
-    made = waiting.filter(madeUnder).map((entry) => entry.command);
+    if (stale.length > 0) {
+      const carried = await carryOnTaps(held, stale, stored).catch(() => 'storage-failed' as const);
+      if (carried === 'storage-failed') return readOnly('storage-failed');
+      // Asked again: the server gives this device the same session while it holds it.
+      if (carried === 'unanswered') return later(open);
+      // Carried: the storage holds them under `held` now, read again below.
+      if (carried === 'carried') stale = [];
+    }
+    // Listed because whose the commands since were could not be told (T-357): "Enter
+    // again" only, never "Send these plays" (T-358, review M1): the session they were made
+    // under has ended, so the server would refuse the send nearly always. Nothing here
+    // sets an offer, so none is left up when the taps are judged again (review M2).
+    // Set aside, then listed: meanwhile the queue's listener must not take a stale change
+    // of players for one taken (review M1 of step 2.118).
+    const staleIds = stale.map((t) => t.command.commandId);
+    for (const id of staleIds) settingAside.add(id);
+    try {
+      if (stale.length > 0) await putAside(staleIds);
+    } catch {
+      for (const id of staleIds) settingAside.delete(id);
+      return readOnly('storage-failed');
+    }
+    // Every tap of this device's the server lacks is waiting in the queue: the game shown
+    // is rebuilt from it, so what will be sent is what is shown (one hidden when the game
+    // was lost, say, then kept on opening again into it), on top of those the server took
+    // that the base lacks: the kept scoring never drops a tap its kept state does not
+    // have (T-329). Scoring from the kept state, taps go on being made meanwhile, so it is
+    // rebuilt in the lock taps run in, from the storage read again (T-331, step 2.61 seeds
+    // 2024 and 5): a tap stored but not yet laid on the game finishes first and is counted
+    // once, never by both; a tap made since under the ended session is judged like the
+    // rest (`hold` again), never left unsent; and from here on taps are made under `held`.
+    const rebuilt = await serially(async (): Promise<'rebuilt' | 'judge-again' | 'failed'> => {
+      let list: readonly QueuedCommand[];
+      try {
+        list = await storage.list(gameId);
+      } catch {
+        return 'failed';
+      }
+      const waiting = list.filter((entry) => entry.state === 'waiting');
+      if (waiting.some((entry) => !madeUnder(entry))) return 'judge-again';
+      // Shown taps the storage no longer holds were taken by the server (sent from the
+      // kept scoring before opening was answered, say): saved, so still counted until a
+      // loaded state has them, though the base is older (T-329, step 2.61 seed 66).
+      const storedNow = new Set(list.map((entry) => entry.command.commandId));
+      const inBase = new Set((base?.state.recent ?? []).map((id) => id.toLowerCase()));
+      const taken = made.filter(
+        (c) =>
+          !storedNow.has(c.commandId) &&
+          !refusedIds.has(c.commandId) &&
+          !inBase.has(c.commandId.toLowerCase()),
+      );
+      made = [...taken, ...waiting.map((entry) => entry.command)];
+      sessionId = held;
+      // Shown and kept as rebuilt now, in the lock (step 2.242): a tap set aside is never
+      // shown, nor kept on top under the ended session, while the load below is unanswered.
+      if (base === null) keepScoringNow();
+      else showGame();
+      return 'rebuilt';
+    });
+    if (rebuilt !== 'rebuilt') {
+      for (const id of staleIds) settingAside.delete(id);
+      return rebuilt === 'failed' ? readOnly('storage-failed') : hold(held);
+    }
     // Listed as not saved: what was listed before, what the storage holds as not saved,
     // and the stale taps. A tap still to be sent is never listed (one listed when its
     // setting aside failed, then sent on opening again into the session it was made under).
     const sent = new Set(made.map((c) => c.commandId));
     const listed = withTaps(withTaps(current.notSaved, setAside), stale);
     listNotSaved(withoutTaps(listed, sent));
+    // Listed because whose the commands since were could not be told (T-357): said so.
+    if (couldNotTell && current.notSaved.length > 0) {
+      update({ cannotTell: true });
+    }
+    couldNotTell = false;
+    for (const id of staleIds) settingAside.delete(id);
     // Loading the state then drops any of them the server has after all (M1).
     return scoreWith(held);
   };
 
   /** Opens the game: asks for the session, and scores if it is given. */
   const open = async (): Promise<void> => {
-    update({ mode: { kind: 'opening' } });
+    opening += 1;
+    try {
+      await openOnce();
+    } finally {
+      opening -= 1;
+    }
+  };
+
+  const openOnce = async (): Promise<void> => {
+    couldNotTell = false;
+    // Scoring from what the device kept (step 2.38) carries on while opening is asked again.
+    if (!(fromDevice && current.mode.kind === 'scoring')) update({ mode: { kind: 'opening' } });
     const opened = await session({ type: 'open', deviceId });
-    if (opened.kind === 'unanswered') return later(open);
+    if (opened.kind === 'unanswered') {
+      await startFromDevice();
+      return later(open);
+    }
     failures = 0;
-    if (opened.kind === 'rejected') return readOnly(reasonOfStatus(opened.httpStatus));
+    // Scored from the device's copy with no fetch of the rosters answered: fetched now
+    // that the server answers, so the names are the server's (T-487).
+    if (!rostersFetched && fetchingRosters === null) void refreshRosters();
+    if (opened.kind === 'rejected') return readOnly(await refusedReason(opened));
     const reply = opened.value;
     if (reply.status !== 'held-by-you') return notHeld(reply);
     return hold(reply.sessionId);
@@ -850,10 +1770,19 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     const renewed = await session({ type: 'renew', sessionId: held });
     if (sessionId !== held) return;
     // Signed out: keep scoring, and keep renewing, which finds the sign-in again (M4).
-    if (renewed.kind === 'rejected' && renewed.httpStatus === 401) signedOutWhileScoring();
+    if (renewed.kind === 'rejected' && asksSignIn(renewed)) {
+      await refusedWhileScoring(renewed);
+      if (current.mode.kind !== 'scoring') return;
+    }
     if (renewed.kind === 'answer') {
-      if (renewed.value.status !== 'held-by-you') return notHeld(renewed.value);
+      if (renewed.value.status !== 'held-by-you') {
+        return held === keptSession ? settleByOpening() : notHeld(renewed.value);
+      }
       signedInAgain();
+      // An open game asks for its rosters again every few minutes, on this renewal (T-489).
+      if (rostersAskedAt === null || clock.now() - rostersAskedAt >= rostersEveryMs) {
+        void refreshRosters();
+      }
     }
     scheduleRenew();
   };
@@ -862,19 +1791,22 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
   const onHalt = async (halt: QueueHalt): Promise<void> => {
     const reason = reasonOfHalt(halt);
     // Signed out (M4): the queue holds the taps; the renewal finds the sign-in again.
-    if (reason === 'signed-out') return signedOutWhileScoring();
+    if (reason === 'signed-out') {
+      return refusedWhileScoring(halt.kind === 'rejected' ? halt : { httpStatus: 401 });
+    }
     if (reason !== 'check-session') return readOnly(reason);
     const held = sessionId;
     if (held === null) return;
+    // Scoring under the session kept on the device, opening not answered yet: its end
+    // is no loss yet, as the server may give this device a new one (step 2.38).
+    if (held === keptSession) return settleByOpening();
     const renewed = await session({ type: 'renew', sessionId: held });
     if (sessionId !== held) return;
-    if (renewed.kind === 'rejected' && renewed.httpStatus === 401) {
-      return signedOutWhileScoring();
+    if (renewed.kind === 'rejected' && asksSignIn(renewed)) {
+      return refusedWhileScoring(renewed);
     }
     if (renewed.kind !== 'answer') {
-      return readOnly(
-        renewed.kind === 'rejected' ? reasonOfStatus(renewed.httpStatus) : 'not-held',
-      );
+      return readOnly(renewed.kind === 'rejected' ? reasonOfStatus(renewed) : 'not-held');
     }
     const reply = renewed.value;
     if (reply.status !== 'held-by-you') return notHeld(reply);
@@ -884,9 +1816,14 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     queue.resume();
   };
 
-  /** Drops the taps listed as not saved: the scorekeeper has seen them. */
-  const forgetNotSaved = async (): Promise<void> => {
-    const shown = current.notSaved;
+  /**
+   * Drops the taps listed as not saved: the scorekeeper has seen them. `only`: just
+   * these (a play entered again), the rest stay listed.
+   */
+  const forgetNotSaved = async (only?: readonly string[]): Promise<void> => {
+    const shown = current.notSaved.filter(
+      (t) => only === undefined || only.includes(t.command.commandId),
+    );
     const ids = shown.map((t) => t.command.commandId);
     // Known as dismissed before the storage is written, so a read of it already under
     // way (a loss being listed, say) cannot bring them back (finding L3).
@@ -902,7 +1839,7 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     }
     const dropped = new Set(ids);
     made = made.filter((c) => !dropped.has(c.commandId));
-    update({ notSaved: withoutTaps(current.notSaved, dropped) });
+    showNotSaved(withoutTaps(current.notSaved, dropped));
   };
 
   /** The queue's sequence when last seen, to tell when the server took a batch. */
@@ -958,7 +1895,57 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     });
   };
 
-  queue.subscribe((status) => {
+  // --- Several minutes offline with plays waiting (T6 §4): said once, plainly. ---
+  let offlineFrom: number | null = null;
+  let cancelOfflineLong: (() => void) | null = null;
+  /**
+   * `offlineFrom` on the wall clock. The time is counted on both clocks and the longer
+   * taken (the code review's M3): the steady clock stands still while some devices
+   * sleep, so a phone woken after ten minutes asleep has waited ten minutes, not none.
+   */
+  let offlineFromWall: number | null = null;
+  /** Says whether the plays have waited `offlineLongMs`, and looks again when they will have. */
+  const judgeOffline = (): void => {
+    cancelOfflineLong?.();
+    cancelOfflineLong = null;
+    const waited =
+      offlineFrom === null || offlineFromWall === null
+        ? null
+        : Math.max(clock.now() - offlineFrom, wallClock() - offlineFromWall);
+    const left = waited === null ? null : offlineLongMs - waited;
+    if (left !== null && left <= 0) {
+      if (!current.offlineLong) update({ offlineLong: true });
+      return;
+    }
+    if (current.offlineLong) update({ offlineLong: false });
+    if (left === null || stopped) return;
+    cancelOfflineLong = clock.after(left, () => {
+      cancelOfflineLong = null;
+      if (!stopped) judgeOffline();
+    });
+  };
+  const watchOffline = (status: QueueStatus): void => {
+    const since = status.waiting > 0 ? status.unansweredSince : null;
+    if (since === offlineFrom) return;
+    offlineFrom = since;
+    offlineFromWall = since === null ? null : wallClock() - (clock.now() - since);
+    judgeOffline();
+  };
+
+  /** Loads the server's state again while scoring, trying later until it comes (T-113). */
+  const loadAgain = async (): Promise<void> => {
+    update({ reloading: true });
+    const reload = async (): Promise<void> => {
+      if (current.mode.kind !== 'scoring') return update({ reloading: false });
+      if (!(await load())) return later(reload);
+      failures = 0;
+      update({ reloading: false });
+    };
+    await reload();
+  };
+
+  queue.subscribe((status, answer) => {
+    watchOffline(status);
     // The time of the last save, on the server's clock (L1).
     const saved =
       status.savedAt !== null && status.savedAt !== seenSavedAt
@@ -967,6 +1954,8 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     seenSavedAt = status.savedAt;
     update({ queue: status, notApplied: status.refused, waiting: status.waitingTaps, ...saved });
     let tookBatch = false;
+    // Where the game stood before this answer, as this device knew it (T-338).
+    const before = Math.max(seenSequence ?? 0, base?.sequence ?? 0);
     if (status.sequence !== null && status.sequence !== seenSequence) {
       seenSequence = status.sequence;
       tookBatch = true;
@@ -982,14 +1971,7 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
         made = made.filter((c) => !refusedIds.has(c.commandId));
         showGame();
       });
-      update({ reloading: true });
-      const reload = async (): Promise<void> => {
-        if (current.mode.kind !== 'scoring') return update({ reloading: false });
-        if (!(await load())) return later(reload);
-        failures = 0;
-        update({ reloading: false });
-      };
-      void track(reload());
+      void track(loadAgain());
     } else if (
       tookBatch &&
       base !== null &&
@@ -998,7 +1980,21 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     ) {
       if (settling) settleAgain = true;
       else void track(settle());
+    } else if (
+      answer !== undefined &&
+      base !== null &&
+      current.mode.kind === 'scoring' &&
+      answer.sequence - before > answer.took
+    ) {
+      // The server's game moved by more than this answer's own taps since where this device
+      // last knew it (T-338): plays sent by another scorekeeper's "Send these plays" while
+      // this device held the game. Judged by what the server said it took for this batch,
+      // never by the taps still waiting here. It is loaded again, as after a refusal, so
+      // the next taps count on top of them and the screen never builds on a stale game.
+      void track(loadAgain());
     }
+    // The server has this device's End: the final game's look starts now (fix round B).
+    if (cancelFinalCheck === null && !checkingFinal && endedHere()) scheduleFinalCheck();
     if (status.halted !== null && !checkingHalt && current.mode.kind === 'scoring') {
       checkingHalt = true;
       void track(onHalt(status.halted).finally(() => (checkingHalt = false)));
@@ -1011,6 +2007,10 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     // Waiting to ask again: ask now.
     askAgainNow();
     if (sessionId !== null) void track(renew());
+    // Players added on another device meanwhile (step 2.118).
+    void refreshRosters();
+    // Shown final: is it still? Asked now, not at the next look (T-295).
+    if (looksFinal()) void track(checkFinal());
   };
 
   /** True once the queue has read what the device holds. */
@@ -1024,7 +2024,9 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       // still this device's (T-114, T-248); otherwise they are listed as not saved.
       const held = await storage.list(gameId);
       made = tapsIn(held, 'waiting');
-      // Listed as not saved before the reload, and not dismissed: still listed.
+      // Listed as not saved before the reload, and not dismissed: still listed, and
+      // "Send these plays" still offered when the list kept what it was made on (T-337).
+      restoreNotSavedSince(held);
       listNotSaved(withTaps(current.notSaved, keptIn(held, 'not-saved')));
     } catch {
       // Never left opening for good: read-only with a reason, and `openAgain` tries again.
@@ -1035,79 +2037,314 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
     return open();
   };
 
-  return {
-    async start() {
-      if (stopped) return;
-      await track(begin());
-    },
+  // --- The doors: Reopen and Mark not started (step 2.37; game-doors.ts). ---
 
-    tap(input) {
-      return serially(async (): Promise<TapResult> => {
-        const game = current.game;
-        if (current.mode.kind !== 'scoring' || game === null || base === null) {
-          return { ok: false, reason: 'not-scoring' };
+  /** A door is being gone through: no tap is taken until the device scores again. */
+  let throughDoor = false;
+  /** The reopen being asked for: its id is sent again with every retry (reopen-game.ts). */
+  let reopening: { readonly requestId: string; readonly reason: string } | null = null;
+
+  /** Sends what waits and says whether the server now has every tap of this device. */
+  const nothingWaiting = async (): Promise<boolean> => {
+    queue.wake();
+    await queue.idle();
+    return queue.status().waiting === 0;
+  };
+
+  /**
+   * The number of the last tap this device knows the server has: the queue's, from the
+   * latest batch it took, or the loaded state's when this device has sent nothing since.
+   */
+  const knownSequence = (): number => Math.max(queue.status().sequence ?? 0, base?.sequence ?? 0);
+
+  /**
+   * A door opened: the game is live again, or scheduled again, on the server, and the
+   * session this device had ended with it. The session is taken again and the game
+   * loaded, quietly: the mode shown stays what it is until the device scores, so the
+   * screen is never swapped for "Opening the game…" and nothing says "game over".
+   * Only if the server does not answer now does the device fall back to opening the
+   * game as it does at the start, which keeps trying.
+   */
+  const carryOn = async (): Promise<void> => {
+    stopScoring();
+    const opened = await session({ type: 'open', deviceId });
+    if (opened.kind === 'unanswered') {
+      update({ mode: { kind: 'opening' } });
+      return later(open);
+    }
+    failures = 0;
+    if (opened.kind === 'rejected') return readOnly(await refusedReason(opened));
+    const reply = opened.value;
+    if (reply.status !== 'held-by-you') return notHeld(reply);
+    return hold(reply.sessionId);
+  };
+
+  // --- A game shown final is asked about again (T-295, the review by use's H1). ---
+
+  /**
+   * Shows the game as over: read-only because the server has it decided. Another device
+   * may reopen it and score, or end it again with another score, so the device asks.
+   */
+  const showsFinal = (): boolean =>
+    current.mode.kind === 'read-only' && current.mode.reason === 'game-not-live';
+  /**
+   * This device ended the game and the server has every tap of it, End included, but
+   * the device still scores until its hold check finds the game over (fix round B):
+   * looked at like a game shown final, so a reopen elsewhere meanwhile is not missed.
+   */
+  const endedHere = (): boolean =>
+    current.mode.kind === 'scoring' &&
+    current.game?.status === 'final' &&
+    !throughDoor &&
+    queue.status().waiting === 0;
+  const looksFinal = (): boolean => showsFinal() || endedHere();
+  let cancelFinalCheck: (() => void) | null = null;
+  let checkingFinal = false;
+
+  /** The next look in `finalCheckMs`, while the game is shown final and the page is shown. */
+  const scheduleFinalCheck = (): void => {
+    cancelFinalCheck?.();
+    cancelFinalCheck = null;
+    if (stopped || pageHidden || !looksFinal()) return;
+    cancelFinalCheck = clock.after(finalCheckMs, () => {
+      cancelFinalCheck = null;
+      void track(checkFinal());
+    });
+  };
+
+  /**
+   * Reads the game as the server has it (a plain read: no session is asked for, no row
+   * is held). Still final: the score shown is the server's. Live again: the device does
+   * what opening it does, so it shows who is scoring, as a device that does not hold
+   * the game does. No answer: the screen stays and the next look asks again.
+   */
+  const checkFinal = async (): Promise<void> => {
+    if (stopped || checkingFinal || !looksFinal()) return;
+    checkingFinal = true;
+    try {
+      const loaded = await ask((signal) => server.loadState(signal));
+      if (loaded.kind !== 'answer' || stopped || !looksFinal()) return;
+      if (loaded.value.state.status === 'live') {
+        await carryOn();
+        return;
+      }
+      // Still scoring the game it ended: its own taps are shown until the hold check.
+      if (!showsFinal()) return;
+      if (base === null || loaded.value.sequence !== base.sequence) {
+        base = loaded.value;
+        made = [];
+        showGame();
+      }
+    } finally {
+      checkingFinal = false;
+      scheduleFinalCheck();
+    }
+  };
+
+  /** Goes through a door: one at a time, with no tap taken meanwhile. */
+  const door = async <T>(
+    work: (doors: GameDoors) => Promise<T>,
+  ): Promise<T | { readonly ok: false; readonly reason: DoorProblem }> => {
+    const { doors } = options;
+    if (doors === undefined || stopped || throughDoor || current.game === null) {
+      return { ok: false, reason: 'not-offered' };
+    }
+    throughDoor = true;
+    try {
+      // Every tap first: the door is judged on the game as the server has it. The check
+      // runs in the one-at-a-time lock taps run in (the fix round's F4), so a tap already
+      // being stored is stored, and counted, before it; taps after it are refused by
+      // `throughDoor`. The work itself runs outside the lock: carrying on loads the game,
+      // which takes the lock.
+      if (!(await serially(nothingWaiting))) return { ok: false, reason: 'plays-waiting' };
+      return await work(doors);
+    } finally {
+      throughDoor = false;
+    }
+  };
+
+  /** What a door's outcome means when it is not the door's own answer. */
+  const doorProblem = (outcome: Exclude<ServerOutcome<unknown>, { kind: 'answer' }>) =>
+    ({
+      ok: false,
+      reason:
+        outcome.kind === 'unanswered'
+          ? 'unanswered'
+          : asksSignIn(outcome)
+            ? 'signed-out'
+            : 'rejected',
+    }) as const;
+
+  /** A tap, recorded under `commandId` (a new ID, or a play entered again: `againCommandId`). */
+  const tapWith = (input: TapInput, commandId: string): Promise<TapResult> =>
+    serially(async (): Promise<TapResult> => {
+      const game = current.game;
+      if (current.mode.kind !== 'scoring' || game === null || base === null || throughDoor) {
+        return { ok: false, reason: 'not-scoring' };
+      }
+      const command: TrackerCommand = { commandId, at: serverNow(), input };
+      let next: basketball.GameState;
+      try {
+        next = basketball.apply(game, input, { id: command.commandId, now: command.at });
+      } catch (thrown) {
+        if (thrown instanceof basketball.TrackerError) {
+          return { ok: false, reason: 'engine', message: thrown.message };
         }
-        const command: TrackerCommand = { commandId: newCommandId(), at: serverNow(), input };
-        let next: basketball.GameState;
-        try {
-          next = basketball.apply(game, input, { id: command.commandId, now: command.at });
-        } catch (thrown) {
-          if (thrown instanceof basketball.TrackerError) {
-            return { ok: false, reason: 'engine', message: thrown.message };
+        throw thrown;
+      }
+      const under = sessionId;
+      // Where in the game it was made, kept beside it (finding I).
+      const moment = momentIn(game, command.at);
+      try {
+        await queue.enqueue(command, moment);
+      } catch (thrown) {
+        const code = thrown instanceof QueueError ? thrown.code : 'storage-write-failed';
+        return { ok: false, reason: 'storage', code };
+      }
+      // The game may have been lost while the tap was being stored: then it is not
+      // shown but listed as not saved and set aside, so it is never lost silently.
+      // (Read-only for a reason that keeps the waiting taps, it is kept like them.)
+      // Read afresh: it may have changed while the tap was stored.
+      const mode = modeNow();
+      const keptLikeTheRest = mode.kind === 'read-only' && !losesTheGame(mode.reason, true);
+      const isListed = () =>
+        current.notSaved.some((t) => t.command.commandId === command.commandId);
+      const moved = mode.kind !== 'scoring' || sessionId !== under;
+      if (isListed() || (moved && !keptLikeTheRest)) {
+        if (!isListed()) {
+          // It may have gone out, and been taken, before the game was lost: wait for
+          // that answer, and list it only if the storage still holds it waiting
+          // (finding L1). If the storage cannot be read, it is listed: never lost silently.
+          await queue.idle();
+          const still = await storage.list(gameId).then(
+            (list) => list.find((e) => e.command.commandId === command.commandId)?.state,
+            () => 'waiting' as const,
+          );
+          // Taken by the server: saved. Shown on the game unless the server's state it
+          // was rebuilt on already has it (the reload after the loss may have gone
+          // unanswered): the game shown is never short of a saved play.
+          if (still === undefined) {
+            const id = command.commandId.toLowerCase();
+            const inBase = base?.state.recent.some((r) => r.toLowerCase() === id) ?? false;
+            if (!inBase && !made.some((c) => c.commandId === command.commandId)) {
+              made.push(command);
+              showGame();
+            }
+            return { ok: true, commandId: command.commandId };
           }
-          throw thrown;
+          if (still === 'waiting' && !isListed()) {
+            listNotSaved(withTaps(current.notSaved, [{ command, moment }]));
+          }
         }
-        const under = sessionId;
-        // Where in the game it was made, kept beside it (finding I).
-        const moment = momentIn(game, command.at);
+        await putAside([command.commandId]).catch(() => undefined);
+        return { ok: false, reason: 'not-scoring' };
+      }
+      made.push(command);
+      update({ game: next });
+      // Kept with every tap, not only on a load: a page reloaded with no signal before
+      // the next load reopens on the kept state with this tap on top (step 2.38).
+      keepScoringNow();
+      return { ok: true, commandId: command.commandId };
+    });
+
+  /**
+   * Changes of players (step 2.118), with the promises of `tapWith`: in the one-at-a-time
+   * lock taps take, timed by the server's time, checked against the contract and the
+   * rules before anything is stored, stored before they are listed, and on a loss while
+   * they were stored listed as not saved and set aside, never lost silently.
+   */
+  const changeWith = (changes: readonly PlayerChange[]): Promise<PlayersResult> =>
+    serially(async (): Promise<PlayersResult> => {
+      const game = current.game;
+      const shown = current.rosters;
+      if (
+        current.mode.kind !== 'scoring' ||
+        game === null ||
+        base === null ||
+        throughDoor ||
+        shown === null
+      ) {
+        return { ok: false, reason: 'not-scoring' };
+      }
+      const commands: TablePlayerCommand[] = [];
+      let rosters = shown;
+      for (const [index, change] of changes.entries()) {
+        const input =
+          change.type === 'add-player' ? { ...change, playerId: newPlayerId() } : change;
+        const read = TablePlayerCommand.safeParse({
+          commandId: newCommandId(),
+          at: serverNow(),
+          input,
+        });
+        if (!read.success) return { ok: false, reason: 'invalid', index };
+        const problem = deviceProblem(rosters, read.data.input, game);
+        if (problem !== null) return { ok: false, reason: 'rule', index, problem };
+        rosters = withChanges(rosters, [read.data], gameId);
+        commands.push(read.data);
+      }
+      const under = sessionId;
+      const kept = commands.map((command) => ({ command, moment: momentIn(game, command.at) }));
+      let stored = 0;
+      for (const { command, moment } of kept) {
         try {
           await queue.enqueue(command, moment);
         } catch (thrown) {
           const code = thrown instanceof QueueError ? thrown.code : 'storage-write-failed';
-          return { ok: false, reason: 'storage', code };
+          showRosters();
+          return { ok: false, reason: 'storage', code, stored };
         }
-        // The game may have been lost while the tap was being stored: then it is not
-        // shown but listed as not saved and set aside, so it is never lost silently.
-        // (Read-only for a reason that keeps the waiting taps, it is kept like them.)
-        // Read afresh: it may have changed while the tap was stored.
-        const mode = modeNow();
-        const keptLikeTheRest = mode.kind === 'read-only' && !losesTheGame(mode.reason, true);
-        const isListed = () =>
-          current.notSaved.some((t) => t.command.commandId === command.commandId);
-        const moved = mode.kind !== 'scoring' || sessionId !== under;
-        if (isListed() || (moved && !keptLikeTheRest)) {
-          if (!isListed()) {
-            // It may have gone out, and been taken, before the game was lost: wait for
-            // that answer, and list it only if the storage still holds it waiting
-            // (finding L1). If the storage cannot be read, it is listed: never lost silently.
-            await queue.idle();
-            const still = await storage.list(gameId).then(
-              (list) => list.find((e) => e.command.commandId === command.commandId)?.state,
-              () => 'waiting' as const,
-            );
-            // Taken by the server: saved. Shown on the game unless the server's state it
-            // was rebuilt on already has it (the reload after the loss may have gone
-            // unanswered): the game shown is never short of a saved play.
-            if (still === undefined) {
-              const id = command.commandId.toLowerCase();
-              const inBase = base?.state.recent.some((r) => r.toLowerCase() === id) ?? false;
-              if (!inBase && !made.some((c) => c.commandId === command.commandId)) {
-                made.push(command);
-                showGame();
-              }
-              return { ok: true, commandId: command.commandId };
-            }
-            if (still === 'waiting' && !isListed()) {
-              listNotSaved(withTaps(current.notSaved, [{ command, moment }]));
-            }
-          }
-          await queue.setAside([command.commandId]).catch(() => undefined);
-          return { ok: false, reason: 'not-scoring' };
-        }
-        made.push(command);
-        update({ game: next });
-        return { ok: true, commandId: command.commandId };
-      });
+        stored += 1;
+      }
+      const mode = modeNow();
+      const keptLikeTheRest = mode.kind === 'read-only' && !losesTheGame(mode.reason, true);
+      if ((mode.kind !== 'scoring' || sessionId !== under) && !keptLikeTheRest) {
+        // Lost while they were stored: as for a tap, the answer to a batch already out
+        // is waited for, and what is still waiting is listed and set aside.
+        await queue.idle();
+        const list = await storage.list(gameId).catch(() => null);
+        const stateOf = (id: string) =>
+          list === null ? 'waiting' : list.find((e) => e.command.commandId === id)?.state;
+        const listed = new Set(current.notSaved.map((t) => t.command.commandId));
+        const unsent = kept.filter(
+          (k) => stateOf(k.command.commandId) === 'waiting' && !listed.has(k.command.commandId),
+        );
+        if (unsent.length > 0) listNotSaved(withTaps(current.notSaved, unsent));
+        const aside = kept
+          .map((k) => k.command.commandId)
+          .filter((id) => stateOf(id) !== undefined);
+        if (aside.length > 0) await putAside(aside).catch(() => undefined);
+        showRosters();
+        return { ok: false, reason: 'not-scoring' };
+      }
+      // On top of the base like a tap (the engine skips them), and kept with the scoring:
+      // a reload that judges the taps of an ended session knows them as this device's own,
+      // or its own add looks like somebody else's scoring (T-331, step 2.61 seed 5).
+      made.push(...commands);
+      keepScoringNow();
+      showRosters();
+      return {
+        ok: true,
+        commandIds: commands.map((c) => c.commandId),
+        playerIds: commands.map((c) => c.input.playerId),
+      };
+    });
+
+  const controller: TrackerController = {
+    async start() {
+      if (stopped) return;
+      // The rosters are fetched on opening (step 2.118), beside the session and state.
+      void refreshRosters();
+      await track(begin());
+      // The waiting changes the queue read are listed on the rosters at once.
+      showRosters();
+    },
+
+    tap(input) {
+      return tapWith(input, newCommandId());
+    },
+
+    changePlayers(changes) {
+      return changeWith(changes);
     },
 
     async takeOver() {
@@ -1135,7 +2372,8 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       // about the lost game when the takeover began is finished, as when it goes
       // unanswered (finding L2): another device has had the game whatever the reason.
       if (taken.kind === 'rejected') {
-        await track(readOnly(reasonOfStatus(taken.httpStatus), true));
+        askedFor(taken);
+        await track(readOnly(reasonOfStatus(taken), true));
         return { ok: true };
       }
       const reply = taken.value;
@@ -1146,6 +2384,8 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       }
       // What was made under the session that lost the game is never sent under this one.
       await track(hold(reply.sessionId));
+      // The other device may have added players (step 2.118).
+      void refreshRosters();
       return { ok: true };
     },
 
@@ -1160,15 +2400,148 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       await track(begun ? open() : begin());
     },
 
-    online: backOnline,
+    online() {
+      backOnline();
+      // The page the worker kept may be older than the names now given (T-489).
+      if (!stopped) renewKeptPage();
+    },
 
     awake() {
+      pageHidden = false;
       noticeSleep();
+      // Plays may have waited long while the device slept (M3): counted on the wall clock.
+      if (!stopped) judgeOffline();
       backOnline();
     },
 
-    async dismissNotApplied() {
-      const ids = current.notApplied.map((r) => r.command.commandId);
+    hidden() {
+      pageHidden = true;
+      cancelRenew?.();
+      cancelRenew = null;
+      cancelFinalCheck?.();
+      cancelFinalCheck = null;
+    },
+
+    takeBackEnd() {
+      return serially(async (): Promise<TakeBackEndResult> => {
+        const end = [...made].reverse().find((c) => isTap(c) && c.input.type === 'end');
+        if (end === undefined || current.game?.status !== 'final' || base === null) {
+          return { ok: false, reason: 'not-waiting' };
+        }
+        let withdrawn: Withdrawn;
+        try {
+          withdrawn = await queue.withdraw([end.commandId]);
+        } catch {
+          return { ok: false, reason: 'storage' };
+        }
+        // Sent, and the answer lost: the server may have it. Kept, so the device never
+        // shows a live game the server holds final; the next answer settles it.
+        if (withdrawn.unsure.includes(end.commandId)) return { ok: false, reason: 'maybe-saved' };
+        // Not held waiting any more: the server took it. The game is final there.
+        if (!withdrawn.dropped.includes(end.commandId)) {
+          return { ok: false, reason: 'already-saved' };
+        }
+        made = made.filter((c) => c.commandId !== end.commandId);
+        // The End stopped the clock. Taken back, the clock stays stopped where the End
+        // found it, as it does after a reopen (step 2.120): the scorekeeper starts it.
+        const before = replay(base, made);
+        if (basketball.clockAt(before, end.at).running) {
+          const pause: TrackerCommand = {
+            commandId: newCommandId(),
+            at: end.at,
+            input: { type: 'pause' },
+          };
+          try {
+            await queue.enqueue(pause, momentIn(before, end.at));
+            made.push(pause);
+          } catch {
+            // Not kept, so not shown: the game is live with its clock running on.
+          }
+        }
+        showGame();
+        return { ok: true };
+      });
+    },
+
+    async reopenOffer() {
+      const { doors } = options;
+      if (doors === undefined || stopped) return null;
+      const asked = await track(ask((signal) => doors.reopenOffer(signal)));
+      return asked.kind === 'answer' ? asked.value : null;
+    },
+
+    reopen(reason) {
+      return track(
+        door<ReopenResult>(async (doors) => {
+          const asking =
+            reopening !== null && reopening.reason === reason
+              ? reopening
+              : { requestId: newCommandId(), reason };
+          reopening = asking;
+          const sequence = knownSequence();
+          const asked = await ask((signal) =>
+            doors.reopen({ ...asking, ...(sequence > 0 ? { sequence } : {}) }, signal),
+          );
+          // No answer: the same request goes again, and one the server took is answered
+          // "reopened" again.
+          if (asked.kind !== 'answer') return doorProblem(asked);
+          reopening = null;
+          const reply = asked.value;
+          if (reply.status === 'refused') {
+            // Live on the server already (reopened from elsewhere): carry on with it.
+            if (reply.code !== 'game-not-decided') {
+              // Moved on since this device looked: it reads the game again.
+              if (reply.code === 'changed-since-read') void track(load());
+              return {
+                ok: false,
+                reason: 'refused',
+                code: reply.code,
+                endedBy: reply.endedBy?.displayName ?? null,
+              };
+            }
+          }
+          await carryOn();
+          // Another device holds it: the screen that says so says first it is open again.
+          const mode = current.mode;
+          if (mode.kind === 'held-by-other') update({ mode: { ...mode, reopened: true } });
+          return { ok: true };
+        }),
+      );
+    },
+
+    async formatChanged() {
+      if (!stopped && current.mode.kind === 'scoring') await track(load());
+      // Changed on this device: its form has said so already (T-344).
+      if (current.formatChangedTo !== null) update({ formatChangedTo: null });
+    },
+
+    async dismissFormatChanged() {
+      if (current.formatChangedTo !== null) update({ formatChangedTo: null });
+    },
+
+    markNotStarted(reason) {
+      return track(
+        door<MarkNotStartedResult>(async (doors) => {
+          const request = {
+            sequence: knownSequence(),
+            ...(reason === undefined ? {} : { reason }),
+          };
+          const asked = await ask((signal) => doors.markNotStarted(request, signal));
+          if (asked.kind !== 'answer') return doorProblem(asked);
+          const reply = asked.value;
+          if (reply.status === 'refused') {
+            if (reply.code === 'changed-since-read') void track(load());
+            return { ok: false, reason: 'refused', code: reply.code };
+          }
+          await carryOn();
+          return { ok: true };
+        }),
+      );
+    },
+
+    async dismissNotApplied(only) {
+      const all = current.notApplied.map((r) => r.command.commandId);
+      const ids = only === undefined ? all : all.filter((id) => only.includes(id));
       if (ids.length > 0) await track(queue.forget(ids));
     },
 
@@ -1177,11 +2550,122 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       await track(forgetNotSaved());
     },
 
+    async sendNotSaved() {
+      const since = notSavedSince;
+      const named = listSession ?? lastHeldSession;
+      if (current.sendNotSaved !== 'offered' || since === null || named === null) {
+        return { ok: false, reason: 'not-offered' };
+      }
+      update({ sendNotSaved: 'sending' });
+      // In the order they were made, which is the server's for this device's plays (the
+      // copy keeps it): the server looks past them batch by batch, in order (T-372, T-374).
+      // Taps made in the same millisecond: by the server's recent ids, those it does not
+      // name first (they are older), then as kept.
+      const recent = new Map((base?.state.recent ?? []).map((id, i) => [id.toLowerCase(), i]));
+      const plays = [...takenOfList, ...current.notSaved.map((t) => t.command)]
+        .map((command, kept) => ({ command, kept }))
+        .sort(
+          (a, b) =>
+            a.command.at - b.command.at ||
+            (recent.get(a.command.commandId.toLowerCase()) ?? -1) -
+              (recent.get(b.command.commandId.toLowerCase()) ?? -1) ||
+            a.kept - b.kept,
+        )
+        .map((entry) => entry.command);
+      const alreadyTaken = new Set(takenOfList.map((c) => c.commandId));
+      const savedIds = new Set<string>();
+      // A pass explains the game as far as its order allows and the server keeps that
+      // (`sent`); one out of order ends a pass early, so a refused pass is sent again, at
+      // most `sendPasses` times in all (T-374). Plays already there only answer duplicate.
+      let moved = true;
+      for (let pass = 0; pass < sendPasses && moved; pass += 1) {
+        moved = false;
+        for (let i = 0; i < plays.length; i += maxCommandsPerBatch) {
+          const batch: CommandBatch = {
+            protocolVersion: trackerProtocolVersion,
+            sessionId: named,
+            // Every batch names the same sequence: the server bounds it by where it last
+            // answered the named session, and looks past this list's earlier batches (T-335).
+            notSavedSince: since,
+            knownRefusals: [...knownRefusals],
+            commands: plays.slice(i, i + maxCommandsPerBatch),
+          };
+          const sent = await track(sendPlays(batch));
+          if (sent.kind !== 'answer') {
+            update({ sendNotSaved: 'offered' });
+            return { ok: false, reason: sent.kind === 'unanswered' ? 'unanswered' : 'refused' };
+          }
+          const results = sent.value.results;
+          const taken = results
+            .filter((r) => r.status === 'accepted' || r.status === 'duplicate')
+            .map((r) => r.commandId)
+            .filter((id) => !alreadyTaken.has(id) && !savedIds.has(id));
+          for (const id of taken) savedIds.add(id);
+          // On the server now: off the list and out of the storage (if that fails they
+          // stay listed, and sending them again only answers duplicates).
+          if (taken.length > 0) await track(forgetNotSaved(taken)).catch(() => undefined);
+          if (results.some((r) => r.status === 'refused' && r.reason.code === 'game-moved')) {
+            moved = true;
+          }
+        }
+      }
+      if (moved) {
+        if (current.notSaved.length > 0) update({ sendNotSaved: 'game-moved' });
+        return { ok: false, reason: 'game-moved' };
+      }
+      const saved = savedIds.size;
+      // Any the engine refused stay listed, to enter again; sending them again would not help.
+      const gone = takenOfList.map((c) => c.commandId);
+      [notSavedSince, takenOfList, listSession] = [null, [], null];
+      if (gone.length > 0) await track(queue.forget(gone)).catch(() => undefined);
+      update({ sendNotSaved: 'none' });
+      void track(showServerGame());
+      return { ok: true, saved };
+    },
+
+    async enterAgain(commandId) {
+      // Only while this device holds the game (S-77): the league's record has one writer.
+      if (current.mode.kind !== 'scoring') return { ok: false, reason: 'not-scoring' };
+      const notSaved = current.notSaved.find((t) => t.command.commandId === commandId);
+      const kept =
+        notSaved?.command ??
+        current.notApplied.find((r) => r.command.commandId === commandId)?.command;
+      if (kept === undefined || !mayEnterAgain(kept.input)) {
+        return { ok: false, reason: 'not-kept' };
+      }
+      // A new play, now, by the same path as a tap: the same checks, and Undo takes it back.
+      // Its ID comes from the kept play's, so it is recorded once however often this is
+      // tapped (review M1): one this device already holds, waiting or saved, is not
+      // entered again, and the server answers a second copy as a duplicate.
+      const againId = againCommandId(commandId);
+      const held =
+        made.some((c) => c.commandId === againId) ||
+        (base?.state.recent ?? []).some((id) => id.toLowerCase() === againId);
+      if (!held) {
+        const tapped = await tapWith(kept.input, againId);
+        if (!tapped.ok) return tapped;
+      }
+      try {
+        await track(
+          notSaved === undefined ? queue.forget([commandId]) : forgetNotSaved([commandId]),
+        );
+      } catch {
+        // Entered, and still listed: the scorekeeper is told; tapping again only tries
+        // to take it off the list once more.
+        return { ok: false, reason: 'not-taken-off' };
+      }
+      return { ok: true, commandId: againId };
+    },
+
     async leave() {
       stopped = true;
       clearTimer();
       cancelRenew?.();
       cancelRenew = null;
+      cancelOfflineLong?.();
+      cancelOfflineLong = null;
+      cancelFinalCheck?.();
+      cancelFinalCheck = null;
       const held = sessionId;
       sessionId = null;
       queue.stop();
@@ -1205,4 +2689,5 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       }
     },
   };
+  return controller;
 }

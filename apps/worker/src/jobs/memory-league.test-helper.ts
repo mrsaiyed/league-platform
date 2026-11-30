@@ -4,6 +4,7 @@
 // recorded only on commit (T-130). The same commands and step run against the real
 // database in packages/database (access-commands.test.ts). Expiry, which the
 // database works out from its own clock, is stood in for by an `expired` flag.
+import type { LeagueWording } from '@srleagues/contracts';
 import type {
   AccessTx,
   ActivityEntry,
@@ -18,7 +19,7 @@ import type {
 } from '@srleagues/core';
 import type { InvitationEmailTx } from './invitation-email-job.ts';
 
-type StoredInvitation = Omit<Invitation, 'status'> & {
+type StoredInvitation = Omit<Invitation, 'status' | 'acceptedByAccountId'> & {
   tokenHash: string;
   acceptedBy: string | null;
   cancelled: boolean;
@@ -28,6 +29,8 @@ type StoredInvitation = Omit<Invitation, 'status'> & {
 export type MemoryLeague = {
   /** Undefined stands for a league in the bin. */
   league: LeagueRecord | undefined;
+  /** The league's own words (step 2.139); ours when undefined. */
+  wording?: LeagueWording | undefined;
   programs: string[];
   grants: Grant[];
   invitations: StoredInvitation[];
@@ -61,6 +64,7 @@ const view = (i: StoredInvitation): Invitation => ({
   status: statusOf(i),
   invitedByAccountId: i.invitedByAccountId,
   expiresAt: i.expiresAt,
+  acceptedByAccountId: i.acceptedBy,
 });
 
 export function memoryLeague() {
@@ -93,7 +97,7 @@ export function memoryLeague() {
       const staged: Job[] = [];
       const result = await work({
         jobs: { enqueue: async (job) => void staged.push(job) },
-        leagues: { currentLeague: async () => s.league },
+        leagues: { currentLeague: async () => s.league, leagueWording: async () => s.wording },
         activity: { record: async (entry) => void s.activity.push(entry), list: async () => [] },
         access: {
           ownerAccountId: async () => s.league?.ownerAccountId,
@@ -183,6 +187,9 @@ export function memoryLeague() {
           listGrants: async () => s.grants.filter((g) => g.revokedAt === null),
           listOpenInvitations: async () =>
             s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),
+          erasePerson: async () => 'not-found',
+          // This made-up league never holds an offer to hand it over (O-7).
+          endOwnershipOfferTo: async () => false,
         },
       });
       // Commit: the copy and the jobs are kept only now.

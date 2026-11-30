@@ -19,6 +19,7 @@ import {
   type CommandDeps,
   type Job,
   type LeaguesTx,
+  type PlayerKeyOf,
   type TrackerTx,
 } from '@srleagues/core';
 import { randomUUID } from 'node:crypto';
@@ -27,7 +28,10 @@ import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
-import { gameHasPlays, listPublicRoster } from '../queries/index.ts';
+import { sql } from 'kysely';
+import { transactionOf } from '../db/transaction-scope.ts';
+import { gameHasPlays, listPublicRoster, restoreBinnedPerson } from '../queries/index.ts';
+import { isMinorSql, walkUpOfUnknownAgeSql } from '../queries/minor-by-age-sql.ts';
 import {
   freshSchema,
   newAccount,
@@ -48,6 +52,20 @@ import { gamesStore } from './games-store.ts';
 import { leaguesStore } from './leagues-store.ts';
 import { liveGamesStore } from './live-games-store.ts';
 import { scoringSessionsStore } from './scoring-sessions-store.ts';
+
+/** A stand-in for the server's player key (T-462): a new UUID-shaped key per game and player. */
+function madeUpKeys(): PlayerKeyOf {
+  const keys = new Map<string, string>();
+  return (game, playerId) => {
+    const asked = `${game}|${playerId}`;
+    const made =
+      keys.get(asked) ??
+      `aaaaaaaa-bbbb-8ccc-8ddd-${(keys.size + 1).toString(16).padStart(12, '0')}`;
+    keys.set(asked, made);
+    return made;
+  };
+}
+const keyOf = madeUpKeys();
 
 type Tx = TrackerTx & LeaguesTx & AccessTx;
 
@@ -86,7 +104,13 @@ afterAll(async () => {
  * team of five named players numbered 10 to 14, a visiting team with no roster, and
  * one game recorded live, held by the scorekeeper's tablet.
  */
-async function leagueWithGame({ uniqueJerseys = false } = {}) {
+async function leagueWithGame({
+  uniqueJerseys = false,
+  rosters = {},
+}: {
+  uniqueJerseys?: boolean;
+  rosters?: { maxSize?: number; locksOn?: string };
+} = {}) {
   clock.at = startOfTest;
   const l = await newLeague(pglite);
   const programId = await newProgram(pglite, l.leagueId);
@@ -94,7 +118,7 @@ async function leagueWithGame({ uniqueJerseys = false } = {}) {
   const rules = seasonRulesPreset('high-school');
   await pglite.query(`update seasons set rules = $2, status = 'active' where id = $1`, [
     seasonId,
-    JSON.stringify({ ...rules, rosters: { ...rules.rosters, uniqueJerseys } }),
+    JSON.stringify({ ...rules, rosters: { ...rules.rosters, uniqueJerseys, ...rosters } }),
   ]);
   const stageId = await newStage(pglite, l.leagueId, seasonId);
   const homeTeamId = await newTeam(pglite, l.leagueId, seasonId);
@@ -240,7 +264,13 @@ describe('players at the scorer’s table on the database (record 058)', () => {
     };
     const seen = await withTransaction(db, { leagueId: l.leagueId }, async (scope) => ({
       page: await readGamePage(gamesReadStore(scope), { gameId: l.gameId }, viewing),
-      snapshot: await readGameSnapshot(gamesReadStore(scope), { gameId: l.gameId }, viewing, 1),
+      snapshot: await readGameSnapshot(
+        gamesReadStore(scope),
+        { gameId: l.gameId },
+        viewing,
+        1,
+        keyOf,
+      ),
       roster: await listPublicRoster(scope, l.awayTeamId, {
         policy: defaultNamePolicy,
         viewer: viewing.viewer,
@@ -255,18 +285,40 @@ describe('players at the scorer’s table on the database (record 058)', () => {
     });
     const scored = seen.page.value.plays.find((p) => p.player?.personId === twelve);
     expect(scored?.player).toEqual({ personId: twelve, name: null, jersey: '12', unnamed: true });
-    expect(seen.snapshot.value.players.find((p) => p.playerId === twelve)).toMatchObject({
+    expect(
+      seen.snapshot.value.players.find((p) => p.playerId === keyOf(l.gameId, twelve)),
+    ).toMatchObject({
       name: null,
       jersey: '12',
       unnamed: true,
     });
     // A named home player is not marked.
-    const named = seen.snapshot.value.players.find((p) => p.playerId === l.home[0]);
+    const named = seen.snapshot.value.players.find(
+      (p) => p.playerId === keyOf(l.gameId, l.home[0] ?? ''),
+    );
     expect(named?.name).toBe('Jordan Ellis0');
     expect(named).not.toHaveProperty('unnamed');
     const twelveLine = seen.roster.lines.find((r) => r.jerseyNumber === '12');
     expect(twelveLine?.name).toEqual({ shown: false, why: 'no_name' });
     expect(JSON.stringify(seen)).not.toContain('undefined');
+  });
+
+  it('adds a walk-up to a full roster after the lock date: neither rule refuses it (S-41)', async () => {
+    // The home team's five fill the season's largest size, and rosters locked long ago.
+    const l = await leagueWithGame({ rosters: { maxSize: 5, locksOn: '2026-01-01' } });
+    const walkUp = randomUUID();
+    const commands = commandsOf([
+      { type: 'add-player', side: 'home', playerId: walkUp, jersey: '33', name: 'Sam Rivera' },
+    ]);
+    expect(statusesOf(resultsOf(await l.send(commands)))).toEqual(['accepted']);
+    const added = (await visitorsOf(l.homeTeamId)).find((r) => r.person_id === walkUp);
+    // On the roster, past its largest size, marked for the admin to review (S-6).
+    expect(added).toMatchObject({
+      jersey_number: '33',
+      added_at_game_id: l.gameId,
+      needs_review: true,
+    });
+    expect(await visitorsOf(l.homeTeamId)).toHaveLength(6);
   });
 
   it('adds each player once when the same batch is sent twice', async () => {
@@ -413,6 +465,66 @@ describe('players at the scorer’s table on the database (record 058)', () => {
       ),
     );
     expect(after[0]).toMatchObject({ reason: { problem: 'reviewed' } });
+  });
+
+  it('keeps a walk-up taken off at the table and brought back from the bin a walk-up (S-136, step 2.254)', async () => {
+    const l = await leagueWithGame();
+    const walkUp = randomUUID();
+    const ageOf = async () =>
+      (
+        await withTransaction(db, { leagueId: l.leagueId }, (scope) =>
+          sql<{ minor: boolean | null; walk_up: boolean }>`
+            select ${isMinorSql()} as minor, ${walkUpOfUnknownAgeSql()} as walk_up
+              from people where league_id = ${l.leagueId} and id = ${walkUp}`.execute(
+            transactionOf(scope),
+          ),
+        )
+      ).rows[0];
+    await l.send(
+      commandsOf([
+        { type: 'add-player', side: 'away', playerId: walkUp, jersey: '', name: 'Wren' },
+      ]),
+    );
+    expect(await ageOf()).toEqual({ minor: true, walk_up: true });
+    const removed = resultsOf(
+      await l.send(commandsOf([{ type: 'remove-player', side: 'away', playerId: walkUp }])),
+    );
+    expect(removed.map((r) => r.status)).toEqual(['accepted']);
+    expect(await visitorsOf(l.awayTeamId)).toEqual([]);
+    // Back from the bin with no roster place left: still a walk-up, a child until marked.
+    expect(
+      await withTransaction(db, { leagueId: l.leagueId }, (scope) =>
+        restoreBinnedPerson(scope, walkUp),
+      ),
+    ).toBe(true);
+    expect(await ageOf()).toEqual({ minor: true, walk_up: true });
+    // An admin's answer still ends it: "An adult" is the tick off.
+    await pglite.query('update people set is_minor = false where id = $1', [walkUp]);
+    expect(await ageOf()).toEqual({ minor: false, walk_up: false });
+  });
+
+  it("finds the table's add-player events of a person through their own index (T-524, 0034)", async () => {
+    const l = await leagueWithGame();
+    const walkUp = randomUUID();
+    await l.send(
+      commandsOf([
+        { type: 'add-player', side: 'away', playerId: walkUp, jersey: '', name: 'Wren' },
+      ]),
+    );
+    // A few made-up rows would be read whole anyway; with whole reads priced out, the plan
+    // shows which index the check can use: the one made for it, not one of the game's.
+    const plan = await withTransaction(db, { leagueId: l.leagueId }, async (scope) => {
+      await sql`set local enable_seqscan = off`.execute(transactionOf(scope));
+      return sql<{ 'QUERY PLAN': string }>`
+        explain select ${walkUpOfUnknownAgeSql()} as walk_up
+          from people where league_id = ${l.leagueId} and id = ${walkUp}`.execute(
+        transactionOf(scope),
+      );
+    });
+    const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
+    expect(text).toMatch(
+      /Index (Only )?Scan using game_events_table_add_by_player on game_events|Bitmap Index Scan on game_events_table_add_by_player/,
+    );
   });
 
   it('keeps a walk-up whose line is in this game’s paper box score, after a reopening (M1)', async () => {

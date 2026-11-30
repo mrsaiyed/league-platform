@@ -1,6 +1,11 @@
 // The teams module (T2 §3). Other modules and packages use only what is here.
-export { addToRoster, type AddToRosterError } from './commands/add-to-roster.ts';
+export {
+  addHistoryToRoster,
+  addToRoster,
+  type AddToRosterError,
+} from './commands/add-to-roster.ts';
 export { changeRosterEntry, type ChangeRosterEntryError } from './commands/change-roster-entry.ts';
+export { countTeamGames, type CountTeamGamesError } from './commands/count-team-games.ts';
 export { listRoster, type ListRosterError } from './commands/list-roster.ts';
 export { markLeft, type MarkLeftError } from './commands/mark-left.ts';
 export {
@@ -20,6 +25,8 @@ export {
   type SetTeamStatsVisibilityError,
 } from './commands/set-team-stats-visibility.ts';
 export { updateTeam, type UpdateTeamError } from './commands/update-team.ts';
+export { markTeamLeft, type MarkTeamLeftError } from './commands/mark-team-left.ts';
+export { undoTeamLeft, type UndoTeamLeftError } from './commands/undo-team-left.ts';
 export {
   publicRosterLine,
   publicTeam,
@@ -31,7 +38,9 @@ export {
   type RosterLineSource,
 } from './public-team.ts';
 export { statsVisibilityChoices, type TeamStatsVisibility } from './team-fields.ts';
+export type { GameWithoutResult, TeamGames } from './team-games.ts';
 export { rosterRoles } from './roster-fields.ts';
+export { belowSmallest, rosterSize, type RosterRules } from './roster-rules.ts';
 export type {
   NewRosterEntry,
   NewTeam,
@@ -40,6 +49,8 @@ export type {
   RosterLine,
   RosterTaken,
   TeamChange,
+  TeamGamesRecord,
+  TeamGameToPlay,
   TeamRecord,
   TeamsStore,
   TeamsTx,

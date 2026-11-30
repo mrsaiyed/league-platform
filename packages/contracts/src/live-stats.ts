@@ -41,6 +41,8 @@ export const PlatformRules = Rules.extend({
   stopClockScope: z.enum(['period', 'half', 'game']).optional(),
   mercyLead: z.number().int().min(1).max(100).nullable().optional(),
   playerFoulLimit: z.number().int().min(1).max(20).nullable().optional(),
+  /** When team fouls reset (step 2.123); absent means each period. */
+  teamFoulsReset: z.enum(['period', 'half', 'game']).optional(),
 }).superRefine((r, ctx) => {
   if (r.stopClockLastSeconds != null && r.stopClockLastSeconds > r.periodSeconds)
     ctx.addIssue({
@@ -103,6 +105,23 @@ export const PlatformCommand = z.discriminatedUnion('type', [
   ...sharedCommands,
   z.strictObject({ type: z.literal('rules'), rules: PlatformRules }),
   z.strictObject({ type: z.literal('clock-mode'), mode: z.enum(['stop', 'running']) }),
+  // One earlier basket taken back by its play ID (T-432): only a correction sends it (T-433).
+  z.strictObject({
+    type: z.literal('unscore'),
+    side: Side,
+    playerId: Id,
+    points: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    playId: Id,
+  }),
+  // One earlier basket given to a teammate (T-736): only a correction sends it.
+  z.strictObject({
+    type: z.literal('move-score'),
+    side: Side,
+    playerId: Id,
+    fromId: Id,
+    points: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    playId: Id,
+  }),
 ]);
 
 /**

@@ -14,6 +14,8 @@ export type GameRowView = {
   readonly awayName: string;
   readonly homeScore: number | null;
   readonly awayScore: number | null;
+  /** A final game's overtime periods (P7 §5.6), for its card's pill; null when none is known. */
+  readonly overtimePeriods: number | null;
   readonly startsAt: string | null;
   readonly scorekeepers: readonly string[];
   /**
@@ -21,6 +23,13 @@ export type GameRowView = {
    * the tracker, so it has no score boxes and no forfeit (S-46).
    */
   readonly hasPlays: boolean;
+  /**
+   * Plays are being recorded: a live game with plays, ended only in the tracker (S-46). A
+   * game that is not live holds at most its line-ups (step 2.56): not this.
+   */
+  readonly playsRecorded: boolean;
+  /** The tracker holds the line-ups of a game that has not started (step 2.56). */
+  readonly lineupsSet: boolean;
   /** The tracker is worth opening: the game is being played, or is scored live. */
   readonly trackerLink: boolean;
   /**
@@ -32,8 +41,16 @@ export type GameRowView = {
   readonly canScore: boolean;
   /** Forfeit may be recorded. */
   readonly canForfeit: boolean;
-  /** Postpone and cancel are offered (only before the game starts). */
-  readonly canCallOff: boolean;
+  /** Postpone is offered: a scheduled game, before it starts (step 2.158: it asks first). */
+  readonly canPostpone: boolean;
+  /** Cancel is offered: a scheduled or a postponed game (step 2.158: it asks first). */
+  readonly canCancel: boolean;
+  /** "Put this game back" is offered: a cancelled game, to whoever may cancel it (S-51). */
+  readonly canPutBack: boolean;
+  /** "Put it back on its date" is offered: a postponed game, to whoever may postpone (S-75). */
+  readonly canRestore: boolean;
+  /** The score a forfeit would record, winner's and loser's (the forfeit's question says it). */
+  readonly forfeitScore: { readonly winner: number; readonly loser: number };
   /** For a final or forfeited game: how it is put right, or who can (reopen-view.ts). */
   readonly reopen: ReopenView | undefined;
 };
@@ -57,11 +74,12 @@ export function buildGameRows(
 ): readonly GameRowView[] {
   return games.map((game) => {
     const status = statusOf(game.status);
-    // A postponed game waits for a new date (P7 §5.6): it is scored or forfeited only once
-    // the schedule has given it one and it is scheduled again. A game with plays is
-    // ended in the tracker (S-46): no score typed by hand, no forfeit, no paper sheet.
+    // A postponed game waits for a new date (P7 §5.6): it is scored only once it is played
+    // then, but it may be forfeited (S-75, step 2.158). A game with plays is ended in the
+    // tracker (S-46): no score typed by hand, no forfeit, no paper sheet.
     const open = (status === 'scheduled' || status === 'live') && !game.hasPlays;
     const mayChange = mayChangeResult(holder, game.programId);
+    const callOff = game.scorable && mayChange && !game.inArchivedSeason;
     return {
       id: game.id,
       version: game.version,
@@ -72,18 +90,40 @@ export function buildGameRows(
       awayName: names.teams[game.awayTeamId] ?? '',
       homeScore: game.homeScore,
       awayScore: game.awayScore,
+      overtimePeriods: game.overtimePeriods,
       startsAt: game.startsAt,
       scorekeepers: names.scorekeepers[game.id] ?? [],
       hasPlays: game.hasPlays,
+      playsRecorded: game.hasPlays && status === 'live',
+      lineupsSet: game.hasPlays && status !== 'live',
       trackerLink: status === 'live' || (status === 'scheduled' && game.recording === 'live'),
       canScore: game.scorable && open,
+      // A decided game's sheet is linked to whoever may view it (T-519), so an archived
+      // league's box scores stay reachable (U-9); a game still to play only while scorable.
       boxScoreLink:
+        (game.scorable && status === 'scheduled' && !game.hasPlays) ||
+        (game.viewable &&
+          (status === 'final' || status === 'forfeit') &&
+          game.recording === 'box-score'),
+      // A game with only its line-ups set may be forfeited too (step 2.56): a team that
+      // did not come after line-ups were set.
+      canForfeit:
         game.scorable &&
-        ((status === 'scheduled' && !game.hasPlays) ||
-          ((status === 'final' || status === 'forfeit') && game.recording === 'box-score')),
-      canForfeit: game.scorable && mayChange && open,
-      canCallOff: game.scorable && mayChange && status === 'scheduled',
-      reopen: game.scorable ? reopens.get(game.id) : undefined,
+        mayChange &&
+        (open || status === 'postponed' || (status === 'scheduled' && game.hasPlays)),
+      // A scheduled game that holds line-ups from a scorer's table (it has "plays" by the
+      // store's rule, but is not live) may still be postponed or cancelled: its line-ups
+      // are kept, and the question says so (step 2.158).
+      // None of the four in an archived season, a correction open on the game or not: the
+      // commands refuse them there (gameInArchivedSeason, O-12, T-390).
+      canPostpone: callOff && status === 'scheduled',
+      canCancel: callOff && (status === 'scheduled' || status === 'postponed'),
+      canPutBack: callOff && status === 'cancelled',
+      canRestore: callOff && status === 'postponed',
+      forfeitScore: game.forfeitScore,
+      // Not only while scorable: an archived season's decided game is still corrected (O-12,
+      // T-381); the view says who may (reopen-view.ts).
+      reopen: game.leagueScores ? reopens.get(game.id) : undefined,
     };
   });
 }

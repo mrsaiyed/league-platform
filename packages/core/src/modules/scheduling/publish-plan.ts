@@ -26,13 +26,18 @@ export type PublishBlocker =
         | 'game-already-started'
         /** The draft removes a game the tracker has recorded something for. */
         | 'game-cannot-be-removed'
-        /** A game the draft adds has the id of a game that exists already (in the bin, or with no date). */
+        /**
+         * A game the draft adds has the id of a game that exists already (in the bin, or with
+         * no date; or in another league, which only publishing itself finds).
+         */
         | 'game-id-taken'
         | 'game-without-time'
         | 'unknown-team'
+        /** A game new to the schedule names a team that has left the league (S-87). */
+        | 'team-left'
         | 'unknown-venue'
         | 'unknown-court'
-        /** The draft removes a round a game it does not hold is still in (step 2.160). */
+        /** The draft removes a round a game with no date yet is still in (steps 2.160, 2.181). */
         | 'round-in-use';
       readonly gameId?: string;
       readonly roundId?: string;
@@ -77,7 +82,13 @@ export async function planPublication(
 
   const nothing = publishChangeCount(summary) === 0;
   if (nothing) blockers.push({ code: 'nothing-to-publish' });
-  const inUse = await roundsStillInUse(tx, seasonId, summary.roundsRemoved, applied.state);
+  const inUse = await roundsStillInUse(
+    tx,
+    seasonId,
+    summary.roundsRemoved,
+    published,
+    applied.state,
+  );
   for (const roundId of summary.roundsRemoved) {
     if (inUse.has(roundId)) blockers.push({ code: 'round-in-use', roundId });
   }
@@ -119,6 +130,22 @@ export async function planPublication(
       blockers.push({ code: 'unknown-team', gameId: g.id });
     }
   }
+  // No new game for a team that has left the league (S-87): the admin removes the game
+  // from the draft or undoes the mark. A published game of such a team only moves.
+  const added = new Set(summary.gamesAdded);
+  const fresh = placed.filter((g) => added.has(g.id));
+  const left = new Set(
+    fresh.length === 0
+      ? []
+      : await store.leftTeamsOfSeason(seasonId, [
+          ...new Set(fresh.flatMap((g) => [g.homeTeamId, g.awayTeamId])),
+        ]),
+  );
+  for (const g of fresh) {
+    if (left.has(g.homeTeamId) || left.has(g.awayTeamId)) {
+      blockers.push({ code: 'team-left', gameId: g.id });
+    }
+  }
   const places = new Map<string, Awaited<ReturnType<typeof checkSlotPlace>>>();
   for (const g of placed) {
     const key = `${g.venueId ?? ''}|${g.court ?? ''}`;
@@ -134,6 +161,8 @@ export async function planPublication(
 
   const rules = upgradeSeasonRules(await store.seasonRules(seasonId));
   const defaultRecording = rules.ok ? rules.rules.recording : 'live';
+  // In the order of their date and time: the store numbers them in this order, after the
+  // season's highest game number (step 2.53, S-90).
   const newGames: NewPublishedGame[] = summary.gamesAdded.flatMap((id) => {
     const g = after.get(id);
     if (g === undefined || g.time === null) return [];
@@ -151,6 +180,10 @@ export async function planPublication(
       },
     ];
   });
+  newGames.sort(
+    (a, b) =>
+      `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || a.id.localeCompare(b.id),
+  );
 
   return {
     draft,

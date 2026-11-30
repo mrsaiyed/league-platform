@@ -2,6 +2,7 @@
 // stand-in leagues: records and seeds, rosters through the one name function, statistics
 // following each team's setting, and who lands where.
 import {
+  archiveSeason,
   createTeam,
   defaultNamePolicy,
   publicRosterLine,
@@ -28,7 +29,13 @@ import {
   loadTeamStats,
 } from './build-team.ts';
 import { chooseMyTeam, leagueHomeStayUrl, teamIdsFromGrants } from './start-page.ts';
-import { resultsBesideRoster, RosterSections, TeamStatsSection } from './team-page.tsx';
+import { staffNumbersAddress } from '../staff-numbers/index.ts';
+import {
+  resultsBesideRoster,
+  RosterSections,
+  TeamStatsPart,
+  TeamStatsSection,
+} from './team-page.tsx';
 import { TeamCards } from './teams-page.tsx';
 
 const adult = '01900000-0000-7000-8000-000000000001';
@@ -74,14 +81,37 @@ describe('the teams list', () => {
   it('a past season keeps its season in the address, and a team with no place has no seed', async () => {
     const past = await season(adult, 1);
     // A team added to the season after its last result has no place in its standings yet
-    // (in a world of its own, so the other cases keep theirs as seeded).
-    const own = testWorld(undefined, now);
+    // (in a world of its own, so the other cases keep theirs as seeded). An archived
+    // season is read-only (O-12, T-390), so the team joins while the season still runs
+    // and the season is archived after.
+    let version = 0;
+    const own = testWorld(undefined, now, (leagues) => {
+      const seasons = leagues.find((l) => l.leagueId === adult)?.seasons ?? [];
+      const at = seasons.findIndex((x) => x.id === past.id);
+      const running = seasons[at];
+      if (running === undefined) throw new Error('no past season');
+      seasons[at] = { ...running, status: 'active' };
+      version = running.version;
+    });
+    const owner = { leagueId: adult, accountId: standInPeople.owner.accountId, requestId: 'r1' };
     const added = await createTeam(
-      { leagueId: adult, accountId: standInPeople.owner.accountId, requestId: 'r1' },
+      owner,
       newTeamInput({ name: 'Owls', useOwnColors: 'on' }, past.id),
       own.deps,
     );
     expect(added.ok).toBe(true);
+    const archived = await archiveSeason(
+      { ...owner, requestId: 'r2' },
+      { seasonId: past.id, version },
+      own.deps,
+    );
+    expect(archived.ok).toBe(true);
+    const late = await createTeam(
+      { ...owner, requestId: 'r3' },
+      newTeamInput({ name: 'Kites', useOwnColors: 'on' }, past.id),
+      own.deps,
+    );
+    expect(late).toEqual({ ok: false, error: { code: 'season-archived' } });
     const store = standInPublicStats(own, startingNamePolicy).readStoreOf(adult);
     const cards = await loadTeamCards(store, addressee, past, past.isCurrent);
     expect(cards?.every((c) => c.href.endsWith('?season=spring-2026'))).toBe(true);
@@ -98,9 +128,17 @@ describe('the team cards', () => {
     seedText: '1',
     recordText: '1-0',
     divisionName,
+    left: false,
   });
   const html = (cards: Parameters<typeof TeamCards>[0]['cards']) =>
     renderToStaticMarkup(createElement(TeamCards, { cards }));
+
+  it('mark a team that has left the league, and only that one (S-87)', () => {
+    const text = html([{ ...card('comets', null), left: true }, card('rockets', null)]);
+    expect(text).toContain('data-team-left="comets"');
+    expect(text).not.toContain('data-team-left="rockets"');
+    expect(text).toContain('Left the league');
+  });
 
   it('say nothing about divisions in a league that has none', () => {
     const text = html([card('comets', null), card('rockets', null)]);
@@ -209,16 +247,20 @@ describe('a team page', () => {
     );
     // The players by number; since step 2.162 hidden is followed for adults too (R-29), so
     // their coach, a grown-up with no number, is a nameless entry.
+    // The number is printed once, in the number column: never again as the name (2.146).
     expect(roster.current.map((r) => [r.number, r.name])).toEqual([
-      ['6', '#6'],
-      ['13', '#13'],
+      ['6', 'Name not shown'],
+      ['13', 'Name not shown'],
       ['', 'Name not shown'],
     ]);
-    expect(roster.former.map((r) => r.name)).toEqual([expect.stringMatching(/^#1 \(left /)]);
+    expect(roster.former.map((r) => [r.number, r.name])).toEqual([
+      ['1', expect.stringMatching(/^Name not shown \(left /)],
+    ]);
+    expect(JSON.stringify(roster)).not.toMatch(/#\d/);
     expect(JSON.stringify(roster)).not.toMatch(/Noor|Haddad|Jay|Whitaker|Tess|Moreno|Lena|Ortiz/);
   });
 
-  it('shows a player added at the scorer’s table by number only as "#12" (S-34)', () => {
+  it('shows a player added at the scorer’s table by number only by that number, once (S-34)', () => {
     const line = (entryId: string, jerseyNumber: string | null, firstName = '') =>
       publicRosterLine(
         {
@@ -239,7 +281,7 @@ describe('a team page', () => {
       lines: [line('a', '12'), line('b', '7', 'Yusuf'), line('c', null)],
     });
     expect(roster.current.map((r) => [r.number, r.name])).toEqual([
-      ['12', '#12'],
+      ['12', 'Name not shown'],
       ['7', 'Yusuf'],
       // No name and no number cannot be added at the table; were it there, it is nameless.
       ['', 'Name not shown'],
@@ -269,6 +311,38 @@ describe('a team page', () => {
   it('is not there for a team of another season', async () => {
     const s = await season(youth);
     expect(await loadTeamHead(stats.readStoreOf(youth), youth, s.id, 'falcons')).toBeUndefined();
+  });
+
+  it('sets up the staff request only on a hidden team page that shows totals (step 2.46)', async () => {
+    const s = await season(adult);
+    const store = stats.readStoreOf(adult);
+    const settings = await stats.settingsOf(adult);
+    /** What the page sends a visitor for the part: the props a client part is given. */
+    const sent = async (slug: string) => {
+      const head = await loadTeamHead(store, adult, s.id, slug);
+      const teamId = head?.teamId ?? '';
+      const team = await loadTeamStats(store, settings, {
+        leagueId: adult,
+        seasonId: s.id,
+        teamId,
+      });
+      expect(team?.playerLinesShown, slug).toBe(false);
+      const staffAddress = staffNumbersAddress(
+        { id: adult },
+        { page: 'team', season: s.id, team: teamId },
+      );
+      const part = team === undefined ? null : TeamStatsPart({ stats: team, staffAddress });
+      return { text: JSON.stringify(part), staffAddress };
+    };
+    // The Owls keep their players back and have totals: the request is set up.
+    const owls = await sent('owls');
+    expect(owls.text).toContain(owls.staffAddress);
+    // The Bears keep theirs back too but have nothing recorded: no trace of the request,
+    // not its address, not the staff-numbers endpoint at all.
+    const bears = await sent('bears');
+    expect(bears.text).not.toContain(bears.staffAddress);
+    expect(bears.text).not.toContain('staff-numbers');
+    expect(owls.text).toContain('staff-numbers');
   });
 
   it('shows only the totals of a team whose players numbers are staff only (S-22)', async () => {
@@ -302,6 +376,22 @@ describe('a team page', () => {
     expect(shown?.playerRows.map((r) => r.cells['player'])).toEqual(
       expect.arrayContaining(['Dana Whitfield', 'Marcus Oyelaran']),
     );
+    // Player links (S-198): every shown name links, and under hidden names no row does.
+    const linked = async (names: 'hidden' | 'full_name') =>
+      (
+        await loadTeamStats(
+          store,
+          { ...settings, namePolicy: { ...settings.namePolicy, names } },
+          {
+            leagueId: adult,
+            seasonId: s.id,
+            teamId: falcons?.teamId ?? '',
+            playerHref: { pages: 'onByChoice', addressOf: (id) => `/p/${id}` },
+          },
+        )
+      )?.playerRows.filter((r) => r.href !== undefined).length;
+    expect(await linked('full_name')).toBeGreaterThan(0);
+    expect(await linked('hidden')).toBe(0);
     // On the page a few totals are a strip of big numbers under "Team totals", not a table
     // of one row; a team whose players are hidden says so under the strip, and names none.
     if (hidden === undefined || shown === undefined) throw new Error('no statistics');
@@ -426,6 +516,7 @@ describe('a team page', () => {
     expect(buildTeamGames(undefined, 'falcons', clock, addressee)).toEqual({
       upcoming: [],
       results: [],
+      awaiting: [],
     });
   });
 
@@ -471,10 +562,14 @@ describe('a team page', () => {
         game('tonight', '2026-11-14T04:00:00.000Z'),
       ],
     };
-    expect(buildTeamGames(changed, 'herons', clock, addressee).upcoming.map((g) => g.id)).toEqual([
-      'tonight',
-      'earlier-today',
+    // The game earlier today with no score is not on the schedule after tonight's: it waits
+    // apart, in its own list, with the same pill as its own page (step 2.159).
+    const games = buildTeamGames(changed, 'herons', clock, addressee);
+    expect(games.upcoming.map((g) => g.id)).toEqual(['tonight']);
+    expect(games.awaiting.map((g) => [g.id, g.pill])).toEqual([
+      ['earlier-today', 'Awaiting score'],
     ]);
+    expect(games.results).toEqual([]);
   });
 });
 

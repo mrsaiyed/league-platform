@@ -2,9 +2,12 @@
 // browser's transports reach the commands, session and state handlers in this process,
 // over the web app's made-up stand-in. Tapping offline, reconnecting, a tab closed with
 // taps waiting, a refusal (T-113) and a takeover (T6 §5).
-import { TrackerGameState } from '@srleagues/contracts';
+import { TrackerGameStateWithChanges, TrackerRosters } from '@srleagues/contracts';
+import { createTranslator } from '@srleagues/site';
 import { basketball } from '@srleagues/sports';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { refusalAnswer } from '../../server/league-api.ts';
+import { trackerRostersRequest } from '../../server/tracker-rosters-endpoint.ts';
 import { trackerStateRequest } from '../../server/tracker-state-endpoint.ts';
 import {
   bears,
@@ -13,19 +16,24 @@ import {
   liveLeagueId,
   type Person,
 } from '../../server/tracker-endpoints.test-helper.ts';
+import { deviceRosters } from './device-rosters.ts';
 import { endpointNetwork, type EndpointNetwork } from './endpoint-network.test-helper.ts';
 import { createFetchCommandTransport } from './fetch-command-transport.ts';
+import type { SignedInCheck } from './fetch-signed-in.ts';
+import { gameCopyFile } from './game-copy-on-device.ts';
 import { createFetchTrackerServer } from './fetch-tracker-server.ts';
 import { createMemoryQueueStorage } from './memory-queue-storage.ts';
+import type { DeviceRosters, DeviceScoring } from './opened-game-storage.ts';
 import type { KeptTap, QueueStorage } from './queue-storage.ts';
-import { createTrackerController, type TapInput } from './tracker-controller.ts';
+import { createTrackerController, rostersAgainMs, type TapInput } from './tracker-controller.ts';
+import { trackerNoticeText, trackerNotices } from './tracker-notice.ts';
 import {
   createFakeServer,
   createManualClock,
   flush,
   type ManualClock,
 } from './tracker-queue.test-helper.ts';
-import type { TrackerServer } from './tracker-server.ts';
+import type { ServerState, TrackerServer } from './tracker-server.ts';
 
 const gameId = games.hawksBears;
 const minute = 60_000;
@@ -47,13 +55,35 @@ function device(
     clock = createManualClock(),
     game = gameId,
     signedIn = () => as,
+    whoIsSignedIn,
     sendTaps = (send) => send,
     askServer = (ask) => ask,
+    kept,
+    keepScoring,
+    rosters,
+    keptRosters,
+    keepRosters,
+    renewKeptPage,
+    newPlayerId,
   }: {
+    /** The rosters the device kept before this opening, and where each is stored (T-487). */
+    keptRosters?: DeviceRosters;
+    keepRosters?: (rosters: DeviceRosters) => Promise<void>;
+    /** Asks the worker to replace its kept page of the game (T-489). */
+    renewKeptPage?: () => void;
+    /** The ids the device gives the players it adds (step 2.242: one already in use). */
+    newPlayerId?: () => string;
+    /** The rosters the page brought, for changes of players (step 2.118). */
+    rosters?: DeviceRosters;
+    /** What the device kept of the game, as a page reloaded finds it (step 2.38). */
+    kept?: { readonly state: ServerState | null; readonly scoring: DeviceScoring | null };
+    keepScoring?: (scoring: DeviceScoring) => Promise<void>;
     game?: string;
     as?: Person;
     /** Who the device is signed in as at each request, when that changes in a test. */
     signedIn?: () => Person;
+    /** "Am I signed in?" (T-456), asked of the address about no league. */
+    whoIsSignedIn?: SignedInCheck;
     /** Wraps how taps reach the server, to hold an answer back in a test. */
     sendTaps?: (send: typeof globalThis.fetch) => typeof globalThis.fetch;
     /** Wraps the session and state requests, likewise. */
@@ -83,15 +113,44 @@ function device(
       gameId: game,
       fetch: askServer(fetch),
     }),
+    ...(kept === undefined ? {} : { kept }),
+    ...(keepScoring === undefined ? {} : { keepScoring }),
+    ...(rosters === undefined
+      ? {}
+      : {
+          rosters: {
+            page: rosters,
+            ...(keptRosters === undefined ? {} : { kept: keptRosters }),
+            ...(keepRosters === undefined ? {} : { keep: keepRosters }),
+          },
+        }),
+    ...(newPlayerId === undefined ? {} : { newPlayerId }),
+    ...(renewKeptPage === undefined ? {} : { renewKeptPage }),
+    ...(whoIsSignedIn === undefined ? {} : { signedIn: whoIsSignedIn }),
   });
   return { controller, storage, clock };
 }
 
-/** The game as the server holds it, read as the owner. */
+/** The game as the server holds it, read as the owner, as the tracker reads it (T-356). */
 async function serverGame(network: EndpointNetwork) {
   const context = await network.world.contextAs('owner', 'live', ['games', gameId, 'state']);
-  const answer = await trackerStateRequest(context, gameId, network.world.tracker);
-  return TrackerGameState.parse(answer.body) as { sequence: number; state: basketball.GameState };
+  const answer = await trackerStateRequest(context, gameId, network.world.tracker, true);
+  return TrackerGameStateWithChanges.parse(answer.body) as {
+    sequence: number;
+    state: basketball.GameState;
+    changes?: string[];
+  };
+}
+
+/** The game's rosters as the server gives them to the scorekeeper. */
+async function serverRosters(network: EndpointNetwork): Promise<DeviceRosters> {
+  const context = await network.world.contextAs('scorekeeper', 'live', [
+    'games',
+    gameId,
+    'rosters',
+  ]);
+  const answer = await trackerRostersRequest(context, gameId, network.world.tracker);
+  return deviceRosters(TrackerRosters.parse(answer.body), {});
 }
 
 const scoreOf = (state: basketball.GameState | null) => {
@@ -173,7 +232,11 @@ describe('tracker controller: offline and reconnecting (T6 §4)', () => {
     network.mode = 'down';
     await tapAll(controller, [basket('home', hawks[0] ?? ''), basket('away', bears[1] ?? '', 3)]);
     expect(scoreOf(controller.status().game)).toEqual({ home: 2, away: 3 });
-    await clock.advance(5 * minute);
+    // Several minutes with no answer and plays waiting: said plainly (T6 §4), not before.
+    await clock.advance(4 * minute);
+    expect(controller.status().offlineLong).toBe(false);
+    await clock.advance(1.5 * minute);
+    expect(controller.status().offlineLong).toBe(true);
     expect(controller.status().queue.waiting).toBe(2);
     expect(controller.status().queue.unansweredSince).not.toBeNull();
     expect(controller.status().mode).toEqual({ kind: 'scoring' });
@@ -190,6 +253,7 @@ describe('tracker controller: offline and reconnecting (T6 §4)', () => {
     await controller.idle();
     expect(controller.status().queue.waiting).toBe(0);
     expect(controller.status().queue.unansweredSince).toBeNull();
+    expect(controller.status().offlineLong).toBe(false);
     const server = await serverGame(network);
     expect(server.sequence).toBe(4);
     expect(scoreOf(server.state)).toEqual({ home: 2, away: 3 });
@@ -231,6 +295,471 @@ describe('tracker controller: offline and reconnecting (T6 §4)', () => {
     expect(second.controller.status().queue.waiting).toBe(0);
     expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 0, away: 3 });
     expect(second.controller.status().mode).toEqual({ kind: 'scoring' });
+  });
+
+  /**
+   * Step 2.38's fault: a page reloaded with no signal, its session ended meanwhile (the
+   * leaving page's release reached the server, say), was given a new session on opening
+   * before its waiting taps were sent, and listed them as not saved though nobody took
+   * the game. The same device and account carry on; only somebody else's taking the
+   * game lists them.
+   */
+  async function reloadedAway(meanwhile: 'lapsed' | 'released' | 'taken' | 'scored-and-left') {
+    const serverClock = createManualClock(1_900_000_000_000);
+    const onTheServer = vi.spyOn(Date, 'now').mockImplementation(() => serverClock.now());
+    onTestFinished(() => onTheServer.mockRestore());
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    let keptScoring: DeviceScoring | null = null;
+    const first = device(network, {
+      storage,
+      keepScoring: (scoring) => {
+        keptScoring = scoring;
+        return Promise.resolve();
+      },
+    });
+    await first.controller.start();
+    await tapAll(first.controller, tipOff);
+    await first.controller.idle();
+    // What the page kept on the device: the server's state as it last loaded it.
+    const keptState: ServerState = await serverGame(network);
+    network.mode = 'down';
+    await tapAll(first.controller, [basket('home', hawks[0] ?? '')]);
+    await first.controller.leave();
+    network.mode = 'up';
+    const kept = keptScoring as DeviceScoring | null;
+    if (kept === null) throw new Error('nothing kept');
+    // Away longer than the lease, on the server's clock.
+    await serverClock.advance(5 * minute);
+    if (meanwhile === 'released') {
+      const asTablet = createFetchTrackerServer({
+        leagueId: liveLeagueId,
+        gameId,
+        fetch: network.fetchAs('scorekeeper'),
+      });
+      const released = await asTablet.session(
+        { type: 'release', sessionId: kept.sessionId },
+        new AbortController().signal,
+      );
+      expect(released.kind).toBe('answer');
+    }
+    if (meanwhile === 'taken' || meanwhile === 'scored-and-left') {
+      const laptop = device(network, { as: 'owner', deviceId: 'laptop' });
+      await laptop.controller.start();
+      await laptop.controller.idle();
+      expect(laptop.controller.status().mode).toEqual({ kind: 'scoring' });
+      if (meanwhile === 'scored-and-left') {
+        await tapAll(laptop.controller, [basket('away', bears[0] ?? '', 3)]);
+        await laptop.controller.idle();
+        await laptop.controller.leave();
+        await laptop.controller.idle();
+      }
+    }
+    // The page reloads: the server answers opening before any tap is sent.
+    const second = device(network, { storage, kept: { state: keptState, scoring: kept } });
+    await second.controller.start();
+    await second.controller.idle();
+    return { network, second, status: second.controller.status() };
+  }
+
+  it.each(['lapsed', 'released'] as const)(
+    'carries on after a reload when its session %s and nobody else scored',
+    async (meanwhile) => {
+      const { network, status } = await reloadedAway(meanwhile);
+      expect(status.notSaved).toEqual([]);
+      expect(status.queue.waiting).toBe(0);
+      expect(status.mode).toEqual({ kind: 'scoring' });
+      expect(scoreOf(status.game)).toEqual({ home: 2, away: 0 });
+      expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 2, away: 0 });
+      // Sent once: the server took it once.
+      expect((await serverGame(network)).sequence).toBe(3);
+    },
+  );
+
+  it('lists the waiting taps as not saved when somebody else holds the game', async () => {
+    const { network, status } = await reloadedAway('taken');
+    expect(status.notSaved.map((t) => t.command.input)).toEqual([basket('home', hawks[0] ?? '')]);
+    expect(status.queue.waiting).toBe(0);
+    expect(status.mode.kind).toBe('held-by-other');
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 0, away: 0 });
+  });
+
+  it('lists them as not saved when somebody else scored and let the game go', async () => {
+    const { network, status } = await reloadedAway('scored-and-left');
+    expect(status.notSaved.map((t) => t.command.input)).toEqual([basket('home', hawks[0] ?? '')]);
+    expect(status.queue.waiting).toBe(0);
+    expect(status.mode).toEqual({ kind: 'scoring' });
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 0, away: 3 });
+  });
+
+  /**
+   * Step 2.38, part 6: a tap saved, then the page reloaded with no signal before the next
+   * load; the leaving page's release reached the server. Reopened from what the device
+   * kept, two taps more, and the network back.
+   */
+  async function reloadedRightAfterATap(
+    stateKept: 'before-the-tap' | 'with-it' = 'before-the-tap',
+    askServer?: (ask: typeof globalThis.fetch) => typeof globalThis.fetch,
+  ) {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    let keptScoring: DeviceScoring | null = null;
+    const first = device(network, {
+      storage,
+      keepScoring: (scoring) => {
+        keptScoring = scoring;
+        return Promise.resolve();
+      },
+    });
+    await first.controller.start();
+    await tapAll(first.controller, tipOff);
+    await first.controller.idle();
+    // What the device kept of the server's state: its last load, before the tap.
+    let keptState: ServerState = await serverGame(network);
+    await tapAll(first.controller, [basket('home', hawks[0] ?? '')]);
+    // The reload comes before the load that follows the tap's saving is kept: the
+    // scoring kept is the one as of the tap (the state too, or the load's, with it).
+    const kept = keptScoring as DeviceScoring | null;
+    await first.controller.idle();
+    expect(first.controller.status().queue.waiting).toBe(0);
+    if (stateKept === 'with-it') keptState = await serverGame(network);
+    await first.controller.leave();
+    expect(network.reached).toContain('POST session:release');
+    if (kept === null) throw new Error('nothing kept');
+    network.mode = 'down';
+    const second = device(network, {
+      storage,
+      kept: { state: keptState, scoring: kept },
+      ...(askServer === undefined ? {} : { askServer }),
+    });
+    await second.controller.start();
+    return { network, second };
+  }
+
+  it('keeps each tap on the device at once: reopened with no signal, the score has it', async () => {
+    const { second } = await reloadedRightAfterATap();
+    expect(second.controller.status().mode).toEqual({ kind: 'scoring' });
+    // Without it: 0-0, the kept state being older than the tap (fault c).
+    expect(scoreOf(second.controller.status().game)).toEqual({ home: 2, away: 0 });
+    // A kept state that has the tap already counts it once.
+    const withIt = await reloadedRightAfterATap('with-it');
+    expect(scoreOf(withIt.second.controller.status().game)).toEqual({ home: 2, away: 0 });
+  });
+
+  /**
+   * Step 2.61, seed 66: reloaded with no signal, scoring from the kept state with a tap
+   * waiting on top (2-0, then 4-0). The bad Wi-Fi browser test cannot replay this order
+   * (its timing varies): these cases are the fixed guard of the fix (T-329).
+   */
+  async function reloadedWithNoSignal() {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const keptBy: DeviceScoring[] = [];
+    const keepScoring = (scoring: DeviceScoring) => {
+      keptBy.push(scoring);
+      return Promise.resolve();
+    };
+    const first = device(network, { storage, keepScoring });
+    await first.controller.start();
+    await tapAll(first.controller, tipOff);
+    await first.controller.idle();
+    const keptState: ServerState = await serverGame(network);
+    network.mode = 'down';
+    await tapAll(first.controller, [basket('home', hawks[0] ?? '')]);
+    await first.controller.leave();
+    const reloaded = (keptBy.at(-1) ?? null) as DeviceScoring | null;
+    // The state is never answered while the signal is back: opening is, and holds.
+    let stateAsks = 0;
+    const second = device(network, {
+      storage,
+      keepScoring,
+      kept: { state: keptState, scoring: reloaded },
+      askServer: (ask) => (input, init) => {
+        if (!String(input instanceof Request ? input.url : input).endsWith('/state'))
+          return ask(input, init);
+        stateAsks += network.mode === 'up' ? 1 : 0;
+        return Promise.reject(new TypeError('Failed to fetch'));
+      },
+    });
+    await second.controller.start();
+    await tapAll(second.controller, [basket('home', hawks[1] ?? '')]);
+    expect(scoreOf(second.controller.status().game)).toEqual({ home: 4, away: 0 });
+    /** The signal back for a moment: the queue sends, opening is answered, no state. */
+    const signalBack = async (total: number, opening: boolean) => {
+      // Its send with no signal answered (not) first, so the return sends at once.
+      await second.controller.idle();
+      const from = network.reached.length;
+      const asked = stateAsks;
+      network.mode = 'up';
+      second.controller.online();
+      await second.controller.idle();
+      const reached = network.reached.slice(from);
+      expect(reached).toContain('POST commands');
+      // The first time, opening was answered and the state after it asked (and lost):
+      // `hold` ran. The second time the session is held already: it is renewed.
+      if (opening) expect(reached).toContain('POST session:open');
+      if (opening) expect(stateAsks).toBeGreaterThan(asked);
+      expect(second.controller.status().queue.waiting).toBe(0);
+      expect(scoreOf((await serverGame(network)).state)).toEqual({ home: total, away: 0 });
+      network.mode = 'down';
+    };
+    /** The tab opened again with no signal, then the signal back for good. */
+    const openedAgain = async (total: number) => {
+      await second.controller.leave();
+      const third = device(network, {
+        storage,
+        kept: { state: keptState, scoring: (keptBy.at(-1) ?? null) as DeviceScoring | null },
+      });
+      await third.controller.start();
+      // Without the fix: 2-0, the taps the server took gone from the kept scoring.
+      expect(scoreOf(third.controller.status().game)).toEqual({ home: total, away: 0 });
+      network.mode = 'up';
+      third.controller.online();
+      await third.controller.idle();
+      // Once the server's state is loaded, each tap counts once.
+      expect(third.controller.status().mode).toEqual({ kind: 'scoring' });
+      expect(scoreOf(third.controller.status().game)).toEqual({ home: total, away: 0 });
+      expect(scoreOf((await serverGame(network)).state)).toEqual({ home: total, away: 0 });
+    };
+    return { second, signalBack, openedAgain };
+  }
+
+  it('keeps the taps the server took on opening in the kept scoring until the state after them is kept (T-329)', async () => {
+    // The signal back for a moment, gone before the state is; one tap more; the tab
+    // opened again with no signal.
+    const { second, signalBack, openedAgain } = await reloadedWithNoSignal();
+    await signalBack(4, true);
+    await tapAll(second.controller, [basket('home', hawks[2] ?? '')]);
+    expect(scoreOf(second.controller.status().game)).toEqual({ home: 6, away: 0 });
+    await openedAgain(6);
+  });
+
+  it('keeps them when the signal comes back twice before the state is loaded (T-329)', async () => {
+    const { second, signalBack, openedAgain } = await reloadedWithNoSignal();
+    await signalBack(4, true);
+    await tapAll(second.controller, [basket('home', hawks[2] ?? '')]);
+    expect(scoreOf(second.controller.status().game)).toEqual({ home: 6, away: 0 });
+    await signalBack(6, false);
+    await tapAll(second.controller, [basket('home', hawks[3] ?? '')]);
+    expect(scoreOf(second.controller.status().game)).toEqual({ home: 8, away: 0 });
+    await openedAgain(8);
+  });
+
+  it('sends the taps made since under the new session, though a send under the ended one was refused first', async () => {
+    const { network, second } = await reloadedRightAfterATap();
+    await tapAll(second.controller, [
+      basket('home', hawks[1] ?? ''),
+      basket('away', bears[0] ?? '', 3),
+    ]);
+    network.mode = 'up';
+    // The queue sends under the kept session, which the release ended: refused. Opening
+    // gives this device a new session; nobody else scored, so the taps carry on (fault a).
+    second.controller.online();
+    await second.controller.idle();
+    const status = second.controller.status();
+    expect(status.notSaved).toEqual([]);
+    expect(status.queue.waiting).toBe(0);
+    expect(status.mode).toEqual({ kind: 'scoring' });
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 4, away: 3 });
+  });
+
+  /** The address a request went to. */
+  const addressOf = (input: Parameters<typeof globalThis.fetch>[0]) =>
+    input instanceof Request ? input.url : String(input);
+
+  /**
+   * Step 2.61, seed 2024 (T-331): the tab opened again with no signal, the signal back, a
+   * send not answered, and a tap stored while opening is settled. `hold` rebuilt the game
+   * from the storage, which held the tap already, and the tap then laid itself on top a
+   * second time: shown and kept twice (6-0), sent once (4-0), until the next load.
+   */
+  it('counts a tap stored while opening is settled once: shown, kept and sent once (T-331)', async () => {
+    const network = endpointNetwork();
+    const inner = createMemoryQueueStorage();
+    /** Runs once, right after the next tap is stored and before it is shown. */
+    let onceStored: (() => Promise<void>) | null = null;
+    /** Resolves once the next read of the storage is answered. */
+    let listed: (() => void) | null = null;
+    const storage: QueueStorage = {
+      ...inner,
+      add: async (game, entry) => {
+        const added = await inner.add(game, entry);
+        const then = onceStored;
+        onceStored = null;
+        if (then !== null) await then();
+        return added;
+      },
+      list: async (game) => {
+        const list = await inner.list(game);
+        const then = listed;
+        listed = null;
+        then?.();
+        return list;
+      },
+    };
+    const keptBy: DeviceScoring[] = [];
+    const keepScoring = (scoring: DeviceScoring) => {
+      keptBy.push(scoring);
+      return Promise.resolve();
+    };
+    const first = device(network, { storage, keepScoring });
+    await first.controller.start();
+    await tapAll(first.controller, tipOff);
+    await first.controller.idle();
+    const keptState: ServerState = await serverGame(network);
+    network.mode = 'down';
+    await tapAll(first.controller, [basket('home', hawks[0] ?? '')]);
+    // Closed with no signal: the release never reached the server; the session holds.
+    await first.controller.leave();
+    let sendsLost = false;
+    let opened = (): void => undefined;
+    let openHeld: Promise<void> | null = null;
+    const second = device(network, {
+      storage,
+      keepScoring,
+      kept: { state: keptState, scoring: (keptBy.at(-1) ?? null) as DeviceScoring | null },
+      sendTaps: (send) => (input, init) =>
+        sendsLost ? Promise.reject(new TypeError('Failed to fetch')) : send(input, init),
+      askServer: (ask) => async (input, init) => {
+        const answer = await ask(input, init);
+        if (openHeld !== null && !addressOf(input).endsWith('/state')) await openHeld;
+        return answer;
+      },
+    });
+    await second.controller.start();
+    expect(scoreOf(second.controller.status().game)).toEqual({ home: 2, away: 0 });
+    // The signal back: the queue's send is not answered, opening's answer is on its way.
+    sendsLost = true;
+    openHeld = new Promise((resolve) => (opened = resolve));
+    const from = network.reached.length;
+    network.mode = 'up';
+    second.controller.online();
+    await vi.waitFor(() => expect(network.reached.slice(from)).toContain('POST session:open'), {
+      timeout: 2000,
+    });
+    // The next tap is stored; opening is answered, and settled once the storage is read.
+    onceStored = async () => {
+      const read = new Promise<void>((resolve) => (listed = resolve));
+      openHeld = null;
+      opened();
+      await read;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    await tapAll(second.controller, [basket('home', hawks[1] ?? '')]);
+    await second.controller.idle();
+    // Without the fix: 6-0 on the screen and the tap twice in the kept scoring.
+    expect(scoreOf(second.controller.status().game)).toEqual({ home: 4, away: 0 });
+    const onTop = (keptBy.at(-1)?.onTop ?? []).map((c) => c.commandId);
+    expect(new Set(onTop).size).toBe(onTop.length);
+    sendsLost = false;
+    second.controller.online();
+    await second.controller.idle();
+    const status = second.controller.status();
+    expect(status.queue.waiting).toBe(0);
+    expect(status.notSaved).toEqual([]);
+    expect(status.mode).toEqual({ kind: 'scoring' });
+    expect(scoreOf(status.game)).toEqual({ home: 4, away: 0 });
+    // Sent once: tip-off, the tap before the reload and this one.
+    const onServer = await serverGame(network);
+    expect(scoreOf(onServer.state)).toEqual({ home: 4, away: 0 });
+    expect(onServer.sequence).toBe(4);
+  });
+
+  /**
+   * Step 2.61, seed 5 with the no-signal steps given signal (T-331): the release reached
+   * the server, so opening gives a new session and `hold` asks the state to judge the
+   * ended session's taps. A tap made meanwhile was made under the ended one; the game was
+   * rebuilt from the storage read before it: gone from the screen and never sent.
+   */
+  it('sends a tap made while the ended session’s taps are judged, and shows it (T-331)', async () => {
+    let stateHeld: Promise<void> | null = null;
+    let answered = (): void => undefined;
+    const { network, second } = await reloadedRightAfterATap(
+      'before-the-tap',
+      (ask) => async (input, init) => {
+        const answer = await ask(input, init);
+        if (stateHeld !== null && addressOf(input).endsWith('/state')) await stateHeld;
+        return answer;
+      },
+    );
+    await tapAll(second.controller, [basket('home', hawks[1] ?? '')]);
+    // Its send with no signal answered (not) first, so the return sends at once.
+    await second.controller.idle();
+    stateHeld = new Promise((resolve) => (answered = resolve));
+    const from = network.reached.length;
+    network.mode = 'up';
+    second.controller.online();
+    await vi.waitFor(() => expect(network.reached.slice(from)).toContain('GET state'), {
+      timeout: 2000,
+    });
+    await tapAll(second.controller, [basket('away', bears[0] ?? '', 3)]);
+    stateHeld = null;
+    answered();
+    await second.controller.idle();
+    const status = second.controller.status();
+    // Without the fix: 4-0 shown, the three points waiting under the ended session.
+    expect(status.notSaved).toEqual([]);
+    expect(status.queue.waiting).toBe(0);
+    expect(status.mode).toEqual({ kind: 'scoring' });
+    expect(scoreOf(status.game)).toEqual({ home: 4, away: 3 });
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 4, away: 3 });
+  });
+
+  /**
+   * Step 2.61, seed 5 with the no-signal steps given signal (T-331): a player added at the
+   * table and taken by the server after the state the device kept, the page closed (its
+   * release reached the server) and opened again with no signal, a tap. Opening gives a
+   * new session; the add is the device's own, so nobody else scored. Before, only taps
+   * counted as its own: the add made it look as if somebody had, and every tap since the
+   * reopen was listed as not saved and never sent.
+   */
+  it('carries the taps on when its own change of players was taken since the state it kept (T-331)', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const rosters = await serverRosters(network);
+    const keptBy: DeviceScoring[] = [];
+    const keepScoring = (scoring: DeviceScoring) => {
+      keptBy.push(scoring);
+      return Promise.resolve();
+    };
+    const first = device(network, { storage, rosters, keepScoring });
+    await first.controller.start();
+    // Started, so a batch the server takes is followed by no load (record 062): the
+    // state the device keeps stays the one before the add.
+    await tapAll(first.controller, [...tipOff, basket('away', bears[1] ?? '')]);
+    await first.controller.idle();
+    const keptState: ServerState = await serverGame(network);
+    expect(first.controller.status().serverSequence).toBe(keptState.sequence);
+    const loads = network.reached.filter((r) => r === 'GET state').length;
+    const added = await first.controller.changePlayers([
+      { type: 'add-player', side: 'away', jersey: '77', name: '' },
+    ]);
+    expect(added.ok).toBe(true);
+    await first.controller.idle();
+    expect((await serverGame(network)).sequence).toBe(keptState.sequence + 1);
+    expect(network.reached.filter((r) => r === 'GET state')).toHaveLength(loads);
+    await first.controller.leave();
+    expect(network.reached).toContain('POST session:release');
+    network.mode = 'down';
+    const second = device(network, {
+      storage,
+      rosters,
+      keepScoring,
+      kept: { state: keptState, scoring: (keptBy.at(-1) ?? null) as DeviceScoring | null },
+    });
+    await second.controller.start();
+    await tapAll(second.controller, [basket('home', hawks[0] ?? '')]);
+    await second.controller.idle();
+    network.mode = 'up';
+    second.controller.online();
+    await second.controller.idle();
+    const status = second.controller.status();
+    // Without the fix: the tap listed as not saved, 0-2 on the server.
+    expect(status.notSaved).toEqual([]);
+    expect(status.queue.waiting).toBe(0);
+    expect(status.mode).toEqual({ kind: 'scoring' });
+    expect(scoreOf(status.game)).toEqual({ home: 2, away: 2 });
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 2, away: 2 });
   });
 });
 
@@ -379,6 +908,121 @@ describe('tracker controller: another device takes over (T6 §5)', () => {
     expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 2, away: 3 });
   });
 
+  it('a kept play entered again whose taking off the list fails is never recorded twice, and says so (review M1)', async () => {
+    const network = endpointNetwork();
+    const memory = createMemoryQueueStorage();
+    let failRemoving: string | null = null;
+    const storage: QueueStorage = {
+      ...memory,
+      add: (...args) => memory.add(...args),
+      list: (...args) => memory.list(...args),
+      settle: (game, settlement) =>
+        failRemoving !== null && (settlement.remove ?? []).includes(failRemoving)
+          ? Promise.reject(new Error('storage full'))
+          : memory.settle(game, settlement),
+    };
+    const tablet = device(network, { storage });
+    await tablet.controller.start();
+    await tapAll(tablet.controller, [...tipOff]);
+    await tablet.controller.idle();
+    network.mode = 'down';
+    await tapAll(tablet.controller, [basket('home', hawks[2] ?? '')]);
+    network.mode = 'up';
+    const laptop = device(network, { as: 'owner', deviceId: 'laptop' });
+    await laptop.controller.start();
+    await laptop.controller.idle();
+    await laptop.controller.takeOver();
+    await laptop.controller.idle();
+    tablet.controller.online();
+    await tablet.controller.idle();
+    await laptop.controller.leave();
+    await tablet.controller.openAgain();
+    await tablet.controller.idle();
+    if (tablet.controller.status().mode.kind === 'held-by-other') {
+      await tablet.controller.takeOver();
+      await tablet.controller.idle();
+    }
+    const keptId = tablet.controller.status().notSaved[0]?.command.commandId ?? '';
+    expect(keptId).not.toBe('');
+    failRemoving = keptId;
+    // Entered, but still on the list: the scorekeeper is told something failed.
+    expect((await tablet.controller.enterAgain(keptId)).ok).toBe(false);
+    expect(tablet.controller.status().notSaved).toHaveLength(1);
+    await tablet.controller.idle();
+    // A second tap does not record it again.
+    expect((await tablet.controller.enterAgain(keptId)).ok).toBe(false);
+    await tablet.controller.idle();
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 2, away: 0 });
+    expect(scoreOf(tablet.controller.status().game)).toEqual({ home: 2, away: 0 });
+    // Once the storage works, the next tap only takes it off the list.
+    failRemoving = null;
+    expect((await tablet.controller.enterAgain(keptId)).ok).toBe(true);
+    await tablet.controller.idle();
+    expect(tablet.controller.status().notSaved).toEqual([]);
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 2, away: 0 });
+  });
+
+  it('enters a kept play again only once it holds the game again, as a new play (S-77)', async () => {
+    const network = endpointNetwork();
+    const tablet = device(network);
+    await tablet.controller.start();
+    await tapAll(tablet.controller, [...tipOff]);
+    await tablet.controller.idle();
+    network.mode = 'down';
+    await tapAll(tablet.controller, [
+      basket('home', hawks[2] ?? ''),
+      basket('away', bears[0] ?? '', 3),
+    ]);
+    network.mode = 'up';
+    const laptop = device(network, { as: 'owner', deviceId: 'laptop' });
+    await laptop.controller.start();
+    await laptop.controller.idle();
+    await laptop.controller.takeOver();
+    await laptop.controller.idle();
+    tablet.controller.online();
+    await tablet.controller.idle();
+    const [first, second] = tablet.controller.status().notSaved;
+    const firstId = first?.command.commandId ?? '';
+
+    // Not holding the game, the list is for reading out: nothing is entered.
+    expect(await tablet.controller.enterAgain(firstId)).toEqual({
+      ok: false,
+      reason: 'not-scoring',
+    });
+    expect(tablet.controller.status().notSaved).toHaveLength(2);
+
+    // The laptop lets go; the tablet takes the game back and enters one of them again.
+    await laptop.controller.leave();
+    await tablet.controller.openAgain();
+    await tablet.controller.idle();
+    if (tablet.controller.status().mode.kind === 'held-by-other') {
+      await tablet.controller.takeOver();
+      await tablet.controller.idle();
+    }
+    expect(tablet.controller.status().mode).toEqual({ kind: 'scoring' });
+    expect(await tablet.controller.enterAgain('no-such-play')).toEqual({
+      ok: false,
+      reason: 'not-kept',
+    });
+    const again = await tablet.controller.enterAgain(firstId);
+    expect(again.ok).toBe(true);
+    // A new play, with an id of its own; it leaves the list, the other stays.
+    expect(again.ok && again.commandId !== firstId).toBe(true);
+    expect(tablet.controller.status().notSaved.map((t) => t.command.commandId)).toEqual([
+      second?.command.commandId,
+    ]);
+    await tablet.controller.idle();
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 2, away: 0 });
+    expect((await tablet.storage.list(gameId)).map((t) => t.command.commandId)).toEqual([
+      second?.command.commandId,
+    ]);
+
+    // Undo takes it back as it takes back any tap.
+    await tapAll(tablet.controller, [{ type: 'undo' }]);
+    await tablet.controller.idle();
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 0, away: 0 });
+  });
+
   it('learns of a takeover from its renewal, with nothing waiting', async () => {
     const network = endpointNetwork();
     const tablet = device(network);
@@ -400,6 +1044,38 @@ describe('tracker controller: another device takes over (T6 §5)', () => {
     await tablet.controller.idle();
     expect(tablet.controller.status().mode).toMatchObject({ kind: 'held-by-other' });
     await tablet.controller.takeOver();
+    await tablet.controller.idle();
+    expect(tablet.controller.status().mode).toEqual({ kind: 'scoring' });
+  });
+
+  it('hidden, it stops checking its hold; shown again it checks at once and learns of a takeover (T-295)', async () => {
+    const network = endpointNetwork();
+    const tablet = device(network);
+    await tablet.controller.start();
+    await tablet.controller.idle();
+    tablet.controller.hidden();
+    const laptop = device(network, { as: 'owner', deviceId: 'laptop' });
+    await laptop.controller.start();
+    await laptop.controller.idle();
+    await laptop.controller.takeOver();
+    await laptop.controller.idle();
+    // Ten minutes hidden: no check, so nothing is learnt.
+    await tablet.clock.advance(600_000);
+    await tablet.controller.idle();
+    expect(tablet.controller.status().mode).toEqual({ kind: 'scoring' });
+    tablet.controller.awake();
+    await tablet.controller.idle();
+    expect(tablet.controller.status().mode).toEqual({ kind: 'read-only', reason: 'taken-over' });
+  });
+
+  it('shown again after a sleep with nobody else in, it carries on holding the game (T-295)', async () => {
+    const network = endpointNetwork();
+    const tablet = device(network);
+    await tablet.controller.start();
+    await tablet.controller.idle();
+    tablet.controller.hidden();
+    await tablet.clock.advance(600_000);
+    tablet.controller.awake();
     await tablet.controller.idle();
     expect(tablet.controller.status().mode).toEqual({ kind: 'scoring' });
   });
@@ -770,6 +1446,239 @@ const pageInBetween = (status: number) => () =>
     }),
   );
 
+describe('tracker controller: a 404 is the game gone only when it says so (T-453)', () => {
+  // The league gate's own "not found", byte for byte: a draft league to a visitor.
+  const gateAnswer = () => {
+    const { status, body } = refusalAnswer({ status: 404, error: 'not-found' });
+    return Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  };
+
+  it('a scorer signed out in a draft league meets the gate: sign-in asked, every tap held, then saved', async () => {
+    const network = endpointNetwork();
+    let signedOutInAnotherTab = false;
+    const tablet = device(network, {
+      sendTaps: (send) => (input, init) =>
+        signedOutInAnotherTab ? gateAnswer() : send(input, init),
+      askServer: (ask) => (input, init) =>
+        signedOutInAnotherTab ? gateAnswer() : ask(input, init),
+    });
+    await tablet.controller.start();
+    await tapAll(tablet.controller, tipOff);
+    await tablet.controller.idle();
+    signedOutInAnotherTab = true;
+    const waiting = [basket('home', hawks[0] ?? ''), basket('away', bears[0] ?? '', 3)];
+    await tapAll(tablet.controller, waiting);
+    await tablet.controller.idle();
+    // The renewal meets the gate too.
+    await tablet.clock.advance(31_000);
+    await tablet.controller.idle();
+    let status = tablet.controller.status();
+    expect(status.mode).toEqual({ kind: 'scoring' });
+    expect(status).toMatchObject({ signedOut: true, notSaved: [], notApplied: [] });
+    expect(status.waiting.map(inputOf)).toEqual(waiting);
+    expect((await tablet.storage.list(gameId)).map((e) => e.state)).toEqual(['waiting', 'waiting']);
+
+    // Signed in again: every tap goes, once, and the score is the device's.
+    signedOutInAnotherTab = false;
+    await tablet.controller.openAgain();
+    await tablet.controller.idle();
+    status = tablet.controller.status();
+    expect(status).toMatchObject({ signedOut: false, mode: { kind: 'scoring' }, waiting: [] });
+    const server = await serverGame(network);
+    expect(server.sequence).toBe(4);
+    expect(scoreOf(server.state)).toEqual({ home: 2, away: 3 });
+  });
+
+  it('opening in a draft league while signed out: asked to sign in, never "no such game"', async () => {
+    const network = endpointNetwork();
+    const { controller } = device(network, { askServer: () => () => gateAnswer() });
+    await controller.start();
+    await controller.idle();
+    expect(controller.status().mode).toEqual({ kind: 'read-only', reason: 'signed-out' });
+  });
+});
+
+describe('tracker controller: refused "not found" while signed in (T-456)', () => {
+  const gateAnswer = () => {
+    const { status, body } = refusalAnswer({ status: 404, error: 'not-found' });
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  };
+
+  /** A scorer at work, then the league closed to them (removed from a draft league). */
+  const removedWhileScoring = async (answer: boolean | null) => {
+    const network = endpointNetwork();
+    let removed = false;
+    let asked = 0;
+    const tablet = device(network, {
+      sendTaps: (send) => (input, init) => (removed ? gateAnswer() : send(input, init)),
+      askServer: (ask) => (input, init) => (removed ? gateAnswer() : ask(input, init)),
+      whoIsSignedIn: async () => {
+        asked += 1;
+        return answer;
+      },
+    });
+    await tablet.controller.start();
+    await tapAll(tablet.controller, tipOff);
+    await tablet.controller.idle();
+    removed = true;
+    const waiting = [basket('home', hawks[0] ?? ''), basket('away', bears[0] ?? '', 3)];
+    await tapAll(tablet.controller, waiting);
+    await tablet.controller.idle();
+    await tablet.clock.advance(31_000);
+    await tablet.controller.idle();
+    return { tablet, waiting, asked: () => asked };
+  };
+
+  it('signed out: sign-in asked, every tap held, as before', async () => {
+    const { tablet, waiting, asked } = await removedWhileScoring(false);
+    const status = tablet.controller.status();
+    expect(status).toMatchObject({ mode: { kind: 'scoring' }, signedOut: true, notSaved: [] });
+    expect(status.waiting.map(inputOf)).toEqual(waiting);
+    expect(asked()).toBeGreaterThan(0);
+  });
+
+  it('no answer to "am I signed in?": signed out, as before', async () => {
+    const { tablet } = await removedWhileScoring(null);
+    expect(tablet.controller.status()).toMatchObject({
+      mode: { kind: 'scoring' },
+      signedOut: true,
+    });
+  });
+
+  it('signed in and refused: says so, keeps every tap, offers a copy, and stops asking', async () => {
+    const { tablet, waiting, asked } = await removedWhileScoring(true);
+    const status = tablet.controller.status();
+    expect(status.mode).toEqual({ kind: 'read-only', reason: 'cannot-open' });
+    expect(status).toMatchObject({ signedOut: false, notSaved: [], notApplied: [] });
+    expect(status.waiting.map(inputOf)).toEqual(waiting);
+    expect(trackerNotices(status)).toContainEqual({ key: 'tracker.cannotOpenKept', count: 2 });
+    const entries = await tablet.storage.list(gameId);
+    expect(entries.map((e) => e.state)).toEqual(['waiting', 'waiting']);
+    // "Save a copy" (step 2.70) holds both taps, to hand to the league's admin.
+    // (The page's storage marks each tap with the account, inLeague; this one does not.)
+    const copy = gameCopyFile({
+      leagueId: liveLeagueId,
+      gameId,
+      accountId: 'scorer',
+      entries: entries.map((entry) => ({ ...entry, accountId: 'scorer' })),
+      savedAt: 0,
+    });
+    expect(copy.count).toBe(2);
+    // No loop: minutes later nothing more is asked and nothing has changed.
+    const askedThen = asked();
+    await tablet.clock.advance(5 * 60_000);
+    await tablet.controller.idle();
+    expect(asked()).toBe(askedThen);
+    expect(tablet.controller.status().mode).toEqual({ kind: 'read-only', reason: 'cannot-open' });
+  });
+
+  it('opening a game this account can no longer open: says so, never "sign in"', async () => {
+    const network = endpointNetwork();
+    const { controller } = device(network, {
+      askServer: () => () => gateAnswer(),
+      whoIsSignedIn: async () => true,
+    });
+    await controller.start();
+    await controller.idle();
+    expect(controller.status().mode).toEqual({ kind: 'read-only', reason: 'cannot-open' });
+  });
+});
+
+describe('tracker controller: signed in with no name given yet (T-460)', () => {
+  const t = createTranslator('en');
+  const refused = (error: 'name-needed' | 'account-problem') => () => {
+    const { status, body } = refusalAnswer({ status: 403, error });
+    return Promise.resolve(new Response(JSON.stringify(body), { status }));
+  };
+  const said = (status: Parameters<typeof trackerNotices>[0]) =>
+    trackerNotices(status).map((notice) => trackerNoticeText(notice, t));
+
+  it('mid-game: says to give the name, holds every tap, never asks for sign-in; sent once named', async () => {
+    const network = endpointNetwork();
+    let nameless = false;
+    let asked = 0;
+    const tablet = device(network, {
+      sendTaps: (send) => (input, init) =>
+        nameless ? refused('name-needed')() : send(input, init),
+      askServer: (ask) => (input, init) => (nameless ? refused('name-needed')() : ask(input, init)),
+      // `/api/v1/signed-in` answers "not signed in" to a nameless person: never read for a 403.
+      whoIsSignedIn: async () => {
+        asked += 1;
+        return false;
+      },
+    });
+    await tablet.controller.start();
+    await tapAll(tablet.controller, tipOff);
+    await tablet.controller.idle();
+    nameless = true;
+    const waiting = [basket('home', hawks[0] ?? ''), basket('away', bears[0] ?? '', 3)];
+    await tapAll(tablet.controller, waiting);
+    await tablet.controller.idle();
+    await tablet.clock.advance(31_000);
+    await tablet.controller.idle();
+    let status = tablet.controller.status();
+    expect(status).toMatchObject({
+      mode: { kind: 'scoring' },
+      signedOut: true,
+      nameNeeded: true,
+      notSaved: [],
+      notApplied: [],
+    });
+    expect(status.waiting.map(inputOf)).toEqual(waiting);
+    expect((await tablet.storage.list(gameId)).map((e) => e.state)).toEqual(['waiting', 'waiting']);
+    expect(asked).toBe(0);
+    const words = said(status);
+    expect(words).toContain(
+      'Give your name to go on. 2 plays are kept on this device and are sent once you have given it.',
+    );
+    expect(words.join(' ')).not.toMatch(/sign in|admin/i);
+
+    // Named: every tap goes, once, and the screen no longer asks.
+    nameless = false;
+    await tablet.controller.openAgain();
+    await tablet.controller.idle();
+    status = tablet.controller.status();
+    expect(status).toMatchObject({ signedOut: false, nameNeeded: false, waiting: [] });
+    const server = await serverGame(network);
+    expect(server.sequence).toBe(4);
+    expect(scoreOf(server.state)).toEqual({ home: 2, away: 3 });
+  });
+
+  it('opening with no name: read-only, asked for the name, never "sign in" or "no such game"', async () => {
+    const network = endpointNetwork();
+    const { controller } = device(network, {
+      askServer: () => refused('name-needed'),
+      whoIsSignedIn: async () => false,
+    });
+    await controller.start();
+    await controller.idle();
+    const status = controller.status();
+    expect(status).toMatchObject({
+      mode: { kind: 'read-only', reason: 'signed-out' },
+      nameNeeded: true,
+    });
+    expect(said(status)).toEqual([
+      'Give your name to go on. Your taps are kept on this device and sent once you have given it.',
+    ]);
+  });
+
+  it('a 403 without the code is read as before: not allowed, no name asked', async () => {
+    const network = endpointNetwork();
+    const { controller } = device(network, { askServer: () => refused('account-problem') });
+    await controller.start();
+    await controller.idle();
+    expect(controller.status()).toMatchObject({
+      mode: { kind: 'read-only', reason: 'not-allowed' },
+      nameNeeded: false,
+    });
+  });
+});
+
 describe('tracker controller: an answer that is not the server’s is no answer (finding G)', () => {
   for (const httpStatus of [404, 403, 401, 400]) {
     it(`a ${httpStatus} page in between while taps wait: nothing is lost, refused or set aside`, async () => {
@@ -842,7 +1751,7 @@ describe('tracker controller: an answer that is not the server’s is no answer 
       sendTaps: (send) => (input, init) =>
         gone
           ? Promise.resolve(
-              new Response(JSON.stringify({ error: 'not-found' }), {
+              new Response(JSON.stringify({ error: 'unknown-game' }), {
                 status: 404,
                 headers: { 'content-type': 'application/json' },
               }),
@@ -940,11 +1849,13 @@ describe('tracker controller: a game it may not score', () => {
       await controller.start();
       await controller.idle();
       expect(controller.status().mode).toEqual({ kind: 'read-only', reason });
-      expect(controller.status().game).toBeNull();
+      // A game that is over is loaded, to show its final panel (step 2.37, part 2).
+      expect(controller.status().game !== null).toBe(reason === 'game-not-live');
     }
-    expect(network.reached.filter((r) => r.endsWith('commands') || r.endsWith('state'))).toEqual(
-      [],
-    );
+    // Nothing is sent, and only the game that is over is read, once.
+    expect(network.reached.filter((r) => r.endsWith('commands') || r.endsWith('state'))).toEqual([
+      'GET state',
+    ]);
   });
 });
 
@@ -1940,5 +2851,632 @@ describe('tracker controller: the server’s time (finding M1)', () => {
     await clock.advance(1_000);
     expect(serverTime() - controller.status().now()).toBe(150);
     await until(clock, controller.leave());
+  });
+});
+
+/**
+ * Step 2.242 (T-356, T-357): the device tells its own commands from somebody else's by
+ * their IDs, never by counting. Each case is a tab closed after the state it kept (its
+ * release reached the server), opened again with no signal, a tap, then the signal back:
+ * opening gives a new session, and the taps made under the ended one are judged.
+ */
+describe('tracker controller: its own commands told by their IDs (step 2.242)', () => {
+  const awayAdd = (jersey: string) => [
+    { type: 'add-player' as const, side: 'away' as const, jersey, name: '' },
+  ];
+
+  /** Kept scoring, recorded as the device writes it. */
+  function keeping() {
+    const keptBy: DeviceScoring[] = [];
+    const keepScoring = (scoring: DeviceScoring) => {
+      keptBy.push(scoring);
+      return Promise.resolve();
+    };
+    return { keptBy, keepScoring, last: () => (keptBy.at(-1) ?? null) as DeviceScoring | null };
+  }
+
+  /** Opened again from what was kept, with no signal, a tap, and the signal back. */
+  async function reopenedWithATap(
+    network: EndpointNetwork,
+    options: Parameters<typeof device>[1] & {
+      kept: { readonly state: ServerState | null; readonly scoring: DeviceScoring | null };
+    },
+  ) {
+    network.mode = 'down';
+    const again = device(network, options);
+    await again.controller.start();
+    await tapAll(again.controller, [basket('home', hawks[0] ?? '')]);
+    await again.controller.idle();
+    network.mode = 'up';
+    again.controller.online();
+    await again.controller.idle();
+    return again.controller.status();
+  }
+
+  /** Somebody else (the same account on another tablet) adds a player, and maybe scores. */
+  async function somebodyElse(network: EndpointNetwork, rosters: DeviceRosters, plays: TapInput[]) {
+    const other = device(network, { deviceId: 'tablet-2', rosters });
+    await other.controller.start();
+    await other.controller.idle();
+    expect((await other.controller.changePlayers(awayAdd('88'))).ok).toBe(true);
+    await tapAll(other.controller, plays);
+    await other.controller.idle();
+    await other.controller.leave();
+  }
+
+  it('carries the taps on when its own add was refused since the state it kept', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const rosters = await serverRosters(network);
+    const k = keeping();
+    // An id already someone's: the server refuses the add, and counts it in its sequence.
+    const first = device(network, {
+      storage,
+      rosters,
+      keepScoring: k.keepScoring,
+      newPlayerId: () => bears[0] ?? '',
+    });
+    await first.controller.start();
+    await tapAll(first.controller, [...tipOff, basket('away', bears[1] ?? '')]);
+    await first.controller.idle();
+    const keptState: ServerState = await serverGame(network);
+    expect((await first.controller.changePlayers(awayAdd('61'))).ok).toBe(true);
+    await first.controller.idle();
+    expect(first.controller.status().queue.refused[0]?.refusal.problem).toBe('player-id-taken');
+    expect((await serverGame(network)).sequence).toBe(keptState.sequence + 1);
+    await first.controller.leave();
+    expect(network.reached).toContain('POST session:release');
+    const status = await reopenedWithATap(network, {
+      storage,
+      rosters,
+      keepScoring: k.keepScoring,
+      kept: { state: keptState, scoring: k.last() },
+    });
+    // Before: the refused add looked like somebody else's; the tap listed, 0-2 on the server.
+    expect(status.notSaved).toEqual([]);
+    expect(status.cannotTell).toBe(false);
+    expect(status.queue.waiting).toBe(0);
+    expect(status.mode).toEqual({ kind: 'scoring' });
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 2, away: 2 });
+  });
+
+  it('counts its own add taken before the state it kept once: an add by somebody else is caught', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const rosters = await serverRosters(network);
+    const k = keeping();
+    const first = device(network, { storage, rosters, keepScoring: k.keepScoring });
+    await first.controller.start();
+    await tapAll(first.controller, [...tipOff, basket('away', bears[1] ?? '')]);
+    await first.controller.idle();
+    // The add kept on top while it waits; the server takes it, and the state kept has it
+    // (as when it is taken during a load): kept on top and in the kept state's sequence.
+    network.mode = 'down';
+    expect((await first.controller.changePlayers(awayAdd('61'))).ok).toBe(true);
+    await first.controller.idle();
+    const withAdd = k.last();
+    expect(withAdd?.onTop.some((c) => c.input.type === 'add-player')).toBe(true);
+    network.mode = 'up';
+    first.controller.online();
+    await first.controller.idle();
+    const keptState: ServerState = await serverGame(network);
+    await first.controller.leave();
+    await somebodyElse(network, rosters, []);
+    const status = await reopenedWithATap(network, {
+      storage,
+      rosters,
+      keepScoring: k.keepScoring,
+      kept: { state: keptState, scoring: withAdd },
+    });
+    // Before: the own add counted again made up for the other's; the tap was sent.
+    expect(status.notSaved.map((t) => t.command.input)).toEqual([basket('home', hawks[0] ?? '')]);
+    expect(status.cannotTell).toBe(false);
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 0, away: 2 });
+  });
+
+  it('still catches an add and a play by somebody else when it has its own adds', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const rosters = await serverRosters(network);
+    const k = keeping();
+    const first = device(network, { storage, rosters, keepScoring: k.keepScoring });
+    await first.controller.start();
+    await tapAll(first.controller, [...tipOff, basket('away', bears[1] ?? '')]);
+    await first.controller.idle();
+    const keptState: ServerState = await serverGame(network);
+    // Its own add, taken after the state it kept.
+    expect((await first.controller.changePlayers(awayAdd('61'))).ok).toBe(true);
+    await first.controller.idle();
+    await first.controller.leave();
+    await somebodyElse(network, rosters, [basket('away', bears[2] ?? '', 3)]);
+    const status = await reopenedWithATap(network, {
+      storage,
+      rosters,
+      keepScoring: k.keepScoring,
+      kept: { state: keptState, scoring: k.last() },
+    });
+    expect(status.notSaved.map((t) => t.command.input)).toEqual([basket('home', hawks[0] ?? '')]);
+    expect(status.cannotTell).toBe(false);
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 0, away: 5 });
+  });
+
+  it('takes the safe side when the lists cannot tell: the tap listed, never sent unasked', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const rosters = await serverRosters(network);
+    const k = keeping();
+    const first = device(network, { storage, rosters, keepScoring: k.keepScoring });
+    await first.controller.start();
+    await tapAll(first.controller, [...tipOff, basket('away', bears[1] ?? '')]);
+    await first.controller.idle();
+    // A state kept with no list of changes (before step 2.242): whose the add since was
+    // cannot be told from it.
+    const { changes: _unknown, ...keptState } = await serverGame(network);
+    expect((await first.controller.changePlayers(awayAdd('61'))).ok).toBe(true);
+    await first.controller.idle();
+    await first.controller.leave();
+    const status = await reopenedWithATap(network, {
+      storage,
+      rosters,
+      keepScoring: k.keepScoring,
+      kept: { state: keptState, scoring: k.last() },
+    });
+    // Before: counted as its own, the tap sent though nobody could tell.
+    expect(status.notSaved.map((t) => t.command.input)).toEqual([basket('home', hawks[0] ?? '')]);
+    expect(status.cannotTell).toBe(true);
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 0, away: 2 });
+  });
+
+  it('shows the game and keeps the scoring rebuilt in hold, though the state after it is lost', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const rosters = await serverRosters(network);
+    const k = keeping();
+    const first = device(network, { storage, rosters, keepScoring: k.keepScoring });
+    await first.controller.start();
+    await tapAll(first.controller, [...tipOff, basket('away', bears[1] ?? '')]);
+    await first.controller.idle();
+    const keptState: ServerState = await serverGame(network);
+    await first.controller.leave();
+    await somebodyElse(network, rosters, [basket('away', bears[2] ?? '', 3)]);
+    const keptScoring = k.last();
+    // The state judging the taps is answered; the one opening loads after it is lost.
+    let statesAnswered = 0;
+    const loseTheSecondState =
+      (ask: typeof globalThis.fetch): typeof globalThis.fetch =>
+      async (input, init) => {
+        const address = String(input instanceof Request ? input.url : input).split('?')[0] ?? '';
+        if (network.mode === 'up' && address.endsWith('/state')) {
+          statesAnswered += 1;
+          if (statesAnswered === 2) throw new TypeError('Failed to fetch');
+        }
+        return ask(input, init);
+      };
+    network.mode = 'down';
+    const again = device(network, {
+      storage,
+      rosters,
+      keepScoring: k.keepScoring,
+      askServer: loseTheSecondState,
+      kept: { state: keptState, scoring: keptScoring },
+    });
+    await again.controller.start();
+    await tapAll(again.controller, [basket('home', hawks[0] ?? '')]);
+    await again.controller.idle();
+    network.mode = 'up';
+    again.controller.online();
+    await again.controller.idle();
+    expect(statesAnswered).toBe(2);
+    const status = again.controller.status();
+    expect(status.notSaved.map((t) => t.command.input)).toEqual([basket('home', hawks[0] ?? '')]);
+    // Before: the tap listed as not saved was still shown, 2-2, and kept on top under
+    // the ended session, until a load answered.
+    expect(status.game === null ? null : scoreOf(status.game)).toEqual({ home: 0, away: 2 });
+    const kept = k.last();
+    expect(kept?.sessionId).not.toBe(keptScoring?.sessionId);
+    expect(kept?.onTop.some((c) => c.input.type === 'score')).toBe(false);
+  });
+
+  it('offers only "Enter again" when it cannot tell, never "Send these plays" (T-358)', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const rosters = await serverRosters(network);
+    const k = keeping();
+    const first = device(network, { storage, rosters, keepScoring: k.keepScoring });
+    await first.controller.start();
+    await tapAll(first.controller, [...tipOff, basket('away', bears[1] ?? '')]);
+    await first.controller.idle();
+    const { changes: _unknown, ...keptState } = await serverGame(network);
+    expect((await first.controller.changePlayers(awayAdd('61'))).ok).toBe(true);
+    await first.controller.idle();
+    await first.controller.leave();
+    network.mode = 'down';
+    const again = device(network, {
+      storage,
+      rosters,
+      keepScoring: k.keepScoring,
+      kept: { state: keptState, scoring: k.last() },
+    });
+    await again.controller.start();
+    await tapAll(again.controller, [basket('home', hawks[0] ?? '')]);
+    await again.controller.idle();
+    network.mode = 'up';
+    again.controller.online();
+    await again.controller.idle();
+    expect(again.controller.status().cannotTell).toBe(true);
+    // Before: "Send these plays" was offered. The session the plays were made under was
+    // released, so the server refused it nearly always (review M1): taken away.
+    expect(again.controller.status().sendNotSaved).toBe('none');
+    const listed = again.controller.status().notSaved;
+    expect(listed.map((t) => t.command.input)).toEqual([basket('home', hawks[0] ?? '')]);
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 0, away: 2 });
+    expect((await again.controller.enterAgain(listed[0]?.command.commandId ?? '')).ok).toBe(true);
+    await again.controller.idle();
+    expect(again.controller.status().notSaved).toEqual([]);
+    expect(again.controller.status().cannotTell).toBe(false);
+    expect(scoreOf((await serverGame(network)).state)).toEqual({ home: 2, away: 2 });
+  });
+
+  it('leaves no offer up when judging again finds a command by somebody else (review M2)', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const rosters = await serverRosters(network);
+    const k = keeping();
+    const first = device(network, { storage, rosters, keepScoring: k.keepScoring });
+    await first.controller.start();
+    await tapAll(first.controller, [...tipOff, basket('away', bears[1] ?? '')]);
+    await first.controller.idle();
+    const { changes: _unknown, ...keptState } = await serverGame(network);
+    expect((await first.controller.changePlayers(awayAdd('61'))).ok).toBe(true);
+    await first.controller.idle();
+    await first.controller.leave();
+    // The first judging cannot tell. A tap made while it asks is made under the ended
+    // session, so the taps are judged again; that time a play by somebody else is since.
+    const somebodyElsesPlay = '01900000-0000-7000-8000-0000000be1f0';
+    let states = 0;
+    let tapMeanwhile: () => Promise<void> = () => Promise.resolve();
+    network.mode = 'down';
+    const again = device(network, {
+      storage,
+      rosters,
+      keepScoring: k.keepScoring,
+      kept: { state: keptState, scoring: k.last() },
+      askServer: (ask) => async (input, init) => {
+        const address = String(input instanceof Request ? input.url : input).split('?')[0] ?? '';
+        if (network.mode !== 'up' || !address.endsWith('/state')) return ask(input, init);
+        states += 1;
+        if (states === 1) await tapMeanwhile();
+        const answer = await ask(input, init);
+        if (states !== 2) return answer;
+        const body = (await answer.json()) as { sequence: number; state: { recent: string[] } };
+        body.sequence += 1;
+        body.state.recent = [...body.state.recent, somebodyElsesPlay];
+        return new Response(JSON.stringify(body), {
+          status: answer.status,
+          headers: answer.headers,
+        });
+      },
+    });
+    await again.controller.start();
+    await tapAll(again.controller, [basket('home', hawks[0] ?? '')]);
+    await again.controller.idle();
+    tapMeanwhile = () => tapAll(again.controller, [basket('home', hawks[1] ?? '')]);
+    network.mode = 'up';
+    again.controller.online();
+    await again.controller.idle();
+    expect(states).toBeGreaterThanOrEqual(2);
+    const status = again.controller.status();
+    expect(status.notSaved.map((t) => t.command.input)).toEqual(
+      expect.arrayContaining([basket('home', hawks[0] ?? ''), basket('home', hawks[1] ?? '')]),
+    );
+    expect(status.notSaved).toHaveLength(2);
+    // Before: the offer made when the first judging could not tell stayed up, though the
+    // second found somebody else's play.
+    expect(status.sendNotSaved).toBe('none');
+    expect(status.cannotTell).toBe(false);
+  });
+});
+
+describe('tracker controller: a fresh answer wins for names (T-487)', () => {
+  /** The copy kept before: the home team's first player under the name once recorded. */
+  const recorded = (rosters: DeviceRosters): DeviceRosters => ({
+    ...rosters,
+    home: {
+      ...rosters.home,
+      players: rosters.home.players.map((p, i) =>
+        i === 0 ? { ...p, firstName: 'Ned', lastName: 'Hawkinsrecorded' } : p,
+      ),
+    },
+  });
+  const urlOf = (input: Parameters<typeof globalThis.fetch>[0]) =>
+    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  /** The rosters answer first; the session is asked after and gets no answer. */
+  const rostersFirst = (ask: typeof globalThis.fetch): typeof globalThis.fetch => {
+    let answered = () => {};
+    const rostersIn = new Promise<void>((done) => (answered = done));
+    return async (input, init) => {
+      if (urlOf(input).includes('/rosters')) {
+        const answer = await ask(input, init);
+        answered();
+        return answer;
+      }
+      if (urlOf(input).includes('/session')) {
+        await rostersIn;
+        // The device has laid the answer on its rosters before opening is unanswered.
+        await new Promise((done) => setTimeout(done, 0));
+        throw new TypeError('Failed to fetch');
+      }
+      return ask(input, init);
+    };
+  };
+
+  /** A game the device scored and kept, then left: what a reload finds. */
+  async function keptGame(network: EndpointNetwork, storage: QueueStorage, rosters: DeviceRosters) {
+    let scoring: DeviceScoring | null = null;
+    const first = device(network, {
+      storage,
+      rosters,
+      keepScoring: (kept) => {
+        scoring = kept;
+        return Promise.resolve();
+      },
+    });
+    await first.controller.start();
+    await tapAll(first.controller, tipOff);
+    await first.controller.idle();
+    const state: ServerState = await serverGame(network);
+    return { first, state, scoring: (): DeviceScoring | null => scoring };
+  }
+
+  it('replaces the kept names of every player the server knows, shown and stored, though opening gets no answer', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const fresh = await serverRosters(network);
+    const { first, state, scoring } = await keptGame(network, storage, fresh);
+    await first.controller.leave();
+    const kept = scoring();
+    if (kept === null) throw new Error('nothing kept');
+    const stored: DeviceRosters[] = [];
+    const again = device(network, {
+      storage,
+      rosters: recorded(fresh),
+      keptRosters: recorded(fresh),
+      kept: { state, scoring: kept },
+      askServer: rostersFirst,
+      keepRosters: (r) => {
+        stored.push(r);
+        return Promise.resolve();
+      },
+    });
+    await again.controller.start();
+    await again.controller.idle();
+    const status = again.controller.status();
+    // Scored from the device's copy, the names the server's.
+    expect(status.mode).toEqual({ kind: 'scoring' });
+    expect(status.rosters?.home.players[0]).toMatchObject({
+      firstName: fresh.home.players[0]?.firstName,
+      lastName: fresh.home.players[0]?.lastName,
+    });
+    expect(JSON.stringify(status.rosters)).not.toContain('Hawkinsrecorded');
+    expect(stored.length).toBeGreaterThan(0);
+    expect(JSON.stringify(stored.at(-1))).not.toContain('Hawkinsrecorded');
+  });
+
+  it('keeps a player added at the table whose change waits, with its taps; no waiting tap changes', async () => {
+    const network = endpointNetwork();
+    const storage = createMemoryQueueStorage();
+    const fresh = await serverRosters(network);
+    const { first, state, scoring } = await keptGame(network, storage, fresh);
+    network.mode = 'down';
+    const added = await first.controller.changePlayers([
+      { type: 'add-player', side: 'away', jersey: '41', name: '' },
+    ]);
+    if (!added.ok) throw new Error('not added');
+    const newId = added.playerIds[0] ?? '';
+    await tapAll(first.controller, [basket('home', hawks[0] ?? '')]);
+    await first.controller.leave();
+    network.mode = 'up';
+    const before = (await storage.list(gameId)).map((e) => [e.command.commandId, e.state]);
+    expect(before).toHaveLength(2);
+    const kept = scoring();
+    if (kept === null) throw new Error('nothing kept');
+    const old = recorded(fresh);
+    const withAdded: DeviceRosters = {
+      ...old,
+      away: {
+        ...old.away,
+        players: [
+          ...old.away.players,
+          {
+            personId: newId,
+            firstName: '',
+            lastName: '',
+            jerseyNumber: '41',
+            left: false,
+            addedAtGameId: gameId,
+            toReview: true,
+          },
+        ],
+      },
+    };
+    const stored: DeviceRosters[] = [];
+    const again = device(network, {
+      storage,
+      rosters: old,
+      keptRosters: withAdded,
+      kept: { state, scoring: kept },
+      askServer: rostersFirst,
+      // Nothing is sent: the add and the tap wait.
+      sendTaps: () => () => Promise.reject(new TypeError('Failed to fetch')),
+      keepRosters: (r) => {
+        stored.push(r);
+        return Promise.resolve();
+      },
+    });
+    await again.controller.start();
+    await again.controller.idle();
+    const status = again.controller.status();
+    expect(status.queue.waiting).toBe(2);
+    expect((await storage.list(gameId)).map((e) => [e.command.commandId, e.state])).toEqual(before);
+    expect(status.rosters?.away.players.map((p) => p.jerseyNumber)).toContain('41');
+    // Stored with the player the server does not know yet, and the server's names.
+    expect(stored.at(-1)?.away.players.map((p) => p.personId)).toContain(newId);
+    expect(JSON.stringify(stored.at(-1))).not.toContain('Hawkinsrecorded');
+    expect(JSON.stringify(status.rosters)).not.toContain('Hawkinsrecorded');
+  });
+});
+
+describe('tracker controller: an open game asks for its rosters again (T-489)', () => {
+  const urlOf = (input: Parameters<typeof globalThis.fetch>[0]) =>
+    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  /** Counts the rosters asked for; while `failing()`, they get no answer. */
+  function rostersAsked(failing: () => boolean = () => false) {
+    let asked = 0;
+    const wrap =
+      (ask: typeof globalThis.fetch): typeof globalThis.fetch =>
+      async (input, init) => {
+        if (urlOf(input).includes('/rosters')) {
+          asked += 1;
+          if (failing()) throw new TypeError('Failed to fetch');
+        }
+        return ask(input, init);
+      };
+    return { wrap, asked: () => asked };
+  }
+  /** The page's copy: the home team's first player under the name once recorded. */
+  const recorded = (rosters: DeviceRosters): DeviceRosters => ({
+    ...rosters,
+    home: {
+      ...rosters.home,
+      players: rosters.home.players.map((p, i) =>
+        i === 0 ? { ...p, firstName: 'Ned', lastName: 'Hawkinsrecorded' } : p,
+      ),
+    },
+  });
+
+  it('asks when the page is shown again, when the network is back, and every five minutes on the renewal', async () => {
+    const network = endpointNetwork();
+    const fresh = await serverRosters(network);
+    const counter = rostersAsked();
+    const { controller, clock } = device(network, { rosters: fresh, askServer: counter.wrap });
+    await controller.start();
+    await controller.idle();
+    const opened = counter.asked();
+    expect(opened).toBeGreaterThanOrEqual(1);
+    controller.hidden();
+    controller.awake();
+    await controller.idle();
+    expect(counter.asked()).toBe(opened + 1);
+    controller.online();
+    await controller.idle();
+    expect(counter.asked()).toBe(opened + 2);
+    // Renewed every 30 s: not asked again within five minutes, then once.
+    await clock.advance(rostersAgainMs - 31_000);
+    await controller.idle();
+    expect(counter.asked()).toBe(opened + 2);
+    await clock.advance(62_000);
+    await controller.idle();
+    expect(counter.asked()).toBe(opened + 3);
+    expect(controller.status().mode).toEqual({ kind: 'scoring' });
+    await controller.leave();
+  });
+
+  it('a fetch with no answer changes nothing: the rosters shown and stored, the kept page', async () => {
+    const network = endpointNetwork();
+    const fresh = await serverRosters(network);
+    let failing = false;
+    const counter = rostersAsked(() => failing);
+    const stored: DeviceRosters[] = [];
+    let renewed = 0;
+    const { controller, clock } = device(network, {
+      rosters: recorded(fresh),
+      askServer: counter.wrap,
+      keepRosters: (r) => {
+        stored.push(r);
+        return Promise.resolve();
+      },
+      renewKeptPage: () => {
+        renewed += 1;
+      },
+    });
+    await controller.start();
+    await controller.idle();
+    failing = true;
+    const shown = JSON.stringify(controller.status().rosters);
+    const [keptNow, renewedNow, asked] = [stored.length, renewed, counter.asked()];
+    controller.hidden();
+    controller.awake();
+    await clock.advance(rostersAgainMs + 31_000);
+    await controller.idle();
+    expect(counter.asked()).toBeGreaterThanOrEqual(asked + 2);
+    expect(JSON.stringify(controller.status().rosters)).toBe(shown);
+    expect(stored).toHaveLength(keptNow);
+    expect(renewed).toBe(renewedNow);
+    await controller.leave();
+  });
+
+  it('never delays, reorders or resends a waiting tap', async () => {
+    const network = endpointNetwork();
+    const fresh = await serverRosters(network);
+    const storage = createMemoryQueueStorage();
+    let down = true;
+    const sent: string[] = [];
+    const { controller, clock } = device(network, {
+      storage,
+      rosters: recorded(fresh),
+      sendTaps: (send) => async (input, init) => {
+        if (down) throw new TypeError('Failed to fetch');
+        sent.push(String(init?.body));
+        return send(input, init);
+      },
+    });
+    await controller.start();
+    await tapAll(controller, [...tipOff, basket('home', hawks[0] ?? '')]);
+    await controller.idle();
+    const before = (await storage.list(gameId)).map((e) => [e.command.commandId, e.state]);
+    expect(before.length).toBeGreaterThan(0);
+    controller.online();
+    await clock.advance(rostersAgainMs + 31_000);
+    await controller.idle();
+    // The rosters were fetched fresh meanwhile; the taps wait as they were, in order.
+    expect(JSON.stringify(controller.status().rosters)).not.toContain('Hawkinsrecorded');
+    expect((await storage.list(gameId)).map((e) => [e.command.commandId, e.state])).toEqual(before);
+    expect(controller.status().queue.waiting).toBe(before.length);
+    down = false;
+    controller.online();
+    await clock.advance(5_000);
+    await controller.idle();
+    expect(controller.status().queue.waiting).toBe(0);
+    // Each sent once, in the order made.
+    const ids = sent.flatMap((body) =>
+      (JSON.parse(body) as { commands: { commandId: string }[] }).commands.map((c) => c.commandId),
+    );
+    expect(ids).toEqual(before.map(([id]) => id));
+    await controller.leave();
+  });
+
+  it("replaces the worker's kept page when a fresh answer changed what is stored, and when the network is back", async () => {
+    const network = endpointNetwork();
+    const fresh = await serverRosters(network);
+    let renewed = 0;
+    const { controller, clock } = device(network, {
+      rosters: recorded(fresh),
+      renewKeptPage: () => {
+        renewed += 1;
+      },
+    });
+    await controller.start();
+    await controller.idle();
+    // The page's copy held the recorded name: the fresh answer changed it.
+    expect(renewed).toBe(1);
+    // Asked again, the same answer: nothing to replace.
+    await clock.advance(rostersAgainMs + 31_000);
+    await controller.idle();
+    expect(renewed).toBe(1);
+    // The network is back: replaced whatever the answer.
+    controller.online();
+    await controller.idle();
+    expect(renewed).toBe(2);
+    await controller.leave();
   });
 });

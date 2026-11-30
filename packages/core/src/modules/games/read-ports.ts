@@ -1,5 +1,6 @@
 // What the public game page needs from storage (step 2.40). packages/database supplies
 // it, bound to one league (T-28). Rows of words and numbers only (T-29, T-81).
+import type { MarkResult } from './corrected-mark.ts';
 
 export type GamePageTeam = {
   readonly id: string;
@@ -26,6 +27,8 @@ export type GamePersonRecord = {
   readonly firstName: string;
   readonly lastName: string;
   readonly isMinor: boolean | null;
+  /** Present, and true, only for a walk-up of unknown age (S-136): showName's `walkUp`. */
+  readonly walkUp?: true;
   readonly visibility: string;
 };
 
@@ -42,14 +45,31 @@ export type GamesReadStore = {
         readonly captureMode: string;
         readonly homeScore: number | null;
         readonly awayScore: number | null;
+        /** A final game's overtime periods (P7 §5.6); null when not known or not final. */
+        readonly overtimePeriods: number | null;
         readonly finalizedAt: string | null;
         readonly binned: boolean;
         /** The rules it is played under, as stored: its own once fixed (`format`), else
          * its season's; null or undefined when neither is stored (the starting set). */
         readonly rules: unknown;
+        /**
+         * The side the tracker's transfer kept as a team (step 2.233, T-770, T-771), when
+         * one is: its players are stand-ins, no one's, so the public is shown that side as
+         * a team whose player numbers are not public, with its totals read from the plays.
+         */
+        readonly sideAsTeam?: 'home' | 'away';
       }
     | undefined
   >;
+  /**
+   * What a season keeps ("Statistics kept", P7 §1), as the statistics page reads it: the
+   * statistics it names itself, in its order (empty when it names none, record 070), and
+   * its rules as stored. Undefined when the season is not here. Only the game's page asks
+   * for it (step 2.196): its box score's columns are the season's, as it is today.
+   */
+  readonly seasonStatistics: (
+    seasonId: string,
+  ) => Promise<{ readonly statKeys: readonly string[]; readonly rules: unknown } | undefined>;
   readonly teams: (teamIds: readonly string[]) => Promise<readonly GamePageTeam[]>;
   /** The engine's saved state of the game (T3 §8), as stored, or undefined if it has none. */
   readonly state: (gameId: string) => Promise<unknown>;
@@ -57,6 +77,11 @@ export type GamesReadStore = {
   readonly people: (personIds: readonly string[]) => Promise<readonly GamePersonRecord[]>;
   /** The date (YYYY-MM-DD) of the game's latest correction, never its reason (S-7). */
   readonly correctedOn: (gameId: string) => Promise<string | undefined>;
+  /**
+   * The result as it stood while the game is being corrected: what its open reopen took
+   * back (S-47, step 2.159); undefined when no reopen is open (resultBeingCorrected).
+   */
+  readonly resultBeingCorrected: (gameId: string) => Promise<MarkResult | undefined>;
 };
 
 /**

@@ -4,6 +4,7 @@
 import {
   stillKept,
   withLineupPicks,
+  withScoring,
   type OpenedGame,
   type OpenedGameStorage,
 } from './opened-game-storage.ts';
@@ -35,23 +36,30 @@ export function createMemoryOpenedGameStorage(): OpenedGameStorage {
           rostersSavedAt: savedAt,
           state: found?.state ?? null,
           confirmedFormat: found?.confirmedFormat ?? null,
+          ...(found?.scoring === undefined ? {} : { scoring: found.scoring }),
           ...(found?.lineupPicks === undefined ? {} : { lineupPicks: found.lineupPicks }),
         }),
       );
     },
-    async forgetOthers(owner, olderThan) {
+    async forgetOthers(owner, olderThan, withTaps) {
       for (const [gameId, game] of games) {
-        if (!stillKept(game, owner, olderThan)) games.delete(gameId);
+        if (!stillKept(game, owner, olderThan, withTaps)) games.delete(gameId);
       }
     },
     async forgetAll() {
       games.clear();
+    },
+    async forgetGame(gameId) {
+      games.delete(gameId);
     },
     async saveState(gameId, state) {
       change(gameId, (game) => ({ ...game, state }));
     },
     async confirmFormat(gameId, format) {
       change(gameId, (game) => ({ ...game, confirmedFormat: format }));
+    },
+    async saveScoring(gameId, scoring) {
+      change(gameId, (game) => withScoring(game, scoring));
     },
     async saveLineupPicks(gameId, picks) {
       change(gameId, (game) => withLineupPicks(game, picks));

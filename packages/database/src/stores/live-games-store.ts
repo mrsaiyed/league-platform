@@ -3,6 +3,8 @@
 import type { LiveGamesStore } from '@srleagues/core';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
+  findGameDecidedBy,
+  listHandResults,
   findGameEndedAgo,
   findGameEvent,
   findLastGameEnd,
@@ -15,6 +17,7 @@ import {
   insertTablePlayer,
   listRefusedAdds,
   listGamePlayerLines,
+  listGameEventsAfter,
   listGamePlayers,
   listTakenCommands,
   removeTablePlayer,
@@ -38,7 +41,8 @@ export function liveGamesStore(scope: LeagueScope): LiveGamesStore {
     takenCommands: (gameId, commandIds) => listTakenCommands(scope, gameId, commandIds),
     addEvents: (events) => insertGameEvents(scope, events),
     wasDecided: (gameId) => gameWasDecided(scope, gameId),
-    saveState: (gameId, seq, state) => saveGameState(scope, gameId, seq, state),
+    saveState: (gameId, seq, state, sideAsTeam) =>
+      saveGameState(scope, gameId, seq, state, sideAsTeam),
     players: (gameId) => listGamePlayers(scope, gameId),
     lines: async (gameId) =>
       (await listGamePlayerLines(scope, gameId)).map((line) => ({
@@ -49,6 +53,8 @@ export function liveGamesStore(scope: LeagueScope): LiveGamesStore {
     saveLines: (gameId, lines, removed) => saveGameLines(scope, gameId, lines, removed),
     findLastEnd: (gameId) => findLastGameEnd(scope, gameId),
     endedAgo: (gameId) => findGameEndedAgo(scope, gameId),
+    decidedBy: (gameId) => findGameDecidedBy(scope, gameId),
+    handResults: (gameIds) => listHandResults(scope, gameIds),
     findEvent: (gameId, commandId) => findGameEvent(scope, gameId, commandId),
     // The players the scorer's table adds, changes and takes off (record 058).
     findTablePlayer: (teamId, personId) => findTablePlayer(scope, teamId, personId),
@@ -59,5 +65,6 @@ export function liveGamesStore(scope: LeagueScope): LiveGamesStore {
       removeTablePlayer(scope, entryId, personId, gameId, thisGameToo),
     refusedAdds: (gameId) => listRefusedAdds(scope, gameId),
     lastEventSeq: (gameId) => findLastEventSeq(scope, gameId),
+    eventsAfter: (gameId, afterSeq, limit) => listGameEventsAfter(scope, gameId, afterSeq, limit),
   };
 }

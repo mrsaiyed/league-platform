@@ -14,12 +14,19 @@ import {
   accessibilityProblems,
   buildNext,
   freePort,
+  leagueDay,
   launch,
   startNext,
   waitFor,
   whatWentWrong,
 } from './web-browser-kit.mjs';
 
+// The file's days: over a year after the made-up world's today (it reads this computer's
+// clock), so always ahead, whatever day it is run (T-404), and a 30 February that never is.
+const worldNow = new Date().toISOString();
+const first = leagueDay(worldNow, 400);
+const second = leagueDay(worldNow, 407);
+const noSuchDay = `${Number(first.slice(0, 4)) + 1}-02-30`;
 const failures = [];
 const checked = [];
 const note = (label, ok, detail = '') => {
@@ -37,11 +44,11 @@ const step = async (name, run) => {
 /** Three good games, a team the season does not have (row 4) and a date that does not exist (row 5). */
 const madeUpFile = [
   'Date,Time,Home,Away,Venue,Court,Home score,Away score',
-  '2027-01-09,18:00,Lions,Tigers,Central Gym,Court 1,,',
-  '2027-01-09,19:30,Hawks,Bears,Central Gym,Court 2,,',
-  '2027-01-16,18:00,Lions,Comets,Central Gym,Court 1,,',
-  '2027-02-30,18:00,Tigers,Hawks,Central Gym,Court 1,,',
-  '2027-01-16,19:30,Bears,Lions,Central Gym,Court 2,52,47',
+  `${first},18:00,Lions,Tigers,Central Gym,Court 1,,`,
+  `${first},19:30,Hawks,Bears,Central Gym,Court 2,,`,
+  `${second},18:00,Lions,Comets,Central Gym,Court 1,,`,
+  `${noSuchDay},18:00,Tigers,Hawks,Central Gym,Court 1,,`,
+  `${second},19:30,Bears,Lions,Central Gym,Court 2,52,47`,
 ].join('\n');
 
 let built = true;
@@ -90,6 +97,13 @@ async function noSidewaysScroll(page, label) {
   note(`no sideways scrolling at phone width: ${label}`, width <= inner, `${width} > ${inner}`);
 }
 const shows = async (page, text) => (await page.getByText(text).count()) > 0;
+const saidOnce = async (page, text) =>
+  (await page.locator('.ui-notice').filter({ hasText: text }).count()) === 1;
+// Since T-434 a step's answer is never in the address: at most the import shown.
+const addressHoldsNoAnswer = (page) => {
+  const words = [...new URL(page.url()).searchParams.keys()];
+  return words.every((word) => word === 'import');
+};
 
 if (browser) {
   await step('import, apply and undo a file with two bad rows', async () => {
@@ -111,12 +125,24 @@ if (browser) {
         buffer: Buffer.from(madeUpFile),
       });
       await Promise.all([
-        page.waitForURL((url) => url.searchParams.get('done') === 'upload'),
+        page.waitForURL((url) => url.searchParams.has('import')),
         page.getByRole('button', { name: 'Upload and check' }).click(),
       ]);
       await page.getByText('2 rows will be left out').waitFor();
+      note('the upload is said once', await saidOnce(page, 'The file was uploaded.'));
+      note('the address holds the import and no answer', addressHoldsNoAnswer(page));
       note('the report names the file', await shows(page, 'File: made-up-fixtures.csv'));
       note('the report counts the good games', await shows(page, '3 games can be added.'));
+      // Step 2.165: the report writes a time as the games list does, and names the zone once.
+      const table = page.getByRole('region', { name: 'Games in the file' });
+      const cells = await table.getByRole('cell').allTextContents();
+      note('the report writes 18:00 as "6:00 PM"', cells.includes('6:00 PM'), cells.join(' | '));
+      note('the report writes no time as "18:00"', !cells.includes('18:00'));
+      note('the report writes no day as "2026-11-22"', !cells.includes(first));
+      note(
+        'the import page names the zone once',
+        (await page.locator('[data-times-zone]').count()) === 1,
+      );
       const problems = await page
         .getByRole('region', { name: '2 rows will be left out' })
         .getByRole('listitem')
@@ -142,11 +168,9 @@ if (browser) {
       await accessible(page, 'the report');
       await noSidewaysScroll(page, 'the report');
 
-      await Promise.all([
-        page.waitForURL((url) => url.searchParams.get('done') === 'apply'),
-        page.getByRole('button', { name: 'Add 3 games to the schedule draft' }).click(),
-      ]);
+      await page.getByRole('button', { name: 'Add 3 games to the schedule draft' }).click();
       await page.getByText('The games were added to the schedule draft.').waitFor();
+      note('the address after adding holds no answer', addressHoldsNoAnswer(page));
       note(
         'the draft now holds the three games',
         await shows(page, 'The schedule draft has 3 changes that are not published yet.'),
@@ -156,11 +180,25 @@ if (browser) {
         await shows(page, '1 final score will be recorded once its game is published.'),
       );
       await accessible(page, 'after adding the games');
+      const imported = new URL(page.url()).searchParams.get('import');
+      await page.reload();
+      await page.getByText('The schedule draft has 3 changes').waitFor();
+      note(
+        'a reload does not say the games were added again',
+        (await page.getByText('The games were added to the schedule draft.').count()) === 0,
+      );
+      // An address with the old answer's words in it says nothing: no step, no clashes.
+      for (const words of ['done=apply&clashes=7', 'done=undo', 'problem=file-too-large']) {
+        await open(page, `${screen}?import=${imported}&${words}`);
+        note(
+          `a typed address (${words}) says nothing`,
+          (await page
+            .locator('.ui-notice[data-kind=saved], .ui-notice[data-kind=error]')
+            .count()) === 0 && !(await shows(page, 'clash')),
+        );
+      }
 
-      await Promise.all([
-        page.waitForURL((url) => url.searchParams.get('done') === 'undo'),
-        page.getByRole('button', { name: 'Undo this import' }).click(),
-      ]);
+      await page.getByRole('button', { name: 'Undo this import' }).click();
       await page.getByText('The import was undone.', { exact: false }).first().waitFor();
       note('undo empties the draft again', await shows(page, 'The schedule draft is empty'));
       note(
@@ -182,7 +220,7 @@ if (browser) {
   await step('a file just over the import limit gets our own notice', async () => {
     // About 850 KB: over the import's limit (800 KB), under the 2 MB a server action may
     // read (next.config.ts), so it must reach our check and not the framework's error.
-    const row = '2027-01-09,18:00,Lions,Tigers,Central Gym,Court 1,,\n';
+    const row = `${first},18:00,Lions,Tigers,Central Gym,Court 1,,\n`;
     const big = `Date,Time,Home,Away,Venue,Court,Home score,Away score\n${row.repeat(
       Math.ceil(850_000 / row.length),
     )}`;
@@ -198,13 +236,18 @@ if (browser) {
         mimeType: 'text/csv',
         buffer: Buffer.from(big),
       });
-      await Promise.all([
-        page.waitForURL((url) => url.searchParams.get('problem') === 'file-too-large'),
-        page.getByRole('button', { name: 'Upload and check' }).click(),
-      ]);
+      await page.getByRole('button', { name: 'Upload and check' }).click();
+      await page.getByText('The file is too large to import at once').waitFor();
       note(
         'a file over the limit is refused in plain words',
-        await shows(page, 'The file is too large to import at once'),
+        await saidOnce(page, 'The file is too large to import at once'),
+      );
+      note('the refusal is not in the address', addressHoldsNoAnswer(page));
+      await page.reload();
+      await page.getByRole('heading', { level: 1, name: 'Import fixtures' }).waitFor();
+      note(
+        'a reload does not repeat the refusal',
+        !(await shows(page, 'The file is too large to import at once')),
       );
       await accessible(page, 'the too-large notice');
     } finally {

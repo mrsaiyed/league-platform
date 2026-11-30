@@ -15,6 +15,7 @@ import {
   seasonId,
 } from '../memory-games.test-helper.ts';
 import { getBoxScoreSheet } from './get-box-score-sheet.ts';
+import { setBoxScore } from './set-box-score.ts';
 
 const personId = '01900000-0000-7000-8000-0000000d0001';
 const roster = [
@@ -50,8 +51,25 @@ describe('getBoxScoreSheet', () => {
         statKeys: ['points', 'fg3', 'fg1', 'fouls'],
         minutes: true,
         locked: null,
+        allowTies: false,
       },
     });
+  });
+
+  it('says whether the rules that apply to the game allow a tie (step 2.186)', async () => {
+    const { deps, as } = memoryGames({
+      games: [game(1, { format: rules((r) => void (r.allowTies = true)) }), game(2)],
+      roster,
+    });
+    for (const [n, allowTies] of [
+      [1, true],
+      [2, false],
+    ] as const) {
+      expect(await getBoxScoreSheet(as(ownerId), { gameId: gameUuid(n) }, deps)).toMatchObject({
+        ok: true,
+        value: { allowTies },
+      });
+    }
   });
 
   it('follows a points-only season, and keeps stats and minutes lines already hold', async () => {
@@ -135,6 +153,27 @@ describe('getBoxScoreSheet', () => {
     ).toMatchObject({ value: { locked: 'tracked' } });
   });
 
+  it('says a postponed game cannot be saved here: it has not been played (step 2.158)', async () => {
+    const { deps, as } = memoryGames({
+      games: [game(1, { status: 'postponed' }), game(2, { status: 'cancelled' }), game(3)],
+      grants: [scorekeeperGrant],
+    });
+    expect(await getBoxScoreSheet(as(ownerId), { gameId: gameUuid(1) }, deps)).toMatchObject({
+      value: { locked: 'postponed', mayReopen: false, mayCallOff: true },
+    });
+    // Who may put it back is who may call it off (games.results): not a scorekeeper.
+    expect(await getBoxScoreSheet(as(scorekeeperId), { gameId: gameUuid(2) }, deps)).toMatchObject({
+      value: { locked: 'cancelled', mayCallOff: false },
+    });
+    expect(await getBoxScoreSheet(as(ownerId), { gameId: gameUuid(2) }, deps)).toMatchObject({
+      value: { mayCallOff: true },
+    });
+    // Only asked of a game called off.
+    expect(await getBoxScoreSheet(as(ownerId), { gameId: gameUuid(3) }, deps)).toMatchObject({
+      value: { mayCallOff: false },
+    });
+  });
+
   it('answers a missing or binned game as not found, and refuses one who may not score', async () => {
     const { deps, as } = memoryGames({
       games: [game(1, { binned: true })],
@@ -152,5 +191,54 @@ describe('getBoxScoreSheet', () => {
     expect(await getBoxScoreSheet(as(editorId), { gameId: gameUuid(1) }, deps)).toMatchObject({
       error: { code: 'not-allowed' },
     });
+  });
+
+  it('shows the sheet in an archived or suspended league, with nothing to change (T-519)', async () => {
+    for (const status of ['archived', 'suspended'] as const) {
+      const { deps, as } = memoryGames({
+        games: [finalGame(1), game(2, { status: 'cancelled' })],
+        roster,
+        grants: [scorekeeperGrant, editorGrant],
+        status,
+      });
+      // The admin opens a final game's box score: the sheet, locked by the league's state,
+      // offering no reopen, no correction and no putting back.
+      expect(await getBoxScoreSheet(as(ownerId), { gameId: gameUuid(1) }, deps)).toMatchObject({
+        ok: true,
+        value: {
+          game: { id: gameUuid(1) },
+          players: [roster[0]],
+          locked: status,
+          mayReopen: false,
+          mayCorrect: false,
+          mayCallOff: false,
+        },
+      });
+      expect(await getBoxScoreSheet(as(ownerId), { gameId: gameUuid(2) }, deps)).toMatchObject({
+        value: { locked: status, mayCallOff: false },
+      });
+      // Those who could open it before still can in an archived league; in a suspended
+      // one only the owner and admins, as the league itself opens only to them (S-126,
+      // T-520). Those who could not still cannot.
+      expect(
+        await getBoxScoreSheet(as(scorekeeperId), { gameId: gameUuid(1) }, deps),
+      ).toMatchObject(
+        status === 'archived'
+          ? { ok: true, value: { locked: status } }
+          : { ok: false, error: { code: 'not-allowed' } },
+      );
+      expect(await getBoxScoreSheet(as(editorId), { gameId: gameUuid(1) }, deps)).toMatchObject({
+        error: { code: 'not-allowed' },
+      });
+      // Every change stays refused: saving the sheet of a game not yet decided.
+      const open = memoryGames({ games: [game(3)], roster, status });
+      expect(
+        await setBoxScore(
+          open.as(ownerId),
+          { gameId: gameUuid(3), version: 1, homeScore: 50, awayScore: 40, lines: [] },
+          open.deps,
+        ),
+      ).toMatchObject({ ok: false, error: { code: 'not-allowed' } });
+    }
   });
 });

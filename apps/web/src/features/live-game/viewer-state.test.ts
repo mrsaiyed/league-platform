@@ -39,6 +39,28 @@ const applySnapshot = (state: ViewerState, snap: GameSnapshot): ViewerState =>
 const viewing = (sequence: number) => applySnapshot(startViewing(gameId), snapshot(sequence));
 
 describe('a viewer fed numbered messages', () => {
+  it("takes a snapshot whose player keys are not the ones it holds whole (T-462's release)", () => {
+    const line = (playerId: string, points: number) => ({
+      playerId,
+      side: 'home' as const,
+      name: null,
+      jersey: '4',
+      points,
+      fouls: 0,
+      onCourt: true,
+    });
+    // Arrived before the release: the player under their old id.
+    const before = applySnapshot(startViewing(gameId), {
+      ...snapshot(3),
+      players: [line('01900000-0000-7000-8000-00000000f001', 2)],
+    });
+    // The next answer knows the same player by their key in this game only.
+    const keyed = [line('3c0f9a1e-77b2-8d40-9a65-2f1e0c4b7d93', 4)];
+    const after = applySnapshot(before, { ...snapshot(4), players: keyed });
+    expect(after.game?.players).toEqual(keyed);
+    expect(after.game?.sequence).toBe(4);
+  });
+
   it('waits for the first snapshot before applying anything', () => {
     const r = applyMessage(startViewing(gameId), message(1));
     expect(r.outcome).toBe('waiting');
@@ -133,5 +155,58 @@ describe('a viewer fed numbered messages', () => {
   });
   it('ignores a snapshot for another game without a refetch', () => {
     expect(adopt(startViewing(gameId), { ...snapshot(1), gameId: otherGame }).refetch).toBe(false);
+  });
+});
+
+describe("a live message's recent plays, team status and players (step 2.104, T-753, T-754)", () => {
+  const play = (playId: string, points: 1 | 2 | 3) => ({
+    type: 'score' as const,
+    side: 'home' as const,
+    playerName: null,
+    jersey: null,
+    points,
+    playId,
+    period: 1,
+    clockMs: 400_000,
+  });
+  const line = {
+    playerId: '0192f000-0000-7000-8000-0000000000a1',
+    side: 'home' as const,
+    name: 'Ada',
+    jersey: '4',
+    points: 3,
+    fouls: 0,
+    onCourt: true,
+    fg3: 1,
+  };
+  const status = {
+    home: { bonus: 0 as const, timeoutsLeft: { full: 3, short: 1 } },
+    away: { bonus: 1 as const, timeoutsLeft: { full: 2, short: 0 } },
+  };
+
+  it('takes them whole: a play taken back is gone, the players follow the message', () => {
+    let state = viewing(1);
+    state = applyMessage(state, {
+      ...message(2),
+      recentPlays: [play('a', 2), play('b', 3)],
+      teamStatus: status,
+      players: [line],
+    }).state;
+    expect(state.game?.recentPlays?.map((p) => p.playId)).toEqual(['a', 'b']);
+    expect(state.game?.teamStatus).toEqual(status);
+    expect(state.game?.players).toEqual([line]);
+    expect(state.game !== null && playersAreCurrent(state.game)).toBe(true);
+    state = applyMessage(state, { ...message(3), recentPlays: [play('a', 2)] }).state;
+    expect(state.game?.recentPlays?.map((p) => p.playId)).toEqual(['a']);
+    // Players not listed: kept, but no longer current, so the page fetches them.
+    expect(state.game !== null && playersAreCurrent(state.game)).toBe(false);
+    expect(state.game?.teamStatus).toBeUndefined();
+  });
+
+  it('a message without them (a game not live) leaves no recent plays behind', () => {
+    let state = viewing(1);
+    state = applyMessage(state, { ...message(2), recentPlays: [play('a', 2)] }).state;
+    state = applyMessage(state, { ...message(3), status: 'final' }).state;
+    expect(state.game?.recentPlays).toBeUndefined();
   });
 });

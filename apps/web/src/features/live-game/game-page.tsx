@@ -16,18 +16,24 @@ import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { isGameIdFormat } from '../../server/league-api.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { timesAreText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
+import { publicPlayerKey } from '../../server/player-key.ts';
 import { placeOf } from '../schedule-pages/index.ts';
+import { staffNumbersAddress } from '../staff-numbers/index.ts';
 import { loadTeamCardsOf } from '../team-pages/index.ts';
 import {
   boardColors,
+  boardFinalPill,
   boardWhen,
   buildBoxScores,
   buildPlays,
   correctedText,
   gameTitle,
+  gameTruthOf,
+  shownParts,
   gameWords,
-  titleLine,
+  truthLine,
 } from './build-game.ts';
 import { GameContent } from './game-content.tsx';
 
@@ -44,18 +50,31 @@ export async function GamePage({
   const addressee = view.context.league;
   if (!isGameIdFormat(game)) return notFound();
   const { tracker, publicSchedule, publicStats } = await webPorts();
-  const names = await tracker.namesShownOf(addressee.id);
-  const viewing = {
-    leagueId: addressee.id,
-    viewer: publicViewer(addressee.id),
-    audience: names.audience,
-    policy: names.policy,
-  };
-  const store = tracker.snapshotStoreOf(addressee.id);
-  const [snapshot, page, clock] = await Promise.all([
-    readGameSnapshot(store, { gameId: game }, viewing, tracker.clock.now()),
-    readGamePage(store, { gameId: game }, viewing),
+  // The game and the league's name settings in one snapshot (record 076), the snapshot
+  // and the page one after another, as they share its one connection.
+  const read = tracker.gameReadsOf(addressee.id, async ({ store, audience, policy }) => {
+    const viewing = {
+      leagueId: addressee.id,
+      viewer: publicViewer(addressee.id),
+      audience,
+      policy,
+    };
+    const shown = await readGameSnapshot(
+      store,
+      { gameId: game },
+      viewing,
+      tracker.clock.now(),
+      publicPlayerKey,
+    );
+    return {
+      snapshot: shown,
+      page: await readGamePage(store, { gameId: game }, viewing, publicPlayerKey),
+    };
+  });
+  const [{ snapshot, page }, clock, reopenMinutes] = await Promise.all([
+    read,
     publicSchedule.clockOf(addressee.id),
+    publicSchedule.reopenMinutesOf(addressee.id),
   ]);
   if (!snapshot.ok || !page.ok) return notFound();
   const words = gameWords();
@@ -69,7 +88,19 @@ export async function GamePage({
     page.value.game.id,
   );
   const place = listed === undefined ? undefined : placeOf(listed);
-  const when = boardWhen(page.value.game.startsAt, clock.timeZone, page.value.game.status);
+  // The game's one public truth, as the home page, the schedule and a team's page read it
+  // (step 2.159): a game whose start has passed with no score is awaiting it, a reopened
+  // game shows the result as it stood (S-47).
+  // A game with a day and no time is read with its day, as the schedule's lists read it.
+  const truth = gameTruthOf(page.value, clock, listed?.localDate ?? null);
+  // Only a game still to come says its day on the board.
+  const when =
+    truth.state === 'upcoming'
+      ? boardWhen(page.value.game.startsAt, clock.timeZone, page.value.game.status)
+      : undefined;
+  // A forfeit has no box scores (P7 §5.6), and a game being corrected shows its result as
+  // it stood, not the sheet or plays the correction is changing (T-384).
+  const parts = shownParts(truth.state);
   // A game still to come, or put off, ends with its two teams and their records. Read only
   // for such a game: never for one under way, whose page is read again and again.
   const pending = ['scheduled', 'postponed', 'cancelled'].includes(page.value.game.status);
@@ -89,13 +120,20 @@ export async function GamePage({
         leagueId: addressee.id,
         title: gameTitle(page.value),
         status: page.value.game.status,
-        start: titleLine(page.value.game.startsAt, clock.timeZone, page.value.game.status),
+        truth,
+        start: truthLine(page.value.game.startsAt, clock.timeZone, truth),
+        // The zone named as it is at the game's own start (review M1).
+        timesAre: timesAreText(
+          { locale, timeZone: clock.timeZone },
+          page.value.game.startsAt === null ? undefined : Date.parse(page.value.game.startsAt),
+        ),
         corrected: correctedText(snapshot.value.correctedOn ?? page.value.game.correctedOn),
         snapshot: snapshot.value,
+        reopenMinutes,
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.value.gameId, 'snapshot']),
         selfAddress: leagueUrl(addressee, 'game', { game: snapshot.value.gameId }),
-        boxScores: snapshot.value.status === 'final' ? buildBoxScores(page.value) : null,
-        plays: buildPlays(page.value, words),
+        boxScores: parts.boxScores ? buildBoxScores(page.value) : null,
+        plays: parts.plays ? buildPlays(page.value, words) : [],
         // Back to the schedule the game is on: an earlier season's, when it is one of those.
         scheduleAddress: leagueUrl(
           addressee,
@@ -109,8 +147,19 @@ export async function GamePage({
           colors: boardColors(page.value),
           ...(when === undefined ? {} : { when }),
           ...(place === undefined ? {} : { placeText: place }),
+          // "Final, OT" for a game won in overtime (P7 §5.6); "Final" alone otherwise.
+          finalPill: boardFinalPill(page.value),
         },
         teams,
+        // A team whose players are kept from the public: the box score says so already.
+        ...(page.value.boxScores.some((box) => !box.playerLinesShown)
+          ? {
+              staffNumbersAddress: staffNumbersAddress(addressee, {
+                page: 'game',
+                game: snapshot.value.gameId,
+              }),
+            }
+          : {}),
       }}
     />
   );

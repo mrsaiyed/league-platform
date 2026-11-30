@@ -54,6 +54,8 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       const found = season(seasonId);
       return found === undefined ? undefined : { programId: found.programId };
     },
+    seasonArchived: async (seasonId) =>
+      s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     latestRevision: async (seasonId) => {
       const numbers = s.revisions.filter((r) => r.seasonId === seasonId).map((r) => r.number);
       return numbers.length === 0 ? null : Math.max(...numbers);
@@ -89,7 +91,7 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
         .map((r) => ({
           id: r.id,
           number: r.number,
-          label: r.label ?? `Round ${r.number}`,
+          label: r.label,
           date: r.date,
         })),
       games: s.games
@@ -126,7 +128,16 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       ).size,
     insertPublishedGames: async (seasonId, games) => {
       const added: WorldGame[] = [];
+      // The season's next game number, in the order given, as on the database (step 2.53).
+      let top = Math.max(
+        0,
+        ...s.games.filter((x) => x.seasonId === seasonId).map((x) => x.number ?? 0),
+      );
       for (const g of games) {
+        // A game id a game of this league's world has already is not made a second time.
+        // This world holds one league only, so it cannot meet the database's case of an id
+        // another league's game has (schedule-publish-commands.test.ts covers that).
+        if (s.games.some((x) => x.id === g.id)) continue;
         const home = s.teams.find((t) => t.id === g.homeTeamId && t.seasonId === seasonId);
         const away = s.teams.find((t) => t.id === g.awayTeamId && t.seasonId === seasonId);
         if (home === undefined || away === undefined) {
@@ -143,12 +154,13 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
           captureMode: g.captureMode,
           homeScore: null,
           awayScore: null,
+          overtimePeriods: null,
           format: null,
           finalizedAt: null,
           binned: false,
           version: 1,
           roundId: g.roundId,
-          number: null,
+          number: (top += 1),
           localDate: g.date,
           localTime: g.time,
           venueId: g.venueId,
@@ -156,6 +168,7 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
         });
       }
       s.games = [...s.games, ...added];
+      return added.length;
     },
     updatePublishedGame: async (seasonId, gameId, change) => {
       const at = s.games.findIndex((g) => g.id === gameId && g.seasonId === seasonId);
@@ -175,6 +188,10 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
               courtId: courtNamed(slot.venueId, slot.court)?.id ?? null,
             }),
         ...(change.captureMode === undefined ? {} : { captureMode: change.captureMode }),
+        // A postponed game given a new slot is scheduled again (T-326), as the database does.
+        ...(change.status !== undefined && game.status === 'postponed'
+          ? { status: change.status }
+          : {}),
         version: game.version + 1,
       });
       return true;
@@ -217,20 +234,33 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       return added;
     },
     deleteRounds: async (seasonId, roundIds) => {
-      // As delete-rounds.ts: a round any game is in stays, in the bin or not.
+      // As delete-rounds.ts: a round a game outside the bin is in stays; the games in the
+      // bin in a round that goes lose their round and keep everything else (S-60).
       const gone = s.rounds.filter(
         (r) =>
           r.seasonId === seasonId &&
           roundIds.includes(r.id) &&
-          !s.games.some((g) => g.roundId === r.id),
+          !s.games.some((g) => g.roundId === r.id && !g.binned),
       );
-      s.rounds = s.rounds.filter((r) => !gone.includes(r));
-      return gone.length;
+      const goneIds = new Set(gone.map((r) => r.id));
+      const cleared: string[] = [];
+      s.games = s.games.map((g) => {
+        if (!g.binned || g.roundId === null || !goneIds.has(g.roundId)) return g;
+        cleared.push(g.id);
+        return { ...g, roundId: null };
+      });
+      s.rounds = s.rounds.filter((r) => !goneIds.has(r.id));
+      return { roundIds: [...goneIds].sort(), gameIds: cleared.sort() };
     },
+    // As list-games-in-rounds.ts: the games not in the bin, dated or not.
     gamesInRounds: async (seasonId, roundIds) =>
       s.games
         .filter(
-          (g) => g.seasonId === seasonId && g.roundId !== null && roundIds.includes(g.roundId),
+          (g) =>
+            g.seasonId === seasonId &&
+            !g.binned &&
+            g.roundId !== null &&
+            roundIds.includes(g.roundId),
         )
         .map((g) => ({ id: g.id, roundId: g.roundId ?? '' })),
     insertRevision: async (seasonId, revision) => {
@@ -244,6 +274,8 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       teamIds.filter((id) =>
         s.teams.some((t) => t.id === id && t.seasonId === seasonId && !t.binned),
       ),
+    leftTeamsOfSeason: async (seasonId, teamIds) =>
+      teamIds.filter((id) => s.teams.some((t) => t.id === id && t.seasonId === seasonId && t.left)),
     findVenue: async (venueId) => s.venues.find((v) => v.id === venueId),
     listVenues: async () =>
       s.venues
@@ -298,6 +330,11 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       s.courts = replacedAt(s.courts, at, next);
       return next.version;
     },
+    // One save at a time here: the T-780 locks have nothing to wait for.
+    lockCourtToBin: async () => undefined,
+    lockVenueToBin: async () => undefined,
+    lockVenueShared: async () => undefined,
+    lockPlacesShared: async () => undefined,
     setCourtBinned: async (courtId, binned) => {
       const at = s.courts.findIndex((c) => c.id === courtId);
       const found = s.courts[at];
@@ -306,12 +343,43 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       s.courts = replacedAt(s.courts, at, { ...found, binned, version: found.version + 1 });
       return true;
     },
+    // As find-place-games.ts: games not in the bin by venue and court, and every draft.
+    placeGames: async () => {
+      const counts = new Map<
+        string,
+        { venueId: string; courtId: string | null; played: number; toCome: number }
+      >();
+      for (const g of s.games) {
+        if (g.binned || g.venueId === null) continue;
+        const played = ['final', 'forfeit'].includes(g.status);
+        const toCome = ['scheduled', 'postponed', 'live'].includes(g.status);
+        if (!played && !toCome) continue;
+        const key = `${g.venueId}|${g.courtId ?? ''}`;
+        const row = counts.get(key) ?? {
+          venueId: g.venueId,
+          courtId: g.courtId,
+          played: 0,
+          toCome: 0,
+        };
+        counts.set(key, {
+          ...row,
+          played: row.played + (played ? 1 : 0),
+          toCome: row.toCome + (toCome ? 1 : 0),
+        });
+      }
+      return {
+        published: [...counts.values()],
+        drafts: s.drafts.map((d) => ({ seasonId: d.seasonId, changes: d.changes })),
+      };
+    },
   };
 }
 
 export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore {
   const season = (seasonId: string) => s.seasons.find((x) => x.id === seasonId);
   return {
+    seasonArchived: async (seasonId) =>
+      s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     findSeason: async (seasonId) => {
       const found = season(seasonId);
       return found === undefined ? undefined : { programId: found.programId };

@@ -2,13 +2,28 @@
 // by short name and id, the sign-in service's users turned into our accounts, and
 // what they hold, read through packages/database as the app's login role. The
 // sign-in service is a fake here: only who each token belongs to matters.
-import { fail, ok, publicViewer } from '@srleagues/core';
+import {
+  fail,
+  leagueApiUrl,
+  listGamesNeedingResult,
+  mayOpenTracker,
+  ok,
+  publicViewer,
+} from '@srleagues/core';
 import * as database from '@srleagues/database';
-import type { SessionIdentity, SignInService } from '@srleagues/providers';
+import {
+  createLocalBotCheck,
+  type SessionIdentity,
+  type SignInService,
+} from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databasePorts, NotOnTheDatabaseYet } from './database-ports.ts';
+import { GameNamesOnlyWithSettings } from './database-tracker.ts';
+import { resolveLeagueApi } from './league-api.ts';
+import type { LocalTools } from './local-tools.ts';
 import type { WebPorts } from './ports.ts';
+import { scoringOffersRequest } from './scoring-offers-endpoint.ts';
 import type { SignInMail } from './sign-in/sign-in-mail.ts';
 
 let made: database.MadeUpDatabase;
@@ -35,10 +50,19 @@ const signedIn = (email: string, signInId: string = randomUUID(), emailConfirmed
   return token;
 };
 
+// The session's account as linked or made, before the name gate (step 2.128): these tests
+// are about linking, and a new account has given no name yet.
 const accountOf = async (token: string) => {
-  const who = await ports.identify(token);
-  if (!who.ok) throw new Error(`not signed in: ${who.error.code}`);
-  return who.value.accountId;
+  const accountId = await ports.ownName.accountOf(token);
+  if (accountId === undefined) throw new Error('not signed in');
+  return accountId;
+};
+
+/** The session's account, named, so identify answers with it (R-21, step 2.128). */
+const namedAccountOf = async (token: string) => {
+  const accountId = await accountOf(token);
+  await ports.ownName.store.create(accountId, { firstName: 'Made-up', lastName: 'Person' });
+  return accountId;
 };
 
 const seedLeague = (slug: string) => {
@@ -62,6 +86,7 @@ beforeAll(async () => {
     db,
     signIn,
     signInMail: {} as SignInMail,
+    botCheck: createLocalBotCheck({ appEnv: 'test' }),
     log: () => {},
     warn: (message, fields) => warnings.push({ message, fields }),
     now: () => clock,
@@ -74,6 +99,20 @@ afterAll(async () => {
 });
 
 describe('databasePorts (record 055)', () => {
+  it('asks a new account its name first: identify refuses it until it is given (step 2.128)', async () => {
+    const token = signedIn(`nameless-${randomUUID()}@example.test`);
+    const nameNeeded = fail({ code: 'account-problem', problem: 'name-needed' });
+    expect(await ports.identify(token)).toEqual(nameNeeded);
+    expect(await ports.identify(token)).toEqual(nameNeeded);
+    const accountId = await namedAccountOf(token);
+    const who = await ports.identify(token);
+    expect(who.ok && who.value.accountId).toBe(accountId);
+    expect(await ports.ownName.read(accountId)).toEqual({
+      firstName: 'Made-up',
+      lastName: 'Person',
+    });
+  });
+
   it('finds a seed league by its short name, and nothing for an unknown one', async () => {
     expect(await ports.findLeague('lakeside')).toMatchObject({
       leagueId: lakeside().leagueId,
@@ -144,6 +183,21 @@ describe('databasePorts (record 055)', () => {
     expect(await accountOf(signedIn(email, firstSignIn))).toBe(first);
   });
 
+  it('answers a deleted account whose sign-in user waits to be removed as deleted, making nothing (T-699)', async () => {
+    const email = `deleted-${randomUUID()}@example.test`;
+    const signInId = randomUUID();
+    const accountId = await accountOf(signedIn(email, signInId));
+    expect(await database.ownAccountStore(db).erase(accountId)).toEqual({
+      kind: 'erased',
+      endedRestore: [],
+    });
+    // The old password still signs in at the service until the worker removes the user.
+    const token = signedIn(email, signInId);
+    const deleted = fail({ code: 'account-problem', problem: 'account-deleted' });
+    expect(await ports.identify(token)).toEqual(deleted);
+    expect(await ports.identify(token)).toEqual(deleted);
+  });
+
   it('refuses, without throwing, an address the database refuses, and logs only the id', async () => {
     const refused = fail({ code: 'account-problem', problem: 'address-refused' });
     for (const email of [`${randomUUID()}@erased.invalid`, 'no-at-sign.example.test']) {
@@ -174,6 +228,7 @@ describe('databasePorts (record 055)', () => {
         },
       } as unknown as SignInService,
       signInMail: {} as SignInMail,
+      botCheck: createLocalBotCheck({ appEnv: 'test' }),
       log: () => {},
       warn: () => {},
     });
@@ -224,10 +279,14 @@ describe('databasePorts (record 055)', () => {
       ports.identify(signedIn(other)),
       ports.identify(signedIn(other)),
     ]);
-    expect(answers.filter((answer) => answer.ok)).toHaveLength(1);
-    expect(answers.filter((answer) => !answer.ok)).toEqual([
-      fail({ code: 'account-problem', problem: 'sign-in-link-conflict' }),
-    ]);
+    // The one linked is a new account, which the name gate then asks its name (step 2.128).
+    expect(answers).toHaveLength(2);
+    expect(answers).toEqual(
+      expect.arrayContaining([
+        fail({ code: 'account-problem', problem: 'name-needed' }),
+        fail({ code: 'account-problem', problem: 'sign-in-link-conflict' }),
+      ]),
+    );
     // A pre-made account (the seed's scheduler), two first sign-ins at once: linked
     // once, to that account, which holds the scheduler's role.
     const scheduler = randomUUID();
@@ -313,6 +372,7 @@ describe('databasePorts (record 055)', () => {
           },
         } as unknown as SignInService,
         signInMail: {} as SignInMail,
+        botCheck: createLocalBotCheck({ appEnv: 'test' }),
         log: () => {},
         warn: () => {},
       });
@@ -329,9 +389,9 @@ describe('databasePorts (record 055)', () => {
       expect(seeded.members.length).toBeGreaterThan(0);
       const holders = [maple.ownerAccountId];
       for (const member of seeded.members) {
-        const who = await binnedPorts.identify(signedIn(member.email));
-        if (!who.ok) throw new Error(`${member.role} not signed in: ${who.error.code}`);
-        holders.push(who.value.accountId);
+        const who = await binnedPorts.ownName.accountOf(signedIn(member.email));
+        if (who === undefined) throw new Error(`${member.role} not signed in`);
+        holders.push(who);
         // Outside the bin the same member holds their role, so the bin is what ends it.
         const inPlace = await ports.accessOf({
           leagueId: seedLeague('maple-street').leagueId,
@@ -359,15 +419,112 @@ describe('databasePorts (record 055)', () => {
   }, 120_000);
 
   it('refuses each area not yet on the database when it is reached, not before', async () => {
-    const areas = [ports.games, ports.fixtureImport, ports.adminTeams, ports.tracker];
+    // Admin → Teams moved in part 5 (database-admin-teams.test.ts).
+    const areas = [ports.fixtureImport];
     for (const area of areas) {
       expect(await Promise.resolve(area)).toBe(area);
       expect(() => Reflect.get(area, 'deps')).toThrow(NotOnTheDatabaseYet);
     }
-    await expect(ports.publishPlays(lakeside().leagueId, randomUUID())).rejects.toThrow(
-      NotOnTheDatabaseYet,
-    );
+  });
+
+  it('runs the tracker on the database, with no live service: nothing is published (part 6)', async () => {
+    const leagueId = lakeside().leagueId;
+    // The tracker's commands run on the games area's one transaction (record 076).
+    expect(ports.tracker.deps).toBe(ports.games.deps);
+    // No live service yet: a saved play is published nowhere, and a watcher asks again.
+    await expect(ports.publishPlays(leagueId, randomUUID())).resolves.toBeUndefined();
     expect(ports.liveFeed).toBeNull();
+    // The league's own audience and name settings, alone and with a game's reads.
+    expect(await ports.tracker.namesShownOf(leagueId)).toMatchObject({ audience: 'adult' });
+    const read = await ports.tracker.gameReadsOf(leagueId, async ({ store, audience }) => ({
+      audience,
+      game: await store.findGame(randomUUID()),
+    }));
+    expect(read).toEqual({ audience: 'adult', game: undefined });
+    // Each league's own audience, read from its row: the other seed league is a youth one.
+    const youth = seedLeague('maple-street').leagueId;
+    expect(await ports.tracker.namesShownOf(youth)).toMatchObject({ audience: 'youth' });
+    expect(await ports.tracker.gameReadsOf(youth, async (r) => r.audience)).toBe('youth');
+    // A person's name is read only with those settings, in the same snapshot.
+    await expect(ports.tracker.snapshotStoreOf(leagueId).people([randomUUID()])).rejects.toThrow(
+      GameNamesOnlyWithSettings,
+    );
+    // What another scorekeeper is shown of the holder: the account's own name, in this
+    // league only.
+    expect(await ports.tracker.displayNameOf(leagueId, lakeside().ownerAccountId)).toBe(
+      'Ola Lakeside',
+    );
+    expect(
+      await ports.tracker.displayNameOf(
+        seedLeague('maple-street').leagueId,
+        lakeside().ownerAccountId,
+      ),
+    ).toBe('');
+    // The rest is database-tracker.test.ts.
+  });
+
+  it('runs the games area on the database: its commands and the names beside its games (part 6)', async () => {
+    const leagueId = lakeside().leagueId;
+    const owner = { leagueId, accountId: lakeside().ownerAccountId, requestId: randomUUID() };
+    // The games commands' transaction is the league's own: the owner's list answers.
+    const listed = await listGamesNeedingResult(owner, {}, ports.games.deps);
+    expect(listed).toMatchObject({ ok: true, value: { seesEveryGame: true } });
+    const names = await ports.games.namesOf(leagueId);
+    expect(Object.values(names.teams)).toContain('Lakeside Herons');
+    expect(Object.values(names.seasons)).toContain('Winter Season');
+    // The rest is database-games.test.ts.
+  });
+
+  it('answers a public page\'s "Score this game" read with no games, never an error (step 2.153)', async () => {
+    // The games area runs on the database (part 6): a scorekeeper's read reaches it and is
+    // given no games for ids the league does not have; someone who scores nowhere in the
+    // league is answered before it is reached.
+    const parts = ['scoring'];
+    const holdsToScore = async (token: string) =>
+      mayOpenTracker(
+        await ports.accessOf({
+          leagueId: lakeside().leagueId,
+          accountId: await accountOf(token),
+          requestId: randomUUID(),
+        }),
+      );
+    const askAs = async (token: string) => {
+      // A seed member has given no name yet: they give it, as at their next sign-in (2.128).
+      await namedAccountOf(token);
+      const resolved = await resolveLeagueApi(
+        {
+          host: 'localhost:3000',
+          path: leagueApiUrl({ id: lakeside().leagueId }, parts),
+          session: await ports.identify(token),
+        },
+        parts,
+        { ...ports, siteOrigin: 'http://localhost:3000' },
+        'visitor',
+      );
+      // Asked as that person, never as a visitor.
+      if (!resolved.ok || resolved.context.account === null) throw new Error('not signed in');
+      const read = { accessOf: ports.accessOf, games: () => ports.games.deps };
+      return scoringOffersRequest({ ...resolved, ports: read }, `${randomUUID()},${randomUUID()}`);
+    };
+    // A seed member signed in once already keeps their sign-in: another would be refused.
+    // (Plain ASCII only: the Kelvin sign above folds into k, and is another mailbox.)
+    const member = (email: string) =>
+      [...sessions].find(
+        ([, who]) => /^[\x20-\x7e]+$/.test(who.email) && who.email.toLowerCase() === email,
+      )?.[0] ?? signedIn(email);
+    const none = {
+      status: 200,
+      body: { games: [] },
+      headers: { 'Cache-Control': 'private, no-store' },
+    };
+    const keeper = member('scorer@lakeside.example.test');
+    expect(await holdsToScore(keeper)).toBe(true);
+    expect(await askAs(keeper)).toEqual(none);
+    const admin = member('admin@lakeside.example.test');
+    expect(await holdsToScore(admin)).toBe(true);
+    expect(await askAs(admin)).toEqual(none);
+    // A person with no role here, as a coach or a fan is.
+    expect(await askAs(signedIn(`fan-${randomUUID()}@example.test`))).toEqual(none);
   });
 
   it("reads the statistics' settings, a member's teams and the league's name (part 3)", async () => {
@@ -396,6 +553,7 @@ describe('databasePorts (record 055)', () => {
       db,
       signIn: {} as SignInService,
       signInMail: {} as SignInMail,
+      botCheck: createLocalBotCheck({ appEnv: 'test' }),
       log: () => {},
       warn: () => {},
       now: () => clock,
@@ -428,5 +586,50 @@ describe('databasePorts (record 055)', () => {
       'America/Chicago',
     );
     expect(await ports.publicTeams.startPageOf(lakeside().leagueId)).toBe('leagueHome');
+  });
+});
+
+// Review of step 2.96, M1: ports that carry the local tools (the kept emails' page and "be
+// this made-up person") answer only requests made on this computer, as the stand-in's do,
+// so no other computer on the network reaches them through the proxy. A real database's
+// ports carry none and answer every request.
+describe('databasePorts with the local tools (step 2.96)', () => {
+  const tools: LocalTools = {
+    keptEmails: async () => [],
+    madeUpPeople: async () => [],
+    madeUpSignInOf: () => undefined,
+    watchForCode: () => ({ code: async () => undefined, stop: () => {} }),
+  };
+  const portsWith = (localTools: { tools: LocalTools; publicBaseUrl: string } | null) =>
+    databasePorts({
+      database,
+      db,
+      signIn: {} as SignInService,
+      signInMail: {} as SignInMail,
+      botCheck: createLocalBotCheck({ appEnv: 'test' }),
+      log: () => {},
+      warn: () => {},
+      localTools,
+    });
+  const here = new Headers({ host: '127.0.0.1:3000', 'x-forwarded-for': '127.0.0.1' });
+  const elsewhere = [
+    new Headers({ host: '192.168.1.20:3000' }),
+    new Headers({ host: 'leagues.example.com' }),
+    new Headers({ host: '127.0.0.1:3000', 'x-forwarded-for': '192.168.1.30' }),
+    new Headers({ host: '127.0.0.1:3000', via: '1.1 a-proxy' }),
+  ];
+
+  it('answers only requests made on this computer when it carries them', () => {
+    const carrying = portsWith({ tools, publicBaseUrl: 'http://127.0.0.1:3000' });
+    expect(carrying.localTools).toBe(tools);
+    expect(carrying.answers(here)).toBe(true);
+    for (const request of elsewhere) expect(carrying.answers(request)).toBe(false);
+  });
+
+  it('answers every request when it carries none, as a real database', () => {
+    for (const none of [portsWith(null), ports]) {
+      expect(none.localTools).toBeNull();
+      for (const request of [here, ...elsewhere]) expect(none.answers(request)).toBe(true);
+    }
   });
 });

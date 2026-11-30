@@ -3,10 +3,47 @@
 // games are in a clash, and the clashes in words. No page code here, so it is tested
 // without a server.
 import type { Clash, ScheduleDraftView, ScheduleGame, VenueWithCourts } from '@srleagues/core';
-import { leagueDayText } from '../../server/game-when.ts';
+import { leagueClockText, leagueDayText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 
-export type GridTeam = { readonly id: string; readonly name: string };
+/** A team as the grid names it; one in the bin (`removed`) is only named, never offered. */
+export type GridTeam = {
+  readonly id: string;
+  readonly name: string;
+  readonly removed?: boolean;
+  /** Has left the league (S-87): named in its games, offered for no new game. */
+  readonly left?: boolean;
+};
+
+/**
+ * A team's name in the grid: "Badgers (removed)" for one in the bin (A-17), and words, never
+ * an id, for one the season's list does not hold.
+ */
+export function gridTeamName(teams: readonly GridTeam[], id: string): string {
+  const team = teams.find((x) => x.id === id);
+  if (team === undefined) return t('schedule.admin.unknownTeam');
+  return team.removed === true ? t('schedule.admin.removedTeam', { name: team.name }) : team.name;
+}
+
+/** The teams a new game can be given: those not in the bin. */
+export const pickableTeams = (teams: readonly GridTeam[]): readonly GridTeam[] =>
+  teams.filter((team) => team.removed !== true && team.left !== true);
+
+/**
+ * What Admin → Schedule draws from the season's teams (the page's one wiring of them): the
+ * grid, which names every team of the season, those in the bin as "Badgers (removed)", and
+ * the teams its forms offer for a game, those not in the bin. It takes all of the draft
+ * `buildGrid` reads, none of it optional: without `removed` and `published`, every game the
+ * draft removes from the published schedule would vanish from the screen instead of staying
+ * struck through with "Put it back" (step 2.185).
+ */
+export function pageGrid(
+  view: Pick<ScheduleDraftView, 'result' | 'clashes' | 'undated' | 'removed' | 'published'>,
+  seasonTeams: readonly GridTeam[],
+  venues: readonly VenueWithCourts[],
+): { readonly grid: Grid; readonly teams: readonly GridTeam[] } {
+  return { grid: buildGrid(view, seasonTeams, venues), teams: pickableTeams(seasonTeams) };
+}
 
 export type GridGame = {
   readonly id: string;
@@ -40,9 +77,36 @@ export type GridGame = {
 export type GridRound = {
   readonly id: string;
   readonly number: number;
-  readonly label: string;
+  /** Null: the round has no name of its own (T-777). */
+  readonly label: string | null;
   readonly date: string | null;
   readonly games: readonly GridGame[];
+  /**
+   * How many games with no date yet are in the round (step 2.181): the grid cannot place
+   * them, but they hold the round, so it says so and offers no "Remove this round".
+   */
+  readonly undated: number;
+  /**
+   * Games of the published schedule the draft removes, where they were (step 2.185): shown
+   * struck through with "Put it back" until the draft is published or discarded. They hold
+   * nothing: not the round (S-60), not a count, not a clash.
+   */
+  readonly removed: readonly RemovedGridGame[];
+};
+
+/** A game of the published schedule that the draft removes, as the draft last held it. */
+export type RemovedGridGame = GridGame & {
+  /**
+   * The round it was in (its number and own name, if any), when the draft has removed that
+   * round too: it is shown under "Games with no round", and "Put it back" brings it back
+   * there (S-60). The page names it (T-777).
+   */
+  readonly roundGone: { readonly number: number; readonly label: string | null } | null;
+  /**
+   * One of its teams is in the bin ("Badgers (removed) at Herons"): put back, it would make
+   * a draft that cannot be published, so it is not offered; the row says why (step 2.185).
+   */
+  readonly teamInBin: boolean;
 };
 
 export type GridClash = { readonly key: string; readonly text: string };
@@ -51,6 +115,8 @@ export type Grid = {
   readonly rounds: readonly GridRound[];
   /** Games that belong to no round. */
   readonly looseGames: readonly GridGame[];
+  /** Removed games of the published schedule whose round is not in the draft (step 2.185). */
+  readonly looseRemoved: readonly RemovedGridGame[];
   readonly clashes: readonly GridClash[];
   readonly allGames: readonly GridGame[];
 };
@@ -76,20 +142,13 @@ export function dayText(date: string): string {
   return leagueDayText(date, locale);
 }
 
-const clockFormat = new Intl.DateTimeFormat(locale, {
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'UTC',
-});
-
 /**
  * A time of day in words, "6:00 PM", for the league's own clock time as the grid holds it
- * ("18:00"); a value that is not a time is given back as it is. Only how it is written:
- * the time is the league's own already (step 2.165 names the zone).
+ * ("18:00"); a value that is not a time is given back as it is. Written by the admin's one
+ * helper (server/game-when.ts); the page names the zone once (step 2.165).
  */
 export function clockText(time: string): string {
-  const at = new Date(`1970-01-01T${time}:00.000Z`);
-  return /^\d{2}:\d{2}$/.test(time) && !Number.isNaN(at.getTime()) ? clockFormat.format(at) : time;
+  return leagueClockText(time, locale);
 }
 
 /** The day after `date` by `days`, as YYYY-MM-DD; undefined for a value that is not a day. */
@@ -105,15 +164,27 @@ const byWhen = (a: GridGame, b: GridGame) =>
   (a.time ?? '99:99').localeCompare(b.time ?? '99:99') ||
   a.id.localeCompare(b.id);
 
+/**
+ * A round's games and the games the draft removes from it, one list in the order of their
+ * days and times: a removed game stays where it was (step 2.185).
+ */
+export function gamesInOrder(
+  games: readonly GridGame[],
+  removed: readonly RemovedGridGame[],
+): readonly (GridGame | RemovedGridGame)[] {
+  return [...games, ...removed].sort(byWhen);
+}
+
 const gamesOf = (c: Clash): readonly string[] =>
   c.kind === 'skipped-date' ? [c.gameId] : c.gameIds;
 
 export function buildGrid(
-  view: Pick<ScheduleDraftView, 'result' | 'clashes'>,
+  view: Pick<ScheduleDraftView, 'result' | 'clashes'> &
+    Partial<Pick<ScheduleDraftView, 'undated' | 'removed' | 'published'>>,
   teams: readonly GridTeam[],
   venues: readonly VenueWithCourts[],
 ): Grid {
-  const teamName = (id: string) => teams.find((x) => x.id === id)?.name ?? id;
+  const teamName = (id: string) => gridTeamName(teams, id);
   const labelOf = (venueId: string | null, court: string | null): string | null => {
     if (venueId === null) return null;
     const venue = venues.find((v) => v.id === venueId);
@@ -138,27 +209,50 @@ export function buildGrid(
     const end = dated.find((d) => d > roundDate) ?? daysAfter(roundDate, 7) ?? roundDate;
     return date < roundDate || date >= end;
   };
-  const all: GridGame[] = view.result.games
+  const gridGame = (g: ScheduleGame): GridGame => ({
+    id: g.id,
+    homeTeamId: g.homeTeamId,
+    awayTeamId: g.awayTeamId,
+    homeName: teamName(g.homeTeamId),
+    awayName: teamName(g.awayTeamId),
+    roundId: g.roundId,
+    date: g.date,
+    time: g.time,
+    place: placeValue(g.venueId, g.court),
+    placeLabel: labelOf(g.venueId, g.court),
+    recording: g.recording ?? null,
+    status: g.status,
+    editable: g.status === 'scheduled',
+    clashed: clashed.has(g.id),
+    offRoundDate: offRoundDate(g.roundId, g.date),
+    outsideRound: outsideRound(g.roundId, g.date),
+  });
+  const all: GridGame[] = view.result.games.map(gridGame).sort(byWhen);
+  const roundIds = new Set(view.result.rounds.map((r) => r.id));
+  // The draft's own record of what it removes, read from the draft (never the address):
+  // only games of the published schedule stay in sight; one that was only ever in the
+  // draft is gone, as its answer says.
+  const publishedIds = new Set((view.published?.games ?? []).map((g) => g.id));
+  const removedRounds = view.result.removedRounds ?? [];
+  const removed: RemovedGridGame[] = (view.removed ?? [])
+    .filter((g) => publishedIds.has(g.id))
     .map((g) => ({
-      id: g.id,
-      homeTeamId: g.homeTeamId,
-      awayTeamId: g.awayTeamId,
-      homeName: teamName(g.homeTeamId),
-      awayName: teamName(g.awayTeamId),
-      roundId: g.roundId,
-      date: g.date,
-      time: g.time,
-      place: placeValue(g.venueId, g.court),
-      placeLabel: labelOf(g.venueId, g.court),
-      recording: g.recording ?? null,
-      status: g.status,
-      editable: g.status === 'scheduled',
-      clashed: clashed.has(g.id),
-      offRoundDate: offRoundDate(g.roundId, g.date),
-      outsideRound: outsideRound(g.roundId, g.date),
+      ...gridGame(g),
+      // Nothing about a removed game is a flag: it holds no place.
+      clashed: false,
+      offRoundDate: null,
+      outsideRound: false,
+      roundGone:
+        g.roundId === null || roundIds.has(g.roundId)
+          ? null
+          : (removedRounds
+              .filter((r) => r.id === g.roundId)
+              .map((r) => ({ number: r.number, label: r.label }))[0] ?? null),
+      teamInBin: teams.some(
+        (team) => team.removed === true && (team.id === g.homeTeamId || team.id === g.awayTeamId),
+      ),
     }))
     .sort(byWhen);
-  const roundIds = new Set(view.result.rounds.map((r) => r.id));
   const gameText = (id: string) => {
     const g = all.find((x) => x.id === id);
     return g === undefined
@@ -195,8 +289,11 @@ export function buildGrid(
       label: r.label,
       date: r.date,
       games: all.filter((g) => g.roundId === r.id),
+      undated: (view.undated ?? []).filter((g) => g.roundId === r.id).length,
+      removed: removed.filter((g) => g.roundId === r.id),
     })),
     looseGames: all.filter((g) => g.roundId === null || !roundIds.has(g.roundId)),
+    looseRemoved: removed.filter((g) => g.roundId === null || !roundIds.has(g.roundId)),
     clashes: view.clashes.map((c, i) => ({ key: `${c.kind}-${i}`, text: clashText(c) })),
     allGames: all,
   };

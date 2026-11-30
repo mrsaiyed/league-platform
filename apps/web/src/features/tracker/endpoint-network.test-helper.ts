@@ -3,10 +3,14 @@
 // (apps/web/src/server) over the web app's made-up stand-in, as the person it is made
 // for. The network can be down (nothing reaches the server) or lose answers (the server
 // does the work, the answer never comes back).
+import { trackerChangesHeader } from '@srleagues/contracts';
 import { standInLeagues } from '../../server/stand-in-ports.ts';
+import { markNotStartedRequest } from '../../server/not-started-endpoint.ts';
+import { reopenOfferRequest, reopenTrackedGameRequest } from '../../server/reopen-game-endpoint.ts';
 import { scoringSessionRequest } from '../../server/scoring-session-endpoint.ts';
 import { sendTrackerCommands } from '../../server/tracker-commands-endpoint.ts';
 import { trackerWorld, type Person } from '../../server/tracker-endpoints.test-helper.ts';
+import { trackerRostersRequest } from '../../server/tracker-rosters-endpoint.ts';
 import { trackerStateRequest } from '../../server/tracker-state-endpoint.ts';
 import type { ApiAnswer } from '../../server/league-api.ts';
 import type { TrackerPorts } from '../../server/tracker-ports.ts';
@@ -44,9 +48,10 @@ export function endpointNetwork(options: EndpointNetworkOptions = {}): EndpointN
   const reached: string[] = [];
 
   async function answer(person: Person, url: string, init: RequestInit | undefined) {
-    const match = /^\/api\/v1\/leagues\/([^/]+)\/games\/([^/]+)\/(commands|session|state)$/.exec(
-      url,
-    );
+    const match =
+      /^\/api\/v1\/leagues\/([^/]+)\/games\/([^/]+)\/(commands|session|state|rosters|reopen|not-started)$/.exec(
+        url,
+      );
     if (match === null) return { status: 404, body: { error: 'not-found' } };
     const [, leagueId = '', game = '', part = ''] = match;
     const body: unknown = init?.body === undefined ? undefined : JSON.parse(String(init.body));
@@ -67,8 +72,37 @@ export function endpointNetwork(options: EndpointNetworkOptions = {}): EndpointN
       }
       case 'session':
         return scoringSessionRequest(context, game, body, world.tracker);
-      default:
-        return trackerStateRequest(context, game, world.tracker);
+      // The scoring screen's two doors (step 2.37; game-doors.ts).
+      case 'reopen': {
+        if (init?.method !== 'POST') return reopenOfferRequest(context, game, world.tracker);
+        const outcome = await reopenTrackedGameRequest(
+          context,
+          game,
+          body,
+          world.tracker,
+          world.publishPlays,
+        );
+        await outcome.afterwards?.();
+        return outcome.answer;
+      }
+      case 'not-started': {
+        const outcome = await markNotStartedRequest(
+          context,
+          game,
+          body,
+          world.tracker,
+          world.publishPlays,
+        );
+        await outcome.afterwards?.();
+        return outcome.answer;
+      }
+      case 'rosters':
+        return trackerRostersRequest(context, game, world.tracker);
+      default: {
+        // The tracker of this release asks for the changes of players too (T-356).
+        const asked = new Headers(init?.headers).get(trackerChangesHeader) === '1';
+        return trackerStateRequest(context, game, world.tracker, asked);
+      }
     }
   }
 

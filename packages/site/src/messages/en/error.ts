@@ -42,8 +42,12 @@ export const enError = {
     'Say in a few words why the game is being reopened (up to 1000 characters). It is kept in the game’s corrections, never shown publicly.',
   'error.games.reopen_tracked_game.reopen-time-over':
     'It is too long since this game ended for a scorekeeper to reopen it. A league admin can reopen it.',
+  'error.games.reopen_tracked_game.result-overturned':
+    'This result was overturned. Take the overturn off in Standings and stats first.',
   'error.games.reopen_tracked_game.scorekeepers-may-not-reopen':
     'This league does not let scorekeepers reopen a game. A league admin can reopen it.',
+  'error.games.reopen_tracked_game.season-archived':
+    'This game’s season is archived, so it is read-only and the game was not reopened. A league admin can still correct its result, with a reason.',
   'error.games.take_over_scoring.game-closed':
     'That game is already decided or cancelled. Reopen it first to correct it.',
   'error.games.take_over_scoring.game-not-found': 'That game is not there.',
@@ -68,6 +72,8 @@ export const enError = {
     'The schedule was published since the import was previewed. Discard the draft or start the import again from the published schedule.',
   // Why a fixtures import was refused (T-187).
   'error.imports.apply_fixture_import.season-not-found': 'That season is not there.',
+  'error.imports.apply_fixture_import.team-left':
+    'A team named in the file has left the league since, so no game is made for it. Undo “Left the league” on the team’s page, or take its games out of the file and upload it again.',
   'error.imports.apply_fixture_import.teams-changed':
     'A team named in the file has since been removed from this season. Upload the file again.',
   'error.imports.apply_fixture_import.venues-changed':
@@ -101,25 +107,39 @@ export const enError = {
   'error.leagues.clear_setting.changed-since-read':
     'Someone else changed this setting while you were looking, so it was not put back to the default. The page now shows the latest value.',
   'error.leagues.clear_setting.unknown-setting': 'That setting does not exist.',
+  'error.leagues.rename_short_name.short-name-blocked':
+    'That short name cannot be used. Choose another.',
+  'error.leagues.rename_short_name.short-name-taken':
+    'Another league already has that short name, or keeps it for forwarding. Choose another.',
+  'error.leagues.restore_division.division-name-taken':
+    'Another {word:division} of the season now has this name. Rename one of them in {Word:divisions}, then bring this one back.',
+  'error.leagues.restore_division.division-parent-in-bin':
+    'The {word:division} it sits in is in the bin. Bring that {word:division} back first.',
   'error.leagues.restore_game.game-not-found': 'That game is not there.',
   'error.leagues.restore_game.game-not-restorable':
     'A game that was played cannot be restored. Correct it instead.',
-  'error.leagues.restore_game.game-number-taken': 'Another game now has this game number.',
+  'error.leagues.restore_game.game-number-taken':
+    'Another game of the season now has this game number. Give that game another number in Schedule, then bring this one back.',
   'error.leagues.restore_game.game-part-in-bin':
-    'A team, division, venue or court of this game is in the bin. Bring it back first.',
-  'error.leagues.restore_game.game-reference-taken': 'Another game now has this outside reference.',
+    'A team, {word:division}, venue or court of this game is in the bin, so this game cannot come back yet. Bring that back first, from the bin in League settings.',
+  'error.leagues.restore_game.game-reference-taken':
+    'Another game now has this outside reference. Change that game’s reference in Schedule, then bring this one back.',
+  'error.leagues.restore_game.revision-out-of-date':
+    'Someone published this season’s schedule at the same moment. Try again.',
   'error.leagues.restore_person.person-not-found': 'That person is not there.',
   'error.leagues.restore_person.person-profile-taken':
-    'The account of this person is now linked to someone else in this league.',
+    'The account of this person is now linked to someone else in this league. Bring them back once that person is taken off the league list, or add them again as someone new in People.',
   'error.leagues.restore_team.team-division-in-bin':
-    'The division of this team is in the bin. Bring the division back first.',
+    'The {word:division} of this team is in the bin. Bring the {word:division} back first.',
   'error.leagues.restore_team.team-lineage-taken':
     'This season already has a team that carries on this team from other seasons. Move that team to the bin first, then try again.',
   'error.leagues.restore_team.team-name-taken':
-    'Another team now has this name. Rename one of them, then try again.',
+    'Another team of the season now has this name. Rename that team on its page in Teams, then bring this one back.',
   'error.leagues.restore_team.team-not-found': 'That team is not there.',
   'error.leagues.restore_team.team-short-name-taken':
-    'Another team now has this short name. Rename one of them, then try again.',
+    'Another team of the season now has this short name. Change that team’s short name on its page in Teams, then bring this one back.',
+  'error.leagues.set_audience.confirmation-needed':
+    'Tick the confirmation to show more people as adults, then save again.',
   // Why a season's roster settings were refused (T-187): `error.`, the command's name,
   // the code, and the setting at fault when there is one.
   'error.leagues.set_season_roster_settings.invalid-rules': 'These roster settings are not valid.',
@@ -135,20 +155,73 @@ export const enError = {
     'This choice needs you to tick the box to confirm before it is saved. Nothing was changed.',
   'error.leagues.set_setting.invalid-value':
     'That value is not allowed for this setting. Check what it accepts and try again.',
+  'error.leagues.set_setting.no-child-recorded':
+    'This league is for adults and no one in it is recorded as a child, so there is nothing to confirm yet. Nothing was changed. You can confirm once the league is for children or has a child recorded.',
   'error.leagues.set_setting.unknown-setting': 'That setting does not exist.',
+  'error.leagues.set_status.illegal-transition':
+    'The league cannot be changed that way from where it is now.',
+  // Publishing waits for P3's "Must fix" list (step 2.240): each item says where it is put right.
+  'error.leagues.set_status.no-contact-email':
+    'The league has no contact email yet, so it cannot be published. Ask the people who run SR Leagues, who made the league, to add it.',
+  'error.leagues.set_status.privacy-not-chosen':
+    'Choose how young players\' names show first: save "Names on public pages" under Privacy, then publish.',
+  'error.leagues.set_wording.invalid-input':
+    "Use letters, digits and spaces (and ' - . &), starting with a letter or a digit, at most 30 characters.",
+  'error.leagues.start_season.game-rule-refused':
+    'The mercy rule needs a stop clock and a lead from 1 to 100 points. Choose a stop clock or leave the mercy rule empty; nothing was changed.',
+  'error.leagues.start_season.program-not-found':
+    'There is nowhere to start this season in this league. Nothing was changed.',
+  'error.leagues.start_season.season-slug-taken':
+    'Another season already uses that short name. Choose another; nothing was changed.',
   'error.leagues.update_season.season-not-found': 'That season is not there.',
   'error.not-allowed': 'You are not allowed to do that.',
   'error.not-confirmed': 'Tick the box to confirm first. Nothing was changed.',
+  // Step 2.157: someone whose role may not add a person to the league (a club admin).
+  'error.people.create_person.not-allowed':
+    "Your role in this league does not include adding people to its list. If it should, ask the league's owner or an admin.",
   'error.people.create_person.sensitive-fields-not-allowed':
     'You are not allowed to enter those details.',
+  'error.people.get_person.person-not-found': 'That person is not in the league list.',
   'error.people.remove_person.person-not-found': 'That person is not in the league list.',
   'error.people.remove_person.person-on-a-roster':
     'That person is still on a roster. Mark them as having left their team first, then take them off the list.',
   'error.people.set_name_request.initials-not-offered':
     'This league does not offer initials for adults, so nothing was changed. You can still choose "removed" to take their name off the public pages.',
+  'error.people.set_name_request.league-archived':
+    'This league is archived, so this setting can only be changed to show less.',
+  'error.people.set_name_request.league-suspended':
+    'This league is suspended, so this setting can only be changed to show less.',
   'error.people.set_name_request.person-not-found': 'That person is not in the league list.',
+  'error.people.update_person.changed-since-read':
+    'Someone else changed this person’s details while you were looking. What you typed is still here; check it against theirs and save again.',
+  'error.people.update_person.league-archived':
+    'This league is archived, so a person’s details, "An adult" or "A child" included, cannot be changed.',
+  'error.people.update_person.league-suspended':
+    'This league is suspended, so a person’s details, "An adult" or "A child" included, cannot be changed.',
+  'error.people.update_person.person-not-found': 'That person is not in the league list.',
+  'error.people.update_person.sensitive-fields-not-allowed':
+    'You are not allowed to change those details.',
+  'error.scheduling.restore_court.court-name-taken':
+    'Another court of the venue now has this name. Rename one of them in Venues, then bring this one back.',
+  'error.scheduling.restore_court.court-venue-in-bin':
+    'Its venue is in the bin. Bring the venue back first.',
+  'error.scheduling.restore_venue.venue-name-taken':
+    'Another venue now has this name. Rename one of them in Venues, then bring this one back.',
+  'error.season-archived':
+    'That season is archived, so it is read-only and nothing was changed. Only a correction with a reason changes one of its games.',
+  'error.season-hidden':
+    'That season is hidden from visitors, so it was not archived: an archived season is shown to visitors and cannot be hidden again. Show it to visitors first, or leave it hidden.',
   'error.short-name-needed':
     'A short name could not be made from this name. Type a short name: lower-case letters and numbers, with single hyphens.',
+  'error.standings.restore_adjustment.adjustment-game-changed':
+    'The game it overturned has changed since, so it no longer fits. Overturn the result again from Standings if it still should be.',
+  'error.standings.restore_adjustment.adjustment-not-counted':
+    'The standings would leave it out now, as it would take a count below zero. Nothing was brought back.',
+  'error.standings.restore_adjustment.adjustment-not-found': 'That adjustment is not in the bin.',
+  'error.standings.restore_adjustment.adjustment-team-in-bin':
+    'Its team is in the bin. Bring the team back first.',
+  'error.standings.restore_adjustment.game-already-overturned':
+    'That game has been overturned again since. Take that overturn off in Standings first.',
   'error.teams.add_new_person.already-on-team':
     'That person is already on this team, so the new person was not kept in the league list.',
   'error.teams.add_new_person.invalid-input':
@@ -158,19 +231,35 @@ export const enError = {
   'error.teams.add_new_person.not-allowed': 'You are not allowed to do that.',
   'error.teams.add_new_person.not-undone':
     'The person could not be put on the roster, and could not be taken off the league list again either, so they are still in the league list. Remove them there if they should not be.',
+  'error.teams.add_new_person.roster-full':
+    'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
+  'error.teams.add_new_person.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.add_new_person.team-not-found': 'That team is not there, so nobody was added.',
   'error.teams.add_to_roster.already-on-team': 'That person is already on this team.',
   'error.teams.add_to_roster.jersey-taken':
     'Another player on this team already wears that number. This season asks for a different number for each player.',
   'error.teams.add_to_roster.person-not-found': 'That person is not in the league list.',
   // Why a roster change was refused (T-187).
+  'error.teams.add_to_roster.roster-full':
+    'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
+  'error.teams.add_to_roster.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.add_to_roster.team-not-found': 'That team is not there.',
   'error.teams.change_roster_entry.already-left':
     'This person has left the team, so their entry can no longer be changed.',
   'error.teams.change_roster_entry.jersey-taken':
     'Another player on this team already wears that number. This season asks for a different number for each player.',
   'error.teams.change_roster_entry.roster-entry-not-found': 'That roster entry is not there.',
-  'error.teams.create_team.division-not-found': 'That division is not there.',
+  'error.teams.change_roster_entry.roster-full':
+    'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
+  'error.teams.change_roster_entry.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
+  'error.teams.create_team.division-not-found': 'That {word:division} is not there.',
+  'error.teams.create_team.same-team-in-season':
+    'This season already has a team continuing that team.',
+  'error.teams.create_team.same-team-not-found':
+    'The team it continues is not there, or is of this season or another program.',
   'error.teams.create_team.season-not-found': 'That season is not there.',
   'error.teams.create_team.team-name-taken': 'Another team of this season already has that name.',
   'error.teams.create_team.team-short-name-taken':
@@ -181,6 +270,8 @@ export const enError = {
     'The leaving date is after today. Choose today or a day before: nobody was marked as left.',
   'error.teams.mark_left.left-before-joined': 'The leaving date is before the day they joined.',
   'error.teams.mark_left.roster-entry-not-found': 'That roster entry is not there.',
+  'error.teams.mark_left.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.put_back_on_roster.already-on-team':
     'This person is on the team again already, so they were not put back a second time.',
   'error.teams.put_back_on_roster.jersey-taken':
@@ -190,16 +281,29 @@ export const enError = {
   'error.teams.put_back_on_roster.person-not-found':
     'This person has been taken off the league list, so they cannot be put back on the roster.',
   'error.teams.put_back_on_roster.roster-entry-not-found': 'That roster entry is not there.',
+  'error.teams.put_back_on_roster.roster-full':
+    'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
+  'error.teams.put_back_on_roster.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
+  // A-17: the team's own page says what is true now instead (adminTeams.remove.cannot, notYet).
+  'error.teams.remove_team.team-has-games-to-play':
+    'This team still has games without a result. Remove them from the schedule, or cancel them, first. Do not record them as forfeited: a forfeit is a result, and a team with a result cannot be removed.',
+  'error.teams.remove_team.team-has-results':
+    'This team cannot be removed this season: its results are part of other teams’ records.',
   'error.teams.remove_team.team-not-found': 'That team is not there.',
   'error.teams.reorder_roster.roster-entry-not-found':
     'Someone on that list is not on this roster.',
   'error.teams.reorder_roster.roster-incomplete':
     'The roster changed while you were looking. The page now shows the latest; try again.',
+  'error.teams.reorder_roster.roster-locked':
+    'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.reorder_roster.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.teams-may-not-choose':
     'This league decides who sees the numbers; teams may not choose.',
-  'error.teams.update_team.division-not-found': 'That division is not there.',
+  'error.teams.update_team.changed-since-read':
+    'Someone else changed this team since you opened this page, so it was not saved. What you typed is kept, and beside each box that differs is what is saved now. Save again to replace it with yours.',
+  'error.teams.update_team.division-not-found': 'That {word:division} is not there.',
   'error.teams.update_team.team-name-taken': 'Another team of this season already has that name.',
   'error.teams.update_team.team-not-found': 'That team is not there.',
   'error.teams.update_team.team-short-name-taken':

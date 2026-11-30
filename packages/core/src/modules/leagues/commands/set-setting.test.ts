@@ -2,6 +2,8 @@
 // against the real database are in packages/database (stores, role matrix, harness).
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
+import { testDeps } from '../../../command/testing/memory-transaction.ts';
+import { eventHandlers } from '../../../event-handlers.ts';
 import { memoryLeagues, ownerId, leagueId } from '../memory-leagues.test-helper.ts';
 import { defineSetting, settingRegistry } from '../settings/define-setting.ts';
 import { getSetting } from '../settings/get-setting.ts';
@@ -118,6 +120,25 @@ describe('setSetting', () => {
     const back = await set(context, at({ value: 'firstNameLastInitial', version: 1 }), deps);
     expect(back).toMatchObject({ ok: true });
     expect(db.state.activity[1]?.details).not.toHaveProperty('confirmed');
+  });
+
+  it('a change of how names show records one league-wide cache.clear job; others none (step 2.26)', async () => {
+    const { db, transaction, context } = setUp();
+    const deps = testDeps(transaction, eventHandlers);
+    const named = input({ key: names.key, value: 'hidden' });
+    expect(await set(context, named, deps)).toMatchObject({ ok: true });
+    expect(db.jobs).toEqual([{ type: 'cache.clear', leagueId, ids: {} }]);
+    // The same value again changes nothing; another setting clears nothing.
+    expect(await set(context, { ...named, version: 1 }, deps)).toMatchObject({ ok: true });
+    expect(await set(context, input({}), deps)).toMatchObject({ ok: true });
+    expect(db.jobs).toHaveLength(1);
+    // Going back to the default is a change of names too.
+    const back = { level: 'league', key: names.key, version: 1 };
+    expect(await clear(context, back, deps)).toMatchObject({ ok: true });
+    expect(db.jobs).toEqual([
+      { type: 'cache.clear', leagueId, ids: {} },
+      { type: 'cache.clear', leagueId, ids: {} },
+    ]);
   });
 
   it('writes nothing and logs nothing when the same value is saved again (record 065)', async () => {
@@ -518,5 +539,52 @@ describe('getSetting', () => {
     await set(context, input({ level: 'season', seasonId, value: 30 }), deps);
     expect(await read({ seasonId })).toEqual({ value: 30, source: 'season' });
     expect(await read({ programId })).toEqual({ value: 20, source: 'program' });
+  });
+});
+
+describe('"children in full" in an adult league (S-109, T-402)', () => {
+  const yes = {
+    level: 'league',
+    key: 'privacy.childrenInFullConfirmed',
+    value: true,
+    version: null,
+    confirmed: true,
+  };
+  const league = (audience: 'adult' | 'youth' | 'mixed', recordedChild: boolean) =>
+    memoryLeagues({ audience, recordedChild });
+
+  it('refuses the yes while no child is recorded, and writes and logs nothing', async () => {
+    const m = league('adult', false);
+    expect(await setSetting(m.as(ownerId), yes, m.deps)).toEqual({
+      ok: false,
+      error: { code: 'no-child-recorded' },
+    });
+    expect(m.db.state.settings).toEqual([]);
+    expect(m.db.state.activity).toEqual([]);
+  });
+
+  // S-136 as amended (step 2.146's closing round): the confirmation never covers a walk-up
+  // of unknown age, so an adult league whose only children are walk-ups is not given it.
+  it('refuses the yes in an adult league whose only children are walk-ups with no age', async () => {
+    const m = memoryLeagues({ audience: 'adult', recordedChild: false, walkUpOfUnknownAge: true });
+    expect(await setSetting(m.as(ownerId), yes, m.deps)).toEqual({
+      ok: false,
+      error: { code: 'no-child-recorded' },
+    });
+    expect(m.db.state.settings).toEqual([]);
+  });
+
+  it('takes the yes once a child is recorded, and in a league for children', async () => {
+    for (const m of [league('adult', true), league('youth', false), league('mixed', false)]) {
+      expect(await setSetting(m.as(ownerId), yes, m.deps)).toMatchObject({ ok: true });
+      expect(m.db.state.settings.map((row) => row.document.value)).toEqual([true]);
+    }
+  });
+
+  it('still takes a no in an adult league with no child', async () => {
+    const m = league('adult', false);
+    expect(
+      await setSetting(m.as(ownerId), { ...yes, value: false, confirmed: undefined }, m.deps),
+    ).toMatchObject({ ok: true });
   });
 });

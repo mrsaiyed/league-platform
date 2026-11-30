@@ -3,6 +3,7 @@ import {
   adminAreas,
   checkedSiteOrigin,
   forwardedLeagueUrl,
+  gameAnchor,
   isLeagueIdFormat,
   isLeagueSiteName,
   leagueApiUrl,
@@ -25,6 +26,7 @@ describe('leagueUrl (T-34)', () => {
     expect(leagueUrl(north, 'game', { game: 'g1' })).toBe('/north-league/games/g1');
     expect(leagueUrl(north, 'register')).toBe('/north-league/register');
     expect(leagueUrl(north, 'my')).toBe('/north-league/my');
+    expect(leagueUrl(north, 'leave')).toBe('/north-league/my/leave');
     expect(leagueUrl(north, 'news')).toBe('/north-league/news');
     expect(leagueUrl(north, 'news-post', { post: 'opening-day' })).toBe(
       '/north-league/news/opening-day',
@@ -42,6 +44,7 @@ describe('leagueUrl (T-34)', () => {
       expect(leagueUrl(north, 'admin-area', { area })).toBe(`/north-league/admin/${area}`);
     }
     expect(leagueUrl(north, 'score', { game: 'g1' })).toBe('/north-league/score/g1');
+    expect(leagueUrl(north, 'score-upload', { game: 'g1' })).toBe('/north-league/score/g1/upload');
   });
 
   it("builds an invitation's link, a full address for its email (T-226)", () => {
@@ -51,6 +54,8 @@ describe('leagueUrl (T-34)', () => {
     );
     // @ts-expect-error: the link takes no season.
     leagueUrl(north, 'invitation', { token, season: 'fall-2025' });
+    // Where the link sends the browser once its token is held (step 2.97): no secret in it.
+    expect(leagueUrl(north, 'invitation-held')).toBe('/north-league/invitation');
   });
 
   it('builds pages inside an admin area, each part encoded and checked', () => {
@@ -228,6 +233,16 @@ describe('forwardedLeagueUrl (U-7)', () => {
   it('cannot be turned into an address on another site', () => {
     expect(() => forwardedLeagueUrl(north, 'evil.example')).toThrow(TypeError);
     expect(forwardedLeagueUrl(north, '//evil.example')).toBe('/north-league//evil.example');
+  });
+});
+
+describe('gameAnchor', () => {
+  it("names a game's place on a page that lists games, for an address to lead to", () => {
+    const id = '01900000-0000-7000-8000-006a00000001';
+    expect(gameAnchor(id)).toBe(`game-${id}`);
+    expect(
+      `${leagueUrl({ slug: 'north-league' }, 'admin-area', { area: 'games' })}#${gameAnchor(id)}`,
+    ).toBe(`/north-league/admin/games#game-${id}`);
   });
 });
 

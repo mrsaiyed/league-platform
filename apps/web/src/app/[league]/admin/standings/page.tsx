@@ -1,7 +1,12 @@
+import { StandingsAreaPage } from '../../../../features/standings-area/index.ts';
 import type { LeagueRouteProps } from '../../../../features/shell/index.ts';
-import { AdminArea } from '../../../../features/staff/index.ts';
 
-export default async function Page({ params }: LeagueRouteProps) {
+export default async function Page({
+  params,
+  searchParams,
+}: LeagueRouteProps & {
+  readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
+}) {
   const { league } = await params;
-  return <AdminArea league={league} area="standings" />;
+  return <StandingsAreaPage league={league} search={await searchParams} />;
 }

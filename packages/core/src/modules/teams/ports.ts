@@ -20,16 +20,22 @@ export type TeamRecord = {
   /** The same team across seasons (a new team gets its own). */
   readonly lineageId: string;
   readonly binned: boolean;
+  /** Has left the league mid-season (S-87): kept, with its results, marked, offered for no new game. */
+  readonly left: boolean;
   readonly version: number;
 };
 
 export type NewTeam = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly seasonId: string;
   readonly divisionId: string | null;
   readonly slug: string;
   readonly name: string;
   readonly color: string | null;
   readonly statsVisibility: string;
+  /** The lineage of the team it continues; a lineage of its own when left out. */
+  readonly lineageId?: string;
 };
 
 /** What a team change sets; a field left out stays as it is, null clears a division or color. */
@@ -39,6 +45,33 @@ export type TeamChange = {
   name?: string;
   color?: string | null;
   statsVisibility?: string;
+  /** S-87: true marks the team as having left the league now, false takes the mark off. */
+  left?: boolean;
+};
+
+/**
+ * A game of the team not in the bin and without a result yet (scheduled, postponed, or
+ * being played now): its day in the league's own time zone and its round's number, where
+ * it has them.
+ */
+export type TeamGameToPlay = {
+  readonly id: string;
+  /** yyyy-mm-dd, or null for a game with no day yet. */
+  readonly date: string | null;
+  readonly round: number | null;
+};
+
+/**
+ * What a team has of games, for whether it may go to the bin (A-17): how many of its games
+ * not in the bin have a final or forfeited result, those without a result yet, and its
+ * season's schedule draft as stored, whose games count too (team-games.ts reads it).
+ */
+export type TeamGamesRecord = {
+  readonly played: number;
+  /** By day, those with no day last. */
+  readonly toPlay: readonly TeamGameToPlay[];
+  /** The season's schedule draft's changes as stored, or null when the season has none. */
+  readonly draftChanges: unknown;
 };
 
 /** Which of a team's unique fields a save hit. */
@@ -67,9 +100,17 @@ export type RosterLine = RosterEntryRecord & {
   readonly publicName: string | null;
   /** Added at a scorer's table and waiting for an admin's review (S-6); absent where not read. */
   readonly needsReview?: boolean;
+  /**
+   * What the person asked for about their name on public pages (R-23): none, initials or
+   * removed. Admin → Teams says it beside the recorded name (R-33, step 2.146); absent
+   * where not read.
+   */
+  readonly nameRequest?: string;
 };
 
 export type NewRosterEntry = {
+  /** The id to give it (T-608, the source transfer); a new one when left out. */
+  readonly fixedId?: string;
   readonly teamId: string;
   readonly personId: string;
   readonly jerseyNumber: string | null;
@@ -100,7 +141,7 @@ export type TeamsStore = {
    * Adds a team with a lineage of its own: its id, or which of its short name and
    * name a team of the season not in the bin already has (a name in any capitals).
    */
-  readonly create: (team: NewTeam) => Promise<string | TeamTaken>;
+  readonly create: (team: NewTeam) => Promise<string | TeamTaken | 'lineage-taken'>;
   /**
    * Changes a team not in the bin if it is still at `version` (T-46): the new
    * version, which field is taken, or undefined if it is not there or moved on.
@@ -110,8 +151,19 @@ export type TeamsStore = {
     change: TeamChange,
     version: number,
   ) => Promise<number | TeamTaken | undefined>;
+  /** T-780: holds the team's row until the save ends, before reading what names it. */
+  readonly lockToBin: (teamId: string) => Promise<void>;
+  /**
+   * T-780: holds the person's row shared until the save ends (a remove waits, or is
+   * waited for): whether they are still outside the bin.
+   */
+  readonly lockPersonShared: (personId: string) => Promise<boolean>;
+  /** T-780: as lockPersonShared, for the division a team is put in. */
+  readonly lockDivisionShared: (divisionId: string) => Promise<boolean>;
   /** Moves a team to the bin or brings it back: false if it is not in this league. */
   readonly setBinned: (teamId: string, binned: boolean) => Promise<boolean | TeamTaken>;
+  /** The team's games and its season's schedule draft (A-17); none for a team not in this league. */
+  readonly games: (teamId: string, seasonId: string) => Promise<TeamGamesRecord>;
   /** The person (not merged into another) and whether they are in the bin, or undefined. */
   readonly findPerson: (
     personId: string,
@@ -142,8 +194,17 @@ export type TeamsStore = {
    * date cannot be after it.
    */
   readonly leagueToday: () => Promise<string>;
+  /** The season's rules as stored (read them with upgradeSeasonRules), or undefined if not here. */
+  readonly seasonRules: (seasonId: string) => Promise<unknown>;
+  /**
+   * Takes the league's row FOR NO KEY UPDATE until the transaction ends (T-741), so two
+   * additions to one roster are counted one after the other.
+   */
+  readonly lockLeague: () => Promise<void>;
   /** The program a season belongs to (where a team's permission is checked), or undefined. */
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
+  /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */
+  readonly seasonArchived: (seasonId: string) => Promise<boolean>;
   /** The season a division belongs to and whether it is in the bin, or undefined if not found. */
   readonly findDivision: (
     divisionId: string,

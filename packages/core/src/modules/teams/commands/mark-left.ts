@@ -10,6 +10,8 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { entryScope, mayChangeRosters } from '../policy.ts';
 import type { TeamsTx } from '../ports.ts';
 import { rosterDate } from '../roster-fields.ts';
+import { entryInArchivedSeason } from '../archived-season.ts';
+import { rosterRuleRefusal } from '../roster-rules.ts';
 
 export type MarkLeftError = {
   readonly code:
@@ -18,12 +20,14 @@ export type MarkLeftError = {
     | 'left-before-joined'
     /** The leaving date is after the league's today. */
     | 'left-after-today'
-    | 'changed-since-read';
+    | 'changed-since-read'
+    | 'roster-locked';
 };
 
 export const markLeft = defineCommand({
   name: 'teams.mark_left',
   permission: 'rosters.manage',
+  refusedInArchivedSeason: entryInArchivedSeason,
   input: z.object({
     rosterEntryId: z.uuid(),
     version: z.number().int().positive(),
@@ -42,6 +46,11 @@ export const markLeft = defineCommand({
       return fail({ code: 'left-before-joined' });
     }
     if (input.leftOn > (await tx.teams.leagueToday())) return fail({ code: 'left-after-today' });
+    const refused = await rosterRuleRefusal(context, tx, team.seasonId, {
+      teamId: team.id,
+      grows: false,
+    });
+    if (refused !== undefined) return fail({ code: 'roster-locked' });
     const updated = await tx.teams.updateRosterEntry(
       entry.id,
       { leftOn: input.leftOn },

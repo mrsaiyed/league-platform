@@ -1,0 +1,14 @@
+{
+  "about": "Advisories the dependency scan (scripts/dependency-scan.mjs) lists without failing until reviewBy, each looked at by the lead (T-541). Each covers one advisory, by its id and the path of packages to it (T-545): any other advisory in that package's tree fails. After reviewBy the advisory fails again; an exception that matches nothing fails too. Never add one to get a change through.",
+  "exceptions": [
+    {
+      "place": "apps/varsity-hosted",
+      "package": "vinext",
+      "advisory": "GHSA-px8p-9vwx-vf98",
+      "path": ["vinext", "@vercel/og", "satori", "fflate"],
+      "written": "2026-11-28",
+      "reviewBy": "2027-03-01",
+      "reason": "vinext 1.0.1's runtime is in the built worker, but its only advisory comes through @vercel/og, satori and fflate 0.7.3 (GHSA-px8p-9vwx-vf98, unzipSync on a malformed ZIP64 archive), none of which is in apps/varsity-hosted's built output (read 2026-11-28; the app makes no images). npm's offered fix is vinext 0.2.1, a different major. The lead decides; nothing in apps/varsity-hosted was upgraded."
+    }
+  ]
+}

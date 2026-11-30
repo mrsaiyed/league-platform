@@ -17,6 +17,8 @@ const nextBin = createRequire(path.join(app, 'package.json')).resolve('next/dist
 const madeUp = {
   LOG_LEVEL: 'warn',
   EMAIL_FROM: 'hello@example.test',
+  // The made-up address the Terms and Privacy pages give (step 2.135).
+  CONTACT_EMAIL: 'contact@example.test',
 };
 
 /** On GitHub the Chromium ci.yml installs; here the Edge Windows already has. */
@@ -83,54 +85,12 @@ export function whatWentWrong(error) {
   return waiting ? `${lines[0]} (${waiting})` : lines[0];
 }
 
-/** The made-up league's own zone (stand-in-world-seed.ts). */
-const leagueZone = 'America/Chicago';
-
-/** The wall clock at `moment` in the league's zone, as if it were UTC: milliseconds. */
-function wallClock(moment) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: leagueZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-    })
-      .formatToParts(moment)
-      .map((p) => [p.type, Number(p.value)]),
-  );
-  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
-}
-
-/**
- * When the made-up world's clock starts (LOCAL_NOW, step 2.179), for a test whose games
- * must not depend on the hour it is run at: noon in the league's zone on the league's
- * today, so a test never meets the league's midnight or a clock change. The day's final
- * game was played three hours before the world is made and the games list starts at the
- * league's midnight: at noon it is always this morning's, on the list, and already played;
- * the game under way started this morning too. `--now=<UTC time>` on the test's command
- * line starts it there instead. One helper for every such test (step 2.175).
- */
-export function worldAtNoon(argv = process.argv) {
-  return worldAtLeagueTime('12:00', argv);
-}
-
-/**
- * The same at `time` (HH:MM) in the league's zone on the league's today: a test that is
- * about the hour itself, such as just after the league's midnight (step 2.175).
- */
-export function worldAtLeagueTime(time, argv = process.argv) {
-  const asked = argv.find((a) => a.startsWith('--now='))?.slice('--now='.length);
-  if (asked !== undefined) return asked;
-  const today = new Date(wallClock(new Date())).toISOString().slice(0, 10);
-  const wanted = Date.parse(`${today}T${time}:00Z`);
-  // That time there: moved by the zone's offset, twice so a day of a clock change settles.
-  let guess = wanted;
-  for (let i = 0; i < 2; i += 1) guess += wanted - wallClock(new Date(guess));
-  return new Date(guess).toISOString();
-}
+export {
+  leagueDay,
+  leagueDayWords,
+  worldAtLeagueTime,
+  worldAtNoon,
+} from '../../scripts/league-clock.mjs';
 
 /** The first made-up league's address in the tracker's own endpoints. */
 const leagueApi = '/api/v1/leagues/01900000-0000-7000-8000-000000000001';
@@ -280,9 +240,17 @@ export function titleInHeadProblem(html) {
  * scripts have not yet taken over (on a busy machine they can still be starting) is the
  * browser's own: it posts the form and loads a new document, whose refusal or heading
  * shows while the rest of it, its styles among it, is still arriving (step 2.175).
+ *
+ * After a form's step that the scripts did take over, the next page is drawn in place: no
+ * new document, so its load event has long passed, and Next.js streams the page's title a
+ * moment after the page itself. So they also give the title a few seconds to arrive; the
+ * check below still fails if none comes.
  */
 export async function accessibilityProblems(page) {
   await page.waitForLoadState('load');
+  await page
+    .waitForFunction(() => document.title.trim() !== '', null, { timeout: 5000 })
+    .catch(() => {});
   return page.evaluate(() => {
     const problems = [];
     if (!document.documentElement.lang) problems.push('the page has no language');
@@ -370,4 +338,116 @@ export async function accessibilityProblems(page) {
     }
     return problems;
   });
+}
+
+/**
+ * Presses `button` of the League settings form in `section` (a selector of its
+ * `section[data-setting=…]`) and waits, at most `timeout`, for that setting's own answer
+ * (step 2.155 part 4): "Saved: …" beside it or the refusal in its form, never an answer
+ * that stood there before the press. Scripts on (drawn again in place) or off (a page that
+ * answers the post). Returns whether it was saved and the words. A refusal is a new line
+ * with each answer (`ListForm`'s `data-answer`, a mark that changes with every answer), so
+ * a second refusal in a row that reads as the first is still told from it.
+ */
+export async function settingAnswer(page, section, button, timeout = 10_000) {
+  const before = 'data-answered-before';
+  await page
+    .locator(section)
+    .first()
+    .evaluate((element, mark) => {
+      for (const old of element.querySelectorAll('[data-said], [data-problem]')) {
+        old.setAttribute(mark, '');
+      }
+    }, before);
+  await button.click({ timeout });
+  const fresh = page
+    .locator(
+      `${section} [data-said="saved"]:not([${before}]), ${section} [data-problem="setting"]:not([${before}])`,
+    )
+    .first();
+  await fresh.waitFor({ timeout });
+  return {
+    saved: (await fresh.getAttribute('data-said', { timeout })) === 'saved',
+    text: (await fresh.innerText({ timeout })).trim(),
+  };
+}
+
+/**
+ * Presses a bin row's "Bring it back" and waits, `timeout` ms at most, for an answer of the
+ * bin's (step 2.155 part 5) that was not there before the press: "Brought back: …" at the
+ * top or a refusal beside the row, each `[data-bin-answer]`. Every answer standing before
+ * the press is marked first, so only a new one counts; a wait past the limit throws.
+ */
+/** The words an admin answer once rode in, in the address (gone since step 2.155 part 6). */
+const answerWords = [
+  'done',
+  'problem',
+  'saved',
+  'clashes',
+  'entry',
+  'leftOn',
+  'number',
+  // The schedule's (step 2.155 part 6): a refused form, a publish's games moved to the bin.
+  'at',
+  'reason',
+  'partial',
+  'already',
+  'removed',
+  'blocker',
+];
+
+/**
+ * After a press: the page says `said` (a sentence or a pattern) in a status or an alert,
+ * and the address holds no answer (step 2.155 part 6: an answer is a one-time notice kept
+ * on the server). Throws, naming the address, when either is not so within the time.
+ */
+export async function answered(page, said, timeout = 10_000) {
+  const words = [...new URL(page.url()).searchParams.keys()].filter((word) =>
+    answerWords.includes(word),
+  );
+  if (words.length > 0) throw new Error(`the address holds an answer: ${page.url()}`);
+  await page
+    .locator('[role=status], [role=alert]')
+    .filter({ hasText: said })
+    .first()
+    .waitFor({ timeout });
+}
+
+/** Whether the page says `said` nowhere in a status or an alert (after a reload, say). */
+export async function saysNothingOf(page, said) {
+  return (
+    (await page.locator('[role=status], [role=alert]').filter({ hasText: said }).count()) === 0
+  );
+}
+
+export async function binAnswer(page, button, timeout = 10_000) {
+  const before = 'data-answered-before';
+  await page.evaluate((mark) => {
+    for (const old of document.querySelectorAll('[data-bin-answer]')) old.setAttribute(mark, '');
+  }, before);
+  await button.click({ timeout });
+  const fresh = page.locator(`[data-bin-answer]:not([${before}])`).first();
+  await fresh.waitFor({ timeout });
+  return {
+    said: await fresh.getAttribute('data-said', { timeout }),
+    id: await fresh.getAttribute('data-bin-answer', { timeout }),
+    text: (await fresh.innerText({ timeout })).trim(),
+  };
+}
+
+/**
+ * The one name screen (R-21, step 2.128) that a new account meets right after its password
+ * is chosen, or at its first sign-in when it has no name yet: the screen must be on the page
+ * (it fails if not); `first` and `last` are typed and saved, and it waits until the screen is
+ * gone (the page that sent the person there, else the account page). Gives that address.
+ */
+export async function answerNameScreen(page, first, last, timeout = 15_000) {
+  const screen = page.locator('[data-name-screen]');
+  const form = screen.locator('form[data-own-name="give"]');
+  await form.waitFor({ timeout });
+  await form.locator('input[name=firstName]').fill(first);
+  await form.locator('input[name=lastName]').fill(last);
+  await form.locator('button[type=submit]').click();
+  await screen.waitFor({ state: 'detached', timeout });
+  return page.url();
 }

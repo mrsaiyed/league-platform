@@ -76,6 +76,13 @@ function meetings(
 }
 
 describe('placeSchedule, worked examples (P7 §4.1, §4.2)', () => {
+  it('gives a new round no name of its own unless the admin typed one (T-777)', () => {
+    const { roundLabel: _typed, ...unnamed } = sundays();
+    const result = placed(unnamed);
+    expect(result.rounds.length).toBeGreaterThan(0);
+    expect(result.rounds.every((r) => r.label === null)).toBe(true);
+  });
+
   it('places one round a week, earliest times first, early and late shared out', () => {
     const result = placed(sundays({ timesEachPair: 2 }));
     expect(shown(result.games)).toEqual([

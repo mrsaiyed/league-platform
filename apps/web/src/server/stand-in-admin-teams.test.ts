@@ -5,6 +5,8 @@ import {
   changeRosterEntry,
   createPerson,
   createTeam,
+  getSeason,
+  listBin,
   listPeople,
   listRoster,
   markLeft,
@@ -12,8 +14,10 @@ import {
   removePerson,
   removeTeam,
   reorderRoster,
+  setSeasonRosterSettings,
   setTeamStatsVisibility,
   updateTeam,
+  type AccessHolder,
   type AccessReader,
   type CommandContext,
 } from '@srleagues/core';
@@ -39,20 +43,29 @@ const access: AccessReader = {
   activeGrantsOf: async () => [],
 };
 
+/** What an account holds, as the web ports' accessOf reads it: the owner owns every league. */
+const accessOf = async (context: CommandContext): Promise<AccessHolder | undefined> =>
+  context.accountId === ownerId ? { accountId: ownerId, isOwner: true, grants: [] } : undefined;
+/** The owner, in a league: whom the screens' reads answer. */
+const ownerIn = (league: string): CommandContext => ({
+  leagueId: league,
+  accountId: ownerId,
+  requestId: 'request-1',
+});
+
 function made(uniqueJerseys = false) {
-  const ports = standInAdminTeams(
-    testWorld(() => access, undefined, uniqueJerseys ? withUniqueJerseys : undefined),
-  );
+  const world = testWorld(() => access, undefined, uniqueJerseys ? withUniqueJerseys : undefined);
+  const ports = standInAdminTeams(world, accessOf);
   const as = (accountId: string | null): CommandContext => ({
     leagueId,
     accountId,
     requestId: 'request-1',
   });
-  return { ports, owner: as(ownerId), stranger: as(strangerId) };
+  return { world, ports, owner: as(ownerId), stranger: as(strangerId) };
 }
 
 async function seasonOf(ports: ReturnType<typeof made>['ports']): Promise<string> {
-  const season = await ports.currentSeason(leagueId);
+  const season = await ports.currentSeason(ownerIn(leagueId));
   if (season === undefined) throw new Error('no season');
   return season.id;
 }
@@ -222,7 +235,7 @@ describe('the admin Teams screens over the stand-in', () => {
       () => access,
       () => new Date('2030-03-01T18:00:00Z'),
     );
-    const m = { ...made(), ports: standInAdminTeams(world) };
+    const m = { ...made(), ports: standInAdminTeams(world, accessOf) };
     const { entries } = await teamOfTen(m);
     const leave = (n: number, leftOn: string) =>
       markLeft(
@@ -259,7 +272,7 @@ describe('the admin Teams screens over the stand-in', () => {
         }
       },
     );
-    const m = { ...made(), ports: standInAdminTeams(world) };
+    const m = { ...made(), ports: standInAdminTeams(world, accessOf) };
     const read = await world.read(leagueId);
     const pat = read?.people.find((p) => p.firstName === 'Pat' && p.lastName === 'Gorski');
     const entry = read?.roster.find((r) => r.personId === pat?.id);
@@ -307,7 +320,7 @@ describe('the admin Teams screens over the stand-in', () => {
     const { teamId } = await teamOfTen(m);
     const seasonId = await seasonOf(m.ports);
     // Beside the season's own made-up teams, by name.
-    const teams = await m.ports.teams(leagueId, seasonId);
+    const teams = await m.ports.teams(ownerIn(leagueId), seasonId);
     expect(teams.map((team) => [team.name, team.slug, team.color])).toContainEqual([
       'Blue Jays',
       'blue-jays',
@@ -320,7 +333,7 @@ describe('the admin Teams screens over the stand-in', () => {
       m.ports.deps,
     );
     expect(renamed.ok).toBe(true);
-    const after = await m.ports.teams(leagueId, seasonId);
+    const after = await m.ports.teams(ownerIn(leagueId), seasonId);
     expect(after.map((team) => [team.name, team.color])).toContainEqual(['Jays', '#112233']);
     expect(after.map((team) => team.name)).not.toContain('Blue Jays');
     expect(after).toHaveLength(teams.length);
@@ -346,26 +359,37 @@ describe('the admin Teams screens over the stand-in', () => {
   it('refuses a person who holds no role in the league', async () => {
     const m = made();
     const seasonId = await seasonOf(m.ports);
-    const before = await m.ports.teams(leagueId, seasonId);
+    const before = await m.ports.teams(ownerIn(leagueId), seasonId);
     const result = await createTeam(
       m.stranger,
       newTeamInput({ name: 'Nope' }, seasonId),
       m.ports.deps,
     );
     expect(!result.ok && result.error.code).toBe('not-allowed');
-    expect(await m.ports.teams(leagueId, seasonId)).toEqual(before);
+    expect(await m.ports.teams(ownerIn(leagueId), seasonId)).toEqual(before);
   });
 
   it('keeps one league apart from another', async () => {
     const m = made();
     await teamOfTen(m);
     const otherLeague = '01900000-0000-7000-8000-000000000002';
-    const season = await m.ports.currentSeason(otherLeague);
+    const season = await m.ports.currentSeason(ownerIn(otherLeague));
     expect(season).toBeDefined();
     // The other league has its own teams, and none of this one's.
-    const theirs = (await m.ports.teams(otherLeague, season?.id ?? '')).map((t) => t.name);
+    const theirs = (await m.ports.teams(ownerIn(otherLeague), season?.id ?? '')).map((t) => t.name);
     expect(theirs).toEqual(['Comets', 'Meteors', 'Rockets']);
-    expect(await m.ports.teams(otherLeague, await seasonOf(m.ports))).toEqual([]);
+    expect(await m.ports.teams(ownerIn(otherLeague), await seasonOf(m.ports))).toEqual([]);
+  });
+
+  it('tells nobody but who may manage teams of the season, its divisions or teams', async () => {
+    const m = made();
+    const seasonId = await seasonOf(m.ports);
+    for (const who of [m.stranger, { ...m.stranger, accountId: null }]) {
+      expect(await m.ports.currentSeason(who)).toBeUndefined();
+      expect(await m.ports.teams(who, seasonId)).toEqual([]);
+      expect(await m.ports.divisions(who, seasonId)).toEqual([]);
+    }
+    expect((await m.ports.teams(m.owner, seasonId)).length).toBeGreaterThan(0);
   });
 
   it('adds a new person to the roster, and leaves no orphan when the number is worn', async () => {
@@ -393,7 +417,11 @@ describe('the admin Teams screens over the stand-in', () => {
       jerseyNumber: '33',
       role: 'player',
     });
-    expect(fine.answer).toEqual({ kind: 'done', done: 'added' });
+    // The answer points at the new roster entry, so the page can name who was saved.
+    const roster = value(await listRoster(m.owner, { teamId }, m.ports.deps));
+    const kept = roster.filter((line) => line.jerseyNumber === '33');
+    expect(kept).toHaveLength(1);
+    expect(fine.answer).toEqual({ kind: 'done', done: 'added', at: { entry: kept[0]?.id } });
     expect(await listPeopleCount(m)).toBe(before + 1);
   });
 
@@ -411,6 +439,37 @@ describe('the admin Teams screens over the stand-in', () => {
       expect(answer.answer).toMatchObject({ kind: 'refused', code: 'invalid-input' });
     }
     expect(await listPeopleCount(m)).toBe(before);
+  });
+
+  it('checks a full roster before it makes anyone, so nothing is left in the bin (T-745)', async () => {
+    const m = made();
+    const { teamId } = await teamOfTen(m);
+    // The season itself holds the largest size too, so the command would refuse the
+    // addition after the person was made, and the undo would leave them in the bin.
+    const seasonId = await seasonOf(m.ports);
+    const season = value(await getSeason(m.owner, { seasonId }, m.world.deps));
+    const limit = { seasonId, version: season.version, maxSize: 10 };
+    value(await setSeasonRosterSettings(m.owner, limit, m.world.deps));
+    const before = await listPeopleCount(m);
+    const binBefore = await binCount(m);
+    const rules = { minSize: null, maxSize: 10, locksOn: null };
+    const answer = await addNewPerson(
+      m.owner,
+      m.ports.deps,
+      { team: teamId, firstName: 'Nobody', lastName: 'Test' },
+      rules,
+    );
+    expect(answer.answer).toMatchObject({ kind: 'refused', code: 'roster-full' });
+    expect(await listPeopleCount(m)).toBe(before);
+    expect(await binCount(m)).toBe(binBefore);
+    // A coach does not count towards the size (S-192): one is still made and added.
+    const coach = await addNewPerson(
+      m.owner,
+      m.ports.deps,
+      { team: teamId, firstName: 'Coach', lastName: 'Test', role: 'coach' },
+      rules,
+    );
+    expect(coach.answer).toMatchObject({ kind: 'done' });
   });
 
   it('refuses to move someone who is not on the open roster, or from a stale page', async () => {
@@ -493,6 +552,13 @@ describe('the admin Teams screens over the stand-in', () => {
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { code: string } }): T {
   if (!result.ok) throw new Error(`refused: ${result.error.code}`);
   return result.value;
+}
+
+/** What is in the league's bin, read by the bin's own command (people made then taken off land there). */
+async function binCount(m: ReturnType<typeof made>): Promise<number> {
+  const bin = await listBin(m.owner, {}, m.world.deps);
+  if (!bin.ok) throw new Error(`The bin could not be read: ${bin.error.code}`);
+  return bin.value.items.length;
 }
 
 async function listPeopleCount(m: ReturnType<typeof made>): Promise<number> {

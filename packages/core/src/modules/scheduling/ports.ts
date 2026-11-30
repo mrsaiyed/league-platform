@@ -29,6 +29,28 @@ export type CourtRecord = {
 
 export type VenueWithCourts = VenueRecord & { readonly courts: readonly CourtRecord[] };
 
+/**
+ * How many published games not in the bin are at one place (a venue, and a court of it or
+ * none): with a final or forfeited result, and without a result yet (scheduled, postponed,
+ * or being played now). A cancelled game is in neither.
+ */
+export type PlacePublishedGames = {
+  readonly venueId: string;
+  readonly courtId: string | null;
+  readonly played: number;
+  readonly toCome: number;
+};
+
+/**
+ * What the league's games are at its venues and courts (step 2.49): the published ones by
+ * place, and every season's schedule draft as stored, whose games count too
+ * (place-games.ts reads them).
+ */
+export type PlaceGamesRecord = {
+  readonly published: readonly PlacePublishedGames[];
+  readonly drafts: readonly { readonly seasonId: string; readonly changes: unknown }[];
+};
+
 export type NewVenue = {
   readonly name: string;
   readonly address: string | null;
@@ -69,7 +91,11 @@ export type GameFacts = {
   readonly hasEvents: boolean;
 };
 
-/** A game a publication creates; it is always scheduled, with the time in the league's zone. */
+/**
+ * A game a publication creates; it is always scheduled, with the time in the league's zone. The store gives each the next game number of its season,
+ * after the highest any game of the season holds or held, in the order given (the plan
+ * orders them by date and time; step 2.53, S-90), like the games made with the schedule.
+ */
 export type NewPublishedGame = {
   readonly id: string;
   readonly roundId: string | null;
@@ -88,18 +114,21 @@ export type NewPublishedGame = {
 export type PublishedGameChange = {
   readonly slot?: Pick<NewPublishedGame, 'roundId' | 'date' | 'time' | 'venueId' | 'court'>;
   readonly captureMode?: NewPublishedGame['captureMode'];
+  /** A postponed game the publication gives a new slot is scheduled again (T-326). */
+  readonly status?: 'scheduled';
 };
 
 /** A round a publication creates (step 2.160), with the number the draft gave it. */
 export type NewRound = {
   readonly id: string;
   readonly number: number;
-  readonly label: string;
+  /** Null: the round has no name of its own (T-777). */
+  readonly label: string | null;
   /** YYYY-MM-DD, or null for none. */
   readonly date: string | null;
 };
 
-/** A game that is in a round, whatever it is: in the bin, with no date, scored or not. */
+/** A game that is in a round and not in the bin, dated or not, scored or not. */
 export type GameInRound = { readonly id: string; readonly roundId: string };
 
 export type NewScheduleRevision = {
@@ -112,6 +141,8 @@ export type NewScheduleRevision = {
 export type SchedulingStore = {
   /** The program a season belongs to, or undefined if the season is not in this league. */
   readonly findSeason: (seasonId: string) => Promise<{ readonly programId: string } | undefined>;
+  /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */
+  readonly seasonArchived: (seasonId: string) => Promise<boolean>;
   /** The number of the season's latest published schedule revision, or null if none yet. */
   readonly latestRevision: (seasonId: string) => Promise<number | null>;
   readonly findDraft: (seasonId: string) => Promise<DraftRecord | undefined>;
@@ -139,7 +170,7 @@ export type SchedulingStore = {
   /**
    * The season's published schedule as the rules read it: its rounds and its games not in
    * the bin that have a date, with dates and times in the league's time zone and a game's
-   * court by name. A round with no label is called "Round n".
+   * court by name. A round with no label of its own has label null (T-777).
    */
   readonly loadSchedule: (seasonId: string) => Promise<ScheduleState>;
   /** The season's rules as stored (read them with upgradeSeasonRules), or undefined if the season is not in this league. */
@@ -151,11 +182,15 @@ export type SchedulingStore = {
   ) => Promise<readonly GameFacts[]>;
   /** How many people are on the current rosters of these teams of the season (each counted once). */
   readonly countPeopleOnTeams: (seasonId: string, teamIds: readonly string[]) => Promise<number>;
-  /** Creates the games (and the season's regular stage if it has none yet); divisions follow the teams. */
+  /**
+   * Creates the games (and the season's regular stage if it has none yet); divisions follow
+   * the teams. How many were made: a game whose id any game has already, in this league or
+   * another (ids are the database's own across leagues), is not made, so the caller refuses.
+   */
   readonly insertPublishedGames: (
     seasonId: string,
     games: readonly NewPublishedGame[],
-  ) => Promise<void>;
+  ) => Promise<number>;
   /** Changes a game that has not started; false if it is not there, is in the bin or has started. */
   readonly updatePublishedGame: (
     seasonId: string,
@@ -175,9 +210,16 @@ export type SchedulingStore = {
    * whose id or number is taken is not added.
    */
   readonly insertRounds: (seasonId: string, rounds: readonly NewRound[]) => Promise<number>;
-  /** Removes these rounds of the season that no game names, in the bin or not: how many went. */
-  readonly deleteRounds: (seasonId: string, roundIds: readonly string[]) => Promise<number>;
-  /** The season's games, in the bin or not, dated or not, that are in any of these rounds. */
+  /**
+   * Removes these rounds of the season that no game outside the bin is in: which went. The
+   * games in the bin that are in them lose their round and keep everything else (S-60):
+   * which, so the publication's log entry keeps that they had one.
+   */
+  readonly deleteRounds: (
+    seasonId: string,
+    roundIds: readonly string[],
+  ) => Promise<{ readonly roundIds: readonly string[]; readonly gameIds: readonly string[] }>;
+  /** The season's games not in the bin, dated or not, that are in any of these rounds (S-60). */
   readonly gamesInRounds: (
     seasonId: string,
     roundIds: readonly string[],
@@ -186,6 +228,11 @@ export type SchedulingStore = {
   readonly insertRevision: (seasonId: string, revision: NewScheduleRevision) => Promise<boolean>;
   /** Which of these teams are teams of the season that are not in the bin. */
   readonly teamsOfSeason: (
+    seasonId: string,
+    teamIds: readonly string[],
+  ) => Promise<readonly string[]>;
+  /** Which of these teams of the season have left the league (S-87): offered for no new game. */
+  readonly leftTeamsOfSeason: (
     seasonId: string,
     teamIds: readonly string[],
   ) => Promise<readonly string[]>;
@@ -219,7 +266,28 @@ export type SchedulingStore = {
     change: CourtChange,
     version?: number,
   ) => Promise<number | 'name-taken' | undefined>;
+  /** T-780: holds the court's row until the save ends, before reading what names it. */
+  readonly lockCourtToBin: (courtId: string) => Promise<void>;
+  /** T-780: holds the venue's row until the save ends, before reading what names it. */
+  readonly lockVenueToBin: (venueId: string) => Promise<void>;
+  /**
+   * T-780: holds the venue shared until the save ends (none if it is in the bin), before a
+   * save that adds a court at it reads whether it is in the bin.
+   */
+  readonly lockVenueShared: (venueId: string) => Promise<void>;
+  /**
+   * T-780: holds shared, until the save ends, the teams, the venues and the courts (named
+   * by venue and name) that games are given: teams, then venues, then courts, each in id
+   * order.
+   */
+  readonly lockPlacesShared: (
+    teamIds: readonly string[],
+    venueIds: readonly string[],
+    courts: readonly { readonly venueId: string; readonly court: string }[],
+  ) => Promise<void>;
   readonly setCourtBinned: (courtId: string, binned: boolean) => Promise<boolean | 'name-taken'>;
+  /** The league's games at its venues and courts, and its schedule drafts (step 2.49). */
+  readonly placeGames: () => Promise<PlaceGamesRecord>;
 };
 
 /** A scheduling command's transaction: its store, the permission reader and the activity log. */

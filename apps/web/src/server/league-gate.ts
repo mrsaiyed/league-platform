@@ -15,7 +15,7 @@
 //   is sent to the account page, which says what is wrong and offers to sign out.
 //
 // A request is worked out once (resolveLeagueRequest: one request id, one read of
-// the person's access), and each layout and page of it then gets its own answer
+// the person's access, made for a missing league as for a hidden one, T-449), and each layout and page of it then gets its own answer
 // (leaguePageOutcome). The page must also be the one Next.js chose for the address
 // the proxy wrote down (addressMatchesRoute): if not, the proxy did not run for this
 // request, and the answer is "not found" rather than trust a header (record 020).
@@ -29,6 +29,7 @@ import {
 import {
   commandContextOf,
   requestContext,
+  signInShutFor,
   type ContextDeps,
   type LeagueRequestContext,
   type RequestFacts,
@@ -55,6 +56,11 @@ export type LeagueView = {
 export type LeagueOutcome =
   | { readonly kind: 'show'; readonly view: LeagueView }
   | { readonly kind: 'not-found' }
+  /**
+   * Step 2.133 (O-10, T-619): the league was deleted by its owner; told only to its own
+   * people, signed in. Drawn as "not found" with plain words that the league was deleted.
+   */
+  | { readonly kind: 'league-deleted' }
   /** Forward permanently to the one proper address. */
   | { readonly kind: 'forward'; readonly to: string }
   /** U-6: "you do not have access". */
@@ -75,9 +81,35 @@ export type ResolvedLeagueRequest =
       readonly kind: 'league';
       readonly context: LeagueRequestContext;
       readonly holder: AccessHolder | undefined;
+      /**
+       * Step 2.212: served as a visitor's because signing in is shut; a page that needs a
+       * signed-in person is then sent to the account page, which says so.
+       */
+      readonly signInShut?: true;
     };
 
 const settled = (outcome: LeagueOutcome): ResolvedLeagueRequest => ({ kind: 'settled', outcome });
+
+/** A league id no league ever has: what a "not there" read asks about. */
+export const noLeagueId = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The access read a signed-in person's request makes when its league is not there
+ * (T-449): the same read, in the same place, as for a league that is there but hidden
+ * from them, so a hidden league costs the gate no more reads than a missing one. Its
+ * answer is never used. A visitor's request reads no access either way.
+ */
+export async function readAccessOfNoLeague(
+  facts: RequestFacts,
+  deps: Pick<WebPorts, 'accessOf'> & Pick<ContextDeps, 'newRequestId'>,
+): Promise<void> {
+  if (facts.session === null || !facts.session.ok) return;
+  await deps.accessOf({
+    leagueId: noLeagueId,
+    accountId: facts.session.value.accountId.toLowerCase(),
+    requestId: deps.newRequestId(),
+  });
+}
 
 export async function resolveLeagueRequest(
   facts: RequestFacts,
@@ -94,8 +126,23 @@ async function resolveWith(facts: RequestFacts, deps: GateDeps): Promise<Resolve
     const refusal = built.error;
     switch (refusal.code) {
       case 'unknown-host':
-      case 'league-not-found':
         return settled({ kind: 'not-found' });
+      // Read as for a league that is there and hidden (T-449): the same answer at the
+      // same cost.
+      case 'league-not-found':
+        await readAccessOfNoLeague(facts, deps);
+        return settled({ kind: 'not-found' });
+      // Step 2.133 (T-619): only the league's own people, signed in, are told it was
+      // deleted; anyone else is told it is not found, after one read as for a missing
+      // league (T-449).
+      case 'league-deleted': {
+        if (facts.session === null || !facts.session.ok) return settled({ kind: 'not-found' });
+        const held = await deps.heldDeletedLeague(
+          refusal.leagueId,
+          facts.session.value.accountId.toLowerCase(),
+        );
+        return settled({ kind: held ? 'league-deleted' : 'not-found' });
+      }
       case 'forward':
         return settled({ kind: 'forward', to: refusal.to });
       case 'account-problem':
@@ -132,7 +179,9 @@ async function resolveWith(facts: RequestFacts, deps: GateDeps): Promise<Resolve
   const holder =
     context.account === null ? undefined : await deps.accessOf(commandContextOf(context));
   if (!mayOpenLeague(context.league.status, holder)) return settled({ kind: 'not-found' });
-  return { kind: 'league', context, holder };
+  return signInShutFor(facts)
+    ? { kind: 'league', context, holder, signInShut: true }
+    : { kind: 'league', context, holder };
 }
 
 /** The answer for one kind of page, from a request worked out once. */
@@ -147,7 +196,11 @@ export function leaguePageOutcome(
     want.page === 'site' ||
     (want.page === 'score' && mayOpenTracker(holder)) ||
     (want.page === 'admin' && (want.area === null ? areas.length > 0 : areas.includes(want.area)));
-  if (!allowed) return { kind: 'no-access', signedIn: context.account !== null };
+  if (!allowed) {
+    // Step 2.212: nobody can sign in just now; the account page says so plainly.
+    if (resolved.signInShut === true) return { kind: 'account-problem' };
+    return { kind: 'no-access', signedIn: context.account !== null };
+  }
   return {
     kind: 'show',
     view: { context, areas, runsTheLeague: areas.length > 0, mayScore: mayOpenTracker(holder) },

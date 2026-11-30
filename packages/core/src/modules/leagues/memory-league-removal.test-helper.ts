@@ -103,6 +103,12 @@ export function memoryRemoval(change: Partial<MemoryRemovalLeague> = {}) {
               logEntryId: entry.id,
             };
           },
+          restoreDeletedLeague: async () => {
+            throw new Error('The made-up removal has no deleted leagues.');
+          },
+          unfinishedWork: async () => {
+            throw new Error('The made-up removal has no deleted leagues.');
+          },
         },
       };
       const result = await work(tx);

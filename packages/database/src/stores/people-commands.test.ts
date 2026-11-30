@@ -20,7 +20,12 @@ import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
-import { findPerson, listPeople as listPeopleQuery } from '../queries/index.ts';
+import {
+  findPerson,
+  listBinned,
+  listPeople as listPeopleQuery,
+  listRoster,
+} from '../queries/index.ts';
 import {
   allPersonColumns,
   publicPersonColumns,
@@ -31,6 +36,10 @@ import {
   newAccount,
   newLeague,
   newPerson,
+  newProgram,
+  newRosterEntry,
+  newSeason,
+  newTeam,
   one,
   type MadeLeague,
 } from '../schema/schema.test-helper.ts';
@@ -147,7 +156,7 @@ describe('the people commands on the database', () => {
     ).toMatchObject({ error: { code: 'person-not-found' } });
   });
 
-  it('searches by name, public name and (for those who may see it) email, and pages', async () => {
+  it('searches by name and public name, never by email, and pages', async () => {
     const l = await league();
     for (const [first, last, email] of [
       ['Ann', 'Baker', 'ann@example.test'],
@@ -169,9 +178,29 @@ describe('the people commands on the database', () => {
     expect(await names(l.ownerId, { search: 'baker ann' })).toEqual(['Baker']);
     expect(await names(l.ownerId, { search: 'ann baker' })).toEqual(['Baker']);
     expect(await names(l.ownerId, { search: 'ADAMS' })).toEqual(['Adams']);
-    expect(await names(l.ownerId, { search: 'bo@example' })).toEqual(['Adams']);
+    // Names only, whoever asks (P6, part 1 of the fix round): an email finds no one.
+    expect(await names(l.ownerId, { search: 'bo@example' })).toEqual([]);
     expect(await names(l.ownerId, { search: '%' })).toEqual(['Percent%']);
     expect(await names(l.ownerId, { limit: 1, offset: 1 })).toEqual(['Baker']);
+  });
+
+  it('sorts names without regard to capitals', async () => {
+    const l = await league();
+    for (const [first, last] of [
+      ['Zed', 'Zimmer'],
+      ['ann', 'de Vries'],
+      ['Bea', 'Adams'],
+      ['al', 'adams'],
+    ] as const) {
+      await createPerson(l.as(l.ownerId), { firstName: first, lastName: last }, deps);
+    }
+    const listed = await listPeople(l.as(l.ownerId), {}, deps);
+    expect(listed.ok ? listed.value.map((p) => `${p.firstName} ${p.lastName}`) : listed).toEqual([
+      'al adams',
+      'Bea Adams',
+      'ann de Vries',
+      'Zed Zimmer',
+    ]);
   });
 
   it('refuses removing a person who is on a roster, until they leave it', async () => {
@@ -275,7 +304,7 @@ describe('the people commands on the database', () => {
         ['binned', 'firstName', 'id', 'lastName', 'publicName', 'version', 'visibility'].sort(),
       );
       expect(JSON.stringify(listed.value)).not.toMatch(sensitiveText);
-      // An email finds nothing for this reader, though it finds the person for one who may see it.
+      // An email finds nothing for this reader, nor for anyone (P6).
       expect(await listPeople(l.as(reader), { search: 'test@example' }, deps)).toEqual({
         ok: true,
         value: [],
@@ -305,8 +334,9 @@ describe('the people commands on the database', () => {
       [personId],
     );
     expect(stored.contact_email).toBe('test@example.test');
+    // Not for the owner either: the search is by name only, whoever asks (P6).
     const withEmail = await listPeople(l.as(l.ownerId), { search: 'test@example' }, deps);
-    expect(withEmail).toMatchObject({ value: [{ id: personId }] });
+    expect(withEmail).toEqual({ ok: true, value: [] });
   });
 
   it('treats a person merged into another as not found, in find, update and remove', async () => {
@@ -410,6 +440,78 @@ describe('the people commands on the database', () => {
     expect(rows.rows.map((r) => r.visibility)).toEqual(['initials', 'initials']);
   });
 
+  it("decides a child's initials by the database's answer on the league's own day (R-28)", async () => {
+    // Kiritimati is 14 hours ahead of UTC and Pago Pago 11 behind: at any hour at least one
+    // of them is on another day than UTC, so the server's day would answer otherwise.
+    const utcToday = new Date().toISOString().slice(0, 10);
+    const zones = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
+    const dayOf = (timeZone: string) =>
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+    const yearsBefore = (day: string) =>
+      `${String(Number(day.slice(0, 4)) - 18).padStart(4, '0')}${day.slice(4)}`;
+    const nextDay = (day: string) => {
+      const date = new Date(`${day}T12:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + 1);
+      return date.toISOString().slice(0, 10);
+    };
+    let checked = 0;
+    for (const zone of zones) {
+      const leagueDay = dayOf(zone);
+      // Unless the clock passed the zone's midnight while this ran.
+      if (leagueDay === utcToday) continue;
+      const l = await league();
+      await pglite.query('update leagues set time_zone = $2 where id = $1', [l.leagueId, zone]);
+      const born = async (birthDate: string, isMinor = false) => {
+        const personId = await newPerson(pglite, l.leagueId);
+        await pglite.query('update people set birth_date = $2, is_minor = $3 where id = $1', [
+          personId,
+          birthDate,
+          isMinor,
+        ]);
+        return personId;
+      };
+      const ask = async (personId: string) => {
+        const result = await setNameRequest(
+          l.as(l.ownerId),
+          {
+            personId,
+            version: (
+              await one<{ version: number }>(pglite, 'select version from people where id = $1', [
+                personId,
+              ])
+            ).version,
+            showAs: 'initials',
+            reason: 'guardianAsked',
+          },
+          deps,
+        );
+        return result.ok ? 'ok' : result.error.code;
+      };
+      // Eighteen today, the league's day: an adult, so initials are not offered to them
+      // (an adult league, adults may not ask). Eighteen tomorrow there: still a child.
+      // A birth date older than the league's today is never after the database's today,
+      // so both can be saved.
+      if (leagueDay > utcToday) {
+        // Ahead of UTC: by the server's day this person is still 17, a child.
+        expect(await ask(await born(yearsBefore(leagueDay))), zone).toBe('initials-not-offered');
+      } else {
+        // Behind UTC: by the server's day this person turned 18 today, an adult.
+        expect(await ask(await born(yearsBefore(nextDay(leagueDay)))), zone).toBe('ok');
+        expect(await ask(await born(yearsBefore(leagueDay))), zone).toBe('initials-not-offered');
+      }
+      // Eighteen tomorrow in the league: a child. Eighteen today with the tick on: a child.
+      expect(await ask(await born(yearsBefore(nextDay(leagueDay)))), zone).toBe('ok');
+      expect(await ask(await born(yearsBefore(leagueDay), true)), zone).toBe('ok');
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('lets a request show less, and only less, in an archived league (R-26)', async () => {
     const l = await league();
     const personId = await newPerson(pglite, l.leagueId);
@@ -427,5 +529,35 @@ describe('the people commands on the database', () => {
         deps,
       ),
     ).toMatchObject({ error: { code: 'not-allowed' } });
+  });
+
+  it('gives Admin → Teams and the bin the request beside the recorded name (R-33)', async () => {
+    const l = await league();
+    const onTeam = await newPerson(pglite, l.leagueId);
+    const binned = await newPerson(pglite, l.leagueId);
+    const plain = await newPerson(pglite, l.leagueId);
+    const seasonId = await newSeason(pglite, l.leagueId, await newProgram(pglite, l.leagueId));
+    const teamId = await newTeam(pglite, l.leagueId, seasonId);
+    await newRosterEntry(pglite, l.leagueId, teamId, onTeam);
+    await newRosterEntry(pglite, l.leagueId, teamId, plain);
+    const ask = (personId: string, showAs: 'initials' | 'removed') =>
+      setNameRequest(
+        l.as(l.ownerId),
+        { personId, version: 1, showAs, reason: 'personAsked' },
+        deps,
+      );
+    expect(await ask(onTeam, 'removed')).toMatchObject({ ok: true });
+    expect(await ask(binned, 'removed')).toMatchObject({ ok: true });
+    expect(await removePerson(l.as(l.ownerId), { personId: binned }, deps)).toMatchObject({
+      ok: true,
+    });
+    const scope = { leagueId: l.leagueId, accountId: l.ownerId };
+    const roster = await withTransaction(db, scope, (tx) => listRoster(tx, teamId));
+    const requestOf = (personId: string) =>
+      roster.find((r) => r.personId === personId)?.nameRequest;
+    expect(requestOf(onTeam)).toBe('removed');
+    expect(requestOf(plain)).toBe('none');
+    const bin = await withTransaction(db, scope, (tx) => listBinned(tx));
+    expect(bin.find((item) => item.id === binned)?.details).toEqual({ nameRequest: 'removed' });
   });
 });

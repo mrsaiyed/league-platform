@@ -172,10 +172,34 @@ export const CommandBatchV1 = z.strictObject({
   commands: commandList(TrackerCommandV1),
 });
 
+/** The refusal codes a tracker of this release names in `knownRefusals` (T-391). */
+export const knownRefusals = ['statistic-not-kept'] as const;
+
 /** What the tracker posts to `POST /api/v1/leagues/{leagueId}/games/{game}/commands` (T-229). */
 export const CommandBatch = z.strictObject({
   protocolVersion: z.number().int().min(1),
   sessionId: Id,
+  /**
+   * The account the device kept these taps for (T-327). The session decides who scores:
+   * a batch whose maker is not its session's account is refused, never taken under it.
+   * Left out by a tracker opened before (T-127).
+   */
+  accountId: Id.optional(),
+  /**
+   * "Send these plays" (S-43, T-335): these plays were listed as not saved, and the
+   * server's game stood at this sequence when they were made. Sent only by the
+   * scorekeeper's own action, never by the queue. The server takes them, whoever holds
+   * the game now, only if nothing was recorded since but these plays themselves and an
+   * End or a reopen by the same account; otherwise each is refused `game-moved`.
+   */
+  notSavedSince: z.number().int().nonnegative().optional(),
+  /**
+   * The refusal codes about one tap that this tracker reads (T-391, step 2.241). A
+   * tracker of an earlier release reads a code it does not know as no answer and sends
+   * the batch again for ever, so the server says `statistic-not-kept` only to a tracker
+   * that names it here, and `rule` to any other: a refusal about the tap either way.
+   */
+  knownRefusals: z.array(z.enum(knownRefusals)).max(4).optional(),
   commands: commandList(BatchCommand),
 });
 export type CommandBatch = z.infer<typeof CommandBatch>;
@@ -260,7 +284,17 @@ export const refusalCodes = [
   'game-not-live', // the game has not started, or is final
   'unknown-game',
   'not-allowed', // the person may not score this game
+  'game-moved', // "send these plays": something was recorded since they were made (S-43)
+  // A play of a statistic the season does not keep, such as a turnover in a season keeping
+  // the standard set (S-93, step 2.241, T-391). About this one tap, as `rule` is.
+  'statistic-not-kept',
 ] as const;
+
+/** The refusal codes about one tap: the queue sets that tap aside and sends the rest (T-113). */
+export const tapRefusalCodes = ['rule', 'statistic-not-kept'] as const;
+export type TapRefusalCode = (typeof tapRefusalCodes)[number];
+export const isTapRefusal = (code: RefusalCode): code is TapRefusalCode =>
+  (tapRefusalCodes as readonly string[]).includes(code);
 export const RefusalCode = z.enum(refusalCodes);
 export type RefusalCode = z.infer<typeof RefusalCode>;
 
@@ -330,8 +364,31 @@ export const TrackerRefusal = z.discriminatedUnion('error', [
    * again would not help. A tracker takes it as it takes "not allowed".
    */
   z.strictObject({ error: z.literal('account-problem') }),
-  /** No such league or game, one of another league asked for through this one's address included (404). */
+  /**
+   * The signed-in person has not given their name yet (403, T-460): told only to that
+   * person, about their own account. A tracker holds every waiting tap, as for a sign-in
+   * question, and says to give the name; once named, the taps are sent.
+   */
+  z.strictObject({ error: z.literal('name-needed') }),
+  /**
+   * Signing in is shut: the website started while the sign-in service could not answer
+   * (503, step 2.212, T-576), so this session cannot be read. A tracker holds every
+   * waiting tap, as for a sign-in question, and says signing in is not available.
+   */
+  z.strictObject({ error: z.literal('sign-in-unavailable') }),
+  /**
+   * Not there for this person (404): no such league, one in the bin, one hidden from
+   * them (a draft or suspended league, U-9), or an address spelled another way. A
+   * tracker never reads it as "the game is gone": it may be a scorer signed out in a
+   * hidden league, so it asks for sign-in and holds every waiting tap (T-453).
+   */
   z.strictObject({ error: z.literal('not-found') }),
+  /**
+   * No such game in this league, one of another league asked for through this one's
+   * address included (404). Given only past the league gate, to a person who may open
+   * the league (T-453): the one 404 a tracker reads as "the game is gone".
+   */
+  z.strictObject({ error: z.literal('unknown-game') }),
   /** The body is not a request the endpoint takes (400). */
   z.strictObject({ error: z.literal('invalid-input'), issues: z.array(z.unknown()) }),
 ]);
@@ -342,7 +399,10 @@ export const trackerRefusalStatus: Readonly<Record<TrackerRefusal['error'], numb
   'signed-out': 401,
   'not-allowed': 403,
   'account-problem': 403,
+  'name-needed': 403,
+  'sign-in-unavailable': 503,
   'not-found': 404,
+  'unknown-game': 404,
   'invalid-input': 400,
 };
 
@@ -386,7 +446,20 @@ export const SessionRequest = z.discriminatedUnion('type', [
 ]);
 export type SessionRequest = z.infer<typeof SessionRequest>;
 
-const Holder = z.strictObject({ displayName: z.string().max(120), since: Ms });
+/**
+ * Who holds the game, as the takeover question names them (S-42, T-336). `lastHeardAt`
+ * is when the holder's device was last heard from (server time); `sameAccount` is the
+ * server's own mark that the holder is the asking account on another device, never
+ * told by comparing names. Both optional, so a tracker reads a server from before.
+ */
+const Holder = z.strictObject({
+  displayName: z.string().max(120),
+  since: Ms,
+  lastHeardAt: Ms.optional(),
+  sameAccount: z.literal(true).optional(),
+});
+/** Who holds a game, as another scorekeeper is told it: the upload of a copy answers it too (step 2.70). */
+export const SessionHolder = Holder;
 
 export const SessionReply = z.discriminatedUnion('status', [
   /** This device holds the game until `expiresAt` (server time, ms). `sentAt` is server time on every reply. */
@@ -406,11 +479,13 @@ export const SessionReply = z.discriminatedUnion('status', [
   }),
   /**
    * Not opened: the person may not score it, there is no such game, or it cannot be
-   * scored now (decided, cancelled or postponed).
+   * scored now (decided, cancelled or postponed), or its season is archived and no
+   * correction by someone who may correct games is open on it (O-12, T-389, T-390): said
+   * before anything else about the game.
    */
   z.strictObject({
     status: z.literal('refused'),
-    code: z.enum(['not-allowed', 'unknown-game', 'game-not-live']),
+    code: z.enum(['not-allowed', 'unknown-game', 'game-not-live', 'season-archived']),
     sentAt: Ms,
   }),
 ]);
@@ -441,12 +516,56 @@ export const TrackerGameState = z.strictObject({
 });
 export type TrackerGameState = z.infer<typeof TrackerGameState>;
 
+/** The request header, set to `1`, by which a tracker asks for the changes of players (T-356). */
+export const trackerChangesHeader = 'X-Tracker-Changes';
+
+/** How many of the game's last events the list of changes of players looks through (T-356). */
+export const trackerChangesWindow = 300;
+
+/**
+ * The same state as a tracker of this release asks for it (`trackerChangesHeader`, step 2.242,
+ * T-356): with `changes`, the command IDs (lower case, oldest first) of the changes of
+ * players among the game's last `trackerChangesWindow` events up to `sequence`, the adds
+ * the server refused included. Plays and the rest of the engine's commands are in the
+ * state's `recent`; changes of players never are, though each counts in the sequence.
+ * With both, the device tells its own commands from somebody else's by their IDs. A
+ * tracker of an earlier release does not ask, and is answered as before: its contract
+ * is strict, and would read the extra list as a page that is not the server's (T-127).
+ */
+export const TrackerGameStateWithChanges = TrackerGameState.extend({
+  changes: z.array(z.string().max(64)).max(trackerChangesWindow).optional(),
+  /**
+   * The command IDs (lower case, oldest first) of the plays among the same events that a
+   * correction wrote (`correctionPlaySource`, T-408), so the scoring screen asks before its
+   * Undo takes one back. Left out when there are none, and never sent to a tracker that
+   * does not ask (T-127).
+   */
+  corrections: z.array(z.string().max(64)).max(trackerChangesWindow).optional(),
+});
+export type TrackerGameStateWithChanges = z.infer<typeof TrackerGameStateWithChanges>;
+
+/**
+ * Where a stored play came from (step 2.65, T-408): kept in the event's own payload under
+ * this key, so no column is added and every game recorded before reads the same. Absent
+ * means the scoring screen; `correctionPlaySource` marks a play an admin's box score grid
+ * wrote when correcting a tracked game. The engine never reads it: a replay of the log
+ * gives the same lines with or without it.
+ */
+export const playSourceKey = 'source';
+export const correctionPlaySource = 'correction';
+export type PlaySource = typeof correctionPlaySource;
+
 // ---------------------------------------------------------------- the rosters (record 058)
 
 /**
  * One player of a game's two rosters as the scorekeeper's device holds them (record 054):
  * names and numbers only (R-16), those who left marked (R-17). A player added by number
  * only has an empty first and last name (S-34): the tracker shows them as "#12".
+ *
+ * The names are those the scoring screens' rule gives (R-33, T4 §7): the recorded first
+ * and last name only where it shows the name in full; a shorter form (initials, first
+ * name and last initial) whole in `firstName` with `lastName` empty; no name to show,
+ * both empty. The device stores what it is sent, so nothing more is sent.
  */
 export const TrackerRosterPlayer = z.strictObject({
   teamId: Id,
@@ -481,6 +600,18 @@ export const TrackerRosters = z.strictObject({
   status: z.string().max(20),
   /** The game's season wants unique numbers on a team: a change to a number worn is refused (S-37). */
   uniqueJerseys: z.boolean(),
+  /**
+   * A level score may end the game: the rules it is played under allow ties (S-73, step
+   * 2.37). The device refuses End game at a level score at once when they do not, with or
+   * without a signal; the server stays the judge of the End tap.
+   */
+  allowTies: z.boolean(),
+  /**
+   * The statistics the season keeps ("Statistics kept", P7 §1), as the public pages count
+   * them (S-93, step 2.241): the tracker draws a button only for a statistic in it. The
+   * server stays the judge of each tap.
+   */
+  statistics: z.array(z.string().max(40)).max(40),
   players: z.array(TrackerRosterPlayer).max(1000),
 });
 export type TrackerRosters = z.infer<typeof TrackerRosters>;
@@ -491,7 +622,8 @@ export type TrackerRosters = z.infer<typeof TrackerRosters>;
 // the strict one the server checks what it sends with, and a reading one (`…Reading`)
 // a page reads with, which leaves out any field it does not know (record 058). So a
 // field added after a page was opened never makes that page refuse a snapshot or a
-// live message. Pages opened before the reading schemas existed still read strictly.
+// live message. Nor does a kind of play it does not know: it reads it as `other` (T-762).
+// Pages opened before the reading schemas existed still read strictly (T-762 accepts it).
 
 const runningShape = { state: z.literal('running'), remainingMs: Ms, asOf: Ms };
 const stoppedShape = { state: z.literal('stopped'), remainingMs: Ms };
@@ -519,8 +651,27 @@ export type GameStatus = z.infer<typeof GameStatus>;
 
 const sidesShape = { home: Ms, away: Ms };
 
+/**
+ * The kinds of play a viewer is told. `unscore`: a basket taken back by a correction
+ * (T-432), with its player and points; `unfoul`, `unturnover`, `untimeout`: a foul, a
+ * turnover or a timeout taken back at the table (step 2.104, T-763).
+ */
+export const playTypes = [
+  'score',
+  'unscore',
+  'foul',
+  'unfoul',
+  'turnover',
+  'unturnover',
+  'timeout',
+  'untimeout',
+  'sub',
+  'period',
+  'other',
+] as const;
+
 const latestPlayShape = {
-  type: z.enum(['score', 'foul', 'turnover', 'timeout', 'sub', 'period', 'other']),
+  type: z.enum(playTypes),
   side: Side.optional(),
   playerName: z.string().max(120).nullable(),
   jersey: Jersey.min(1).nullable(),
@@ -537,6 +688,134 @@ const latestPlayShape = {
  */
 export const LatestPlay = z.strictObject(latestPlayShape);
 export type LatestPlay = z.infer<typeof LatestPlay>;
+
+const snapshotPlayerShape = {
+  /**
+   * The player's key in this game (T-462, T-463): the same all through the game, different
+   * in every other, made on the server under its secret and written as a UUID so a page
+   * opened before it existed still reads it. Never a person's or roster place's id: no
+   * public answer carries one (step 2.225).
+   */
+  playerId: Id,
+  side: Side,
+  name: z.string().max(120).nullable(),
+  jersey: z.string().max(2).nullable(),
+  /**
+   * Present, and true, only for a player whose name was never recorded: added at the
+   * scorer's table by number only (S-34). The page shows them as "#12", not as a name
+   * withheld. Absent for everyone else, so a page opened before it was added still
+   * reads every snapshot without such a player.
+   */
+  unnamed: z.literal(true).optional(),
+  /** Null means hidden for this team (S-22, T-87); never zero standing in for hidden. */
+  points: Ms.nullable(),
+  fouls: Ms.nullable(),
+  onCourt: z.boolean(),
+  /**
+   * The rest of a player's line while the game is live (step 2.104, T-754): seconds on
+   * the floor, 3-pointers, 2-pointers and free throws made, and turnovers. Each is null
+   * when the season does not keep it, absent when the game is not live, and absent on a
+   * page that does not know it. A team hidden from visitors has no players at all.
+   */
+  seconds: Ms.nullable().optional(),
+  fg3: Ms.nullable().optional(),
+  fg2: Ms.nullable().optional(),
+  fg1: Ms.nullable().optional(),
+  turnovers: Ms.nullable().optional(),
+};
+
+/** The most players a snapshot or a live message lists. */
+export const snapshotPlayersMax = 200;
+
+const recentPlayShape = {
+  ...latestPlayShape,
+  /**
+   * The play's own ID in the game's log (the engine's play ID): the same in every message
+   * while the play stands, so a page replaces a play it holds and drops one no longer
+   * listed (taken back by Undo, or by a correction) instead of guessing.
+   */
+  playId: z.string().min(1).max(64),
+  period: z.number().int().min(1).max(20),
+  /** The game clock when it was made, in milliseconds left in the period. */
+  clockMs: Ms,
+};
+
+/**
+ * One of the game's recent plays (step 2.104, T-753): the latest play's facts, redacted
+ * by the same rule (S-22, T-87: it names a player only while both teams' player lines
+ * are shown), with its ID, period and clock.
+ */
+export const RecentPlay = z.strictObject(recentPlayShape);
+/**
+ * As a page reads a play (T-762): a kind of play it does not know is read as `other` (a
+ * plain row), never a reason to refuse the message, so the next kind added freezes no page
+ * that is open.
+ */
+const playReading = { type: z.enum(playTypes).catch('other') };
+const latestPlayReading = z.object({ ...latestPlayShape, ...playReading });
+export type RecentPlay = z.infer<typeof RecentPlay>;
+
+/** The most recent plays a snapshot or a live message carries, oldest first (T-753). */
+export const recentPlaysMax = 30;
+
+const bonusShape = z.union([z.literal(0), z.literal(1), z.literal(2)]);
+const teamStatusShape = {
+  /** What this team shoots from the other team's fouls: 0 none, 1 bonus, 2 double bonus. */
+  bonus: bonusShape,
+  timeoutsLeft: z.strictObject({ full: Ms, short: Ms }),
+};
+const teamStatusReading = { bonus: bonusShape, timeoutsLeft: z.object({ full: Ms, short: Ms }) };
+
+/**
+ * What a live message adds since step 2.104 (T-753, T-754), each part present only while
+ * the game is live and absent on a page that does not know it: the recent plays, each
+ * team's bonus and timeouts left, and the players' lines as the snapshot gives them (the
+ * same visitor's view, so the same names and numbers).
+ */
+const liveExtras = {
+  recentPlays: z.array(RecentPlay).max(recentPlaysMax).optional(),
+  teamStatus: z
+    .strictObject({
+      home: z.strictObject(teamStatusShape),
+      away: z.strictObject(teamStatusShape),
+    })
+    .optional(),
+  players: z.array(z.strictObject(snapshotPlayerShape)).max(snapshotPlayersMax).optional(),
+};
+/**
+ * As a page reads a player's line (T-762): a part of the line out of range is left out,
+ * as a page that does not know it would leave it out, never a reason to refuse the rest.
+ */
+const snapshotPlayerReading = {
+  ...snapshotPlayerShape,
+  seconds: snapshotPlayerShape.seconds.catch(() => undefined),
+  fg3: snapshotPlayerShape.fg3.catch(() => undefined),
+  fg2: snapshotPlayerShape.fg2.catch(() => undefined),
+  fg1: snapshotPlayerShape.fg1.catch(() => undefined),
+  turnovers: snapshotPlayerShape.turnovers.catch(() => undefined),
+};
+/** A list longer than a message carries is cut to it (the latest plays, the first players). */
+const playersReading = z
+  .array(z.object(snapshotPlayerReading))
+  .transform((list) => list.slice(0, snapshotPlayersMax));
+/**
+ * What a live message adds, as a page reads it (T-762): a list too long is cut; a part it
+ * cannot read (a number out of range) is left out, as a page that does not know it would,
+ * and the rest of the message is still taken. A play is never left out of the recent plays
+ * on its own: that would read as one taken back by Undo.
+ */
+const liveExtrasReading = {
+  recentPlays: z
+    .array(z.object({ ...recentPlayShape, ...playReading }))
+    .transform((list) => list.slice(-recentPlaysMax))
+    .optional()
+    .catch(() => undefined),
+  teamStatus: z
+    .object({ home: z.object(teamStatusReading), away: z.object(teamStatusReading) })
+    .optional()
+    .catch(() => undefined),
+  players: playersReading.optional().catch(() => undefined),
+};
 
 const liveMessageShape = {
   gameId: Id,
@@ -555,6 +834,7 @@ export const LiveMessage = z.strictObject({
   clock: ClockReference,
   teamFouls: z.strictObject(sidesShape),
   latestPlay: LatestPlay.nullable(),
+  ...liveExtras,
 });
 export type LiveMessage = z.infer<typeof LiveMessage>;
 
@@ -564,31 +844,29 @@ export const LiveMessageReading = z.object({
   score: z.object(sidesShape),
   clock: ClockReading,
   teamFouls: z.object(sidesShape),
-  latestPlay: z.object(latestPlayShape).nullable(),
+  latestPlay: latestPlayReading.nullable(),
+  ...liveExtrasReading,
 });
-
-const snapshotPlayerShape = {
-  playerId: Id,
-  side: Side,
-  name: z.string().max(120).nullable(),
-  jersey: z.string().max(2).nullable(),
-  /**
-   * Present, and true, only for a player whose name was never recorded: added at the
-   * scorer's table by number only (S-34). The page shows them as "#12", not as a name
-   * withheld. Absent for everyone else, so a page opened before it was added still
-   * reads every snapshot without such a player.
-   */
-  unnamed: z.literal(true).optional(),
-  /** Null means hidden for this team (S-22, T-87); never zero standing in for hidden. */
-  points: Ms.nullable(),
-  fouls: Ms.nullable(),
-  onCourt: z.boolean(),
-};
 
 const teamShape = { name: z.string().max(120), statsVisible: z.boolean() };
 
+/** How a game's team fouls count, as a snapshot says it (step 2.123, T-421). */
+export const SnapshotFoulRules = z.strictObject({
+  counted: z.enum(['period', 'half', 'game']),
+  bonusFouls: z.number().int().min(1).max(30),
+  doubleBonusFouls: z.number().int().min(1).max(60).nullable(),
+});
+export type SnapshotFoulRules = z.infer<typeof SnapshotFoulRules>;
+
 const snapshotShape = {
   periods: z.union([z.literal(2), z.literal(4)]),
+  /**
+   * How the game's team fouls count (step 2.123, T-421): what `teamFouls` counts, and the
+   * fouls that put the other team in the bonus and the double bonus, so the page says the
+   * bonus as the tracker shows it. Absent before the tracker has the game, and on a page
+   * that does not know it.
+   */
+  foulRules: SnapshotFoulRules.optional(),
   /** Set when the game was reopened and finalised again; the date only (S-7). */
   correctedOn: z.iso.date().optional(),
 };
@@ -605,14 +883,29 @@ export const GameSnapshot = LiveMessage.extend({
     home: z.strictObject(teamShape),
     away: z.strictObject(teamShape),
   }),
-  /** As of this snapshot's sequence only; later messages do not update players. */
-  players: z.array(z.strictObject(snapshotPlayerShape)).max(200),
+  /** As of this snapshot's sequence; while the game is live each message lists them too (T-754). */
+  players: z.array(z.strictObject(snapshotPlayerShape)).max(snapshotPlayersMax),
 });
 export type GameSnapshot = z.infer<typeof GameSnapshot>;
 
 /** A snapshot as a page reads it: any field it does not know is left out. */
 export const GameSnapshotReading = LiveMessageReading.extend({
   ...snapshotShape,
+  // Read leniently too (T-762): a way of counting it does not know leaves the bonus unsaid.
+  foulRules: z
+    .object({ ...SnapshotFoulRules.shape })
+    .optional()
+    .catch(() => undefined),
   teams: z.object({ home: z.object(teamShape), away: z.object(teamShape) }),
-  players: z.array(z.object(snapshotPlayerShape)).max(200),
+  players: playersReading,
 });
+
+/**
+ * Whether this request is signed in, asked of an address about no league (T-456): a
+ * tracker refused "not found" at a league asks it once, to tell "signed out" (sign in,
+ * the taps held) from "this account can no longer open this game" (the taps kept, a
+ * copy offered). It says nothing about any league, so it gives nothing away.
+ */
+export const signedInApiPath = '/api/v1/signed-in';
+export const SignedInAnswer = z.strictObject({ signedIn: z.boolean() });
+export type SignedInAnswer = z.infer<typeof SignedInAnswer>;

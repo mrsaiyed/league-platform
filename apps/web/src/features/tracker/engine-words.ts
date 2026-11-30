@@ -36,6 +36,14 @@ const refusals: Readonly<Record<string, RefusalKey>> = {
   'This team already has players on the floor. Use substitutions.':
     'tracker.refusal.lineupAlreadySet',
   'A basket is 1, 2 or 3 points.': 'tracker.refusal.badPoints',
+  'Pick the basket to take back.': 'tracker.refusal.pickBasket',
+  'That basket is not in this game.': 'tracker.refusal.basketNotInGame',
+  'That play is not a basket.': 'tracker.refusal.notABasket',
+  'That basket is already taken back.': 'tracker.refusal.basketAlreadyTakenBack',
+  'Pick the basket to move.': 'tracker.refusal.pickBasketToMove',
+  'Pick the player the basket is moved to.': 'tracker.refusal.pickMoveTo',
+  'That basket is taken back.': 'tracker.refusal.basketMoveTakenBack',
+  'That basket was not made by that player for those points.': 'tracker.refusal.basketNotTheirs',
   'Pick a player.': 'tracker.refusal.pickPlayer',
   'That player has no foul to take back.': 'tracker.refusal.noFoulToTakeBack',
   'That player has no turnover to take back.': 'tracker.refusal.noTurnoverToTakeBack',
@@ -61,6 +69,7 @@ const refusals: Readonly<Record<string, RefusalKey>> = {
     'tracker.refusal.rules.lastMinutesScope',
   'The mercy rule starts at a lead of 1 to 100 points.': 'tracker.refusal.rules.mercyLead',
   'A player fouls out after 1 to 20 fouls, or never.': 'tracker.refusal.rules.foulLimit',
+  'Team fouls reset each period, each half or once a game.': 'tracker.refusal.rules.teamFoulsReset',
 };
 
 /** The engine's refusals with a value written into them, by their shape. */
@@ -92,6 +101,8 @@ export const playKeys = {
   score: 'tracker.play.score',
   foul: 'tracker.play.foul',
   unfoul: 'tracker.play.unfoul',
+  unscore: 'tracker.play.unscore',
+  'move-score': 'tracker.play.move-score',
   turnover: 'tracker.play.turnover',
   unturnover: 'tracker.play.unturnover',
   'team-turnover': 'tracker.play.team-turnover',
@@ -153,6 +164,52 @@ export function periodText(period: number, periods: 2 | 4, t: Translate): string
   return t(periods === 2 ? 'tracker.period.half' : 'tracker.period.quarter', { number: period });
 }
 
+/**
+ * A play said shortest, for the Undo button where a phone has room for a few words
+ * (step 2.37): what happened first, then who by number and first name ("+2 #4 Jordan"),
+ * so a line cut short loses the name, never what happened or the number. The same kinds
+ * of play as `playKeys`: a kind the engine gains is a type error here until it has a key.
+ */
+export function playShortText(
+  play: basketball.Play,
+  rosters: DeviceRosters,
+  periods: 2 | 4,
+  t: Translate,
+): string {
+  const who = (id: string) => playerShortLabel(findPlayer(rosters, id), t);
+  const team = (side: basketball.Side) => rosters[side].name;
+  switch (play.type) {
+    case 'score':
+      return t('tracker.play.short.score', { who: who(play.playerId), points: play.points });
+    case 'unscore':
+      return t('tracker.play.short.unscore', { who: who(play.playerId), points: play.points });
+    case 'move-score':
+      return t('tracker.play.short.move-score', {
+        from: who(play.fromId),
+        who: who(play.playerId),
+        points: play.points,
+      });
+    case 'foul':
+    case 'unfoul':
+    case 'turnover':
+    case 'unturnover':
+      return t(`tracker.play.short.${play.type}`, { who: who(play.playerId) });
+    case 'team-turnover':
+    case 'team-unturnover':
+      return t(`tracker.play.short.${play.type}`);
+    case 'timeout':
+    case 'untimeout':
+    case 'lineup':
+      return t(`tracker.play.short.${play.type}`, { team: team(play.side) });
+    case 'sub':
+      return t('tracker.play.short.sub', { who: who(play.inId) });
+    case 'period':
+      return t('tracker.play.short.period', { period: periodText(play.period, periods, t) });
+    case 'clock-mode':
+      return t(`tracker.play.short.clock-mode.${play.mode === 'running' ? 'running' : 'stop'}`);
+  }
+}
+
 /** A play as the tracker says it: in the play log, on Undo, in the "not saved" lists. */
 export function playText(
   play: basketball.Play,
@@ -165,6 +222,14 @@ export function playText(
   switch (play.type) {
     case 'score':
       return t(playKeys.score, { player: player(play.playerId), points: play.points });
+    case 'unscore':
+      return t(playKeys.unscore, { player: player(play.playerId), points: play.points });
+    case 'move-score':
+      return t(playKeys['move-score'], {
+        from: player(play.fromId),
+        player: player(play.playerId),
+        points: play.points,
+      });
     case 'foul':
     case 'unfoul':
     case 'turnover':

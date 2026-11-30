@@ -32,11 +32,49 @@ export { readSeasonRules, type SeasonView } from './commands/season-view.ts';
 export { renameShortName, type RenameShortNameError } from './commands/rename-short-name.ts';
 export { setCurrentSeason, type SetCurrentSeasonError } from './commands/set-current-season.ts';
 export {
+  startSeason,
+  type StartSeasonError,
+  type StartSeasonValue,
+} from './commands/start-season.ts';
+export { archiveSeason, type ArchiveSeasonError } from './commands/archive-season.ts';
+export { seasonIsArchived } from './archived-season.ts';
+export {
+  archivedSeasonStatus,
+  hiddenSeasonStatus,
+  seasonCarryChoices,
+  type SeasonCarry,
+} from './league-values.ts';
+export type { SeasonSetupCopied, SeasonSetupCopy } from './ports.ts';
+export {
   setLeagueName,
   type ChangedSinceRead,
   type LeagueName,
 } from './commands/set-league-name.ts';
+export {
+  holdsChildrenInFull,
+  readYouthResets,
+  setLeagueAudience,
+  type LeagueAudienceSaved,
+  type YouthResets,
+  type SetLeagueAudienceError,
+} from './commands/set-league-audience.ts';
+export { setLeagueProfile, type SetLeagueProfileError } from './commands/set-league-profile.ts';
+export { setLeagueWording, type SetLeagueWordingError } from './commands/set-league-wording.ts';
 export { setLeagueStatus, type SetLeagueStatusError } from './commands/set-league-status.ts';
+export { deleteLeague, type DeleteLeagueError } from './commands/delete-league.ts';
+export {
+  restoreDeletedLeague,
+  type RestoreDeletedLeagueError,
+} from './commands/restore-deleted-league.ts';
+export { purgeDeletedLeague } from './purge-deleted-league.ts';
+export {
+  restoreJobs,
+  workRedoneOnRestore,
+  type RequeuedWork,
+  type RestoreWork,
+  type UnfinishedWork,
+} from './restore-work.ts';
+export { audienceChange, type AudienceChange } from './rules/audience-change.ts';
 export {
   publishSiteDesign,
   type PublishedSiteDesign,
@@ -48,7 +86,18 @@ export {
   type SetSettingError,
   type SettingSaved,
 } from './commands/set-setting.ts';
-export { clearSetting, clearSettingFor, type ClearSettingError } from './commands/clear-setting.ts';
+export {
+  clearSetting,
+  clearSettingFor,
+  leaguesFirstChildGuard,
+  type ClearSettingError,
+} from './commands/clear-setting.ts';
+export {
+  confirmedChildrenInFullRow,
+  putBackOnFirstChild,
+  watchForFirstChild,
+  type FirstChildGuard,
+} from './commands/put-back-on-first-child.ts';
 export {
   declaredSettings,
   membersStartPage,
@@ -56,6 +105,7 @@ export {
   whoMayScore,
   whoMayScoreChoices,
   scorekeeperReopenMinutes,
+  scorekeepersMayChangeFormat,
   startingStatsLevel,
   statsLevelChoices,
   teamsMayChooseStatsLevel,
@@ -64,7 +114,23 @@ export {
   publicNamesChoices,
   childrenInFullConfirmed,
   playersMayAskForInitials,
+  scorekeepersSeeFullNames,
+  siteNotice,
+  siteDoNotIndex,
+  playerPages,
+  playerPagesChoices,
 } from './settings/declarations.ts';
+export {
+  readPlayerPages,
+  type PlayerPagesState,
+  type PlayerPagesStore,
+} from './settings/read-player-pages.ts';
+export {
+  childrenKeepOutOfSearch,
+  readSiteFacts,
+  type SiteFacts,
+  type SiteFactsStore,
+} from './settings/read-site-facts.ts';
 export {
   defineSetting,
   hasLimits,
@@ -86,14 +152,29 @@ export {
 } from './settings/describe-setting.ts';
 export { listLeagueSettings, type LeagueSettingRow } from './settings/list-league-settings.ts';
 export { readPrivacyFacts, type PrivacyFacts } from './settings/read-privacy-facts.ts';
+export { readLeagueSettings, type LeagueSettingsView } from './settings/read-league-settings.ts';
+export { readPublishChecks } from './queries/read-publish-checks.ts';
+// Whether the person may change the league's settings: the League settings screen draws
+// its Publish button by it (step 2.240); the commands check it themselves.
+export { mayChangeLeagueSettings, mayDeleteLeague, mayEditLeague } from './policy.ts';
+export {
+  firstUnmetCheck,
+  publishCheckKeys,
+  publishChecks,
+  type PublishCheck,
+  type PublishCheckKey,
+  type PublishFacts,
+} from './rules/publish-checks.ts';
 export { lookupSetting, type SettingValue, type StoredSetting } from './settings/lookup-setting.ts';
 export {
   leagueCreated,
   leagueNameChanged,
+  leagueSettingChanged,
   leagueShortNameChanged,
   leagueStatusChanged,
   type LeagueCreated,
   type LeagueNameChanged,
+  type LeagueSettingChanged,
   type LeagueShortNameChanged,
   type LeagueStatusChanged,
 } from './events.ts';
@@ -101,6 +182,7 @@ export { leagueTransitions, readOnlyStatuses, type Transition } from './league-s
 export {
   audiences,
   leagueStatuses,
+  listedByDefault,
   offeredSports,
   seasonStatuses,
   type Audience,
@@ -126,12 +208,28 @@ export {
   type SeasonSuggestion,
   type WhoPlays,
 } from './rules/new-league-plan.ts';
+export {
+  clockModes,
+  gameRuleAnswers,
+  gameRuleAnswersOf,
+  gameRuleQuestions,
+  teamFoulsResets,
+  withGameRuleAnswers,
+  type ClockMode,
+  type GameRuleAnswers,
+  type GameRuleQuestion,
+  type GameRuleRefusal,
+  type TeamFoulsResetAnswer,
+} from './rules/game-rule-answers.ts';
 export type {
   DivisionChange,
   DivisionRecord,
   DivisionsStore,
   DraftLeagueRemoval,
+  DeletedLeagueRestore,
   DraftLeagueRemovalAsked,
+  LeagueProfile,
+  LeagueProfileChange,
   LeagueRecord,
   LeagueRemovalFinding,
   LeagueRemovalStore,
@@ -151,10 +249,12 @@ export {
   adminAreas,
   checkedSiteOrigin,
   forwardedLeagueUrl,
+  gameAnchor,
   isLeagueIdFormat,
   isLeagueSiteName,
   leagueApiBase,
   leagueApiUrl,
+  leaguePages,
   leagueUrl,
   type AdminArea,
   type LeagueAddressee,
@@ -189,17 +289,20 @@ export {
   binKinds,
   removedForGoodAt,
   type BinCounts,
+  type BinDetails,
   type BinKind,
   type BinListing,
   type BinnedItem,
   type BinStore,
   type BinTx,
+  type RestoreGameTx,
   type GameInBin,
   type PersonInBin,
   type TeamInBin,
 } from './bin.ts';
-export { binEmptyJob, emptyBin } from './empty-bin.ts';
+export { binEmptyJob, emptyBin, nightlyBinEmptyJob } from './empty-bin.ts';
 export { listBin, type BinList } from './commands/list-bin.ts';
-export { restoreGame, type RestoreGameError } from './commands/restore-game.ts';
+export { listBinPart, type BinPart } from './commands/list-bin-part.ts';
+export { restoreGame, type RestoreGameError, type RestoredGame } from './commands/restore-game.ts';
 export { restorePerson, type RestorePersonError } from './commands/restore-person.ts';
 export { restoreTeam, type RestoreTeamError } from './commands/restore-team.ts';

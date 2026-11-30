@@ -8,4 +8,11 @@ export {
   maxJobAttempts,
   type AfterFailure,
 } from './job-failures.ts';
-export type { JobHandler, JobHandlers, JobRunLine, QueuedJob, WorkQueue } from './ports.ts';
+export type {
+  JobHandler,
+  JobHandlers,
+  JobRunLine,
+  QueuedJob,
+  QueueWaiting,
+  WorkQueue,
+} from './ports.ts';

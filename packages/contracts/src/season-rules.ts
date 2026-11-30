@@ -12,7 +12,15 @@ import { z } from 'zod';
  */
 export const SEASON_RULES_VERSION = 1;
 
-export const StatSet = z.enum(['points-only', 'points-fouls', 'standard', 'full']);
+export const StatSet = z.enum([
+  'points-only',
+  'points-fouls',
+  'standard',
+  // The standard set with turnovers (S-107, step 2.241): the admin's choice whether a
+  // tracked game offers turnovers.
+  'standard-turnovers',
+  'full',
+]);
 export const StandingsColumn = z.enum([
   'played',
   'wins',
@@ -46,7 +54,11 @@ const GameFormat = z.strictObject({
 
 const Clock = z.strictObject({
   mode: z.enum(['stop', 'running']),
-  /** Extra for a running clock: it stops by itself in the final seconds (null for none). */
+  /**
+   * The final seconds in which the clock stops on fouls whatever else runs it: a running
+   * clock, or a stop clock the mercy rule or the scorer switched to running (S-113, S-123;
+   * null for none).
+   */
   stopClockLastSeconds: count(1, 600).nullable(),
   /** Where those final seconds are: each period, each half or the game. Read as 'half' when absent. */
   stopClockScope: z.enum(['period', 'half', 'game']).optional(),
@@ -55,7 +67,15 @@ const Clock = z.strictObject({
 });
 
 const Fouls = z.strictObject({
+  /** Counted only when `teamFoulsResetChosen` is there: read it with `teamFoulsCounted`. */
   teamFoulsReset: z.enum(['period', 'half', 'game']),
+  /**
+   * Written (always `true`) only when an admin saves a way of counting other than each
+   * period, which every form before step 2.123 forced (T-422). Absent, team fouls count
+   * each period whatever `teamFoulsReset` holds, as every season and game saved before
+   * did, until its admin chooses otherwise. No migration.
+   */
+  teamFoulsResetChosen: z.literal(true).optional(),
   bonusFouls: count(1, 30),
   doubleBonusFouls: count(2, 40).nullable(),
   /** Personal fouls that put a player out; null means no limit. */
@@ -101,6 +121,34 @@ const Rosters = z.strictObject({
   uniqueJerseys: z.boolean(),
 });
 
+type FormatParts = {
+  readonly gameFormat: z.infer<typeof GameFormat>;
+  readonly clock: z.infer<typeof Clock>;
+  readonly fouls: z.infer<typeof Fouls>;
+};
+
+/** The checks a format passes, a season's and one game's alike (step 2.119). */
+function formatIssues(
+  r: FormatParts,
+  issue: (path: (string | number)[], message: string) => void,
+): void {
+  if (r.fouls.doubleBonusFouls !== null && r.fouls.doubleBonusFouls <= r.fouls.bonusFouls) {
+    issue(['fouls', 'doubleBonusFouls'], 'The double bonus must start after the bonus.');
+  }
+  // A last-minutes stop clock stands beside either clock (S-113, S-123): under a stop
+  // clock it holds once the clock runs, by the mercy rule or the scorer's switch, and
+  // inside those last minutes the stop clock wins, as the engine has done since step 2.67.
+  if (
+    r.clock.stopClockLastSeconds !== null &&
+    r.clock.stopClockLastSeconds > r.gameFormat.periodSeconds
+  ) {
+    issue(['clock', 'stopClockLastSeconds'], 'The stop-clock time cannot be longer than a period.');
+  }
+  if (r.clock.mode === 'running' && r.clock.mercyLead !== null) {
+    issue(['clock', 'mercyLead'], 'A mercy rule only applies to a stop clock.');
+  }
+}
+
 export const SeasonRules = z
   .strictObject({
     version: z.literal(SEASON_RULES_VERSION),
@@ -119,9 +167,7 @@ export const SeasonRules = z
   .superRefine((r, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
       ctx.addIssue({ code: 'custom', path, message });
-    if (r.fouls.doubleBonusFouls !== null && r.fouls.doubleBonusFouls <= r.fouls.bonusFouls) {
-      issue(['fouls', 'doubleBonusFouls'], 'The double bonus must start after the bonus.');
-    }
+    formatIssues(r, issue);
     if (r.forfeit.winnerScore <= r.forfeit.loserScore) {
       issue(['forfeit', 'winnerScore'], 'The winner of a forfeit must score more than the loser.');
     }
@@ -146,6 +192,10 @@ export const SeasonRules = z
     if (st.rankBy === 'points' && !st.columns.includes('points')) {
       issue(['standings', 'columns'], 'A table ranked by points must show the points column.');
     }
+    // T-290: the points column holds nothing in a table ranked by win percentage.
+    if (st.rankBy !== 'points' && st.columns.includes('points')) {
+      issue(['standings', 'columns'], 'Only a table ranked by points has a points column.');
+    }
     if (!r.allowTies && st.columns.includes('ties')) {
       issue(['standings', 'columns'], 'There is no ties column when ties are not allowed.');
     }
@@ -155,24 +205,6 @@ export const SeasonRules = z
         'A win must be worth at least a tie, and a tie at least a loss.',
       );
     }
-    if (r.clock.mode === 'stop' && r.clock.stopClockLastSeconds !== null) {
-      issue(
-        ['clock', 'stopClockLastSeconds'],
-        'A stop clock for the last minutes only applies to a running clock.',
-      );
-    }
-    if (
-      r.clock.stopClockLastSeconds !== null &&
-      r.clock.stopClockLastSeconds > r.gameFormat.periodSeconds
-    ) {
-      issue(
-        ['clock', 'stopClockLastSeconds'],
-        'The stop-clock time cannot be longer than a period.',
-      );
-    }
-    if (r.clock.mode === 'running' && r.clock.mercyLead !== null) {
-      issue(['clock', 'mercyLead'], 'A mercy rule only applies to a stop clock.');
-    }
     // Live tracking records fouls as well as points, so a points-only season cannot use it.
     // Final-score and box-score games may use any set: the set only limits what is shown.
     if (r.recording === 'live' && r.statistics === 'points-only') {
@@ -181,6 +213,33 @@ export const SeasonRules = z
   });
 
 export type SeasonRules = z.infer<typeof SeasonRules>;
+
+export type TeamFoulsReset = SeasonRules['fouls']['teamFoulsReset'];
+
+/**
+ * When team fouls start again, as they are counted (T-422): the admin's choice when one
+ * was saved, otherwise each period, the rule every season and game saved before step
+ * 2.123 counted by, whatever its stored `teamFoulsReset` says.
+ */
+export function teamFoulsCounted(rules: {
+  readonly fouls: Pick<SeasonRules['fouls'], 'teamFoulsReset' | 'teamFoulsResetChosen'>;
+}): TeamFoulsReset {
+  return rules.fouls.teamFoulsResetChosen === true ? rules.fouls.teamFoulsReset : 'period';
+}
+
+/**
+ * The fouls with an admin's saved choice of when team fouls start again: marked as
+ * chosen unless it is each period, which is what an unmarked document counts (T-422).
+ */
+export function foulsWithReset(
+  fouls: SeasonRules['fouls'],
+  reset: TeamFoulsReset,
+): SeasonRules['fouls'] {
+  const { teamFoulsResetChosen: _chosen, ...rest } = fouls;
+  return reset === 'period'
+    ? { ...rest, teamFoulsReset: reset }
+    : { ...rest, teamFoulsReset: reset, teamFoulsResetChosen: true };
+}
 
 /** Basketball defaults of P7 section 1 (halves, running clock); also the "custom" start. */
 export function defaultSeasonRules(): SeasonRules {
@@ -232,6 +291,117 @@ export function seasonRulesPreset(preset: SeasonRulesPreset): SeasonRules {
     case 'custom':
       return base;
   }
+}
+
+/**
+ * One game's format (P7 §5.1, S-21, S-35; step 2.119, T-340): the part of a season's rules
+ * the scorer's table plays by, which checklist B1 lists: periods and their lengths,
+ * overtime, the clock mode with its last-minutes stop clock and mercy lead, the fouls and
+ * the bonus, and the timeouts. A game GIVEN one (by an admin, or at the table before the
+ * first play) keeps it apart from the rules FIXED when it starts (the game's `format`), so
+ * marking the game not started returns it to what it was given.
+ */
+export const GAME_FORMAT_VERSION = 1;
+
+export const GameFormatRules = z
+  .strictObject({
+    version: z.literal(GAME_FORMAT_VERSION),
+    gameFormat: GameFormat,
+    clock: Clock,
+    fouls: Fouls,
+    timeouts: Timeouts,
+  })
+  .superRefine((f, ctx) =>
+    formatIssues(f, (path, message) => ctx.addIssue({ code: 'custom', path, message })),
+  );
+export type GameFormatRules = z.infer<typeof GameFormatRules>;
+
+/** The format part of a season's rules. */
+export function formatOfRules(rules: SeasonRules): GameFormatRules {
+  const { gameFormat, clock, fouls, timeouts } = rules;
+  return { version: GAME_FORMAT_VERSION, gameFormat, clock, fouls, timeouts };
+}
+
+/**
+ * A season's rules with one game's format in place of their own. The rest (ties, what is
+ * recorded, standings, rosters) stays the season's: a game's format is how it is played.
+ */
+export function rulesWithFormat(rules: SeasonRules, format: GameFormatRules): SeasonRules {
+  const { gameFormat, clock, fouls, timeouts } = format;
+  return { ...rules, gameFormat, clock, fouls, timeouts };
+}
+
+/** A stored game format; null when there is none or it does not read in this version. */
+export function parseGameFormat(stored: unknown): GameFormatRules | null {
+  if (stored === null || stored === undefined) return null;
+  const parsed = GameFormatRules.safeParse(stored);
+  return parsed.success ? parsed.data : null;
+}
+
+/** The form's presets (checklist B2): high-school, rec-league, and the season's own. */
+export const GAME_FORMAT_PRESETS = ['high-school', 'rec-league', 'season'] as const;
+export type GameFormatPreset = (typeof GAME_FORMAT_PRESETS)[number];
+export type GameFormatPresetChoice = {
+  readonly preset: GameFormatPreset;
+  readonly format: GameFormatRules;
+};
+
+export function gameFormatPresets(seasonRules: SeasonRules): readonly GameFormatPresetChoice[] {
+  return GAME_FORMAT_PRESETS.map((preset) => ({
+    preset,
+    format: formatOfRules(preset === 'season' ? seasonRules : seasonRulesPreset(preset)),
+  }));
+}
+
+/** Every rule of a format, in the order the start confirmation lists them (S-39). */
+export const FORMAT_FACTS = [
+  'periods',
+  'periodSeconds',
+  'overtimeSeconds',
+  'clockMode',
+  'stopClockLastSeconds',
+  'stopClockScope',
+  'mercyLead',
+  'teamFoulsReset',
+  'bonusFouls',
+  'doubleBonusFouls',
+  'playerFoulLimit',
+  'fullTimeouts',
+  'shortTimeouts',
+  'timeoutsPer',
+  'overtimeTimeouts',
+  'timeoutsCarry',
+] as const;
+export type FormatFactKey = (typeof FORMAT_FACTS)[number];
+/** One rule and its value; null means none (no mercy lead, no double bonus, no foul limit). */
+export type FormatFact = {
+  readonly fact: FormatFactKey;
+  readonly value: number | string | boolean | null;
+};
+
+/** The facts the start confirmation lists: every rule, the clock mode included (S-39). */
+export function formatFacts(format: GameFormatRules): readonly FormatFact[] {
+  const { gameFormat: g, clock: c, fouls: f, timeouts: t } = format;
+  const values: Record<FormatFactKey, FormatFact['value']> = {
+    periods: g.periods,
+    periodSeconds: g.periodSeconds,
+    overtimeSeconds: g.overtimeSeconds,
+    clockMode: c.mode,
+    stopClockLastSeconds: c.stopClockLastSeconds,
+    // Where the last seconds are counts only when there are some ('half' when not said).
+    stopClockScope: c.stopClockLastSeconds === null ? null : (c.stopClockScope ?? 'half'),
+    mercyLead: c.mercyLead,
+    teamFoulsReset: teamFoulsCounted(format),
+    bonusFouls: f.bonusFouls,
+    doubleBonusFouls: f.doubleBonusFouls,
+    playerFoulLimit: f.playerFoulLimit,
+    fullTimeouts: t.full,
+    shortTimeouts: t.short,
+    timeoutsPer: t.per,
+    overtimeTimeouts: t.overtime,
+    timeoutsCarry: t.carry,
+  };
+  return FORMAT_FACTS.map((fact) => ({ fact, value: values[fact] }));
 }
 
 /** The flat shape from before versions existed; read only so old data still opens. */

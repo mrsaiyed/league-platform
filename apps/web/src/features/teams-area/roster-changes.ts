@@ -7,8 +7,10 @@ import {
   removePerson,
   reorderRoster,
   rosterRoles,
+  rosterSize,
   type CommandContext,
   type CommandDeps,
+  type RosterRules,
 } from '@srleagues/core';
 import type { AdminTeamsTx } from '../../server/admin-teams.ts';
 import { done, refused } from './answer.ts';
@@ -32,6 +34,7 @@ export async function addNewPerson(
   context: CommandContext,
   deps: CommandDeps<AdminTeamsTx>,
   fields: Fields,
+  rules?: RosterRules,
 ): Promise<TeamsActionResult> {
   const teamId = fields['team'] ?? '';
   const command = 'teams.add_new_person';
@@ -46,11 +49,22 @@ export async function addNewPerson(
     (rosterRoles as readonly string[]).includes(input.role) &&
     (input.jerseyNumber === undefined || jerseyShape.test(input.jerseyNumber));
   if (!fine) return { answer: refused(command, 'invalid-input'), teamId };
+  // The season's roster rules, read by the caller as Season settings reads them, checked
+  // against the roster just read before anyone is made, so a full roster leaves nothing
+  // in the bin (T-745). Whoever could read them holds season.settings at the season, so
+  // the lock never refuses them (rosterRuleRefusal); someone who could not is checked
+  // only by the command, and the person made is moved to the bin again as below.
+  const full =
+    rules !== undefined &&
+    rules.maxSize !== null &&
+    input.role !== 'coach' &&
+    rosterSize(roster.value) >= rules.maxSize;
+  if (full) return { answer: refused(command, 'roster-full'), teamId };
   const made = await createPerson(context, newPersonInput(fields), deps);
   if (!made.ok) return { answer: refused(createPerson.commandName, made.error.code), teamId };
   const personId = made.value.personId;
   const added = await addToRoster(context, { ...input, personId }, deps);
-  if (added.ok) return { answer: done('added'), teamId };
+  if (added.ok) return { answer: done('added', { entry: added.value.rosterEntryId }), teamId };
   const undone = await undoNewPerson(context, deps, personId);
   return { answer: refused(command, undone ? added.error.code : 'not-undone'), teamId };
 }
@@ -96,6 +110,6 @@ export async function moveEntry(
   const order = movedOrder(seen, entry, direction);
   const result = await reorderRoster(context, { teamId, rosterEntryIds: order }, deps);
   return result.ok
-    ? { answer: done('moved'), teamId }
+    ? { answer: done('moved'), teamId, truth: { openOrder: order } }
     : { answer: refused(command, result.error.code), teamId };
 }

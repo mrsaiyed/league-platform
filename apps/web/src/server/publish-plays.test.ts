@@ -29,11 +29,15 @@ function world(publisher: LivePublisher) {
             captureMode: 'live',
             homeScore: seq.get(id) ?? 0,
             awayScore: 0,
+            overtimePeriods: null,
             finalizedAt: null,
             binned: false,
             rules: null,
           }
         : undefined,
+    // Publishing plays never draws a box score's columns (step 2.196).
+    // A live game's message gives each line as the season keeps it (T-754).
+    seasonStatistics: async () => ({ statKeys: [], rules: null }),
     teams: async () => [
       { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
       { id: away, name: 'Away', slug: 'a', color: null, statsVisibility: 'everyone' },
@@ -43,12 +47,12 @@ function world(publisher: LivePublisher) {
     lines: async () => [],
     people: async () => [],
     correctedOn: async () => undefined,
+    resultBeingCorrected: async () => undefined,
   };
   const warnings: string[] = [];
   const publish = createPlayPublisher({
     publisher,
-    snapshotStoreOf: () => store,
-    namesShownOf: async () => ({ audience: 'adult', policy: defaultNamePolicy }),
+    gameReadsOf: (_leagueId, work) => work({ store, audience: 'adult', policy: defaultNamePolicy }),
     clock: { now: () => 1_800_000_000_000 },
     warn: (_message, fields) => void warnings.push(fields.reason),
   });

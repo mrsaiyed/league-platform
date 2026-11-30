@@ -5,30 +5,85 @@
 // store do over the same tables: the rows and player totals are the ones core's
 // rebuildSeason saved from the results, never written by hand. And the leagues module's
 // settings rows, the one place every area reads what League settings saved.
+import type { LeagueWording } from '@srleagues/contracts';
 import {
   leagueStatuses,
+  rulesOfGame,
+  levelDocument,
   type AccessReader,
+  type DivisionRecord,
   type DivisionsStore,
   type LeaguesStore,
   type SettingPlace,
   type StandingsReadStore,
   type StandingsStore,
 } from '@srleagues/core';
+import { standInLeagues } from './stand-in-cast.ts';
+import {
+  changeStandInLeague,
+  renameStandInLeague,
+  setStandInStatus,
+  standInNamesOf,
+  standInStatusVersion,
+} from './stand-in-league-states.ts';
+import { minorAt, recordedOnly, walkUpIn } from './stand-in-world-clock.ts';
 import { newId } from './stand-in-world-ids.ts';
+import {
+  copyWorldSeasonSetup,
+  createWorldSeason,
+  currentWorldSeasonOf,
+} from './stand-in-world-new-season.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
-import type { LeagueWorld, SavedPlayerTotals } from './stand-in-world-state.ts';
+import type { LeagueWorld, SavedPlayerTotals, WorldDivision } from './stand-in-world-state.ts';
 import type { Frozen, ReadWorld } from './stand-in-world.ts';
 
 const decided = (status: string) => status === 'final' || status === 'forfeit';
 const byId = <T extends { readonly id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
 
-export function worldStandingsStore(s: LeagueWorld): StandingsStore {
+type GameOfTeams = {
+  readonly seasonId: string;
+  readonly binned: boolean;
+  readonly status: string;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+};
+
+/**
+ * Whether a team is in its season's standings, as queries/list-table-teams.ts and
+ * list-season-teams.ts read it: not in the bin, or in the bin with a final or forfeited
+ * result in a game not in the bin, so its opponents keep those results (A-5, A-17).
+ */
+const inStandings = (
+  games: readonly GameOfTeams[],
+  team: { readonly id: string; readonly seasonId: string; readonly binned: boolean },
+): boolean =>
+  !team.binned ||
+  games.some(
+    (g) =>
+      g.seasonId === team.seasonId &&
+      !g.binned &&
+      decided(g.status) &&
+      (g.homeTeamId === team.id || g.awayTeamId === team.id),
+  );
+
+/** Each made-up league's own words (step 2.139), set through League settings → Words. */
+const standInWording = new Map<string, LeagueWording>();
+/** A made-up league's words, for its pages (league-site.ts); undefined if it set none. */
+export const standInWordingOf = (leagueId: string): LeagueWording | undefined =>
+  standInWording.get(leagueId);
+export function worldStandingsStore(
+  s: LeagueWorld,
+  /** The world's clock: when a coin flip is recorded. */
+  now: () => Date,
+): StandingsStore {
   return {
     // The world runs one transaction at a time (stand-in-world.ts): nothing to hold.
     lockSeason: async () => undefined,
+    // As queries/list-table-teams.ts: a team in the bin with a result in a game not in the
+    // bin is still counted, so its opponents keep those wins and losses (A-5, A-17).
     listTeams: async (seasonId) =>
       s.teams
-        .filter((t) => t.seasonId === seasonId && !t.binned)
+        .filter((t) => t.seasonId === seasonId && inStandings(s.games, t))
         .sort(byId)
         .map((t) => ({ teamId: t.id, divisionId: t.divisionId })),
     listAdjustments: async (seasonId) =>
@@ -51,7 +106,57 @@ export function worldStandingsStore(s: LeagueWorld): StandingsStore {
       );
       const found = s.adjustments[at];
       if (found === undefined) return false;
-      s.adjustments = replacedAt(s.adjustments, at, { ...found, binned: true });
+      // The other half of an overturned or awarded game goes with it (T-307).
+      const pair = (a: (typeof s.adjustments)[number]) =>
+        a.id === adjustmentId || a.pairedWith === adjustmentId || found.pairedWith === a.id;
+      s.adjustments = s.adjustments.map((a) =>
+        a.seasonId === seasonId && pair(a) ? { ...a, binned: true } : a,
+      );
+      return true;
+    },
+    findBinnedAdjustment: async (adjustmentId) => {
+      const found = s.adjustments.find((a) => a.id === adjustmentId && a.binned);
+      return found === undefined
+        ? undefined
+        : { seasonId: found.seasonId, gameId: found.gameId ?? null };
+    },
+    restoreAdjustment: async (seasonId, adjustmentId) => {
+      const found = s.adjustments.find(
+        (a) => a.id === adjustmentId && a.seasonId === seasonId && a.binned,
+      );
+      if (found === undefined) return [];
+      // The other half of an overturned or awarded game comes back with it (T-307).
+      const pair = (a: (typeof s.adjustments)[number]) =>
+        a.seasonId === seasonId &&
+        a.binned &&
+        (a.id === adjustmentId || a.pairedWith === adjustmentId || found.pairedWith === a.id);
+      const back = s.adjustments.filter(pair).map((a) => a.id);
+      s.adjustments = s.adjustments.map((a) => (pair(a) ? { ...a, binned: false } : a));
+      return back.sort();
+    },
+    listCoinFlips: async (seasonId) =>
+      s.coinFlips
+        .filter((f) => f.seasonId === seasonId && !f.binned)
+        .sort(byId)
+        .map(({ seasonId: _season, binned: _binned, ...flip }) => flip),
+    addCoinFlip: async (seasonId, flip) => {
+      const named = flip.teamIds.every((teamId) =>
+        s.teams.some((t) => t.seasonId === seasonId && t.id === teamId),
+      );
+      if (!named || new Set(flip.teamIds).size !== flip.teamIds.length) {
+        throw new Error('The database refuses a coin flip naming a team of another season.');
+      }
+      const id = newId();
+      const recordedAt = now().toISOString();
+      s.coinFlips = [...s.coinFlips, { id, seasonId, binned: false, recordedAt, ...flip }];
+      return id;
+    },
+    binCoinFlip: async (seasonId, flipId) => {
+      const found = s.coinFlips.some(
+        (f) => f.id === flipId && f.seasonId === seasonId && !f.binned,
+      );
+      if (!found) return false;
+      s.coinFlips = s.coinFlips.map((f) => (f.id === flipId ? { ...f, binned: true } : f));
       return true;
     },
     replaceRows: async (seasonId, rows) => {
@@ -79,8 +184,12 @@ const statsDocument = (totals: Frozen<SavedPlayerTotals>) => ({
  * The public standings and statistics reads of one league, each over its world as it
  * stands once the transactions before it have ended (standings-read-store.ts).
  */
-export function worldStandingsRead(read: () => Promise<ReadWorld | undefined>): StandingsReadStore {
-  const over = async () => standingsReadOver(await read());
+export function worldStandingsRead(
+  read: () => Promise<ReadWorld | undefined>,
+  /** The world's one clock: the day a birth date is read against (R-28). */
+  now: () => Date,
+): StandingsReadStore {
+  const over = async () => standingsReadOver(await read(), now());
   return {
     findSeason: async (seasonId) => (await over()).findSeason(seasonId),
     seasonStatKeys: async (seasonId) => (await over()).seasonStatKeys(seasonId),
@@ -92,13 +201,17 @@ export function worldStandingsRead(read: () => Promise<ReadWorld | undefined>): 
     playerTeams: async (seasonId) => (await over()).playerTeams(seasonId),
     decidedGamesOf: async (seasonId, personIds) =>
       (await over()).decidedGamesOf(seasonId, personIds),
+    decidedGames: async (seasonId) => (await over()).decidedGames(seasonId),
     teamStatTotals: async (seasonId) => (await over()).teamStatTotals(seasonId),
+    teamTurnoverGames: async (seasonId) => (await over()).teamTurnoverGames(seasonId),
+    sideAsTeamGames: async (seasonId) => (await over()).sideAsTeamGames(seasonId),
     people: async (personIds) => (await over()).people(personIds),
+    coinFlips: async (seasonId) => (await over()).coinFlips(seasonId),
   };
 }
 
 /** The same reads over one fixed state of a league's world; undefined is a league with none. */
-function standingsReadOver(s: ReadWorld | undefined): StandingsReadStore {
+function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsReadStore {
   const at = () => s;
   const decidedGames = (seasonId: string) =>
     (at()?.games ?? [])
@@ -121,8 +234,9 @@ function standingsReadOver(s: ReadWorld | undefined): StandingsReadStore {
     teams: async (seasonId) => {
       const season = at()?.seasons.find((x) => x.id === seasonId);
       if (season === undefined || season.status === 'draft') return [];
+      // As queries/list-season-teams.ts: a team in the bin with a result stays, marked.
       return (at()?.teams ?? [])
-        .filter((t) => t.seasonId === seasonId && !t.binned)
+        .filter((t) => t.seasonId === seasonId && inStandings(at()?.games ?? [], t))
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
         .map((t) => ({
           id: t.id,
@@ -131,6 +245,8 @@ function standingsReadOver(s: ReadWorld | undefined): StandingsReadStore {
           color: t.color,
           divisionId: t.divisionId,
           statsVisibility: t.statsVisibility,
+          removed: t.binned,
+          left: t.left,
         }));
     },
     divisions: async (seasonId) =>
@@ -154,6 +270,8 @@ function standingsReadOver(s: ReadWorld | undefined): StandingsReadStore {
         streakResult: row.streak?.result ?? null,
         streakLength: row.streak?.length ?? null,
         decidedBy: row.decidedBy,
+        // As the database keeps it (migration 0022): the one stored document.
+        level: levelDocument(row.level),
       })),
     adjustments: async (seasonId) =>
       (at()?.adjustments ?? [])
@@ -180,9 +298,17 @@ function standingsReadOver(s: ReadWorld | undefined): StandingsReadStore {
           .filter((r) => teams.has(r.teamId))
           .map((r) => `${r.personId}|${r.teamId}`),
       ];
+      // The roster place's number, a current place's first, as the query takes it.
+      const numbers = new Map<string, string>();
+      for (const r of [...(at()?.roster ?? [])].sort(
+        (a, b) => (a.leftOn === null ? 1 : 0) - (b.leftOn === null ? 1 : 0),
+      )) {
+        const number = (r.jerseyNumber ?? '').trim();
+        if (teams.has(r.teamId) && number !== '') numbers.set(`${r.personId}|${r.teamId}`, number);
+      }
       return [...new Set(links)].sort().map((link) => {
         const [personId = '', teamId = ''] = link.split('|');
-        return { personId, teamId };
+        return { personId, teamId, jerseyNumber: numbers.get(link) ?? null };
       });
     },
     decidedGamesOf: async (seasonId, personIds) => {
@@ -205,21 +331,40 @@ function standingsReadOver(s: ReadWorld | undefined): StandingsReadStore {
           })),
       }));
     },
+    decidedGames: async (seasonId) =>
+      decidedGames(seasonId).map((game) => ({
+        gameId: game.id,
+        status: game.status,
+        homeTeamId: game.homeTeamId,
+        awayTeamId: game.awayTeamId,
+      })),
     // Each team's total of each stat over its final games, from its players' lines that
     // entered the game (list-team-stat-totals.ts).
     teamStatTotals: async (seasonId) => {
-      const finals = new Set(
-        decidedGames(seasonId)
-          .filter((g) => g.status === 'final')
-          .map((g) => g.id),
-      );
-      const sums = new Map<string, { total: number; games: Set<string> }>();
+      const finalGames = decidedGames(seasonId).filter((g) => g.status === 'final');
+      const finals = new Set(finalGames.map((g) => g.id));
+      /** The team's final score in the game, or null when it has none. */
+      const scoreOf = (gameId: string, teamId: string): number | null => {
+        const g = finalGames.find((x) => x.id === gameId);
+        if (g === undefined) return null;
+        if (g.homeTeamId === teamId) return g.homeScore;
+        return g.awayTeamId === teamId ? g.awayScore : null;
+      };
+      const sums = new Map<string, { total: number; lines: number; games: Set<string> }>();
       for (const line of at()?.lines ?? []) {
         if (!finals.has(line.gameId) || !line.played) continue;
         for (const [key, value] of Object.entries(line.stats)) {
           if (!Number.isInteger(value) || value < 0) continue;
-          const sum = sums.get(`${line.teamId}|${key}`) ?? { total: 0, games: new Set<string>() };
-          sum.total += value;
+          const sum = sums.get(`${line.teamId}|${key}`) ?? {
+            total: 0,
+            lines: 0,
+            games: new Set<string>(),
+          };
+          // A team's points are its final scores, over the same games (as
+          // list-team-stat-totals.ts: S-26 as changed by step 2.196); added once a game.
+          if (key !== 'points' || scoreOf(line.gameId, line.teamId) === null) sum.total += value;
+          else if (!sum.games.has(line.gameId)) sum.total += scoreOf(line.gameId, line.teamId) ?? 0;
+          sum.lines += value;
           sum.games.add(line.gameId);
           sums.set(`${line.teamId}|${key}`, sum);
         }
@@ -228,8 +373,53 @@ function standingsReadOver(s: ReadWorld | undefined): StandingsReadStore {
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([at, sum]) => {
           const [teamId = '', statKey = ''] = at.split('|');
-          return { teamId, statKey, total: sum.total, gamesRecorded: sum.games.size };
+          return {
+            teamId,
+            statKey,
+            total: sum.total,
+            linesTotal: sum.lines,
+            gamesRecorded: sum.games.size,
+          };
         });
+    },
+    // The stand-in world's games are all scored here: none keeps a side as a team (T-771).
+    sideAsTeamGames: async () => [],
+    // As list-team-turnover-games.ts counts them: in each final game, per side, the team
+    // turnovers in the saved plays less those taken back, and whether a played line of
+    // the team carries turnovers.
+    teamTurnoverGames: async (seasonId) => {
+      const finals = decidedGames(seasonId).filter((g) => g.status === 'final');
+      const rows = finals.flatMap((g) => {
+        const state = at()?.states.find((x) => x.gameId === g.id)?.state;
+        const plays: unknown =
+          typeof state === 'object' && state !== null
+            ? (state as { plays?: unknown }).plays
+            : undefined;
+        if (!Array.isArray(plays)) return [];
+        return (['home', 'away'] as const).flatMap((side) => {
+          const teamId = side === 'home' ? g.homeTeamId : g.awayTeamId;
+          const count = (type: string) =>
+            plays.filter(
+              (play: unknown) =>
+                typeof play === 'object' &&
+                play !== null &&
+                (play as { type?: unknown }).type === type &&
+                (play as { side?: unknown }).side === side,
+            ).length;
+          const turnovers = count('team-turnover') - count('team-unturnover');
+          const countedByLines = (at()?.lines ?? []).some(
+            (l) =>
+              l.gameId === g.id &&
+              l.teamId === teamId &&
+              l.played &&
+              typeof l.stats['turnovers'] === 'number',
+          );
+          return turnovers > 0 ? [{ gameId: g.id, teamId, turnovers, countedByLines }] : [];
+        });
+      });
+      return rows.sort(
+        (a, b) => a.gameId.localeCompare(b.gameId) || a.teamId.localeCompare(b.teamId),
+      );
     },
     people: async (personIds) =>
       (at()?.people ?? [])
@@ -239,9 +429,17 @@ function standingsReadOver(s: ReadWorld | undefined): StandingsReadStore {
           id: p.id,
           firstName: p.firstName,
           lastName: p.lastName,
-          isMinor: p.sensitive.isMinor,
+          // R-28: the birth date or the tick (list-people-for-display.ts).
+          isMinor: minorAt(p, s?.timeZone ?? 'UTC', moment, s?.roster ?? []),
+          ...(walkUpIn(p, s?.roster ?? []) ? { walkUp: true as const } : {}),
           visibility: p.visibility,
         })),
+    // As list-standings-coin-flips.ts: not in the bin, in the order recorded; teams and when.
+    coinFlips: async (seasonId) =>
+      (at()?.coinFlips ?? [])
+        .filter((f) => f.seasonId === seasonId && !f.binned)
+        .sort(byId)
+        .map((f) => ({ teamIds: f.teamIds, recordedAt: f.recordedAt })),
   };
 }
 
@@ -256,18 +454,40 @@ const notYet = (name: string) => async (): Promise<never> => {
 const samePlace = (a: SettingPlace, b: SettingPlace) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
+ * Whether a team of the season has a number worn by two players still on it, those waiting
+ * for review left out: what the database checks when the unique-jersey rule is switched
+ * on (check_season_unique_jerseys, 0015).
+ */
+function numberWornTwice(s: LeagueWorld, seasonId: string): boolean {
+  const teams = new Set(s.teams.filter((t) => t.seasonId === seasonId).map((t) => t.id));
+  const worn = new Set<string>();
+  for (const r of s.roster) {
+    if (!teams.has(r.teamId) || r.jerseyNumber === null || r.leftOn !== null || r.needsReview) {
+      continue;
+    }
+    const key = `${r.teamId}|${r.jerseyNumber}`;
+    if (worn.has(key)) return true;
+    worn.add(key);
+  }
+  return false;
+}
+
+/**
  * The leagues module's stores over one league's world, as far as League settings and
  * Season settings use them: who the league is, its seasons' programs, its stored settings,
  * and a season read and changed (getSeason, updateSeason: step 2.182 shows and hides a
- * season through them) as the database's seasons table does it: the version is checked
- * and raised, and making a season current takes the mark from its program's other current
- * season, raising that one's version too. So the setCurrentSeason command, which changes
- * a season through updateSeason, works here. Creating leagues, seasons and divisions,
- * changing a league's name, address or state and saving a season's rules have no screen
- * on the stand-in yet: those parts fail by name (createLeague, setLeagueName,
- * renameShortName, setLeagueStatus, createSeason, setSeasonRules, setSeasonRosterSettings,
- * the store's own setCurrentSeason, which only createLeague calls, and every division
- * command). Publishing a site design has no screen yet either: the stand-in's made-up
+ * season through them; step 2.47 saves its name, dates and rules) as the database's
+ * seasons table does it: the version is checked and raised, switching the unique-jersey
+ * rule on is refused while a number is worn twice, and making a season current takes the
+ * mark from its program's other current season, raising that one's version too. So the
+ * setCurrentSeason, setSeasonRules and setSeasonRosterSettings commands, which change a
+ * season through updateSeason, work here. Creating leagues and seasons and changing a
+ * league's name or address have no screen on the stand-in yet: those parts fail by name
+ * (createLeague, setLeagueName, renameShortName, createSeason, and the store's own
+ * setCurrentSeason, which only createLeague calls). A league's state is real
+ * (stand-in-league-states.ts, step 2.240). The divisions are the world's own rows, changed
+ * as the database's divisions store changes them (step 2.49).
+ * Publishing a site design has no screen yet either: the stand-in's made-up
  * leagues keep their designs as data (stand-in-league-sites.ts), so its two site parts fail
  * by name.
  */
@@ -277,12 +497,26 @@ export function worldLeaguesStores(
   /** The server's clock: the time a saved setting is stamped with. */
   now: () => Date,
 ): { readonly leagues: LeaguesStore; readonly divisions: DivisionsStore } {
+  const everyLeague = Object.values(standInLeagues);
+  const cast = everyLeague.find((l) => l.id === s.leagueId);
+  const namesOf = () => {
+    const names = cast === undefined ? s : standInNamesOf(cast);
+    return { name: names.name, slug: names.slug };
+  };
   const leagues: LeaguesStore = {
     // Who plays in the league and whether anyone in it, not in the bin, is recorded as a
     // child, read from its own rows, so the Privacy settings say what the public pages do
     // (record 065; has-recorded-child.ts reads the people table the same way).
     leagueAudience: async () => s.audience,
-    hasRecordedChild: async () => s.people.some((p) => !p.binned && p.sensitive.isMinor === true),
+    // Every made-up league was made with a contact email of its own (step 2.240).
+    leagueContactEmail: async () => s.contactEmail,
+    // R-28: a child by birth date or by the tick counts.
+    // T-403: the stand-in runs one save at a time, so the lock holds nothing.
+    lockLeague: async () => undefined,
+    hasRecordedChild: async () =>
+      s.people.some((p) => !p.binned && minorAt(p, s.timeZone, now(), recordedOnly) === true),
+    hasWalkUpOfUnknownAge: async () => s.people.some((p) => !p.binned && walkUpIn(p, s.roster)),
+    hasGameLiveNow: async () => s.games.some((g) => !g.binned && g.status === 'live'),
     // The permission check asks who the league is and whether it may be changed.
     currentLeague: async () => {
       const status = await access.leagueStatus();
@@ -290,13 +524,57 @@ export function worldLeaguesStores(
       const known = leagueStatuses.find((candidate) => candidate === status);
       return known === undefined || ownerAccountId === undefined
         ? undefined
-        : { id: s.leagueId, name: s.name, slug: s.slug, status: known, ownerAccountId, version: 1 };
+        : {
+            id: s.leagueId,
+            // Its name and short name now: League settings → Profile changes them.
+            ...namesOf(),
+            status: known,
+            ownerAccountId,
+            version: standInStatusVersion(s.leagueId),
+          };
     },
-    setName: notYet('leagues.setName'),
+    // Renaming a made-up league (step 2.125): kept beside its state, which the address
+    // lookups read, so the old short name forwards as a former one does.
+    setName: async (name, version) => changeStandInLeague(s.leagueId, version, { name }),
     createLeague: notYet('leagues.createLeague'),
-    renameShortName: notYet('leagues.renameShortName'),
-    setStatus: notYet('leagues.setStatus'),
-    createSeason: notYet('leagues.createSeason'),
+    renameShortName: async (slug, version) =>
+      cast === undefined ? undefined : renameStandInLeague(cast, everyLeague, slug, version),
+    // Publishing a made-up draft (step 2.240): the state is kept beside the cast's
+    // (stand-in-league-states.ts), which the access reader and the address lookups read.
+    setStatus: async (status, version) => setStandInStatus(s.leagueId, status, version),
+    // Deleting a league needs the database (O-10, step 2.133): the made-up one keeps it.
+    deleteLeague: notYet('leagues.deleteLeague'),
+    // League settings → Profile (step 2.125): the world's own row, as the seed made it.
+    leagueProfile: async () => ({
+      contactEmail: s.contactEmail,
+      city: s.city,
+      timeZone: s.timeZone,
+      listed: s.listed,
+      audience: s.audience,
+    }),
+    setProfile: async (profile, version) => {
+      const next = changeStandInLeague(s.leagueId, version);
+      if (next === undefined) return undefined;
+      s.contactEmail = profile.contactEmail ?? s.contactEmail;
+      s.city = profile.city;
+      s.timeZone = profile.timeZone;
+      s.listed = profile.listed;
+      return next;
+    },
+    // League settings → Words (step 2.139): kept beside the world's row for this process.
+    leagueWording: async () => standInWording.get(s.leagueId) ?? {},
+    setWording: async (wording, version) => {
+      const next = changeStandInLeague(s.leagueId, version);
+      if (next !== undefined) standInWording.set(s.leagueId, wording);
+      return next;
+    },
+    setAudience: async (audience, version, unlist) => {
+      const next = changeStandInLeague(s.leagueId, version);
+      if (next !== undefined) s.audience = audience;
+      if (next !== undefined && unlist) s.listed = false;
+      return next;
+    },
+    createSeason: async (season) => createWorldSeason(s, season),
     findSeason: async (seasonId) => {
       const found = s.seasons.find((x) => x.id === seasonId);
       return found === undefined
@@ -317,12 +595,20 @@ export function worldLeaguesStores(
     // The world's leagues have one program each, named on their seasons.
     programCount: async () => new Set(s.seasons.map((x) => x.programId)).size,
     updateSeason: async (seasonId, change, version) => {
-      // Saving rules is step 2.47's, with its preview: not on the stand-in yet.
-      if (change.rules !== undefined) return notYet('leagues.updateSeason rules')();
       const at = s.seasons.findIndex((x) => x.id === seasonId);
       const found = s.seasons[at];
       if (found === undefined || found.version !== version) return undefined;
-      const { isCurrent, rules: _rules, ...fields } = change;
+      // Saving rules (step 2.47): as the database (0008, 0015), switching the unique-jersey
+      // rule on is refused while a team of the season has a number worn twice by players
+      // still on it, leaving out those waiting for review (S-44).
+      if (
+        change.rules?.rosters.uniqueJerseys === true &&
+        !rulesOfGame(null, found.rules).rosters.uniqueJerseys &&
+        numberWornTwice(s, seasonId)
+      ) {
+        return 'unique-jerseys-clash';
+      }
+      const { isCurrent, ...fields } = change;
       if (isCurrent === true) {
         // As the database: the mark leaves the other current season of the same program,
         // whose row is changed and so gets a new version too (0002). The world keeps one
@@ -342,6 +628,8 @@ export function worldLeaguesStores(
       s.seasons = replacedAt(s.seasons, at, { ...found, ...fields, version: version + 1 });
       return version + 1;
     },
+    currentSeasonOf: async (programId) => currentWorldSeasonOf(s, programId),
+    copySeasonSetup: async (copy) => copyWorldSeasonSetup(s, copy),
     setCurrentSeason: notYet('leagues.setCurrentSeason'),
     latestSiteReleaseNumber: notYet('leagues.latestSiteReleaseNumber'),
     publishSiteRelease: notYet('leagues.publishSiteRelease'),
@@ -392,14 +680,77 @@ export function worldLeaguesStores(
     },
     seasonProgramId: async (seasonId) => s.seasons.find((x) => x.id === seasonId)?.programId,
   };
+  // As packages/database's divisions store (0007): a name differs from its siblings' not in
+  // the bin, whatever the capitals; a change checks the version when one is given.
+  const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const record = (d: WorldDivision): DivisionRecord => ({
+    id: d.id,
+    seasonId: d.seasonId,
+    parentDivisionId: d.parentDivisionId,
+    name: d.name,
+    color: d.color,
+    sort: d.sort,
+    binned: d.binned,
+    version: d.version,
+  });
+  const nameTaken = (
+    d: Pick<WorldDivision, 'seasonId' | 'parentDivisionId'>,
+    name: string,
+    except?: string,
+  ) =>
+    s.divisions.some(
+      (x) =>
+        x.id !== except &&
+        !x.binned &&
+        x.seasonId === d.seasonId &&
+        x.parentDivisionId === d.parentDivisionId &&
+        sameName(x.name, name),
+    );
   const divisions: DivisionsStore = {
-    find: notYet('divisions.find'),
-    list: notYet('divisions.list'),
-    create: notYet('divisions.create'),
-    update: notYet('divisions.update'),
-    setBinned: notYet('divisions.setBinned'),
-    hasLiveSubdivisions: notYet('divisions.hasLiveSubdivisions'),
-    hasLiveTeams: notYet('divisions.hasLiveTeams'),
+    find: async (divisionId) => {
+      const found = s.divisions.find((d) => d.id === divisionId);
+      return found === undefined ? undefined : record(found);
+    },
+    list: async (seasonId) =>
+      s.divisions
+        .filter((d) => d.seasonId === seasonId && !d.binned)
+        .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+        .map(record),
+    create: async (division) => {
+      if (nameTaken(division, division.name)) return 'name-taken';
+      const id = newId();
+      s.divisions = [...s.divisions, { id, ...division, binned: false, version: 1 }];
+      return id;
+    },
+    update: async (divisionId, change, version) => {
+      const at = s.divisions.findIndex((d) => d.id === divisionId);
+      const found = s.divisions[at];
+      if (found === undefined || found.binned) return undefined;
+      if (version !== undefined && found.version !== version) return undefined;
+      if (change.name !== undefined && nameTaken(found, change.name, divisionId))
+        return 'name-taken';
+      s.divisions = replacedAt(s.divisions, at, {
+        ...found,
+        ...change,
+        version: found.version + 1,
+      });
+      return found.version + 1;
+    },
+    // One save at a time here: the T-780 lock has nothing to wait for.
+    lockToBin: async () => undefined,
+    lockShared: async (divisionId) => s.divisions.some((d) => d.id === divisionId && !d.binned),
+    setBinned: async (divisionId, binned) => {
+      const at = s.divisions.findIndex((d) => d.id === divisionId);
+      const found = s.divisions[at];
+      if (found === undefined) return false;
+      if (!binned && nameTaken(found, found.name, divisionId)) return 'name-taken';
+      s.divisions = replacedAt(s.divisions, at, { ...found, binned, version: found.version + 1 });
+      return true;
+    },
+    hasLiveSubdivisions: async (divisionId) =>
+      s.divisions.some((d) => d.parentDivisionId === divisionId && !d.binned),
+    hasLiveTeams: async (divisionId) =>
+      s.teams.some((t) => t.divisionId === divisionId && !t.binned),
   };
   return { leagues, divisions };
 }

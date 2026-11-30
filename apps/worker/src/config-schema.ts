@@ -3,22 +3,30 @@
 // so tests can hand it any set of values; config.ts reads the real environment once.
 // Names shared with the web app mean the same thing in both (.env.example).
 import {
+  databaseCertificateFrom,
   platformDatabaseProblem,
   trackerProjectProblem,
+  type CertificateFileReader,
   type TrackerGuardFacts,
 } from '@srleagues/providers';
+import { errorReportChoices } from '@srleagues/observability';
 import { z } from 'zod';
 
 /** Every variable, with whether it is secret. `.env.example` lists the same names. */
 export const workerFields = {
   APP_ENV: { secret: false },
   LOG_LEVEL: { secret: false },
+  ERROR_REPORTS: { secret: false },
   PLATFORM_DATABASE_URL: { secret: true },
+  PLATFORM_DATABASE_CA: { secret: false },
   PUBLIC_BASE_URL: { secret: false },
   EMAIL_FROM: { secret: false },
   RESEND_API_KEY: { secret: true },
   EMAIL_CAPTURE_DIR: { secret: false },
   WORKER_HEALTH_PORT: { secret: false },
+  NIGHTLY_RUN_AT: { secret: false },
+  SUPABASE_URL: { secret: false },
+  SUPABASE_SECRET_KEY: { secret: true },
 } as const satisfies Record<string, { secret: boolean }>;
 
 export type WorkerConfigName = keyof typeof workerFields;
@@ -26,9 +34,17 @@ export type WorkerConfigName = keyof typeof workerFields;
 /** The port the health check listens on when WORKER_HEALTH_PORT is not set. */
 export const defaultHealthPort = 3001;
 
+/**
+ * When the nightly timer runs, as HH:MM in UTC (step 2.91, T-568), when NIGHTLY_RUN_AT is
+ * not set: a quiet hour for leagues in the Americas and Europe, off the hour.
+ */
+export const defaultNightlyRunAt = '07:17';
+
 const schema = z.object({
   APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  // As the web app's (step 2.209, record T-651): off (nothing sent) or log.
+  ERROR_REPORTS: z.enum(errorReportChoices).default('off'),
   // The platform's database (R8), named apart from the Al-Hadi tracker's DATABASE_URL
   // so a settings file made for the tracker can never point the worker at it. Local
   // work and tests never open an address: they run on a made-up database in memory
@@ -38,6 +54,12 @@ const schema = z.object({
     .trim()
     .regex(/^postgres(?:ql)?:\/\//, 'must be a postgres:// address')
     .optional(),
+  // The database server's certificate, as the web app takes it (step 2.203, T-299): its
+  // PEM text, or the path of a file holding it, read once here and checked by
+  // databaseCertificateFrom before this schema sees it; by then it is the PEM text.
+  // Left out, the computer's own certificate authorities check the server, as before.
+  // The certificate is always checked: the worker has no way to turn that off.
+  PLATFORM_DATABASE_CA: z.string().optional(),
   // The web app has no base path (its addresses are built from the origin alone, T-34,
   // and it refuses a PUBLIC_BASE_URL with a path when it builds them), so the worker
   // takes only a scheme and host too, rather than quietly dropping a path from links.
@@ -51,6 +73,10 @@ const schema = z.object({
     .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'must be an email address'),
   // Only production sends email (T-140); elsewhere it is captured.
   RESEND_API_KEY: z.string().trim().min(8, 'must be at least 8 characters').optional(),
+  // The sign-in service, as the web app's (T-30): the worker asks it again to remove the
+  // user of an erased account (T-695). Left out, those removals wait in the database.
+  SUPABASE_URL: z.string().trim().url().optional(),
+  SUPABASE_SECRET_KEY: z.string().trim().min(16, 'must be at least 16 characters').optional(),
   EMAIL_CAPTURE_DIR: z.string().trim().min(1).optional(),
   WORKER_HEALTH_PORT: z.coerce
     .number()
@@ -58,6 +84,11 @@ const schema = z.object({
     .min(0, 'must be a port from 0 to 65535')
     .max(65535, 'must be a port from 0 to 65535')
     .default(defaultHealthPort),
+  NIGHTLY_RUN_AT: z
+    .string()
+    .trim()
+    .regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'must be a time of day as HH:MM, in UTC')
+    .default(defaultNightlyRunAt),
 });
 
 function isBareOrigin(value: string): boolean {
@@ -77,10 +108,15 @@ export type WorkerConfig = Readonly<z.infer<typeof schema>>;
 /** Variables that may be left out: absent or blank means "use the default" or "none". */
 const optional: readonly WorkerConfigName[] = [
   'LOG_LEVEL',
+  'ERROR_REPORTS',
   'PLATFORM_DATABASE_URL',
+  'PLATFORM_DATABASE_CA',
   'RESEND_API_KEY',
   'EMAIL_CAPTURE_DIR',
   'WORKER_HEALTH_PORT',
+  'NIGHTLY_RUN_AT',
+  'SUPABASE_URL',
+  'SUPABASE_SECRET_KEY',
 ];
 
 /** Optional elsewhere, but required in these environments. */
@@ -118,6 +154,11 @@ export type WorkerConfigGuard = {
    * production refuse to start. That project holds real games; the worker never uses it.
    */
   readonly trackerProject: string | null;
+  /**
+   * Reads the file PLATFORM_DATABASE_CA names, when it names one (config.ts hands the
+   * real one). Without it, only the certificate's own text is taken.
+   */
+  readonly readFile?: CertificateFileReader;
 };
 
 /**
@@ -157,6 +198,12 @@ export function loadWorkerConfig(
   if (databaseProblem !== undefined) invalid.set('PLATFORM_DATABASE_URL', databaseProblem);
   const fileProblem = trackerProjectProblem(['PLATFORM_DATABASE_URL'], facts);
   if (fileProblem !== undefined) invalid.set('supabase/site.json', fileProblem);
+  const certificate = given['PLATFORM_DATABASE_CA'];
+  if (certificate !== undefined) {
+    const read = databaseCertificateFrom('PLATFORM_DATABASE_CA', certificate, guard?.readFile);
+    given['PLATFORM_DATABASE_CA'] = read.ok ? read.pem : undefined;
+    if (!read.ok) invalid.set('PLATFORM_DATABASE_CA', read.problem);
+  }
   const result = schema.safeParse(given);
   if (
     result.success &&
@@ -183,7 +230,13 @@ export function loadWorkerConfig(
 // messages (those starting with "must") are written above and contain no values.
 function reason(issue: z.core.$ZodIssue): string {
   if (issue.message.startsWith('must')) return issue.message;
-  if (issue.code === 'invalid_value') return 'not one of the allowed values';
+  if (issue.code === 'invalid_value') return `not one of the allowed values (${allowed(issue)})`;
   if (issue.code === 'too_small' || issue.code === 'too_big') return 'out of range';
   return 'wrong format';
+}
+
+/** The values an enum allows, which are ours and never secret (step 2.203, L1). */
+function allowed(issue: z.core.$ZodIssue): string {
+  const values = 'values' in issue && Array.isArray(issue.values) ? issue.values : [];
+  return values.map(String).join(', ');
 }

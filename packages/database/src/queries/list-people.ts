@@ -9,22 +9,31 @@ import {
   personSummary,
   personSummaryWithSensitive,
   publicPersonColumns,
+  walkUpColumn,
   type PersonSummary,
 } from './person-summary.ts';
+import { tickedButGrownSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
 
 export type PeopleSearchRow = {
   search?: string;
   limit: number;
   offset: number;
   sensitive: boolean;
+  /** Only people ticked as children and 18 or over by birth date, worked out here (step 2.146). */
+  tickedButGrown?: boolean;
+  /** Only people added at a scorer's table with no age, worked out here (S-136). */
+  walkUps?: boolean;
 };
 
 /** Makes `%`, `_` and `\` in what someone typed match themselves. */
 const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
+const curly = '\u2018\u2019';
+const plain = "''";
+
 export async function listPeople(
   scope: LeagueScope,
-  { search, limit, offset, sensitive }: PeopleSearchRow,
+  { search, limit, offset, sensitive, tickedButGrown, walkUps }: PeopleSearchRow,
 ): Promise<PersonSummary[]> {
   const pattern = search === undefined ? undefined : likePattern(search);
   const base = transactionOf(scope)
@@ -32,23 +41,29 @@ export async function listPeople(
     .where('league_id', '=', scope.leagueId)
     .where('deleted_at', 'is', null)
     .where('merged_into_id', 'is', null)
+    .$if(tickedButGrown === true, (q) => q.where(tickedButGrownSql()))
+    .$if(walkUps === true, (q) => q.where(walkUpOfUnknownAgeSql()))
     .$if(pattern !== undefined, (q) =>
       q.where((eb) =>
         eb.or([
-          sql<boolean>`(first_name || ' ' || last_name) ilike ${pattern}`,
-          sql<boolean>`(last_name || ' ' || first_name) ilike ${pattern}`,
-          sql<boolean>`coalesce(public_name, '') ilike ${pattern}`,
-          ...(sensitive ? [sql<boolean>`coalesce(contact_email, '') ilike ${pattern}`] : []),
+          // Names only, for every role (never part of an email), with a curly apostrophe
+          // stored in a name read as a plain one, as the search's own is (core's command).
+          sql<boolean>`translate(first_name || ' ' || last_name, ${curly}, ${plain}) ilike ${pattern}`,
+          sql<boolean>`translate(last_name || ' ' || first_name, ${curly}, ${plain}) ilike ${pattern}`,
+          sql<boolean>`translate(coalesce(public_name, ''), ${curly}, ${plain}) ilike ${pattern}`,
         ]),
       ),
     )
-    .orderBy('last_name')
-    .orderBy('first_name')
+    // Without regard to capitals: "de Vries" among the Ds, not after every capital Z.
+    .orderBy(sql`lower(last_name)`)
+    .orderBy(sql`lower(first_name)`)
     .orderBy('id')
     .limit(limit)
     .offset(offset);
   if (sensitive) {
-    return (await base.select(allPersonColumns).execute()).map(personSummaryWithSensitive);
+    return (await base.select([...allPersonColumns, walkUpColumn]).execute()).map(
+      personSummaryWithSensitive,
+    );
   }
   return (await base.select(publicPersonColumns).execute()).map(personSummary);
 }

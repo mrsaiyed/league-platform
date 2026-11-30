@@ -7,6 +7,8 @@
 //     A-13: a new league starts with any game and can tighten it. The founder left
 //     that starting value to the lead on 2026-11-13, who kept the recommendation);
 //   - how long after the end the scorekeeper who ended a game may reopen it (S-36);
+//   - whether scorekeepers may change a game's format before it starts (S-35: on to
+//     begin with; an admin may always give a game its own format, step 2.119);
 //   - the statistics level a new team starts with (S-22; S-23, the founder: everyone
 //     can see its players' statistics), and whether teams may choose their own (S-24:
 //     yes, the league can switch it off);
@@ -63,6 +65,21 @@ export const scorekeeperReopenMinutes = defineSetting({
   levels: ['league'],
   permission: 'league.settings',
   label: 'setting.games.scorekeeperReopenMinutes.label',
+});
+
+/**
+ * Whether a scorekeeper at the table may change a game's format before its first play
+ * (P7 §5.1, S-35, decided for you: on to begin with, as Al-Hadi's games are run). Off,
+ * the scorekeeper asks an admin, who may always give a game its own format from the
+ * games area. The games module reads it (game-format.ts, step 2.119).
+ */
+export const scorekeepersMayChangeFormat = defineSetting({
+  key: 'games.scorekeepersMayChangeFormat',
+  type: z.boolean(),
+  default: true,
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.games.scorekeepersMayChangeFormat.label',
 });
 
 /**
@@ -155,9 +172,27 @@ export const playersMayAskForInitials = defineSetting({
 });
 
 /**
+ * R-33: whether the scoring screens (the scorer's rosters, the score page, the box score
+ * sheet) show players in full. Off to start: they show the name the public sees
+ * (scoringNames, games module). On, everyone shows in full except a person whose own
+ * request is "initials" or "removed", which always holds there (R-25). Only the league's
+ * owner and admins change it, like every privacy setting; a stored value that cannot be
+ * read counts as off (readScoringNameView).
+ */
+export const scorekeepersSeeFullNames = defineSetting({
+  key: 'privacy.scorekeepersSeeFullNames',
+  type: z.boolean(),
+  default: false,
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.privacy.scorekeepersSeeFullNames.label',
+  protectiveOrder: [true, false],
+});
+
+/**
  * The least number of games a player needs to be ranked among the leaders (P7 §6: a rule
  * the league sets). The lead answered the starting value for the founder at step 2.93
- * part 3: 3 games, and the league can change it; 0 ranks everyone. At most 1000, as core's
+ * part 3: 3 games, and the league can change it; 0 sets no minimum. At most 1000, as core's
  * leaders read allows (readStatLeaders). A player below it stays in the full table.
  */
 export const minimumGamesToRank = defineSetting({
@@ -169,14 +204,72 @@ export const minimumGamesToRank = defineSetting({
   label: 'setting.statistics.minimumGamesToRank.label',
 });
 
+/**
+ * The league's site notice (step 2.60, F-10, P9 §3): one short line of the admin's own
+ * words shown at the top of every public page of the league, such as "Unofficial demo,
+ * not run by …". Empty, the start, shows none. Plain text: the page draws it as text,
+ * never as markup, like every other free text. At most 200 characters, so it stays a
+ * line or two on a phone.
+ */
+export const siteNotice = defineSetting({
+  key: 'site.notice',
+  type: z.string().trim().max(200),
+  default: '',
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.site.notice.label',
+});
+
+/**
+ * Whether the league asks search engines not to index its public pages (U-10: any league
+ * may). Off to start. A league that holds a child (youth, mixed, or an adult league with a
+ * recorded child) is never indexed whatever this says (U-18, readSiteFacts). Switching it on shows less, so
+ * it works even in an archived or suspended league (R-26).
+ */
+export const siteDoNotIndex = defineSetting({
+  key: 'site.doNotIndex',
+  type: z.boolean(),
+  default: false,
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.site.doNotIndex.label',
+  protectiveOrder: [false, true],
+});
+
+/**
+ * Whether the league shows a page for each player (step 2.131, A-15 as changed by the 2.111
+ * audit, decided for you): one of the league's feature switches (P4 §6). `byAudience`, the
+ * start, is off in a league of under-18s (youth or mixed) and on in an adult league; the
+ * admin switches it `on` or `off` either way (T-757). Off, every player page is "not found"
+ * and no name links to one. Switching toward off shows less, so it works even in an archived
+ * or suspended league (R-26). readPlayerPages reads it with the league's audience.
+ */
+export const playerPagesChoices = ['byAudience', 'on', 'off'] as const;
+
+export const playerPages = defineSetting({
+  key: 'site.playerPages',
+  type: z.enum(playerPagesChoices),
+  default: 'byAudience',
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.site.playerPages.label',
+  // From the most shown to the least: `byAudience` is `on` or `off`, never more than `on`.
+  protectiveOrder: ['on', 'byAudience', 'off'],
+});
+
 export const declaredSettings = settingRegistry([
   membersStartPage,
   whoMayScore,
   scorekeeperReopenMinutes,
+  scorekeepersMayChangeFormat,
   startingStatsLevel,
   teamsMayChooseStatsLevel,
   minimumGamesToRank,
   publicNames,
   childrenInFullConfirmed,
   playersMayAskForInitials,
+  scorekeepersSeeFullNames,
+  siteNotice,
+  siteDoNotIndex,
+  playerPages,
 ]);

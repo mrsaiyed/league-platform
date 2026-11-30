@@ -6,17 +6,27 @@
 export const enScheduleAdmin = {
   'schedule.admin.addGame': 'Add a game',
   'schedule.admin.addGameSubmit': 'Add game',
-  'schedule.admin.addRound': 'Add a round',
-  'schedule.admin.addRoundDate': 'Round date',
-  'schedule.admin.addRoundError.date': 'Choose the day the round is played.',
-  'schedule.admin.addRoundError.name': 'Give the round a name.',
-  'schedule.admin.addRoundName': 'Round name',
+  'schedule.admin.addRound': 'Add a {word:round}',
+  'schedule.admin.addRoundDate': '{Word:round} date',
+  'schedule.admin.addRoundError.date': 'Choose the day the {word:round} is played.',
+  'schedule.admin.addRoundError.name': 'Give the {word:round} a name.',
+  'schedule.admin.addRoundName': '{Word:round} name',
   'schedule.admin.addRoundNameHelp': 'For example "Week 1" or "Opening night".',
   'schedule.admin.addRoundNote':
-    'The round goes after the others. Its games default to this date. Nobody else sees it until you publish.',
-  'schedule.admin.addRoundSubmit': 'Add round',
+    'The {word:round} goes after the others. Its games default to this date. Nobody else sees it until you publish.',
+  'schedule.admin.addRoundSubmit': 'Add {word:round}',
+  'schedule.admin.ask.court': '{place} is booked twice on {date} at {time}.',
+  'schedule.admin.ask.outsideGame': '{game}, {date}',
+  'schedule.admin.ask.outside_one': '{count} game is outside its {word:round}: {games}.',
+  'schedule.admin.ask.outside_other': '{count} games are outside their {word:rounds}: {games}.',
+  'schedule.admin.ask.skipped': '{game} is on {date}, a date the league skips.',
+  // Built around a team's name, so it reads right for any name ("Owls", "Team Ali").
+  'schedule.admin.ask.team': '{team}: booked twice on {date} at {time}.',
+  'schedule.admin.askAnyway': 'Publish anyway?',
   'schedule.admin.askToShow': "Ask the league's owner or an admin to show it.",
   'schedule.admin.away': 'Away team',
+  // The way back to the team whose "Remove this team" led here (step 2.180).
+  'schedule.admin.backToTeam': 'Back to {name}',
   'schedule.admin.blocker.change-no-longer-fits':
     'A change in the draft no longer fits the schedule.',
   'schedule.admin.blocker.draft-unreadable': 'The saved draft cannot be read.',
@@ -30,15 +40,19 @@ export const enScheduleAdmin = {
   'schedule.admin.blocker.revision-out-of-date':
     'A newer schedule was published after this draft was started.',
   'schedule.admin.blocker.round-in-use':
-    'The draft removes a round that a game in the bin or with no date is still in.',
+    'The draft removes a {word:round} that a game with no date yet is still in.',
+  'schedule.admin.blocker.team-left':
+    'This game is new in the draft and one of its teams has left the league, so it cannot be published. Remove it from the draft, or undo “Left the league” on the team’s page.',
   'schedule.admin.blocker.unknown-court': 'A game in the draft names a court that is gone.',
   'schedule.admin.blocker.unknown-team':
     'A game in the draft names a team that is not in the season.',
   'schedule.admin.blocker.unknown-venue': 'A game in the draft names a venue that is gone.',
-  'schedule.admin.changeRoundDate': 'Round date',
+  // A blocker about one game names it, with a way to it (step 2.185).
+  'schedule.admin.blockerGoTo': 'Go to {game}',
+  'schedule.admin.changeRoundDate': '{Word:round} date',
   'schedule.admin.changeRoundDateNote':
-    'Games on the old date move to the new date with the round.',
-  'schedule.admin.changeRoundDateSubmit': 'Change round date',
+    'Games on the old date move to the new date with the {word:round}.',
+  'schedule.admin.changeRoundDateSubmit': 'Change {word:round} date',
   'schedule.admin.chooseTeam': 'Choose a team',
   'schedule.admin.clash.court': '{place} is booked twice at {time} on {date}: {games}.',
   'schedule.admin.clash.skipped': '{game} is on {date}, a date the league skips.',
@@ -51,8 +65,10 @@ export const enScheduleAdmin = {
   'schedule.admin.discardNote': 'This throws away every unpublished change. It cannot be undone.',
   'schedule.admin.discardSubmit': 'Discard all draft changes',
   'schedule.admin.discarded': 'The draft was discarded.',
-  'schedule.admin.draftChangesNone':
-    'Draft in progress: as it stands it changes nothing in the published schedule.',
+  // Said on the draft's line when publishing is blocked (step 2.185).
+  'schedule.admin.draftBlocked': 'It cannot be published yet.',
+  'schedule.admin.draftBlockedWhy': 'See why',
+  'schedule.admin.draftChangesNone': 'The draft is the same as the published schedule.',
   'schedule.admin.draftChanges_one': 'Draft in progress: {count} change not yet published.',
   'schedule.admin.draftChanges_other': 'Draft in progress: {count} changes not yet published.',
   'schedule.admin.draftOutOfDate':
@@ -83,22 +99,32 @@ export const enScheduleAdmin = {
   'schedule.admin.error.revision-out-of-date':
     'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
   'schedule.admin.error.round-cannot-be-added':
-    'A new round in the draft could not be added to the season. Discard the draft and add it again.',
-  'schedule.admin.error.round-cannot-be-updated': 'A round in the draft is gone from the season.',
+    'A new {word:round} in the draft could not be added to the season. Discard the draft and add it again.',
+  'schedule.admin.error.round-cannot-be-updated':
+    'A {word:round} in the draft is gone from the season.',
   'schedule.admin.error.round-in-use':
-    'A game that is in the bin, has no date yet or was removed in this draft is still in this round, so it cannot be removed.',
+    'A game with no date yet is still in this {word:round}, so it cannot be removed.',
   'schedule.admin.error.season-not-found': 'That season is not there.',
+  'schedule.admin.error.team-left':
+    'One of those teams has left the league, so no new game is made for it. Its games already in the schedule stay, to forfeit or cancel from Games.',
   'schedule.admin.error.unknown-court': 'That court is not at the chosen venue.',
   'schedule.admin.error.unknown-team': 'One of those teams is not in this season.',
   'schedule.admin.error.unknown-venue': 'That venue is not there.',
+  // A refusal said beside the box of a game's form it is about, naming it (step 2.155).
+  'schedule.admin.fieldRefused': '{field}: {why}',
   'schedule.admin.followRoundDate': 'Move it to {date} too?',
   'schedule.admin.followRoundDateNo': 'No, keep {date}',
   'schedule.admin.followRoundDateYes': 'Yes, move it to {date}',
+  // A game called off, in the grid: where it goes on from (step 2.158).
+  'schedule.admin.gameCancelled': 'This game is cancelled, so it is not edited here.',
+  'schedule.admin.gameChangedMeanwhile':
+    'Someone else changed the schedule draft since you opened this page, so this game was not saved. What you typed is kept, and beside each box that differs is what is saved now. Save again to replace it with yours.',
   'schedule.admin.gameDetails': '{when}, {place}',
   'schedule.admin.gameDetailsRecording': '{when}, {place}, {recording}',
   'schedule.admin.gameLocked':
     'This game has started or been decided, so it cannot be edited here.',
-  'schedule.admin.gameNotScheduled': 'This game is {status}. It is left as it is here.',
+  'schedule.admin.gamePostponed':
+    'This game is postponed. Give it a new date in Games, under “Waiting for a new date”.',
   'schedule.admin.gameVs': '{away} at {home}',
   'schedule.admin.gameWhen': '{date}, {time}',
   'schedule.admin.gameWhere': '{venue}, {court}',
@@ -106,37 +132,70 @@ export const enScheduleAdmin = {
   'schedule.admin.home': 'Home team',
   'schedule.admin.importLink': 'Import fixtures from a spreadsheet',
   'schedule.admin.intro':
-    'Build the schedule here, round by round. Every change is saved to a draft that only you and the other schedulers see. Nothing reaches the public site until you publish it.',
+    'Build the schedule here, {word:round} by {word:round}. Every change is saved to a draft that only you and the other schedulers see. Nothing reaches the public site until you publish it.',
   'schedule.admin.moveToRoundDate': 'Move it to {date}',
+  // "Give it a new date" on Games' "Waiting for a new date" (step 2.53, S-49, T-326).
+  'schedule.admin.newDate.inDraft':
+    'New date in the schedule draft: {when}. It counts once the schedule is published.',
+  'schedule.admin.newDate.note':
+    'The new date goes into the schedule draft, checked for clashes like any change, and reaches everyone when the schedule is published.',
+  'schedule.admin.newDate.publish': 'Review and publish the schedule',
+  'schedule.admin.newDate.save': 'Give it this date',
+  'schedule.admin.newDate.takeBack': 'Take back the new date',
+  'schedule.admin.newDate.title': 'Give it a new date',
   'schedule.admin.noDate': 'no date',
   'schedule.admin.noDraft': 'There is no draft yet. You are looking at the published schedule.',
   'schedule.admin.noDraftHidden':
     'No changes are waiting. This season is not public yet, so visitors see none of its schedule.',
-  'schedule.admin.noGamesInRound': 'No games in this round yet.',
+  'schedule.admin.noGamesInRound': 'No games in this {word:round} yet.',
   'schedule.admin.noPlace': 'no venue yet',
   'schedule.admin.noPlaceOption': 'No venue yet',
-  'schedule.admin.noRound': 'No round',
-  'schedule.admin.noRounds': 'This season has no rounds yet.',
+  'schedule.admin.noRound': 'No {word:round}',
+  'schedule.admin.noRounds': 'This season has no {word:rounds} yet.',
   'schedule.admin.noRoundsHelp': 'Add the first one here, then add its games.',
   'schedule.admin.noSeason': 'There is no season to schedule yet.',
   'schedule.admin.noTime': 'time to be set',
   'schedule.admin.offRoundDate': 'This game falls outside {round}, which is on {date}.',
-  'schedule.admin.otherGames': 'Games with no round',
+  'schedule.admin.otherGames': 'Games with no {word:round}',
   'schedule.admin.place': 'Venue and court',
   'schedule.admin.problem': 'That was not saved: {reason}',
   'schedule.admin.problemPartial':
     'The new time and place were saved to the draft, but the recording change was not: {reason}',
+  'schedule.admin.problemRoundGone': '{round}: that was not saved. {reason}',
   'schedule.admin.publish': 'Publish',
   'schedule.admin.publishBlocked': 'It cannot be published yet:',
   'schedule.admin.publishClashes_one': '{count} clash is still in the schedule.',
   'schedule.admin.publishClashes_other': '{count} clashes are still in the schedule.',
-  'schedule.admin.publishNothing': 'There is nothing to publish.',
+  'schedule.admin.publishCount_one': 'Publishing makes {count} change.',
+  'schedule.admin.publishCount_other': 'Publishing makes {count} changes.',
+  'schedule.admin.publishGame.added': 'New: {game}, {when}.',
+  'schedule.admin.publishGame.backOnDate':
+    'Back on its date: {game}, {when}. Publishing makes it scheduled again.',
+  'schedule.admin.publishGame.changed': 'Changed: {game}.',
+  'schedule.admin.publishGame.moved': 'Moved: {game}, {what}.',
+  'schedule.admin.publishGame.noRound': 'no {word:round}',
+  'schedule.admin.publishGame.place': '{to} instead of {from}',
+  'schedule.admin.publishGame.removed': 'Removed: {game}, was {when}.',
+  'schedule.admin.publishGame.round': 'now in {round}',
+  'schedule.admin.publishGame.time': 'from {from} to {to}',
+  'schedule.admin.publishGames': 'What changes',
+  'schedule.admin.publishNothing':
+    'The draft is the same as the published schedule, so there is nothing to publish.',
+  'schedule.admin.publishReach':
+    'It reaches {teams} teams and {people} people. New games get their game number when published.',
+  'schedule.admin.publishRecorded_one': '{count} game changes how it is recorded.',
+  'schedule.admin.publishRecorded_other': '{count} games change how they are recorded.',
   'schedule.admin.publishRounds':
-    'Rounds added: {added}. Rounds removed: {removed}. Rounds renamed: {renamed}. Round dates changed: {dates}.',
+    '{Word:rounds} added: {added}. {Word:rounds} removed: {removed}. {Word:rounds} renamed: {renamed}. {Word:round} dates changed: {dates}.',
   'schedule.admin.publishSubmit': 'Publish this schedule',
   'schedule.admin.publishSummary':
     'Publishing will add {added}, move {moved}, remove {removed}, and change how {recorded} are recorded. It reaches {teams} teams and {people} people.',
+  'schedule.admin.publishUnknownGame': 'A game',
+  'schedule.admin.publishUnknownTeam': 'a team no longer in the season',
+  'schedule.admin.publishWhen': '{date} at {time}',
+  'schedule.admin.publishWhenNoTime': '{date}, no time yet',
   'schedule.admin.published': 'The schedule is published. Visitors can see it now.',
+  'schedule.admin.publishedAlready': 'This was published already: nothing more to do.',
   'schedule.admin.publishedBothHidden':
     'The schedule is published, but visitors cannot see this league until it is published, and {season} is hidden from them too.',
   'schedule.admin.publishedLeagueHidden':
@@ -144,76 +203,134 @@ export const enScheduleAdmin = {
   'schedule.admin.publishedPill': 'Published',
   'schedule.admin.publishedSeasonHidden':
     'The schedule is published, but visitors cannot see {season} yet.',
+  // The games a publish removed went to the bin (step 2.77): the way to bring one back.
+  'schedule.admin.publishedToBinLink': 'Bring it back',
+  'schedule.admin.publishedToBin_one': 'Moved to the bin: {count} removed game.',
+  'schedule.admin.publishedToBin_other': 'Moved to the bin: {count} removed games.',
   'schedule.admin.putBack': 'Put it back',
+  'schedule.admin.putBackInDraft': 'Put it back in the draft',
+  'schedule.admin.putBackNamed': 'Put it back in the draft: {game}',
   'schedule.admin.recording': 'How it is recorded',
   'schedule.admin.recording.box-score': 'Box score',
   'schedule.admin.recording.final-score': 'Final score only',
   'schedule.admin.recording.live': 'Live scoring',
   'schedule.admin.recording.rules': 'Follow the season rules',
   'schedule.admin.refused.date-out-of-range': 'Choose a date between the years {first} and {last}.',
-  'schedule.admin.refused.empty-round-label': 'A round needs a name.',
+  'schedule.admin.refused.empty-round-label': 'A {word:round} needs a name.',
   'schedule.admin.refused.game-exists': 'That game is already in the schedule.',
   'schedule.admin.refused.invalid-date': 'That is not a date.',
   'schedule.admin.refused.invalid-time': 'That is not a time.',
-  'schedule.admin.refused.round-exists': 'That round is already in the schedule.',
+  'schedule.admin.refused.round-exists': 'That {word:round} is already in the schedule.',
   'schedule.admin.refused.round-has-games':
-    'This round has games. Move or remove its games first, then remove the round.',
+    'This {word:round} has games. Move or remove its games first, then remove the {word:round}.',
   'schedule.admin.refused.swap-with-itself': 'Choose a different game to swap with.',
   'schedule.admin.refused.team-plays-itself': 'A team cannot play itself.',
   'schedule.admin.refused.too-many-rounds':
-    'This season has used every round number up to {max}. Start a new season to add more rounds.',
+    'This season has used every {word:round} number up to {max}. Start a new season to add more {word:rounds}.',
   'schedule.admin.refused.unknown-game': 'That game is not in the schedule.',
-  'schedule.admin.refused.unknown-round': 'That round is not in the schedule.',
+  'schedule.admin.refused.unknown-round': 'That {word:round} is not in the schedule.',
   'schedule.admin.rejected_one':
     '{count} change in the draft no longer fits the schedule and is being left out.',
   'schedule.admin.rejected_other':
     '{count} changes in the draft no longer fit the schedule and are being left out.',
   'schedule.admin.remove': 'Remove game',
-  'schedule.admin.removeRound': 'Remove this round',
+  'schedule.admin.removeRound': 'Remove this {word:round}',
   'schedule.admin.removeRoundBlocked_one':
-    'This round has {count} game, so it cannot be removed. Move or remove its game first.',
+    'This {word:round} has {count} game, so it cannot be removed. Move or remove its game first.',
   'schedule.admin.removeRoundBlocked_other':
-    'This round has {count} games, so it cannot be removed. Move or remove its games first.',
+    'This {word:round} has {count} games, so it cannot be removed. Move or remove its games first.',
   'schedule.admin.removeRoundNote': 'It has no games, so it can be removed from the draft.',
+  'schedule.admin.removeRoundUndated_one':
+    'This {word:round} has {count} game with no date yet, so it cannot be removed.',
+  'schedule.admin.removeRoundUndated_other':
+    'This {word:round} has {count} games with no date yet, so it cannot be removed.',
   'schedule.admin.removedDraftOnly':
-    'It was only in the draft, so nothing public has changed. Put it back and it is exactly as it was.',
+    'It was only in the draft, so nothing public has changed. Put it back now and it is exactly as it was; after your next change, or a reload, it is gone.',
+  'schedule.admin.removedDraftOnlyNoRound':
+    'It was only in the draft, so nothing public has changed. Put it back now and it is as it was, under "Games with no {word:round}"; after your next change, or a reload, it is gone.',
+  // A game of the published schedule the draft removes stays where it was, struck through,
+  // until the draft is published or discarded (step 2.185).
+  'schedule.admin.removedInDraft': 'Removed in this draft.',
+  'schedule.admin.removedInDraftNoRound':
+    'Removed in this draft, from {round}, which the draft removes too. Put it back and it comes back here, with no {word:round}.',
   'schedule.admin.removedPublished':
-    'Nothing public changes until you publish. Put it back now and it is exactly as it was. Once the draft is published it is kept for 30 days; the screen to bring it back is not ready yet.',
-  'schedule.admin.renameRound': 'Round name',
-  'schedule.admin.renameRoundSubmit': 'Rename round',
+    'Nothing public changes until you publish. Put it back now and it is exactly as it was. After you publish, it is moved to the bin, and can be brought back from there.',
+  'schedule.admin.removedPublishedNoRound':
+    'Nothing public changes until you publish. Put it back now and it is as it was, under "Games with no {word:round}". After you publish, it is moved to the bin, and can be brought back from there.',
+  // A removed game that has started, been decided or called off since (step 2.185).
+  'schedule.admin.removedSince.cancelled':
+    'Removed in this draft, and cancelled since: publishing still removes it. Putting it back in the draft keeps it in the schedule, still cancelled; the game itself is put back from its page in Games.',
+  'schedule.admin.removedSince.final':
+    'Removed in this draft, but it has been played since. Put it back in the draft to publish.',
+  'schedule.admin.removedSince.forfeit':
+    'Removed in this draft, but it has been decided by forfeit since. Put it back in the draft to publish.',
+  'schedule.admin.removedSince.live':
+    'Removed in this draft, but it has started since. Put it back in the draft to publish.',
+  'schedule.admin.removedSince.postponed':
+    'Removed in this draft, and postponed since: publishing still removes it. Putting it back in the draft keeps it in the schedule, still waiting in Games for a new date.',
+  // A team in the bin, named in a game it played or was to play (A-17, step 2.180).
+  'schedule.admin.removedTeam': '{name} (removed)',
+  // A removed game one of whose teams is in the bin: put back, the draft could not be
+  // published, so no "Put it back" is offered (step 2.185).
+  'schedule.admin.removedTeamInBin':
+    'Removed in this draft, and one of its teams is in the bin, so this game stays removed. The team is kept for 30 days.',
+  'schedule.admin.renameRound': '{Word:round} name',
+  'schedule.admin.renameRoundSubmit': 'Rename {word:round}',
   'schedule.admin.reviewPublish': 'Review and publish',
-  'schedule.admin.round': 'Round {number}: {label}',
+  'schedule.admin.round': '{Word:round} {number}: {label}',
   'schedule.admin.roundDate': 'Date: {date}',
-  'schedule.admin.roundEdit': 'Change or remove this round',
-  'schedule.admin.roundField': 'Round',
+  'schedule.admin.roundEdit': 'Change or remove this {word:round}',
+  'schedule.admin.roundField': '{Word:round}',
+  // A round holding games with no date yet (step 2.181): one count, all its games.
+  // Games the draft removes, struck through in the round, are said apart (step 2.185).
+  'schedule.admin.roundGamesRemoved_one': '{count} game, {removed} removed in this draft',
+  'schedule.admin.roundGamesRemoved_other': '{count} games, {removed} removed in this draft',
+  'schedule.admin.roundGamesUndated_one': '{count} game, with no date yet',
+  'schedule.admin.roundGamesUndated_other': '{count} games, {undated} of them with no date yet',
   'schedule.admin.roundGames_one': '{count} game',
   'schedule.admin.roundGames_other': '{count} games',
   'schedule.admin.roundNoDate': 'No date set',
   'schedule.admin.save': 'Save game',
   'schedule.admin.saved': 'Saved to the draft. It is not public until you publish.',
   'schedule.admin.savedGame': 'Saved to the draft: {game}.',
+  'schedule.admin.savedGameAlreadyBack':
+    '{game} is already back in the draft. Nothing more was changed.',
   'schedule.admin.savedGamePutBack': 'Put back in the draft: {game}, as it was.',
+  'schedule.admin.savedGamePutBackNoRound':
+    'Put back in the draft: {game}, under "Games with no {word:round}": {round} was removed from the draft.',
   'schedule.admin.savedGameRemoved': 'Saved to the draft: a game was removed here.',
   // Removing a game from the draft, and putting it back in one tap (step 2.161).
   'schedule.admin.savedGameRemovedNamed': 'Removed: {game}, {round}.',
-  'schedule.admin.savedGameRemovedNoRound': 'Removed: {game}, from the games with no round.',
+  'schedule.admin.savedGameRemovedNoRound': 'Removed: {game}, from the games with no {word:round}.',
+  'schedule.admin.savedGameRemovedRoundGone':
+    'Removed: {game}, {round}. {round} has since been removed from the draft.',
   'schedule.admin.savedGameRound': 'Saved to the draft: {game} is now in {round}.',
+  'schedule.admin.savedNow': 'Saved now:',
+  'schedule.admin.savedNowNothing': '(nothing)',
   'schedule.admin.savedRound': 'Saved to the draft: {round}.',
   'schedule.admin.savedRoundAdded':
     'Saved to the draft: {round} was added. It is not public until you publish.',
   'schedule.admin.savedRoundRemoved':
-    'Saved to the draft: the round was removed. It is not public until you publish.',
+    'Saved to the draft: the {word:round} was removed. It is not public until you publish.',
   'schedule.admin.seasonName': 'Season: {name}',
   'schedule.admin.seasonNotPublic': '{name} (not public yet)',
   'schedule.admin.showInSeasonSettings': 'Show it in Season settings.',
   'schedule.admin.swapChoose': 'Choose a game',
-  'schedule.admin.swapNote': 'The two games trade rounds, dates, times and courts. The teams stay.',
+  'schedule.admin.swapNote':
+    'The two games trade {word:rounds}, dates, times and courts. The teams stay.',
   'schedule.admin.swapOption': '{game}, {date}',
   'schedule.admin.swapSubmit': 'Swap',
   'schedule.admin.swapWith': 'Swap places with',
   'schedule.admin.time': 'Time',
   // Admin → Schedule: the grid of rounds and games (step 2.52).
   'schedule.admin.title': 'Schedule',
+  'schedule.admin.toPutBack': 'Put it back from its page in Games',
+  'schedule.admin.toWaiting': 'See the games waiting for a new date',
+  // In the schedule's head (step 2.53): the postponed games, to give each a new date.
+  'schedule.admin.toWaitingHead': 'Games waiting for a new date',
+  // A game's team the season's list does not hold: words, never its id (step 2.180).
+  'schedule.admin.unknownTeam': 'Team not in this season',
   'schedule.admin.venueCourt': '{venue}: {court}',
   'schedule.admin.venueOnly': '{venue} (any court)',
+  'schedule.admin.venuesLink': 'Venues and courts',
 } as const;

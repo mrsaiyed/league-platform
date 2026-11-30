@@ -25,7 +25,9 @@ const openPlayerId = randomUUID();
 const openPoints = 8765;
 const otherHiddenPoints = 1000;
 const otherHiddenPlayerId = randomUUID();
-const mixedPlayerId = randomUUID();
+// Shown to a visitor (the player is on the open team too), and on purpose it spells every
+// hidden number below: an id's digits are not a number the reads give (step 2.201).
+const mixedPlayerId = '04321000-4040-4047-8000-000000009361';
 const mixedHiddenPoints = 4040;
 const mixedOpenPoints = 7;
 
@@ -180,23 +182,52 @@ async function everythingFor(viewer: Viewer): Promise<string> {
   );
 }
 
+const anId = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/**
+ * The text with every id taken out. Ids are made at random, and their digits can spell any
+ * number by chance (GitHub once failed a run on "4047" inside a team's id, step 2.201), so
+ * a number is looked for in what is left, where only the reads' own words and numbers are.
+ */
+function withoutIds(text: string): string {
+  return text.replace(anId, '<id>');
+}
+
+/** Every number the reads give, wherever in the answer it sits. */
+function numbersIn(value: unknown): number[] {
+  if (typeof value === 'number') return [value];
+  if (Array.isArray(value)) return value.flatMap(numbersIn);
+  if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(numbersIn);
+  return [];
+}
+
+/** A hidden number is in no number of the answer and in none of its words. */
+function expectNowhere(text: string, hidden: number): void {
+  expect(numbersIn(JSON.parse(text))).not.toContain(hidden);
+  expect(withoutIds(text)).not.toContain(String(hidden));
+}
+
 describe('the public reads against the database (S-22, T-87)', () => {
   it("never show a visitor the staff-only team's player numbers, names or ids", async () => {
     const text = await everythingFor(publicViewer(leagues.a.leagueId));
-    expect(text).not.toContain(String(hiddenPoints));
+    expectNowhere(text, hiddenPoints);
     expect(text).not.toContain(leagues.a.personId);
     expect(text).not.toContain(otherHiddenPlayerId);
     expect(text).not.toContain('Sam');
     expect(text).not.toContain('alpha P.');
     expect(text).not.toContain('"41"');
-    // What everyone may see is there: the other team's numbers, both teams' totals.
-    expect(text).toContain(String(openPoints));
+    // What everyone may see is there: the other team's numbers, both teams' totals. A
+    // team's season points are its final scores (S-26 as changed by step 2.196): the
+    // staff-only team's are its 52 in the one final game its players' points were in.
+    expect(numbersIn(JSON.parse(text))).toContain(openPoints);
     expect(text).toContain(openPlayerId);
     expect(text).toContain('Olive Open');
     expect(text).toContain('Team alpha');
     expect(text).toContain(
-      '"points":{"total":' + (hiddenPoints + otherHiddenPoints + mixedHiddenPoints),
+      '"playerLinesShown":false,"stats":{"points":{"total":52,"gamesRecorded":1',
     );
+    // And what its players' points add to is not handed to a visitor beside it.
+    expectNowhere(text, hiddenPoints + otherHiddenPoints + mixedHiddenPoints);
   });
 
   it("show the team's coach and an admin the numbers, and another team's coach does not", async () => {
@@ -226,8 +257,10 @@ describe('the public reads against the database (S-22, T-87)', () => {
   it("counts a player of a public team who also sits on the staff-only team only for the public team's game", async () => {
     const { a } = leagues;
     const text = await everythingFor(publicViewer(a.leagueId));
-    expect(text).not.toContain(String(mixedHiddenPoints));
-    expect(text).not.toContain(String(mixedHiddenPoints + mixedOpenPoints));
+    expectNowhere(text, mixedHiddenPoints);
+    expectNowhere(text, mixedHiddenPoints + mixedOpenPoints);
+    // The player is there, under their id, for the open team's game.
+    expect(text).toContain(mixedPlayerId);
     const table = await withTransaction(leagues.db, { leagueId: a.leagueId }, (scope) =>
       readStatisticsTable(standingsReadStore(scope), {
         seasonId: a.seasonId,
@@ -247,13 +280,68 @@ describe('the public reads against the database (S-22, T-87)', () => {
     await pglite.query(
       `insert into game_corrections (league_id, game_id, account_id, reason, before, after, created_at)
        values ($1, $2, (select owner_account_id from leagues where id = $1), 'later fix',
-         '{"version": 1, "homeScore": 52}', '{"version": 1, "homeScore": 52}', '2030-12-07T03:30:00Z')`,
+         '{"version": 1, "status": "final", "homeScore": 48}',
+         '{"version": 1, "status": "final", "homeScore": 52}', '2030-12-07T03:30:00Z')`,
       [a.leagueId, a.gameId],
     );
     const page = await withTransaction(leagues.db, { leagueId: a.leagueId }, (scope) =>
       readGamePage(gamesReadStore(scope), { gameId: a.gameId }, viewing(publicViewer(a.leagueId))),
     );
     expect(page.ok && page.value.game.correctedOn).toBe('2030-12-06');
+  });
+
+  it('shows a reopened game as it stood until it is decided again, and only in its own league (S-47)', async () => {
+    const { a, b, pglite } = leagues;
+    const read = (leagueId: string) =>
+      withTransaction(leagues.db, { leagueId }, (scope) =>
+        readGamePage(gamesReadStore(scope), { gameId: a.gameId }, viewing(publicViewer(leagueId))),
+      );
+    const before = await read(a.leagueId);
+    if (!before.ok) throw new Error('The game is not there.');
+    expect(before.value.game.beingCorrected).toBeNull();
+    const row = await pglite.query<{ status: string; home_score: number; away_score: number }>(
+      `select status, home_score, away_score from games where id = $1`,
+      [a.gameId],
+    );
+    const stood = row.rows[0];
+    if (stood === undefined) throw new Error('The game is not there.');
+    const owner = `(select owner_account_id from leagues where id = '${a.leagueId}')`;
+    const result = `"status": "${stood.status}", "homeScore": ${stood.home_score}, "awayScore": ${stood.away_score}`;
+    // A reopen by hand, as games.reopen_game writes it: the correction (dated after every
+    // other this file writes, so it is the latest), then the game back to scheduled with its
+    // scores cleared, in one transaction.
+    await pglite.exec(`begin;
+      insert into game_corrections (league_id, game_id, account_id, reason, before, after, created_at)
+        values ('${a.leagueId}', '${a.gameId}', ${owner}, 'reopened',
+          '{"version": 1, ${result}}',
+          '{"version": 1, "status": "scheduled", "homeScore": null, "awayScore": null}',
+          '2031-01-01T12:00:00Z');
+      update games set status = 'scheduled', home_score = null, away_score = null, finalized_at = null
+        where id = '${a.gameId}';
+      commit;`);
+    try {
+      const open = await read(a.leagueId);
+      expect(open.ok && open.value.game.beingCorrected).toEqual({
+        status: stood.status,
+        homeScore: stood.home_score,
+        awayScore: stood.away_score,
+      });
+      expect(open.ok && open.value.game.status).toBe('scheduled');
+      // Another league reads nothing of it.
+      const other = await withTransaction(leagues.db, { leagueId: b.leagueId }, (scope) =>
+        gamesReadStore(scope).resultBeingCorrected(a.gameId),
+      );
+      expect(other).toBeUndefined();
+    } finally {
+      // Ended again with the same result: ending writes no correction (only a reopen does).
+      await pglite.query(
+        `update games set status = $2, home_score = $3, away_score = $4, finalized_at = now()
+          where id = $1`,
+        [a.gameId, stood.status, stood.home_score, stood.away_score],
+      );
+    }
+    const ended = await read(a.leagueId);
+    expect(ended.ok && ended.value.game.beingCorrected).toBeNull();
   });
 
   it('finds nothing at all of a season that is still being set up', async () => {

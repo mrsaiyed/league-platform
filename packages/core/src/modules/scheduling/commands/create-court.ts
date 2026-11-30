@@ -16,6 +16,8 @@ export const createCourt = defineCommand({
   input: z.object({ venueId: z.uuid(), name: venueName, sort: courtSort.optional() }),
   allowed: (context, _input, tx: SchedulingTx) => mayChangeSchedule(context, tx, 'venues.manage'),
   run: async ({ context, input, tx }): Promise<Result<{ courtId: string }, CreateCourtError>> => {
+    // T-780: the venue held shared before it is read, so it cannot go to the bin meanwhile.
+    await tx.scheduling.lockVenueShared(input.venueId);
     const venue = await tx.scheduling.findVenue(input.venueId);
     if (venue === undefined || venue.binned) return fail({ code: 'venue-not-found' });
     let sort = input.sort;

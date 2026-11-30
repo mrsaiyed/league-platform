@@ -110,11 +110,19 @@ async function leagueWithGame() {
   const sessions = async () =>
     (
       await pglite.query<{ id: string; account_id: string; device_id: string; held_until: Date }>(
-        'select id, account_id, device_id, held_until from scoring_sessions where game_id = $1',
+        // The sessions holding the game: one the game was taken from is kept beside them (0027).
+        'select id, account_id, device_id, held_until from scoring_sessions where game_id = $1 and lost_at is null',
         [gameId],
       )
     ).rows;
-  return { ...l, gameId, first, second, as, sessions };
+  const lostSessions = async () =>
+    (
+      await pglite.query<{ id: string; account_id: string; heard_seq: number }>(
+        'select id, account_id, heard_seq from scoring_sessions where game_id = $1 and lost_at is not null',
+        [gameId],
+      )
+    ).rows;
+  return { ...l, gameId, first, second, as, sessions, lostSessions };
 }
 
 describe('scoring sessions on the database (T6 §5, T-116)', () => {
@@ -135,7 +143,12 @@ describe('scoring sessions on the database (T6 §5, T-116)', () => {
     const winner = rows[0]?.account_id;
     expect(lost[0]).toEqual({
       status: 'held-by-other',
-      holder: { accountId: winner, since: startOfTest },
+      holder: {
+        accountId: winner,
+        since: startOfTest,
+        lastHeardAt: startOfTest,
+        sameAccount: false,
+      },
       sentAt: startOfTest,
     });
     expect(won[0]).toEqual({
@@ -202,6 +215,10 @@ describe('scoring sessions on the database (T6 §5, T-116)', () => {
     const rows = await l.sessions();
     expect(rows).toEqual([expect.objectContaining({ account_id: l.second, device_id: 'phone' })]);
     expect(rows[0]?.id).not.toBe(firstSession);
+    // The server keeps whose the lost session was and where it last heard it (T-335).
+    expect(await l.lostSessions()).toEqual([
+      { id: firstSession, account_id: l.first, heard_seq: 0 },
+    ]);
     expect(
       await renewScoringSession(l.as(l.first), { gameId: l.gameId, sessionId: firstSession }, deps),
     ).toEqual({ ok: true, value: { status: 'ended', reason: 'taken-over', sentAt: now } });
@@ -241,11 +258,11 @@ describe('scoring sessions on the database (T6 §5, T-116)', () => {
     );
     const firstSession =
       opened.ok && opened.value.status === 'held-by-you' ? opened.value.sessionId : '';
-    advance(60);
+    advance(61);
     expect(
       await renewScoringSession(l.as(l.first), { gameId: l.gameId, sessionId: firstSession }, deps),
     ).toMatchObject({
-      value: { status: 'held-by-you', expiresAt: startOfTest + 60_000 + leaseMs },
+      value: { status: 'held-by-you', expiresAt: startOfTest + 61_000 + leaseMs },
     });
     advance(119);
     const phone = { gameId: l.gameId, deviceId: 'phone' };
@@ -284,6 +301,28 @@ describe('scoring sessions on the database (T6 §5, T-116)', () => {
       },
     });
     expect((await l.sessions())[0]?.held_until.getTime()).toBe(startOfTest + 600_000 + leaseMs);
+  });
+
+  it('a check with more than 95 s of the lease left writes nothing; under it, it writes once (T-295, fix round A)', async () => {
+    const l = await leagueWithGame();
+    const opened = await openScoringSession(
+      l.as(l.first),
+      { gameId: l.gameId, deviceId: 'tablet' },
+      deps,
+    );
+    const sessionId =
+      opened.ok && opened.value.status === 'held-by-you' ? opened.value.sessionId : '';
+    const check = () => renewScoringSession(l.as(l.first), { gameId: l.gameId, sessionId }, deps);
+    const heldUntil = async () => (await l.sessions())[0]?.held_until.getTime();
+    advance(24);
+    expect(await check()).toMatchObject({ value: { expiresAt: startOfTest + leaseMs } });
+    expect(await heldUntil()).toBe(startOfTest + leaseMs);
+    advance(2);
+    expect(await check()).toMatchObject({ value: { expiresAt: startOfTest + 26_000 + leaseMs } });
+    expect(await heldUntil()).toBe(startOfTest + 26_000 + leaseMs);
+    advance(5);
+    await check();
+    expect(await heldUntil()).toBe(startOfTest + 26_000 + leaseMs);
   });
 
   it('leaving the game frees it at once', async () => {

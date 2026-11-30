@@ -2,6 +2,7 @@
 // every query in ../queries for them and every command of the same step. Imported by
 // isolation-cases.test-helper.ts, which registers the rest.
 import {
+  countPlaceGames,
   createCourt,
   createDivision,
   createVenue,
@@ -23,6 +24,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   findCourt,
   findDivision,
+  findPlaceGames,
   findVenue,
   hasLiveCourts,
   hasLiveSubdivisions,
@@ -39,6 +41,10 @@ import {
   updateCourt,
   updateDivision,
   updateVenue,
+  lockCourtsShared,
+  lockGamePartsShared,
+  lockRowsShared,
+  lockRowToBin,
 } from '../queries/index.ts';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
@@ -115,6 +121,12 @@ registerIsolationCase({
   subject: hasLiveTeams,
   name: "ask about the target's division's teams",
   run: (scope, target) => hasLiveTeams(scope, target.divisionId),
+});
+
+registerIsolationCase({
+  subject: findPlaceGames,
+  name: "count the scope's games at its venues and courts, and read its drafts",
+  run: (scope) => findPlaceGames(scope),
 });
 
 registerIsolationCase({
@@ -216,6 +228,11 @@ registerCommandCase(listDivisionsCommand, harnessTx, {
   input: (target) => ({ seasonId: target.seasonId }),
 });
 
+registerCommandCase(countPlaceGames, harnessTx, {
+  name: "count the scope's games at its venues and courts",
+  input: () => ({}),
+});
+
 registerCommandCase(createVenue, harnessTx, {
   name: 'add a venue',
   input: () => ({ name: 'Harness venue', address: '1 Harness Street' }),
@@ -259,4 +276,44 @@ registerCommandCase(restoreCourt, harnessTx, {
 registerCommandCase(listVenuesCommand, harnessTx, {
   name: "list the scope's venues",
   input: () => ({}),
+});
+
+// T-780 (step 2.230): the holds a remove and an add take, never on the target's rows.
+for (const [table, idOf] of [
+  ['people', (t: { personId: string }) => t.personId],
+  ['teams', (t: { teamId: string }) => t.teamId],
+  ['divisions', (t: { divisionId: string }) => t.divisionId],
+  ['courts', (t: { courtId: string }) => t.courtId],
+] as const) {
+  registerIsolationCase({
+    subject: lockRowToBin,
+    name: `hold the target's row of ${table} to put it in the bin`,
+    run: (scope, target) => lockRowToBin(scope, table, idOf(target)),
+  });
+  registerIsolationCase({
+    subject: lockRowsShared,
+    name: `hold the target's row of ${table} shared`,
+    run: (scope, target) => lockRowsShared(scope, table, [idOf(target)]),
+  });
+}
+
+const heldCourtName = 'Harness held court';
+registerIsolationCase({
+  subject: lockCourtsShared,
+  name: "hold the target's court, named by venue and name, shared",
+  arrange: (inTarget, target) =>
+    transactionOf(inTarget)
+      .updateTable('courts')
+      .set({ name: heldCourtName })
+      .where('league_id', '=', inTarget.leagueId)
+      .where('id', '=', target.courtId)
+      .execute(),
+  run: (scope, target) =>
+    lockCourtsShared(scope, [{ venueId: target.venueId, court: heldCourtName }]),
+});
+
+registerIsolationCase({
+  subject: lockGamePartsShared,
+  name: "hold the target game's teams and court shared",
+  run: (scope, target) => lockGamePartsShared(scope, target.gameId),
 });

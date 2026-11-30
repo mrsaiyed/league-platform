@@ -4,15 +4,8 @@
 // with their rule, tables in their frame two across on a laptop, and calm panels where
 // there is nothing to list.
 import type { GameSnapshot } from '@srleagues/contracts';
-import {
-  BoxScoreTable,
-  EmptyPanel,
-  lettersWide,
-  PlayTable,
-  Section,
-  TeamCard,
-} from '@srleagues/ui';
-import { displayLabels } from '@srleagues/site';
+import type { PublicGameTruth } from '@srleagues/core';
+import { Section, TeamCard } from '@srleagues/ui';
 import { t } from '../../server/messages.ts';
 import {
   boardStateText,
@@ -20,21 +13,29 @@ import {
   gameWords,
   liveGameLabels,
   statusNote,
+  truthPill,
   type BoxScoresView,
   type GameBoard,
   type PlayPeriodView,
 } from './build-game.ts';
 import { webLiveAddress } from '../live-updates/index.ts';
+import { GameCorrection, GameOffer, scoringAddressOf } from '../schedule-pages/index.ts';
 import { LiveGameView } from './live-game-view.tsx';
-import { NewerPlaysLink } from './newer-plays-link.tsx';
+import { GameNumbersDrawn } from './game-numbers-drawn.tsx';
+import { gameNumbersView } from './game-numbers-view.ts';
+import { StaffGameNumbers } from './staff-game-numbers.tsx';
 
 export type GameView = {
   readonly leagueId: string;
   readonly title: string;
   /** The game's own status: the snapshot calls a postponed or cancelled game "scheduled". */
   readonly status: string;
+  /** The game's one public truth (publicGameState, step 2.159), as every public page reads it. */
+  readonly truth: PublicGameTruth;
   /** Null: a postponed or cancelled game with no date. */
   readonly start: string | null;
+  /** "Times are Central Time (Chicago).": said once, beside the start (step 2.165). */
+  readonly timesAre: string;
   readonly corrected: string | null;
   readonly snapshot: GameSnapshot;
   readonly snapshotAddress: string;
@@ -54,6 +55,13 @@ export type GameView = {
    * still to come or put off: such a page has no box score and no plays to end with.
    */
   readonly teams?: readonly GameTeamCard[] | undefined;
+  /**
+   * Where the page asks, after it has arrived, for the numbers it leaves out (step 2.46):
+   * only for a game whose box score or plays keep a team's players from the public.
+   */
+  readonly staffNumbersAddress?: string | undefined;
+  /** The league's reopen minutes (S-36): how long a page that sees the game final checks it (S-197). */
+  readonly reopenMinutes?: number | undefined;
 };
 
 /** A team as the foot of a game's page draws it: the same facts as on the teams page. */
@@ -67,29 +75,28 @@ export type GameTeamCard = {
   readonly divisionName: string | null;
 };
 
-/** The play-by-play's own id: "Show newer plays" lands on it, not on the top of the page. */
-const playsId = 'game-plays';
-
 /** The page's content, drawn from what the server worked out. Nothing here reads anything. */
 export function GameContent({ view }: { readonly view: GameView }) {
-  const labels = displayLabels(t);
-  const arrivedFinal = view.snapshot.status === 'final';
+  // A game being corrected is drawn as the result stood, and held there (S-47).
+  const stood = view.truth.state === 'being-corrected' ? view.truth.result : null;
+  const initial: GameSnapshot =
+    stood === null
+      ? view.snapshot
+      : { ...view.snapshot, status: 'final', score: { home: stood.home, away: stood.away } };
+  const arrivedFinal = initial.status === 'final';
   const pending = ['scheduled', 'postponed', 'cancelled'].includes(view.status);
-  const playLabels = {
-    time: t('game.col.time'),
-    play: t('game.col.play'),
-    score: t('game.col.score'),
-  };
-  // The two box scores give their names the same room: the longest name of either team.
-  const nameRoom =
-    view.boxScores?.kind === 'tables'
-      ? Math.max(
-          0,
-          ...view.boxScores.tables.flatMap((table) =>
-            (table.players ?? []).map((player) => lettersWide(player.name)),
-          ),
-        )
-      : 0;
+  const numbers = (
+    <GameNumbersDrawn
+      view={gameNumbersView({
+        boxScores: view.boxScores,
+        plays: view.plays,
+        // A game being corrected is drawn as it stood: no live plays section (T-384).
+        live: initial.status === 'live',
+        selfAddress: view.selfAddress,
+        liveGameId: view.snapshot.gameId,
+      })}
+    />
+  );
   return (
     <main className="game-page">
       {view.scheduleAddress === undefined ? null : (
@@ -104,28 +111,51 @@ export function GameContent({ view }: { readonly view: GameView }) {
         <h1 className="ui-visually-hidden" dir="auto">
           {view.title}
         </h1>
-        {view.start === null ? null : <p className="ui-page-sub">{view.start}</p>}
+        {view.start === null ? null : (
+          <>
+            <p className="ui-page-sub">{view.start}</p>
+            <p className="ui-page-sub" data-times-zone="">
+              {view.timesAre}
+            </p>
+          </>
+        )}
         {view.corrected === null ? null : (
           <p className="ui-page-sub game-corrected">{view.corrected}</p>
         )}
+        {/* "Score this game" or "Enter the score", drawn on the device of a signed-in person
+            who may, after the page; the page itself is the same for everyone (step 2.153). */}
+        <GameOffer
+          address={scoringAddressOf(view.leagueId)}
+          gameId={view.snapshot.gameId}
+          status={view.status}
+        />
+        {/* The public pencil (step 2.56, H5): "Correct this result" on a decided game, for
+            whoever may reopen it, drawn the same way, after the page. */}
+        <GameCorrection
+          address={scoringAddressOf(view.leagueId)}
+          gameId={view.snapshot.gameId}
+          status={view.status}
+        />
       </header>
       <LiveGameView
         leagueId={view.leagueId}
         gameId={view.snapshot.gameId}
         snapshotAddress={view.snapshotAddress}
         liveAddress={webLiveAddress}
-        initial={view.snapshot}
+        initial={initial}
+        held={stood !== null}
+        reopenMinutes={view.reopenMinutes}
         showPlayers={!arrivedFinal}
         words={gameWords()}
-        labels={liveGameLabels(view.status)}
+        labels={liveGameLabels(view.status, view.truth.state, view.snapshot.foulRules?.counted)}
         board={{
           ...view.board,
-          stateText: boardStateText(view.status),
+          stateText: truthPill(view.truth.state) ?? boardStateText(view.status),
           noteText:
-            view.status === 'forfeit'
+            view.status === 'forfeit' || stood?.decided === 'forfeit'
               ? forfeitNote(
-                  { name: view.snapshot.teams.away.name, score: view.snapshot.score.away },
-                  { name: view.snapshot.teams.home.name, score: view.snapshot.score.home },
+                  { name: view.snapshot.teams.away.name, score: initial.score.away },
+                  { name: view.snapshot.teams.home.name, score: initial.score.home },
                 )
               : (statusNote(view.status) ?? undefined),
         }}
@@ -172,65 +202,14 @@ export function GameContent({ view }: { readonly view: GameView }) {
           </ul>
         </Section>
       ) : null}
-      {view.boxScores === null ? null : (
-        <section className="ui-section" aria-labelledby="game-box-scores">
-          <div className="ui-section-head">
-            <h2 id="game-box-scores">{t('game.boxScores')}</h2>
-          </div>
-          {view.boxScores.kind === 'final-score-only' ? (
-            <EmptyPanel text={t('game.finalScoreOnly')} />
-          ) : view.boxScores.kind === 'no-stats' ? (
-            <EmptyPanel text={t('game.noStats')} />
-          ) : (
-            <div className="game-tables">
-              {view.boxScores.tables.map((table) => (
-                <BoxScoreTable
-                  key={table.side}
-                  teamName={table.teamName}
-                  columns={table.columns}
-                  players={table.players}
-                  totals={table.totals}
-                  hiddenNotice={t('game.playersHidden')}
-                  labels={labels.boxScore}
-                  nameRoom={nameRoom}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-      {/* No plays and none to come: a game not started, or decided with only its final
-          score or box score kept, has no play-by-play section at all. */}
-      {view.snapshot.status !== 'live' && view.plays.length === 0 ? null : (
-        <section className="ui-section" aria-labelledby={playsId}>
-          <div className="ui-section-head">
-            <h2 id={playsId}>{t('game.plays')}</h2>
-            {/* The way to newer plays stands beside the title, drawn as every way on is (in
-                the color the eye lands on, with its arrow), not as a link inside a sentence. */}
-            {view.snapshot.status === 'live' ? (
-              <NewerPlaysLink className="ui-more" href={`${view.selfAddress}#${playsId}`}>
-                {t('game.newerPlays')}
-              </NewerPlaysLink>
-            ) : null}
-          </div>
-          {view.snapshot.status === 'live' ? (
-            <p className="ui-section-note">{t('game.playsAsOpened')}</p>
-          ) : null}
-          {view.plays.length === 0 ? (
-            <EmptyPanel text={t('game.noPlays')} />
-          ) : (
-            <div className="game-tables">
-              {view.plays.map((period) => (
-                <PlayTable
-                  key={period.key}
-                  title={period.title}
-                  rows={period.rows}
-                  labels={playLabels}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+      {view.staffNumbersAddress === undefined ? (
+        numbers
+      ) : (
+        // Drawn again from the start when the page is drawn again as the game starts or ends
+        // (record 051), so it asks again then.
+        <StaffGameNumbers key={view.snapshot.status} address={view.staffNumbersAddress}>
+          {numbers}
+        </StaffGameNumbers>
       )}
     </main>
   );

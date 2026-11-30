@@ -11,21 +11,32 @@ env:
 # skipped by a condition, so each job's failure fails the whole run. Every job starts the
 # same way the single job did: the same checkout, Node 24 with npm's cache, `npm ci`.
 # Together the jobs run every part of `npm run verify` and every browser check the single
-# job ran; tests/ci-workflow.test.mjs checks that against package.json, and that the web
+# job ran; tests/ci-workflow.test.mjs checks that against package.json and the single job's
+# own workflow (tests/support/ci-single-job-before.yml), and that the web
 # browser tests' groups are 1 to n, so no test is left out.
 jobs:
   # verify's checks that are not tests: the structure check, the typecheck, the formatting,
   # the demo build. The output also goes to a file, so the next step can say what failed.
   checks:
-    name: checks, typecheck, formatting, demo build
+    name: checks, typecheck, formatting, demo build, scans
     runs-on: ubuntu-latest
     steps:
+      # The whole history, so the secret scan can read every line this branch added since
+      # it left main (T-546).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
+      # Step 2.99 (T9 §3): the checks verify does not hold, each a step of its own, so a
+      # failure is named as what it is. Each script's test plants a case and sees it fail.
+      - name: Committed-secret scan
+        run: node scripts/secret-scan.mjs
+      - name: Worker type check
+        run: node scripts/worker-check.mjs
       - name: npm run check, typecheck, format:check, build:demo
         shell: bash
         run: |
@@ -35,6 +46,12 @@ jobs:
         if: failure()
         shell: bash
         run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
+      # Last in its job, and run even when an earlier step failed, so its result shows too
+      # (L3). Fails on a moderate or worse advisory in a shipped package, root and
+      # apps/varsity-hosted (T-536, T-283).
+      - name: Dependency scan
+        if: ${{ !cancelled() }}
+        run: node scripts/dependency-scan.mjs
   # verify's unit tests, two jobs: node's own runner (with npm's pretest) and vitest. Neither
   # reads what the other writes (vitest's files are listed in vitest.config.ts; the pretest
   # writes only into apps/varsity-hosted, which vitest does not read).
@@ -84,8 +101,10 @@ jobs:
         shell: bash
         run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
   # verify's web shell check: it builds the web app and asks the built server, no browser.
+  # The scans of what that build ships follow it in the same job, as they followed verify
+  # in the single job.
   web-shell:
-    name: web shell check
+    name: web shell check, shipped-pages scans, page size budget
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -103,6 +122,19 @@ jobs:
         if: failure()
         shell: bash
         run: node scripts/verify-failure-notes.mjs "$RUNNER_TEMP/verify-output.txt"
+      # npm run test:web has just built the web app; what it would send to every browser
+      # holds no secret (T-30, T4 §12, T-538).
+      - name: Shipped-pages scan
+        run: node scripts/shipped-pages-scan.mjs
+      # The same build: the code each public page sends the browser is within its budget
+      # (T8 §8, T-161, T-542).
+      - name: Public-page size budget
+        run: node scripts/page-size-budget.mjs
+      # One more web build, with every secret setting the web app reads set to a made-up
+      # value, scanned for those values: a setting the build writes into browser code is
+      # caught too (T-540). After every step that uses the first build, which it replaces.
+      - name: Shipped-pages scan of a build with made-up secret settings
+        run: node scripts/secret-env-build.mjs
   # The tracker's own browser checks and the demo's, in the single job's order. The demo
   # check opens the demo verify built, so this job builds it first.
   tracker-browser:
@@ -143,7 +175,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3]
+        group: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -182,3 +214,56 @@ jobs:
         working-directory: apps/varsity-hosted
       - run: npm run build
         working-directory: apps/varsity-hosted
+  # The platform's one image (platform.Dockerfile, step 2.95, record 101), proved on every
+  # push and published nowhere: no registry, no secret, no permission beyond reading the
+  # code; the image stays on this machine and goes with it. The host builds its own copy
+  # from the commit it is told to deploy (2.110, M20). Without a database or a sign-in
+  # service the staging start-up must refuse in its own words; the health address is asked
+  # in the made-up stand-in mode (.env.example), which needs neither.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the platform's image
+        run: docker build --file platform.Dockerfile --tag srleagues-platform:check .
+      - name: Start it in staging mode, which refuses without its settings
+        shell: bash
+        run: |
+          set +e
+          timeout 120 docker run --rm --env APP_ENV=staging --env PUBLIC_BASE_URL=https://staging.example.test \
+            --env TRUSTED_PROXY=none srleagues-platform:check > staging.txt 2>&1
+          code=$?
+          cat staging.txt
+          set -e
+          test "$code" -ne 0 -a "$code" -ne 124
+          grep -q 'PLATFORM_DATABASE_URL' staging.txt
+          ! grep -qE 'ERR_MODULE_NOT_FOUND|Cannot find module|ERR_UNKNOWN_FILE_EXTENSION' staging.txt
+      - name: Start the web app on made-up data and ask its health address
+        shell: bash
+        run: |
+          docker run --detach --name web --env-file .env.example srleagues-platform:check
+          for attempt in $(seq 1 60); do
+            if docker exec web node -e "fetch('http://127.0.0.1:3000/api/v1/health').then(async (r) => { console.log(r.status, await r.text()); process.exit(r.status === 200 ? 0 : 1); }, () => process.exit(1))" > health.txt 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          docker logs web
+          cat health.txt
+          grep -q '"app":"web"' health.txt
+          grep -q '^200 ' health.txt
+      - name: Load the worker's code from the same image
+        shell: bash
+        run: |
+          set +e
+          timeout 120 docker run --rm --env APP_ENV=staging srleagues-platform:check \
+            node --disable-warning=ExperimentalWarning apps/worker/src/main.ts > worker.txt 2>&1
+          code=$?
+          cat worker.txt
+          set -e
+          test "$code" -ne 124 -a -s worker.txt
+          ! grep -qE 'ERR_MODULE_NOT_FOUND|Cannot find module|ERR_UNKNOWN_FILE_EXTENSION' worker.txt
+      - name: Remove the container
+        if: always()
+        run: docker rm --force web || true

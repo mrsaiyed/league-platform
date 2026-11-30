@@ -1,7 +1,7 @@
 // Error reporting (T8 §7, T-86). Code reports through this interface; which service
 // receives the report is an adapter's business. Reports are redacted here, before
 // any adapter sees them, so no adapter can forget to.
-import { redact, redactText } from '../logging/redact.ts';
+import { redact, redactErrorText } from '../logging/redact.ts';
 
 export type ErrorReportContext = {
   readonly requestId?: string;
@@ -61,9 +61,9 @@ export function createErrorReporter(sink: ReportSink): ErrorReporter {
         const thrown = describeThrown(error);
         const safeContext = redact(context ?? {});
         sink({
-          name: redactText(thrown.name),
-          message: redactText(thrown.message),
-          stack: redactText(thrown.stack),
+          name: redactErrorText(thrown.name),
+          message: redactErrorText(thrown.message),
+          stack: redactErrorText(thrown.stack),
           context:
             typeof safeContext === 'object' && safeContext !== null && !Array.isArray(safeContext)
               ? (safeContext as Record<string, unknown>)

@@ -1,12 +1,23 @@
 // The people module (T2 §3). Other modules and packages use only what is here.
 export {
+  adultAge,
+  isMinorOn,
+  tickedButGrownOn,
+  walkUpOfUnknownAgeOn,
+  type MinorFacts,
+  type MinorOrigin,
+} from './rules/minor-by-age.ts';
+export {
   defaultNamePolicy,
   nameForms,
   nameRequests,
+  requestShowsLess,
+  shownAsChild,
   type NameForm,
   type NamePolicy,
   type NameRequest,
 } from './rules/name-policy.ts';
+export { personFieldNames, wrongPersonFields, type PersonFieldName } from './person-fields.ts';
 export {
   findPrivateFields,
   privateValuesOf,
@@ -15,6 +26,7 @@ export {
   type PrivatePersonFields,
 } from './rules/private-field-scan.ts';
 export {
+  numberInPlace,
   showName,
   type PersonForDisplay,
   type ShownName,
@@ -27,8 +39,9 @@ export {
   type StatsVisibility,
   type TeamStatsSetting,
 } from './rules/stats-shown.ts';
-export { publicViewer, type Viewer } from './rules/viewer.ts';
+export { publicViewer, signedInViewer, type Viewer } from './rules/viewer.ts';
 export { createPerson, type CreatePersonError } from './commands/create-person.ts';
+export { getPerson, type GetPersonError } from './commands/get-person.ts';
 export { listPeople } from './commands/list-people.ts';
 export { removePerson, type RemovePersonError } from './commands/remove-person.ts';
 export {
@@ -48,3 +61,12 @@ export type {
   PersonRecord,
   PersonSensitiveFields,
 } from './ports.ts';
+export { changeOwnName, type ChangeOwnNameError } from './commands/change-own-name.ts';
+export { giveOwnName, type GiveOwnNameError } from './commands/give-own-name.ts';
+export type {
+  OwnName,
+  OwnNameContext,
+  OwnNameDeps,
+  OwnNameFieldError,
+  OwnNameStore,
+} from './own-name.ts';

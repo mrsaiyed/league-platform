@@ -5,6 +5,7 @@ import type { GameSnapshot, GameStatus, LiveMessage } from '@srleagues/contracts
 import { describe, expect, it } from 'vitest';
 import type { LiveConnection, LiveHandlers, LiveSubscriber } from '../live-updates/index.ts';
 import { followGame, type FollowedGame, type FollowTimers } from './follow-game.ts';
+import { cutOff } from './live-game-view.tsx';
 
 const leagueId = '0192f000-0000-7000-8000-0000000000aa';
 const gameId = '0192f000-0000-7000-8000-000000000001';
@@ -75,7 +76,7 @@ function world(initial = snapshot(0)) {
     },
     subscribeLeagueScores: () => ({ close: () => {} }),
   };
-  let server = initial;
+  let server: GameSnapshot | null = initial;
   const fetches: number[] = [];
   const time = clock();
   const seen: FollowedGame[] = [];
@@ -98,13 +99,38 @@ function world(initial = snapshot(0)) {
     seen,
     advance: time.advance,
     last: () => seen.at(-1),
-    serverIs: (s: GameSnapshot) => void (server = s),
+    serverIs: (s: GameSnapshot | null) => void (server = s),
     send: (m: LiveMessage) => handlers?.onMessage(m),
     connect: (c: LiveConnection) => handlers?.onConnection?.(c),
     subscribed: () => handlers !== undefined,
     closed: () => closed,
   };
 }
+
+describe('a snapshot that cannot be had while the connection says it is open (T-756)', () => {
+  it('says so, asks again every 5 seconds rather than 30, and stops saying so once one comes', async () => {
+    const w = world();
+    w.connect('open');
+    await settle();
+    w.serverIs(null);
+    await w.advance(30_000); // the quiet game's snapshot
+    expect(w.fetches).toEqual([0, 30_000]);
+    expect(w.last()).toMatchObject({ connection: 'open', fetchFailed: true });
+    await w.advance(5_000);
+    expect(w.fetches).toEqual([0, 30_000, 35_000]);
+    w.serverIs(snapshot(0));
+    await w.advance(5_000);
+    expect(w.fetches).toEqual([0, 30_000, 35_000, 40_000]);
+    expect(w.last()?.fetchFailed).toBeUndefined();
+    const failed = w.seen.find((f) => f.fetchFailed === true);
+    expect(failed?.connection).toBe('open');
+    expect(cutOff(true, failed ?? { connection: 'unavailable' })).toBe(true);
+    expect(cutOff(true, w.last() ?? { connection: 'open', fetchFailed: true })).toBe(false);
+    // Not live, or a refused connection whose snapshots come: nothing said.
+    expect(cutOff(false, { connection: 'open', fetchFailed: true })).toBe(false);
+    expect(cutOff(true, { connection: 'unavailable' })).toBe(false);
+  });
+});
 
 describe('following a game', () => {
   it('applies each message in order, with no fetch', async () => {

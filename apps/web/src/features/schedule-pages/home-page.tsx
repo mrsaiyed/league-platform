@@ -2,32 +2,48 @@ import { leagueUrl } from '@srleagues/core';
 import { CallBand, EmptyPanel, Hero, Section, StandingsTable, StatStrip } from '@srleagues/ui';
 import { displayLabels } from '@srleagues/site';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { timesAreText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
 import {
   buildStandingsViews,
   chooseSeason,
   firstValue,
+  fitHomeLeaders,
+  homeAcrossRoom,
   homeLeadersOf,
   type SearchParams,
   type StandingsTableView,
 } from '../stats-pages/index.ts';
+import { BeingCorrectedNote, countBeingCorrected } from './being-corrected-note.tsx';
 import { buildHomeNumbers } from './build-home-numbers.ts';
 import { buildHomeGames } from './build-schedule.ts';
 import { HomeLeaders } from './home-leaders.tsx';
-import { homeLeadersPlace, homeNextGames, homeResults } from './home-lists.ts';
+import { homeLeadersPlace, homeNextGames, homeNextTitle, homeResults } from './home-lists.ts';
 import { GameList } from './schedule-views.tsx';
 
 /** The columns the home page's compact standings keep. */
 const compactColumns: readonly string[] = ['played', 'wins', 'losses', 'winPercentage'];
 
-/** A division's table cut down to the few columns that fit beside the games. */
+/**
+ * A division's table cut down to the few columns that fit beside the games, with each
+ * level-teams note cut to its first sentence where it was made (step 2.198): who is level
+ * and on what; "See the full standings" leads to the reasons.
+ */
 export function compactStandings(table: StandingsTableView): StandingsTableView {
   const kept = new Set(compactColumns);
-  return { ...table, columns: table.columns.filter((c) => kept.has(c.key)) };
+  return {
+    ...table,
+    // Games played is left off on a phone: the small table fits beside the name there.
+    columns: table.columns
+      .filter((c) => kept.has(c.key))
+      .map((c) => (c.narrow === 'left-out' ? { ...c, narrow: 'wide-only' as const } : c)),
+    footnotes: table.briefFootnotes,
+  };
 }
 
 /**
@@ -40,10 +56,17 @@ export function compactStandings(table: StandingsTableView): StandingsTableView 
 export async function HomePage({
   league,
   search,
+  yourTeam = null,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
   readonly search: SearchParams;
+  /**
+   * The person's own team, or this device's, at the top of the column: drawn by the page's
+   * script after it has arrived (team-pages, YourTeamLine; step 2.168), so nothing here
+   * reads anyone's.
+   */
+  readonly yourTeam?: ReactNode;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -67,18 +90,18 @@ export async function HomePage({
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
   if (schedule === undefined) return notFound();
   const standings = await publicStats.standingsOf(addressee.id, season.id);
-  const tables = standings.ok ? buildStandingsViews(standings.value) : [];
+  const tables = standings.ok ? buildStandingsViews(standings.value, clock.timeZone) : [];
   const games = buildHomeGames(schedule, clock, addressee);
   const labels = displayLabels(t);
   const askedSeason = asked === undefined || asked === '' ? undefined : asked;
   const hasStandings = tables.some((table) => table.rows.length > 0);
-  const empty = games.recent.length === 0 && games.upcoming.length === 0;
+  const empty =
+    games.recent.length === 0 && games.upcoming.length === 0 && games.awaiting.length === 0;
   // A game being played now comes first: in the hero, under its own heading.
   const live = games.upcoming.filter((game) => game.status === 'live');
   const next = homeNextGames(games.upcoming);
   const results = homeResults(
     games.recent,
-    games.awaiting,
     tables.map((table) => ({ rows: table.rows.length, hasNotes: table.footnotes.length > 0 })),
   );
   const tableHeights = tables
@@ -92,12 +115,19 @@ export async function HomePage({
     seasonId: season.id,
   });
   const leadersPlace = homeLeadersPlace(empty ? 0 : results.length, tableHeights, leaders.length);
+  // A whole place at a time: a shared place the room cannot hold is left to one line.
+  const leadersBeside = fitHomeLeaders(leaders, leadersPlace.beside);
+  const leadersAcross = fitHomeLeaders(leaders, Math.min(leadersPlace.across, homeAcrossRoom));
   const statsHref = leagueUrl(addressee, 'stats', { season: askedSeason });
   const teamCount = tables.reduce((sum, table) => sum + table.rows.length, 0);
   const scheduleHref = leagueUrl(addressee, 'schedule', { season: askedSeason });
   const standingsHref = leagueUrl(addressee, 'standings', { season: askedSeason });
   const teamsHref = leagueUrl(addressee, 'teams', { season: askedSeason });
   const manyTables = tables.length > 2;
+  // A level-teams note the home page shortened: the whole of it is on the standings page.
+  const shortened = tables.some((table) =>
+    table.briefFootnotes.some((note, n) => note.text !== table.footnotes[n]?.text),
+  );
   return (
     <main className="site-wide">
       <Hero
@@ -118,8 +148,12 @@ export async function HomePage({
         ) : null}
       </Hero>
       <div className="site-column">
+        {yourTeam}
         <div className="home-numbers">
-          <StatStrip label={t('home.numbers')} items={buildHomeNumbers(schedule, teamCount)} />
+          <StatStrip
+            label={t('home.numbers')}
+            items={buildHomeNumbers(schedule, clock, teamCount)}
+          />
         </div>
         {empty ? (
           <Section title={t('home.recentResults')} kicker={t('home.results.kicker')}>
@@ -133,7 +167,7 @@ export async function HomePage({
             latest games and the standings. */}
         {next.length === 0 ? null : (
           <Section
-            title={t('home.upcoming')}
+            title={t(homeNextTitle(next))}
             kicker={t('home.upcoming.kicker')}
             more={{ href: scheduleHref, label: t('home.fullSchedule') }}
           >
@@ -141,6 +175,27 @@ export async function HomePage({
                 over them, so the standings are reached sooner (the stylesheet). */}
             <div className="home-next" data-live={live.length > 0 ? 'true' : undefined}>
               <GameList leagueId={addressee.id} games={next} layout="board" across="two" />
+            </div>
+            {/* Whose times these are, for a visitor in another city (step 2.165). */}
+            <p className="ui-page-sub" data-times-zone="">
+              {timesAreText({ locale, timeZone: clock.timeZone })}
+            </p>
+          </Section>
+        )}
+        {/* A game whose start has passed with no score: a short list of its own, never
+            among the games to come or the results (step 2.159). */}
+        {games.awaiting.length === 0 ? null : (
+          <Section
+            title={t('schedule.waitingForScore')}
+            kicker={t('schedule.waitingForScore.kicker')}
+          >
+            <div className="home-awaiting" data-awaiting-list="">
+              <GameList
+                leagueId={addressee.id}
+                games={games.awaiting}
+                layout="board"
+                across="two"
+              />
             </div>
           </Section>
         )}
@@ -172,23 +227,31 @@ export async function HomePage({
             more={{ href: standingsHref, label: t('home.fullStandings') }}
           >
             {hasStandings ? (
-              <div className="home-tables">
-                {tables.map((raw) => {
-                  const table = compactStandings(raw);
-                  return (
-                    <StandingsTable
-                      key={table.key}
-                      caption={table.caption}
-                      idPrefix={`home-${table.key}`}
-                      columns={table.columns}
-                      rows={table.rows}
-                      footnotes={table.footnotes}
-                      labels={labels.standings}
-                      emblems
-                    />
-                  );
-                })}
-              </div>
+              <>
+                <div className="home-tables">
+                  {tables.map((raw) => {
+                    const table = compactStandings(raw);
+                    return (
+                      <StandingsTable
+                        key={table.key}
+                        caption={table.caption}
+                        idPrefix={`home-${table.key}`}
+                        columns={table.columns}
+                        rows={table.rows}
+                        footnotes={table.footnotes}
+                        labels={labels.standings}
+                        emblems
+                      />
+                    );
+                  })}
+                </div>
+                <BeingCorrectedNote count={countBeingCorrected(schedule, clock)} />
+                {shortened ? (
+                  <p className="home-notes-more">
+                    <a href={standingsHref}>{t('home.whyThisOrder')}</a>
+                  </p>
+                ) : null}
+              </>
             ) : (
               <EmptyPanel
                 text={t('home.standingsEmpty')}
@@ -198,14 +261,16 @@ export async function HomePage({
             {/* A short column of standings is filled out with the season's leaders, each
                 one short row, so the two columns end about level. */}
             <HomeLeaders
-              leaders={leaders.slice(0, leadersPlace.beside)}
+              leaders={leadersBeside.leaders}
+              levelCut={leadersBeside.levelCut}
               placing="beside"
               statsHref={statsHref}
             />
           </Section>
         </div>
         <HomeLeaders
-          leaders={leaders.slice(0, leadersPlace.across)}
+          leaders={leadersAcross.leaders}
+          levelCut={leadersAcross.levelCut}
           placing="across"
           statsHref={statsHref}
         />

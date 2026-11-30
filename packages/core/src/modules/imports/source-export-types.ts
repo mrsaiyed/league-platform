@@ -1,0 +1,169 @@
+// The plain data read from the source league's export (step 2.78; P9 §1.3, F-1, F-3; T-201,
+// T-212). Step 2.79 takes it as it stands. Ids are the source's own, kept as text so the
+// transfer can match what it reads to what it writes. Nothing here has a name of a league.
+
+/** One file of the export: its text, or only the size of a file too big to read (T-592). */
+export type SourceFile = string | { readonly tooLargeBytes: number };
+
+/**
+ * What the reader is given (T-591). `folder`: the files of one folder by file name
+ * (`teams.json`), each an array of rows. `single`: the hand-over file,
+ * `{ "tables": { "<table>": [rows] } }`. Core never touches a file system.
+ */
+export type SourceExportInput =
+  | { readonly form: 'folder'; readonly files: Readonly<Record<string, SourceFile>> }
+  | { readonly form: 'single'; readonly name: string; readonly file: SourceFile };
+
+/** T-592: the biggest file the reader takes. the source's own is a few hundred kilobytes. */
+export const sourceExportLimits = {
+  maxFileBytes: 50_000_000,
+  maxSingleFileBytes: 200_000_000,
+  /** All the files of a folder together (same as the single file). */
+  maxFolderBytes: 200_000_000,
+  maxProblemsListed: 200,
+} as const;
+
+export type SourceSeason = {
+  readonly id: string;
+  readonly slug: string;
+  readonly label: string;
+  readonly isCurrent: boolean;
+  readonly currentWeek: number | null;
+  readonly totalWeeks: number | null;
+};
+
+/** A conference as the teams name it (`teams.conference`); the platform's division. */
+export type SourceConference = { readonly seasonId: string; readonly name: string };
+
+/** A club across seasons (the source's franchise); it has no name of its own, its teams do. */
+export type SourceClub = { readonly id: string };
+
+export type SourceTeam = {
+  readonly id: string;
+  readonly seasonId: string;
+  readonly clubId: string;
+  readonly name: string;
+  /** The name of its conference, or null. */
+  readonly conference: string | null;
+  /** Free text in the source; the transfer links it to a person when the name matches. */
+  readonly captain: string | null;
+  readonly sortOrder: number;
+  /** Kept for the logos of stage 3; step 2.79 ignores them. */
+  readonly logoUrl: string | null;
+  readonly logoScale: number | null;
+};
+
+/** A person across seasons; the name is on each season's registration. */
+export type SourcePerson = { readonly id: string };
+
+/** A person's registration in one season. */
+export type SourcePlayer = {
+  readonly id: string;
+  readonly seasonId: string;
+  readonly personId: string;
+  readonly name: string;
+  readonly jerseyNumber: number | null;
+};
+
+export type SourceRosterPlace = {
+  readonly playerId: string;
+  readonly teamId: string;
+  readonly sortOrder: number;
+};
+
+export type SourceGame = {
+  readonly id: string;
+  readonly seasonId: string;
+  readonly week: number;
+  readonly gameIndex: number;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  /** Both scores, or null for a game not played. */
+  readonly score: { readonly home: number; readonly away: number } | null;
+  /**
+   * Decided: a scored game (unless its status says it is live or at halftime) or a forfeit
+   * (the forfeiting team loses, whatever the scores, null among them). A game with neither
+   * is not played.
+   */
+  readonly final: boolean;
+  /** The status as the source wrote it (null, `scheduled`, `live`, `halftime` or `final`). */
+  readonly status: string | null;
+  readonly scheduledAt: string | null;
+  /** The team that forfeited (home or away) and so lost, or null. */
+  readonly forfeitTeamId: string | null;
+};
+
+export type SourceDidNotPlay = { readonly gameId: string; readonly playerId: string };
+
+export type SourceStatDefinition = {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly unit: string | null;
+  readonly sortOrder: number;
+  readonly scope: string | null;
+};
+
+/** One player's value of one statistic in one game, for the team they played for. */
+export type SourceGameStat = {
+  readonly gameId: string;
+  readonly playerId: string;
+  readonly statDefinitionId: string;
+  readonly teamId: string;
+  readonly value: number;
+};
+
+/** A season total typed in by hand (the source's fallback; empty in the snapshot). */
+export type SourceSeasonStat = {
+  readonly playerId: string;
+  readonly statDefinitionId: string;
+  readonly value: number;
+};
+
+export type SourceData = {
+  readonly seasons: readonly SourceSeason[];
+  readonly conferences: readonly SourceConference[];
+  readonly clubs: readonly SourceClub[];
+  readonly teams: readonly SourceTeam[];
+  readonly people: readonly SourcePerson[];
+  readonly players: readonly SourcePlayer[];
+  readonly rosters: readonly SourceRosterPlace[];
+  readonly games: readonly SourceGame[];
+  readonly didNotPlay: readonly SourceDidNotPlay[];
+  readonly statDefinitions: readonly SourceStatDefinition[];
+  readonly gameStats: readonly SourceGameStat[];
+  readonly seasonStats: readonly SourceSeasonStat[];
+};
+
+/**
+ * `file`: stops the transfer (a required table cannot be read, or what was read cannot be
+ * trusted). `row`: one row left out. `waiting`: an optional table cannot be read and waits.
+ * `note`: worth a look.
+ */
+export type SourceProblemLevel = 'file' | 'row' | 'waiting' | 'note';
+
+export type SourceProblem = {
+  readonly level: SourceProblemLevel;
+  readonly table: string | null;
+  /** The row's place in its table, counting from 1; null for a whole table. */
+  readonly entry: number | null;
+  readonly message: string;
+};
+
+/** A table the platform has no place for yet: read and counted only. */
+export type SourceWaiting = {
+  readonly table: string;
+  readonly label: string;
+  readonly rows: number;
+};
+
+export type SourceReadResult = {
+  /** Null when a table could not be read at all (a `file` problem). */
+  readonly data: SourceData | null;
+  readonly problems: readonly SourceProblem[];
+  readonly waiting: readonly SourceWaiting[];
+  /** Rows read into the plain data, by table. */
+  readonly counts: Readonly<Record<string, number>>;
+  /** True when nothing was left out and no table failed (only notes do not count). */
+  readonly clean: boolean;
+};

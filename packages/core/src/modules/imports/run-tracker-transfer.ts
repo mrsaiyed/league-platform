@@ -1,7 +1,7 @@
 // Carries out a transfer plan (plan-tracker-transfer.ts, step 2.58), only through the
 // product's own commands, each its own transaction: people are added with
 // people.create_person and put on their team's roster with their numbers
-// (teams.add_to_roster), and one the plan found in the league's list on no roster (a
+// (teams.add_history_to_roster: no size or lock rule, T-744), and one the plan found in the league's list on no roster (a
 // run cut off between the two) is only put on the roster; each game is opened to score on one device
 // (games.open_scoring_session), its actions are sent a few at a time through the
 // tracker's door (games.apply_tracker_commands), which ends the game when it meets the
@@ -15,6 +15,17 @@
 // the door refuses, or at any command that says no, with what it was. The scoring
 // session it held is let go however a game's sending ends. A game transferred before is
 // only compared again.
+//
+// A game whose other side comes in as a team (T-770, S-202) is sent with its stand-ins in
+// place of that side's players and the door is told so (`sideAsTeam`): no person is made
+// for them and no line is written for one. Its tracked side's lines are compared as
+// before; the other side is checked by the final score here, its totals having been
+// compared with the tracker's by the plan, on the engine the door plays.
+//
+// Before it moves anything, the run looks for a play of a statistic the season does not
+// keep (a turnover in a season keeping the standard set, S-93): the door would refuse it,
+// so the run refuses whole, naming the statistic and the setting, and nothing is
+// half-moved (T-392).
 import { maxCommandsPerBatch, trackerProtocolVersion } from '@srleagues/contracts';
 import type { CommandContext, CommandDeps } from '../../command/index.ts';
 import {
@@ -22,11 +33,17 @@ import {
   openScoringSession,
   releaseScoringSession,
   reopenGame,
+  tapNotKept,
   type TrackerTx,
 } from '../games/index.ts';
 import { createPerson, type PeopleTx } from '../people/index.ts';
-import { addToRoster, type TeamsTx } from '../teams/index.ts';
-import { isToAdd, type PlanOptions, type TransferPlan } from './plan-tracker-transfer.ts';
+import { addHistoryToRoster, type TeamsTx } from '../teams/index.ts';
+import {
+  isToAdd,
+  type PlanOptions,
+  type SideAsTeam,
+  type TransferPlan,
+} from './plan-tracker-transfer.ts';
 import { compareLines, type ComparableLine, type LineDifference } from './tracker-lines.ts';
 import { withPeople, type Replay, type ReplayStep } from './tracker-replay.ts';
 import type {
@@ -44,6 +61,8 @@ export const transferDeviceId = 'tracker-transfer';
 
 export type TransferStop =
   | { readonly kind: 'not-ready' }
+  /** A game to move holds a play of a statistic the season does not keep (T-392). */
+  | { readonly kind: 'statistic-not-kept'; readonly statistic: string }
   | { readonly kind: 'person-not-added'; readonly playerId: string; readonly code: string }
   | { readonly kind: 'not-opened'; readonly code: string }
   | { readonly kind: 'reopen-refused'; readonly code: string }
@@ -123,12 +142,25 @@ export function resultProblem(
   };
 }
 
+/** The first statistic a game's actions record that the season does not keep, if any. */
+export function statisticNotKept(
+  segments: readonly (readonly { readonly input: { readonly type: string } }[])[],
+  kept: readonly string[],
+): string | undefined {
+  for (const step of segments.flat()) {
+    const statistic = tapNotKept(step.input.type, kept);
+    if (statistic !== undefined) return statistic;
+  }
+  return undefined;
+}
+
 /** Sends one game's actions; how many were sent, or why it stopped. */
 async function sendGame<Tx extends TrackerTransferTx>(
   args: Args<Tx>,
   gameId: string,
   replay: Replay,
   personOf: (playerId: string) => string,
+  asTeam: SideAsTeam | null,
 ): Promise<{ readonly sent: number } | TransferStop> {
   const { context, deps, reads } = args;
   const counted = { sent: 0 };
@@ -156,7 +188,7 @@ async function sendGame<Tx extends TrackerTransferTx>(
     const held: { sessionId?: string } = {};
     let stop: TransferStop | undefined;
     try {
-      stop = await sendPart(args, gameId, untaken, personOf, held, counted);
+      stop = await sendPart(args, gameId, untaken, personOf, held, counted, asTeam);
     } finally {
       if (held.sessionId !== undefined) {
         const released = await releaseScoringSession(
@@ -181,6 +213,7 @@ async function sendPart<Tx extends TrackerTransferTx>(
   personOf: (playerId: string) => string,
   held: { sessionId?: string },
   counted: { sent: number },
+  asTeam: SideAsTeam | null,
 ): Promise<TransferStop | undefined> {
   const { context, deps } = args;
   for (let from = 0; from < untaken.length; from += maxCommandsPerBatch) {
@@ -200,6 +233,8 @@ async function sendPart<Tx extends TrackerTransferTx>(
         protocolVersion: trackerProtocolVersion,
         // The tracker had neither rule: the game is played and kept without them (record 062).
         withoutMercyOrLastMinutes: true,
+        // The other side as a team: its stand-ins are taken, and no line made (T-770).
+        ...(asTeam === null ? {} : { sideAsTeam: asTeam.side }),
         sessionId,
         commands: batch.map((step) => ({
           commandId: step.commandId,
@@ -234,6 +269,7 @@ async function compareGame(
   gameId: string,
   game: TrackerGame,
   playerOf: ReadonlyMap<string, string>,
+  asTeam: SideAsTeam | null,
 ): Promise<readonly LineDifference[]> {
   const here = new Map<string, ComparableLine>();
   const others: ComparableLine[] = [];
@@ -246,7 +282,12 @@ async function compareGame(
     const team = plan.teams.get(trackerTeamId);
     return team?.kind === 'matched' ? team.teamId : undefined;
   };
-  return compareLines(game.lines, here, others, teamOf);
+  // The side kept as a team has no lines here: its players' lines are not compared.
+  const tracker =
+    asTeam === null
+      ? game.lines
+      : game.lines.filter((line) => line.teamId !== asTeam.trackerTeamId);
+  return compareLines(tracker, here, others, teamOf);
 }
 
 /** Carries out the plan; what was done, and where it stopped if it did. */
@@ -265,6 +306,14 @@ export async function runTrackerTransfer<Tx extends TrackerTransferTx>(
     stopped,
   });
   if (!plan.ready) return report({ trackerGameId: null, stop: { kind: 'not-ready' } });
+  // T-392: nothing is moved while a game to move holds a statistic the door would refuse.
+  for (const { outcome, game } of plan.games) {
+    if (outcome.kind !== 'transfer') continue;
+    const statistic = statisticNotKept(outcome.replay.segments, reads.statisticsKept);
+    if (statistic !== undefined) {
+      return report({ trackerGameId: game.id, stop: { kind: 'statistic-not-kept', statistic } });
+    }
+  }
 
   const personOfPlayer = new Map<string, string>();
   for (const [playerId, person] of plan.people) {
@@ -289,7 +338,8 @@ export async function runTrackerTransfer<Tx extends TrackerTransferTx>(
       personId = made.value.personId;
     }
     const jersey = person.match.jerseyNumber;
-    const placed = await addToRoster(
+    // History as it was: neither the largest size nor the lock date applies (T-744).
+    const placed = await addHistoryToRoster(
       context,
       { teamId: person.teamId, personId, ...(jersey === null ? {} : { jerseyNumber: jersey }) },
       deps,
@@ -309,7 +359,9 @@ export async function runTrackerTransfer<Tx extends TrackerTransferTx>(
     const { outcome, game } = planned;
     if (outcome.kind !== 'transfer' && outcome.kind !== 'already') continue;
     if (outcome.kind === 'transfer') {
-      const sent = await sendGame(args, outcome.gameId, outcome.replay, personOf);
+      const standIns = outcome.asTeam?.standIns;
+      const ofGame = (playerId: string) => standIns?.get(playerId) ?? personOf(playerId);
+      const sent = await sendGame(args, outcome.gameId, outcome.replay, ofGame, outcome.asTeam);
       if ('kind' in sent) return report({ trackerGameId: game.id, stop: sent });
       transferred.push({ trackerGameId: game.id, sent: sent.sent });
     }
@@ -320,7 +372,14 @@ export async function runTrackerTransfer<Tx extends TrackerTransferTx>(
     }
     const result = resultProblem(fact, game);
     if (result !== null) return report({ trackerGameId: game.id, stop: result });
-    const differences = await compareGame(reads, plan, outcome.gameId, game, playerOfPerson);
+    const differences = await compareGame(
+      reads,
+      plan,
+      outcome.gameId,
+      game,
+      playerOfPerson,
+      outcome.asTeam,
+    );
     if (differences.length > 0) {
       return report({ trackerGameId: game.id, stop: { kind: 'lines-differ', differences } });
     }

@@ -40,11 +40,11 @@ import {
   type TransactionRunner,
 } from '@srleagues/core';
 import { fromHeader, invitationEmail } from '@srleagues/emails';
-import { createTranslator } from '@srleagues/site';
+import { leagueTranslator } from '@srleagues/site';
 
 /** What the job's transaction offers: the access module's stores and the league's own row. */
 export type InvitationEmailTx = AccessTx & {
-  readonly leagues: Pick<LeaguesStore, 'currentLeague'>;
+  readonly leagues: Pick<LeaguesStore, 'currentLeague' | 'leagueWording'>;
 };
 
 export type InvitationEmailDeps = {
@@ -117,7 +117,6 @@ export function checkedInvitationEmailSettings(
  * or the sending address is not one the email could use (record 023).
  */
 export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
-  const t = createTranslator('en');
   const siteUrl = checkedInvitationEmailSettings(deps);
 
   return async (job: QueuedJob) => {
@@ -132,6 +131,7 @@ export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
       async (tx): Promise<EmailMessage | undefined> => {
         const league = await tx.leagues.currentLeague();
         if (league === undefined) return undefined;
+        const words = leagueTranslator('en', await tx.leagues.leagueWording());
         const link = await issueInvitationLink(tx, invitationId);
         if (link === undefined) return undefined;
         try {
@@ -142,12 +142,13 @@ export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
           const rendered = invitationEmail(
             {
               leagueName: league.name,
-              roleName: t(`role.${link.invitation.role}`),
+              // The role in the inviting league's own words (step 2.139): "Coach" for a captain.
+              roleName: words(`role.${link.invitation.role}`),
               acceptUrl,
               lifetimeDays: invitationLifetimeDays,
               siteUrl,
             },
-            t,
+            words,
           );
           return {
             from: fromHeader(league.name, deps.sendingAddress),
@@ -156,6 +157,7 @@ export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
             html: rendered.html,
             text: rendered.text,
             idempotencyKey: emailKeyFor(link.invitation.id, link.token),
+            carries: 'link',
           };
         } catch {
           // Thrown inside the transaction, so the new link is rolled back with it.

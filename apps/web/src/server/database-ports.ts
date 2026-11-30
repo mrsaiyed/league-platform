@@ -12,7 +12,10 @@
 // member's teams and each league's name (database-league-sites.ts); in part 4 League
 // settings and Season settings (database-admin-settings.ts) and Admin → Schedule, the
 // grid with its drafts, rounds and publishing and its list of seasons
-// (database-schedule-admin.ts). Every other area
+// (database-schedule-admin.ts); in part 6 (record 076) Admin → Games and "My games to
+// score" (database-games.ts) and the tracker with its game page and snapshot
+// (database-tracker.ts); in part 5 Admin → Teams, its teams, rosters and the league list
+// of people (database-admin-teams.ts). Every other area
 // still runs on the stand-in only: here each one refuses with NotOnTheDatabaseYet
 // the first time it is used, so its page shows the error page rather than made-up
 // data that is not in the database. Each moves in a part of its own.
@@ -23,17 +26,33 @@ import {
   fail,
   isLeagueIdFormat,
   ok,
+  readSiteFacts,
   type AccessTx,
+  type OwnershipTx,
+  type ExportCommandsTx,
+  type RestoreGameTx,
   type CommandDeps,
   type Result,
 } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
-import type { SignInService } from '@srleagues/providers';
+import type { BotCheck, SignInService } from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { accessOfVia } from './access-of.ts';
+import type { OwnershipPorts } from './admin-access.ts';
+import { peopleDepsOf } from './admin-people.ts';
 import type { AccountRefusal } from './context.ts';
+import { databaseAdminAccess, type AdminAccessQueries } from './database-admin-access.ts';
 import { databaseAdminSettings, type AdminSettingsQueries } from './database-admin-settings.ts';
+import { databaseAdminTeams, type AdminTeamsQueries } from './database-admin-teams.ts';
+import { coreEventHandlers } from './database-event-handlers.ts';
+import {
+  databaseGames,
+  databaseGamesDeps,
+  databaseScorekeepersDeps,
+  databaseStandingsDeps,
+  type GamesQueries,
+} from './database-games.ts';
 import {
   databaseLeagueSites,
   type DesignReport,
@@ -43,10 +62,14 @@ import { databasePublicSchedule, type PublicScheduleQueries } from './database-p
 import { databasePublicStats, type PublicStatsQueries } from './database-public-stats.ts';
 import { databasePublicTeams, type PublicTeamsQueries } from './database-public-teams.ts';
 import { databaseScheduleAdmin, type ScheduleAdminQueries } from './database-schedule-admin.ts';
-import { notMovedYet, NotOnTheDatabaseYet } from './not-on-the-database-yet.ts';
+import { databaseTracker, type TrackerQueries } from './database-tracker.ts';
+import type { LocalTools } from './local-tools.ts';
+import type { SendQueuedInvitations } from './made-up-invitation-mail.ts';
+import { notMovedYet } from './not-on-the-database-yet.ts';
 import type { WebPorts } from './ports.ts';
 import { sharedRenewal } from './sign-in/renew-session.ts';
 import type { SignInMail } from './sign-in/sign-in-mail.ts';
+import { answersOnlyHere } from './this-computer.ts';
 
 export { NotOnTheDatabaseYet } from './not-on-the-database-yet.ts';
 
@@ -55,30 +78,55 @@ export type DatabaseQueries = Pick<
   typeof DatabaseModule,
   | 'withTransaction'
   | 'commandTransaction'
+  | 'exportsStore'
   | 'findLeagueByShortName'
+  | 'heldDeletedLeague'
   | 'findCurrentLeague'
+  | 'databaseAnswers'
+  | 'workerHealthFigures'
   | 'findAccountOfSignIn'
+  | 'createOwnProfile'
+  | 'readOwnName'
+  | 'renameOwnProfile'
+  | 'emailFreeForOwnAccount'
+  | 'ownAccountStore'
+  | 'changeOwnEmail'
   | 'accountForSignIn'
   | 'isSignInLinkConflict'
+  | 'isSignInAccountDeleted'
   | 'isSignInRefusal'
   | 'listMyLeagues'
   | 'accessStore'
+  | 'ownershipStore'
+  | 'onceMoreOnDeadlock'
   | 'activityLogStore'
   | 'jobsStore'
+  | 'binStore'
 > &
+  AdminAccessQueries &
   AdminSettingsQueries &
+  AdminTeamsQueries &
+  GamesQueries &
   PublicScheduleQueries &
   PublicStatsQueries &
   PublicTeamsQueries &
   LeagueSitesQueries &
-  ScheduleAdminQueries;
+  ScheduleAdminQueries &
+  TrackerQueries;
 
 export type DatabasePortsOptions = {
   readonly database: DatabaseQueries;
   readonly db: DatabaseHandle;
   /** The sign-in service: its `accountId` is the service's own user id (record 052). */
   readonly signIn: SignInService;
+  /**
+   * Whether signing in is open (step 2.212, sign-in-gate.ts): while it is not, every
+   * session is answered `sign-in-unavailable` and nobody is signed in. Left out, it is.
+   */
+  readonly signInOpen?: () => boolean;
   readonly signInMail: SignInMail;
+  /** The bot check in front of sign-in and sign-up (record 081). */
+  readonly botCheck: BotCheck;
   /** Where the access module's T-196 lines go. */
   readonly log: CommandDeps<AccessTx>['log'];
   /**
@@ -92,6 +140,33 @@ export type DatabasePortsOptions = {
    */
   readonly reportDesign?: DesignReport;
   readonly now?: () => Date;
+  /**
+   * Whether this is the test copy (APP_ENV staging, step 2.205): given true by startup.ts
+   * there only. Absent, false: production, and the made-up database of local work and tests.
+   */
+  readonly testCopy?: boolean;
+  /**
+   * The kept emails and "be this made-up person" (step 2.96): given only on the made-up
+   * database (startup.ts), with the site's address (PUBLIC_BASE_URL). Ports that carry them
+   * answer only requests made on this computer (answersOnlyHere, as the stand-in's do), so
+   * no other computer on the network can read a code or press "Be …". A real database has
+   * none, so both pages answer "not found" and its ports answer every request.
+   */
+  readonly localTools?: {
+    readonly tools: LocalTools;
+    readonly publicBaseUrl: string;
+  } | null;
+  /**
+   * The worker's turn for invitation emails (step 2.97, made-up-invitation-mail.ts): given
+   * only on the made-up database, whose jobs no worker can reach. Left out, the worker
+   * sends them.
+   */
+  readonly sendQueuedInvitations?: SendQueuedInvitations | null;
+  /**
+   * The worker's turn for exports (step 2.132, made-up-export-build.ts): given only on the
+   * made-up database. Left out, the worker builds them.
+   */
+  readonly buildQueuedExports?: ((leagueId: string, exportId: string) => Promise<void>) | null;
 };
 
 /** How often one sign-in user's account problem is logged again: once an hour (T-86). */
@@ -121,8 +196,28 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
       jobs: database.jobsStore(scope),
       activity: database.activityLogStore(scope),
       access: database.accessStore(scope),
+      standings: database.standingsStore(scope),
+      games: database.gamesStore(scope),
     })),
-    events: [],
+    // Core's handlers, from the one place every database port takes them.
+    events: coreEventHandlers<AccessTx>(),
+    log: options.log,
+    now: () => performance.now(),
+  };
+  // Handing the league over and leaving it (step 2.133 part 3): the same stores and the
+  // league row's owner and offer.
+  // A deadlock the database broke is run once more (T-720).
+  const ownershipDeps: OwnershipPorts = {
+    onceMoreOnDeadlock: database.onceMoreOnDeadlock,
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      activity: database.activityLogStore(scope),
+      access: database.accessStore(scope),
+      ownership: database.ownershipStore(scope),
+      standings: database.standingsStore(scope),
+      games: database.gamesStore(scope),
+    })),
+    events: coreEventHandlers<OwnershipTx>(),
     log: options.log,
     now: () => performance.now(),
   };
@@ -178,6 +273,10 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
         ),
       );
     } catch (error) {
+      // Erased, its sign-in user waiting to be removed (T-699): nothing is made.
+      if (database.isSignInAccountDeleted(error)) {
+        return fail({ code: 'account-problem', problem: 'account-deleted' });
+      }
       if (database.isSignInLinkConflict(error)) {
         warnOnce(linkConflict, signInId);
         return fail({ code: 'account-problem', problem: 'sign-in-link-conflict' });
@@ -188,20 +287,87 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     }
   };
 
+  const readOwnName = (accountId: string) =>
+    database.withTransaction(db, { accountId }, (scope) => database.readOwnName(scope));
+  // The name gate (R-21, step 2.128, T-445): every way in identifies the session here, so an
+  // account that has not given its name is refused with `name-needed` everywhere at once,
+  // and the account page asks it. Accounts made before this step are asked at their next
+  // sign-in the same way; no name is ever made up for them.
+  const signInOpen = options.signInOpen ?? (() => true);
   const identify: WebPorts['identify'] = async (accessToken) => {
+    // Step 2.212: the cookies are kept, and the person told plainly on the account page.
+    if (!signInOpen()) return fail({ code: 'account-problem', problem: 'sign-in-unavailable' });
     const who = await signIn.identify({ accessToken });
     if (!who.ok) return who;
     const { accountId, email, emailConfirmed } = who.value;
     const account = await accountOfSignIn(accountId, email, emailConfirmed);
     if (!account.ok) return account;
+    if ((await readOwnName(account.value)) === undefined) {
+      return fail({ code: 'account-problem', problem: 'name-needed' });
+    }
     return ok({ ...who.value, accountId: account.value });
+  };
+  const ownName: WebPorts['ownName'] = {
+    accountOf: async (accessToken) => {
+      if (!signInOpen()) return undefined;
+      const who = await signIn.identify({ accessToken });
+      if (!who.ok) return undefined;
+      const { accountId, email, emailConfirmed } = who.value;
+      const account = await accountOfSignIn(accountId, email, emailConfirmed);
+      return account.ok ? account.value : undefined;
+    },
+    read: readOwnName,
+    store: {
+      // The own profile and the display name the Admins page shows, in one transaction.
+      create: (accountId, name) =>
+        database.withTransaction(db, { accountId }, async (scope) => {
+          const made = await database.createOwnProfile(scope, { ...name, birthDate: null });
+          if (made === 'already-has-one') return made;
+          await database.renameOwnProfile(scope, name);
+          return 'made';
+        }),
+      rename: (accountId, name) =>
+        database.withTransaction(db, { accountId }, (scope) =>
+          database.renameOwnProfile(scope, name),
+        ),
+    },
   };
 
   const accessOf = accessOfVia(deps);
+  // The games commands' one transaction, the tracker's too (database-games.ts).
+  const clock = { now: () => now().getTime() };
+  const gamesDeps = databaseGamesDeps(database, db, { log: options.log, clock });
+  // Admin → Teams' transaction, whose people store Admin → People's commands run on too
+  // (step 2.50): one people store, so a person added on People is the one Teams puts on
+  // a roster; with the same event handlers.
+  // League settings → Export (step 2.132): the exports commands' own transaction, with the
+  // server's clock (exports.ts).
+  const exportsDeps: CommandDeps<ExportCommandsTx> = {
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      activity: database.activityLogStore(scope),
+      access: database.accessStore(scope),
+      exports: database.exportsStore(scope),
+      // Core's event handlers read these two whatever the command (the handlers test).
+      standings: database.standingsStore(scope),
+      games: database.gamesStore(scope),
+      clock,
+    })),
+    events: coreEventHandlers<ExportCommandsTx>(),
+    log: options.log,
+    now: () => performance.now(),
+  };
+  const adminTeams = databaseAdminTeams(database, db, options.log, accessOf);
 
   return {
     findLeague: (shortName) =>
       database.withTransaction(db, {}, (scope) => database.findLeagueByShortName(scope, shortName)),
+    heldDeletedLeague: (leagueId, accountId) =>
+      isLeagueIdFormat(leagueId)
+        ? database.withTransaction(db, { leagueId }, (scope) =>
+            database.heldDeletedLeague(scope, accountId),
+          )
+        : Promise.resolve(false),
     findLeagueById: async (leagueId) => {
       // Not a UUID is no league, asked of no database (where it could not be cast).
       if (!isLeagueIdFormat(leagueId.toLowerCase())) return undefined;
@@ -214,8 +380,24 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     },
     newRequestId: () => randomUUID(),
     identify,
+    ownName,
+    // T-458: the account set only; neither says whose an address is.
+    ownEmail: {
+      isFree: (accountId, email) =>
+        database.withTransaction(db, { accountId }, (scope) =>
+          database.emailFreeForOwnAccount(scope, email),
+        ),
+      change: (accountId, email) =>
+        database.withTransaction(db, { accountId }, (scope) =>
+          database.changeOwnEmail(scope, email),
+        ),
+    },
+    // O-11, S-150: the account set only (my_owned_leagues, erase_account; 0041).
+    ownAccount: database.ownAccountStore(db),
+    onceMoreOnDeadlock: database.onceMoreOnDeadlock,
     signIn,
     signInMail: options.signInMail,
+    botCheck: options.botCheck,
     renewSession: sharedRenewal((refreshToken) => signIn.renew({ refreshToken }), now),
     accessOf,
     // The one read across leagues (record 066): in a transaction set to the session's
@@ -226,23 +408,85 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
       ...(options.reportDesign === undefined ? {} : { report: options.reportDesign }),
       now: () => now().getTime(),
     }),
+    // The notice and "do not index" (step 2.60), as no one, in one snapshot of the league.
+    siteFactsOf: (leagueId) =>
+      database.withTransaction(
+        db,
+        { leagueId },
+        (scope) => readSiteFacts(database.leaguesStore(scope)),
+        { snapshot: 'page' },
+      ),
+    localTools: options.localTools?.tools ?? null,
     publicStats: databasePublicStats(database, db),
-    games: notMovedYet('games area'),
+    games: databaseGames(
+      database,
+      db,
+      gamesDeps,
+      databaseStandingsDeps(database, db, { log: options.log }),
+      databaseScorekeepersDeps(database, db, { log: options.log }),
+    ),
     fixtureImport: notMovedYet('fixture import'),
     publicSchedule: databasePublicSchedule(database, db, now),
     // Its seasonsOf lists only what mayListSeason allows the holder, read again for the
     // league it lists (part 4).
     scheduleAdmin: databaseScheduleAdmin(database, db, options.log, accessOf),
     publicTeams: databasePublicTeams(database, db),
-    adminTeams: notMovedYet('Admin → Teams'),
-    adminSettings: databaseAdminSettings(database, db, options.log),
-    tracker: notMovedYet('tracker'),
-    publishPlays: async () => {
-      throw new NotOnTheDatabaseYet('tracker');
+    exports: {
+      deps: exportsDeps,
+      buildQueued: options.buildQueuedExports ?? null,
+      onTheDatabase: true,
     },
-    // No live hub until the tracker moves: nothing would publish to it.
+    adminAccess: databaseAdminAccess(
+      database,
+      db,
+      deps,
+      ownershipDeps,
+      options.sendQueuedInvitations ?? null,
+    ),
+    // The people commands and reads, on Admin → Teams' own transaction (step 2.50): every
+    // one is a league transaction set to the session's league and account (T-23, T-28),
+    // and a person's private fields are read only for people.read_sensitive (T-76).
+    // Putting a removed person back (A-5): the bin's command on the bin's own store, as
+    // the worker's purge has it; restoring a person sets off no handler.
+    adminPeople: {
+      deps: peopleDepsOf(adminTeams.deps),
+      putBack: {
+        transaction: database.commandTransaction(db, (scope) => ({
+          jobs: database.jobsStore(scope),
+          bin: database.binStore(scope),
+          access: database.accessStore(scope),
+          activity: database.activityLogStore(scope),
+          // The stores core's handlers use, so the port is given them from the one place
+          // (database-event-handlers.ts) though restoring a person sets none of them off.
+          standings: database.standingsStore(scope),
+          games: database.gamesStore(scope),
+          // Bringing a game back writes a schedule revision and counts who it reaches (A-19).
+          scheduling: database.schedulingStore(scope),
+        })),
+        events: coreEventHandlers<RestoreGameTx>(),
+        log: options.log,
+        now: () => performance.now(),
+      },
+    },
+    // Its commands run with core's event handlers, never an empty list (part 5).
+    adminTeams,
+    adminSettings: databaseAdminSettings(database, db, options.log),
+    tracker: databaseTracker(database, db, gamesDeps, clock),
+    // No live service on the database yet (steps 2.124 and 2.116): nothing listens, so a
+    // saved play is not published; a watcher's page asks for the snapshot again.
+    publishPlays: async () => {},
     liveFeed: null,
     madeUpWorld: false,
-    answers: () => true,
+    testCopy: options.testCopy ?? false,
+    // The health check asks the database itself (health.ts).
+    databaseCheck: () => database.databaseAnswers(db),
+    // The worker's beat and the waiting jobs, through one owner-run function (0040).
+    workerFigures: () => database.workerHealthFigures(db),
+    signInOpen,
+    // Carrying the local tools, only requests made on this computer (step 2.96).
+    answers:
+      options.localTools === undefined || options.localTools === null
+        ? () => true
+        : answersOnlyHere(options.localTools.publicBaseUrl),
   };
 }

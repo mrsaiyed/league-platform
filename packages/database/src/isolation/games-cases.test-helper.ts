@@ -8,10 +8,14 @@ import {
   getBoxScoreSheet,
   listEarlierGames,
   listGamesNeedingResult as listGamesNeedingResultCommand,
+  listLaterGames,
   listMyGames,
   listPostponedGames as listPostponedGamesCommand,
+  listScorekeepers,
+  listScoringOffers,
   openScoringSession,
   postponeGame,
+  putGameBack,
   readTrackerRosters,
   readTrackerState,
   recordFinalScore,
@@ -19,13 +23,19 @@ import {
   releaseScoringSession,
   renewScoringSession,
   reopenGame,
+  putSheetBack,
+  readOwnResultOffer,
+  readSheetPutBackOffer,
+  readOwnResultOffers,
   readReopenOffer,
+  reopenOwnResult,
   reopenTrackedGame,
   setBoxScore,
   takeOverScoring,
   unassignScorekeeper,
+  defaultNamePolicy,
 } from '@srleagues/core';
-import { seasonRulesPreset } from '@srleagues/contracts';
+import { defaultSeasonRules, refusedAddEventType, seasonRulesPreset } from '@srleagues/contracts';
 import type { JsonObject } from '../db/schema-types.ts';
 import { sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
@@ -33,12 +43,19 @@ import {
   deleteGameAssignment,
   deleteScoringSession,
   extendScoringSession,
+  findLostScoringSession,
+  loseScoringSession,
+  setLostScoringSessionSent,
+  setScoringSessionHeard,
   findScoringSession,
   insertScoringSession,
+  findGameDecidedBy,
+  listHandResults,
   findGameEndedAgo,
   findGameEvent,
   findLastGameEnd,
   findSavedGameState,
+  findStatusBeforeCancelled,
   insertGameEvents,
   listGamePlayers,
   listTakenCommands,
@@ -52,16 +69,22 @@ import {
   isGameAssigned,
   listDecidedGameLines,
   listDecidedGames,
+  listGameClashes,
   listGameLines,
+  listGameNames,
   listGameRoster,
   listEarlierRound,
   listEarlierRounds,
+  listGamesByIds,
   listGamesInWindow,
   listGamesNeedingResult,
   listPostponedGames,
+  listSeasonAssignments,
   replaceGameLines,
   updateGameResult,
+  listGameCorrectionsNewestFirst,
   findLastEventSeq,
+  listGameEventsAfter,
   findTablePlayer,
   insertTablePlayer,
   removeTablePlayer,
@@ -76,6 +99,7 @@ import {
   registerCommandCase,
   runAsApp,
 } from './command-cases.test-helper.ts';
+import { moveOwnLeagueRowLast, setTargetLeagueApart } from './public-schedule-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
 
@@ -93,17 +117,31 @@ const postponeTargetGame = (scope: LeagueScope, target: LeagueRecords) =>
   updateGameResult(
     scope,
     target.upcomingGameId,
-    { status: 'postponed', homeScore: null, awayScore: null, decided: false },
+    {
+      status: 'postponed',
+      homeScore: null,
+      awayScore: null,
+      decided: false,
+      overtimePeriods: null,
+    },
     1,
   );
 
 registerIsolationCase({
   subject: listPostponedGames,
   name: "list the scope's postponed games after postponing the target's",
+  arrange: postponeTargetGame,
   run: async (scope, target) => {
     await postponeTargetGame(scope, target);
     return listPostponedGames(scope);
   },
+});
+
+// A season's open games and their scorekeepers (step 2.56).
+registerIsolationCase({
+  subject: listSeasonAssignments,
+  name: "list the target's season's open games and their scorekeepers",
+  run: (scope, target) => listSeasonAssignments(scope, target.seasonId),
 });
 
 // A season's results, as the games module gives them to standings (step 2.24).
@@ -126,7 +164,13 @@ registerIsolationCase({
     updateGameResult(
       scope,
       target.upcomingGameId,
-      { status: 'postponed', homeScore: null, awayScore: null, decided: false },
+      {
+        status: 'postponed',
+        homeScore: null,
+        awayScore: null,
+        decided: false,
+        overtimePeriods: null,
+      },
       1,
     ),
 });
@@ -170,9 +214,162 @@ registerCommandCase(cancelGame, harnessTx, {
   input: (target) => ({ gameId: target.upcomingGameId, version: 1 }),
 });
 
+// Step 2.158: what the target's upcoming game was when it was cancelled, read from the
+// activity log; the cancelling is done in the run's own scope (refused in any other league,
+// which then has no entry).
+registerIsolationCase({
+  subject: findStatusBeforeCancelled,
+  name: "read what the target's upcoming game was when it was cancelled",
+  // Step 2.224, part 3: the target's league already holds a cancelling of that game (fixed
+  // id and time, inside its own fence), so a read elsewhere that lost its league filter
+  // finds it; the cancelling done in the run is refused in any other league.
+  arrange: (inTarget, target) =>
+    transactionOf(inTarget)
+      .insertInto('activity_log')
+      .values({
+        id: '01900000-0000-7000-8000-00000000c2b1',
+        league_id: inTarget.leagueId,
+        actor_account_id: target.ownerId,
+        action: 'games.cancel_game',
+        target_type: 'game',
+        target_id: target.upcomingGameId,
+        summary: 'Cancelled',
+        details: { was: 'postponed' },
+        at: new Date('2026-11-01T00:00:00Z'),
+        created_at: new Date('2026-11-01T00:00:00Z'),
+      })
+      .execute(),
+  run: async (scope, target) => {
+    await runAsApp(cancelGame, harnessTx, scope, {
+      gameId: target.upcomingGameId,
+      version: 1,
+    }).catch(() => undefined);
+    return findStatusBeforeCancelled(scope, target.upcomingGameId);
+  },
+});
+
+// Step 2.158: the games holding the target's upcoming game's place, once it is moved to the
+// time of the target's final game, which has the same teams. Step 2.224, part 3: moved in
+// the target's own fence before every run (it was moved in the run's own scope, so in other
+// leagues' runs the target had no clash for a query without its filter to find).
+registerIsolationCase({
+  subject: listGameClashes,
+  name: "list the games at the target's upcoming game's time with one of its teams",
+  arrange: (inTarget, target) =>
+    sql`update games set starts_at = '2026-12-06T18:00:00Z'
+      where league_id = ${inTarget.leagueId} and id = ${target.upcomingGameId}`.execute(
+      transactionOf(inTarget),
+    ),
+  run: (scope, target) => listGameClashes(scope, target.upcomingGameId),
+});
+
+// Step 2.158 (S-51): the target's upcoming game cancelled in the run's own scope (in any
+// other league that finds nothing), then put back.
+registerIsolationCase({
+  subject: putGameBack,
+  name: "put the target's upcoming game back after cancelling it",
+  run: async (scope, target) => {
+    await updateGameResult(
+      scope,
+      target.upcomingGameId,
+      {
+        status: 'cancelled',
+        homeScore: null,
+        awayScore: null,
+        decided: false,
+        overtimePeriods: null,
+      },
+      1,
+    );
+    return runAsApp(putGameBack, harnessTx, scope, {
+      gameId: target.upcomingGameId,
+      version: 2,
+      reason: 'cancelledByMistake',
+    });
+  },
+});
+
 registerCommandCase(reopenGame, harnessTx, {
   name: "reopen the target's final game",
   input: (target) => ({ gameId: target.gameId, version: 1, reason: 'Harness reopening' }),
+});
+
+// Putting a sheet back (step 2.229, T-366): in the run's own scope the target's upcoming
+// game is given a line of its player and a final typed by hand, reopened (its correction
+// keeps the line, T-365) and decided again with no lines; in the target's league its
+// owner may correct games, so the sheet goes back; anywhere else every step finds no
+// game, so it is refused or finds nothing, and no correction of the target is read.
+const keptSheetOf = async (
+  scope: Parameters<typeof updateGameResult>[0],
+  target: LeagueRecords,
+) => {
+  const gameId = target.upcomingGameId;
+  await replaceGameLines(scope, gameId, [
+    {
+      gameId,
+      teamId: target.teamId,
+      personId: target.personId,
+      jerseyNumber: null,
+      played: true,
+      secondsPlayed: null,
+      stats: { points: 7 },
+    },
+  ]);
+  await typedFinal(scope, gameId, target.memberId);
+  await runAsApp(reopenGame, harnessTx, scope, { gameId, version: 2, reason: 'Harness reopening' });
+  await replaceGameLines(scope, gameId, []);
+  await updateGameResult(
+    scope,
+    gameId,
+    {
+      status: 'final',
+      homeScore: 52,
+      awayScore: 40,
+      decided: true,
+      overtimePeriods: null,
+      decidedBy: target.memberId,
+    },
+    3,
+  );
+};
+
+registerIsolationCase({
+  subject: putSheetBack,
+  name: "put back the sheet a correction of the target's upcoming game kept",
+  run: async (scope, target) => {
+    await keptSheetOf(scope, target);
+    return runAsApp(putSheetBack, harnessTx, scope, {
+      gameId: target.upcomingGameId,
+      version: 4,
+      reason: 'Harness putting back',
+    });
+  },
+});
+
+registerIsolationCase({
+  subject: listGameCorrectionsNewestFirst,
+  name: "read the corrections of the target's upcoming game, newest first",
+  // A reopen's correction of the game, inside the target's own fence (fixed id, dates and
+  // documents), so a query with its league filter taken out would find it from another
+  // league (the fence check, step 2.229).
+  arrange: (inTarget, target) =>
+    sql`insert into game_corrections
+      (id, league_id, game_id, account_id, reason, before, after, at, created_at)
+      values ('01900000-0000-7000-8000-00000000c229', ${inTarget.leagueId},
+        ${target.upcomingGameId}, ${target.ownerId}, 'Harness reopening',
+        ${JSON.stringify({ version: 1, status: 'final', homeScore: 50, awayScore: 40 })}::jsonb,
+        ${JSON.stringify({ version: 1, status: 'scheduled', homeScore: null, awayScore: null })}::jsonb,
+        '2026-11-20T18:00:00Z', '2026-11-20T18:00:00Z')`.execute(transactionOf(inTarget)),
+  run: (scope, target) => listGameCorrectionsNewestFirst(scope, target.upcomingGameId),
+});
+
+registerIsolationCase({
+  subject: readSheetPutBackOffer,
+  name: "read whether the sheet a correction of the target's upcoming game kept can be put back",
+  run: async (scope, target) => {
+    await keptSheetOf(scope, target);
+    return runAsApp(readSheetPutBackOffer, harnessTx, scope, { gameId: target.upcomingGameId });
+  },
 });
 
 // The scorekeeper's way back from End game (step 2.120): the target's final game was
@@ -181,12 +378,12 @@ registerCommandCase(reopenGame, harnessTx, {
 // refused or finds no game.
 registerCommandCase(reopenTrackedGame, harnessTx, {
   name: "reopen the target's final game from its tracker",
-  // A set id, so every run sends the same request. Its seeded events are a basket and
-  // the end: the end is the second.
+  // A set id, so every run sends the same request. Its seeded events end with the end:
+  // the end is the last of them.
   input: (target) => ({
     gameId: target.gameId,
     requestId: '01900000-0000-7000-8000-00000000c2a1',
-    sequence: 2,
+    sequence: target.gameEventIds.length,
     reason: 'Harness reopening',
   }),
 });
@@ -195,6 +392,83 @@ registerCommandCase(reopenTrackedGame, harnessTx, {
 registerCommandCase(readReopenOffer, harnessTx, {
   name: "read whether the target's final game can be reopened from its tracker",
   input: (target) => ({ gameId: target.gameId }),
+});
+
+// The scorekeeper's own reopening of a result typed by hand (step 2.177, S-52): the
+// target's upcoming game given a final score in the run's own scope by the target's
+// member (in any other league that finds nothing), then reopened by the run. In the
+// target's league its owner may correct games, so it reopens it; anywhere else it is
+// refused or finds no game.
+const typedFinal = (scope: Parameters<typeof updateGameResult>[0], gameId: string, by: string) =>
+  updateGameResult(
+    scope,
+    gameId,
+    {
+      status: 'final',
+      homeScore: 50,
+      awayScore: 40,
+      decided: true,
+      overtimePeriods: null,
+      // A decided game is played under rules of its own (0009, S-1).
+      format: defaultSeasonRules(),
+      decidedBy: by,
+    },
+    1,
+  );
+
+registerIsolationCase({
+  subject: reopenOwnResult,
+  name: "reopen a result typed by hand for the target's upcoming game",
+  run: async (scope, target) => {
+    await typedFinal(scope, target.upcomingGameId, target.memberId);
+    return runAsApp(reopenOwnResult, harnessTx, scope, {
+      gameId: target.upcomingGameId,
+      version: 2,
+      reason: 'Harness reopening',
+    });
+  },
+});
+
+registerIsolationCase({
+  subject: readOwnResultOffer,
+  name: "read whether a result typed by hand for the target's upcoming game can be reopened",
+  run: async (scope, target) => {
+    await typedFinal(scope, target.upcomingGameId, target.memberId);
+    return runAsApp(readOwnResultOffer, harnessTx, scope, { gameId: target.upcomingGameId });
+  },
+});
+
+registerIsolationCase({
+  subject: readOwnResultOffers,
+  name: "read, for a list, whether results typed by hand for the target's games can be reopened",
+  run: async (scope, target) => {
+    await typedFinal(scope, target.upcomingGameId, target.memberId);
+    return runAsApp(readOwnResultOffers, harnessTx, scope, { gameIds: [target.upcomingGameId] });
+  },
+});
+
+registerIsolationCase({
+  subject: listHandResults,
+  name: "read, for a list, who typed the result of the target's upcoming game and when",
+  run: async (scope, target) => {
+    await typedFinal(scope, target.upcomingGameId, target.memberId);
+    return listHandResults(scope, [target.upcomingGameId]);
+  },
+});
+
+registerIsolationCase({
+  subject: findGameDecidedBy,
+  name: "read who typed the result of the target's upcoming game",
+  // The game decided, with who typed it, inside the target's own fence (fixed values), so a query with
+  // its league filter taken out would find it from another league (the fence check).
+  arrange: (inTarget, target) =>
+    sql`update games set status = 'final', home_score = 50, away_score = 40,
+      finalized_at = '2026-11-20T18:00:00Z', finalized_by = ${target.memberId},
+      format = coalesce(format, ${JSON.stringify(defaultSeasonRules())}::jsonb)
+      where league_id = ${inTarget.leagueId} and id = ${target.upcomingGameId}`.execute(
+      transactionOf(inTarget),
+    ),
+  run: (scope, target) => findGameDecidedBy(scope, target.upcomingGameId),
 });
 
 // Box scores entered afterwards (step 2.64) -------------------------------------------
@@ -208,7 +482,13 @@ registerIsolationCase({
 registerIsolationCase({
   subject: listGameRoster,
   name: "list the players of the target's upcoming game",
-  run: (scope, target) => listGameRoster(scope, target.upcomingGameId),
+  // With full names on: what the rule would show is the most another league could get.
+  run: (scope, target) =>
+    listGameRoster(scope, target.upcomingGameId, {
+      audience: 'adult',
+      policy: defaultNamePolicy,
+      scorekeepersSeeFullNames: true,
+    }),
 });
 
 registerIsolationCase({
@@ -269,6 +549,13 @@ registerCommandCase(getBoxScoreSheet, harnessTx, {
 // The seeded upcoming game is a week past the seed's dates, so these cases bring the
 // target's upcoming game to within the hour first (in the run's own rolled-back
 // transaction; another league's scope changes nothing), to have one to list.
+// Three weeks ahead: past the week, among the later games (step 2.56).
+const pushTargetGameLater = (scope: LeagueScope, target: LeagueRecords) =>
+  sql`update games set starts_at = now() + interval '21 days'
+      where league_id = ${scope.leagueId} and id = ${target.upcomingGameId}`.execute(
+    transactionOf(scope),
+  );
+
 const bringTargetGameNear = (scope: LeagueScope, target: LeagueRecords) =>
   sql`update games set starts_at = now() + interval '1 hour'
       where league_id = ${scope.leagueId} and id = ${target.upcomingGameId}`.execute(
@@ -308,12 +595,32 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: listGameNames,
+  name: "list the scope's teams, seasons and game assignments, the target's assigned game among them",
+  // The target's member is assigned to its upcoming game (two-leagues.test-helper.ts).
+  run: (scope) => listGameNames(scope),
+});
+
+registerIsolationCase({
   subject: listGamesInWindow,
   name: "list this week's games after bringing the target's upcoming game near",
+  // Step 2.224, part 2: the window starts at the league's own today, read from its row;
+  // with the target set apart and the scope's row moved last, a read that lost its
+  // `where id = scope.leagueId` answers with the target's day.
+  arrange: setTargetLeagueApart,
   run: async (scope, target) => {
+    await moveOwnLeagueRowLast(scope);
     await bringTargetGameNear(scope, target);
     return listGamesInWindow(scope, target.memberId, 7);
   },
+});
+
+// Step 2.153: the games of a public page, asked which the person may score.
+registerIsolationCase({
+  subject: listGamesByIds,
+  name: "list the target's two games by their ids",
+  run: (scope, target) =>
+    listGamesByIds(scope, target.memberId, [target.upcomingGameId, target.gameId]),
 });
 
 // Step 2.156: the games that still need a result, and the earlier games by round.
@@ -335,12 +642,17 @@ async function postponeTargetGameDaysAgo(scope: LeagueScope, target: LeagueRecor
 registerIsolationCase({
   subject: leagueDayOf,
   name: "read the scope's own league's day, with the target's in the database",
-  run: (scope) => leagueDayOf(scope),
+  arrange: setTargetLeagueApart,
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    return leagueDayOf(scope);
+  },
 });
 
 registerIsolationCase({
   subject: listGamesNeedingResult,
   name: "list the games needing a result after the target's upcoming game's start has passed",
+  arrange: startTargetGameAnHourAgo,
   run: async (scope, target) => {
     await startTargetGameAnHourAgo(scope, target);
     return listGamesNeedingResult(scope, target.memberId, { every: 'all', assigned: 'all' }, 100);
@@ -350,6 +662,7 @@ registerIsolationCase({
 registerIsolationCase({
   subject: listEarlierRounds,
   name: "count the earlier rounds after the target's upcoming game was postponed days ago",
+  arrange: postponeTargetGameDaysAgo,
   run: async (scope, target) => {
     await postponeTargetGameDaysAgo(scope, target);
     return listEarlierRounds(scope, target.memberId, { every: 'all', assigned: 'all' }, 100);
@@ -359,6 +672,7 @@ registerIsolationCase({
 registerIsolationCase({
   subject: listEarlierRound,
   name: "list the target's round's earlier games after its upcoming game was postponed days ago",
+  arrange: postponeTargetGameDaysAgo,
   run: async (scope, target) => {
     await postponeTargetGameDaysAgo(scope, target);
     return listEarlierRound(
@@ -386,6 +700,7 @@ for (const [reachName, reachOf] of narrowedReaches) {
   registerIsolationCase({
     subject: listGamesNeedingResult,
     name: `list the games needing a result, of ${reachName}, after the target's upcoming game's start has passed`,
+    arrange: startTargetGameAnHourAgo,
     run: async (scope, target) => {
       await startTargetGameAnHourAgo(scope, target);
       return listGamesNeedingResult(scope, target.memberId, reachOf(target), 100);
@@ -394,6 +709,7 @@ for (const [reachName, reachOf] of narrowedReaches) {
   registerIsolationCase({
     subject: listEarlierRounds,
     name: `count the earlier rounds, of ${reachName}, after the target's upcoming game was postponed days ago`,
+    arrange: postponeTargetGameDaysAgo,
     run: async (scope, target) => {
       await postponeTargetGameDaysAgo(scope, target);
       return listEarlierRounds(scope, target.memberId, reachOf(target), 100);
@@ -402,6 +718,7 @@ for (const [reachName, reachOf] of narrowedReaches) {
   registerIsolationCase({
     subject: listEarlierRound,
     name: `list the target's round's earlier games, of ${reachName}, after its upcoming game was postponed days ago`,
+    arrange: postponeTargetGameDaysAgo,
     run: async (scope, target) => {
       await postponeTargetGameDaysAgo(scope, target);
       return listEarlierRound(
@@ -418,6 +735,7 @@ for (const [reachName, reachOf] of narrowedReaches) {
 registerIsolationCase({
   subject: listGamesNeedingResultCommand,
   name: "list the scope's account's games needing a result after the target's start has passed",
+  arrange: startTargetGameAnHourAgo,
   run: async (scope, target) => {
     await startTargetGameAnHourAgo(scope, target);
     return runAsApp(listGamesNeedingResultCommand, harnessTx, scope, {});
@@ -427,6 +745,7 @@ registerIsolationCase({
 registerIsolationCase({
   subject: listEarlierGames,
   name: "list the scope's earlier games, asking for the target's round",
+  arrange: postponeTargetGameDaysAgo,
   run: async (scope, target) => {
     await postponeTargetGameDaysAgo(scope, target);
     return runAsApp(listEarlierGames, harnessTx, scope, { round: `r-${target.roundId}` });
@@ -437,6 +756,11 @@ registerCommandCase(assignScorekeeper, harnessTx, {
   // The target's owner may score any of its games, so may be assigned.
   name: "assign the target's owner to the target's upcoming game",
   input: (target) => ({ gameId: target.upcomingGameId, accountId: target.ownerId }),
+});
+
+registerCommandCase(listScorekeepers, harnessTx, {
+  name: "list the target's season's games' scorekeepers",
+  input: (target) => ({ seasonId: target.seasonId }),
 });
 
 registerCommandCase(unassignScorekeeper, harnessTx, {
@@ -454,8 +778,23 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: listLaterGames,
+  name: "list the scope's account's later games after pushing the target's upcoming game weeks ahead",
+  run: async (scope, target) => {
+    await pushTargetGameLater(scope, target);
+    return runAsApp(listLaterGames, harnessTx, scope, {});
+  },
+});
+
+registerCommandCase(listScoringOffers, harnessTx, {
+  name: "ask which of the target's two games the scope's account may score",
+  input: (target) => ({ gameIds: [target.upcomingGameId, target.gameId] }),
+});
+
+registerIsolationCase({
   subject: listPostponedGamesCommand,
   name: "list the scope's postponed games after postponing the target's",
+  arrange: postponeTargetGame,
   run: async (scope, target) => {
     await postponeTargetGame(scope, target);
     return runAsApp(listPostponedGamesCommand, harnessTx, scope, {});
@@ -508,6 +847,7 @@ registerIsolationCase({
       target.upcomingGameId,
       target.scoringSessionId,
       harnessNow + 120_000,
+      harnessNow + 240_000,
     ),
 });
 
@@ -516,6 +856,36 @@ registerIsolationCase({
   name: "end the session scoring the target's upcoming game",
   run: (scope, target) =>
     deleteScoringSession(scope, target.upcomingGameId, target.scoringSessionId),
+});
+
+// "Send these plays" (step 2.148, T-335): what the server keeps of a session it took the
+// game from (0027).
+registerIsolationCase({
+  subject: loseScoringSession,
+  name: "take the target's upcoming game from its session, keeping it",
+  run: (scope, target) =>
+    loseScoringSession(scope, target.upcomingGameId, target.scoringSessionId, harnessNow),
+});
+
+registerIsolationCase({
+  subject: setScoringSessionHeard,
+  name: "note where the session scoring the target's upcoming game was last heard",
+  run: (scope, target) =>
+    setScoringSessionHeard(scope, target.upcomingGameId, target.scoringSessionId, 3),
+});
+
+registerIsolationCase({
+  subject: findLostScoringSession,
+  name: "read the lost session of the target's upcoming game",
+  run: (scope, target) =>
+    findLostScoringSession(scope, target.upcomingGameId, target.lostScoringSessionId),
+});
+
+registerIsolationCase({
+  subject: setLostScoringSessionSent,
+  name: "note how far the lost session of the target's upcoming game sent its plays",
+  run: (scope, target) =>
+    setLostScoringSessionSent(scope, target.upcomingGameId, target.lostScoringSessionId, 3),
 });
 
 registerCommandCase(openScoringSession, harnessTx, {
@@ -569,6 +939,13 @@ registerIsolationCase({
   run: (scope, target) => findLastEventSeq(scope, target.gameId),
 });
 
+// "Send these plays" (step 2.148, T-335): the events after a sequence number.
+registerIsolationCase({
+  subject: listGameEventsAfter,
+  name: "list the target's final game's events after sequence 0",
+  run: (scope, target) => listGameEventsAfter(scope, target.gameId, 0, 10),
+});
+
 registerIsolationCase({
   subject: listTakenCommands,
   name: "ask which of the target's final game's commands it has taken",
@@ -577,12 +954,12 @@ registerIsolationCase({
 
 registerIsolationCase({
   subject: insertGameEvents,
-  name: "add a third event to the target's final game",
+  name: "add the next event to the target's final game",
   run: (scope, target) =>
     insertGameEvents(scope, [
       {
         gameId: target.gameId,
-        seq: 3,
+        seq: target.gameEventIds.length + 1,
         commandId: harnessCommandIds[0] ?? '',
         type: 'pause',
         payload: {},
@@ -810,17 +1187,6 @@ async function ownGameAndTeam(scope: LeagueScope) {
   return { gameId: row?.id ?? randomUUID(), teamId: row?.home_team_id ?? randomUUID() };
 }
 
-/** The target's walk-up's person, as the scope's fence lets it be read: in another league, none. */
-async function walkUpPersonOf(scope: LeagueScope, target: LeagueRecords) {
-  const entry = await transactionOf(scope)
-    .selectFrom('roster_entries')
-    .select('person_id')
-    .where('league_id', '=', scope.leagueId)
-    .where('id', '=', target.walkUpRosterEntryId)
-    .executeTakeFirst();
-  return entry?.person_id;
-}
-
 registerIsolationCase({
   subject: findTablePlayer,
   name: "find the target's player on the target's team for the scorer's table",
@@ -847,13 +1213,14 @@ registerIsolationCase({
 registerIsolationCase({
   subject: changeTablePlayer,
   name: "renumber and rename the target's walk-up player",
-  run: async (scope, target) =>
-    changeTablePlayer(
-      scope,
-      target.walkUpRosterEntryId,
-      (await walkUpPersonOf(scope, target)) ?? randomUUID(),
-      { jerseyNumber: '77', firstName: 'Renamed', lastName: 'Elsewhere' },
-    ),
+  // Step 2.224, part 2: the target's own entry and person ids, so only the query's league
+  // filters keep the target's rows unchanged.
+  run: (scope, target) =>
+    changeTablePlayer(scope, target.walkUpRosterEntryId, target.walkUpPersonId, {
+      jerseyNumber: '77',
+      firstName: 'Renamed',
+      lastName: 'Elsewhere',
+    }),
 });
 
 // An add refused at the target's upcoming game (review of step 2.117, L4), kept as one of
@@ -863,6 +1230,25 @@ registerIsolationCase({
 registerIsolationCase({
   subject: listRefusedAdds,
   name: "list the adds refused at the target's upcoming game",
+  // Step 2.224, part 3: the target's upcoming game already keeps a refused add (fixed id,
+  // inside its own fence): the takeover and add below are refused in any other league, so
+  // without it a read that lost its league filter had nothing of the target's to find.
+  arrange: (inTarget, target) =>
+    transactionOf(inTarget)
+      .insertInto('game_events')
+      .values({
+        id: '01900000-0000-7000-8000-00000000c2b2',
+        league_id: inTarget.leagueId,
+        game_id: target.upcomingGameId,
+        seq: 900,
+        command_id: '01900000-0000-7000-8000-00000000c2b3',
+        type: refusedAddEventType,
+        payload: { playerId: target.personId, problem: 'arranged' },
+        tapped_at: new Date('2026-11-01T00:00:00Z'),
+        account_id: target.ownerId,
+        created_at: new Date('2026-11-01T00:00:00Z'),
+      })
+      .execute(),
   run: async (scope, target) => {
     const taken = await runAsApp(takeOverScoring, harnessTx, scope, {
       gameId: target.upcomingGameId,
@@ -902,11 +1288,29 @@ registerIsolationCase({
 registerIsolationCase({
   subject: removeTablePlayer,
   name: "take the target's walk-up player off its team",
-  run: async (scope, target) =>
+  // Step 2.224, part 3: the walk-up has a box score line in the target's final game (fixed
+  // id, inside its own fence), so a read of their lines that lost its league filter answers
+  // 'has-lines' where the scope's league has none of theirs.
+  arrange: (inTarget, target) =>
+    transactionOf(inTarget)
+      .insertInto('player_game_stats')
+      .values({
+        id: '01900000-0000-7000-8000-00000000c2b4',
+        league_id: inTarget.leagueId,
+        game_id: target.gameId,
+        team_id: target.teamId,
+        person_id: target.walkUpPersonId,
+        jersey_number: '7',
+        played: true,
+        created_at: new Date('2026-11-01T00:00:00Z'),
+        updated_at: new Date('2026-11-01T00:00:00Z'),
+      })
+      .execute(),
+  run: (scope, target) =>
     removeTablePlayer(
       scope,
       target.walkUpRosterEntryId,
-      (await walkUpPersonOf(scope, target)) ?? randomUUID(),
+      target.walkUpPersonId,
       target.upcomingGameId,
       true,
     ),

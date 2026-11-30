@@ -12,6 +12,7 @@ import {
   newGame,
   newLeague,
   newPerson,
+  newRosterEntry,
   newSeason,
   newStage,
   newTeam,
@@ -128,6 +129,11 @@ async function signInRows(signInId: string, email: string, sessionId: string) {
     [email],
   );
   await pglite.query(
+    `insert into sign_in.email_changes (user_id, new_email, code_hash, expires_at, attempts_left)
+     values ($1, 'elsewhere@example.com', 'hash', now() + interval '10 minutes', 5)`,
+    [signInId],
+  );
+  await pglite.query(
     `insert into sign_in.proofs (proof_hash, email, user_id, expires_at, access_token,
        refresh_token, access_expires_at, vendor_session_id)
      values ($1 || '-proof', $2, $3, now() + interval '15 minutes', 'a', 'r', now(), 'v')`,
@@ -149,9 +155,30 @@ async function signInRows(signInId: string, email: string, sessionId: string) {
   );
 }
 
+/** A known device's count, guess and lock under its own subject (T-504). */
+async function knownDeviceRows(subject: string) {
+  const guessId = crypto.randomUUID();
+  await pglite.query(
+    `insert into sign_in.code_requests (id, scope, subject, asked_at) values ($1, 'email', $2, now())`,
+    [crypto.randomUUID(), subject],
+  );
+  await pglite.query(
+    `insert into sign_in.guesses (id, ticket, scope, subject, counted_at)
+     values ($1, $2, 'email', $3, now())`,
+    [guessId, crypto.randomUUID(), subject],
+  );
+  await pglite.query(
+    `insert into sign_in.guess_locks (scope, subject, locked_until, by_guess_id)
+     values ('email', $1, now() + interval '15 minutes', $2)`,
+    [subject, guessId],
+  );
+}
+
+const limitTables = ['code_requests', 'guesses', 'guess_locks'];
+
 /** How many rows the sign-in store holds for the sign-in user, its session or the address. */
 async function signInRowsLeft(signInId: string, email: string, sessionId: string) {
-  const byUser = ['users', 'devices', 'sessions', 'proofs'].map((table) =>
+  const byUser = ['users', 'devices', 'sessions', 'proofs', 'email_changes'].map((table) =>
     count(`select 1 from sign_in.${table} where user_id = $1`, [signInId]),
   );
   const byEmail = ['codes', 'proofs'].map((table) =>
@@ -212,6 +239,12 @@ describe('eraseAccount (record 052)', () => {
       [crypto.randomUUID()],
     );
 
+    const knownMine = 'known-device device-made-up-0000000001 Erase-Me@Example.test';
+    const knownOthers = 'known-device device-made-up-0000000002 other-parent@example.test';
+    // Ends like the address, but is another one.
+    const lookalike = 'known-device device-made-up-0000000003 x-erase-me@example.test';
+    for (const subject of [knownMine, knownOthers, lookalike]) await knownDeviceRows(subject);
+
     expect(await erase(account)).toBe('erased');
 
     expect(
@@ -248,14 +281,28 @@ describe('eraseAccount (record 052)', () => {
     expect(await one(pglite, 'select email from invitations where id = $1', [accepted])).toEqual({
       email: `${account}@erased.invalid`,
     });
-    // An invitation not yet accepted is the league's, sent to an address, not an account's.
-    expect(await one(pglite, 'select email from invitations where id = $1', [pending])).toEqual({
-      email: 'erase-me@example.test',
-    });
+    // An invitation not yet accepted no longer holds the address either (step 2.114,
+    // T-529): it takes its own placeholder and is cancelled.
+    expect(
+      await one(
+        pglite,
+        'select email, cancelled_at is not null as cancelled from invitations where id = $1',
+        [pending],
+      ),
+    ).toEqual({ email: `${pending}@erased.invalid`, cancelled: true });
     // Its proofs, by sign-in user and by address, its sessions, codes, code requests,
     // guesses and locks are gone; the network's counts stay.
     expect(await signInRowsLeft(signInId, 'erase-me@example.test', 's-erase')).toBe(0);
     expect(await count("select 1 from sign_in.code_requests where scope = 'network'", [])).toBe(1);
+    // No limit row holds the address any more, a known device's included (T-504).
+    for (const table of limitTables) {
+      const holding = `select 1 from sign_in.${table}
+        where position(' erase-me@example.test' in ' ' || lower(subject)) > 0`;
+      expect(await count(holding, [])).toBe(0);
+      for (const kept of [knownOthers, lookalike]) {
+        expect(await count(`select 1 from sign_in.${table} where subject = $1`, [kept])).toBe(1);
+      }
+    }
 
     // The other parent's account and everything of theirs is untouched.
     expect(
@@ -276,7 +323,7 @@ describe('eraseAccount (record 052)', () => {
     expect(
       await one(pglite, 'select email from invitations where id = $1', [othersAccepted]),
     ).toEqual({ email: 'other-parent@example.test' });
-    expect(await signInRowsLeft(otherSignInId, 'other-parent@example.test', 's-other')).toBe(10);
+    expect(await signInRowsLeft(otherSignInId, 'other-parent@example.test', 's-other')).toBe(11);
     expect(
       await count('select 1 from sign_in.sessions where user_id = $1 and not ended', [
         otherSignInId,
@@ -293,12 +340,120 @@ describe('eraseAccount (record 052)', () => {
     ).toBe(1);
   });
 
-  it('refuses while one of its profiles is still linked to a league’s person', async () => {
-    const account = await newAccount(pglite);
+  it('erases a person on a roster with game lines: emptied in place, the lines and scores kept (T-529)', async () => {
+    const address = 'on-a-roster@example.test';
+    const account = await newAccount(pglite, address);
     const self = await profileFor(account, 'self');
-    await newPerson(pglite, a.leagueId, { profileId: self });
-    expect(await erase(account)).toBe('profile-in-a-league');
-    expect(await count('select 1 from profile_access where account_id = $1', [account])).toBe(1);
+    const child = await profileFor(account, 'guardian');
+    const gameId = await liveGame(a);
+    const game = await one<{ home_team_id: string; season_id: string }>(
+      pglite,
+      'select home_team_id, season_id from games where id = $1',
+      [gameId],
+    );
+    const people = [
+      await newPerson(pglite, a.leagueId, { profileId: self }),
+      await newPerson(pglite, b.leagueId, { profileId: child }),
+    ];
+    await pglite.query(
+      `update people set contact_email = $2, birth_date = '2012-03-04', public_name = 'Made',
+         previous_first_name = 'Old', previous_last_name = 'Name' where id = $1`,
+      [people[0], address],
+    );
+    // A duplicate merged into the person is the same person (T-527).
+    const duplicate = await newPerson(pglite, a.leagueId);
+    await pglite.query('update people set merged_into_id = $1 where id = $2', [
+      people[0],
+      duplicate,
+    ]);
+    await newRosterEntry(pglite, a.leagueId, game.home_team_id, people[0] ?? '', { jersey: '7' });
+    await pglite.query(
+      `insert into player_game_stats (league_id, game_id, team_id, person_id, played, stats)
+       values ($1, $2, $3, $4, true, '{"points": 12}')`,
+      [a.leagueId, gameId, game.home_team_id, people[0]],
+    );
+    await pglite.query('update games set home_score = 12, away_score = 9 where id = $1', [gameId]);
+    const invite = (league: MadeLeague, email: string) =>
+      one<{ id: string }>(
+        pglite,
+        `insert into invitations (league_id, email, role, token_hash, expires_at)
+         values ($1, $2, 'editor', $3, now() + interval '7 days') returning id`,
+        [league.leagueId, email, crypto.randomUUID().replaceAll('-', '').padEnd(64, 'b')],
+      );
+    const open = await invite(b, address);
+    const someoneElse = await invite(b, 'someone-else@example.test');
+
+    expect(await erase(account)).toBe('erased');
+
+    for (const person of [...people, duplicate]) {
+      expect(
+        await one(
+          pglite,
+          `select first_name, last_name, public_name, previous_first_name, previous_last_name,
+             contact_email, birth_date, profile_id, visibility from people where id = $1`,
+          [person],
+        ),
+      ).toEqual({
+        first_name: '',
+        last_name: '',
+        public_name: null,
+        previous_first_name: null,
+        previous_last_name: null,
+        contact_email: null,
+        birth_date: null,
+        profile_id: null,
+        visibility: 'removed',
+      });
+    }
+    expect(
+      await count('select 1 from roster_entries where person_id = $1 and jersey_number = $2', [
+        people[0],
+        '7',
+      ]),
+    ).toBe(1);
+    expect(
+      await one(pglite, 'select stats from player_game_stats where person_id = $1', [people[0]]),
+    ).toEqual({ stats: { points: 12 } });
+    expect(
+      await one(pglite, 'select home_score, away_score from games where id = $1', [gameId]),
+    ).toEqual({ home_score: 12, away_score: 9 });
+    expect(
+      await one(
+        pglite,
+        'select email, cancelled_at is not null as cancelled from invitations where id = $1',
+        [open.id],
+      ),
+    ).toEqual({ email: `${open.id}@erased.invalid`, cancelled: true });
+    expect(
+      await one(pglite, 'select email, cancelled_at from invitations where id = $1', [
+        someoneElse.id,
+      ]),
+    ).toEqual({ email: 'someone-else@example.test', cancelled_at: null });
+    expect(await count('select 1 from profiles where id = any($1)', [[self, child]])).toBe(0);
+    expect(
+      await count(
+        "select 1 from people where first_name || last_name || coalesce(contact_email, '') ilike '%on-a-roster%'",
+        [],
+      ),
+    ).toBe(0);
+  });
+
+  it('lets no one put another address on an invitation never accepted (T-528)', async () => {
+    const row = await one<{ id: string }>(
+      pglite,
+      `insert into invitations (league_id, email, role, token_hash, expires_at)
+       values ($1, 'kept@example.test', 'editor', $2, now() + interval '7 days') returning id`,
+      [a.leagueId, crypto.randomUUID().replaceAll('-', '').padEnd(64, 'c')],
+    );
+    await expect(
+      pglite.query("update invitations set email = 'other@example.test' where id = $1", [row.id]),
+    ).rejects.toThrow('email cannot be changed');
+    await expect(
+      pglite.query('update invitations set email = $2 where id = $1', [
+        row.id,
+        `${crypto.randomUUID()}@erased.invalid`,
+      ]),
+    ).rejects.toThrow('email cannot be changed');
   });
 
   it('needs the account set for the transaction', async () => {

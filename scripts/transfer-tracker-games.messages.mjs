@@ -14,7 +14,7 @@ export const usage = [
   '  --as <email>       the league admin the transfer acts as',
   '  --db <folder>      the local database folder (default .local/seed-db)',
   '  --work <folder>    where the backup is copied while it is read (default .local/transfer-work)',
-  '  --with-opponents   also add the other teams’ players the games name',
+  '  --with-opponents   also make people of the other teams’ players the games name (without it each game’s other side comes in as that team’s totals)',
   '  --run              carry the plan out (without it, nothing is changed)',
 ].join('\n');
 

@@ -1,9 +1,10 @@
 // What the games module needs from storage. packages/database supplies it, bound to
 // one transaction for one league, so none of these take a league id (T-28).
-import type { SeasonRules } from '@srleagues/contracts';
+import type { GameFormatRules, PlaySource, SeasonRules } from '@srleagues/contracts';
 import type { CommandTx } from '../../command/index.ts';
-import type { AccessReader, ActivityLog } from '../access/index.ts';
-import type { StoredSetting } from '../leagues/index.ts';
+import type { AccessReader, AccessStore, ActivityLog } from '../access/index.ts';
+import type { Audience, StoredSetting } from '../leagues/index.ts';
+import type { ScoringNameView } from './scoring-names.ts';
 
 /** A game of a season, in or out of the bin (T3 §8). */
 export type GameRecord = {
@@ -19,11 +20,23 @@ export type GameRecord = {
   readonly captureMode: string;
   readonly homeScore: number | null;
   readonly awayScore: number | null;
+  /**
+   * How many overtime periods a final game had (P7 §5.6): 0 when the tracker ended it in
+   * regulation or a score typed in with "No overtime" (S-86). Null when it is not known: a
+   * box score, a forfeit, a score typed in before step 2.56, a
+   * game not final, a game final before the count was kept (migration 0021).
+   */
+  readonly overtimePeriods: number | null;
   /** The rules the game is played under; null while it follows its season's. */
   readonly format: unknown;
   readonly finalizedAt: string | null;
   readonly binned: boolean;
   readonly version: number;
+  /**
+   * True while an overturn (S-85) rules on this game's result: it is then not reopened,
+   * corrected or moved to the bin until the overturn is taken off. Read by `find` only.
+   */
+  readonly overturned?: boolean;
 };
 
 /**
@@ -36,10 +49,33 @@ export type GameResultChange = {
   readonly homeScore: number | null;
   readonly awayScore: number | null;
   readonly decided: boolean;
+  /**
+   * The overtime periods of the result (P7 §5.6), written with every change of it: the
+   * count the engine gives when the tracker ends the game, else null (not known, or not
+   * final), so a game reopened, or decided again by hand, never keeps an old count.
+   */
+  readonly overtimePeriods: number | null;
   /** Set only if the game has none; a game that has rules keeps them. */
   readonly format?: SeasonRules;
   /** How the game is now recorded (final, box or live), when that changes with the result. */
   readonly captureMode?: 'final' | 'box' | 'live';
+  /**
+   * The account that decided it by hand (step 2.177, migration 0028), kept while the game
+   * stays decided; left out or null for a tracker's end, or a change that undecides it.
+   */
+  readonly decidedBy?: string | null;
+};
+
+/** One game's facts for the scorekeeper's own reopening, read for a whole list (T-349). */
+export type HandResultFacts = {
+  readonly gameId: string;
+  readonly status: string;
+  /** The account that decided it by hand, or null. */
+  readonly decidedBy: string | null;
+  /** Milliseconds since it was decided, by the database's clock; undefined if it is not. */
+  readonly ago: number | undefined;
+  readonly overturned: boolean;
+  readonly tracked: boolean;
 };
 
 /** A result as a correction keeps it: a versioned document of words and numbers only (T-220). */
@@ -48,6 +84,29 @@ export type GameResultDocument = {
   readonly status: string;
   readonly homeScore: number | null;
   readonly awayScore: number | null;
+  /**
+   * A correction's "before" of a game entered by hand that had box score lines (step 2.229,
+   * T-365): every line as it was, so the save after the reopen may remove or replace them
+   * and "put the sheet back" can restore them (A-5). Ids and numbers only, never a name
+   * (T-220). Never counted anywhere: only `player_game_stats` rows count (S-27).
+   */
+  readonly sheet?: KeptSheet;
+};
+
+/** A box score as a correction keeps it (T-365): how it was recorded and its lines. */
+export type KeptSheet = {
+  readonly captureMode: 'box' | 'final' | 'live';
+  readonly overtimePeriods: number | null;
+  readonly lines: readonly KeptLine[];
+};
+
+/** One kept line: the line without its game id, with the jersey worn (a number, R-17). */
+export type KeptLine = Omit<NewGameLine, 'gameId'>;
+
+/** A correction as it was written, read back: its two documents (step 2.229). */
+export type StoredGameCorrection = {
+  readonly before: GameResultDocument;
+  readonly after: GameResultDocument;
 };
 
 /** One player's box score line in one game (T3 §8 `player_game_stats`). */
@@ -65,12 +124,23 @@ export type GameLine = {
 /** A line as the box score grid saves it: with the jersey the player wore (from the roster). */
 export type NewGameLine = GameLine & { readonly jerseyNumber: string | null };
 
-/** A player on the roster of one of a game's two teams, as the box score grid lists them (P7 §5.2). */
+/** A roster entry of one of a game's two teams, by ids only (T-220). */
+export type GameRosterEntry = { readonly teamId: string; readonly personId: string };
+
+/**
+ * A player on the roster of one of a game's two teams, as the box score grid, the score
+ * page and the scorer's rosters list them (P7 §5.2), named by the scoring screens' rule
+ * (R-33, scoringNames): `firstName` and `lastName` are the recorded ones only where the
+ * rule shows the name in full; a shorter form stands whole in `firstName`; no name to
+ * show leaves both empty. The recorded name is in no other field.
+ */
 export type GameRosterPlayer = {
   readonly teamId: string;
   readonly personId: string;
   readonly firstName: string;
   readonly lastName: string;
+  /** "Player 1", "Player 2": the place of one the number and name do not tell apart, or null. */
+  readonly ordinal: number | null;
   readonly jerseyNumber: string | null;
   /** The player has left the team since (R-17); still listed, as they may have played this game. */
   readonly left: boolean;
@@ -80,6 +150,18 @@ export type GameRosterPlayer = {
   readonly needsReview?: boolean;
 };
 
+/**
+ * A game's roster player as recorded, for a store to name by the rule: whether they count
+ * as a child and their own request, read beside the name. A stand-in store that does not
+ * keep them gives none: not known, and nothing asked.
+ */
+export type RecordedRosterPlayer = Omit<GameRosterPlayer, 'ordinal'> & {
+  readonly isMinor?: boolean | null;
+  readonly nameRequest?: string;
+  /** A player added at a scorer's table with no age (S-136); the names rule reads it. */
+  readonly walkUp?: true;
+};
+
 /** One reopening, with numbers only, never names (T-220). */
 export type NewGameCorrection = {
   readonly gameId: string;
@@ -87,6 +169,13 @@ export type NewGameCorrection = {
   readonly reason: string;
   readonly before: GameResultDocument;
   readonly after: GameResultDocument;
+};
+
+/** Another game at the same time as one, with a team or the court in common (step 2.158). */
+export type GameAtSameTime = {
+  readonly id: string;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
 };
 
 /** A game of the coming days, as the scorekeeper's list reads it (P4 §4). */
@@ -169,10 +258,48 @@ export type GamesStore = {
    * in the bin, not live or moved on.
    */
   readonly markNotStarted: (gameId: string, version: number) => Promise<number | undefined>;
+  /**
+   * The format the game was GIVEN (step 2.119, migration 0026) as stored: null when it has
+   * none, undefined when the game is not in this league. Kept apart from `format`, the
+   * rules fixed at its start, so marking it not started returns it to this one.
+   */
+  readonly givenFormat: (gameId: string) => Promise<unknown>;
+  /**
+   * Gives the game its own format, or takes it away (null), if it is still at `version`,
+   * not in the bin, scheduled or postponed and with no rules fixed: the new version, else
+   * undefined.
+   */
+  readonly setGivenFormat: (
+    gameId: string,
+    format: GameFormatRules | null,
+    version: number,
+  ) => Promise<number | undefined>;
   /** Writes the correction row (S-7) in this transaction; the database needs it to change a decided game. */
   readonly addCorrection: (correction: NewGameCorrection) => Promise<void>;
+  /** The game's corrections, newest first (by when written, then id; step 2.229, T-368). */
+  readonly correctionsNewestFirst: (gameId: string) => Promise<readonly StoredGameCorrection[]>;
   /** Postponed games not in the bin, soonest first, of one season or all. */
   readonly listPostponed: (seasonId?: string) => Promise<readonly GameRecord[]>;
+  /**
+   * What the game was when it was last cancelled ("scheduled" or "postponed"), as its newest
+   * `games.cancel_game` activity entry keeps it (step 2.158); undefined if none says.
+   */
+  readonly statusBeforeCancelled: (gameId: string) => Promise<string | undefined>;
+  /**
+   * Whether the game names a team, division, venue or court that is in the bin (the bin's
+   * own rule, has-binned-game-part): it cannot be put back on the schedule before that is.
+   */
+  readonly partInBin: (gameId: string) => Promise<boolean>;
+  /**
+   * T-780: holds the game's two teams, then its court, shared, until the save ends, before
+   * putting it back reads whether one of them is in the bin (`partInBin`).
+   */
+  readonly lockPartsShared: (gameId: string) => Promise<void>;
+  /**
+   * The games that hold the game's place now (the schedule's clash rule): not in the bin,
+   * not postponed or cancelled, at exactly its start, with one of its teams or on its court.
+   */
+  readonly clashesOf: (gameId: string) => Promise<readonly GameAtSameTime[]>;
   /** A season's decided games (final or forfeit) not in the bin, in id order. */
   readonly listDecided: (seasonId: string) => Promise<readonly GameRecord[]>;
   /** The box score lines of a season's decided games not in the bin, by game and person. */
@@ -183,10 +310,24 @@ export type GamesStore = {
   readonly replaceLines: (gameId: string, lines: readonly NewGameLine[]) => Promise<void>;
   /**
    * The players (not coaches) on either team's roster, those who have left included,
-   * by team, roster order and name.
+   * by team, roster order and name. Names as the scoring screens' rule gives them under
+   * this view of the league, its audience included, as the caller read it
+   * (scoringNameSettingsOf; R-33, scoringNames): the store applies it, so no recorded
+   * name the rule keeps back leaves the store.
    */
-  readonly listRoster: (gameId: string) => Promise<readonly GameRosterPlayer[]>;
+  readonly listRoster: (
+    gameId: string,
+    names: ScoringNameView,
+  ) => Promise<readonly GameRosterPlayer[]>;
+  /**
+   * Whether the person and team are both still in the league and one of them is in the bin
+   * (A-5): left out of `listRoster`, but a restore brings them back (step 2.229, the put
+   * back's refusal). False for one purged from the bin for good.
+   */
+  readonly inBin: (entry: GameRosterEntry) => Promise<boolean>;
   /** Whether the tracker has recorded any play of the game (T3 §8 `game_events`). */
+  /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */
+  readonly seasonArchived: (seasonId: string) => Promise<boolean>;
   readonly hasPlays: (gameId: string) => Promise<boolean>;
   /** The program a season belongs to and its rules as stored, or undefined if it is not here. */
   readonly findSeason: (
@@ -194,6 +335,18 @@ export type GamesStore = {
   ) => Promise<{ readonly programId: string; readonly rules: unknown } | undefined>;
   /** The league's own stored values of one setting (the league level), as a lookup reads them. */
   readonly leagueSettingRows: (key: string) => Promise<readonly StoredSetting[]>;
+  /**
+   * Who plays in the league (adult, youth or mixed), for the scoring screens' names
+   * (R-33). A league whose audience cannot be read counts as youth: the careful reading,
+   * as the people module's own (PeopleStore.leagueAudience).
+   */
+  readonly leagueAudience: () => Promise<Audience>;
+  /**
+   * A season's games still to be decided (not final, forfeit or cancelled), not in the bin,
+   * soonest first (those with no time last), with who is assigned to score each, in the
+   * order they were assigned (step 2.56: Admin → Games → Scorekeepers).
+   */
+  readonly listSeasonAssignments: (seasonId: string) => Promise<SeasonAssignments>;
   /** Whether the account is assigned to score the game (T3 §8 `game_assignments`). */
   readonly isAssigned: (gameId: string, accountId: string) => Promise<boolean>;
   /** Assigns the account to the game: false if it already was. */
@@ -206,6 +359,12 @@ export type GamesStore = {
    * since before the league's midnight is still on the list).
    */
   readonly listWindow: (accountId: string, days: number) => Promise<GamesWindow>;
+  /**
+   * The games of these ids that are in this league, not in the bin and of a season not in
+   * the bin, with the account's assignments, in no set order (step 2.153: the games a
+   * public page shows, for its "Score this game"). An id of no such game is left out.
+   */
+  readonly listByIds: (accountId: string, gameIds: readonly string[]) => Promise<GamesWindow>;
   /**
    * The games that still need a result (needs-result.ts) by the store's clock: live, or
    * scheduled with their start passed; in no bin, of a season in no bin; of those, the ones
@@ -237,11 +396,28 @@ export type GamesStore = {
   ) => Promise<GamesWindow>;
 };
 
+/** One scorekeeper assigned to one game (T3 §8 `game_assignments`). */
+export type GameAssignment = { readonly gameId: string; readonly accountId: string };
+
+/** A season's open games and their assignments, as listSeasonAssignments reads them. */
+export type SeasonAssignments = {
+  readonly games: readonly GameRecord[];
+  readonly assignments: readonly GameAssignment[];
+};
+
 /** A games command's transaction: its store, the access reader and the activity log (A-6). */
 export type GamesTx = CommandTx & {
   readonly games: GamesStore;
   readonly access: AccessReader;
   readonly activity: ActivityLog;
+};
+
+/**
+ * The scorekeepers' read's transaction (step 2.56, T-305): the games one, whose access
+ * also lists the league's grants in force, so the read can say who may be assigned.
+ */
+export type ScorekeepersTx = GamesTx & {
+  readonly access: AccessReader & Pick<AccessStore, 'listGrants'>;
 };
 
 /**
@@ -283,13 +459,54 @@ export type ScoringSessionsStore = {
    * the transaction stays usable to read who won.
    */
   readonly start: (session: NewScoringSession) => Promise<ScoringSession | undefined>;
-  /** Moves the lease of the game's session `sessionId` on to `heldUntil`: false if it is gone. */
-  readonly extend: (gameId: string, sessionId: string, heldUntil: number) => Promise<boolean>;
+  /**
+   * Moves the lease of the game's session `sessionId` on to `heldUntil`, in one write and
+   * only if the lease runs out before `dueBefore` (T-295): false if nothing moved, because
+   * the session is gone or its lease still runs past `dueBefore`.
+   */
+  readonly extend: (
+    gameId: string,
+    sessionId: string,
+    heldUntil: number,
+    dueBefore: number,
+  ) => Promise<boolean>;
   /**
    * Ends the game's session `sessionId`. With `lapsedBy`, only if its lease had run out
    * by then, so a session renewed a moment ago is kept. False if nothing was ended.
    */
   readonly end: (gameId: string, sessionId: string, lapsedBy?: number) => Promise<boolean>;
+  /**
+   * Takes the game from its session `sessionId` (a takeover, or a lapse given away, T-335):
+   * as `end`, it holds nothing from then on, but the server keeps whose it was and where it
+   * was last heard (`LostScoringSession`), for "Send these plays". `at` is when, on the
+   * server's clock. With `lapsedBy`, only if its lease had run out by then. False if
+   * nothing was taken.
+   */
+  readonly lose: (
+    gameId: string,
+    sessionId: string,
+    at: number,
+    lapsedBy?: number,
+  ) => Promise<boolean>;
+  /**
+   * The game's sequence the server answered the game's session `sessionId` with while it
+   * held the game (T-335). A session starts heard at the game's last event then.
+   */
+  readonly heard: (gameId: string, sessionId: string, seq: number) => Promise<void>;
+  /** The game's session `sessionId` the game was taken from, if the server keeps it. */
+  readonly findLost: (gameId: string, sessionId: string) => Promise<LostScoringSession | undefined>;
+  /** The game's sequence after a batch of lost session `sessionId`'s kept plays was taken. */
+  readonly sent: (gameId: string, sessionId: string, seq: number) => Promise<void>;
+};
+
+/** What the server keeps of a session the game was taken from (T-335). */
+export type LostScoringSession = {
+  readonly id: string;
+  readonly accountId: string;
+  /** The game's sequence when the server last answered it while it held the game. */
+  readonly heardSeq: number;
+  /** The game's sequence after the last batch of its kept plays the server took. */
+  readonly sentSeq?: number;
 };
 
 /** The scoring session commands' transaction: the games one, the sessions and the clock. */
@@ -298,8 +515,26 @@ export type ScoringTx = GamesTx & {
   readonly clock: Clock;
 };
 
+/** One of a game's events as "send these plays" weighs it (T-335): which, what kind, by whom. */
+export type GameEventMark = {
+  readonly seq: number;
+  readonly commandId: string;
+  readonly type: string;
+  readonly accountId: string | null;
+  /** Where the play came from (T-408): left out for the scoring screen's own. */
+  readonly source?: PlaySource;
+};
+
 /** A game's saved engine state (T3 §8 `game_states`): the last event it applied, and the document. */
-export type SavedGameState = { readonly seq: number; readonly state: unknown };
+export type SavedGameState = {
+  readonly seq: number;
+  readonly state: unknown;
+  /**
+   * The side kept as a team, not as people (T-770): its plays name stand-ins, and no box
+   * score line is written for one. Absent when both sides are people.
+   */
+  readonly sideAsTeam?: 'home' | 'away';
+};
 
 /** One tap the server took (T3 §8 `game_events`): the engine's command split into its type and the rest. */
 export type NewGameEvent = {
@@ -409,8 +644,17 @@ export type LiveGamesStore = {
    * `reopen` in its event log. Such a game is never marked not started (S-40).
    */
   readonly wasDecided: (gameId: string) => Promise<boolean>;
-  /** Writes the game's state as of event `seq`: the first time, or over the last one. */
-  readonly saveState: (gameId: string, seq: number, state: unknown) => Promise<void>;
+  /**
+   * Writes the game's state as of event `seq`: the first time, or over the last one.
+   * `sideAsTeam`, when given, marks that side as kept as a team (T-770); a save without
+   * it leaves a mark already there.
+   */
+  readonly saveState: (
+    gameId: string,
+    seq: number,
+    state: unknown,
+    sideAsTeam?: 'home' | 'away',
+  ) => Promise<void>;
   /**
    * The players of the game's two teams, as their rosters have them, each person's
    * entry on the game's day listed first.
@@ -438,6 +682,20 @@ export type LiveGamesStore = {
    * it is not decided. Never below 0.
    */
   readonly endedAgo: (gameId: string) => Promise<number | undefined>;
+  /**
+   * Who decided the game's present result by hand (step 2.177, migration 0028): the
+   * account, or null when nobody did (its tracker ended it, it is not decided, it was
+   * decided before 0028 or with no account). Read inside the database, as endedAgo is.
+   */
+  readonly decidedBy: (gameId: string) => Promise<string | null>;
+  /**
+   * For a list of games (step 2.177, T-349), in one read of the database: each of these
+   * games of the league, with who decided it by hand (as decidedBy), how long ago it was
+   * decided (as endedAgo), whether an overturn rules on it, and whether it is tracked (a
+   * saved state with plays, as games.reopen_game tells them apart). Games not here, and
+   * games in the bin, are left out.
+   */
+  readonly handResults: (gameIds: readonly string[]) => Promise<readonly HandResultFacts[]>;
   /** The game's event made by this command id: its number, type and sender, or undefined. */
   readonly findEvent: (
     gameId: string,
@@ -477,6 +735,15 @@ export type LiveGamesStore = {
   readonly refusedAdds: (gameId: string) => Promise<readonly RefusedAdd[]>;
   /** The sequence number of the game's last event, its plays and its changes of players; 0 if none. */
   readonly lastEventSeq: (gameId: string) => Promise<number>;
+  /**
+   * The game's events after `afterSeq`, oldest first, at most `limit` of them: what
+   * "send these plays" looks through to tell whether the game moved (S-43, T-335).
+   */
+  readonly eventsAfter: (
+    gameId: string,
+    afterSeq: number,
+    limit: number,
+  ) => Promise<readonly GameEventMark[]>;
 };
 
 /** The tracker's commands' transaction (step 2.29): the scoring one and the live game. */

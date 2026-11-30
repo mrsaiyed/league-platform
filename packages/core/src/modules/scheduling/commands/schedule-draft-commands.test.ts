@@ -14,11 +14,15 @@ import {
   type MemoryScheduling,
 } from '../memory-scheduling.test-helper.ts';
 import type { ScheduleGame } from '../rules/schedule-types.ts';
+import { publishChangeCount } from '../rules/summarize-publish.ts';
 import { addDraftGame } from './add-draft-game.ts';
 import { changeDraftRoundDate } from './change-draft-round-date.ts';
 import { discardScheduleDraft } from './discard-schedule-draft.ts';
 import { getScheduleDraft } from './get-schedule-draft.ts';
 import { moveDraftGame } from './move-draft-game.ts';
+import { previewSchedulePublish } from './preview-schedule-publish.ts';
+import { publishSchedule } from './publish-schedule.ts';
+import { putBackDraftGame } from './put-back-draft-game.ts';
 import { removeDraftGame } from './remove-draft-game.ts';
 import { renameDraftRound } from './rename-draft-round.ts';
 import { setDraftRecording } from './set-draft-recording.ts';
@@ -156,7 +160,7 @@ describe('schedule draft commands', () => {
 
     const view = await getScheduleDraft(as(ownerId), { seasonId }, deps);
     if (!view.ok) throw new Error('refused');
-    expect(view.value.draft).toMatchObject({ version: 5, changeCount: 5, outOfDate: false });
+    expect(view.value.draft).toMatchObject({ version: 5, savedEdits: 5, outOfDate: false });
     expect(view.value.result.games.map((g) => g.id).sort()).toEqual(
       [gameUuid(2), gameUuid(9)].sort(),
     );
@@ -273,6 +277,59 @@ describe('schedule draft commands', () => {
         renameDraftRound(as(ownerId), { ...basis(), roundId: roundUuid(1), label: '  ' }, deps),
       ),
     ).toContain('invalid-input');
+  });
+
+  it('makes no new game for a team that has left the league, and keeps its games (S-87)', async () => {
+    const { db, deps, as } = world();
+    db.state.leftTeamIds = [teamUuid(2)];
+    const game = (gameId: string, homeTeamId: string, awayTeamId: string) =>
+      addDraftGame(as(ownerId), { ...basis(), gameId, homeTeamId, awayTeamId, ...slot }, deps);
+    expect(await game(gameUuid(9), teamUuid(1), teamUuid(2))).toMatchObject({
+      ok: false,
+      error: { code: 'team-left' },
+    });
+    expect(await game(gameUuid(9), teamUuid(2), teamUuid(3))).toMatchObject({
+      ok: false,
+      error: { code: 'team-left' },
+    });
+    expect(db.state.draft).toBeUndefined();
+    // A team still playing is offered as before; the mark taken off, so is the team.
+    expect(await game(gameUuid(9), teamUuid(1), teamUuid(3))).toMatchObject({ ok: true });
+    db.state.leftTeamIds = [];
+    const back = await addDraftGame(
+      as(ownerId),
+      {
+        ...basis(1),
+        gameId: gameUuid(10),
+        homeTeamId: teamUuid(2),
+        awayTeamId: teamUuid(4),
+        ...slot,
+      },
+      deps,
+    );
+    expect(back).toMatchObject({ ok: true });
+
+    // Marked as left while a game of it is in the draft, not yet published: publishing is
+    // refused naming the game, and that game, once removed, cannot be put back.
+    db.state.leftTeamIds = [teamUuid(2)];
+    const preview = await previewSchedulePublish(as(ownerId), { seasonId }, deps);
+    expect(preview.ok && preview.value.blockers).toContainEqual({
+      code: 'team-left',
+      gameId: gameUuid(10),
+    });
+    expect(
+      await publishSchedule(
+        as(ownerId),
+        { seasonId, basedOnRevision: null, draftId: draftUuid(1), version: 2 },
+        deps,
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'team-left', gameId: gameUuid(10) } });
+    expect(
+      await removeDraftGame(as(ownerId), { ...basis(2), gameId: gameUuid(10) }, deps),
+    ).toMatchObject({ ok: true });
+    expect(
+      await putBackDraftGame(as(ownerId), { ...basis(3), gameId: gameUuid(10) }, deps),
+    ).toMatchObject({ ok: false, error: { code: 'team-left', teamIds: [teamUuid(2)] } });
   });
 
   it('discards the draft, only the version that was seen', async () => {
@@ -433,5 +490,94 @@ describe('schedule draft commands', () => {
       ok: false,
       error: { code: 'season-not-found' },
     });
+  });
+});
+
+describe('taking back a drafted new date (step 2.53 fix round)', () => {
+  it('puts a postponed game back as published, and refuses a game that is played', async () => {
+    const w = world({
+      schedule: {
+        rounds: [{ id: roundUuid(1), number: 1, label: 'Week 1', date: '2026-10-04' }],
+        games: [game(1, { status: 'postponed' }), game(2, { status: 'final', court: 'Court 2' })],
+      },
+    });
+    const moved = await moveDraftGame(
+      w.as(ownerId),
+      { ...basis(), gameId: gameUuid(1), ...slot, roundId: roundUuid(1) },
+      w.deps,
+    );
+    expect(moved).toMatchObject({ ok: true });
+    const back = await moveDraftGame(
+      w.as(ownerId),
+      { ...basis(1), gameId: gameUuid(1), ...slot, roundId: null, takeBack: true },
+      w.deps,
+    );
+    expect(back).toMatchObject({ ok: true, value: { version: 2 } });
+    const view = await getScheduleDraft(w.as(ownerId), { seasonId }, w.deps);
+    if (!view.ok) throw new Error('refused');
+    expect(view.value.toPublish).toBe(0);
+    expect(view.value.result.games.find((g) => g.id === gameUuid(1))).toMatchObject({
+      status: 'postponed',
+      date: '2026-10-04',
+      roundId: roundUuid(1),
+    });
+    const played = await moveDraftGame(
+      w.as(ownerId),
+      { ...basis(2), gameId: gameUuid(2), ...slot, takeBack: true },
+      w.deps,
+    );
+    expect(played).toMatchObject({ ok: false, error: { code: 'change-refused' } });
+  });
+});
+
+describe("the draft's count of what publishing would change (step 2.185)", () => {
+  /** The draft view's count and the publish preview's, read as the grid reads them. */
+  const counts = async (w: ReturnType<typeof world>) => {
+    const view = await getScheduleDraft(w.as(ownerId), { seasonId }, w.deps);
+    const preview = await previewSchedulePublish(w.as(ownerId), { seasonId }, w.deps);
+    if (!view.ok) throw new Error('refused');
+    return {
+      view: view.value.toPublish,
+      preview: preview.ok ? preview.value.toPublish : undefined,
+      summary: publishChangeCount(view.value.summary),
+    };
+  };
+
+  it('is zero after a remove and a put back, and the same as the publish summary at every step', async () => {
+    const w = world();
+    expect(await counts(w)).toEqual({ view: 0, preview: undefined, summary: 0 });
+    expect(
+      await removeDraftGame(w.as(ownerId), { ...basis(), gameId: gameUuid(1) }, w.deps),
+    ).toMatchObject({ ok: true });
+    expect(await counts(w)).toEqual({ view: 1, preview: 1, summary: 1 });
+    // Two other games moved: three changes, wherever they are counted.
+    expect(
+      await moveDraftGame(w.as(ownerId), { ...basis(1), gameId: gameUuid(2), ...slot }, w.deps),
+    ).toMatchObject({ ok: true });
+    expect(await counts(w)).toEqual({ view: 2, preview: 2, summary: 2 });
+    // "Put it back": the game as the draft last held it, with its own id.
+    expect(
+      await putBackDraftGame(w.as(ownerId), { ...basis(2), gameId: gameUuid(1) }, w.deps),
+    ).toMatchObject({ ok: true });
+    expect(await counts(w)).toEqual({ view: 1, preview: 1, summary: 1 });
+    // The move undone by hand: the draft holds four edits and changes nothing.
+    expect(
+      await moveDraftGame(
+        w.as(ownerId),
+        {
+          ...basis(3),
+          gameId: gameUuid(2),
+          roundId: roundUuid(1),
+          date: '2026-10-04',
+          time: '18:00',
+          venueId: venueUuid(1),
+          court: 'Court 2',
+        },
+        w.deps,
+      ),
+    ).toMatchObject({ ok: true });
+    expect(await counts(w)).toEqual({ view: 0, preview: 0, summary: 0 });
+    const view = await getScheduleDraft(w.as(ownerId), { seasonId }, w.deps);
+    expect(view).toMatchObject({ ok: true, value: { draft: { savedEdits: 4 }, toPublish: 0 } });
   });
 });

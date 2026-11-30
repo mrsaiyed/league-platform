@@ -22,6 +22,15 @@ export async function mayChangeLeagueSettings(
 }
 
 /**
+ * Deleting the league (O-10): `league.delete`, which only the owner holds (O-7). In any
+ * of its states, an archived or suspended one included (S-147): the league is its
+ * owner's, and deleting only ever shows less of it.
+ */
+export async function mayDeleteLeague(context: CommandContext, tx: LeaguesTx): Promise<boolean> {
+  return mayChangeLeagueSettings(context, tx, 'league.delete');
+}
+
+/**
  * Our own staff only (creating leagues, suspending them). Staff are not a league
  * role (A-3 lists none, and T-77 gives staff no standing access to any league):
  * the app names them from its settings; nobody is staff by default.

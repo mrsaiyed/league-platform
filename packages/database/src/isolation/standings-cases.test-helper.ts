@@ -5,21 +5,38 @@
 // isolation-cases.test-helper.ts.
 import {
   addAdjustment,
+  awardGame,
+  clearLeagueOnSettingChanged,
+  clearLeagueOnStatusChanged,
+  clearPagesOnGameFinalized,
+  clearPagesOnGameReopened,
+  overturnResult,
   gameFinalized,
   gameReopened,
+  leagueSettingChanged,
+  leagueStatusChanged,
+  listAdjustments,
   rebuildOnGameFinalized,
   rebuildOnGameReopened,
   rebuildStandings,
+  recordCoinFlip,
   removeAdjustment,
+  restoreAdjustment,
+  removeCoinFlip,
 } from '@srleagues/core';
 import type { PlayerSeasonTotals, StandingsRow } from '@srleagues/sports';
 import {
   binStandingsAdjustment,
+  findBinnedStandingsAdjustment,
+  binStandingsCoinFlip,
   insertStandingsAdjustment,
+  insertStandingsCoinFlip,
   listStandingsAdjustments,
+  listStandingsCoinFlips,
   listTableTeams,
   replaceSeasonPlayerTotals,
   replaceStandingsRows,
+  restoreStandingsAdjustment,
 } from '../queries/index.ts';
 import {
   harnessTx,
@@ -65,6 +82,43 @@ registerIsolationCase({
     binStandingsAdjustment(scope, target.seasonId, target.standingsAdjustmentId),
 });
 
+registerIsolationCase({
+  subject: findBinnedStandingsAdjustment,
+  name: "find the target's adjustment in the bin",
+  run: (scope, target) => findBinnedStandingsAdjustment(scope, target.binnedAdjustmentId),
+});
+
+registerIsolationCase({
+  subject: restoreStandingsAdjustment,
+  name: "bring the target's adjustment back from the bin",
+  run: (scope, target) =>
+    restoreStandingsAdjustment(scope, target.seasonId, target.binnedAdjustmentId),
+});
+
+registerIsolationCase({
+  subject: listStandingsCoinFlips,
+  name: "list the target's season's coin flips",
+  run: (scope, target) => listStandingsCoinFlips(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: insertStandingsCoinFlip,
+  name: "record a coin flip for the target's teams",
+  run: (scope, target) =>
+    insertStandingsCoinFlip(scope, target.seasonId, {
+      teamIds: [target.levelTeamIds[1], target.levelTeamIds[0]],
+      method: 'by-hand',
+      note: null,
+      accountId: scope.accountId ?? '',
+    }),
+});
+
+registerIsolationCase({
+  subject: binStandingsCoinFlip,
+  name: "bin the target's coin flip",
+  run: (scope, target) => binStandingsCoinFlip(scope, target.seasonId, target.standingsCoinFlipId),
+});
+
 /** One standings row for the target's team, in its division, alone in its table. */
 const rowFor = (target: LeagueRecords): StandingsRow => ({
   teamId: target.teamId,
@@ -82,6 +136,7 @@ const rowFor = (target: LeagueRecords): StandingsRow => ({
   points: null,
   streak: { result: 'won', length: 2 },
   decidedBy: null,
+  level: null,
   adjustments: [],
 });
 
@@ -89,6 +144,41 @@ registerIsolationCase({
   subject: replaceStandingsRows,
   name: "make the target's season's standings one row for the target's team",
   run: (scope, target) => replaceStandingsRows(scope, target.seasonId, [rowFor(target)]),
+});
+
+registerIsolationCase({
+  subject: replaceStandingsRows,
+  name: "make the target's team level with another, with how they were ordered (0022)",
+  run: (scope, target) =>
+    replaceStandingsRows(scope, target.seasonId, [
+      {
+        ...rowFor(target),
+        decidedBy: 'head-to-head',
+        level: {
+          teamIds: [target.teamId, target.teamId.replace(/.$/, '0')],
+          steps: [
+            {
+              tiebreaker: 'head-to-head',
+              applied: true,
+              teams: [
+                {
+                  teamId: target.teamId,
+                  place: 1,
+                  value: null,
+                  record: { wins: 1, losses: 0, ties: 0 },
+                },
+                {
+                  teamId: target.teamId.replace(/.$/, '0'),
+                  place: 2,
+                  value: null,
+                  record: { wins: 0, losses: 1, ties: 0 },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]),
 });
 
 registerIsolationCase({
@@ -134,12 +224,51 @@ registerCommandCase(addAdjustment, harnessTx, {
   }),
 });
 
+registerCommandCase(overturnResult, harnessTx, {
+  name: "overturn the result of the target's game",
+  input: (target) => ({ seasonId: target.seasonId, gameId: target.gameId, reason: 'Ruling' }),
+});
+
+registerCommandCase(awardGame, harnessTx, {
+  name: "award the target's team a game not played",
+  input: (target) => ({
+    seasonId: target.seasonId,
+    winnerTeamId: target.teamId,
+    loserTeamId: target.opponentId,
+    reason: 'Not played: awarded',
+  }),
+});
+
+registerCommandCase(listAdjustments, harnessTx, {
+  name: "list the target's season's adjustments",
+  input: (target) => ({ seasonId: target.seasonId }),
+});
+
 registerCommandCase(removeAdjustment, harnessTx, {
   name: "remove the target's adjustment",
   input: (target) => ({
     seasonId: target.seasonId,
     adjustmentId: target.standingsAdjustmentId,
   }),
+});
+
+registerCommandCase(restoreAdjustment, harnessTx, {
+  name: "bring the target's adjustment back from the bin",
+  input: (target) => ({ adjustmentId: target.binnedAdjustmentId }),
+});
+
+registerCommandCase(recordCoinFlip, harnessTx, {
+  name: "record a coin flip for the target's teams",
+  input: (target) => ({
+    seasonId: target.seasonId,
+    teamIds: [target.levelTeamIds[1], target.levelTeamIds[0]],
+    method: 'by-hand',
+  }),
+});
+
+registerCommandCase(removeCoinFlip, harnessTx, {
+  name: "take off the target's coin flip",
+  input: (target) => ({ seasonId: target.seasonId, flipId: target.standingsCoinFlipId }),
 });
 
 // Event handlers ----------------------------------------------------------------------
@@ -161,5 +290,47 @@ registerHandlerCase(rebuildOnGameReopened, {
     leagueId: scope.leagueId,
     gameId: target.gameId,
     seasonId: target.seasonId,
+  }),
+});
+
+// The page cache's handlers (step 2.26) read no rows: they copy the event's league and
+// ids into a `cache.clear` job of the scope's own league. The event names made-up ids, so
+// all that could cross is the league, and in the target's own scope the job is the target's.
+const madeUpSeasonId = '01900000-0000-7000-8000-00000000e0c1';
+const madeUpGameId = '01900000-0000-7000-8000-00000000e0f1';
+
+registerHandlerCase(clearPagesOnGameFinalized, {
+  name: 'clear the pages of a decided game',
+  group: 'page cache',
+  event: (scope) => ({
+    type: gameFinalized,
+    leagueId: scope.leagueId,
+    gameId: madeUpGameId,
+    seasonId: madeUpSeasonId,
+  }),
+});
+
+registerHandlerCase(clearPagesOnGameReopened, {
+  name: 'clear the pages of a reopened game',
+  group: 'page cache',
+  event: (scope) => ({
+    type: gameReopened,
+    leagueId: scope.leagueId,
+    gameId: madeUpGameId,
+    seasonId: madeUpSeasonId,
+  }),
+});
+
+registerHandlerCase(clearLeagueOnStatusChanged, {
+  name: "clear the whole league's pages after its status changed",
+  event: (scope) => ({ type: leagueStatusChanged, leagueId: scope.leagueId }),
+});
+
+registerHandlerCase(clearLeagueOnSettingChanged, {
+  name: "clear the whole league's pages after how names show changed",
+  event: (scope) => ({
+    type: leagueSettingChanged,
+    leagueId: scope.leagueId,
+    key: 'privacy.publicNames',
   }),
 });

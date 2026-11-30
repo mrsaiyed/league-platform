@@ -15,7 +15,7 @@ import type { ActivityEntry, Grant } from '../access/index.ts';
 import type {
   GameLine,
   GameRecord,
-  GameRosterPlayer,
+  RecordedRosterPlayer,
   GamesTx,
   LiveGamesStore,
   NewGameCorrection,
@@ -27,7 +27,13 @@ import {
   type MemoryOptions,
 } from '../../command/testing/memory-standings-stores.ts';
 import { standingsHandlers } from './on-game-result.ts';
-import type { SeasonAdjustment, StandingsStore, StandingsTx, TableTeam } from './ports.ts';
+import type {
+  SeasonAdjustment,
+  SeasonCoinFlip,
+  StandingsStore,
+  StandingsTx,
+  TableTeam,
+} from './ports.ts';
 
 export type MemoryStandings = {
   status: string;
@@ -36,10 +42,12 @@ export type MemoryStandings = {
   games: GameRecord[];
   lines: GameLine[];
   /** Players on teams' rosters, by team. */
-  roster: GameRosterPlayer[];
+  roster: RecordedRosterPlayer[];
   /** Games the tracker has recorded plays for. */
   tracked: string[];
   adjustments: (SeasonAdjustment & { seasonId: string; binned?: boolean })[];
+  /** Coin flips recorded (S-89). */
+  coinFlips?: (SeasonCoinFlip & { seasonId: string; binned?: boolean })[];
   corrections: NewGameCorrection[];
   grants: Grant[];
   activity: ActivityEntry[];
@@ -48,6 +56,8 @@ export type MemoryStandings = {
   totals: Record<string, PlayerSeasonTotals[]>;
   /** Seasons locked, in order. */
   locked: string[];
+  /** Seasons archived, so read-only (O-12, step 2.130). */
+  archived?: string[];
 };
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -83,6 +93,7 @@ export function game(n: number, home: number, away: number, fields: Partial<Game
     captureMode: 'box',
     homeScore: null,
     awayScore: null,
+    overtimePeriods: null,
     format: null,
     finalizedAt: null,
     binned: false,
@@ -160,6 +171,10 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
     start: async () => undefined,
     extend: async () => false,
     end: async () => false,
+    lose: async () => false,
+    heard: async () => undefined,
+    findLost: async () => undefined,
+    sent: async () => undefined,
   });
   const noLiveGames: LiveGamesStore = {
     findState: async () => undefined,
@@ -178,6 +193,8 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
     },
     findLastEnd: async () => undefined,
     endedAgo: async () => undefined,
+    decidedBy: async () => null,
+    handResults: async () => [],
     findEvent: async () => undefined,
     findTablePlayer: async () => undefined,
     addTablePlayer: async () => {
@@ -190,12 +207,18 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
       throw new Error('No game is tracked in the standings tests.');
     },
     lastEventSeq: async () => 0,
+    eventsAfter: async () => [],
     refusedAdds: async () => [],
   };
   const transaction = memoryTransaction(db, (s, jobs): TrackerTx & StandingsTx => ({
     jobs,
     scoringSessions: noSessions(s),
-    liveGames: noLiveGames,
+    liveGames: {
+      ...noLiveGames,
+      // A game's lines, as the database reads them for any game (a reopen keeps them, T-365).
+      lines: async (gameId) =>
+        s.lines.filter((l) => l.gameId === gameId).map((l) => ({ jerseyNumber: null, ...l })),
+    },
     clock: { now: () => Date.UTC(2026, 11, 20, 20, 0, 0) },
     access: {
       ownerAccountId: async () => ownerId,
@@ -219,6 +242,7 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
           status: change.status,
           homeScore: change.homeScore,
           awayScore: change.awayScore,
+          overtimePeriods: change.overtimePeriods,
           finalizedAt: change.decided ? '2026-12-20T20:00:00.000Z' : null,
           format: found.format ?? change.format ?? null,
           captureMode: change.captureMode ?? found.captureMode,
@@ -229,16 +253,26 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
       // Standings never meet a game marked not started: it was only live (S-40).
       markNotStarted: async () => undefined,
       addCorrection: async (correction) => void s.corrections.push(correction),
+      correctionsNewestFirst: async (gameId) =>
+        s.corrections.filter((c) => c.gameId === gameId).reverse(),
       listPostponed: async () => [],
+      statusBeforeCancelled: async () => undefined,
+      partInBin: async () => false,
+      lockPartsShared: async () => undefined,
+      clashesOf: async () => [],
       ...boxScoreStores(s),
       ...standingsStores(s, options).games,
       // Scorekeeper assignments play no part in standings: the league keeps the
       // starting choice (any scorekeeper may score) and has none.
       leagueSettingRows: async () => [],
+      givenFormat: async () => null,
+      setGivenFormat: async () => undefined,
+      listSeasonAssignments: async () => ({ games: [], assignments: [] }),
       isAssigned: async () => false,
       assign: async () => false,
       unassign: async () => false,
       listWindow: async () => ({ today: '2026-12-20', games: [] }),
+      listByIds: async () => ({ today: '2026-12-20', games: [] }),
       listNeedingResult: async () => ({ today: '2026-12-20', games: [] }),
       listEarlierRounds: async () => [],
       listEarlierRound: async () => ({ today: '2026-12-20', games: [] }),

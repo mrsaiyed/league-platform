@@ -19,6 +19,27 @@ describe('the one-time "Saved" notice (T-271)', () => {
     expect(notices.take('p', 'games')).toBeUndefined();
   });
 
+  it('keeps the name of someone just removed, so "Removed …" can name them (step 2.50)', () => {
+    const notices = savedNotices({ keepMs: 60_000, most: 10 });
+    const removed: SavedNotice = { screen: 'people', thing: game, said: 'removed', name: 'Ada L' };
+    notices.leave('p', removed);
+    expect(notices.take('p', 'people')).toEqual(removed);
+  });
+
+  it("keeps the schedule's second id, the round a game was removed from (step 2.185)", () => {
+    const notices = savedNotices({ keepMs: 60_000, most: 10 });
+    const removed: SavedNotice = {
+      screen: 'schedule',
+      thing: game,
+      said: 'game-removed',
+      about: [leagueId],
+    };
+    notices.leave('p', removed);
+    expect(notices.take('p', 'games')).toBeUndefined();
+    expect(notices.take('p', 'schedule')).toEqual(removed);
+    expect(notices.take('p', 'schedule')).toBeUndefined();
+  });
+
   it('is for one person in one league, and one screen', () => {
     const notices = savedNotices({ keepMs: 60_000, most: 10 });
     const holder = noticeHolderOf({ leagueId, accountId: owner }) ?? '';
@@ -50,6 +71,26 @@ describe('the one-time "Saved" notice (T-271)', () => {
     notices.leave('c', final);
     expect(notices.take('a', 'games')).toBeUndefined();
     expect(notices.take('c', 'games')).toEqual(final);
+  });
+
+  it("is said only in its own place: another team's or season's page neither shows nor eats it", () => {
+    const notices = savedNotices({ keepMs: 60_000, most: 10 });
+    // A Teams notice is said on its team's page (its thing).
+    const teamA = { screen: 'teams', thing: 'team-a', said: '?done=moved' } as const;
+    notices.leave('p', teamA);
+    expect(notices.take('p', 'teams', 'team-b')).toBeUndefined();
+    expect(notices.take('p', 'teams', 'team-a')).toEqual(teamA);
+    expect(notices.take('p', 'teams', 'team-a')).toBeUndefined();
+    // A schedule notice carries its season: season Y's grid leaves season X's.
+    const seasonX = {
+      screen: 'schedule',
+      thing: '/x/admin/schedule',
+      said: '?problem=p',
+      place: 'X',
+    } as const;
+    notices.leave('p', seasonX);
+    expect(notices.take('p', 'schedule', 'Y')).toBeUndefined();
+    expect(notices.take('p', 'schedule', 'X')).toEqual(seasonX);
   });
 
   it('is one store for the whole server', () => {

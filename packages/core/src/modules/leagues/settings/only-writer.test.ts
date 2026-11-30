@@ -60,6 +60,12 @@ describe('one writer of the names settings (record 065)', () => {
         'packages/core/src/modules/leagues/commands/clear-setting.ts',
       ]),
     ).toEqual([]);
+    // S-109: a store's own clearing for the first-child put-back, called in one place.
+    expect(
+      writersOf(/\.clearLeagueSetting\(/, [
+        'packages/core/src/modules/leagues/commands/clear-setting.ts',
+      ]),
+    ).toEqual([]);
   });
 
   it('writes the setting_values table in the two database queries the store uses, and nowhere else', () => {
@@ -69,6 +75,10 @@ describe('one writer of the names settings (record 065)', () => {
       writersOf(writes, [
         'packages/database/src/queries/write-setting-value.ts',
         'packages/database/src/queries/delete-setting-value.ts',
+        // T-644: the isolation harness's made-up seed (moved out of a test-helper so the
+        // real-database script can run it); it is reached only by that script and the
+        // harness, never by an app, and writes made-up leagues' rows only.
+        'packages/database/src/seed/two-leagues-seed.ts',
       ]),
     ).toEqual([]);
   });

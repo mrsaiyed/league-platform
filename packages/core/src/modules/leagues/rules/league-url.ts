@@ -52,6 +52,8 @@ export const leaguePages = {
   game: { path: ['games', ':game'], level: 'program' },
   register: { path: ['register'], level: 'league' },
   my: { path: ['my'], level: 'league' },
+  /** Leaving the league (R-17, step 2.133 part 3): the person's own, signed in. */
+  leave: { path: ['my', 'leave'], level: 'private' },
   news: { path: ['news'], level: 'league' },
   'news-post': { path: ['news', ':post'], level: 'league' },
   awards: { path: ['awards'], level: 'league' },
@@ -67,6 +69,18 @@ export const leaguePages = {
   /** The courtside tracker for one game. */
   score: { path: ['score', ':game'], level: 'private' },
   /**
+   * The upload of a copy of a game (step 2.70, S-5): the file "Save a copy" wrote on the
+   * scoring device, opened on any phone or computer and sent to the server.
+   */
+  'score-upload': { path: ['score', ':game', 'upload'], level: 'private' },
+  /**
+   * The tracker installed on a device (step 2.38, T-115): its web app manifest and the
+   * worker that keeps its pages on the device. Both sit beside the games' addresses, so the
+   * worker's reach (its scope) is this league's tracker pages and nothing else.
+   */
+  'tracker-manifest': { path: ['score', 'manifest.webmanifest'], level: 'private' },
+  'tracker-worker': { path: ['score', 'tracker-worker.js'], level: 'private' },
+  /**
    * Accepting an invitation (P4 §4, T-226): the link in the invitation's email, built
    * only by the worker as it sends. `token` is the link's secret, in the path (record
    * 023): the page that opens it must answer with `Referrer-Policy: no-referrer` and
@@ -74,6 +88,12 @@ export const leaguePages = {
    * analytics (steps 1.14 and 1.17).
    */
   invitation: { path: ['invitation', ':token'], level: 'private' },
+  /**
+   * The accept page itself (step 2.97, record 086): the link above holds its token for the
+   * browser in a cookie and sends it here, so no secret stays in the address, the
+   * browser's history or the way back from signing in.
+   */
+  'invitation-held': { path: ['invitation'], level: 'private' },
 } as const satisfies Record<string, PageSpec>;
 
 export type LeaguePage = keyof typeof leaguePages;
@@ -259,6 +279,14 @@ export function leagueApiUrl(league: { readonly id: string }, path: readonly str
   const below = path.map((part) => `/${segment('path', part)}`).join('');
   return `/${leagueApiBase.join('/')}/${league.id}${below}`;
 }
+
+/**
+ * The id a game's place carries on a page that lists games (the admin's games list, the
+ * schedule grid), so an address can lead straight to it: `${leagueUrl(…)}#${gameAnchor(id)}`.
+ * The one maker of that anchor, for the pages that carry it and the addresses that lead
+ * to it (step 2.153's "Enter the score" among them).
+ */
+export const gameAnchor = (gameId: string): string => `game-${gameId}`;
 
 /**
  * The same request under a league's current short name, for forwarding an address

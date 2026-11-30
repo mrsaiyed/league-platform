@@ -13,6 +13,10 @@ import {
   type Viewer,
 } from '../../people/index.ts';
 import { recordingOf } from '../game-fields.ts';
+import type { MarkResult } from '../corrected-mark.ts';
+import { statisticsKept } from '../statistics-kept.ts';
+import { teamOwnCounts, unlinedCounts } from '../team-own-counts.ts';
+import type { PlayerKeyOf } from './read-game-snapshot.ts';
 import type {
   GamePageTeam,
   GamePersonRecord,
@@ -55,14 +59,25 @@ export type BoxScore = {
   readonly color: string | null;
   /** False: this viewer sees the team's totals and no player lines. */
   readonly playerLinesShown: boolean;
-  /** Totals over the team's players; recorded games only (P7 §8). */
+  /**
+   * The team's Total (step 2.196): its players' lines added up, with what was charged to
+   * the team itself (`teamTurnovers`) in its turnovers, and its points the game's score
+   * once there is one, which a typed score may make different from its players' points
+   * (S-26; `playersPoints` says what those add to). Recorded games only (P7 §8).
+   */
   readonly totals: Readonly<Record<string, number>>;
+  /** What the players' points add to; null when no line of the team has points. */
+  readonly playersPoints: number | null;
+  /** Turnovers charged to the team rather than a player, read from the saved plays. */
+  readonly teamTurnovers: number;
   readonly players: readonly BoxScorePlayer[];
 };
 
 export const playTypes = [
   'lineup',
   'score',
+  'unscore',
+  'move-score',
   'foul',
   'unfoul',
   'turnover',
@@ -78,6 +93,12 @@ export type PlayType = (typeof playTypes)[number];
 
 export type PlayLine = {
   readonly number: number;
+  /**
+   * The play's own ID in the game's log, as a live message's recent plays give it (T-753),
+   * so the page can redraw the plays a message brings over the ones it was drawn with
+   * (step 2.104, T-755). Absent for a play saved without one.
+   */
+  readonly playId?: string;
   readonly type: PlayType;
   readonly side: Side | null;
   readonly period: number | null;
@@ -90,6 +111,15 @@ export type PlayLine = {
   readonly playersIn: readonly PlayerRef[];
   readonly playersOut: readonly PlayerRef[];
   readonly score: { readonly home: number; readonly away: number };
+  /**
+   * A play an admin's correction wrote (step 2.250, T-737): a basket the grid added, and
+   * every basket moved to a teammate. Absent for the scoring screen's own plays.
+   */
+  readonly correction?: true;
+  /** A basket moved to a teammate: the period it was made in, where it still counts. */
+  readonly basketPeriod?: number;
+  /** A basket moved to a teammate: whose it was; null for a hidden team (`player` is whose it is now). */
+  readonly playerFrom?: PlayerRef | null;
 };
 
 export type GamePage = {
@@ -103,6 +133,24 @@ export type GamePage = {
     readonly finalizedAt: string | null;
     /** The date a final game was last corrected, never the reason (S-7). */
     readonly correctedOn: string | null;
+    /**
+     * While a reopen is open, the result as it stood before it (S-47, step 2.159): what the
+     * public is shown, marked "Being corrected". Null when no reopen is open.
+     */
+    readonly beingCorrected: MarkResult | null;
+    /**
+     * How many overtime periods a final game had (P7 §5.6), as its result keeps them: 0 in
+     * regulation; null when not known (a score typed in, a box score, a game final before
+     * the count was kept) and for every game that is not final.
+     */
+    readonly overtimePeriods: number | null;
+    /**
+     * "Statistics kept" (P7 §1), in order: what the box score's columns may be. The
+     * season's, as it is today, by the same function and from the same reads as the
+     * statistics page (statisticsKept), so the two pages agree after a season's
+     * statistics change, for games decided before it too (step 2.196).
+     */
+    readonly statKeys: readonly string[];
   };
   readonly scoreboard: {
     readonly home: {
@@ -137,6 +185,23 @@ const sideOf = (v: unknown): Side | null => (v === 'home' || v === 'away' ? v : 
 const idsOf = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
+const pointsOf = (play: Record<string, unknown>): 1 | 2 | 3 | null =>
+  play['points'] === 1 || play['points'] === 2 || play['points'] === 3 ? play['points'] : null;
+
+/** The score the saved plays add to: a live game's scoreboard. */
+function scoreOfPlays(plays: readonly unknown[]): Record<Side, number> {
+  const score = { home: 0, away: 0 };
+  for (const play of plays) {
+    if (!isRecord(play) || (play['type'] !== 'score' && play['type'] !== 'unscore')) continue;
+    const side = sideOf(play['side']);
+    const points = pointsOf(play);
+    // A basket taken back (T-432) counts no more.
+    if (side !== null && points !== null)
+      score[side] += play['type'] === 'score' ? points : -points;
+  }
+  return score;
+}
+
 function countsOf(document: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!isRecord(document)) return out;
@@ -151,14 +216,23 @@ export async function readGamePage(
   store: GamesReadStore,
   input: { readonly gameId: string },
   viewing: GameViewing,
+  /**
+   * Each player's key in this game, the snapshot's (T-462): the box score's last order
+   * where two players share a number, or have none, and the same name shown. Never the
+   * person's id, whose order tells when they were added. Without it such players keep the
+   * store's order.
+   */
+  keyOf?: PlayerKeyOf,
 ): Promise<Result<GamePage, ReadGamePageError>> {
   const game = await store.findGame(input.gameId);
   if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
-  const [teamRows, state, lines, correctedOn] = await Promise.all([
+  const [teamRows, state, lines, correctedOn, season, stood] = await Promise.all([
     store.teams([game.homeTeamId, game.awayTeamId]),
     store.state(game.id),
     store.lines(game.id),
     store.correctedOn(game.id),
+    store.seasonStatistics(game.seasonId),
+    store.resultBeingCorrected(game.id),
   ]);
   const team = (id: string): GamePageTeam | undefined => teamRows.find((t) => t.id === id);
   const home = team(game.homeTeamId);
@@ -170,9 +244,12 @@ export async function readGamePage(
     teamId: t.id,
     statsVisibility: t.statsVisibility as TeamStatsSetting['statsVisibility'],
   });
+  // The side kept as a team (T-771) is shown as a team whose numbers are not public, to
+  // everyone: its players are stand-ins, no one's, and never named or listed.
+  const asTeam = game.sideAsTeam;
   const shown: Record<Side, boolean> = {
-    home: statsShown(settingOf(home), viewing.viewer) === 'player_lines',
-    away: statsShown(settingOf(away), viewing.viewer) === 'player_lines',
+    home: asTeam !== 'home' && statsShown(settingOf(home), viewing.viewer) === 'player_lines',
+    away: asTeam !== 'away' && statsShown(settingOf(away), viewing.viewer) === 'player_lines',
   };
 
   // Everyone whose name may be needed: the lines and the plays of teams that are shown.
@@ -186,7 +263,8 @@ export async function readGamePage(
     if (!isRecord(play)) continue;
     const side = sideOf(play['side']);
     if (side === null || !shown[side]) continue;
-    for (const id of [play['playerId'], play['inId'], play['outId'], ...idsOf(play['playerIds'])]) {
+    const ids = [play['playerId'], play['fromId'], play['inId'], play['outId']];
+    for (const id of [...ids, ...idsOf(play['playerIds'])]) {
       if (typeof id === 'string') needed.add(id);
     }
   }
@@ -206,6 +284,7 @@ export async function readGamePage(
               lastName: person.lastName,
               isMinor: person.isMinor,
               nameRequest: person.visibility as 'none' | 'initials' | 'removed',
+              ...(person.walkUp === true ? { walkUp: true as const } : {}),
             },
             {
               audience: viewing.audience,
@@ -222,7 +301,15 @@ export async function readGamePage(
     };
   };
 
-  // Box scores.
+  // The scoreboard's scores: a live game's from its plays, otherwise the game's own.
+  const live = game.status === 'live' && plays.length > 0;
+  const running = scoreOfPlays(plays);
+  const scoreOf = (side: Side): number | null =>
+    live ? running[side] : side === 'home' ? game.homeScore : game.awayScore;
+  const teamOwn = teamOwnCounts(state);
+
+  // Box scores. The Total counts everything the team did (step 2.196): its players' lines,
+  // the turnovers charged to the team itself, and, for points, the game's score.
   const boxOf = (side: Side): BoxScore => {
     const t = teamOf[side];
     const own = lines.filter((l) => l.teamId === t.id);
@@ -233,15 +320,40 @@ export async function readGamePage(
         totals[key] = (totals[key] ?? 0) + value;
       }
     }
+    // What the stand-ins of a side kept as a team did, from the plays (T-771).
+    if (side === asTeam) {
+      const lined = new Set(own.map((l) => l.personId.toLowerCase()));
+      for (const [key, value] of Object.entries(unlinedCounts(state, side, lined).counts)) {
+        totals[key] = (totals[key] ?? 0) + value;
+      }
+    }
+    const teamTurnovers = teamOwn[side].turnovers;
+    if (teamTurnovers > 0) totals['turnovers'] = (totals['turnovers'] ?? 0) + teamTurnovers;
+    // What the players' points add to, said only where their lines are shown: a viewer
+    // who sees the team's Total alone has nothing to add up, and is handed nothing more.
+    const linesPoints = totals['points'] ?? null;
+    const playersPoints = shown[side] ? linesPoints : null;
+    const score = scoreOf(side);
+    if (linesPoints !== null && score !== null) totals['points'] = score;
+    // By number; then by the name shown (none last); then by the player's key in this game.
+    const keyOfLine = (personId: string) =>
+      keyOf === undefined ? '' : keyOf(game.id.toLowerCase(), personId.toLowerCase());
     const players: BoxScorePlayer[] = shown[side]
-      ? [...own]
+      ? own
+          .map((line) => ({
+            line,
+            ref: refOf(side, line.personId),
+            key: keyOfLine(line.personId),
+          }))
           .sort(
             (a, b) =>
-              Number(a.jerseyNumber ?? '999') - Number(b.jerseyNumber ?? '999') ||
-              a.personId.localeCompare(b.personId),
+              Number(a.line.jerseyNumber ?? '999') - Number(b.line.jerseyNumber ?? '999') ||
+              (a.ref.name === null ? 1 : 0) - (b.ref.name === null ? 1 : 0) ||
+              (a.ref.name ?? '').localeCompare(b.ref.name ?? '') ||
+              a.key.localeCompare(b.key),
           )
-          .map((line) => ({
-            ...refOf(side, line.personId),
+          .map(({ line, ref }) => ({
+            ...ref,
             played: line.played,
             seconds: line.secondsPlayed,
             stats: countsOf(line.stats),
@@ -254,12 +366,20 @@ export async function readGamePage(
       color: t.color,
       playerLinesShown: shown[side],
       totals,
+      playersPoints,
+      teamTurnovers,
       players,
     };
   };
 
   // Play-by-play from the engine's saved plays, with a running score.
-  const running = { home: 0, away: 0 };
+  const runningScore = { home: 0, away: 0 };
+  const periodOfPlay = new Map<string, number>();
+  for (const raw of plays) {
+    const at = isRecord(raw) ? count(raw['period']) : null;
+    if (isRecord(raw) && typeof raw['id'] === 'string' && at !== null)
+      periodOfPlay.set(raw['id'], at);
+  }
   const playLines: PlayLine[] = [];
   let period: number | null = null;
   for (const raw of plays) {
@@ -267,21 +387,32 @@ export async function readGamePage(
     const type = playTypes.find((t) => t === raw['type']);
     if (type === undefined) continue;
     const side = sideOf(raw['side']);
-    const points =
-      raw['points'] === 1 || raw['points'] === 2 || raw['points'] === 3 ? raw['points'] : null;
-    if (type === 'score' && side !== null && points !== null) running[side] += points;
+    const points = pointsOf(raw);
+    // A basket taken back (T-432) is said where the correction was made, and the score from
+    // there on is the corrected one, as the engine's runningScores gives it.
+    if (type === 'score' && side !== null && points !== null) runningScore[side] += points;
+    if (type === 'unscore' && side !== null && points !== null) runningScore[side] -= points;
     if (type === 'period' && count(raw['period']) !== null) period = raw['period'] as number;
     const open = side === null || shown[side];
     // A hidden team's substitutions and line-ups say only who played: left out.
     if (side !== null && !open && (type === 'sub' || type === 'lineup')) continue;
     const playerId = typeof raw['playerId'] === 'string' ? raw['playerId'] : null;
+    const fromId = typeof raw['fromId'] === 'string' ? raw['fromId'] : null;
+    const movedFrom =
+      type === 'move-score' && typeof raw['playId'] === 'string'
+        ? periodOfPlay.get(raw['playId'])
+        : undefined;
+    // A basket moved, or a basket the grid added, says it is a correction (T-737).
+    const correction =
+      type === 'move-score' || (type === 'score' && raw['source'] === 'correction');
     playLines.push({
       number: playLines.length + 1,
+      ...(typeof raw['id'] === 'string' ? { playId: raw['id'] } : {}),
       type,
       side,
       period: count(raw['period']) ?? period,
       clockMs: count(raw['clockMs']),
-      points: type === 'score' ? points : null,
+      points: type === 'score' || type === 'unscore' || type === 'move-score' ? points : null,
       timeoutSeconds: raw['seconds'] === 30 || raw['seconds'] === 60 ? raw['seconds'] : null,
       player: side !== null && open && playerId !== null ? refOf(side, playerId) : null,
       playersIn:
@@ -295,12 +426,16 @@ export async function readGamePage(
         side !== null && open && typeof raw['outId'] === 'string'
           ? [refOf(side, raw['outId'])]
           : [],
-      score: { home: running.home, away: running.away },
+      score: { home: runningScore.home, away: runningScore.away },
+      ...(correction ? { correction: true as const } : {}),
+      ...(movedFrom === undefined ? {} : { basketPeriod: movedFrom }),
+      ...(type === 'move-score'
+        ? { playerFrom: side !== null && open && fromId !== null ? refOf(side, fromId) : null }
+        : {}),
     });
   }
 
-  // The scoreboard: a live game's score from its plays, otherwise the game's own.
-  const live = game.status === 'live' && plays.length > 0;
+  // The scoreboard.
   const clockDoc = isRecord(state) && isRecord(state['clock']) ? state['clock'] : null;
   const remaining = clockDoc === null ? null : count(clockDoc['remainingMs']);
   const anchor = clockDoc === null ? null : count(clockDoc['anchorAt']);
@@ -314,10 +449,13 @@ export async function readGamePage(
       startsAt: game.startsAt,
       finalizedAt: game.finalizedAt,
       correctedOn: correctedOn ?? null,
+      beingCorrected: stood ?? null,
+      overtimePeriods: game.status === 'final' ? game.overtimePeriods : null,
+      statKeys: statisticsKept(season?.statKeys ?? [], season?.rules),
     },
     scoreboard: {
-      home: { teamId: home.id, name: home.name, score: live ? running.home : game.homeScore },
-      away: { teamId: away.id, name: away.name, score: live ? running.away : game.awayScore },
+      home: { teamId: home.id, name: home.name, score: scoreOf('home') },
+      away: { teamId: away.id, name: away.name, score: scoreOf('away') },
       period: plays.length > 0 ? (period ?? 1) : null,
       periods: periodsRaw === 2 || periodsRaw === 4 ? periodsRaw : null,
       clock:

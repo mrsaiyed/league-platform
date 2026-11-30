@@ -1,9 +1,16 @@
 // What a game's page shows, worked out on the server from the step 2.40 game page and
 // the step 2.32 snapshot, both read as a visitor (step 2.45; P7 §5.3; S-7, S-22). Only
 // words and numbers leave here; the page and its live part draw them.
-import type { GamePage, PlayLine } from '@srleagues/core';
-import type { BoxScoreColumn, BoxScorePlayer, PlayRow } from '@srleagues/ui';
-import { displayLabels } from '@srleagues/site';
+import {
+  publicGameState,
+  type GamePage,
+  type PlayLine,
+  type PublicGameClock,
+  type PublicGameState,
+  type PublicGameTruth,
+} from '@srleagues/core';
+import type { BoxScoreColumn, BoxScorePlayer, FinalPill, PlayRow } from '@srleagues/ui';
+import { displayLabels, finalPillOf } from '@srleagues/site';
 import { locale, t } from '../../server/messages.ts';
 import { hasStatLabel, statLabel } from '../stats-pages/index.ts';
 import { formatClock } from './clock.ts';
@@ -32,6 +39,13 @@ export function gameWords(): GameWords {
       foul: t('game.play.foul'),
       foulTeam: t('game.play.foulTeam'),
       unfoul: t('game.play.unfoul'),
+      unscore: t('game.play.unscore'),
+      unscoreOne: t('game.play.unscoreOne'),
+      unscoreTeam: t('game.play.unscoreTeam'),
+      moveScore: t('game.play.moveScore'),
+      moveScoreOne: t('game.play.moveScoreOne'),
+      moveScoreTeam: t('game.play.moveScoreTeam'),
+      correction: t('game.play.correction'),
       turnover: t('game.play.turnover'),
       turnoverTeam: t('game.play.turnoverTeam'),
       unturnover: t('game.play.unturnover'),
@@ -47,6 +61,9 @@ export function gameWords(): GameWords {
         scoreOne: t('game.play.noTeam.scoreOne'),
         foul: t('game.play.noTeam.foul'),
         unfoul: t('game.play.noTeam.unfoul'),
+        unscore: t('game.play.noTeam.unscore'),
+        unscoreOne: t('game.play.noTeam.unscoreOne'),
+        moveScore: t('game.play.noTeam.moveScore'),
         turnover: t('game.play.noTeam.turnover'),
         unturnover: t('game.play.noTeam.unturnover'),
         timeout: t('game.play.noTeam.timeout'),
@@ -79,21 +96,46 @@ export function statusNote(status: string): string | null {
   return status === 'forfeit' ? t('game.forfeit') : null;
 }
 
-/** The live part's words, for a game whose own status is `status`. */
-export function liveGameLabels(status: string): LiveGameLabels {
+/** The live part's words, for a game whose own status is `status` and public state `state`. */
+export function liveGameLabels(
+  status: string,
+  state?: PublicGameState,
+  counted: 'period' | 'half' | 'game' = 'period',
+): LiveGameLabels {
   const labels = displayLabels(t);
   return {
     region: t('game.region'),
     regionLive: t('game.live'),
     spokenScore: t('game.spokenScore'),
-    notStarted: notStartedText(status),
-    teamFouls: t('game.teamFouls'),
+    // A game whose start has passed with no score has not "not started" (step 2.159).
+    notStarted: state === 'awaiting-score' ? t('game.noScoreYet') : notStartedText(status),
+    teamFouls: t(
+      counted === 'game'
+        ? 'game.teamFouls.game'
+        : counted === 'half'
+          ? 'game.teamFouls.half'
+          : 'game.teamFouls',
+    ),
+    bonus: { 1: t('game.bonus.1'), 2: t('game.bonus.2') },
     latestPlay: t('game.latestPlay'),
     playersHidden: t('game.playersHidden'),
     nameNotShown: t('game.nameNotShown'),
     jerseyOnly: t('game.jerseyOnly'),
     playersTitle: t('game.liveStats'),
-    columns: [column('points'), column('fouls')],
+    onFloor: t('game.onFloor'),
+    // The rest of a player's line is drawn only when the season keeps it (T-754).
+    columns: [
+      { key: 'minutes', label: t('game.col.minutes.short'), fullName: t('game.col.minutes') },
+      column('points'),
+      column('fg3'),
+      { key: 'fg2', label: t('game.col.fg2.short'), fullName: t('game.col.fg2') },
+      column('fg1'),
+      column('turnovers'),
+      column('fouls'),
+    ],
+    timeoutsLeft: t('game.timeoutsLeft'),
+    reconnecting: t('game.reconnecting'),
+    playScore: { text: t('game.playScore'), spoken: t('game.playScoreSpoken') },
     scoreboard: labels.scoreboard,
     boxScore: labels.boxScore,
   };
@@ -149,6 +191,81 @@ export function titleLine(
 }
 
 /**
+ * The line under the title, from the game's one public truth (publicGameState, step 2.159):
+ * none for a game under way or still to come (the board says its day); "Ended Saturday,
+ * November 14" for a final game whose end is known; "Was set for …" for every other game
+ * whose start has passed, a forfeit and a game awaiting its score or being corrected
+ * among them, and for a final game whose end is not known. None with no planned time.
+ */
+export function truthLine(
+  startsAt: string | null,
+  timeZone: string,
+  truth: PublicGameTruth,
+): string | null {
+  if (truth.state === 'live' || truth.state === 'upcoming') return null;
+  if (truth.state === 'final' && truth.endedAt !== null) {
+    const day = new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      timeZone,
+    }).format(new Date(truth.endedAt));
+    return t('game.endedOn', { day });
+  }
+  if (startsAt === null) return null;
+  const when = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+  }).format(new Date(startsAt));
+  return t('game.wasSetFor', { when });
+}
+
+/**
+ * The game's one public truth (publicGameState, step 2.159), from what its page read: its
+ * day with no time, when it has one, is the published schedule's (`localDate`).
+ */
+export const gameTruthOf = (
+  page: GamePage,
+  clock: PublicGameClock,
+  localDate: string | null = null,
+): PublicGameTruth =>
+  publicGameState(
+    {
+      status: page.game.status,
+      startsAt: page.game.startsAt,
+      localDate,
+      homeScore: page.scoreboard.home.score,
+      awayScore: page.scoreboard.away.score,
+      finalizedAt: page.game.finalizedAt,
+      beingCorrected: page.game.beingCorrected,
+    },
+    clock,
+  );
+
+/**
+ * Which of a game's server-drawn parts its page shows in each public state: box scores only
+ * for a final game (a forfeit has none, P7 §5.6; a game being corrected shows the result as
+ * it stood, not the sheet being changed, T-384), and its plays except while it is corrected.
+ */
+export const shownParts = (
+  state: PublicGameState,
+): { readonly boxScores: boolean; readonly plays: boolean } => ({
+  boxScores: state === 'final',
+  plays: state !== 'being-corrected',
+});
+
+/** The board's pill of a state only the public truth knows; undefined for every other. */
+export function truthPill(state: PublicGameState): string | undefined {
+  if (state === 'awaiting-score') return t('game.awaitingScore');
+  if (state === 'being-corrected') return t('game.beingCorrected');
+  return undefined;
+}
+
+/**
  * The sentence under a forfeited game's score. It names who forfeited: the team given the
  * loser's score, as the season's rules write a forfeit. With the scores level it cannot
  * be told, and the sentence only says the game was decided by forfeit.
@@ -181,6 +298,14 @@ export type BoxScoreView = {
   /** Null: this team's players are hidden from visitors (S-22). */
   readonly players: readonly BoxScorePlayer[] | null;
   readonly totals: Readonly<Record<string, number>>;
+  /** Sentences under the table saying why a Total is not its column added up. */
+  readonly notes: readonly string[];
+  /**
+   * Set when nothing at all was recorded for this team (a box score typed for one team
+   * only): the table is left out and this one sentence stands in its place, rather than
+   * a Total of dashes beside a score on the board (step 2.196).
+   */
+  readonly nothingRecorded: string | null;
 };
 
 export type BoxScoresView =
@@ -189,21 +314,44 @@ export type BoxScoresView =
   | { readonly kind: 'tables'; readonly tables: readonly BoxScoreView[] };
 
 /**
- * A finished game's box scores, away team first as on the scoreboard. A statistic the
- * message file has no words for is left out, so no raw key is ever a heading (T-187).
+ * Why a team's Total is not what its column adds up to, where the page shows the column
+ * (step 2.196): its points are the typed final score, not its players' points (S-26), or
+ * its turnovers count some charged to the team itself. Nothing where the players' lines
+ * are hidden: there is no column to add up.
+ */
+function totalNotes(box: GamePage['boxScores'][number], keys: readonly string[]): string[] {
+  if (!box.playerLinesShown) return [];
+  const notes: string[] = [];
+  const score = box.totals['points'];
+  if (
+    keys.includes('points') &&
+    box.playersPoints !== null &&
+    score !== undefined &&
+    score !== box.playersPoints
+  ) {
+    notes.push(t('game.playersPointsDiffer', { players: box.playersPoints, score }));
+  }
+  if (keys.includes('turnovers') && box.teamTurnovers > 0) {
+    notes.push(t.plural('game.teamTurnovers', box.teamTurnovers));
+  }
+  return notes;
+}
+
+/**
+ * A finished game's box scores, away team first as on the scoreboard. The columns are the
+ * statistics the season keeps, in its order, as the statistics page draws them (P7 §1;
+ * the numbers audit's L7), each one this game recorded: a column wholly empty in both
+ * teams' lines was not kept for this game (P7 §5.2). A statistic the message file has no
+ * words for is left out, so no raw key is ever a heading (T-187).
  */
 export function buildBoxScores(page: GamePage): BoxScoresView {
   if (page.game.recording === 'final-score') return { kind: 'final-score-only' };
-  const keys: string[] = [];
-  const add = (stats: Readonly<Record<string, number>>) => {
-    for (const key of Object.keys(stats)) {
-      if (hasStatLabel(key) && !keys.includes(key)) keys.push(key);
-    }
-  };
+  const recorded = new Set<string>();
   for (const box of page.boxScores) {
-    add(box.totals);
-    for (const p of box.players) add(p.stats);
+    for (const key of Object.keys(box.totals)) recorded.add(key);
+    for (const p of box.players) for (const key of Object.keys(p.stats)) recorded.add(key);
   }
+  const keys = page.game.statKeys.filter((key) => hasStatLabel(key) && recorded.has(key));
   if (keys.length === 0) return { kind: 'no-stats' };
   const columns = keys.map(column);
   const ordered = [...page.boxScores].sort((a, b) =>
@@ -216,14 +364,20 @@ export function buildBoxScores(page: GamePage): BoxScoresView {
       teamName: box.name,
       columns,
       players: box.playerLinesShown
-        ? box.players.map((p) => ({
-            id: p.personId,
+        ? box.players.map((p, place) => ({
+            // Keyed by its place in the table, never the person's id (T-463, step 2.225).
+            id: `${box.side}-player-${place}`,
             jersey: p.jersey,
             name: boxScoreName(t('game.jerseyOnly'), t('game.nameNotShown'), p),
             cells: p.stats,
+            // A rostered player who never entered (P7 §5.6) reads so, not a row of dashes.
+            ...(p.played ? {} : { note: t('game.didNotPlay') }),
           }))
         : null,
       totals: box.totals,
+      notes: totalNotes(box, keys),
+      nothingRecorded:
+        Object.keys(box.totals).length === 0 ? t('game.nothingRecordedForTeam') : null,
     })),
   };
 }
@@ -264,7 +418,8 @@ export function buildPlays(page: GamePage, words: GameWords): readonly PlayPerio
       homeScore: line.score.home,
     };
     group.rows.push({
-      key: String(line.number),
+      // By play ID, so a live message's recent plays can take their rows' place (T-755).
+      key: line.playId ?? String(line.number),
       clock: line.clockMs === null ? '' : formatClock(line.clockMs),
       text: playSentence(words, {
         type: line.type,
@@ -273,10 +428,20 @@ export function buildPlays(page: GamePage, words: GameWords): readonly PlayPerio
         points: line.points,
         playerIn: playerOf(words, line.playersIn[0]),
         playerOut: playerOf(words, line.playersOut[0]),
-        period: line.period === null ? null : periodName(words, line.period, periods),
+        period:
+          line.type === 'move-score'
+            ? line.basketPeriod === undefined
+              ? null
+              : periodName(words, line.basketPeriod, periods)
+            : line.period === null
+              ? null
+              : periodName(words, line.period, periods),
+        ...(line.playerFrom === undefined ? {} : { playerFrom: playerOf(words, line.playerFrom) }),
+        ...(line.correction === true ? { correction: true } : {}),
       }),
       ...(line.side === null ? {} : { team: { color: colorOf(line.side) } }),
-      ...(line.type === 'score'
+      // A basket taken back says the corrected score after it (T-432).
+      ...(line.type === 'score' || line.type === 'unscore'
         ? { score: { text: t('game.playScore', names), spoken: t('game.playScoreSpoken', names) } }
         : {}),
     });
@@ -291,7 +456,16 @@ export type GameBoard = {
   readonly when?: { readonly day: string; readonly time?: string } | undefined;
   /** Where it is played: the venue, and the court when it has one. */
   readonly placeText?: string | undefined;
+  /** A final game won in overtime: its pill, "Final, OT", said "Final after overtime" (P7 §5.6). */
+  readonly finalPill?: FinalPill | undefined;
 };
+
+/**
+ * The board's pill for a final game won in overtime, as its result keeps it (P7 §5.6):
+ * "Final, OT", "Final, 2OT". Undefined for any other game, whose pill is as before.
+ */
+export const boardFinalPill = (page: GamePage): FinalPill | undefined =>
+  finalPillOf(t, page.game.overtimePeriods);
 
 /** The two teams' own colors, as the game's page read them. */
 export const boardColors = (page: GamePage): GameBoard['colors'] => ({

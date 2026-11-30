@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import {
@@ -6,20 +7,43 @@ import {
   DesignStyle,
   headerSeason,
   LeagueNotice,
+  SignedOutNotice,
+  MyTeamEntry,
   signInHrefFrom,
   SiteFooter,
   SiteHeader,
+  SiteNotice,
   type LeagueRouteProps,
 } from '../../features/shell/index.ts';
 import { isStaffAddress } from '../../features/staff/index.ts';
+import { myTeamsOf } from '../../features/team-pages/index.ts';
 import { isTrackerAddress } from '../../features/tracker/index.ts';
 import { webPorts } from '../../server/container.ts';
+import { commandContextOf } from '../../server/context.ts';
+import type { LeagueView } from '../../server/league-gate.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
-import { leagueSites, siteOf } from '../../server/league-site.ts';
+import { siteOfThisRequest } from '../../server/league-site.ts';
+import { leagueRobots, siteFactsOfThisRequest } from '../../server/league-search-marks.ts';
 import { leagueView, signedInEmail } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { pathHeader } from '../../server/request-facts-header.ts';
 import './league-site.css';
+
+/** "My team" in the account menu, once the person's teams of the season have been read. */
+async function MyTeamOfPerson({
+  view,
+  email,
+  path,
+  teams,
+}: {
+  readonly view: LeagueView;
+  readonly email: string | null;
+  readonly path: string;
+  readonly teams: Promise<number>;
+}) {
+  const menu = accountMenuOf(view, email, path, await teams);
+  return <MyTeamEntry entry={menu === null ? null : menu.myTeam} />;
+}
 
 /**
  * Every page of one league. Each page refuses the league to those who may not see
@@ -32,8 +56,25 @@ import './league-site.css';
  * pages the header also holds the season picker, so the seasons are read here; the page
  * under it reads the same ones without asking again (league-seasons.ts). The account button
  * (U-8) is the signed-in person's own, drawn for this request only (account-menu.ts); it is
- * on the admin's pages and the scoring page too, which sit under this layout.
+ * on the admin's pages and the scoring page too, which sit under this layout. Here it has
+ * "My team" for someone with a team of the season (step 2.168), so their teams are read
+ * for a signed-in person only. A page the person has just signed out from says "You are
+ * signed out." under the header (R-30).
  */
+/**
+ * Every page of a league that is not to be indexed (it asked, or children may be in it:
+ * U-10, U-18) says so in its head, once here for all of them (step 2.60). A league the
+ * page may not show gets nothing of its own.
+ */
+export async function generateMetadata({ params }: LeagueRouteProps): Promise<Metadata> {
+  const view = await leagueView((await params).league, 'site');
+  if (view === null) return {};
+  return leagueRobots(
+    await siteFactsOfThisRequest(view.context.league.id),
+    (await webPorts()).testCopy,
+  );
+}
+
 export default async function LeagueLayout({
   children,
   params,
@@ -41,7 +82,7 @@ export default async function LeagueLayout({
   const routeLeague = (await params).league;
   const view = await leagueView(routeLeague, 'site');
   if (view === null) return children;
-  const site = await siteOf(view.context.league, await leagueSites());
+  const site = await siteOfThisRequest(view.context.league.id, view.context.league.slug);
   const path = (await headers()).get(pathHeader) ?? '';
   const league = view.context.league;
   // The tracker has a frame of its own (step 2.35; docs/build/DESIGN.md section 7, line
@@ -59,25 +100,53 @@ export default async function LeagueLayout({
   const current = currentMenuPage(league, path);
   const season =
     current === null ? null : headerSeason(league, path, await seasonsOfLeague(league.id));
+  const account = view.context.account;
+  const ports = await webPorts();
+  const facts = await siteFactsOfThisRequest(league.id);
+  const email = await signedInEmail();
+  // The person's teams are read while the header is drawn, not before it: waiting for them
+  // here, for a signed-in person only, would let the page under the header be drawn first
+  // for them and not for a visitor, and the page's own picker would then be numbered
+  // differently (React's useId), so the page served would differ by who asked.
+  const teams =
+    account === null
+      ? null
+      : myTeamsOf(ports, {
+          leagueId: league.id,
+          accountId: account.accountId,
+          holder: () => ports.accessOf(commandContextOf(view.context)),
+        }).then((mine) => mine.teams.length);
   return (
     <div className="league-site ui-root">
       <DesignStyle design={site.design} />
       <a className="site-skip" href="#content">
         {t('shell.skipToContent')}
       </a>
+      <SiteNotice notice={facts.notice} />
       <SiteHeader
         league={league}
         name={site.name}
-        account={accountMenuOf(view, await signedInEmail(), path)}
+        account={accountMenuOf(view, email, path)}
+        myTeam={
+          teams === null ? undefined : (
+            <MyTeamOfPerson view={view} email={email} path={path} teams={teams} />
+          )
+        }
         signInHref={signInHrefFrom(path)}
         current={current}
         season={season}
       />
+      <SignedOutNotice path={path} signedIn={account !== null} />
       <LeagueNotice status={view.context.league.status} />
       <div className="site-body" id="content">
         {children}
       </div>
-      <SiteFooter name={site.name} madeUp={(await webPorts()).madeUpWorld} />
+      <SiteFooter
+        name={site.name}
+        from={path}
+        madeUp={ports.madeUpWorld}
+        testCopy={ports.testCopy}
+      />
     </div>
   );
 }

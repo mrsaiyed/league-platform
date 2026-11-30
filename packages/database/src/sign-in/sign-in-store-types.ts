@@ -25,6 +25,8 @@ export type PendingCode = {
   readonly verifyType: VerifyType | null;
   readonly expiresAt: Date;
   readonly attemptsLeft: number;
+  /** The known device that asked for it (T-510), else null: each asker's entry is its own (T-511). */
+  readonly knownDevice: string | null;
 };
 
 export type CodeAttempt =
@@ -33,6 +35,24 @@ export type CodeAttempt =
   | {
       readonly status: 'taken';
       readonly verifyType: VerifyType | null;
+      readonly attemptsLeft: number;
+    };
+
+/** A waiting change of email (T-455): one per sign-in user, the code only hashed (0032). */
+export type PendingEmailChange = {
+  readonly newEmail: string;
+  readonly codeHash: string;
+  readonly expiresAt: Date;
+  readonly attemptsLeft: number;
+};
+
+export type EmailChangeAttempt =
+  | { readonly status: 'none' }
+  | { readonly status: 'used-up' }
+  | {
+      readonly status: 'taken';
+      readonly newEmail: string;
+      readonly codeHash: string;
       readonly attemptsLeft: number;
     };
 
@@ -95,8 +115,16 @@ export type DatabaseSignInStore = {
   };
   readonly codes: {
     readonly putCode: (email: string, code: PendingCode) => Promise<void>;
-    readonly takeCodeAttempt: (email: string, at: Date) => Promise<CodeAttempt>;
-    readonly dropCode: (email: string) => Promise<void>;
+    readonly takeCodeAttempt: (
+      email: string,
+      at: Date,
+      knownDevice: string | null,
+    ) => Promise<CodeAttempt>;
+    readonly knownDeviceCodeWaiting: (email: string, at: Date) => Promise<boolean>;
+    readonly dropCode: (email: string, knownDevice: string | null) => Promise<void>;
+    readonly putEmailChange: (accountId: string, change: PendingEmailChange) => Promise<void>;
+    readonly takeEmailChangeAttempt: (accountId: string, at: Date) => Promise<EmailChangeAttempt>;
+    readonly dropEmailChange: (accountId: string) => Promise<void>;
     readonly putProof: (proofHash: string, proof: HeldProof) => Promise<void>;
     readonly peekProof: (proofHash: string, at: Date) => Promise<HeldProof | undefined>;
     readonly takeProof: (proofHash: string, at: Date) => Promise<HeldProof | undefined>;

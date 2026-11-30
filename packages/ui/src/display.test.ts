@@ -230,6 +230,28 @@ describe('box score table', () => {
     expect(html).toContain('Player numbers are not shown.');
     expect(html).toContain('61');
   });
+  it('says under the table why a Total is not its column added up, one sentence a line', () => {
+    const notes = ['The players’ points add to 48.', 'One turnover was the team’s own.'];
+    const html = render(
+      createElement(BoxScoreTable, {
+        teamName: 'Hawks',
+        columns,
+        players: [{ id: 'p', jersey: '7', name: 'Pia', cells: { pts: 48 } }],
+        totals: { pts: 50 },
+        notes,
+        labels,
+      }),
+    );
+    for (const note of notes) {
+      expect(html).toContain(`<p class="ui-table-notice" dir="auto">${note}</p>`);
+    }
+    // After the table, inside its frame, so it stays put while the table scrolls.
+    expect(html.indexOf('</table>')).toBeLessThan(html.indexOf(notes[0] ?? ''));
+    const without = render(
+      createElement(BoxScoreTable, { teamName: 'Hawks', columns, players: [], totals: {}, labels }),
+    );
+    expect(without).not.toContain('ui-table-notice');
+  });
 });
 
 describe('sortable statistics table', () => {
@@ -517,6 +539,10 @@ describe('review fixes', () => {
     expect(displayCss).toContain(String.raw`'\25BC' / ''`);
     expect(displayCss).toMatch(/\.ui-sort-button \{[^}]*min-block-size: var\(--tap\)/);
     expect(displayCss).toMatch(/\.ui-note-mark a \{[^}]*min-block-size: 1\.5rem/);
+    // A row's linked name is 44 high, its extra height taken back from the cell's padding.
+    expect(displayCss).toMatch(
+      /\.ui-table tbody th a\[data-row-link\] \{[^}]*padding-block: calc\(var\(--step-3\) - var\(--step-1\) \/ 2\);[^}]*margin-block: calc\(var\(--step-1\) \/ 2 - var\(--step-3\)\);[^}]*min-block-size: var\(--tap\);/,
+    );
   });
 });
 

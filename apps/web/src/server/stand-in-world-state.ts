@@ -6,8 +6,9 @@
 // activity log. Every area of the web app reads and writes this one set of rows
 // (stand-in-world.ts), so a team added, a schedule published or a score typed shows
 // wherever the product shows it. Plain data only, so a transaction can copy it whole.
+import { listedByDefault } from '@srleagues/core';
 import type {
-  ActivityEntry,
+  ActivityRecord,
   Audience,
   DraftRecord,
   GameRecord,
@@ -18,8 +19,10 @@ import type {
   PersonRecord,
   PersonSensitiveFields,
   RosterEntryRecord,
+  LostScoringSession,
   ScoringSession,
   SeasonAdjustment,
+  SeasonCoinFlip,
   SettingPlace,
   StandingsStore,
   TeamRecord,
@@ -54,15 +57,25 @@ export type WorldSeason = {
 export type WorldDivision = {
   readonly id: string;
   readonly seasonId: string;
+  /** The division it sits under, or null at the top (as the divisions table, 0007). */
+  readonly parentDivisionId: string | null;
   readonly name: string;
+  /** Lower-case #rrggbb, or null for the league's own colors. */
+  readonly color: string | null;
   readonly sort: number;
   readonly binned: boolean;
+  readonly version: number;
 };
 
 /** A person, with the fields only staff may read, and the account they are, if any. */
 export type WorldPerson = PersonRecord & {
   readonly sensitive: PersonSensitiveFields;
   readonly accountId: string | null;
+  /**
+   * Present for a person a scorer's table added: the database reads it from the table's
+   * `add-player` event, which stays when their roster place goes (S-136, step 2.254).
+   */
+  readonly addedAtTable?: true;
 };
 
 /** A roster entry, with what the scorer's table marks on it (S-6, record 058). */
@@ -75,7 +88,7 @@ export type WorldRound = {
   readonly id: string;
   readonly seasonId: string;
   readonly number: number;
-  /** Null: shown as "Round n". */
+  /** Null: shown as the league's word for a round and its number (T-777). */
   readonly label: string | null;
   readonly date: string | null;
 };
@@ -106,10 +119,15 @@ export type LeagueWorld = {
   /** Its short name and its own name, as the leagues table keeps them. */
   readonly slug: string;
   readonly name: string;
-  /** Who plays in the league (R-15). */
-  readonly audience: Audience;
+  /** Who plays in the league (R-15); League settings → Profile changes it (step 2.125). */
+  audience: Audience;
   /** The league's own time zone: its "today" and its game times. */
-  readonly timeZone: string;
+  timeZone: string;
+  /** The rest of its profile, as the leagues table keeps it (step 2.125): its contact
+   * email, where it plays (null is none) and whether it is listed in /find (U-10). */
+  contactEmail: string;
+  city: string | null;
+  listed: boolean;
   currentSeasonId: string | null;
   seasons: WorldSeason[];
   divisions: WorldDivision[];
@@ -125,7 +143,15 @@ export type LeagueWorld = {
   drafts: DraftRecord[];
   assignments: { readonly gameId: string; readonly accountId: string }[];
   corrections: (NewGameCorrection & { readonly on: string })[];
+  /** The format each game was given (step 2.119, migration 0026), by game id; absent for none. */
+  givenFormats?: Readonly<Record<string, unknown>>;
+  /** Who decided each game by hand, as `finalized_by` keeps it (migration 0028). */
+  deciders: Record<string, string | null>;
   sessions: ScoringSession[];
+  /** Where each session was last heard (T-335), by session id, as heard_seq keeps it. */
+  sessionsHeard: Record<string, number>;
+  /** The sessions a game was taken from, as the database keeps them (0027, T-335). */
+  lostSessions: (LostScoringSession & { readonly gameId: string })[];
   states: { readonly gameId: string; readonly seq: number; readonly state: unknown }[];
   events: NewGameEvent[];
   /** Box score lines, with the number worn: the tracker's and the grid's, one table. */
@@ -135,15 +161,18 @@ export type LeagueWorld = {
   standingsRows: Record<string, SavedStandingsRow[]>;
   playerTotals: Record<string, SavedPlayerTotals[]>;
   adjustments: (SeasonAdjustment & { readonly seasonId: string; readonly binned: boolean })[];
+  /** Coin flips the admin recorded for teams level after every tiebreaker (S-89). */
+  coinFlips: (SeasonCoinFlip & { readonly seasonId: string; readonly binned: boolean })[];
   imports: ImportRecord[];
   settings: WorldSetting[];
-  activity: ActivityEntry[];
+  /** Kept as the database keeps it: each entry with its id and its moment (step 2.77). */
+  activity: ActivityRecord[];
 };
 
 /** A league that holds nothing yet. */
 export function emptyLeagueWorld(
   league: { readonly id: string; readonly slug: string; readonly name: string },
-  facts: Pick<LeagueWorld, 'audience' | 'timeZone'>,
+  facts: Pick<LeagueWorld, 'audience' | 'timeZone'> & { readonly city?: string | null },
 ): LeagueWorld {
   return {
     leagueId: league.id,
@@ -151,6 +180,11 @@ export function emptyLeagueWorld(
     name: league.name,
     audience: facts.audience,
     timeZone: facts.timeZone,
+    // Made as the leagues command makes one: a contact email of its own (step 2.240) and
+    // listed as U-10 starts it for who plays (create-league.ts).
+    contactEmail: `${league.slug}@example.org`,
+    city: facts.city ?? null,
+    listed: listedByDefault[facts.audience],
     currentSeasonId: null,
     seasons: [],
     divisions: [],
@@ -165,7 +199,10 @@ export function emptyLeagueWorld(
     drafts: [],
     assignments: [],
     corrections: [],
+    deciders: {},
     sessions: [],
+    sessionsHeard: {},
+    lostSessions: [],
     states: [],
     events: [],
     lines: [],
@@ -173,6 +210,7 @@ export function emptyLeagueWorld(
     standingsRows: {},
     playerTotals: {},
     adjustments: [],
+    coinFlips: [],
     imports: [],
     settings: [],
     activity: [],

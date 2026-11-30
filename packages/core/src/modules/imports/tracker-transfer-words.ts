@@ -67,7 +67,10 @@ const valueWords = (value: string) =>
 
 /** One line that differs, in plain words. */
 export function differenceLine(words: Words, difference: LineDifference): string {
-  const who = playerName(words, difference.playerId);
+  const who =
+    difference.team === undefined
+      ? playerName(words, difference.playerId)
+      : `${teamName(words, difference.team)} (as a team)`;
   switch (difference.what) {
     case 'missing':
       return `${who}: has a box score line in the tracker but none here.`;
@@ -288,6 +291,10 @@ function stopLines(words: Words, stop: TransferStop): string[] {
       return [`The game could not be reopened here as the tracker reopened it (${stop.code}).`];
     case 'not-sent':
       return [`The game’s actions could not be sent (${stop.code}).`];
+    case 'statistic-not-kept':
+      return [
+        `This game holds ${stop.statistic}, which the season does not keep, so nothing was moved. To bring the games over, choose a set that keeps ${stop.statistic} in the season’s settings, under “Statistics kept”, and run the transfer again.`,
+      ];
     case 'action-refused':
       return [`Action ${stop.seq} was refused here: ${stop.message}`];
     case 'not-released':

@@ -6,18 +6,27 @@
 // A league with no release, or whose stored design does not pass the schema, gets the
 // neutral starting design; so does a league the source does not know, which also takes
 // its short name.
+import type { LeagueWording } from '@srleagues/contracts';
 import type { DesignDocument } from '@srleagues/site';
 import { neutralStartingDesign, startingDesign } from '@srleagues/site';
+import { cache } from 'react';
 import { webPorts } from './container.ts';
+import { keepLeagueWording } from './messages.ts';
 
 export type LeagueSite = {
   /** The league's own name, shown first in the header (U-8). It can be in any script (T-188). */
   readonly name: string;
   readonly design: DesignDocument;
+  /** The league's own words (step 2.139): "Conference" for a division, and so on. */
+  readonly wording?: LeagueWording | undefined;
 };
 
 /** What a source knows of a league: its name, and its design when one is saved. */
-export type FoundSite = { readonly name: string; readonly design?: DesignDocument | undefined };
+export type FoundSite = {
+  readonly name: string;
+  readonly design?: DesignDocument | undefined;
+  readonly wording?: LeagueWording | undefined;
+};
 
 /** Where a league's name and design are read from, by league id. */
 export type LeagueSiteSource = (leagueId: string) => FoundSite | undefined;
@@ -40,9 +49,24 @@ export async function siteOf(
   return siteFrom(league, await lookup(league.id));
 }
 
+/**
+ * A league's name and design for this request, read once however many of its frames and
+ * screens ask (React cache, one per request): the league's layout, the admin's frame and
+ * the refusal screen that Next.js draws into every page (step 2.157).
+ */
+export const siteOfThisRequest = cache(
+  async (leagueId: string, slug: string): Promise<LeagueSite> => {
+    const site = await siteOf({ id: leagueId, slug }, await leagueSites());
+    // Every message of this request is worded in the league's own words (step 2.139).
+    keepLeagueWording(site.wording);
+    return site;
+  },
+);
+
 function siteFrom(league: { readonly slug: string }, found: FoundSite | undefined): LeagueSite {
   return {
     name: found?.name ?? league.slug,
     design: found?.design ?? startingDesign(neutralStartingDesign),
+    ...(found?.wording === undefined ? {} : { wording: found.wording }),
   };
 }

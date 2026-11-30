@@ -36,13 +36,16 @@ export const CLOCK_MODES: readonly ClockMode[] = ['stop', 'running'];
 /** Where a last-minutes stop clock applies: the end of every period, of each half, or of the game. */
 export type StopClockScope = 'period' | 'half' | 'game';
 export const STOP_CLOCK_SCOPES: readonly StopClockScope[] = ['period', 'half', 'game'];
+/** When team fouls start again from none: each period, each half or once a game. */
+export type TeamFoulsReset = 'period' | 'half' | 'game';
+export const TEAM_FOULS_RESETS: readonly TeamFoulsReset[] = ['period', 'half', 'game'];
 
 export type Rules = {
   /** Regulation periods: 2 halves or 4 quarters. */
   periods: 2 | 4;
   periodSeconds: number;
   overtimeSeconds: number;
-  /** Team fouls in a period that put the other team in the bonus. */
+  /** Team fouls in a foul window (`teamFoulsReset`) that put the other team in the bonus. */
   bonusFouls: number;
   /** Team fouls for the double bonus, or null when the format has none. */
   doubleBonusFouls: number | null;
@@ -75,6 +78,23 @@ export type Rules = {
   mercyLead?: number | null;
   /** Personal fouls that mark a player out (`Line.fouledOut`). */
   playerFoulLimit?: number | null;
+  /**
+   * When team fouls, and with them the bonus, start again from none (step 2.123).
+   * Absent means each period, as in every game saved before it and every game of the
+   * Al-Hadi tracker. Overtime always continues the last regulation window's count: the
+   * last period's, the second half's or the game's (S-114). Read through `foulWindow`.
+   */
+  teamFoulsReset?: TeamFoulsReset;
+  /**
+   * How minutes are counted when the clock is set (S-71, record 077). Absent, as in
+   * every game of the Al-Hadi tracker and every game saved before it: on the clock's
+   * running time, where time put back on the clock winds the period back and time
+   * taken off counts for nobody. 'game-clock': on the game clock, so in each period the
+   * time played is the time the period started with less what the clock shows; a clock
+   * set wrongly and set right changes nothing. Only the new product sets it, and
+   * `checkRules` never keeps it, so the tracker cannot turn it on.
+   */
+  minutesFollow?: 'game-clock';
 };
 export type TimeoutRules = Required<
   Pick<
@@ -169,8 +189,10 @@ export function inLastMinutes(rules: Rules, period: number, remainingMs: number)
  * running clock there themselves (S-21: the scorer overrides anything automatic).
  * That switch holds for the rest of the window it was made in: it carries the
  * `lastMinutes` flag from when it was made, so setting the clock back does not undo
- * it, and any later change of period ends it. The tracker's switch shows this mode,
- * and a foul or a timeout follows it.
+ * it, and any later change of period ends it. A switch back Off inside the same window,
+ * where the game was on a running clock before those taps, ends with the window too
+ * (step 2.252, S-124): it carries the flag as well, and the game goes back to the clock
+ * it had. The tracker's switch shows this mode, and a foul or a timeout follows it.
  */
 export function clockModeAt(
   state: GameState,
@@ -185,9 +207,32 @@ export function clockModeAt(
     if (p.mercyClock) break;
     // A new period is a new window.
     if (p.type === 'period') break;
-    if (p.type === 'clock-mode') return p.lastMinutes ? 'running' : 'stop';
+    if (p.type === 'clock-mode') return p.lastMinutes ? p.mode : 'stop';
   }
   return 'stop';
+}
+
+/**
+ * Does a switch Off at `remainingMs` end with the last minutes (step 2.252, S-124)? Only
+ * inside them, where the running clock in force is the scorer's own switch On made in
+ * this window (a run of the scorer's taps there, none crossing a new period or the
+ * mercy rule's switch), and the game was on a running clock just before the first of
+ * those taps. Where it was on a stop clock (a stop-clock season, or Off chosen before
+ * the last minutes), Off puts back the clock it had for the rest of the game, as always.
+ */
+function offEndsWithWindow(s: GameState, d: Derived): boolean {
+  if (!inLastMinutes(s.rules, d.period, s.clock.remainingMs)) return false;
+  let first: number | null = null;
+  for (let i = s.plays.length - 1; i >= 0; i--) {
+    const p = s.plays[i]!;
+    if (p.mercyClock || p.type === 'period') break;
+    if (p.type !== 'clock-mode') continue;
+    // A switch made before the window began, in this period: the taps began before it.
+    if (p.lastMinutes !== true) break;
+    if (p.mode === 'running') first = i;
+  }
+  if (first === null) return false;
+  return derive({ ...s, plays: s.plays.slice(0, first) }).clockMode === 'running';
 }
 
 /** Players on the floor per team. */
@@ -200,6 +245,26 @@ const RECENT_LIMIT = 300;
 export type Play =
   | { type: 'lineup'; side: Side; playerIds: string[] }
   | { type: 'score'; side: Side; playerId: string; points: 1 | 2 | 3 }
+  /**
+   * Takes back one earlier basket, named by its own play ID (`Stamp.id`), never by its
+   * place: the basket then reads as never made. `side`, `playerId` and `points` repeat
+   * the basket's (T-432). Written by a correction; the Al-Hadi tracker never sends it.
+   */
+  | { type: 'unscore'; side: Side; playerId: string; points: 1 | 2 | 3; playId: string }
+  /**
+   * Gives one earlier basket, named by its play ID, to a teammate (`playerId`), from the
+   * player who has it now (`fromId`): its period, its clock time and the team's numbers
+   * stay as they were; only whose points they are changes (S-122, T-736). Written by a
+   * correction; the Al-Hadi tracker never sends it.
+   */
+  | {
+      type: 'move-score';
+      side: Side;
+      playerId: string;
+      fromId: string;
+      points: 1 | 2 | 3;
+      playId: string;
+    }
   | { type: 'foul'; side: Side; playerId: string }
   | { type: 'unfoul'; side: Side; playerId: string }
   | { type: 'turnover'; side: Side; playerId: string }
@@ -251,20 +316,63 @@ export type Stamp = {
   /**
    * This switch to a running clock was made inside the last-minutes stop clock, so it
    * holds for the rest of that window (`clockModeAt`). Set when made, so restamping
-   * the play's clock time later does not change it.
+   * the play's clock time later does not change it. On a switch to a stop clock (step
+   * 2.252, `offEndsWithWindow`): it was made inside the same window, after the scorer's
+   * own switch On there, in a game on a running clock before those taps; it holds for
+   * the rest of the window only, and the game then goes back to that running clock. A
+   * game recorded before step 2.252 has no such play, so it reads as it always did.
    */
   lastMinutes?: true;
+  /**
+   * Under minutes on the game clock only: the clock's true running time when the play
+   * was recorded (`Clock.ranMs`), which is never rewritten. `clockMs` and `elapsedMs`
+   * are reckoned from it again whenever the clock is set (`reckon`).
+   */
+  ranMs?: number;
+  /**
+   * A basket an admin's correction added (T-408, T-737): the platform marks it so the
+   * public play list can say so. The engine never reads it.
+   */
+  source?: 'correction';
 };
 export type LoggedPlay = Play & Stamp;
+
+/**
+ * Who each basket counts for now, by its play ID: the newest `move-score` naming it
+ * gives it to its player (T-736); a basket never moved is its scorer's. Baskets only.
+ */
+export function basketOwners(plays: readonly LoggedPlay[]): Map<string, string> {
+  const owner = new Map<string, string>();
+  for (const play of plays) {
+    if (play.type === 'score') owner.set(play.id, play.playerId);
+    else if (play.type === 'move-score' && owner.has(play.playId))
+      owner.set(play.playId, play.playerId);
+  }
+  return owner;
+}
 
 export type Clock = {
   remainingMs: number;
   running: boolean;
   /** While running, the moment `remainingMs` and `elapsedMs` were last brought up to date. */
   anchorAt: number;
-  /** Cumulative time the clock has run across every period: what minutes are measured in. */
+  /**
+   * What minutes are measured in. By default the cumulative time the clock has run
+   * across every period. Under minutes on the game clock, the game time played: each
+   * period's start less what its clock shows, added up.
+   */
   elapsedMs: number;
+  /** Under minutes on the game clock only: all the time the clock has truly run, never wound back. */
+  ranMs?: number;
 };
+
+/**
+ * Under minutes on the game clock only: the clock set to `ms` at `ranMs` of the clock's
+ * running time, in `segment`, the stretch from one period play to the next (0 before
+ * the first). Kept as a fact and never rewritten; a second set at the same moment
+ * replaces it, and a set to what the clock shows anyway removes it.
+ */
+export type ClockSet = { segment: number; ranMs: number; ms: number };
 
 export type GameState = {
   version: 1;
@@ -278,6 +386,8 @@ export type GameState = {
   recent: string[];
   /** Time of the last applied command; later commands never run the clock backwards. */
   lastAt: number;
+  /** Under minutes on the game clock only: every set of the clock still standing, in order. */
+  clockSets?: ClockSet[];
 };
 
 export type Line = {
@@ -304,7 +414,10 @@ export type TeamView = {
   turnovers: number;
   /** Turnovers charged to the team rather than a player. */
   teamTurnovers: number;
-  /** Team fouls counted toward the bonus in the current period. */
+  /**
+   * Team fouls counted toward the bonus in the current foul window: the period, the
+   * half or the game, as `teamFoulsReset` says (`foulWindow`).
+   */
   periodFouls: number;
   onCourt: string[];
   /** This team's own foul trouble. */
@@ -360,16 +473,18 @@ export function periodOptions(rules: Rules, current = 1) {
 }
 
 export function newGame(rules: Rules = DEFAULT_RULES, now = 0): GameState {
+  const clock = { remainingMs: periodMs(rules, 1), running: false, anchorAt: now, elapsedMs: 0 };
   return {
     version: 1,
     status: 'scheduled',
     rules: { ...rules },
-    clock: { remainingMs: periodMs(rules, 1), running: false, anchorAt: now, elapsedMs: 0 },
+    clock: onGameClock(rules) ? { ...clock, ranMs: 0 } : clock,
     plays: [],
     redo: [],
     colorsSwapped: false,
     recent: [],
     lastAt: now,
+    ...(onGameClock(rules) ? { clockSets: [] } : {}),
   };
 }
 
@@ -379,15 +494,279 @@ export function clockAt(state: GameState, now: number): Clock {
   if (!c.running) return { ...c };
   const ran = Math.min(c.remainingMs, Math.max(0, now - c.anchorAt));
   const remainingMs = c.remainingMs - ran;
-  return {
+  const next = {
     remainingMs,
     running: remainingMs > 0,
     anchorAt: Math.max(c.anchorAt, now),
     elapsedMs: c.elapsedMs + ran,
   };
+  if (!onGameClock(state.rules)) return next;
+  // On the game clock, time run above the period's start (a clock set too high) is not
+  // played: the game time is the start less what the clock shows (S-71).
+  const { lengthMs } = segmentNow(state, state.clockSets ?? []);
+  return {
+    ...next,
+    elapsedMs: c.elapsedMs + Math.min(lengthMs, c.remainingMs) - Math.min(lengthMs, remainingMs),
+    ranMs: ranOfClock(c) + ran,
+  };
 }
 
-const bonusLevel = (fouls: number, rules: Rules): 0 | 1 | 2 =>
+// ------------------------------------------------- minutes on the game clock (S-71)
+//
+// Under `minutesFollow: 'game-clock'` the engine keeps facts and reckons from them,
+// never overwriting: the clock's true running time (`Clock.ranMs`), the running time of
+// each play (`Stamp.ranMs`) and each set of the clock (`GameState.clockSets`). For each
+// segment (the stretch from one period play to the next), L is the reading it started
+// with: the period's length, or a set made at its first moment. The reading at running
+// time r is the last set at or before r, run down since. The corrected reading is that,
+// or any LATER set's time if higher (time put back says the clock should never have run
+// so far), and never above L. A moment's game time is the segment's base (the game time
+// at its start) plus L less the corrected reading; derive counts minutes in it as ever.
+
+/**
+ * Whether the rules count minutes on the game clock. The Al-Hadi tracker's pages call
+ * `clockAt` with a state holding only its clock (`{ clock }`, public/js/common.js), so
+ * rules that are not there read as the tracker's own rule.
+ */
+const onGameClock = (rules: Rules | undefined): boolean => rules?.minutesFollow === 'game-clock';
+/** The true running time of the clock, for a state made before it was kept (all zero then). */
+const ranOfClock = (clock: Clock): number => clock.ranMs ?? clock.elapsedMs;
+const ranOfPlay = (play: LoggedPlay): number => play.ranMs ?? play.elapsedMs;
+
+type Segment = {
+  /** 0 before the first period play, then one more for each. */
+  index: number;
+  period: number;
+  /** The running time the segment began at. */
+  startRan: number;
+  /** L: the reading it started with. */
+  lengthMs: number;
+  /** Its sets, in order of running time, as they were made. */
+  sets: ClockSet[];
+  /**
+   * The same sets with the time each COUNTS as, once later sets of the period have taken
+   * back what they take back (S-71 as changed on November 17).
+   */
+  counted: ClockSet[];
+};
+
+function segmentOf(
+  rules: Rules,
+  all: readonly ClockSet[],
+  index: number,
+  period: number,
+  startRan: number,
+): Segment {
+  const sets = all.filter((e) => e.segment === index).sort((x, y) => x.ranMs - y.ranMs);
+  const first = sets.find((e) => e.ranMs === startRan);
+  const lengthMs = first?.ms ?? periodMs(rules, period);
+  // What a set says the period started with, had the clock run truly ever since: its time
+  // plus the period's running time up to it. From the last set back to the first, a set
+  // counts as the middle one of three: the period's start, what it says itself, and what
+  // the next set counts as; the last counts whole. So a later set takes an earlier one
+  // back as far as it goes the other way. A set at the period's first moment is L itself.
+  const counted: ClockSet[] = [];
+  let next: number | undefined;
+  for (let i = sets.length - 1; i >= 0; i--) {
+    const e = sets[i]!;
+    if (e.ranMs === startRan) {
+      counted.unshift(e);
+      continue;
+    }
+    const says = e.ms + (e.ranMs - startRan);
+    const start = next === undefined ? says : middle(lengthMs, says, next);
+    next = start;
+    counted.unshift({ ...e, ms: start - (e.ranMs - startRan) });
+  }
+  return { index, period, startRan, lengthMs, sets, counted };
+}
+
+/** The middle one of three numbers. */
+const middle = (a: number, b: number, c: number): number =>
+  Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+
+/** The segment the game is in now, with the sets given. */
+function segmentNow(state: GameState, sets: readonly ClockSet[]): Segment {
+  let index = 0;
+  let period = 1;
+  let startRan = 0;
+  for (const play of state.plays)
+    if (play.type === 'period') {
+      index += 1;
+      period = play.period;
+      startRan = ranOfPlay(play);
+    }
+  return segmentOf(state.rules, sets, index, period, startRan);
+}
+
+/** What the clock reads at running time `r` of the segment, from its sets alone. */
+function readingAt(segment: Segment, r: number): number {
+  let ms = segment.lengthMs;
+  let from = segment.startRan;
+  for (const e of segment.sets)
+    if (e.ranMs <= r) {
+      ms = e.ms;
+      from = e.ranMs;
+    }
+  return Math.max(0, ms - (r - from));
+}
+
+/**
+ * The reading at `r`, from the sets as they count, corrected by every later one and never
+ * above the segment's start.
+ */
+function correctedAt(segment: Segment, r: number): number {
+  let reading = readingAt({ ...segment, sets: segment.counted }, r);
+  for (const e of segment.counted) if (e.ranMs > r) reading = Math.max(reading, e.ms);
+  return Math.min(segment.lengthMs, reading);
+}
+
+/**
+ * Stamp every play again from the facts, in `plays` and in `redo` (as it will be
+ * redone), and bring the clock's game time up to date. Nothing else moves.
+ */
+function reckon(s: GameState) {
+  const sets = s.clockSets ?? [];
+  const timeline = [...s.plays, ...[...s.redo].reverse()];
+  let segment = segmentOf(s.rules, sets, 0, 1, 0);
+  let base = 0;
+  let now = { segment, base };
+  const stamped = timeline.map((play, i) => {
+    if (i === s.plays.length) now = { segment, base };
+    const r = ranOfPlay(play);
+    if (play.type === 'period') {
+      base += segment.lengthMs - correctedAt(segment, r);
+      segment = segmentOf(s.rules, sets, segment.index + 1, play.period, r);
+      return restamped(play, segment.lengthMs, base);
+    }
+    const reading = correctedAt(segment, r);
+    return restamped(play, reading, base + segment.lengthMs - reading);
+  });
+  if (s.plays.length === timeline.length) now = { segment, base };
+  s.plays = stamped.slice(0, s.plays.length);
+  s.redo = stamped.slice(s.plays.length).reverse();
+  const shown = Math.min(now.segment.lengthMs, s.clock.remainingMs);
+  s.clock = { ...s.clock, elapsedMs: now.base + now.segment.lengthMs - shown };
+}
+
+const restamped = (play: LoggedPlay, clockMs: number, elapsedMs: number): LoggedPlay =>
+  play.clockMs === clockMs && play.elapsedMs === elapsedMs ? play : { ...play, clockMs, elapsedMs };
+
+/** The clock's reading shown in whole seconds, as `formatClock` rounds it. */
+const shownSeconds = (ms: number) => Math.ceil(ms / 1000);
+
+/**
+ * Set the clock on the game clock (S-71). A second set at the same moment replaces
+ * the first; a set to what the clock would show anyway, in whole seconds, removes it
+ * and the clock reads exactly what it did. Then every play is reckoned again.
+ */
+function setGameClock(s: GameState, ms: number) {
+  const ran = ranOfClock(s.clock);
+  const current = segmentNow(s, s.clockSets ?? []);
+  const sets = (s.clockSets ?? []).filter((e) => !(e.segment === current.index && e.ranMs === ran));
+  const anyway = readingAt(segmentNow(s, sets), ran);
+  const same = shownSeconds(ms) === shownSeconds(anyway);
+  if (!same) sets.push({ segment: current.index, ranMs: ran, ms });
+  s.clockSets = sets;
+  s.clock = { ...s.clock, running: false, ranMs: ran, remainingMs: same ? anyway : ms };
+  reckon(s);
+}
+
+/**
+ * Undo of a period play on the game clock: that period's sets go, and the clock time
+ * run in it counts for nobody, so the period before reads at this moment what it read
+ * when the period was picked (`prevClockMs`).
+ */
+function undoGamePeriod(s: GameState, prevClockMs: number) {
+  const ran = ranOfClock(s.clock);
+  const before = segmentNow(s, []);
+  const sets = (s.clockSets ?? []).filter(
+    (e) => e.segment < before.index + 1 && !(e.segment === before.index && e.ranMs === ran),
+  );
+  if (readingAt(segmentNow(s, sets), ran) !== prevClockMs)
+    sets.push({ segment: before.index, ranMs: ran, ms: prevClockMs });
+  s.clockSets = sets;
+  s.clock = { ...s.clock, ranMs: ran };
+}
+
+export type ClockSetEffect =
+  /** Minutes do not change, and the clock has run in this period already. */
+  | { kind: 'none' }
+  /** The clock has not run in this period: the set says where it starts. */
+  | { kind: 'start' }
+  /**
+   * `ms` comes off the minutes of the players on the court; `wholePeriod` when that is all
+   * this period has run. Of it, `takesBackMs` takes back earlier sets of this period
+   * (`takenBackMs`): those minutes go back to the players they came from.
+   */
+  | { kind: 'back'; ms: number; wholePeriod: boolean; takesBackMs: number }
+  /** `ms` is added to the minutes of the players on the court; of it, `takesBackMs` as above. */
+  | { kind: 'added'; ms: number; takesBackMs: number };
+
+/**
+ * What setting the clock to `ms` at `now` would do to the players' minutes, under the
+ * game's own rule: the set is made on a copy and the game time compared, so the form
+ * that sets the clock never says other than what is then done. A set the engine would
+ * refuse does nothing.
+ */
+export function clockSetEffect(state: GameState, ms: number, now: number): ClockSetEffect {
+  const at = Math.max(now, state.lastAt);
+  const s: GameState = { ...state, clock: clockAt(state, at), lastAt: at };
+  const before = s.clock.elapsedMs;
+  const periodStart = Math.min(before, derive(s).periodStartElapsedMs);
+  // On the tracker's rule a wiped period is back at its start in minutes but not on the
+  // clock, so the clock must also still read the period's start (the reviews' LOW 5).
+  const startedAt = s.plays.findLast((p) => p.type === 'period')?.clockMs ?? periodMs(s.rules, 1);
+  const notRun = onGameClock(s.rules)
+    ? ranOfClock(s.clock) === segmentNow(s, []).startRan
+    : before === periodStart && s.clock.remainingMs === startedAt;
+  try {
+    if (s.status === 'final') return { kind: 'none' };
+    setClock(s, ms);
+  } catch {
+    return { kind: 'none' };
+  }
+  const change = s.clock.elapsedMs - before;
+  const takesBackMs = takenBackMs(before, s);
+  if (change < 0)
+    return {
+      kind: 'back',
+      ms: -change,
+      wholePeriod: s.clock.elapsedMs === periodStart,
+      takesBackMs,
+    };
+  if (change > 0) return { kind: 'added', ms: change, takesBackMs };
+  return notRun ? { kind: 'start' } : { kind: 'none' };
+}
+
+/**
+ * Of what a set clock moved the game's time by, the part that took back earlier sets of
+ * the same period (S-71 as changed on November 17): those minutes went back to the players
+ * they came from, and the plays to their own times. `beforeMs` is the game's time just
+ * before the set, `after` the game after it. The rest is a new correction. Always 0 on the
+ * tracker's own rule, where a set takes nothing back.
+ */
+export function takenBackMs(beforeMs: number, after: GameState): number {
+  if (!onGameClock(after.rules) || after.clock.running) return 0;
+  const ran = ranOfClock(after.clock);
+  const segment = segmentNow(after, after.clockSets ?? []);
+  const { lengthMs } = segment;
+  const base = after.clock.elapsedMs - lengthMs + Math.min(lengthMs, after.clock.remainingMs);
+  // The game's time at this moment from the earlier sets alone, as they now count.
+  const earlier = segment.counted.filter((e) => e.ranMs !== ran);
+  const reading = readingAt({ ...segment, sets: earlier }, ran);
+  const justBefore = base + lengthMs - Math.min(lengthMs, reading);
+  const change = after.clock.elapsedMs - beforeMs;
+  const back = justBefore - beforeMs;
+  // Only a part of the move itself, in its own direction.
+  return Math.sign(back) === Math.sign(change) ? Math.min(Math.abs(back), Math.abs(change)) : 0;
+}
+
+/** The bonus a team's fouls give the other team: 2 the double bonus, 1 the bonus, 0 none. */
+export const bonusLevel = (
+  fouls: number,
+  rules: Pick<Rules, 'bonusFouls' | 'doubleBonusFouls'>,
+): 0 | 1 | 2 =>
   rules.doubleBonusFouls != null && fouls >= rules.doubleBonusFouls
     ? 2
     : fouls >= rules.bonusFouls
@@ -409,6 +788,11 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
   let period = 1;
   let periodStartElapsedMs = 0;
   let clockMode = clockModeOf(state.rules);
+  // Baskets a later `unscore` takes back read as never made (T-432).
+  const takenBack = new Set<string>();
+  for (const play of state.plays) if (play.type === 'unscore') takenBack.add(play.playId);
+  // A basket moved to a teammate counts for them, where it was made (T-736).
+  const owner = basketOwners(state.plays);
   const line = (id: string, side: Side) => (players[id] ??= emptyLine(side));
   const bank = (id: string, side: Side, at: number) => {
     const from = since[id];
@@ -430,7 +814,12 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
         break;
       }
       case 'score': {
-        const l = line(play.playerId, play.side);
+        // The running clock it switched on under the mercy rule stays (S-120).
+        if (takenBack.has(play.id)) {
+          if (play.mercyClock) clockMode = 'running';
+          break;
+        }
+        const l = line(owner.get(play.id) ?? play.playerId, play.side);
         l.points += play.points;
         if (play.points === 1) l.fg1 += 1;
         else if (play.points === 2) l.fg2 += 1;
@@ -440,6 +829,9 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
         if (play.mercyClock) clockMode = 'running';
         break;
       }
+      case 'unscore':
+      case 'move-score':
+        break;
       case 'foul': {
         const l = line(play.playerId, play.side);
         l.fouls += 1;
@@ -500,6 +892,9 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
         periodStartElapsedMs = play.elapsedMs;
         break;
       case 'clock-mode':
+        // A switch Off that ends with the last minutes leaves the game's own clock as it
+        // was (step 2.252): `clockModeAt` reads it inside them.
+        if (play.mode === 'stop' && play.lastMinutes) break;
         clockMode = play.mode;
         break;
     }
@@ -515,11 +910,13 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
   if (limit != null)
     for (const l of Object.values(players)) if (l.fouls >= limit) l.fouledOut = true;
 
-  // Team fouls reset each period; overtime continues the last regulation period's count.
-  const bucket = (p: number) => Math.min(p, state.rules.periods);
+  // Team fouls count in the current foul window (each period unless the rules say
+  // otherwise); overtime continues the last regulation window's count.
+  const now = foulWindow(state.rules, period);
   for (const [id, periods] of Object.entries(standing)) {
     const l = players[id];
-    if (l) teams[l.side].periodFouls += periods.filter((p) => bucket(p) === bucket(period)).length;
+    if (l)
+      teams[l.side].periodFouls += periods.filter((p) => foulWindow(state.rules, p) === now).length;
   }
   for (const side of SIDES) {
     teams[side].penalty = bonusLevel(teams[side].periodFouls, state.rules);
@@ -527,6 +924,20 @@ export function derive(state: GameState, elapsedNowMs = state.clock.elapsedMs): 
     teams[side].timeoutsLeft = timeoutsLeft(state.rules, teams[side].timeouts, period);
   }
   return { period, periodStartElapsedMs, clockMode, teams, players, standing };
+}
+
+/**
+ * The foul window `period` counts in: team fouls toward the bonus are those of its
+ * window. Each period is its own window, unless the rules count by the half (Q1–Q2 and
+ * Q3–Q4; with halves the same as each period) or once a game. Every overtime period
+ * belongs to the last regulation window, so overtime continues that count (S-114).
+ */
+export function foulWindow(rules: Rules, period: number): number {
+  const regulation = Math.min(period, rules.periods);
+  const reset = rules.teamFoulsReset ?? 'period';
+  if (reset === 'game') return 1;
+  if (reset === 'half') return regulation <= rules.periods / 2 ? 1 : 2;
+  return regulation;
 }
 
 /**
@@ -611,6 +1022,8 @@ export function apply(state: GameState, command: Command, { id, now }: Context):
   switch (command.type) {
     case 'lineup':
     case 'score':
+    case 'unscore':
+    case 'move-score':
     case 'foul':
     case 'unfoul':
     case 'turnover':
@@ -641,24 +1054,39 @@ export function apply(state: GameState, command: Command, { id, now }: Context):
       const play = s.plays.pop();
       if (!play) fail('Nothing to undo.');
       s.redo.push(play);
-      if (play.type === 'period')
+      if (play.type === 'period') {
         s.clock = { ...s.clock, running: false, remainingMs: play.prevClockMs ?? 0 };
+        if (onGameClock(s.rules)) undoGamePeriod(s, play.prevClockMs ?? 0);
+      }
+      if (onGameClock(s.rules)) reckon(s);
       break;
     }
     case 'redo': {
-      const play = s.redo.pop();
-      if (!play) fail('Nothing to redo.');
+      const undone = s.redo.pop();
+      if (!undone) fail('Nothing to redo.');
+      // On the game clock a period play redone starts its period at the present moment.
+      const play =
+        onGameClock(s.rules) && undone.type === 'period'
+          ? { ...undone, ranMs: ranOfClock(s.clock), prevClockMs: s.clock.remainingMs }
+          : undone;
       s.plays.push(play);
       if (play.type === 'period')
         s.clock = { ...s.clock, running: false, remainingMs: periodMs(s.rules, play.period) };
+      if (onGameClock(s.rules)) reckon(s);
       break;
     }
-    case 'rules':
+    case 'rules': {
       if (s.plays.length || s.redo.length || s.clock.elapsedMs > 0)
         fail('The format is fixed once the game is under way. Mark it not started to change it.');
-      s.rules = checkRules(command.rules);
+      // How minutes are counted is the product's, never the format's (S-71): kept as it was.
+      const gameClock = onGameClock(s.rules);
+      s.rules = gameClock
+        ? { ...checkRules(command.rules), minutesFollow: 'game-clock' }
+        : checkRules(command.rules);
       s.clock = { ...s.clock, running: false, remainingMs: periodMs(s.rules, 1) };
+      if (gameClock) s.clockSets = [];
       break;
+    }
     case 'colors':
       s.colorsSwapped = command.swapped === true;
       break;
@@ -687,13 +1115,14 @@ export function apply(state: GameState, command: Command, { id, now }: Context):
 function record(s: GameState, input: Play, id: string, at: number) {
   const d = derive(s);
   const mode = clockModeAt(s, d);
-  const play = checkPlay(input, d, s.rules, mode);
+  const play = checkPlay(input, d, s.rules, mode, s.plays);
   const stamp = {
     id,
     at,
     period: d.period,
     clockMs: s.clock.remainingMs,
     elapsedMs: s.clock.elapsedMs,
+    ...(onGameClock(s.rules) ? { ranMs: ranOfClock(s.clock) } : {}),
   };
   if (play.type === 'period') {
     const prevClockMs = s.clock.remainingMs;
@@ -713,12 +1142,15 @@ function record(s: GameState, input: Play, id: string, at: number) {
     s.plays.push({ ...play, ...stamp, mercyClock: true });
   } else if (
     play.type === 'clock-mode' &&
-    play.mode === 'running' &&
-    inLastMinutes(s.rules, d.period, s.clock.remainingMs)
+    (play.mode === 'running'
+      ? inLastMinutes(s.rules, d.period, s.clock.remainingMs)
+      : offEndsWithWindow(s, d))
   ) {
     s.plays.push({ ...play, ...stamp, lastMinutes: true });
   } else s.plays.push({ ...play, ...stamp });
   s.redo = [];
+  // On the game clock a play reads as the game clock does now (never above its start).
+  if (onGameClock(s.rules)) reckon(s);
   // Setting lineups or the clock mode before tip-off does not make the game live for
   // viewers; anything else does.
   if (s.status === 'scheduled' && play.type !== 'lineup' && play.type !== 'clock-mode')
@@ -746,7 +1178,13 @@ const isSide = (v: unknown): v is Side => v === 'home' || v === 'away';
  * A clean copy of a play, holding only the fields it should, or a TrackerError.
  * `mode` is the clock mode in force (`clockModeAt`), which a switch must change.
  */
-function checkPlay(input: Play, d: Derived, rules: Rules, mode: ClockMode): Play {
+function checkPlay(
+  input: Play,
+  d: Derived,
+  rules: Rules,
+  mode: ClockMode,
+  plays: readonly LoggedPlay[],
+): Play {
   if (input.type === 'period') {
     const period = input.period;
     if (!Number.isInteger(period) || period < 1 || period > MAX_PERIOD) fail('Pick a period.');
@@ -781,6 +1219,40 @@ function checkPlay(input: Play, d: Derived, rules: Rules, mode: ClockMode): Play
       if (points !== 1 && points !== 2 && points !== 3) fail('A basket is 1, 2 or 3 points.');
       if (!isId(input.playerId)) fail('Pick a player.');
       return { type: 'score', side, playerId: input.playerId, points };
+    }
+    case 'unscore': {
+      const { playId, playerId, points } = input;
+      if (!isId(playId)) fail('Pick the basket to take back.');
+      const basket = plays.find((p) => p.id === playId);
+      if (!basket) fail('That basket is not in this game.');
+      if (basket.type !== 'score') fail('That play is not a basket.');
+      if (plays.some((p) => p.type === 'unscore' && p.playId === playId))
+        fail('That basket is already taken back.');
+      if (
+        basket.side !== side ||
+        basketOwners(plays).get(playId) !== playerId ||
+        basket.points !== points
+      )
+        fail('That basket was not made by that player for those points.');
+      return { type: 'unscore', side, playerId, points, playId };
+    }
+    case 'move-score': {
+      const { playId, playerId, fromId, points } = input;
+      if (!isId(playId)) fail('Pick the basket to move.');
+      if (!isId(playerId) || !isId(fromId) || playerId === fromId)
+        fail('Pick the player the basket is moved to.');
+      const basket = plays.find((p) => p.id === playId);
+      if (!basket) fail('That basket is not in this game.');
+      if (basket.type !== 'score') fail('That play is not a basket.');
+      if (plays.some((p) => p.type === 'unscore' && p.playId === playId))
+        fail('That basket is taken back.');
+      if (
+        basket.side !== side ||
+        basketOwners(plays).get(playId) !== fromId ||
+        basket.points !== points
+      )
+        fail('That basket was not made by that player for those points.');
+      return { type: 'move-score', side, playerId, fromId, points, playId };
     }
     case 'foul':
       if (!isId(input.playerId)) fail('Pick a player.');
@@ -852,6 +1324,8 @@ function checkRules(rules: Rules): Rules {
     fail('The mercy rule starts at a lead of 1 to 100 points.');
   if (given(r.playerFoulLimit) && !whole(r.playerFoulLimit, 1, 20))
     fail('A player fouls out after 1 to 20 fouls, or never.');
+  if (r.teamFoulsReset !== undefined && !TEAM_FOULS_RESETS.includes(r.teamFoulsReset))
+    fail('Team fouls reset each period, each half or once a game.');
   return {
     periods: r.periods,
     periodSeconds: r.periodSeconds,
@@ -866,6 +1340,7 @@ function checkRules(rules: Rules): Rules {
     ...(r.stopClockScope !== undefined ? { stopClockScope: r.stopClockScope } : {}),
     ...(given(r.mercyLead) ? { mercyLead: r.mercyLead } : {}),
     ...(given(r.playerFoulLimit) ? { playerFoulLimit: r.playerFoulLimit } : {}),
+    ...(r.teamFoulsReset !== undefined ? { teamFoulsReset: r.teamFoulsReset } : {}),
   };
 }
 
@@ -878,10 +1353,14 @@ function checkRules(rules: Rules): Rules {
  * past the start of the period) and plays stamped after that moment move onto
  * it. What was recorded still counts; only when it happened moves. Setting the
  * clock forward is the scorer catching up and leaves minutes alone.
+ *
+ * That is the Al-Hadi tracker's rule, and every game's whose rules leave out
+ * `minutesFollow`. Under minutes on the game clock, `setGameClock` decides instead.
  */
 function setClock(s: GameState, ms: number) {
   if (!Number.isInteger(ms) || ms < 0 || ms > MAX_CLOCK_MS)
     fail('Set the clock between 0:00 and 60:00.');
+  if (onGameClock(s.rules)) return setGameClock(s, ms);
   const clock = { ...s.clock, running: false };
   if (ms > clock.remainingMs) {
     const d = derive(s);
@@ -902,23 +1381,49 @@ function setClock(s: GameState, ms: number) {
   s.clock = clock;
 }
 
-/** Has a basket, foul or turnover been recorded? Lineups and substitutions alone are not a played game. */
-export const hasRecordedStats = (state: GameState) =>
-  state.plays.some(
+/**
+ * Has a basket, foul or turnover been recorded? Lineups and substitutions alone are not a
+ * played game, nor is a basket taken back, which reads as never made (T-432).
+ */
+export function hasRecordedStats(state: GameState): boolean {
+  const takenBack = new Set<string>();
+  for (const p of state.plays) if (p.type === 'unscore') takenBack.add(p.playId);
+  return state.plays.some(
     (p) =>
-      p.type === 'score' ||
+      (p.type === 'score' && !takenBack.has(p.id)) ||
       p.type === 'foul' ||
       p.type === 'turnover' ||
       p.type === 'team-turnover',
   );
+}
 
 /** The score after each play, for a play-by-play log. */
 export function runningScores(plays: readonly Play[]) {
   const score = { home: 0, away: 0 };
   return plays.map((play) => {
     if (play.type === 'score') score[play.side] += play.points;
+    // From the take-back on, the score is the corrected one (T-432).
+    else if (play.type === 'unscore') score[play.side] -= play.points;
     return { home: score.home, away: score.away };
   });
+}
+
+/**
+ * Each team's points in each period, from each basket's own period stamp: index 0 is
+ * the first period. A basket taken back counts in none (T-432).
+ */
+export function scoreByPeriod(plays: readonly LoggedPlay[]): Record<Side, number[]> {
+  const takenBack = new Set<string>();
+  for (const play of plays) if (play.type === 'unscore') takenBack.add(play.playId);
+  const score: Record<Side, number[]> = { home: [], away: [] };
+  for (const play of plays) {
+    if (play.type !== 'score' || takenBack.has(play.id)) continue;
+    const periods = Math.max(play.period, score.home.length, score.away.length);
+    for (const side of SIDES) while (score[side].length < periods) score[side].push(0);
+    const own = score[play.side];
+    own[play.period - 1] = (own[play.period - 1] ?? 0) + play.points;
+  }
+  return score;
 }
 
 /** Short description of a play, for the undo button and the play log. */
@@ -931,6 +1436,10 @@ export function describePlay(
   switch (play.type) {
     case 'score':
       return `${nameOf(play.playerId)} +${play.points}`;
+    case 'unscore':
+      return `Basket taken back — ${nameOf(play.playerId)} +${play.points}`;
+    case 'move-score':
+      return `Basket moved — ${nameOf(play.fromId)} +${play.points} to ${nameOf(play.playerId)}`;
     case 'foul':
       return `Foul — ${nameOf(play.playerId)}`;
     case 'unfoul':

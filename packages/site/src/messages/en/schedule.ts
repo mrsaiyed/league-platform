@@ -4,7 +4,7 @@
 // A comment above a key is about that key or, from before the split, about the keys
 // that followed it in the one file there was.
 export const enSchedule = {
-  'schedule.allRounds': 'All rounds',
+  'schedule.allRounds': 'All {word:rounds}',
   'schedule.allTeams': 'All teams',
   // A game whose start has passed with no result yet: not still to come, and not decided.
   'schedule.awaitingResult': 'Awaiting result',
@@ -20,11 +20,17 @@ export const enSchedule = {
   // sentence under the season's name, so the inner pages and the home page are one
   // family. Each is written to read well for any league and any sport. The plain names
   // ("Schedule", "Standings") stay for the menu and the browser's tab.
-  'schedule.heading': 'Every game, every round.',
+  'schedule.heading': 'Every game, every {word:round}.',
   'schedule.lead': 'Scores as they come in, and everything still to be played.',
-  'schedule.link.awaiting': '{away} against {home}, {when}, awaiting the result',
+  'schedule.link.awaiting': '{away} against {home}, {when}, awaiting the score',
+  'schedule.link.beingCorrected': 'being corrected',
   'schedule.link.cancelled': 'cancelled',
   'schedule.link.final': 'final',
+  // The same as the card's link says it to a screen reader, for a game won in overtime.
+  // For translators: as display.finalOvertime, "_one" has no {count}; where a language's
+  // "one" form covers other numbers too, write {count} into it or ask for an exact form for 1.
+  'schedule.link.finalOvertime_one': 'final after overtime',
+  'schedule.link.finalOvertime_other': 'final after {count} overtimes',
   'schedule.link.forfeit': 'forfeit',
   'schedule.link.live': 'live',
   'schedule.link.postponed': 'postponed',
@@ -35,8 +41,15 @@ export const enSchedule = {
   'schedule.liveAnnouncement': '{away} {awayScore}, {home} {homeScore}: {status}',
   'schedule.noMatch': 'No games match that choice.',
   'schedule.noSeason': 'There is no season to show yet.',
+  // On a game's card and its page, for a signed-in person who may score it (step 2.153;
+  // S-38, S-50, S-70): the tracker for a game recorded live, Games for one recorded as a
+  // final score or a box score. `which` is what a screen reader hears where several are
+  // near: the button's words ({action}) and the game.
+  'schedule.offer.enter': 'Enter the score',
+  'schedule.offer.score': 'Score this game',
+  'schedule.offer.which': '{action}: {away} against {home}',
   'schedule.otherGames': 'Other games',
-  'schedule.phase.current': 'This round',
+  'schedule.phase.current': 'This {word:round}',
   'schedule.phase.past': 'Finished',
   'schedule.phase.upcoming': 'Coming up',
   // A finished round that still holds a game waiting for a new day says so beside its mark.
@@ -48,9 +61,11 @@ export const enSchedule = {
   // said twice, and the day still has "From" before it.
   'schedule.postponedFromDay': 'From {date}',
   'schedule.postponedNoDate': 'New date to be announced',
-  'schedule.roundName': 'Round {number}',
+  'schedule.roundName': '{Word:round} {number}',
   'schedule.showAll': 'Show every game',
   'schedule.team': 'Team',
   'schedule.title': 'Schedule',
   'schedule.venueCourt': '{venue}, {court}',
+  'schedule.waitingForScore': 'Waiting for a score',
+  'schedule.waitingForScore.kicker': 'Played, no score yet',
 } as const;

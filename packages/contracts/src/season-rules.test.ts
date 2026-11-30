@@ -33,6 +33,8 @@ import {
   defaultSeasonRules,
   seasonRulesPreset,
   upgradeSeasonRules,
+  foulsWithReset,
+  teamFoulsCounted,
 } from './season-rules.ts';
 
 describe('season rules presets', () => {
@@ -146,7 +148,7 @@ describe('season rules presets', () => {
     };
     const edge = (key: string, value: number | null, expected: boolean) => {
       const doc = structuredClone(defaultSeasonRules());
-      // The document keeps the stop clock to a running clock and the mercy rule to a stop one.
+      // The document keeps the mercy rule to a stop clock.
       if (key === 'stopClockLastSeconds') doc.clock.stopClockLastSeconds = value;
       if (key === 'mercyLead') doc.clock = { ...doc.clock, mode: 'stop', mercyLead: value };
       if (key === 'playerFoulLimit') doc.fouls.playerFoulLimit = value;
@@ -232,7 +234,7 @@ describe('season rules limits', () => {
     expect(accepts((r) => (r.clock.mercyLead = 30))).toBe(false);
   });
 
-  it('keeps the stop-clock extra to a running clock, within a period, with a scope', () => {
+  it('keeps the last-minutes stop clock within a period, with a scope', () => {
     expect(
       accepts((r) => {
         r.clock.stopClockLastSeconds = 120;
@@ -247,13 +249,31 @@ describe('season rules limits', () => {
         r.clock.stopClockLastSeconds = 301;
       }),
     ).toBe(false);
-    expect(
-      accepts((r) => {
-        r.clock.mode = 'stop';
-        r.clock.stopClockLastSeconds = 120;
-      }),
-    ).toBe(false);
     expect(accepts((r) => (r.clock.stopClockScope = 'quarter' as 'half'))).toBe(false);
+  });
+
+  it('lets a stop clock have the last minutes too, with a mercy rule or without (S-113, S-123)', () => {
+    const pair = {
+      mode: 'stop',
+      stopClockLastSeconds: 120,
+      stopClockScope: 'game',
+      mercyLead: 15,
+    } as const;
+    expect(accepts((r) => (r.clock = { ...pair, mode: 'stop' }))).toBe(true);
+    expect(accepts((r) => (r.clock = { ...pair, mode: 'stop', mercyLead: null }))).toBe(true);
+    // What the engine cannot follow is still refused, in plain words.
+    const refusal = (clock: SeasonRules['clock'], periodSeconds = 480) =>
+      SeasonRules.safeParse({
+        ...defaultSeasonRules(),
+        gameFormat: { ...defaultSeasonRules().gameFormat, periodSeconds },
+        clock,
+      }).error?.issues.map((i) => i.message);
+    expect(refusal({ ...pair, mode: 'running' })).toEqual([
+      'A mercy rule only applies to a stop clock.',
+    ]);
+    expect(refusal({ ...pair, mode: 'stop', stopClockLastSeconds: 481 })).toEqual([
+      'The stop-clock time cannot be longer than a period.',
+    ]);
   });
 
   it('accepts a mercy rule on a stop clock', () => {
@@ -276,6 +296,16 @@ describe('season rules limits', () => {
       accepts((r) => {
         r.allowTies = true;
         r.standings.columns.push('ties');
+      }),
+    ).toBe(true);
+  });
+
+  it('allows a points column only in a table ranked by points (T-290)', () => {
+    expect(accepts((r) => r.standings.columns.push('points'))).toBe(false);
+    expect(
+      accepts((r) => {
+        r.standings.rankBy = 'points';
+        r.standings.columns.push('points');
       }),
     ).toBe(true);
   });
@@ -404,5 +434,36 @@ describe('upgradeSeasonRules', () => {
     expect(upgradeSeasonRules(null)).toMatchObject({ ok: false, reason: 'invalid' });
     expect(upgradeSeasonRules('rules')).toMatchObject({ ok: false, reason: 'invalid' });
     expect(upgradeSeasonRules([])).toMatchObject({ ok: false });
+  });
+});
+
+describe('when team fouls start again, saved before step 2.123 or chosen since (T-422)', () => {
+  const base = defaultSeasonRules();
+  const quarters = (fouls: SeasonRules['fouls']): SeasonRules => ({
+    ...base,
+    gameFormat: { ...base.gameFormat, periods: 4 },
+    fouls,
+  });
+
+  it('counts each period when no choice is marked, whatever is stored', () => {
+    for (const teamFoulsReset of ['period', 'half', 'game'] as const) {
+      expect(teamFoulsCounted(quarters({ ...base.fouls, teamFoulsReset }))).toBe('period');
+    }
+  });
+
+  it('counts the choice an admin saved, marked only when it is not each period', () => {
+    for (const reset of ['period', 'half', 'game'] as const) {
+      const fouls = foulsWithReset(base.fouls, reset);
+      expect(teamFoulsCounted(quarters(fouls))).toBe(reset);
+      expect(fouls.teamFoulsResetChosen).toBe(reset === 'period' ? undefined : true);
+      expect(SeasonRules.safeParse(quarters(fouls)).success).toBe(true);
+    }
+    const marked = foulsWithReset(base.fouls, 'game');
+    expect(Object.hasOwn(foulsWithReset(marked, 'period'), 'teamFoulsResetChosen')).toBe(false);
+  });
+
+  it('takes the mark only as true', () => {
+    const fouls = { ...base.fouls, teamFoulsResetChosen: false };
+    expect(SeasonRules.safeParse({ ...base, fouls }).success).toBe(false);
   });
 });

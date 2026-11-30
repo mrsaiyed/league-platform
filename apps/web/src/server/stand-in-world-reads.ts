@@ -6,11 +6,15 @@
 // only published games of a season the public may see, teams by name and color, and
 // people only through the one name function (T-81). Nothing here changes the world.
 import {
+  correctedMarkDate,
+  resultBeingCorrected,
   lookupSetting,
+  scorekeeperReopenMinutes,
   membersStartPage,
   minimumGamesToRank,
   placeRounds,
   publicRosterLine,
+  rulesOfGame,
   type GameSnapshotStore,
   type PublicGame,
   type PublicRoster,
@@ -20,7 +24,7 @@ import {
 import type { LeagueClock, PublicGameFacts } from './public-schedule.ts';
 import type { PublicSeason } from './public-stats.ts';
 import type { StartPage } from './public-teams.ts';
-import { dayIn } from './stand-in-world-clock.ts';
+import { dayIn, minorAt, walkUpIn } from './stand-in-world-clock.ts';
 import { gameRecordOf } from './stand-in-world-games.ts';
 import type {
   WorldGame as StoredGame,
@@ -71,6 +75,11 @@ const choiceOf = (s: ReadWorld, season: WorldSeason): PublicSeasonChoice => ({
 });
 
 function publicGameOf(s: ReadWorld, game: WorldGame): PublicGame {
+  // The result as it stood while a reopen is open (S-47), as list-public-games.ts reads it.
+  const stood = resultBeingCorrected(
+    s.corrections.filter((c) => c.gameId === game.id),
+    game,
+  );
   const team = (id: string) => {
     const found = s.teams.find((t) => t.id === id);
     return {
@@ -78,6 +87,7 @@ function publicGameOf(s: ReadWorld, game: WorldGame): PublicGame {
       slug: found?.slug ?? '',
       name: found?.name ?? '',
       color: found?.color ?? null,
+      removed: found?.binned === true,
     };
   };
   const venue = s.venues.find((v) => v.id === game.venueId);
@@ -85,18 +95,29 @@ function publicGameOf(s: ReadWorld, game: WorldGame): PublicGame {
     id: game.id,
     number: game.number,
     startsAt: game.startsAt,
-    localDate: game.startsAt === null ? null : dayIn(new Date(game.startsAt), s.timeZone),
+    // A game with no time yet takes its round's date as its day (step 2.159).
+    localDate:
+      game.startsAt === null
+        ? (s.rounds.find((r) => r.id === game.roundId)?.date ?? null)
+        : dayIn(new Date(game.startsAt), s.timeZone),
     status: game.status,
     homeTeam: team(game.homeTeamId),
     awayTeam: team(game.awayTeamId),
     homeScore: game.homeScore,
     awayScore: game.awayScore,
+    overtimePeriods: game.overtimePeriods,
+    periods:
+      rulesOfGame(game.format, s.seasons.find((x) => x.id === game.seasonId)?.rules).gameFormat
+        .periods === 2
+        ? 2
+        : 4,
     divisionName: s.divisions.find((d) => d.id === game.divisionId)?.name ?? null,
     venue:
       venue === undefined
         ? null
         : { name: venue.name, address: venue.address, mapLink: venue.mapLink },
     courtName: s.courts.find((c) => c.id === game.courtId)?.name ?? null,
+    ...(stood === undefined ? {} : { beingCorrected: stood }),
   };
 }
 
@@ -156,6 +177,7 @@ export function worldGameFacts(
   const shown = publicGameOf(s, game);
   return {
     number: shown.number,
+    localDate: shown.localDate,
     venue: shown.venue,
     courtName: shown.courtName,
     season: { slug: season.slug, isCurrent: s.currentSeasonId === season.id },
@@ -166,7 +188,11 @@ export function worldGameFacts(
  * What a game's page and its snapshot read (games-read-store.ts), each over the world as
  * it stands once the transactions before it have ended.
  */
-export function worldGameSnapshot(read: () => Promise<ReadWorld | undefined>): GameSnapshotStore {
+export function worldGameSnapshot(
+  read: () => Promise<ReadWorld | undefined>,
+  /** The world's one clock: the day a birth date is read against (R-28). */
+  now: () => Date,
+): GameSnapshotStore {
   return {
     // A game of a season still being set up (or retired) is not there at all. Its rules
     // are its own once fixed, else its season's.
@@ -178,6 +204,13 @@ export function worldGameSnapshot(read: () => Promise<ReadWorld | undefined>): G
       if (season === undefined) return undefined;
       const { format, version: _version, divisionId: _division, ...record } = gameRecordOf(game);
       return { ...record, rules: format ?? season.rules };
+    },
+    // As games-read-store.ts reads it: the list a public season names, and its rules.
+    seasonStatistics: async (seasonId) => {
+      const s = await read();
+      const season = s?.seasons.find((x) => x.id === seasonId);
+      if (season === undefined) return undefined;
+      return { statKeys: publicSeason(s, seasonId)?.statKeys ?? [], rules: season.rules };
     },
     teams: async (teamIds) =>
       ((await read())?.teams ?? [])
@@ -206,22 +239,44 @@ export function worldGameSnapshot(read: () => Promise<ReadWorld | undefined>): G
           secondsPlayed: l.secondsPlayed,
           stats: l.stats,
         })),
-    people: async (personIds) =>
-      ((await read())?.people ?? [])
+    people: async (personIds) => {
+      const s = await read();
+      const moment = now();
+      return (s?.people ?? [])
         .filter((p) => personIds.includes(p.id) && !p.binned)
         .map((p) => ({
           id: p.id,
           firstName: p.firstName,
           lastName: p.lastName,
-          isMinor: p.sensitive.isMinor,
+          // R-28: the birth date or the tick (list-people-for-display.ts).
+          isMinor: minorAt(p, s?.timeZone ?? 'UTC', moment, s?.roster ?? []),
+          ...(walkUpIn(p, s?.roster ?? []) ? { walkUp: true as const } : {}),
           visibility: p.visibility,
-        })),
-    correctedOn: async (gameId) =>
-      ((await read())?.corrections ?? [])
-        .filter((c) => c.gameId === gameId)
-        .map((c) => c.on)
-        .sort()
-        .at(-1),
+        }));
+    },
+    // Only a correction whose next final differs marks the game (S-81), as on the database.
+    correctedOn: async (gameId) => {
+      const s = await read();
+      const game = s?.games.find((g) => g.id === gameId);
+      if (s === undefined || game === undefined) return undefined;
+      return correctedMarkDate(
+        s.corrections
+          .filter((c) => c.gameId === gameId)
+          // Which reopen a put back undid (T-368), as find-game-corrected-date.ts reads it.
+          .map((c) => ({ ...c, keptSheet: c.before.sheet !== undefined })),
+        game,
+      );
+    },
+    // The result as it stood while a reopen is open (S-47), as on the database.
+    resultBeingCorrected: async (gameId) => {
+      const s = await read();
+      const game = s?.games.find((g) => g.id === gameId);
+      if (s === undefined || game === undefined) return undefined;
+      return resultBeingCorrected(
+        s.corrections.filter((c) => c.gameId === gameId),
+        game,
+      );
+    },
   };
 }
 
@@ -230,6 +285,8 @@ export function worldPublicRoster(
   s: ReadWorld | undefined,
   teamId: string,
   display: Parameters<typeof publicRosterLine>[2],
+  /** The moment the roster is read at: the day a birth date is read against (R-28). */
+  now: Date,
 ): PublicRoster {
   const team = s?.teams.find((t) => t.id === teamId && !t.binned);
   if (s === undefined || team === undefined || publicSeason(s, team.seasonId) === undefined) {
@@ -255,7 +312,9 @@ export function worldPublicRoster(
             leftOn: e.leftOn,
             firstName: p?.firstName ?? '',
             lastName: p?.lastName ?? '',
-            isMinor: p?.sensitive.isMinor ?? null,
+            // R-28: the birth date or the tick (list-public-roster.ts).
+            isMinor: p === undefined ? null : minorAt(p, s.timeZone, now, s.roster),
+            ...(p !== undefined && walkUpIn(p, s.roster) ? { walkUp: true as const } : {}),
             nameRequest: p?.visibility ?? 'none',
             personBinned: p === undefined || p.binned,
           },
@@ -272,6 +331,14 @@ export function worldStartPage(s: ReadWorld | undefined): StartPage {
     .filter((r) => r.key === membersStartPage.key && r.place.level === 'league')
     .map((r) => ({ level: r.place.level, document: r.document }));
   return lookupSetting(membersStartPage, rows).value;
+}
+
+/** The league's reopen minutes (S-36), as League settings saves it. */
+export function worldReopenMinutes(s: ReadWorld | undefined): number {
+  const rows = (s?.settings ?? [])
+    .filter((r) => r.key === scorekeeperReopenMinutes.key && r.place.level === 'league')
+    .map((r) => ({ level: r.place.level, document: r.document }));
+  return lookupSetting(scorekeeperReopenMinutes, rows).value;
 }
 
 /** The league's minimum games for leaders (P7 §6), as League settings saves it. */

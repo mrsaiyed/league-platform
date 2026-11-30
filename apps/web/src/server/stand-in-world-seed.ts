@@ -61,6 +61,8 @@ export const standInSeasonIds = {
   draftLeague: madeUp('005e', 1),
   /** The archived league's one long season, all played (step 2.156: 300 past games). */
   history: madeUp('005e', 3),
+  /** The empty league's current season, holding nothing yet (step 2.192). */
+  empty: madeUp('005e', 4),
 } as const;
 
 /** A tracked game's id: game 1 to 6 of the adult league (and the draft league's same games). */
@@ -82,6 +84,9 @@ type TeamSpec = {
   readonly statsVisibility: 'everyone' | 'staff';
 };
 
+/** The adult league's Owls: their players' numbers are staff only (S-22). */
+export const standInOwlsTeamId = team(3);
+
 export const adultTeams: readonly TeamSpec[] = [
   {
     id: team(1),
@@ -100,7 +105,7 @@ export const adultTeams: readonly TeamSpec[] = [
     statsVisibility: 'everyone',
   },
   {
-    id: team(3),
+    id: standInOwlsTeamId,
     name: 'Owls',
     slug: 'owls',
     color: '#5b3f9a',
@@ -983,7 +988,9 @@ const historySeason = (programId: string): SeasonSpec => {
         away: ids[(2 * k + 1 + round) % count] ?? '',
         status: 'final',
         score: [home, away === home ? away + 1 : away],
-        capture: 'final',
+        // The tenth round's first game was scored on a box score sheet, so Earlier games
+        // links its sheet in the archived league (step 2.253, T-519).
+        capture: round === 9 && k === 0 ? 'box' : 'final',
         venue: historyHall,
         court: court(31),
         number: n + 1,
@@ -1005,8 +1012,15 @@ export type SeedCast = {
   readonly draftProgramId: string;
   /** The archived league: one long season, 300 games, all played long ago (step 2.156). */
   readonly historyLeague: CastLeague;
+  /**
+   * The league to start the whole job from (step 2.192): a current season with the
+   * product's default rules and nothing else, no teams, people, rounds, games or venues.
+   */
+  readonly emptyLeague: CastLeague;
   /** Every other made-up league: no seasons yet. */
   readonly otherLeagues: readonly CastLeague[];
+  /** Who typed the seeded results recorded by hand (step 2.177): the leagues' owner. */
+  readonly recorderAccountId: string;
   /** The account that has a roster place in each league (a made-up member). */
   readonly memberAccountId: string;
   /** Who is given games to score: in the adult league, the first two games to the first and
@@ -1019,6 +1033,8 @@ type LeagueFacts = {
   readonly league: CastLeague;
   readonly audience: Audience;
   readonly timeZone: string;
+  /** Where it plays, as League settings → Profile shows it (step 2.125); null is none. */
+  readonly city: string | null;
   /** The fewest games a player needs to be among the leaders (a league setting, P7 §6). */
   readonly minimumGames: number;
   readonly programId: string;
@@ -1194,9 +1210,22 @@ function leagueOf(
   let entries = 0;
   for (const spec of seasons) {
     const { rules, ...rest } = spec.season;
-    s.seasons.push({ ...rest, rules, statKeys: [...statKeys], version: 1 });
+    // The empty league's season keeps what a season made today keeps: no statistics of its
+    // own, so its rules' set is shown (step 2.194: its pages showed rebounds, which no game
+    // there can record, and left 3-pointers and free throws out of its box scores).
+    const keeps = spec.season.id === standInSeasonIds.empty ? [] : [...statKeys];
+    s.seasons.push({ ...rest, rules, statKeys: keeps, version: 1 });
     spec.divisions.forEach((d, sort) =>
-      s.divisions.push({ id: d.id, seasonId: spec.season.id, name: d.name, sort, binned: false }),
+      s.divisions.push({
+        id: d.id,
+        seasonId: spec.season.id,
+        parentDivisionId: null,
+        name: d.name,
+        color: null,
+        sort,
+        binned: false,
+        version: 1,
+      }),
     );
     for (const t of spec.teams) {
       const kept: TeamRecord = {
@@ -1209,6 +1238,7 @@ function leagueOf(
         statsVisibility: t.statsVisibility,
         lineageId: lineageOf(t.slug),
         binned: false,
+        left: false,
         version: 1,
       };
       s.teams.push(kept);
@@ -1280,6 +1310,8 @@ function leagueOf(
         captureMode: g.capture,
         homeScore: g.score?.[0] ?? null,
         awayScore: g.score?.[1] ?? null,
+        // As a game decided before the count was kept (migration 0021): not known.
+        overtimePeriods: null,
         format: decided ? rules : null,
         finalizedAt: decided ? startsAt : null,
         binned: false,
@@ -1328,6 +1360,7 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
       audience: 'adult',
       timeZone: adultTimeZone,
       minimumGames: 3,
+      city: 'Valley Springs',
       programId: adultProgram,
       venues: adultVenues,
     },
@@ -1357,11 +1390,14 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
       id: big(0xad, 1),
       seasonId: standInSeasonIds.adultFall,
       teamId: badgers,
+      // The forfeit the Badgers won in round 1 becomes a loss, so their record still adds
+      // up (3 played, 0–3; the numbers audit's M6): a double forfeit, the Otters' loss kept.
       wins: -1,
-      losses: 0,
+      losses: 1,
       ties: 0,
       points: 0,
-      reason: 'Played an ineligible player in round 3.',
+      reason:
+        'Opening-day forfeit win over the Otters taken back: the Badgers were short of players too.',
       binned: false,
     },
   ];
@@ -1371,6 +1407,25 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
     { gameId: standInGameId(2), accountId: first },
     { gameId: standInGameId(4), accountId: second },
   ];
+  // Made-up changes to who has access, so Admin → Admins has Latest changes to show (A-6):
+  // an admin invited and joined, a scorekeeper's access removed. The ids follow the log's
+  // own numbering, so the next entry written takes the next number.
+  const daysBefore = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+  const accessEntry = (n: number, action: string, role: string, days: number) => ({
+    id: `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`,
+    at: daysBefore(days),
+    actorAccountId: null,
+    action,
+    targetType: action === 'access.revoke_grant' ? 'grant' : 'invitation',
+    targetId: madeUp('00ac', n),
+    summary: `activity.${action}`,
+    details: { role, scopeType: 'league', scopeId: null },
+  });
+  adult.activity = [
+    accessEntry(1, 'access.invite', 'admin', 9),
+    accessEntry(2, 'access.accept_invitation', 'admin', 8),
+    accessEntry(3, 'access.revoke_grant', 'scorekeeper', 3),
+  ];
 
   const youthProgram = madeUp('009a', 2);
   const youth = leagueOf(
@@ -1379,6 +1434,7 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
       audience: 'youth',
       timeZone: 'America/Los_Angeles',
       minimumGames: 2,
+      city: 'Harbor Point',
       programId: youthProgram,
       venues: youthVenues,
     },
@@ -1406,6 +1462,7 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
       audience: 'youth',
       timeZone: 'America/Chicago',
       minimumGames: 0,
+      city: 'Pine Hollow',
       programId: draftProgram,
       venues: draftVenues,
     },
@@ -1442,6 +1499,7 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
       audience: 'youth',
       timeZone: 'UTC',
       minimumGames: 0,
+      city: 'Meadowbrook',
       programId: historyProgram,
       venues: historyVenues,
     },
@@ -1452,8 +1510,60 @@ export function madeUpLeagues(cast: SeedCast, now: Date): LeagueWorld[] {
   );
   history.currentSeasonId = null;
 
+  // The empty league (step 2.192): one current season, with the product's default rules,
+  // that holds nothing yet, so the whole job can be walked from the start. Adults play, so
+  // no youth name policy is needed on the way.
+  const emptyTimeZone = adultTimeZone;
+  const emptyToday = dayIn(now, emptyTimeZone);
+  const empty = leagueOf(
+    {
+      league: cast.emptyLeague,
+      audience: 'adult',
+      timeZone: emptyTimeZone,
+      minimumGames: minimumGamesToRank.default,
+      city: null,
+      programId: madeUp('009a', 4),
+      venues: [],
+    },
+    [
+      {
+        season: {
+          id: standInSeasonIds.empty,
+          programId: madeUp('009a', 4),
+          programSlug: 'basketball',
+          name: 'First Season',
+          slug: 'first-season',
+          startsOn: addDays(emptyToday, -7),
+          endsOn: addDays(emptyToday, 90),
+          status: 'active',
+          rules: { version: 1 },
+        },
+        teams: [],
+        rosters: {},
+        divisions: [],
+        rounds: [],
+        games: [],
+      },
+    ],
+    standInSeasonIds.empty,
+    cast.memberAccountId,
+    now,
+  );
+
   const others = cast.otherLeagues.map((league) =>
     emptyLeagueWorld(league, { audience: 'youth', timeZone: 'UTC' }),
   );
-  return [adult, youth, draft, history, ...others];
+  const leagues = [adult, youth, draft, history, empty, ...others];
+  // A result typed by hand keeps who typed it (`finalized_by`, migration 0028): the
+  // leagues' owner, as a real league's would; a game its tracker ended keeps nobody.
+  for (const league of leagues) {
+    for (const g of league.games) {
+      const tracked =
+        league.playsBefore.includes(g.id) || league.events.some((e) => e.gameId === g.id);
+      if ((g.status === 'final' || g.status === 'forfeit') && !tracked) {
+        league.deciders[g.id] = cast.recorderAccountId;
+      }
+    }
+  }
+  return leagues;
 }

@@ -54,7 +54,11 @@ export const enAdminImport = {
     'The report of this import cannot be read. Upload the file again.',
   'admin.import.error.revision-out-of-date':
     'The schedule was published after the draft was started. Open the schedule, then try again.',
+  'admin.import.error.season-archived':
+    'That season is archived, so it is read-only: nothing can be imported into it, and nothing was changed.',
   'admin.import.error.season-not-found': 'That season is not there any more.',
+  'admin.import.error.team-left':
+    'A team named in the file has left the league since, so no game is made for it. Undo “Left the league” on the team’s page, or take its games out of the file and upload it again.',
   'admin.import.error.teams-changed':
     'A team named in the file was removed after it was checked. Upload the file again.',
   'admin.import.error.unknown': 'That did not work. Nothing was changed.',
@@ -66,7 +70,7 @@ export const enAdminImport = {
   'admin.import.gamesReady_other': '{count} games can be added.',
   'admin.import.gamesTitle': 'Games in the file',
   'admin.import.help':
-    'Save the spreadsheet as CSV (UTF-8). Give it one row per game with columns for the date, home team and away team, and if you have them the time, venue, court, round, game number and final scores. Team and venue names must match the ones in this season.',
+    'Save the spreadsheet as CSV (UTF-8). Give it one row per game with columns for the date, home team and away team, and if you have them the time, venue, court, {word:round}, game number and final scores. Team and venue names must match the ones in this season.',
   'admin.import.intro':
     'Add many games at once from a spreadsheet. The games go into the schedule draft, so nothing reaches the public until you publish the schedule.',
   'admin.import.moreGames_one': 'And {count} more game not shown here.',

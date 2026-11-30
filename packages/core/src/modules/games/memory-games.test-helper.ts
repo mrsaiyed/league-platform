@@ -11,8 +11,8 @@ import {
 import { boxScoreStores } from '../../command/testing/memory-box-scores.ts';
 import type { DomainEvent, EventHandler, JobQueue } from '../../command/index.ts';
 import type { ActivityEntry, Grant } from '../access/index.ts';
-import type { StoredSetting } from '../leagues/index.ts';
-import { isDecided } from './game-fields.ts';
+import { dayIn, type StoredSetting } from '../leagues/index.ts';
+import { isClosed, isDecided } from './game-fields.ts';
 import {
   earlierRoundsOf,
   inEarlierRound,
@@ -25,33 +25,48 @@ import type {
   GameInWindow,
   GameLine,
   GameRecord,
-  GameRosterPlayer,
+  RecordedRosterPlayer,
   GamesTx,
+  ScorekeepersTx,
   NewGameCorrection,
 } from './ports.ts';
 
 export type MemoryGames = {
   status: string;
-  seasons: { id: string; programId: string; rules: unknown }[];
+  seasons: { id: string; programId: string; rules: unknown; status?: string }[];
   games: GameRecord[];
   lines: GameLine[];
   /** Players on teams' rosters, by team. */
-  roster: GameRosterPlayer[];
+  roster: RecordedRosterPlayer[];
   /** Games the tracker has recorded plays for. */
   tracked: string[];
   corrections: NewGameCorrection[];
+  /** Who decided each game by hand, as `finalized_by` keeps it (migration 0028). */
+  deciders: Record<string, string | null>;
+  /** How many times a list's facts for the own reopening were read (T-349). */
+  handResultReads: number;
   grants: Grant[];
   activity: ActivityEntry[];
   /** Who is assigned to score which game. */
   assignments: { gameId: string; accountId: string }[];
   /** The league's stored setting values, by key (the league level only). */
   settings: Record<string, StoredSetting[]>;
+  /** The format each game was given (step 2.119, 0026), by game id; null or absent for none. */
+  givenFormats: Record<string, unknown>;
   /** The league's today (YYYY-MM-DD); the stand-in's league keeps UTC. */
   today: string;
+  /**
+   * The league's time zone, where a test is about it: then the read of games by id works
+   * out today from `now` and each game's day in that zone, by core's own rule (dayIn of
+   * the leagues module), as the web app's stand-in does; `today` is not read there.
+   */
+  timeZone?: string;
   /** The store's clock now, on the league's today. */
   now: string;
   /** The round each game is in, by game id; a game not here is in no round. */
   rounds: Record<string, { id: string; number: number; label: string | null }>;
+  /** Games whose team, division, venue or court is in the bin. */
+  partsInBin: string[];
 };
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -86,6 +101,7 @@ export function game(n: number, fields: Partial<GameRecord> = {}): GameRecord {
     captureMode: 'final',
     homeScore: null,
     awayScore: null,
+    overtimePeriods: null,
     format: null,
     finalizedAt: null,
     binned: false,
@@ -170,13 +186,17 @@ export const emptyGames = (): MemoryGames => ({
   roster: [],
   tracked: [],
   corrections: [],
+  deciders: {},
+  handResultReads: 0,
   grants: [],
   activity: [],
   assignments: [],
   settings: {},
+  givenFormats: {},
   today: '2026-12-06',
   now: '2026-12-06T12:00:00.000Z',
   rounds: {},
+  partsInBin: [],
 });
 
 export function memoryGames(state: Partial<MemoryGames> = {}) {
@@ -193,7 +213,7 @@ export function memoryGames(state: Partial<MemoryGames> = {}) {
 }
 
 /** The games transaction over one copy of the state. */
-export function gamesTxOf(s: MemoryGames, jobs: JobQueue): GamesTx {
+export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
   return {
     jobs,
     access: {
@@ -201,6 +221,7 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): GamesTx {
       leagueStatus: async () => s.status,
       activeGrantsOf: async (account) =>
         s.grants.filter((g) => g.accountId === account && g.revokedAt === null),
+      listGrants: async () => s.grants.filter((g) => g.revokedAt === null),
     },
     activity: {
       record: async (entry) => void s.activity.push(entry),
@@ -214,11 +235,13 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): GamesTx {
         const at = s.games.findIndex((g) => g.id === id);
         const found = s.games[at];
         if (found === undefined || found.binned || found.version !== version) return undefined;
+        s.deciders[id] = change.decided ? (change.decidedBy ?? null) : null;
         s.games[at] = {
           ...found,
           status: change.status,
           homeScore: change.homeScore,
           awayScore: change.awayScore,
+          overtimePeriods: change.overtimePeriods,
           finalizedAt: change.decided ? '2026-12-06T20:00:00.000Z' : null,
           format: found.format ?? change.format ?? null,
           captureMode: change.captureMode ?? found.captureMode,
@@ -243,7 +266,23 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): GamesTx {
         };
         return found.version + 1;
       },
+      givenFormat: async (id) =>
+        s.games.some((g) => g.id === id) ? (s.givenFormats[id] ?? null) : undefined,
+      // As the database does it (0028): only a game never started, scheduled or postponed.
+      setGivenFormat: async (id, format, version) => {
+        const at = s.games.findIndex((g) => g.id === id);
+        const found = s.games[at];
+        if (found === undefined || found.binned || found.version !== version) return undefined;
+        if (found.format !== null || !['scheduled', 'postponed'].includes(found.status)) {
+          return undefined;
+        }
+        s.givenFormats[id] = format === null ? null : structuredClone(format);
+        s.games[at] = { ...found, version: found.version + 1 };
+        return found.version + 1;
+      },
       addCorrection: async (correction) => void s.corrections.push(correction),
+      correctionsNewestFirst: async (gameId) =>
+        s.corrections.filter((c) => c.gameId === gameId).reverse(),
       ...boxScoreStores(s),
       listPostponed: async (season) =>
         s.games
@@ -254,11 +293,48 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): GamesTx {
               (season === undefined || g.seasonId === season),
           )
           .sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9')),
+      listSeasonAssignments: async (season) => {
+        const games = s.games
+          .filter((g) => g.seasonId === season && !g.binned && !isClosed(g.status))
+          .sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9'));
+        const ids = new Set(games.map((g) => g.id));
+        return { games, assignments: s.assignments.filter((a) => ids.has(a.gameId)) };
+      },
+      // The newest cancelling of the game says what it was (step 2.158).
+      statusBeforeCancelled: async (id) => {
+        const entry = s.activity
+          .filter((a) => a.action === 'games.cancel_game' && a.targetId === id)
+          .at(-1);
+        const was = entry?.details['was'];
+        return typeof was === 'string' ? was : undefined;
+      },
+      partInBin: async (id) => s.partsInBin.includes(id),
+      // T-403: one stand-in transaction at a time here, so the hold holds nothing.
+      lockPartsShared: async () => undefined,
+      // Here games have no court: the same start with a team in common.
+      clashesOf: async (id) => {
+        const of = s.games.find((g) => g.id === id);
+        if (of === undefined || of.startsAt === null) return [];
+        const teams = [of.homeTeamId, of.awayTeamId];
+        return s.games
+          .filter(
+            (g) =>
+              g.id !== id &&
+              !g.binned &&
+              g.status !== 'postponed' &&
+              g.status !== 'cancelled' &&
+              g.startsAt === of.startsAt &&
+              (teams.includes(g.homeTeamId) || teams.includes(g.awayTeamId)),
+          )
+          .map((g) => ({ id: g.id, homeTeamId: g.homeTeamId, awayTeamId: g.awayTeamId }));
+      },
       listDecided: async (season) => decidedOf(s, season),
       listDecidedLines: async (season) => {
         const ids = new Set(decidedOf(s, season).map((g) => g.id));
         return s.lines.filter((line) => ids.has(line.gameId));
       },
+      seasonArchived: async (seasonId) =>
+        s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
       findSeason: async (id) => s.seasons.find((x) => x.id === id),
       leagueSettingRows: async (key) => s.settings[key] ?? [],
       isAssigned: async (gameId, accountId) => isAssigned(s, gameId, accountId),
@@ -286,6 +362,26 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): GamesTx {
           .sort((a, b) => oldestFirst(a.g, b.g))
           .map(({ g }) => entryOf(s, g, accountId));
         return { today: s.today, games };
+      },
+      // As the database: games of these ids not in the bin, of a season that is here, each
+      // with its day in the league's zone when the test gives one.
+      listByIds: async (accountId, gameIds) => {
+        const zone = s.timeZone;
+        const today = zone === undefined ? s.today : dayIn(zone, Date.parse(s.now));
+        return {
+          today,
+          games: s.games
+            .filter(
+              (g) =>
+                gameIds.includes(g.id) && !g.binned && s.seasons.some((x) => x.id === g.seasonId),
+            )
+            .map((g) => {
+              const entry = entryOf(s, g, accountId);
+              if (zone === undefined) return entry;
+              const day = g.startsAt === null ? today : dayIn(zone, Date.parse(g.startsAt));
+              return { ...entry, day };
+            }),
+        };
       },
       // Each keeps the games in the person's reach first, then cuts, as the database does.
       listNeedingResult: async (accountId, reach, limit) => ({

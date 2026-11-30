@@ -17,13 +17,17 @@
 // The run starts only when no game is blocked, so a problem known beforehand never
 // leaves the season half-transferred.
 //
-// The other team's players are not brought in unless asked for (`withOpponents`, F-12):
-// the step brings in the tracked team's players, whether or not the tracker still lists
-// them as active, and none is given a leaving date (F-15). A game whose actions name an
-// opponent's player who is not already on that team's roster here is blocked until they
-// are. So is a game that names a player who cannot be added (no name, or one word: a
-// person needs a first and a last name), until they are put on the roster by hand
-// (F-13); and a game here that already has a result entered by hand or imported, until
+// The other team's players are not made people unless asked for (`withOpponents`, F-12
+// as changed by S-202): the step brings in the tracked team's players, whether or not the
+// tracker still lists them as active, and none is given a leaving date (F-15). Without
+// `withOpponents` the other side of each game comes in as a team (T-770): each of its
+// players plays under a stand-in id (stand-in-id.ts), no person is made, found or named,
+// and the side's totals for the game are compared with the tracker's instead of its
+// players' lines. With it, a game whose actions name an opponent's player who is not
+// already on that team's roster here, and cannot be added, is blocked until they are. A
+// game that names a player of the tracked team who cannot be added (no name, or one word:
+// a person needs a first and a last name) is blocked until they are put on the roster by
+// hand (F-13); and a game here that already has a result entered by hand or imported, until
 // it is reopened here (F-14). The tracked team's players who cannot be added are listed
 // (`notBroughtOver`) even when no game names them.
 //
@@ -32,7 +36,7 @@
 // action's players must be on the roster of its side's team, and a player's number is
 // the one on the entry they had on the game's day.
 import type { SeasonRules } from '@srleagues/contracts';
-import { engineRulesOf, withoutMercyOrLastMinutes } from '../games/index.ts';
+import { engineRulesOf, trackerEngineRulesOf } from '../games/index.ts';
 import { compareLines, type ComparableLine, type LineDifference } from './tracker-lines.ts';
 import {
   localDateOf,
@@ -63,6 +67,8 @@ import type {
   TrackerTransferReads,
 } from './tracker-transfer-data.ts';
 import { wrongSideRefusal } from './tracker-transfer-words.ts';
+import { standInId } from './stand-in-id.ts';
+import { trackerStatKeys } from './tracker-lines.ts';
 
 export type GameFormat = Replay['format'];
 
@@ -98,6 +104,16 @@ export type GameProblem =
     }
   | { readonly kind: 'lines-differ'; readonly differences: readonly LineDifference[] };
 
+/**
+ * The side of a game brought in as a team (T-770): which side, its tracker team, and the
+ * stand-in each of its tracker players (by id in lower case) plays under.
+ */
+export type SideAsTeam = {
+  readonly side: 'home' | 'away';
+  readonly trackerTeamId: string;
+  readonly standIns: ReadonlyMap<string, string>;
+};
+
 export type GameOutcome =
   | {
       readonly kind: 'transfer';
@@ -105,8 +121,14 @@ export type GameOutcome =
       readonly replay: Replay;
       /** Some of its actions are here already (an earlier run stopped part-way). */
       readonly resume: boolean;
+      readonly asTeam: SideAsTeam | null;
     }
-  | { readonly kind: 'already'; readonly gameId: string; readonly replay: Replay }
+  | {
+      readonly kind: 'already';
+      readonly gameId: string;
+      readonly replay: Replay;
+      readonly asTeam: SideAsTeam | null;
+    }
   | { readonly kind: 'skip'; readonly reason: 'not-played' | 'still-live' }
   | { readonly kind: 'blocked'; readonly gameId: string | null; readonly problem: GameProblem };
 
@@ -299,12 +321,18 @@ function sideProblem(
   replay: Replay,
   people: ReadonlyMap<string, PlannedPerson>,
   sides: { readonly home: string; readonly away: string },
+  asTeam: SideAsTeam | null,
 ): GameProblem | undefined {
   for (const step of replaySteps(replay)) {
     const input = step.input;
     if (!('side' in input)) continue;
     const teamId = sides[input.side];
-    const wrong = playersOf(input).some((id) => people.get(lower(id))?.teamId !== teamId);
+    // A stand-in plays only on the side kept as a team; anyone else is a person here.
+    const wrong = playersOf(input).some((id) =>
+      asTeam?.standIns.has(lower(id)) === true
+        ? input.side !== asTeam.side
+        : people.get(lower(id))?.teamId !== teamId,
+    );
     if (wrong) {
       return { kind: 'refused', seq: step.seq, message: wrongSideRefusal };
     }
@@ -385,6 +413,65 @@ function checkNumbers(
   }
 }
 
+/**
+ * The side of a game brought in as a team, when the other teams' players are not made
+ * people (T-770): the side whose tracker team is not the tracked one, and a stand-in for
+ * each player of that team its actions name, in the order they first play. Null when
+ * they are made people, or when neither side or both are the tracked team.
+ */
+function sideAsTeamOf(
+  game: TrackerGame,
+  gameId: string,
+  replay: Replay,
+  trackedTeamId: string,
+  teamOfPlayer: (playerId: string) => string | undefined,
+  options: Pick<PlanOptions, 'withOpponents'>,
+): SideAsTeam | null {
+  if (options.withOpponents) return null;
+  const homeTracked = game.homeTeamId === trackedTeamId;
+  if (homeTracked === (game.awayTeamId === trackedTeamId)) return null;
+  const side = homeTracked ? 'away' : 'home';
+  const trackerTeamId = homeTracked ? game.awayTeamId : game.homeTeamId;
+  const standIns = new Map<string, string>();
+  for (const step of replaySteps(replay)) {
+    for (const id of playersOf(step.input)) {
+      const key = lower(id);
+      if (standIns.has(key) || teamOfPlayer(key) === trackedTeamId) continue;
+      if (!('side' in step.input) || step.input.side !== side) continue;
+      standIns.set(key, standInId(gameId, side, standIns.size));
+    }
+  }
+  return { side, trackerTeamId, standIns };
+}
+
+/**
+ * The differences between the tracker's totals of the side kept as a team and the
+ * simulated ones: each count, summed over the side's players (T-770).
+ */
+function teamTotalsDifferences(
+  game: TrackerGame,
+  simulation: Extract<Simulation, { ok: true }>,
+  asTeam: SideAsTeam,
+): LineDifference[] {
+  const differences: LineDifference[] = [];
+  const tracker = game.lines.filter((line) => line.teamId === asTeam.trackerTeamId);
+  const here = [...simulation.lines.values()].filter((line) => line.side === asTeam.side);
+  for (const key of trackerStatKeys) {
+    const a = tracker.reduce((sum, line) => sum + line[key], 0);
+    const b = here.reduce((sum, line) => sum + line[key], 0);
+    if (a !== b) {
+      differences.push({
+        playerId: null,
+        team: asTeam.trackerTeamId,
+        what: key,
+        tracker: String(a),
+        here: String(b),
+      });
+    }
+  }
+  return differences;
+}
+
 /** Works out the whole transfer, reading the platform but writing nothing. */
 export async function planTrackerTransfer(
   data: TrackerData,
@@ -417,10 +504,13 @@ export async function planTrackerTransfer(
   for (const player of data.players) {
     if (player.teamId === trackedTeam.id) wanted.set(lower(player.id), player);
   }
+  // The other teams' players only when they are to be people (T-770): otherwise they
+  // are not looked for, matched or listed at all.
   for (const candidate of candidates) {
     for (const id of playersNamed(candidate.replay)) {
       const player = playerById.get(id);
-      if (player !== undefined) wanted.set(id, player);
+      if (player === undefined) continue;
+      if (options.withOpponents || player.teamId === trackedTeam.id) wanted.set(id, player);
     }
   }
   const people = new Map<string, PlannedPerson>();
@@ -458,7 +548,16 @@ export async function planTrackerTransfer(
       match,
       outcome: { kind: 'blocked', gameId: match.gameId, problem },
     });
-    const missing = [...playersNamed(replay)].filter((id) => !usable(id));
+    const asTeam = sideAsTeamOf(
+      game,
+      match.gameId,
+      replay,
+      trackedTeam.id,
+      (id) => playerById.get(id)?.teamId,
+      options,
+    );
+    const isStandIn = (id: string) => asTeam?.standIns.has(id) === true;
+    const missing = [...playersNamed(replay)].filter((id) => !isStandIn(id) && !usable(id));
     if (missing.length > 0) {
       const addable = missing.filter((id) => people.get(id)?.match.kind === 'add');
       return blocked({ kind: 'players-not-here', playerIds: missing, withOpponents: addable });
@@ -469,13 +568,14 @@ export async function planTrackerTransfer(
       home: homeTeam?.kind === 'matched' ? homeTeam.teamId : '',
       away: awayTeam?.kind === 'matched' ? awayTeam.teamId : '',
     };
-    const wrongSide = sideProblem(replay, people, sides);
+    const wrongSide = sideProblem(replay, people, sides, asTeam);
     if (wrongSide !== undefined) return blocked(wrongSide);
     // Played as the door will play it: without a mercy rule or a last-minutes stop
-    // clock, which the tracker it was scored on never had (record 062).
+    // clock, which the tracker it was scored on never had (record 062), and with the
+    // tracker's way of counting minutes when the clock is set (record 077).
     const simulation = simulateReplay(
       replay,
-      engineRulesOf(withoutMercyOrLastMinutes(fact.rules)),
+      trackerEngineRulesOf(fact.rules),
       fact.rules.allowTies,
       options.now,
     );
@@ -498,15 +598,26 @@ export async function planTrackerTransfer(
       reads.games.find((g) => g.id === match.gameId)?.localDate ??
       localDateOf(new Date(options.now).toISOString(), reads.timeZone) ??
       '';
-    const lines = simulatedLines(simulation, sides.home, sides.away, (id) => {
-      const person = people.get(id);
-      return numberOnDay(person, rosters.get(person?.teamId ?? '') ?? [], day);
-    });
-    const differences = compareLines(game.lines, lines, [], teamOf);
+    const lines = new Map(
+      simulatedLines(simulation, sides.home, sides.away, (id) => {
+        const person = people.get(id);
+        return numberOnDay(person, rosters.get(person?.teamId ?? '') ?? [], day);
+      }),
+    );
+    // The side kept as a team is compared by its totals; its players have no line here.
+    for (const id of asTeam?.standIns.keys() ?? []) lines.delete(id);
+    const trackerLines =
+      asTeam === null
+        ? game.lines
+        : game.lines.filter((line) => line.teamId !== asTeam.trackerTeamId);
+    const differences = [
+      ...compareLines(trackerLines, lines, [], teamOf),
+      ...(asTeam === null ? [] : teamTotalsDifferences(game, simulation, asTeam)),
+    ];
     if (differences.length > 0) return blocked({ kind: 'lines-differ', differences });
     const outcome: GameOutcome = look.already
-      ? { kind: 'already', gameId: match.gameId, replay }
-      : { kind: 'transfer', gameId: match.gameId, replay, resume: fact.tracked };
+      ? { kind: 'already', gameId: match.gameId, replay, asTeam }
+      : { kind: 'transfer', gameId: match.gameId, replay, resume: fact.tracked, asTeam };
     return { game, match, outcome };
   });
 

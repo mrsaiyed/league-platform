@@ -18,22 +18,35 @@
 // steps that each add a command rarely touch the same lines (step 2.188, record 072);
 // the order of rows changes nothing that is checked.
 //
-// Club admins, coaches and captains are not here: their scopes (a club, a team)
-// cannot be granted until those tables exist (0004). Their permissions are tested
-// in core (modules/access/policy.test.ts), and they join this matrix with the
-// clubs and teams step.
-import { defaultSeasonRules, startingDesign } from '@srleagues/contracts';
+// The people tried (step 2.228): the owner, admins, each lesser role for the whole
+// league and limited to one program, a coach and a captain of a team (since 0008 a
+// role can be given for one team, and theirs is moved onto the team the call is
+// about, so "their own team" is tried), someone with no role or a removed one, our
+// staff and a visitor. A club admin is not here only because the database still
+// refuses a club scope until the clubs table exists (0008); a test below proves that
+// refusal, so the day a club can be given this file fails until the club admin joins.
+//
+// Each row is also run in an archived and in a suspended league (U-9: read-only,
+// with R-26's and T-226's exceptions, written out here by hand), and each scoring
+// row in a league that scores assigned games only (P4 §4), by a scorekeeper assigned
+// to the game and one who is not (T-500, T-501, T-502).
+//
+// Every read is checked for what it gives each of them, field by field (T-76), against
+// role-matrix-fields.test-helper.ts: a field a person's permission does not cover fails.
+import { defaultSeasonRules, formatOfRules, startingDesign } from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
 import { createHash, randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 // In alphabetical order, a new name in its place, never at the end (step 2.188).
 import {
   type AccessTx,
-  type BinTx,
+  type OwnershipTx,
+  type RestoreGameTx,
   type CommandContext,
   type CommandDeps,
   type CommandRequirement,
-  type GamesTx,
+  type ExportCommandsTx,
+  type ScorekeepersTx,
   type ImportScoresTx,
   type Job,
   type LeagueRemovalTx,
@@ -47,9 +60,17 @@ import {
   type TeamsTx,
   type TrackerTx,
   acceptInvitation,
+  acceptOwnership,
+  declineOwnership,
+  leaveLeague,
+  offerOwnership,
+  withdrawOwnershipOffer,
   addAdjustment,
+  awardGame,
+  overturnResult,
   addDraftGame,
   addDraftRound,
+  addHistoryToRoster,
   addToRoster,
   applyFixtureImport,
   applyTrackerCommands,
@@ -58,9 +79,14 @@ import {
   cancelInvitation,
   changeDraftRoundDate,
   changeRosterEntry,
+  clearGameFormat,
+  callerOnlyCommands,
   clearSettingFor,
   commands,
+  countPlaceGames,
+  countTeamGames,
   createCourt,
+  correctTrackedBoxScore,
   createDivision,
   createLeague,
   createPerson,
@@ -71,36 +97,52 @@ import {
   defineSetting,
   discardFixtureImport,
   discardScheduleDraft,
+  downloadExport,
   endTrackedGame,
   engineRulesOf,
+  erasePerson,
   getBoxScoreSheet,
   getFixtureImport,
+  getPerson,
   getScheduleDraft,
   getSeason,
+  giveGameFormat,
   invite,
   listAccess,
   listActivity,
+  listAdjustments,
   listBin,
+  listBinPart,
   listDivisions,
   listEarlierGames,
   listGamesNeedingResult,
+  listLaterGames,
   listMyGames,
   listPeople,
   listPostponedGames,
   listRoster,
+  listScorekeepers,
+  listScoringOffers,
   listVenues,
   markLeft,
   markNotStarted,
   moveDraftGame,
   myAccess,
+  readOwnershipOffer,
   openScoringSession,
   postponeGame,
   previewSchedulePublish,
   previewSeasonRules,
   publishSchedule,
   publishSiteDesign,
+  putBackDraftGame,
   putBackOnRoster,
+  readGameFormat,
+  readInvitation,
+  readLeagueSettings,
+  putGameBack,
   readReopenOffer,
+  readTrackedBoxScore,
   readTrackerRosters,
   readTrackerState,
   rebuildStandings,
@@ -108,11 +150,15 @@ import {
   recordForfeit,
   recordImportedScores,
   releaseScoringSession,
+  recordCoinFlip,
   removeAdjustment,
+  restoreAdjustment,
+  removeCoinFlip,
   removeCourt,
   removeDivision,
   removeDraftGame,
   removeDraftLeague,
+  restoreDeletedLeague,
   removeDraftRound,
   removePerson,
   removeTeam,
@@ -120,10 +166,17 @@ import {
   renameDraftRound,
   renameShortName,
   renewScoringSession,
+  readOwnResultOffer,
+  readOwnResultOffers,
   reopenGame,
+  putSheetBack,
+  readSheetPutBackOffer,
+  reopenOwnResult,
   reopenTrackedGame,
   reorderDivisions,
   reorderRoster,
+  requestExport,
+  listMyExports,
   resendInvitation,
   restoreCourt,
   restoreDivision,
@@ -132,10 +185,17 @@ import {
   restoreTeam,
   restoreVenue,
   revokeGrant,
+  searchActivity,
   setBoxScore,
   setCurrentSeason,
+  startSeason,
+  archiveSeason,
   setDraftRecording,
+  setLeagueAudience,
   setLeagueName,
+  setLeagueProfile,
+  setLeagueWording,
+  deleteLeague,
   setLeagueStatus,
   setNameRequest,
   setSeasonRosterSettings,
@@ -152,6 +212,8 @@ import {
   updateDivision,
   updatePerson,
   updateSeason,
+  markTeamLeft,
+  undoTeamLeft,
   updateTeam,
   updateVenue,
 } from '@srleagues/core';
@@ -182,9 +244,11 @@ import {
   type MadeLeague,
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
+import { ownershipStore } from './ownership-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
 import { divisionsStore } from './divisions-store.ts';
+import { exportsStore } from './exports-store.ts';
 import { gamesStore } from './games-store.ts';
 import { importsStore } from './imports-store.ts';
 import { leaguesStore } from './leagues-store.ts';
@@ -192,6 +256,7 @@ import { liveGamesStore } from './live-games-store.ts';
 import { peopleStore } from './people-store.ts';
 import { schedulingStore } from './scheduling-store.ts';
 import { scoringSessionsStore } from './scoring-sessions-store.ts';
+import { readFields } from './role-matrix-fields.test-helper.ts';
 import { standingsStore } from './standings-store.ts';
 import { teamsStore } from './teams-store.ts';
 
@@ -203,7 +268,12 @@ const actors = [
   'scheduler',
   'editor',
   'scorekeeper',
+  'program_registrar',
   'program_scheduler',
+  'program_editor',
+  'program_scorekeeper',
+  'coach',
+  'captain',
   'no_role',
   'revoked_admin',
   'staff',
@@ -213,7 +283,11 @@ type Actor = (typeof actors)[number];
 const signedIn = actors.filter((a) => a !== 'visitor');
 
 type League = MadeLeague & { programId: string; accountOf: (actor: Actor) => string | null };
-type Outcome = { readonly ok: boolean; readonly error?: { readonly code: string } };
+type Outcome = {
+  readonly ok: boolean;
+  readonly value?: unknown;
+  readonly error?: { readonly code: string };
+};
 type Row = {
   readonly command: string;
   readonly name: string;
@@ -234,18 +308,19 @@ const matrixNow = Date.UTC(2026, 11, 6, 18, 0, 30);
 let pglite: PGlite;
 let db: DatabaseHandle;
 let staffId: string;
-let accessDeps: CommandDeps<AccessTx>;
+let accessDeps: CommandDeps<OwnershipTx>;
 let leaguesDeps: CommandDeps<LeaguesTx & StandingsTx>;
 let schedulingDeps: CommandDeps<SchedulingTx>;
-let gamesDeps: CommandDeps<GamesTx>;
+let gamesDeps: CommandDeps<ScorekeepersTx>;
 let scoringDeps: CommandDeps<ScoringTx>;
 let trackerDeps: CommandDeps<TrackerTx>;
 let peopleDeps: CommandDeps<PeopleTx>;
 let teamsDeps: CommandDeps<TeamsTx>;
-let binDeps: CommandDeps<BinTx>;
+let binDeps: CommandDeps<RestoreGameTx>;
 let standingsDeps: CommandDeps<StandingsTx>;
 let importsDeps: CommandDeps<ImportScoresTx>;
 let removalDeps: CommandDeps<LeagueRemovalTx>;
+let exportsDeps: CommandDeps<ExportCommandsTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -254,6 +329,7 @@ beforeAll(async () => {
     jobs: { enqueue: async (_job: Job) => {} },
     leagues: leaguesStore(scope, { platformStaff: [staffId] }),
     divisions: divisionsStore(scope),
+    exports: exportsStore(scope),
     scheduling: schedulingStore(scope),
     imports: importsStore(scope),
     games: gamesStore(scope),
@@ -266,10 +342,12 @@ beforeAll(async () => {
     standings: standingsStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
+    ownership: ownershipStore(scope),
   }));
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
   accessDeps = { transaction, events: [], ...rest };
+  exportsDeps = { transaction, events: [], ...rest };
   leaguesDeps = { transaction, events: [], ...rest };
   schedulingDeps = { transaction, events: [], ...rest };
   gamesDeps = { transaction, events: [], ...rest };
@@ -302,10 +380,63 @@ async function grant(leagueId: string, role: string, scope: string | null = null
   return accountId;
 }
 
+/** A coach or captain grant for one team (0008). */
+async function grantForTeam(leagueId: string, role: 'coach' | 'captain', teamId: string) {
+  const accountId = await newAccount(pglite);
+  await pglite.query(
+    `insert into role_grants (league_id, account_id, role, scope_type, scope_id)
+     values ($1, $2, $3, 'team', $4)`,
+    [leagueId, accountId, role, teamId],
+  );
+  return accountId;
+}
+
+/**
+ * The team a call is about, if any: its `teamId`, the team of its `rosterEntryId`, or
+ * the home team of its `gameId`. The coach and the captain are moved onto it, so a row
+ * tries them on their own team (P4 §4).
+ */
+async function teamOfInput(input: unknown): Promise<string | null> {
+  if (typeof input !== 'object' || input === null) return null;
+  const fields = input as Record<string, unknown>;
+  if (typeof fields['teamId'] === 'string') return fields['teamId'];
+  const lookups: readonly [string, string][] = [
+    ['rosterEntryId', 'select team_id as id from roster_entries where id = $1'],
+    ['gameId', 'select home_team_id as id from games where id = $1'],
+  ];
+  for (const [field, sql] of lookups) {
+    const value = fields[field];
+    if (typeof value !== 'string') continue;
+    const found = await pglite.query<{ id: string | null }>(sql, [value]);
+    if (found.rows[0]?.id) return found.rows[0].id;
+  }
+  return null;
+}
+
+/** A grant's scope never changes (0004): the old grant is removed and a new one given. */
+async function moveTeamGrantsTo(league: League, teamId: string) {
+  await pglite.query(
+    `with old as (
+       update role_grants set revoked_at = now()
+        where league_id = $1 and role in ('coach', 'captain') and revoked_at is null
+          and scope_id <> $2
+       returning account_id, role)
+     insert into role_grants (league_id, account_id, role, scope_type, scope_id)
+     select $1, account_id, role, 'team', $2 from old`,
+    [league.leagueId, teamId],
+  );
+}
+
 /** A league with one account per actor. */
 async function leagueWithActors(): Promise<League> {
   const made = await newLeague(pglite);
   const programId = await newProgram(pglite, made.leagueId);
+  // A team of its own for the coach and the captain until a row's team is known.
+  const teamId = await newTeam(
+    pglite,
+    made.leagueId,
+    await newSeason(pglite, made.leagueId, made.defaultProgramId),
+  );
   const ids = new Map<Actor, string>([
     ['owner', made.ownerId],
     ['admin', await grant(made.leagueId, 'admin')],
@@ -314,7 +445,12 @@ async function leagueWithActors(): Promise<League> {
     ['scheduler', await grant(made.leagueId, 'scheduler')],
     ['editor', await grant(made.leagueId, 'editor')],
     ['scorekeeper', await grant(made.leagueId, 'scorekeeper')],
+    ['program_registrar', await grant(made.leagueId, 'registrar', programId)],
     ['program_scheduler', await grant(made.leagueId, 'scheduler', programId)],
+    ['program_editor', await grant(made.leagueId, 'editor', programId)],
+    ['program_scorekeeper', await grant(made.leagueId, 'scorekeeper', programId)],
+    ['coach', await grantForTeam(made.leagueId, 'coach', teamId)],
+    ['captain', await grantForTeam(made.leagueId, 'captain', teamId)],
     ['no_role', await newAccount(pglite)],
     ['revoked_admin', await grant(made.leagueId, 'admin')],
     ['staff', staffId],
@@ -398,8 +534,9 @@ const heldBy: Readonly<Record<LesserRole, readonly Permission[]>> = {
   ],
   // "Site, news, media, awards, sponsors"
   editor: ['site.edit', 'site.publish', 'content.edit'],
-  // "Score games", and see the list of their games
-  scorekeeper: ['games.score', 'schedule.read'],
+  // "Score games", and see the list of their games and nothing else: not the schedule's
+  // draft, its venues or its postponed games (step 2.227, T-472)
+  scorekeeper: ['games.score'],
 };
 
 /** Who should succeed at a command needing `needs` at `scope`, from the tables above. */
@@ -414,9 +551,35 @@ function expectedActors(needs: CommandRequirement, scope: 'league' | 'program'):
   for (const role of ['registrar', 'scheduler', 'editor', 'scorekeeper'] as const) {
     if (heldBy[role].includes(needs)) allowed.push(role);
   }
-  if (scope === 'program' && heldBy.scheduler.includes(needs)) allowed.push('program_scheduler');
+  // A role limited to one program holds its permissions there only (P4 §4).
+  if (scope === 'program') {
+    for (const [actor, role] of programLimited) {
+      if (heldBy[role].includes(needs)) allowed.push(actor);
+    }
+  }
+  // A coach or captain holds nothing any command of stage 2 needs: see teamRolesHold.
+  for (const actor of ['coach', 'captain'] as const) {
+    if (teamRolesHold.includes(needs)) allowed.push(actor);
+  }
   return allowed;
 }
+
+/** The lesser roles limited to the league's other program, and the role each one is. */
+const programLimited: readonly (readonly [Actor, LesserRole])[] = [
+  ['program_registrar', 'registrar'],
+  ['program_scheduler', 'scheduler'],
+  ['program_editor', 'editor'],
+  ['program_scorekeeper', 'scorekeeper'],
+];
+
+/**
+ * P4 §4, by hand: a coach or captain has "their own team: roster changes the league
+ * allows, lineup, messaging the team". No league can yet allow a coach a roster change
+ * (no setting for it exists), and lineups and team messages are not commands of stage
+ * 2, so on their own team as anywhere else they may do nothing but what any signed-in
+ * person may (T-500).
+ */
+const teamRolesHold: readonly Permission[] = [];
 
 /** The binned stand-in: a row put in the bin, for the restore commands. */
 async function binned(table: 'divisions' | 'venues' | 'courts', id: string) {
@@ -493,6 +656,24 @@ const teamCommandRows: readonly Row[] = [
     (c, i) => updateTeam(c, i, teamsDeps),
   ),
   ...teamRows(
+    'teams.mark_team_left',
+    'mark a team as having left the league',
+    async (league, program) => ({ teamId: await teamIn(league, program), version: 1 }),
+    (c, i) => markTeamLeft(c, i, teamsDeps),
+  ),
+  ...teamRows(
+    'teams.undo_team_left',
+    'take off the mark of a team having left',
+    async (league, program) => ({ teamId: await teamIn(league, program), version: 1 }),
+    (c, i) => undoTeamLeft(c, i, teamsDeps),
+  ),
+  ...teamRows(
+    'teams.count_team_games',
+    "count a team's games before removing it",
+    async (league, program) => ({ teamId: await teamIn(league, program) }),
+    (c, i) => countTeamGames(c, i, teamsDeps),
+  ),
+  ...teamRows(
     'teams.remove_team',
     'remove a team',
     async (league, program) => ({ teamId: await teamIn(league, program) }),
@@ -534,6 +715,12 @@ const rosterCommandRows: readonly Row[] = [
     'put a person on a team',
     async (teamId, league) => ({ teamId, personId: await newPerson(pglite, league.leagueId) }),
     (c, i) => addToRoster(c, i, teamsDeps),
+  ),
+  ...rosterRows(
+    'teams.add_history_to_roster',
+    'bring a person onto a team as history',
+    async (teamId, league) => ({ teamId, personId: await newPerson(pglite, league.leagueId) }),
+    (c, i) => addHistoryToRoster(c, i, teamsDeps),
   ),
   ...rosterRows(
     'teams.change_roster_entry',
@@ -688,6 +875,20 @@ async function draftMovingFirstGame(
   return draft.id;
 }
 
+/** A draft on the season (before any publication) that removes its first game; its id. */
+async function draftRemovingFirstGame(
+  s: Awaited<ReturnType<typeof scheduleIn>>,
+  league: League,
+): Promise<string> {
+  const changes = { version: 1, changes: [{ kind: 'remove-game', gameId: s.first }] };
+  const draft = await one<{ id: string }>(
+    pglite,
+    'insert into schedule_drafts (league_id, season_id, changes) values ($1, $2, $3::jsonb) returning id',
+    [league.leagueId, s.seasonId, JSON.stringify(changes)],
+  );
+  return draft.id;
+}
+
 const firstEdit = (s: { seasonId: string }) => ({
   seasonId: s.seasonId,
   basedOnRevision: null,
@@ -745,6 +946,18 @@ const scheduleDraftRows: readonly Row[] = [
     (c, i) => removeDraftGame(c, i, schedulingDeps),
   ),
   ...scheduleRows(
+    'scheduling.put_back_draft_game',
+    'put a removed game back in the draft',
+    'schedule.edit',
+    async (s, league) => ({
+      ...firstEdit(s),
+      draftId: await draftRemovingFirstGame(s, league),
+      version: 1,
+      gameId: s.first,
+    }),
+    (c, i) => putBackDraftGame(c, i, schedulingDeps),
+  ),
+  ...scheduleRows(
     'scheduling.rename_draft_round',
     'rename a round in the draft',
     'schedule.edit',
@@ -767,12 +980,17 @@ const scheduleDraftRows: readonly Row[] = [
   ),
   ...scheduleRows(
     'scheduling.remove_draft_round',
-    'remove an empty round in the draft',
+    'remove a round whose only game is in the bin, in the draft',
     'schedule.edit',
-    async (s, league) => ({
-      ...firstEdit(s),
-      roundId: await newRound(pglite, league.leagueId, s.seasonId, 2),
-    }),
+    async (s, league) => {
+      const roundId = await newRound(pglite, league.leagueId, s.seasonId, 2);
+      // A game in the bin does not hold its round (S-60, step 2.181).
+      await pglite.query('update games set round_id = $1, deleted_at = now() where id = $2', [
+        roundId,
+        s.second,
+      ]);
+      return { ...firstEdit(s), roundId };
+    },
     (c, i) => removeDraftRound(c, i, schedulingDeps),
   ),
   ...scheduleRows(
@@ -924,6 +1142,18 @@ const gameCommandRows: readonly Row[] = [
     async (league, program) => ({ gameId: (await gameIn(league, program)).gameId, version: 1 }),
     (c, i) => cancelGame(c, i, gamesDeps),
   ),
+  // Whoever may cancel a game may put it back (S-51).
+  ...gameRows(
+    'games.put_game_back',
+    'put a cancelled game back',
+    'games.results',
+    async (league, program) => ({
+      gameId: (await gameIn(league, program, { status: 'cancelled' })).gameId,
+      version: 1,
+      reason: 'cancelledByMistake',
+    }),
+    (c, i) => putGameBack(c, i, gamesDeps),
+  ),
   ...gameRows(
     'games.reopen_game',
     'reopen a final game',
@@ -941,6 +1171,78 @@ const gameCommandRows: readonly Row[] = [
       reason: 'The score was wrong',
     }),
     (c, i) => reopenGame(c, i, trackerDeps),
+  ),
+  // Step 2.65 (T-122): correcting a tracked game in its grid is a correction, so it needs
+  // what reopening does; the game was ended from the tracker and reopened by the owner. No
+  // lines here (the matrix is about who): nothing changed is a save that adds no plays.
+  ...gameRows(
+    'games.correct_tracked_box_score',
+    'correct a tracked game in its box score grid',
+    'games.correct',
+    async (league, program) => {
+      const gameId = await trackedGameReopenedIn(league, program);
+      const last = await pglite.query<{ seq: number }>(
+        'select max(seq) as seq from game_events where game_id = $1',
+        [gameId],
+      );
+      return { gameId, sequence: last.rows[0]?.seq ?? 0, lines: [] };
+    },
+    (c, i) => correctTrackedBoxScore(c, i, trackerDeps),
+  ),
+  // What that grid shows: whoever may correct the game. A read.
+  ...gameRows(
+    'games.read_tracked_box_score',
+    'read the box score grid of a tracked game',
+    'games.correct',
+    async (league, program) => ({ gameId: await trackedGameEndedIn(league, program) }),
+    (c, i) => readTrackedBoxScore(c, i, trackerDeps),
+  ),
+  // Step 2.229 (T-366): putting a box score back as its game's newest correction kept it
+  // is a correction, so it needs what reopening does. The game is final again, saved
+  // after a reopen whose correction kept its sheet (no lines here: the matrix is about who).
+  ...gameRows(
+    'games.put_sheet_back',
+    'put a box score back as it was',
+    'games.correct',
+    async (league, program) => {
+      const { gameId } = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 40,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      const sheet = { captureMode: 'box', overtimePeriods: null, lines: [] };
+      await pglite.query(
+        `insert into game_corrections (league_id, game_id, account_id, reason, before, after)
+         values ($1, $2, $3, 'Reopened', $4, $5)`,
+        [
+          league.leagueId,
+          gameId,
+          league.ownerId,
+          JSON.stringify({ version: 1, status: 'final', homeScore: 41, awayScore: 45, sheet }),
+          JSON.stringify({ version: 1, status: 'scheduled', homeScore: null, awayScore: null }),
+        ],
+      );
+      return { gameId, version: 1, reason: 'Saved the wrong thing' };
+    },
+    (c, i) => putSheetBack(c, i, trackerDeps),
+  ),
+  // Whether "Put the sheet back as it was" is offered, before the tap (step 2.229): whoever
+  // may correct games, as the put back itself. A read.
+  ...gameRows(
+    'games.read_sheet_put_back_offer',
+    'see whether a box score can be put back as it was',
+    'games.correct',
+    async (league, program) => {
+      const { gameId } = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 40,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      return { gameId };
+    },
+    (c, i) => readSheetPutBackOffer(c, i, trackerDeps),
   ),
   // Assigning scorekeepers is part of running Games (P4 §3, P7 §5.1): schedulers too.
   ...gameRows(
@@ -968,6 +1270,14 @@ const gameCommandRows: readonly Row[] = [
     },
     (c, i) => unassignScorekeeper(c, i, gamesDeps),
   ),
+  // Step 2.56: Admin → Games → Scorekeepers, a season's open games and who may score them.
+  ...gameRows(
+    'games.list_scorekeepers',
+    "see who scores a season's games",
+    'games.manage',
+    async (league, program) => ({ seasonId: await seasonIn(league, program) }),
+    (c, i) => listScorekeepers(c, i, gamesDeps),
+  ),
   {
     command: 'games.list_my_games',
     name: 'see my games to score this week',
@@ -976,6 +1286,19 @@ const gameCommandRows: readonly Row[] = [
     scope: 'program',
     prepare: async () => ({ input: {} }),
     run: (c, i) => listMyGames(c, i, gamesDeps),
+  },
+  // Step 2.153: which of a public page's games the person may score.
+  {
+    command: 'games.list_scoring_offers',
+    name: "ask which of a page's games I may score",
+    needs: 'games.score',
+    // Anyone who scores somewhere may ask; the answer holds only what they may score.
+    scope: 'program',
+    // A game of today that has started, so it is offered (offeredOnItsDay).
+    prepare: async (league) => ({
+      input: { gameIds: [(await gameIn(league, true, { starts_at: inDays(-1 / 24) })).gameId] },
+    }),
+    run: (c, i) => listScoringOffers(c, i, gamesDeps),
   },
   // Step 2.156: the top of the games list, and its earlier games by round.
   {
@@ -986,6 +1309,15 @@ const gameCommandRows: readonly Row[] = [
     scope: 'program',
     prepare: async () => ({ input: {} }),
     run: (c, i) => listGamesNeedingResult(c, i, gamesDeps),
+  },
+  // Step 2.56: every scheduled game after this week.
+  {
+    command: 'games.list_later_games',
+    name: 'see the games after this week',
+    needs: 'games.score',
+    scope: 'program',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => listLaterGames(c, i, gamesDeps),
   },
   {
     command: 'games.list_earlier_games',
@@ -1268,6 +1600,36 @@ const gameCommandRows: readonly Row[] = [
         : result;
     },
   ),
+  // One game's own format (step 2.119, S-35, T-341): an admin of its games (`games.manage`:
+  // owner, admin, scheduler) before it is under way, or whoever may score it before the
+  // first play while the league lets scorekeepers (on to begin with). Each game is
+  // scheduled and never opened at the table, so every one of them may.
+  ...gameRows(
+    'games.give_game_format',
+    'give one game its own format',
+    'games.score',
+    async (league, program) => ({
+      gameId: (await gameIn(league, program)).gameId,
+      version: 1,
+      format: formatOfRules(defaultSeasonRules()),
+    }),
+    (c, i) => giveGameFormat(c, i, trackerDeps),
+  ),
+  ...gameRows(
+    'games.clear_game_format',
+    'take back the format one game was given',
+    'games.score',
+    async (league, program) => ({ gameId: (await gameIn(league, program)).gameId, version: 1 }),
+    (c, i) => clearGameFormat(c, i, trackerDeps),
+  ),
+  // The format screens' read: the same people; nothing changes.
+  ...gameRows(
+    'games.read_game_format',
+    'read the format of one game',
+    'games.score',
+    async (league, program) => ({ gameId: (await gameIn(league, program)).gameId }),
+    (c, i) => readGameFormat(c, i, trackerDeps),
+  ),
   // The scorekeeper's reopening of a game they ended (step 2.120, S-36): whoever may
   // score it. The game was ended from the tracker five minutes ago, by the database's
   // clock, by the matrix's scorekeeper, so the scorekeeper may within the league's 30
@@ -1292,7 +1654,52 @@ const gameCommandRows: readonly Row[] = [
     async (league, program) => ({ gameId: await trackedGameEndedIn(league, program) }),
     (c, i) => readReopenOffer(c, i, trackerDeps),
   ),
+  // The scorekeeper's reopening of a result they typed (step 2.177, S-52): whoever may
+  // score it. The matrix's scorekeeper recorded it by hand five minutes ago, by the
+  // database's clock, so they may within the league's 30 minutes; everyone else who
+  // scores here may also correct games, which reopens it at any time.
+  ...gameRows(
+    'games.reopen_own_result',
+    'reopen a result recorded by hand',
+    'games.score',
+    async (league, program) => ({
+      gameId: await handResultRecordedIn(league, program),
+      version: 1,
+      reason: 'Typed into the wrong card',
+    }),
+    (c, i) => reopenOwnResult(c, i, trackerDeps),
+  ),
+  // Whether "Correct this result" is offered, before the tap: whoever may score it. A read.
+  ...gameRows(
+    'games.read_own_result_offer',
+    'see whether a result recorded by hand can be reopened',
+    'games.score',
+    async (league, program) => ({ gameId: await handResultRecordedIn(league, program) }),
+    (c, i) => readOwnResultOffer(c, i, trackerDeps),
+  ),
+  // The same for a whole list, in one read (T-349).
+  // Anyone who scores somewhere may ask, as for games.list_my_games: it says only what is theirs.
+  {
+    command: 'games.read_own_result_offers',
+    name: 'see which results recorded by hand on a list can be reopened',
+    needs: 'games.score',
+    scope: 'program',
+    prepare: async (league) => ({ input: { gameIds: [await handResultRecordedIn(league, true)] } }),
+    run: (c, i) => readOwnResultOffers(c, i, trackerDeps),
+  },
 ];
+
+/** A final score the matrix's scorekeeper typed in five minutes ago (step 2.177, 0028). */
+async function handResultRecordedIn(league: League, program: boolean): Promise<string> {
+  const { gameId } = await gameIn(league, program, {
+    status: 'final',
+    home_score: 50,
+    away_score: 40,
+    finalized_at: new Date(Date.now() - 300_000).toISOString(),
+    finalized_by: league.accountOf('scorekeeper'),
+  });
+  return gameId;
+}
 
 /**
  * A live game of the league's season whose tracker has taken these taps, one event
@@ -1334,6 +1741,23 @@ async function trackedLiveGame(
     `update games set status = 'live', home_score = $2, away_score = $3, format = $4 where id = $1`,
     [gameId, home.score, away.score, JSON.stringify(rules)],
   );
+  return gameId;
+}
+
+/** A game ended from the tracker (trackedGameEndedIn), then reopened by the owner with a reason. */
+async function trackedGameReopenedIn(league: League, program: boolean): Promise<string> {
+  const gameId = await trackedGameEndedIn(league, program);
+  const context = {
+    leagueId: league.leagueId,
+    accountId: league.accountOf('owner'),
+    requestId: 'matrix',
+  };
+  const reopened = await reopenGame(
+    context,
+    { gameId, version: 1, reason: 'A foul on the wrong player' },
+    trackerDeps,
+  );
+  if (!reopened.ok) throw new Error(`reopen refused: ${reopened.error.code}`);
   return gameId;
 }
 
@@ -1471,6 +1895,14 @@ const divisionAndVenueRows: readonly Row[] = [
     prepare: async () => ({ input: {} }),
     run: (c, i) => listBin(c, i, binDeps),
   },
+  {
+    command: 'leagues.list_bin_part',
+    name: 'see the part of the bin one may bring back (T-308)',
+    // Anyone signed in; each sees only what their own restores allow (none: nothing).
+    needs: 'signed-in',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => listBinPart(c, i, binDeps),
+  },
   ...divisionRows(
     'leagues.list_divisions',
     'see the divisions',
@@ -1507,7 +1939,7 @@ const divisionAndVenueRows: readonly Row[] = [
   {
     command: 'scheduling.restore_venue',
     name: 'restore a venue',
-    needs: 'bin.restore',
+    needs: 'venues.manage',
     prepare: async (league) => ({
       input: { venueId: await binned('venues', await newVenue(pglite, league.leagueId)) },
     }),
@@ -1546,7 +1978,7 @@ const divisionAndVenueRows: readonly Row[] = [
   {
     command: 'scheduling.restore_court',
     name: 'restore a court',
-    needs: 'bin.restore',
+    needs: 'venues.manage',
     prepare: async (league) => {
       const venueId = await newVenue(pglite, league.leagueId);
       const courtId = await newCourt(pglite, league.leagueId, venueId);
@@ -1554,7 +1986,8 @@ const divisionAndVenueRows: readonly Row[] = [
     },
     run: (c, i) => restoreCourt(c, i, schedulingDeps),
   },
-  // Reading the schedule: the scheduler (program-limited too), scorekeepers, the owner and admins.
+  // Reading the schedule: the scheduler (program-limited too), the owner and admins; not a
+  // scorekeeper (step 2.227, T-472).
   {
     command: 'scheduling.list_venues',
     name: 'see the venues and courts',
@@ -1564,12 +1997,52 @@ const divisionAndVenueRows: readonly Row[] = [
     prepare: async () => ({ input: {} }),
     run: (c, i) => listVenues(c, i, schedulingDeps),
   },
+  {
+    command: 'scheduling.count_place_games',
+    name: 'see how many games each venue and court has',
+    needs: 'venues.manage',
+    // As the venues it counts: league-shared, so a program-limited scheduler reads it too.
+    scope: 'program',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => countPlaceGames(c, i, schedulingDeps),
+  },
 ];
 
 /**
  * One row per declared setting and level it allows: the permission is the setting's
  * own (T-98), checked at the league, or at the program of a program or a season (P4 §4).
  */
+/**
+ * M2, by hand from the spec: the permission each setting needs (T-98: every setting
+ * names one). The league's settings (P4 §3, "Settings": the owner and admins; T5 §4's
+ * `league.settings`): who may score, the start page, reopening, formats, stats levels,
+ * privacy, ranking and the site's notice. The matrix's own banner is the site's (an editor).
+ */
+const settingNeeds: Readonly<Record<string, Permission>> = {
+  'games.scorekeeperReopenMinutes': 'league.settings',
+  'games.scorekeepersMayChangeFormat': 'league.settings',
+  'games.whoMayScore': 'league.settings',
+  'members.startPage': 'league.settings',
+  'privacy.childrenInFullConfirmed': 'league.settings',
+  'privacy.playersMayAskForInitials': 'league.settings',
+  'privacy.publicNames': 'league.settings',
+  'privacy.scorekeepersSeeFullNames': 'league.settings',
+  'site.banner': 'site.edit',
+  'site.doNotIndex': 'league.settings',
+  'site.notice': 'league.settings',
+  'site.playerPages': 'league.settings',
+  'statistics.minimumGamesToRank': 'league.settings',
+  'teams.mayChooseStatsLevel': 'league.settings',
+  'teams.startingStatsLevel': 'league.settings',
+};
+
+/** The permission written above for a setting; one not written fails the file. */
+function needsOfSetting(key: string): Permission {
+  const needs = settingNeeds[key];
+  if (needs === undefined) throw new Error(`no permission written by hand for ${key} (M2)`);
+  return needs;
+}
+
 function settingRows(registry: SettingRegistry): Row[] {
   const set = setSettingFor(registry);
   const clear = clearSettingFor(registry);
@@ -1590,7 +2063,7 @@ function settingRows(registry: SettingRegistry): Row[] {
         {
           command: 'leagues.set_setting',
           name: `set ${setting.key} at ${at}`,
-          needs: setting.permission,
+          needs: needsOfSetting(setting.key),
           declared: true,
           scope,
           prepare: async (league) => ({
@@ -1606,7 +2079,7 @@ function settingRows(registry: SettingRegistry): Row[] {
         {
           command: 'leagues.clear_setting',
           name: `clear ${setting.key} at ${at}`,
-          needs: setting.permission,
+          needs: needsOfSetting(setting.key),
           declared: true,
           scope,
           prepare: async (league) => {
@@ -1650,6 +2123,15 @@ const peopleRows: readonly Row[] = [
     needs: 'people.manage',
     prepare: async () => ({ input: { firstName: 'Sam', lastName: 'Ng' } }),
     run: (c, i) => createPerson(c, i, peopleDeps),
+  },
+  {
+    command: 'people.get_person',
+    name: "read one person's record",
+    needs: 'people.read',
+    prepare: async (league) => ({
+      input: { personId: await newPerson(pglite, league.leagueId) },
+    }),
+    run: (c, i) => getPerson(c, i, peopleDeps),
   },
   {
     command: 'people.update_person',
@@ -1736,6 +2218,13 @@ const adjustmentRows: readonly Row[] = [
     (c, i) => addAdjustment(c, i, standingsDeps),
   ),
   ...gameRows(
+    'standings.list_adjustments',
+    "list a season's adjustments",
+    'standings.adjust',
+    async (league, program) => ({ seasonId: await seasonIn(league, program) }),
+    (c, i) => listAdjustments(c, i, standingsDeps),
+  ),
+  ...gameRows(
     'standings.remove_adjustment',
     'remove an adjustment',
     'standings.adjust',
@@ -1750,6 +2239,85 @@ const adjustmentRows: readonly Row[] = [
       return { seasonId, adjustmentId: added.rows[0]?.id };
     },
     (c, i) => removeAdjustment(c, i, standingsDeps),
+  ),
+  ...gameRows(
+    'standings.restore_adjustment',
+    'bring an adjustment back from the bin',
+    'standings.adjust',
+    async (league, program) => {
+      const seasonId = await seasonIn(league, program);
+      const teamId = await newTeam(pglite, league.leagueId, seasonId);
+      const added = await pglite.query<{ id: string }>(
+        `insert into standings_adjustments (league_id, season_id, team_id, wins, reason, account_id,
+           deleted_at)
+         values ($1, $2, $3, 1, 'Won by ruling', $4, now()) returning id`,
+        [league.leagueId, seasonId, teamId, league.ownerId],
+      );
+      return { adjustmentId: added.rows[0]?.id };
+    },
+    (c, i) => restoreAdjustment(c, i, standingsDeps),
+  ),
+  ...gameRows(
+    'standings.record_coin_flip',
+    'record a coin flip',
+    'standings.adjust',
+    async (league, program) => {
+      const seasonId = await seasonIn(league, program);
+      // Two teams with no games: level after every tiebreaker.
+      const teamIds = [
+        await newTeam(pglite, league.leagueId, seasonId),
+        await newTeam(pglite, league.leagueId, seasonId),
+      ];
+      return { seasonId, teamIds, method: 'by-hand' };
+    },
+    (c, i) => recordCoinFlip(c, i, standingsDeps),
+  ),
+  ...gameRows(
+    'standings.remove_coin_flip',
+    'take a coin flip off',
+    'standings.adjust',
+    async (league, program) => {
+      const seasonId = await seasonIn(league, program);
+      const one = await newTeam(pglite, league.leagueId, seasonId);
+      const two = await newTeam(pglite, league.leagueId, seasonId);
+      const added = await pglite.query<{ id: string }>(
+        `insert into standings_coin_flips (league_id, season_id, team_ids, method, account_id)
+         values ($1, $2, array[$3::uuid, $4::uuid], 'by-hand', $5) returning id`,
+        [league.leagueId, seasonId, one, two, league.ownerId],
+      );
+      return { seasonId, flipId: added.rows[0]?.id };
+    },
+    (c, i) => removeCoinFlip(c, i, standingsDeps),
+  ),
+  ...gameRows(
+    'standings.overturn_result',
+    'overturn a result',
+    'standings.adjust',
+    async (league, program) => {
+      const game = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 40,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      return { seasonId: game.seasonId, gameId: game.gameId, reason: 'Ineligible player' };
+    },
+    (c, i) => overturnResult(c, i, standingsDeps),
+  ),
+  ...gameRows(
+    'standings.award_game',
+    'award a game not played',
+    'standings.adjust',
+    async (league, program) => {
+      const seasonId = await seasonIn(league, program);
+      return {
+        seasonId,
+        winnerTeamId: await newTeam(pglite, league.leagueId, seasonId),
+        loserTeamId: await newTeam(pglite, league.leagueId, seasonId),
+        reason: 'Not played: awarded',
+      };
+    },
+    (c, i) => awardGame(c, i, standingsDeps),
   ),
 ];
 
@@ -1879,6 +2447,81 @@ const rows: readonly Row[] = [
     prepare: async () => ({ input: { name: 'Renamed', version: 1 } }),
     run: (c, i) => setLeagueName(c, i, leaguesDeps),
   },
+  // Exporting everything (step 2.132, O-9): the owner and admins (O-7).
+  {
+    command: 'exports.request',
+    name: "ask for an export of the league's data",
+    needs: 'league.export',
+    prepare: async () => ({ input: { requestKey: unique('export') } }),
+    run: (c, i) => requestExport(c, i, exportsDeps),
+  },
+  {
+    command: 'exports.list_mine',
+    name: 'list the exports one asked for',
+    needs: 'league.export',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => listMyExports(c, i, exportsDeps),
+  },
+  {
+    // T-86: only the account that asked collects it, so each caller's own ready export is
+    // made first (a visitor's is the staff account's, whom the visitor is not).
+    command: 'exports.download',
+    name: 'collect the export one asked for',
+    needs: 'league.export',
+    prepare: async () => ({ input: { exportId: randomUUID() } }),
+    run: async (c, i) => {
+      const { exportId } = i as { exportId: string };
+      await pglite.query(
+        `insert into exports (id, league_id, account_id, request_key, status, file_name, file,
+           ready_at, expires_at)
+         values ($1, $2, $3, $4, 'ready', 'export.zip', '\\x504b'::bytea, now(),
+           '2100-01-01T00:00:00Z')`,
+        [exportId, c.leagueId, c.accountId ?? staffId, unique('collect')],
+      );
+      return downloadExport(c, i, exportsDeps);
+    },
+  },
+  // League settings → Profile (step 2.125): the owner and admins (U-14).
+  {
+    command: 'leagues.set_profile',
+    name: "change the league's contact email, city, time zone and listing",
+    needs: 'league.settings',
+    prepare: async () => ({
+      input: {
+        contactEmail: 'matrix@example.org',
+        city: 'Matrix town',
+        timeZone: 'UTC',
+        listed: true,
+        version: 1,
+      },
+    }),
+    run: (c, i) => setLeagueProfile(c, i, leaguesDeps),
+  },
+  // League settings → Words (step 2.139): the owner and admins (U-4, U-14).
+  {
+    command: 'leagues.set_wording',
+    name: "change the league's own words",
+    needs: 'league.settings',
+    prepare: async () => ({
+      input: {
+        words: {
+          division: { one: 'Conference', many: 'Conferences' },
+          round: { one: 'Week', many: 'Weeks' },
+          teamLeader: { one: '', many: '' },
+          club: { one: '', many: '' },
+        },
+        version: 1,
+      },
+    }),
+    run: (c, i) => setLeagueWording(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.set_audience',
+    name: 'change who plays in the league',
+    needs: 'league.settings',
+    prepare: async () => ({ input: { audience: 'adult', confirmed: true, version: 1 } }),
+    run: (c, i) => setLeagueAudience(c, i, leaguesDeps),
+  },
   {
     command: 'leagues.rename_short_name',
     name: "change the league's short name",
@@ -1958,6 +2601,49 @@ const rows: readonly Row[] = [
       },
     }),
     run: (c, i) => setCurrentSeason(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.start_season',
+    name: 'start a new season of the default program (step 2.130)',
+    needs: 'season.settings',
+    prepare: async () => ({ input: { slug: 'next', name: 'Next', carry: 'teams' } }),
+    run: (c, i) => startSeason(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.archive_season',
+    name: 'archive a season of the default program (step 2.130)',
+    needs: 'season.settings',
+    prepare: async (league) => {
+      const seasonId = await newSeason(pglite, league.leagueId, league.defaultProgramId);
+      // Shown to visitors: a hidden season cannot be archived (T-388).
+      const shown = await pglite.query<{ version: number }>(
+        `update seasons set status = 'active' where id = $1 returning version`,
+        [seasonId],
+      );
+      return { input: { seasonId, version: shown.rows[0]?.version ?? 1 } };
+    },
+    run: (c, i) => archiveSeason(c, i, leaguesDeps),
+  },
+  // What Admin → League settings draws (step 2.227, T-474): the league's own settings, so
+  // the whole league's `league.settings`; an admin limited to one program is refused.
+  {
+    command: 'leagues.read_league_settings',
+    name: 'read the league settings',
+    needs: 'league.settings',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => readLeagueSettings(c, i, leaguesDeps),
+  },
+  // The same read in an archived league (T-474: in any state of the league), so the holders
+  // still read it where nothing may be edited.
+  {
+    command: 'leagues.read_league_settings',
+    name: 'read the league settings of an archived league',
+    needs: 'league.settings',
+    prepare: async (league) => {
+      await pglite.query("update leagues set status = 'archived' where id = $1", [league.leagueId]);
+      return { input: {} };
+    },
+    run: (c, i) => readLeagueSettings(c, i, leaguesDeps),
   },
   {
     command: 'leagues.get_season',
@@ -2114,6 +2800,46 @@ const rows: readonly Row[] = [
     },
     run: (c, i) => removeDraftLeague(c, i, removalDeps),
   },
+  // Deleting a league that has been used (step 2.133, O-10): the owner only (S-147).
+  {
+    command: 'leagues.delete',
+    name: 'delete the league (its owner only)',
+    needs: 'league.delete',
+    prepare: async () => ({ input: { version: 1 } }),
+    run: (c, i) => deleteLeague(c, i, leaguesDeps),
+  },
+  // Putting a deleted league back within its 30 days (step 2.133, T-616): our staff
+  // only, as the tool runs it, in a transaction of the tables' owner (as above).
+  {
+    command: 'leagues.restore_deleted',
+    name: 'restore a league its owner deleted (our staff only)',
+    needs: 'platform-staff',
+    prepare: async (league) => {
+      const leagueId = randomUUID();
+      const slug = unique('deleted');
+      const created = await createLeague(
+        { leagueId, accountId: staffId, requestId: 'matrix' },
+        {
+          slug,
+          name: 'Deleted by its owner',
+          timeZone: 'UTC',
+          audience: 'adult',
+          ownerAccountId: league.ownerId,
+          sportKey: 'basketball',
+          firstSeason: { slug: 'first', name: 'First season' },
+        },
+        leaguesDeps,
+      );
+      if (!created.ok) throw new Error(`the league to restore was not made: ${created.error.code}`);
+      await pglite.query(
+        `update leagues set deleted_at = now(), deleted_by_account_id = owner_account_id
+         where id = $1`,
+        [leagueId],
+      );
+      return { leagueId, input: { typedSlug: slug } };
+    },
+    run: (c, i) => restoreDeletedLeague(c, i, removalDeps),
+  },
   // Who has access (P4 §4, §6): the owner and admins; a program's admin for it.
   {
     command: 'access.invite',
@@ -2171,6 +2897,15 @@ const rows: readonly Row[] = [
     run: (c, i) => cancelInvitation(c, i, accessDeps),
   },
   {
+    command: 'people.erase_person',
+    name: "erase a person's record in place (T-527)",
+    needs: 'people.erase',
+    prepare: async (league) => ({
+      input: { personId: await newPerson(pglite, league.leagueId), reason: 'personAsked' },
+    }),
+    run: (c, i) => erasePerson(c, i, accessDeps),
+  },
+  {
     command: 'access.revoke_grant',
     name: "remove someone's access",
     needs: 'access.manage',
@@ -2218,6 +2953,75 @@ const rows: readonly Row[] = [
     prepare: async (league) => ({ input: { scope: { type: 'program', id: league.programId } } }),
     run: (c, i) => listActivity(c, i, accessDeps),
   },
+  // The log's own screen (step 2.77): the whole league's, by person, kind and time.
+  {
+    command: 'access.search_activity',
+    name: "search the league's activity log",
+    needs: 'activity.read',
+    prepare: async () => ({ input: { kind: 'teams' } }),
+    run: (c, i) => searchActivity(c, i, accessDeps),
+  },
+  // Handing the league over (step 2.133 part 3, O-7): the owner offers and withdraws;
+  // only the admin the offer names answers it. Withdrawing, accepting and declining may be
+  // asked by the owner and every admin of the whole league (a screen left open, T-714):
+  // the command then says why nothing changed (notTheirs below). Leaving (R-17): anyone
+  // signed in, the owner refused.
+  {
+    command: 'access.offer_ownership',
+    name: 'offer the league to an admin (its owner only)',
+    needs: 'league.transfer_ownership',
+    prepare: async (league) => ({
+      input: { toAccountId: league.accountOf('admin'), ownerStaysAdmin: true },
+    }),
+    run: (c, i) => offerOwnership(c, i, accessDeps),
+  },
+  {
+    command: 'access.withdraw_ownership_offer',
+    name: 'withdraw the offer of the league (its owner only; an admin told why not)',
+    needs: 'access.manage',
+    prepare: async (league) => {
+      await offerTo(league);
+      return { input: {} };
+    },
+    run: (c, i) => withdrawOwnershipOffer(c, i, accessDeps),
+  },
+  {
+    command: 'access.accept_ownership',
+    name: 'accept the offer of the league (the admin it names only; the owner told why not)',
+    needs: 'access.manage',
+    prepare: async (league) => {
+      await offerTo(league);
+      return { input: {} };
+    },
+    run: (c, i) => acceptOwnership(c, i, accessDeps),
+  },
+  {
+    command: 'access.decline_ownership',
+    name: 'decline the offer of the league (the admin it names only; the owner told why not)',
+    needs: 'access.manage',
+    prepare: async (league) => {
+      await offerTo(league);
+      return { input: {} };
+    },
+    run: (c, i) => declineOwnership(c, i, accessDeps),
+  },
+  {
+    command: 'access.read_ownership_offer',
+    name: "read the league's open offer (anyone signed in; told only what is theirs)",
+    needs: 'signed-in',
+    prepare: async (league) => {
+      await offerTo(league);
+      return { input: {} };
+    },
+    run: (c, i) => readOwnershipOffer(c, i, accessDeps),
+  },
+  {
+    command: 'access.leave_league',
+    name: 'leave the league (anyone but its owner)',
+    needs: 'signed-in',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => leaveLeague(c, i, accessDeps),
+  },
   // Anyone signed in who holds the link (P4 §4: sign in, and they are in).
   {
     command: 'access.accept_invitation',
@@ -2237,6 +3041,18 @@ const rows: readonly Row[] = [
     prepare: async () => ({ input: {} }),
     run: (c, i) => myAccess(c, i, accessDeps),
   },
+  // What a link offers, read before accepting it (step 2.97): anyone signed in who holds it.
+  {
+    command: 'access.read_invitation',
+    name: 'read what an invitation link offers',
+    needs: 'signed-in',
+    prepare: async (league) => {
+      const token = 'b'.repeat(22) + randomUUID().replace(/-/g, '').slice(0, 21);
+      await invitationIn(league, { token });
+      return { input: { token } };
+    },
+    run: (c, i) => readInvitation(c, i, accessDeps),
+  },
 ];
 
 /**
@@ -2250,20 +3066,27 @@ const namedExceptions: Readonly<Record<string, readonly CommandRequirement[]>> =
   // Names `games.score`, for a game with only lineups and clock taps; once a basket,
   // foul or turnover is recorded it takes `games.correct` (S-40), which its own check decides.
   'games.mark_not_started': ['games.correct'],
+  // Name `signed-in`; their own check lets only the owner and the admins of the whole
+  // league ask (and, for answering, the account the offer names, an admin here), T-714.
+  'access.withdraw_ownership_offer': ['access.manage'],
+  'access.accept_ownership': ['access.manage'],
+  'access.decline_ownership': ['access.manage'],
 };
 
 describe('every role against every command (T4 §12)', () => {
   it('has a row for every command in the registry', () => {
     const covered = new Set(rows.map((row) => row.command));
-    expect([...commands.keys()].filter((name) => !covered.has(name))).toEqual([]);
-    expect([...covered].filter((name) => !commands.has(name))).toEqual([]);
+    const all = new Map([...commands, ...callerOnlyCommands]);
+    expect([...all.keys()].filter((name) => !covered.has(name))).toEqual([]);
+    expect([...covered].filter((name) => !all.has(name))).toEqual([]);
   });
 
   it('runs each command as the permission it names itself (T4 §4)', () => {
     const wrong = rows
       .filter((row) => {
         if (row.declared) return false;
-        const named = commands.get(row.command)?.permission;
+        const named = (commands.get(row.command) ?? callerOnlyCommands.get(row.command))
+          ?.permission;
         if (named === row.needs) return false;
         return !(namedExceptions[row.command] ?? []).includes(row.needs);
       })
@@ -2282,7 +3105,7 @@ describe('every role against every command (T4 §12)', () => {
       for (const level of setting.levels) {
         for (const command of ['leagues.set_setting', 'leagues.clear_setting']) {
           const found = rows.filter(
-            (r) => r.command === command && r.needs === setting.permission && r.declared,
+            (r) => r.command === command && r.needs === needsOfSetting(setting.key) && r.declared,
           );
           expect(
             found.some((r) => r.name.includes(setting.key)),
@@ -2294,25 +3117,762 @@ describe('every role against every command (T4 §12)', () => {
     expect(rows.filter((r) => r.name.includes(bannerSetting.key))).toHaveLength(6);
   });
 
+  it("writes each setting's permission by hand, and core declares the same (M2, T-98)", () => {
+    const declared = [...declaredSettings.all(), bannerSetting];
+    expect(Object.keys(settingNeeds).sort()).toEqual(declared.map((s) => s.key).sort());
+    for (const setting of declared) {
+      expect(setting.permission, setting.key).toBe(settingNeeds[setting.key]);
+    }
+  });
+
+  it('cannot yet give anyone a club admin role: a club scope is refused until clubs exist (0008)', async () => {
+    const made = await newLeague(pglite);
+    const accountId = await newAccount(pglite);
+    await expect(
+      pglite.query(
+        `insert into role_grants (league_id, account_id, role, scope_type, scope_id)
+         values ($1, $2, 'club_admin', 'club', $3)`,
+        [made.leagueId, accountId, randomUUID()],
+      ),
+    ).rejects.toThrow(/role_grants_scope_available/);
+  });
+
   for (const row of rows) {
     it(`${row.command}: ${row.name} (${row.needs})`, async () => {
       const outcomes: Partial<Record<Actor, string>> = {};
+      const given: Partial<Record<Actor, readonly string[]>> = {};
+      const shown: Partial<Record<Actor, readonly string[]>> = {};
+      let ownersValue: unknown = undefined;
       for (const actor of actors) {
-        const league = await leagueWithActors();
-        const { input, leagueId } = await row.prepare(league);
-        const context = {
-          leagueId: leagueId ?? league.leagueId,
-          accountId: league.accountOf(actor),
-          requestId: 'matrix',
-        };
-        const result = await row.run(context, input);
-        outcomes[actor] = result.ok ? 'ok' : (result.error?.code ?? 'failed');
+        const reads = readsGiven.has(row.command);
+        const run = await runRowFor(row, actor, reads ? withOneOfEach : undefined);
+        outcomes[actor] = run.code;
+        if (actor === 'owner') ownersValue = run.value;
+        if (run.code === 'ok' && readsGiven.has(row.command)) given[actor] = fieldsOf(run.value);
+        if (run.code === 'ok' && gameListsShow[row.command] !== undefined) {
+          shown[actor] = labelsIn(run.value, run.leagueId);
+        }
       }
       const allowed = expectedActors(row.needs, row.scope ?? 'league');
       const expected = Object.fromEntries(
-        actors.map((actor) => [actor, allowed.includes(actor) ? 'ok' : 'not-allowed']),
+        actors.map((actor) => [
+          actor,
+          !allowed.includes(actor)
+            ? 'not-allowed'
+            : notTheirs[row.command]?.actors.includes(actor)
+              ? notTheirs[row.command]?.code
+              : 'ok',
+        ]),
       );
       expect(outcomes).toEqual(expected);
+      // H2: the owner is given every list withOneOfEach fills with something in it.
+      const stillEmpty = filledLists[row.command];
+      if (stillEmpty !== undefined) {
+        expect(emptyListsIn(ownersValue), 'the lists left empty (H2)').toEqual(stillEmpty);
+      }
+      // T-76: what each one who may read it is given, field by field.
+      if (readsGiven.has(row.command)) {
+        const fields = Object.fromEntries(
+          Object.keys(given).map((actor) => [actor, fieldsFor(row, actor as Actor)]),
+        );
+        expect(given, 'the fields each person is given (T-76)').toEqual(fields);
+      }
+      // M1: which games, not only which fields: one limited to a program sees its games only.
+      if (gameListsShow[row.command] !== undefined) {
+        const games = Object.fromEntries(
+          Object.keys(shown).map((actor) => [
+            actor,
+            gamesShown(
+              row.command,
+              otherProgramOnly.includes(actor as Actor) ? ['other'] : ['default', 'other'],
+            ),
+          ]),
+        );
+        expect(shown, 'the games each person is given (M1)').toEqual(games);
+      }
+    });
+  }
+
+  it('writes the fields of every read, and of reads only (T-76)', () => {
+    expect([...readsGiven].filter((command) => readFields[command] === undefined)).toEqual([]);
+    expect(Object.keys(readFields).filter((command) => !readsGiven.has(command))).toEqual([]);
+    const named = Object.values(readFields).flatMap((read) => Object.keys(read.byActor ?? {}));
+    expect(named.filter((actor) => !(actors as readonly string[]).includes(actor))).toEqual([]);
+  });
+});
+
+/**
+ * T-76: the fields `actor` should be given by a read, from role-matrix-fields: its own
+ * list, and each private field whose permission it holds where the row applies.
+ */
+function fieldsFor(row: Row, actor: Actor): string[] {
+  const read = readFields[row.command];
+  if (read === undefined) return ['(no fields written for this read)'];
+  const own = read.byActor?.[actor] ?? read.all;
+  const guarded = (read.guarded ?? []).flatMap((guard) =>
+    expectedActors(guard.permission, row.scope ?? 'league').includes(actor) ? guard.fields : [],
+  );
+  return [...new Set([...own, ...guarded])].sort();
+}
+
+/**
+ * Reopening one's own result (S-38, step 2.177): the result these rows reopen was
+ * recorded by the matrix's scorekeeper, so another scorekeeper, the one limited to the
+ * program, holds the permission but is refused: the result is not theirs.
+ */
+/** An open offer of the matrix's league to its admin (0042), made as the owner would. */
+async function offerTo(league: League): Promise<void> {
+  await pglite.query(
+    `update leagues set ownership_offered_to_account_id = $2, ownership_offered_at = now(),
+       ownership_offer_owner_stays_admin = true where id = $1`,
+    [league.leagueId, league.accountOf('admin')],
+  );
+}
+
+const notTheirs: Readonly<Record<string, { actors: readonly Actor[]; code: string }>> = {
+  'games.reopen_own_result': { actors: ['program_scorekeeper'], code: 'not-recorded-by-you' },
+  'games.reopen_tracked_game': { actors: ['program_scorekeeper'], code: 'not-ended-by-you' },
+  // O-7, T-714: only the owner withdraws the offer, and only the admin it names answers
+  // it; another who may ask is told why nothing changed.
+  'access.withdraw_ownership_offer': { actors: ['admin'], code: 'not-the-owner' },
+  'access.accept_ownership': { actors: ['owner'], code: 'not-the-named-admin' },
+  'access.decline_ownership': { actors: ['owner'], code: 'not-the-named-admin' },
+  // O-7: the owner hands the league over or deletes it first.
+  'access.leave_league': { actors: ['owner'], code: 'owner-cannot-leave' },
+};
+
+/**
+ * What runs after a row's input is made: the matrix's league, the input, and the id of
+ * the league the call is about (the row's own, such as a league it removes, or the matrix's).
+ */
+type Before = (league: League, input: unknown, about: string) => Promise<void>;
+
+/** One row as one actor, in a league of its own; `before` runs after the input is made. */
+async function runRow(
+  row: Row,
+  actor: Actor,
+  before: Before = async () => {},
+  accountOf: (league: League) => string | null = (league) => league.accountOf(actor),
+): Promise<string> {
+  return (await runRowFor(row, actor, before, accountOf)).code;
+}
+
+/** As `runRow`, with what a call that worked handed back (T-76). */
+async function runRowFor(
+  row: Row,
+  actor: Actor,
+  before: Before = async () => {},
+  accountOf: (league: League) => string | null = (league) => league.accountOf(actor),
+): Promise<{ readonly code: string; readonly value: unknown; readonly leagueId: string }> {
+  const league = await leagueWithActors();
+  const { input, leagueId } = await row.prepare(league);
+  const team = await teamOfInput(input);
+  if (team !== null) await moveTeamGrantsTo(league, team);
+  const about = leagueId ?? league.leagueId;
+  await before(league, input, about);
+  const context = { leagueId: about, accountId: accountOf(league), requestId: 'matrix' };
+  const result = await row.run(context, input);
+  return result.ok
+    ? { code: 'ok', value: result.value, leagueId: league.leagueId }
+    : { code: result.error?.code ?? 'failed', value: undefined, leagueId: league.leagueId };
+}
+
+/**
+ * For a read (T-76): a person with every private field R-16 names that the league holds
+ * (a contact email, a birth date, under 18), on the roster of the team the call is about,
+ * and the person a call reads made the same; so a read that hands one out is seen to.
+ */
+async function withPrivatePerson(league: League, input: unknown) {
+  const privateFields = `contact_email = 'private@example.test', birth_date = '2012-04-01', is_minor = true`;
+  const person = await one<{ id: string }>(
+    pglite,
+    `insert into people (league_id, first_name, last_name) values ($1, 'Made-up', 'Private')
+     returning id`,
+    [league.leagueId],
+  );
+  const fields =
+    typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const read = typeof fields['personId'] === 'string' ? fields['personId'] : null;
+  await pglite.query(`update people set ${privateFields} where id = $1 or id = $2`, [
+    person.id,
+    read,
+  ]);
+  const team = await teamOfInput(input);
+  if (team !== null) await newRosterEntry(pglite, league.leagueId, team, person.id);
+}
+
+/** What withOneOfEach made, by league: each game's and team's id with a label (M1). */
+const madeIn = new Map<string, ReadonlyMap<string, string>>();
+
+/** A time `days` from now (a fraction of a day is fine), as the games table holds it. */
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+
+/** A season's stage: its own if it has one (one regular stage a season), else a new one. */
+async function stageOf(seasonId: string, leagueId: string) {
+  const found = await pglite.query<{ id: string }>(
+    'select id from stages where season_id = $1 order by id limit 1',
+    [seasonId],
+  );
+  return found.rows[0]?.id ?? newStage(pglite, leagueId, seasonId);
+}
+
+/** The id of the first row a query finds. */
+async function idOf(sql: string, params: unknown[]) {
+  return (await one<{ id: string }>(pglite, sql, params)).id;
+}
+
+/**
+ * For a read (T-76, T-503, the step 2.228 review's H2): one of each thing a read lists,
+ * so the fields of every list's items are checked, never only an empty list. Besides
+ * withPrivatePerson's person: in each program a season whose two teams have a game
+ * tomorrow, one a month ahead, one past with no result, one decided in a round and one
+ * postponed, all at one court; an invitation to the league and one to the program; an
+ * activity entry about the program; a binned venue and division; and for the season,
+ * team or game the read is about, a division, an adjustment, a coin flip no level set
+ * uses, two teams level with each other, a decided game, a game to play and a line of a
+ * saved box score. The games and teams are labelled `default:` or `other:` (M1).
+ */
+async function withOneOfEach(league: League, input: unknown) {
+  await withPrivatePerson(league, input);
+  const leagueId = league.leagueId;
+  const labels = new Map<string, string>();
+  const venueId = await newVenue(pglite, leagueId);
+  const courtId = await newCourt(pglite, leagueId, venueId);
+  const decided = (days: number) => ({
+    starts_at: inDays(days),
+    status: 'final',
+    home_score: 50,
+    away_score: 40,
+    finalized_at: inDays(days),
+  });
+  for (const program of [false, true]) {
+    const side = program ? 'other' : 'default';
+    const seasonId = await seasonIn(league, program);
+    const stageId = await newStage(pglite, leagueId, seasonId);
+    const homeTeamId = await newTeam(pglite, leagueId, seasonId);
+    const awayTeamId = await newTeam(pglite, leagueId, seasonId);
+    labels.set(homeTeamId, `${side}:team`).set(awayTeamId, `${side}:team`);
+    const roundId = await newRound(pglite, leagueId, seasonId, 1);
+    labels.set(roundId, `${side}:round`);
+    const kinds: Record<string, Record<string, unknown>> = {
+      tomorrow: { starts_at: inDays(1) },
+      later: { starts_at: inDays(30) },
+      unrecorded: { starts_at: inDays(-2) },
+      decided: { ...decided(-10), round_id: roundId },
+      postponed: { starts_at: inDays(-3), status: 'postponed' },
+    };
+    for (const [kind, columns] of Object.entries(kinds)) {
+      const gameId = await newGame(pglite, {
+        leagueId,
+        seasonId,
+        stageId,
+        homeTeamId,
+        awayTeamId,
+        columns: { venue_id: venueId, court_id: courtId, ...columns },
+      });
+      labels.set(gameId, `${side}:${kind}`);
+    }
+  }
+  await invitationIn(league);
+  await invitationIn(league, { program: true });
+  await pglite.query(
+    `insert into activity_log (league_id, actor_account_id, action, summary, details)
+     values ($1, $2, 'teams.create_team', 'Added a team', $3::jsonb)`,
+    [leagueId, league.ownerId, JSON.stringify({ scopeType: 'program', scopeId: league.programId })],
+  );
+  await binned('venues', await newVenue(pglite, leagueId));
+  await binned('divisions', await divisionIn(league, false));
+  const about =
+    typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const season = about['seasonId'];
+  if (typeof season === 'string') {
+    await newDivision(pglite, leagueId, season);
+    const stageId = await stageOf(season, leagueId);
+    const [won, lost] = [
+      await newTeam(pglite, leagueId, season),
+      await newTeam(pglite, leagueId, season),
+    ];
+    const [one, two] = [
+      await newTeam(pglite, leagueId, season),
+      await newTeam(pglite, leagueId, season),
+    ];
+    const game = { leagueId, seasonId: season, stageId };
+    await newGame(pglite, { ...game, homeTeamId: won, awayTeamId: lost, columns: decided(-5) });
+    const toPlay = await newGame(pglite, {
+      ...game,
+      homeTeamId: one,
+      awayTeamId: two,
+      columns: { starts_at: inDays(2) },
+    });
+    await pglite.query(
+      'insert into game_assignments (league_id, game_id, account_id) values ($1, $2, $3)',
+      [leagueId, toPlay, league.accountOf('scorekeeper')],
+    );
+    await pglite.query(
+      `insert into standings_adjustments (league_id, season_id, team_id, wins, reason, account_id)
+       values ($1, $2, $3, 1, 'Won by ruling', $4)`,
+      [leagueId, season, won, league.ownerId],
+    );
+    await pglite.query(
+      `insert into standings_coin_flips (league_id, season_id, team_ids, method, account_id)
+       values ($1, $2, array[$3::uuid, $4::uuid], 'by-hand', $5)`,
+      [leagueId, season, won, lost, league.ownerId],
+    );
+  }
+  const team = about['teamId'];
+  if (typeof team === 'string') {
+    const seasonId = await idOf('select season_id as id from teams where id = $1', [team]);
+    const stageId = await stageOf(seasonId, leagueId);
+    const game = { leagueId, seasonId, stageId, homeTeamId: team };
+    await newGame(pglite, {
+      ...game,
+      awayTeamId: await newTeam(pglite, leagueId, seasonId),
+      columns: { starts_at: inDays(2) },
+    });
+    await newGame(pglite, {
+      ...game,
+      awayTeamId: await newTeam(pglite, leagueId, seasonId),
+      columns: decided(-5),
+    });
+  }
+  const gameId = about['gameId'];
+  if (typeof gameId === 'string') {
+    const home = await idOf('select home_team_id as id from games where id = $1', [gameId]);
+    const personId = await newPerson(pglite, leagueId);
+    await newRosterEntry(pglite, leagueId, home, personId);
+    await pglite.query(
+      `insert into player_game_stats (league_id, game_id, team_id, person_id, played, stats)
+       values ($1, $2, $3, $4, true, '{"points": 2}')`,
+      [leagueId, gameId, home, personId],
+    );
+  }
+  madeIn.set(leagueId, labels);
+}
+
+/** H2: the paths of the empty lists in a value (`games[].assigned[]`), ids as `*`. */
+function emptyListsIn(value: unknown, path = ''): string[] {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return [`${path}[]`];
+    return [...new Set(value.flatMap((item) => emptyListsIn(item, `${path}[]`)))].sort();
+  }
+  if (typeof value !== 'object' || value === null || value instanceof Date) return [];
+  const idKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  return [
+    ...new Set(
+      Object.entries(value).flatMap(([key, item]) =>
+        emptyListsIn(item, `${path === '' ? '' : `${path}.`}${idKey.test(key) ? '*' : key}`),
+      ),
+    ),
+  ].sort();
+}
+
+/**
+ * H2, by hand: the reads whose lists were empty in the matrix until withOneOfEach (the
+ * step 2.228 review), and the lists of each that the owner is still given empty, each
+ * with its reason. Any other empty list fails, so its items' fields are checked again.
+ */
+const filledLists: Readonly<Record<string, readonly string[]>> = {
+  'access.list_access': [],
+  'access.list_activity': [],
+  'access.search_activity': [],
+  'games.get_box_score_sheet': [],
+  'games.list_earlier_games': [],
+  'games.list_games_needing_result': [],
+  'games.list_later_games': [],
+  'games.list_my_games': [],
+  'games.list_postponed_games': [],
+  'games.list_scorekeepers': [],
+  'games.list_scoring_offers': [],
+  'leagues.list_bin': [],
+  'leagues.list_bin_part': [],
+  'leagues.list_divisions': [],
+  'scheduling.count_place_games': [],
+  'scheduling.list_venues': [],
+  'standings.list_adjustments': [],
+  'teams.count_team_games': [],
+};
+
+/** M1: the labels of what withOneOfEach made that a value names, as a sorted list. */
+function labelsIn(value: unknown, leagueId: string): string[] {
+  const labels = madeIn.get(leagueId) ?? new Map<string, string>();
+  const found = new Set<string>();
+  const walk = (item: unknown): void => {
+    if (typeof item === 'string') {
+      const label = labels.get(item);
+      if (label !== undefined) found.add(label);
+    } else if (Array.isArray(item)) {
+      item.forEach(walk);
+    } else if (typeof item === 'object' && item !== null) {
+      for (const [key, inner] of Object.entries(item)) {
+        walk(key);
+        walk(inner);
+      }
+    }
+  };
+  walk(value);
+  return [...found].sort();
+}
+
+/**
+ * M1, by hand from the spec: which of withOneOfEach's games each list shows to someone
+ * who scores (or, for postponed games, reads the schedule) in the whole league. Its teams
+ * come with them. Someone limited to the other program is given only that program's
+ * (P4 §4); in a league that scores assigned games only, a scorekeeper only the games
+ * assigned to them (P4 §4, A-13).
+ */
+const gameListsShow: Readonly<Record<string, readonly string[]>> = {
+  // "Today and the week ahead" (P4 §4), with each game's teams.
+  'games.list_my_games': ['team', 'tomorrow'],
+  // Past its start, with no result.
+  'games.list_games_needing_result': ['team', 'unrecorded'],
+  // Scheduled after this week, and the teams offered to choose from.
+  'games.list_later_games': ['later', 'team'],
+  // Before today, decided or called off: by round, a round's games shown when asked for.
+  'games.list_earlier_games': ['round'],
+  // Waiting to be rescheduled.
+  'games.list_postponed_games': ['postponed', 'team'],
+};
+
+/** The labels a list should name for one who sees `sides` of the league (M1). */
+function gamesShown(command: string, sides: readonly ('default' | 'other')[]): string[] {
+  const kinds = gameListsShow[command] ?? [];
+  return sides.flatMap((side) => kinds.map((kind) => `${side}:${kind}`)).sort();
+}
+
+/** M1: the people limited to the league's other program. */
+const otherProgramOnly: readonly Actor[] = [
+  'program_admin',
+  ...programLimited.map(([actor]) => actor),
+];
+
+/**
+ * Every field a value carries, as paths: `games[].homeTeam.name`. An empty list is
+ * `name[]`; a key that is an id (a map by id) is `*`, so the paths never depend on ids.
+ */
+function fieldsOf(value: unknown, path = ''): string[] {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return [`${path}[]`];
+    return [...new Set(value.flatMap((item) => fieldsOf(item, `${path}[]`)))].sort();
+  }
+  if (typeof value === 'object' && value !== null && !(value instanceof Date)) {
+    const entries = Object.entries(value);
+    if (entries.length === 0) return [path === '' ? '{}' : `${path}{}`];
+    const idKey = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    return [
+      ...new Set(
+        entries.flatMap(([key, item]) =>
+          fieldsOf(item, `${path === '' ? '' : `${path}.`}${idKey.test(key) ? '*' : key}`),
+        ),
+      ),
+    ].sort();
+  }
+  return [path === '' ? '.' : path];
+}
+
+/**
+ * Puts the league in a state as our staff would, without counting a change of the
+ * league's version (0002), so an input made for the league's first version still fits.
+ */
+async function putLeagueIn(leagueId: string, status: 'archived' | 'suspended') {
+  await pglite.exec(`begin; set local session_replication_role = replica;
+    update leagues set status = '${status}' where id = '${leagueId}'; commit;`);
+}
+
+/**
+ * U-9, by hand: the commands that only read. In an archived or suspended league they
+ * still work for whoever may use them (the league's pages stay, R-26's reason).
+ */
+const readCommands: ReadonlySet<string> = new Set([
+  'access.list_access',
+  'access.list_activity',
+  'access.my_access',
+  'access.read_ownership_offer',
+  'access.search_activity',
+  'games.list_earlier_games',
+  'games.list_games_needing_result',
+  'games.list_later_games',
+  'games.list_my_games',
+  'games.list_postponed_games',
+  'games.list_scorekeepers',
+  'games.list_scoring_offers',
+  'imports.get_fixture_import',
+  'leagues.get_season',
+  'leagues.list_bin',
+  'leagues.list_bin_part',
+  'leagues.list_divisions',
+  'leagues.read_league_settings',
+  'people.get_person',
+  'people.list_people',
+  'scheduling.count_place_games',
+  'scheduling.get_schedule_draft',
+  'scheduling.list_venues',
+  'scheduling.preview_schedule_publish',
+  'teams.count_team_games',
+  'teams.list_roster',
+]);
+
+/**
+ * T-501, by hand: the reads that are the first step of a change and answer only someone
+ * who may make it: the tracker's state and rosters, whether a result or a sheet can be
+ * reopened or put back, the preview of new season rules and the list adjustments are
+ * added on. In a read-only league no one may make the change (U-9), so they are refused
+ * with it; the league's pages still show what they show. The box score sheet, a game's
+ * format and the tracked grid were here until step 2.253: they are viewReads (T-519).
+ */
+const changeToolReads: ReadonlySet<string> = new Set([
+  'games.read_own_result_offer',
+  'games.read_own_result_offers',
+  'games.read_reopen_offer',
+  'games.read_sheet_put_back_offer',
+  'games.read_tracker_rosters',
+  'games.read_tracker_state',
+  'leagues.preview_season_rules',
+  'standings.list_adjustments',
+]);
+
+/**
+ * T-519, by hand: the reads of a change's screen that also only show, and so stay open in
+ * a read-only league to whoever could open them before (U-9: "read-only, still
+ * viewable"): the box score sheet (locked by the league's state), a game's format (saying
+ * the league is read-only) and a tracked game's grid (not correctable). Their changes stay
+ * refused. They were in changeToolReads until step 2.253. In a suspended league only its
+ * owner and admins view them (T-520).
+ */
+const viewReads: ReadonlySet<string> = new Set([
+  'games.get_box_score_sheet',
+  'games.read_game_format',
+  'games.read_tracked_box_score',
+]);
+
+/** Every read: what each one gives each kind of person is checked (T-76). */
+const readsGiven: ReadonlySet<string> = new Set([
+  ...readCommands,
+  ...changeToolReads,
+  ...viewReads,
+  'access.read_invitation',
+]);
+
+/**
+ * FINDING (for the lead, step 2.228): rows the sweep below cannot settle from the spec,
+ * each named with what was seen; they show as "todo" until the lead decides.
+ */
+const stateFindings: Readonly<Record<string, string>> = {
+  // None open: `leagues.remove_draft` was one, settled by S-132 (see stillWorksIn).
+};
+
+type LeagueState = 'archived' | 'suspended';
+
+/**
+ * The changes that still work in an archived or suspended league, by hand from the
+ * spec, each with its reason; every other change is refused there (U-9).
+ */
+function stillWorksIn(row: Row, state: LeagueState): boolean | string {
+  switch (row.command) {
+    // U-9, T-226: cancelling an invitation and removing someone always work; taking a
+    // scorekeeper off a game is taking their access to it away.
+    case 'access.cancel_invitation':
+    case 'access.revoke_grant':
+    case 'games.unassign_scorekeeper':
+      return true;
+    // T-226, T-288: no one joins a read-only league, and a link that does not work is
+    // answered as every such link is.
+    case 'access.read_invitation':
+      return 'invitation-not-usable';
+    // R-26: a person's request set to initials or removed shows less of them; both
+    // rows ask for less than the full name a new person starts with.
+    case 'people.set_name_request':
+      return true;
+    // U-9 (T-559): a read-only league's data is still its staff's to take away; the
+    // suspended league's banner promises the export.
+    case 'exports.request':
+    case 'exports.download':
+    case 'exports.list_mine':
+    // S-139: an erasure the law requires is not refused in a read-only league; it only
+    // ever shows less of the person.
+    case 'people.erase_person':
+      return true;
+    // Making a league changes no league that exists.
+    case 'leagues.create':
+      return true;
+    // S-186: handing a league over and leaving it work in any state: who runs a
+    // read-only league must still be changeable, and leaving only ever shows less.
+    case 'access.offer_ownership':
+    case 'access.withdraw_ownership_offer':
+    case 'access.accept_ownership':
+    case 'access.decline_ownership':
+    case 'access.leave_league':
+      return true;
+    // S-147: the owner may delete their league in any state (an archived or suspended
+    // league is still theirs to close); T-616: putting a deleted league back changes
+    // nothing but its being deleted, so its state comes back with it.
+    case 'leagues.delete':
+    case 'leagues.restore_deleted':
+      return true;
+    // S-132: only a league still in draft can be removed (0020, "one still in draft");
+    // an archived or suspended one is refused, never published or not, and the admin
+    // un-archives it first. The row's own league is the one put in the state.
+    case 'leagues.remove_draft':
+      return 'league-in-use';
+    // U-9: the owner or an admin un-archives ("publish" from archived goes back to
+    // live); only our staff lift a suspension, and that returns the league to draft,
+    // so publishing a suspended league is refused. Only we suspend, an archived league
+    // too; a league already suspended has nothing to suspend (T-502).
+    case 'leagues.set_status':
+      if (state === 'archived') return true;
+      return row.needs === 'platform-staff' ? false : 'illegal-transition';
+    default:
+      return false;
+  }
+}
+
+/**
+ * Who sees a suspended league's views (T-520): its owner and admins, as only they open the
+ * league (S-126, mayOpenLeague); the rest are refused at the core as at the web gate.
+ */
+const seeSuspended: readonly Actor[] = ['owner', 'admin'];
+
+/** What each allowed actor should get in a read-only league: "ok", "refused" or a code. */
+function stateExpectation(row: Row, state: LeagueState, actor: Actor): string {
+  if (viewReads.has(row.command)) {
+    return state === 'archived' || seeSuspended.includes(actor) ? 'ok' : 'refused';
+  }
+  if (readCommands.has(row.command)) return 'ok';
+  if (changeToolReads.has(row.command)) return 'refused';
+  const works = stillWorksIn(row, state);
+  // A command that works here still refuses those it is not for, as anywhere (notTheirs).
+  const theirs = notTheirs[row.command];
+  if (works === true && theirs?.actors.includes(actor)) {
+    return stateRefusals.includes(theirs.code) ? 'refused' : theirs.code;
+  }
+  return works === true ? 'ok' : works === false ? 'refused' : works;
+}
+
+/** A refusal for the league's state: "not-allowed", or the invitations' own "league-read-only" (T-501). */
+const stateRefusals: readonly string[] = ['not-allowed', 'league-read-only'];
+
+describe('every command in an archived or suspended league (U-9, R-26)', () => {
+  for (const state of ['archived', 'suspended'] as const) {
+    for (const row of rows) {
+      const finding = stateFindings[row.command];
+      if (finding !== undefined) {
+        it.todo(`${state}: ${row.command}: ${row.name}: FINDING: ${finding}`);
+        continue;
+      }
+      it(`${state}: ${row.command}: ${row.name}`, async () => {
+        // Those who may use the command in a league that is not read-only.
+        const allowed = expectedActors(row.needs, row.scope ?? 'league');
+        const outcomes: Partial<Record<Actor, string>> = {};
+        for (const actor of allowed) {
+          // The league the call is about is the one put in the state (S-132).
+          const code = await runRow(row, actor, (_league, _input, about) =>
+            putLeagueIn(about, state),
+          );
+          outcomes[actor] = stateRefusals.includes(code) ? 'refused' : code;
+        }
+        const expected = Object.fromEntries(
+          allowed.map((actor) => [actor, stateExpectation(row, state, actor)]),
+        );
+        expect(outcomes).toEqual(expected);
+      });
+    }
+  }
+
+  it('names only commands that have rows among its findings and its lists', () => {
+    expect(Object.keys(filledLists).filter((command) => !readsGiven.has(command))).toEqual([]);
+    const named = [...Object.keys(stateFindings), ...readCommands, ...changeToolReads];
+    expect(named.filter((command) => !rows.some((row) => row.command === command))).toEqual([]);
+  });
+
+  // R-26: "Names on public pages" moved toward less still works; toward more is refused.
+  it('archived: names on public pages move toward less, never toward more (R-26)', async () => {
+    const set = setSettingFor(declaredSettings);
+    const league = await leagueWithActors();
+    await putLeagueIn(league.leagueId, 'archived');
+    const as = { leagueId: league.leagueId, accountId: league.ownerId, requestId: 'matrix' };
+    const to = (value: string, version: number | null) =>
+      set(as, { level: 'league', key: 'privacy.publicNames', value, version }, leaguesDeps);
+    expect(await to('firstNameLastInitial', null)).toMatchObject({ ok: true });
+    expect(await to('fullName', 1)).toMatchObject({ ok: false });
+    expect(await to('hidden', 1)).toMatchObject({ ok: true });
+  });
+});
+
+/**
+ * P4 §4 and A-13, by hand: in a league that scores assigned games only, a scorekeeper
+ * scores only a game assigned to them; the owner, admins and schedulers score any.
+ * A command about no one game (a list across the league) works for both scorekeepers,
+ * each game's own door checking again (T-349).
+ */
+describe('every scoring command where the league scores assigned games only (P4 §4)', () => {
+  const scoringRows = rows.filter((row) => row.needs === 'games.score' && !row.declared);
+  for (const row of scoringRows) {
+    it(`${row.command}: ${row.name}`, async () => {
+      const outcomes: Record<string, string> = {};
+      const shown: Record<string, readonly string[]> = {};
+      const lists = gameListsShow[row.command] !== undefined;
+      let aboutOneGame = false;
+      const assignedOnly = async (league: League, input: unknown) => {
+        // M1: a list is tried with games in both programs, the scorekeeper assigned to the
+        // default program's (by withOneOfEach's labels).
+        if (lists) {
+          await withOneOfEach(league, input);
+          for (const [id, label] of madeIn.get(league.leagueId) ?? []) {
+            if (!label.startsWith('default:') || /:(team|round)$/.test(label)) continue;
+            await pglite.query(
+              'insert into game_assignments (league_id, game_id, account_id) values ($1, $2, $3)',
+              [league.leagueId, id, league.accountOf('scorekeeper')],
+            );
+          }
+        }
+        await pglite.query(
+          `insert into setting_values (league_id, level, key, value)
+           values ($1, 'league', 'games.whoMayScore', $2::jsonb)`,
+          [league.leagueId, JSON.stringify({ version: 1, value: 'assignedOnly' })],
+        );
+        const gameId =
+          typeof input === 'object' && input !== null
+            ? (input as Record<string, unknown>)['gameId']
+            : undefined;
+        aboutOneGame = typeof gameId === 'string';
+        if (typeof gameId === 'string') {
+          await pglite.query(
+            'insert into game_assignments (league_id, game_id, account_id) values ($1, $2, $3)',
+            [league.leagueId, gameId, league.accountOf('scorekeeper')],
+          );
+        }
+      };
+      for (const actor of ['owner', 'scheduler', 'scorekeeper'] as const) {
+        const run = await runRowFor(row, actor, assignedOnly);
+        outcomes[actor] = run.code;
+        shown[actor] = labelsIn(run.value, run.leagueId);
+      }
+      // A second scorekeeper of the whole league, with no assignment.
+      let unassigned: string | null = null;
+      const second = await runRowFor(
+        row,
+        'scorekeeper',
+        async (league, input) => {
+          await assignedOnly(league, input);
+          unassigned = await grant(league.leagueId, 'scorekeeper');
+        },
+        () => unassigned,
+      );
+      outcomes['unassigned_scorekeeper'] = second.code;
+      shown['unassigned_scorekeeper'] = labelsIn(second.value, second.leagueId);
+      if (lists) {
+        expect(shown, 'the games each one is given (M1)').toEqual({
+          owner: gamesShown(row.command, ['default', 'other']),
+          scheduler: gamesShown(row.command, ['default', 'other']),
+          scorekeeper: gamesShown(row.command, ['default']),
+          unassigned_scorekeeper: [],
+        });
+      }
+      expect(outcomes).toEqual({
+        owner: 'ok',
+        scheduler: 'ok',
+        scorekeeper: 'ok',
+        unassigned_scorekeeper: aboutOneGame ? 'not-allowed' : 'ok',
+      });
     });
   }
 });

@@ -3,8 +3,10 @@
 import type { AccessStore } from '@srleagues/core';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
+  erasePerson,
   findCurrentLeague,
   findInvitation,
+  endOwnershipOffer,
   findInvitationByTokenHash,
   findProgramId,
   findRoleGrant,
@@ -36,11 +38,13 @@ export function accessStore(scope: LeagueScope): AccessStore {
     replaceInvitationLink: (invitationId, tokenHash) =>
       replaceInvitationLink(scope, invitationId, tokenHash),
     cancelInvitation: (invitationId) => markInvitationCancelled(scope, invitationId),
+    erasePerson: (personId) => erasePerson(scope, personId),
     acceptInvitation: (invitationId, tokenHash, accountId) =>
       markInvitationAccepted(scope, invitationId, tokenHash, accountId),
     createGrant: (grant) => insertRoleGrant(scope, grant),
     findGrant: (grantId) => findRoleGrant(scope, grantId),
     revokeGrant: (grantId, by) => revokeRoleGrant(scope, grantId, by),
+    endOwnershipOfferTo: (accountId) => endOwnershipOffer(scope, accountId),
     listGrants: () => listRoleGrants(scope),
     listOpenInvitations: () => listOpenInvitations(scope),
   };

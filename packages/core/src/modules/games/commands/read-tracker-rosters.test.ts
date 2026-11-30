@@ -46,6 +46,57 @@ const setUp = (settings = {}) =>
   });
 
 describe('reading the rosters for the tracker (T-115, T-258)', () => {
+  it("names players by the scoring screens' rule, a person's own request holding (R-33)", async () => {
+    const asked = [
+      {
+        ...player(homeTeamId, 1),
+        firstName: 'Zara',
+        lastName: 'Quintrell',
+        nameRequest: 'removed',
+      },
+      {
+        ...player(homeTeamId, 2),
+        firstName: 'Omar',
+        lastName: 'Vandersloot',
+        nameRequest: 'initials',
+      },
+      { ...player(awayTeamId, 3), jerseyNumber: null, nameRequest: 'removed' },
+      player(awayTeamId, 4),
+    ];
+    for (const on of [false, true]) {
+      const { deps, as } = memoryGames({
+        status: 'live',
+        games: [game(1, { captureMode: 'live' })],
+        grants: [scorekeeperGrant],
+        roster: asked,
+        settings: on
+          ? {
+              'privacy.scorekeepersSeeFullNames': [
+                { level: 'league', document: { version: 1, value: true } },
+              ],
+              // Hidden on public pages: only the setting shows the others' names here.
+              'privacy.publicNames': [
+                { level: 'league', document: { version: 1, value: 'hidden' } },
+              ],
+            }
+          : {},
+      });
+      const result = await readTrackerRosters(as(scorekeeperId), { gameId: gameUuid(1) }, deps);
+      if (!result.ok) throw new Error(result.error.code);
+      const served = JSON.stringify(result.value);
+      expect(served).not.toContain('Quintrell');
+      expect(served).not.toContain('Vandersloot');
+      expect(
+        result.value.players.map((p) => [p.jerseyNumber, p.firstName, p.lastName, p.ordinal]),
+      ).toEqual([
+        ['1', '', '', null],
+        ['2', 'O. V.', '', null],
+        [null, '', '', 1],
+        ['4', 'First4', 'Last4', null],
+      ]);
+    }
+  });
+
   it("gives the game's two teams and their players, those who left marked", async () => {
     const { deps, as } = setUp();
     const result = await readTrackerRosters(as(scorekeeperId), { gameId: gameUuid(1) }, deps);
@@ -58,9 +109,68 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
         recording: 'live',
         status: 'scheduled',
         uniqueJerseys: false,
-        players: roster.slice(0, 3),
+        allowTies: false,
+        statistics: ['points', 'fg3', 'fg1', 'fouls'],
+        players: roster.slice(0, 3).map((p) => ({ ...p, ordinal: null })),
       },
     });
+  });
+
+  it('says which statistics the season keeps as it stands, so the tracker offers only those (S-93)', async () => {
+    const { deps, as } = memoryGames({
+      status: 'live',
+      seasons: [
+        {
+          id: seasonId,
+          programId: 'p1',
+          rules: rules((r) => {
+            r.statistics = 'full';
+          }),
+        },
+      ],
+      games: [game(1, { captureMode: 'live' })],
+      grants: [scorekeeperGrant],
+      roster: [player(homeTeamId, 1)],
+    });
+    const result = await readTrackerRosters(as(scorekeeperId), { gameId: gameUuid(1) }, deps);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.statistics).toContain('turnovers');
+  });
+
+  it('says whether a level score may end the game, from the rules the game is played under (S-73)', async () => {
+    const withTies = (own: boolean) =>
+      memoryGames({
+        status: 'live',
+        seasons: [
+          {
+            id: seasonId,
+            programId: 'p1',
+            rules: rules((r) => {
+              r.allowTies = !own;
+            }),
+          },
+        ],
+        // A game with rules of its own is judged by them, as its End tap is.
+        games: [
+          game(1, {
+            captureMode: 'live',
+            ...(own
+              ? {
+                  format: rules((r) => {
+                    r.allowTies = true;
+                  }),
+                }
+              : {}),
+          }),
+        ],
+        grants: [scorekeeperGrant],
+        roster,
+      });
+    for (const own of [false, true]) {
+      const { deps, as } = withTies(own);
+      const result = await readTrackerRosters(as(scorekeeperId), { gameId: gameUuid(1) }, deps);
+      expect(result).toMatchObject({ ok: true, value: { allowTies: true } });
+    }
   });
 
   it('says whether the season wants unique numbers, and which players were added at a table and wait for review (record 058)', async () => {

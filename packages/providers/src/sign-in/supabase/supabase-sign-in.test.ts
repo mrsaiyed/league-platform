@@ -1,6 +1,6 @@
 // Each operation of the sign-in interface on the Supabase adapter, against a fake
 // Supabase Auth (T4 §3, T-225, record 018). Not verified against the live service.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fail } from '@srleagues/core';
 import { createSignInCodeCapture } from '../local/code-capture.ts';
 import { createMemorySignInStore } from './memory-sign-in-store.ts';
@@ -20,6 +20,7 @@ import {
   signUp,
   strongPassword,
   value,
+  type Setup,
 } from './supabase-sign-in.test-helper.ts';
 
 const elsewhere = '203.0.113.7';
@@ -130,6 +131,42 @@ describe('sign-up with an emailed code', () => {
     ).toBe(done.accountId);
   });
 
+  it('says whether the address had an account after a right code, and nothing before (R-31, T-68)', async () => {
+    const env = setup();
+    await signUp(env, 'ana@example.test');
+    for (const purpose of ['sign-up', 'reset'] as const) {
+      const ask = purpose === 'sign-up' ? env.sign.startSignUp : env.sign.startReset;
+      const asked = [
+        await ask({ email: 'ana@example.test', networkAddress: here }),
+        await ask({ email: 'bo@example.test', networkAddress: here }),
+      ];
+      // Before a right code: the same answers for both.
+      expect(asked[0]).toEqual(asked[1]);
+      const wrong = (email: string) =>
+        env.sign.verifyCode({ email, code: '000000', networkAddress: here });
+      expect(await wrong('ana@example.test')).toEqual(await wrong('bo@example.test'));
+      // After a right code: the holder of the mailbox is told.
+      const known = value(
+        await env.sign.verifyCode({
+          email: 'ana@example.test',
+          code: codeFor(env, 'ana@example.test'),
+          networkAddress: here,
+        }),
+      );
+      expect(known.accountExists).toBe(true);
+      if (purpose === 'sign-up') {
+        const unknown = value(
+          await env.sign.verifyCode({
+            email: 'bo@example.test',
+            code: codeFor(env, 'bo@example.test'),
+            networkAddress: here,
+          }),
+        );
+        expect(unknown.accountExists).toBe(false);
+      }
+    }
+  });
+
   it('accepts the code with spaces typed between the digits', async () => {
     const env = setup();
     await env.sign.startSignUp({ email: 'ana@example.test', networkAddress: here });
@@ -183,7 +220,7 @@ describe('sign-up with an emailed code', () => {
     ).toEqual(fail({ code: 'code-expired' }));
   });
 
-  it('sends 5 codes an hour per address and 30 per network (T-225)', async () => {
+  it('sends 5 codes an hour per address, 60 sign-ups and 200 other codes per network (T-225, T-507, T-509)', async () => {
     const env = setup();
     const results = [];
     for (let i = 0; i < 6; i++) {
@@ -193,15 +230,24 @@ describe('sign-up with an emailed code', () => {
     }
     expect(results).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'too-many-attempts']);
     const network = [];
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 56; i++) {
       network.push(
         errorCode(
           await env.sign.startSignUp({ email: `p${i}@example.test`, networkAddress: here }),
         ),
       );
     }
-    expect(network.filter((r) => r === 'ok')).toHaveLength(25);
+    expect(network.filter((r) => r === 'ok')).toHaveLength(55);
     expect(network.at(-1)).toBe('too-many-attempts');
+    // Codes for resetting are counted apart, on their own 200 an hour.
+    const resets = [];
+    for (let i = 0; i < 201; i++) {
+      resets.push(
+        errorCode(await env.sign.startReset({ email: `r${i}@example.test`, networkAddress: here })),
+      );
+    }
+    expect(resets.filter((r) => r === 'ok')).toHaveLength(200);
+    expect(resets.at(-1)).toBe('too-many-attempts');
   });
 
   it('limits wrong codes per network across addresses (T-225)', async () => {
@@ -820,6 +866,43 @@ describe('sessions', () => {
   });
 });
 
+describe('removing the user, once its account is erased (step 2.133 part 2, T-692)', () => {
+  it('ends every session, removes the user at Supabase, and a second call is harmless', async () => {
+    const env = setup();
+    const mine = await signUp(env, 'ana@example.test');
+    const other = value(
+      await env.sign.signIn({ email: 'ana@example.test', password: strongPassword, device: phone }),
+    );
+    const someoneElse = await signUp(env, 'ben@example.test');
+    const userId = mine.accountId;
+    expect(await env.sign.removeUser({ userId })).toEqual({ ok: true, value: { removed: true } });
+    expect(env.fake.hasUser('ana@example.test')).toBe(false);
+    for (const ended of [mine, other]) {
+      expect(errorCode(await env.sign.identify({ accessToken: ended.session.accessToken }))).toBe(
+        'session-ended',
+      );
+    }
+    expect(await env.sign.removeUser({ userId })).toEqual({ ok: true, value: { removed: false } });
+    expect(env.fake.hasUser('ben@example.test')).toBe(true);
+    expect((await env.sign.identify({ accessToken: someoneElse.session.accessToken })).ok).toBe(
+      true,
+    );
+  });
+});
+
+describe('removing the user in the real order (L4, T-695)', () => {
+  it('our store already forgot the user (erase_account ran first): Supabase removed it, so removed', async () => {
+    const env = setup();
+    const mine = await signUp(env, 'ana@example.test');
+    vi.spyOn(env.store.accounts, 'accountExists').mockResolvedValue(false);
+    expect(await env.sign.removeUser({ userId: mine.accountId })).toEqual({
+      ok: true,
+      value: { removed: true },
+    });
+    expect(env.fake.hasUser('ana@example.test')).toBe(false);
+  });
+});
+
 describe('the password again before a sensitive action (T-70)', () => {
   it('records when the password was typed, and leaves no extra session at Supabase', async () => {
     const env = setup();
@@ -937,5 +1020,317 @@ describe('reset by code', () => {
     expect(done).toMatchObject({ accountId, outcome: 'password-changed' });
     const who = value(await env.sign.identify({ accessToken: done.session.accessToken }));
     expect(who.hasPassword).toBe(true);
+  });
+});
+
+describe('changing the password while signed in (T-85, step 2.128)', () => {
+  const newOne = 'a brand new passphrase';
+
+  it('ends every other session at Supabase and ours, keeps this one, and swaps which password signs in', async () => {
+    const env = setup();
+    const { session } = await signUp(env, 'ana@example.test');
+    const other = value(
+      await env.sign.signIn({ email: 'ana@example.test', password: strongPassword, device: phone }),
+    );
+    const change = (oldPassword: string, newPassword: string) =>
+      env.sign.changePassword({
+        accessToken: session.accessToken,
+        oldPassword,
+        newPassword,
+        networkAddress: here,
+      });
+    expect(await change('not my password', newOne)).toEqual(fail({ code: 'wrong-password' }));
+    expect(await change(strongPassword, 'short')).toEqual(fail({ code: 'password-too-short' }));
+    expect(env.fake.liveSessionsFor('ana@example.test')).toBe(2);
+    expect(await change(strongPassword, newOne)).toEqual({ ok: true, value: { endedSessions: 1 } });
+    expect((await env.sign.identify({ accessToken: session.accessToken })).ok).toBe(true);
+    expect(errorCode(await env.sign.identify({ accessToken: other.session.accessToken }))).toBe(
+      'session-ended',
+    );
+    expect(env.fake.liveSessionsFor('ana@example.test')).toBe(1);
+    const signIn = (password: string) =>
+      env.sign.signIn({ email: 'ana@example.test', password, device: laptop });
+    expect(errorCode(await signIn(strongPassword))).toBe('wrong-email-or-password');
+    expect((await signIn(newOne)).ok).toBe(true);
+  });
+
+  it('counts a wrong old password like a wrong sign-in', async () => {
+    const env = setup();
+    const { session } = await signUp(env, 'ana@example.test');
+    const results = [];
+    for (let i = 0; i < 6; i++) {
+      results.push(
+        errorCode(
+          await env.sign.changePassword({
+            accessToken: session.accessToken,
+            oldPassword: 'wrong password',
+            newPassword: newOne,
+            networkAddress: here,
+          }),
+        ),
+      );
+    }
+    expect(results).toEqual([...Array(5).fill('wrong-password'), 'too-many-attempts']);
+  });
+
+  it('answers no-password for an account made with Google', async () => {
+    const env = setup();
+    const { session } = await signInWithGoogle(env, 'gia@example.test');
+    expect(
+      await env.sign.changePassword({
+        accessToken: session.accessToken,
+        oldPassword: 'anything at all',
+        newPassword: newOne,
+        networkAddress: here,
+      }),
+    ).toEqual(fail({ code: 'no-password' }));
+  });
+});
+
+describe('changing the email while signed in (T-73, step 2.128, T-455)', () => {
+  const ana = 'ana@example.test';
+  const fresh = 'ana.new@example.test';
+  const start = (env: Setup, accessToken: string, newEmail = fresh, takenElsewhere = false) =>
+    env.sign.startEmailChange({
+      accessToken,
+      password: strongPassword,
+      newEmail,
+      takenElsewhere,
+      networkAddress: here,
+    });
+  const confirm = (env: Setup, accessToken: string, code: string) =>
+    env.sign.confirmEmailChange({ accessToken, code, networkAddress: here });
+  const signsIn = async (env: Setup, email: string) =>
+    (await env.sign.signIn({ email, password: strongPassword, device: laptop })).ok;
+  const wrongOf = (code: string) => (code === '000000' ? '111111' : '000000');
+
+  it('a wrong code changes nothing; the right one moves the address at Supabase and ends the others', async () => {
+    const env = setup();
+    const { session } = await signUp(env, ana);
+    const other = value(
+      await env.sign.signIn({ email: ana, password: strongPassword, device: phone }),
+    );
+    expect(
+      await env.sign.startEmailChange({
+        accessToken: session.accessToken,
+        password: 'not my password',
+        newEmail: fresh,
+        takenElsewhere: false,
+        networkAddress: here,
+      }),
+    ).toEqual(fail({ code: 'wrong-password' }));
+    value(await start(env, session.accessToken));
+    const code = codeFor(env, fresh);
+    expect(await confirm(env, session.accessToken, wrongOf(code))).toEqual(
+      fail({ code: 'code-wrong' }),
+    );
+    // A sign-up screen cannot spend it.
+    expect(await env.sign.verifyCode({ email: fresh, code, networkAddress: here })).toEqual(
+      fail({ code: 'code-expired' }),
+    );
+    expect(await signsIn(env, fresh)).toBe(false);
+    expect(value(await confirm(env, session.accessToken, code))).toMatchObject({
+      oldEmail: ana,
+      newEmail: fresh,
+    });
+    expect(value(await env.sign.identify({ accessToken: session.accessToken })).email).toBe(fresh);
+    expect(errorCode(await env.sign.identify({ accessToken: other.session.accessToken }))).toBe(
+      'session-ended',
+    );
+    expect(await signsIn(env, fresh)).toBe(true);
+    expect(await signsIn(env, ana)).toBe(false);
+    expect(await confirm(env, session.accessToken, code)).toEqual(fail({ code: 'code-expired' }));
+  });
+
+  it('a taken address, at Supabase or in our records, answers as a free one at every step', async () => {
+    const env = setup();
+    const { session } = await signUp(env, ana);
+    await signUp(env, 'bo@example.test');
+    env.capture.clear();
+    // Each change's code typed before the next is asked (the old test asked a second,
+    // free change first, and so hid M1).
+    const taken = await start(env, session.accessToken, 'bo@example.test');
+    const before = env.callsSince(0).length;
+    const takenFirst = await confirm(env, session.accessToken, codeFor(env, 'bo@example.test'));
+    const takenCalls = env.callsSince(before).length;
+    const elsewhere = await start(env, session.accessToken, 'cy@example.test', true);
+    const elsewhereFirst = await confirm(env, session.accessToken, '123456');
+    const free = await start(env, session.accessToken, 'dee@example.test');
+    const beforeFree = env.callsSince(0).length;
+    const freeFirst = await confirm(
+      env,
+      session.accessToken,
+      wrongOf(codeFor(env, 'dee@example.test')),
+    );
+    expect(taken.ok).toBe(true);
+    expect(elsewhere).toEqual(taken);
+    expect(free).toEqual(taken);
+    expect(takenFirst).toEqual(fail({ code: 'code-wrong' }));
+    expect(elsewhereFirst).toEqual(takenFirst);
+    expect(freeFirst).toEqual(takenFirst);
+    // As much work at Supabase for a right code it refuses as for a wrong one (T-68).
+    expect(env.callsSince(beforeFree).length).toBe(takenCalls);
+    // Our records' taken address gets no code. One taken only at Supabase cannot be known
+    // before its code is typed: Supabase hears nothing until then (T-455).
+    expect(env.capture.messages().map((m) => [m.to, m.purpose, m.code !== null])).toEqual([
+      ['bo@example.test', 'email-change', true],
+      ['cy@example.test', 'email-change', false],
+      ['dee@example.test', 'email-change', true],
+    ]);
+    expect(await signsIn(env, ana)).toBe(true);
+    expect(await signsIn(env, 'bo@example.test')).toBe(true);
+  });
+});
+
+describe('a waiting change of email is the account’s own (T-455; the review’s H1, M1, M2, L2)', () => {
+  const ana = 'ana@example.test';
+  const bo = 'bo@example.test';
+  const target = 'shared.new@example.test';
+  const begin = (env: Setup, accessToken: string, newEmail = target, takenElsewhere = false) =>
+    env.sign.startEmailChange({
+      accessToken,
+      password: strongPassword,
+      newEmail,
+      takenElsewhere,
+      networkAddress: here,
+    });
+  const confirm = (env: Setup, accessToken: string, code: string) =>
+    env.sign.confirmEmailChange({ accessToken, code, networkAddress: here });
+  const signsIn = async (env: Setup, email: string) =>
+    (await env.sign.signIn({ email, password: strongPassword, device: phone })).ok;
+  const emailOf = async (env: Setup, accessToken: string) =>
+    value(await env.sign.identify({ accessToken })).email;
+  const wrongOf = (code: string) => (code === '000000' ? '111111' : '000000');
+
+  it('B typing A’s code for the same address changes nothing of A, anywhere (H1)', async () => {
+    const env = setup();
+    const a = await signUp(env, ana);
+    const b = await signUp(env, bo);
+    const aElsewhere = value(
+      await env.sign.signIn({ email: ana, password: strongPassword, device: phone }),
+    );
+    value(await begin(env, a.session.accessToken));
+    const codeOfA = codeFor(env, target);
+    value(await begin(env, b.session.accessToken));
+    const codeOfB = codeFor(env, target);
+    expect(codeOfB).not.toBe(codeOfA);
+    expect(await confirm(env, b.session.accessToken, codeOfA)).toEqual(
+      fail({ code: 'code-wrong' }),
+    );
+    expect(await emailOf(env, a.session.accessToken)).toBe(ana);
+    expect(await emailOf(env, aElsewhere.session.accessToken)).toBe(ana);
+    expect(await emailOf(env, b.session.accessToken)).toBe(bo);
+    expect(await signsIn(env, target)).toBe(false);
+    expect(await signsIn(env, ana)).toBe(true);
+    // A's own code is still A's alone.
+    expect(value(await confirm(env, a.session.accessToken, codeOfA))).toMatchObject({
+      oldEmail: ana,
+      newEmail: target,
+    });
+    // B's right code now meets a taken address: a wrong code's answer, nothing moves.
+    expect(await confirm(env, b.session.accessToken, codeOfB)).toEqual(
+      fail({ code: 'code-wrong' }),
+    );
+    expect(await emailOf(env, b.session.accessToken)).toBe(bo);
+    expect(await signsIn(env, bo)).toBe(true);
+  });
+
+  it('A’s waiting row copied to B’s key does not take A’s code: the hash names the account (T-461)', async () => {
+    const env = setup();
+    const a = await signUp(env, ana);
+    const b = await signUp(env, bo);
+    const put = vi.spyOn(env.store.codes, 'putEmailChange');
+    value(await begin(env, a.session.accessToken));
+    const codeOfA = codeFor(env, target);
+    value(await begin(env, b.session.accessToken, 'bo.new@example.test'));
+    const [rowOfA, rowOfB] = put.mock.calls;
+    if (!rowOfA || !rowOfB) throw new Error('Both waiting changes were stored.');
+    const [idOfA, changeOfA] = rowOfA;
+    const [idOfB] = rowOfB;
+    expect(idOfB).not.toBe(idOfA);
+    // The store's row of A, word for word, under B's account.
+    await env.store.codes.putEmailChange(idOfB, changeOfA);
+    expect(await confirm(env, b.session.accessToken, codeOfA)).toEqual(
+      fail({ code: 'code-wrong' }),
+    );
+    expect(await emailOf(env, b.session.accessToken)).toBe(bo);
+    expect(await emailOf(env, a.session.accessToken)).toBe(ana);
+    expect(await signsIn(env, target)).toBe(false);
+    expect(await signsIn(env, bo)).toBe(true);
+  });
+
+  it('a taken address and a free one answer alike on the first code typed (M1)', async () => {
+    const env = setup();
+    const a = await signUp(env, ana);
+    const c = await signUp(env, 'cy@example.test');
+    const d = await signUp(env, 'dee@example.test');
+    await signUp(env, bo);
+    env.capture.clear();
+    // Each typed at once, before anything else is asked.
+    value(await begin(env, a.session.accessToken, bo));
+    const takenThere = await confirm(
+      env,
+      a.session.accessToken,
+      env.capture.latestCodeFor(bo) ?? '123456',
+    );
+    value(await begin(env, c.session.accessToken, 'elsewhere@example.test', true));
+    const takenHere = await confirm(env, c.session.accessToken, '123456');
+    value(await begin(env, d.session.accessToken, 'free@example.test'));
+    const free = await confirm(
+      env,
+      d.session.accessToken,
+      wrongOf(codeFor(env, 'free@example.test')),
+    );
+    expect(takenThere).toEqual(fail({ code: 'code-wrong' }));
+    expect(takenHere).toEqual(takenThere);
+    expect(free).toEqual(takenThere);
+    expect(await emailOf(env, a.session.accessToken)).toBe(ana);
+    expect(await signsIn(env, bo)).toBe(true);
+  });
+
+  it('asking again replaces the waiting change: the first code is dead (M2)', async () => {
+    const env = setup();
+    const a = await signUp(env, ana);
+    await signUp(env, bo);
+    value(await begin(env, a.session.accessToken, 'y@example.test'));
+    const first = codeFor(env, 'y@example.test');
+    value(await begin(env, a.session.accessToken, bo));
+    expect(await confirm(env, a.session.accessToken, first)).toEqual(fail({ code: 'code-wrong' }));
+    value(await begin(env, a.session.accessToken, 'z@example.test'));
+    expect(await confirm(env, a.session.accessToken, first)).toEqual(fail({ code: 'code-wrong' }));
+    expect(await emailOf(env, a.session.accessToken)).toBe(ana);
+    expect(await signsIn(env, 'y@example.test')).toBe(false);
+  });
+
+  it('the address taken after our check passed: nothing changes, the answer a wrong code’s', async () => {
+    const env = setup();
+    const a = await signUp(env, ana);
+    const aElsewhere = value(
+      await env.sign.signIn({ email: ana, password: strongPassword, device: phone }),
+    );
+    value(await begin(env, a.session.accessToken));
+    const code = codeFor(env, target);
+    await signUp(env, target);
+    expect(await confirm(env, a.session.accessToken, code)).toEqual(fail({ code: 'code-wrong' }));
+    expect(await emailOf(env, a.session.accessToken)).toBe(ana);
+    expect(await emailOf(env, aElsewhere.session.accessToken)).toBe(ana);
+    expect(await signsIn(env, ana)).toBe(true);
+  });
+
+  it('a new password ends a waiting change of email (L2)', async () => {
+    const env = setup();
+    const a = await signUp(env, ana);
+    value(await begin(env, a.session.accessToken));
+    const code = codeFor(env, target);
+    value(
+      await env.sign.changePassword({
+        accessToken: a.session.accessToken,
+        oldPassword: strongPassword,
+        newPassword: 'a brand new passphrase',
+        networkAddress: here,
+      }),
+    );
+    expect(await confirm(env, a.session.accessToken, code)).toEqual(fail({ code: 'code-expired' }));
+    expect(await emailOf(env, a.session.accessToken)).toBe(ana);
   });
 });
