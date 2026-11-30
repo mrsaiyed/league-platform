@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-11-30 23:41 UTC — Step 2.273 landed (2026-11-30, the eleventh Opus lead): from the founder's window's second practice run: source weeks become 'Week N' rounds (a re-run keeps an admin's rename and never re-makes a removed round); an undated game shows no time and its 'day not recorded' mark on every public page; the transfer names the export's minutes and two-pointers in the season's own statistics list, and the box score and statistics page read ONE list (rule L7); the practice start hides the dev badge. One review (a High: the new columns showed in every league), one fix round. GitHub passed lane and twin at 6dff5146. Decisions S-239, T-825, T-829 to T-831.
+
 - 2026-11-30 23:10 UTC — Step 2.272 landed (2026-11-30, the eleventh Opus lead): a logo chosen on the team form offers the team's color (read in the browser, never sent or kept, S-238), and the team page, its emblem, the game page's sides and the home and team cards wear the color fitted to stand 3:1 (4.5:1 for text) in every design. One review (a Medium: the emblems and cards used the raw color), one fix round. GitHub passed lane and twin at 5ee18b37. Decisions S-238, T-826 to T-828.
 
 - 2026-11-30 23:00 UTC — Step 2.231 landed (2026-11-30, the eleventh Opus lead): history that cannot be emptied (migration 0045), a log that says what was saved, and the fence's loose ends. Closed after 2.259 (0044) landed; GitHub then failed the fence check on a shared constant kept among the queries, moved to packages/database/src/db (Learned (fk) again). GitHub passed lane and twin at 2f5c959f. Decisions T-800 to T-805.

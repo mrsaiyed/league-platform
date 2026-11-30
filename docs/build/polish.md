@@ -267,3 +267,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.268: the transfer's dry run and report could say per season what kept it from being complete (review Lows)
 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
+
+- 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
