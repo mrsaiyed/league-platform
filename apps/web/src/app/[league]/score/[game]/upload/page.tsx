@@ -1,9 +1,6 @@
-import type { Metadata } from 'next';
 import { UploadCopyPage } from '../../../../../features/tracker/index.ts';
-import { t } from '../../../../../server/messages.ts';
 
-export const metadata: Metadata = { title: t('tracker.upload.title') };
-
+// Its title is the league layout's (page-title.ts), with the league's name after it.
 type UploadRouteProps = {
   readonly params: Promise<{ readonly league: string; readonly game: string }>;
 };
