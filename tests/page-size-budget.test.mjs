@@ -9,6 +9,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { BUDGET_BYTES, isPublicPage, judgePages } from '../scripts/page-size-budget-rules.mjs';
+import { readWorkflow } from '../scripts/workflow-reader.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const noExceptions = path.join(
@@ -127,15 +128,42 @@ test('every public page is measured: signing in and up, confirming, invitations,
     assert.equal(isPublicPage(key), false, key);
 });
 
-test('ci.yml runs the budget on verify’s build and the made-up-secrets build after the browser tests', () => {
-  const ci = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
-  const at = (text) => {
-    const i = ci.indexOf(text);
-    assert.ok(i >= 0, `ci.yml does not run ${text}`);
-    return i;
+test('ci.yml runs the budget on test:web’s build, and the made-up-secrets build after every step using it', () => {
+  // Since step 2.191 the gate is several jobs side by side, each with its own copy of the
+  // app: the steps that read the build test:web made run in test:web's job, after it.
+  const jobs = readWorkflow(
+    fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'),
+  ).jobs;
+  const runs = (text) =>
+    Object.entries(jobs).flatMap(([job, { steps }]) =>
+      steps.flatMap((step, place) =>
+        typeof step.run === 'string' && step.run.includes(text) ? [{ job, place, step }] : [],
+      ),
+    );
+  const one = (text) => {
+    const found = runs(text);
+    assert.equal(found.length, 1, `ci.yml runs ${text} once, not ${found.length} times`);
+    return found[0];
   };
-  assert.ok(at('node scripts/shipped-pages-scan.mjs') < at('node scripts/page-size-budget.mjs'));
-  // scripts/secret-env-build.mjs replaces apps/web/.next, so it comes after every step using it.
-  assert.ok(at('npm run test:web:browser') < at('node scripts/secret-env-build.mjs'));
-  assert.ok(at('node scripts/secret-env-build.mjs') < at('node scripts/dependency-scan.mjs'));
+  const build = one('npm run test:web 2>&1');
+  const scan = one('node scripts/shipped-pages-scan.mjs');
+  const budget = one('node scripts/page-size-budget.mjs');
+  const rebuild = one('node scripts/secret-env-build.mjs');
+  for (const later of [scan, budget, rebuild]) assert.equal(later.job, build.job);
+  assert.ok(build.place < scan.place && scan.place < budget.place && budget.place < rebuild.place);
+  // scripts/secret-env-build.mjs replaces apps/web/.next, so nothing after it in its job uses
+  // the build: no browser test runs in that job at all.
+  const usesBuild = /test:web|browser|shipped-pages-scan|page-size-budget/;
+  const after = jobs[rebuild.job].steps.slice(rebuild.place + 1);
+  assert.deepEqual(
+    after.filter((step) => usesBuild.test(String(step.run ?? ''))),
+    [],
+  );
+  assert.equal(
+    runs('npm run test:web:browser').some(({ job }) => job === rebuild.job),
+    false,
+  );
+  // The dependency scan is the last step of its job, so every other result shows first (L3).
+  const deps = one('node scripts/dependency-scan.mjs');
+  assert.equal(deps.place, jobs[deps.job].steps.length - 1);
 });

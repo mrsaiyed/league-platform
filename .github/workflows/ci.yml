@@ -59,7 +59,11 @@ jobs:
     name: unit tests (node)
     runs-on: ubuntu-latest
     steps:
+      # The whole history: npm test runs the secret scan's own test, which scans the clean
+      # tree and every line this branch added since it left main (T-546).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

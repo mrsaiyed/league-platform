@@ -150,7 +150,8 @@ function gateProblems(text, old = before) {
     if (!isDeepStrictEqual(steps[0], checkout) && !isDeepStrictEqual(steps[0], fullHistory)) {
       say(`${id} does not start with the checkout`);
     }
-    const scansHistory = JSON.stringify(steps).includes('node scripts/secret-scan.mjs');
+    // npm test runs tests/secret-scan.test.mjs, which runs the scan itself.
+    const scansHistory = /node scripts\/secret-scan\.mjs|npm test\b/.test(JSON.stringify(steps));
     if (scansHistory && !isDeepStrictEqual(steps[0], fullHistory)) {
       say(`${id} runs the secret scan without the whole history`);
     }
@@ -490,6 +491,14 @@ const faults = {
       '      - uses: actions/checkout@v4\n',
     ),
     /checks runs the secret scan without the whole history/,
+  ],
+  'npm test on one commit only': [
+    put(
+      real,
+      "    name: unit tests (node)\n    runs-on: ubuntu-latest\n    steps:\n      # The whole history: npm test runs the secret scan's own test, which scans the clean\n      # tree and every line this branch added since it left main (T-546).\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n",
+      '    name: unit tests (node)\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n',
+    ),
+    /node-tests runs the secret scan without the whole history/,
   ],
   'the shipped-pages scan before the build it reads': [
     put(
