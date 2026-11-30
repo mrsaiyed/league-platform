@@ -47,10 +47,11 @@ export function livePlays(input: LivePlaysInput): readonly PlayPeriodView[] {
       if (play.type === 'score') score[side] -= play.points;
       if (play.type === 'unscore') score[side] += play.points;
     }
-    // A play the message words as "other" (a substitution named on the server, say) keeps
-    // the server's row; one the page never drew says nothing a viewer can use.
-    if (play.type === 'other' || (play.type === 'sub' && before !== undefined)) {
-      if (before !== undefined) fresh.push({ title, row: before.row });
+    // A play the server drew keeps its row when the message says less (an "other", a
+    // substitution named on the server). One it never drew is drawn from the message, a kind
+    // the page does not know as a plain row (T-762).
+    if (before !== undefined && (play.type === 'other' || play.type === 'sub')) {
+      fresh.push({ title, row: before.row });
       continue;
     }
     const names = {

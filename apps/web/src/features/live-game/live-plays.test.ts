@@ -71,11 +71,30 @@ describe("a live game's play-by-play on the device (step 2.104, T-755)", () => {
     expect(keys(livePlays(input([play('y'), play('z')])))).toEqual(['z', 'y']);
   });
 
-  it("an 'other' play keeps the server's row, or shows nothing", () => {
+  it("an 'other' play keeps the server's row, or is drawn as a plain row (T-762)", () => {
     const shown = livePlays(
       input([play('a'), play('sub-1', { type: 'other' }), play('q', { type: 'other' })]),
     );
-    expect(keys(shown)).toEqual(['sub-1', 'a']);
+    expect(keys(shown)).toEqual(['q', 'sub-1', 'a']);
+    expect(shown[0]?.rows[0]?.text).toBe('The clock or the game changed');
+    expect(shown[0]?.rows[0]?.score).toBeUndefined();
+  });
+
+  it('a foul, a turnover and a timeout taken back each get their own row (T-763)', () => {
+    const back = { playerName: null, jersey: null } as const;
+    const shown = livePlays(
+      input([
+        play('a'),
+        play('f', { ...back, type: 'unfoul' }),
+        play('t', { ...back, type: 'unturnover', side: 'away' }),
+        play('o', { ...back, type: 'untimeout' }),
+      ]),
+    );
+    expect(shown[0]?.rows.slice(0, 3).map((r) => r.text)).toEqual([
+      'Timeout taken back (Hawks)',
+      'Turnover taken back (Bears)',
+      'Foul taken back (Hawks)',
+    ]);
   });
 });
 

@@ -426,6 +426,28 @@ describe('the recent plays, the teams and whole lines while live (step 2.104)', 
     expect(shot.latestPlay).toEqual(facts);
   });
 
+  it('gives each take-back its own kind of play (T-763)', async () => {
+    let state = busierState();
+    const back: basketball.Command[] = [
+      { type: 'untimeout', side: 'home' },
+      { type: 'unfoul', side: 'away', playerId: awayIds[0] ?? '' },
+      { type: 'team-turnover', side: 'away' },
+      { type: 'team-unturnover', side: 'away' },
+    ];
+    back.forEach((command, i) => {
+      state = basketball.apply(state, command, { id: `b${i}`, now: 9600 + i });
+    });
+    const shot = await snapshot(store({ ...both, state }));
+    expect(GameSnapshot.parse(shot)).toEqual(shot);
+    expect(shot.recentPlays?.slice(-4).map((p) => [p.type, p.side, p.playerName])).toEqual([
+      ['untimeout', 'home', null],
+      ['unfoul', 'away', null],
+      ['turnover', 'away', null],
+      ['unturnover', 'away', null],
+    ]);
+    expect(shot.latestPlay?.type).toBe('unturnover');
+  });
+
   it('keeps only the latest plays, at most the contract’s number', async () => {
     let state = playedState();
     for (let i = 0; i < 40; i += 1) {

@@ -14,6 +14,11 @@ export type BoxScorePlayer = {
   readonly jersey?: string | null;
   readonly name: string;
   readonly cells: Readonly<Record<string, string | number>>;
+  /**
+   * Beside the name: a dot, and these words for screen readers and on hover, for example
+   * "On the floor" in a live game's lines. Left out, nothing.
+   */
+  readonly mark?: string | undefined;
   /** Drawn across the statistics in place of them: "Did not play" (P7 §5.6). */
   readonly note?: string | undefined;
 };
@@ -141,6 +146,12 @@ export function BoxScoreTable({
                   <td className="ui-num">{p.jersey ?? ''}</td>
                   <th scope="row" className="ui-team-cell">
                     <span dir="auto">{p.name}</span>
+                    {p.mark === undefined ? null : (
+                      <span className="ui-mark" title={p.mark}>
+                        <span aria-hidden="true"> ●</span>
+                        <span className="ui-visually-hidden">{p.mark}</span>
+                      </span>
+                    )}
                   </th>
                   {p.note === undefined ? (
                     columns.map((c) => (

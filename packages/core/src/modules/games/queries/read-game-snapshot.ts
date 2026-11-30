@@ -110,13 +110,18 @@ const playTypeOf = (type: string): LatestPlay['type'] => {
     case 'score':
     case 'unscore':
     case 'foul':
+    case 'unfoul':
     case 'turnover':
+    case 'unturnover':
     case 'timeout':
+    case 'untimeout':
     case 'sub':
     case 'period':
       return type;
     case 'team-turnover':
       return 'turnover';
+    case 'team-unturnover':
+      return 'unturnover';
     default:
       return 'other';
   }

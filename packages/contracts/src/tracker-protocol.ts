@@ -622,7 +622,8 @@ export type TrackerRosters = z.infer<typeof TrackerRosters>;
 // the strict one the server checks what it sends with, and a reading one (`…Reading`)
 // a page reads with, which leaves out any field it does not know (record 058). So a
 // field added after a page was opened never makes that page refuse a snapshot or a
-// live message. Pages opened before the reading schemas existed still read strictly.
+// live message. Nor does a kind of play it does not know: it reads it as `other` (T-762).
+// Pages opened before the reading schemas existed still read strictly (T-762 accepts it).
 
 const runningShape = { state: z.literal('running'), remainingMs: Ms, asOf: Ms };
 const stoppedShape = { state: z.literal('stopped'), remainingMs: Ms };
@@ -650,9 +651,27 @@ export type GameStatus = z.infer<typeof GameStatus>;
 
 const sidesShape = { home: Ms, away: Ms };
 
+/**
+ * The kinds of play a viewer is told. `unscore`: a basket taken back by a correction
+ * (T-432), with its player and points; `unfoul`, `unturnover`, `untimeout`: a foul, a
+ * turnover or a timeout taken back at the table (step 2.104, T-763).
+ */
+export const playTypes = [
+  'score',
+  'unscore',
+  'foul',
+  'unfoul',
+  'turnover',
+  'unturnover',
+  'timeout',
+  'untimeout',
+  'sub',
+  'period',
+  'other',
+] as const;
+
 const latestPlayShape = {
-  // `unscore`: a basket taken back by a correction (T-432), with its player and points.
-  type: z.enum(['score', 'unscore', 'foul', 'turnover', 'timeout', 'sub', 'period', 'other']),
+  type: z.enum(playTypes),
   side: Side.optional(),
   playerName: z.string().max(120).nullable(),
   jersey: Jersey.min(1).nullable(),
@@ -727,6 +746,13 @@ const recentPlayShape = {
  * are shown), with its ID, period and clock.
  */
 export const RecentPlay = z.strictObject(recentPlayShape);
+/**
+ * As a page reads a play (T-762): a kind of play it does not know is read as `other` (a
+ * plain row), never a reason to refuse the message, so the next kind added freezes no page
+ * that is open.
+ */
+const playReading = { type: z.enum(playTypes).catch('other') };
+const latestPlayReading = z.object({ ...latestPlayShape, ...playReading });
 export type RecentPlay = z.infer<typeof RecentPlay>;
 
 /** The most recent plays a snapshot or a live message carries, oldest first (T-753). */
@@ -757,7 +783,10 @@ const liveExtras = {
   players: z.array(z.strictObject(snapshotPlayerShape)).max(snapshotPlayersMax).optional(),
 };
 const liveExtrasReading = {
-  recentPlays: z.array(z.object(recentPlayShape)).max(recentPlaysMax).optional(),
+  recentPlays: z
+    .array(z.object({ ...recentPlayShape, ...playReading }))
+    .max(recentPlaysMax)
+    .optional(),
   teamStatus: z
     .object({ home: z.object(teamStatusReading), away: z.object(teamStatusReading) })
     .optional(),
@@ -791,7 +820,7 @@ export const LiveMessageReading = z.object({
   score: z.object(sidesShape),
   clock: ClockReading,
   teamFouls: z.object(sidesShape),
-  latestPlay: z.object(latestPlayShape).nullable(),
+  latestPlay: latestPlayReading.nullable(),
   ...liveExtrasReading,
 });
 
@@ -838,6 +867,11 @@ export type GameSnapshot = z.infer<typeof GameSnapshot>;
 /** A snapshot as a page reads it: any field it does not know is left out. */
 export const GameSnapshotReading = LiveMessageReading.extend({
   ...snapshotShape,
+  // Read leniently too (T-762): a way of counting it does not know leaves the bonus unsaid.
+  foulRules: z
+    .object({ ...SnapshotFoulRules.shape })
+    .optional()
+    .catch(() => undefined),
   teams: z.object({ home: z.object(teamShape), away: z.object(teamShape) }),
   players: z.array(z.object(snapshotPlayerShape)).max(snapshotPlayersMax),
 });

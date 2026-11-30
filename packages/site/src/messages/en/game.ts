@@ -43,6 +43,7 @@ export const enGame = {
   // In place of a team's box score when nothing was recorded for it (a box score typed for
   // the other team only): no Total of dashes beside a score on the board (step 2.196).
   'game.nothingRecordedForTeam': 'No player numbers were recorded for this team.',
+  'game.onFloor': 'On the floor',
   'game.periodClock': '{period} {clock}',
   'game.periodHalf': 'Half {number}',
   'game.periodOvertime': 'OT{number}',

@@ -481,6 +481,52 @@ describe('live message and snapshot', () => {
     expect(GameSnapshotReading.parse(snap)).toEqual(snap);
   });
 
+  it('reads a kind of play it does not know as other, and never refuses the message (T-762)', () => {
+    const recent = {
+      type: 'score',
+      side: 'home',
+      playerName: null,
+      jersey: null,
+      points: 2,
+      playId: 'p-1',
+      period: 2,
+      clockMs: 400_000,
+    };
+    const later = {
+      ...msg,
+      added: { anything: true },
+      latestPlay: { ...msg.latestPlay, type: 'alley-oop', assist: 'B. Player' },
+      recentPlays: [recent, { ...recent, playId: 'p-2', type: 'alley-oop', spin: 1 }],
+    };
+    expect(LiveMessage.safeParse(later).success).toBe(false);
+    const read = LiveMessageReading.parse(later);
+    expect(read.latestPlay).toEqual({ ...msg.latestPlay, type: 'other' });
+    expect(read.recentPlays).toEqual([recent, { ...recent, playId: 'p-2', type: 'other' }]);
+    expect('added' in read).toBe(false);
+    // A take-back is a kind of its own (T-763), sent and read as itself.
+    const back = { ...msg, recentPlays: [{ ...recent, type: 'unfoul', points: undefined }] };
+    expect(LiveMessage.safeParse(back).success).toBe(true);
+    expect(LiveMessageReading.parse(back).recentPlays?.[0]?.type).toBe('unfoul');
+    // A snapshot whose foul counting the page does not know: read, the bonus left unsaid.
+    const snap = {
+      ...later,
+      periods: 4,
+      teams: {
+        home: { name: 'Home', statsVisible: true },
+        away: { name: 'Away', statsVisible: true },
+      },
+      players: [],
+      foulRules: { counted: 'quarter-half', bonusFouls: 5, doubleBonusFouls: null, more: 1 },
+    };
+    const snapRead = GameSnapshotReading.parse(snap);
+    expect(snapRead.foulRules).toBeUndefined();
+    expect(snapRead.recentPlays?.[1]?.type).toBe('other');
+    expect(
+      GameSnapshotReading.parse({ ...snap, foulRules: { ...snap.foulRules, counted: 'half' } })
+        .foulRules,
+    ).toEqual({ counted: 'half', bonusFouls: 5, doubleBonusFouls: null });
+  });
+
   it('marks a player known by number only, and only as true (S-34)', () => {
     const player = {
       playerId: id(5),

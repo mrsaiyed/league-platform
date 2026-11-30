@@ -57,6 +57,8 @@ export type LiveGameLabels = {
   readonly jerseyOnly: string;
   /** The heading over the two teams' players while the game is under way. */
   readonly playersTitle: string;
+  /** Beside a player on the floor in the live lines (step 2.104, M11). */
+  readonly onFloor: string;
   /** Points and fouls, then the rest of a line, each drawn only when the season keeps it (T-754). */
   readonly columns: readonly BoxScoreColumn[];
   /** With {away} {awayFull} {awayShort} {home} {homeFull} {homeShort} (step 2.104). */
@@ -234,6 +236,7 @@ function PlayersTable({
         id: p.playerId,
         jersey: p.jersey,
         name: boxScoreName(labels.jerseyOnly, labels.nameNotShown, p),
+        ...(p.onCourt && game.status === 'live' ? { mark: labels.onFloor } : {}),
         cells: {
           points: p.points ?? '',
           fouls: p.fouls ?? '',

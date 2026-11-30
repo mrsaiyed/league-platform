@@ -122,6 +122,7 @@ export function liveGameLabels(
     nameNotShown: t('game.nameNotShown'),
     jerseyOnly: t('game.jerseyOnly'),
     playersTitle: t('game.liveStats'),
+    onFloor: t('game.onFloor'),
     // The rest of a player's line is drawn only when the season keeps it (T-754).
     columns: [
       { key: 'minutes', label: t('game.col.minutes.short'), fullName: t('game.col.minutes') },

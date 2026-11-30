@@ -5,8 +5,9 @@
 //
 // The made-up scorekeeper scores Hawks v Bears through the tracker's own endpoints while
 // two viewers watch /north-valley/games/{game} (P7 §5.3, T6 §6, T-753 to T-755):
-// - a play, an Undo and a correction (a basket taken back) each show in the second
+// - a play, an Undo and a correction (a foul taken back, its own row) each show in the second
 //   screen's play-by-play within 2 seconds, with no reading of the page again;
+// - the live lines mark the five players on the floor;
 // - a timeout changes the timeouts left on the second screen;
 // - the Bears show their players to their staff only: none of their names reaches a viewer;
 // - the connection is cut: "Reconnecting. The score will catch up." shows within 10
@@ -233,13 +234,24 @@ if (browser) {
         { timeout: 2_000 },
       );
       note('the foul taken back shows within 2 seconds', Date.now() - at <= 2_000);
-      note(
-        'the foul stays said in the play-by-play',
-        (await playRows(second.page)).length === rows,
+      // A take-back has a row of its own (T-763), added on top as any play.
+      const took = await playsBecome(
+        second.page,
+        (now) => now.length === rows + 1 && /Foul taken back \(Bears\)/.test(now[0] ?? ''),
+        2_000,
       );
+      note('the take-back is its own row on top', took <= 2_000, (await playRows(second.page))[0]);
       const text = await second.page.locator('main').textContent();
       const named = bearsNames.filter((name) => text?.includes(name));
       note("no staff-only team's player is named", named.length === 0, named.join(', '));
+    });
+
+    await step('the live lines mark who is on the floor', async () => {
+      const marks = second.page.locator('section[aria-labelledby="game-players"] .ui-mark');
+      note('the five Hawks on the floor are marked', (await marks.count()) === 5);
+      const words = await marks.first().locator('.ui-visually-hidden').textContent();
+      note('the mark says it in words', words === 'On the floor', String(words));
+      note('its words on hover', (await marks.first().getAttribute('title')) === 'On the floor');
     });
 
     await step('a timeout changes the timeouts left on the second screen', async () => {
