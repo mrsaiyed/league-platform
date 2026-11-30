@@ -178,6 +178,77 @@ async function typeTiedSheet(page, away, home) {
   return points.map(String);
 }
 
+/**
+ * The players' points beside each score box (step 2.186), away team first: each line as
+ * said, and on the screen at 390 wide when it is scrolled to.
+ */
+async function checkPointsLines(page, label, expected) {
+  const lines = page.locator('#box-score-scores [data-points-of]');
+  const said = (await lines.allTextContents()).map((text) => text.trim());
+  note(
+    `${label}: beside each score box, its players' points`,
+    JSON.stringify(said) === JSON.stringify(expected),
+    JSON.stringify(said),
+  );
+}
+
+/**
+ * Both score boxes drawn with 30 and sent empty (step 2.186, S-206): the save asks once,
+ * naming the total each would keep; both boxes marked; nothing saved yet.
+ */
+async function checkEmptiedAsked(page, label, away, home) {
+  const said = (
+    (await page.locator('#box-score-scores').getByRole('alert').textContent()) ?? ''
+  ).trim();
+  const line = (team) =>
+    `The score box for ${team} is empty, so the score saved would be 30, the total of its players’ points.`;
+  note(
+    `${label}: a score box drawn with a number and sent empty is asked about once, naming the total`,
+    said ===
+      `${line(away)} ${line(home)} Nothing is saved yet. Save again to keep that, or type the score.`,
+    said,
+  );
+  for (const team of [away, home]) {
+    const box = page.getByLabel(`Score for ${team}`);
+    note(
+      `${label}: the emptied score box for ${team} is marked and still empty`,
+      (await box.getAttribute('aria-invalid')) === 'true' && (await box.inputValue()) === '',
+    );
+  }
+  note(
+    `${label}: nothing is saved by the first tap on an emptied score`,
+    (await page.getByRole('status').filter({ hasText: 'Saved' }).count()) === 0,
+  );
+}
+
+/** A tie the players' points come to, with both score boxes left empty (step 2.186). */
+async function checkPointsTieRefused(page, label, typed, away, home) {
+  const refusal = page.locator('#box-score-scores').getByRole('alert');
+  await refusal.waitFor();
+  const text = ((await refusal.textContent()) ?? '').trim();
+  note(
+    `${label}: a tie of the players' points is said as that, naming both totals`,
+    text ===
+      `The players’ points come to ${away} 30, ${home} 30: a tie, and this season does not allow ties. Type each team’s score, or correct the players’ points.`,
+    text,
+  );
+  await checkPointsLines(page, label, [
+    'Players’ points: 30. Left empty, the score saved is 30.',
+    'Players’ points: 30. Left empty, the score saved is 30.',
+  ]);
+  const kept = await pointsBoxes(page).evaluateAll((boxes) => boxes.map((b) => b.value));
+  note(
+    `${label}: every number typed is kept after a tie of the players' points`,
+    JSON.stringify(kept) === JSON.stringify(typed),
+    JSON.stringify(kept),
+  );
+  note(
+    `${label}: the refusal and both totals are on the screen at 390 wide`,
+    (await seenWhole(refusal)) &&
+      (await seenWhole(page.locator('#box-score-scores [data-points-of]').last())),
+  );
+}
+
 async function checkTiedSheetRefused(page, label, typed, away, home) {
   const refusal = page.locator('#box-score-scores').getByRole('alert');
   await refusal.waitFor();
@@ -204,9 +275,14 @@ async function checkTiedSheetRefused(page, label, typed, away, home) {
       `${label}: the score for ${team} still holds what was typed, and is marked`,
       (await box.inputValue()) === '30' && (await box.getAttribute('aria-invalid')) === 'true',
     );
+    // Described by the refusal, and by the players' points beside it (step 2.186).
+    const describedBy = ((await box.getAttribute('aria-describedby')) ?? '').split(' ');
     note(
-      `${label}: the score for ${team} is described by the refusal`,
-      (await box.getAttribute('aria-describedby')) === (await refusal.getAttribute('id')),
+      `${label}: the score for ${team} is described by the refusal and its players' points`,
+      describedBy.length === 2 &&
+        describedBy[0] === (await refusal.getAttribute('id')) &&
+        (await page.locator(`[id="${describedBy[1]}"]`).getAttribute('data-points-of')) !== null,
+      describedBy.join(' '),
     );
   }
   note(
@@ -463,13 +539,42 @@ if (browser) {
         const typed = await typeTiedSheet(page, 'Tigers', 'Lions');
         await page.getByRole('button', { name: 'Save box score and make it final' }).click();
         await checkTiedSheetRefused(page, 'the box score', typed, 'Tigers', 'Lions');
+        await checkPointsLines(page, 'the box score', [
+          'Players’ points: 30',
+          'Players’ points: 30',
+        ]);
+        // Both score boxes emptied: the lines say, as they are typed, that the players'
+        // points are the scores saved; the save is refused at once for that tie (2.186).
+        // They were drawn with numbers: emptied, the save asks once, naming the totals it
+        // would keep, and the same tap again goes on (2.186, S-206).
+        await page.getByLabel('Score for Tigers').fill('');
+        await page.getByLabel('Score for Lions').fill('');
+        await page.getByRole('button', { name: 'Save box score and make it final' }).click();
+        await page
+          .locator('#box-score-scores')
+          .getByRole('alert')
+          .filter({ hasText: 'Nothing is saved yet' })
+          .waitFor();
+        await checkEmptiedAsked(page, 'the box score', 'Tigers', 'Lions');
+        await page.getByRole('button', { name: 'Save box score and make it final' }).click();
+        await page
+          .locator('#box-score-scores')
+          .getByRole('alert')
+          .filter({ hasText: 'players’ points come to' })
+          .waitFor();
+        await checkPointsTieRefused(page, 'the box score', typed, 'Tigers', 'Lions');
 
         // Put right and saved with a real double tap: saved once, "Saved" names the game and
         // its score under the title, on the screen, and nothing says someone changed it;
         // nothing of it is in the address, and a reload does not say it again.
         await showSheetTeamOf(page, pointsBoxes(page).nth(0));
         await pointsBoxes(page).nth(0).fill('4');
-        await page.getByLabel('Score for Tigers').fill('31');
+        // Typed on a keypad set to Eastern Arabic digits: read as 31 (step 2.186).
+        await page.getByLabel('Score for Tigers').fill('٣١');
+        await checkPointsLines(page, 'the box score, as typed', [
+          'Players’ points: 31',
+          'Players’ points: 30. Left empty, the score saved is 30.',
+        ]);
         await page.getByRole('button', { name: 'Save box score and make it final' }).dblclick();
         await settle(page);
         const saved = page.getByRole('status').filter({ hasText: 'Saved' });
@@ -597,8 +702,24 @@ if (browser) {
         titleProblem,
       );
       await checkTiedSheetRefused(page, 'the box score with scripts off', typed, 'Bears', 'Tigers');
+      // The players' points beside the boxes after the refusal, with scripts off (2.186).
+      await checkPointsLines(page, 'the box score with scripts off', [
+        'Players’ points: 30',
+        'Players’ points: 30',
+      ]);
       await page.getByLabel('Score for Bears').fill('');
       await page.getByLabel('Score for Tigers').fill('');
+      await Promise.all([
+        page.waitForEvent('load'),
+        page.getByRole('button', { name: 'Save box score and make it final' }).click(),
+      ]);
+      // Drawn with numbers and sent empty: asked once, then the same tap goes on (S-206).
+      await checkEmptiedAsked(page, 'the box score with scripts off', 'Bears', 'Tigers');
+      await Promise.all([
+        page.waitForEvent('load'),
+        page.getByRole('button', { name: 'Save box score and make it final' }).click(),
+      ]);
+      await checkPointsTieRefused(page, 'the box score with scripts off', typed, 'Bears', 'Tigers');
       await showSheetTeamOf(page, pointsBoxes(page).nth(0));
       await pointsBoxes(page).nth(0).fill('4');
       await Promise.all([
@@ -622,6 +743,47 @@ if (browser) {
     }
   });
 
+  await step('season allows ties: the question still comes', async () => {
+    const owner = await signedInAs('local-owner-token', { viewport: { width: 1280, height: 900 } });
+    const ties = async (value) => {
+      await owner.page.goto(`${origin}/north-valley/admin/season?season=fall-2026&edit=standings`);
+      await owner.page.locator(`input[name=allowTies][value=${value}]`).check();
+      await Promise.all([
+        owner.page.waitForEvent('load'),
+        owner.page.getByRole('button', { name: 'Save the standings rules' }).click(),
+      ]);
+      await owner.page.goto(`${origin}/north-valley/admin/season?season=fall-2026&edit=standings`);
+      return owner.page.locator('input[name=allowTies]:checked').getAttribute('value');
+    };
+    try {
+      note('the season is set to allow ties', (await ties('yes')) === 'yes');
+      const { context, page } = await signedInAs('local-scheduler-token');
+      try {
+        await openGames(page);
+        const game = gameOn(page, tomorrowGame);
+        await game.getByText('Enter the final score').click();
+        await game.getByLabel('Score for Lions').fill('40');
+        await game.getByLabel('Score for Hawks').fill('40');
+        await game.getByRole('button', { name: 'Save final score' }).click();
+        const asked = game.locator('[data-question]');
+        await asked.waitFor();
+        note(
+          'season allows ties: a tie is asked about, not refused',
+          /Lions 40, Hawks 40\..*Make (this|it) final/.test((await asked.textContent()) ?? '') &&
+            (await game.getByRole('alert').count()) === 0,
+          (await asked.textContent()) ?? '',
+        );
+        await game.getByRole('button', { name: 'No, change the score' }).click();
+        await game.getByLabel('Score for Lions').waitFor();
+      } finally {
+        await context.close();
+      }
+    } finally {
+      note('the season is set back to no ties', (await ties('no')) === 'no');
+      await owner.context.close();
+    }
+  });
+
   await step('a tie in the two boxes on the games list is kept after the refusal', async () => {
     const { context, page } = await signedInAs('local-scheduler-token');
     try {
@@ -630,10 +792,30 @@ if (browser) {
       await game.getByText('Enter the final score').click();
       await game.getByLabel('Score for Lions').fill('40');
       await game.getByLabel('Score for Hawks').fill('40');
+      // A tie this season does not allow is refused at once, never asked about (2.186).
+      await game.getByRole('button', { name: 'Save final score' }).click();
+      await checkTiedBoxes(page, 'the games list');
+      note(
+        'the games list: a tie is refused with no "Make this final?" first',
+        (await game.locator('[data-question]').count()) === 0,
+      );
+
+      // Posted straight as "Yes" with a tie (as when the season could not be read before
+      // the question): the server itself refuses it, the boxes open with the tie (2.186).
+      await game.getByLabel('Score for Hawks').fill('44');
       await game.getByRole('button', { name: 'Save final score' }).click();
       await game.locator('[data-question]').waitFor();
-      await game.getByRole('button', { name: 'Yes, make it final' }).click();
-      await checkTiedBoxes(page, 'the games list');
+      const yes = game.getByRole('button', { name: 'Yes, make it final' });
+      const hidden = await yes.evaluate((button) => {
+        const form = button.closest('form');
+        const boxes = ['homeScore', 'awayScore'].map((name) => form?.elements.namedItem(name));
+        for (const box of boxes) if (box instanceof HTMLInputElement) box.value = '40';
+        return boxes.filter((box) => box instanceof HTMLInputElement).length;
+      });
+      note('the games list: the question form holds both scores', hidden === 2, String(hidden));
+      await yes.click();
+      await game.getByRole('alert').filter({ hasText: 'is a tie' }).waitFor();
+      await checkTiedBoxes(page, 'the games list, a tie sent as "Yes"');
 
       // Put right and saved with a real double tap on "Yes": saved once, and "Saved".
       await game.getByLabel('Score for Hawks').fill('44');
@@ -669,15 +851,16 @@ if (browser) {
       const game = gameOn(page, finalGame);
       await game.getByLabel('Score for Lions').fill('40');
       await game.getByLabel('Score for Bears').fill('40');
+      // Refused at once, with no question first (step 2.186).
       await Promise.all([
         page.waitForEvent('load'),
         game.getByRole('button', { name: 'Save final score' }).click(),
       ]);
-      await Promise.all([
-        page.waitForEvent('load'),
-        gameOn(page, finalGame).getByRole('button', { name: 'Yes, make it final' }).click(),
-      ]);
       await checkTiedBoxes(page, 'the games list with scripts off', finalGame, 'Lions', 'Bears');
+      note(
+        'the games list with scripts off: a tie is refused with no question first',
+        (await gameOn(page, finalGame).locator('[data-question]').count()) === 0,
+      );
       await gameOn(page, finalGame).getByLabel('Score for Bears').fill('38');
       await Promise.all([
         page.waitForEvent('load'),

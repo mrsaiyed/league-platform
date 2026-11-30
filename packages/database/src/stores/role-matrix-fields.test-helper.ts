@@ -159,6 +159,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   // As the tracker's rosters: no private field for anyone (R-16).
   'games.get_box_score_sheet': {
     all: [
+      'allowTies',
       'game.awayScore',
       'game.awayTeamId',
       'game.binned',
