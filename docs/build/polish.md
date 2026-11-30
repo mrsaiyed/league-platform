@@ -228,3 +228,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.139 review (Low): the made-up fixtures file names each round "Round n" (`simulate-league-plan.ts`) and the transfer report says "Division" (`source-transfer-words.ts`); neither is a page message; settle both with the Faraj transfer (2.79).
 - 2.139 review (Low): the platform's own pages (`/my`) name a person's role in each league in our words ("Captain"), not that league's; say so in the spec or word each row with its league's words.
 - 2.139 review (Low): nothing refuses a message with a league word worded once at module load (it would keep one league's words for all); extend `league-words-typed.test.ts` or the structure check to refuse a top-level `t()` of such a message.
+- 2.139 look (Low): inside `'use cache'` or `unstable_cache` the league's words come back as ours silently (`apps/web/src/server/messages.ts`); none used today; refuse such a use of `t` or pass the words in.
+- 2.139 look (Low): a request that reads league A, then B, then A again keeps B's words (`league-site.ts`); no request does this today.
+- 2.139 look (Low): with two Next.js versions installed the request store would be missed silently; only one is installed.
