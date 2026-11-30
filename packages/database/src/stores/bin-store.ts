@@ -54,7 +54,9 @@ export function binStore(scope: LeagueScope): BinStore {
       const divisionId = (await findTeam(scope, teamId))?.divisionId ?? null;
       if (divisionId !== null) await lockRowsShared(scope, 'divisions', [divisionId]);
     },
-    lockGamePartsShared: (gameId) => lockGamePartsShared(scope, gameId),
+    lockGamePartsShared: async (gameId) => {
+      await lockGamePartsShared(scope, gameId);
+    },
     restoreTeam: async (teamId) => {
       const restored = await setTeamBinned(scope, teamId, false);
       if (restored === 'slug-taken') return 'short-name-taken';

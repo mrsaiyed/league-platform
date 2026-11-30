@@ -1,4 +1,4 @@
-// lockGamePartsShared (T-780) holds a game's two teams, then its court, FOR SHARE, live ones
+// lockGamePartsShared (T-780) holds a game's two teams, then its court, FOR SHARE OF those rows only, live ones
 // of the scope's league only. The waiting itself is proven on the real PostgreSQL
 // (tests/real-postgres); this proves the statements sent, their order and what they hold.
 import type { PGlite } from '@electric-sql/pglite';
@@ -49,7 +49,7 @@ afterAll(async () => {
 });
 
 /** The statements sent while `work` runs, but the transaction's own. */
-async function sent(work: () => Promise<void>): Promise<[string, unknown[]][]> {
+async function sent(work: () => Promise<unknown>): Promise<[string, unknown[]][]> {
   const query = vi.spyOn(pglite, 'query');
   try {
     await work();
@@ -65,27 +65,37 @@ async function sent(work: () => Promise<void>): Promise<[string, unknown[]][]> {
 }
 
 describe('lockGamePartsShared', () => {
+  // Each statement holds only its own table's rows (`of`), never the game's row.
   it("holds the game's teams, in id order, then its court, FOR SHARE", async () => {
-    const calls = await sent(() =>
-      withTransaction(db, { leagueId }, (scope) => lockGamePartsShared(scope, gameId)),
-    );
-    const locks = calls.filter(([sql]) => sql.endsWith('for share'));
-    expect(locks.map(([sql]) => sql.match(/from "(\w+)"/)?.[1])).toEqual(['teams', 'courts']);
+    let held: readonly string[] = [];
+    const calls = await sent(async () => {
+      held = await withTransaction(db, { leagueId }, (scope) => lockGamePartsShared(scope, gameId));
+    });
+    expect(held).toEqual([...[home, away].sort(), court]);
+    const locks = calls.filter(([sql]) => sql.includes(' for share of '));
+    expect(locks.map(([sql]) => sql.match(/for share of "(\w+)"$/)?.[1])).toEqual(['t', 'c']);
     expect(locks[0]?.[0]).toMatch(
-      /^select "id" from "teams" where "league_id" = \$1 and "id" in \(\$2, \$3\) and "deleted_at" is null order by "id" for share$/,
+      /^select "t"\."id" from "teams" as "t" inner join "games" as "g"/,
     );
-    expect(locks[0]?.[1]).toEqual([leagueId, home, away]);
-    expect(locks[1]?.[1]).toEqual([leagueId, court]);
-    const read = calls.find(([sql]) => sql.includes('from "games"'));
-    expect(read?.[0]).toMatch(/"league_id" = \$1 and "id" = \$2/);
-    expect(read?.[1]).toEqual([leagueId, gameId]);
+    expect(locks[0]?.[0]).toMatch(
+      /where "t"\."league_id" = \$1 and "g"\."id" = \$2 .*"t"\."deleted_at" is null order by "t"\."id" for share of "t"$/,
+    );
+    expect(locks[0]?.[1]).toEqual([leagueId, gameId]);
+    expect(locks[1]?.[0]).toMatch(
+      /^select "c"\."id" from "courts" as "c" inner join "games" as "g"/,
+    );
+    expect(locks[1]?.[1]).toEqual([leagueId, gameId]);
   });
   it('holds no court for a game without one', async () => {
     const calls = await sent(() =>
       withTransaction(db, { leagueId }, (scope) => lockGamePartsShared(scope, noCourtGameId)),
     );
-    expect(calls.filter(([sql]) => sql.includes('from "courts"'))).toHaveLength(0);
-    expect(calls.filter(([sql]) => sql.includes('from "teams"'))).toHaveLength(1);
+    let held: readonly string[] = [];
+    await withTransaction(db, { leagueId }, async (scope) => {
+      held = await lockGamePartsShared(scope, noCourtGameId);
+    });
+    expect(held).toEqual([home, away].sort());
+    expect(calls.length).toBeGreaterThan(0);
   });
   it("holds nothing for another league's game", async () => {
     const calls = await sent(() =>
@@ -93,6 +103,10 @@ describe('lockGamePartsShared', () => {
         lockGamePartsShared(scope, gameId),
       ),
     );
-    expect(calls.filter(([sql]) => sql.endsWith('for share'))).toHaveLength(0);
+    expect(calls.length).toBeGreaterThan(0);
+    const held = await withTransaction(db, { leagueId: otherLeagueId }, (scope) =>
+      lockGamePartsShared(scope, gameId),
+    );
+    expect(held).toEqual([]);
   });
 });

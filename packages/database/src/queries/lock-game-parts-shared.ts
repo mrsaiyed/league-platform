@@ -2,18 +2,41 @@
 // `FOR SHARE` until the transaction ends, teams before courts, each in id order, taken by a
 // save that gives a game its place on the schedule back (restore_game, put_game_back)
 // before it reads whether one of them is in the bin; see `lock-rows-shared.ts`. Only rows
-// outside the bin are held. Nothing is held for a game that is not in the scope's league.
+// outside the bin are held, and only the team and court rows (`of`): the game's own row is
+// not, so the tracker's game lock never meets this one. Nothing is held for a game that is
+// not in the scope's league.
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { lockRowsShared } from './lock-rows-shared.ts';
 
-export async function lockGamePartsShared(scope: LeagueScope, gameId: string): Promise<void> {
-  const game = await transactionOf(scope)
-    .selectFrom('games')
-    .select(['home_team_id', 'away_team_id', 'court_id'])
-    .where('league_id', '=', scope.leagueId)
-    .where('id', '=', gameId)
-    .executeTakeFirst();
-  if (game === undefined) return;
-  await lockRowsShared(scope, 'teams', [game.home_team_id, game.away_team_id]);
-  await lockRowsShared(scope, 'courts', game.court_id === null ? [] : [game.court_id]);
+/** The ids now held: the game's teams, then its court, those outside the bin. */
+export async function lockGamePartsShared(
+  scope: LeagueScope,
+  gameId: string,
+): Promise<readonly string[]> {
+  const tx = transactionOf(scope);
+  const teams = await tx
+    .selectFrom('teams as t')
+    .innerJoin('games as g', 'g.league_id', 't.league_id')
+    .select('t.id')
+    .where('t.league_id', '=', scope.leagueId)
+    .where('g.id', '=', gameId)
+    .where((eb) =>
+      eb.or([eb('t.id', '=', eb.ref('g.home_team_id')), eb('t.id', '=', eb.ref('g.away_team_id'))]),
+    )
+    .where('t.deleted_at', 'is', null)
+    .orderBy('t.id')
+    .forShare(['t'])
+    .execute();
+  const courts = await tx
+    .selectFrom('courts as c')
+    .innerJoin('games as g', (join) =>
+      join.onRef('g.league_id', '=', 'c.league_id').onRef('g.court_id', '=', 'c.id'),
+    )
+    .select('c.id')
+    .where('c.league_id', '=', scope.leagueId)
+    .where('g.id', '=', gameId)
+    .where('c.deleted_at', 'is', null)
+    .orderBy('c.id')
+    .forShare(['c'])
+    .execute();
+  return [...teams, ...courts].map((row) => row.id);
 }

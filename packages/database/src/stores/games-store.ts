@@ -54,7 +54,9 @@ export function gamesStore(scope: LeagueScope): GamesStore {
     statusBeforeCancelled: (gameId) => findStatusBeforeCancelled(scope, gameId),
     partInBin: (gameId) => hasBinnedGamePart(scope, gameId),
     // T-780: teams before courts, each in id order, as publish_schedule holds them.
-    lockPartsShared: (gameId) => lockGamePartsShared(scope, gameId),
+    lockPartsShared: async (gameId) => {
+      await lockGamePartsShared(scope, gameId);
+    },
     clashesOf: (gameId) => listGameClashes(scope, gameId),
     listDecided: (seasonId) => listDecidedGames(scope, seasonId),
     listDecidedLines: (seasonId) => listDecidedGameLines(scope, seasonId),
