@@ -80,7 +80,6 @@ Every lane's work is on GitHub. Three at a time, by short helpers on the lead's 
 | Lane (branch `lane/…`) | Where it stands | What is left                                   |
 | ---------------------- | --------------- | ---------------------------------------------- |
 | 2.191-ci-parallel      | parked          | after the first test is in the founder's hands |
-| 2.133-hand-over        | closing helper  | close, push twice, GitHub, land (last part)    |
 
 Next free: STEP 2.259, migration 0043 (0042 is 2.133 part 3’s), T-731, S-190, R-34, A-25, U-27 (the Handover part says which numbers were given out and are unused). Numbers already given out stand with their lanes (in each lane’s note).
 
