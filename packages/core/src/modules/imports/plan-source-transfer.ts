@@ -336,16 +336,36 @@ export function planSourceTransfer(
   }
 
   // A registration on no team that has lines for a team of its season (S-217): each such
-  // team, with the first game (in the export's order) of its lines for it.
+  // team, with the first game BY DAY of that team's own games the person has lines in (a
+  // game with no day by its week's earliest day, else after every dated game, by week;
+  // the export's order last).
   const gameOrder = new Map(data.games.map((g, i) => [g.id, i]));
-  const gameSeason = new Map(data.games.map((g) => [g.id, g.seasonId]));
+  const gameById = new Map(data.games.map((g) => [g.id, g]));
+  const weekStart = new Map<string, number>();
+  for (const g of data.games) {
+    if (g.scheduledAt === null) continue;
+    const at = Date.parse(g.scheduledAt);
+    const k = `${g.seasonId}/${g.week}`;
+    const earliest = weekStart.get(k);
+    if (earliest === undefined || at < earliest) weekStart.set(k, at);
+  }
+  const dayOf = (g: SourceGame | undefined): number =>
+    g === undefined
+      ? Infinity
+      : g.scheduledAt !== null
+        ? Date.parse(g.scheduledAt)
+        : (weekStart.get(`${g.seasonId}/${g.week}`) ?? Number.MAX_SAFE_INTEGER + g.week);
   const guestOf = new Map<string, Map<string, string>>();
   for (const stat of [...data.gameStats].sort(
-    (a, b) => (gameOrder.get(a.gameId) ?? 0) - (gameOrder.get(b.gameId) ?? 0),
+    (a, b) =>
+      dayOf(gameById.get(a.gameId)) - dayOf(gameById.get(b.gameId)) ||
+      (gameOrder.get(a.gameId) ?? 0) - (gameOrder.get(b.gameId) ?? 0),
   )) {
     const player = playerOf.get(stat.playerId);
     if (player === undefined || (placesOf.get(player.id) ?? []).length > 0) continue;
-    if (gameSeason.get(stat.gameId) !== player.seasonId) continue;
+    const game = gameById.get(stat.gameId);
+    if (game?.seasonId !== player.seasonId) continue;
+    if (game.homeTeamId !== stat.teamId && game.awayTeamId !== stat.teamId) continue;
     if (teamOf.get(stat.teamId)?.seasonId !== player.seasonId) continue;
     const teams = guestOf.get(player.id) ?? new Map<string, string>();
     if (!teams.has(stat.teamId)) teams.set(stat.teamId, stat.gameId);
@@ -496,10 +516,11 @@ export function planSourceTransfer(
     }
   }
   const didNotPlay = new Set(data.didNotPlay.map((d) => `${d.gameId}/${d.playerId}`));
-  // A played, scored game with no day (S-216): the same week's day (above), else the
-  // nearest earlier week's day plus seven days a week, else the season's last day.
+  // A decided game with no day (S-216): played and scored, or a final forfeit (M3 of the
+  // 2.259 review): the same week's day (above), else the nearest earlier week's day plus
+  // seven days a week, else the season's last day.
   const scoredWithoutDay = (game: SourceGame) =>
-    game.scheduledAt === null && game.final && game.score !== null && game.forfeitTeamId === null;
+    game.scheduledAt === null && game.final && (game.score !== null || game.forfeitTeamId !== null);
   const dayWorkedOut = (game: SourceGame): { date: string; time: string } | undefined => {
     for (let week = game.week - 1; week >= 0; week -= 1) {
       const earlier = firstOfWeek.get(`${game.seasonId}/${week}`);

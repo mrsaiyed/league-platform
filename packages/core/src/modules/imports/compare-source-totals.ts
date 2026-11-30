@@ -96,6 +96,9 @@ type PlayerCount = {
   forfeits: Set<string>;
   seconds: number;
   stats: Record<string, number>;
+  /** What those forfeit games' own lines add up to (H1 of the 2.259 review). */
+  forfeitSeconds: number;
+  forfeitStats: Record<string, number>;
 };
 
 const statKeys = Object.values(sourceStatisticKeys);
@@ -164,6 +167,8 @@ export function compareSourceTotals(
       forfeits: new Set(),
       seconds: 0,
       stats: {},
+      forfeitSeconds: 0,
+      forfeitStats: {},
     });
   }
   for (const line of data.gameStats) {
@@ -174,12 +179,19 @@ export function compareSourceTotals(
     const slug = columnSlug.get(line.statDefinitionId);
     if (count === undefined || slug === undefined) continue;
     const statKey = sourceStatisticKeys[slug];
-    if (slug === sourceMinutesSlug) count.seconds += Math.round(line.value * 60);
-    else if (statKey === undefined)
+    const inForfeit = forfeitGames.has(line.gameId);
+    if (slug === sourceMinutesSlug) {
+      const seconds = Math.round(line.value * 60);
+      count.seconds += seconds;
+      if (inForfeit) count.forfeitSeconds += seconds;
+    } else if (statKey === undefined)
       continue; // a column the platform has no place for
-    else count.stats[statKey] = (count.stats[statKey] ?? 0) + line.value;
+    else {
+      count.stats[statKey] = (count.stats[statKey] ?? 0) + line.value;
+      if (inForfeit) count.forfeitStats[statKey] = (count.forfeitStats[statKey] ?? 0) + line.value;
+    }
     count.games.add(line.gameId);
-    if (forfeitGames.has(line.gameId)) count.forfeits.add(line.gameId);
+    if (inForfeit) count.forfeits.add(line.gameId);
   }
 
   const differences: TotalsDifference[] = [];
@@ -233,7 +245,10 @@ export function compareSourceTotals(
         platform: other,
         explainedBy: [
           ...explainPlayer(notPlaced, season, expected.name, what),
-          ...[...expected.forfeits].flatMap((gameId): ForfeitLinesNotCounted[] => {
+          ...(!forfeitExplains(expected, what, source, other)
+            ? []
+            : [...expected.forfeits]
+          ).flatMap((gameId): ForfeitLinesNotCounted[] => {
             const game = forfeitGames.get(gameId);
             return game === undefined
               ? []
@@ -274,6 +289,27 @@ export function compareSourceTotals(
     differences,
     agrees: differences.every((d) => d.explainedBy.length > 0),
   };
+}
+
+/**
+ * Whether the player's forfeit games explain a difference (S-218, H1 of the 2.259 review):
+ * only when the difference is exactly what those games' own lines add up to for that
+ * field. A missing row only when every game the player has lines in is a forfeit. Any
+ * other difference stays a difference, named, even for a player with forfeit lines.
+ */
+function forfeitExplains(
+  count: PlayerCount,
+  what: TotalsWhat,
+  source: number | null,
+  platform: number | null,
+): boolean {
+  if (count.forfeits.size === 0 || source === null) return false;
+  if (what === 'row') return platform === null && count.games.size === count.forfeits.size;
+  if (platform === null) return false;
+  const missing = source - platform;
+  if (what === 'games-played') return missing === count.forfeits.size;
+  if (what === 'seconds-played') return missing === count.forfeitSeconds;
+  return missing !== 0 && Math.abs(missing - (count.forfeitStats[what] ?? 0)) < 1e-9;
 }
 
 const same = (a: string, b: string) =>

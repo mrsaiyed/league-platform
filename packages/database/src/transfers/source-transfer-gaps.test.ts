@@ -11,6 +11,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gapIds, ids, sampleExportWithGaps } from './source-transfer-sample.test-helper.ts';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
 import { sourceGameId, sourceTransferId } from '@srleagues/core';
+import { createDatabase } from '../db/create-database.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { hasWalkUpOfUnknownAge } from '../queries/has-walk-up-of-unknown-age.ts';
 import { transferSourceExport } from './source-transfer.ts';
 import { checkSourceTotals } from './source-totals.ts';
 
@@ -74,6 +77,12 @@ describe('the real export’s shapes (step 2.259)', () => {
     const week2 = planned(outcome.plan, ids.g2);
     const noDay = planned(outcome.plan, gapIds.g5);
     expect(noDay?.dayNotRecorded).toBe(true);
+    // A final forfeit with no day takes the same worked-out day (M3).
+    expect(planned(outcome.plan, gapIds.g7)).toMatchObject({
+      date: noDay?.date,
+      dayNotRecorded: true,
+      result: { kind: 'forfeit', forfeitingTeamSourceId: ids.teamB },
+    });
     expect(week2?.dayNotRecorded).toBeUndefined();
     const plusSeven = new Date(Date.parse(`${week2?.date ?? ''}T12:00:00Z`) + 7 * 86_400_000);
     expect(noDay?.date).toBe(plusSeven.toISOString().slice(0, 10));
@@ -176,5 +185,101 @@ describe('the real export’s shapes (step 2.259)', () => {
       results: 0,
     });
     expect(again.done.refused).toEqual([]);
+  });
+
+  it('a transferred walk-up is not a child by that alone, and is listed to check in a league that can hold children (S-219)', async () => {
+    const gus = await sourceTransferId(leagueId, 'person', gapIds.gus);
+    expect(
+      await one(pglite, 'select added_by_transfer from roster_entries where person_id = $1', [gus]),
+    ).toEqual({ added_by_transfer: true });
+    const db = createDatabase({ kind: 'pglite', pglite });
+    expect(await withTransaction(db, { leagueId }, (scope) => hasWalkUpOfUnknownAge(scope))).toBe(
+      false,
+    );
+    // An adults' league: nothing to check. A mixed league: Gus is listed.
+    const adults = await run(true);
+    if (!adults.ok) throw new Error(adults.problem);
+    expect(adults.done.ageNotKnown).toEqual([]);
+    await pglite.query(`update leagues set audience = 'mixed' where id = $1`, [leagueId]);
+    const mixed = await run(true);
+    await pglite.query(`update leagues set audience = 'adult' where id = $1`, [leagueId]);
+    if (!mixed.ok) throw new Error(mixed.problem);
+    expect(mixed.done.ageNotKnown).toEqual([expect.stringMatching(/^Gus Vale \(.+\)$/)]);
+    expect(describeSourceTransfer(mixed.plan, mixed.done, true).join('\n')).toContain('Gus Vale');
+  });
+
+  it('a run stopped between a forfeit and its old score keeps the score on the re-run (M1); a moved game is not marked again (M4)', async () => {
+    const g6 = await sourceGameId(leagueId, ids.s1, gapIds.g6);
+    const g5 = await sourceGameId(leagueId, ids.s1, gapIds.g5);
+    // The state a stop between the two leaves: the forfeit recorded, no old score kept.
+    await pglite.query(
+      'update games set forfeit_old_home_score = null, forfeit_old_away_score = null where id = $1',
+      [g6],
+    );
+    // The admin moved the day-not-recorded game a day on (which clears its mark).
+    await pglite.query(
+      `update games set starts_at = starts_at + interval '1 day', day_not_recorded = false where id = $1`,
+      [g5],
+    );
+    const again = await run(false);
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.refused).toEqual([]);
+    expect(
+      await one(
+        pglite,
+        'select forfeit_old_home_score, forfeit_old_away_score from games where id = $1',
+        [g6],
+      ),
+    ).toEqual({ forfeit_old_home_score: 50, forfeit_old_away_score: 48 });
+    expect(await one(pglite, 'select day_not_recorded from games where id = $1', [g5])).toEqual({
+      day_not_recorded: false,
+    });
+    // The forfeit with no day, not moved, keeps its mark.
+    const g7 = await sourceGameId(leagueId, ids.s1, gapIds.g7);
+    expect(await one(pglite, 'select day_not_recorded from games where id = $1', [g7])).toEqual({
+      day_not_recorded: true,
+    });
+  });
+
+  it('a forfeit explains only its own lines: any further difference of the same player is named (H1)', async () => {
+    const D = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const pts = D(51);
+    const data = sampleExportWithGaps();
+    const line = (gameId: string, playerId: string, value: number) => ({
+      gameId,
+      playerId,
+      statDefinitionId: pts,
+      teamId: ids.teamA,
+      value,
+    });
+    const changed = {
+      ...data,
+      // Kit: lines in the forfeit only. Lou: in the forfeit and in an ordinary game.
+      people: [...data.people, { id: D(90) }, { id: D(91) }],
+      players: [
+        ...data.players,
+        { id: D(92), seasonId: ids.s1, personId: D(90), name: 'Kit Moss', jerseyNumber: null },
+        { id: D(93), seasonId: ids.s1, personId: D(91), name: 'Lou Penn', jerseyNumber: null },
+      ],
+      gameStats: [
+        ...data.gameStats,
+        // Ada: 10 points more in an ordinary game, beside her forfeit lines.
+        line(ids.g1, D(61), 10),
+        line(gapIds.g6, D(92), 3),
+        line(gapIds.g6, D(93), 3),
+        line(ids.g1, D(93), 5),
+      ],
+    };
+    const check = await checkSourceTotals({ pglite, league: slug, data: changed });
+    if (!check.ok) throw new Error(check.problem);
+    const of = (name: string, what: string) =>
+      check.check.differences.find((d) => d.name === name && d.what === what);
+    const byForfeit = (name: string, what: string) =>
+      of(name, what)?.explainedBy.some((e) => e.kind === 'forfeit-lines-not-counted');
+    expect(of('Ada Lane', 'points')?.explainedBy).toEqual([]);
+    expect(byForfeit('Ada Lane', 'games-played')).toBe(true);
+    expect(byForfeit('Kit Moss', 'row')).toBe(true);
+    expect(of('Lou Penn', 'row')?.explainedBy).toEqual([]);
+    expect(check.check.agrees).toBe(false);
   });
 });

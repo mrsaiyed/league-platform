@@ -244,3 +244,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.165 review (Low): a time typed into the grid inside the spring gap (02:30 on 2027-03-14, Chicago) is saved as another hour (`insert-published-games.ts`, `at time zone`) and read back as "3:30 AM" with no word; refuse a time in the gap.
 - 2.165 review (Low): a league zone `Etc/GMT+5` reads "GMT-05:00 (GMT+5)" (an `Etc/` name has its sign reversed); write an `Etc/` zone like a zone with no city.
 - 2.165 fix (Low): a league that saves `Asia/Kolkata` is stored as `Asia/Calcutta` (the zone's old name, as the runtime gives it back), so its zone line reads "India Standard Time (Calcutta)"; keep the name the admin typed, or name the city from the current name.
+- 2.259 review (Low, L4): a source transfer's first week with no day takes the season's last day (`plan-source-transfer.ts`, `dayWorkedOut`); try the nearest later dated week minus seven days first, and check a worked-out day against the season's end and today.
+- 2.259 review (Low, L5): the league's own export (`list-export-games.ts`) carries neither `games.day_not_recorded` nor a forfeit's old score, so both notes are lost on a round trip; add them.
+- 2.259 review (Low, L2 aside): `find-game-transfer-notes.ts` reads without `deleted_at is null` (harmless today: read only for a game already found); add it.

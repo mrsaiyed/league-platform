@@ -20,8 +20,8 @@ comment on column public.games.day_not_recorded is
 -- comes over as the forfeit the source says, its lines are not carried, and the old site's
 -- score is kept here as two numbers, never as typed text: the game's page says in fixed
 -- words that the old site kept this score and that its numbers are not counted. Set by the
--- transfer only (a history command); shown only while the game is a forfeit, so an admin
--- who reopens it and records it as played sees no note.
+-- transfer only (a history command); shown only while the game is a forfeit, and cleared
+-- when the game is reopened, so an admin who rules it again never sees the old note.
 
 alter table public.games add column if not exists forfeit_old_home_score integer;
 alter table public.games add column if not exists forfeit_old_away_score integer;
@@ -32,8 +32,9 @@ begin
     select 1 from pg_constraint where conname = 'games_forfeit_old_score_pair'
   ) then
     alter table public.games add constraint games_forfeit_old_score_pair check (
-      (forfeit_old_home_score is null and forfeit_old_away_score is null)
-      or (forfeit_old_home_score >= 0 and forfeit_old_away_score >= 0)
+      num_nonnulls(forfeit_old_home_score, forfeit_old_away_score) = 0
+      or (num_nonnulls(forfeit_old_home_score, forfeit_old_away_score) = 2
+          and forfeit_old_home_score >= 0 and forfeit_old_away_score >= 0)
     );
   end if;
 end $$;
@@ -42,3 +43,15 @@ comment on column public.games.forfeit_old_home_score is
   'The old site''s home score of a game it ruled a forfeit (S-218): kept, not counted.';
 comment on column public.games.forfeit_old_away_score is
   'The old site''s away score of a game it ruled a forfeit (S-218): kept, not counted.';
+
+-- Part 3 (S-219, T-808): a walk-up the transfer brought (S-217) is not a person met at a
+-- scorer's table, so S-136's rule (no date and no tick: a child until an admin says) does
+-- not apply to them by that alone; their name follows the league's audience as a
+-- registered player's does (R-15, R-28). The place keeps its game (added_at_game_id) and
+-- is marked here; only the transfer's history addition sets the mark. Nothing loosens
+-- S-136 for a walk-up added at the table.
+
+alter table public.roster_entries add column if not exists added_by_transfer boolean not null default false;
+
+comment on column public.roster_entries.added_by_transfer is
+  'True for a walk-up place a source transfer made (S-217, S-219): not counted as added at a scorer''s table for S-136.';

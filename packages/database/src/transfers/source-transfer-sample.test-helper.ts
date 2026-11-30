@@ -241,11 +241,11 @@ export const sampleTotals = {
  * one; (2) a game played and scored, then ruled a forfeit, with its lines kept by the old
  * site; (3) a person registered in that season on no team, with lines for a team in it.
  */
-export const gapIds = { g5: D(45), g6: D(46), gus: D(37), gusReg: D(69) };
+export const gapIds = { g5: D(45), g6: D(46), g7: D(47), gus: D(37), gusReg: D(69) };
 export function sampleExportWithGaps(): SourceData {
   const data = sampleExport();
   const { s1, teamA, teamB } = ids;
-  const { g5, g6, gus } = gapIds;
+  const { g5, g6, g7, gus } = gapIds;
   return {
     ...data,
     people: [...data.people, { id: gus }],
@@ -277,6 +277,20 @@ export function sampleExportWithGaps(): SourceData {
         status: 'final',
         scheduledAt: '2025-10-05T01:00:00Z',
         forfeitTeamId: teamA,
+      },
+      {
+        // A final forfeit in a week with no day: placed by the same day rule (M3).
+        id: g7,
+        seasonId: s1,
+        week: 3,
+        gameIndex: 2,
+        homeTeamId: teamA,
+        awayTeamId: teamB,
+        score: null,
+        final: true,
+        status: 'final',
+        scheduledAt: null,
+        forfeitTeamId: teamB,
       },
     ],
     gameStats: [

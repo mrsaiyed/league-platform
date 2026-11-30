@@ -44,6 +44,12 @@ export type SourceTransferDone = {
   /** Not made because what it needs is missing (a team or person refused or not made). */
   readonly skipped: SourceTransferCounts;
   readonly refused: readonly SourceTransferRefusal[];
+  /**
+   * Walk-ups the transfer brought (S-217) in a league whose audience can hold children: each
+   * as "name (season)". Their age is not known; the admin checks them (S-219). Empty in an
+   * adults' league, where they are shown as any registered adult player is.
+   */
+  readonly ageNotKnown: readonly string[];
 };
 
 /** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
@@ -175,6 +181,13 @@ export function describeSourceTransfer(
         `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}: the old score ${old.home} to ${old.away}, ${old.lines} statistic values not counted.`,
       );
     }
+  }
+  if (done.ageNotKnown.length > 0) {
+    lines.push(
+      '',
+      'Brought as walk-ups of a game they played, age not known: check them (the admin chooses "An adult", "A child" or a birth date in Admin → People):',
+    );
+    for (const name of done.ageNotKnown) lines.push(`- ${echoValue(name)}: age not known.`);
   }
   lines.push('', 'For the founder to confirm (linked by the source’s own person id):');
   if (plan.acrossSeasons.length === 0) lines.push('- Nobody appears in more than one season.');

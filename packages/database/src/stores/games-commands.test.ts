@@ -199,6 +199,33 @@ describe('the games commands on the database', () => {
     });
   });
 
+  it('clears a transferred forfeit’s old score when the game is reopened (2.259 review, L2), and keeps no number alone (L1)', async () => {
+    const g = await leagueWithGame();
+    await recordForfeit(g.ctx, { gameId: g.gameId, version: 1, forfeitingTeamId: g.home }, deps);
+    // One number alone is refused by the database (num_nonnulls).
+    await expect(
+      pglite.query('update games set forfeit_old_home_score = 50 where id = $1', [g.gameId]),
+    ).rejects.toThrow(/games_forfeit_old_score_pair/);
+    await pglite.query(
+      'update games set forfeit_old_home_score = 50, forfeit_old_away_score = 48 where id = $1',
+      [g.gameId],
+    );
+    expect(
+      await reopenGame(
+        g.ctx,
+        { gameId: g.gameId, version: (await rowOf(g.gameId)).version, reason: 'Ruled again' },
+        deps,
+      ),
+    ).toMatchObject({ ok: true });
+    expect(
+      await one(
+        pglite,
+        'select status, forfeit_old_home_score, forfeit_old_away_score from games where id = $1',
+        [g.gameId],
+      ),
+    ).toEqual({ status: 'scheduled', forfeit_old_home_score: null, forfeit_old_away_score: null });
+  });
+
   it('postpones into the waiting list, then cancels out of it', async () => {
     const g = await leagueWithGame();
     expect(await postponeGame(g.ctx, { gameId: g.gameId, version: 1 }, deps)).toMatchObject({

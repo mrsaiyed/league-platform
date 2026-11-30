@@ -371,6 +371,7 @@ export interface RosterEntriesTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
   added_at_game_id: string | null;
   needs_review: Generated<boolean>;
+  added_by_transfer: Generated<boolean>;
 }
 
 export interface RoundsTable {

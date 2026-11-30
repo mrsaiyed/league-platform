@@ -175,8 +175,14 @@ export async function transferSourceExport(
 ): Promise<SourceTransferOutcome> {
   const session = sessionOf(options);
   const league = (
-    await session.query<{ id: string; name: string; time_zone: string; status: string }>(
-      'select id, name, time_zone, status from leagues where slug = $1 and deleted_at is null',
+    await session.query<{
+      id: string;
+      name: string;
+      time_zone: string;
+      status: string;
+      audience: string;
+    }>(
+      'select id, name, time_zone, status, audience from leagues where slug = $1 and deleted_at is null',
       [options.league],
     )
   ).rows[0];
@@ -271,7 +277,10 @@ export async function transferSourceExport(
   const skipped = zero();
   const refused: SourceTransferRefusal[] = [];
   const write = !options.dryRun;
-  const done = () => ({ made, found, skipped, refused });
+  // A walk-up the transfer brought, in a league whose audience can hold children: their age
+  // is not known, so the report asks the admin to check them (S-219).
+  const ageNotKnown: string[] = [];
+  const done = () => ({ made, found, skipped, refused, ageNotKnown });
   // What is there, or made now, or in a dry run would be made: what later steps may use.
   const seasonsReady = new Set<string>();
   const divisionsReady = new Set<string>();
@@ -595,13 +604,26 @@ export async function transferSourceExport(
         }
         // In a dry run the game is not there: the place is counted as it would be made.
         await placeOne(place, write ? gameId : undefined);
+        if (
+          league.audience !== 'adult' &&
+          placesReady.has(`${place.teamSourceId}/${place.personSourceId}`)
+        ) {
+          ageNotKnown.push(`${personName(place.personSourceId)} (${season.name})`);
+        }
       }
 
       // A game whose day the source never recorded says so (S-216); marking twice is harmless.
+      // Only while its day and time are still the worked-out ones: a game the admin has moved
+      // since (which cleared the mark) is never marked again by a re-run (M4 of the review).
       for (const game of games) {
         if (game.dayNotRecorded !== true || !write) continue;
         const gameId = gameIds.get(game.sourceId) ?? '';
-        if (!(await there('games', gameId))) continue;
+        const stillWorkedOut = await q<{ one: number }>(
+          `select 1 as one from games where league_id = $1 and id = $2 and deleted_at is null
+           and to_char(starts_at at time zone $3, 'YYYY-MM-DD HH24:MI') = $4`,
+          [gameId, league.time_zone, `${game.date} ${game.time.slice(0, 5)}`],
+        );
+        if (stillWorkedOut.length === 0) continue;
         const r = await markDayNotRecorded(as, { gameId }, deps);
         if (!r.ok)
           refused.push({ what: 'schedule', name: gameName(game.label), code: r.error.code });
@@ -616,13 +638,26 @@ export async function transferSourceExport(
           continue;
         }
         const row = (
-          await q<{ status: string; version: number }>(
-            'select status, version from games where league_id = $1 and id = $2 and deleted_at is null',
+          await q<{ status: string; version: number; old_home: number | null }>(
+            `select status, version, forfeit_old_home_score as old_home from games
+             where league_id = $1 and id = $2 and deleted_at is null`,
             [gameId],
           )
         )[0];
         if (row !== undefined && decided(row.status)) {
           found.results += 1;
+          // A run stopped between the forfeit and its old score: a re-run keeps the score now
+          // (M1 of the review; the command is safe to repeat).
+          const old = game.result.kind === 'forfeit' ? game.result.oldScore : undefined;
+          if (write && old !== undefined && row.status === 'forfeit' && row.old_home === null) {
+            const kept = await keepForfeitOldScore(
+              as,
+              { gameId, home: old.home, away: old.away },
+              deps,
+            );
+            if (!kept.ok)
+              refused.push({ what: 'result', name: gameName(game.label), code: kept.error.code });
+          }
           continue;
         }
         if (!write) {

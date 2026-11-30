@@ -34,7 +34,11 @@ export async function insertRosterEntry(
         jersey_number: entry.jerseyNumber,
         role: entry.role,
         joined_on: entry.joinedOn,
-        ...(entry.addedAtGameId === undefined ? {} : { added_at_game_id: entry.addedAtGameId }),
+        // Only a transfer gives the game here, so the place is marked as the transfer's
+        // (S-219, T-808): never counted as added at a scorer's table (S-136).
+        ...(entry.addedAtGameId === undefined
+          ? {}
+          : { added_at_game_id: entry.addedAtGameId, added_by_transfer: true }),
         sort: sql<number>`(select coalesce(max(r.sort) + 1, 0) from roster_entries r where r.league_id = ${scope.leagueId} and r.team_id = ${entry.teamId})`,
       })
       .returning('id')
