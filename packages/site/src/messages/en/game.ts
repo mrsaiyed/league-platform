@@ -12,6 +12,11 @@ export const enGame = {
   'game.bonus.2': '{team} shoot the double bonus.',
   'game.boxScores': 'Box scores',
   'game.cancelled': 'This game has been cancelled.',
+  // A live game's player lines (step 2.104), beside the statistics' own names (stat.*).
+  'game.col.fg2': '2-pointers made',
+  'game.col.fg2.short': '2PM',
+  'game.col.minutes': 'Minutes',
+  'game.col.minutes.short': 'MIN',
   'game.col.play': 'Play',
   'game.col.score': 'Score',
   // The play-by-play is one table a period (step 2.85): when on the clock, the play, and
@@ -38,6 +43,7 @@ export const enGame = {
   // In place of a team's box score when nothing was recorded for it (a box score typed for
   // the other team only): no Total of dashes beside a score on the board (step 2.196).
   'game.nothingRecordedForTeam': 'No player numbers were recorded for this team.',
+  'game.onFloor': 'On the floor',
   'game.periodClock': '{period} {clock}',
   'game.periodHalf': 'Half {number}',
   'game.periodOvertime': 'OT{number}',
@@ -97,13 +103,16 @@ export const enGame = {
   'game.playsAsOpened': 'These are the plays up to when you opened this page.',
   'game.playsBeforeStart': 'Before the start',
   'game.postponed': 'This game has been postponed.',
+  // Beside the scoreboard of a live game while the page has lost its live connection a few
+  // seconds (step 2.104; 2.106, M18); gone once it is back.
+  'game.reconnecting': 'Reconnecting. The score will catch up.',
   'game.region': 'The game',
   'game.scheduledFor': 'Scheduled for {when}',
   'game.spokenScore': '{away} {awayScore}, {home} {homeScore}.',
   'game.startsAt': 'Starts {when}',
-  'game.teamFouls': 'Team fouls this period: {away} {awayFouls}, {home} {homeFouls}',
-  'game.teamFouls.game': 'Team fouls this game: {away} {awayFouls}, {home} {homeFouls}',
-  'game.teamFouls.half': 'Team fouls this half: {away} {awayFouls}, {home} {homeFouls}',
+  'game.teamFouls': 'Team fouls this period: {away} {awayFouls}, {home} {homeFouls}.',
+  'game.teamFouls.game': 'Team fouls this game: {away} {awayFouls}, {home} {homeFouls}.',
+  'game.teamFouls.half': 'Team fouls this half: {away} {awayFouls}, {home} {homeFouls}.',
   // Under a box score whose Total counts turnovers charged to the team itself, which are
   // in no player's line (step 2.196).
   'game.teamTurnovers_one': 'The Total includes 1 turnover charged to the team, not to a player.',
@@ -112,6 +121,9 @@ export const enGame = {
   // Under the board of a game still to come (or put off): the two teams, each with its record.
   'game.teams': 'The two teams',
   // A game's page (step 2.45, P7 §5.3). Words with {braces} are filled on the device too.
+  // Under the team fouls of a live game (step 2.104).
+  'game.timeoutsLeft':
+    'Timeouts left: {away} {awayFull} full, {awayShort} short; {home} {homeFull} full, {homeShort} short.',
   'game.title': '{away} at {home}',
   'game.wasSetFor': 'Was set for {when}',
   'stat.assists': 'Assists',

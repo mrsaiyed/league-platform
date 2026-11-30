@@ -36,9 +36,8 @@ function world(publisher: LivePublisher) {
           }
         : undefined,
     // Publishing plays never draws a box score's columns (step 2.196).
-    seasonStatistics: async () => {
-      throw new Error('Publishing plays read the season’s statistics, which it never shows.');
-    },
+    // A live game's message gives each line as the season keeps it (T-754).
+    seasonStatistics: async () => ({ statKeys: [], rules: null }),
     teams: async () => [
       { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
       { id: away, name: 'Away', slug: 'a', color: null, statsVisibility: 'everyone' },

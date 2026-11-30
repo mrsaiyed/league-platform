@@ -226,7 +226,7 @@ describe('supabaseRealtimeSubscriber', () => {
     socket.receive(null);
     socket.receive(broadcast(gameTopic, message(3)));
     // A field added after this page opened is left out (record 058).
-    socket.receive(broadcast(gameTopic, { ...message(4), players: [], added: 1 }));
+    socket.receive(broadcast(gameTopic, { ...message(4), added: 1, also: [1] }));
     expect(page.got.map((m) => m.sequence)).toEqual([3, 4]);
     expect(page.got[1]).toEqual(message(4));
   });

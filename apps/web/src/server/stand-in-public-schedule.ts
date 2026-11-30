@@ -6,12 +6,18 @@
 // zone. A schedule published in Admin → Schedule, a score typed in the games area and a
 // postponement all show here, and every card opens the same game's page.
 import type { PublicSchedulePorts } from './public-schedule.ts';
-import { worldGameFacts, worldLeagueClock, worldPublicSchedule } from './stand-in-world-reads.ts';
+import {
+  worldGameFacts,
+  worldLeagueClock,
+  worldPublicSchedule,
+  worldReopenMinutes,
+} from './stand-in-world-reads.ts';
 import type { World } from './stand-in-world.ts';
 
 export function standInPublicSchedule(world: World): PublicSchedulePorts {
   return {
     clockOf: async (leagueId) => worldLeagueClock(await world.read(leagueId), world.now()),
+    reopenMinutesOf: async (leagueId) => worldReopenMinutes(await world.read(leagueId)),
     scheduleOf: async (leagueId, seasonId, today) =>
       worldPublicSchedule(await world.read(leagueId), seasonId, today),
     gameFactsOf: async (leagueId, seasonId, gameId) =>
