@@ -97,10 +97,11 @@ export type GridRound = {
 /** A game of the published schedule that the draft removes, as the draft last held it. */
 export type RemovedGridGame = GridGame & {
   /**
-   * The name of the round it was in, when the draft has removed that round too: it is shown
-   * under "Games with no round", and "Put it back" brings it back there (S-60).
+   * The round it was in (its number and own name, if any), when the draft has removed that
+   * round too: it is shown under "Games with no round", and "Put it back" brings it back
+   * there (S-60). The page names it (T-777).
    */
-  readonly roundGone: string | null;
+  readonly roundGone: { readonly number: number; readonly label: string | null } | null;
   /**
    * One of its teams is in the bin ("Badgers (removed) at Herons"): put back, it would make
    * a draft that cannot be published, so it is not offered; the row says why (step 2.185).
@@ -251,7 +252,9 @@ export function buildGrid(
       roundGone:
         g.roundId === null || roundIds.has(g.roundId)
           ? null
-          : (removedRounds.find((r) => r.id === g.roundId)?.label ?? null),
+          : (removedRounds
+              .filter((r) => r.id === g.roundId)
+              .map((r) => ({ number: r.number, label: r.label }))[0] ?? null),
       teamInBin: teams.some(
         (team) => team.removed === true && (team.id === g.homeTeamId || team.id === g.awayTeamId),
       ),

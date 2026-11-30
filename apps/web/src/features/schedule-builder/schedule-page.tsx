@@ -1051,7 +1051,7 @@ function removedLineOf(game: RemovedGridGame): string {
   if (game.status !== 'scheduled') return t(`schedule.admin.removedSince.${game.status}`);
   return game.roundGone === null
     ? t('schedule.admin.removedInDraft')
-    : t('schedule.admin.removedInDraftNoRound', { round: game.roundGone });
+    : t('schedule.admin.removedInDraftNoRound', { round: roundLabel(game.roundGone) });
 }
 
 /** A game's day, time, place and how it is recorded, as its row says them. */
