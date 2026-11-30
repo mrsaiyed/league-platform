@@ -224,3 +224,12 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.233 (Low): in a reopened marked game the scoring screen offers no stand-in to pick; a marked game "marked not started" holds no stand-ins, so the other side cannot be recorded (players added at the table or a paper box score are the way out); the transfer does not yet compare the other side's totals with the tracker's; on the marked side a person added at the table and later taken off loses their own line (counts stay in the Total); the public statistics read loads every marked game's whole saved state.
 
 - 2.233 leftover: the scoring screen offers no stand-in to pick in a reopened tracker game (its roster read lists people only).
+- 2.139 review (Low): a word typed only in the singular makes its plural with "s" ("Classs", "Matchs", "Boxs"); say beside the Words boxes that the plural can be typed, or add "es" after s, x, z, ch, sh.
+- 2.139 review (Low): a sentence with "a" before a league word reads wrong for a vowel ("a Elder", "Add a Age group"; `en/account.ts`, `en/admin-divisions.ts`); rewrite those few so they need no article.
+- 2.139 review (Low): the Words boxes refuse the zero-width non-joiner, so a Persian word that needs U+200C cannot be typed; allow U+200C and U+200D inside a word only (`packages/contracts/src/league-wording.ts`).
+- 2.139 review (Low): the made-up fixtures file names each round "Round n" (`simulate-league-plan.ts`) and the transfer report says "Division" (`source-transfer-words.ts`); neither is a page message; settle both with the Faraj transfer (2.79).
+- 2.139 review (Low): the platform's own pages (`/my`) name a person's role in each league in our words ("Captain"), not that league's; say so in the spec or word each row with its league's words.
+- 2.139 review (Low): nothing refuses a message with a league word worded once at module load (it would keep one league's words for all); extend `league-words-typed.test.ts` or the structure check to refuse a top-level `t()` of such a message.
+- 2.139 look (Low): inside `'use cache'` or `unstable_cache` the league's words come back as ours silently (`apps/web/src/server/messages.ts`); none used today; refuse such a use of `t` or pass the words in.
+- 2.139 look (Low): a request that reads league A, then B, then A again keeps B's words (`league-site.ts`); no request does this today.
+- 2.139 look (Low): with two Next.js versions installed the request store would be missed silently; only one is installed.

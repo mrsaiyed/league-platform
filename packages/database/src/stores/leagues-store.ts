@@ -11,6 +11,7 @@ import {
   findLeagueAudience,
   findLeagueContactEmail,
   findLeagueProfile,
+  findLeagueWording,
   findProgramId,
   findPublishedDesign,
   findSeason,
@@ -30,6 +31,7 @@ import {
   updateLeagueAudience,
   updateLeagueName,
   updateLeagueProfile,
+  updateLeagueWording,
   updateLeagueStatus,
   updateSeason,
   writeSettingValue,
@@ -70,6 +72,8 @@ export function leaguesStore(
     deleteLeague: (version, accountId) => markLeagueDeleted(scope, version, accountId),
     leagueProfile: () => findLeagueProfile(scope),
     setProfile: (profile, version) => updateLeagueProfile(scope, profile, version),
+    leagueWording: () => findLeagueWording(scope),
+    setWording: (wording, version) => updateLeagueWording(scope, wording, version),
     setAudience: (audience, version, unlist) =>
       updateLeagueAudience(scope, audience, version, unlist),
     findProgram: async (programId) => {

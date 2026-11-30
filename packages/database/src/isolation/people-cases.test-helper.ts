@@ -15,6 +15,7 @@ import {
   findLeagueAudience,
   findLeagueContactEmail,
   findLeagueProfile,
+  findLeagueWording,
   findPerson,
   findPersonIsMinor,
   hasRecordedChild,
@@ -94,6 +95,16 @@ registerIsolationCase({
   run: async (scope) => {
     await moveOwnLeagueRowLast(scope);
     return findLeagueAudience(scope);
+  },
+});
+
+registerIsolationCase({
+  subject: findLeagueWording,
+  name: "read the scope's league's own words, its row moved after the target's (step 2.139)",
+  arrange: setTargetLeagueApart,
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    return findLeagueWording(scope);
   },
 });
 

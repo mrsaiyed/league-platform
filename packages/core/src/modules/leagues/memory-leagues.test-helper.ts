@@ -7,6 +7,7 @@ import {
   memoryTransaction,
   testDeps,
 } from '../../command/testing/memory-transaction.ts';
+import type { LeagueWording } from '@srleagues/contracts';
 import type { ActivityEntry, Grant } from '../access/index.ts';
 import type { StandingsTx } from '../standings/index.ts';
 import {
@@ -75,6 +76,8 @@ export type MemoryLeagues = {
   city: string | null;
   timeZone: string;
   listed: boolean;
+  /** The league's own words (step 2.139); none to start. */
+  wording?: LeagueWording;
   activity: ActivityEntry[];
   /** The season's teams, results, adjustments and saved standings (the standings module's). */
   standing: Omit<StandingsData, 'seasons'>;
@@ -252,6 +255,14 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           s.city = profile.city;
           s.timeZone = profile.timeZone;
           s.listed = profile.listed;
+          return next;
+        },
+        leagueWording: async () => (s.league === undefined ? undefined : (s.wording ?? {})),
+        setWording: async (wording, version) => {
+          const next = bump(version);
+          if (next === undefined || s.league === undefined) return undefined;
+          s.league = { ...s.league, version: next };
+          s.wording = wording;
           return next;
         },
         setAudience: async (audience, version, unlist) => {

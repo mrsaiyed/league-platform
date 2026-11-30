@@ -169,7 +169,7 @@ describe('schedule grid', () => {
       expect(view.result.games).toHaveLength(publishedBefore + 10);
       expect(view.result.games.find((g) => g.id === gameId(2))?.recording).toBe('box-score');
       expect(view.result.rounds[0]?.label).toBe('Week 5, Rivalry Week');
-      expect(view.published.rounds[0]?.label).toBe('Round 1');
+      expect(view.published.rounds[0]?.label).toBeNull(); // No name of its own: the page words it (T-777).
 
       // Publishing makes the draft the schedule.
       expect(await press('publish', {})).toEqual({ kind: 'published' });

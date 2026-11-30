@@ -5,6 +5,7 @@
 // store do over the same tables: the rows and player totals are the ones core's
 // rebuildSeason saved from the results, never written by hand. And the leagues module's
 // settings rows, the one place every area reads what League settings saved.
+import type { LeagueWording } from '@srleagues/contracts';
 import {
   leagueStatuses,
   rulesOfGame,
@@ -65,6 +66,11 @@ const inStandings = (
       (g.homeTeamId === team.id || g.awayTeamId === team.id),
   );
 
+/** Each made-up league's own words (step 2.139), set through League settings → Words. */
+const standInWording = new Map<string, LeagueWording>();
+/** A made-up league's words, for its pages (league-site.ts); undefined if it set none. */
+export const standInWordingOf = (leagueId: string): LeagueWording | undefined =>
+  standInWording.get(leagueId);
 export function worldStandingsStore(
   s: LeagueWorld,
   /** The world's clock: when a coin flip is recorded. */
@@ -553,6 +559,13 @@ export function worldLeaguesStores(
       s.city = profile.city;
       s.timeZone = profile.timeZone;
       s.listed = profile.listed;
+      return next;
+    },
+    // League settings → Words (step 2.139): kept beside the world's row for this process.
+    leagueWording: async () => standInWording.get(s.leagueId) ?? {},
+    setWording: async (wording, version) => {
+      const next = changeStandInLeague(s.leagueId, version);
+      if (next !== undefined) standInWording.set(s.leagueId, wording);
       return next;
     },
     setAudience: async (audience, version, unlist) => {

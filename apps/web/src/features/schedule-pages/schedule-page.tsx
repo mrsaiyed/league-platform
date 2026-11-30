@@ -68,7 +68,11 @@ export async function SchedulePage({
       <PageHead title={t('schedule.heading')} kicker={season.name} sub={t('schedule.lead')} />
       {built.seasonIsEmpty ? null : (
         <FilterToolbar label={labels.filters}>
+          {/* Fixed ids, not React's useId: the page is drawn after the league's words are read,
+              and a signed-in person's header can then be numbered first, so generated ids
+              would differ by who asked (step 2.139). */}
           <RoundPicker
+            id="schedule-round"
             label={labels.round}
             submitLabel={labels.show}
             action={action}
@@ -77,6 +81,7 @@ export async function SchedulePage({
             keep={{ ...keepSeason, ...(team === '' ? {} : { team }) }}
           />
           <OptionPicker
+            id="schedule-team"
             name="team"
             label={t('schedule.team')}
             submitLabel={labels.show}

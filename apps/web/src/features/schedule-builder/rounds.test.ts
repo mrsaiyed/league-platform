@@ -412,10 +412,11 @@ describe('a game in the bin does not hold its round (step 2.181, S-60)', () => {
     expect(await press('remove-round', { roundId: roundOf })).toMatchObject({ kind: 'saved' });
     // Until then they stay in sight, struck through, under "Games with no round", each
     // saying the draft removed its round too (step 2.185).
-    const label = (await read()).result.removedRounds?.find((r) => r.id === roundOf)?.label;
+    const gone = (await read()).result.removedRounds?.find((r) => r.id === roundOf);
+    if (gone === undefined) throw new Error('the draft holds the removed round');
     const struck = buildGrid(await read(), await ports.teamsOf(leagueId, current), []);
     expect(struck.looseRemoved.map((g) => [g.id, g.roundGone])).toEqual(
-      gameIds.map((id) => [id, label]),
+      gameIds.map((id) => [id, { number: gone.number, label: gone.label }]),
     );
 
     const back = await press('put-back-game', { gameId });

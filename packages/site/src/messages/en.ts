@@ -30,6 +30,7 @@
 //     stats, team, teams
 //   tracker.ts: tracker
 //   tracker-states.ts: tracker.refusal, tracker.notStarted, tracker.readOnly, tracker.reopen
+//   word.ts: word (only through the word() helper, ../word.ts)
 // A new area of its own gets a file here, joined below in alphabetical order.
 import { enAccount } from './en/account.ts';
 import { enActivity } from './en/activity.ts';
@@ -56,6 +57,7 @@ import { enScheduleAdmin } from './en/schedule-admin.ts';
 import { enSite } from './en/site.ts';
 import { enTracker } from './en/tracker.ts';
 import { enTrackerStates } from './en/tracker-states.ts';
+import { enWord } from './en/word.ts';
 
 export const en = {
   ...enAccount,
@@ -83,6 +85,7 @@ export const en = {
   ...enSite,
   ...enTracker,
   ...enTrackerStates,
+  ...enWord,
 } as const;
 
 export type MessageKey = keyof typeof en;

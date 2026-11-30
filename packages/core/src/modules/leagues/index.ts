@@ -59,6 +59,7 @@ export {
   type SetLeagueAudienceError,
 } from './commands/set-league-audience.ts';
 export { setLeagueProfile, type SetLeagueProfileError } from './commands/set-league-profile.ts';
+export { setLeagueWording, type SetLeagueWordingError } from './commands/set-league-wording.ts';
 export { setLeagueStatus, type SetLeagueStatusError } from './commands/set-league-status.ts';
 export { deleteLeague, type DeleteLeagueError } from './commands/delete-league.ts';
 export {

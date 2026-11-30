@@ -94,7 +94,8 @@ export const publishSchedule = defineCommand({
     for (const round of plan.result.rounds) {
       const old = oldRounds.get(round.id);
       if (old === undefined) continue;
-      const label = old.label !== round.label ? round.label : undefined;
+      // A rename always gives a name (apply-change.ts); a round is never un-named.
+      const label = old.label !== round.label && round.label !== null ? round.label : undefined;
       const date = old.date !== round.date && round.date !== null ? round.date : undefined;
       if (label === undefined && date === undefined) continue;
       const updated = await store.updateRound(input.seasonId, round.id, {

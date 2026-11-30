@@ -38,7 +38,11 @@ export type ScheduleRound = {
    * (PlannedRound).
    */
   number: number;
-  label: string;
+  /**
+   * The round's own name, or null when it has none: the page then calls it by the league's
+   * word for a round and its number ("Week 3", T-777). Core holds no words of its own.
+   */
+  label: string | null;
   /** The round's date, or null when it has none. */
   date: string | null;
 };
