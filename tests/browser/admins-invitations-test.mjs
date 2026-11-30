@@ -236,7 +236,7 @@ if (browser !== null) {
     await page.goto(`${origin}/lakeside/admin`);
     await openStaffMenu(page);
     await submit(page, page.locator('.staff-nav a', { hasText: 'League settings' }).first());
-    await submit(page, page.getByRole('link', { name: 'Admins' }));
+    await submit(page, page.getByRole('link', { name: 'Admins', exact: true }));
     note('Admins opens', new URL(page.url()).pathname === adminsPath, page.url());
     note(
       'it has its title',

@@ -267,14 +267,20 @@ if (browser) {
     await ownerPage.goto(`${origin}/${league}/admin/settings`);
     const section = ownerPage.locator(fullNames);
     const words = await section.innerText();
+    // In sections (step 2.267) the setting is named in a few words, and its plain sentence
+    // is kept under "More about this", folded until it is opened.
     note(
       'the settings page draws "Scorekeepers see full names"',
-      words.includes('Scorekeepers see full names'),
+      words.includes('Whether scorekeepers see full names'),
       words,
     );
+    const more = section.locator('details.settings-more');
+    await more.locator('summary').click();
     note(
       'with a plain sentence of what it does',
-      words.includes('Anyone shown as initials or with their name taken off always stays that way'),
+      (await more.innerText()).includes(
+        'Anyone shown as initials or with their name taken off always stays that way',
+      ),
     );
     // A yes-or-no setting is a choice of "Yes" and "No" (setting-fields.tsx).
     const asSelect = section.locator('select[name="value"]');
