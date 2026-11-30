@@ -293,6 +293,7 @@ function deleteAccountWords(): DeleteAccountWords {
     wrongPassword: t('account.deleteAccount.wrongPassword'),
     tooManyAttempts: t.plural('problem.tooManyAttempts', 2, { count: hole }),
     tooManyAttemptsOne: t.plural('problem.tooManyAttempts', 1, { count: hole }),
+    changedAtOnce: t('account.deleteAccount.changedAtOnce'),
   };
 }
 

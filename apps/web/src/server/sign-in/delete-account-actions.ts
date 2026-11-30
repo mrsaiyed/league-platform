@@ -47,6 +47,7 @@ async function deleteAccount(
     {
       ...flow,
       ownAccount: ports.ownAccount,
+      onceMoreOnDeadlock: ports.onceMoreOnDeadlock,
       identify: ports.identify,
       newRequestId: ports.newRequestId,
       warn: (message) =>
@@ -79,6 +80,8 @@ async function deleteAccount(
       };
     case 'wrong-password':
       return { ...state, problem: 'wrongPassword', waitMinutes: 0, round };
+    case 'changed-at-once':
+      return { ...state, problem: 'changedAtOnce', waitMinutes: 0, round };
     case 'too-many-attempts':
       return {
         ...state,

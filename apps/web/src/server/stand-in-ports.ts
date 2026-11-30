@@ -629,6 +629,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       ownedLeagues: async () => ({ running: [], restorable: [] }),
       erase: async () => ({ kind: 'erased', endedRestore: [] }),
     },
+    onceMoreOnDeadlock: (run) => run(),
     signIn,
     signInMail,
     botCheck,

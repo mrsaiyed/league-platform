@@ -35,6 +35,8 @@ export const enAccount = {
   'access.noAccess.youAre': 'You are {roles} in this league.',
   'account.alreadySignedOutNotice':
     'This device was already signed out. To sign out your other devices, sign in and choose "Sign out everywhere" again.',
+  'account.deleteAccount.changedAtOnce':
+    'Something changed at the same moment. Nothing was deleted. Try again.',
   'account.deleteAccount.confirm': 'Delete my account for good',
   'account.deleteAccount.endsRestore':
     'You deleted these leagues less than 30 days ago, so they could still be put back. Deleting your account ends that at once, and they are erased for good:',

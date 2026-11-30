@@ -394,6 +394,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     },
     // O-11, S-150: the account set only (my_owned_leagues, erase_account; 0041).
     ownAccount: database.ownAccountStore(db),
+    onceMoreOnDeadlock: database.onceMoreOnDeadlock,
     signIn,
     signInMail: options.signInMail,
     botCheck: options.botCheck,

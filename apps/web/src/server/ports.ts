@@ -14,7 +14,7 @@ import type {
 } from '@srleagues/core';
 import type { WorkerHealthFigures } from '@srleagues/database';
 import type { BotCheck, SessionIdentity, SignInService } from '@srleagues/providers';
-import type { AdminAccessPorts } from './admin-access.ts';
+import type { AdminAccessPorts, OnceMoreOnDeadlock } from './admin-access.ts';
 import type { ExportsPorts } from './exports.ts';
 import type { AdminPeoplePorts } from './admin-people.ts';
 import type { AdminSettingsPorts } from './admin-settings.ts';
@@ -63,6 +63,11 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    * leagues it owns, and the erasure, each in one transaction set to the account only.
    */
   readonly ownAccount: OwnAccountStore;
+  /**
+   * Runs `run` once more if the database ended it to break a deadlock (T-720): the erasure's
+   * transaction; the stand-in, which never meets one, runs it once.
+   */
+  readonly onceMoreOnDeadlock: OnceMoreOnDeadlock;
   /** The sign-in service (T-6): the local stand-in, or Supabase (record 018). */
   readonly signIn: SignInService;
   /** The sign-in emails, through our own email service (T4 §3). */
