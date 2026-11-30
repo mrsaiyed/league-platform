@@ -23,6 +23,7 @@ import { t } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import {
   answerSaved,
+  noColorChosen,
   refusedWith,
   typedOf,
   type FormState,
@@ -45,9 +46,9 @@ async function divisionsOf(fields: TypedFields) {
   return { context, deps: (await webPorts()).adminSettings.deps, page };
 }
 
-/** A color from the form: null when the league's own colors are ticked or none came. */
+/** A color from the form: null when "No division color" is chosen or none came (step 2.170). */
 function colorOf(fields: TypedFields): string | null {
-  return fields['useOwnColors'] !== undefined ? null : text(fields, 'color') || null;
+  return noColorChosen(fields, 'useOwnColors') ? null : text(fields, 'color') || null;
 }
 
 /** The answer to a division form: saved beside the division, or refused with what was typed. */

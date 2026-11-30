@@ -54,7 +54,7 @@ async function journey(browser, origin, scripts) {
     const form = page.locator('form[data-form=create-team]');
     await form.locator('input[name=name]').fill(name);
     await form.locator('input[name=shortName]').fill(`${name}!`);
-    await form.locator('input[name=useOwnColors]').uncheck();
+    await form.locator('input[name=useOwnColors][value=no]').check();
     await form.locator('input[name=color]').fill(color);
     const division = await form
       .locator('select[name=divisionId] option')
@@ -79,8 +79,8 @@ async function journey(browser, origin, scripts) {
       (await again.locator('input[name=color]').inputValue()) === color,
     );
     note(
-      `${how}: "the league's own colors" stays unticked`,
-      !(await again.locator('input[name=useOwnColors]').isChecked()),
+      `${how}: "This color" stays chosen`,
+      await again.locator('input[name=useOwnColors][value=no]').isChecked(),
     );
     note(
       `${how}: the division is kept`,

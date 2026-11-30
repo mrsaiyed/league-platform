@@ -5,6 +5,7 @@
 import { t, type TextKey } from '../../server/messages.ts';
 import { problemKey } from './answer.ts';
 import type { Fields } from './form-input.ts';
+import type { Taken } from './taken-name.ts';
 
 /** The forms of a team's page that answer in the response to the post. */
 export type TeamFormName = 'details' | 'newPlayer' | 'stats' | 'fromList' | 'entry';
@@ -46,6 +47,23 @@ const boxOfCode: Readonly<Record<string, string>> = {
   'already-on-team': 'personId',
 };
 
+/**
+ * The rule a box the input check refused is held to (step 2.170, 2.106 audit L11): said
+ * beside it in place of "not valid", so the admin knows what it takes.
+ */
+const ruleOf: Readonly<Record<string, TextKey>> = {
+  name: 'adminTeams.create.problem.name',
+  shortName: 'adminTeams.create.problem.shortName',
+  color: 'adminTeams.create.problem.color',
+  divisionId: 'error.teams.create_team.division-not-found',
+  firstName: 'adminTeams.rule.personName',
+  lastName: 'adminTeams.rule.personName',
+  jerseyNumber: 'adminTeams.rule.jerseyNumber',
+  role: 'adminTeams.rule.role',
+  personId: 'adminTeams.rule.person',
+  statsVisibility: 'adminTeams.rule.statsVisibility',
+};
+
 /** The jersey number core's roster-fields.ts accepts: 0 to 99, or 00. */
 const jerseyShape = /^(0|00|[1-9][0-9]?)$/;
 
@@ -61,13 +79,15 @@ export function teamFormRefusal(
   code: string,
   typed: Fields,
   issues: readonly { readonly path: string }[] = [],
+  /** A taken name or short name, said naming the team it clashes with (step 2.170). */
+  taken?: Taken,
 ): TeamFormRefusal {
   const boxes = boxesOf[form];
   const key = problemKey({ problem: `${command}.${code}` }) ?? 'error.unknown';
   // Changed meanwhile: the screen keeps what was typed with "Saved now" beside it, so the
   // sentence says that, not the general "the page now shows the latest" ("Team details"
   // has its own sentence that says the same).
-  const why = t(key === 'error.changed-since-read' ? 'adminTeams.changedMeanwhile' : key);
+  let why = t(key === 'error.changed-since-read' ? 'adminTeams.changedMeanwhile' : key);
   let wrong = Object.keys(boxes).filter((box) =>
     issues.some((issue) => issue.path === box || issue.path.startsWith(`${box}.`)),
   );
@@ -79,7 +99,13 @@ export function teamFormRefusal(
   if (wrong.length === 0 && code === 'invalid-input' && 'jerseyNumber' in boxes && number !== '') {
     if (!jerseyShape.test(number)) wrong = ['jerseyNumber'];
   }
+  if (taken !== undefined && taken.box in boxes) {
+    wrong = [taken.box];
+    why = taken.why;
+  }
   const first = wrong[0];
+  const rule = first === undefined ? undefined : ruleOf[first];
+  if (code === 'invalid-input' && rule !== undefined) why = t(rule);
   const label = first === undefined ? undefined : boxes[first];
   return {
     wrong,

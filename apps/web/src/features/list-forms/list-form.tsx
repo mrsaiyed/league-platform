@@ -10,6 +10,8 @@
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   chosenOf,
+  noColorChosen,
+  thisColorValue,
   untouched,
   type FormState,
   type SavedNowWords,
@@ -79,14 +81,21 @@ export type ListField =
       readonly required?: boolean;
     }
   | {
-      /** A color, and the choice to use the league's own (checked when there is none). */
+      /**
+       * A color as a choice of two (step 2.170): "No team color" (the league's own colors)
+       * or "This color" with its box; picking a color in the box chooses "This color".
+       */
       readonly kind: 'color';
       readonly name: string;
       readonly label: string;
       /** #rrggbb, or null for the league's own colors. */
       readonly value: string | null;
+      /** The choice's name: it sends `yes` for no color, `no` for this color. */
       readonly ownName: string;
-      readonly ownLabel: string;
+      /** "No team color". */
+      readonly noneLabel: string;
+      /** "This color". */
+      readonly thisLabel: string;
     };
 
 export type ListFormProps = {
@@ -136,10 +145,10 @@ function savedNowOf(
   const { nothing } = words;
   if (field.kind === 'color') {
     const savedOwn = field.value === null;
-    const typedOwn = typed[field.ownName] !== undefined;
+    const typedOwn = noColorChosen(typed, field.ownName);
     const sameColor = (typed[field.name] ?? '').toLowerCase() === (field.value ?? '').toLowerCase();
     if (savedOwn === typedOwn && (savedOwn || sameColor)) return undefined;
-    return field.value ?? field.ownLabel;
+    return field.value ?? field.noneLabel;
   }
   if (field.kind === 'note') return undefined;
   if (field.kind === 'tick') {
@@ -239,33 +248,21 @@ export function ListForm({
       ))}
       {fields.map((field) => {
         if (field.kind === 'color') {
-          const own =
-            refused === undefined ? field.value === null : typed(field.ownName) !== undefined;
-          const color = colorOrStart(typed(field.name) ?? field.value);
           return (
-            <div key={field.name} className="admin-color-fields">
-              <label className="staff-field">
-                <span>{field.label}</span>
-                <input
-                  key={`${field.name}:${color}`}
-                  name={field.name}
-                  type="color"
-                  defaultValue={color}
-                  {...marked(field.name)}
-                />
-              </label>
-              <label className="staff-check">
-                <input
-                  key={`${field.ownName}:${String(own)}`}
-                  name={field.ownName}
-                  type="checkbox"
-                  defaultChecked={own}
-                />{' '}
-                {field.ownLabel}
-              </label>
+            <ColorChoice
+              key={field.name}
+              field={field}
+              own={
+                refused === undefined
+                  ? field.value === null
+                  : noColorChosen(refused.typed, field.ownName)
+              }
+              color={colorOrStart(typed(field.name) ?? field.value)}
+              marked={marked(field.name)}
+            >
               {savedNow(field)}
               {wrongField === field.name ? problem : null}
-            </div>
+            </ColorChoice>
           );
         }
         if (field.kind === 'note') {
@@ -455,5 +452,68 @@ export function ListForm({
       </p>
       {wrongField === undefined ? problem : null}
     </form>
+  );
+}
+
+/**
+ * A color field (step 2.170): "No team color" or "This color", the box beside the second.
+ * Picking a color in the box chooses "This color", so a color picked is never dropped
+ * because the other choice was left as it came.
+ */
+function ColorChoice({
+  field,
+  own,
+  color,
+  marked,
+  children,
+}: {
+  readonly field: Extract<ListField, { readonly kind: 'color' }>;
+  readonly own: boolean;
+  readonly color: string;
+  readonly marked: { readonly 'aria-invalid'?: boolean; readonly 'aria-describedby'?: string };
+  readonly children: ReactNode;
+}) {
+  const thisRef = useRef<HTMLInputElement>(null);
+  // The box is named by the field's own label ("Color"), so it is not a second "This color".
+  const legendId = useId();
+  const choose = () => {
+    if (thisRef.current !== null) thisRef.current.checked = true;
+  };
+  return (
+    <fieldset className="admin-color-fields" data-color-field={field.name}>
+      <legend id={legendId}>{field.label}</legend>
+      <label className="staff-check">
+        <input
+          key={`${field.ownName}:none:${String(own)}`}
+          name={field.ownName}
+          type="radio"
+          value="yes"
+          defaultChecked={own}
+        />{' '}
+        {field.noneLabel}
+      </label>{' '}
+      <label className="staff-check">
+        <input
+          key={`${field.ownName}:this:${String(own)}`}
+          ref={thisRef}
+          name={field.ownName}
+          type="radio"
+          value={thisColorValue}
+          defaultChecked={!own}
+        />{' '}
+        {field.thisLabel}
+      </label>{' '}
+      <input
+        key={`${field.name}:${color}`}
+        name={field.name}
+        type="color"
+        defaultValue={color}
+        aria-labelledby={legendId}
+        onInput={choose}
+        onChange={choose}
+        {...marked}
+      />
+      {children}
+    </fieldset>
   );
 }

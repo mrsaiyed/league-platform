@@ -60,9 +60,28 @@ import { findQuery, pickOf, pickQuery } from './person-pick.ts';
 import { addNewPerson, moveEntry } from './roster-changes.ts';
 import { runTeamsAction, type TeamsAction, type TeamsActionResult } from './run-teams-action.ts';
 import { teamFormRefusal, type TeamFormName } from './team-form-answer.ts';
+import { isTaken, takenRefusal, type OtherTeam, type Taken } from './taken-name.ts';
 
 type Issues = readonly { readonly path: string }[];
-type FormResult = TeamsActionResult & { readonly issues?: Issues };
+type FormResult = TeamsActionResult & { readonly issues?: Issues; readonly taken?: Taken };
+
+/**
+ * The season's other teams, read only once a name or short name was refused as taken, so
+ * the refusal can name the team it clashes with (step 2.170); undefined when unread.
+ */
+async function othersOf(
+  ports: AdminTeamsPorts,
+  context: CommandContext,
+  seasonId: string | undefined,
+): Promise<readonly OtherTeam[] | undefined> {
+  if (seasonId === undefined) return undefined;
+  try {
+    return await ports.teams(context, seasonId);
+  } catch {
+    // Unread: the refusal names what was typed instead (takenRefusal).
+    return undefined;
+  }
+}
 
 const teamIdShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -92,7 +111,14 @@ async function answerTeamForm(
   );
   const answer = result.answer;
   if (answer.kind === 'refused') {
-    const refusal = teamFormRefusal(formName, answer.command, answer.code, fields, result.issues);
+    const refusal = teamFormRefusal(
+      formName,
+      answer.command,
+      answer.code,
+      fields,
+      result.issues,
+      result.taken,
+    );
     // Not allowed: said where it was tapped. Drawn again, the page would no longer offer
     // the form (step 2.157), and the sentence would go with it.
     if (answer.code === 'not-allowed') {
@@ -163,6 +189,12 @@ export async function createTeamAction(_state: FormState, form: FormData): Promi
   );
   if (!outcome.ok) {
     const { code, issues } = outcome.error;
+    // A taken name or short name names the team it clashes with (step 2.170).
+    if (isTaken(code)) {
+      const season = await ports.currentSeason(context);
+      const taken = takenRefusal(code, fields, await othersOf(ports, context, season?.id));
+      if (taken !== undefined) return refusedWith(code, fields, [taken.box], taken.why);
+    }
     const refusal = createTeamRefusal(code, issues);
     return refusedWith(code, fields, refusal.wrong, t(refusal.said));
   }
@@ -179,7 +211,7 @@ export async function saveTeamAction(_state: FormState, form: FormData): Promise
   return answerTeamForm(
     'details',
     form,
-    async ({ context, ports, fields }) => {
+    async ({ context, ports, seasonId, fields }) => {
       const input = changeTeamInput(fields);
       if (shortNameNeeded(input)) {
         return { answer: refused(updateTeam.commandName, 'short-name-needed') };
@@ -187,9 +219,13 @@ export async function saveTeamAction(_state: FormState, form: FormData): Promise
       const result = await updateTeam(context, input, ports.deps);
       if (result.ok) return { answer: done('updated') };
       const error = result.error as { readonly code: string; readonly issues?: Issues };
+      const taken = isTaken(error.code)
+        ? takenRefusal(error.code, fields, await othersOf(ports, context, seasonId), input.teamId)
+        : undefined;
       return {
         answer: refused(updateTeam.commandName, error.code),
         ...(error.issues === undefined ? {} : { issues: error.issues }),
+        ...(taken === undefined ? {} : { taken }),
       };
     },
     () => ({ said: 'details' }),

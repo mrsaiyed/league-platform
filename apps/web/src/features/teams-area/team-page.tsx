@@ -287,7 +287,8 @@ export async function TeamPage({
               label: t('adminTeams.field.color'),
               value: team.color,
               ownName: 'useOwnColors',
-              ownLabel: t('adminTeams.field.useOwnColors'),
+              noneLabel: t('adminTeams.field.noTeamColor'),
+              thisLabel: t('adminTeams.field.thisColor'),
             },
             {
               kind: 'select',
@@ -409,7 +410,6 @@ export async function TeamPage({
                       name: 'jerseyNumber',
                       label: t('adminTeams.roster.number'),
                       value: line.jerseyNumber ?? '',
-                      maxLength: 2,
                     },
                     roleField(line.role),
                   ]}
@@ -519,7 +519,6 @@ export async function TeamPage({
                 name: 'jerseyNumber',
                 label: t('adminTeams.add.number'),
                 value: '',
-                maxLength: 2,
               },
               {
                 kind: 'select',
@@ -629,7 +628,6 @@ export async function TeamPage({
                 name: 'jerseyNumber',
                 label: t('adminTeams.add.number'),
                 value: '',
-                maxLength: 2,
               },
               roleField('player'),
             ]}

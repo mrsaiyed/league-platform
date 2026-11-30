@@ -230,7 +230,8 @@ function divisionFields(division: Pick<DivisionRecord, 'name' | 'color'>): reado
       label: t('adminDivisions.field.color'),
       value: division.color,
       ownName: 'useOwnColors',
-      ownLabel: t('adminDivisions.field.useOwnColors'),
+      noneLabel: t('adminDivisions.field.noDivisionColor'),
+      thisLabel: t('adminDivisions.field.thisColor'),
     },
   ];
 }
