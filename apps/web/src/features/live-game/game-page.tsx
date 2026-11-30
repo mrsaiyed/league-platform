@@ -26,6 +26,7 @@ import {
   gameTruthOf,
   shownParts,
   gameWords,
+  playedFactsOf,
   truthLine,
 } from './build-game.ts';
 import { GameContent } from './game-content.tsx';
@@ -84,7 +85,12 @@ export async function GamePage({
         title: gameTitle(page),
         status: page.game.status,
         truth,
-        start: truthLine(page.game.startsAt, clock.timeZone, truth),
+        start: truthLine(
+          page.game.startsAt,
+          clock.timeZone,
+          truth,
+          playedFactsOf(page, listed?.localDate ?? null),
+        ),
         // The zone named as it is at the game's own start (review M1).
         timesAre: timesAreText(
           { locale, timeZone: clock.timeZone },

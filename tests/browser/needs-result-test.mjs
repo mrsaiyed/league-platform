@@ -5,11 +5,14 @@
 // web-exit-test.mjs).
 //
 // Each person starts where they start (the admin's home, signed in as the other browser
-// tests sign in) and reaches Games by tapping; no other address is typed.
+// tests sign in) and reaches Games by tapping; no other address is typed, but for the
+// public game page and schedule, opened by their addresses as a visitor's link opens them.
 //
 // - The owner opens Games the morning after: the game played three days ago with no score
 //   is the first game under "Needs a result"; two numbers and "Yes" make it final, "Saved"
-//   names it on the screen without scrolling, and it is gone from that list.
+//   names it on the screen without scrolling, and it is gone from that list. Its page
+//   says the day it was played, and its week's heading on the schedule names its games'
+//   own days (step 2.261).
 // - A game from three weeks back is found under "Earlier games" in two taps: the way to
 //   Earlier games at the top, then its round in the round picker.
 // - The archived league has 300 past games: Games still opens quickly and small, offering
@@ -50,6 +53,10 @@ const liveGame = '01900000-0000-7000-8000-006a00000002'; // Bears at Hawks, unde
 // The draft league's game two days ago with no score, assigned to its scorekeeper.
 const draftUnscored = '01900000-0000-7000-8000-0000b20003e8'; // Bears at Hawks
 const phone = { width: 390, height: 844 };
+// The made-up league's own day (its zone is America/Chicago, stand-in-world-seed.ts).
+const leagueToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(
+  new Date(),
+);
 
 let built = true;
 if (!process.argv.includes('--no-build')) {
@@ -207,6 +214,45 @@ if (browser) {
         'a reload says nothing old',
         (await page.getByText('Saved: Badgers 45, Herons 50 is final.').count()) === 0,
       );
+
+      // Step 2.261 (F1, F2): the score was typed today, the game was played three days ago.
+      // Its page says the day it was played, and its week's heading on the public schedule
+      // names its games' own days, never the round's one day for all.
+      const [weekAgo, played, today] = [-7, -3, 0].map((days) => {
+        const at = new Date(`${leagueToday}T12:00:00Z`);
+        at.setUTCDate(at.getUTCDate() + days);
+        return at;
+      });
+      const said = (at, month, weekday) =>
+        new Intl.DateTimeFormat('en-US', {
+          weekday,
+          month,
+          day: 'numeric',
+          timeZone: 'UTC',
+        }).format(at);
+      await page.goto(`${origin}/north-valley/games/${threeDaysAgo}`);
+      const gameText = await page.locator('main').innerText();
+      note(
+        "the game's page says the day it was played, not the day its score was typed",
+        gameText.includes(`Ended ${said(played, 'long', 'long')}`) &&
+          !gameText.includes(`Ended ${said(today, 'long', 'long')}`),
+        gameText.slice(0, 300),
+      );
+      await page.goto(`${origin}/north-valley/schedule`);
+      // Its week (its round, dated a week ago) holds games a week ago and this one.
+      const week = page
+        .locator('details.ui-group')
+        .filter({ has: page.locator(`a[href*="/games/${threeDaysAgo}"]`) });
+      const heading = (await week.locator('.ui-group-summary').textContent()) ?? '';
+      const [firstDay, lastDay] = [weekAgo, played].map((at) => said(at, 'short', 'short'));
+      note(
+        "the week's heading names its games' own days, the day a week ago and this game's",
+        new RegExp(`^\\d+ games (on ${firstDay} and|from ${firstDay} to) ${lastDay}$`).test(
+          heading,
+        ),
+        heading,
+      );
+      await accessible(page, 'the schedule, a week of games on two days or more');
     } finally {
       await context.close();
     }

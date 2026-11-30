@@ -42,6 +42,7 @@ import {
   gameWords,
   startText,
   titleLine,
+  playedFactsOf,
   truthLine,
 } from './build-game.ts';
 import { GameContent, type GameView } from './game-content.tsx';
@@ -929,6 +930,76 @@ describe('a game page', () => {
       );
       // 02:30 UTC on the 15th is the evening of the 14th in New York.
       expect(truthLine(setFor, zone, truth)).toBe('Ended Saturday, November 14');
+    });
+
+    describe('the day a final game was played (step 2.261, F1)', () => {
+      const finalAt = (finalizedAt: string, startsAt: string | null = setFor) =>
+        publicGameState(
+          { ...facts, startsAt, status: 'final', homeScore: 40, awayScore: 38, finalizedAt },
+          later,
+        );
+      const typed = { localDate: null, scoredLive: false };
+      const live = { localDate: null, scoredLive: true };
+
+      it('a score typed a day later says the day the game was played, not the day it was typed', () => {
+        // Typed on Monday, November 16 at noon in New York; played Saturday the 14th.
+        const truth = finalAt('2026-11-16T17:00:00.000Z');
+        expect(truthLine(setFor, zone, truth, typed)).toBe('Ended Saturday, November 14');
+        // The same game scored live and ended then says the day it ended.
+        expect(truthLine(setFor, zone, truth, live)).toBe('Ended Monday, November 16');
+      });
+
+      it("a game across midnight: in the league's zone, its scheduled day if typed, its end if live", () => {
+        // 11:30 PM on Saturday the 14th in New York is 04:30 UTC on the 15th.
+        const lateStart = '2026-11-15T04:30:00.000Z';
+        // Scored live, it ended at 12:40 AM on Sunday the 15th in New York.
+        const ended = finalAt('2026-11-15T05:40:00.000Z', lateStart);
+        expect(truthLine(lateStart, zone, ended, live)).toBe('Ended Sunday, November 15');
+        expect(truthLine(lateStart, zone, ended, typed)).toBe('Ended Saturday, November 14');
+        const typedLater = finalAt('2026-11-17T15:00:00.000Z', lateStart);
+        expect(truthLine(lateStart, zone, typedLater, typed)).toBe('Ended Saturday, November 14');
+      });
+
+      it('a typed game with a day and no time says that day; with no day at all, when it was decided', () => {
+        const truth = finalAt('2026-11-16T17:00:00.000Z', null);
+        expect(truthLine(null, zone, truth, { localDate: '2026-11-14', scoredLive: false })).toBe(
+          'Ended Saturday, November 14',
+        );
+        expect(truthLine(null, zone, truth, typed)).toBe('Ended Monday, November 16');
+      });
+
+      it('scored live means a live season whose scoring screen saved plays of its own', async () => {
+        const world = trackerWorld();
+        const { page } = await viewOf(world, games.lionsTigers);
+        const play: (typeof page.plays)[number] = {
+          number: 1,
+          type: 'score',
+          side: 'home',
+          period: 1,
+          clockMs: 60_000,
+          points: 2,
+          timeoutSeconds: null,
+          player: null,
+          playersIn: [],
+          playersOut: [],
+          score: { home: 2, away: 0 },
+        };
+        const withPlays = (plays: typeof page.plays, recording: typeof page.game.recording) => ({
+          ...page,
+          game: { ...page.game, recording },
+          plays,
+        });
+        const own = [play];
+        const fixed = [{ ...play, correction: true as const }];
+        expect(playedFactsOf(withPlays(own, 'live'), '2026-11-14')).toEqual({
+          localDate: '2026-11-14',
+          scoredLive: true,
+        });
+        expect(playedFactsOf(withPlays([], 'live')).scoredLive).toBe(false);
+        expect(playedFactsOf(withPlays(fixed, 'live')).scoredLive).toBe(false);
+        expect(playedFactsOf(withPlays(own, 'final-score')).scoredLive).toBe(false);
+        expect(playedFactsOf(withPlays(own, 'box-score')).scoredLive).toBe(false);
+      });
     });
 
     it('a game being corrected shows the result as it stood, marked "Being corrected" (S-47)', async () => {

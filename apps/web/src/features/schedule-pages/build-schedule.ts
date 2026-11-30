@@ -125,6 +125,30 @@ function dayOf(game: PublicGame, clock: LeagueClock): string | null {
   }).format(new Date(game.startsAt));
 }
 
+/**
+ * A round's heading line (step 2.261, F2): how many of its shown games there are and the
+ * league's own days they are on ("2 games on Sun, Nov 29 and Mon, Nov 30"; three days or
+ * more, the first and the last). Games with no day yet are counted and name no day; with
+ * none of them on a day, the round's own date, else no day at all.
+ */
+export function roundSummary(
+  games: readonly PublicGame[],
+  roundDate: string | null,
+  clock: LeagueClock,
+): string {
+  const days = [
+    ...new Set(games.map((g) => dayOf(g, clock)).filter((d): d is string => d !== null)),
+  ].sort();
+  const first = days[0] ?? roundDate;
+  const last = days.at(-1) ?? first;
+  if (first === null || last === null) return t.plural('schedule.gamesNoDate', games.length);
+  if (days.length <= 1) return t.plural('schedule.games', games.length, { date: dayText(first) });
+  const words = { first: dayText(first), last: dayText(last) };
+  return days.length === 2
+    ? t.plural('schedule.gamesOnTwoDays', games.length, words)
+    : t.plural('schedule.gamesAcrossDays', games.length, words);
+}
+
 /** "Oct 31": a day without its weekday, short enough to sit on a card's first line. */
 function shortDayText(day: string): string {
   return new Intl.DateTimeFormat(locale, {
@@ -322,7 +346,9 @@ export function buildScheduleView(
     // A team's filter hides the rounds it does not play in; an empty round stays so the
     // round list matches the league's own.
     if (choices.team !== undefined && games.length === 0) continue;
-    const dateText = round.date === null ? null : dayText(round.date);
+    // The heading names its games' own days (step 2.261, F2), never the round's one day
+    // for all: one day, two days, or the first and the last.
+    const summary = roundSummary(round.games.filter(keep), round.date, clock);
     // A finished round that still holds a game waiting for a new day is not finished for
     // that game's teams: it says so beside its mark, and is not folded shut.
     const waiting =
@@ -333,10 +359,7 @@ export function buildScheduleView(
       title: roundTitle(round),
       phase: round.phase,
       ...(waiting === 0 ? {} : { note: t.plural('schedule.postponedCount', waiting) }),
-      summary:
-        dateText === null
-          ? t.plural('schedule.gamesNoDate', games.length)
-          : t.plural('schedule.games', games.length, { date: dateText }),
+      summary,
       open: oneRound !== undefined || round.phase !== 'past' || waiting > 0,
       games,
     });
