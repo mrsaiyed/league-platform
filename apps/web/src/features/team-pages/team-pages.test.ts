@@ -386,7 +386,7 @@ describe('a team page', () => {
             leagueId: adult,
             seasonId: s.id,
             teamId: falcons?.teamId ?? '',
-            playerHref: (id) => `/p/${id}`,
+            playerHref: { pages: 'onByChoice', addressOf: (id) => `/p/${id}` },
           },
         )
       )?.playerRows.filter((r) => r.href !== undefined).length;

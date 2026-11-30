@@ -61,6 +61,7 @@ export {
   type StandingsTable,
 } from './queries/read-standings.ts';
 export {
+  playerPageShown,
   readPlayerPage,
   type PlayerGameLine,
   type PlayerPage,

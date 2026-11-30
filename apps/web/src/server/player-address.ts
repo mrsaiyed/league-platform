@@ -83,24 +83,26 @@ export const playerAddress: PlayerAddress = {
   },
 };
 
-/** A player's page address for a row: the person and whether they are shown as a child. */
-export type PlayerHref = (personId: string, child: boolean) => string | undefined;
+/** The league's switch and each person's address: what a table needs to link names. */
+export type PlayerLinks = {
+  readonly pages: PlayerPagesState;
+  readonly addressOf: (personId: string) => string | undefined;
+};
 
 /**
- * How the team and statistics pages link a player's name (step 2.131): to the player's
- * page while the league shows player pages, nowhere while it does not. The pages link only
- * the players they show, read as a visitor, so a staff-only team's player is never linked.
- * A person shown as a child (`child`, the name's own mark) is linked only when the admin
- * chose pages `on`, never by the starting setting (S-199), as core's readPlayerPage.
+ * How the team and statistics pages link a player's name (step 2.131): the league's switch
+ * and each person's address. Whether a row links is core's playerPageShown, the rule the
+ * page itself refuses by (hrefOf), so the switch travels with the addresses.
  */
 export function playerPageHref(
   league: LeagueAddressee & { readonly id: string },
   pages: PlayerPagesState,
-): PlayerHref | undefined {
-  if (pages === 'off') return undefined;
-  return (personId, child) => {
-    if (child && pages !== 'onByChoice') return undefined;
-    const sealed = playerAddress.sealedOf(league.id, personId);
-    return sealed === undefined ? undefined : leagueUrl(league, 'player', { player: sealed });
+): PlayerLinks {
+  return {
+    pages,
+    addressOf: (personId) => {
+      const sealed = playerAddress.sealedOf(league.id, personId);
+      return sealed === undefined ? undefined : leagueUrl(league, 'player', { player: sealed });
+    },
   };
 }

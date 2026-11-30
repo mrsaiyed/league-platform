@@ -79,6 +79,28 @@ export type PlayerPage = {
 
 export type ReadPlayerPageError = { readonly code: 'player-not-found' };
 
+/**
+ * The one rule of whether a name has a player's page, for the page itself (readPlayerPage)
+ * and for every link to it (the statistics and team tables), so a table never links a page
+ * that answers "not found". False while the league's pages are off (A-15). S-198: a page is
+ * drawn only for a name this viewer is shown; a name the league hides (R-24, a child's under
+ * its names setting), a person taken off (R-17) or one with no name recorded has none: a
+ * career joined across seasons would tie together the rows the name setting keeps apart.
+ * The public name function shows staff no more than a visitor, so under hidden names nobody
+ * has one. S-199: a child's page is a choice an admin made, never the starting setting's:
+ * a person shown as a child (a walk-up of unknown age with them) has none under `onByStart`,
+ * to anyone, even in an adult league. The page adds what only the person's whole record
+ * tells (in the bin, no team this viewer may see); a table lists only shown teams' players.
+ */
+export function playerPageShown(
+  pages: PlayerPagesState,
+  name: { readonly hiddenBecause: PlayerName['hiddenBecause']; readonly child?: true },
+): boolean {
+  if (pages === 'off') return false;
+  if (name.hiddenBecause !== null) return false;
+  return name.child !== true || pages === 'onByChoice';
+}
+
 const captureModes: readonly string[] = ['final', 'box', 'live'] satisfies CaptureMode[];
 
 function statsGameOf(record: PlayerGameRecord, personId: string): StatsGame | undefined {
@@ -136,7 +158,7 @@ export async function readPlayerPage(
 ): Promise<Result<PlayerPage, ReadPlayerPageError>> {
   const notFound = fail({ code: 'player-not-found' as const });
   const { personId, viewing } = input;
-  if (input.pages === 'off') return notFound;
+  if (!playerPageShown(input.pages, { hiddenBecause: null })) return notFound;
   const [people, seasons, records] = await Promise.all([
     store.people([personId]),
     store.seasons(),
@@ -232,16 +254,7 @@ export async function readPlayerPage(
   }
   if (pages.length === 0 || naming === undefined) return notFound;
   const name = playerNameOf(person, naming.setting, viewing, naming.number);
-  // S-198: a page is drawn only for a name this viewer is shown. A name the league hides
-  // (R-24, a child's under its names setting), a person taken off (R-17) or one with no name
-  // recorded has none: a career joined across seasons would tie together the rows the name
-  // setting keeps apart. Whoever is shown the name sees the page; the public name function
-  // shows staff no more than a visitor, so under hidden names nobody has one.
-  if (name.hiddenBecause !== null) return notFound;
-  // S-199: a child's page is a choice an admin made, never the starting setting's. Under
-  // `byAudience` a person shown as a child (a walk-up of unknown age with them) has none,
-  // to anyone, even in an adult league.
-  if (name.child === true && input.pages !== 'onByChoice') return notFound;
+  if (!playerPageShown(input.pages, name)) return notFound;
   return ok({
     personId,
     name,

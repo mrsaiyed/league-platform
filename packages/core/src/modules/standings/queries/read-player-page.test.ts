@@ -12,7 +12,7 @@ import type {
 } from '../read-ports.ts';
 import type { StatisticsViewing } from '../statistics-source.ts';
 import type { PlayerPagesState } from '../../leagues/index.ts';
-import { readPlayerPage } from './read-player-page.ts';
+import { playerPageShown, readPlayerPage } from './read-player-page.ts';
 
 const league = 'league-a';
 const [oldSeason, newSeason] = ['season-old', 'season-new'];
@@ -242,5 +242,25 @@ describe('readPlayerPage (step 2.131)', () => {
       ok: true,
       value: { name: { text: 'Wally E.', child: true } },
     });
+  });
+});
+
+describe('playerPageShown: the one rule of the page and its links (step 2.131)', () => {
+  const adult = { hiddenBecause: null };
+  const child = { hiddenBecause: null, child: true } as const;
+  it('shows a named adult while pages are on, by the start or by choice, never while off', () => {
+    expect(playerPageShown('onByStart', adult)).toBe(true);
+    expect(playerPageShown('onByChoice', adult)).toBe(true);
+    expect(playerPageShown('off', adult)).toBe(false);
+  });
+  it("shows a child only by the admin's choice (S-199)", () => {
+    expect(playerPageShown('onByStart', child)).toBe(false);
+    expect(playerPageShown('onByChoice', child)).toBe(true);
+    expect(playerPageShown('off', child)).toBe(false);
+  });
+  it('shows no name taken off or not recorded (R-17, S-198)', () => {
+    for (const hiddenBecause of ['removed', 'no_name'] as const) {
+      expect(playerPageShown('onByChoice', { hiddenBecause })).toBe(false);
+    }
   });
 });

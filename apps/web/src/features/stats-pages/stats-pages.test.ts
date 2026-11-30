@@ -669,7 +669,7 @@ describe('a statistics line whose name is not shown (R-17, R-24, S-34)', () => {
   });
 
   it("links a row to the player's page only when its name is shown (S-198)", () => {
-    const link = (personId: string) => `/x/players/${personId}`;
+    const link = { pages: 'onByChoice', addressOf: (id: string) => `/x/players/${id}` } as const;
     const row = (hiddenBecause: 'removed' | 'no_name' | null) => ({
       personId: 'p1',
       name: { hiddenBecause },
@@ -678,18 +678,26 @@ describe('a statistics line whose name is not shown (R-17, R-24, S-34)', () => {
     expect(hrefOf(link, row('removed'))).toEqual({});
     expect(hrefOf(link, row('no_name'))).toEqual({});
     expect(hrefOf(undefined, row(null))).toEqual({});
+    expect(hrefOf({ ...link, pages: 'off' }, row(null))).toEqual({});
   });
 
-  it('tells the address whether the row is shown as a child (S-199)', () => {
-    const asked: boolean[] = [];
-    const link = (personId: string, child: boolean) => {
-      asked.push(child);
-      return child ? undefined : `/x/players/${personId}`;
-    };
+  it('links a child only when the admin chose pages on (S-199)', () => {
+    const asked: string[] = [];
+    const links = (pages: 'onByStart' | 'onByChoice') => ({
+      pages,
+      addressOf: (id: string) => {
+        asked.push(id);
+        return `/x/players/${id}`;
+      },
+    });
     const named = { text: 'Quinn S.', hiddenBecause: null, number: null };
-    expect(hrefOf(link, { personId: 'p1', name: { ...named, child: true } })).toEqual({});
-    expect(hrefOf(link, { personId: 'p2', name: named })).toEqual({ href: '/x/players/p2' });
-    expect(asked).toEqual([true, false]);
+    const child = { personId: 'p1', name: { ...named, child: true as const } };
+    expect(hrefOf(links('onByStart'), child)).toEqual({});
+    expect(hrefOf(links('onByChoice'), child)).toEqual({ href: '/x/players/p1' });
+    expect(hrefOf(links('onByStart'), { personId: 'p2', name: named })).toEqual({
+      href: '/x/players/p2',
+    });
+    expect(asked).toEqual(['p1', 'p2']);
   });
 
   it('draws no player link at all under hidden names, and one for every row under shown ones', async () => {
@@ -700,7 +708,12 @@ describe('a statistics line whose name is not shown (R-17, R-24, S-34)', () => {
       const data = await loadStatsPage(
         stats.readStoreOf(adult),
         { ...settings, namePolicy: { ...settings.namePolicy, names } },
-        { leagueId: adult, seasonId: season.id, by: 'average', playerHref: (id) => `/p/${id}` },
+        {
+          leagueId: adult,
+          seasonId: season.id,
+          by: 'average',
+          playerHref: { pages: 'onByChoice', addressOf: (id) => `/p/${id}` },
+        },
       );
       if ('code' in data) throw new Error(data.code);
       return data.playerRows;

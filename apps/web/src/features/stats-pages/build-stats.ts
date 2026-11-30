@@ -4,16 +4,21 @@
 // it again as the viewer their roles make. Players of a team whose numbers this viewer may
 // not see never reach this file: core takes them out first.
 import {
+  playerPageShown,
   publicViewer,
   readStatLeaders,
   readStatisticsTable,
   type StatisticsTable,
   type StatLeader,
+  type PlayerName,
   type StatLeaders,
   type Viewer,
 } from '@srleagues/core';
 import type { Sort, StatRow, StatsColumn } from '@srleagues/ui';
+import type { PlayerLinks } from '../../server/player-address.ts';
 import type { PublicStatsSettings } from '../../server/public-stats.ts';
+
+export type { PlayerLinks };
 import type { StandingsReadStore } from '@srleagues/core';
 import { locale, t } from '../../server/messages.ts';
 
@@ -186,21 +191,21 @@ const leaderLimit = 5;
 export const noLeaderCard: ReadonlySet<string> = new Set(['fouls', 'turnovers']);
 
 /**
- * A row's link to the player's page, or nothing (step 2.131: only while pages are on).
- * Only a row whose name is shown links (S-198): a nameless row (a person taken off, R-17,
- * a name the league hides, R-24, or none recorded) has no page, and its address would be
- * the same on every page and season, tying the anonymous rows together.
+ * A row's link to the player's page, or nothing (step 2.131). Whether the row links is
+ * core's playerPageShown, the very rule readPlayerPage refuses a page by, so a table never
+ * links a page that answers "not found": only while pages are on, only a shown name (S-198:
+ * a nameless row's address would tie the anonymous rows together), a child only when the
+ * admin chose pages on (S-199). The tables list only the teams this viewer may see.
  */
 export function hrefOf(
-  playerHref: ((personId: string, child: boolean) => string | undefined) | undefined,
+  links: PlayerLinks | undefined,
   player: {
     readonly personId: string;
-    readonly name: { readonly hiddenBecause: unknown; readonly child?: true };
+    readonly name: { readonly hiddenBecause: PlayerName['hiddenBecause']; readonly child?: true };
   },
 ): { readonly href?: string } {
-  if (player.name.hiddenBecause !== null) return {};
-  // S-199: whether the person is shown as a child; the address decides with the switch.
-  const href = playerHref?.(player.personId, player.name.child === true);
+  if (links === undefined || !playerPageShown(links.pages, player.name)) return {};
+  const href = links.addressOf(player.personId);
   return href === undefined ? {} : { href };
 }
 
@@ -214,7 +219,7 @@ export async function loadStatsPage(
     /** Who is looking, from the server's session; the public viewer when left out. */
     readonly viewer?: Viewer;
     /** A player's page address, when the league shows player pages; no links without. */
-    readonly playerHref?: (personId: string, child: boolean) => string | undefined;
+    readonly playerHref?: PlayerLinks;
   },
 ): Promise<StatsPageData | StatsFailure> {
   const viewing = {
@@ -251,7 +256,7 @@ function pageData(
   boards: readonly StatLeaders[],
   settings: PublicStatsSettings,
   by: StatsBy,
-  playerHref?: (personId: string, child: boolean) => string | undefined,
+  playerHref?: PlayerLinks,
 ): StatsPageData {
   const teamName = new Map(table.teams.map((team) => [team.teamId, team.name]));
   const teamColor = new Map(table.teams.map((team) => [team.teamId, team.color]));

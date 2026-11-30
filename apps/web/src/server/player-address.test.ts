@@ -38,13 +38,13 @@ describe('a player page address (T-759)', () => {
 describe("a name's link to the player's page (S-199)", () => {
   const league = { id: north, slug: 'north-valley' };
 
-  it('links a child only when the admin chose pages on, never by the starting setting', () => {
+  it("carries the league's switch, and the same address whatever the switch", () => {
     const byStart = playerPageHref(league, 'onByStart');
     const byChoice = playerPageHref(league, 'onByChoice');
-    expect(byStart?.(person, false)).toMatch(/^\/north-valley\/players\/[A-Za-z0-9_-]{22}$/);
-    expect(byStart?.(person, true)).toBeUndefined();
-    expect(byChoice?.(person, true)).toBe(byChoice?.(person, false));
-    expect(byChoice?.(person, true)).toBeDefined();
-    expect(playerPageHref(league, 'off')).toBeUndefined();
+    expect(byStart.pages).toBe('onByStart');
+    expect(playerPageHref(league, 'off').pages).toBe('off');
+    expect(byStart.addressOf(person)).toMatch(/^\/north-valley\/players\/[A-Za-z0-9_-]{22}$/);
+    expect(byChoice.addressOf(person)).toBe(byStart.addressOf(person));
+    expect(byStart.addressOf('not-an-id')).toBeUndefined();
   });
 });
