@@ -440,6 +440,29 @@ describe('the admin Teams screens over the stand-in', () => {
     expect(await listPeopleCount(m)).toBe(before);
   });
 
+  it('checks a full roster before it makes anyone, so nothing is left in the bin (T-745)', async () => {
+    const m = made();
+    const { teamId } = await teamOfTen(m);
+    const before = await listPeopleCount(m);
+    const rules = { minSize: null, maxSize: 10, locksOn: null };
+    const answer = await addNewPerson(
+      m.owner,
+      m.ports.deps,
+      { team: teamId, firstName: 'Nobody', lastName: 'Test' },
+      rules,
+    );
+    expect(answer.answer).toMatchObject({ kind: 'refused', code: 'roster-full' });
+    expect(await listPeopleCount(m)).toBe(before);
+    // A coach does not count towards the size (S-192): one is still made and added.
+    const coach = await addNewPerson(
+      m.owner,
+      m.ports.deps,
+      { team: teamId, firstName: 'Coach', lastName: 'Test', role: 'coach' },
+      rules,
+    );
+    expect(coach.answer).toMatchObject({ kind: 'done' });
+  });
+
   it('refuses to move someone who is not on the open roster, or from a stale page', async () => {
     const m = made();
     const { teamId, entries } = await teamOfTen(m);

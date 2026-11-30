@@ -114,15 +114,16 @@ describe('the largest roster size (S-41)', () => {
 });
 
 describe('the lock date (S-41)', () => {
-  it('is locked from that day on, in the league’s own day', () => {
+  it('is locked from the day after the lock date, in the league’s own day (S-194)', () => {
     const rules = { minSize: null, maxSize: null, locksOn: '2026-11-15' };
     expect(lockedOn(rules, '2026-11-14')).toBe(false);
-    expect(lockedOn(rules, '2026-11-15')).toBe(true);
+    expect(lockedOn(rules, '2026-11-15')).toBe(false);
+    expect(lockedOn(rules, '2026-11-16')).toBe(true);
     expect(lockedOn({ ...rules, locksOn: null }, '2030-01-01')).toBe(false);
   });
 
   it('leaves rosters to the owner and admins once locked; a captain is refused each change', async () => {
-    const { db, deps, as } = world({ locksOn: '2026-11-15' });
+    const { db, deps, as } = world({ locksOn: '2026-11-14' });
     const captain = as(captainId);
     const add = { teamId: teamUuid(1), personId: personUuid(3) };
     expect(await addToRoster(captain, add, deps)).toMatchObject({

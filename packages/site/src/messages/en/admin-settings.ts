@@ -227,7 +227,7 @@ export const enAdminSettings = {
     'Minutes. In these last minutes every foul stops the clock, even in a running-clock game or after the mercy rule. Leave it empty for none.',
   'seasonSettings.field.locksOn': 'Rosters lock on',
   'seasonSettings.field.locksOn.help':
-    'Leave it empty for no lock. From this day on only the owner and admins change a roster; a walk-up added at the scorer’s table still goes in, marked for review.',
+    'Leave it empty for no lock. Changes are still open on this day; from the next day on only the owner and admins change a roster; a walk-up added at the scorer’s table still goes in, marked for review.',
   'seasonSettings.field.mercyLead': 'With a stop clock: running clock once a team leads by',
   'seasonSettings.field.mercyLead.help':
     'Points. Once a team leads by this many, the clock keeps running through fouls, except in the last minutes below. Leave it empty for no mercy rule.',

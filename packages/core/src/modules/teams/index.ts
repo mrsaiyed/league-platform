@@ -1,5 +1,9 @@
 // The teams module (T2 §3). Other modules and packages use only what is here.
-export { addToRoster, type AddToRosterError } from './commands/add-to-roster.ts';
+export {
+  addHistoryToRoster,
+  addToRoster,
+  type AddToRosterError,
+} from './commands/add-to-roster.ts';
 export { changeRosterEntry, type ChangeRosterEntryError } from './commands/change-roster-entry.ts';
 export { countTeamGames, type CountTeamGamesError } from './commands/count-team-games.ts';
 export { listRoster, type ListRosterError } from './commands/list-roster.ts';

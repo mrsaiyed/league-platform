@@ -52,9 +52,9 @@ export function belowSmallest(size: number, rules: RosterRules): boolean {
   return rules.minSize !== null && size < rules.minSize;
 }
 
-/** Whether rosters are locked on `today` (yyyy-mm-dd, the league's own time zone). */
+/** Whether rosters are locked on `today` (yyyy-mm-dd, the league's own time zone): from the day after the lock date (S-194). */
 export function lockedOn(rules: RosterRules, today: string): boolean {
-  return rules.locksOn !== null && today >= rules.locksOn;
+  return rules.locksOn !== null && today > rules.locksOn;
 }
 
 export type RosterRuleRefusal = { readonly code: 'roster-locked' | 'roster-full' };

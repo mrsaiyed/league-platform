@@ -157,6 +157,7 @@ import {
   restoreAdjustment,
 } from './modules/standings/index.ts';
 import {
+  addHistoryToRoster,
   addToRoster,
   changeRosterEntry,
   countTeamGames,
@@ -178,6 +179,7 @@ export const commands = commandRegistry([
   addAdjustment,
   addDraftGame,
   addDraftRound,
+  addHistoryToRoster,
   addToRoster,
   applyFixtureImport,
   applyTrackerCommands,

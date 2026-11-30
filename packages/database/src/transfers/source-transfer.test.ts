@@ -3,6 +3,7 @@
 // nothing; the league stays invisible to a signed-out reader; the standings and players'
 // totals after it are the export's own.
 import type { PGlite } from '@electric-sql/pglite';
+import { seasonRulesPreset } from '@srleagues/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ids, sampleExport, sampleTotals } from './source-transfer-sample.test-helper.ts';
 import { createDatabase } from '../db/create-database.ts';
@@ -227,5 +228,52 @@ describe('transferSourceExport and a second league', () => {
   it('leaves every row of another league as it was (T-65)', async () => {
     await run(false);
     expect(await counts(otherLeagueId)).toEqual(otherBefore);
+  });
+});
+
+describe('transferSourceExport and the roster rules', () => {
+  it('brings every roster place in as it was, past the largest size and the lock date (T-744)', async () => {
+    const league = await newLeague(pglite);
+    await newSeason(pglite, league.leagueId, league.defaultProgramId, {
+      slug: 'first',
+      isCurrent: true,
+    });
+    const own = await one<{ slug: string; email: string }>(
+      pglite,
+      `select l.slug, a.email from leagues l, accounts a where l.id = $1 and a.id = $2`,
+      [league.leagueId, league.ownerId],
+    );
+    const transfer = () =>
+      transferSourceExport({
+        pglite,
+        league: own.slug,
+        actorEmail: own.email,
+        data: sampleExport(),
+        dryRun: false,
+        clock,
+      });
+    const first = await transfer();
+    if (!first.ok) throw new Error(first.problem);
+    // A run cut off before the rosters, into seasons that now hold one at most on a team
+    // and have been locked since long ago: the rerun puts every place back all the same.
+    await pglite.query('delete from roster_entries where league_id = $1', [league.leagueId]);
+    const preset = seasonRulesPreset('high-school');
+    const rules = { ...preset, rosters: { ...preset.rosters, maxSize: 1, locksOn: '2020-01-01' } };
+    await pglite.query(`update seasons set rules = $2 where league_id = $1 and slug <> 'first'`, [
+      league.leagueId,
+      JSON.stringify(rules),
+    ]);
+    const again = await transfer();
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.refused).toEqual([]);
+    expect(again.done.made.rosterPlaces).toBe(6);
+    const places = await one<{ n: number; fullest: number }>(
+      pglite,
+      `select count(*)::int as n, max(c)::int as fullest from (
+         select team_id, count(*) as c from roster_entries where league_id = $1 group by team_id
+       ) t`,
+      [league.leagueId],
+    );
+    expect(places.fullest).toBeGreaterThan(1);
   });
 });

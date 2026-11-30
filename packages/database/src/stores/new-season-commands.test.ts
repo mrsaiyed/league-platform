@@ -174,6 +174,29 @@ describe('starting a new season (step 2.130)', () => {
     expect(entry).toEqual({ person_id: stays, jersey_number: '7' });
   });
 
+  it('keeps the smallest and largest sizes, starts with no lock date, and keeps a roster over the largest (S-193)', async () => {
+    const { owner, seasonId, home } = await lastSeason();
+    const rules = defaultSeasonRules();
+    await pglite.query(`update seasons set rules = $2::jsonb where id = $1`, [
+      seasonId,
+      JSON.stringify({
+        ...rules,
+        rosters: { ...rules.rosters, minSize: 1, maxSize: 1, locksOn: '2026-10-15' },
+      }),
+    ]);
+    // A second player on the team (the rules are set by hand, past the largest size).
+    await newRosterEntry(pglite, owner.leagueId, home, await newPerson(pglite, owner.leagueId));
+    const started = await start(owner, 'winter-2027', 'teams-and-rosters');
+    if (!started.ok) throw new Error(started.error.code);
+    expect(started.value.copied.rosterEntries).toBe(2);
+    const made = await one<{ rosters: unknown }>(
+      pglite,
+      `select rules -> 'rosters' as rosters from seasons where id = $1`,
+      [started.value.seasonId],
+    );
+    expect(made.rosters).toEqual({ ...rules.rosters, minSize: 1, maxSize: 1, locksOn: null });
+  });
+
   it('starts fresh with nothing carried, and in a league with no current season copies nothing', async () => {
     const { owner } = await lastSeason();
     const fresh = await start(owner, 'fresh', 'nothing');

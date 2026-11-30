@@ -206,3 +206,4 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.209 part 2 (confirming look, 2026-11-29): a pg-boss job that started and then hangs is not counted as waiting, so `/api/v1/health/everything` stays `ok` while it hangs (`packages/database/src/queue/pg-boss-waiting.ts:26`).
 - 2.209 part 2 (confirming look, 2026-11-29): after a switch back to the table queue, jobs pg-boss still holds are not counted (the table queue's `waitingOfItsOwn` is 0, `packages/database/src/queue/table-queue.ts:80`).
 - 2.209 part 2 (confirming look, 2026-11-29): a beat write that hangs on a dead link may keep its pool connection, since `statement_timeout` does not free a dead TCP connection (`apps/worker/src/database-beat.ts`).
+- 2.138 (fix round, 2026-11-30): season rules that cannot be read give no roster limits and no lock, silently (`packages/core/src/modules/teams/roster-rules.ts`, `rosterRulesOf`); the screen should say so.

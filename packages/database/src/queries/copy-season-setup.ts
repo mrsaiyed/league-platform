@@ -8,7 +8,10 @@
 // and none is marked for review. Games, rounds, the schedule and the old season's own
 // state are never copied, nor its season-level settings: only the settings commands write
 // a setting (record 065, only-writer.test.ts), so a copy cannot carry a confirmation that
-// nobody gave; the admin sets them again for the new season (T-378).
+// nobody gave; the admin sets them again for the new season (T-378). The rules keep the
+// smallest and largest roster sizes but start with no lock date (S-193): the old season's
+// day has passed, and the admin sets the new one. A copied roster over the largest size is
+// kept as it is; it only cannot grow.
 import type { JsonObject } from '../db/schema-types.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
@@ -25,6 +28,14 @@ export type SeasonSetupCopiedRow = {
   readonly rosterEntries: number;
 };
 
+/** The rules as stored, with no roster lock date (S-193); a document without one is as it was. */
+function withoutLockDate(rules: JsonObject): JsonObject {
+  const rosters = rules['rosters'];
+  if (typeof rosters !== 'object' || rosters === null || Array.isArray(rosters)) return rules;
+  if (!('locksOn' in rosters)) return rules;
+  return { ...rules, rosters: { ...rosters, locksOn: null } };
+}
+
 export async function copySeasonSetup(
   scope: LeagueScope,
   copy: SeasonSetupCopyRow,
@@ -40,7 +51,7 @@ export async function copySeasonSetup(
   await trx
     .updateTable('seasons')
     .set({
-      rules: from.rules as JsonObject,
+      rules: withoutLockDate(from.rules as JsonObject),
       stat_keys: from.stat_keys.filter((key): key is string => key !== null),
     })
     .where('league_id', '=', leagueId)

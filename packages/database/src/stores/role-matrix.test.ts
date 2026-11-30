@@ -70,6 +70,7 @@ import {
   overturnResult,
   addDraftGame,
   addDraftRound,
+  addHistoryToRoster,
   addToRoster,
   applyFixtureImport,
   applyTrackerCommands,
@@ -712,6 +713,12 @@ const rosterCommandRows: readonly Row[] = [
     'put a person on a team',
     async (teamId, league) => ({ teamId, personId: await newPerson(pglite, league.leagueId) }),
     (c, i) => addToRoster(c, i, teamsDeps),
+  ),
+  ...rosterRows(
+    'teams.add_history_to_roster',
+    'bring a person onto a team as history',
+    async (teamId, league) => ({ teamId, personId: await newPerson(pglite, league.leagueId) }),
+    (c, i) => addHistoryToRoster(c, i, teamsDeps),
   ),
   ...rosterRows(
     'teams.change_roster_entry',

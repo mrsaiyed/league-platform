@@ -111,6 +111,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'standings.remove_adjustment': 'unexplained',
   'standings.remove_coin_flip': 'unexplained',
   'standings.restore_adjustment': 'binned-adjustment',
+  'teams.add_history_to_roster': 'team',
   'teams.add_to_roster': 'team',
   'teams.change_roster_entry': 'entry',
   'teams.create_team': 'season',
