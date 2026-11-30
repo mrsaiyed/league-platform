@@ -27,6 +27,7 @@ import type { LocalTools } from './local-tools.ts';
 import type { PublicSchedulePorts } from './public-schedule.ts';
 import type { PublicStatsPorts } from './public-stats.ts';
 import type { PublicTeamsPorts } from './public-teams.ts';
+import type { LogosPorts } from './logos.ts';
 import type { ScheduleAdminPorts } from './schedule-admin.ts';
 import type { Renew } from './sign-in/renew-session.ts';
 import type { SignInMail } from './sign-in/sign-in-mail.ts';
@@ -140,6 +141,8 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
   readonly publicStats: PublicStatsPorts;
   /** What the public teams pages and the members' start page read (step 2.44). */
   readonly publicTeams: PublicTeamsPorts;
+  /** The kept logos of a league and its teams, and their files (step 2.274). */
+  readonly logos: LogosPorts;
   /** What Admin → Schedule runs its commands on (step 2.52). */
   readonly scheduleAdmin: ScheduleAdminPorts;
   /** What the tracker's endpoints run on (step 2.32). */

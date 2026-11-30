@@ -60,6 +60,7 @@ import {
 } from './database-league-sites.ts';
 import { databasePublicSchedule, type PublicScheduleQueries } from './database-public-schedule.ts';
 import { databasePublicStats, type PublicStatsQueries } from './database-public-stats.ts';
+import { databaseLogos } from './database-logos.ts';
 import { databasePublicTeams, type PublicTeamsQueries } from './database-public-teams.ts';
 import { databaseScheduleAdmin, type ScheduleAdminQueries } from './database-schedule-admin.ts';
 import { databaseTracker, type TrackerQueries } from './database-tracker.ts';
@@ -79,6 +80,8 @@ export type DatabaseQueries = Pick<
   | 'withTransaction'
   | 'commandTransaction'
   | 'exportsStore'
+  | 'findLogoFile'
+  | 'listLogos'
   | 'findLeagueByShortName'
   | 'heldDeletedLeague'
   | 'findCurrentLeague'
@@ -431,6 +434,7 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // league it lists (part 4).
     scheduleAdmin: databaseScheduleAdmin(database, db, options.log, accessOf),
     publicTeams: databasePublicTeams(database, db),
+    logos: databaseLogos(database, db),
     exports: {
       deps: exportsDeps,
       buildQueued: options.buildQueuedExports ?? null,

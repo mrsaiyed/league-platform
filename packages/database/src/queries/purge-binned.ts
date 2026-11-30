@@ -65,6 +65,9 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
       and team_id = any(${teamIds}::uuid[])`.execute(trx);
     await sql`delete from roster_entries where league_id = ${league}
       and team_id = any(${teamIds}::uuid[])`.execute(trx);
+    // Their logos too (step 2.274, 0046).
+    await sql`delete from logos where league_id = ${league}
+      and team_id = any(${teamIds}::uuid[])`.execute(trx);
     teams = count(
       (
         await sql`delete from teams where league_id = ${league}
