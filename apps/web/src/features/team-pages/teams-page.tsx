@@ -1,8 +1,10 @@
 import { leagueApiUrl, leagueUrl } from '@srleagues/core';
 import { CallBand, EmptyPanel, PageHead, TeamCard as TeamCardPiece } from '@srleagues/ui';
+import { teamFill, type DesignDocument } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
+import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
@@ -19,9 +21,12 @@ import { leagueHomeStayUrl } from './start-page.ts';
  */
 export function TeamCards({
   cards,
+  colors,
   marks,
 }: {
   readonly cards: readonly TeamCard[];
+  /** The league's design colors: each card's top line wears its team's fitted color. */
+  readonly colors: DesignDocument['colors'];
   readonly marks?: string | undefined;
 }) {
   // A league with no divisions says nothing about divisions; one that has them says which
@@ -39,7 +44,7 @@ export function TeamCards({
           <TeamCardPiece
             name={card.name}
             href={card.href}
-            color={card.color}
+            color={teamFill(card.color, colors)}
             figure={{ label: t('teams.col.record'), value: card.recordText }}
             facts={[
               { key: 'seed', label: t('teams.col.seed'), value: card.seedText },
@@ -118,6 +123,7 @@ export async function TeamsPage({
           season.isCurrent,
         );
   if (season !== undefined && cards === undefined) return notFound();
+  const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
   return (
     <main>
       <PageHead title={t('teams.heading')} kicker={season?.name} sub={t('teams.lead')} />
@@ -139,6 +145,7 @@ export async function TeamsPage({
                   season's (my-team-endpoint.ts). */}
               <TeamCards
                 cards={cards}
+                colors={design.colors}
                 marks={season.isCurrent ? leagueApiUrl(addressee, ['my-team']) : undefined}
               />
               {/* The page closes as the home page does: one band, one way on. */}

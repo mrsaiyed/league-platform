@@ -78,7 +78,7 @@ export async function HomePage({
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
-  const name = (await siteOf(addressee, await leagueSites())).name;
+  const { name, design } = await siteOf(addressee, await leagueSites());
   const { publicStats, publicSchedule } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
@@ -163,7 +163,14 @@ export async function HomePage({
         {live.length > 0 ? (
           <section className="home-live">
             <h2 className="ui-kicker home-live-title">{t('home.liveNow')}</h2>
-            <GameList leagueId={addressee.id} games={live} layout="board" across="one" featured />
+            <GameList
+              colors={design.colors}
+              leagueId={addressee.id}
+              games={live}
+              layout="board"
+              across="one"
+              featured
+            />
           </section>
         ) : null}
       </Hero>
@@ -194,7 +201,13 @@ export async function HomePage({
             {/* On a phone only the first two are drawn, with the way to the full schedule
                 over them, so the standings are reached sooner (the stylesheet). */}
             <div className="home-next" data-live={live.length > 0 ? 'true' : undefined}>
-              <GameList leagueId={addressee.id} games={next} layout="board" across="two" />
+              <GameList
+                colors={design.colors}
+                leagueId={addressee.id}
+                games={next}
+                layout="board"
+                across="two"
+              />
             </div>
             {/* Whose times these are, for a visitor in another city (step 2.165). */}
             <p className="ui-page-sub" data-times-zone="">
@@ -211,6 +224,7 @@ export async function HomePage({
           >
             <div className="home-awaiting" data-awaiting-list="">
               <GameList
+                colors={design.colors}
                 leagueId={addressee.id}
                 games={games.awaiting}
                 layout="board"
@@ -233,6 +247,7 @@ export async function HomePage({
                 />
               ) : (
                 <GameList
+                  colors={design.colors}
                   leagueId={addressee.id}
                   games={results}
                   layout="board"

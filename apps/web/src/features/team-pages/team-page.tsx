@@ -241,7 +241,7 @@ export async function TeamPage({
                 },
               ]),
         ]}
-        lead={<Emblem name={head.team.name} color={head.team.color} size="large" />}
+        lead={<Emblem name={head.team.name} color={band?.fill ?? null} size="large" />}
         band={band}
       >
         {/* S-105: the record leaves out a game of this team being corrected; one line says so. */}

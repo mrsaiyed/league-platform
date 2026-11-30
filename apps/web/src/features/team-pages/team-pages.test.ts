@@ -1,3 +1,9 @@
+import {
+  neutralStartingDesign,
+  startingDesign,
+  startingDesignKeys,
+  teamFill,
+} from '@srleagues/site';
 // The teams list, a team's page and the members' start page (step 2.44), on the made-up
 // stand-in leagues: records and seeds, rosters through the one name function, statistics
 // following each team's setting, and who lands where.
@@ -131,7 +137,20 @@ describe('the team cards', () => {
     left: false,
   });
   const html = (cards: Parameters<typeof TeamCards>[0]['cards']) =>
-    renderToStaticMarkup(createElement(TeamCards, { cards }));
+    renderToStaticMarkup(
+      createElement(TeamCards, { cards, colors: startingDesign(neutralStartingDesign).colors }),
+    );
+
+  it("wear a white team's color fitted to a light design, not the white itself (2.272)", () => {
+    const light = startingDesignKeys.find((key) => startingDesign(key).base === 'light');
+    const colors = startingDesign(light ?? neutralStartingDesign).colors;
+    const text = renderToStaticMarkup(
+      createElement(TeamCards, { cards: [{ ...card('comets', null), color: '#ffffff' }], colors }),
+    );
+    const fitted = teamFill('#ffffff', colors);
+    expect(fitted).not.toBe('#ffffff');
+    expect(text).toContain(`--team-color:${fitted ?? ''}`);
+  });
 
   it('mark a team that has left the league, and only that one (S-87)', () => {
     const text = html([{ ...card('comets', null), left: true }, card('rockets', null)]);

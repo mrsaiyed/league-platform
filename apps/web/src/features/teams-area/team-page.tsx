@@ -294,6 +294,7 @@ export async function TeamPage({
                 hint: t('adminTeams.field.logoHint'),
                 offered: t('adminTeams.field.logoOffered'),
                 none: t('adminTeams.field.logoNoColor'),
+                unreadable: t('adminTeams.field.logoUnreadable'),
               },
             },
             {

@@ -17,7 +17,7 @@ import {
   type SavedNowWords,
   type TypedFields,
 } from './form-state.ts';
-import { colorFromPicture } from './color-from-picture.ts';
+import { colorFromPicture, UNREADABLE } from './color-from-picture.ts';
 import { useOneSubmit } from './use-one-submit.ts';
 
 export type ListField =
@@ -107,6 +107,8 @@ export type ListField =
         readonly hint: string;
         readonly offered: string;
         readonly none: string;
+        /** Said of a file the browser cannot draw as a picture at all. */
+        readonly unreadable: string;
       };
     };
 
@@ -496,15 +498,17 @@ function ColorChoice({
   // The logo box needs the page's scripts: without them it is not drawn at all.
   const [scripted, setScripted] = useState(false);
   useEffect(() => setScripted(true), []);
-  const [fromLogo, setFromLogo] = useState<'offered' | 'none' | undefined>(undefined);
+  const [fromLogo, setFromLogo] = useState<'offered' | 'none' | 'unreadable' | undefined>(
+    undefined,
+  );
   const readLogo = async (file: File | undefined) => {
     if (file === undefined) return;
-    let found: string | null = null;
-    try {
-      found = await colorFromPicture(file);
-    } catch {
-      // A file the browser cannot draw as a picture has no color to offer; the line says so.
-      found = null;
+    // A picture is drawn through an image element, so an SVG logo gives its color too; a
+    // file the browser cannot draw at all is said to be unreadable, not to hold no color.
+    const found = await colorFromPicture(file);
+    if (found === UNREADABLE) {
+      setFromLogo('unreadable');
+      return;
     }
     if (found === null || colorRef.current === null) {
       setFromLogo('none');
@@ -567,7 +571,9 @@ function ColorChoice({
               ? field.fromLogo.offered
               : fromLogo === 'none'
                 ? field.fromLogo.none
-                : null}
+                : fromLogo === 'unreadable'
+                  ? field.fromLogo.unreadable
+                  : null}
           </p>
         </div>
       ) : null}

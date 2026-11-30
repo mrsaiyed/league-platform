@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './contrast.ts';
-import { textSurfaces } from './derived-colors.ts';
+import { mixColors, textSurfaces } from './derived-colors.ts';
 import { startingDesign, startingDesignKeys } from './starting-designs.ts';
-import { teamTone } from './team-tone.ts';
+import { teamFill, teamTone } from './team-tone.ts';
 
 // Colors a team may well choose: pale ones vanish on a light page, deep ones on a dark one.
 const teamColors = ['#ffff00', '#ffffff', '#000000', '#0b1f4d', '#7a1020', '#2e8b57', '#ff8800'];
@@ -28,6 +28,29 @@ describe('a team color fitted to the league design (step 2.272)', () => {
     }
   }
 
+  // Where a team is shown large (its emblem on its page, a game's side, a home page card's
+  // top line), the shape is drawn in the fitted fill with 26% of the page's text color in
+  // it (cards-css.ts), on the page or on a panel. It shows there at 3 to 1 (fix 1, T-828).
+  const textShare = 0.26;
+  for (const key of startingDesignKeys) {
+    const { colors, base } = startingDesign(key);
+    for (const [label, color] of [
+      ['white', '#ffffff'],
+      ['yellow', '#ffff00'],
+      ['black', '#000000'],
+    ] as const) {
+      it(`a ${label} team's emblem line and game side on the ${key} design (${base}) show`, () => {
+        const fill = teamFill(color, colors);
+        expect(fill).not.toBeNull();
+        const line = mixColors(fill ?? '', colors.text, textShare);
+        for (const surface of [colors.background, colors.panel]) {
+          expect(contrastRatio(fill ?? '', surface)).toBeGreaterThanOrEqual(3);
+          expect(contrastRatio(line, surface)).toBeGreaterThanOrEqual(3);
+        }
+      });
+    }
+  }
+
   it('a color that already reads is kept as chosen', () => {
     const { colors } = startingDesign(
       startingDesignKeys.find((key) => startingDesign(key).base === 'light') ??
@@ -40,5 +63,6 @@ describe('a team color fitted to the league design (step 2.272)', () => {
     const { colors } = startingDesign(startingDesignKeys[0]);
     expect(teamTone(null, colors)).toBeUndefined();
     expect(teamTone('red; background: url(x)', colors)).toBeUndefined();
+    expect(teamFill(null, colors)).toBeNull();
   });
 });

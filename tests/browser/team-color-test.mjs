@@ -12,6 +12,8 @@
 // saved, and the team's public page wears it (a bar over its head and its name in it). A
 // team added with no color wears the league's. Pictures at 390 and 1280 go to the lane's
 // `.local/` (TEAM_COLOR_PICTURES names the folder), never committed.
+// Fix 1: an SVG logo (a black shield, as many teams' logos are) gives its color too, and
+// that black team's emblem on its page shows at 3 to 1 on the dark design's page.
 // `--no-build` serves the build already here.
 import { deflateSync } from 'node:zlib';
 import {
@@ -84,15 +86,33 @@ function logoPng(side) {
   ]);
 }
 
+// An SVG logo: a black shield on a see-through ground, with no size of its own.
+const blackSvg = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 70">' +
+    '<path d="M30 2 L58 12 L54 48 L30 68 L6 48 L2 12 Z" fill="#000000"/></svg>',
+);
+
 async function addTeam(page, origin, teamName, logo) {
   await page.goto(`${origin}/north-valley/admin/teams`);
   const form = page.locator('form[data-form=create-team]');
   await form.locator('input[name=name]').fill(teamName);
   if (logo) {
     const box = form.locator('[data-color-from-logo=color] input[type=file]');
-    await box.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: logoPng(64) });
+    await box.setInputFiles(
+      logo === 'svg'
+        ? { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: blackSvg }
+        : { name: 'logo.png', mimeType: 'image/png', buffer: logoPng(64) },
+    );
     await form.locator('[data-logo-said=offered]').waitFor();
     const offered = await form.locator('input[name=color]').inputValue();
+    if (logo === 'svg') {
+      note('an SVG logo offers its own color', offered === '#000000', offered);
+      await Promise.all([
+        page.waitForURL(newTeamPage),
+        form.getByRole('button', { name: 'Add team' }).click(),
+      ]);
+      return;
+    }
     note('the logo offers its own color', offered === maroon, offered);
     note(
       'the offered color chooses "This color"',
@@ -120,6 +140,25 @@ async function wears(browser, origin) {
   try {
     await addTeam(page, origin, 'Maroons', true);
     await addTeam(page, origin, 'Plainfolk', false);
+    await addTeam(page, origin, 'Nightfall', 'svg');
+    await page.goto(`${origin}/north-valley/teams/nightfall`);
+    // A black team on the dark design: its large emblem's line is the fitted color with a
+    // little of the page's text in it, and shows at 3 to 1 on the page (T-828).
+    const emblem = await page.locator('header.ui-page-head .ui-emblem').evaluate((svg) => {
+      const rgb = (text) =>
+        text.startsWith('color(srgb')
+          ? (text.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => Number(v) * 255)
+          : (text.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => {
+        const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const ground = rgb(getComputedStyle(document.body).backgroundColor);
+      const line = rgb(getComputedStyle(svg).color);
+      const [p, q] = [lum(line), lum(ground)].sort((m, n) => n - m);
+      return { line, ground, ratio: (p + 0.05) / (q + 0.05) };
+    });
+    note("a black team's emblem shows on the dark page", emblem.ratio >= 3, JSON.stringify(emblem));
     await page.goto(`${origin}/north-valley/teams/maroons`);
     const head = page.locator('header.ui-page-head');
     note('the team page wears its own color', (await head.getAttribute('data-band')) === 'team');
@@ -169,6 +208,34 @@ async function wears(browser, origin) {
       "its name keeps the page's own title color",
       plainInk[0] === plainInk[1],
       plainInk.join(' '),
+    );
+  } finally {
+    await context.close();
+  }
+}
+
+// Scripts off (fix 1): the logo box is not drawn, and a color typed by hand still saves and
+// is worn on the team's page.
+async function scriptsOff(browser, origin) {
+  const context = await browser.newContext({ viewport: phone, javaScriptEnabled: false });
+  await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(60_000);
+  try {
+    await page.goto(`${origin}/north-valley/admin/teams`);
+    const form = page.locator('form[data-form=create-team]');
+    note('scripts off: no logo box', (await form.locator('[data-color-from-logo]').count()) === 0);
+    await form.locator('input[name=name]').fill('Handpicked');
+    await form.locator('input[name=color]').fill('#ffffff');
+    await form.locator('input[name=useOwnColors][value=no]').check();
+    await Promise.all([
+      page.waitForURL(/\/north-valley\/admin\/teams\/[0-9a-f-]{36}(#[a-z-]+)?$/),
+      form.getByRole('button', { name: 'Add team' }).click(),
+    ]);
+    await page.goto(`${origin}/north-valley/teams/handpicked`);
+    note(
+      'scripts off: the white typed by hand is saved and worn',
+      (await page.locator('header.ui-page-head').getAttribute('data-band')) === 'team',
     );
   } finally {
     await context.close();
@@ -272,6 +339,7 @@ if (built) {
     try {
       await journey(browser, origin);
       await wears(browser, origin);
+      await scriptsOff(browser, origin);
     } catch (error) {
       failures.push(whatWentWrong(error));
     }

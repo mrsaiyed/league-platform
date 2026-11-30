@@ -47,21 +47,53 @@ export function colorFromPixels(data: ArrayLike<number>): string | null {
 /** The largest side a logo is drawn at to be read: enough for its colors, quick on a phone. */
 const SIDE = 96;
 
-/** The color of the picture in `file`, read in the browser; null where none is found. */
-export async function colorFromPicture(file: Blob): Promise<string | null> {
-  const bitmap = await createImageBitmap(file);
+/** A picture the browser could not draw at all (a damaged file, or not a picture). */
+export const UNREADABLE = 'unreadable';
+
+/**
+ * The picture in `file`, drawn by the browser through an image element, so an SVG logo is
+ * read as a PNG or a JPEG is; rejected where the browser cannot draw it.
+ */
+function pictureOf(file: Blob): Promise<{ image: HTMLImageElement; address: string }> {
+  const address = URL.createObjectURL(file);
+  const image = new Image();
+  return new Promise((resolve, reject) => {
+    image.onload = () => resolve({ image, address });
+    image.onerror = () => {
+      URL.revokeObjectURL(address);
+      reject(new Error('unreadable picture'));
+    };
+    image.src = address;
+  });
+}
+
+/**
+ * The color of the picture in `file`, read in the browser: its color, null where the
+ * picture holds none, or UNREADABLE where the browser cannot draw it.
+ */
+export async function colorFromPicture(file: Blob): Promise<string | null | typeof UNREADABLE> {
+  let drawn: { image: HTMLImageElement; address: string };
   try {
-    const scale = Math.min(1, SIDE / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
+    drawn = await pictureOf(file);
+  } catch {
+    return UNREADABLE;
+  }
+  const { image, address } = drawn;
+  try {
+    // An SVG with no size of its own is drawn at the reading size.
+    const naturalWidth = image.naturalWidth > 0 ? image.naturalWidth : SIDE;
+    const naturalHeight = image.naturalHeight > 0 ? image.naturalHeight : SIDE;
+    const scale = Math.min(1, SIDE / Math.max(naturalWidth, naturalHeight));
+    const width = Math.max(1, Math.round(naturalWidth * scale));
+    const height = Math.max(1, Math.round(naturalHeight * scale));
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
-    if (context === null) return null;
-    context.drawImage(bitmap, 0, 0, width, height);
+    if (context === null) return UNREADABLE;
+    context.drawImage(image, 0, 0, width, height);
     return colorFromPixels(context.getImageData(0, 0, width, height).data);
   } finally {
-    bitmap.close();
+    URL.revokeObjectURL(address);
   }
 }

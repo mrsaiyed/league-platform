@@ -60,6 +60,8 @@ export const enAdminTeams = {
   'adminTeams.field.logoHint': 'The picture stays on your device. Only the color is saved.',
   'adminTeams.field.logoNoColor': 'No color was found in that picture. Pick one above.',
   'adminTeams.field.logoOffered': 'Color taken from the logo. Keep it or pick another, then save.',
+  'adminTeams.field.logoUnreadable':
+    'That file could not be read as a picture. Try a PNG, JPEG or SVG, or pick a color above.',
   'adminTeams.field.name': 'Name',
   // A team's color is a choice of two (step 2.170): none, the league's own colors, or this one.
   'adminTeams.field.noTeamColor': 'No team color',
