@@ -26,13 +26,7 @@ import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
-import {
-  answerSaved,
-  answerSavedAt,
-  refusedWith,
-  typedOf,
-  type FormState,
-} from '../list-forms/index.ts';
+import { answerSavedAt, refusedWith, typedOf, type FormState } from '../list-forms/index.ts';
 import {
   profileRefusal,
   wordBox,
@@ -118,7 +112,8 @@ export async function saveSettingAction(_state: FormState, form: FormData): Prom
   }
   const notice = { screen: 'settings', thing: key, said: result.said } as const;
   const at = sectionAddress(view.context.league, sectionOf(key));
-  return answerSaved(context, notice, `${at}#${settingPlace(key)}`);
+  // Back to the section, scripts on or off (T-822, S-242): its row says "Saved" once.
+  return answerSavedAt(context, notice, `${at}#${settingPlace(key)}`);
 }
 
 /**
@@ -201,7 +196,8 @@ async function answerProfileForm(
   }
   const at = sectionAddress(view.context.league, 'league');
   const place = formName === 'words' ? wordsPlace : profilePlace;
-  return answerSaved(context, notice, `${at}#${place}`);
+  // Back to the section, scripts on or off (T-822, S-242): its row says "Saved" once.
+  return answerSavedAt(context, notice, `${at}#${place}`);
 }
 
 /** The name the league shows (setLeagueName). */

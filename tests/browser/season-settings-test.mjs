@@ -88,8 +88,26 @@ if (built) {
       }
     };
     const panel = (on, part) => on.locator(`#season-${part}`);
-    const change = (on, part, name) =>
-      tap(on, panel(on, part).getByRole('link', { name }), new RegExp(`edit=${part}`));
+    // Each part is in its section's own page (step 2.267): Season's parts are rows whose link
+    // opens the form; Game rules, Scoring and stats and Standings keep their "Change" links.
+    const partSection = {
+      name: 'season',
+      rosters: 'season',
+      game: 'game',
+      recording: 'scoring',
+      standings: 'standings',
+    };
+    const change = async (on, part, name) => {
+      const section = partSection[part];
+      if ((await panel(on, part).count()) === 0) {
+        await on.goto(`${origin}/north-valley/admin/season?section=${section}`);
+      }
+      const link =
+        section === 'season'
+          ? panel(on, part).locator('a.settings-row-link')
+          : panel(on, part).getByRole('link', { name });
+      await tap(on, link, new RegExp(`edit=${part}`));
+    };
     /** The visitor's standings: each table's headings and teams in order. */
     const visitor = await pageAs(undefined);
     // Only the cells a visitor sees: a column left out of its place on a phone is drawn a
@@ -123,9 +141,22 @@ if (built) {
       /\/admin\/season\?section=season$/,
     );
     const main = await page.locator('main').innerText();
-    for (const title of ['Name and dates', 'Game rules', 'Games and statistics', 'Standings']) {
-      note(`Season settings shows "${title}"`, main.includes(title));
+    for (const [section, title] of [
+      ['season', 'Name and dates'],
+      ['game', 'Game rules'],
+      ['scoring', 'Games and statistics'],
+      ['standings', 'Standings'],
+    ]) {
+      const words =
+        section === 'season'
+          ? main
+          : await (async () => {
+              await page.goto(`${origin}/north-valley/admin/season?section=${section}`);
+              return page.locator('main').innerText();
+            })();
+      note(`Season settings shows "${title}" in its section`, words.includes(title));
     }
+    await page.goto(`${origin}/north-valley/admin/season?section=season`);
     note(
       'no rule is marked "Not in use yet": every one does what it says (step 2.138)',
       !main.includes('Not in use yet'),
@@ -343,11 +374,25 @@ if (built) {
 
     at = 'the owner sets a smallest roster and a lock date, and a team under it is reminded';
     await saveRosters('100', '', '2020-01-01', /\/admin\/season/);
-    const rosterFacts = await panel(page, 'rosters').innerText();
+    // The rosters are a row now (step 2.267): its value is a word, and its own form page
+    // holds what was saved.
+    const rosterBoxes = async () => {
+      await change(page, 'rosters', 'Change the roster rules');
+      return Promise.all(
+        ['rosterMin', 'rosterMax', 'locksOn'].map((name) =>
+          page.locator(`input[name=${name}]`).inputValue(),
+        ),
+      );
+    };
     note(
-      'Season settings says the smallest roster and the lock date',
-      rosterFacts.includes('At least 100 players') && rosterFacts.includes('January 1, 2020'),
-      rosterFacts,
+      'the rosters row says "Saved"',
+      (await panel(page, 'rosters').innerText()).includes('Saved: the roster rules.'),
+    );
+    const rosterFacts = await rosterBoxes();
+    note(
+      'Season settings keeps the smallest roster and the lock date',
+      rosterFacts.join(' ') === '100  2020-01-01',
+      rosterFacts.join(' | '),
     );
     await page.goto(`${origin}/north-valley/admin/teams`);
     await tap(page, page.locator('main a[href*="/admin/teams/"]').first(), /\/admin\/teams\/./);
@@ -404,13 +449,13 @@ if (built) {
     await saveRosters('', '', '', /\/admin\/season/);
     note(
       'with the boxes emptied the season has no roster limits again',
-      (await panel(page, 'rosters').innerText()).includes('No lock'),
+      (await rosterBoxes()).join('') === '',
     );
 
     at = 'the owner, with scripts on, changes the name and dates';
     const live = await pageAs('local-owner-token', true);
     await live.goto(`${origin}/north-valley/admin/season?season=fall-2026`);
-    await panel(live, 'name').getByRole('link', { name: 'Change the name and dates' }).click();
+    await panel(live, 'name').locator('a.settings-row-link').click();
     await live.waitForURL(/edit=name/);
     await live.getByLabel('Season name').fill(' ');
     await live.getByLabel('First day').fill(firstDay);
@@ -426,7 +471,7 @@ if (built) {
     await live.getByLabel('Last day').fill(leagueDay(worldNow, 17));
     await live.getByRole('button', { name: 'Save the name and dates' }).click();
     // The answer itself, ten seconds at most; then where the browser landed.
-    const saved = live.locator('#season-name [data-notice=saved]');
+    const saved = live.locator('#season-name [data-said=saved]');
     await saved.waitFor({ timeout: 10_000 });
     note('with scripts on, the save lands at the name and dates', /#season-name$/.test(live.url()));
     const named = await panel(live, 'name').innerText();
