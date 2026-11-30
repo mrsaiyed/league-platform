@@ -6,8 +6,10 @@ import { SeasonRules } from '@srleagues/contracts';
 import type { TiebreakStep } from '@srleagues/sports';
 import { fail, ok, type Result } from '../../../command/index.ts';
 import { readLevel } from '../level-document.ts';
+import { flipFor } from '../level-groups.ts';
 import type {
   DecidedGameRecord,
+  StandingsCoinFlipRecord,
   SeasonDivisionRow,
   SeasonTeamRow,
   StandingsAdjustmentWithReason,
@@ -85,6 +87,14 @@ export type LevelGroup = {
    * rows saved before migration 0022, or when one of the teams it names is no longer shown.
    */
   readonly steps: readonly TiebreakStep[] | null;
+  /**
+   * The recorded coin flips that ordered teams of the group (S-89, step 2.222): for each
+   * coin-flip step that applied, the latest flip naming exactly that step's teams (or,
+   * with no steps known, exactly the group's teams the flip placed), with when it was
+   * recorded, so the note can say the date. Absent when no flip ordered any of them,
+   * as when a later result separated the teams a flip was recorded for.
+   */
+  readonly coinFlips?: readonly StandingsCoinFlipRecord[];
 };
 
 export type StandingsTable = {
@@ -352,6 +362,13 @@ export async function readStandings(
   const loose = rows.filter((row) => row.divisionId === null || !divisions.has(row.divisionId));
   const looseTable = buildTable(null, loose, teams, adjustments, rankBy, gamesBetween);
   if (looseTable.lines.length > 0) tables.push(looseTable);
+  // The flips are read only when a flip placed some team (step 2.222).
+  const flips = rows.some((row) => row.decidedBy === 'coin-flip')
+    ? await store.coinFlips(season.id)
+    : [];
+  const placedByFlip = new Set(
+    rows.filter((row) => row.decidedBy === 'coin-flip').map((row) => row.teamId),
+  );
   return ok({
     seasonId: season.id,
     seasonName: season.name,
@@ -359,6 +376,35 @@ export async function readStandings(
     tiebreakers,
     columns,
     pointsPer,
-    tables,
+    tables:
+      flips.length === 0
+        ? tables
+        : tables.map((table) => ({
+            ...table,
+            levelGroups: table.levelGroups.map((group) => withFlips(group, flips, placedByFlip)),
+          })),
   });
+}
+
+/**
+ * A group with the flips that ordered its teams (step 2.222): only a flip naming exactly
+ * the teams a coin-flip step ordered (or, with no steps known, exactly the group's teams a
+ * flip placed). A flip for teams a later result separated matches no step: no date.
+ */
+function withFlips(
+  group: LevelGroup,
+  flips: readonly StandingsCoinFlipRecord[],
+  placedByFlip: ReadonlySet<string>,
+): LevelGroup {
+  const sets =
+    group.steps === null
+      ? [group.teamIds.filter((teamId) => placedByFlip.has(teamId))].filter((ids) => ids.length > 1)
+      : group.steps
+          .filter((step) => step.tiebreaker === 'coin-flip' && step.applied)
+          .map((step) => step.teams.map((team) => team.teamId));
+  const found = sets.flatMap((teamIds) => {
+    const flip = flipFor(flips, teamIds);
+    return flip === undefined ? [] : [{ teamIds: flip.teamIds, recordedAt: flip.recordedAt }];
+  });
+  return found.length === 0 ? group : { ...group, coinFlips: found };
 }

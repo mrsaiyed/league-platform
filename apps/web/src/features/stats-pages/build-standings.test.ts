@@ -129,10 +129,17 @@ async function tableAfter(
     teamStatTotals: async () => [],
     teamTurnoverGames: async () => [],
     people: async () => [],
+    // Each flip recorded a day apart, from 03:00 UTC on Nov 2 (the evening before in the
+    // league's own Chicago), in the order given (step 2.222).
+    coinFlips: async () =>
+      (options.coinFlips ?? []).map((teamIds, n) => ({
+        teamIds,
+        recordedAt: new Date(Date.UTC(2026, 10, 2 + n, 3)).toISOString(),
+      })),
   };
   const read = await readStandings(store, { seasonId });
   if (!read.ok) throw new Error('expected standings');
-  const [view] = buildStandingsViews(read.value);
+  const [view] = buildStandingsViews(read.value, 'America/Chicago');
   if (view === undefined) throw new Error('expected a table');
   return {
     view,
@@ -516,9 +523,38 @@ describe('the note beside each team of the standings', () => {
     );
     expect(order(flipped)).toEqual(['Comets', 'Rockets', 'Meteors']);
     expect(levelNoteBeside(flipped, 'Meteors')).toBe(
-      'Rockets and Meteors are level on win percentage (.000). A coin flip puts Rockets ahead.',
+      'Rockets and Meteors are level on win percentage (.000). Rockets is ahead, decided by a coin flip recorded on Nov 1, 2026.',
     );
     for (const made of [scored, allowed, flipped]) nothingPlacedAbove(made);
+  });
+
+  it('dates a coin flip by the latest flip naming exactly the teams, and drops it once a result separates them', async () => {
+    const games: readonly Game[] = [
+      ['Comets', 30, 'Rockets', 22],
+      ['Comets', 30, 'Meteors', 22],
+    ];
+    const rules = { ...defaultSeasonRules(), tiebreakers: ['point-difference', 'coin-flip'] };
+    // A flip naming other teams first (recorded Nov 1 in Chicago), then the pair's (Nov 2).
+    const coinFlips = [
+      ['Rockets', 'Comets'],
+      ['Rockets', 'Meteors'],
+    ];
+    const flipped = await tableAfter(['Comets', 'Meteors', 'Rockets'], games, {
+      rules,
+      coinFlips,
+    });
+    expect(order(flipped)).toEqual(['Comets', 'Rockets', 'Meteors']);
+    expect(levelNoteBeside(flipped, 'Rockets')).toBe(
+      'Rockets and Meteors are level on win percentage (.000). Rockets is ahead, decided by a coin flip recorded on Nov 2, 2026.',
+    );
+    // A later result separates them: the flip stays recorded, and nothing says it.
+    const separated = await tableAfter(
+      ['Comets', 'Meteors', 'Rockets'],
+      [...games, ['Meteors', 30, 'Rockets', 20]],
+      { rules, coinFlips },
+    );
+    expect(order(separated)).toEqual(['Comets', 'Meteors', 'Rockets']);
+    expect(separated.html).not.toContain('coin flip');
   });
 
   it('keeps today’s sentence for teams that nothing separates', async () => {
@@ -881,7 +917,7 @@ describe('the note for three or more level teams', () => {
       coinFlips: [['Cedar', 'Ash', 'Birch']],
     });
     expect(sharedNote(flipped, ['Cedar', 'Ash', 'Birch'])).toBe(
-      'Cedar, Ash, and Birch are level on win percentage (.500). A coin flip puts them in this order: Cedar, Ash, Birch.',
+      'Cedar, Ash, and Birch are level on win percentage (.500). In this order, decided by a coin flip recorded on Nov 1, 2026: Cedar, Ash, Birch.',
     );
   });
 
@@ -892,7 +928,8 @@ describe('the note for three or more level teams', () => {
     } satisfies SeasonRules;
     const two = await tableAfter(['Ash', 'Birch'], [], { rules, coinFlips: [['Birch', 'Ash']] });
     expect(order(two)).toEqual(['Birch', 'Ash']);
-    const pair = 'Birch and Ash have not played yet. A coin flip puts Birch ahead of Ash.';
+    const pair =
+      'Birch and Ash have not played yet. Birch is ahead of Ash, decided by a coin flip recorded on Nov 1, 2026.';
     for (const team of ['Birch', 'Ash']) expect(levelNoteBeside(two, team)).toBe(pair);
     const three = await tableAfter(['Ash', 'Birch', 'Cedar'], [], {
       rules,
@@ -900,7 +937,7 @@ describe('the note for three or more level teams', () => {
     });
     expect(order(three)).toEqual(['Cedar', 'Ash', 'Birch']);
     expect(levelNoteBeside(three, 'Ash')).toBe(
-      'Cedar, Ash, and Birch have not played yet. A coin flip puts them in this order: Cedar, Ash, Birch.',
+      'Cedar, Ash, and Birch have not played yet. In this order, decided by a coin flip recorded on Nov 1, 2026: Cedar, Ash, Birch.',
     );
   });
 });

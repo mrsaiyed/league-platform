@@ -195,6 +195,7 @@ export function worldStandingsRead(
     teamStatTotals: async (seasonId) => (await over()).teamStatTotals(seasonId),
     teamTurnoverGames: async (seasonId) => (await over()).teamTurnoverGames(seasonId),
     people: async (personIds) => (await over()).people(personIds),
+    coinFlips: async (seasonId) => (await over()).coinFlips(seasonId),
   };
 }
 
@@ -420,6 +421,12 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
           ...(walkUpIn(p, s?.roster ?? []) ? { walkUp: true as const } : {}),
           visibility: p.visibility,
         })),
+    // As list-standings-coin-flips.ts: not in the bin, in the order recorded; teams and when.
+    coinFlips: async (seasonId) =>
+      (at()?.coinFlips ?? [])
+        .filter((f) => f.seasonId === seasonId && !f.binned)
+        .sort(byId)
+        .map((f) => ({ teamIds: f.teamIds, recordedAt: f.recordedAt })),
   };
 }
 

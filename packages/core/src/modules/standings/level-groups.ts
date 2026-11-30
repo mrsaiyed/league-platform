@@ -22,10 +22,10 @@ export function sameTeams(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /** The latest flip naming exactly these teams (the one the calculation uses), if any. */
-export function flipFor(
-  flips: readonly SeasonCoinFlip[],
+export function flipFor<Flip extends { readonly teamIds: readonly string[] }>(
+  flips: readonly Flip[],
   teamIds: readonly string[],
-): SeasonCoinFlip | undefined {
+): Flip | undefined {
   return [...flips].reverse().find((flip) => sameTeams(flip.teamIds, teamIds));
 }
 

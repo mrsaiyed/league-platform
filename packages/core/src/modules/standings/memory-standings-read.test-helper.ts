@@ -112,6 +112,7 @@ export function memoryStandingsRead(): StandingsReadStore {
       { teamId: staffTeam, statKey: 'points', total: 100, gamesRecorded: 2 },
     ],
     teamTurnoverGames: async () => [],
+    coinFlips: async () => [],
     people: async (ids) =>
       ids.map((id) => ({
         id,

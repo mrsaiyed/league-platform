@@ -569,8 +569,8 @@ describe('the home page’s small standings', () => {
     const [season] = await stats.seasonsOf(adult);
     const result = await readStandings(stats.readStoreOf(adult), { seasonId: season?.id ?? '' });
     if (!result.ok) throw new Error('expected standings');
-    const [full] = buildStandingsViews(result.value);
-    const [east] = buildStandingsViews(result.value).map(compactStandings);
+    const [full] = buildStandingsViews(result.value, 'UTC');
+    const [east] = buildStandingsViews(result.value, 'UTC').map(compactStandings);
     expect(east?.columns.map((c) => c.key)).toEqual(['played', 'wins', 'losses', 'winPercentage']);
     expect(east?.rows.map((row) => row.cells['winPercentage'])).toEqual(['.667', '.667', '.000']);
     // Step 2.198, the lead's answer (a): who is level and on what; the reasons are on the

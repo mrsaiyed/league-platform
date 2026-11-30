@@ -82,11 +82,34 @@ function tiebreakerList(tiebreakers: readonly string[]): string {
     .join(t('standings.level.tiebreakerJoin'));
 }
 
+/**
+ * The day a recorded coin flip naming exactly these teams was recorded, in the league's own
+ * time zone ("Nov 2, 2026"), or null when no flip of the group names exactly them.
+ */
+type FlipDate = (teamIds: readonly string[]) => string | null;
+
+const sameTeams = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((teamId) => b.includes(teamId));
+
+function flipDates(group: LevelGroup, timeZone: string): FlipDate {
+  const day = new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone,
+  });
+  return (teamIds) => {
+    const flip = (group.coinFlips ?? []).find((f) => sameTeams(f.teamIds, teamIds));
+    return flip === undefined ? null : day.format(new Date(flip.recordedAt));
+  };
+}
+
 /** What two level teams' places come down to: the first team, and its number and the second's. */
 function twoTeamReason(
   by: Tiebreaker,
   [first, second]: readonly [StandingsLine, StandingsLine],
   gamesBetween: number | null,
+  flipDate: FlipDate,
 ): string {
   const team = first.team.name;
   switch (by) {
@@ -108,8 +131,12 @@ function twoTeamReason(
         ahead: whole.format(first.pointsAgainst),
         behind: whole.format(second.pointsAgainst),
       });
-    case 'coin-flip':
-      return t('standings.level.by.coin-flip', { team });
+    case 'coin-flip': {
+      const date = flipDate([first.team.id, second.team.id]);
+      return date === null
+        ? t('standings.level.by.coin-flip', { team })
+        : t('standings.level.by.coin-flip-on', { team, date });
+    }
     case 'head-to-head':
       // Only for two teams that met (levelNote): "the game" once, "the games" more often.
       return t.plural('standings.level.by.head-to-head', gamesBetween === 1 ? 1 : 2, { team });
@@ -227,6 +254,7 @@ function stepSentences(
   steps: readonly TiebreakStep[],
   members: readonly StandingsLine[],
   pointsPer: Standings['pointsPer'],
+  flipDate: FlipDate,
 ): string[] {
   const nameOf = new Map(members.map((line) => [line.team.id, line.team.name]));
   const position = new Map(members.map((line, n) => [line.team.id, n]));
@@ -341,18 +369,12 @@ function stepSentences(
     // A coin flip none recorded covers: the last sentence says they are still level.
     if (!step.applied) continue;
     if (by === 'coin-flip') {
-      const [first, second] = teams;
-      if (teams.length === 2 && first !== undefined && second !== undefined) {
-        sentences.push(
-          t('standings.level.ahead.coin-flip', {
-            team: nameOf.get(first.teamId) ?? '',
-            other: nameOf.get(second.teamId) ?? '',
-          }),
-        );
-      } else {
-        const values = entries.format(teams.map((team) => nameOf.get(team.teamId) ?? ''));
-        sentences.push(t(orderedBy['coin-flip'], { values }));
-      }
+      sentences.push(
+        flipText(
+          teams.map((team) => nameOf.get(team.teamId) ?? ''),
+          flipDate(teams.map((team) => team.teamId)),
+        ),
+      );
       continue;
     }
     // A figure is the team's own, the same in every step: once given, it is not given again
@@ -418,14 +440,52 @@ function stepSentences(
  * What a recorded coin flip did (S-89), for the teams of a group it ordered, in the table's
  * order: said wherever such teams are told about, so the note never leaves the flip out.
  */
-function flipSentence(lines: readonly StandingsLine[]): string | null {
+function flipSentence(
+  lines: readonly StandingsLine[],
+  group: LevelGroup,
+  flipDate: FlipDate,
+): string | null {
   const flipped = lines.filter((line) => line.orderedBy === 'coin-flip');
-  const [first, second] = flipped;
-  if (first === undefined || second === undefined) return null;
-  if (flipped.length === 2) {
-    return t('standings.level.ahead.coin-flip', { team: first.team.name, other: second.team.name });
+  if (flipped.length < 2) return null;
+  // Each recorded flip whose teams are all among them, with its date (step 2.222), when
+  // those flips account for every team a flip placed; otherwise the one undated sentence.
+  const ids = flipped.map((line) => line.team.id);
+  const flips = (group.coinFlips ?? []).filter((flip) =>
+    flip.teamIds.every((teamId) => ids.includes(teamId)),
+  );
+  const covered = new Set(flips.flatMap((flip) => flip.teamIds));
+  if (flips.length > 0 && covered.size === ids.length) {
+    return flips
+      .map((flip) => {
+        const teams = flipped.filter((line) => flip.teamIds.includes(line.team.id));
+        return flipText(
+          teams.map((line) => line.team.name),
+          flipDate(teams.map((line) => line.team.id)),
+        );
+      })
+      .join(t('standings.level.sentenceJoin'));
   }
-  return t(orderedBy['coin-flip'], { values: entries.format(flipped.map((l) => l.team.name)) });
+  return flipText(
+    flipped.map((line) => line.team.name),
+    null,
+  );
+}
+
+/**
+ * The sentence for teams a coin flip put in order, in the table's order: with the day the
+ * flip was recorded when it is known (step 2.222), "decided by a coin flip recorded on".
+ */
+function flipText(teams: readonly string[], date: string | null): string {
+  const [first, second] = teams;
+  if (teams.length === 2 && first !== undefined && second !== undefined) {
+    return date === null
+      ? t('standings.level.ahead.coin-flip', { team: first, other: second })
+      : t('standings.level.ahead.coin-flip-on', { team: first, other: second, date });
+  }
+  const values = entries.format(teams);
+  return date === null
+    ? t(orderedBy['coin-flip'], { values })
+    : t('standings.level.order.coin-flip-on', { values, date });
 }
 
 /** The shared note for teams nothing in the rules separates: true of each, however many. */
@@ -443,6 +503,7 @@ function levelNote(
   members: readonly StandingsLine[],
   tiebreakers: readonly string[],
   pointsPer: Standings['pointsPer'],
+  flipDate: FlipDate,
 ): { readonly id: string | null; readonly text: string; readonly brief?: string } {
   const stillTied = members.every((line) => line.orderedBy === 'still-tied');
   if (stillTied && new Set(members.map((line) => line.rank)).size === 1) return stillTiedNote();
@@ -471,7 +532,7 @@ function levelNote(
   ) {
     return {
       id: null,
-      text: [level, twoTeamReason(by, [first, second], group.gamesBetween)].join(join),
+      text: [level, twoTeamReason(by, [first, second], group.gamesBetween, flipDate)].join(join),
       brief: level,
     };
   }
@@ -479,7 +540,7 @@ function levelNote(
   if (group.steps !== null && members.length >= 3 && members.length === group.teamIds.length) {
     return {
       id: null,
-      text: [level, ...stepSentences(group.steps, members, pointsPer)].join(join),
+      text: [level, ...stepSentences(group.steps, members, pointsPer, flipDate)].join(join),
       brief: level,
     };
   }
@@ -505,7 +566,7 @@ function levelNote(
       t('standings.level.stillLevel', { teams: names.format(part.map((l) => l.team.name)) }),
     );
   }
-  const flip = flipSentence(members);
+  const flip = flipSentence(members, group, flipDate);
   if (flip !== null) sentences.push(flip);
   return { id: null, text: sentences.join(join), brief: level };
 }
@@ -621,7 +682,12 @@ function adjustmentText(f: CoreTable['footnotes'][number], rankBy: Standings['ra
   return t('standings.adjustment', { changes, reason: f.reason });
 }
 
-function tableView(table: CoreTable, index: number, standings: Standings): StandingsTableView {
+function tableView(
+  table: CoreTable,
+  index: number,
+  standings: Standings,
+  timeZone: string,
+): StandingsTableView {
   const footnotes: StandingsFootnote[] = table.footnotes.map((f) => ({
     id: `adjustment-${f.number}`,
     text: adjustmentText(f, standings.rankBy),
@@ -640,6 +706,7 @@ function tableView(table: CoreTable, index: number, standings: Standings): Stand
   };
   table.levelGroups.forEach((group, n) => {
     const members = group.teamIds.flatMap((id) => table.lines.filter((l) => l.team.id === id));
+    const flipDate = flipDates(group, timeZone);
     // A team that has not played is level only because none counts as 0: it is told so,
     // and is in no note about the teams that have played.
     const idle = members
@@ -650,7 +717,7 @@ function tableView(table: CoreTable, index: number, standings: Standings): Stand
       const notPlayed = t('standings.level.notPlayed', {
         teams: names.format(idle.map((l) => l.team.name)),
       });
-      const flip = flipSentence(idle);
+      const flip = flipSentence(idle, group, flipDate);
       mark(idle, {
         id: `not-played-${n + 1}`,
         text: flip === null ? notPlayed : [notPlayed, flip].join(t('standings.level.sentenceJoin')),
@@ -658,7 +725,7 @@ function tableView(table: CoreTable, index: number, standings: Standings): Stand
       });
     }
     if (played.length >= 2) {
-      const note = levelNote(group, played, standings.tiebreakers, standings.pointsPer);
+      const note = levelNote(group, played, standings.tiebreakers, standings.pointsPer, flipDate);
       mark(played, {
         id: note.id ?? `level-${n + 1}`,
         text: note.text,
@@ -708,6 +775,10 @@ function tableView(table: CoreTable, index: number, standings: Standings): Stand
   };
 }
 
-export function buildStandingsViews(standings: Standings): StandingsTableView[] {
-  return standings.tables.map((table, index) => tableView(table, index, standings));
+/**
+ * The tables as the page draws them. `timeZone` is the league's own: the day a coin flip
+ * was recorded is said in it, as the other days the public pages give (step 2.222).
+ */
+export function buildStandingsViews(standings: Standings, timeZone: string): StandingsTableView[] {
+  return standings.tables.map((table, index) => tableView(table, index, standings, timeZone));
 }
