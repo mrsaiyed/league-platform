@@ -16,7 +16,11 @@
 // makes the same lookups and changes nothing. Every write's transaction checks first that
 // the league is still unpublished.
 //
-// Made-up data only (T-201): it takes a PGlite, never an address.
+// Where it runs: a PGlite (a database folder on this computer, and the tests), or an opened
+// hosted target (step 2.258): the tables' owner's session for the reads outside any league's
+// fence, the app's own login for every command, exactly as the web app would. The caller
+// (scripts/transfer-source-export.mjs) opens and guards the target; nothing here reads a
+// setting or an address.
 import type { PGlite } from '@electric-sql/pglite';
 import {
   addDraftGame,
@@ -53,6 +57,8 @@ import {
 } from '@srleagues/core';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
+import type { DatabaseHandle } from '../db/database-handle.ts';
+import { pgliteDriver, type SqlSession } from '../migrations/index.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   accessStore,
@@ -70,8 +76,26 @@ import {
 
 type Tx = LeaguesTx & SchedulingTx & GamesTx & StandingsTx & TeamsTx & PeopleTx;
 
-export type SourceTransferOptions = {
-  readonly pglite: PGlite;
+/** A hosted database, opened (openLeagueMakingTarget): the transfer closes neither part. */
+export type SourceTransferTarget = {
+  /** Reads outside any league's fence: the tables' owner on a hosted database. */
+  readonly login: SqlSession;
+  /** The commands' database: each command in its own fenced transaction. */
+  readonly db: DatabaseHandle;
+};
+
+/** Where the transfer (and the totals check) runs: a PGlite, or a hosted target. */
+export type SourceTransferWhere =
+  | { readonly pglite: PGlite; readonly on?: undefined }
+  | { readonly on: SourceTransferTarget; readonly pglite?: undefined };
+
+/** The reads' session of either place. */
+export const sessionOf = (where: SourceTransferWhere): SqlSession =>
+  where.pglite !== undefined ? pgliteDriver(where.pglite) : where.on.login;
+
+export type SourceTransferOptions = SourceTransferWhere & SourceTransferWork;
+
+export type SourceTransferWork = {
   /** The league's short name: a league made by `npm run league:make`, still unpublished. */
   readonly league: string;
   /** The email of the league's account the transfer acts as (its owner or an admin). */
@@ -141,9 +165,9 @@ export function whileDraft<T extends Tx>(runner: TransactionRunner<T>): Transact
 export async function transferSourceExport(
   options: SourceTransferOptions,
 ): Promise<SourceTransferOutcome> {
-  const { pglite } = options;
+  const session = sessionOf(options);
   const league = (
-    await pglite.query<{ id: string; time_zone: string; status: string }>(
+    await session.query<{ id: string; time_zone: string; status: string }>(
       'select id, time_zone, status from leagues where slug = $1 and deleted_at is null',
       [options.league],
     )
@@ -151,14 +175,14 @@ export async function transferSourceExport(
   if (league === undefined) return { ok: false, problem: 'league-not-found' };
   if (league.status !== 'draft') return { ok: false, problem: 'league-published' };
   const account = (
-    await pglite.query<{ id: string }>('select id from accounts where lower(email) = lower($1)', [
+    await session.query<{ id: string }>('select id from accounts where lower(email) = lower($1)', [
       options.actorEmail,
     ])
   ).rows[0];
   if (account === undefined) return { ok: false, problem: 'account-not-found' };
   const leagueId = league.id;
   const q = async <T>(sql: string, params: readonly unknown[]) =>
-    (await pglite.query<T>(sql, [leagueId, ...params])).rows;
+    (await session.query<T>(sql, [leagueId, ...params])).rows;
   /** Whether a row of the league with this id is there (in the bin or not: an admin's choice). */
   const there = async (table: string, id: string) =>
     (
@@ -229,7 +253,11 @@ export async function transferSourceExport(
   }
 
   const clock = options.clock ?? systemClock;
-  const db = createDatabase({ kind: 'pglite', pglite });
+  // A hosted target's database belongs to its opener; a PGlite's is made, and closed, here.
+  const db =
+    options.pglite !== undefined
+      ? createDatabase({ kind: 'pglite', pglite: options.pglite })
+      : options.on.db;
   const made = zero();
   const found = zero();
   const skipped = zero();
@@ -622,6 +650,6 @@ export async function transferSourceExport(
     }
     throw error;
   } finally {
-    await db.close();
+    if (options.pglite !== undefined) await db.close();
   }
 }

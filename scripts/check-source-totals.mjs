@@ -6,7 +6,10 @@
 // nothing unless --report <new file name>, a file made inside the export's folder, refused
 // if the name is already there (as the reader's script does).
 //
-// Made-up data only (T-201): it opens a database folder on this computer, never an address.
+// Where: a database folder on this computer, or with --hosted a hosted database reached as
+// the transfer reaches it (step 2.258, transfer-hosted-source.mjs): settings only from this
+// terminal, checked before anything connects. It asks nothing there: it only reads. It
+// never prints an error's message. Made-up data only until the founder's own run (T-201).
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -17,8 +20,16 @@ import {
   readSourceExport,
   sourceExportLimits,
 } from '@srleagues/core';
-import { checkSourceTotalsInFolder } from '@srleagues/database';
+import {
+  checkSourceTotals,
+  checkSourceTotalsInFolder,
+  openLeagueMakingTarget,
+} from '@srleagues/database';
+import { trackerProjectFor } from '@srleagues/providers';
 import * as words from './check-source-totals.messages.mjs';
+import { placeWords, targetProblemLines } from './make-league.messages.mjs';
+import { hostedTransferSourceFor } from './transfer-hosted-source.mjs';
+import { hosted as hostedWords } from './transfer-source-export.messages.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -29,6 +40,7 @@ try {
       from: { type: 'string' },
       league: { type: 'string' },
       db: { type: 'string' },
+      hosted: { type: 'boolean', default: false },
       report: { type: 'string' },
       help: { type: 'boolean', default: false },
     },
@@ -56,6 +68,26 @@ if (values.report !== undefined) {
     console.error(words.reportName);
     process.exit(2);
   }
+}
+let hostedSource;
+if (values.hosted) {
+  if (values.db !== undefined) {
+    console.error(hostedWords.hostedAndFolder);
+    process.exit(2);
+  }
+  const envFile = path.join(root, '.env');
+  const chosen = hostedTransferSourceFor({
+    env: process.env,
+    envFileText: fs.existsSync(envFile) ? fs.readFileSync(envFile, 'utf8') : undefined,
+    terminal: process.stdin.isTTY === true,
+    root,
+    trackerProject: trackerProjectFor(import.meta.url),
+  });
+  if ('problems' in chosen) {
+    for (const line of chosen.problems) console.error(line);
+    process.exit(2);
+  }
+  hostedSource = chosen.source;
 }
 const from = path.resolve(values.from);
 if (!fs.existsSync(from)) {
@@ -108,20 +140,48 @@ if (read.data === null || read.problems.some((p) => p.level === 'file')) {
   process.exit(2);
 }
 
-const databaseFolder = values.db ?? path.join(root, '.local', 'seed-db');
-const outcome = await checkSourceTotalsInFolder(databaseFolder, {
+const work = {
   league: values.league,
   data: read.data,
   waiting: read.waiting.map((w) => ({ table: w.table, rows: w.rows })),
-});
+};
+/** The check's outcome and where it read, or null when it could not (already said). */
+async function checked() {
+  if (hostedSource === undefined) {
+    const databaseFolder = values.db ?? path.join(root, '.local', 'seed-db');
+    const outcome = await checkSourceTotalsInFolder(databaseFolder, work);
+    return { outcome, where: words.databaseLine(path.resolve(databaseFolder)) };
+  }
+  const opened = await openLeagueMakingTarget(hostedSource);
+  if (!opened.ok) {
+    for (const line of targetProblemLines(opened.problem)) console.error(line);
+    return null;
+  }
+  const { target } = opened;
+  try {
+    const outcome = await checkSourceTotals({ ...work, on: target });
+    return { outcome, where: `Database: ${placeWords(target.place)}` };
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null ? error.code : undefined;
+    const shown = typeof code === 'string' && /^[A-Z0-9_]{2,24}$/.test(code) ? code : undefined;
+    console.error(hostedWords.unexpected(shown));
+    return null;
+  } finally {
+    try {
+      await target.close();
+    } catch {
+      // Its error may name the address; the check has already read what it read.
+    }
+  }
+}
+const result = await checked();
+if (result === null) process.exit(2);
+const { outcome, where } = result;
 if (!outcome.ok) {
   console.error(words.problems[outcome.problem]);
   process.exit(2);
 }
-const lines = [
-  ...describeSourceTotalsCheck(outcome.check),
-  words.databaseLine(path.resolve(databaseFolder)),
-];
+const lines = [...describeSourceTotalsCheck(outcome.check), where];
 for (const line of lines) console.log(line);
 if (target !== null) {
   try {
