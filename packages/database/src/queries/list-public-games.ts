@@ -1,7 +1,8 @@
 // A season's published games for the public pages, in time order (those with no time
 // last), all of them or one team's (P7 §4, U-5). Built field by field (T-29): teams
 // by name and color, the venue's name and place, scores, status, a final game's overtime
-// periods (0021) and its regulation periods, and no person.
+// periods (0021) and its regulation periods, whether the old site recorded its day (S-216),
+// and no person.
 // A game in the bin, or one of a season still being set up, is not there.
 import { sql } from 'kysely';
 import { rulesOfGame, type PublicGame } from '@srleagues/core';
@@ -67,6 +68,7 @@ export async function listPublicGames(
         'local_date',
       ),
       'games.status as status',
+      'games.day_not_recorded as day_not_recorded',
       'games.home_score as home_score',
       'games.away_score as away_score',
       'games.overtime_periods as overtime_periods',
@@ -114,6 +116,7 @@ export async function listPublicGames(
     number: row.game_number,
     startsAt: row.starts_at === null ? null : row.starts_at.toISOString(),
     localDate: row.local_date,
+    ...(row.day_not_recorded ? { dayNotRecorded: true as const } : {}),
     status: row.status,
     homeTeam: {
       id: row.home_id,

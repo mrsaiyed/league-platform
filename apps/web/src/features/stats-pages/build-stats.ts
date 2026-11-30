@@ -28,8 +28,10 @@ export const parseBy = (value: string | undefined): StatsBy =>
   value === 'total' ? 'total' : 'average';
 
 const known = {
+  minutes: ['stat.minutes', 'stat.minutes.short'],
   points: ['stat.points', 'stat.points.short'],
   fg3: ['stat.fg3', 'stat.fg3.short'],
+  fg2: ['stat.fg2', 'stat.fg2.short'],
   fg1: ['stat.fg1', 'stat.fg1.short'],
   rebounds: ['stat.rebounds', 'stat.rebounds.short'],
   assists: ['stat.assists', 'stat.assists.short'],

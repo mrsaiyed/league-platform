@@ -10,6 +10,10 @@ export const enSchedule = {
   'schedule.awaitingResult': 'Awaiting result',
   'schedule.dateAndTimeToBeSet': '{date}, time to be announced',
   'schedule.dateToBeSet': 'Date to be announced',
+  // A game brought from an old site that recorded no day for it (S-216, step 2.273): its
+  // day is a best guess, so it is said with this mark and never with a time.
+  'schedule.dayNotRecorded': '{date} (day not recorded)',
+  'schedule.dayNotRecordedNoDate': 'Day not recorded',
   'schedule.empty': 'No games have been scheduled for this season yet.',
   'schedule.gameNumber': 'Game {number}',
   // A round's heading whose games are on two days, or on three or more (step 2.261). For
