@@ -3,7 +3,7 @@
 // about the page. Worked out once, from the address as it arrived, by the league's layout;
 // a page that knows more (a game's page names both teams) gives its whole title itself. Nothing here names a person: a youth
 // league's previews show no names at all, whatever its name setting (S-213).
-import { adminAreas, leagueUrl, type LeagueAddressee } from '@srleagues/core';
+import { adminAreas, leagueUrl, type AdminArea, type LeagueAddressee } from '@srleagues/core';
 import type { Metadata } from 'next';
 import { t } from '../../server/messages.ts';
 import { menuPageAt } from './current-menu-page.ts';
@@ -29,12 +29,16 @@ function under(path: string, base: string): readonly string[] | null {
  * the league's home, whose tab is the league's name alone) and its preview's sentence.
  * Null for the admin to someone who does not run the league, and for "my" pages to someone
  * signed out: they are sent elsewhere, and their preview is our site's name only (review L5).
+ * An admin area this server does not draw (`shownArea`, from server/releases.ts: an area
+ * not built yet, in staging and production) is named as an address that is no area, since
+ * that is how its page answers there: nothing unfinished shows, not even in the tab.
  */
 export function pageWordsAt(
   league: LeagueAddressee,
   leagueName: string,
   path: string,
   viewer: PageViewer,
+  shownArea: (area: AdminArea) => boolean,
 ): PageWords | null {
   const at = plain(path);
   const named = { league: leagueName };
@@ -50,7 +54,7 @@ export function pageWordsAt(
   const admin = under(at, plain(leagueUrl(league, 'admin')));
   if (admin !== null) {
     if (!viewer.runsTheLeague) return null;
-    const area = adminAreas.find((one) => one === admin[0]);
+    const area = adminAreas.find((one) => one === admin[0] && shownArea(one));
     const adminName = t('admin.title');
     return {
       name:

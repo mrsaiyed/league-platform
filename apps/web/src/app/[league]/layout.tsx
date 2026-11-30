@@ -28,6 +28,7 @@ import { siteOfThisRequest } from '../../server/league-site.ts';
 import { leagueRobots, siteFactsOfThisRequest } from '../../server/league-search-marks.ts';
 import { leagueView, signedInEmail } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
+import { shownHere } from '../../server/releases.ts';
 import { pathHeader } from '../../server/request-facts-header.ts';
 import './league-site.css';
 
@@ -81,10 +82,13 @@ export async function generateMetadata({ params }: LeagueRouteProps): Promise<Me
     siteOfThisRequest(league.id, league.slug),
     headers().then((all) => all.get(pathHeader) ?? ''),
   ]);
-  const words = pageWordsAt(league, site.name, path, {
-    signedIn: view.context.account !== null,
-    runsTheLeague: view.runsTheLeague,
-  });
+  const words = pageWordsAt(
+    league,
+    site.name,
+    path,
+    { signedIn: view.context.account !== null, runsTheLeague: view.runsTheLeague },
+    shownHere().adminArea,
+  );
   return {
     ...(words === null ? {} : leaguePageMetadata(site.name, words)),
     ...leagueRobots(await siteFactsOfThisRequest(league.id), (await webPorts()).testCopy),
