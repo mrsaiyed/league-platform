@@ -12,7 +12,6 @@ const shots = [
   ['settings-sections-phone', 390],
   ['settings-sections', 1280],
   ['setup-divisions', 390],
-  ['setup-rules', 390],
   ['team-color', 390],
   ['comparison', 1280],
 ];
