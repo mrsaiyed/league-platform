@@ -539,6 +539,10 @@ describe('review fixes', () => {
     expect(displayCss).toContain(String.raw`'\25BC' / ''`);
     expect(displayCss).toMatch(/\.ui-sort-button \{[^}]*min-block-size: var\(--tap\)/);
     expect(displayCss).toMatch(/\.ui-note-mark a \{[^}]*min-block-size: 1\.5rem/);
+    // A row's linked name is 44 high, its extra height taken back from the cell's padding.
+    expect(displayCss).toMatch(
+      /\.ui-table tbody th a\[data-row-link\] \{[^}]*padding-block: calc\(var\(--step-3\) - var\(--step-1\) \/ 2\);[^}]*margin-block: calc\(var\(--step-1\) \/ 2 - var\(--step-3\)\);[^}]*min-block-size: var\(--tap\);/,
+    );
   });
 });
 
