@@ -17,6 +17,7 @@ import {
   type CommandDeps,
   type TrackerTx,
 } from '@srleagues/core';
+import { westernDigits } from './western-digits.ts';
 
 export const gameActions = ['final', 'forfeit', 'postpone', 'cancel', 'putBack'] as const;
 export type GameAction = (typeof gameActions)[number];
@@ -44,7 +45,7 @@ export type GameActionResult =
 
 /** A whole number written in a field; undefined (so the command refuses it) when it is not. */
 function numberOf(text: string | undefined): number | undefined {
-  const trimmed = (text ?? '').trim();
+  const trimmed = westernDigits(text ?? '').trim();
   return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
 }
 
@@ -154,4 +155,40 @@ async function isFinalWith(
     read.value.game.homeScore === homeScore &&
     read.value.game.awayScore === awayScore
   );
+}
+
+/**
+ * Whether a final score typed in the games list's two boxes is a tie the game's rules do not
+ * allow (step 2.186): then nothing is asked, "Make this final?" never comes, and the command
+ * answers at once, with what was typed kept. It cannot save such a tie, so its answer is the
+ * real reason: the season archived, the game already final or cancelled, the page out of
+ * date, or else that the season does not allow ties. When the game cannot be read here, the
+ * question comes and the command itself refuses the tie after "Yes", as before.
+ */
+export async function tieAnsweredAtOnce(
+  fields: GameFields,
+  context: CommandContext,
+  deps: CommandDeps<TrackerTx>,
+): Promise<boolean> {
+  const [homeScore, awayScore] = [numberOf(fields['homeScore']), numberOf(fields['awayScore'])];
+  if (homeScore === undefined || homeScore !== awayScore) return false;
+  const read = await getBoxScoreSheet(context, { gameId: fields['gameId'] }, deps);
+  return read.ok && !read.value.allowTies;
+}
+
+/**
+ * The games list's final score, by the step its form says (step 2.186): `'ask'` when the
+ * question "Make this final?" comes first; else the command's answer, run through `once`
+ * (a double tap runs it once). Only the question's "Yes" saves, except a tie the season
+ * does not allow, which the command answers at once with its own reason.
+ */
+export async function finalScoreAnswer(
+  fields: GameFields,
+  context: CommandContext,
+  deps: CommandDeps<TrackerTx>,
+  once: (run: () => Promise<GameActionResult>) => Promise<GameActionResult> = (run) => run(),
+): Promise<GameActionResult | 'ask'> {
+  const confirmed = fields['step'] === 'confirm' && fields['confirmed'] === 'yes';
+  if (!confirmed && !(await tieAnsweredAtOnce(fields, context, deps))) return 'ask';
+  return once(() => runGameAction('final', fields, context, deps));
 }

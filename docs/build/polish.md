@@ -224,6 +224,10 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.233 (Low): in a reopened marked game the scoring screen offers no stand-in to pick; a marked game "marked not started" holds no stand-ins, so the other side cannot be recorded (players added at the table or a paper box score are the way out); the transfer does not yet compare the other side's totals with the tracker's; on the marked side a person added at the table and later taken off loses their own line (counts stay in the Total); the public statistics read loads every marked game's whole saved state.
 
 - 2.233 leftover: the scoring screen offers no stand-in to pick in a reopened tracker game (its roster read lists people only).
+- 2.186 (Low): a tied "Save final score" on the games list reads the whole box score sheet (roster, lines, names) only to learn whether the season allows ties; a small rules read would do.
+- 2.186 (Low): `PlayersPoints` re-adds its form listener on every render (`useEffect` on the whole props object, as `ScoreCheck` did); depend on the score field, the players and a stable key.
+- 2.186 (Low): a mix of digit scripts in one box ("٣0３" reads as 303) is accepted; other scripts than the five read (Eastern Arabic, Persian, Devanagari, Bengali, full-width) are refused by name.
+- 2.186 (Low): the box score's done test opens the grid by its own address (`openBoxScore`), not from the admin's home.
 - 2.139 review (Low): a word typed only in the singular makes its plural with "s" ("Classs", "Matchs", "Boxs"); say beside the Words boxes that the plural can be typed, or add "es" after s, x, z, ch, sh.
 - 2.139 review (Low): a sentence with "a" before a league word reads wrong for a vowel ("a Elder", "Add a Age group"; `en/account.ts`, `en/admin-divisions.ts`); rewrite those few so they need no article.
 - 2.139 review (Low): the Words boxes refuse the zero-width non-joiner, so a Persian word that needs U+200C cannot be typed; allow U+200C and U+200D inside a word only (`packages/contracts/src/league-wording.ts`).
@@ -243,3 +247,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.164 review (Low): `one-meaning-short-words.test.ts` reads only message pairs: a short word with no `Full`/`.short` partner, or a full name built in code, escapes it (none today).
 - 2.164 review (Low): the scoreboard's sides are not links (a top line of links instead, T-793), which S-211 should say for a product reader; one key line serves both box scores (`game-content.tsx`, from `tables[0]`).
 - 2.164 review (Low): a game outside the public schedule (`listed` undefined) links its teams to the current season's pages, whatever season the game is in (`game-page.tsx`).
+- 2.165 review (Low): on the night clocks go back, two games an hour apart read the same ("Sun, Nov 1, 1:30 AM" in Chicago) and the zone line names no offset; say "(CDT)"/"(CST)" beside a time on that night.
+- 2.165 review (Low): a time typed into the grid inside the spring gap (02:30 on 2027-03-14, Chicago) is saved as another hour (`insert-published-games.ts`, `at time zone`) and read back as "3:30 AM" with no word; refuse a time in the gap.
+- 2.165 review (Low): a league zone `Etc/GMT+5` reads "GMT-05:00 (GMT+5)" (an `Etc/` name has its sign reversed); write an `Etc/` zone like a zone with no city.
+- 2.165 fix (Low): a league that saves `Asia/Kolkata` is stored as `Asia/Calcutta` (the zone's old name, as the runtime gives it back), so its zone line reads "India Standard Time (Calcutta)"; keep the name the admin typed, or name the city from the current name.

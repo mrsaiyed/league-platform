@@ -41,7 +41,7 @@ import { webPorts } from '../../server/container.ts';
 import { scorekeepersAddress } from '../scorekeepers-area/index.ts';
 import type { GameNames } from '../../server/games-area-ports.ts';
 import { commandContextOf } from '../../server/context.ts';
-import { gameWhenText, type LeagueTimes } from '../../server/game-when.ts';
+import { gameWhenText, timesAreText, type LeagueTimes } from '../../server/game-when.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import { noticeHolderOf, savedNoticesHere, type SavedNotice } from '../../server/saved-notice.ts';
@@ -627,6 +627,10 @@ export async function GamesPage({
           </a>
         ) : null}
       </PageHead>
+      {/* Its times are the league's own: its zone, named once (step 2.165). */}
+      <p className="staff-quiet" data-times-zone="">
+        {timesAreText(times)}
+      </p>
       {saved === undefined || aboutRow !== undefined ? null : (
         <SaidLine kind={savedKind}>{saved}</SaidLine>
       )}

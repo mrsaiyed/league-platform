@@ -5,6 +5,7 @@ import {
   heldGameHref,
   heldGameMark,
   heldGames,
+  heldGameWhen,
   heldGameWords,
   type HeldGame,
 } from './held-games.ts';
@@ -205,5 +206,18 @@ describe('a held game whose league the device does not know (step 2.38, part 2)'
       teams: null,
     };
     expect(heldGameWords(known, t).name).toBe('A game scored on this device');
+  });
+});
+
+describe('heldGameWhen (step 2.165, review H2)', () => {
+  it('writes the last tap in the league’s zone, in the one form, whatever the device’s zone', () => {
+    // 00:00Z on Nov 23 is 6:00 PM on Nov 22 in Chicago, 9:00 AM on Nov 23 in Tokyo.
+    const at = Date.parse('2026-11-23T00:00:00.000Z');
+    expect(heldGameWhen(at, { locale: 'en', timeZone: 'America/Chicago' }, t)).toBe(
+      'Sun, Nov 22, 6:00 PM',
+    );
+    expect(heldGameWhen(at, { locale: 'en', timeZone: 'Asia/Tokyo' }, t)).toBe(
+      'Mon, Nov 23, 9:00 AM',
+    );
   });
 });

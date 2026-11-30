@@ -3,7 +3,7 @@
 // games are in a clash, and the clashes in words. No page code here, so it is tested
 // without a server.
 import type { Clash, ScheduleDraftView, ScheduleGame, VenueWithCourts } from '@srleagues/core';
-import { leagueDayText } from '../../server/game-when.ts';
+import { leagueClockText, leagueDayText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 
 /** A team as the grid names it; one in the bin (`removed`) is only named, never offered. */
@@ -142,20 +142,13 @@ export function dayText(date: string): string {
   return leagueDayText(date, locale);
 }
 
-const clockFormat = new Intl.DateTimeFormat(locale, {
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'UTC',
-});
-
 /**
  * A time of day in words, "6:00 PM", for the league's own clock time as the grid holds it
- * ("18:00"); a value that is not a time is given back as it is. Only how it is written:
- * the time is the league's own already (step 2.165 names the zone).
+ * ("18:00"); a value that is not a time is given back as it is. Written by the admin's one
+ * helper (server/game-when.ts); the page names the zone once (step 2.165).
  */
 export function clockText(time: string): string {
-  const at = new Date(`1970-01-01T${time}:00.000Z`);
-  return /^\d{2}:\d{2}$/.test(time) && !Number.isNaN(at.getTime()) ? clockFormat.format(at) : time;
+  return leagueClockText(time, locale);
 }
 
 /** The day after `date` by `days`, as YYYY-MM-DD; undefined for a value that is not a day. */

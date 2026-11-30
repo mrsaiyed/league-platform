@@ -10,6 +10,7 @@ import { StaffTrail } from '../staff/index.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { momentText, timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { prepareExportAction } from './actions.ts';
@@ -23,16 +24,10 @@ export async function ExportPage({ league }: { readonly league: string }) {
   const listed = await listMyExports(context, {}, ports.exports.deps);
   if (!listed.ok) return forbidden();
   const clock = await ports.publicSchedule.clockOf(here.id);
-  const when = new Intl.DateTimeFormat(locale, {
-    timeZone: clock.timeZone,
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const times = { locale, timeZone: clock.timeZone };
   const stateOf = (item: MyExport) =>
     item.state === 'ready'
-      ? t('adminExport.state.ready', { date: when.format(item.expiresAt) })
+      ? t('adminExport.state.ready', { date: momentText(item.expiresAt.getTime(), times) })
       : item.state === 'failed'
         ? t(`adminExport.failure.${item.failure}`)
         : t(`adminExport.state.${item.state}`);
@@ -48,6 +43,10 @@ export async function ExportPage({ league }: { readonly league: string }) {
         here={t('adminExport.title')}
       />
       <PageHead title={t('adminExport.title')} sub={t('adminExport.intro')} />
+      {/* Its times are the league's own: its zone, named once (step 2.165). */}
+      <p className="staff-quiet" data-times-zone="">
+        {timesAreText(times)}
+      </p>
       <section className="staff-panel" aria-labelledby="export-prepare-title">
         <h2 id="export-prepare-title">{t('adminExport.prepare')}</h2>
         <p className="staff-quiet">{t('adminExport.passwordAgain')}</p>
@@ -74,7 +73,7 @@ export async function ExportPage({ league }: { readonly league: string }) {
               <li key={item.id} className="staff-row" data-export={item.id} data-state={item.state}>
                 <span className="staff-row-words">
                   <span className="staff-row-facts">
-                    {t('adminExport.askedAt', { date: when.format(item.askedAt) })}
+                    {t('adminExport.askedAt', { date: momentText(item.askedAt.getTime(), times) })}
                   </span>
                   <span role="status">{stateOf(item)}</span>
                 </span>

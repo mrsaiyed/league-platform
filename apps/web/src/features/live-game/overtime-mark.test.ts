@@ -110,6 +110,7 @@ async function pageHtml(world: World) {
     leagueId: liveLeagueId,
     title: gameTitle(page.value),
     status: page.value.game.status,
+    timesAre: 'Times are Central Time (Chicago).',
     truth: gameTruthOf(page.value, { now: new Date().toISOString(), today: '2000-01-01' }),
     start: null,
     corrected: null,

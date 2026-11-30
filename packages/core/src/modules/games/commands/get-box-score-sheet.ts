@@ -37,6 +37,11 @@ export type BoxScoreSheet = {
   /** Whether the grid asks for minutes played. */
   readonly minutes: boolean;
   /**
+   * Whether the rules that apply to this game allow a tie (step 2.186): the games list's two
+   * boxes refuse a tie at once when they do not, before asking "Make this final?".
+   */
+  readonly allowTies: boolean;
+  /**
    * Null when the sheet can be saved; otherwise why not: the game is cancelled,
    * postponed (it waits for a new date and is not played yet: step 2.158), tracked live
    * (corrected in the tracker's grid, even once final), or decided (reopen it to correct
@@ -106,6 +111,7 @@ export const getBoxScoreSheet = defineCommand({
       statKeys,
       minutes: columns.minutes || lines.some((line) => line.secondsPlayed !== null),
       locked,
+      allowTies: rules.allowTies,
     });
   },
 });

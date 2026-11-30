@@ -12,6 +12,8 @@ export const enSite = {
   'common.loading': 'Loading',
   'common.notFound': 'We could not find that page.',
   'common.notFoundTitle': 'Page not found',
+  'common.timesAre': 'Times are {zone}.',
+  'common.zoneName': '{zone} ({city})',
   'display.away': 'Away',
   'display.cancelled': 'Cancelled',
   'display.filters': 'Choose what to show',

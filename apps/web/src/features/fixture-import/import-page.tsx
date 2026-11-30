@@ -3,6 +3,7 @@ import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import type { ImportNames } from '../../server/fixture-import-ports.ts';
+import { leagueClockText, leagueDayText, timesAreText } from '../../server/game-when.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t } from '../../server/messages.ts';
 import { IntoView, takeNotice } from '../list-forms/index.ts';
@@ -24,19 +25,6 @@ const sizeLimitText = new Intl.NumberFormat(locale, {
 }).format(maxUploadBytes / 1000);
 
 const columnList = new Intl.ListFormat(locale, { style: 'short', type: 'unit' });
-
-const dayFormat = new Intl.DateTimeFormat(locale, {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-function dayText(date: string): string {
-  const day = new Date(`${date}T00:00:00.000Z`);
-  return Number.isNaN(day.getTime()) ? date : dayFormat.format(day);
-}
 
 /** The hidden fields every step on an import carries: the league's route value, which import. */
 function ImportFields({
@@ -131,8 +119,8 @@ function GameTable({
               return (
                 <tr key={g.rowNumber}>
                   <td>{g.rowNumber}</td>
-                  <td>{dayText(g.date)}</td>
-                  <td>{g.time ?? none}</td>
+                  <td>{leagueDayText(g.date, locale)}</td>
+                  <td>{g.time === null ? none : leagueClockText(g.time, locale)}</td>
                   <td>{names.teams[g.homeTeamId] ?? none}</td>
                   <td>{names.teams[g.awayTeamId] ?? none}</td>
                   <td>{place}</td>
@@ -273,6 +261,8 @@ export async function ImportPage({
     shown === undefined ? undefined : await fixtureImport.namesOf(addressee.id, shown.seasonId);
   const draftCount =
     season === undefined ? 0 : await fixtureImport.draftChangeCount(context, season.id);
+  const { publicSchedule } = await webPorts();
+  const clock = await publicSchedule.clockOf(addressee.id);
 
   return (
     <main className="admin-import">
@@ -314,6 +304,10 @@ export async function ImportPage({
                 ? t('admin.import.draftEmpty')
                 : t.plural('admin.import.draft', draftCount)}
             </span>
+          </p>
+          {/* A file's days and times are taken as the league's own: its zone, named once. */}
+          <p className="staff-quiet" data-times-zone="">
+            {timesAreText({ locale, timeZone: clock.timeZone })}
           </p>
           {importId !== undefined && shown === undefined && notice?.problem !== true ? (
             <p className="ui-notice" data-kind="error" role="alert">

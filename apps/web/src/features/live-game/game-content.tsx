@@ -34,6 +34,8 @@ export type GameView = {
   readonly truth: PublicGameTruth;
   /** Null: a postponed or cancelled game with no date. */
   readonly start: string | null;
+  /** "Times are Central Time (Chicago).": said once, beside the start (step 2.165). */
+  readonly timesAre: string;
   readonly corrected: string | null;
   readonly snapshot: GameSnapshot;
   readonly snapshotAddress: string;
@@ -128,7 +130,14 @@ export function GameContent({ view }: { readonly view: GameView }) {
         <h1 className="ui-visually-hidden" dir="auto">
           {view.title}
         </h1>
-        {view.start === null ? null : <p className="ui-page-sub">{view.start}</p>}
+        {view.start === null ? null : (
+          <>
+            <p className="ui-page-sub">{view.start}</p>
+            <p className="ui-page-sub" data-times-zone="">
+              {view.timesAre}
+            </p>
+          </>
+        )}
         {view.corrected === null ? null : (
           <p className="ui-page-sub game-corrected">{view.corrected}</p>
         )}
