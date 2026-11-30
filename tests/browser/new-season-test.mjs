@@ -103,7 +103,7 @@ if (built) {
     };
     /** "Start a new season" in Season settings, with one choice of what teams come. */
     const start = async (name, slug, carry) => {
-      await page.goto(`${origin}/north-valley/admin/season`);
+      await page.goto(`${origin}/north-valley/admin/season?section=season&setting=start`);
       const form = page.locator('form[data-form=start-season]');
       await form.locator('input[name=name]').fill(name);
       await form.locator('input[name=slug]').fill(slug);
@@ -168,7 +168,7 @@ if (built) {
     };
 
     at = 'the owner reads what a new season copies';
-    await page.goto(`${origin}/north-valley/admin/season`);
+    await page.goto(`${origin}/north-valley/admin/season?section=season&setting=start`);
     const copies = await page.locator('[data-start-copies]').innerText();
     note(
       'the form says what is copied and what is not',
@@ -182,14 +182,21 @@ if (built) {
     at = 'a league with no current season: Teams leads to the form';
     // Harbor City is made with no current season (LOCAL_NO_CURRENT_SEASON, below).
     await page.goto(`${origin}/harbor-city/admin/teams`);
-    const toForm = page.locator('main a[href$="/harbor-city/admin/season#start-season"]');
+    // "Start a new season" is its own page of the Season section (step 2.267, T-822).
+    const toForm = page.locator(
+      'main a[href$="/harbor-city/admin/season?section=season&setting=start#start-season"]',
+    );
     note(
       'with no current season, Teams lists no team and offers to start a season',
       (await page.locator('main [data-team-row]').count()) === 0 &&
         (await page.locator('form[data-form=create-team]').count()) === 0 &&
         (await toForm.count()) === 1,
     );
-    await tap(page, toForm, /\/harbor-city\/admin\/season#start-season$/);
+    await tap(
+      page,
+      toForm,
+      /\/harbor-city\/admin\/season\?section=season&setting=start#start-season$/,
+    );
     note(
       'it leads to "Start a new season", which says nothing is copied',
       (await page.locator('#start-season form[data-form=start-season]').count()) === 1 &&

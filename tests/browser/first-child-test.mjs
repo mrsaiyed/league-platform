@@ -67,7 +67,9 @@ try {
   const visitor = await (await browser.newContext()).newPage();
   page.setDefaultTimeout(60_000);
   visitor.setDefaultTimeout(60_000);
-  const settings = `${origin}/${league}/admin/settings?section=privacy`;
+  // Each setting has its own page (step 2.267, T-822): the tick's and the names'.
+  const settings = `${origin}/${league}/admin/settings?section=privacy&setting=children-in-full`;
+  const namesPage = `${origin}/${league}/admin/settings?section=privacy&setting=public-names`;
   const said = () => page.locator('main [role=status], main [role=alert]').first().innerText();
   const submit = async (button, url = /done=|problem=/) => {
     try {
@@ -125,6 +127,7 @@ try {
     'no tick is offered in an adult league with no child',
     (await page.locator(`${confirmation} input[type=checkbox]`).count()) === 0,
   );
+  await page.goto(namesPage);
   // The names form, turned by hand into a yes to "children in full", ticked.
   await page
     .locator(`${names} form`)
@@ -251,7 +254,8 @@ try {
     !(await visitor.content()).includes('Bea Lark') && !(await visitor.title()).includes('Lark'),
     await visitor.title(),
   );
-  await page.goto(settings);
+  // The ask is Publishing's (step 2.267: Publishing is Privacy's first row, its own page).
+  await page.goto(`${origin}/${league}/admin/settings?section=privacy&setting=publish`);
   note(
     'League settings asks to confirm the privacy choices',
     (await page.locator('main').innerText()).includes(
@@ -261,7 +265,7 @@ try {
   await yesIs('the yes is no', 'no');
 
   at = 'the owner confirms again: Bea is shown in full';
-  await page.goto(settings);
+  await page.goto(namesPage);
   await page.locator(`${names} input[type=radio][value="fullName"]`).check();
   note(
     'full names are saved',

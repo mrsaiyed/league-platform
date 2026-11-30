@@ -236,12 +236,7 @@ export async function SettingsPage({
   const declared =
     open === undefined || leagueRow !== undefined || settingAsked === undefined
       ? undefined
-      : rows.find(
-          (row) =>
-            rowKeyOf(row.key) === settingAsked &&
-            sectionOf(row.key) === open &&
-            notes?.rows?.[row.key]?.offered !== false,
-        );
+      : rows.find((row) => rowKeyOf(row.key) === settingAsked && sectionOf(row.key) === open);
   const pageRow = leagueRow ?? (declared === undefined ? undefined : rowKeyOf(declared.key));
   const profileForm = leagueRow === undefined ? undefined : profileFormOf[leagueRow];
   const address =
@@ -342,16 +337,16 @@ export async function SettingsPage({
     ...(Object.keys(leagueRowPlaces) as LeagueRow[])
       .filter((row) => leagueRowPlaces[row] === section)
       .flatMap((row) => leagueRows[row] ?? []),
-    ...(notes === undefined ? [] : rowsOf(section, rows))
-      .filter((row) => notes?.rows?.[row.key]?.offered !== false)
-      .map((row) => ({
-        key: rowKeyOf(row.key),
-        name: shortWords(row)?.name ?? say(row.label),
-        value: declaredValue(row, say),
-        href: settingAddress(view.context.league, section, rowKeyOf(row.key)),
-        id: settingPlace(row.key),
-        said: settingSaid?.key === row.key ? settingSaid.text : undefined,
-      })),
+    // A setting not offered yet (the children's tick in an adult league with no child) keeps
+    // its row and its page, which says why there is nothing to set (step 2.146).
+    ...(notes === undefined ? [] : rowsOf(section, rows)).map((row) => ({
+      key: rowKeyOf(row.key),
+      name: shortWords(row)?.name ?? say(row.label),
+      value: declaredValue(row, say),
+      href: settingAddress(view.context.league, section, rowKeyOf(row.key)),
+      id: settingPlace(row.key),
+      said: settingSaid?.key === row.key ? settingSaid.text : undefined,
+    })),
   ];
   return (
     <main className="admin-settings settings-layout" data-open={open}>

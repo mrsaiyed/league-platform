@@ -49,7 +49,8 @@ let browser;
 const origin = `http://localhost:${await freePort()}`;
 const limit = { timeout: 60_000 };
 const league = 'quiet-pines';
-const settings = `${origin}/${league}/admin/settings?section=league`;
+// Words is a row of the League section with its own page (step 2.267, T-822).
+const settings = `${origin}/${league}/admin/settings?section=league&setting=words`;
 const box = (page, name) => page.locator(`form[data-form="league-words"] input[name="${name}"]`);
 const section = 'section#settings-words';
 const saveButton = (page) => page.locator(`${section} form[data-form="league-words"] button`);
@@ -160,7 +161,7 @@ if (browser) {
   await step('a league with "Conference" and "Week" shows neither word of ours', async () => {
     const page = await signedIn(false);
     const nv = `${origin}/north-valley`;
-    await page.goto(`${nv}/admin/settings?section=league`, limit);
+    await page.goto(`${nv}/admin/settings?section=league&setting=words`, limit);
     await box(page, 'words.division.one').fill('Conference', limit);
     await box(page, 'words.round.one').fill('Week', limit);
     await box(page, 'words.teamLeader.one').fill('Skipper', limit);

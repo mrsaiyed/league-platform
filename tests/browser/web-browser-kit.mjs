@@ -347,7 +347,8 @@ export async function accessibilityProblems(page) {
  * that stood there before the press. Scripts on (drawn again in place) or off (a page that
  * answers the post). Returns whether it was saved and the words. A refusal is a new line
  * with each answer (`ListForm`'s `data-answer`, a mark that changes with every answer), so
- * a second refusal in a row that reads as the first is still told from it.
+ * a second refusal in a row that reads as the first is still told from it. A setting on its
+ * own page (step 2.267) is answered on its row back in its section.
  */
 export async function settingAnswer(page, section, button, timeout = 10_000) {
   const before = 'data-answered-before';
@@ -355,14 +356,16 @@ export async function settingAnswer(page, section, button, timeout = 10_000) {
     .locator(section)
     .first()
     .evaluate((element, mark) => {
-      for (const old of element.querySelectorAll('[data-said], [data-problem]')) {
+      for (const old of element.ownerDocument.querySelectorAll('[data-said], [data-problem]')) {
         old.setAttribute(mark, '');
       }
     }, before);
   await button.click({ timeout });
+  // A setting on its own page (step 2.267, T-822): a save comes back to its section, where
+  // "Saved: …" is said on the setting's row; a refusal stays in its form on its own page.
   const fresh = page
     .locator(
-      `${section} [data-said="saved"]:not([${before}]), ${section} [data-problem="setting"]:not([${before}])`,
+      `${section} [data-said="saved"]:not([${before}]), ${section} [data-problem="setting"]:not([${before}]), .settings-row [data-said="saved"]:not([${before}])`,
     )
     .first();
   await fresh.waitFor({ timeout });

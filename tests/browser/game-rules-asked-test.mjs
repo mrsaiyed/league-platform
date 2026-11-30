@@ -60,6 +60,8 @@ const server = startNext(['start', '--port', new URL(origin).port], {
   LOCAL_NOW: worldNow,
 });
 const seasonPage = `${origin}/${league}/admin/season`;
+// "Start a new season" is a row of the Season section with its own page (step 2.267, T-822).
+const startPage = `${seasonPage}?section=season&setting=start`;
 let browser;
 
 /** A page signed in as the owner, scripts on or off. */
@@ -95,7 +97,7 @@ async function gameRulesOf(page, slug) {
 
 /** Starts a season from the form: `more` fills boxes by name, `clock` picks the clock. */
 async function startSeason(page, { name, slug, clock, mercyLead, teamFoulsReset, carry }) {
-  await page.goto(seasonPage);
+  await page.goto(startPage);
   const form = startForm(page);
   await form.locator('input[name=name]').fill(name);
   await form.locator('input[name=slug]').fill(slug);
@@ -110,7 +112,7 @@ async function startSeason(page, { name, slug, clock, mercyLead, teamFoulsReset,
   await tap(
     page,
     form.getByRole('button', { name: 'Start the season', exact: true }),
-    new RegExp(`\\?season=${slug}(#|$)`),
+    new RegExp(`\\?season=${slug}&section=season(#|$)`),
   );
   await answered(page, `${name} is ready. Visitors cannot see it until you show it.`);
 }
@@ -136,7 +138,7 @@ try {
         page.getByRole('button', { name: 'Save the game rules' }),
         /season=fall-2026/,
       );
-      await page.goto(seasonPage);
+      await page.goto(startPage);
       const kept = startForm(page).locator('[data-last-minutes-kept]');
       note(
         'the start form says the new season keeps it with either clock',
@@ -172,7 +174,7 @@ try {
       await tap(
         page,
         page.getByRole('button', { name: 'Yes, make it current' }),
-        /\?season=rules-2027(#|$)/,
+        /\?season=rules-2027&section=season(#|$)/,
       );
       await answered(page, 'Rules 2027 is the current season now.');
       note(
@@ -298,7 +300,7 @@ try {
   });
 
   await step('a new season started from Rules 2027 offers its answers', async () => {
-    await page.goto(seasonPage);
+    await page.goto(startPage);
     const form = startForm(page);
     const offered = {
       mode: await form.locator('input[name=clockMode]:checked').getAttribute('value'),
@@ -340,7 +342,7 @@ try {
     await step(`${named}: a refused start keeps what was typed`, async () => {
       const on = scripts ? page : await ownerPage(false);
       try {
-        await on.goto(seasonPage);
+        await on.goto(startPage);
         const form = startForm(on);
         const typed = {
           name: `Kept ${named}`,
