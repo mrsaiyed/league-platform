@@ -85,7 +85,9 @@ const kinds = async (leagueId: string) => {
       (select count(*) from player_game_stats where league_id = $1)::int as game_lines`,
     [leagueId],
   );
-  return rows[0];
+  const row = rows[0];
+  if (row === undefined) throw new Error('no counts');
+  return row;
 };
 
 beforeAll(async () => {
