@@ -106,6 +106,10 @@ async function clippedCells(page) {
           out.push(`${name}: its text is cut by the cell`);
           continue;
         }
+        // A cell its box's edge cuts is drawn not at all until scrolled whole (T-794): marked
+        // `data-cut` and of no opacity, it is out of view, not half in it. Marked but still
+        // drawn, it is judged as any other.
+        if (cell.hasAttribute('data-cut') && own.opacity === '0') continue;
         let clip = null;
         for (let e = cell.parentElement; e && e !== document.body; e = e.parentElement) {
           if (getComputedStyle(e).overflowX !== 'visible') {
