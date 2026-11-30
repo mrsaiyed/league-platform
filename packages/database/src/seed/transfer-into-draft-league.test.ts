@@ -1,9 +1,17 @@
 // The practice transfer's own reads name the league (CLAUDE.md: no query without a
 // league ID; review of step 2.260, L1). The file runs as the tables' owner, outside the
 // fence, so the two-league test cannot see a read that leaves the league out: this reads
-// each SQL text the file sends and wants the league named in it.
+// each SQL text the file sends and wants the league named in it. And run on a database
+// that already holds the seed leagues, it changes no row of theirs (T-65): the isolation
+// coverage test's reviewed reason for it rests on that case.
 import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
+import { applyMigrations } from '../migrations/apply-migrations.ts';
+import { pgliteDriver } from '../migrations/pglite-driver.ts';
+import { sampleExport } from '../transfers/source-transfer-sample.test-helper.ts';
+import { seedLeaguesInto } from './seed-leagues.ts';
+import { transferIntoDraftLeague, transferredLeague } from './transfer-into-draft-league.ts';
 
 const source = readFileSync(new URL('./transfer-into-draft-league.ts', import.meta.url), 'utf8');
 const sqlTexts = [...source.matchAll(/'((?:select|update|insert|delete)\b[^']*)'/gi)].map(
@@ -15,4 +23,57 @@ describe('transferIntoDraftLeague', () => {
     expect(sqlTexts.length).toBeGreaterThanOrEqual(2);
     for (const sql of sqlTexts) expect(sql).toMatch(/\bleague_id = \$1\b/);
   });
+});
+
+/** Every row of every table with a league column, outside one league, as text. */
+async function rowsOutside(pglite: PGlite, leagueId: string | null) {
+  const tables = await pglite.query<{ table_name: string }>(
+    `select table_name from information_schema.columns
+      where table_schema = 'public' and column_name = 'league_id'
+        and table_name in (select table_name from information_schema.tables
+                            where table_schema = 'public' and table_type = 'BASE TABLE')
+      order by table_name`,
+  );
+  const out: Record<string, string[]> = {};
+  for (const { table_name: table } of tables.rows) {
+    const rows = await pglite.query<{ row: string }>(
+      `select t::text as row from ${table} t
+        where t.league_id is distinct from $1::uuid order by 1`,
+      [leagueId],
+    );
+    out[table] = rows.rows.map((r) => r.row);
+  }
+  return out;
+}
+
+describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
+  it('fills only the draft league it made: every other league is as it was', async () => {
+    const pglite = new PGlite();
+    try {
+      const built = await applyMigrations(pgliteDriver(pglite));
+      expect(built.ok).toBe(true);
+      await seedLeaguesInto(pglite);
+      const before = await rowsOutside(pglite, null);
+      // Two leagues or more already there, with seasons, for it to leave alone.
+      expect((before['seasons'] ?? []).length).toBeGreaterThanOrEqual(2);
+      const leagues = await pglite.query<{ n: number }>('select count(*)::int as n from leagues');
+      expect(leagues.rows[0]?.n ?? 0).toBeGreaterThanOrEqual(2);
+
+      const done = await transferIntoDraftLeague(pglite, { data: sampleExport(), waiting: [] });
+      expect(done).toMatchObject({ ok: true });
+      const made = await pglite.query<{ id: string }>('select id from leagues where slug = $1', [
+        transferredLeague.slug,
+      ]);
+      const draftId = made.rows[0]?.id ?? '';
+      const games = await pglite.query<{ n: number }>(
+        'select count(*)::int as n from games where league_id = $1',
+        [draftId],
+      );
+      // It did reach its own league: a case that wrote nothing would prove nothing.
+      expect(games.rows[0]?.n ?? 0).toBeGreaterThan(0);
+      expect(await rowsOutside(pglite, draftId)).toEqual(before);
+    } finally {
+      await pglite.close();
+    }
+  }, 120_000);
 });
