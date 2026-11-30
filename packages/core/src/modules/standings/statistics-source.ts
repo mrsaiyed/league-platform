@@ -8,6 +8,7 @@ import type { Audience } from '../leagues/index.ts';
 import {
   numberInPlace,
   showName,
+  shownAsChild,
   statsShown,
   type NamePolicy,
   type TeamStatsSetting,
@@ -50,6 +51,12 @@ export type PlayerName = {
    * taken off (R-17), or there is no number.
    */
   readonly number: string | null;
+  /**
+   * Present, and true, for a person shown under the children's rule (shownAsChild, or a
+   * walk-up of unknown age, S-136): they have a player's page only when the admin chose
+   * player pages `on`, never by the starting setting (S-199).
+   */
+  readonly child?: true;
 };
 
 export type VisiblePlayer = {
@@ -149,7 +156,15 @@ export function playerNameOf(
   return shown === undefined
     ? { text: null, hiddenBecause: 'no_name', number: null }
     : shown.shown
-      ? { text: shown.text, hiddenBecause: null, number: null }
+      ? {
+          text: shown.text,
+          hiddenBecause: null,
+          number: null,
+          ...(person !== undefined &&
+          (person.walkUp === true || shownAsChild(person.isMinor, viewing.audience))
+            ? { child: true as const }
+            : {}),
+        }
       : // A name the league hides (R-24) is worded as a removed one's, but shows the
         // player's number in its place, as their roster does (numberInPlace).
         {

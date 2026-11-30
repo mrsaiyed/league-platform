@@ -65,7 +65,7 @@ export async function StatsPage({
   const season = chooseSeason(seasons, asked);
   if (season === undefined && asked !== undefined && asked !== '') return notFound();
   const by = parseBy(firstValue(search['by']));
-  const playerHref = playerPageHref(addressee, await publicStats.playerPagesOn(addressee.id));
+  const playerHref = playerPageHref(addressee, await publicStats.playerPagesOf(addressee.id));
   const data =
     season === undefined
       ? undefined

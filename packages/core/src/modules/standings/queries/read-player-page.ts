@@ -1,10 +1,11 @@
 // A player's page (step 2.131, P7 §6 "Player pages"): the player's name as the league shows
 // it (T-81, the name settings), their team and number, a line for every final game, each
 // season's totals and averages, and their career in this league. Not a command: it changes
-// nothing. The server builds `viewing` and `pagesOn` (readPlayerPages), never the request.
+// nothing. The server builds `viewing` and `pages` (readPlayerPages), never the request.
 //
 // Who sees what (T-758), strictest first. The page is "not found", with nothing said of
-// why, when: the league's player pages are off (A-15); the person is not this league's or
+// why, when: the league's player pages are off (A-15); the person is shown as a child
+// and pages are on only by the starting setting, not the admin's `on` (S-199); the person is not this league's or
 // is in the bin; they asked to be taken off (R-17); or this viewer may see the numbers of
 // none of the teams they played for or are on (S-22: a staff-only team's player is not
 // found to a visitor, shown to that team's coach and the league's admins). A team whose
@@ -15,6 +16,7 @@
 import { seasonTotals, type CaptureMode, type StatsGame } from '@srleagues/sports';
 import { fail, ok, type Result } from '../../../command/index.ts';
 import { statisticsKept } from '../../games/index.ts';
+import type { PlayerPagesState } from '../../leagues/index.ts';
 import { statsShown, type TeamStatsSetting } from '../../people/index.ts';
 import type { PlayerGameRecord, PlayerPageStore, SeasonTeamRow } from '../read-ports.ts';
 import {
@@ -127,14 +129,14 @@ export async function readPlayerPage(
   store: PlayerPageStore,
   input: {
     readonly personId: string;
-    /** Whether the league shows player pages (readPlayerPages). */
-    readonly pagesOn: boolean;
+    /** Whether the league shows player pages, and by whose choice (readPlayerPages). */
+    readonly pages: PlayerPagesState;
     readonly viewing: StatisticsViewing;
   },
 ): Promise<Result<PlayerPage, ReadPlayerPageError>> {
   const notFound = fail({ code: 'player-not-found' as const });
   const { personId, viewing } = input;
-  if (!input.pagesOn) return notFound;
+  if (input.pages === 'off') return notFound;
   const [people, seasons, records] = await Promise.all([
     store.people([personId]),
     store.seasons(),
@@ -236,6 +238,10 @@ export async function readPlayerPage(
   // setting keeps apart. Whoever is shown the name sees the page; the public name function
   // shows staff no more than a visitor, so under hidden names nobody has one.
   if (name.hiddenBecause !== null) return notFound;
+  // S-199: a child's page is a choice an admin made, never the starting setting's. Under
+  // `byAudience` a person shown as a child (a walk-up of unknown age with them) has none,
+  // to anyone, even in an adult league.
+  if (name.child === true && input.pages !== 'onByChoice') return notFound;
   return ok({
     personId,
     name,

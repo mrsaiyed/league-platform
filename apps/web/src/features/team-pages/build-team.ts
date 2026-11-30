@@ -221,7 +221,7 @@ export async function loadTeamStats(
     /** Who is looking, from the server's session; the public viewer when left out (step 2.46). */
     readonly viewer?: Viewer;
     /** A player's page address, when the league shows player pages; no links without. */
-    readonly playerHref?: (personId: string) => string | undefined;
+    readonly playerHref?: (personId: string, child: boolean) => string | undefined;
   },
 ): Promise<TeamStatsView | undefined> {
   const table = await readStatisticsTable(store, {

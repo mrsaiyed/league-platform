@@ -680,6 +680,18 @@ describe('a statistics line whose name is not shown (R-17, R-24, S-34)', () => {
     expect(hrefOf(undefined, row(null))).toEqual({});
   });
 
+  it('tells the address whether the row is shown as a child (S-199)', () => {
+    const asked: boolean[] = [];
+    const link = (personId: string, child: boolean) => {
+      asked.push(child);
+      return child ? undefined : `/x/players/${personId}`;
+    };
+    const named = { text: 'Quinn S.', hiddenBecause: null, number: null };
+    expect(hrefOf(link, { personId: 'p1', name: { ...named, child: true } })).toEqual({});
+    expect(hrefOf(link, { personId: 'p2', name: named })).toEqual({ href: '/x/players/p2' });
+    expect(asked).toEqual([true, false]);
+  });
+
   it('draws no player link at all under hidden names, and one for every row under shown ones', async () => {
     const [season] = await seasonsOf(adult);
     if (season === undefined) throw new Error('no season');

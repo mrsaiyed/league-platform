@@ -167,7 +167,7 @@ export async function TeamPage({
   if (season === undefined) return notFound();
   // The team's record, its statistics and its roster with the league's name settings, as
   // one snapshot (T-81, record 070): one child is never shown two ways on one page.
-  const playerHref = playerPageHref(addressee, await publicStats.playerPagesOn(addressee.id));
+  const playerHref = playerPageHref(addressee, await publicStats.playerPagesOf(addressee.id));
   const read = await publicStats.statisticsOf(
     addressee.id,
     async ({ store, settings, rosterOf }) => {

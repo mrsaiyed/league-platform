@@ -34,19 +34,22 @@ describe('the player pages switch (step 2.131, A-15, T-757)', () => {
   });
 
   it('starts off in a league of under-18s and on in an adult league', async () => {
-    expect(await readPlayerPages(store('youth'))).toBe(false);
-    expect(await readPlayerPages(store('mixed'))).toBe(false);
-    expect(await readPlayerPages(store('adult'))).toBe(true);
+    expect(await readPlayerPages(store('youth'))).toBe('off');
+    expect(await readPlayerPages(store('mixed'))).toBe('off');
+    expect(await readPlayerPages(store('adult'))).toBe('onByStart');
   });
 
   it("follows the admin's on or off whatever the audience", async () => {
-    expect(await readPlayerPages(store('youth', 'on'))).toBe(true);
-    expect(await readPlayerPages(store('adult', 'off'))).toBe(false);
-    expect(await readPlayerPages(store('adult', 'byAudience'))).toBe(true);
+    expect(await readPlayerPages(store('youth', 'on'))).toBe('onByChoice');
+    expect(await readPlayerPages(store('adult', 'on'))).toBe('onByChoice');
+    expect(await readPlayerPages(store('adult', 'off'))).toBe('off');
+    // S-199: the starting setting saved as a choice is still the start, not the admin's on.
+    expect(await readPlayerPages(store('adult', 'byAudience'))).toBe('onByStart');
+    expect(await readPlayerPages(store('youth', 'byAudience'))).toBe('off');
   });
 
   it('reads a stored value it cannot read as off, even in an adult league', async () => {
-    expect(await readPlayerPages(store('adult', undefined, true))).toBe(false);
+    expect(await readPlayerPages(store('adult', undefined, true))).toBe('off');
   });
 });
 
@@ -62,25 +65,25 @@ describe("the admin's switch (setSetting on site.playerPages)", () => {
 
   it('lets the owner switch a youth league on, and off again', async () => {
     const m = memoryLeagues({ audience: 'youth' });
-    expect(await read(m)).toBe(false);
+    expect(await read(m)).toBe('off');
     expect(await setSetting(m.as(ownerId), at('on', null), m.deps)).toMatchObject({ ok: true });
-    expect(await read(m)).toBe(true);
+    expect(await read(m)).toBe('onByChoice');
     expect(await setSetting(m.as(ownerId), at('off', 1), m.deps)).toMatchObject({ ok: true });
-    expect(await read(m)).toBe(false);
+    expect(await read(m)).toBe('off');
   });
 
   it('refuses a value it does not know, and saves nothing', async () => {
     const m = memoryLeagues({ audience: 'adult' });
     const refused = await setSetting(m.as(ownerId), at('sometimes', null), m.deps);
     expect(refused.ok).toBe(false);
-    expect(await read(m)).toBe(true);
+    expect(await read(m)).toBe('onByStart');
   });
 
   it('refuses a member without the settings permission', async () => {
     const m = memoryLeagues({ audience: 'adult' });
     const refused = await setSetting(m.as(staffId), at('off', null), m.deps);
     expect(refused).toMatchObject({ ok: false });
-    expect(await read(m)).toBe(true);
+    expect(await read(m)).toBe('onByStart');
   });
 
   it('switches toward off even in an archived league, never toward on', async () => {
@@ -89,6 +92,6 @@ describe("the admin's switch (setSetting on site.playerPages)", () => {
       m.db.state.league = { ...m.db.state.league, status: 'archived' };
     expect(await setSetting(m.as(ownerId), at('on', null), m.deps)).toMatchObject({ ok: false });
     expect(await setSetting(m.as(ownerId), at('off', null), m.deps)).toMatchObject({ ok: true });
-    expect(await read(m)).toBe(false);
+    expect(await read(m)).toBe('off');
   });
 });

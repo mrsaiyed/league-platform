@@ -6,6 +6,7 @@ import type {
   Audience,
   NamePolicy,
   PlayerPage,
+  PlayerPagesState,
   PublicRoster,
   ReadPlayerPageError,
   ReadStandingsError,
@@ -63,8 +64,8 @@ export type PublicStatsPorts = {
     leagueId: string,
     work: (read: StatisticsRead) => Promise<T>,
   ) => Promise<T>;
-  /** Whether the league shows player pages (core's readPlayerPages, A-15, T-757). */
-  readonly playerPagesOn: (leagueId: string) => Promise<boolean>;
+  /** Whether the league shows player pages, and by whose choice (readPlayerPages, S-199). */
+  readonly playerPagesOf: (leagueId: string) => Promise<PlayerPagesState>;
   /**
    * A player's page as `viewer` may see it (core's readPlayerPage, T-758): the league's
    * switch, its audience and name settings and the page's reads, all in one snapshot.

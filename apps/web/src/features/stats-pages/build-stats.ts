@@ -192,11 +192,15 @@ export const noLeaderCard: ReadonlySet<string> = new Set(['fouls', 'turnovers'])
  * the same on every page and season, tying the anonymous rows together.
  */
 export function hrefOf(
-  playerHref: ((personId: string) => string | undefined) | undefined,
-  player: { readonly personId: string; readonly name: { readonly hiddenBecause: unknown } },
+  playerHref: ((personId: string, child: boolean) => string | undefined) | undefined,
+  player: {
+    readonly personId: string;
+    readonly name: { readonly hiddenBecause: unknown; readonly child?: true };
+  },
 ): { readonly href?: string } {
   if (player.name.hiddenBecause !== null) return {};
-  const href = playerHref?.(player.personId);
+  // S-199: whether the person is shown as a child; the address decides with the switch.
+  const href = playerHref?.(player.personId, player.name.child === true);
   return href === undefined ? {} : { href };
 }
 
@@ -210,7 +214,7 @@ export async function loadStatsPage(
     /** Who is looking, from the server's session; the public viewer when left out. */
     readonly viewer?: Viewer;
     /** A player's page address, when the league shows player pages; no links without. */
-    readonly playerHref?: (personId: string) => string | undefined;
+    readonly playerHref?: (personId: string, child: boolean) => string | undefined;
   },
 ): Promise<StatsPageData | StatsFailure> {
   const viewing = {
@@ -247,7 +251,7 @@ function pageData(
   boards: readonly StatLeaders[],
   settings: PublicStatsSettings,
   by: StatsBy,
-  playerHref?: (personId: string) => string | undefined,
+  playerHref?: (personId: string, child: boolean) => string | undefined,
 ): StatsPageData {
   const teamName = new Map(table.teams.map((team) => [team.teamId, team.name]));
   const teamColor = new Map(table.teams.map((team) => [team.teamId, team.color]));

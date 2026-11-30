@@ -74,7 +74,7 @@ export async function SettingsPage({
     ? await adminSettings.deps.transaction(context, async (tx) => ({
         ...read.value,
         policy: await readNamePolicy(tx.leagues),
-        pagesOn: await readPlayerPages(tx.leagues),
+        pages: await readPlayerPages(tx.leagues),
         mayPublish: await mayChangeLeagueSettings(context, tx),
         mayEdit: await mayEditLeague(context, tx),
       }))
@@ -119,7 +119,7 @@ export async function SettingsPage({
             }),
           }),
           // The "Player pages" switch says whether pages are on now, and why (step 2.131).
-          playerPagesNote({ pagesOn: shown.pagesOn, audience: shown.facts.audience, rows }),
+          playerPagesNote({ pages: shown.pages, audience: shown.facts.audience, rows }),
         );
   // A Profile form's or a setting's "Saved" (step 2.155 parts 3 and 4): taken once, so a
   // reload says nothing old.

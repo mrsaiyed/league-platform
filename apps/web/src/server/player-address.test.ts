@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playerAddressUnder } from './player-address.ts';
+import { playerAddressUnder, playerPageHref } from './player-address.ts';
 
 const north = '018f0000-0000-7000-8000-000000000001';
 const south = '018f0000-0000-7000-8000-000000000002';
@@ -32,5 +32,19 @@ describe('a player page address (T-759)', () => {
     expect(address.personOf(north, person)).toBeUndefined();
     expect(address.personOf(north, 'short')).toBeUndefined();
     expect(address.personOf(north, 'a'.repeat(22))).toBeUndefined();
+  });
+});
+
+describe("a name's link to the player's page (S-199)", () => {
+  const league = { id: north, slug: 'north-valley' };
+
+  it('links a child only when the admin chose pages on, never by the starting setting', () => {
+    const byStart = playerPageHref(league, 'onByStart');
+    const byChoice = playerPageHref(league, 'onByChoice');
+    expect(byStart?.(person, false)).toMatch(/^\/north-valley\/players\/[A-Za-z0-9_-]{22}$/);
+    expect(byStart?.(person, true)).toBeUndefined();
+    expect(byChoice?.(person, true)).toBe(byChoice?.(person, false));
+    expect(byChoice?.(person, true)).toBeDefined();
+    expect(playerPageHref(league, 'off')).toBeUndefined();
   });
 });

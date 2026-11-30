@@ -13,7 +13,7 @@
 // founder must add by hand is needed. On made-up data with no secret at all the addresses
 // change when the server starts again, as the snapshot's keys do.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
-import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
+import { leagueUrl, type LeagueAddressee, type PlayerPagesState } from '@srleagues/core';
 import { playerKeySecretFrom, type PlayerKeySettings } from './player-key.ts';
 
 const label = 'srleagues/player-address/v1';
@@ -83,17 +83,23 @@ export const playerAddress: PlayerAddress = {
   },
 };
 
+/** A player's page address for a row: the person and whether they are shown as a child. */
+export type PlayerHref = (personId: string, child: boolean) => string | undefined;
+
 /**
  * How the team and statistics pages link a player's name (step 2.131): to the player's
  * page while the league shows player pages, nowhere while it does not. The pages link only
  * the players they show, read as a visitor, so a staff-only team's player is never linked.
+ * A person shown as a child (`child`, the name's own mark) is linked only when the admin
+ * chose pages `on`, never by the starting setting (S-199), as core's readPlayerPage.
  */
 export function playerPageHref(
   league: LeagueAddressee & { readonly id: string },
-  pagesOn: boolean,
-): ((personId: string) => string | undefined) | undefined {
-  if (!pagesOn) return undefined;
-  return (personId) => {
+  pages: PlayerPagesState,
+): PlayerHref | undefined {
+  if (pages === 'off') return undefined;
+  return (personId, child) => {
+    if (child && pages !== 'onByChoice') return undefined;
     const sealed = playerAddress.sealedOf(league.id, personId);
     return sealed === undefined ? undefined : leagueUrl(league, 'player', { player: sealed });
   };

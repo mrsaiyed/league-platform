@@ -52,7 +52,11 @@ const viewing = (viewer: Viewer) => ({
 });
 const pageOf = (personId: string, viewer: Viewer = publicViewer(leagueId)) =>
   read((scope) =>
-    readPlayerPage(playerPageStore(scope), { personId, pagesOn: true, viewing: viewing(viewer) }),
+    readPlayerPage(playerPageStore(scope), {
+      personId,
+      pages: 'onByChoice',
+      viewing: viewing(viewer),
+    }),
   );
 const teamId = async (slug: string) =>
   (

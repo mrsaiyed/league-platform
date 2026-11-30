@@ -2,12 +2,17 @@
 // league's player pages are on now, and why: the league's starting setting for who plays in
 // it, or the admin's own choice. Words in the message files (T-187); this file only
 // chooses which, from facts the page reads (readPlayerPages, the league's audience).
-import { playerPages, type Audience, type LeagueSettingRow } from '@srleagues/core';
+import {
+  playerPages,
+  type Audience,
+  type LeagueSettingRow,
+  type PlayerPagesState,
+} from '@srleagues/core';
 import type { Line, SettingNotes } from './privacy-notes.ts';
 
 export function playerPagesNote(input: {
-  /** Whether the league's player pages are on now (readPlayerPages). */
-  readonly pagesOn: boolean;
+  /** Whether the league's player pages are on now, and by whose choice (readPlayerPages). */
+  readonly pages: PlayerPagesState;
   readonly audience: Audience;
   readonly rows: readonly LeagueSettingRow[];
 }): SettingNotes {
@@ -15,16 +20,19 @@ export function playerPagesNote(input: {
   const starting = row === undefined || row.value === 'byAudience';
   const line: Line = starting
     ? {
-        key: input.pagesOn
-          ? 'adminSettings.playerPages.now.onAdult'
-          : input.audience === 'mixed'
-            ? 'adminSettings.playerPages.now.offMixed'
-            : 'adminSettings.playerPages.now.offYouth',
+        // S-199: on by the start is on for adults only: a child has no page until "On".
+        key:
+          input.pages !== 'off'
+            ? 'adminSettings.playerPages.now.onAdult'
+            : input.audience === 'mixed'
+              ? 'adminSettings.playerPages.now.offMixed'
+              : 'adminSettings.playerPages.now.offYouth',
       }
     : {
-        key: input.pagesOn
-          ? 'adminSettings.playerPages.now.onOwn'
-          : 'adminSettings.playerPages.now.offOwn',
+        key:
+          input.pages !== 'off'
+            ? 'adminSettings.playerPages.now.onOwn'
+            : 'adminSettings.playerPages.now.offOwn',
       };
   return { rows: { [playerPages.key]: { before: [line] } } };
 }

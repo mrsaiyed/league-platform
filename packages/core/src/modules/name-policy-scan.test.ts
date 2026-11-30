@@ -395,7 +395,9 @@ describe('every public surface under each name setting (T-81, R-24, R-25, R-29)'
       // Each player's own page (step 2.131): the same name as everywhere else, and none at
       // all for a person taken off public pages (R-17) or whose name is not shown (S-198).
       const playerPages = await Promise.all(
-        people.map((p) => readPlayerPage(playerStore, { personId: p.id, pagesOn: true, viewing })),
+        people.map((p) =>
+          readPlayerPage(playerStore, { personId: p.id, pages: 'onByChoice', viewing }),
+        ),
       );
       expect(playerPages.map((read) => (read.ok ? read.value.name.text : 'not found'))).toEqual(
         people.map((p, i) =>

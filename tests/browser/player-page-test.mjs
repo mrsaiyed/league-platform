@@ -169,9 +169,12 @@ if (browser !== null) {
       morgan !== undefined,
       JSON.stringify(links),
     );
-    note('the statistics page links the Otters player', quinn !== undefined, JSON.stringify(links));
+    note(
+      'under the starting setting the statistics page does not link the child Quinn (S-199)',
+      quinn === undefined && links.length > 0,
+      JSON.stringify(links),
+    );
     trackedPath = morgan?.href ?? '';
-    otterPath = quinn?.href ?? '';
     note(
       'the address is the league, players and a sealed id',
       playerAddress('lakeside').test(trackedPath),
@@ -268,10 +271,63 @@ if (browser !== null) {
     note("a youth league's player page asks not to be indexed", keepsOut(robots), String(robots));
   });
 
+  let lakesideOwner = null;
+  /** The owner sets "Player pages" to `value` on the league's settings page. */
+  const setPages = async (owner, value, label) => {
+    await owner.page.goto(`${origin}/lakeside/admin/settings`);
+    await owner.page.locator(`${playerPages} input[type=radio][value="${value}"]`).check();
+    const saved = await settingAnswer(
+      owner.page,
+      playerPages,
+      owner.page.locator(`${playerPages} button[type=submit]`).first(),
+    );
+    note(label, saved.saved, saved.text);
+  };
+
+  await step('a child has a page only once the owner switches pages on (S-199)', async () => {
+    // Kept open for the next step: an address signs up once, and the screens greet it then.
+    lakesideOwner = await signedInAs('owner@lakeside.example.test');
+    const owner = lakesideOwner;
+    await owner.page.goto(`${origin}/lakeside/admin/settings`);
+    const adultNow = await owner.page.locator(playerPages).innerText();
+    note(
+      'the switch says it is on for adults only, as an adult league starts',
+      adultNow.includes(
+        'Now: on for adults only, the starting setting for an adult league. A player shown as a child has no page and no link until you choose On.',
+      ),
+      adultNow.slice(0, 400),
+    );
+    await setPages(owner, 'on', "Lakeside's owner switches player pages on");
+    await visiting.goto(`${origin}/lakeside/stats`);
+    const quinn = (await playerLinks(visiting, 'lakeside')).find((l) => l.name === otter.name);
+    note('with pages on, the statistics page links the child Quinn', quinn !== undefined);
+    otterPath = quinn?.href ?? '';
+    const answer = await visiting.goto(`${origin}${otterPath}`);
+    note(
+      "with pages on, Quinn's page answers (200)",
+      answer?.status() === 200,
+      String(answer?.status()),
+    );
+    await setPages(owner, 'byAudience', "Lakeside's owner goes back to the starting setting");
+    await notFound(visiting, "under the starting setting, a visitor at Quinn's address", otterPath);
+    await visiting.goto(`${origin}/lakeside/teams/otters`);
+    const links = await playerLinks(visiting, 'lakeside');
+    note(
+      'the Otters team page still shows Quinn',
+      (await visiting.locator('main').innerText()).includes(otter.name),
+    );
+    note(
+      'under the starting setting the team page does not link Quinn',
+      !links.some((l) => l.name === otter.name),
+      JSON.stringify(links),
+    );
+    await setPages(owner, 'on', "Lakeside's owner switches player pages on again");
+  });
+
   await step(
     "a staff-only team's player is not found to a visitor, and shown to its coach",
     async () => {
-      const owner = await signedInAs('owner@lakeside.example.test');
+      const owner = lakesideOwner ?? (await signedInAs('owner@lakeside.example.test'));
       await owner.page.goto(`${origin}/lakeside/admin/teams`);
       await Promise.all([
         owner.page.waitForURL((url) => /\/admin\/teams\/[0-9a-f-]{36}$/.test(url.pathname)),
@@ -310,21 +366,7 @@ if (browser !== null) {
         (await coach.page.getByRole('heading', { level: 1, name: otter.name }).count()) === 1,
       );
       await coach.context.close();
-
-      await owner.page.goto(`${origin}/lakeside/admin/settings`);
-      const adultNow = await owner.page.locator(playerPages).innerText();
-      note(
-        'the switch says it is on now, as an adult league starts',
-        adultNow.includes('Now: on, the starting setting for an adult league.'),
-        adultNow.slice(0, 300),
-      );
-      await owner.page.locator(`${playerPages} input[type=radio][value="off"]`).check();
-      const saved = await settingAnswer(
-        owner.page,
-        playerPages,
-        owner.page.locator(`${playerPages} button[type=submit]`).first(),
-      );
-      note("Lakeside's owner switches player pages off", saved.saved, saved.text);
+      await setPages(owner, 'off', "Lakeside's owner switches player pages off");
       await owner.context.close();
     },
   );

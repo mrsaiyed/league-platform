@@ -11,6 +11,7 @@ import type {
   SeasonTeamRow,
 } from '../read-ports.ts';
 import type { StatisticsViewing } from '../statistics-source.ts';
+import type { PlayerPagesState } from '../../leagues/index.ts';
 import { readPlayerPage } from './read-player-page.ts';
 
 const league = 'league-a';
@@ -42,6 +43,7 @@ const linksOf: Record<string, PlayerTeamLink[]> = {
     { personId: 'p-hidden', teamId: 'staffonly', jerseyNumber: '7' },
     { personId: 'p-mixed', teamId: 'staffonly', jerseyNumber: '23' },
     { personId: 'p-off', teamId: 'open', jerseyNumber: '3' },
+    { personId: 'p-walk', teamId: 'open', jerseyNumber: '8' },
   ],
 };
 const person = (id: string, first: string, visibility = 'none', isMinor = false) =>
@@ -57,6 +59,8 @@ const people = [
   person('p-hidden', 'Hana', 'none', true),
   person('p-mixed', 'Max'),
   person('p-off', 'Otto', 'removed'),
+  // A walk-up of unknown age (S-136): shown as a child until an admin marks them.
+  { ...person('p-walk', 'Wally'), isMinor: null, walkUp: true as const },
 ];
 let gameNo = 0;
 const line = (
@@ -102,6 +106,7 @@ const lines = [
   line(oldSeason, 'p-mixed', 'open-old', 'rival-old', { points: 6 }),
   line(newSeason, 'p-mixed', 'staffonly', 'open', { points: 30 }),
   line(newSeason, 'p-off', 'open', 'staffonly', { points: 2 }),
+  line(newSeason, 'p-walk', 'open', 'staffonly', { points: 5 }),
 ];
 
 const store: PlayerPageStore = {
@@ -134,8 +139,8 @@ const coach = (teamId: string): Viewer => ({
   leagueAdmin: false,
   staffOfTeamIds: [teamId],
 });
-const read = (personId: string, v = viewing(), pagesOn = true) =>
-  readPlayerPage(store, { personId, pagesOn, viewing: v });
+const read = (personId: string, v = viewing(), pages: PlayerPagesState = 'onByChoice') =>
+  readPlayerPage(store, { personId, pages, viewing: v });
 const notFound = { ok: false, error: { code: 'player-not-found' } };
 
 describe('readPlayerPage (step 2.131)', () => {
@@ -202,9 +207,9 @@ describe('readPlayerPage (step 2.131)', () => {
   });
 
   it('is not found with the feature off, for anyone', async () => {
-    expect(await read('p-ada', viewing(), false)).toEqual(notFound);
+    expect(await read('p-ada', viewing(), 'off')).toEqual(notFound);
     const admin = viewing({ leagueId: league, leagueAdmin: true, staffOfTeamIds: [] });
-    expect(await read('p-ada', admin, false)).toEqual(notFound);
+    expect(await read('p-ada', admin, 'off')).toEqual(notFound);
   });
 
   it('is not found for a person taken off public pages, an unknown id, or a viewer of another league', async () => {
@@ -221,6 +226,21 @@ describe('readPlayerPage (step 2.131)', () => {
     expect(await read('p-ada', viewing(admin))).toMatchObject({
       ok: true,
       value: { name: { text: 'Ada Example', hiddenBecause: null } },
+    });
+  });
+
+  it("gives a child a page only by the admin's on, never by the starting setting (S-199)", async () => {
+    const admin = viewing({ leagueId: league, leagueAdmin: true, staffOfTeamIds: [] });
+    const staffOnlyCoach = viewing(coach('staffonly'));
+    expect(await read('p-ada', viewing(), 'onByStart')).toMatchObject({ ok: true });
+    expect(await read('p-hidden', staffOnlyCoach, 'onByStart')).toEqual(notFound);
+    expect(await read('p-hidden', admin, 'onByStart')).toEqual(notFound);
+    expect(await read('p-walk', viewing(), 'onByStart')).toEqual(notFound);
+    expect(await read('p-walk', admin, 'onByStart')).toEqual(notFound);
+    expect(await read('p-hidden', staffOnlyCoach, 'onByChoice')).toMatchObject({ ok: true });
+    expect(await read('p-walk', viewing(), 'onByChoice')).toMatchObject({
+      ok: true,
+      value: { name: { text: 'Wally E.', child: true } },
     });
   });
 });

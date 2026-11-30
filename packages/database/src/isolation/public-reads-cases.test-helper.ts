@@ -330,7 +330,7 @@ registerIsolationCase({
     await openTargetSeason(scope, target);
     return readPlayerPage(playerPageStore(scope), {
       personId: target.personId,
-      pagesOn: true,
+      pages: 'onByChoice',
       viewing: viewing(target.leagueId),
     });
   },

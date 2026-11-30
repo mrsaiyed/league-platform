@@ -4,7 +4,7 @@
 // shares (stand-in-world-standings.ts), the seasons a visitor may pick and one person's
 // lines in the decided games not in the bin, as queries/list-player-games.ts reads them;
 // and the league's own switch for player pages, read by core's readPlayerPages.
-import { readPlayerPages, type PlayerPageStore } from '@srleagues/core';
+import { readPlayerPages, type PlayerPagesState, type PlayerPageStore } from '@srleagues/core';
 import { worldPublicSeasons } from './stand-in-world-reads.ts';
 import { worldStandingsRead } from './stand-in-world-standings.ts';
 import type { ReadWorld } from './stand-in-world.ts';
@@ -55,7 +55,7 @@ export function worldPlayerPageStore(
 }
 
 /** The league's switch for player pages in the world (T-757). */
-export async function worldPlayerPagesOn(s: ReadWorld | undefined): Promise<boolean> {
+export async function worldPlayerPages(s: ReadWorld | undefined): Promise<PlayerPagesState> {
   return readPlayerPages({
     settingRows: async (key) =>
       (s?.settings ?? [])

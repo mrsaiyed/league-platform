@@ -45,7 +45,8 @@ export const enAdminSettings = {
     'Now: off, the starting setting for a league with both adults and young players.',
   'adminSettings.playerPages.now.offOwn': 'Now: off, as set for this league.',
   'adminSettings.playerPages.now.offYouth': 'Now: off, the starting setting for a youth league.',
-  'adminSettings.playerPages.now.onAdult': 'Now: on, the starting setting for an adult league.',
+  'adminSettings.playerPages.now.onAdult':
+    'Now: on for adults only, the starting setting for an adult league. A player shown as a child has no page and no link until you choose On.',
   'adminSettings.playerPages.now.onOwn': 'Now: on, as set for this league.',
   // Where adults show in full and children do not (step 2.146).
   'adminSettings.privacy.adultWithChildren':
@@ -641,10 +642,10 @@ export const enAdminSettings = {
   'setting.site.notice.name': 'The notice on public pages',
   // Player pages, a feature switch (step 2.131, A-15).
   'setting.site.playerPages.label':
-    "Player pages: a page for each player with their games, season totals and career in this league. Each team's choice of who sees its players' statistics still holds. Names on public pages follow the names setting above.",
+    "Player pages: a page for each player with their games, season totals and career in this league. Each team's choice of who sees its players' statistics still holds. Names on public pages follow the names setting above. Making a team staff-only hides only that team's season from its players' pages; taking a player off public pages hides their page everywhere.",
   'setting.site.playerPages.name': 'Player pages',
   'setting.site.playerPages.option.byAudience':
-    'As the league starts: off in a youth league (or one with both), on in an adult league',
+    'As the league starts: off in a youth league (or one with both); on in an adult league, except for a player shown as a child',
   'setting.site.playerPages.option.off': 'Off: no player pages',
   'setting.site.playerPages.option.on': 'On: a page for each player',
   'setting.statistics.minimumGamesToRank.label':

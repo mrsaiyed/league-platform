@@ -8,7 +8,7 @@
 // publicRosterLine (names through the one name function, T-81).
 import { readPlayerPage, readStandings } from '@srleagues/core';
 import type { NamePolicyOf } from './name-policy-of.ts';
-import { worldPlayerPageStore, worldPlayerPagesOn } from './stand-in-player-page.ts';
+import { worldPlayerPageStore, worldPlayerPages } from './stand-in-player-page.ts';
 import type { PublicStatsPorts, PublicStatsSettings } from './public-stats.ts';
 import {
   worldMinimumGames,
@@ -61,7 +61,7 @@ export function standInPublicStats(
           ),
       });
     },
-    playerPagesOn: async (leagueId) => worldPlayerPagesOn(await world.read(leagueId)),
+    playerPagesOf: async (leagueId) => worldPlayerPages(await world.read(leagueId)),
     // One page read has one "today" (R-28), as statisticsOf above.
     playerPageOf: async (leagueId, personId, viewer) => {
       const settings = await settingsOf(leagueId);
@@ -73,7 +73,7 @@ export function standInPublicStats(
         ),
         {
           personId,
-          pagesOn: await worldPlayerPagesOn(await world.read(leagueId)),
+          pages: await worldPlayerPages(await world.read(leagueId)),
           viewing: { leagueId, viewer, audience: settings.audience, policy: settings.namePolicy },
         },
       );
