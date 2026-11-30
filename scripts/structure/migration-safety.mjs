@@ -159,7 +159,7 @@ function findUnsafeChanges(file) {
     // `GRANT TRUNCATE ON t` names a privilege; it empties nothing.
     const lead = code.slice(statementStart(match.index), match.index);
     if (/\b(?:GRANT|REVOKE)\b/i.test(lead)) continue;
-    // `CREATE TRIGGER t BEFORE TRUNCATE ON h` names the event a trigger answers (0044
+    // `CREATE TRIGGER t BEFORE TRUNCATE ON h` names the event a trigger answers (0045
     // refuses it on history tables); it empties nothing.
     if (
       /^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?TRIGGER\b/i.test(lead) &&

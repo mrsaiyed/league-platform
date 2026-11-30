@@ -1,4 +1,4 @@
--- 0044: history that cannot be emptied (step 2.231 part 1, data audit finding D-L1;
+-- 0045: history that cannot be emptied (step 2.231 part 1, data audit finding D-L1;
 -- T-45, T-220, T-800).
 --
 -- The eight history tables refuse a change or a removal row by row

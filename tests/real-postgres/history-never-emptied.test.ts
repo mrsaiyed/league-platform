@@ -1,4 +1,4 @@
-// History that cannot be emptied (0044, step 2.231, T-800) on a real PostgreSQL: as the
+// History that cannot be emptied (0045, step 2.231, T-800) on a real PostgreSQL: as the
 // tables' owner, TRUNCATE of each of the eight history tables is refused and its rows
 // stay; the league purge (purge_league_history, unchanged) still removes a purged
 // league's history row by row and leaves every other league's.

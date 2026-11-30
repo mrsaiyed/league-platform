@@ -1,4 +1,4 @@
-// Migration 0044 (step 2.231, T-800): the eight history tables refuse TRUNCATE, whoever
+// Migration 0045 (step 2.231, T-800): the eight history tables refuse TRUNCATE, whoever
 // sends it, the tables' owner included; their rows stay. The purge's own run, on a real
 // PostgreSQL, is tests/real-postgres/history-never-emptied.test.ts.
 import type { PGlite } from '@electric-sql/pglite';
@@ -24,7 +24,7 @@ afterAll(async () => {
   await db.close();
 });
 
-describe('history tables (0044)', () => {
+describe('history tables (0045)', () => {
   it('each carries the one statement trigger that refuses truncate, enabled', async () => {
     const found = await db.query<{ table: string }>(
       `select t.tgrelid::regclass::text as table from pg_trigger t

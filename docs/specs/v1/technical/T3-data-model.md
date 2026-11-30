@@ -225,7 +225,7 @@ Members of team and division chats are worked out from rosters, so they never dr
 
 What these rules do not cover yet:
 
-- **TRUNCATE.** The triggers that keep history unchanged run per row, and `TRUNCATE` fires no row triggers, so it would empty a history table. The app's database role must never be granted `TRUNCATE` (step 1.7); migrations are already barred from it (T-183). Since step 2.231 (0044, T-800) each of the eight history tables also has a statement trigger, `refuse_history_truncate`, that refuses `TRUNCATE` whoever sends it, the tables' owner included; the purge removes rows one by one and is untouched. Its limit: an owner who drops or disables the trigger first can still empty the table; the start-up fence then refuses to start, because a listed trigger is missing or disabled.
+- **TRUNCATE.** The triggers that keep history unchanged run per row, and `TRUNCATE` fires no row triggers, so it would empty a history table. The app's database role must never be granted `TRUNCATE` (step 1.7); migrations are already barred from it (T-183). Since step 2.231 (0045, T-800) each of the eight history tables also has a statement trigger, `refuse_history_truncate`, that refuses `TRUNCATE` whoever sends it, the tables' owner included; the purge removes rows one by one and is untouched. Its limit: an owner who drops or disables the trigger first can still empty the table; the start-up fence then refuses to start, because a listed trigger is missing or disabled.
 - **Creation times.** `created_at`, and `at` in the activity log, default to the current time but the caller can still set them. Commands must leave them to the database; making the database refuse a caller's value is open.
 
 ## 13. Changing the schema
