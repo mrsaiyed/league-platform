@@ -6,45 +6,17 @@
 // session, as the script's database folder is, before madeUpDatabase hands it to the app's
 // login. Made-up data only (T-201): the export's rows go into a database in memory.
 //
-// The transfer leaves every season it makes a draft season (hidden), as on the hosted
-// database, where the owner then opens each one in Admin -> Season settings. So that the
-// practice site has something to show, this then does what the owner does there, through
-// the same commands (setSeasonRules, updateSeason) as the owner: each season given the rules
-// the league was made with (the transfer makes seasons with none, so no table), the export's
-// current season running and current, every other one finished (T-812). The league itself stays a draft.
+// The transfer itself leaves each season it brings ready to show (S-226, T-823): the
+// league's starting rules (here the rules the league was made with, the platform's
+// defaults, T-812), its standings worked out, every season running, the export's current
+// one also the league's current season, none finished. So nothing more is done here. The league itself stays
+// a draft, which only its owner sees.
 import type { PGlite } from '@electric-sql/pglite';
-import type { SeasonRules } from '@srleagues/contracts';
-import {
-  planNewLeague,
-  rebuildStandings,
-  setSeasonRules,
-  sourceTransferId,
-  updateSeason,
-  type CommandDeps,
-  type LeaguesTx,
-  type StandingsTx,
-  type SourceData,
-} from '@srleagues/core';
-import { commandTransaction } from '../db/command-transaction.ts';
-import { createDatabase } from '../db/create-database.ts';
-import type { LeagueScope } from '../db/transaction-scope.ts';
-import {
-  accessStore,
-  activityLogStore,
-  divisionsStore,
-  jobsStore,
-  gamesStore,
-  leaguesStore,
-  scoringSessionsStore,
-  standingsStore,
-} from '../stores/index.ts';
+import { planNewLeague, type SourceData } from '@srleagues/core';
 import { openLeagueMakingTarget } from '../league-making/league-making-target.ts';
 import { makeLeague } from '../league-making/make-league.ts';
 import { transferSourceExport, type SourceTransferOutcome } from '../transfers/index.ts';
 import { seedStaff } from './seed-data.ts';
-
-/** What setSeasonRules and updateSeason need, as the owner's screens give them. */
-type SeasonRulesTx = Parameters<typeof setSeasonRules>[2] extends CommandDeps<infer T> ? T : never;
 
 /** The draft league the export goes into, and the made-up owner who sees it (T-811). */
 export const transferredLeague = {
@@ -100,75 +72,5 @@ export async function transferIntoDraftLeague(
     dryRun: false,
   });
   if (!outcome.ok) return { ok: false, problem: outcome.problem };
-  const { leagueId, ownerAccountId } = made.made;
-  const db = createDatabase({ kind: 'pglite', pglite });
-  try {
-    const deps: CommandDeps<SeasonRulesTx> = {
-      transaction: commandTransaction(db, (scope: LeagueScope) => ({
-        jobs: jobsStore(scope),
-        leagues: leaguesStore(scope),
-        divisions: divisionsStore(scope),
-        access: accessStore(scope),
-        activity: activityLogStore(scope),
-        standings: standingsStore(scope),
-        games: gamesStore(scope),
-        scoringSessions: scoringSessionsStore(scope),
-      })),
-      events: [],
-      log: () => {},
-      now: () => Date.now(),
-    };
-    // The current season last, so it ends up the current one.
-    const seasons = [...work.data.seasons].sort(
-      (a, b) => Number(a.isCurrent) - Number(b.isCurrent),
-    );
-    const versionOf = async (seasonId: string) =>
-      (
-        await pglite.query<{ version: number }>(
-          'select version from seasons where league_id = $1 and id = $2',
-          [leagueId, seasonId],
-        )
-      ).rows[0]?.version;
-    // The rules the league was made with (its first season's: the platform's defaults, T-812).
-    const rules = (
-      await pglite.query<{ rules: SeasonRules }>(
-        'select rules from seasons where league_id = $1 and id = $2',
-        [leagueId, made.made.seasonId],
-      )
-    ).rows[0]?.rules;
-    if (rules === undefined) return { ok: false, problem: 'no-rules' };
-    for (const season of seasons) {
-      const seasonId = await sourceTransferId(leagueId, 'season', season.id);
-      const ruled = await setSeasonRules(
-        { leagueId, accountId: ownerAccountId, requestId: `practice-rules-${season.id}` },
-        { seasonId, version: (await versionOf(seasonId)) ?? 0, rules, confirmed: true },
-        deps,
-      );
-      if (!ruled.ok) return { ok: false, problem: `season-rules (${ruled.error.code})` };
-      // Its table worked out again under those rules, as Admin -> Standings does.
-      const rebuilt = await rebuildStandings(
-        { leagueId, accountId: ownerAccountId, requestId: `practice-table-${season.id}` },
-        { seasonId },
-        deps,
-      );
-      if (!rebuilt.ok) return { ok: false, problem: `season-table (${rebuilt.error.code})` };
-      // A hidden season is opened first; only an open one can be finished (as on the screen).
-      const steps = season.isCurrent
-        ? [{ status: 'active', current: true } as const]
-        : [{ status: 'active' } as const, { status: 'completed' } as const];
-      for (const step of steps) {
-        const version = await versionOf(seasonId);
-        if (version === undefined) return { ok: false, problem: 'season-not-made' };
-        const shown = await updateSeason(
-          { leagueId, accountId: ownerAccountId, requestId: `practice-transfer-${season.id}` },
-          { seasonId, version, ...step },
-          deps,
-        );
-        if (!shown.ok) return { ok: false, problem: `season-not-shown (${shown.error.code})` };
-      }
-    }
-  } finally {
-    await db.close();
-  }
   return { ok: true, outcome };
 }

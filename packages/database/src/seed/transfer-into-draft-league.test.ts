@@ -19,8 +19,10 @@ const sqlTexts = [...source.matchAll(/'((?:select|update|insert|delete)\b[^']*)'
 );
 
 describe('transferIntoDraftLeague', () => {
-  it('sends its own reads, and every one of them names the league', () => {
-    expect(sqlTexts.length).toBeGreaterThanOrEqual(2);
+  it('sends no SQL of its own: the transfer leaves the seasons ready to show (S-226)', () => {
+    // Since step 2.268 the transfer itself gives the seasons rules and opens them, so the
+    // file no longer reads a season; any SQL it sends again must name the league.
+    expect(sqlTexts).toEqual([]);
     for (const sql of sqlTexts) expect(sql).toMatch(/\bleague_id = \$1\b/);
   });
 });

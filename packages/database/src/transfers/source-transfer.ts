@@ -16,6 +16,16 @@
 // makes the same lookups and changes nothing. Every write's transaction checks first that
 // the league is still unpublished.
 //
+// Each season it brings over is left ready to show (S-226, T-823): once its results are in,
+// a season with no rules saved is given the league's starting rules (its current season's,
+// else the platform's starting set), which works its standings out again, and a season
+// still hidden that nobody has shown or hidden yet is opened, running: the export's current
+// one also the league's current season, every other one a past season left running. It
+// never finishes a season: finishing cannot be undone, so it stays the admin's (S-226). So
+// publishing the league shows its history with no other step. A season whose state anyone
+// has changed (its log holds a state change, T-824), the admin's hiding included, keeps
+// what they chose on a re-run.
+//
 // Where it runs: a PGlite (a database folder on this computer, and the tests), or an opened
 // hosted target (step 2.258): the tables' owner's session for the reads outside any league's
 // fence, the app's own login for every command, exactly as the web app would. The caller
@@ -35,8 +45,10 @@ import {
   markDayNotRecorded,
   planSourceTransfer,
   publishSchedule,
+  readSeasonRules,
   recordForfeit,
   setBoxScore,
+  setSeasonRules,
   sourceGameId,
   sourceTransferId,
   statisticsKept,
@@ -56,6 +68,7 @@ import {
   type StandingsTx,
   type TeamsTx,
   type TransactionRunner,
+  updateSeason,
 } from '@srleagues/core';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
@@ -280,7 +293,21 @@ export async function transferSourceExport(
   // A walk-up the transfer brought, in a league whose audience can hold children: their age
   // is not known, so the report asks the admin to check them (S-219).
   const ageNotKnown: string[] = [];
-  const done = () => ({ made, found, skipped, refused, ageNotKnown });
+  // The seasons this run opens (or in a dry run would open) for showing (S-226), and the
+  // past ones among them, left running: the transfer never finishes a season.
+  const seasonsShown: string[] = [];
+  const seasonsLeftRunning: string[] = [];
+  const done = () => ({
+    made,
+    found,
+    skipped,
+    refused,
+    ageNotKnown,
+    seasonsShown,
+    seasonsLeftRunning,
+  });
+  // The league's starting rules: its current season's, else the platform's starting set.
+  const startingRules = readSeasonRules(current?.rules).rules;
   // What is there, or made now, or in a dry run would be made: what later steps may use.
   const seasonsReady = new Set<string>();
   const divisionsReady = new Set<string>();
@@ -612,14 +639,16 @@ export async function transferSourceExport(
         }
       }
 
-      // A game whose day the source never recorded says so (S-216); marking twice is harmless.
-      // Only while its day and time are still the worked-out ones: a game the admin has moved
-      // since (which cleared the mark) is never marked again by a re-run (M4 of the review).
+      // A game whose day the source never recorded says so (S-216), once: a game already
+      // marked is left (its season may be finished since, S-226). Only while its day and time
+      // are still the worked-out ones: a game the admin has moved since (which cleared the
+      // mark) is never marked again by a re-run (M4 of the review).
       for (const game of games) {
         if (game.dayNotRecorded !== true || !write) continue;
         const gameId = gameIds.get(game.sourceId) ?? '';
         const stillWorkedOut = await q<{ one: number }>(
           `select 1 as one from games where league_id = $1 and id = $2 and deleted_at is null
+           and not day_not_recorded
            and to_char(starts_at at time zone $3, 'YYYY-MM-DD HH24:MI') = $4`,
           [gameId, league.time_zone, `${game.date} ${game.time.slice(0, 5)}`],
         );
@@ -749,6 +778,65 @@ export async function transferSourceExport(
         }
         if (r.ok) made.results += 1;
         else refused.push({ what: 'result', name: gameName(game.label), code: r.error.code });
+      }
+
+      // Ready to show once the league is published (S-226, T-823). Only what nobody has
+      // chosen yet: rules where none are saved; a state only for a hidden season whose state
+      // nobody has ever changed (T-824): one this run made, or one a cut-off run made and
+      // never opened. Its log tells: every state change is logged as leagues.update_season
+      // with the status it was given, the transfer's own opening included, so a season the
+      // admin hid (after the transfer opened it) is never opened again.
+      if (seasonReady) {
+        const row = (
+          await q<{ status: string; version: number; rules: unknown; touched: boolean }>(
+            `select status, version, rules, exists (
+               select 1 from activity_log a
+               where a.league_id = $1 and a.target_type = 'season' and a.target_id = s.id
+                 and a.action = 'leagues.update_season' and a.details ->> 'status' is not null
+             ) as touched
+             from seasons s
+             where s.league_id = $1 and s.id = $2 and s.deleted_at is null`,
+            [seasonId],
+          )
+        )[0];
+        const opens = row === undefined || (row.status === 'draft' && !row.touched);
+        if (!write) {
+          // A dry run's new season (no row yet) or a still untouched hidden one: would open.
+          if (opens) {
+            seasonsShown.push(season.name);
+            if (!season.current) seasonsLeftRunning.push(season.name);
+          }
+        } else if (row !== undefined) {
+          let version = row.version;
+          if (!readSeasonRules(row.rules).saved) {
+            // Saving the rules works the season's standings out again (setSeasonRules).
+            const ruled = await setSeasonRules(
+              as,
+              { seasonId, version, rules: startingRules, confirmed: true },
+              deps,
+            );
+            if (ruled.ok) version = ruled.value.version;
+            else refused.push({ what: 'season', name: season.name, code: ruled.error.code });
+          }
+          if (opens) {
+            // Running, never finished (S-226): the current one also the league's current
+            // season (which stops the league's own starting season being it).
+            const r = await updateSeason(
+              as,
+              {
+                seasonId,
+                version,
+                status: 'active',
+                ...(season.current ? { current: true } : {}),
+              },
+              deps,
+            );
+            if (r.ok) {
+              seasonsShown.push(season.name);
+              if (!season.current) seasonsLeftRunning.push(season.name);
+            } else refused.push({ what: 'season', name: season.name, code: r.error.code });
+          }
+        }
       }
     }
     for (const person of plan.people) {
