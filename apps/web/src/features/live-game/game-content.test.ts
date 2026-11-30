@@ -291,9 +291,13 @@ describe('a game page', () => {
       await publicSchedule.gameFactsOf(standInLeagues.other.id, season, listed.id),
     ).toBeUndefined();
     // The page asks for that and nothing wider: it is read again at every "Show newer plays".
+    // The page's reads live in game-page-read.ts, shared with its link preview (step 2.134).
     const page = readFileSync(new URL('./game-page.tsx', import.meta.url), 'utf8');
-    expect(page).toContain('publicSchedule.gameFactsOf(');
+    const read = readFileSync(new URL('./game-page-read.ts', import.meta.url), 'utf8');
+    expect(page).toContain('gamePageReadOf(');
+    expect(read).toContain('publicSchedule.gameFactsOf(');
     expect(page).not.toContain('scheduleOf(');
+    expect(read).not.toContain('scheduleOf(');
   });
 
   it('is drawn again from the server when its game starts, ends, is reopened or is marked not started, and only then', () => {
