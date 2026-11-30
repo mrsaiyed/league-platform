@@ -93,6 +93,7 @@ export type {
   SeasonDivisionRow,
   SeasonTeamRow,
   StandingsAdjustmentWithReason,
+  StandingsCoinFlipRecord,
   StandingsReadStore,
   StandingsRowRecord,
   StandingsSeasonRecord,

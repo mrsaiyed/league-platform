@@ -201,6 +201,15 @@ registerIsolationCase({
 });
 registerIsolationCase({
   subject: standingsReadStore,
+  name: "list the target's season's coin flips for the standings' notes",
+  arrange: openTargetSeason,
+  run: async (scope, target) => {
+    await openTargetSeason(scope, target);
+    return standingsReadStore(scope).coinFlips(target.seasonId);
+  },
+});
+registerIsolationCase({
+  subject: standingsReadStore,
   name: "read the target's season's team records",
   arrange: openTargetSeason,
   run: async (scope, target) => {

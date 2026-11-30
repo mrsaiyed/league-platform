@@ -267,7 +267,7 @@ async function walk() {
   );
   if ('code' in statsPage) throw new Error(statsPage.code);
   const tapStatuses = applied.results.map((r) => r.status);
-  return { live, typed, standings: buildStandingsViews(standings), statsPage, tapStatuses };
+  return { live, typed, standings: buildStandingsViews(standings, 'UTC'), statsPage, tapStatuses };
 }
 
 describe("the first test's walk, through core's commands (step 2.194)", async () => {

@@ -227,7 +227,7 @@ describe('a team in the bin with games is named on every screen (A-17)', () => {
     // Only Badgers are marked; the page draws the mark as a note, and links no team.
     const marked = after.tables.flatMap((t) => t.lines.filter((l) => l.team.removed));
     expect(marked.map((l) => l.team.name)).toEqual(['Badgers']);
-    const views = buildStandingsViews(after);
+    const views = buildStandingsViews(after, 'UTC');
     const badgersRow = views.flatMap((v) => v.rows).find((r) => r.team === 'Badgers');
     expect(badgersRow?.notes).toContain('removed-team');
     expect(views.flatMap((v) => v.footnotes).map((f) => f.text)).toContain(

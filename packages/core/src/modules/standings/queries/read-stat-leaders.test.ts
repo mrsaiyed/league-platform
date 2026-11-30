@@ -138,6 +138,7 @@ function season(players: readonly Player[]): StandingsReadStore {
     decidedGames: async () => games,
     teamStatTotals: async () => [],
     teamTurnoverGames: async () => [],
+    coinFlips: async () => [],
     people: async (ids) =>
       ids.flatMap((id) => {
         const person = people.find((p) => p.id === id);

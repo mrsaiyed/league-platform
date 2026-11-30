@@ -109,6 +109,106 @@ describe('a coin flip orders teams only while they are level as the set it names
 });
 
 describe('recordCoinFlip', () => {
+  it('a later result that separates a flipped pair: the result decides, the flip is void and listed unused (step 2.222)', async () => {
+    const { db, deps, as } = memoryStandings({ games: [decided] });
+    // The flip puts team 4 ahead of team 3.
+    const recorded = await recordCoinFlip(
+      as(ownerId),
+      { seasonId, teamIds: [teamId(4), teamId(3)], method: 'by-hand' },
+      deps,
+    );
+    if (!recorded.ok) throw new Error('recordCoinFlip failed');
+    let rows = db.state.rows[seasonId];
+    expect(rowOf(rows, 4)?.rank).toBeLessThan(rowOf(rows, 3)?.rank ?? 0);
+    expect(flipApplied(rows, 4)).toBe(true);
+
+    // Team 3 then beats team 2 by twenty: the result separates them, against the flip's order.
+    db.state.games.push(won(2, 3, 2, 70));
+    expect((await rebuildStandings(as(ownerId), { seasonId }, deps)).ok).toBe(true);
+    rows = db.state.rows[seasonId];
+    expect(rowOf(rows, 3)?.rank).toBeLessThan(rowOf(rows, 4)?.rank ?? 0);
+    expect(flipApplied(rows, 3) || flipApplied(rows, 4)).toBe(false);
+    const listed = await listAdjustments(as(ownerId), { seasonId }, deps);
+    if (!listed.ok) throw new Error('listAdjustments failed');
+    expect(listed.value.levelSets.some((set) => set.teamIds.includes(teamId(3)))).toBe(false);
+    expect(listed.value.unusedFlips.map((flip) => flip.id)).toEqual([recorded.value.flipId]);
+  });
+
+  it('a void flip orders the same pair again if later results leave exactly them level again (S-201)', async () => {
+    const { db, deps, as } = memoryStandings({ games: [decided] });
+    const recorded = await recordCoinFlip(
+      as(ownerId),
+      { seasonId, teamIds: [teamId(4), teamId(3)], method: 'by-hand' },
+      deps,
+    );
+    if (!recorded.ok) throw new Error('recordCoinFlip failed');
+    db.state.games.push(won(2, 3, 2, 70));
+    expect((await rebuildStandings(as(ownerId), { seasonId }, deps)).ok).toBe(true);
+    expect(flipApplied(db.state.rows[seasonId], 4)).toBe(false);
+
+    // Team 4 beats team 2 by the same score, 70-50: 3 and 4 are level after every tiebreaker again.
+    db.state.games.push(won(3, 4, 2, 70));
+    expect((await rebuildStandings(as(ownerId), { seasonId }, deps)).ok).toBe(true);
+    const rows = db.state.rows[seasonId];
+    expect(rowOf(rows, 4)?.rank).toBeLessThan(rowOf(rows, 3)?.rank ?? 0);
+    expect(flipApplied(rows, 4)).toBe(true);
+    const listed = await listAdjustments(as(ownerId), { seasonId }, deps);
+    if (!listed.ok) throw new Error('listAdjustments failed');
+    const pair = listed.value.levelSets.find((set) => set.teamIds.includes(teamId(3)));
+    expect(pair?.flip?.id).toBe(recorded.value.flipId);
+    expect(listed.value.unusedFlips).toEqual([]);
+  });
+
+  it('the newest flip wins: a flip for three bins an older flip for two of them, which never comes back (S-201)', async () => {
+    // Week 3: 1 and 3 win by ten, 5 has not played: {1, 3} level, flipped 3 ahead of 1.
+    const { db, deps, as } = memoryStandings({
+      teams: fiveTeams,
+      games: [won(1, 1, 2), won(2, 3, 4)],
+    });
+    const pair = await recordCoinFlip(
+      as(ownerId),
+      { seasonId, teamIds: [teamId(3), teamId(1)], method: 'by-hand' },
+      deps,
+    );
+    // Week 5: 5 wins by ten and joins them; the admin flips the three, now 1 ahead of 3.
+    db.state.games.push(won(3, 5, 2));
+    expect((await rebuildStandings(as(ownerId), { seasonId }, deps)).ok).toBe(true);
+    const three = await recordCoinFlip(
+      as(ownerId),
+      { seasonId, teamIds: [teamId(1), teamId(5), teamId(3)], method: 'by-hand' },
+      deps,
+    );
+    if (!pair.ok || !three.ok) throw new Error('recordCoinFlip failed');
+    expect(db.state.coinFlips?.map((f) => f.binned === true)).toEqual([true, false]);
+    expect(db.state.activity.at(-1)?.details).toMatchObject({ replaced: pair.value.flipId });
+
+    // Week 6: 5 wins by twenty and pulls clear. 1 and 3 are level with no flip in force:
+    // the binned pair flip does not come back to put 3 ahead.
+    db.state.games.push(won(4, 5, 4, 70));
+    expect((await rebuildStandings(as(ownerId), { seasonId }, deps)).ok).toBe(true);
+    const rows = db.state.rows[seasonId];
+    expect(rowOf(rows, 1)?.rank).toBe(rowOf(rows, 3)?.rank);
+    expect(flipApplied(rows, 1) || flipApplied(rows, 3)).toBe(false);
+    const listed = await listAdjustments(as(ownerId), { seasonId }, deps);
+    if (!listed.ok) throw new Error('listAdjustments failed');
+    const level13 = listed.value.levelSets.find((set) => set.teamIds.includes(teamId(1)));
+    expect([...(level13?.teamIds ?? [])].sort()).toEqual([teamId(1), teamId(3)]);
+    expect(level13?.flip).toBeNull();
+
+    // The admin may flip them again.
+    const again = await recordCoinFlip(
+      as(ownerId),
+      { seasonId, teamIds: [teamId(1), teamId(3)], method: 'drawn' },
+      deps,
+    );
+    expect(again.ok).toBe(true);
+    expect(rowOf(db.state.rows[seasonId], 1)?.rank).toBeLessThan(
+      rowOf(db.state.rows[seasonId], 3)?.rank ?? 0,
+    );
+    // Only flips whose teams are all among the new one's are binned: the three-team flip stays.
+    expect(db.state.coinFlips?.map((f) => f.binned === true)).toEqual([true, false, false]);
+  });
+
   it('lists the level teams, then orders them by the flip, and logs it', async () => {
     const { db, deps, as } = memoryStandings({ games: [decided] });
     const before = await listAdjustments(as(ownerId), { seasonId }, deps);

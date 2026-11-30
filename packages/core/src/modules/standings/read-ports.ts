@@ -151,6 +151,15 @@ export type PersonDisplayRecord = {
   readonly visibility: string;
 };
 
+/**
+ * A coin flip recorded for the season (S-89), not in the bin: its teams, winner first, and
+ * when it was recorded (an ISO instant). Never who recorded it, how, or why (T-29).
+ */
+export type StandingsCoinFlipRecord = {
+  readonly teamIds: readonly string[];
+  readonly recordedAt: string;
+};
+
 export type StandingsSeasonRecord = {
   readonly id: string;
   readonly name: string;
@@ -180,4 +189,6 @@ export type StandingsReadStore = {
   /** Each team's own turnovers in each of the season's final games, not in the bin. */
   readonly teamTurnoverGames: (seasonId: string) => Promise<readonly TeamOwnTurnoversRecord[]>;
   readonly people: (personIds: readonly string[]) => Promise<readonly PersonDisplayRecord[]>;
+  /** The season's coin flips not in the bin, in the order recorded (step 2.222). */
+  readonly coinFlips: (seasonId: string) => Promise<readonly StandingsCoinFlipRecord[]>;
 };

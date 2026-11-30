@@ -60,7 +60,7 @@ describe('standings page', () => {
     const [season] = await seasonsOf(adult);
     const result = await readStandings(stats.readStoreOf(adult), { seasonId: season?.id ?? '' });
     if (!result.ok) throw new Error('expected standings');
-    const views = buildStandingsViews(result.value);
+    const views = buildStandingsViews(result.value, 'UTC');
     expect(views.map((v) => v.caption)).toEqual(['East', 'West']);
     const text = renderToStaticMarkup(createElement(StandingsTables, { tables: views }));
     expect(text).toContain(
@@ -81,7 +81,7 @@ describe('standings page', () => {
     const [season] = await seasonsOf(adult);
     const result = await readStandings(stats.readStoreOf(adult), { seasonId: season?.id ?? '' });
     if (!result.ok) throw new Error('expected standings');
-    const [east, west] = buildStandingsViews(result.value);
+    const [east, west] = buildStandingsViews(result.value, 'UTC');
     // Read as a person reads it: without the invisible joiners that hold a record's dash
     // to its numbers (U+2060; build-standings.test.ts checks the page keeps them).
     const beside = (table: typeof east, team: string) =>
@@ -114,7 +114,7 @@ describe('standings page', () => {
     const [season] = await seasonsOf(youth);
     const result = await readStandings(stats.readStoreOf(youth), { seasonId: season?.id ?? '' });
     if (!result.ok) throw new Error('expected standings');
-    const [table] = buildStandingsViews(result.value);
+    const [table] = buildStandingsViews(result.value, 'UTC');
     expect(table?.caption).toBe('All teams');
     expect(table?.columns.map((c) => c.key)).toContain('points');
     expect(table?.footnotes.map((f) => f.id)).toContain('order-still-tied');
@@ -542,6 +542,7 @@ describe('statistics page', () => {
         { teamId: wolves, statKey: 'fouls', ...entry(1) },
       ],
       teamTurnoverGames: async () => [],
+      coinFlips: async () => [],
       people: async (ids) =>
         ids.map((id) => ({
           id,

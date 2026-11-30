@@ -77,7 +77,7 @@ export async function StandingsPage({
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
-  const { publicStats } = await webPorts();
+  const { publicStats, publicSchedule } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
@@ -85,7 +85,11 @@ export async function StandingsPage({
   const result =
     season === undefined ? undefined : await publicStats.standingsOf(addressee.id, season.id);
   if (result !== undefined && !result.ok) return notFound();
-  const tables = result === undefined || !result.ok ? [] : buildStandingsViews(result.value);
+  // The league's own time zone: a coin flip's day is said in it (step 2.222).
+  const tables =
+    result === undefined || !result.ok
+      ? []
+      : buildStandingsViews(result.value, (await publicSchedule.clockOf(addressee.id)).timeZone);
   const foot = (shown: { id: string; slug: string; isCurrent: boolean }): StandingsFoot => ({
     addressee,
     season: { id: shown.id, slug: shown.slug, isCurrent: shown.isCurrent },

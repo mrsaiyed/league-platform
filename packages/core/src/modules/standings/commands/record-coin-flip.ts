@@ -8,7 +8,7 @@
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { recordActivity } from '../../access/index.ts';
-import { flipFor, levelGroups, sameTeams } from '../level-groups.ts';
+import { levelGroups, sameTeams } from '../level-groups.ts';
 import { mayAdjustStandings } from '../policy.ts';
 import type { StandingsTx } from '../ports.ts';
 import { calculateSeason, rebuildSeason } from '../rebuild-season.ts';
@@ -46,8 +46,12 @@ export const recordCoinFlip = defineCommand({
       return fail({ code: 'teams-not-level' });
     }
     const flips = await tx.standings.listCoinFlips(input.seasonId);
-    const replaced = flipFor(flips, input.teamIds);
-    if (replaced !== undefined) await tx.standings.binCoinFlip(input.seasonId, replaced.id);
+    // The newest decision wins (S-201): every live flip for these teams or for some of them
+    // goes to the bin, so an older flip for fewer teams can never come back and reverse it.
+    const replaced = flips.filter((flip) =>
+      flip.teamIds.every((teamId) => input.teamIds.includes(teamId)),
+    );
+    for (const flip of replaced) await tx.standings.binCoinFlip(input.seasonId, flip.id);
     const flipId = await tx.standings.addCoinFlip(input.seasonId, {
       teamIds: input.teamIds,
       method: input.method,
@@ -63,7 +67,7 @@ export const recordCoinFlip = defineCommand({
         teams: input.teamIds.join(','),
         method: input.method,
         ...(input.note === undefined ? {} : { note: input.note }),
-        ...(replaced === undefined ? {} : { replaced: replaced.id }),
+        ...(replaced.length === 0 ? {} : { replaced: replaced.map((flip) => flip.id).join(',') }),
       },
     });
     return ok({ flipId });
