@@ -5,3 +5,4 @@ export * from './design-to-css.ts';
 export * from './fonts.ts';
 export * from './staff-design.ts';
 export * from './starting-designs.ts';
+export * from './team-tone.ts';

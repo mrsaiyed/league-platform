@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
+import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage, requestPath } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { signInFirstUrl } from '../../server/sign-in-first.ts';
@@ -51,10 +52,11 @@ export async function MyPage({ league }: { readonly league: string }) {
       </MessagePage>
     );
   }
+  const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
   return (
     <main>
       <PageHead title={t('team.my.several')} kicker={season?.name} sub={t('team.my.severalLead')} />
-      <TeamCards cards={own} />
+      <TeamCards cards={own} colors={design.colors} />
     </main>
   );
 }
