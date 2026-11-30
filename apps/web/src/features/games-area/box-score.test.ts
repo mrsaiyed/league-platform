@@ -1,6 +1,8 @@
 import {
   cancelGame,
   getBoxScoreSheet,
+  getSeason,
+  setSeasonRules,
   listMyGames,
   postponeGame,
   readReopenOffer,
@@ -30,13 +32,11 @@ const access: AccessReader = {
 const lionsTigers = standInGameId(1);
 
 function setup() {
-  const ports = standInGames(
-    testWorld(() => access),
-    {
-      people: {},
-      namesShownOf: namesShownOf(startingNamePolicy, () => 'adult'),
-    },
-  );
+  const world = testWorld(() => access);
+  const ports = standInGames(world, {
+    people: {},
+    namesShownOf: namesShownOf(startingNamePolicy, () => 'adult'),
+  });
   const ctx = { leagueId, accountId: owner, requestId: 'r1' };
   const games = async () => {
     const listed = await listMyGames(ctx, {}, ports.deps);
@@ -47,7 +47,7 @@ function setup() {
     if (!read.ok) throw new Error(read.error.code);
     return read.value;
   };
-  return { ports, ctx, games, sheetOf };
+  return { world, ports, ctx, games, sheetOf };
 }
 
 describe('the box score grid', () => {
@@ -291,7 +291,7 @@ describe('the box score grid', () => {
   });
 
   it('refuses a tie the season does not allow at once in the games list, never asking (2.186)', async () => {
-    const { ports, ctx, games } = setup();
+    const { world, ports, ctx, games } = setup();
     const target = (await games()).find((g) => g.id === lionsTigers);
     const base = { gameId: target?.id, version: String(target?.version) };
     const asked = (homeScore: string, awayScore: string) =>
@@ -300,6 +300,19 @@ describe('the box score grid', () => {
     expect(await asked('٤٠', '40')).toBe(true);
     expect(await asked('41', '40')).toBe(false);
     expect(await asked('', '')).toBe(false);
+    // In a season that allows ties the question still comes.
+    const sheet = await getBoxScoreSheet(ctx, { gameId: lionsTigers }, ports.deps);
+    const seasonId = sheet.ok ? sheet.value.game.seasonId : '';
+    const season = await getSeason(ctx, { seasonId }, world.deps);
+    if (!season.ok) throw new Error(season.error.code);
+    const { version, rules } = season.value;
+    const set = await setSeasonRules(
+      ctx,
+      { seasonId, version, rules: { ...rules, allowTies: true } },
+      world.deps,
+    );
+    expect(set.ok).toBe(true);
+    expect(await asked('40', '40')).toBe(false);
   });
 
   it('saves the sheet so the game is final, then reopens it to correct it', async () => {
