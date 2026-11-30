@@ -80,6 +80,13 @@ export async function sendTrackerCommands(
         return answer(400, { ...buildVersionRefusal(), accepted: [...error.accepted] });
       case 'invalid-input':
         return refuse({ error: 'invalid-input', issues: [...error.issues] });
+      // The transfer's alone (T-770): this endpoint refuses `sideAsTeam` before the door,
+      // so it never meets this; answered as the same input refused.
+      case 'side-as-team-fixed':
+        return refuse({
+          error: 'invalid-input',
+          issues: [{ path: 'sideAsTeam', problem: error.message }],
+        });
       // The game's season is archived and the game has no correction (O-12, step 2.130).
       case 'season-archived':
         return answer(409, { error: 'season-archived' });
