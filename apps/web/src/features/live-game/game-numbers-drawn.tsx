@@ -2,8 +2,9 @@
 // Nothing here reads anything or has words of its own, so the page as everyone gets it and
 // the signed-in request after it (step 2.46) are drawn by the same pieces, on the server
 // and on the device alike.
-import { BoxScoreTable, EmptyPanel, PlayTable } from '@srleagues/ui';
+import { BoxScoreTable, EmptyPanel } from '@srleagues/ui';
 import { playsId, type GameNumbersView } from './game-numbers-view.ts';
+import { LivePlayTables } from './live-play-tables.tsx';
 import { NewerPlaysLink } from './newer-plays-link.tsx';
 
 type Tables = Extract<NonNullable<GameNumbersView['boxScores']>['body'], { kind: 'tables' }>;
@@ -61,21 +62,14 @@ export function GameNumbersDrawn({ view }: { readonly view: GameNumbersView }) {
               </NewerPlaysLink>
             )}
           </div>
-          {plays.newer === null ? null : <p className="ui-section-note">{plays.newer.note}</p>}
-          {plays.periods.length === 0 ? (
-            <EmptyPanel text={plays.noneText} />
-          ) : (
-            <div className="game-tables">
-              {plays.periods.map((period) => (
-                <PlayTable
-                  key={period.key}
-                  title={period.title}
-                  rows={period.rows}
-                  labels={plays.labels}
-                />
-              ))}
-            </div>
-          )}
+          {/* A live game's plays follow its messages on the device (live-play-tables.tsx). */}
+          <LivePlayTables
+            gameId={plays.liveGameId ?? undefined}
+            periods={plays.periods}
+            labels={plays.labels}
+            noneText={plays.noneText}
+            note={plays.newer?.note ?? null}
+          />
         </section>
       )}
     </>

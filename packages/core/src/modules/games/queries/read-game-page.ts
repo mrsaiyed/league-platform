@@ -93,6 +93,12 @@ export type PlayType = (typeof playTypes)[number];
 
 export type PlayLine = {
   readonly number: number;
+  /**
+   * The play's own ID in the game's log, as a live message's recent plays give it (T-753),
+   * so the page can redraw the plays a message brings over the ones it was drawn with
+   * (step 2.104, T-755). Absent for a play saved without one.
+   */
+  readonly playId?: string;
   readonly type: PlayType;
   readonly side: Side | null;
   readonly period: number | null;
@@ -391,6 +397,7 @@ export async function readGamePage(
       type === 'move-score' || (type === 'score' && raw['source'] === 'correction');
     playLines.push({
       number: playLines.length + 1,
+      ...(typeof raw['id'] === 'string' ? { playId: raw['id'] } : {}),
       type,
       side,
       period: count(raw['period']) ?? period,

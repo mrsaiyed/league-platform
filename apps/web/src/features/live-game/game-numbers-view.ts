@@ -31,6 +31,8 @@ export type GameNumbersView = {
     readonly periods: readonly PlayPeriodView[];
     readonly noneText: string;
     readonly labels: PlayTableLabels;
+    /** The live game whose messages the rows follow on the device (T-755); absent: as drawn. */
+    readonly liveGameId?: string | undefined;
   } | null;
 };
 
@@ -44,6 +46,8 @@ export function gameNumbersView(input: {
   readonly live: boolean;
   /** This page's own address, to show newer plays. */
   readonly selfAddress: string;
+  /** The public page's live game: its plays then follow its messages (T-755). */
+  readonly liveGameId?: string | undefined;
 }): GameNumbersView {
   const labels = displayLabels(t);
   const box = input.boxScores;
@@ -85,6 +89,7 @@ export function gameNumbersView(input: {
               }
             : null,
           periods: input.plays,
+          ...(input.live && input.liveGameId !== undefined ? { liveGameId: input.liveGameId } : {}),
           noneText: t('game.noPlays'),
           labels: {
             time: t('game.col.time'),

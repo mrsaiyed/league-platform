@@ -122,7 +122,19 @@ export function liveGameLabels(
     nameNotShown: t('game.nameNotShown'),
     jerseyOnly: t('game.jerseyOnly'),
     playersTitle: t('game.liveStats'),
-    columns: [column('points'), column('fouls')],
+    // The rest of a player's line is drawn only when the season keeps it (T-754).
+    columns: [
+      { key: 'minutes', label: t('game.col.minutes.short'), fullName: t('game.col.minutes') },
+      column('points'),
+      column('fg3'),
+      { key: 'fg2', label: t('game.col.fg2.short'), fullName: t('game.col.fg2') },
+      column('fg1'),
+      column('turnovers'),
+      column('fouls'),
+    ],
+    timeoutsLeft: t('game.timeoutsLeft'),
+    reconnecting: t('game.reconnecting'),
+    playScore: { text: t('game.playScore'), spoken: t('game.playScoreSpoken') },
     scoreboard: labels.scoreboard,
     boxScore: labels.boxScore,
   };
@@ -405,7 +417,8 @@ export function buildPlays(page: GamePage, words: GameWords): readonly PlayPerio
       homeScore: line.score.home,
     };
     group.rows.push({
-      key: String(line.number),
+      // By play ID, so a live message's recent plays can take their rows' place (T-755).
+      key: line.playId ?? String(line.number),
       clock: line.clockMs === null ? '' : formatClock(line.clockMs),
       text: playSentence(words, {
         type: line.type,

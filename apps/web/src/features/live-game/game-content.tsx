@@ -58,6 +58,8 @@ export type GameView = {
    * only for a game whose box score or plays keep a team's players from the public.
    */
   readonly staffNumbersAddress?: string | undefined;
+  /** The league's reopen minutes (S-36): how long a page that sees the game final checks it (S-197). */
+  readonly reopenMinutes?: number | undefined;
 };
 
 /** A team as the foot of a game's page draws it: the same facts as on the teams page. */
@@ -89,6 +91,7 @@ export function GameContent({ view }: { readonly view: GameView }) {
         // A game being corrected is drawn as it stood: no live plays section (T-384).
         live: initial.status === 'live',
         selfAddress: view.selfAddress,
+        liveGameId: view.snapshot.gameId,
       })}
     />
   );
@@ -132,6 +135,7 @@ export function GameContent({ view }: { readonly view: GameView }) {
         liveAddress={webLiveAddress}
         initial={initial}
         held={stood !== null}
+        reopenMinutes={view.reopenMinutes}
         showPlayers={!arrivedFinal}
         words={gameWords()}
         labels={liveGameLabels(view.status, view.truth.state, view.snapshot.foulRules?.counted)}

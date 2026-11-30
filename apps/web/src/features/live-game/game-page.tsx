@@ -70,9 +70,10 @@ export async function GamePage({
       page: await readGamePage(store, { gameId: game }, viewing, publicPlayerKey),
     };
   });
-  const [{ snapshot, page }, clock] = await Promise.all([
+  const [{ snapshot, page }, clock, reopenMinutes] = await Promise.all([
     read,
     publicSchedule.clockOf(addressee.id),
+    publicSchedule.reopenMinutesOf(addressee.id),
   ]);
   if (!snapshot.ok || !page.ok) return notFound();
   const words = gameWords();
@@ -122,6 +123,7 @@ export async function GamePage({
         start: truthLine(page.value.game.startsAt, clock.timeZone, truth),
         corrected: correctedText(snapshot.value.correctedOn ?? page.value.game.correctedOn),
         snapshot: snapshot.value,
+        reopenMinutes,
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.value.gameId, 'snapshot']),
         selfAddress: leagueUrl(addressee, 'game', { game: snapshot.value.gameId }),
         boxScores: parts.boxScores ? buildBoxScores(page.value) : null,

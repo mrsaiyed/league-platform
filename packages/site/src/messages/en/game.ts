@@ -12,6 +12,11 @@ export const enGame = {
   'game.bonus.2': '{team} shoot the double bonus.',
   'game.boxScores': 'Box scores',
   'game.cancelled': 'This game has been cancelled.',
+  // A live game's player lines (step 2.104), beside the statistics' own names (stat.*).
+  'game.col.fg2': '2-pointers made',
+  'game.col.fg2.short': '2PM',
+  'game.col.minutes': 'Minutes',
+  'game.col.minutes.short': 'MIN',
   'game.col.play': 'Play',
   'game.col.score': 'Score',
   // The play-by-play is one table a period (step 2.85): when on the clock, the play, and
@@ -97,6 +102,9 @@ export const enGame = {
   'game.playsAsOpened': 'These are the plays up to when you opened this page.',
   'game.playsBeforeStart': 'Before the start',
   'game.postponed': 'This game has been postponed.',
+  // Beside the scoreboard of a live game while the page has lost its live connection a few
+  // seconds (step 2.104; 2.106, M18); gone once it is back.
+  'game.reconnecting': 'Reconnecting. The score will catch up.',
   'game.region': 'The game',
   'game.scheduledFor': 'Scheduled for {when}',
   'game.spokenScore': '{away} {awayScore}, {home} {homeScore}.',
@@ -112,6 +120,9 @@ export const enGame = {
   // Under the board of a game still to come (or put off): the two teams, each with its record.
   'game.teams': 'The two teams',
   // A game's page (step 2.45, P7 §5.3). Words with {braces} are filled on the device too.
+  // Under the team fouls of a live game (step 2.104).
+  'game.timeoutsLeft':
+    'Timeouts left: {away} {awayFull} full, {awayShort} short; {home} {homeFull} full, {homeShort} short.',
   'game.title': '{away} at {home}',
   'game.wasSetFor': 'Was set for {when}',
   'stat.assists': 'Assists',

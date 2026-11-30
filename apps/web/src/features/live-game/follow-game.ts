@@ -41,6 +41,8 @@ export type FollowedGame = {
   readonly connection: LiveConnection;
   /** Server time minus this device's time (clock.ts): the largest measured (largestOffsetMs). */
   readonly offsetMs: number;
+  /** Present, and true, while the latest snapshot could not be had (step 2.104). */
+  readonly fetchFailed?: true;
 };
 
 /** The timers and the device's clock, so tests can stand in for them. */
@@ -103,6 +105,7 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
   let connection: LiveConnection = 'connecting';
   let offsetMs = serverOffsetMs(options.initial.sentAt, options.initialReceivedAt);
   let stopped = false;
+  let fetchFailed = false;
   let fetching = false;
   let fetchAgain = false;
   let lastFetchAt = timers.now();
@@ -119,7 +122,12 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
 
   const emit = () => {
     if (stopped || state.game === null) return;
-    options.onChange({ game: state.game, connection, offsetMs });
+    options.onChange({
+      game: state.game,
+      connection,
+      offsetMs,
+      ...(fetchFailed ? { fetchFailed: true as const } : {}),
+    });
   };
 
   /** A final game with nothing awaited: nothing more will come. */
@@ -204,6 +212,10 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
     }
     fetching = false;
     if (stopped) return;
+    if (fetchFailed !== (snapshot === null)) {
+      fetchFailed = snapshot === null;
+      emit();
+    }
     if (snapshot !== null) {
       // A cached snapshot was sent earlier than it arrived, so it can only under-measure
       // the offset; keeping the largest measurement makes it harmless.
