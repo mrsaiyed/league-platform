@@ -233,3 +233,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.139 look (Low): inside `'use cache'` or `unstable_cache` the league's words come back as ours silently (`apps/web/src/server/messages.ts`); none used today; refuse such a use of `t` or pass the words in.
 - 2.139 look (Low): a request that reads league A, then B, then A again keeps B's words (`league-site.ts`); no request does this today.
 - 2.139 look (Low): with two Next.js versions installed the request store would be missed silently; only one is installed.
+- 2.165 review (Low): on the night clocks go back, two games an hour apart read the same ("Sun, Nov 1, 1:30 AM" in Chicago) and the zone line names no offset; say "(CDT)"/"(CST)" beside a time on that night.
+- 2.165 review (Low): a time typed into the grid inside the spring gap (02:30 on 2027-03-14, Chicago) is saved as another hour (`insert-published-games.ts`, `at time zone`) and read back as "3:30 AM" with no word; refuse a time in the gap.
+- 2.165 review (Low): a league zone `Etc/GMT+5` reads "GMT-05:00 (GMT+5)" (an `Etc/` name has its sign reversed); write an `Etc/` zone like a zone with no city.
+- 2.165 fix (Low): a league that saves `Asia/Kolkata` is stored as `Asia/Calcutta` (the zone's old name, as the runtime gives it back), so its zone line reads "India Standard Time (Calcutta)"; keep the name the admin typed, or name the city from the current name.
