@@ -164,7 +164,7 @@ try {
       const line = await publicLine(context);
       note(
         'the public page: 7 this half and the bonus',
-        /^Team fouls this half: .+ 0, .+ 7 .+ shoot the bonus\.$/.test(line),
+        /^Team fouls this half: .+ 0, .+ 7\. .+ shoot the bonus\.$/.test(line),
         line,
       );
 

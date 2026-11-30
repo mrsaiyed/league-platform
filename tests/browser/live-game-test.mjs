@@ -285,8 +285,10 @@ if (browser) {
         const asked = screen.snapshots.length;
         let sequence = await keeper.tap({ type: 'foul', side: 'home', playerId: hawks[1] });
         await showsSequence(page, sequence, 10_000);
-        // The page asks for the players after a play (messages do not carry them); 10 s at most.
-        for (let tries = 0; tries < 50 && changed === 0; tries += 1) await pause(200);
+        // Since step 2.104 (T-754) each live message carries the players, so the page asks
+        // for no snapshot after a play: the next one is the one a quiet live game is checked
+        // with every 30 seconds (T-255); 40 s at most.
+        for (let tries = 0; tries < 200 && changed === 0; tries += 1) await pause(200);
         note(
           'a snapshot with other keys was taken',
           changed === 1 && screen.snapshots.length > asked,

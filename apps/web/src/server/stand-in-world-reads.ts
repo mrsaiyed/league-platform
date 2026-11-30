@@ -9,6 +9,7 @@ import {
   correctedMarkDate,
   resultBeingCorrected,
   lookupSetting,
+  scorekeeperReopenMinutes,
   membersStartPage,
   minimumGamesToRank,
   placeRounds,
@@ -330,6 +331,14 @@ export function worldStartPage(s: ReadWorld | undefined): StartPage {
     .filter((r) => r.key === membersStartPage.key && r.place.level === 'league')
     .map((r) => ({ level: r.place.level, document: r.document }));
   return lookupSetting(membersStartPage, rows).value;
+}
+
+/** The league's reopen minutes (S-36), as League settings saves it. */
+export function worldReopenMinutes(s: ReadWorld | undefined): number {
+  const rows = (s?.settings ?? [])
+    .filter((r) => r.key === scorekeeperReopenMinutes.key && r.place.level === 'league')
+    .map((r) => ({ level: r.place.level, document: r.document }));
+  return lookupSetting(scorekeeperReopenMinutes, rows).value;
 }
 
 /** The league's minimum games for leaders (P7 §6), as League settings saves it. */

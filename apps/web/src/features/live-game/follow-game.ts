@@ -8,6 +8,7 @@
 // - at once, on a gap in the numbers (T-118), and each time the live connection opens,
 //   since messages may have been missed while it was connecting or lost;
 // - every 5 seconds while the live connection is not open and the game is live (T-119),
+//   or while the latest snapshot could not be had, the connection open or not (T-756),
 //   and only every 60 seconds for a game not live (scheduled, postponed, cancelled),
 //   which is enough to see it start;
 // - again after 2 seconds while a snapshot is behind messages already seen (the
@@ -41,6 +42,8 @@ export type FollowedGame = {
   readonly connection: LiveConnection;
   /** Server time minus this device's time (clock.ts): the largest measured (largestOffsetMs). */
   readonly offsetMs: number;
+  /** Present, and true, while the latest snapshot could not be had (step 2.104). */
+  readonly fetchFailed?: true;
 };
 
 /** The timers and the device's clock, so tests can stand in for them. */
@@ -103,6 +106,7 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
   let connection: LiveConnection = 'connecting';
   let offsetMs = serverOffsetMs(options.initial.sentAt, options.initialReceivedAt);
   let stopped = false;
+  let fetchFailed = false;
   let fetching = false;
   let fetchAgain = false;
   let lastFetchAt = timers.now();
@@ -119,7 +123,12 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
 
   const emit = () => {
     if (stopped || state.game === null) return;
-    options.onChange({ game: state.game, connection, offsetMs });
+    options.onChange({
+      game: state.game,
+      connection,
+      offsetMs,
+      ...(fetchFailed ? { fetchFailed: true as const } : {}),
+    });
   };
 
   /** A final game with nothing awaited: nothing more will come. */
@@ -139,7 +148,9 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
       const watchEnds = (finalSince ?? lastFetchAt) + finalWatchMs;
       return lastFetchAt + finalPollMs <= watchEnds ? finalPollMs : undefined;
     }
-    if (connection !== 'open' || messagesBehind) {
+    // A snapshot that could not be had is asked again soon even while the connection says
+    // it is open: a connection can say so and bring nothing (T-756).
+    if (connection !== 'open' || messagesBehind || fetchFailed) {
       return game.status === 'live' ? pollMs : slowPollMs;
     }
     if (game.status === 'live' && !playersAreCurrent(game)) return playersMs;
@@ -204,6 +215,10 @@ export function followGame(options: FollowGameOptions): FollowedGameHandle {
     }
     fetching = false;
     if (stopped) return;
+    if (fetchFailed !== (snapshot === null)) {
+      fetchFailed = snapshot === null;
+      emit();
+    }
     if (snapshot !== null) {
       // A cached snapshot was sent earlier than it arrived, so it can only under-measure
       // the offset; keeping the largest measurement makes it harmless.

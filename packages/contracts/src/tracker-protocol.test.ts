@@ -481,6 +481,107 @@ describe('live message and snapshot', () => {
     expect(GameSnapshotReading.parse(snap)).toEqual(snap);
   });
 
+  it('reads a kind of play it does not know as other, and never refuses the message (T-762)', () => {
+    const recent = {
+      type: 'score',
+      side: 'home',
+      playerName: null,
+      jersey: null,
+      points: 2,
+      playId: 'p-1',
+      period: 2,
+      clockMs: 400_000,
+    };
+    const later = {
+      ...msg,
+      added: { anything: true },
+      latestPlay: { ...msg.latestPlay, type: 'alley-oop', assist: 'B. Player' },
+      recentPlays: [recent, { ...recent, playId: 'p-2', type: 'alley-oop', spin: 1 }],
+    };
+    expect(LiveMessage.safeParse(later).success).toBe(false);
+    const read = LiveMessageReading.parse(later);
+    expect(read.latestPlay).toEqual({ ...msg.latestPlay, type: 'other' });
+    expect(read.recentPlays).toEqual([recent, { ...recent, playId: 'p-2', type: 'other' }]);
+    expect('added' in read).toBe(false);
+    // A take-back is a kind of its own (T-763), sent and read as itself.
+    const back = { ...msg, recentPlays: [{ ...recent, type: 'unfoul', points: undefined }] };
+    expect(LiveMessage.safeParse(back).success).toBe(true);
+    expect(LiveMessageReading.parse(back).recentPlays?.[0]?.type).toBe('unfoul');
+    // A snapshot whose foul counting the page does not know: read, the bonus left unsaid.
+    const snap = {
+      ...later,
+      periods: 4,
+      teams: {
+        home: { name: 'Home', statsVisible: true },
+        away: { name: 'Away', statsVisible: true },
+      },
+      players: [],
+      foulRules: { counted: 'quarter-half', bonusFouls: 5, doubleBonusFouls: null, more: 1 },
+    };
+    const snapRead = GameSnapshotReading.parse(snap);
+    expect(snapRead.foulRules).toBeUndefined();
+    expect(snapRead.recentPlays?.[1]?.type).toBe('other');
+    expect(
+      GameSnapshotReading.parse({ ...snap, foulRules: { ...snap.foulRules, counted: 'half' } })
+        .foulRules,
+    ).toEqual({ counted: 'half', bonusFouls: 5, doubleBonusFouls: null });
+  });
+
+  it('cuts a list too long and leaves out a part out of range, still reading the message (T-762)', () => {
+    const play = (n: number) => ({
+      type: 'score',
+      side: 'home',
+      playerName: null,
+      jersey: null,
+      points: 2,
+      playId: `p-${n}`,
+      period: 1,
+      clockMs: 400_000,
+    });
+    const player = (n: number) => ({
+      playerId: id(100 + n),
+      side: 'home',
+      name: null,
+      jersey: null,
+      points: 2,
+      fouls: 0,
+      onCourt: false,
+      seconds: 60,
+      fg3: 0,
+    });
+    const long = {
+      ...msg,
+      recentPlays: Array.from({ length: 31 }, (_unused, n) => play(n)),
+      players: Array.from({ length: 201 }, (_unused, n) => player(n)),
+    };
+    expect(LiveMessage.safeParse(long).success).toBe(false);
+    const read = LiveMessageReading.parse(long);
+    // The latest 30 plays (oldest first), the first 200 players.
+    expect(read.recentPlays?.map((p) => p.playId)).toEqual(
+      Array.from({ length: 30 }, (_unused, n) => `p-${n + 1}`),
+    );
+    expect(read.players).toHaveLength(200);
+    // A part of a line out of range is left out; the rest of the line and message read.
+    const odd = { ...msg, players: [{ ...player(1), seconds: -5, fg3: 1.5 }] };
+    expect(LiveMessageReading.parse(odd).players).toEqual([
+      { ...player(1), seconds: undefined, fg3: undefined },
+    ]);
+    // A part the page cannot read at all is left out whole, the score still read.
+    const bad = {
+      ...msg,
+      teamStatus: { home: { bonus: 3 }, away: { bonus: 0 } },
+      recentPlays: [{ ...play(1), period: 99 }],
+      players: [{ ...player(1), points: -1 }],
+    };
+    const badRead = LiveMessageReading.parse(bad);
+    expect([badRead.score, badRead.teamStatus, badRead.recentPlays, badRead.players]).toEqual([
+      msg.score,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('marks a player known by number only, and only as true (S-34)', () => {
     const player = {
       playerId: id(5),

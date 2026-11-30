@@ -157,3 +157,56 @@ describe('a viewer fed numbered messages', () => {
     expect(adopt(startViewing(gameId), { ...snapshot(1), gameId: otherGame }).refetch).toBe(false);
   });
 });
+
+describe("a live message's recent plays, team status and players (step 2.104, T-753, T-754)", () => {
+  const play = (playId: string, points: 1 | 2 | 3) => ({
+    type: 'score' as const,
+    side: 'home' as const,
+    playerName: null,
+    jersey: null,
+    points,
+    playId,
+    period: 1,
+    clockMs: 400_000,
+  });
+  const line = {
+    playerId: '0192f000-0000-7000-8000-0000000000a1',
+    side: 'home' as const,
+    name: 'Ada',
+    jersey: '4',
+    points: 3,
+    fouls: 0,
+    onCourt: true,
+    fg3: 1,
+  };
+  const status = {
+    home: { bonus: 0 as const, timeoutsLeft: { full: 3, short: 1 } },
+    away: { bonus: 1 as const, timeoutsLeft: { full: 2, short: 0 } },
+  };
+
+  it('takes them whole: a play taken back is gone, the players follow the message', () => {
+    let state = viewing(1);
+    state = applyMessage(state, {
+      ...message(2),
+      recentPlays: [play('a', 2), play('b', 3)],
+      teamStatus: status,
+      players: [line],
+    }).state;
+    expect(state.game?.recentPlays?.map((p) => p.playId)).toEqual(['a', 'b']);
+    expect(state.game?.teamStatus).toEqual(status);
+    expect(state.game?.players).toEqual([line]);
+    expect(state.game !== null && playersAreCurrent(state.game)).toBe(true);
+    state = applyMessage(state, { ...message(3), recentPlays: [play('a', 2)] }).state;
+    expect(state.game?.recentPlays?.map((p) => p.playId)).toEqual(['a']);
+    // Players not listed: kept, but no longer current, so the page fetches them.
+    expect(state.game !== null && playersAreCurrent(state.game)).toBe(false);
+    expect(state.game?.teamStatus).toBeUndefined();
+  });
+
+  it('a message without them (a game not live) leaves no recent plays behind', () => {
+    let state = viewing(1);
+    state = applyMessage(state, { ...message(2), recentPlays: [play('a', 2)] }).state;
+    state = applyMessage(state, { ...message(3), status: 'final' }).state;
+    expect(state.game?.recentPlays).toBeUndefined();
+  });
+});

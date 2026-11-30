@@ -184,7 +184,7 @@ describe('server-sent events subscriber, on its own', () => {
     source.emit('update', JSON.stringify(message(2)));
     // A field added after this page opened is left out, never a reason to drop the
     // message (record 058), and never handed to the page.
-    source.emit('update', JSON.stringify({ ...message(3), players: [], added: 1 }));
+    source.emit('update', JSON.stringify({ ...message(3), added: 1, also: [1] }));
     expect(got).toEqual([message(2), message(3)]);
   });
 

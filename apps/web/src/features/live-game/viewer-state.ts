@@ -5,7 +5,7 @@ import type { GameSnapshot, LiveMessage } from '@srleagues/contracts';
 
 export type ViewerGame = Omit<GameSnapshot, 'teams' | 'players' | 'periods' | 'correctedOn'> &
   Partial<Pick<GameSnapshot, 'teams' | 'players' | 'periods' | 'correctedOn'>> & {
-    /** The sequence the players were taken at. Messages do not update players. */
+    /** The sequence the players were taken at: a live message that lists them moves it (T-754). */
     playersAsOfSequence?: number;
   };
 
@@ -67,6 +67,18 @@ export function applyMessage(
     };
   }
   const { gameId, sequence, sentAt, status, score, period, clock, teamFouls, latestPlay } = message;
+  // A live game's message carries its recent plays, the teams' bonus and timeouts left and
+  // the players' lines (T-753, T-754): the page takes them whole, so a play taken back is
+  // gone and a corrected one replaced. A message without them (a game not live) leaves
+  // none: the page is drawn again from the server then.
+  const { recentPlays: _plays, teamStatus: _status, ...shown } = state.game;
+  const extras = {
+    ...(message.recentPlays === undefined ? {} : { recentPlays: message.recentPlays }),
+    ...(message.teamStatus === undefined ? {} : { teamStatus: message.teamStatus }),
+    ...(message.players === undefined
+      ? {}
+      : { players: message.players, playersAsOfSequence: sequence }),
+  };
   return {
     state: {
       ...state,
@@ -75,7 +87,8 @@ export function applyMessage(
       // nothing seen is ahead of what is shown.
       awaitingSnapshot: state.awaitingSnapshot && sequence < seenSequence,
       game: {
-        ...state.game,
+        ...shown,
+        ...extras,
         gameId,
         sequence,
         sentAt,

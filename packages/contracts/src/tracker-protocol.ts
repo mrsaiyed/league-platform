@@ -622,7 +622,8 @@ export type TrackerRosters = z.infer<typeof TrackerRosters>;
 // the strict one the server checks what it sends with, and a reading one (`…Reading`)
 // a page reads with, which leaves out any field it does not know (record 058). So a
 // field added after a page was opened never makes that page refuse a snapshot or a
-// live message. Pages opened before the reading schemas existed still read strictly.
+// live message. Nor does a kind of play it does not know: it reads it as `other` (T-762).
+// Pages opened before the reading schemas existed still read strictly (T-762 accepts it).
 
 const runningShape = { state: z.literal('running'), remainingMs: Ms, asOf: Ms };
 const stoppedShape = { state: z.literal('stopped'), remainingMs: Ms };
@@ -650,9 +651,27 @@ export type GameStatus = z.infer<typeof GameStatus>;
 
 const sidesShape = { home: Ms, away: Ms };
 
+/**
+ * The kinds of play a viewer is told. `unscore`: a basket taken back by a correction
+ * (T-432), with its player and points; `unfoul`, `unturnover`, `untimeout`: a foul, a
+ * turnover or a timeout taken back at the table (step 2.104, T-763).
+ */
+export const playTypes = [
+  'score',
+  'unscore',
+  'foul',
+  'unfoul',
+  'turnover',
+  'unturnover',
+  'timeout',
+  'untimeout',
+  'sub',
+  'period',
+  'other',
+] as const;
+
 const latestPlayShape = {
-  // `unscore`: a basket taken back by a correction (T-432), with its player and points.
-  type: z.enum(['score', 'unscore', 'foul', 'turnover', 'timeout', 'sub', 'period', 'other']),
+  type: z.enum(playTypes),
   side: Side.optional(),
   playerName: z.string().max(120).nullable(),
   jersey: Jersey.min(1).nullable(),
@@ -669,35 +688,6 @@ const latestPlayShape = {
  */
 export const LatestPlay = z.strictObject(latestPlayShape);
 export type LatestPlay = z.infer<typeof LatestPlay>;
-
-const liveMessageShape = {
-  gameId: Id,
-  /** Counts up by one per saved command; a viewer that sees a jump has missed one. */
-  sequence: Ms,
-  /** Server time when it was sent, in milliseconds: lets a device line its clock up. */
-  sentAt: Ms,
-  status: GameStatus,
-  period: z.number().int().min(1).max(20),
-};
-
-/** The small numbered message published on a game's channel after each saved command. */
-export const LiveMessage = z.strictObject({
-  ...liveMessageShape,
-  score: z.strictObject(sidesShape),
-  clock: ClockReference,
-  teamFouls: z.strictObject(sidesShape),
-  latestPlay: LatestPlay.nullable(),
-});
-export type LiveMessage = z.infer<typeof LiveMessage>;
-
-/** A live message as a page reads it: any field it does not know is left out. */
-export const LiveMessageReading = z.object({
-  ...liveMessageShape,
-  score: z.object(sidesShape),
-  clock: ClockReading,
-  teamFouls: z.object(sidesShape),
-  latestPlay: z.object(latestPlayShape).nullable(),
-});
 
 const snapshotPlayerShape = {
   /**
@@ -721,7 +711,142 @@ const snapshotPlayerShape = {
   points: Ms.nullable(),
   fouls: Ms.nullable(),
   onCourt: z.boolean(),
+  /**
+   * The rest of a player's line while the game is live (step 2.104, T-754): seconds on
+   * the floor, 3-pointers, 2-pointers and free throws made, and turnovers. Each is null
+   * when the season does not keep it, absent when the game is not live, and absent on a
+   * page that does not know it. A team hidden from visitors has no players at all.
+   */
+  seconds: Ms.nullable().optional(),
+  fg3: Ms.nullable().optional(),
+  fg2: Ms.nullable().optional(),
+  fg1: Ms.nullable().optional(),
+  turnovers: Ms.nullable().optional(),
 };
+
+/** The most players a snapshot or a live message lists. */
+export const snapshotPlayersMax = 200;
+
+const recentPlayShape = {
+  ...latestPlayShape,
+  /**
+   * The play's own ID in the game's log (the engine's play ID): the same in every message
+   * while the play stands, so a page replaces a play it holds and drops one no longer
+   * listed (taken back by Undo, or by a correction) instead of guessing.
+   */
+  playId: z.string().min(1).max(64),
+  period: z.number().int().min(1).max(20),
+  /** The game clock when it was made, in milliseconds left in the period. */
+  clockMs: Ms,
+};
+
+/**
+ * One of the game's recent plays (step 2.104, T-753): the latest play's facts, redacted
+ * by the same rule (S-22, T-87: it names a player only while both teams' player lines
+ * are shown), with its ID, period and clock.
+ */
+export const RecentPlay = z.strictObject(recentPlayShape);
+/**
+ * As a page reads a play (T-762): a kind of play it does not know is read as `other` (a
+ * plain row), never a reason to refuse the message, so the next kind added freezes no page
+ * that is open.
+ */
+const playReading = { type: z.enum(playTypes).catch('other') };
+const latestPlayReading = z.object({ ...latestPlayShape, ...playReading });
+export type RecentPlay = z.infer<typeof RecentPlay>;
+
+/** The most recent plays a snapshot or a live message carries, oldest first (T-753). */
+export const recentPlaysMax = 30;
+
+const bonusShape = z.union([z.literal(0), z.literal(1), z.literal(2)]);
+const teamStatusShape = {
+  /** What this team shoots from the other team's fouls: 0 none, 1 bonus, 2 double bonus. */
+  bonus: bonusShape,
+  timeoutsLeft: z.strictObject({ full: Ms, short: Ms }),
+};
+const teamStatusReading = { bonus: bonusShape, timeoutsLeft: z.object({ full: Ms, short: Ms }) };
+
+/**
+ * What a live message adds since step 2.104 (T-753, T-754), each part present only while
+ * the game is live and absent on a page that does not know it: the recent plays, each
+ * team's bonus and timeouts left, and the players' lines as the snapshot gives them (the
+ * same visitor's view, so the same names and numbers).
+ */
+const liveExtras = {
+  recentPlays: z.array(RecentPlay).max(recentPlaysMax).optional(),
+  teamStatus: z
+    .strictObject({
+      home: z.strictObject(teamStatusShape),
+      away: z.strictObject(teamStatusShape),
+    })
+    .optional(),
+  players: z.array(z.strictObject(snapshotPlayerShape)).max(snapshotPlayersMax).optional(),
+};
+/**
+ * As a page reads a player's line (T-762): a part of the line out of range is left out,
+ * as a page that does not know it would leave it out, never a reason to refuse the rest.
+ */
+const snapshotPlayerReading = {
+  ...snapshotPlayerShape,
+  seconds: snapshotPlayerShape.seconds.catch(() => undefined),
+  fg3: snapshotPlayerShape.fg3.catch(() => undefined),
+  fg2: snapshotPlayerShape.fg2.catch(() => undefined),
+  fg1: snapshotPlayerShape.fg1.catch(() => undefined),
+  turnovers: snapshotPlayerShape.turnovers.catch(() => undefined),
+};
+/** A list longer than a message carries is cut to it (the latest plays, the first players). */
+const playersReading = z
+  .array(z.object(snapshotPlayerReading))
+  .transform((list) => list.slice(0, snapshotPlayersMax));
+/**
+ * What a live message adds, as a page reads it (T-762): a list too long is cut; a part it
+ * cannot read (a number out of range) is left out, as a page that does not know it would,
+ * and the rest of the message is still taken. A play is never left out of the recent plays
+ * on its own: that would read as one taken back by Undo.
+ */
+const liveExtrasReading = {
+  recentPlays: z
+    .array(z.object({ ...recentPlayShape, ...playReading }))
+    .transform((list) => list.slice(-recentPlaysMax))
+    .optional()
+    .catch(() => undefined),
+  teamStatus: z
+    .object({ home: z.object(teamStatusReading), away: z.object(teamStatusReading) })
+    .optional()
+    .catch(() => undefined),
+  players: playersReading.optional().catch(() => undefined),
+};
+
+const liveMessageShape = {
+  gameId: Id,
+  /** Counts up by one per saved command; a viewer that sees a jump has missed one. */
+  sequence: Ms,
+  /** Server time when it was sent, in milliseconds: lets a device line its clock up. */
+  sentAt: Ms,
+  status: GameStatus,
+  period: z.number().int().min(1).max(20),
+};
+
+/** The small numbered message published on a game's channel after each saved command. */
+export const LiveMessage = z.strictObject({
+  ...liveMessageShape,
+  score: z.strictObject(sidesShape),
+  clock: ClockReference,
+  teamFouls: z.strictObject(sidesShape),
+  latestPlay: LatestPlay.nullable(),
+  ...liveExtras,
+});
+export type LiveMessage = z.infer<typeof LiveMessage>;
+
+/** A live message as a page reads it: any field it does not know is left out. */
+export const LiveMessageReading = z.object({
+  ...liveMessageShape,
+  score: z.object(sidesShape),
+  clock: ClockReading,
+  teamFouls: z.object(sidesShape),
+  latestPlay: latestPlayReading.nullable(),
+  ...liveExtrasReading,
+});
 
 const teamShape = { name: z.string().max(120), statsVisible: z.boolean() };
 
@@ -758,16 +883,21 @@ export const GameSnapshot = LiveMessage.extend({
     home: z.strictObject(teamShape),
     away: z.strictObject(teamShape),
   }),
-  /** As of this snapshot's sequence only; later messages do not update players. */
-  players: z.array(z.strictObject(snapshotPlayerShape)).max(200),
+  /** As of this snapshot's sequence; while the game is live each message lists them too (T-754). */
+  players: z.array(z.strictObject(snapshotPlayerShape)).max(snapshotPlayersMax),
 });
 export type GameSnapshot = z.infer<typeof GameSnapshot>;
 
 /** A snapshot as a page reads it: any field it does not know is left out. */
 export const GameSnapshotReading = LiveMessageReading.extend({
   ...snapshotShape,
+  // Read leniently too (T-762): a way of counting it does not know leaves the bonus unsaid.
+  foulRules: z
+    .object({ ...SnapshotFoulRules.shape })
+    .optional()
+    .catch(() => undefined),
   teams: z.object({ home: z.object(teamShape), away: z.object(teamShape) }),
-  players: z.array(z.object(snapshotPlayerShape)).max(200),
+  players: playersReading,
 });
 
 /**
