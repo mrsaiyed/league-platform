@@ -1,4 +1,4 @@
-// T-780 (step 2.230): holds the named people, teams, divisions or courts of the scope's
+// T-780 (step 2.230): holds the named people, teams, divisions, venues or courts of the scope's
 // league `FOR SHARE` until the transaction ends, taken by a save that makes something
 // point at them (a roster place, a game, a team's division) before it reads whether they
 // are in the bin. A remove holds its row `FOR NO KEY UPDATE` (`lock-row-to-bin.ts`), which

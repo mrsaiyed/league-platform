@@ -267,12 +267,21 @@ export type SchedulingStore = {
   ) => Promise<number | 'name-taken' | undefined>;
   /** T-780: holds the court's row until the save ends, before reading what names it. */
   readonly lockCourtToBin: (courtId: string) => Promise<void>;
+  /** T-780: holds the venue's row until the save ends, before reading what names it. */
+  readonly lockVenueToBin: (venueId: string) => Promise<void>;
   /**
-   * T-780: holds shared, until the save ends, the teams and the courts (named by venue and
-   * name) that games are given: teams first, then courts, each in id order.
+   * T-780: holds the venue shared until the save ends (none if it is in the bin), before a
+   * save that adds a court at it reads whether it is in the bin.
+   */
+  readonly lockVenueShared: (venueId: string) => Promise<void>;
+  /**
+   * T-780: holds shared, until the save ends, the teams, the venues and the courts (named
+   * by venue and name) that games are given: teams, then venues, then courts, each in id
+   * order.
    */
   readonly lockPlacesShared: (
     teamIds: readonly string[],
+    venueIds: readonly string[],
     courts: readonly { readonly venueId: string; readonly court: string }[],
   ) => Promise<void>;
   readonly setCourtBinned: (courtId: string, binned: boolean) => Promise<boolean | 'name-taken'>;

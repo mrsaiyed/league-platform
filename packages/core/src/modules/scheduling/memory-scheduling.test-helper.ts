@@ -334,6 +334,8 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
           return found.version + 1;
         },
         lockCourtToBin: async () => undefined,
+        lockVenueToBin: async () => undefined,
+        lockVenueShared: async () => undefined,
         lockPlacesShared: async () => undefined,
         setCourtBinned: async (id, binned) => {
           const at = s.courts.findIndex((c) => c.id === id);

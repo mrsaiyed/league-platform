@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 describe('lockRowsShared', () => {
-  for (const table of ['people', 'teams', 'divisions', 'courts'] as const) {
+  for (const table of ['people', 'teams', 'divisions', 'venues', 'courts'] as const) {
     it(`holds live rows of ${table} FOR SHARE, in the scope's league, in id order`, async () => {
       const query = vi.spyOn(pglite, 'query');
       try {
@@ -37,6 +37,7 @@ describe('lockRowsShared', () => {
           people: a.personId,
           teams: a.teamId,
           divisions: a.divisionId,
+          venues: a.venueId,
           courts: a.courtId,
         }[table];
         const held = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>

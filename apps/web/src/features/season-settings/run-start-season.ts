@@ -4,7 +4,12 @@
 // in), or the league's default one when there is no season yet. The command checks every
 // field; a refusal names the box it is about (step 2.245, as step 2.155's forms), so the
 // form is drawn again with what was typed and that box marked. The context comes from the
-// session, never from the form (T-23).
+// session, never from the form (T-23). The command runs under the deadlock net (T-780,
+// T-782): the season copy holds the people its rosters name, and a tracker batch renaming
+// two of them in the other order can meet it; PostgreSQL then ends one, and when it is the
+// copy, the start runs once more. A second deadlock is refused `changed-since-read`
+// ("Someone else changed this… try again"), never an error page.
+import type { OnceMoreOnDeadlock } from '../../server/admin-access.ts';
 import {
   clockModes,
   teamFoulsResets,
@@ -67,6 +72,7 @@ export async function runStartSeason(
   context: CommandContext,
   fields: Readonly<Record<string, string>>,
   deps: CommandDeps<LeaguesTx>,
+  onceMoreOnDeadlock: OnceMoreOnDeadlock,
 ): Promise<StartedSeason> {
   const carry = seasonCarryChoices.find((c) => c === fields['carry']);
   const slug = typed(fields['slug']);
@@ -95,23 +101,27 @@ export async function runStartSeason(
     return refused('invalid-input', 'teamFoulsReset');
   }
   if (carry === undefined) return refused('invalid-input', 'carry');
-  const result = await startSeason(
-    context,
-    {
-      ...(programId === undefined ? {} : { programId }),
-      slug,
-      name: fields['name'] ?? '',
-      carry,
-      gameRules: {
-        ...(clockMode === undefined ? {} : { clockMode }),
-        mercyLead,
-        ...(teamFoulsReset === undefined ? {} : { teamFoulsReset }),
+  const ran = await onceMoreOnDeadlock(() =>
+    startSeason(
+      context,
+      {
+        ...(programId === undefined ? {} : { programId }),
+        slug,
+        name: fields['name'] ?? '',
+        carry,
+        gameRules: {
+          ...(clockMode === undefined ? {} : { clockMode }),
+          mercyLead,
+          ...(teamFoulsReset === undefined ? {} : { teamFoulsReset }),
+        },
+        ...(startsOn === undefined ? {} : { startsOn }),
+        ...(endsOn === undefined ? {} : { endsOn }),
       },
-      ...(startsOn === undefined ? {} : { startsOn }),
-      ...(endsOn === undefined ? {} : { endsOn }),
-    },
-    deps,
+      deps,
+    ),
   );
+  if (ran === 'changed-at-once') return refused('changed-since-read', undefined);
+  const result = ran;
   if (result.ok) return { kind: 'started', seasonSlug: slug };
   const error = result.error;
   switch (error.code) {

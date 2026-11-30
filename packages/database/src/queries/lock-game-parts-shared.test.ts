@@ -9,6 +9,7 @@ import { withTransaction } from '../db/with-transaction.ts';
 import {
   freshSchema,
   newCourt,
+  newDivision,
   newGame,
   newLeague,
   newSeason,
@@ -25,6 +26,8 @@ let otherLeagueId: string;
 let home: string;
 let away: string;
 let court: string;
+let division: string;
+let venue: string;
 let gameId: string;
 let noCourtGameId: string;
 beforeAll(async () => {
@@ -36,10 +39,14 @@ beforeAll(async () => {
   const stageId = await newStage(pglite, leagueId, seasonId);
   home = await newTeam(pglite, leagueId, seasonId);
   away = await newTeam(pglite, leagueId, seasonId);
-  const venue = await newVenue(pglite, leagueId);
+  division = await newDivision(pglite, leagueId, seasonId);
+  venue = await newVenue(pglite, leagueId);
   court = await newCourt(pglite, leagueId, venue);
   const game = { leagueId, seasonId, stageId, homeTeamId: home, awayTeamId: away };
-  gameId = await newGame(pglite, { ...game, columns: { venue_id: venue, court_id: court } });
+  gameId = await newGame(pglite, {
+    ...game,
+    columns: { division_id: division, venue_id: venue, court_id: court },
+  });
   noCourtGameId = await newGame(pglite, game);
   db = createDatabase({ kind: 'pglite', pglite });
 });
@@ -66,27 +73,35 @@ async function sent(work: () => Promise<unknown>): Promise<[string, unknown[]][]
 
 describe('lockGamePartsShared', () => {
   // Each statement holds only its own table's rows (`of`), never the game's row.
-  it("holds the game's teams, in id order, then its court, FOR SHARE", async () => {
+  it("holds the game's division, its teams in id order, its venue, then its court, FOR SHARE", async () => {
     let held: readonly string[] = [];
     const calls = await sent(async () => {
       held = await withTransaction(db, { leagueId }, (scope) => lockGamePartsShared(scope, gameId));
     });
-    expect(held).toEqual([...[home, away].sort(), court]);
+    expect(held).toEqual([division, ...[home, away].sort(), venue, court]);
     const locks = calls.filter(([sql]) => sql.includes(' for share of '));
-    expect(locks.map(([sql]) => sql.match(/for share of "(\w+)"$/)?.[1])).toEqual(['t', 'c']);
-    expect(locks[0]?.[0]).toMatch(
-      /^select "t"\."id" from "teams" as "t" inner join "games" as "g"/,
-    );
-    expect(locks[0]?.[0]).toMatch(
-      /where "t"\."league_id" = \$1 and "g"\."id" = \$2 .*"t"\."deleted_at" is null order by "t"\."id" for share of "t"$/,
-    );
-    expect(locks[0]?.[1]).toEqual([leagueId, gameId]);
-    expect(locks[1]?.[0]).toMatch(
-      /^select "c"\."id" from "courts" as "c" inner join "games" as "g"/,
-    );
-    expect(locks[1]?.[1]).toEqual([leagueId, gameId]);
+    expect(locks.map(([sql]) => sql.match(/for share of "(\w+)"$/)?.[1])).toEqual([
+      'd',
+      't',
+      'v',
+      'c',
+    ]);
+    const tables = ['divisions', 'teams', 'venues', 'courts'];
+    tables.forEach((table, at) => {
+      const as = table[0] ?? '';
+      expect(locks[at]?.[0]).toMatch(
+        new RegExp(`^select "${as}"\\."id" from "${table}" as "${as}" inner join "games" as "g"`),
+      );
+      expect(locks[at]?.[0]).toMatch(
+        new RegExp(
+          `where "${as}"\\."league_id" = \\$1 and "g"\\."id" = \\$2 .*"${as}"\\."deleted_at" is null .*for share of "${as}"$`,
+        ),
+      );
+      expect(locks[at]?.[1]).toEqual([leagueId, gameId]);
+    });
+    expect(locks[1]?.[0]).toMatch(/order by "t"\."id" for share of "t"$/);
   });
-  it('holds no court for a game without one', async () => {
+  it('holds no division, venue or court for a game without them', async () => {
     const calls = await sent(() =>
       withTransaction(db, { leagueId }, (scope) => lockGamePartsShared(scope, noCourtGameId)),
     );

@@ -213,7 +213,10 @@ export const publishSchedule = defineCommand({
   },
 });
 
-/** T-780: holds the teams and courts of the games the plan adds or moves, shared. */
+/**
+ * T-780: holds the teams, venues and courts of the games the plan adds or moves, shared: the
+ * venue of every such game, with a court or not, so a venue going to the bin waits.
+ */
 async function holdPlaces(tx: SchedulingTx, plan: PublishPlan): Promise<void> {
   const placedIds = new Set([...plan.summary.gamesAdded, ...plan.summary.gamesMoved]);
   const placed = plan.result.games.filter((g) => placedIds.has(g.id));
@@ -224,6 +227,7 @@ async function holdPlaces(tx: SchedulingTx, plan: PublishPlan): Promise<void> {
   );
   await tx.scheduling.lockPlacesShared(
     placed.flatMap((g) => [g.homeTeamId, g.awayTeamId]),
+    placed.flatMap((g) => (g.venueId === null || g.venueId === undefined ? [] : [g.venueId])),
     courts,
   );
 }

@@ -1,4 +1,5 @@
-// T-780 (step 2.230): a court goes to the bin only after its row is held; a publication
+// T-780 (step 2.230): a court or a venue goes to the bin only after its row is held; a
+// court made or brought back holds its venue shared before it reads it; a publication
 // holds the teams and courts its games are given, then plans again, so every read of its
 // plan (where the bin is checked) is made again after the hold.
 import { describe, expect, it } from 'vitest';
@@ -18,7 +19,10 @@ import {
   type MemoryScheduling,
 } from '../memory-scheduling.test-helper.ts';
 import { publishSchedule } from './publish-schedule.ts';
+import { createCourt } from './create-court.ts';
 import { removeCourt } from './remove-court.ts';
+import { removeVenue } from './remove-venue.ts';
+import { restoreCourt } from './restore-court.ts';
 
 function recorded(state: Partial<MemoryScheduling>) {
   const { deps, as } = memoryScheduling(state);
@@ -37,6 +41,41 @@ describe('the schedule saves take their T-780 lock before they read (T-780)', ()
     expect(after).toEqual(
       expect.arrayContaining(['scheduling.findCourt', 'scheduling.placeGames']),
     );
+  });
+
+  it('a venue to the bin: the venue is held before it, its courts and its games are read', async () => {
+    const { deps, as, calls } = recorded({ venues: [venue(1)] });
+    expect(await removeVenue(as(ownerId), { venueId: venueUuid(1) }, deps)).toMatchObject({
+      ok: true,
+    });
+    const { before, after } = aroundTheLock(calls, 'scheduling.lockVenueToBin');
+    for (const read of ['scheduling.findVenue', 'scheduling.hasLiveCourts']) {
+      expect(before, read).not.toContain(read);
+      expect(after, read).toContain(read);
+    }
+    expect(before).not.toContain('scheduling.placeGames');
+  });
+
+  it('a court made at a venue: the venue is held shared before it is read', async () => {
+    const { deps, as, calls } = recorded({ venues: [venue(1)] });
+    const input = { venueId: venueUuid(1), name: 'Court 9' };
+    expect(await createCourt(as(ownerId), input, deps)).toMatchObject({ ok: true });
+    const { before, after } = aroundTheLock(calls, 'scheduling.lockVenueShared');
+    expect(before).not.toContain('scheduling.findVenue');
+    expect(after).toContain('scheduling.findVenue');
+  });
+
+  it('a court brought back: its venue is held shared before it is read', async () => {
+    const { deps, as, calls } = recorded({
+      venues: [venue(1)],
+      courts: [court(1, 1, { binned: true })],
+    });
+    expect(await restoreCourt(as(ownerId), { courtId: courtUuid(1) }, deps)).toMatchObject({
+      ok: true,
+    });
+    const { before, after } = aroundTheLock(calls, 'scheduling.lockVenueShared');
+    expect(before).not.toContain('scheduling.findVenue');
+    expect(after).toContain('scheduling.findVenue');
   });
 
   it('a publication: every read of the plan is made again after the hold', async () => {

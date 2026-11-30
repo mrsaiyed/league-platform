@@ -332,6 +332,8 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
     },
     // One save at a time here: the T-780 locks have nothing to wait for.
     lockCourtToBin: async () => undefined,
+    lockVenueToBin: async () => undefined,
+    lockVenueShared: async () => undefined,
     lockPlacesShared: async () => undefined,
     setCourtBinned: async (courtId, binned) => {
       const at = s.courts.findIndex((c) => c.id === courtId);

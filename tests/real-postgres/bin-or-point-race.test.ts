@@ -28,6 +28,7 @@
 import {
   addDraftGame,
   addToRoster,
+  createCourt,
   createDivision,
   createTeam,
   publishSchedule,
@@ -36,6 +37,8 @@ import {
   removeDivision,
   removePerson,
   removeTeam,
+  removeVenue,
+  restoreCourt,
   restoreGame,
   restoreTeam,
   startSeason,
@@ -55,11 +58,15 @@ import {
   commandTransaction,
   divisionsStore,
   gamesStore,
+  isDeadlock,
   jobsStore,
   leaguesStore,
+  liveGamesStore,
+  onceMoreOnDeadlock,
   peopleStore,
   schedulingStore,
   teamsStore,
+  withTransaction,
   type PostgresDriver,
 } from '@srleagues/database';
 import { randomUUID } from 'node:crypto';
@@ -79,7 +86,7 @@ afterAll(async () => {
 
 type AllTx = TeamsTx & PeopleTx & LeaguesTx & SchedulingTx & BinTx & GamesTx & RestoreGameTx;
 /** The rows T-780 guards, as the second command's held statement names its table. */
-type GuardedTable = 'people' | 'teams' | 'divisions' | 'courts';
+type GuardedTable = 'people' | 'teams' | 'divisions' | 'venues' | 'courts';
 type Scope = Parameters<typeof teamsStore>[0];
 
 /**
@@ -144,6 +151,8 @@ type HeldLock =
   | 'parent-shared'
   | 'team-to-bin'
   | 'court-to-bin'
+  | 'venue-to-bin'
+  | 'venue-shared'
   | 'places-shared'
   | 'team-division-shared'
   | 'bin-game-parts-shared'
@@ -192,8 +201,16 @@ function heldAfter(lock: HeldLock) {
             await made.scheduling.lockCourtToBin(id);
             if (lock === 'court-to-bin') await pause();
           },
-          lockPlacesShared: async (teamIds, courts) => {
-            await made.scheduling.lockPlacesShared(teamIds, courts);
+          lockVenueToBin: async (id) => {
+            await made.scheduling.lockVenueToBin(id);
+            if (lock === 'venue-to-bin') await pause();
+          },
+          lockVenueShared: async (id) => {
+            await made.scheduling.lockVenueShared(id);
+            if (lock === 'venue-shared') await pause();
+          },
+          lockPlacesShared: async (teamIds, venueIds, courts) => {
+            await made.scheduling.lockPlacesShared(teamIds, venueIds, courts);
             if (lock === 'places-shared') await pause();
           },
         },
@@ -277,7 +294,7 @@ async function draftGame(
   l: League,
   homeTeamId: string,
   awayTeamId: string,
-  place: { readonly venueId: string; readonly court: string } | undefined,
+  place: { readonly venueId: string; readonly court: string | null } | undefined,
 ): Promise<Pick<Made, 'draft' | 'basedOnRevision'>> {
   const basis = (
     await owner.query<{ draft: string | null; version: number | null; latest: number | null }>(
@@ -317,13 +334,15 @@ const newDraftedTeam = async (l: League): Promise<Made> => {
   const id = await newTeamIn(l.id, l.season);
   return { id, ...(await draftGame(l, id, l.team, undefined)) };
 };
-const newCourt = async (l: League) => {
-  const venueId = (
+const newVenue = async (l: League) =>
+  (
     await owner.query<{ id: string }>(
       `insert into public.venues (league_id, name) values ($1, $2) returning id`,
       [l.id, `Made-up Hall ${fresh()}`],
     )
   ).rows[0]!.id;
+const newCourt = async (l: League) => {
+  const venueId = await newVenue(l);
   const court = `Court ${fresh()}`;
   const id = (
     await owner.query<{ id: string }>(
@@ -339,12 +358,37 @@ const newDraftedCourt = async (l: League): Promise<Made> => {
   return { id, ...(await draftGame(l, l.team, away, { venueId, court })) };
 };
 
+/** A venue, and a draft adding a game there with no court. */
+const newDraftedVenue = async (l: League): Promise<Made> => {
+  const venueId = await newVenue(l);
+  const away = await newTeamIn(l.id, l.season);
+  return { id: venueId, ...(await draftGame(l, l.team, away, { venueId, court: null })) };
+};
+/** A venue with a court of it in the bin. */
+const venueWithCourtInBin = async (l: League): Promise<Made> => {
+  const venueId = await newVenue(l);
+  const court = (
+    await owner.query<{ id: string }>(
+      `insert into public.courts (league_id, venue_id, name, deleted_at)
+       values ($1, $2, $3, now()) returning id`,
+      [l.id, venueId, `Court ${fresh()}`],
+    )
+  ).rows[0]!.id;
+  return { id: venueId, back: { id: court, version: 0 } };
+};
+/** A venue with a game there, no court, called off or in the bin. */
+const venueWithGame = (state: 'cancelled' | 'binned') => async (l: League) => {
+  const venueId = await newVenue(l);
+  const away = await newTeamIn(l.id, l.season);
+  return { id: venueId, back: await gameOf(l, l.team, away, { venueId, id: null }, state) };
+};
+
 /** A published game between two teams, at a court or none, called off or in the bin. */
 async function gameOf(
   l: League,
   homeTeamId: string,
   awayTeamId: string,
-  at: { readonly venueId: string; readonly id: string } | undefined,
+  at: { readonly venueId: string; readonly id: string | null } | undefined,
   state: 'cancelled' | 'binned',
 ): Promise<{ readonly id: string; readonly version: number }> {
   const stage =
@@ -466,6 +510,9 @@ type Pair = {
   readonly namedBeforeTheRace?: true;
 };
 
+const removeTheVenue = (l: League, { id: venueId }: Made, deps: CommandDeps<AllTx>) =>
+  removeVenue(as(l), { venueId }, deps);
+
 const idOnly = (make: (l: League) => Promise<string>) => async (l: League) => ({
   id: await make(l),
 });
@@ -554,18 +601,56 @@ const pairs: readonly Pair[] = [
     removeRefused: 'division-has-teams',
     addRefused: 'team-division-in-bin',
   },
+  {
+    name: 'a venue in the bin and a game published there with no court',
+    make: newDraftedVenue,
+    remove: removeTheVenue,
+    add: publish,
+    table: 'venues',
+    removeLock: 'venue-to-bin',
+    addLock: 'places-shared',
+    removeRefused: 'venue-has-games-to-come',
+    addRefused: 'unknown-venue',
+    namedBeforeTheRace: true,
+  },
+  {
+    name: 'a venue in the bin and a court of it brought back',
+    make: venueWithCourtInBin,
+    remove: removeTheVenue,
+    add: (l, made, deps) => restoreCourt(as(l), { courtId: backOf(made).id }, deps),
+    table: 'venues',
+    removeLock: 'venue-to-bin',
+    addLock: 'venue-shared',
+    removeRefused: 'venue-has-courts',
+    addRefused: 'court-venue-in-bin',
+  },
+  {
+    name: 'a venue in the bin and a court made at it',
+    make: idOnly(newVenue),
+    remove: removeTheVenue,
+    add: (l, { id: venueId }, deps) =>
+      createCourt(as(l), { venueId, name: `Court ${fresh()}` }, deps),
+    table: 'venues',
+    removeLock: 'venue-to-bin',
+    addLock: 'venue-shared',
+    removeRefused: 'venue-has-courts',
+    addRefused: 'venue-not-found',
+  },
   ...(
     [
       ['a team', 'teams', teamWithGame, 'team-to-bin', 'team-has-games-to-play'],
       ['a court', 'courts', courtWithGame, 'court-to-bin', 'court-has-games-to-come'],
+      ['a venue', 'venues', venueWithGame, 'venue-to-bin', 'venue-has-games-to-come'],
     ] as const
   ).flatMap(([what, table, make, removeLock, removeRefused]): Pair[] => {
     const remove =
       table === 'teams'
         ? (l: League, { id: teamId }: Made, deps: CommandDeps<AllTx>) =>
             removeTeam(as(l), { teamId }, deps)
-        : (l: League, { id: courtId }: Made, deps: CommandDeps<AllTx>) =>
-            removeCourt(as(l), { courtId }, deps);
+        : table === 'courts'
+          ? (l: League, { id: courtId }: Made, deps: CommandDeps<AllTx>) =>
+              removeCourt(as(l), { courtId }, deps)
+          : removeTheVenue;
     return [
       {
         name: `${what} in the bin and its game put back after it was called off`,
@@ -674,5 +759,126 @@ describe('two admins at the same moment (T-780)', () => {
     } finally {
       held.open();
     }
+  }, 120_000);
+});
+
+/**
+ * The one hold of more than one person (the season copy, in id order) against the one
+ * writer of people that takes them in another order: a tracker batch renaming two players
+ * at the scorer's table, the later id first (T-780, T-782; the confirming look, Medium 1).
+ * The batch here is the tracker's own rename query (`liveGames.changeTablePlayer`, in its
+ * savepoint) in a transaction of its own; the game lock it takes before them in the real
+ * batch is on the game, which the copy never asks for, so it is left out.
+ */
+describe('a season copy and a tracker batch renaming two of its people (T-782)', () => {
+  /** A league with two people on its team's roster, the lower id first. */
+  async function twoRostered() {
+    const l = await league();
+    const people = [await newPerson(l), await newPerson(l)].sort();
+    const entries: string[] = [];
+    for (const personId of people) {
+      entries.push(
+        (
+          await owner.query<{ id: string }>(
+            `insert into public.roster_entries (league_id, team_id, person_id)
+             values ($1, $2, $3) returning id`,
+            [l.id, l.team, personId],
+          )
+        ).rows[0]!.id,
+      );
+    }
+    return {
+      l,
+      low: { person: people[0]!, entry: entries[0]! },
+      high: { person: people[1]!, entry: entries[1]! },
+    };
+  }
+  const lastNameOf = async (personId: string) =>
+    (
+      await owner.query<{ last_name: string }>(
+        `select last_name from public.people where id = $1`,
+        [personId],
+      )
+    ).rows[0]!.last_name;
+
+  /**
+   * The batch renames the higher id, lets the start run until the copy waits on that
+   * person, waits `pause` ms, then renames the lower id. PostgreSQL looks for a deadlock in
+   * a session that has waited one second (deadlock_timeout): renamed at once, the copy has
+   * waited longer and is the one ended; renamed after more than a second, the copy looked
+   * before the cycle was closed and the batch is the one ended.
+   */
+  async function race(pause: number) {
+    const { l, low, high } = await twoRostered();
+    const ends: unknown[] = [];
+    let runs = 0;
+    const start = () => {
+      runs += 1;
+      return startSeason(
+        as(l),
+        { slug: `next-${fresh()}`, name: `Next ${fresh()}`, carry: 'teams-and-rosters' },
+        plain,
+      ).catch((thrown: unknown) => {
+        ends.push(thrown);
+        throw thrown;
+      });
+    };
+    let renamedHigh: () => void = () => {};
+    const highHeld = new Promise<void>((resolve) => (renamedHigh = resolve));
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    // The batch: its own transaction, begun here and stopped after its first rename. The
+    // start is begun outside it (a transaction is never opened inside another's work).
+    const batch = withTransaction(db, { leagueId: l.id, accountId: l.owner }, async (scope) => {
+      const live = liveGamesStore(scope);
+      const first = await live.changeTablePlayer(high.entry, high.person, {
+        firstName: 'Made-up',
+        lastName: 'Renamed High',
+      });
+      renamedHigh();
+      await gate;
+      const second = await live.changeTablePlayer(low.entry, low.person, {
+        firstName: 'Made-up',
+        lastName: 'Renamed Low',
+      });
+      return { first, second };
+    });
+    let met = false;
+    let starting: { readonly promise: Promise<unknown>; readonly settled: boolean } | undefined;
+    try {
+      await highHeld;
+      starting = watched(onceMoreOnDeadlock(start));
+      met = (await theTwoMet('people')) && !starting.settled;
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    } finally {
+      open();
+    }
+    const renamed = await batch;
+    expect(met, 'did not race: the copy did not wait on the renamed person').toBe(true);
+    const started = await starting!.promise;
+    return { renamed, started, runs, ends, low, high };
+  }
+
+  it('renamed at once: the copy is the one ended, and the start runs once more and succeeds', async () => {
+    const { renamed, started, runs, ends, low, high } = await race(0);
+    expect(ends.length, 'no deadlock met: the two did not cross').toBe(1);
+    expect(isDeadlock(ends[0])).toBe(true);
+    expect(runs).toBe(2);
+    expect(started).toMatchObject({ ok: true, value: { copied: { rosterEntries: 2 } } });
+    expect(renamed).toEqual({ first: 'changed', second: 'changed' });
+    expect(await lastNameOf(high.person)).toBe('Renamed High');
+    expect(await lastNameOf(low.person)).toBe('Renamed Low');
+  }, 120_000);
+
+  it('renamed after a second: the batch is the one ended, its rename not saved and nothing half-written', async () => {
+    const { renamed, started, runs, ends, low, high } = await race(1_500);
+    expect(ends).toEqual([]);
+    expect(runs).toBe(1);
+    expect(started).toMatchObject({ ok: true, value: { copied: { rosterEntries: 2 } } });
+    // The rename the database ended is `failed`, which the tracker answers `not-saved`
+    // (table-players.ts); its savepoint is rolled back, the batch's other rename kept.
+    expect(renamed).toEqual({ first: 'changed', second: 'failed' });
+    expect(await lastNameOf(high.person)).toBe('Renamed High');
+    expect(await lastNameOf(low.person)).not.toBe('Renamed Low');
   }, 120_000);
 });

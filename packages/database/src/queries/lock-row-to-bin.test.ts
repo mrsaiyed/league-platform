@@ -26,12 +26,16 @@ afterAll(async () => {
 });
 
 const idOf = (rows: GuardedRows, table: GuardedTable): string =>
-  ({ people: rows.personId, teams: rows.teamId, divisions: rows.divisionId, courts: rows.courtId })[
-    table
-  ];
+  ({
+    people: rows.personId,
+    teams: rows.teamId,
+    divisions: rows.divisionId,
+    venues: rows.venueId,
+    courts: rows.courtId,
+  })[table];
 
 describe('lockRowToBin', () => {
-  for (const table of ['people', 'teams', 'divisions', 'courts'] as const) {
+  for (const table of ['people', 'teams', 'divisions', 'venues', 'courts'] as const) {
     it(`holds one row of ${table} FOR NO KEY UPDATE, in the scope's league`, async () => {
       const query = vi.spyOn(pglite, 'query');
       try {
