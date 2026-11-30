@@ -106,6 +106,19 @@ function totalsTable(
   };
 }
 
+/** A game's day in the league's own time zone, as "Nov 3, 2026"; null with no start. */
+function dayOf(startsAt: string | null, timeZone: string): string | null {
+  if (startsAt === null) return null;
+  const at = new Date(startsAt);
+  if (Number.isNaN(at.getTime())) return null;
+  return new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone,
+  }).format(at);
+}
+
 function resultOf(us: number | null, them: number | null): string | null {
   if (us === null || them === null) return null;
   const key =
@@ -117,6 +130,8 @@ export function playerPageView(
   page: PlayerPage,
   /** A game's page address. */
   gameHref: (gameId: string) => string,
+  /** The league's own time zone, its games' days are told in. */
+  timeZone: string,
 ): PlayerPageView {
   const newest = page.seasons[0];
   const sub = (newest?.teams ?? [])
@@ -142,6 +157,7 @@ export function playerPageView(
               title: t('player.games'),
               note: null,
               columns: [
+                { key: 'date', label: t('player.col.date') },
                 { key: 'game', label: t('player.col.game') },
                 { key: 'result', label: t('player.col.result') },
                 minutesColumn,
@@ -153,6 +169,7 @@ export function playerPageView(
                   id: `season-${s}-game-${g}`,
                   href: gameHref(game.gameId),
                   cells: {
+                    date: dayOf(game.startsAt, timeZone),
                     game: t(game.home ? 'player.home' : 'player.away', { team: opponent }),
                     result: resultOf(game.teamScore, game.opponentScore),
                     minutes: game.seconds === null ? null : Math.round(game.seconds / 60),

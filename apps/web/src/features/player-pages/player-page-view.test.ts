@@ -1,7 +1,8 @@
 // A player's page turned into words (step 2.131): the heading names the player and their
 // newest season's teams with the number, each final game is one line that links its game,
-// with the opponent, home or away, the result and the statistics, and the totals tables
-// show a dash for a statistic never recorded. No row key holds a person's or game's id.
+// with its day in the league's own time zone (a game at 02:30 UTC on Nov 4 was played on
+// Nov 3 in Chicago), the opponent, home or away, the result and the statistics, and the
+// totals tables show a dash for a statistic never recorded. No row key holds a person's or game's id.
 import type { PlayerPage } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
 import { playerPageView } from './player-page-view.ts';
@@ -28,7 +29,7 @@ const page: PlayerPage = {
       games: [
         {
           gameId: gameA,
-          startsAt: null,
+          startsAt: '2026-11-04T02:30:00Z',
           teamId: 't1',
           home: true,
           opponentTeamId: 't2',
@@ -74,7 +75,7 @@ const page: PlayerPage = {
   },
 };
 
-const view = playerPageView(page, (game) => `/lakeside/games/${game}`);
+const view = playerPageView(page, (game) => `/lakeside/games/${game}`, 'America/Chicago');
 
 describe("a player's page in words (step 2.131)", () => {
   it('names the player and the newest season’s team with the number', () => {
@@ -91,8 +92,16 @@ describe("a player's page in words (step 2.131)", () => {
       `/lakeside/games/${gameB}`,
     ]);
     expect(games?.rows.map((row) => row.cells)).toEqual([
-      { game: 'vs Lakeside Otters', result: 'W 52–40', minutes: 20, points: 10, fouls: null },
       {
+        date: 'Nov 3, 2026',
+        game: 'vs Lakeside Otters',
+        result: 'W 52–40',
+        minutes: 20,
+        points: 10,
+        fouls: null,
+      },
+      {
+        date: null,
         game: 'at a team no longer listed',
         result: 'L 30–31',
         minutes: null,
@@ -101,6 +110,7 @@ describe("a player's page in words (step 2.131)", () => {
       },
     ]);
     expect(games?.columns.map((c) => c.key)).toEqual([
+      'date',
       'game',
       'result',
       'minutes',
@@ -131,6 +141,7 @@ describe("a player's page in words (step 2.131)", () => {
     const hidden = playerPageView(
       { ...page, name: { text: null, hiddenBecause: null, number: '4' } },
       (game) => `/lakeside/games/${game}`,
+      'UTC',
     );
     expect(hidden.name).not.toContain('Morgan');
     expect(hidden.name).toContain('4');

@@ -6,6 +6,7 @@ export const enPlayer = {
   'player.career': 'Career in this league',
   'player.careerNote':
     'Every season on this page added up. An average is over the games the statistic was recorded in.',
+  'player.col.date': 'Date',
   'player.col.game': 'Game',
   'player.col.minutes': 'MIN',
   'player.col.minutesFull': 'Minutes played',

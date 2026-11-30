@@ -6,7 +6,8 @@
 // - Lakeside, an adult league that holds a child, starts with player pages on (A-15 as the
 //   2.111 audit changed it): a visitor follows a tracked player's name from the statistics
 //   page to their page, which names them with their team and number, gives a line for each
-//   of their two final games, each linking its game, and asks not to be indexed in its head.
+//   of their two final games, each with its day and linking its game, and asks not to be
+//   indexed in its head.
 //   The team page links the same name to the same address.
 // - Maple Street, a youth league, starts with them off: its names link nowhere. Its owner
 //   switches them on in the settings, and then its player's page, too, asks not to be
@@ -195,6 +196,10 @@ if (browser !== null) {
       games === 2,
       String(games),
     );
+    const days = (await main.locator('td, th').allInnerTexts()).filter((cell) =>
+      /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(cell.trim()),
+    );
+    note("each game's line gives its day", days.length === 2, JSON.stringify(days));
     note(
       'it shows season totals and the career',
       text.includes('Season totals') && text.includes('Career in this league'),

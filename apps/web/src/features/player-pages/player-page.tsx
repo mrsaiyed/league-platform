@@ -54,13 +54,16 @@ export async function PlayerPage({
     view.context.account === null
       ? undefined
       : await ports.accessOf(commandContextOf(view.context));
-  const read = await ports.publicStats.playerPageOf(
-    addressee.id,
-    personId,
-    signedInViewer(addressee.id, holder),
-  );
+  const [read, clock] = await Promise.all([
+    ports.publicStats.playerPageOf(addressee.id, personId, signedInViewer(addressee.id, holder)),
+    ports.publicSchedule.clockOf(addressee.id),
+  ]);
   if (!read.ok) return notFound();
-  const page = playerPageView(read.value, (game) => leagueUrl(addressee, 'game', { game }));
+  const page = playerPageView(
+    read.value,
+    (game) => leagueUrl(addressee, 'game', { game }),
+    clock.timeZone,
+  );
   return (
     <main className="player-page">
       <PageHead title={page.name} kicker={page.kicker} sub={page.sub} />
