@@ -256,6 +256,16 @@ export const tableCss = String.raw`
   color: var(--color-text);
   font-weight: 600;
 }
+/* A row's name that opens its own page (a player's, from a team's or the statistics
+   table) is a finger's height: the room above and below its line is the link's, and is
+   taken back from the cell's own padding, so the row stands exactly as tall as a row
+   whose name is not a link. */
+.ui-table tbody th a[data-row-link] {
+  /* Ten pixels above and below the line of 1.5rem: 44 in all (the line is fixed above). */
+  padding-block: calc(var(--step-3) - var(--step-1) / 2);
+  margin-block: calc(var(--step-1) / 2 - var(--step-3));
+  min-block-size: var(--tap);
+}
 /* The name a row is about, and the heading over it: they stay in view while the numbers
    scroll under them. */
 .ui-team-cell {

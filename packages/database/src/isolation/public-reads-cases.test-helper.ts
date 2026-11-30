@@ -9,6 +9,7 @@ import {
   publicViewer,
   readGamePage,
   readGameSnapshot,
+  readPlayerPage,
   readStandings,
   readStatisticsTable,
   readStatLeaders,
@@ -21,6 +22,7 @@ import {
   listGamePlayerLines,
   listGameTeams,
   listPeopleForDisplay,
+  listPlayerGames,
   listPlayerSeasonTotals,
   listPlayerTeamLinks,
   listResultsBeingCorrected,
@@ -34,7 +36,7 @@ import {
 } from '../queries/index.ts';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { gamesReadStore, standingsReadStore } from '../stores/index.ts';
+import { gamesReadStore, playerPageStore, standingsReadStore } from '../stores/index.ts';
 import type { LeagueRecords } from './two-leagues.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 
@@ -318,5 +320,27 @@ registerIsolationCase({
       // Any key will do here: the case is about which league's rows are read.
       () => '00000000-0000-8000-8000-000000000000',
     );
+  },
+});
+
+// The player's page (step 2.131): the person's lines across the league's games, and the
+// page itself read as a visitor with the league's player pages on. Another league's
+// player is never found: the read finds no person, no line and no season of the target.
+registerIsolationCase({
+  subject: listPlayerGames,
+  name: "list the target's player's lines in its games",
+  run: (scope, target) => listPlayerGames(scope, target.personId),
+});
+registerIsolationCase({
+  subject: playerPageStore,
+  name: "read the target's player's page as a visitor",
+  arrange: openTargetSeason,
+  run: async (scope, target) => {
+    await openTargetSeason(scope, target);
+    return readPlayerPage(playerPageStore(scope), {
+      personId: target.personId,
+      pages: 'onByChoice',
+      viewing: viewing(target.leagueId),
+    });
   },
 });

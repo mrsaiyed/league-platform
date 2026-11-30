@@ -30,7 +30,7 @@ import {
   hasResult,
   type GameView,
 } from '../schedule-pages/index.ts';
-import { playerNameText, statLabel } from '../stats-pages/index.ts';
+import { hrefOf, playerNameText, statLabel, type PlayerLinks } from '../stats-pages/index.ts';
 
 export type TeamCard = {
   readonly slug: string;
@@ -220,6 +220,8 @@ export async function loadTeamStats(
     readonly teamId: string;
     /** Who is looking, from the server's session; the public viewer when left out (step 2.46). */
     readonly viewer?: Viewer;
+    /** A player's page address, when the league shows player pages; no links without. */
+    readonly playerHref?: PlayerLinks;
   },
 ): Promise<TeamStatsView | undefined> {
   const table = await readStatisticsTable(store, {
@@ -257,6 +259,7 @@ export async function loadTeamStats(
   // An opaque row key: a person's id does not go into the page.
   const playerRows: StatRow[] = players.map((player, index) => ({
     id: `player-${index}`,
+    ...hrefOf(input.playerHref, player),
     cells: {
       player: playerNameText(player.name),
       games: player.gamesPlayed,

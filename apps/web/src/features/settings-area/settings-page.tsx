@@ -7,6 +7,7 @@ import {
   mayEditLeague,
   readLeagueSettings,
   readNamePolicy,
+  readPlayerPages,
   searchActivity,
   type LeagueSettingsView,
 } from '@srleagues/core';
@@ -22,6 +23,7 @@ import { doneKey, problemKey, statusAnswerOf } from './answer.ts';
 import { profileSaved } from './profile-form-answer.ts';
 import { settingSaved } from './setting-form-answer.ts';
 import { confirmedBy, confirmedBySpan } from './confirmed-by.ts';
+import { joinNotes, playerPagesNote } from './player-pages-note.ts';
 import { confirmationKey, privacyNotes } from './privacy-notes.ts';
 import { HandOverRow } from '../hand-over-area/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
@@ -72,6 +74,7 @@ export async function SettingsPage({
     ? await adminSettings.deps.transaction(context, async (tx) => ({
         ...read.value,
         policy: await readNamePolicy(tx.leagues),
+        pages: await readPlayerPages(tx.leagues),
         mayPublish: await mayChangeLeagueSettings(context, tx),
         mayEdit: await mayEditLeague(context, tx),
       }))
@@ -102,18 +105,22 @@ export async function SettingsPage({
   const notes =
     shown === undefined || clock === undefined
       ? undefined
-      : privacyNotes({
-          facts: shown.facts,
-          policy: shown.policy,
-          rows,
-          timeZone: clock.timeZone,
-          locale,
-          confirmedBy: confirmer,
-          walkUpsUrl: leagueUrl(view.context.league, 'admin-area', {
-            area: 'people',
-            query: { added: 'table' },
+      : joinNotes(
+          privacyNotes({
+            facts: shown.facts,
+            policy: shown.policy,
+            rows,
+            timeZone: clock.timeZone,
+            locale,
+            confirmedBy: confirmer,
+            walkUpsUrl: leagueUrl(view.context.league, 'admin-area', {
+              area: 'people',
+              query: { added: 'table' },
+            }),
           }),
-        });
+          // The "Player pages" switch says whether pages are on now, and why (step 2.131).
+          playerPagesNote({ pages: shown.pages, audience: shown.facts.audience, rows }),
+        );
   // A Profile form's or a setting's "Saved" (step 2.155 parts 3 and 4): taken once, so a
   // reload says nothing old.
   const notice = takeNotice(context, 'settings');

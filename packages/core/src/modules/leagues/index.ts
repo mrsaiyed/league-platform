@@ -116,7 +116,14 @@ export {
   scorekeepersSeeFullNames,
   siteNotice,
   siteDoNotIndex,
+  playerPages,
+  playerPagesChoices,
 } from './settings/declarations.ts';
+export {
+  readPlayerPages,
+  type PlayerPagesState,
+  type PlayerPagesStore,
+} from './settings/read-player-pages.ts';
 export {
   childrenKeepOutOfSearch,
   readSiteFacts,

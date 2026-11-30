@@ -148,7 +148,6 @@ export const enSite = {
   'page.home': 'Find your league, or start one',
   'page.inbox': 'Your notifications',
   'page.newsPost': 'News',
-  'page.player': 'Player',
   'page.privacy': 'Privacy',
   'page.signIn': 'Sign in',
   'page.start': 'Start a league',

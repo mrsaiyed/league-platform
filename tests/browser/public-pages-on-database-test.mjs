@@ -563,10 +563,14 @@ async function scanServed(world, at, leaguesOf) {
       redirect: 'manual',
       headers: cookie === undefined ? {} : { cookie: `srl_session=${cookie}` },
     });
+    const raw = await answer.text();
+    // `text` is lowercased for the searches below; links are read from `raw`, as written:
+    // an address is case-sensitive (a player's page's sealed part, T-759, is base64url).
     return {
       status: answer.status,
       location: answer.headers.get('location'),
-      text: (await answer.text()).toLowerCase(),
+      raw,
+      text: raw.toLowerCase(),
     };
   };
   const local = (href) => (href.startsWith(at) ? href.slice(at.length) || '/' : href);
@@ -588,7 +592,7 @@ async function scanServed(world, at, leaguesOf) {
     [...html.matchAll(/href="([^"#]*)/g)].map(([, href]) => local(href.replaceAll('&amp;', '&')));
   let playersInWorld = 0;
   let namelessInWorld = 0;
-  for (const { slug, cookie, unplayed = false } of leaguesOf) {
+  for (const { slug, cookie, unplayed = false, playersLinked } of leaguesOf) {
     // The ids, from the stores as the owner is shown them.
     const personIds = new Set();
     const placeIds = new Set();
@@ -607,7 +611,7 @@ async function scanServed(world, at, leaguesOf) {
     }
     const teams = await fetchText(`/${slug}/admin/teams`, cookie);
     const teamPages = new Set(
-      linksIn(teams.text).filter((href) => new RegExp(`^/${slug}/admin/teams/[^/?]+$`).test(href)),
+      linksIn(teams.raw).filter((href) => new RegExp(`^/${slug}/admin/teams/[^/?]+$`).test(href)),
     );
     for (const address of teamPages) {
       const team = await fetchText(address, cookie);
@@ -627,6 +631,7 @@ async function scanServed(world, at, leaguesOf) {
     const limit = 400;
     const badAnswers = [];
     const pageOk = new Set();
+    const playerLinks = new Set();
     let pagesRead = 0;
     while (waiting.length > 0 && pagesRead < limit) {
       const address = waiting.shift();
@@ -638,10 +643,21 @@ async function scanServed(world, at, leaguesOf) {
       const expected = answer.status === 200 || (address === notThere && answer.status === 404);
       if (expected) pageOk.add(address);
       else badAnswers.push(`${address} ended at ${answer.end} with ${answer.status}`);
-      for (const href of linksIn(answer.text)) {
+      for (const href of linksIn(answer.raw)) {
+        if (href.startsWith(`/${slug}/players/`)) playerLinks.add(href);
         if (isPublic(href) && !served.has(href)) waiting.push(href);
       }
     }
+    // Step 2.131: a table links a player only when the page would show them (core's
+    // playerPageShown, the rule the page refuses by): every linked player's page answers
+    // 200 to the same visitor, and a refused player (a child under the starting setting,
+    // S-199; every player while pages are off) has no link, counted by the league's own.
+    const playerBad = [...playerLinks].filter((href) => !pageOk.has(href));
+    note(
+      `${world} ${slug}: every player's page a table links answers 200 to the visitor (${playerLinks.size} linked)`,
+      playerBad.length === 0 && (playersLinked === undefined || playerLinks.size === playersLinked),
+      `expected ${playersLinked ?? 'any'}, not answering: ${playerBad.slice(0, 3).join(', ')}`,
+    );
     const unread = waiting.filter((href) => !served.has(href));
     note(
       `${world} ${slug}: every public page it follows answers 200 (${pagesRead} pages read)`,
@@ -743,13 +759,16 @@ async function scanServed(world, at, leaguesOf) {
 
 if (browser) {
   await step('part 4: every public answer on the made-up database holds no person id', async () => {
+    // Each owner, and how many players its tables link to a visitor on the seed's starting
+    // settings: Lakeside, an adult league, its two adults and not its child Quinn (S-199);
+    // Maple Street, a youth league, none (player pages start off there, A-15).
     const owners = {
-      lakeside: 'owner@lakeside.example.test',
-      'maple-street': 'owner@maple.example.test',
+      lakeside: ['owner@lakeside.example.test', 2],
+      'maple-street': ['owner@maple.example.test', 0],
     };
     const leaguesOf = [];
-    for (const [slug, address] of Object.entries(owners)) {
-      leaguesOf.push({ slug, cookie: await ownerCookie(address) });
+    for (const [slug, [address, playersLinked]] of Object.entries(owners)) {
+      leaguesOf.push({ slug, cookie: await ownerCookie(address), playersLinked });
     }
     await scanServed('database', origin, leaguesOf);
   });

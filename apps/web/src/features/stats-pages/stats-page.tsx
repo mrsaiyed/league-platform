@@ -7,6 +7,7 @@ import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
+import { playerPageHref } from '../../server/player-address.ts';
 import { loadStatsPage, parseBy, type StatsPageData } from './build-stats.ts';
 import { chooseSeason, firstValue } from './choose-season.ts';
 import type { SearchParams } from './standings-page.tsx';
@@ -64,12 +65,18 @@ export async function StatsPage({
   const season = chooseSeason(seasons, asked);
   if (season === undefined && asked !== undefined && asked !== '') return notFound();
   const by = parseBy(firstValue(search['by']));
+  const playerHref = playerPageHref(addressee, await publicStats.playerPagesOf(addressee.id));
   const data =
     season === undefined
       ? undefined
       : // The statistics and the league's name settings, as one snapshot (T-81).
         await publicStats.statisticsOf(addressee.id, ({ store, settings }) =>
-          loadStatsPage(store, settings, { leagueId: addressee.id, seasonId: season.id, by }),
+          loadStatsPage(store, settings, {
+            leagueId: addressee.id,
+            seasonId: season.id,
+            by,
+            ...(playerHref === undefined ? {} : { playerHref }),
+          }),
         );
   if (data !== undefined && 'code' in data) return notFound();
   const labels = displayLabels(t);

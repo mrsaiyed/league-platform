@@ -62,7 +62,7 @@ export const leaguePageReleases = {
   stats: 'released',
   teams: 'released',
   team: 'released',
-  player: 'not-built',
+  player: 'released',
   game: 'released',
   register: 'not-built',
   my: 'released',

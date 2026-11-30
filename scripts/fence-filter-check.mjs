@@ -130,6 +130,8 @@ const excused = new Map([
   ...joinedOnLeague('find-table-player.ts', 3),
   ...joinedOnLeague('is-person-on-roster.ts', 2),
   ...joinedOnLeague('list-decided-game-lines.ts', 2),
+  // Step 2.131: a player's lines, their games and seasons, joined on league_id (T-758).
+  ...joinedOnLeague('list-player-games.ts', 3),
   ...joinedOnLeague('list-game-roster.ts', 4),
   ...joinedOnLeague('list-teams-of-account.ts', 3),
   // Step 2.224, part 3: a statement keyed by ids that another league-filtered statement of
@@ -303,7 +305,8 @@ const excused = new Map([
 // then league-is-deleted.ts (the same shape, T-626); its part 2 list-my-owned-leagues.ts
 // (public.my_owned_leagues, 0041, answers only for current_account_id(), T-693); its part 3
 // the five ownership files (O-7).
-const mostExcused = 138;
+// Step 2.131 added list-player-games.ts's three (one statement joined on league_id).
+const mostExcused = 141;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -357,6 +360,7 @@ const reviewedFiles = new Map(
     ['list-export-statistics.ts', 5, '#1:6f8a026e #2:df065df8 #3:f7ac2cae #4:4f462904 #5:b4d3ed98'],
     ['list-export-teams.ts', 3, '#1:b073d3c0 #2:ee0a2301 #3:b49125b2'],
     ['list-game-roster.ts', 4, '#1:6751b205 #2:a9a687c9 #3:f6bbf1b1 #4:eb1ec702'],
+    ['list-player-games.ts', 3, '#1:8b0bea21 #2:6b49d834 #3:2a896177'],
     ['list-public-schedule.ts', 1, '#1:4ccdd30a'],
     ['bin-standings-adjustment.ts', 2, '#2:59b952f5'],
     ['list-season-names.ts', 3, '#3:01b68703'],

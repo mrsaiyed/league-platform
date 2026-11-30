@@ -40,6 +40,14 @@ export const enAdminSettings = {
   'adminSettings.limits.whole': 'Accepts a whole number from {min} to {max}.',
   'adminSettings.no': 'No',
   'adminSettings.none': 'This league has no settings to change yet.',
+  // The line before the "Player pages" switch: on or off now, and why (step 2.131).
+  'adminSettings.playerPages.now.offMixed':
+    'Now: off, the starting setting for a league with both adults and young players.',
+  'adminSettings.playerPages.now.offOwn': 'Now: off, as set for this league.',
+  'adminSettings.playerPages.now.offYouth': 'Now: off, the starting setting for a youth league.',
+  'adminSettings.playerPages.now.onAdult':
+    'Now: on for adults only, the starting setting for an adult league. A player shown as a child has no page and no link until you choose On.',
+  'adminSettings.playerPages.now.onOwn': 'Now: on, as set for this league.',
   // Where adults show in full and children do not (step 2.146).
   'adminSettings.privacy.adultWithChildren':
     'Players recorded as children are shown by first name and last initial and adults in full, so the names tell who is a child. To show everyone alike, choose first name and last initial.',
@@ -632,6 +640,14 @@ export const enAdminSettings = {
   'setting.site.notice.label':
     'A notice at the top of every public page, in your own words, for example "Unofficial demo". Leave it empty for none. At most 200 characters.',
   'setting.site.notice.name': 'The notice on public pages',
+  // Player pages, a feature switch (step 2.131, A-15).
+  'setting.site.playerPages.label':
+    "Player pages: a page for each player with their games, season totals and career in this league. Each team's choice of who sees its players' statistics still holds. Names on public pages follow the names setting above. Making a team staff-only hides only that team's season from its players' pages; taking a player off public pages hides their page everywhere.",
+  'setting.site.playerPages.name': 'Player pages',
+  'setting.site.playerPages.option.byAudience':
+    'As the league starts: off in a youth league (or one with both); on in an adult league, except for a player shown as a child',
+  'setting.site.playerPages.option.off': 'Off: no player pages',
+  'setting.site.playerPages.option.on': 'On: a page for each player',
   'setting.statistics.minimumGamesToRank.label':
     'Games in which a statistic must be recorded for a player to be ranked on its leaders board. 0 sets no minimum. A player with fewer still shows in the full table.',
   'setting.statistics.minimumGamesToRank.name': 'Games needed to be ranked',
