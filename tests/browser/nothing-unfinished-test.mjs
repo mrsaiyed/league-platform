@@ -105,11 +105,10 @@ const placeholders = [
   ...['north-valley', 'harbor-city'].flatMap((league) => [
     [`/${league}/news`, 'news'],
     [`/${league}/news/a-made-up-post`, 'news'],
-    [`/${league}/players/a-made-up-player`, 'players'],
     [`/${league}/register`, 'register'],
   ]),
 ];
-// Standings has its screen since step 2.56, so it is no placeholder now.
+// Standings has its screen since step 2.56, and a player's page since step 2.131, so neither is a placeholder now.
 const adminPlaceholders = ['registration', 'site', 'messages'];
 const stranger = 'zqxunknownzqx';
 
@@ -498,7 +497,7 @@ try {
       // pages not built yet at that level, which must be none of them.
       const levels = [
         [`/${stranger}`, null, placeholders.filter(([at]) => !at.includes('-')).map(([, w]) => w)],
-        [`/north-valley/${stranger}`, null, ['news', 'players', 'register']],
+        [`/north-valley/${stranger}`, null, ['news', 'register']],
         [`/account/${stranger}`, null, ['inbox']],
         [`/north-valley/admin/${stranger}`, token('owner'), adminPlaceholders],
       ];
