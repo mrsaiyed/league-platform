@@ -31,7 +31,7 @@ export const enAdminTeams = {
   'adminTeams.confirm': 'Yes, I am sure',
   // A refused "Add team", beside the box it is about (step 2.155): each names its box.
   'adminTeams.create.problem.color':
-    "The color could not be read. Choose it again, or tick “Use the league's own colors”.",
+    'The color could not be read. Choose it again, or choose “No team color”.',
   'adminTeams.create.problem.name': "The team's name is needed, at most 120 characters.",
   'adminTeams.create.problem.shortName':
     'The short name can have only lower-case letters, numbers and single hyphens, like blue-jays.',
@@ -55,10 +55,12 @@ export const enAdminTeams = {
   'adminTeams.field.color': 'Color',
   'adminTeams.field.division': 'Division',
   'adminTeams.field.name': 'Name',
+  // A team's color is a choice of two (step 2.170): none, the league's own colors, or this one.
+  'adminTeams.field.noTeamColor': 'No team color',
   'adminTeams.field.shortName': "Short name, used in the team's address",
   'adminTeams.field.shortNameHint': 'Lower-case letters and numbers, with single hyphens.',
   'adminTeams.field.statsVisibility': "Who sees this team's players' numbers",
-  'adminTeams.field.useOwnColors': "Use the league's own colors",
+  'adminTeams.field.thisColor': 'This color',
   // A refusal said beside the box it is about, naming it (step 2.155).
   'adminTeams.fieldRefused': '{field}: {why}',
   'adminTeams.find.allOnRoster': 'Everyone found here is already on this roster.',
@@ -180,6 +182,13 @@ export const enAdminTeams = {
   'adminTeams.roster.saveEntry': 'Save number and role',
   'adminTeams.roster.title': 'Roster',
   'adminTeams.roster.toReview': '(added at the scorer’s table, to review)',
+  // What a refused box of a team's page or its roster is for (step 2.170): each names its rule.
+  'adminTeams.rule.jerseyNumber':
+    'A jersey number is a whole number from 0 to 99, or 00. Leave it empty for no number.',
+  'adminTeams.rule.person': 'Choose a person from the list.',
+  'adminTeams.rule.personName': 'A name is needed, at most 100 characters.',
+  'adminTeams.rule.role': 'Choose one of the roles: player, captain or coach.',
+  'adminTeams.rule.statsVisibility': 'Choose one of the choices in the list.',
   // Said on the player's own line, naming them (step 2.161; R-32 for the number).
   'adminTeams.said.added': 'Saved: {name} was added to {team}.',
   'adminTeams.said.entrySaved': 'Saved: the number and role of {name}.',
@@ -200,5 +209,12 @@ export const enAdminTeams = {
   'adminTeams.stats.staff': "Only the team's staff and the league's admins",
   'adminTeams.stats.submit': 'Save who sees the numbers',
   'adminTeams.stats.title': "Who sees this team's numbers",
+  // A name or short name another team of the season has (step 2.170), naming it: a short
+  // name made from the name, not typed, is said as the name it came from.
+  'adminTeams.taken.madeShortName':
+    'Another team this season has the short name {shortName}, which was made from this name. Type a short name of its own.',
+  'adminTeams.taken.name': 'Another team this season is already called {name}.',
+  'adminTeams.taken.shortName':
+    'Another team this season already has the short name {shortName}. Choose another.',
   'adminTeams.team.sub': 'This team’s details, who sees its numbers, and its roster.',
 } as const;

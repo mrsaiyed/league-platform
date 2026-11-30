@@ -139,7 +139,7 @@ async function journey(browser, origin, scripts) {
     const short = scripts ? 'renamed-one' : 'renamed-two';
     await details.locator('input[name=name]').fill(other);
     await details.locator('input[name=shortName]').fill(short);
-    await details.locator('input[name=useOwnColors]').uncheck();
+    await details.locator('input[name=useOwnColors][value=no]').check();
     await details.locator('input[name=color]').fill(color);
     await send(details.getByRole('button', { name: 'Save team details' }));
     const problem = details.locator('[data-problem]');

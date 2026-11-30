@@ -38,7 +38,44 @@ describe("a refused form of a team's page names the box it is about (step 2.155)
       jerseyNumber: '123',
     });
     expect(shape.wrong).toEqual(['jerseyNumber']);
-    expect(shape.said.startsWith('Jersey number (0 to 99, or 00): ')).toBe(true);
+    expect(shape.said).toBe(
+      'Jersey number (0 to 99, or 00): A jersey number is a whole number from 0 to 99, or 00. Leave it empty for no number.',
+    );
+  });
+
+  it('names the rule of every box the input check refused, never only "not valid" (step 2.170)', () => {
+    const cases = [
+      ['newPlayer', 'teams.add_new_person', 'firstName', 'First name: A name is needed'],
+      ['fromList', 'teams.add_to_roster', 'personId', 'Person: Choose a person'],
+      ['fromList', 'teams.add_to_roster', 'role', 'Role: Choose one of the roles'],
+      ['entry', 'teams.change_roster_entry', 'jerseyNumber', 'Number: A jersey number is'],
+      ['details', 'teams.update_team', 'name', "Name: The team's name is needed"],
+      ['stats', 'teams.set_team_stats_visibility', 'statsVisibility', 'Who sees'],
+    ] as const;
+    for (const [form, command, box, start] of cases) {
+      const refusal = teamFormRefusal(form, command, 'invalid-input', {}, [{ path: box }]);
+      expect(refusal.wrong).toEqual([box]);
+      expect(refusal.said.startsWith(start)).toBe(true);
+      expect(refusal.said).not.toContain('not valid');
+    }
+  });
+
+  it('says a taken name naming the team, on the box it is about (step 2.170)', () => {
+    const refusal = teamFormRefusal(
+      'details',
+      'teams.update_team',
+      'team-short-name-taken',
+      {},
+      [],
+      {
+        box: 'name',
+        why: 'Another team this season is already called Lions.',
+      },
+    );
+    expect(refusal).toEqual({
+      wrong: ['name'],
+      said: 'Name: Another team this season is already called Lions.',
+    });
   });
 
   it('marks no box for a refusal about none, and says it as the command does', () => {

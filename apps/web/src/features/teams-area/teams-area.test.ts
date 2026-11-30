@@ -60,6 +60,15 @@ describe('form input', () => {
     });
   });
 
+  it('takes the color picked with "This color", and none with "No team color" (step 2.170)', () => {
+    const picked = { name: 'A', useOwnColors: 'no', color: '#ff0000' };
+    expect(newTeamInput(picked, 's')).toMatchObject({ color: '#ff0000' });
+    expect(changeTeamInput({ ...picked, team: 't', version: '1' }).color).toBe('#ff0000');
+    const none = { name: 'A', useOwnColors: 'yes', color: '#ff0000' };
+    expect(newTeamInput(none, 's')).not.toHaveProperty('color');
+    expect(changeTeamInput({ ...none, team: 't', version: '1' }).color).toBeNull();
+  });
+
   it('puts back the league colors and no division when the form says so', () => {
     expect(changeTeamInput({ team: 't', version: '3', name: 'A', useOwnColors: 'on' })).toEqual({
       teamId: 't',

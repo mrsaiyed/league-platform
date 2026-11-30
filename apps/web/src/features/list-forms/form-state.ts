@@ -66,3 +66,16 @@ export function chosenOf(
 ): string {
   return typed !== undefined && options.some((option) => option.value === typed) ? typed : stored;
 }
+
+/** What the "This color" choice of a color field sends (step 2.170); "No color" sends `yes`. */
+export const thisColorValue = 'no';
+
+/**
+ * Whether a color field's "No color" choice was sent (step 2.170): its choice of two sends
+ * `yes` for "No color" and `no` for "This color". A form with neither (an older page, a
+ * test) keeps the color it sent.
+ */
+export function noColorChosen(typed: TypedFields, ownName: string): boolean {
+  const sent = typed[ownName];
+  return sent !== undefined && sent !== thisColorValue;
+}
