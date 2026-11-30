@@ -18,11 +18,16 @@ import {
   type GameStatus,
   type LatestPlay,
   type LiveMessage,
+  type RecentPlay,
+  recentPlaysMax,
 } from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
 import { fail, ok, type Result } from '../../../command/index.ts';
 import { showName, statsShown, type TeamStatsSetting } from '../../people/index.ts';
 import type { GamePageTeam, GamePersonRecord, GameSnapshotStore } from '../read-ports.ts';
+import { boxScoreColumns } from '../box-score-columns.ts';
+import { rulesOfGame } from '../season-rules-of.ts';
+import { statisticsKept } from '../statistics-kept.ts';
 import type { GameViewing } from './read-game-page.ts';
 
 export type ReadGameSnapshotError = { readonly code: 'game-not-found' };
@@ -135,6 +140,28 @@ function playerOf(play: basketball.LoggedPlay): string | undefined {
   }
 }
 
+/** Engine plays that are not a play to a viewer: who starts, and the clock's mode (T-753). */
+const notShown: ReadonlySet<string> = new Set(['lineup', 'clock-mode']);
+
+/**
+ * Which parts of a player's line a season keeps, beyond points and fouls (T-754): its
+ * "Statistics kept" as the statistics page counts them, and minutes as its rules choose
+ * them for the box score. 2-pointers follow 3-pointers and free throws together, since
+ * with points they tell no more than those two.
+ */
+function lineKept(
+  season: { readonly statKeys: readonly string[]; readonly rules: unknown } | undefined,
+) {
+  const kept = statisticsKept(season?.statKeys ?? [], season?.rules);
+  return {
+    seconds: boxScoreColumns(rulesOfGame(null, season?.rules).statistics).minutes,
+    fg3: kept.includes('fg3'),
+    fg2: kept.includes('fg3') && kept.includes('fg1'),
+    fg1: kept.includes('fg1'),
+    turnovers: kept.includes('turnovers'),
+  };
+}
+
 export async function readGameSnapshot(
   store: GameSnapshotStore,
   input: { readonly gameId: string },
@@ -146,11 +173,14 @@ export async function readGameSnapshot(
 ): Promise<Result<GameSnapshot, ReadGameSnapshotError>> {
   const game = await store.findGame(input.gameId);
   if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
-  const [teamRows, saved, lines, correctedOn] = await Promise.all([
+  const [teamRows, saved, lines, correctedOn, season] = await Promise.all([
     store.teams([game.homeTeamId, game.awayTeamId]),
     store.savedState(game.id),
     store.lines(game.id),
     store.correctedOn(game.id),
+    // What the season keeps, asked only while live: only then are lines beyond points
+    // and fouls given (T-754).
+    game.status === 'live' ? store.seasonStatistics(game.seasonId) : Promise.resolve(undefined),
   ]);
   const teamOf = (id: string): GamePageTeam | undefined => teamRows.find((t) => t.id === id);
   const home = teamOf(game.homeTeamId);
@@ -174,6 +204,12 @@ export async function readGameSnapshot(
   // One channel carries the latest play to everyone: it names someone only if both
   // teams' player lines are shown.
   const latestNamed = shown.home && shown.away && latestPlayer !== undefined;
+  const bothShown = shown.home && shown.away;
+  const live = game.status === 'live' && view !== undefined;
+  // The recent plays (T-753): only while live, named by the latest play's rule.
+  const recent = live
+    ? (state?.plays ?? []).filter((p) => !notShown.has(p.type)).slice(-recentPlaysMax)
+    : [];
 
   const playersOf = (side: Side) =>
     view === undefined || !shown[side]
@@ -184,6 +220,12 @@ export async function readGameSnapshot(
   const listed = sides.flatMap((side) => playersOf(side).map((p) => ({ side, ...p })));
   const needed = new Set(listed.map((p) => p.personId));
   if (latestNamed) needed.add(latestPlayer);
+  if (bothShown) {
+    for (const play of recent) {
+      const who = playerOf(play);
+      if (who !== undefined) needed.add(who);
+    }
+  }
   const people = needed.size === 0 ? [] : await store.people([...needed]);
   const personOf = new Map<string, GamePersonRecord>(people.map((p) => [p.id, p]));
   const jerseyOf = new Map<string, string>();
@@ -223,6 +265,8 @@ export async function readGameSnapshot(
 
   const onCourt = (side: Side) => new Set(view?.teams[side].onCourt ?? []);
   const court: Record<Side, ReadonlySet<string>> = { home: onCourt('home'), away: onCourt('away') };
+  const kept = lineKept(season);
+  const keptOr = (yes: boolean, value: number) => (yes ? whole(value) : null);
   // The page is told each player's key in this game, never their id (T-462).
   const players = listed
     .map(({ side, personId, line }) => ({
@@ -235,6 +279,16 @@ export async function readGameSnapshot(
       points: line.points,
       fouls: line.fouls,
       onCourt: court[side].has(personId),
+      // While live, the rest of the line, each part as the season keeps it (T-754).
+      ...(live
+        ? {
+            seconds: keptOr(kept.seconds, line.ms / 1000),
+            fg3: keptOr(kept.fg3, line.fg3),
+            fg2: keptOr(kept.fg2, line.fg2),
+            fg1: keptOr(kept.fg1, line.fg1),
+            turnovers: keptOr(kept.turnovers, line.turnovers),
+          }
+        : {}),
     }))
     .sort(
       (a, b) =>
@@ -244,20 +298,28 @@ export async function readGameSnapshot(
     )
     .slice(0, 200);
 
-  let latestPlay: LatestPlay | null = null;
-  if (latest !== undefined) {
-    const side = 'side' in latest ? latest.side : undefined;
-    const named = latestNamed && side !== undefined ? latestPlayer : undefined;
-    latestPlay = {
-      type: playTypeOf(latest.type),
+  /** A play as facts: it names its player only while both teams' lines are shown (S-22). */
+  const factsOf = (play: basketball.LoggedPlay): LatestPlay => {
+    const side = 'side' in play ? play.side : undefined;
+    const who = playerOf(play);
+    const named = bothShown && side !== undefined ? who : undefined;
+    return {
+      type: playTypeOf(play.type),
       ...(side === undefined ? {} : { side }),
       playerName: named === undefined || side === undefined ? null : nameOf(side, named),
       jersey: named === undefined ? null : (jerseyOf.get(named) ?? null),
-      ...(latest.type === 'score' || latest.type === 'unscore' ? { points: latest.points } : {}),
+      ...(play.type === 'score' || play.type === 'unscore' ? { points: play.points } : {}),
     };
-  }
-
-  const live = game.status === 'live' && view !== undefined;
+  };
+  const latestPlay: LatestPlay | null = latest === undefined ? null : factsOf(latest);
+  const recentPlays: RecentPlay[] = recent
+    .filter((play) => typeof play.id === 'string' && play.id.length > 0 && play.id.length <= 64)
+    .map((play) => ({
+      ...factsOf(play),
+      playId: play.id,
+      period: Math.min(20, Math.max(1, Math.round(play.period))),
+      clockMs: whole(play.clockMs),
+    }));
   const periods = periodsOf(state, game.rules);
   // A final game whose result keeps its overtime (P7 §5.6) gives the last period played,
   // as the result counts it: regulation plus its overtime periods, not the period the
@@ -289,6 +351,16 @@ export async function readGameSnapshot(
       away: { name: short(away.name), statsVisible: shown.away },
     },
     players,
+    // While live, the recent plays and each team's bonus and timeouts left (T-753).
+    ...(live
+      ? {
+          recentPlays,
+          teamStatus: {
+            home: teamStatusOf(view.teams.home),
+            away: teamStatusOf(view.teams.away),
+          },
+        }
+      : {}),
     ...(correctedOn !== undefined && datePattern.test(correctedOn) ? { correctedOn } : {}),
     ...foulRulesOf(state),
   });
@@ -311,9 +383,32 @@ export function foulRulesOf(state: basketball.GameState | undefined): {
   return checked.success ? { foulRules: checked.data } : {};
 }
 
-/** The live message a snapshot gives (T-117): the same facts, without the players. */
+function teamStatusOf(team: basketball.TeamView): {
+  readonly bonus: 0 | 1 | 2;
+  readonly timeoutsLeft: { readonly full: number; readonly short: number };
+} {
+  const bonus: 0 | 1 | 2 = team.bonus === 1 || team.bonus === 2 ? team.bonus : 0;
+  return {
+    bonus,
+    timeoutsLeft: { full: whole(team.timeoutsLeft.full), short: whole(team.timeoutsLeft.short) },
+  };
+}
+
+/**
+ * The live message a snapshot gives (T-117): the same facts. While the game is live it
+ * also carries the recent plays, each team's bonus and timeouts left, and the players as
+ * the snapshot lists them (T-753, T-754): the snapshot is the visitor's, the same for
+ * everyone, so the message shows no one the snapshot does not. Otherwise no players.
+ */
 export function liveMessageOf(snapshot: GameSnapshot): LiveMessage {
   const { gameId, sequence, sentAt, status, score, period, clock, teamFouls, latestPlay } =
     snapshot;
-  return { gameId, sequence, sentAt, status, score, period, clock, teamFouls, latestPlay };
+  const base = { gameId, sequence, sentAt, status, score, period, clock, teamFouls, latestPlay };
+  if (snapshot.status !== 'live' || snapshot.recentPlays === undefined) return base;
+  return {
+    ...base,
+    recentPlays: snapshot.recentPlays,
+    ...(snapshot.teamStatus === undefined ? {} : { teamStatus: snapshot.teamStatus }),
+    players: snapshot.players,
+  };
 }

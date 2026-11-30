@@ -30,6 +30,7 @@ import {
   whoMayScore,
   type CommandContext,
 } from '@srleagues/core';
+import { GameSnapshot } from '@srleagues/contracts';
 import * as database from '@srleagues/database';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -496,6 +497,29 @@ describe("another league's game", () => {
     expect((await watched(w.otherGameId)).status).toBe(404);
     expect(await w.everything(w.otherLeagueId, [w.otherGameId])).toEqual(theirs);
     expect(await w.everything(w.leagueId, [])).toEqual(ours);
+  });
+});
+
+describe('the recent plays on the database ports (step 2.104)', () => {
+  it("lists this game's own plays only, and never another league's game", async () => {
+    const gameId = w.take(w.live);
+    const scorer = w.contextOf('scorekeeper');
+    const sessionId = await open(scorer, gameId);
+    const basket = tap({ type: 'score', side: 'home', playerId: w.players.herons[0], points: 2 });
+    const foul = tap({ type: 'foul', side: 'away', playerId: w.players.otters[0] });
+    await send(scorer, gameId, sessionId, [...tipOff(), basket, foul]);
+    const answer = await watched(gameId);
+    expect(answer.status).toBe(200);
+    const body = GameSnapshot.parse(answer.body);
+    // The plays a viewer sees, oldest first, by the IDs the scorer's device gave them.
+    expect(body.recentPlays?.map((p) => [p.type, p.playId])).toEqual([
+      ['score', basket.commandId],
+      ['foul', foul.commandId],
+    ]);
+    expect(body.teamStatus?.home.timeoutsLeft.full).toBeGreaterThan(0);
+    expect(body.players.find((p) => p.points === 2)).toMatchObject({ fg2: 1 });
+    // Another league's game is not there through this league's address.
+    expect((await watched(w.otherGameId)).status).toBe(404);
   });
 });
 

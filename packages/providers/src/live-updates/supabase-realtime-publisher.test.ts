@@ -175,7 +175,8 @@ describe('supabaseRealtimePublisher', () => {
   it('sends nothing for a message with anything its shape does not have', async () => {
     const { calls, fetch } = standIn(accepted);
     const publisher = supabaseRealtimePublisher({ url: 'https://p.test', secretKey, fetch });
-    const leaky = { ...message, players: [{ name: 'A. Player', birthDate: '2010-01-01' }] };
+    // Since T-754 a live message may list players, so the leak is a field it never has.
+    const leaky = { ...message, people: [{ name: 'A. Player', birthDate: '2010-01-01' }] };
     await expect(publisher.publishGame(league, leaky as LiveMessage)).rejects.toMatchObject({
       code: 'invalid-message',
     });

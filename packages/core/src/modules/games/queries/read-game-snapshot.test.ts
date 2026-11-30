@@ -1,4 +1,9 @@
-import { GameSnapshot, LiveMessage, seasonRulesPreset } from '@srleagues/contracts';
+import {
+  defaultSeasonRules,
+  GameSnapshot,
+  LiveMessage,
+  seasonRulesPreset,
+} from '@srleagues/contracts';
 import { basketball } from '@srleagues/sports';
 import { describe, expect, it } from 'vitest';
 import {
@@ -63,7 +68,10 @@ function playedState(): basketball.GameState {
 const person = (id: string) => ({
   id,
   firstName: homeIds.includes(id) || id === bench ? 'Hana' : 'Avery',
-  lastName: id === homeIds[0] ? 'Shooter' : 'Fouler',
+  // The home team's other players share no name with the away team's: the live message
+  // now carries the shown team's players, so a shared made-up name would read as leaked.
+  lastName:
+    id === homeIds[0] ? 'Shooter' : homeIds.includes(id) || id === bench ? 'Passer' : 'Fouler',
   isMinor: false,
   visibility: 'none',
 });
@@ -75,6 +83,7 @@ function store(
     state?: unknown;
     rules?: unknown;
     overtimePeriods?: number | null;
+    season?: { statKeys: readonly string[]; rules: unknown };
   } = {},
 ): GameSnapshotStore {
   const state = 'state' in over ? over.state : playedState();
@@ -97,9 +106,13 @@ function store(
             rules: over.rules ?? null,
           }
         : undefined,
-    // Only the game's page draws a box score's columns: a snapshot never asks (step 2.196).
+    // A snapshot asks only while the game is live: only then does it give whole lines
+    // (T-754); a game not live shows points and fouls alone, as before.
     seasonStatistics: async () => {
-      throw new Error('A snapshot read the season’s statistics, which it never shows.');
+      if ((over.status ?? 'live') !== 'live') {
+        throw new Error('A snapshot of a game not live read the season’s statistics.');
+      }
+      return over.season ?? { statKeys: [], rules: null };
     },
     teams: async () => [
       { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
@@ -349,9 +362,174 @@ describe('readGameSnapshot', () => {
   });
 
   it('cuts the live message from the snapshot, in the contract shape', async () => {
-    const message = liveMessageOf(await snapshot(store()));
+    const shot = await snapshot(store());
+    const message = liveMessageOf(shot);
     expect(LiveMessage.parse(message)).toEqual(message);
-    expect(Object.keys(message)).not.toContain('players');
+    // While live it carries what the snapshot lists, no more (T-753, T-754).
+    expect(message.players).toEqual(shot.players);
+    expect(message.recentPlays).toEqual(shot.recentPlays);
+    expect(message.teamStatus).toEqual(shot.teamStatus);
+  });
+
+  it('cuts a final game’s live message without players, plays or team status', async () => {
+    const message = liveMessageOf(await snapshot(store({ status: 'final' })));
+    expect(LiveMessage.parse(message)).toEqual(message);
+    for (const key of ['players', 'recentPlays', 'teamStatus']) {
+      expect(Object.keys(message)).not.toContain(key);
+    }
+  });
+});
+
+describe('the recent plays, the teams and whole lines while live (step 2.104)', () => {
+  /** The played game, then a home timeout, a sub and a taken-back basket (Undo). */
+  function busierState(): basketball.GameState {
+    let state = playedState();
+    let n = 100;
+    const tap = (command: basketball.Command, at: number) => {
+      n += 1;
+      state = basketball.apply(state, command, { id: `c${n}`, now: at });
+    };
+    tap({ type: 'timeout', side: 'home', seconds: 60 }, 7000);
+    tap({ type: 'sub', side: 'home', inId: bench, outId: homeIds[4] ?? '' }, 8000);
+    tap({ type: 'score', side: 'away', playerId: awayIds[1] ?? '', points: 2 }, 9000);
+    tap({ type: 'undo' }, 9500);
+    return state;
+  }
+  const both = { awayVisibility: 'everyone' };
+
+  it('lists the plays oldest first with their IDs, period and clock, a play undone gone', async () => {
+    const shot = await snapshot(store({ ...both, state: busierState() }));
+    expect(GameSnapshot.parse(shot)).toEqual(shot);
+    expect(shot.recentPlays?.map((p) => [p.type, p.playId])).toEqual([
+      ['score', 'c4'],
+      ['foul', 'c5'],
+      ['timeout', 'c101'],
+      ['sub', 'c102'],
+    ]);
+    expect(shot.recentPlays?.[0]).toEqual({
+      type: 'score',
+      side: 'home',
+      playerName: 'Hana Shooter',
+      jersey: '4',
+      points: 3,
+      playId: 'c4',
+      period: 1,
+      clockMs: expect.any(Number) as number,
+    });
+    // The latest play is the last of them, word for word.
+    const { playId, period, clockMs, ...facts } = shot.recentPlays?.at(-1) ?? {
+      playId: '',
+      period: 0,
+      clockMs: 0,
+    };
+    expect([playId, period, clockMs >= 0]).toEqual(['c102', 1, true]);
+    expect(shot.latestPlay).toEqual(facts);
+  });
+
+  it('keeps only the latest plays, at most the contract’s number', async () => {
+    let state = playedState();
+    for (let i = 0; i < 40; i += 1) {
+      state = basketball.apply(
+        state,
+        { type: 'score', side: 'home', playerId: homeIds[1] ?? '', points: 1 },
+        { id: `f${i}`, now: 10_000 + i },
+      );
+    }
+    const shot = await snapshot(store({ ...both, state }));
+    expect(shot.recentPlays).toHaveLength(30);
+    expect(shot.recentPlays?.at(-1)?.playId).toBe('f39');
+    expect(shot.recentPlays?.[0]?.playId).toBe('f10');
+  });
+
+  it('gives each team’s bonus and timeouts left', async () => {
+    const shot = await snapshot(store({ ...both, state: busierState() }));
+    const engine = basketball.derive(busierState());
+    expect(shot.teamStatus).toEqual({
+      home: { bonus: engine.teams.home.bonus, timeoutsLeft: engine.teams.home.timeoutsLeft },
+      away: { bonus: engine.teams.away.bonus, timeoutsLeft: engine.teams.away.timeoutsLeft },
+    });
+    // The home team took one.
+    expect(shot.teamStatus?.home.timeoutsLeft.full).toBe(
+      (shot.teamStatus?.away.timeoutsLeft.full ?? 0) - 1,
+    );
+  });
+
+  it('gives a player’s whole line, each part as the season keeps it', async () => {
+    const standard = await snapshot(store({ ...both }));
+    const shooter = standard.players.find((p) => p.name === 'Hana Shooter');
+    expect(shooter).toMatchObject({ points: 3, fg3: 1, fg2: 0, fg1: 0, turnovers: null });
+    expect(typeof shooter?.seconds).toBe('number');
+    const pointsFouls = await snapshot(
+      store({ ...both, season: { statKeys: ['points', 'fouls'], rules: null } }),
+    );
+    const named = { ...defaultSeasonRules(), statistics: 'points-fouls' };
+    const fewer = await snapshot(store({ ...both, season: { statKeys: [], rules: named } }));
+    for (const shot of [pointsFouls, fewer]) {
+      expect(shot.players.find((p) => p.name === 'Hana Shooter')).toMatchObject({
+        points: 3,
+        fouls: 0,
+        fg3: null,
+        fg2: null,
+        fg1: null,
+        turnovers: null,
+      });
+    }
+    expect(fewer.players[0]?.seconds).toBeNull();
+    const full = await snapshot(
+      store({ ...both, season: { statKeys: ['points', 'fg3', 'fg1', 'turnovers'], rules: null } }),
+    );
+    expect(full.players[0]).toMatchObject({ turnovers: 0, fg3: 1 });
+  });
+
+  it('gives a final game neither plays nor team status nor the rest of the lines', async () => {
+    const shot = await snapshot(store({ ...both, status: 'final' }));
+    expect(shot.recentPlays).toBeUndefined();
+    expect(shot.teamStatus).toBeUndefined();
+    expect(Object.keys(shot.players[0] ?? {})).not.toContain('fg3');
+  });
+
+  it('keys each line by the game’s player key, never an id', async () => {
+    const shot = await snapshot(store({ ...both, state: busierState() }));
+    const text = JSON.stringify(liveMessageOf(shot));
+    for (const id of [...homeIds, ...awayIds, bench]) expect(text).not.toContain(id);
+    expect(shot.players.map((p) => p.playerId)).toContain(keyOf(gameId, bench));
+  });
+
+  it('names nobody in any recent play, and lists no player, of a staff-only team for a visitor', async () => {
+    const shot = await snapshot(store({ state: busierState() }));
+    const message = liveMessageOf(shot);
+    expect(message.players?.every((p) => p.side === 'home')).toBe(true);
+    // One channel carries every play to everyone: none names anyone while a team is hidden.
+    expect(message.recentPlays?.length).toBeGreaterThan(0);
+    for (const play of message.recentPlays ?? []) {
+      expect([play.playerName, play.jersey]).toEqual([null, null]);
+    }
+    const text = JSON.stringify(message);
+    for (const id of awayIds) expect(text).not.toContain(id);
+    expect(text).not.toContain('Avery');
+    expect(text).not.toContain('Fouler');
+  });
+
+  it('shows another league’s game to nobody: its plays never reach this league’s read', async () => {
+    // Each league's store holds only its own games (the database scopes every read).
+    const theirs = 'c0ffee00-0000-7000-8000-0000000b0009';
+    let other = playedState();
+    other = basketball.apply(
+      other,
+      { type: 'score', side: 'away', playerId: awayIds[2] ?? '', points: 2 },
+      { id: 'their-play', now: 12_000 },
+    );
+    const scoped = store({ ...both });
+    // Asked by the other game's id, the state would be theirs: the read never asks.
+    const ours: GameSnapshotStore = {
+      ...scoped,
+      savedState: async (id) => (id === theirs ? { seq: 9, state: other } : scoped.savedState(id)),
+    };
+    const result = await readGameSnapshot(ours, { gameId: theirs }, visitor, now, keyOf);
+    expect(result).toEqual({ ok: false, error: { code: 'game-not-found' } });
+    const shot = await snapshot(ours);
+    expect(JSON.stringify(shot)).not.toContain('their-play');
+    expect(JSON.stringify(shot)).not.toContain(theirs);
   });
 });
 
