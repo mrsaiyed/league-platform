@@ -301,7 +301,18 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.265: two scoring buttons at 390 px wrap with a gap in the card's foot and sit in a `<p>` on the game page; checked by width and 44 px only, no picture looked at (review L2)
 - 2.265: the scorekeeper's list shows the upload link on a past-day game never scored live; harmless, nothing on the device to upload (review L3)
 - 2.265: Games' "Live" is not gated on `scorable`, so a reader who may not score, or an archived season's game, sees it and the tracker refuses (as before the lane) (review L4)
+- 2.263: a league made before shows "Now: set for this league." for "Games needed to be ranked" though nobody saved it (migration 0048's row, S-248); a word such as "kept from before" would be truer (review L1)
+- 2.263: the database seed (`seed-season-under-way.ts`) still saves 1, so no seeded league proves the 0 start through a real one-game ranking; only the stand-in walk does (review L2)
+- 2.263: the plan line and DECISIONS' S-63 row still say "starts at 0 for a new season"; S-248 makes it a new league (the lead corrects DECISIONS at landing) (review L3)
+- 2.269: the divisions screen saved twice (browser back, Next again) refuses the whole save on "Conference 1" taken, so the admin must Skip; with 0 divisions and no teams it still makes a season for an empty league and clears a kept team count (review L8)
+- 2.269: the set-up's tests: no web case of a full admin (not owner), nor of an empty league that skips the type screen and reaches "Starting settings" (it shows the preset's rules though no season holds them); the read-only "Kind of league" page is checked by no test (review L9, fix 2)
 
 - 2.74: the job's re-read of played games before saving is a second read in the same transaction, not a lock; a game going live in between is still possible (narrow)
 - 2.137: a signed email-service callback replayed inside its five minutes is accepted again (no store of `webhook-id`); harmless while every move only goes forward, a test should pin that (review L3)
 - 2.137: a `whsec_` callback secret too short (13 bytes decoded) passes the config's length check and stops the web app at start-up; check the decoded length in the config schema (review L4)
+
+- 2.269: the read-only Kind of league page of an archived or suspended league has no test
+- 2.232: a team with only people who left says "No roster is listed for this team." above "Left the team", and its card says "Roster"; true but reads oddly (review L1)
+- 2.232: a game whose start passed with no score keeps a season "under way" for good, so one forgotten score keeps every team's coming games first (review L2)
+- 2.232: at 390 the team cards show no way word, so "Roster"/"Games" is seen only from a tablet up (review L3)
+- 2.232: `list-public-rosters.ts` repeats `list-public-roster.ts`'s query (kept apart for the fence check); a change to one must be made to the other (review L4)

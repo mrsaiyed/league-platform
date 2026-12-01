@@ -200,6 +200,11 @@ import {
   removeLeagueLogo,
   setLeagueProfile,
   setLeagueWording,
+  applyLeagueType,
+  chooseLeagueType,
+  finishLeagueSetup,
+  makeSetupDivisions,
+  readLeagueSetup,
   deleteLeague,
   setLeagueStatus,
   setNameRequest,
@@ -2643,6 +2648,55 @@ const rows: readonly Row[] = [
     }),
     run: (c, i) => setLeagueWording(c, i, leaguesDeps),
   },
+  // The set-up of a new league (step 2.269, S-227): the owner and admins, league-wide.
+  {
+    command: 'leagues.read_setup',
+    name: "see the league's set-up",
+    needs: 'league.settings',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => readLeagueSetup(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.apply_type',
+    name: 'apply a kind of league',
+    needs: 'league.settings',
+    prepare: async () => ({ input: { type: 'school', version: 1 } }),
+    run: (c, i) => applyLeagueType(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.choose_type',
+    name: 'choose a kind of league with its starting settings',
+    needs: 'league.settings',
+    prepare: async () => ({
+      input: {
+        type: 'school',
+        leagueVersion: 1,
+        seasonId: null,
+        seasonVersion: null,
+        newSeason: { name: 'Fall 2026', slug: 'fall-2026' },
+      },
+    }),
+    run: (c, i) => chooseLeagueType(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.finish_setup',
+    name: 'finish or skip the set-up',
+    needs: 'league.settings',
+    prepare: async () => ({ input: { skipped: true } }),
+    run: (c, i) => finishLeagueSetup(c, i, leaguesDeps),
+  },
+  // Asked league-wide even for a season of one program: one limited to it is refused.
+  ...[false, true].map(
+    (program): Row => ({
+      command: 'leagues.make_setup_divisions',
+      name: `make the set-up's divisions in a season of ${program ? 'one program' : 'the default program'}`,
+      needs: 'divisions.manage',
+      prepare: async (league) => ({
+        input: { seasonId: await seasonIn(league, program), names: ['North', 'South'] },
+      }),
+      run: (c, i) => makeSetupDivisions(c, i, leaguesDeps),
+    }),
+  ),
   {
     command: 'leagues.set_audience',
     name: 'change who plays in the league',
@@ -3736,6 +3790,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'leagues.list_bin_part',
   'leagues.list_divisions',
   'leagues.read_league_settings',
+  'leagues.read_setup',
   'people.get_person',
   'people.list_people',
   'scheduling.count_place_games',

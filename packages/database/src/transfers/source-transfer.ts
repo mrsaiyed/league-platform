@@ -78,6 +78,7 @@ import {
   updateSeason,
 } from '@srleagues/core';
 import { commandTransaction } from '../db/command-transaction.ts';
+import { settingUpTransaction } from './setting-up-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { pgliteDriver, type SqlSession } from '../migrations/index.ts';
@@ -381,8 +382,10 @@ export async function transferSourceExport(
   };
   try {
     const deps: CommandDeps<Tx> = {
+      // Each write also marks the league set up, in its own transaction (fix 3, H2): a league
+      // the transfer filled is never offered the set-up.
       transaction: whileDraft(
-        commandTransaction(db, (scope: LeagueScope) => ({
+        (write ? settingUpTransaction : commandTransaction)(db, (scope: LeagueScope) => ({
           jobs: jobsStore(scope),
           access: accessStore(scope),
           activity: activityLogStore(scope),

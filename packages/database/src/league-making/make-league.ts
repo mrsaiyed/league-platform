@@ -109,7 +109,8 @@ export async function previewNewLeague(
 export type MadeLeague = {
   readonly leagueId: string;
   readonly slug: string;
-  readonly seasonId: string;
+  /** Null for an empty league (`--empty`): no first season was made. */
+  readonly seasonId: string | null;
   readonly ownerAccountId: string;
   /** Where the owner's account stood: 'none' means it was made by this run. */
   readonly owner: AccountState;
@@ -251,14 +252,19 @@ export async function makeLeague(
         sportKey: plan.sportKey,
         contactEmail: plan.contactEmail,
         city: plan.city,
-        firstSeason: {
-          name: plan.season.name,
-          slug: plan.season.slug,
-          ...(plan.season.startsOn === null ? {} : { startsOn: plan.season.startsOn }),
-          ...(plan.season.endsOn === null ? {} : { endsOn: plan.season.endsOn }),
-          // The game rules asked (S-106, step 2.245): saved as the season's rules.
-          gameRules: plan.gameRules,
-        },
+        // An empty league (step 2.269) has no first season: the owner's set-up makes one.
+        ...(plan.season === null
+          ? {}
+          : {
+              firstSeason: {
+                name: plan.season.name,
+                slug: plan.season.slug,
+                ...(plan.season.startsOn === null ? {} : { startsOn: plan.season.startsOn }),
+                ...(plan.season.endsOn === null ? {} : { endsOn: plan.season.endsOn }),
+                // The game rules asked (S-106, step 2.245): saved as the season's rules.
+                gameRules: plan.gameRules,
+              },
+            }),
         // Its site's first release, in the same transaction (step 2.187, record 073).
         design: { startingDesign: plan.design.startingDesign, colors: plan.design.colors },
       },
@@ -272,7 +278,8 @@ export async function makeLeague(
       };
     }
     const seasonId = league.value.firstSeasonId;
-    if (seasonId === null) throw new Error('makeLeague: the league came back with no season.');
+    if (seasonId === null && plan.season !== null)
+      throw new Error('makeLeague: the league came back with no season.');
     let readBack: MadeLeagueFacts | undefined;
     try {
       readBack = await madeLeagueFacts(target.login, leagueId, staff.accountId);

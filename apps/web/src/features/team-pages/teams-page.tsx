@@ -9,7 +9,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { logoAddresses, type LogoAddresses } from '../../server/logos.ts';
 import { t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
-import { loadTeamCards, type TeamCard } from './build-team.ts';
+import { loadTeamCards, teamsShowingPeople, type TeamCard } from './build-team.ts';
 import { TeamMark } from './my-team-marks.tsx';
 import { leagueHomeStayUrl } from './start-page.ts';
 
@@ -25,8 +25,14 @@ export function TeamCards({
   colors,
   marks,
   logos,
+  rostered,
 }: {
   readonly cards: readonly TeamCard[];
+  /**
+   * The ids of the teams whose page shows people (step 2.232): only their cards say
+   * "Roster"; the others say what their page does show. Not given: every card says it.
+   */
+  readonly rostered?: ReadonlySet<string> | undefined;
   /** The league's kept logos (step 2.274): a team's is drawn in place of its shield. */
   readonly logos?: LogoAddresses | undefined;
   /** The league's design colors: each card's top line wears its team's fitted color. */
@@ -63,7 +69,11 @@ export function TeamCards({
                   ]
                 : []),
             ]}
-            way={t('team.roster')}
+            way={
+              rostered === undefined || rostered.has(card.id)
+                ? t('team.roster')
+                : t('teams.wayGames')
+            }
             mark={
               <>
                 {card.left ? (
@@ -129,6 +139,13 @@ export async function TeamsPage({
         );
   if (season !== undefined && cards === undefined) return notFound();
   const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
+  // Which teams' pages show anyone, read as a visitor reads each page, so no card promises
+  // a roster its page does not show (step 2.232). Who may see a roster is not decided here.
+  const rostered = await teamsShowingPeople(
+    (await webPorts()).publicStats,
+    addressee.id,
+    (cards ?? []).map((card) => card.id),
+  );
   return (
     <main>
       <PageHead title={t('teams.heading')} kicker={season?.name} sub={t('teams.lead')} />
@@ -150,6 +167,7 @@ export async function TeamsPage({
                   season's (my-team-endpoint.ts). */}
               <TeamCards
                 cards={cards}
+                rostered={rostered}
                 colors={design.colors}
                 logos={logoAddresses(addressee, await logos.logosOf(addressee.id))}
                 marks={season.isCurrent ? leagueApiUrl(addressee, ['my-team']) : undefined}

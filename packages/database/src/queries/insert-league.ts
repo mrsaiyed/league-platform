@@ -3,6 +3,7 @@
 // accepts the rows (0005). Both rows go in one transaction, which the database
 // checks when it commits (0003). Returns the league, or why it was refused; after a
 // refusal the transaction is unusable, so the caller rolls it back.
+import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
 import { currentLeague, leagueColumns, type CurrentLeague } from './find-current-league.ts';
@@ -16,6 +17,8 @@ export type NewLeagueRows = {
   ownerAccountId: string;
   contactEmail: string | null;
   city: string | null;
+  /** Counted as set up from the start (made with its season and rules, fix 2 M4). */
+  setUp: boolean;
   defaultProgram: { slug: string; name: string; sportKey: string };
 };
 
@@ -46,6 +49,7 @@ export async function insertLeague(
         owner_account_id: league.ownerAccountId,
         contact_email: league.contactEmail,
         city: league.city,
+        set_up_at: league.setUp ? sql<Date>`now()` : null,
       })
       .returning(leagueColumns)
       .executeTakeFirstOrThrow();

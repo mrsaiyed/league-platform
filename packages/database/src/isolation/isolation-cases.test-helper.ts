@@ -32,6 +32,9 @@ import {
   setLeagueName,
   setLeagueProfile,
   setLeagueWording,
+  applyLeagueType,
+  chooseLeagueType,
+  finishLeagueSetup,
   publicNames,
   setLeagueStatus,
   deleteLeague,
@@ -79,6 +82,7 @@ import {
   updateLeagueName,
   updateLeagueProfile,
   updateLeagueWording,
+  updateLeagueSetup,
   updateLeagueStatus,
   markLeagueDeleted,
   writeSettingValue,
@@ -183,6 +187,12 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: updateLeagueSetup,
+  name: "mark the scope's league set up, with its kind and team count (step 2.269)",
+  run: (scope) => updateLeagueSetup(scope, { setUp: true, type: 'school', plannedTeamCount: 8 }),
+});
+
+registerIsolationCase({
   subject: updateLeagueAudience,
   name: "change who plays in the scope's league (step 2.125)",
   run: (scope) => updateLeagueAudience(scope, 'adult', 1, true),
@@ -217,6 +227,29 @@ registerCommandCase(setLeagueWording, harnessTx, {
     },
     version: 1,
   }),
+});
+
+registerCommandCase(applyLeagueType, harnessTx, {
+  name: 'apply a kind of league as its owner (step 2.269)',
+  input: () => ({ type: 'school' as const, version: 1 }),
+});
+
+// The harness's target season is not current, so the league has none: the set-up makes
+// one (or reuses the one of this name) and saves its rules, all in its own league.
+registerCommandCase(chooseLeagueType, harnessTx, {
+  name: 'choose a kind of league with its starting settings as its owner (step 2.269, fix 1)',
+  input: () => ({
+    type: 'school' as const,
+    leagueVersion: 1,
+    seasonId: null,
+    seasonVersion: null,
+    newSeason: { name: 'Harness setup season', slug: 'harness-setup-season' },
+  }),
+});
+
+registerCommandCase(finishLeagueSetup, harnessTx, {
+  name: "finish the league's set-up as its owner (step 2.269)",
+  input: () => ({ skipped: false }),
 });
 
 registerCommandCase(setLeagueAudience, harnessTx, {
@@ -390,6 +423,7 @@ registerIsolationCase({
         listed: true,
         contactEmail: 'harness@example.test',
         city: 'Harness City',
+        setUp: false,
         defaultProgram: { slug: 'main', name: 'Main', sportKey: 'basketball' },
       });
       // A refusal leaves the transaction unusable, as the commands treat it: roll back.

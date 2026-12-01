@@ -8,7 +8,8 @@
 // default rules keep the standard set, which has no turnovers, S-93), a wrong
 // basket taken back with Undo, the clock set wrongly and right again, ended from More in
 // the middle of the second half. Game 2, Ravens at Wolves, its final score typed: 50 to 45
-// for the Wolves. League settings' minimum games for the leaders is set to 1. The numbers
+// for the Wolves. League settings' minimum games for the leaders is left at its start, 0
+// (step 2.263, S-63 as changed): the leaders show from the first game. The numbers
 // are the numbers audit's section 1 (docs/build/audits/numbers.md), with the Ravens' 3
 // scoring the second half's first basket where the audit's 6 came on for them: the walk
 // plays five a side and makes no change.
@@ -27,7 +28,6 @@ import {
   readGamePage,
   readStandings,
   recordFinalScore,
-  setSetting,
   type CommandContext,
 } from '@srleagues/core';
 import { randomUUID } from 'node:crypto';
@@ -238,15 +238,8 @@ async function walk() {
       deps,
     ),
   );
-  // Step 15: League settings' minimum games for the leaders, 1.
-  ok(
-    'minimum',
-    await setSetting(
-      as,
-      { level: 'league', key: 'statistics.minimumGamesToRank', value: 1, version: null },
-      deps,
-    ),
-  );
+  // Step 15: League settings' minimum games for the leaders is left at its start, 0
+  // (step 2.263): nothing is saved, and the leaders show from the first game.
 
   // Steps 16 to 18, as a visitor reads them.
   const viewing = {
@@ -383,7 +376,7 @@ describe("the first test's walk, through core's commands (step 2.194)", async ()
   });
 
   it('the statistics page: its sentence, and the leaders from one game', () => {
-    expect(statsPage.minimumGames).toBe(1);
+    expect(statsPage.minimumGames).toBe(0);
     expect(statsPage.tableNotes).toEqual([
       'Statistics count the games that were scored live or entered as a box score. A game with only a final score counts in the standings, not here.',
     ]);

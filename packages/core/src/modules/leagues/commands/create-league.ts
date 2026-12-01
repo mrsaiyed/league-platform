@@ -137,6 +137,7 @@ export const createLeague = defineCommand({
       ownerAccountId: input.ownerAccountId,
       contactEmail: input.contactEmail ?? null,
       city: input.city ?? null,
+      setUp: input.firstSeason !== undefined,
       defaultProgram: { slug: defaultProgramSlug, name: input.name, sportKey: input.sportKey },
     });
     if (typeof created === 'string') return fail({ code: created });

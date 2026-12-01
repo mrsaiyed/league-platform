@@ -26,7 +26,8 @@
 // And on every page: no real name, whole or word by word (the live tracker's own fixtures are
 // the real names we hold; counted, never printed), no student's surname in full (a school
 // league shows children by first name and last initial, R-14), and the accessibility checks.
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { demoLeague } from '../../packages/database/src/seed/demo-league-data.ts';
 import { realNames, realNamesIn } from '../../packages/database/src/seed/real-names.test-helper.ts';
@@ -347,8 +348,11 @@ if (browser) {
           team.text.slice(-400),
         );
       } else {
-        // The product's own sentence for a roster not listed (step 2.232 words it again).
-        note(`${school.name}'s page lists no one`, has(team.text, 'No one is on this team yet'));
+        // The product's own sentence for a roster not listed (step 2.232).
+        note(
+          `${school.name}'s page lists no one`,
+          has(team.text, 'No roster is listed for this team.'),
+        );
       }
       const tables = await tablesOnPage();
       note(
@@ -367,6 +371,144 @@ if (browser) {
       JSON.stringify(rostersListed),
     );
   });
+
+  await step(
+    'a team with no roster listed says so, and a finished season shows results first (2.232)',
+    async () => {
+      // DEMO_PICTURES=<folder> keeps a picture of each page at each width, for the design
+      // review; never committed.
+      const pictures = process.env.DEMO_PICTURES;
+      if (pictures) mkdirSync(pictures, { recursive: true });
+      const unlisted = schools.find((s) => s !== tracked && !opponents.includes(s));
+      /** Each section heading of the page with where it stands on the screen, in page order. */
+      const sections = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('main h2')].map((h) => ({
+            title: (h.textContent ?? '').trim(),
+            top: Math.round(h.getBoundingClientRect().top + window.scrollY),
+          })),
+        );
+      const at = (list, title) => list.find((s) => s.title === title);
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const picture = async (name) => {
+          if (pictures)
+            await page.screenshot({
+              path: path.join(pictures, `${name}-${width}.png`),
+              fullPage: true,
+            });
+        };
+        // A school with no one listed: its results first, the one sentence, no empty box.
+        const plain = await open(`/${slug}/teams/${unlisted.shortName}`);
+        const plainSections = await sections();
+        const results = at(plainSections, 'Results');
+        const roster = at(plainSections, 'Roster');
+        note(
+          `${width}: ${unlisted.name}'s results come first, its roster after`,
+          results !== undefined &&
+            roster !== undefined &&
+            plainSections[0] === results &&
+            results.top < roster.top,
+          JSON.stringify(plainSections),
+        );
+        note(
+          `${width}: ${unlisted.name}'s page has no schedule of nothing to come`,
+          at(plainSections, 'Schedule') === undefined &&
+            !has(plain.text, 'No games are coming up for this team'),
+          JSON.stringify(plainSections),
+        );
+        const rosterPart = await page.evaluate(() => {
+          const part = document.querySelector('.team-roster');
+          return {
+            sentence: part?.querySelector('[data-roster-none]')?.textContent ?? '',
+            boxes: part?.querySelectorAll('.ui-empty').length ?? -1,
+            tables: part?.querySelectorAll('table').length ?? -1,
+          };
+        });
+        note(
+          `${width}: ${unlisted.name}'s roster is the one sentence, with no empty box`,
+          rosterPart.sentence === 'No roster is listed for this team.' &&
+            rosterPart.boxes === 0 &&
+            rosterPart.tables === 0,
+          JSON.stringify(rosterPart),
+        );
+        note(
+          `${width}: nothing on ${unlisted.name}'s page is wider than the screen`,
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        );
+        await picture('school-unlisted');
+        // The tracked school: its roster with every player as before, its results first.
+        await open(`/${slug}/teams/${tracked.shortName}`);
+        const trackedSections = await sections();
+        const trackedResults = at(trackedSections, 'Results');
+        const trackedRoster = at(trackedSections, 'Roster');
+        note(
+          `${width}: ${tracked.name}'s results come first, its roster still listed`,
+          trackedResults !== undefined &&
+            trackedRoster !== undefined &&
+            trackedSections[0] === trackedResults &&
+            trackedResults.top <= trackedRoster.top &&
+            at(trackedSections, 'Schedule') === undefined,
+          JSON.stringify(trackedSections),
+        );
+        const listed = await page.evaluate(
+          () => document.querySelectorAll('.team-roster tbody tr').length,
+        );
+        note(
+          `${width}: ${tracked.name}'s roster lists every player`,
+          listed >= trackedPlayers.length &&
+            (await page.locator('.team-roster [data-roster-none]').count()) === 0,
+          String(listed),
+        );
+        await picture('school-tracked');
+        // A team of a season still under way keeps its coming games first.
+        await open('/lakeside/teams/herons');
+        const underWay = await sections();
+        const coming = at(underWay, 'Schedule');
+        const played = at(underWay, 'Results');
+        note(
+          `${width}: a team in a season under way keeps its coming games first`,
+          coming !== undefined &&
+            played !== undefined &&
+            underWay[0] === coming &&
+            coming.top < played.top &&
+            (await page.locator('[data-season-finished]').count()) === 0,
+          JSON.stringify(underWay),
+        );
+        await picture('team-under-way');
+        // The teams list promises no roster a team does not show.
+        const list = await open(`/${slug}/teams`);
+        note(
+          `${width}: the teams list promises every team's games and results`,
+          has(list.text, 'Every team’s games and results.') && !has(list.text, 'record, roster'),
+          list.text.slice(0, 200),
+        );
+        const ways = await page.evaluate(() =>
+          Object.fromEntries(
+            [...document.querySelectorAll('main li')].flatMap((li) => {
+              const link = li.querySelector('a');
+              const way = li.querySelector('.ui-team-card-way');
+              return link && way ? [[link.textContent?.trim() ?? '', way.textContent?.trim()]] : [];
+            }),
+          ),
+        );
+        const wayOf = (school) =>
+          Object.entries(ways).find(([name]) => name.includes(school.name))?.[1];
+        note(
+          `${width}: only a card whose team shows people says "Roster"`,
+          Object.keys(ways).length === schools.length &&
+            wayOf(tracked) === 'Roster' &&
+            opponents.every((school) => wayOf(school) === 'Roster') &&
+            schools
+              .filter((school) => school !== tracked && !opponents.includes(school))
+              .every((school) => wayOf(school) === 'Games'),
+          JSON.stringify(ways),
+        );
+        await picture('teams-list');
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+    },
+  );
 
   await step('"be this made-up person" lists the league\'s owner and a scorekeeper', async () => {
     await page.goto(`${origin}/signin/made-up-people`);

@@ -401,7 +401,9 @@ describe('a league made before 0020', () => {
       const league = await makerShaped(false, older);
       const after = await runMigrations(pgliteDriver(older), loaded.value);
       if (!after.ok) throw new Error(after.error.message);
-      for (const table of ['sites', 'site_releases']) {
+      // Nor a setting row: 0048 saves no "games needed to be ranked" for a league still
+      // exactly as the tool makes it (step 2.263, fix 1).
+      for (const table of ['sites', 'site_releases', 'setting_values']) {
         expect(
           await one(older, `select count(*)::int as n from ${table} where league_id = $1`, [
             league.leagueId,

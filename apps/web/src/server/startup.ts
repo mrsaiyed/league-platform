@@ -233,6 +233,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
       ...(config.LOCAL_NO_CURRENT_SEASON === undefined
         ? {}
         : { noCurrentSeason: config.LOCAL_NO_CURRENT_SEASON }),
+      ...(config.LOCAL_NOT_SET_UP === undefined ? {} : { notSetUp: config.LOCAL_NOT_SET_UP }),
       ...(config.LOCAL_SCORING_NAMES === undefined
         ? {}
         : { scoringNames: config.LOCAL_SCORING_NAMES }),

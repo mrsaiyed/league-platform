@@ -4,6 +4,7 @@
 // the areas with a screen as cards (the menu's own links, so a phone's first screen is
 // somewhere to go, not a list above an empty page), and the areas still to come named
 // quietly beneath, not as cards that lead to an empty page.
+import { SetupOffer } from '../league-setup/index.ts';
 import { leagueUrl, type AdminArea as Area, type LeagueAddressee } from '@srleagues/core';
 import { EmptyPanel, MessagePage, PageHead } from '@srleagues/ui';
 import type { LeagueView } from '../../server/league-gate.ts';
@@ -67,6 +68,8 @@ export async function StaffHome({ view }: { readonly view: LeagueView }) {
           </a>
         )}
       </PageHead>
+      {/* The short set-up, offered while the league is not set up (step 2.269, S-227). */}
+      <SetupOffer league={league.slug} />
       {ready.length === 0 ? null : (
         <section aria-labelledby="staff-home-areas">
           <h2 id="staff-home-areas" className="staff-label">

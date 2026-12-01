@@ -191,14 +191,16 @@ export const scorekeepersSeeFullNames = defineSetting({
 
 /**
  * The least number of games a player needs to be ranked among the leaders (P7 §6: a rule
- * the league sets). The lead answered the starting value for the founder at step 2.93
- * part 3: 3 games, and the league can change it; 0 sets no minimum. At most 1000, as core's
- * leaders read allows (readStatLeaders). A player below it stays in the full table.
+ * the league sets). It starts at 0, no minimum: a player is ranked from their first game
+ * (S-63 as changed by the founder on 2026-11-30, step 2.263). It started at 3 until then;
+ * migration 0048 saved 3 for every league that already had a season, so a league made
+ * before keeps 3, for its current and new seasons (S-248, T-856). At most 1000, as core's leaders read allows (readStatLeaders).
+ * A player below it stays in the full table.
  */
 export const minimumGamesToRank = defineSetting({
   key: 'statistics.minimumGamesToRank',
   type: z.number().int().min(0).max(1000),
-  default: 3,
+  default: 0,
   levels: ['league'],
   permission: 'league.settings',
   label: 'setting.statistics.minimumGamesToRank.label',

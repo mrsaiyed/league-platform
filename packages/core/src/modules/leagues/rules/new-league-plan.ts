@@ -46,6 +46,12 @@ export type SeasonPart = (typeof seasonParts)[number];
 
 /** What the tool was given, as typed. Anything may be missing. */
 export type NewLeagueAnswers = {
+  /**
+   * An empty league (step 2.269, `league:make --empty`): its name, address and owner only.
+   * No first season is made and none is asked for; who plays, left out, is under-18s, which
+   * is how "not set" is treated (design section 1). The owner's set-up does the rest.
+   */
+  readonly empty?: boolean | undefined;
   readonly name?: string | undefined;
   readonly shortName?: string | undefined;
   readonly sport?: string | undefined;
@@ -108,7 +114,7 @@ export type NewLeagueProblem = {
   readonly problem: 'missing' | 'invalid' | 'blocked' | 'offensive' | 'before-start';
 };
 
-/** A league ready to make, with its first season. */
+/** A league ready to make, with its first season (none for an empty league). */
 export type NewLeaguePlan = {
   readonly name: string;
   readonly slug: string;
@@ -131,7 +137,7 @@ export type NewLeaguePlan = {
     readonly slug: string;
     readonly startsOn: string | null;
     readonly endsOn: string | null;
-  };
+  } | null;
   /** The site's first release: a starting design and the colors chosen in place of its own. */
   readonly design: {
     readonly startingDesign: StartingDesignKey;
@@ -280,7 +286,9 @@ export function planNewLeague(answers: NewLeagueAnswers): NewLeaguePlanResult {
     text(answers.sport)?.toLowerCase(),
     (value) => offeredSports.find((sport) => sport === value) ?? invalid,
   );
-  const audience = need('whoPlays', text(answers.whoPlays)?.toLowerCase(), (value) =>
+  const empty = answers.empty === true;
+  const whoPlaysAnswer = text(answers.whoPlays) ?? (empty ? 'under-18s' : undefined);
+  const audience = need('whoPlays', whoPlaysAnswer?.toLowerCase(), (value) =>
     Object.hasOwn(whoPlaysChoices, value) ? whoPlaysChoices[value as WhoPlays] : invalid,
   );
   const listedAnswer = text(answers.listed)?.toLowerCase();
@@ -295,7 +303,7 @@ export function planNewLeague(answers: NewLeagueAnswers): NewLeaguePlanResult {
   );
   const contactEmail = need('contactEmail', text(answers.contactEmail), parsed(email));
   const ownerEmail = need('ownerEmail', text(answers.ownerEmail), personEmail);
-  const season = need('seasonName', text(answers.seasonName), (value) => {
+  const season = (empty ? check : need)('seasonName', text(answers.seasonName), (value) => {
     const result = seasonName.safeParse(value);
     return result.success ? { name: result.data, slug: seasonSlugOf(result.data) } : invalid;
   });
@@ -349,7 +357,7 @@ export function planNewLeague(answers: NewLeagueAnswers): NewLeaguePlanResult {
     timeZone === undefined ||
     contactEmail === undefined ||
     ownerEmail === undefined ||
-    season === undefined ||
+    (season === undefined && !empty) ||
     staffEmail === undefined ||
     !gameRules.ok
   ) {
@@ -369,7 +377,10 @@ export function planNewLeague(answers: NewLeagueAnswers): NewLeaguePlanResult {
       contactEmail,
       ownerEmail,
       staffEmail,
-      season: { ...season, startsOn: startsOn ?? null, endsOn: endsOn ?? null },
+      season:
+        season === undefined
+          ? null
+          : { ...season, startsOn: startsOn ?? null, endsOn: endsOn ?? null },
       design: {
         startingDesign: startingDesign ?? firstStartingDesign,
         chosen: startingDesign !== undefined,

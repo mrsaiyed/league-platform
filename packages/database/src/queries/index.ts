@@ -122,6 +122,7 @@ export { findLeagueToday } from './find-league-today.ts';
 export { listLeagueSeasons, type LeagueSeasonRow } from './list-league-seasons.ts';
 export { listPublicGames, type PublicGameInRound } from './list-public-games.ts';
 export { listPublicRoster } from './list-public-roster.ts';
+export { listPublicRosters } from './list-public-rosters.ts';
 export { listPublicSchedule } from './list-public-schedule.ts';
 export { listPublicSeasons } from './list-public-seasons.ts';
 export { listPublicTeams } from './list-public-teams.ts';
@@ -155,15 +156,18 @@ export {
   type SeasonSetupCopyRow,
 } from './copy-season-setup.ts';
 export { findCurrentSeasonId } from './find-current-season-id.ts';
+export { findSeasonIdBySlug } from './find-season-id-by-slug.ts';
 export { seasonIsArchived } from './season-is-archived.ts';
 export { settleJob, type JobSettlement } from './settle-job.ts';
 export { takeJobs, type NoLeagueScope, type TakenJob } from './take-jobs.ts';
 export { updateSeason, type SeasonChangeRow } from './update-season.ts';
 export { findLeagueProfile } from './find-league-profile.ts';
+export { findLeagueSetup } from './find-league-setup.ts';
 export { findLeagueWording } from './find-league-wording.ts';
 export { updateLeagueAudience } from './update-league-audience.ts';
 export { updateLeagueName } from './update-league-name.ts';
 export { updateLeagueProfile } from './update-league-profile.ts';
+export { updateLeagueSetup } from './update-league-setup.ts';
 export { updateLeagueWording } from './update-league-wording.ts';
 export { updateLeagueStatus } from './update-league-status.ts';
 export { markLeagueDeleted } from './mark-league-deleted.ts';

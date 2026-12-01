@@ -264,6 +264,7 @@ export const enAdminSettings = {
   'seasonSettings.cancel': 'Cancel',
   'seasonSettings.coinFlipKept':
     'Then a coin flip: teams still level after the others share a place until you record a flip in Standings and stats.',
+  'seasonSettings.column.last-five': 'Last five games (L5)',
   'seasonSettings.column.losses': 'Losses (L)',
   'seasonSettings.column.played': 'Games played (GP)',
   'seasonSettings.column.point-difference': 'Point difference (DIFF)',

@@ -17,7 +17,7 @@ import { timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 import { placeOf } from '../schedule-pages/index.ts';
 import { staffNumbersAddress } from '../staff-numbers/index.ts';
-import { loadTeamCardsOf } from '../team-pages/index.ts';
+import { loadTeamCardsOf, teamsShowingPeople } from '../team-pages/index.ts';
 import {
   boardColors,
   boardFinalPill,
@@ -82,6 +82,12 @@ export async function GamePage({
           [page.scoreboard.away.teamId, page.scoreboard.home.teamId],
         )
       : [];
+  // As on the teams list: "Roster" only on the card of a team whose page shows someone.
+  const rostered = await teamsShowingPeople(
+    publicStats,
+    addressee.id,
+    teams.map((team) => team.id),
+  );
   // Where the teams are shown large (the board's sides, their cards) each wears its own
   // color fitted to the league's design, so a white team shows on a light page and a black
   // one on a dark page (step 2.272, fix 1).
@@ -168,6 +174,7 @@ export async function GamePage({
           ...team,
           color: teamFill(team.color, design.colors),
           logo: kept.ofTeam(team.id),
+          showsPeople: rostered.has(team.id),
         })),
         // A team whose players are kept from the public: the box score says so already.
         ...(page.boxScores.some((box) => !box.playerLinesShown)

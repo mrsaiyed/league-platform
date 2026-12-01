@@ -18,6 +18,7 @@ import {
   buildRoster,
   buildTeamGames,
   loadTeamHead,
+  seasonFinished,
   loadTeamStats,
   type RosterRowView,
   type RosterView,
@@ -80,15 +81,24 @@ function RosterTable({
   );
 }
 
+/**
+ * The one plain sentence of a team with no one to show (step 2.232): true of a roster not
+ * entered yet and of one not shared, and never an empty box, which would read as something
+ * missing. Whether a roster is public is not decided here (step 2.219).
+ */
+function NoRosterListed() {
+  return <p data-roster-none="">{t('team.rosterNone')}</p>;
+}
+
 /** The roster: those on the team now, then those who left. Nothing here reads anything. */
 export function RosterSections({ roster }: { readonly roster: RosterView }) {
   if (roster.current.length === 0 && roster.former.length === 0) {
-    return <EmptyPanel text={t('team.rosterEmpty')} />;
+    return <NoRosterListed />;
   }
   return (
     <div className="ui-stack">
       {roster.current.length === 0 ? (
-        <EmptyPanel text={t('team.rosterEmpty')} />
+        <NoRosterListed />
       ) : (
         <RosterTable rows={roster.current} caption={t('team.roster')} />
       )}
@@ -201,10 +211,17 @@ export async function TeamPage({
   // reads in a light design and a dark one; a team with none wears the league's (2.272).
   const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
   const band = teamTone(head.team.color, design.colors) ?? null;
+  // Once the season's last game is final its results come first: there is nothing to come,
+  // and an empty schedule above them would only say so (step 2.232).
+  const finished = seasonFinished(schedule, clock);
   const resultsBeside = resultsBesideRoster({
     upcoming: games.upcoming.length,
     rosterLines: roster.current.length + roster.former.length,
   });
+  // A finished season whose results stand at the page's width has nothing left for the
+  // games' column: the roster then takes its place rather than sit beside an empty one.
+  const gamesColumnEmpty =
+    finished && !resultsBeside && games.upcoming.length === 0 && games.awaiting.length === 0;
   const results = (
     <Section title={t('team.results')}>
       {games.results.length === 0 ? (
@@ -299,46 +316,53 @@ export async function TeamPage({
           ) : null}
         </TeamMine>
       </PageHead>
+      {/* A finished season beside a short roster: its results first, at the page's width. */}
+      {finished && !resultsBeside ? results : null}
       {/* The games come first in the page and sit first on the screen, at every width, so
           the keyboard goes through the page in the order it is read. */}
-      <div className="team-layout">
-        <div className="team-games">
-          <Section title={t('team.schedule')}>
-            {games.upcoming.length === 0 ? (
-              <EmptyPanel
-                text={t('team.noSchedule')}
-                action={{
-                  href: leagueUrl(addressee, 'schedule', seasonOption),
-                  label: t('home.fullSchedule'),
-                }}
-              />
-            ) : (
-              <GameList
-                leagueId={addressee.id}
-                games={games.upcoming}
-                layout="board"
-                across="pair"
-              />
+      <div className="team-layout" data-season-finished={finished ? '' : undefined}>
+        {gamesColumnEmpty ? null : (
+          <div className="team-games">
+            {finished && resultsBeside ? results : null}
+            {finished && games.upcoming.length === 0 ? null : (
+              <Section title={t('team.schedule')}>
+                {games.upcoming.length === 0 ? (
+                  <EmptyPanel
+                    text={t('team.noSchedule')}
+                    action={{
+                      href: leagueUrl(addressee, 'schedule', seasonOption),
+                      label: t('home.fullSchedule'),
+                    }}
+                  />
+                ) : (
+                  <GameList
+                    leagueId={addressee.id}
+                    games={games.upcoming}
+                    layout="board"
+                    across="pair"
+                  />
+                )}
+              </Section>
             )}
-          </Section>
-          {/* A game whose start has passed with no score: a list of its own (step 2.159). */}
-          {games.awaiting.length === 0 ? null : (
-            <Section
-              title={t('schedule.waitingForScore')}
-              kicker={t('schedule.waitingForScore.kicker')}
-            >
-              <div data-awaiting-list="">
-                <GameList
-                  leagueId={addressee.id}
-                  games={games.awaiting}
-                  layout="board"
-                  across="pair"
-                />
-              </div>
-            </Section>
-          )}
-          {resultsBeside ? results : null}
-        </div>
+            {/* A game whose start has passed with no score: a list of its own (step 2.159). */}
+            {games.awaiting.length === 0 ? null : (
+              <Section
+                title={t('schedule.waitingForScore')}
+                kicker={t('schedule.waitingForScore.kicker')}
+              >
+                <div data-awaiting-list="">
+                  <GameList
+                    leagueId={addressee.id}
+                    games={games.awaiting}
+                    layout="board"
+                    across="pair"
+                  />
+                </div>
+              </Section>
+            )}
+            {resultsBeside && !finished ? results : null}
+          </div>
+        )}
         <div className="team-roster">
           <Section title={t('team.roster')}>
             <RosterSections roster={roster} />
@@ -346,7 +370,7 @@ export async function TeamPage({
         </div>
       </div>
       {/* Beside a short roster the results take the page's width, under both columns. */}
-      {resultsBeside ? null : results}
+      {resultsBeside || finished ? null : results}
       <Section title={t('team.stats')}>
         {stats === undefined ? (
           <EmptyPanel text={t('team.statsNone')} />

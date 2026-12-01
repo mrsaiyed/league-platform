@@ -420,6 +420,10 @@ const reachNoLeagueData = new Map<unknown, string>([
     "one id, its read filtered by scope.leagueId; reached only through leagues.start_season (own case); the harness's target season is not current, so a case of its own would reach nothing (step 2.130)",
   ],
   [
+    databasePackage.findSeasonIdBySlug,
+    'one id, its read filtered by scope.leagueId; reached only through leagues.choose_type (own case), when the league has no current season, to reuse the season an unfinished set-up made (step 2.269, fix 1)',
+  ],
+  [
     databasePackage.seasonIsArchived,
     'a yes or no about one season, its read filtered by scope.leagueId; reached through the archived-season checks of the commands that have cases (step 2.130, T-377)',
   ],

@@ -20,6 +20,7 @@ const season = (status: SeasonStatus, isCurrent: boolean): SeasonView => ({
   rules: seasonRulesPreset('rec-league'),
   rulesSaved: true,
   rulesWarnings: [],
+  statKeys: [],
   version: 1,
 });
 

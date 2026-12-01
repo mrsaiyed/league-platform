@@ -17,6 +17,7 @@ const seasonWith = (rules: SeasonRules): SeasonView => ({
   rules,
   rulesSaved: true,
   rulesWarnings: [],
+  statKeys: [],
   version: 1,
 });
 const withReset = (

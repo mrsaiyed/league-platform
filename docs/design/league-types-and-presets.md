@@ -26,7 +26,7 @@ All six are mock screens of the made-up league "Larkvale", in `docs/design/mocks
 
 1. Making a league asks one question first: what kind of league is it? The answers are Adult league, School league, Youth league, or I'll set it all myself.
 2. The answer fills in the usual settings. You can change every one of them later.
-3. Set-up is four short screens: the kind of league, its starting settings, how many groups, then name and place. Every screen can be skipped.
+3. Set-up is five short screens (step 2.269, S-227): the kind of league, name and place, who plays, how many groups, then its starting settings. Every screen can be skipped. The mock drew four; who plays got a screen of its own because moving to adults needs its own confirmation (full names shown), and the groups come before the starting settings so the settings show the groups' word.
 4. If nobody says who plays, the league is treated as a children's league until an admin answers. That is the safe side.
 5. A kind of league sets who plays. How names are shown then follows who plays, as it does today.
 6. Choosing another kind later never changes who plays or names in one tap. Those still go through their own save, with its questions.
@@ -208,7 +208,7 @@ These are shown the first time an owner opens a league that has not been set up.
 | 3      | How many districts? (in the league's own word) | A number with − and +, then about how many teams (kept for "Generate schedule"). "You can name them later." Next, or Skip.                                                        |
 | 4      | Your league's name and place                   | Name, city, time zone (filled from the browser). Done, or Skip.                                                                                                                   |
 
-The name comes last because a league made at a terminal already has one. When it has none, screen 4 comes first.
+As built (step 2.269) there are five screens, in this order: the kind of league; name and place; who plays (the answer already saved chosen, the preset's only when none is); how many groups and about how many teams ("schools" for the school kind); then the starting settings (game in the preset's word for a period, clock, bonus, mercy rule, team fouls, how games are recorded, statistics, the group word, who plays, each line leading to its own section). Five, not four, because who plays has its own screen (moving to adults asks for a confirmation) and the divisions screen has its own. Before the set-up is finished, a word for a group of teams the admin typed is kept whatever kind is chosen. The set-up is offered only to a league made empty (`league:make --empty`); a league made with its season, or holding transferred games, counts as set up.
 
 ## 6. Pictures
 

@@ -36,6 +36,8 @@ const reads = new Set([
   'leagues.get_season',
   // What Admin → League settings draws, checked in core (step 2.227): a read.
   'leagues.read_league_settings',
+  // Whether the league's set-up is offered, and its answers so far (step 2.269): a read.
+  'leagues.read_setup',
   'leagues.preview_season_rules',
   'scheduling.list_venues',
   // How many games each venue and court has, for the venues screen (step 2.49): a read.

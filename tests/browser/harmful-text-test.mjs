@@ -128,6 +128,13 @@ const formatBoxes = Object.fromEntries(
   FORMAT_BOXES.map((name) => [name, "the format form's boxes are typed"]),
 );
 const FIELDS = {
+  // Step 2.269: the set-up's "Name and place" screen, drawn only for a league not set up
+  // (North Valley here, by LOCAL_NOT_SET_UP below); saved through League settings' own commands (set_name,
+  // set_profile), whose fields this test already attacks there.
+  '/[league]/admin/settings/setup': {
+    name: "the set-up's name and place screen",
+    city: "the set-up's name and place screen",
+  },
   '/[league]/admin/teams': { name: 'a team is added', shortName: 'a team is added' },
   '/[league]/admin/teams/[team]': {
     name: "a team's own page",
@@ -341,6 +348,9 @@ if (built) {
   server = startNext(['start', '--port', new URL(origin).port], {
     APP_ENV: 'test',
     PUBLIC_BASE_URL: origin,
+    // North Valley starts not set up (step 2.269, the stand-in's world only), so the set-up's
+    // Name and place screen is drawn and its fields are typed into.
+    LOCAL_NOT_SET_UP: 'north-valley',
   });
   await step('starting the server and the browser', async () => {
     await waitFor(`${origin}/`, server, [
@@ -1221,6 +1231,8 @@ const ROUTES = {
   '/[league]/admin/settings/export': () => '/north-valley/admin/settings/export',
   // Step 2.133 part 3: handing the league over (an admin chosen from a list, a password).
   '/[league]/admin/settings/hand-over': () => '/north-valley/admin/settings/hand-over',
+  // Step 2.269: the set-up's Name and place screen (North Valley is not set up in this test).
+  '/[league]/admin/settings/setup': () => '/north-valley/admin/settings/setup?step=place',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',
   '/[league]/admin/teams/[team]': () => teamAdmin,
