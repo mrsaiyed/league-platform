@@ -586,6 +586,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'rulesWarnings[]',
       'slug',
       'startsOn',
+      'statKeys[]',
       'status',
       'version',
     ],

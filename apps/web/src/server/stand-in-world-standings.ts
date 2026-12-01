@@ -629,6 +629,7 @@ export function worldLeaguesStores(
             isCurrent: s.currentSeasonId === found.id,
             rules: found.rules,
             version: found.version,
+            ...(found.statKeys !== undefined ? { statKeys: found.statKeys } : {}),
           };
     },
     // The world's leagues have one program each, named on their seasons.

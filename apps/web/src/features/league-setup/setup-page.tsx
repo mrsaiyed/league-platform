@@ -272,6 +272,7 @@ async function TypeAsk({
   const changes = leagueTypeChanges(
     {
       rules: season?.ok === true ? season.value.rules : null,
+      ...(season?.ok === true ? { statKeys: season.value.statKeys } : {}),
       wording: wordingOfThisRequest() ?? {},
       setUp,
     },

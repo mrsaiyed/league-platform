@@ -1,5 +1,5 @@
 // A season of the scope's league that is not in the bin, field by field (T-29). The
-// rules come back as stored, whatever their version.
+// rules come back as stored, whatever their version; its named list of statistics with it.
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export type SeasonRow = {
@@ -13,6 +13,8 @@ export type SeasonRow = {
   isCurrent: boolean;
   rules: unknown;
   version: number;
+  /** The season's own named list of statistics (`stat_keys`), in its order; [] names none. */
+  statKeys: string[];
 };
 
 export async function findSeason(
@@ -32,6 +34,7 @@ export async function findSeason(
       'is_current',
       'rules',
       'version',
+      'stat_keys',
     ])
     .where('league_id', '=', scope.leagueId)
     .where('id', '=', seasonId)
@@ -49,5 +52,6 @@ export async function findSeason(
     isCurrent: row.is_current,
     rules: row.rules,
     version: row.version,
+    statKeys: row.stat_keys.filter((key): key is string => key !== null),
   };
 }

@@ -127,6 +127,11 @@ export type SeasonRecord = {
   readonly isCurrent: boolean;
   readonly rules: unknown;
   readonly version: number;
+  /**
+   * The season's own named list of statistics (`seasons.stat_keys`); `[]` or absent names
+   * none (step 2.269: the set-up's type screen compares a kind's list against it).
+   */
+  readonly statKeys?: readonly string[];
 };
 
 /** What a season change sets; a field left out stays as it is. */

@@ -84,7 +84,11 @@ export async function typeNeedsAsking(
   const season = seasonId === null ? undefined : await getSeason(context, { seasonId }, deps);
   if (season !== undefined && !season.ok) return true;
   const rules = season?.value.rules ?? null;
-  const changes = leagueTypeChanges({ rules, wording: wordingOfThisRequest() ?? {}, setUp }, type);
+  const statKeys = season?.value.statKeys ?? [];
+  const changes = leagueTypeChanges(
+    { rules, statKeys, wording: wordingOfThisRequest() ?? {}, setUp },
+    type,
+  );
   let gamesDecided = false;
   let moves = 0;
   if (seasonId !== null) {

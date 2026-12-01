@@ -369,6 +369,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
             isCurrent: x.isCurrent,
             rules: x.rules ?? { version: 1 },
             version: x.version ?? 1,
+            ...(x.statKeys !== undefined ? { statKeys: x.statKeys } : {}),
           };
         },
         programCount: async () => s.programs.length,
