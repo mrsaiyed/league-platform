@@ -43,7 +43,7 @@ One list of districts; each district has a name and the names of its member scho
 
 ## Where it runs: one terminal window on the test copy
 
-The commands carry the test copy's two logins and its certificate file for that window only, so they are never left set for anything else. Download the certificate from the test copy's project in the Supabase dashboard (its database settings, "SSL configuration", "Download certificate") and save it in this project's folder as `staging-ca.crt`.
+The commands carry the test copy's two logins and its certificate file for that window only, so they are never left set for anything else. Download the certificate from the test copy's project in the Supabase dashboard (its database settings, “SSL configuration”, “Download certificate”) and save it in this project's folder as `staging-ca.crt`.
 
 **Make Al-Hadi's backup first, in a window of its own** (step 4 says how), and close that window. Then **open a new PowerShell window for the sitting, in this project's folder**, start nothing else in it, and type the two addresses hidden (stars show):
 
@@ -61,13 +61,13 @@ Remove-Item Env:MIGRATION_DATABASE_URL, Env:PLATFORM_DATABASE_URL, Env:MIGRATION
 
 and close the window. (In Git Bash or a Mac's Terminal, type the addresses with `read -rs` as the Faraj page shows, and put the three settings before each command.)
 
-Without `--apply` (or `--run`) a command only shows its plan. With it, it first shows where it goes, the plan and the league as that database holds it, then waits for you to type the league's short name: check that the Supabase project named is the test copy's and never the one in `supabase/site.json` (the tracker's), then type it. Anything else (even "yes") changes nothing; Ctrl+C stops it and changes nothing. If it refuses before it starts (the tracker's own project, an address kept in `.env`, no certificate, not at a terminal), it opens nothing and says why: what to do is in the Faraj page, "When it refuses before it starts".
+Without `--apply` (or `--run`) a command only shows its plan. With it, it first shows where it goes, the plan and the league as that database holds it, then waits for you to type the league's short name: check that the Supabase project named is the test copy's and never the one in `supabase/site.json` (the tracker's), then type it. Anything else (even "yes") changes nothing; Ctrl+C stops it and changes nothing. If it refuses before it starts (the tracker's own project, an address kept in `.env`, no certificate, not at a terminal), it opens nothing and says why: what to do is in the Faraj page, “When it refuses before it starts”.
 
 ## The steps
 
 ### 1. Make the league of the school kind
 
-Make it on the test copy with `npm run league:make -- --hosted`, exactly as in [Making a league](make-a-league.md) (its practice run on the test copy), with `--who-plays under-18s`. Then sign in to the test copy's website as the owner and open the league's admin home: the set-up starts with "What kind of league is it?". Choose "School league". On "Who plays?" choose "Under-18s". On "How many districts?" press "Skip this question": the structure file brings the districts. (Until a change on its way lands, that button still reads "Skip".)
+Make it on the test copy with `npm run league:make -- --hosted`, exactly as in [Making a league](make-a-league.md) (its practice run on the test copy), with `--who-plays under-18s`. Then sign in to the test copy's website as the owner and open the league's admin home: the set-up starts with "What kind of league is it?". Choose "School league". On "Who plays?" choose "Under-18s". On "How many districts?" press “Skip this question”: the structure file brings the districts. (Until a change on its way lands, that button still reads "Skip".)
 
 ### 2. Load the districts and schools from your file
 

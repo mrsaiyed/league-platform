@@ -40,7 +40,11 @@ import { withTransaction } from '../db/with-transaction.ts';
 import { gamesReadStore } from '../stores/games-read-store.ts';
 import { standingsReadStore } from '../stores/standings-read-store.ts';
 import { writeDataFolder } from './data-folder.ts';
-import { transferTrackerGames, type TransferTrackerGamesOptions } from './index.ts';
+import {
+  transferTrackerGames,
+  type TransferTrackerGamesOptions,
+  type TransferTrackerGamesWork,
+} from './index.ts';
 
 const schemaFile = fileURLToPath(new URL('../live-stats/001-schema.sql', import.meta.url));
 
@@ -365,7 +369,7 @@ afterAll(async () => {
 const optionsFor = (
   league: { email: string },
   slug: string,
-  more: Partial<TransferTrackerGamesOptions> = {},
+  more: Partial<TransferTrackerGamesWork> = {},
 ): TransferTrackerGamesOptions => ({
   pglite,
   backupFolder: backup,
