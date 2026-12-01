@@ -82,21 +82,20 @@ export function sourceStatisticsNamed(
 }
 
 /**
- * What one season of the export holds (step 2.275, S-244, T-841). The source's current
- * (running) season keeps every statistic the export defines, so the games it still has to
- * score have their columns (fix 1, M1). A finished season keeps the statistics its own games
- * hold: a row of a counted statistic (fouls, 2-pointers) counts even at 0, a real value; a
- * minutes row counts only above 0, as the old site wrote 0 for minutes it did not keep (M2).
- * A finished season with nothing at all keeps every statistic the export defines.
+ * What one season of the export holds (step 2.275, S-244, T-841). Every season, current or
+ * finished, keeps the statistics its own played games hold (fix 2), so a season whose
+ * source kept no minutes shows no minutes column: a row of a counted statistic (fouls,
+ * 2-pointers) counts even at 0, a real value; a minutes row counts only above 0, as the old
+ * site wrote 0 for minutes it did not keep (M2). A season with no values at all yet keeps
+ * every statistic the export defines. The admin adds a column back in Season settings.
  */
 export function sourceStatisticsOfSeason(
   data: Pick<SourceData, 'statDefinitions'> & {
     readonly games: readonly Pick<SourceGame, 'id' | 'seasonId'>[];
     readonly gameStats: readonly Pick<SourceGameStat, 'gameId' | 'statDefinitionId' | 'value'>[];
   },
-  season: { readonly sourceId: string; readonly current: boolean },
+  season: { readonly sourceId: string },
 ): Pick<SourceData, 'statDefinitions'> {
-  if (season.current) return { statDefinitions: data.statDefinitions };
   const minutes = new Set(
     data.statDefinitions.filter((d) => d.slug === sourceMinutesSlug).map((d) => d.id),
   );

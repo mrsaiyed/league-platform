@@ -54,7 +54,6 @@ import {
   sourceGameId,
   sourceRoundLabel,
   sourceStatisticsNamed,
-  sourceCurrentSeasonId,
   sourceSeasonStatistics,
   sourceStatisticsSet,
   sourceTransferId,
@@ -130,7 +129,6 @@ export async function transferredStatisticsShown(
 ): Promise<readonly string[]> {
   if (data.seasons.length === 0) return starting.fallback;
   const shown = new Set<string>();
-  const currentId = sourceCurrentSeasonId(data);
   for (const season of data.seasons) {
     const id = await sourceTransferId(leagueId, 'season', season.id);
     const row = (
@@ -145,7 +143,6 @@ export async function transferredStatisticsShown(
       }
       const given = sourceSeasonStatistics(starting.rules.statistics, data, {
         sourceId: season.id,
-        current: season.id === currentId,
       });
       return statisticsKept(given.named, { ...starting.rules, statistics: given.set });
     };
@@ -963,8 +960,8 @@ export async function transferSourceExport(
         } else if (row !== undefined) {
           let version = row.version;
           if (!readSeasonRules(row.rules).saved) {
-            // The columns this season holds (step 2.275, S-244, T-841): the running season
-            // the export's, a finished one its own games' (none of minutes kept, none named).
+            // The columns this season's own games hold (step 2.275, S-244, T-841), current
+            // or finished: none of minutes kept, none named.
             const held = sourceSeasonStatistics(leagueRules.statistics, options.data, season);
             const seasonRules = { ...leagueRules, statistics: held.set };
             // Saving the rules works the season's standings out again (setSeasonRules).

@@ -110,7 +110,6 @@ export {
 export {
   localDayAndTime,
   planSourceTransfer,
-  sourceCurrentSeasonId,
   shortNameOf,
   sourceGameId,
   sourceRoundLabel,

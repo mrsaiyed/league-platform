@@ -76,32 +76,25 @@ describe('what one season of the export holds (step 2.275, S-244, T-841)', () =>
       stat('g2', '3', 0),
     ],
   };
-  const finished = (sourceId: string) => ({ sourceId, current: false });
   const slugs = (seasonId: string) =>
-    sourceStatisticsOfSeason(data, finished(seasonId)).statDefinitions.map((d) => d.slug);
+    sourceStatisticsOfSeason(data, { sourceId: seasonId }).statDefinitions.map((d) => d.slug);
 
   it('keeps only the statistics its own games have values of', () => {
     expect(slugs('early')).toEqual(['points', 'minutes']);
     expect(slugs('later')).toEqual(['points', '2s_made', 'fouls']);
-    expect(sourceStatisticsHeld(sourceStatisticsOfSeason(data, finished('later'))).minutes).toBe(
-      false,
-    );
+    expect(
+      sourceStatisticsHeld(sourceStatisticsOfSeason(data, { sourceId: 'later' })).minutes,
+    ).toBe(false);
   });
 
   it('keeps every statistic the export defines for a season with no values yet', () => {
     expect(slugs('unplayed')).toEqual(['points', 'minutes', '2s_made', 'fouls']);
   });
 
-  it('keeps every statistic the export defines for the running season (fix 1, M1)', () => {
-    const running = sourceStatisticsOfSeason(data, { sourceId: 'later', current: true });
-    expect(running.statDefinitions.map((d) => d.slug)).toEqual([
-      'points',
+  it('gives the current season no minutes when its played games hold none (S-244, fix 2)', () => {
+    // 'later' stands for the source's current season: the rule is the same as a finished one's.
+    expect(sourceSeasonStatistics('points-only', data, { sourceId: 'later' }).named).not.toContain(
       'minutes',
-      '2s_made',
-      'fouls',
-    ]);
-    expect(
-      sourceSeasonStatistics('points-only', data, { sourceId: 'later', current: true }).named,
-    ).toContain('minutes');
+    );
   });
 });

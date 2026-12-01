@@ -1,7 +1,7 @@
 // Step 2.275's Done test, part 2 (the third practice run, list A): a season whose own games
 // in the source hold minutes names them, so its box score and statistics page show them; a
-// finished season whose games hold none names none, so neither page shows a minutes column;
-// the source's running season keeps every column the export holds (S-244, T-841).
+// season whose games hold none, current or finished, names none, so neither page shows a
+// minutes column (S-244, T-841).
 // Both pages draw their columns from the one list statisticsKept gives (L7, step 2.273).
 import type { PGlite } from '@electric-sql/pglite';
 import { readSeasonRules, statisticsKept, type SourceData } from '@srleagues/core';
@@ -83,10 +83,12 @@ describe('minutes on a transferred season (step 2.275, S-244, T-841)', () => {
     expect(await columnsOf(league.leagueId, 'Spring 2026')).toContain('fg2');
   });
 
-  it('the running season keeps every column the export holds, for the games still to score (S-244)', async () => {
-    // The sample's spring is the source's current season: its games hold no minutes yet.
+  it('the current season whose games hold no minutes shows no Minutes column (S-244, fix 2)', async () => {
+    // The sample's spring is the source's current season: its played games hold no minutes.
     const league = await transfer(sampleExport());
-    expect(await columnsOf(league.leagueId, 'Spring 2026')).toContain('minutes');
+    expect(await columnsOf(league.leagueId, 'Spring 2026')).not.toContain('minutes');
+    expect(await columnsOf(league.leagueId, 'Spring 2026')).toContain('fg2');
+    expect(await columnsOf(league.leagueId, 'Fall 2025')).toContain('minutes');
   });
 
   it('a counted statistic recorded as 0 is kept; minutes of 0 are not (S-244)', async () => {
