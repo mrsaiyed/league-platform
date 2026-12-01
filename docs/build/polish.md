@@ -307,3 +307,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.74: the job's re-read of played games before saving is a second read in the same transaction, not a lock; a game going live in between is still possible (narrow)
 
 - 2.269: the read-only Kind of league page of an archived or suspended league has no test
+- 2.232: a team with only people who left says "No roster is listed for this team." above "Left the team", and its card says "Roster"; true but reads oddly (review L1)
+- 2.232: a game whose start passed with no score keeps a season "under way" for good, so one forgotten score keeps every team's coming games first (review L2)
+- 2.232: at 390 the team cards show no way word, so "Roster"/"Games" is seen only from a tablet up (review L3)
+- 2.232: `list-public-rosters.ts` repeats `list-public-roster.ts`'s query (kept apart for the fence check); a change to one must be made to the other (review L4)

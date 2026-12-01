@@ -476,8 +476,9 @@ export const enSite = {
   'team.role.coach': 'Coach',
   'team.role.player': 'Player',
   'team.roster': 'Roster',
-  'team.rosterEmpty': 'No one is on this team yet.',
   'team.rosterFormer': 'Left the team',
+  // A team with no one to show, whether its roster is not entered or not shared (2.232).
+  'team.rosterNone': 'No roster is listed for this team.',
   'team.schedule': 'Schedule',
   'team.seedLine': 'Place {seed}',
   'team.stats': 'Statistics',
@@ -497,7 +498,7 @@ export const enSite = {
   'teams.col.team': 'Team',
   'teams.empty': 'No teams are in this season yet.',
   'teams.heading': 'The teams.',
-  'teams.lead': 'Every team’s record, roster and games.',
+  'teams.lead': 'Every team’s games and results.',
   // S-87: the mark on the card of a team that has left the league.
   'teams.left': 'Left the league',
   'teams.noDivision': 'No {word:division}',
@@ -507,6 +508,8 @@ export const enSite = {
   'teams.recordTies': '{wins}-{losses}-{ties}',
   // The teams list and a team's page (step 2.44).
   'teams.title': 'Teams',
+  // A card's way on for a team that shows no one; one that does says "Roster" (2.232).
+  'teams.wayGames': 'Games',
   // The mark on a person's own team, or the one this device chose (step 2.168).
   'teams.yours': 'Your team',
 } as const;

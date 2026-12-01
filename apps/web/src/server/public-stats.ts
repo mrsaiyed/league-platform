@@ -42,6 +42,14 @@ export type StatisticsRead = {
    * child is never shown two ways on one page (record 070). Asked inside `work` only.
    */
   readonly rosterOf: (teamId: string, viewer: Viewer) => Promise<PublicRoster>;
+  /**
+   * Several teams' rosters as `rosterOf` gives each, in one read whatever their number
+   * (step 2.232): only teams with someone to show are in the answer.
+   */
+  readonly rostersOf: (
+    teamIds: readonly string[],
+    viewer: Viewer,
+  ) => Promise<ReadonlyMap<string, PublicRoster>>;
 };
 
 export type PublicStatsPorts = {

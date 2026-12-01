@@ -380,7 +380,7 @@ describe('a game page', () => {
   it('ends the page of a game still to come, or put off, with its two teams and the way to the schedule', async () => {
     const world = trackerWorld();
     const { view } = await viewOf(world, games.lionsTigers);
-    const card = (slug: string, name: string) => ({
+    const card = (slug: string, name: string, showsPeople = true) => ({
       slug,
       name,
       color: null,
@@ -388,6 +388,7 @@ describe('a game page', () => {
       seedText: '2',
       recordText: '1-1',
       divisionName: 'West',
+      showsPeople,
     });
     const teams = [card('lions', 'Lions'), card('tigers', 'Tigers')];
     for (const status of ['scheduled', 'postponed']) {
@@ -402,6 +403,14 @@ describe('a game page', () => {
     // A game with a result has its box scores to end with, and no such section.
     expect(draw({ ...view, status: 'final', teams })).not.toContain('The two teams');
     expect(draw({ ...view, status: 'scheduled' })).not.toContain('The two teams');
+    // As on the teams list (2.232): "Roster" only on a team whose page shows someone.
+    const mixed = draw({
+      ...view,
+      status: 'scheduled',
+      teams: [card('lions', 'Lions', false), card('tigers', 'Tigers')],
+    });
+    const ways = [...mixed.matchAll(/class="ui-team-card-way"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(ways).toEqual(['Games', 'Roster']);
   });
 
   it('draws a finished game with its result and how it was recorded', async () => {
