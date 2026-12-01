@@ -491,3 +491,58 @@ export type LeaguesTx = CommandTx & {
   readonly access: AccessReader;
   readonly activity: ActivityLog;
 };
+
+/**
+ * What the admin's search box finds by name (step 2.129, T-869), before core cuts it to
+ * what the person may read: people by their name, teams by theirs, and games by the
+ * name of either team. Not in the bin; each team and game with its season and program.
+ */
+export type NameSearchFound = {
+  readonly people: readonly {
+    readonly id: string;
+    readonly firstName: string;
+    readonly lastName: string;
+  }[];
+  readonly teams: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly seasonId: string;
+    readonly seasonName: string;
+    readonly programId: string;
+  }[];
+  readonly games: readonly {
+    readonly id: string;
+    readonly seasonId: string;
+    readonly seasonName: string;
+    readonly programId: string;
+    readonly startsAt: string | null;
+    readonly homeTeamName: string;
+    readonly awayTeamName: string;
+  }[];
+};
+
+/** Which kinds a search reads at all: a kind the person may read nowhere is never read. */
+export type NameSearchKinds = {
+  readonly people: boolean;
+  readonly teams: boolean;
+  readonly games: boolean;
+};
+
+export type NameSearchStore = {
+  /** At most `limit` of each kind asked for, matching `words` anywhere in the name. */
+  readonly byName: (
+    words: string,
+    kinds: NameSearchKinds,
+    limit: number,
+  ) => Promise<NameSearchFound>;
+};
+
+/**
+ * The search box's transaction: its store, the access reader its rule checks with, and
+ * the activity log every area's transaction carries (a read writes nothing to it).
+ */
+export type NameSearchTx = CommandTx & {
+  readonly search: NameSearchStore;
+  readonly access: AccessReader;
+  readonly activity: ActivityLog;
+};

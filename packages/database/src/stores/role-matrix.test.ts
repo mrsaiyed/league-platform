@@ -41,6 +41,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   type AccessTx,
   type OwnershipTx,
+  type NameSearchTx,
   type RestoreGameTx,
   type CommandContext,
   type CommandDeps,
@@ -114,6 +115,7 @@ import {
   listAdjustments,
   listBin,
   listBinPart,
+  searchByName,
   listDivisions,
   listEarlierGames,
   listGamesNeedingResult,
@@ -257,6 +259,7 @@ import {
   type MadeLeague,
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
+import { nameSearchStore } from './name-search-store.ts';
 import { ownershipStore } from './ownership-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
@@ -332,6 +335,7 @@ let trackerDeps: CommandDeps<TrackerTx>;
 let peopleDeps: CommandDeps<PeopleTx>;
 let teamsDeps: CommandDeps<TeamsTx>;
 let binDeps: CommandDeps<RestoreGameTx>;
+let searchDeps: CommandDeps<NameSearchTx>;
 let standingsDeps: CommandDeps<StandingsTx>;
 let importsDeps: CommandDeps<ImportScoresTx>;
 let removalDeps: CommandDeps<LeagueRemovalTx>;
@@ -360,6 +364,7 @@ beforeAll(async () => {
     access: accessStore(scope),
     activity: activityLogStore(scope),
     ownership: ownershipStore(scope),
+    search: nameSearchStore(scope),
   }));
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
@@ -374,6 +379,7 @@ beforeAll(async () => {
   teamsDeps = { transaction, events: [], ...rest };
   logosDeps = { transaction, events: [], ...rest };
   binDeps = { transaction, events: [], ...rest };
+  searchDeps = { transaction, events: [], ...rest };
   importsDeps = { transaction, events: [], ...rest };
   removalDeps = {
     transaction: removalTransaction(pgliteDriver(pglite), [staffId]),
@@ -2003,6 +2009,15 @@ const divisionAndVenueRows: readonly Row[] = [
     needs: 'signed-in',
     prepare: async () => ({ input: {} }),
     run: (c, i) => listBinPart(c, i, binDeps),
+  },
+  {
+    command: 'leagues.search_by_name',
+    name: 'search people, teams and games by name (step 2.129, T-869)',
+    // Anyone signed in; each is given only what they may read (people.read league-wide,
+    // teams.manage and schedule.read at each season's program): see readFields.
+    needs: 'signed-in',
+    prepare: async () => ({ input: { words: 'a' } }),
+    run: (c, i) => searchByName(c, i, searchDeps),
   },
   ...divisionRows(
     'leagues.list_divisions',
@@ -3768,6 +3783,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'leagues.list_divisions',
   'leagues.read_league_settings',
   'leagues.read_setup',
+  'leagues.search_by_name',
   'people.get_person',
   'people.list_people',
   'scheduling.count_place_games',

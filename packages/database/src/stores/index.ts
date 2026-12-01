@@ -20,3 +20,4 @@ export { gamesReadStore } from './games-read-store.ts';
 export { standingsReadStore } from './standings-read-store.ts';
 export { playerPageStore } from './player-page-store.ts';
 export { exportsStore } from './exports-store.ts';
+export { nameSearchStore } from './name-search-store.ts';

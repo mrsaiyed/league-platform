@@ -14,6 +14,7 @@ import { t, type TextKey } from '../../server/messages.ts';
 import { isReadyArea, shownHere } from '../../server/releases.ts';
 import { leagueHomeStayUrl } from '../team-pages/index.ts';
 import { AdminHomeBoard, type HomeAnchors } from './admin-home-board.tsx';
+import { AdminSearch } from './admin-search.tsx';
 import { StaffIcon } from './staff-icon.tsx';
 
 /** One line on what an area is for, for the areas that have a screen today. */
@@ -44,11 +45,14 @@ const mainActions: readonly (readonly [Area, TextKey])[] = [
 export async function StaffHome({
   view,
   asked,
+  words,
   anchors,
 }: {
   readonly view: LeagueView;
   /** The `?season=` of the home's address, if any (step 2.129's season picker). */
   readonly asked?: string | undefined;
+  /** The `?q=` of the home's address, if any: what the search box was asked (step 2.129). */
+  readonly words?: string | undefined;
   readonly anchors: HomeAnchors;
 }) {
   const league = view.context.league;
@@ -82,6 +86,8 @@ export async function StaffHome({
       {/* The short set-up, offered while the league is not set up (step 2.269, S-227). */}
       <SetupOffer league={league.slug} />
       {/* What is waiting, today's games, the season's numbers and the first-time list (step 2.129). */}
+      {/* A person, a team or a game by name, each only if this person may open it (T-869). */}
+      {ready.length === 0 ? null : <AdminSearch view={view} words={words} season={asked} />}
       {ready.length === 0 ? null : <AdminHomeBoard view={view} asked={asked} anchors={anchors} />}
       {ready.length === 0 ? null : (
         <section aria-labelledby="staff-home-areas">

@@ -704,6 +704,8 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     adminAccess: standInAdminAccess(deps, ownershipDeps, world, ownNames),
     // The same made-up world's people, whom Admin → Teams puts on rosters (step 2.50).
     adminPeople: { deps: world.deps, putBack: world.deps },
+    // The same made-up world's names, for the admin home's search box (step 2.129).
+    adminSearch: world.deps,
     adminTeams: standInAdminTeams(world, accessOf),
     adminSettings,
     publicSchedule: standInPublicSchedule(world),

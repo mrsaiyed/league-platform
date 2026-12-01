@@ -105,6 +105,7 @@ export type DatabaseQueries = Pick<
   | 'activityLogStore'
   | 'jobsStore'
   | 'binStore'
+  | 'nameSearchStore'
 > &
   AdminAccessQueries &
   AdminSettingsQueries &
@@ -453,6 +454,18 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // and a person's private fields are read only for people.read_sensitive (T-76).
     // Putting a removed person back (A-5): the bin's command on the bin's own store, as
     // the worker's purge has it; restoring a person sets off no handler.
+    // The admin home's search box (step 2.129, T-869): a read, so it sets off no handler.
+    adminSearch: {
+      transaction: database.commandTransaction(db, (scope) => ({
+        jobs: database.jobsStore(scope),
+        search: database.nameSearchStore(scope),
+        access: database.accessStore(scope),
+        activity: database.activityLogStore(scope),
+      })),
+      events: [],
+      log: options.log,
+      now: () => performance.now(),
+    },
     adminPeople: {
       deps: peopleDepsOf(adminTeams.deps),
       putBack: {
