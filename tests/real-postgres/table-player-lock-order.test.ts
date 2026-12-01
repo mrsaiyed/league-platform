@@ -9,10 +9,13 @@
 // (b) The admin's bin of a walk-up locks the team's games in id order; a publication
 // that bins many games now locks them in id order too, so while it waits for one game
 // it holds none after it.
+// (c) The same for a publication's removal of rounds (delete-rounds.ts): the binned games
+// that lose their round are locked in id order before the one update of them all.
 // A case whose second side did not wait fails by name ("did not race").
 import {
   binPublishedGames,
   changeTablePlayer,
+  deleteRounds,
   insertTablePlayer,
   lockTeamGames,
   reviewTablePlayer,
@@ -188,5 +191,52 @@ describe('the locks of players added at the scorer’s table, on real Postgres',
     expect(other).toBe('quiet');
     expect(binDone).toEqual({ status: 'fulfilled', value: 'quiet' });
     expect(publicationDone).toEqual({ status: 'fulfilled', value: 2 });
+  }, 60_000);
+
+  it('(c) a publication removing a round waits for the first binned game held, holding none after it', async () => {
+    const s = await madeUpSeason();
+    const x = await s.team();
+    const y = await s.team();
+    const ids = (
+      await owner.query<{ id: string }>('select public.uuid_v7() as id from generate_series(1, 2)')
+    ).rows
+      .map((r) => r.id)
+      .sort();
+    const later = await s.game(y, await s.team(), ids[1]);
+    const first = await s.game(x, await s.team(), ids[0]);
+    const round = await one<{ id: string }>(
+      `insert into public.rounds (league_id, season_id, number) values ($1, $2, 1) returning id`,
+      [s.leagueId, s.seasonId],
+    );
+    // Both games in the bin, in the round: the round is free, and both lose it.
+    await owner.query(
+      'update public.games set round_id = $1, deleted_at = now() where id = any($2::uuid[])',
+      [round.id, [first, later]],
+    );
+    const held = gate();
+    const bin = withTransaction(db, s.context, async (scope) => {
+      const games = await lockTeamGames(scope, x, first);
+      held.reached();
+      await held.opened;
+      return games;
+    });
+    await held.locked;
+    const removal = withTransaction(db, s.context, (scope) =>
+      deleteRounds(scope, s.seasonId, [round.id]),
+    );
+    const met = await theTwoMet();
+    const other = await Promise.race([
+      withTransaction(db, s.context, (scope) => lockTeamGames(scope, y, later)),
+      new Promise<'blocked'>((resolve) => setTimeout(() => resolve('blocked'), 5000)),
+    ]);
+    held.open();
+    const [binDone, removalDone] = await Promise.allSettled([bin, removal]);
+    expect(met, 'did not race').toBe(true);
+    expect(other).toBe('quiet');
+    expect(binDone).toEqual({ status: 'fulfilled', value: 'quiet' });
+    expect(removalDone).toEqual({
+      status: 'fulfilled',
+      value: { roundIds: [round.id], gameIds: [first, later] },
+    });
   }, 60_000);
 });

@@ -311,6 +311,16 @@ registerIsolationCase({
     }),
 });
 
+// A Confirm with no name (step 2.278): with a name, the name's update (league-filtered,
+// keyed by the entry's person) finds no person in the scope's league and undoes the whole
+// review, so only this case shows the entry's own update naming the league.
+registerIsolationCase({
+  subject: reviewTablePlayer,
+  name: "confirm the target's walk-up player without giving a name",
+  run: (scope, target) =>
+    reviewTablePlayer(scope, target.walkUpRosterEntryId, 1, { confirm: true }),
+});
+
 registerCommandCase(listTablePlayersCommand, harnessTx, {
   name: "list the target's season's players to review",
   input: (target) => ({ seasonId: target.seasonId }),

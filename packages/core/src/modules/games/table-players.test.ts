@@ -1097,6 +1097,36 @@ describe("the league's choice for players added at the table (S-6, step 2.71)", 
     expect(t.db.state.games[0]).toMatchObject({ awayScore: 2 });
   });
 
+  // "Send these plays" (S-43, T-335): the game was taken from the session, so the plays are
+  // judged by when the LOST session was opened (step 2.278), never by their tap times.
+  const lostAt = (switchAt: number) =>
+    setUp({
+      settings: switchedAt(switchAt),
+      sessions: [],
+      lost: [{ id: sessionId, gameId, accountId: scorekeeperId, since: startOfTest, heardSeq: 0 }],
+    });
+  const sendLost = (t: ReturnType<typeof setUp>, list: BatchCommand[]) =>
+    applyTrackerCommands(t.as(scorekeeperId), { ...batchOf(list), notSavedSince: 0 }, t.deps);
+
+  it('"Send these plays" from a session opened before the switch (S-262): adds tapped after it are taken to review', async () => {
+    const t = lostAt(startOfTest + 1000);
+    t.clock.at = startOfTest + 30_000;
+    const list = doneTest().map((c) => ({ ...c, at: c.at + 5000 }));
+    expect(statusesOf(await sendLost(t, list))).toEqual(list.map(() => 'accepted'));
+    expect(t.db.state.tableMarks.map((m) => m.needsReview)).toEqual(eight.map(() => true));
+    expect(t.db.state.games[0]).toMatchObject({ awayScore: 2 });
+  });
+
+  it('"Send these plays" from a session opened after the switch (S-262): an add stating a tap time from before it is refused', async () => {
+    const t = lostAt(startOfTest - 1000);
+    const list = commands([addEight[0] as Input]).map((c) => ({ ...c, at: 0 }));
+    expect(reasonOf(await sendLost(t, list))).toMatchObject({
+      code: 'rule',
+      problem: 'not-allowed',
+    });
+    expect(t.db.state.tableMarks).toEqual([]);
+  });
+
   it('allowed with no review: takes the player unmarked, so nobody waits for review', async () => {
     const t = setUp({ settings: choice('allowed') });
     expect(statusesOf(await run(t, commands([add(1, '12', 'Sam Lee')])))).toEqual(['accepted']);

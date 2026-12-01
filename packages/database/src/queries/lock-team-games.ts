@@ -4,9 +4,10 @@
 // admin's "Send to the bin" takes it before it reads a walk-up's box score lines: a batch
 // that writes the player's first line either committed before (the line is read) or
 // waits until the bin is done (and finds the player gone). `going` while any game of the
-// team is live or still has its scoring session (one that was not taken from it), so a
-// phone may still send their taps (S-261); a game put back to "not started", or one not
-// played yet, is not. Game rows only, after any account or league row a command holds
+// team is live or still has its scoring session (one that was not taken from it, even
+// one whose hold ran out: S-261, the lead's decision), so a phone may still send their
+// taps; a game put back to "not started", or one not played yet, is not. Game rows only,
+// after any account or league row a command holds
 // (T-719's order: account rows first, then the league row). `not-found` when the game is
 // not one of the team's in the scope's league.
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';

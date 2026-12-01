@@ -209,6 +209,25 @@ describe('the review of players added at a scorer table, on the database', () =>
     expect((await personRow(l.personId)).deleted_at).not.toBeNull();
   });
 
+  it('a session whose hold ran out still holds the walk-up until it is left or taken over (S-261, step 2.278)', async () => {
+    const l = await leagueWithWalkUp({ final: false });
+    await pglite.query(`update games set status = 'scheduled' where id = $1`, [l.gameId]);
+    // Not heard from for an hour: the phone may still come back with taps.
+    const session = await one<{ id: string }>(
+      pglite,
+      `insert into scoring_sessions (league_id, game_id, account_id, device_id, held_until)
+       values ($1, $2, $3, 'tablet', now() - interval '1 hour') returning id`,
+      [l.leagueId, l.gameId, l.ownerId],
+    );
+    const lapsed = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
+    expect(lapsed).toEqual({ ok: false, error: { code: 'game-going' } });
+    expect((await personRow(l.personId)).deleted_at).toBeNull();
+    // Taken over (lost_at written, lose-scoring-session.ts), and the taker has left it.
+    await pglite.query(`update scoring_sessions set lost_at = now() where id = $1`, [session.id]);
+    const gone = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
+    expect(gone).toEqual({ ok: true, value: null });
+  });
+
   it('never bins a walk-up while another game of the team is live (a phone may still name them there)', async () => {
     const l = await leagueWithWalkUp();
     const other = await one<{ season_id: string; stage_id: string; away_team_id: string }>(
