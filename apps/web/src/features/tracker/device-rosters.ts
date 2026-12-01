@@ -68,6 +68,17 @@ export const refreshedRosters = (kept: DeviceRosters, rosters: TrackerRosters): 
   );
 
 /**
+ * The kept rosters with whether players may be added as the page just drawn says (S-6,
+ * step 2.71): the rosters address never carries it, so a copy kept before the admin changed
+ * the setting would otherwise hold the old answer for the rest of the game. A page that does
+ * not say (an older one) leaves the kept value.
+ */
+export const withPageMayAdd = (kept: DeviceRosters, page: DeviceRosters): DeviceRosters => {
+  if (page.mayAddPlayers === undefined || page.mayAddPlayers === kept.mayAddPlayers) return kept;
+  return { ...kept, mayAddPlayers: page.mayAddPlayers };
+};
+
+/**
  * A fresh answer wins for names (T-487): the rosters just fetched, with players of the
  * copy kept before laid over only where the server does not know them yet, a player
  * added at the table whose change still waits (`waitingAdds`, their ids, step 2.118).

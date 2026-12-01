@@ -1,6 +1,11 @@
 import type { TrackerRosters } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
-import { deviceRosters, keepsTurnovers, refreshedRosters } from './device-rosters.ts';
+import {
+  deviceRosters,
+  keepsTurnovers,
+  refreshedRosters,
+  withPageMayAdd,
+} from './device-rosters.ts';
 
 const home = '00000000-0000-4000-8000-0000000000d1';
 const away = '00000000-0000-4000-8000-0000000000d2';
@@ -102,5 +107,15 @@ describe('the rosters as the device keeps them', () => {
     expect(shut.mayAddPlayers).toBe(false);
     expect(refreshedRosters(shut, rostersOf([player(home, 2), walkUp])).mayAddPlayers).toBe(false);
     expect(deviceRosters(rostersOf([]), {}).mayAddPlayers).toBeUndefined();
+  });
+
+  it('takes whether players may be added from the page just drawn, over a copy kept before (S-6)', () => {
+    const shut = deviceRosters(rostersOf([player(home, 2)]), {}, false);
+    const open = deviceRosters(rostersOf([]), {}, true);
+    const now = withPageMayAdd(shut, open);
+    expect(now.mayAddPlayers).toBe(true);
+    expect(now.home).toEqual(shut.home);
+    expect(withPageMayAdd(open, shut).mayAddPlayers).toBe(false);
+    expect(withPageMayAdd(shut, deviceRosters(rostersOf([]), {}))).toBe(shut);
   });
 });

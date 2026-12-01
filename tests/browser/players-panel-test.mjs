@@ -19,6 +19,11 @@
 //   basket wait and the banner counts them; a reload with no signal keeps the players and
 //   the half-typed line; a number typed twice is marked on both and still taken (S-44);
 //   with the signal back everything is saved and nothing is listed as not saved.
+// - The league's three settings for players added at the table (S-6, step 2.71), in a
+//   unique-numbers season: "not allowed" opens no panel by itself and offers no Add; "allowed,
+//   with no review" takes a number already worn and marks it, and Admin → Teams marks only
+//   that one "to review"; switched to "not allowed" while the tracker is open, the server
+//   refuses the next add and the tracker says why.
 // With PLAYERS_PANEL_PICTURES set to a folder, pictures of the panel with seventeen a side
 // at 390 x 844, 844 x 390, 820 x 1180 and 1180 x 820 go there.
 import path from 'node:path';
@@ -36,6 +41,7 @@ import {
   buildNext,
   freePort,
   launch,
+  settingAnswer,
   startNext,
   waitFor,
   whatWentWrong,
@@ -759,10 +765,172 @@ async function withoutSignal(browser) {
   }
 }
 
+/** The owner saves the league's setting for players added at the table. */
+async function tablePlayersSetting(browser, origin, value) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addCookies([{ ...owner, url: origin }]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  try {
+    await page.goto(`${origin}/${league}/admin/settings?section=scoring&setting=table-players`);
+    const section = 'section[data-setting="games.tablePlayers"]';
+    const setting = page.locator(section);
+    await setting.locator(`input[type=radio][value=${value}]`).check();
+    const answer = await settingAnswer(
+      page,
+      section,
+      setting.locator('button[type=submit]').first(),
+    );
+    note(`the owner sets players added at the table to "${value}"`, answer.saved, answer.text);
+  } finally {
+    await context.close();
+  }
+}
+
+/** What Admin → Teams says of the Bears' walk-ups: how many are marked "to review". */
+async function bearsToReview(browser, origin) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addCookies([{ ...owner, url: origin }]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  try {
+    await page.goto(`${origin}/${league}/admin/teams`);
+    await Promise.all([
+      page.waitForURL(/\/admin\/teams\/.+/),
+      page.locator('main').getByRole('link', { name: 'Bears', exact: true }).click(),
+    ]);
+    return await page.locator('main ol > li [data-flag="review"]').count();
+  } finally {
+    await context.close();
+  }
+}
+
+async function withEachSetting(browser) {
+  const origin = `http://localhost:${await freePort()}`;
+  const server = startNext(['start', '--port', new URL(origin).port], {
+    APP_ENV: 'test',
+    PUBLIC_BASE_URL: origin,
+  });
+  let s;
+  try {
+    await waitFor(`${origin}/`, server);
+    await setUp(browser, origin, { unique: true });
+    await tablePlayersSetting(browser, origin, 'notAllowed');
+    s = await scorekeeperPhone(browser, origin);
+    let { page, c, panel } = s;
+
+    await step('not allowed: no panel by itself, no Add anywhere', async () => {
+      await c.root.waitFor();
+      note('not allowed: the panel does not open by itself', !(await panel.isVisible()));
+      note(
+        'not allowed: no "Add players" on the empty visiting team',
+        (await page.locator('[data-players-open="away"], [data-players-open="home"]').count()) ===
+          0,
+      );
+      await c.more.click();
+      const help = await words(
+        page.locator('.court-sheet-item', { has: page.locator('[data-players-open="more"]') }),
+      );
+      note(
+        'not allowed: More says only numbers are fixed here',
+        /does not let players be added/.test(help),
+        help,
+      );
+      await page.locator('[data-players-open="more"]').click();
+      await panel.waitFor();
+      note(
+        'not allowed: the panel has no Add line and no Add button',
+        (await panel.locator('[data-players-line], [data-players-add]').count()) === 0,
+      );
+      await s.closePanel();
+    });
+    note('no script error on the page (not allowed)', s.errors.length === 0, s.errors.join(' | '));
+    await s.context.close();
+
+    await tablePlayersSetting(browser, origin, 'allowed');
+    await step('allowed, with no review: a worn number is taken and marked', async () => {
+      // A new phone: the worker of the first keeps the page it drew, and the rosters address
+      // never says whether players may be added (T-895), so that page learns it only when
+      // it is replaced; a refusal replaces it (below).
+      s = await scorekeeperPhone(browser, origin);
+      ({ page, c, panel } = s);
+      await panel.waitFor();
+      note('allowed, with no review: the panel opens by itself', await panel.isVisible());
+      await s.add('away', '3', 'Made First');
+      await until(
+        page,
+        () => s.rows('away').count(),
+        (n) => n === 1,
+        'the first #3 was not added',
+      );
+      await s.add('away', '3', 'Made Twin');
+      await until(
+        page,
+        () => s.team('away').locator('[data-player-row]:not([data-waiting])').count(),
+        (n) => n === 2,
+        'the second #3 was not saved',
+      );
+      note(
+        'allowed, with no review: the worn number is taken, never refused (S-44)',
+        (await panel.locator('[data-players-refused]').count()) === 0,
+      );
+      note(
+        'allowed, with no review: both #3 are marked as a clash',
+        (await s
+          .rows('away')
+          .filter({ has: page.locator('[data-player-clash]') })
+          .count()) === 2,
+      );
+      const marked = await bearsToReview(browser, origin);
+      note(
+        'allowed, with no review: Admin → Teams marks only the clash "to review" (S-260)',
+        marked === 1,
+        `${marked}`,
+      );
+    });
+
+    await tablePlayersSetting(browser, origin, 'notAllowed');
+    await step('switched to not allowed with the tracker open: the server refuses', async () => {
+      await s.add('away', '8', 'Made Late');
+      const refused = panel.locator('[data-players-refused]');
+      await refused.waitFor();
+      const said = await words(refused);
+      note(
+        'the server refuses an add once not allowed, and the tracker says why',
+        /does not let players be added at the scorer’s table/.test(said) &&
+          /#8|Made Late/.test(said),
+        said,
+      );
+      note(
+        'the refused player is not kept on the list',
+        (await s.rows('away').filter({ hasText: 'Made Late' }).count()) === 0,
+      );
+      note(
+        'once refused, the tracker offers no Add line any more',
+        (await panel.locator('[data-players-line], [data-players-add]').count()) === 0,
+      );
+      // The worker's kept page was replaced: a reload with the game open offers no Add.
+      await page.waitForTimeout(2000);
+      await page.reload();
+      await c.open();
+      await s.openPanel();
+      note(
+        'reloaded, the tracker still offers no Add line',
+        (await panel.locator('[data-players-line], [data-players-add]').count()) === 0,
+      );
+    });
+    note('no script error on the page (settings)', s.errors.length === 0, s.errors.join(' | '));
+  } finally {
+    await s?.context.close();
+    server.child.kill();
+  }
+}
+
 const browser = built ? await launch() : null;
 if (browser) {
   await step('the Players panel with the signal', () => withSignal(browser));
   await step('the Players panel with no signal', () => withoutSignal(browser));
+  await step("the league's three settings for added players", () => withEachSetting(browser));
 }
 await browser?.close();
 
