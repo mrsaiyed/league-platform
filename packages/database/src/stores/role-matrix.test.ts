@@ -124,6 +124,9 @@ import {
   listPeople,
   listPostponedGames,
   listRoster,
+  listTablePlayers,
+  reviewTablePlayer,
+  binTablePlayer,
   listScorekeepers,
   listScoringOffers,
   listVenues,
@@ -762,8 +765,73 @@ function rosterRows(
   }));
 }
 
+/**
+ * A person added at a scorer's table on the team, at a game of its season, still waiting
+ * for review (S-6, step 2.71): the roster entry's id.
+ */
+async function walkUpOn(teamId: string, league: League): Promise<string> {
+  const { rows } = await pglite.query<{ season_id: string }>(
+    'select season_id from teams where league_id = $1 and id = $2',
+    [league.leagueId, teamId],
+  );
+  const seasonId = rows[0]?.season_id ?? '';
+  const gameId = await newGame(pglite, {
+    leagueId: league.leagueId,
+    seasonId,
+    stageId: await newStage(pglite, league.leagueId, seasonId),
+    homeTeamId: teamId,
+    awayTeamId: await newTeam(pglite, league.leagueId, seasonId),
+  });
+  // The game was played: the bin waits for a game still going (S-261).
+  await pglite.query(
+    `update games set status = 'final', finalized_at = now(), home_score = 40, away_score = 38,
+       format = '{"version": 1}'::jsonb
+     where id = $1`,
+    [gameId],
+  );
+  const { rows: entries } = await pglite.query<{ id: string }>(
+    `insert into roster_entries (league_id, team_id, person_id, added_at_game_id, needs_review)
+     values ($1, $2, $3, $4, true) returning id`,
+    [league.leagueId, teamId, await newPerson(pglite, league.leagueId), gameId],
+  );
+  const entryId = entries[0]?.id ?? '';
+  return entryId;
+}
+
 // Rosters are checked at their team's season's program (P4 §4): the owner and admins.
 const rosterCommandRows: readonly Row[] = [
+  // The review list of players added at a scorer's table (step 2.71): read, name and
+  // confirm, or bin, by whoever manages the season's rosters.
+  ...rosterRows(
+    'teams.list_table_players',
+    'see the players to review',
+    async (teamId, league) => {
+      await walkUpOn(teamId, league);
+      const { rows } = await pglite.query<{ season_id: string }>(
+        'select season_id from teams where league_id = $1 and id = $2',
+        [league.leagueId, teamId],
+      );
+      return { seasonId: rows[0]?.season_id ?? '' };
+    },
+    (c, i) => listTablePlayers(c, i, teamsDeps),
+  ),
+  ...rosterRows(
+    'teams.review_table_player',
+    'name and confirm a player added at the table',
+    async (teamId, league) => ({
+      rosterEntryId: await walkUpOn(teamId, league),
+      version: 1,
+      firstName: 'Sam',
+      confirm: true,
+    }),
+    (c, i) => reviewTablePlayer(c, i, teamsDeps),
+  ),
+  ...rosterRows(
+    'teams.bin_table_player',
+    'send a player added at the table to the bin',
+    async (teamId, league) => ({ rosterEntryId: await walkUpOn(teamId, league), version: 1 }),
+    (c, i) => binTablePlayer(c, i, teamsDeps),
+  ),
   ...rosterRows(
     'teams.add_to_roster',
     'put a person on a team',
@@ -2154,6 +2222,7 @@ const divisionAndVenueRows: readonly Row[] = [
 const settingNeeds: Readonly<Record<string, Permission>> = {
   'games.scorekeeperReopenMinutes': 'league.settings',
   'games.scorekeepersMayChangeFormat': 'league.settings',
+  'games.tablePlayers': 'league.settings',
   'games.whoMayScore': 'league.settings',
   'members.startPage': 'league.settings',
   'privacy.childrenInFullConfirmed': 'league.settings',
@@ -3816,6 +3885,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'scheduling.preview_schedule_publish',
   'teams.count_team_games',
   'teams.list_roster',
+  'teams.list_table_players',
 ]);
 
 /**

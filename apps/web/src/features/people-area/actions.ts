@@ -17,6 +17,7 @@
 // - sent twice (a double tap): known by the form's one-time token and what it held, and
 //   answered as the first (server/same-request.ts), so nobody is added twice.
 import {
+  binTablePlayer,
   createPerson,
   erasePerson,
   erasureReasons,
@@ -26,6 +27,7 @@ import {
   listPeople,
   removePerson,
   restorePerson,
+  reviewTablePlayer,
   setNameRequest,
   updatePerson,
   type CommandContext,
@@ -49,7 +51,7 @@ import {
 import { rosterName } from '../teams-area/index.ts';
 import { unlikelyYears } from './age-on-record.ts';
 import { wholeNameInFirst } from './whole-name.ts';
-import { erasureRefusalText, peopleRefusalText } from './refusal-text.ts';
+import { erasureRefusalText, peopleRefusalText, tableReviewRefusalText } from './refusal-text.ts';
 import { detailsAnchor, eraseAnchor, showAsAnchor } from './anchors.ts';
 import { passwordAgainAddress } from '../../server/sign-in/password-again.ts';
 import { nameRequestInputOf, nameRequestRefusalCode } from './name-request.ts';
@@ -61,6 +63,7 @@ import {
   wrongBoxes,
   type PersonBox,
 } from './person-input.ts';
+import { pressed } from './table-review-buttons.ts';
 import { currentTeamsByPerson } from './teams-of-people.ts';
 import { emailNotTakenHere } from './test-copy-email.ts';
 
@@ -438,4 +441,57 @@ export async function putBackPersonAction(form: FormData): Promise<void> {
   }
   leaveNotice(context, 'person', personId, 'putBack');
   redirect(`${record(personId)}#${detailsAnchor}`);
+}
+
+/**
+ * The review list of players added at a scorer's table (step 2.71; S-6, S-45, S-261), on
+ * Admin → People `?added=table`: "Confirm" saves the name boxes and ends the review; "Send
+ * to the bin" bins one added by mistake, refused for one with a box score line (S-261).
+ * Each runs as a teams command, which checks rosters.manage again. Refused, said beside
+ * the buttons with every box as typed; done, the list says so once.
+ */
+export async function reviewTablePlayerAction(
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const fields = typedOf(form);
+  const view = await loadLeaguePage(fields['league'] ?? '', 'admin', 'people');
+  const context = commandContextOf(view.context);
+  const { adminTeams } = await webPorts();
+  const rosterEntryId = (fields['rosterEntryId'] ?? '').trim().toLowerCase();
+  const version = Number(fields['version'] ?? '');
+  const list = leagueUrl(view.context.league, 'admin-area', {
+    area: 'people',
+    query: { added: 'table' },
+  });
+  if (!uuidShape.test(rosterEntryId) || !Number.isInteger(version) || version < 1) {
+    return redirect(list);
+  }
+  const bin = fields['do'] === pressed.bin;
+  const command = bin ? 'bin_table_player' : 'review_table_player';
+  const firstName = (fields['firstName'] ?? '').trim();
+  const lastName = (fields['lastName'] ?? '').trim();
+  const name = rosterName({ firstName, lastName, jerseyNumber: fields['number'] || null });
+  const result = await requests().once(requestKeyOf(context, fields), async () => {
+    const done = bin
+      ? await binTablePlayer(context, { rosterEntryId, version }, adminTeams.deps)
+      : await reviewTablePlayer(
+          context,
+          { rosterEntryId, version, firstName, lastName, confirm: true },
+          adminTeams.deps,
+        );
+    return done.ok ? { ok: true, personId: rosterEntryId } : { ok: false, code: done.error.code };
+  });
+  if (!result.ok) {
+    if (result.code === 'changed-since-read') refresh();
+    return {
+      kind: 'refused',
+      code: result.code,
+      typed: fields,
+      wrong: result.code === 'needs-name-or-number' ? ['firstName'] : [],
+      said: tableReviewRefusalText(command, result.code),
+    };
+  }
+  leaveNotice(context, 'people', rosterEntryId, bin ? 'walkUpBinned' : 'walkUpConfirmed', name);
+  return redirect(list);
 }

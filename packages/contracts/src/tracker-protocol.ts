@@ -223,6 +223,8 @@ export const tablePlayerProblems = [
   'name-not-readable',
   /** The new player's id is already someone's, in this league or another. */
   'player-id-taken',
+  /** The league does not let players be added at the scorer's table (S-6). */
+  'not-allowed',
   /** No such player on that side's team now: `playerId` names them. */
   'not-on-team',
   /** The player is on the league's own roster: their name and place are the admin's (S-45). */

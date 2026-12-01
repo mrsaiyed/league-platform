@@ -10,7 +10,9 @@
 // owner's "Recent activity" at 390 and 1280 (one to ten lines, a link to the whole log), and
 // a scheduler's home with no activity and no walk-up line. LOCAL_WALK_UP gives North Valley
 // one walk-up player with no age: the owner's home says so and its button lands on People's
-// list of walk-ups, which names them; the scheduler's home has no such line.
+// list of walk-ups, which names them; the scheduler's home has no such line. The walk-up has a
+// box score line: "Send to the bin" is refused with its sentence, scripts off (what was typed
+// stays) and on, where "Confirm" then ends the review (step 2.71).
 import {
   buildNext,
   freePort,
@@ -109,8 +111,10 @@ if (built) {
     // Part 2: "Recent activity" for who may read the log, at 390 and 1280; never for a
     // scheduler, who has neither the log nor People (no walk-up line either).
     for (const [who, token, width] of [
-      ['owner', 'local-owner-token', 390],
+      // The owner at 1280 first: at 390 the walk-up is confirmed (step 2.71), which is then
+      // the newest line of the log.
       ['owner', 'local-owner-token', 1280],
+      ['owner', 'local-owner-token', 390],
       ['scheduler', 'local-scheduler-token', 390],
     ]) {
       at = `recent activity, ${who} at ${width}`;
@@ -178,6 +182,71 @@ if (built) {
           'that list names the walk-up',
           ((await home.locator('main').textContent()) ?? '').includes('Walker Upton'),
         );
+        // Step 2.71: the same list holds the review of players added at the scorer's table:
+        // the walk-up with their number, team and game, and "Confirm" ends the review.
+        const line = home.locator('[data-table-review] li[data-walk-up]');
+        const lineSays = (await line.count()) === 1 ? ((await line.textContent()) ?? '') : '';
+        note(
+          'the review list shows the walk-up with their number and game',
+          lineSays.includes('#99') && lineSays.includes('Added at the game of'),
+          lineSays,
+        );
+        note(
+          'the review list holds their name, as stored, in its boxes',
+          (await line.locator('input[name="firstName"]').inputValue()) === 'Walker',
+        );
+        const pageWide = await home.evaluate(() => document.documentElement.scrollWidth);
+        note('the review list fits 390 wide', pageWide <= 390, String(pageWide));
+        // The walk-up has a box score line (S-261): with scripts off, "Send to the bin" is
+        // refused with its sentence beside the buttons, and what was typed stays.
+        await line.locator('input[name="firstName"]').fill('Walt Typed');
+        await Promise.all([
+          home.waitForEvent('load'),
+          line.locator('button[name="do"][value="bin"]').click(),
+        ]);
+        const kept = home.locator('[data-table-review] li[data-walk-up]');
+        const refusedSays = await kept
+          .locator('[data-refused="has-lines"]')
+          .textContent()
+          .catch(() => 'no sentence');
+        note(
+          'scripts off: "Send to the bin" is refused for a walk-up with a box score line, said why',
+          (refusedSays ?? '').includes('Not sent to the bin. This player has numbers in a game'),
+          refusedSays ?? '',
+        );
+        note(
+          'scripts off: after the refusal the box keeps what was typed',
+          (await kept.locator('input[name="firstName"]').inputValue()) === 'Walt Typed',
+        );
+        note(
+          'scripts off: the refused walk-up is still listed',
+          ((await kept.textContent()) ?? '').includes('#99'),
+        );
+        // With scripts on, the button pressed is what reaches the action (its `do` value):
+        // "Send to the bin" is refused with the bin's own sentence, "Confirm" confirms.
+        const live = await browser.newContext({ viewport: { width, height: 844 } });
+        await live.addCookies([{ name: 'srl_session', value: token, url: origin }]);
+        const on = await live.newPage();
+        on.setDefaultTimeout(60_000);
+        await on.goto(`${origin}/north-valley/admin/people?added=table`);
+        const onLine = on.locator('[data-table-review] li[data-walk-up]');
+        await onLine.locator('button[name="do"][value="bin"]').click();
+        const onRefused = onLine.locator('[data-refused="has-lines"]');
+        await onRefused.waitFor({ timeout: 30_000 });
+        note(
+          'scripts on: "Send to the bin" reaches the action as the bin, and is refused why',
+          ((await onRefused.textContent()) ?? '').includes('Not sent to the bin.'),
+        );
+        await onLine.locator('button[name="do"][value="confirm"]').click();
+        const confirmed = on.locator('[data-walk-up-reviewed]');
+        await confirmed.waitFor({ timeout: 30_000 });
+        note(
+          'scripts on: "Confirm" reaches the action and ends the review, said once',
+          ((await confirmed.textContent()) ?? '').includes('Confirmed: Walker Upton') &&
+            (await on.locator('[data-table-review] li[data-walk-up]').count()) === 0,
+          (await confirmed.count()) === 1 ? ((await confirmed.textContent()) ?? '') : 'no notice',
+        );
+        await live.close();
       }
       await seen.close();
     }

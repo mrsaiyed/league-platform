@@ -3,14 +3,17 @@
 import {
   addHistoryToRoster,
   addToRoster,
+  binTablePlayer as binTablePlayerCommand,
   changeRosterEntry,
   countTeamGames,
   createTeam,
   listRoster as listRosterCommand,
+  listTablePlayers as listTablePlayersCommand,
   markLeft,
   putBackOnRoster,
   removeTeam,
   reorderRoster,
+  reviewTablePlayer as reviewTablePlayerCommand,
   setTeamStatsVisibility,
   updateTeam as updateTeamCommand,
   markTeamLeft,
@@ -20,6 +23,7 @@ import { randomUUID } from 'node:crypto';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   findRosterEntry,
+  findTableEntry,
   findTeam,
   findTeamGames,
   insertRosterEntry,
@@ -28,7 +32,10 @@ import {
   listTeamDivisionsOfSeason,
   listRoster,
   listScheduleTeams,
+  listTablePlayersToReview,
+  lockTeamGames,
   listStaffSeasonTeams,
+  reviewTablePlayer,
   setTeamBinned,
   updateRosterEntry,
   updateTeam,
@@ -276,4 +283,57 @@ registerCommandCase(putBackOnRoster, harnessTx, {
 registerCommandCase(listRosterCommand, harnessTx, {
   name: "list the target team's roster",
   input: (target) => ({ teamId: target.teamId }),
+});
+
+// The review list of players added at a scorer's table (step 2.71): the target's walk-up
+// was added at the target's final game and still waits for review.
+registerIsolationCase({
+  subject: listTablePlayersToReview,
+  name: "list the target's season's players added at a scorer's table, to review",
+  run: (scope, target) => listTablePlayersToReview(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: findTableEntry,
+  name: "find where the target's walk-up was added and whether it waits for review",
+  run: (scope, target) => findTableEntry(scope, target.walkUpRosterEntryId),
+});
+
+registerIsolationCase({
+  subject: reviewTablePlayer,
+  name: "name and confirm the target's walk-up player",
+  run: (scope, target) =>
+    reviewTablePlayer(scope, target.walkUpRosterEntryId, 1, {
+      firstName: 'Reviewed',
+      lastName: 'Elsewhere',
+      confirm: true,
+    }),
+});
+
+registerCommandCase(listTablePlayersCommand, harnessTx, {
+  name: "list the target's season's players to review",
+  input: (target) => ({ seasonId: target.seasonId }),
+});
+
+registerCommandCase(reviewTablePlayerCommand, harnessTx, {
+  name: "name and confirm the target's walk-up player",
+  input: (target) => ({
+    rosterEntryId: target.walkUpRosterEntryId,
+    version: 1,
+    firstName: 'Reviewed',
+    lastName: 'Elsewhere',
+    confirm: true,
+  }),
+});
+
+registerCommandCase(binTablePlayerCommand, harnessTx, {
+  name: "send the target's walk-up player to the bin",
+  input: (target) => ({ rosterEntryId: target.walkUpRosterEntryId, version: 1 }),
+});
+
+// "Send to the bin" locks the walk-up's team's games before reading lines (step 2.71, fix 1).
+registerIsolationCase({
+  subject: lockTeamGames,
+  name: "lock the target team's games and read its final game's status",
+  run: (scope, target) => lockTeamGames(scope, target.teamId, target.gameId),
 });

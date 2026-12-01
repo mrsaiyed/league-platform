@@ -599,6 +599,9 @@ export const enTracker = {
     'Several numbers and a name do not go together. Type the numbers alone for a bench, or one number with the name.',
   'tracker.players.open': 'Players',
   'tracker.players.openHelp': 'Add a player for either team, or fix a number or a name.',
+  // The league does not let players be added at the table (S-6, step 2.71).
+  'tracker.players.openHelpNoAdd':
+    'Fix a player’s number. This league does not let players be added at the scorer’s table.',
   // The Players panel (step 2.118): why the panel takes no change now, and why a change
   // of players was said no to, by the device or the server (record 058, S-37, S-45).
   'tracker.players.readOnly.device':
@@ -615,6 +618,8 @@ export const enTracker = {
     'Another player on this team wears that number, and this season wants a different number for each player.',
   'tracker.players.refused.name-not-readable': 'That name is too long to keep.',
   'tracker.players.refused.needs-name-or-number': 'A player needs a number or a name.',
+  'tracker.players.refused.not-allowed':
+    'This league does not let players be added at the scorer’s table. Ask a league admin to put them on the team.',
   'tracker.players.refused.not-on-team': 'That player is no longer on this team.',
   'tracker.players.refused.not-saved': 'This change could not be saved. Try it again.',
   'tracker.players.refused.on-team-roster':

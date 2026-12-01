@@ -41,6 +41,8 @@ export type SettingPlace = {
  * message files: one or two words that fit a phone's row with no "…".
  */
 export const shortValues = [
+  'allowed',
+  'allowedMarked',
   'anyGame',
   'assigned',
   'everyone',
@@ -48,6 +50,7 @@ export const shortValues = [
   'fullNames',
   'hidden',
   'leagueHome',
+  'notAllowed',
   'off',
   'on',
   'ownTeam',
@@ -93,6 +96,12 @@ export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
   },
   'games.scorekeeperReopenMinutes': { section: 'scoring', row: 'reopen-minutes', line: true },
   'games.scorekeepersMayChangeFormat': { section: 'scoring', row: 'change-format', line: true },
+  'games.tablePlayers': {
+    section: 'scoring',
+    row: 'table-players',
+    line: true,
+    values: { allowedFlagged: 'allowedMarked', allowed: 'allowed', notAllowed: 'notAllowed' },
+  },
   [publicNames.key]: {
     section: 'privacy',
     row: 'public-names',

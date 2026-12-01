@@ -59,3 +59,23 @@ export function erasureRefusalText(code: string): string {
       return t('adminPeople.erase.refused.other');
   }
 }
+
+/**
+ * A walk-up's review refused (step 2.71; S-45, S-261): "Not confirmed. <why>" or "Not sent
+ * to the bin. <why>", the command's own words when the message file has them.
+ */
+export function tableReviewRefusalText(
+  command: 'review_table_player' | 'bin_table_player',
+  code: string,
+): string {
+  const english = catalogs['en'] ?? {};
+  const problem = [`error.teams.${command}.${code}`, `error.${code}`].find((key) =>
+    Object.hasOwn(english, key),
+  );
+  return t(
+    command === 'bin_table_player'
+      ? 'adminPeople.tableReview.notBinned'
+      : 'adminPeople.tableReview.notSaved',
+    { problem: t((problem ?? 'error.unknown') as TextKey) },
+  );
+}

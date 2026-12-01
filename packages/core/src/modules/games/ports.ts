@@ -360,8 +360,13 @@ export type GamesStore = {
   readonly findSeason: (
     seasonId: string,
   ) => Promise<{ readonly programId: string; readonly rules: unknown } | undefined>;
-  /** The league's own stored values of one setting (the league level), as a lookup reads them. */
-  readonly leagueSettingRows: (key: string) => Promise<readonly StoredSetting[]>;
+  /**
+   * The league's own stored values of one setting (the league level), as a lookup reads
+   * them, with when each was last saved (an ISO time) where the store keeps it (S-262).
+   */
+  readonly leagueSettingRows: (
+    key: string,
+  ) => Promise<readonly (StoredSetting & { readonly savedAt?: string })[]>;
   /**
    * Who plays in the league (adult, youth or mixed), for the scoring screens' names
    * (R-33). A league whose audience cannot be read counts as youth: the careful reading,

@@ -24,6 +24,7 @@ import { personFormWords } from './form-words.ts';
 import { peopleAskOf, peoplePageSize, readPeopleList, type PeopleAsk } from './people-view.ts';
 import { PersonForm } from './person-form.tsx';
 import { notPutBackText } from './refusal-text.ts';
+import { TableReviewList, tableReviewNoticeText } from './table-review-list.tsx';
 import { currentTeamsByPerson, type TeamsByPerson } from './teams-of-people.ts';
 
 const area: AdminArea = 'people';
@@ -118,6 +119,12 @@ export async function PeoplePage({
       {notice === undefined ? null : (
         <NotPutBack said={notPutBackText(notice.said, notice.name)} thing={notice.thing} />
       )}
+      {notice === undefined ? null : (
+        <WalkUpReviewed
+          said={tableReviewNoticeText(notice.said, notice.name)}
+          thing={notice.thing}
+        />
+      )}
 
       <section className="staff-panel admin-team-part">
         {/* Posted, so an email address typed here never rides in an address: the action
@@ -184,6 +191,9 @@ export async function PeoplePage({
           </p>
         )}
       </section>
+
+      {/* Step 2.71: the players added at a scorer's table who wait for review (S-6). */}
+      {ask.walkUps ? <TableReviewList context={context} league={here} /> : null}
 
       <List
         ask={ask}
@@ -339,5 +349,20 @@ function NotPutBack({
     <StaffNotice kind="refused" data={{ 'data-not-put-back': thing }}>
       {said}
     </StaffNotice>
+  );
+}
+
+/** A walk-up confirmed or sent to the bin from the review list, said once (step 2.71). */
+function WalkUpReviewed({
+  said,
+  thing,
+}: {
+  readonly said: string | undefined;
+  readonly thing: string;
+}) {
+  return said === undefined ? null : (
+    <p className="ui-notice" role="status" data-walk-up-reviewed={thing}>
+      {said}
+    </p>
   );
 }

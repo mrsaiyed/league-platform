@@ -176,6 +176,8 @@ export const enAdminSettings = {
   'adminSettings.row.logo.set': 'Set',
   'adminSettings.row.none': 'None',
   'adminSettings.row.profile': 'Contact and place',
+  'adminSettings.row.value.allowed': 'Allowed',
+  'adminSettings.row.value.allowedMarked': 'To review',
   'adminSettings.row.value.anyGame': 'Any game',
   'adminSettings.row.value.assigned': 'Assigned only',
   'adminSettings.row.value.everyone': 'Everyone',
@@ -183,6 +185,7 @@ export const enAdminSettings = {
   'adminSettings.row.value.fullNames': 'Full names',
   'adminSettings.row.value.hidden': 'Hidden',
   'adminSettings.row.value.leagueHome': 'League home',
+  'adminSettings.row.value.notAllowed': 'Not allowed',
   'adminSettings.row.value.off': 'Off',
   'adminSettings.row.value.on': 'On',
   'adminSettings.row.value.ownTeam': 'Own team',
@@ -681,6 +684,14 @@ export const enAdminSettings = {
     "Scorekeepers may change a game's format before it starts. When this is off, they ask an admin, who can always give a game its own format from Games.",
   'setting.games.scorekeepersMayChangeFormat.line': 'Or they ask an admin',
   'setting.games.scorekeepersMayChangeFormat.name': "Scorekeepers may change a game's format",
+  // Players added at the scorer's table (S-6, step 2.71).
+  'setting.games.tablePlayers.label':
+    "Whether scorekeepers may add a player at the scorer's table, for example someone who turns up without being on the team's roster. Marked for review, each one waits on People for an admin to check their name and number.",
+  'setting.games.tablePlayers.line': 'Players who turn up on game night',
+  'setting.games.tablePlayers.name': "Players added at the scorer's table",
+  'setting.games.tablePlayers.option.allowed': 'Allowed, with no review',
+  'setting.games.tablePlayers.option.allowedFlagged': 'Allowed, marked for an admin to review',
+  'setting.games.tablePlayers.option.notAllowed': "Not allowed: only the team's own roster",
   'setting.games.whoMayScore.label':
     'Which games a scorekeeper may score: any game, or only the games they are assigned to',
   'setting.games.whoMayScore.name': 'Which games a scorekeeper may score',

@@ -64,9 +64,10 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * Step 2.137 added insert-email-delivery.ts, an insert the fence checks (140), and
  * email-address-blocked.ts and lift-email-block.ts, each only calling an owner-run function
  * of 0049 that reads the transaction's own league itself for a complaint block, a bounce
- * block being account-wide by S-251 (T-885, 142).
+ * block being account-wide by S-251 (T-885, 142). Step 2.71 the review's name change, keyed by
+ * the person its league-filtered update returned (T-897, 143).
  */
-const reviewedExcused = 142;
+const reviewedExcused = 143;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

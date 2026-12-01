@@ -9,7 +9,9 @@ import type { TrackerRosters as RostersRead } from '@srleagues/core';
 import { scoringNameText } from './scoring-name-text.ts';
 
 export function trackerRostersReply(read: RostersRead): TrackerRosters {
-  const { recording, players, statistics, ...rest } = read;
+  // Whether players may be added (S-6) is not sent: a page already open on a scorer's
+  // phone reads this reply strictly (T-483), so the tracker's page hands it apart (T-895).
+  const { recording, players, statistics, mayAddPlayers: _apart, ...rest } = read;
   return {
     ...rest,
     statistics: [...statistics],
