@@ -79,9 +79,10 @@ export interface EmailDeliveriesTable {
   job_id: string;
   kind: string;
   invitation_id: string | null;
-  address_key: string;
+  address_key: string | null;
   service_message_id: string | null;
   status: Generated<string>;
+  blocked_for: string | null;
   status_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;

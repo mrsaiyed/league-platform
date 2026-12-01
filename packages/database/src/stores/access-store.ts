@@ -16,6 +16,7 @@ import {
   listActiveGrantsOf,
   listOpenInvitations,
   listUndeliveredInvitations,
+  liftEmailBlock,
   listRoleGrants,
   markInvitationAccepted,
   markInvitationCancelled,
@@ -49,5 +50,6 @@ export function accessStore(scope: LeagueScope): AccessStore {
     listGrants: () => listRoleGrants(scope),
     listOpenInvitations: () => listOpenInvitations(scope),
     listUndeliveredInvitations: () => listUndeliveredInvitations(scope),
+    liftEmailBlock: (address, why) => liftEmailBlock(scope, address, why),
   };
 }

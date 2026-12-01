@@ -81,6 +81,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'worker_watch.beat', kind: 'r', owner: 'postgres', definition: null },
   ],
   leagueTables: [
+    { table: 'email_status.blocked_addresses', column: 'league_id', place: 4 },
     { table: 'public.activity_log', column: 'league_id', place: 2 },
     { table: 'public.command_receipts', column: 'league_id', place: 2 },
     { table: 'public.courts', column: 'league_id', place: 2 },
@@ -549,7 +550,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.block_email_address(wanted text, why text)',
-      body: 'c8896c6af159521f68fa1647ff9f1fa069d15ddef1992a41ff3db48eba0153c9',
+      body: '32be158f6e5ade6b03868affb3d8595ae2b4472b4bb592a26c971e8e56f09622',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -775,7 +776,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.email_address_blocked(wanted text)',
-      body: '423388c834acd3f0aa6adaa2b231a704751d826043dcedf1fca8867a80707002',
+      body: 'c2ccc65dbde0544cdc13c58c89af8a6aeaaba29b7c8e8f2035542eafeec23ba4',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'sql',
@@ -820,7 +821,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.erase_account()',
-      body: '85880114315b3bcf442005638d2094c965c008e84d62592df5b90c66f94eacec',
+      body: '38f1610dfe6e34878a6e3fea8ebb7ea87a44370b3575b3edd0c532e15855697e',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -956,12 +957,21 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.league_rows(wanted uuid)',
-      body: '5c8faf703b9c8c6e23d9e74426d27ddbd0ff6b1c637068fab697c893ce351918',
+      body: '5a7e333af02587b61a4ec459e13844d4be1e030283d1b92c1c1326f95495e751',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
       securityDefiner: false,
       volatility: 's',
+    },
+    {
+      signature: 'public.lift_email_block(wanted text, why text)',
+      body: '1de9f0eb5cba2df6b713370db0dee59443eff082f4587ba593f398dd8ef006f3',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
     },
     {
       signature: 'public.lock_ownership_accounts()',
@@ -1028,7 +1038,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
-      body: 'ab928cb63c2d9869f142e0a33b7c40a16dd503c1276bd08f830bd010d902f8b6',
+      body: 'e5d708abccd5bf52821cc9bfeedbeba5c53c20b4096b7ff35cb0a986f1a2bca8',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

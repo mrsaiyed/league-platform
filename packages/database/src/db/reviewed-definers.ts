@@ -30,7 +30,7 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   ],
   [
     'public.block_email_address(wanted text, why text)',
-    'blocks one address key (64 hex characters, never an address) for a hard bounce or a complaint, refusing any other key or reason (22023); a second block keeps the first; writes only email_status.blocked_addresses, reads no league table, returns nothing (0049, step 2.137)',
+    'blocks one address key (64 hex characters, never an address) for a hard bounce (a league-less row, every league) or a complaint (a row of the transaction’s own league, current_league_id; refused with no league), refusing any other key or reason (22023); a second block keeps the first; writes only email_status.blocked_addresses, reads no league table, returns nothing (0049, step 2.137)',
   ],
   [
     'public.change_own_email(given_email text)',
@@ -54,7 +54,7 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   ],
   [
     'public.email_address_blocked(wanted text)',
-    'whether one address key is blocked: a yes or no from email_status.blocked_addresses; reads no league table (0049, step 2.137)',
+    'which block stops the transaction’s league’s email to one address key: bounced (a league-less row), complained (a row of the transaction’s own league, current_league_id) or null, from email_status.blocked_addresses; reads no league table (0049, S-251, step 2.137)',
   ],
   [
     'public.email_free_for_own_account(given_email text)',
@@ -98,7 +98,7 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   ],
   [
     'public.erase_account()',
-    'erases the account the transaction set (T-52): refuses while it owns a league; empties in place each league’s person linked to a profile that goes, by empty_person_in_place (T-529); ends that account’s grants, removes its game assignments and scoring sessions, empties its accepted invitations’ email and its address on those never accepted, in every league; removes its sign-in user, sessions, devices and proofs and the address’s codes, proofs, code requests, guesses and locks, a known device’s under the address too (T-504); and nothing of anyone else’s (0035)',
+    'erases the account the transaction set (T-52): removes its address’s key from email_status.blocked_addresses and empties it on every league’s email_deliveries rows (0049, step 2.137 fix 1); refuses while it owns a league; empties in place each league’s person linked to a profile that goes, by empty_person_in_place (T-529); ends that account’s grants, removes its game assignments and scoring sessions, empties its accepted invitations’ email and its address on those never accepted, in every league; removes its sign-in user, sessions, devices and proofs and the address’s codes, proofs, code requests, guesses and locks, a known device’s under the address too (T-504); and nothing of anyone else’s (0035)',
   ],
   [
     'public.find_league_by_slug(wanted text)',
@@ -133,8 +133,12 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the worker taking due jobs of every league (record 012): refused in a transaction with a league or account set; returns each job’s id, league, type, ids and lease, no other league data (0006)',
   ],
   [
+    'public.lift_email_block(wanted text, why text)',
+    'lifts one block on one address key (S-251, step 2.137 fix 1): the hard bounce’s (league-less) row, or the complaint row of the transaction’s own league (current_league_id) only, never another league’s; any other reason lifts nothing; writes only email_status.blocked_addresses and says whether there was one (0049)',
+  ],
+  [
     'public.unblock_email_address(wanted text)',
-    'lifts the block on one address key once its owner fixed it: removes its row of email_status.blocked_addresses and says whether there was one; reads no league table (0049, step 2.137)',
+    'lifts every block on one address key once its owner confirmed a change of email: removes its rows of email_status.blocked_addresses and says whether there was one; reads no league table (0049, step 2.137)',
   ],
   [
     'public.worker_health_figures()',

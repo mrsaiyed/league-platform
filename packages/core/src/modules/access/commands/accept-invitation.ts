@@ -67,6 +67,9 @@ export const acceptInvitation = defineCommand({
     if (!(await tx.access.acceptInvitation(invitation.id, tokenHash, accountId))) {
       return fail({ code: 'invitation-closed' });
     }
+    // The person opened this league's email by its link: a spam complaint they made about
+    // this league's mail no longer stops it (S-251).
+    await tx.access.liftEmailBlock(invitation.email, 'complained');
     // Someone who already has this role here keeps the grant they have, even if it
     // was given a moment ago by another request.
     let grant: Grant | undefined = await heldGrant(tx, accountId, role, scope);

@@ -113,7 +113,8 @@ export function memoryLeague() {
       const staged: Job[] = [];
       const result = await work({
         emailDeliveries: {
-          isBlocked: async (address) => mail.blocked.includes(address.toLowerCase()),
+          blockOf: async (address) =>
+            mail.blocked.includes(address.toLowerCase()) ? 'bounced' : null,
           recordSent: async (d) => {
             const status = d.serviceMessageId === null ? 'blocked' : 'sent';
             const earlier = mail.deliveries.find((row) => row.jobId === d.jobId);
@@ -236,6 +237,7 @@ export function memoryLeague() {
           listOpenInvitations: async () =>
             s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),
           listUndeliveredInvitations: async () => [],
+          liftEmailBlock: async () => false,
           erasePerson: async () => 'not-found',
           // This made-up league never holds an offer to hand it over (O-7).
           endOwnershipOfferTo: async () => false,

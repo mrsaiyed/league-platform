@@ -152,11 +152,13 @@ export async function AdminsPage({ league }: { readonly league: string }) {
                             date: momentDayText(invitation.expiresAt, times),
                           })}
                     </span>
-                    {invitation.undelivered ? (
-                      <span className="ui-field-error" data-undelivered="">
-                        {t('adminAccess.invitation.undelivered')}
+                    {invitation.undelivered === null ? null : (
+                      <span className="ui-field-error" data-undelivered={invitation.undelivered}>
+                        {invitation.undelivered === 'complained'
+                          ? t('adminAccess.invitation.complained')
+                          : t('adminAccess.invitation.undelivered')}
                       </span>
-                    ) : null}
+                    )}
                   </span>
                   <StaffPill kind={invitation.expired ? 'stop' : 'wait'}>
                     {invitation.expired

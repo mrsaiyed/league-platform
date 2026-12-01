@@ -57,7 +57,9 @@ export const enAdminAccess = {
   'adminAccess.invitation.ranOut': 'The link has run out. Send it again to give them a new one.',
   // {date}: the day the link stops working, in the league's time zone.
   'adminAccess.invitation.undelivered':
-    'Could not be delivered. Their email address refused it: check it with them, then cancel this invitation and invite the right address.',
+    'Could not be delivered: the address does not exist. Check it with them, then cancel this invitation and invite the right address, or send it again once it is fixed.',
+  'adminAccess.invitation.complained':
+    'Could not be delivered: the person asked not to get our email. Ask them to open an invitation from this league by its link, or to confirm a new address.',
   'adminAccess.invitation.until': 'The link works until {date}.',
   'adminAccess.invitation.waiting': 'Waiting',
   'adminAccess.invitations.none':

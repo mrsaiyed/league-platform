@@ -40,16 +40,26 @@ export type EmailCallbackChecker = {
     | { readonly kind: 'callback'; readonly callback: EmailCallback };
 };
 
+/**
+ * What blocks an address (N-10, S-251): a hard bounce, for every league (the address is
+ * broken), or a spam complaint, only in the league whose mail was complained about.
+ */
+export type EmailBlock = 'bounced' | 'complained';
+
 /** What recording an outcome did. */
 export type EmailOutcomeRecorded = 'recorded' | 'unchanged' | 'unknown';
 
 /** The league's delivery rows and the platform's blocked addresses (0049). */
 export type EmailDeliveriesStore = {
-  /** Whether the address is blocked (it hard-bounced or complained, N-10). */
-  readonly isBlocked: (address: string) => Promise<boolean>;
+  /**
+   * Which block stops this league's email to the address: its hard bounce (every league)
+   * or this league's complaint (S-251); null when none does.
+   */
+  readonly blockOf: (address: string) => Promise<EmailBlock | null>;
   /**
    * Records the email of one job: a job run twice records one delivery (its newest email).
-   * `serviceMessageId` null records that it was not sent because the address is blocked.
+   * `serviceMessageId` null records that it was not sent because the address is blocked,
+   * by `blockedFor`. A delivery that bounced or met a complaint is never moved back.
    * Returns the delivery's id.
    */
   readonly recordSent: (delivery: {
@@ -57,6 +67,7 @@ export type EmailDeliveriesStore = {
     readonly invitationId: string;
     readonly address: string;
     readonly serviceMessageId: string | null;
+    readonly blockedFor?: EmailBlock;
   }) => Promise<string>;
   /**
    * Records what became of the job's delivery, if it is this league's and of that message; a
@@ -67,7 +78,7 @@ export type EmailDeliveriesStore = {
     readonly serviceMessageId: string;
     readonly outcome: EmailOutcome;
   }) => Promise<EmailOutcomeRecorded>;
-  /** Lifts the block once the address's owner fixed or re-confirmed it; whether one was there. */
+  /** Lifts every block once the address's owner confirmed a change of email; whether one was there. */
   readonly unblock: (address: string) => Promise<boolean>;
 };
 

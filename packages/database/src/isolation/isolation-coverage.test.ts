@@ -461,11 +461,15 @@ const narrowLookups = new Map<unknown, string>([
   // one key given, through its owner-run function; no league's row is read or returned.
   [
     databasePackage.emailAddressBlocked,
-    'whether the key of the one address given is blocked (email_address_blocked): a yes or no, no league row read',
+    'which block stops the transaction league’s email to the key of the one address given (email_address_blocked): bounced, complained (that league’s own) or null, no league row read',
   ],
   [
     databasePackage.unblockEmailAddress,
     'lifts the block on the key of the one address given (unblock_email_address): a yes or no, no league row read or written',
+  ],
+  [
+    databasePackage.liftEmailBlock,
+    'lifts one block on the key of the one address given (lift_email_block): the hard bounce’s, or the complaint of the transaction’s own league only; a yes or no, no league row read or written; tested in email-deliveries-store.test.ts',
   ],
   [
     databasePackage.listMyLeagues,
@@ -657,8 +661,8 @@ describe('every security-definer function in a schema app_user may use is review
       // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702),
       // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719), 29 with
       // step 2.231's access_list_names() (T-802), 32 with step 2.137's email_address_blocked(),
-      // block_email_address() and unblock_email_address() (T-864).
-      expect(rows.length).toBe(32);
+      // block_email_address() and unblock_email_address() (T-864); fix 1 lift_email_block().
+      expect(rows.length).toBe(33);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

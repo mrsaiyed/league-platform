@@ -11,7 +11,7 @@ import {
 
 export function emailDeliveriesStore(scope: LeagueScope): EmailDeliveriesStore {
   return {
-    isBlocked: (address) => emailAddressBlocked(scope, address),
+    blockOf: (address) => emailAddressBlocked(scope, address),
     recordSent: (delivery) => insertEmailDelivery(scope, delivery),
     recordOutcome: (callback) => recordEmailOutcomeRow(scope, callback),
     unblock: (address) => unblockEmailAddress(scope, address),

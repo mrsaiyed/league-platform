@@ -16,6 +16,8 @@ export type AccessList = {
   readonly invitations: readonly Invitation[];
   /** Of those invitations, the ones whose newest email could not be delivered (N-10). */
   readonly undeliveredInvitationIds: readonly string[];
+  /** Of those, the ones stopped by a spam complaint rather than a hard bounce (S-251). */
+  readonly complainedInvitationIds: readonly string[];
 };
 
 export const listAccess = defineCommand({
@@ -27,12 +29,16 @@ export const listAccess = defineCommand({
   run: async ({ input, tx }): Promise<Result<AccessList, never>> => {
     const within = (item: Grant | Invitation) => covers(input.scope, item.scope);
     const invitations = (await tx.access.listOpenInvitations()).filter(within);
-    const undelivered = new Set(await tx.access.listUndeliveredInvitations());
+    const undelivered = new Map(
+      (await tx.access.listUndeliveredInvitations()).map((u) => [u.invitationId, u.reason]),
+    );
+    const ids = invitations.map((i) => i.id);
     return ok({
       ownerAccountId: (await tx.access.ownerAccountId()) ?? null,
       grants: (await tx.access.listGrants()).filter(within),
       invitations,
-      undeliveredInvitationIds: invitations.map((i) => i.id).filter((id) => undelivered.has(id)),
+      undeliveredInvitationIds: ids.filter((id) => undelivered.has(id)),
+      complainedInvitationIds: ids.filter((id) => undelivered.get(id) === 'complained'),
     });
   },
 });

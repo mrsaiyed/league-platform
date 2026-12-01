@@ -41,6 +41,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'invitations[].status',
       'ownerAccountId',
       'undeliveredInvitationIds[]',
+      'complainedInvitationIds[]',
     ],
   },
   'access.list_activity': {

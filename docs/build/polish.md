@@ -303,3 +303,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.265: Games' "Live" is not gated on `scorable`, so a reader who may not score, or an archived season's game, sees it and the tracker refuses (as before the lane) (review L4)
 
 - 2.74: the job's re-read of played games before saving is a second read in the same transaction, not a lock; a game going live in between is still possible (narrow)
+- 2.137: a signed email-service callback replayed inside its five minutes is accepted again (no store of `webhook-id`); harmless while every move only goes forward, a test should pin that (review L3)
+- 2.137: a `whsec_` callback secret too short (13 bytes decoded) passes the config's length check and stops the web app at start-up; check the decoded length in the config schema (review L4)

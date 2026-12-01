@@ -213,6 +213,7 @@ function accessTx(leagueId: string): AccessTx {
           : grants.filter((g) => g.leagueId === found.id).map((g) => g.grant),
       listOpenInvitations: async () => [],
       listUndeliveredInvitations: async () => [],
+      liftEmailBlock: async () => false,
     },
   };
 }

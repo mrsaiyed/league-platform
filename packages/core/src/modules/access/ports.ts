@@ -7,6 +7,13 @@ import type { InvitationStatus } from './access-values.ts';
 import type { Role } from './roles.ts';
 import type { ActivitySearch } from './activity-search.ts';
 import type { Scope } from './scopes.ts';
+import type { EmailBlock } from './email-deliveries.ts';
+
+/** An invitation whose newest email could not be delivered, and why (N-10, S-251). */
+export type UndeliveredInvitation = {
+  readonly invitationId: string;
+  readonly reason: EmailBlock;
+};
 
 /** "This account has this role here" (T3 §5). */
 export type Grant = {
@@ -121,8 +128,17 @@ export type AccessStore = AccessReader & {
   readonly listGrants: () => Promise<readonly Grant[]>;
   /** Every invitation neither accepted nor cancelled (pending or expired). */
   readonly listOpenInvitations: () => Promise<readonly Invitation[]>;
-  /** The invitations whose newest email bounced, met a complaint or was blocked (N-10). */
-  readonly listUndeliveredInvitations: () => Promise<readonly string[]>;
+  /**
+   * The invitations whose newest email bounced, met a complaint or was blocked, with why
+   * (N-10, S-251).
+   */
+  readonly listUndeliveredInvitations: () => Promise<readonly UndeliveredInvitation[]>;
+  /**
+   * Lifts one block on the address (S-251): the hard bounce's (an admin's "Send again" of
+   * an invitation that could not be delivered) or this league's complaint (the person
+   * accepted an invitation of this league by its link). Whether one was there.
+   */
+  readonly liftEmailBlock: (address: string, why: EmailBlock) => Promise<boolean>;
   /**
    * Erases the league's person in place (T-52, T-527): their name, birth date, contact
    * email and profile link emptied, their lines kept nameless, and the league's

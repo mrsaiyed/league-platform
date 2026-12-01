@@ -19,6 +19,7 @@
 // part-way leaves a partly loaded league. A rerun checks each existing league against
 // the data: a whole one is left alone ("Already there"); anything else stops with a
 // plain message, never a false "Already there". Start again from a fresh database.
+import { createHash, randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { startingDesign } from '@srleagues/contracts';
 import {
@@ -48,6 +49,7 @@ import {
   accessStore,
   activityLogStore,
   divisionsStore,
+  emailDeliveriesStore,
   jobsStore,
   leaguesStore,
   peopleStore,
@@ -246,6 +248,30 @@ async function loadLeague(
         grantedByAccountId: ownerId,
       }),
     );
+  }
+  // Its invitations whose email could not be delivered (step 2.137 fix 1): sent, then
+  // hard-bounced or complained about, as the email service's callback records it.
+  for (const undelivered of league.undeliveredInvitations ?? []) {
+    await withTransaction(db, { leagueId, accountId: ownerId }, async (tx) => {
+      const made = await accessStore(tx).createInvitation({
+        email: undelivered.email,
+        role: undelivered.role,
+        scope: leagueScope,
+        tokenHash: createHash('sha256').update(randomUUID()).digest('hex'),
+        invitedByAccountId: ownerId,
+        lifetimeDays: 14,
+      });
+      const jobId = randomUUID();
+      const serviceMessageId = `seed-${jobId}`;
+      const deliveries = emailDeliveriesStore(tx);
+      await deliveries.recordSent({
+        jobId,
+        invitationId: made.id,
+        address: undelivered.email,
+        serviceMessageId,
+      });
+      await deliveries.recordOutcome({ jobId, serviceMessageId, outcome: undelivered.reason });
+    });
   }
   return { slug: league.slug, leagueId, created: true };
 }

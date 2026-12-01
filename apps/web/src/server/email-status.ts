@@ -3,9 +3,11 @@
 // proves it (providers' emailCallbacks); a forged or unsigned one is refused with 401 and
 // records nothing. A proved one about something we do not record is answered 200, so the
 // service does not send it again; a proved outcome is recorded in the transaction of the
-// league its signed tags name, with no account, and answered 200 whether it was new, the
-// same again, or for no delivery we know. A fault answers 500, so the service tries again
-// (recording is safe to repeat). No answer carries anything from the message.
+// league its signed tags name, with no account, and answered 200 whether it was new or the
+// same again. One for no delivery we know answers 503, so the service sends it again: the
+// job writes its delivery row just after the send, and a callback can arrive first (fix 1,
+// L1); the service stops after its own last try. A fault answers 500, so the service tries
+// again (recording is safe to repeat). No answer carries anything from the message.
 import type { EmailCallback, EmailCallbackChecker, EmailOutcomeRecorded } from '@srleagues/core';
 
 export type EmailStatusDeps = {
@@ -33,11 +35,12 @@ export function emailStatusHandler(deps: EmailStatusDeps): (request: Request) =>
     const checked = deps.checker.check(body, request.headers);
     if (checked.kind === 'refused') return answer(401, 'not-signed');
     if (checked.kind === 'ignored') return answer(200);
+    let recorded: EmailOutcomeRecorded;
     try {
-      await deps.record(checked.callback);
+      recorded = await deps.record(checked.callback);
     } catch {
       return answer(500, 'not-recorded');
     }
-    return answer(200);
+    return recorded === 'unknown' ? answer(503, 'not-known-yet') : answer(200);
   };
 }

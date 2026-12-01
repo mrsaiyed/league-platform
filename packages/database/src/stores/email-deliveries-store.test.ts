@@ -9,8 +9,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
-import { emailAddressKey } from '../queries/index.ts';
-import { freshSchema, newLeague } from '../schema/schema.test-helper.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { emailAddressKey, liftEmailBlock, listUndeliveredInvitations } from '../queries/index.ts';
+import { eraseAccount } from '../queries/erase-account.ts';
+import { freshSchema, newAccount, newLeague } from '../schema/schema.test-helper.ts';
 import { emailDeliveriesStore } from './email-deliveries-store.ts';
 import { jobsStore } from './jobs-store.ts';
 
@@ -75,7 +77,7 @@ describe('email deliveries', () => {
     expect(
       await run(as(south), (tx) => recordEmailOutcome(tx, { ...callback, outcome: 'bounced' })),
     ).toBe('unknown');
-    expect(await run(as(south), (tx) => tx.emailDeliveries.isBlocked(address))).toBe(false);
+    expect(await run(as(south), (tx) => tx.emailDeliveries.blockOf(address))).toBe(null);
   });
 
   it('a callback for the job’s older email changes nothing', async () => {
@@ -96,12 +98,14 @@ describe('email deliveries', () => {
     expect((await rows())[0]?.['status']).toBe('bounced');
     // Blocked for every league: the address bounces wherever it is sent from.
     expect(
-      await run(as(south), (tx) => tx.emailDeliveries.isBlocked(' BOUNCED.person@example.test')),
-    ).toBe(true);
+      await run(as(south), (tx) => tx.emailDeliveries.blockOf(' BOUNCED.person@example.test')),
+    ).toBe('bounced');
     const blocked = await pglite.query(
-      `select address_key, reason from email_status.blocked_addresses`,
+      `select address_key, reason, league_id from email_status.blocked_addresses`,
     );
-    expect(blocked.rows).toEqual([{ address_key: emailAddressKey(address), reason: 'bounced' }]);
+    expect(blocked.rows).toEqual([
+      { address_key: emailAddressKey(address), reason: 'bounced', league_id: null },
+    ]);
   });
 
   it('records a send refused for a blocked address, and lifts the block once fixed', async () => {
@@ -115,9 +119,16 @@ describe('email deliveries', () => {
       }),
     );
     expect((await rows()).at(-1)).toMatchObject({ job_id: blockedJob, status: 'blocked' });
+    expect(
+      (
+        await pglite.query(`select blocked_for from email_deliveries where job_id = $1`, [
+          blockedJob,
+        ])
+      ).rows,
+    ).toEqual([{ blocked_for: 'bounced' }]);
     expect(await run(as(north), (tx) => tx.emailDeliveries.unblock(address))).toBe(true);
     expect(await run(as(north), (tx) => tx.emailDeliveries.unblock(address))).toBe(false);
-    expect(await run(as(north), (tx) => tx.emailDeliveries.isBlocked(address))).toBe(false);
+    expect(await run(as(north), (tx) => tx.emailDeliveries.blockOf(address))).toBe(null);
   });
 
   it('the app cannot read the blocked addresses but through the functions', async () => {
@@ -129,5 +140,158 @@ describe('email deliveries', () => {
     } finally {
       await pglite.query(`reset role`);
     }
+  });
+});
+
+describe('which leagues a block stops, and lifting one (S-251, fix 1)', () => {
+  const sentFrom = async (leagueId: string, job: string, to: string, message: string) =>
+    run(as(leagueId), (tx) =>
+      tx.emailDeliveries.recordSent({
+        jobId: job,
+        invitationId,
+        address: to,
+        serviceMessageId: message,
+      }),
+    );
+  const outcome = (leagueId: string, job: string, message: string, o: 'bounced' | 'complained') =>
+    run(as(leagueId), (tx) =>
+      recordEmailOutcome(tx, { leagueId, jobId: job, serviceMessageId: message, outcome: o }),
+    );
+  const blockIn = (leagueId: string, to: string) =>
+    run(as(leagueId), (tx) => tx.emailDeliveries.blockOf(to));
+
+  it('a complaint blocks only the league whose mail was complained about', async () => {
+    const to = 'complains@example.test';
+    await sentFrom(north, '01900000-0000-7000-8000-00000000c001', to, 'made-up-c1');
+    expect(
+      await outcome(north, '01900000-0000-7000-8000-00000000c001', 'made-up-c1', 'complained'),
+    ).toBe('recorded');
+    expect(await blockIn(north, to)).toBe('complained');
+    expect(await blockIn(south, to)).toBe(null);
+    // South's "Send again" lifts no complaint of north's; accepting south's link neither.
+    expect(
+      await withTransaction(db, { leagueId: south }, (scope) =>
+        liftEmailBlock(scope, to, 'complained'),
+      ),
+    ).toBe(false);
+    expect(
+      await withTransaction(db, { leagueId: north }, (scope) =>
+        liftEmailBlock(scope, to, 'bounced'),
+      ),
+    ).toBe(false);
+    expect(await blockIn(north, to)).toBe('complained');
+    // Accepting north's invitation by its link lifts north's complaint.
+    expect(
+      await withTransaction(db, { leagueId: north }, (scope) =>
+        liftEmailBlock(scope, to, 'complained'),
+      ),
+    ).toBe(true);
+    expect(await blockIn(north, to)).toBe(null);
+  });
+
+  it('a hard bounce blocks every league, until a "Send again" lifts it for one try', async () => {
+    const to = 'broken@example.test';
+    const job = '01900000-0000-7000-8000-00000000c002';
+    await sentFrom(north, job, to, 'made-up-c2');
+    await outcome(north, job, 'made-up-c2', 'bounced');
+    expect(await blockIn(south, to)).toBe('bounced');
+    expect(
+      await withTransaction(db, { leagueId: south }, (scope) =>
+        liftEmailBlock(scope, to, 'bounced'),
+      ),
+    ).toBe(true);
+    expect(await blockIn(north, to)).toBe(null);
+    // It bounces again: blocked again.
+    const again = '01900000-0000-7000-8000-00000000c003';
+    await sentFrom(south, again, to, 'made-up-c3');
+    await outcome(south, again, 'made-up-c3', 'bounced');
+    expect(await blockIn(north, to)).toBe('bounced');
+  });
+
+  it('running the job again never moves a bounced or complained delivery back (L5)', async () => {
+    const job = '01900000-0000-7000-8000-00000000c002';
+    const before = await pglite.query(
+      `select id, status, status_at from email_deliveries where job_id = $1`,
+      [job],
+    );
+    const id = await sentFrom(north, job, 'broken@example.test', 'made-up-c9');
+    const after = await pglite.query(
+      `select id, status, status_at from email_deliveries where job_id = $1`,
+      [job],
+    );
+    expect(id).toBe(before.rows[0]?.['id' as never]);
+    expect(after.rows).toEqual(before.rows);
+    expect(before.rows).toMatchObject([{ status: 'bounced' }]);
+  });
+
+  it('the newest email of an invitation is the one sent last, whatever was called back later (L2)', async () => {
+    const invitation = '01900000-0000-7000-8000-00000000a0d2';
+    const older = '01900000-0000-7000-8000-00000000d001';
+    const newer = '01900000-0000-7000-8000-00000000d002';
+    const to = 'late-delivered@example.test';
+    const send = (job: string, message: string | null) =>
+      run(as(north), (tx) =>
+        tx.emailDeliveries.recordSent({
+          jobId: job,
+          invitationId: invitation,
+          address: to,
+          serviceMessageId: message,
+          blockedFor: 'complained',
+        }),
+      );
+    await send(older, 'made-up-d1');
+    await send(newer, null);
+    const undelivered = () =>
+      withTransaction(db, { leagueId: north }, (scope) => listUndeliveredInvitations(scope));
+    expect((await undelivered()).filter((u) => u.invitationId === invitation)).toEqual([
+      { invitationId: invitation, reason: 'complained' },
+    ]);
+    await run(as(north), (tx) =>
+      recordEmailOutcome(tx, {
+        leagueId: north,
+        jobId: older,
+        serviceMessageId: 'made-up-d1',
+        outcome: 'delivered',
+      }),
+    );
+    expect((await undelivered()).filter((u) => u.invitationId === invitation)).toEqual([
+      { invitationId: invitation, reason: 'complained' },
+    ]);
+  });
+
+  it('erasing an account removes its address’s key: its blocks go, its deliveries stay keyless (M2)', async () => {
+    const to = 'Erased.Person@example.test';
+    const key = emailAddressKey(to);
+    const accountId = await newAccount(pglite, 'erased.person@example.test');
+    const job = '01900000-0000-7000-8000-00000000e001';
+    await sentFrom(south, job, to, 'made-up-e1');
+    await outcome(south, job, 'made-up-e1', 'complained');
+    const other = '01900000-0000-7000-8000-00000000e002';
+    await sentFrom(north, other, to, 'made-up-e2');
+    await outcome(north, other, 'made-up-e2', 'bounced');
+    const count = async (sqlText: string) =>
+      (await pglite.query<{ n: number }>(sqlText, [key])).rows[0]?.n;
+    expect(
+      await count(
+        `select count(*)::int as n from email_status.blocked_addresses where address_key = $1`,
+      ),
+    ).toBe(2);
+    expect(await withTransaction(db, { accountId }, (scope) => eraseAccount(scope))).toBe('erased');
+    expect(
+      await count(
+        `select count(*)::int as n from email_status.blocked_addresses where address_key = $1`,
+      ),
+    ).toBe(0);
+    expect(
+      await count(`select count(*)::int as n from email_deliveries where address_key = $1`),
+    ).toBe(0);
+    const kept = await pglite.query(
+      `select status, address_key from email_deliveries where job_id in ($1, $2) order by job_id`,
+      [job, other],
+    );
+    expect(kept.rows).toEqual([
+      { status: 'complained', address_key: null },
+      { status: 'bounced', address_key: null },
+    ]);
   });
 });

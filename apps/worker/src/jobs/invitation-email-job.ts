@@ -146,12 +146,14 @@ export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
         // A blocked address is not emailed, and no new link ends the one before (N-10).
         const found = await tx.access.findInvitation(invitationId.toLowerCase());
         if (found !== undefined && found.status === 'pending') {
-          if (await tx.emailDeliveries.isBlocked(found.email)) {
+          const block = await tx.emailDeliveries.blockOf(found.email);
+          if (block !== null) {
             await tx.emailDeliveries.recordSent({
               jobId: job.id,
               invitationId: found.id,
               address: found.email,
               serviceMessageId: null,
+              blockedFor: block,
             });
             return undefined;
           }

@@ -82,6 +82,7 @@ export { roleGranted, roleRevoked, type RoleGranted, type RoleRevoked } from './
 export {
   recordEmailOutcome,
   type EmailCallback,
+  type EmailBlock,
   type EmailCallbackChecker,
   type EmailDeliveriesStore,
   type EmailDeliveriesTx,
@@ -112,6 +113,7 @@ export type {
   ActivityTx,
   Grant,
   Invitation,
+  UndeliveredInvitation,
   NewGrant,
   NewInvitation,
   PermissionsTx,

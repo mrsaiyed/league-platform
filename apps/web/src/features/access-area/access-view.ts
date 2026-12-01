@@ -39,7 +39,8 @@ export type InvitationLine = {
   readonly expired: boolean;
   readonly expiresAt: string;
   /** Its newest email bounced, met a complaint or was blocked (N-10). */
-  readonly undelivered: boolean;
+  /** Why its newest email could not be delivered (S-251), or null. */
+  readonly undelivered: 'bounced' | 'complained' | null;
 };
 
 export type ActivityLine = {
@@ -118,7 +119,11 @@ export function adminsView(options: {
       program: invitation.scope.type !== 'league',
       expired: invitation.status === 'expired',
       expiresAt: invitation.expiresAt,
-      undelivered: list.undeliveredInvitationIds.includes(invitation.id),
+      undelivered: list.complainedInvitationIds.includes(invitation.id)
+        ? ('complained' as const)
+        : list.undeliveredInvitationIds.includes(invitation.id)
+          ? ('bounced' as const)
+          : null,
     }));
   const activity = options.activity
     .filter((entry) => entry.action.startsWith('access.'))

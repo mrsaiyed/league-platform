@@ -1,7 +1,7 @@
 // The email service's callback address (step 2.137): a forged callback is refused and
 // records nothing; a signed one is recorded once; an answer carries nothing of the message.
 // Signed with a made-up key by providers' stand-in, never a real vendor account (T-201).
-import type { EmailCallback } from '@srleagues/core';
+import type { EmailCallback, EmailOutcomeRecorded } from '@srleagues/core';
 import { emailCallbacks, signEmailCallback } from '@srleagues/providers';
 import { describe, expect, it } from 'vitest';
 import { emailStatusHandler } from './email-status.ts';
@@ -15,14 +15,14 @@ const body = JSON.stringify({
   data: { email_id: 'made-up-message-9', tags: { leagueId, jobId }, bounce: { type: 'Permanent' } },
 });
 
-function made(fail = false) {
+function made(fail = false, result: EmailOutcomeRecorded = 'recorded') {
   const recorded: EmailCallback[] = [];
   const handler = emailStatusHandler({
     checker: emailCallbacks({ secret }),
     record: async (callback) => {
       if (fail) throw new Error('database down');
       recorded.push(callback);
-      return 'recorded';
+      return result;
     },
   });
   const post = (key: string, text = body) =>
@@ -76,5 +76,17 @@ describe('POST /api/v1/email/status', () => {
     const soft = body.replace('Permanent', 'Transient');
     expect((await post(secret, soft)).status).toBe(200);
     expect(recorded).toEqual([]);
+  });
+
+  it('answers 503 for a delivery not written yet, so the service sends it again (fix 1, L1)', async () => {
+    const { post } = made(false, 'unknown');
+    const answer = await post(secret);
+    expect(answer.status).toBe(503);
+    expect(await answer.text()).not.toContain('made-up-message-9');
+  });
+
+  it('answers 200 for the same outcome again', async () => {
+    const { post } = made(false, 'unchanged');
+    expect((await post(secret)).status).toBe(200);
   });
 });

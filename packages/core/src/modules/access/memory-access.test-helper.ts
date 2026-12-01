@@ -9,7 +9,15 @@ import {
 } from '../../command/testing/memory-transaction.ts';
 import { pageOfActivity } from './activity-search.ts';
 import { issueInvitationLink } from './invitation-link.ts';
-import type { ActivityEntry, Grant, Invitation, OwnershipNow, OwnershipTx } from './ports.ts';
+import type { EmailBlock } from './email-deliveries.ts';
+import type {
+  ActivityEntry,
+  Grant,
+  Invitation,
+  OwnershipNow,
+  OwnershipTx,
+  UndeliveredInvitation,
+} from './ports.ts';
 import { sameScope, type Scope } from './scopes.ts';
 
 type StoredInvitation = Omit<Invitation, 'status' | 'acceptedByAccountId'> & {
@@ -26,8 +34,10 @@ export type MemoryAccess = {
   programs: string[];
   grants: Grant[];
   invitations: StoredInvitation[];
-  /** The invitations whose newest email could not be delivered (N-10). */
-  undeliveredInvitationIds?: string[];
+  /** The invitations whose newest email could not be delivered, and why (N-10, S-251). */
+  undelivered?: UndeliveredInvitation[];
+  /** Each block lifted, in order (S-251). */
+  liftedBlocks?: { address: string; why: EmailBlock }[];
   activity: ActivityEntry[];
   /** The league's people by id, and whether each has been erased (T-527). */
   people: Record<string, { erased: boolean }>;
@@ -248,7 +258,11 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
         listGrants: async () => s.grants.filter((g) => g.revokedAt === null),
         listOpenInvitations: async () =>
           s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),
-        listUndeliveredInvitations: async () => s.undeliveredInvitationIds ?? [],
+        listUndeliveredInvitations: async () => s.undelivered ?? [],
+        liftEmailBlock: async (address, why) => {
+          s.liftedBlocks = [...(s.liftedBlocks ?? []), { address, why }];
+          return true;
+        },
         erasePerson: async (personId) => {
           const person = s.people[personId];
           if (person === undefined) return 'not-found';

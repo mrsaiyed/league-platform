@@ -85,6 +85,7 @@ const definerFunctions = [
   'public.find_league_by_slug',
   'public.keep_email',
   'public.league_ids_for_nightly_jobs',
+  'public.lift_email_block',
   'public.lock_ownership_accounts',
   'public.my_leagues',
   'public.my_owned_leagues',

@@ -505,6 +505,13 @@ async function undeliveredInvitationIn(league: League, program = false) {
      values ($1, $2, 'invitation', $3, $4, $5, 'bounced')`,
     [league.leagueId, randomUUID(), invitationId, sha256(invitationId), unique('message')],
   );
+  // And one whose email met a spam complaint (S-251, fix 1).
+  const complainedId = await invitationIn(league, { program });
+  await pglite.query(
+    `insert into email_deliveries (league_id, job_id, kind, invitation_id, address_key, service_message_id, status)
+     values ($1, $2, 'invitation', $3, $4, $5, 'complained')`,
+    [league.leagueId, randomUUID(), complainedId, sha256(complainedId), unique('message')],
+  );
 }
 
 /** A grant to a new account, by its id. */
