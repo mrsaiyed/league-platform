@@ -412,6 +412,9 @@ export const enSite = {
   // and what the number is when the page shows season totals.
   'stats.leaderOf': '{stat} leader',
   'stats.leaders': 'Leaders',
+  // While no player has played the league's minimum games (S-63, step 2.169).
+  'stats.leadersAfterGames_one': 'Leaders appear once players have played {count} game.',
+  'stats.leadersAfterGames_other': 'Leaders appear once players have played {count} games.',
   'stats.leadersNone': 'No leaders yet.',
   // Under "All players": the table lists everyone, the leaders above it only those with the
   // league's minimum games, so a player the table puts first may lead no card. The second

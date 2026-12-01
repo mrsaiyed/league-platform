@@ -215,6 +215,7 @@ describe('statistics page', () => {
   const madeUp = (names: readonly string[], tiedFirst: readonly string[] = []): StatsPageData => ({
     by: 'average',
     minimumGames: 0,
+    leadersWaitFor: null,
     leaders: names.map((name, n) => {
       const tied = tiedFirst.includes(name);
       const row = (place: number, who: string, value: string) => ({
@@ -556,7 +557,12 @@ describe('statistics page', () => {
     };
     const data = await loadStatsPage(
       store,
-      { audience: 'adult', namePolicy: defaultNamePolicy, minimumGames: 3 },
+      {
+        audience: 'adult',
+        namePolicy: defaultNamePolicy,
+        minimumGames: 3,
+        leadersForFoulsAndTurnovers: false,
+      },
       { leagueId: adult, seasonId: season, by: 'average' },
     );
     if ('code' in data) throw new Error(data.code);
@@ -587,7 +593,12 @@ describe('statistics page', () => {
     const notesWith = async (over: Partial<StandingsReadStore>) => {
       const read = await loadStatsPage(
         { ...store, ...over },
-        { audience: 'adult', namePolicy: defaultNamePolicy, minimumGames: 3 },
+        {
+          audience: 'adult',
+          namePolicy: defaultNamePolicy,
+          minimumGames: 3,
+          leadersForFoulsAndTurnovers: false,
+        },
         { leagueId: adult, seasonId: season, by: 'average' },
       );
       if ('code' in read) throw new Error(read.code);
@@ -622,7 +633,12 @@ describe('statistics page', () => {
     // Season totals carry the same count: the totals are over the same one game.
     const totals = await loadStatsPage(
       store,
-      { audience: 'adult', namePolicy: defaultNamePolicy, minimumGames: 3 },
+      {
+        audience: 'adult',
+        namePolicy: defaultNamePolicy,
+        minimumGames: 3,
+        leadersForFoulsAndTurnovers: false,
+      },
       { leagueId: adult, seasonId: season, by: 'total' },
     );
     if ('code' in totals) throw new Error(totals.code);

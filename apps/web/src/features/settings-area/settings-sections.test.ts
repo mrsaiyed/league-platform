@@ -64,6 +64,12 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
     'Games needed to be ranked',
     '0: ranked from the first game',
   ],
+  [
+    'statistics.leadersForFoulsAndTurnovers',
+    'scoring',
+    'Leaders for fouls and turnovers',
+    'Off: only in the tables',
+  ],
   ['privacy.publicNames', 'privacy', 'Names on public pages'],
   [
     'privacy.childrenInFullConfirmed',
@@ -94,6 +100,7 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
 /** Each declared setting's row key (T-822), written out by hand: its page's `&setting=`. */
 const rowKeys: Readonly<Record<string, string>> = {
   'statistics.minimumGamesToRank': 'minimum-games',
+  'statistics.leadersForFoulsAndTurnovers': 'fouls-leaders',
   'games.whoMayScore': 'who-may-score',
   'games.scorekeeperReopenMinutes': 'reopen-minutes',
   'games.scorekeepersMayChangeFormat': 'change-format',
@@ -288,6 +295,7 @@ describe('league settings in six sections', () => {
     const scoring = rowsOf('scoring', rows);
     expect(scoring.map((r) => r.key)).toEqual([
       'statistics.minimumGamesToRank',
+      'statistics.leadersForFoulsAndTurnovers',
       'games.whoMayScore',
       'games.scorekeeperReopenMinutes',
       'games.scorekeepersMayChangeFormat',

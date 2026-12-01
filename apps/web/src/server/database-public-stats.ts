@@ -17,6 +17,7 @@
 // in core (statisticsSource, showName); these ports only fetch.
 import {
   fail,
+  leadersForFoulsAndTurnovers,
   lookupSetting,
   minimumGamesToRank,
   readNamePolicy,
@@ -72,6 +73,13 @@ export function databasePublicStats(
         (row) => row.level === 'league',
       ),
     ).value,
+    // Whether fouls and turnovers get leaders cards (S-48, step 2.169), saved the same way.
+    leadersForFoulsAndTurnovers: lookupSetting(
+      leadersForFoulsAndTurnovers,
+      (await database.listSettingValues(scope, leadersForFoulsAndTurnovers.key, {})).filter(
+        (row) => row.level === 'league',
+      ),
+    ).value,
   });
   // The league's own switch for player pages (core's readPlayerPages, T-757).
   const pagesIn = (scope: LeagueScope): Promise<PlayerPagesState> =>
@@ -86,6 +94,7 @@ export function databasePublicStats(
         name: season.name,
         slug: season.slug,
         isCurrent: season.isCurrent,
+        completed: season.status === 'completed',
       })),
     settingsOf: (leagueId) => inLeague(leagueId, settingsIn),
     readStoreOf: (leagueId) =>

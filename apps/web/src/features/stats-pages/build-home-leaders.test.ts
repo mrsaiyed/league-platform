@@ -113,6 +113,14 @@ describe('the home page’s leaders', () => {
     });
     expect(leaders.length).toBeGreaterThan(0);
     for (const leader of leaders) expect(leader.label).toMatch(/^\d\d \/ Points$/);
+    // Once the admin switches fouls and turnovers leaders on, fouls may lead (step 2.169).
+    const asked = await loadHomeLeaders(
+      fouled,
+      { ...(await stats.settingsOf(adult)), leadersForFoulsAndTurnovers: true },
+      { leagueId: adult, seasonId: season.id },
+    );
+    expect(asked.length).toBeGreaterThan(0);
+    for (const leader of asked) expect(leader.label).toMatch(/^\d\d \/ Fouls$/);
     // A sport with nothing but those two has no leader card at all.
     const only: StandingsReadStore = {
       ...store,

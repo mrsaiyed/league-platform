@@ -4,6 +4,7 @@
 // the league's own settings, in one transaction with them (T-81, record 070).
 import {
   defaultNamePolicy,
+  leadersForFoulsAndTurnovers,
   minimumGamesToRank,
   publicViewer,
   setSetting,
@@ -13,7 +14,8 @@ import {
 } from '@srleagues/core';
 import * as database from '@srleagues/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { homeLeadersOf } from '../features/stats-pages/build-home-leaders.ts';
+import { homeLeadersOf, homeLeadersStateOf } from '../features/stats-pages/build-home-leaders.ts';
+import { loadStatsPage } from '../features/stats-pages/build-stats.ts';
 import { databasePublicStats, NamesOnlyWithSettings } from './database-public-stats.ts';
 import type { PublicStatsPorts } from './public-stats.ts';
 
@@ -67,6 +69,7 @@ describe('databasePublicStats', () => {
         name: 'Winter Season',
         slug: 'winter-seed',
         isCurrent: true,
+        completed: false,
       },
     ]);
   });
@@ -145,6 +148,7 @@ describe('databasePublicStats', () => {
       audience: 'adult',
       namePolicy: defaultNamePolicy,
       minimumGames: 1,
+      leadersForFoulsAndTurnovers: false,
     });
     expect((await ports.settingsOf(league('maple-street'))).audience).toBe('youth');
   });
@@ -187,6 +191,17 @@ describe('databasePublicStats', () => {
     expect(saved.ok).toBe(true);
     expect((await ports.settingsOf(league('maple-street'))).minimumGames).toBe(2);
     expect(await leadersNow()).toEqual([]);
+    // The home page then says when they appear (step 2.169, S-258): the season is still
+    // being played, as the database port says it.
+    expect((await seasonOf('maple-street')).completed).toBe(false);
+    expect(
+      (
+        await homeLeadersStateOf(ports, {
+          leagueId: league('maple-street'),
+          seasonId: (await seasonOf('maple-street')).id,
+        })
+      ).waitFor,
+    ).toBe(2);
     // The other league keeps its own.
     expect((await ports.settingsOf(league('lakeside'))).minimumGames).toBe(1);
     // Back as the seed left it, for the tests after this one.
@@ -198,6 +213,65 @@ describe('databasePublicStats', () => {
     );
     expect(back.ok).toBe(true);
     expect(await leadersNow()).not.toEqual([]);
+  });
+
+  it('reads Leaders for fouls and turnovers as the owner saves it, and draws the Fouls board then only (step 2.169, S-48)', async () => {
+    const slug = 'maple-street';
+    const owner = made.leagues.find((l) => l.slug === slug)?.ownerAccountId ?? '';
+    const deps = {
+      transaction: database.commandTransaction(db, (scope) => ({
+        jobs: database.jobsStore(scope),
+        access: database.accessStore(scope),
+        activity: database.activityLogStore(scope),
+        leagues: database.leaguesStore(scope),
+        divisions: database.divisionsStore(scope),
+      })),
+      events: [],
+      log: () => {},
+      now: () => performance.now(),
+    };
+    const at = { leagueId: league(slug), accountId: owner, requestId: 'fouls-leaders' };
+    const seasonId = (await seasonOf(slug)).id;
+    const boards = async () =>
+      ports.statisticsOf(league(slug), async ({ store, settings }) => {
+        const data = await loadStatsPage(store, settings, {
+          leagueId: league(slug),
+          seasonId,
+          by: 'total',
+        });
+        if ('code' in data) throw new Error(data.code);
+        return {
+          leaders: data.leaders.map((board) => board.key),
+          columns: data.playerColumns.map((column) => column.key),
+        };
+      });
+    expect((await ports.settingsOf(league(slug))).leadersForFoulsAndTurnovers).toBe(false);
+    const off = await boards();
+    expect(off.leaders).not.toContain('fouls');
+    expect(off.columns).toContain('fouls');
+    const saved = await setSetting(
+      at,
+      { level: 'league', key: leadersForFoulsAndTurnovers.key, value: true, version: null },
+      deps,
+    );
+    if (!saved.ok) throw new Error(saved.error.code);
+    expect((await ports.settingsOf(league(slug))).leadersForFoulsAndTurnovers).toBe(true);
+    expect((await boards()).leaders).toContain('fouls');
+    // The other league keeps its own.
+    expect((await ports.settingsOf(league('lakeside'))).leadersForFoulsAndTurnovers).toBe(false);
+    // Back as the seed left it, for the tests after this one.
+    const back = await setSetting(
+      at,
+      {
+        level: 'league',
+        key: leadersForFoulsAndTurnovers.key,
+        value: false,
+        version: saved.value.version,
+      },
+      deps,
+    );
+    expect(back.ok).toBe(true);
+    expect((await boards()).leaders).not.toContain('fouls');
   });
 
   it('reads the statistics and the settings as one snapshot: one transaction, set to the league', async () => {

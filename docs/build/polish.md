@@ -322,3 +322,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.271: "never unattended" for the hosted terminal runs rests on `stdin.isTTY`, CI unset and the logins typed by hand; a session given a pseudo-terminal and the logins is stopped by rule only (review L4)
 
 - 2.271: no command yet writes the made-up Larkvale tracker backup into the founder's own folder (run 2 step 4 is skipped); league:make has no --kind; the S-237 'keeps statistics' switch is not built; insideFolder does not follow links; the page's 'Skip this question' can now be straight-quoted (2.277 landed).
+- 2.169 (review L1): "Leaders appear once players have played 3 games." counts games played; a player who played 3 games in which the statistic was not recorded still has no board, and the page then says "No leaders yet." (true, but the promise was early). Count recorded games if a league records statistics only some nights.
+- 2.169 (review L2): a completed season with nobody at the minimum says "No leaders yet."; "No leaders this season." would read better.
+- 2.169 (review L3): the home page's leaders section holding only the wait sentence is not looked at in a browser at 390 wide (an `EmptyPanel` in a `Section`, as elsewhere).
+- 2.169 (review L4): `PublicSeason.completed` is optional so that test fakes need no change; both ports set it, and an absent value reads as a season still being played.

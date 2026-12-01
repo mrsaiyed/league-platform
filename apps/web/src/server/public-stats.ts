@@ -22,6 +22,8 @@ export type PublicSeason = {
   readonly name: string;
   readonly slug: string;
   readonly isCurrent: boolean;
+  /** Completed (archived, O-12): waits for no more games (S-258). Both ports set it. */
+  readonly completed?: boolean;
 };
 
 /** How the league shows its statistics: read from the league's own settings. */
@@ -30,6 +32,8 @@ export type PublicStatsSettings = {
   readonly namePolicy: NamePolicy;
   /** The league's minimum games for leaders; 0 means no minimum. */
   readonly minimumGames: number;
+  /** Whether fouls and turnovers get a leaders card (S-48, step 2.169); off to start. */
+  readonly leadersForFoulsAndTurnovers: boolean;
 };
 
 /** A page's statistics reads, a team's roster and the league's name settings, taken together. */

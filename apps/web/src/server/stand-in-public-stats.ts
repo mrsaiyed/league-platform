@@ -11,6 +11,7 @@ import type { NamePolicyOf } from './name-policy-of.ts';
 import { worldPlayerPageStore, worldPlayerPages } from './stand-in-player-page.ts';
 import type { PublicStatsPorts, PublicStatsSettings } from './public-stats.ts';
 import {
+  worldLeadersForFoulsAndTurnovers,
   worldMinimumGames,
   worldPublicRoster,
   worldPublicSeasons,
@@ -33,6 +34,7 @@ export function standInPublicStats(
       namePolicy: await namePolicyOf(leagueId),
       // The league's own rule, as League settings saves it (P7 §6; 3 to start).
       minimumGames: worldMinimumGames(s),
+      leadersForFoulsAndTurnovers: worldLeadersForFoulsAndTurnovers(s),
     };
   };
   return {

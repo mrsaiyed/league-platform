@@ -81,6 +81,11 @@ export function shortValueOf(
  */
 export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
   'statistics.minimumGamesToRank': { section: 'scoring', row: 'minimum-games', line: true },
+  'statistics.leadersForFoulsAndTurnovers': {
+    section: 'scoring',
+    row: 'fouls-leaders',
+    line: true,
+  },
   'games.whoMayScore': {
     section: 'scoring',
     row: 'who-may-score',

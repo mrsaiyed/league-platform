@@ -21,7 +21,10 @@ export {
   homeAcrossRoom,
   homeLeaderLimit,
   homeLeadersOf,
+  homeLeadersStateOf,
   loadHomeLeaders,
+  loadHomeLeadersState,
   type HomeLeader,
+  type HomeLeadersState,
   type HomeLeadersShown,
 } from './build-home-leaders.ts';

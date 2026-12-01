@@ -207,6 +207,21 @@ export const minimumGamesToRank = defineSetting({
 });
 
 /**
+ * Whether fouls and turnovers get a leaders card (step 2.169, S-48): off to start, so they
+ * stay in the full tables and nobody is shown as leading them, on the statistics page or
+ * the home page. The admin switches them on. A stored value that cannot be read counts as
+ * off (lookupSetting gives the start).
+ */
+export const leadersForFoulsAndTurnovers = defineSetting({
+  key: 'statistics.leadersForFoulsAndTurnovers',
+  type: z.boolean(),
+  default: false,
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.statistics.leadersForFoulsAndTurnovers.label',
+});
+
+/**
  * The league's site notice (step 2.60, F-10, P9 §3): one short line of the admin's own
  * words shown at the top of every public page of the league, such as "Unofficial demo,
  * not run by …". Empty, the start, shows none. Plain text: the page draws it as text,
@@ -267,6 +282,7 @@ export const declaredSettings = settingRegistry([
   startingStatsLevel,
   teamsMayChooseStatsLevel,
   minimumGamesToRank,
+  leadersForFoulsAndTurnovers,
   publicNames,
   childrenInFullConfirmed,
   playersMayAskForInitials,

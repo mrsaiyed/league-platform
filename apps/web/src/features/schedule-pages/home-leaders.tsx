@@ -1,4 +1,4 @@
-import { LeaderSpot, Section } from '@srleagues/ui';
+import { EmptyPanel, LeaderSpot, Section } from '@srleagues/ui';
 import { t } from '../../server/messages.ts';
 import type { HomeLeader, HomeLeadersShown } from '../stats-pages/index.ts';
 
@@ -20,14 +20,31 @@ export function HomeLeaders({
   levelCut,
   placing,
   statsHref,
+  waitFor = null,
 }: {
   readonly leaders: readonly HomeLeader[];
   readonly levelCut?: HomeLeadersShown['levelCut'];
   readonly placing: 'across' | 'beside';
   /** The statistics page, where every player's numbers are. */
   readonly statsHref: string;
+  /**
+   * The league's minimum games while no player has played them: with no leaders, the
+   * section says in one calm sentence when they appear, never an empty space (S-63).
+   */
+  readonly waitFor?: number | null;
 }) {
-  if (leaders.length === 0 && levelCut === undefined) return null;
+  if (leaders.length === 0 && levelCut === undefined) {
+    if (waitFor === null || placing === 'beside') return null;
+    return (
+      <Section
+        title={t('home.leaders')}
+        kicker={t('home.leaders.kicker')}
+        more={{ href: statsHref, label: t('home.leaders.all') }}
+      >
+        <EmptyPanel text={t.plural('stats.leadersAfterGames', waitFor)} />
+      </Section>
+    );
+  }
   const levelForFirst = leaders.filter((leader) => leader.rank === leaders[0]?.rank).length;
   const notes = (
     <>
