@@ -305,3 +305,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.269: the set-up's tests: no web case of a full admin (not owner), nor of an empty league that skips the type screen and reaches "Starting settings" (it shows the preset's rules though no season holds them); the read-only "Kind of league" page is checked by no test (review L9, fix 2)
 
 - 2.74: the job's re-read of played games before saving is a second read in the same transaction, not a lock; a game going live in between is still possible (narrow)
+
+- 2.269: the read-only Kind of league page of an archived or suspended league has no test
