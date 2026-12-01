@@ -228,4 +228,38 @@ describe('migration 0048: a season made before keeps its games needed to be rank
     await db.exec(leadersMigration());
     expect(await held(withSeason.leagueId)).toEqual([{ version: 1, value: 3 }]);
   });
+
+  it('refuses, saving nothing, under a role that row-level security fences (step 2.263 review)', async () => {
+    const fenced = await league();
+    await db.exec(`
+      create role leaders_fenced;
+      grant usage on schema public to leaders_fenced;
+      grant execute on function public.current_league_id() to leaders_fenced;
+      grant execute on function public.require_view_of_every_league() to leaders_fenced;
+      grant select on public.leagues, public.seasons to leaders_fenced;
+      grant select, insert on public.setting_values to leaders_fenced;
+    `);
+    try {
+      await expect(
+        db.transaction(async (tx) => {
+          await tx.query('set local role leaders_fenced');
+          // No league chosen, as when a migration runs.
+          await tx.query("select set_config('app.league_id', '', true)");
+          await tx.exec(leadersMigration());
+        }),
+      ).rejects.toMatchObject({
+        code: '42501',
+        message: expect.stringMatching(/fenced by row-level security/),
+      });
+    } finally {
+      await db.exec(`
+        revoke all on public.setting_values, public.leagues, public.seasons from leaders_fenced;
+        revoke all on function public.require_view_of_every_league() from leaders_fenced;
+        revoke all on function public.current_league_id() from leaders_fenced;
+        revoke all on schema public from leaders_fenced;
+        drop role leaders_fenced;
+      `);
+    }
+    expect(await held(fenced.leagueId)).toEqual([]);
+  });
 });
