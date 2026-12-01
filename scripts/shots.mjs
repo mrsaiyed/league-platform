@@ -742,8 +742,8 @@ const offersDrawn = (page) =>
   page.locator('main [data-offer]').first().waitFor({ state: 'attached', timeout: 60_000 });
 // What the scorekeeper sees (step 2.33): their games, and the tracker opened from them.
 const scorekeeperPages = [
-  // The league's own pages as the scorekeeper sees them (step 2.153): "Score this game" or
-  // "Enter the score" on the cards of the games they may score, and on a game's page.
+  // The league's own pages as the scorekeeper sees them (step 2.153): "Live" or
+  // "Fill in stats" (step 2.265) on the cards of the games they may score, and on a game's page.
   { name: 'scorekeeper-home', at: '', steps: offersDrawn },
   { name: 'scorekeeper-schedule', at: '/schedule', steps: offersDrawn },
   { name: 'scorekeeper-game', at: `/games/${liveGame}`, steps: offersDrawn },

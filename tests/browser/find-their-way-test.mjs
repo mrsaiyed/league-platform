@@ -726,7 +726,7 @@ if (browser) {
       const session = (await context.cookies()).find((c) => c.name === 'srl_session');
       note('signed out from the scoring page', !session?.value);
       // The next person on the same device opens the same game: it is free, not held.
-      // (The game's address is typed here: "Score this game" on the league's pages is 2.153.)
+      // (The game's address is typed here: "Live" on the league's pages is 2.153, renamed in 2.265.)
       await signIn(page, people.owner);
       await page.goto(`${origin}/north-valley/score/${liveGame}`);
       await gameOpen(page).or(page.getByText('is scoring this game on another device')).waitFor();

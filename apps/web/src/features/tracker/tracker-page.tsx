@@ -107,22 +107,29 @@ export async function TrackerPage({
   }
   // Only a signed-in account may score, so the read above already refused a visitor.
   if (context.accountId === null) return forbidden();
-  // Every game may be scored live (S-222), however it is set to be recorded: one over,
-  // postponed or cancelled is not scored now at all, and one still to play whose day has
-  // passed is never scored live afterwards: its stats are filled in in Games instead.
+  // Every game may be scored live (S-222), however it is set to be recorded, and one still
+  // to play whose day has passed is never scored live afterwards: its stats are filled in
+  // in Games instead. One over, postponed or cancelled is not scored now at all; but one
+  // recorded live still opens here, as before step 2.265: the tracker shows it over, as
+  // its plays left it (a new device reads them), with its own read-only states.
   const open = read.value.status === 'scheduled' || read.value.status === 'live';
-  if (!open) return refusal('tracker.readOnly.game-not-live');
+  if (!open && read.value.recording !== 'live') return refusal('tracker.readOnly.game-not-live');
   const trackerHref = leagueUrl(here, 'score', { game: read.value.gameId });
-  // Not known (T-851): a failed read, or one that left the game out, is refused, not let
-  // through, with the same address again as the way on (liveOfferStep).
-  const offers = await listScoringOffers(
-    context,
-    { gameIds: [read.value.gameId], anyDay: true },
-    ports.games.deps,
-  );
-  const fillHref = leagueUrl(here, 'admin-area', { area: 'games', subpath: [read.value.gameId] });
-  const step = liveOfferStep(offers, read.value.gameId, trackerHref, fillHref);
-  if (!step.open) return refusal(step.key, step.way);
+  if (open) {
+    // Not known (T-851): a failed read, or one that left the game out, is refused, not let
+    // through, with the same address again as the way on (liveOfferStep).
+    const offers = await listScoringOffers(
+      context,
+      { gameIds: [read.value.gameId], anyDay: true },
+      ports.games.deps,
+    );
+    const fillHref = leagueUrl(here, 'admin-area', {
+      area: 'games',
+      subpath: [read.value.gameId],
+    });
+    const step = liveOfferStep(offers, read.value.gameId, trackerHref, fillHref);
+    if (!step.open) return refusal(step.key, step.way);
+  }
   const names = await ports.games.namesOf(here.id);
   // The title says the game's day and time (checklist A3), in the league's time zone. The
   // scorekeeper's own list of games holds it; a game no longer on that list has none here.
