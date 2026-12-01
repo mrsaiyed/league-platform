@@ -52,6 +52,17 @@ export const generationInputs = z.strictObject({
 
 export type GenerationInputs = z.infer<typeof generationInputs>;
 
+/**
+ * What the admin's request carries: the inputs with the season's teams by id only. Each
+ * team's division is read from the store when the request is kept (step 2.74 part 2), so
+ * a request can never put a team in another division for the generator.
+ */
+export const generationRequest = generationInputs.omit({ teams: true }).extend({
+  teamIds: z.array(z.uuid()).min(1).max(200),
+});
+
+export type GenerationRequest = z.infer<typeof generationRequest>;
+
 /** Why a generation gave no schedule: the generator's refusal, or the draft's. */
 export type GenerationFailure =
   | PlacementError

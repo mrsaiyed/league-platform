@@ -686,6 +686,9 @@ const cases = [
     [
       adminLink('north-valley', 'schedule'),
       'Build the schedule here, round by round.',
+      // The schedule generator beside the manual way (step 2.74).
+      'Generate a schedule',
+      'data-generate=""',
       staffFrameAt('/north-valley/admin/schedule'),
       oneHeading,
     ],

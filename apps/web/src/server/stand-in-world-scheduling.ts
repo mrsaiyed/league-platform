@@ -274,6 +274,11 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
       teamIds.filter((id) =>
         s.teams.some((t) => t.id === id && t.seasonId === seasonId && !t.binned),
       ),
+    teamDivisionsOfSeason: async (seasonId, teamIds) =>
+      teamIds.flatMap((id) => {
+        const team = s.teams.find((t) => t.id === id && t.seasonId === seasonId && !t.binned);
+        return team === undefined ? [] : [{ id, divisionId: team.divisionId }];
+      }),
     leftTeamsOfSeason: async (seasonId, teamIds) =>
       teamIds.filter((id) => s.teams.some((t) => t.id === id && t.seasonId === seasonId && t.left)),
     findVenue: async (venueId) => s.venues.find((v) => v.id === venueId),

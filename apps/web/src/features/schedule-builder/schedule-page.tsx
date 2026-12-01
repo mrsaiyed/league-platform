@@ -43,6 +43,7 @@ import {
   swapGamesAction,
 } from './actions.ts';
 import { backToTeamOf, backToTeamParam, removeTeamPanelAnchor } from './back-to-team.ts';
+import { GeneratePanel } from './generate-panel.tsx';
 import { PlaceSelect } from './place-select.tsx';
 import { waitingListAnchor } from './waiting-anchor.ts';
 import {
@@ -464,6 +465,27 @@ export async function ScheduleBuilderPage({
   return (
     <main className="admin-schedule">
       {heading(top, firstRound)}
+      {/* The schedule generator (step 2.74), beside the manual way, which stays. */}
+      {basis.canEdit ? (
+        <GeneratePanel
+          generation={draft.generation}
+          teams={seasonTeams.filter((team) => !team.removed && !team.left)}
+          venues={venues}
+          games={grid.allGames
+            .filter((game) => game.editable)
+            .map((game) => ({
+              id: game.id,
+              text: t('schedule.admin.generate.lockGame', {
+                game: t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName }),
+                when: detailsOf(game),
+              }),
+            }))}
+          basisFields={<BasisFields basis={basis} />}
+          venuesHref={venuesAddress(addressee)}
+          checkAgain={`${action}?${new URLSearchParams({ season: season.slug }).toString()}`}
+          open={noRounds}
+        />
+      ) : null}
       {fromTeam === undefined ? null : (
         // Back to the team "Remove this team" sent the person here from (step 2.180).
         <p className="staff-buttons" data-back-to-team={fromTeam.id}>

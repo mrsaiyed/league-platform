@@ -317,7 +317,7 @@ registerCommandCase(startScheduleGeneration, harnessTx, {
     ...basis(target),
     generationId: '01900000-0000-7000-8000-0000000b0274',
     inputs: {
-      teams: [target.teamId, target.opponentId].map((id) => ({ id, divisionId: null })),
+      teamIds: [target.teamId, target.opponentId],
       howMuch: { kind: 'times-each-pair' as const, times: 1 },
       rules: {
         noTeamTwiceInOneDay: true,

@@ -36,8 +36,10 @@ export { compactChanges, generationChanges } from './rules/generation-changes.ts
 export {
   generationFailureCodes,
   generationInputs,
+  generationRequest,
   type GenerationFailure,
   type GenerationInputs,
+  type GenerationRequest,
   type ScheduleGeneration,
 } from './generation-document.ts';
 export {

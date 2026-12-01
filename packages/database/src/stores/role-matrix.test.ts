@@ -989,7 +989,7 @@ const scheduleDraftRows: readonly Row[] = [
       ...firstEdit(s),
       generationId: randomUUID(),
       inputs: {
-        teams: s.teams.map((id) => ({ id, divisionId: null })),
+        teamIds: s.teams,
         howMuch: { kind: 'times-each-pair' as const, times: 1 },
         rules: {
           noTeamTwiceInOneDay: true,

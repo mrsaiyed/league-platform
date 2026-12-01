@@ -58,6 +58,12 @@ const inputs = (fields: Partial<GenerationInputs> = {}): GenerationInputs => ({
   ...fields,
 });
 
+/** The request as the screen sends it: the teams by id only, their divisions are the store's. */
+const asRequest = ({ teams: given, ...rest }: GenerationInputs) => ({
+  ...rest,
+  teamIds: given.map((t) => t.id),
+});
+
 /** Fresh ids for the job, as the worker gives them. */
 const ids = (generation = 1) => {
   let n = 0;
@@ -89,7 +95,7 @@ const basisOf = (world: World) => {
 async function generate(world: World, n: number, given: GenerationInputs, newId = ids(n)) {
   const started = await startScheduleGeneration(
     world.as(ownerId),
-    { ...basisOf(world), generationId: generationUuid(n), inputs: given },
+    { ...basisOf(world), generationId: generationUuid(n), inputs: asRequest(given) },
     world.deps,
   );
   if (!started.ok) throw new Error(`not started: ${started.error.code}`);
@@ -106,7 +112,7 @@ describe('generating a schedule (P7 §4.1, §4.2; step 2.74)', () => {
     const world = season();
     const started = await startScheduleGeneration(
       world.as(ownerId),
-      { ...basisOf(world), generationId: generationUuid(1), inputs: inputs() },
+      { ...basisOf(world), generationId: generationUuid(1), inputs: asRequest(inputs()) },
       world.deps,
     );
     expect(started).toMatchObject({ ok: true, value: { generationId: generationUuid(1) } });
@@ -218,12 +224,42 @@ describe('generating a schedule (P7 §4.1, §4.2; step 2.74)', () => {
     );
   });
 
+  it("keeps each team's division as the store holds it, never the request's", async () => {
+    const world = season();
+    const east = '01900000-0000-7000-8000-0000000e0001';
+    world.db.state.teamDivisions = { [teamUuid(1)]: east, [teamUuid(2)]: east };
+    const started = await startScheduleGeneration(
+      world.as(ownerId),
+      { ...basisOf(world), generationId: generationUuid(1), inputs: asRequest(inputs()) },
+      world.deps,
+    );
+    expect(started).toMatchObject({ ok: true });
+    const kept = draftOf(world).document.generation?.inputs.teams ?? [];
+    expect(kept).toHaveLength(12);
+    expect(kept.filter((t) => t.divisionId === east).map((t) => t.id)).toEqual([
+      teamUuid(1),
+      teamUuid(2),
+    ]);
+    expect(kept.filter((t) => t.divisionId === null)).toHaveLength(10);
+    // A division named in the request is refused outright: the request names teams only.
+    const named = await startScheduleGeneration(
+      world.as(ownerId),
+      {
+        ...basisOf(world),
+        generationId: generationUuid(2),
+        inputs: { ...asRequest(inputs()), teams: [{ id: teamUuid(3), divisionId: east }] },
+      },
+      world.deps,
+    );
+    expect(named).toMatchObject({ ok: false });
+  });
+
   it('refuses what the season does not hold, before queuing anything', async () => {
     const world = season();
     const start = (given: GenerationInputs) =>
       startScheduleGeneration(
         world.as(ownerId),
-        { ...basisOf(world), generationId: generationUuid(1), inputs: given },
+        { ...basisOf(world), generationId: generationUuid(1), inputs: asRequest(given) },
         world.deps,
       );
     const stranger = '01900000-0000-7000-8000-0000000dffff';
@@ -250,7 +286,7 @@ describe('generating a schedule (P7 §4.1, §4.2; step 2.74)', () => {
     const request = (n: number) => ({
       ...basisOf(world),
       generationId: generationUuid(n),
-      inputs: inputs(),
+      inputs: asRequest(inputs()),
     });
     const first = request(1);
     expect(await startScheduleGeneration(world.as(ownerId), first, world.deps)).toMatchObject({
@@ -276,7 +312,7 @@ describe('generating a schedule (P7 §4.1, §4.2; step 2.74)', () => {
     const asked = (accountId: string | null, w: World = world) =>
       startScheduleGeneration(
         w.as(accountId),
-        { ...basisOf(w), generationId: generationUuid(1), inputs: inputs() },
+        { ...basisOf(w), generationId: generationUuid(1), inputs: asRequest(inputs()) },
         w.deps,
       );
     expect(await asked(null)).toMatchObject({ ok: false, error: { code: 'not-allowed' } });

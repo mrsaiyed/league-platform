@@ -17,7 +17,7 @@ import {
   type DraftDocument,
 } from '../draft-document.ts';
 import { checkSlotPlace, draftBasis } from '../draft-edit.ts';
-import { generationInputs } from '../generation-document.ts';
+import { generationRequest, type GenerationInputs } from '../generation-document.ts';
 import { mayEditSchedule } from '../policy.ts';
 import type { SchedulingTx } from '../ports.ts';
 import { applyDraft } from '../rules/apply-draft.ts';
@@ -49,7 +49,7 @@ export const startScheduleGeneration = defineCommand({
   name: 'scheduling.start_schedule_generation',
   permission: 'schedule.edit',
   refusedInArchivedSeason: seasonArchivedForSchedule,
-  input: z.object({ ...draftBasis, generationId: z.uuid(), inputs: generationInputs }),
+  input: z.object({ ...draftBasis, generationId: z.uuid(), inputs: generationRequest }),
   allowed: (context, input, tx: SchedulingTx) => mayEditSchedule(context, tx, input.seasonId),
   run: async ({
     context,
@@ -90,10 +90,16 @@ export const startScheduleGeneration = defineCommand({
       if (draft.basedOnRevision !== latest) return fail({ code: 'revision-out-of-date' });
     }
 
-    const { inputs } = input;
-    const teamIds = [...new Set(inputs.teams.map((t) => t.id))];
-    const found = new Set(await store.teamsOfSeason(input.seasonId, teamIds));
-    if (teamIds.some((id) => !found.has(id))) return fail({ code: 'unknown-team' });
+    const { teamIds: asked, ...rest } = input.inputs;
+    const teamIds = [...new Set(asked)];
+    // Each team's division is the store's, never the request's (step 2.74 part 2).
+    const rows = await store.teamDivisionsOfSeason(input.seasonId, teamIds);
+    const divisionOf = new Map(rows.map((row) => [row.id, row.divisionId]));
+    if (teamIds.some((id) => !divisionOf.has(id))) return fail({ code: 'unknown-team' });
+    const inputs: GenerationInputs = {
+      ...rest,
+      teams: asked.map((id) => ({ id, divisionId: divisionOf.get(id) ?? null })),
+    };
     if ((await store.leftTeamsOfSeason(input.seasonId, teamIds)).length > 0) {
       return fail({ code: 'team-left' });
     }

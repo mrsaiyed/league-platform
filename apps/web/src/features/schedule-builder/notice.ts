@@ -21,6 +21,9 @@ const done = {
 
 const problems = {
   'not-allowed': () => t('schedule.admin.error.not-allowed'),
+  // The refusals only "Generate" meets (step 2.74 part 2).
+  'no-account': () => t('error.scheduling.start_schedule_generation.no-account'),
+  'unknown-locked-game': () => t('error.scheduling.start_schedule_generation.unknown-locked-game'),
   'invalid-input': () => t('schedule.admin.error.invalid-input'),
   'changed-since-read': () => t('schedule.admin.error.changed-since-read'),
   'revision-out-of-date': () => t('schedule.admin.error.revision-out-of-date'),

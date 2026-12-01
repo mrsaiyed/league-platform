@@ -231,6 +231,14 @@ export type SchedulingStore = {
     seasonId: string,
     teamIds: readonly string[],
   ) => Promise<readonly string[]>;
+  /**
+   * These teams of the season that are not in the bin, each with its division as the
+   * store holds it (null: none). A team not of the season is left out.
+   */
+  readonly teamDivisionsOfSeason: (
+    seasonId: string,
+    teamIds: readonly string[],
+  ) => Promise<readonly { readonly id: string; readonly divisionId: string | null }[]>;
   /** Which of these teams of the season have left the league (S-87): offered for no new game. */
   readonly leftTeamsOfSeason: (
     seasonId: string,

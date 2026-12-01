@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { parseDraftDocument } from '../draft-document.ts';
+import type { ScheduleGeneration } from '../generation-document.ts';
 import { maySeeSchedule } from '../policy.ts';
 import type { GameInRound, SchedulingTx } from '../ports.ts';
 import { undatedGamesIn } from '../round-use.ts';
@@ -49,6 +50,12 @@ export type ScheduleDraftView = {
    * preview counts them): 0 with no draft, or with one that changes nothing (step 2.185).
    */
   readonly toPublish: number;
+  /**
+   * The draft's latest request to the schedule generator and what came of it (step 2.74):
+   * null when it has none. A `waiting` one may never finish (its job lost): the screen
+   * always offers to generate again.
+   */
+  readonly generation: ScheduleGeneration | null;
 };
 
 export type GetScheduleDraftError = { readonly code: 'season-not-found' | 'draft-unreadable' };
@@ -95,6 +102,7 @@ export const getScheduleDraft = defineCommand({
       ),
       summary,
       toPublish: publishChangeCount(summary),
+      generation: document?.generation ?? null,
     });
   },
 });
