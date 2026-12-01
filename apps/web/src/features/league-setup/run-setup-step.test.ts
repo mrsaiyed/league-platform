@@ -2,7 +2,7 @@
 // the product's own commands and goes on; a refusal comes back to its own screen; a league
 // with no current season gets one before its divisions; the type screen asks first instead
 // of overwriting rules (S-227); a league already set up is never walked through again.
-import { getSeason, listDivisions, readLeagueSetup } from '@srleagues/core';
+import { createSeason, getSeason, listDivisions, readLeagueSetup } from '@srleagues/core';
 import { defaultSeasonRules, leagueTypePreset } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import { standInLeagues, standInPeople } from '../../server/stand-in-cast.ts';
@@ -195,5 +195,35 @@ describe('the set-up saves (step 2.269)', () => {
     });
     expect((await read()).type).toBe('school');
     expect(await rules()).toEqual(leagueTypePreset('school').seasonRules);
+  });
+
+  it('the divisions screen reuses the season a broken try made, in one save (fix 2)', async () => {
+    const { read, context, deps } = setup('still-waters', { notSetUp: true, noSeason: true });
+    const at = Date.UTC(2031, 9, 15);
+    const earlier = await createSeason(context, { name: 'Fall 2031', slug: 'fall-2031' }, deps);
+    expect(earlier.ok).toBe(true);
+    const fields = { step: 'divisions', intent: 'save', divisions: '2', teams: '10' };
+    expect(await runSetupStep(fields, context, deps, at)).toEqual({
+      home: false,
+      step: 'rules',
+      query: {},
+    });
+    const after = await read();
+    expect(earlier.ok && after.currentSeasonId).toBe(earlier.ok && earlier.value.seasonId);
+    expect(after.plannedTeamCount).toBe(10);
+  });
+
+  it('"Skip the set-up" refused says so on its screen, never goes home as if done (fix 2, Low 1)', async () => {
+    const { deps, context, read } = setup('still-waters', { notSetUp: true });
+    const someone = Object.values(standInPeople).find((p) => p.accountId !== owner);
+    if (someone === undefined) throw new Error('no other made-up person');
+    const theirs = { ...context, accountId: someone.accountId };
+    const went = await runSetupStep({ step: 'type', intent: 'skip-all' }, theirs, deps);
+    expect(went).toMatchObject({
+      home: false,
+      step: 'type',
+      query: { problem: expect.any(String) },
+    });
+    expect((await read()).offered).toBe(true);
   });
 });

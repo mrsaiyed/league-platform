@@ -8,11 +8,14 @@
 // kind"), and choosing one shows what would change and saves nothing until the admin says so.
 import {
   getSeason,
+  hasOwnDivisionWord,
   leagueTypeChanges,
   leagueUrl,
   previewSeasonRules,
   readLeagueSettings,
   readLeagueSetup,
+  readOnlyStatuses,
+  wordingAfterType,
   type CommandContext,
   type CommandDeps,
   type LeaguesTx,
@@ -35,6 +38,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t, wordingOfThisRequest, type TextKey } from '../../server/messages.ts';
+import { sectionAddress, settingAddress } from '../settings-area/index.ts';
 import { typeShownNow } from './run-setup-step.ts';
 import { setupAction } from './actions.ts';
 import {
@@ -92,36 +96,85 @@ function StepForm({
   );
 }
 
-/** The game rules and statistics, line by line, in Season settings' own words. */
-function rulesLines(rules: SeasonRules): readonly (readonly [string, string])[] {
+/** Where each line of "Starting settings" leads: the setting's own section (fix 2). */
+type LineAddresses = {
+  readonly game: string;
+  readonly scoring: string;
+  readonly words: string;
+  readonly who: string;
+};
+
+/** The game's shape in the preset's own word for a period: quarters, halves or periods. */
+function gameText(rules: SeasonRules): string {
+  const periods = rules.gameFormat.periods;
+  const length = settingText('periodMinutes', rules.gameFormat.periodSeconds);
+  return periods === 4
+    ? t('leagueSetup.rules.gameQuarters', { periods, length })
+    : periods === 2
+      ? t('leagueSetup.rules.gameHalves', { periods, length })
+      : t('leagueSetup.rules.gamePeriods', { periods, length });
+}
+
+/**
+ * The starting settings, line by line, in Season settings' own words, each leading to the
+ * section it is changed in: the game rules and statistics, the league's word for a group of
+ * teams and who plays (the lines of the design's mock, step 2.270).
+ */
+function rulesLines(
+  rules: SeasonRules,
+  audience: 'adult' | 'youth' | 'mixed',
+  to: LineAddresses,
+): readonly (readonly [string, string, string])[] {
   return [
+    [t('leagueSetup.rules.game'), gameText(rules), to.game],
     [
-      t('leagueSetup.rules.game'),
-      t('leagueSetup.rules.gameValue', {
-        periods: rules.gameFormat.periods,
-        minutes: Math.round(rules.gameFormat.periodSeconds / 60),
-      }),
+      t('leagueSetup.rules.clock'),
+      t(`seasonSettings.option.clockMode.${rules.clock.mode}`),
+      to.game,
     ],
-    [t('leagueSetup.rules.clock'), t(`seasonSettings.option.clockMode.${rules.clock.mode}`)],
+    [
+      t('leagueSetup.rules.bonus'),
+      t('leagueSetup.rules.bonusFrom', { fouls: rules.fouls.bonusFouls }),
+      to.game,
+    ],
     [
       t('leagueSetup.rules.mercy'),
       rules.clock.mercyLead === null
         ? t('leagueSetup.rules.mercyNone')
         : t('leagueSetup.rules.mercyLead', { points: rules.clock.mercyLead }),
+      to.game,
     ],
     [
       t('leagueSetup.rules.teamFouls'),
       t(`seasonSettings.option.teamFoulsReset.${rules.fouls.teamFoulsReset}`),
+      to.game,
     ],
-    [t('leagueSetup.rules.recording'), t(`seasonSettings.option.recording.${rules.recording}`)],
-    [t('leagueSetup.rules.statistics'), t(`seasonSettings.option.statistics.${rules.statistics}`)],
+    [
+      t('leagueSetup.rules.recording'),
+      t(`seasonSettings.option.recording.${rules.recording}`),
+      to.scoring,
+    ],
+    [
+      t('leagueSetup.rules.statistics'),
+      t(`seasonSettings.option.statistics.${rules.statistics}`),
+      to.scoring,
+    ],
+    [t('leagueSetup.rules.words'), t('leagueSetup.ask.wordNow'), to.words],
+    [t('leagueSetup.rules.who'), t(`leagueSetup.who.${audience}`), to.who],
   ];
 }
 
 /** The four kinds to choose from, the league's own kind chosen. */
-function TypeChoices({ chosen }: { readonly chosen: LeagueType | null }) {
+function TypeChoices({
+  chosen,
+  disabled = false,
+}: {
+  readonly chosen: LeagueType | null;
+  /** Drawn but not answerable: the league is archived or suspended (fix 2, Low 2). */
+  readonly disabled?: boolean;
+}) {
   return (
-    <fieldset className="league-setup-choices">
+    <fieldset className="league-setup-choices" disabled={disabled}>
       <legend className="visually-hidden">{t('leagueSetup.type.title')}</legend>
       {leagueTypes.map((type) => (
         <label key={type} className="league-setup-choice">
@@ -198,12 +251,15 @@ async function TypeAsk({
   type,
   back,
   changedMeanwhile,
+  setUp,
   context,
   deps,
 }: {
   readonly league: string;
   readonly type: LeagueType;
   readonly back: string;
+  /** The league is set up: a word the admin typed is replaced too (fix 2, M2). */
+  readonly setUp: boolean;
   /** The last "Use these settings" was refused: someone changed these settings meanwhile. */
   readonly changedMeanwhile: boolean;
   readonly context: CommandContext;
@@ -217,15 +273,16 @@ async function TypeAsk({
     {
       rules: season?.ok === true ? season.value.rules : null,
       wording: wordingOfThisRequest() ?? {},
+      setUp,
     },
     type,
   );
-  // The preset's word, or ours where it has none (applying it drops the league's own).
-  const wordAfter = word(
-    preset.divisionWord === null ? undefined : { division: preset.divisionWord },
-    'division',
-    { start: true, locale },
-  );
+  // The word once the kind is chosen (the kind's, ours where it has none; before set-up a
+  // word the admin typed is kept, and then no row shows it).
+  const wordAfter = word(wordingAfterType(wordingOfThisRequest() ?? {}, type, setUp), 'division', {
+    start: true,
+    locale,
+  });
   const rows = changes.map((change) =>
     change.section === 'words'
       ? {
@@ -339,7 +396,11 @@ export async function SetupPage({
   const ask = isLeagueType(asked) ? asked : undefined;
   if (!setup.value.offered) {
     // Set up already: the kind may be chosen again; nothing changes until the admin says so.
+    // Archived or suspended: drawn read-only with the reason, as other settings pages are.
     const changed = one(query['changed']);
+    const shownLeague = await readLeagueSettings(context, {}, deps);
+    const status = shownLeague.ok ? shownLeague.value.league?.status : undefined;
+    const readOnly = status !== undefined && readOnlyStatuses.includes(status);
     return (
       <main className="league-setup" data-setup="later">
         <PageHead title={t('leagueSetup.later.title')} sub={t('leagueSetup.alreadySetUp')} />
@@ -348,7 +409,14 @@ export async function SetupPage({
             {t('leagueSetup.later.changed', { kind: t(`leagueSetup.type.${changed}`) })}
           </p>
         ) : null}
-        {ask === undefined ? (
+        {readOnly ? (
+          <section data-setup="read-only">
+            <p className="ui-notice" role="status">
+              {t('leagueSetup.later.readOnly')}
+            </p>
+            <TypeChoices chosen={setup.value.type} disabled />
+          </section>
+        ) : ask === undefined ? (
           <StepForm league={here.slug} step="type" next={t('leagueSetup.later.see')} skip={false}>
             <p>{t('leagueSetup.later.sub')}</p>
             <TypeChoices chosen={setup.value.type} />
@@ -359,6 +427,7 @@ export async function SetupPage({
             type={ask}
             back={typeHref}
             changedMeanwhile={one(query['problem']) === 'changed'}
+            setUp
             context={context}
             deps={deps}
           />
@@ -388,6 +457,7 @@ export async function SetupPage({
         type={ask}
         back={typeHref}
         changedMeanwhile={problem === 'changed'}
+        setUp={false}
         context={context}
         deps={deps}
       />
@@ -396,6 +466,9 @@ export async function SetupPage({
     body = (
       <StepForm league={formLeague} step={step} next={t('leagueSetup.next')}>
         <TypeChoices chosen={setup.value.type} />
+        {hasOwnDivisionWord(wordingOfThisRequest() ?? {}) ? (
+          <p data-setup="own-word">{t('leagueSetup.type.ownWordKept')}</p>
+        ) : null}
       </StepForm>
     );
   } else if (step === 'place') {
@@ -422,7 +495,8 @@ export async function SetupPage({
       </StepForm>
     );
   } else if (step === 'who') {
-    const chosen = preset.audience ?? profile?.audience ?? 'youth';
+    // The answer already saved; the preset's only when none is (fix 2, M4).
+    const chosen = profile?.audience ?? preset.audience ?? 'youth';
     body = (
       <StepForm league={formLeague} step={step} next={t('leagueSetup.next')}>
         <fieldset className="league-setup-choices">
@@ -461,7 +535,11 @@ export async function SetupPage({
           />
         </p>
         <p className="ui-field">
-          <label htmlFor="league-setup-teams">{t('leagueSetup.divisions.teams')}</label>
+          <label htmlFor="league-setup-teams">
+            {setup.value.type === 'school'
+              ? t('leagueSetup.divisions.teamsSchools')
+              : t('leagueSetup.divisions.teams')}
+          </label>
           <input
             id="league-setup-teams"
             name="teams"
@@ -479,18 +557,25 @@ export async function SetupPage({
     const seasonId = setup.value.currentSeasonId;
     const season = seasonId === null ? undefined : await getSeason(context, { seasonId }, deps);
     const rules = season?.ok === true ? season.value.rules : preset.seasonRules;
-    const seasonHref = leagueUrl(here, 'admin-area', { area: 'season' });
+    const to: LineAddresses = {
+      game: sectionAddress(here, 'game'),
+      scoring: sectionAddress(here, 'scoring'),
+      words: settingAddress(here, 'league', 'words'),
+      who: settingAddress(here, 'league', 'who-plays'),
+    };
     body = (
       <StepForm league={formLeague} step={step} next={t('leagueSetup.rules.accept')}>
         <dl className="league-setup-rules">
-          {rulesLines(rules).map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>
-                <a href={seasonHref}>{value}</a>
-              </dd>
-            </div>
-          ))}
+          {rulesLines(rules, profile?.audience ?? preset.audience ?? 'youth', to).map(
+            ([label, value, href]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <a href={href}>{value}</a>
+                </dd>
+              </div>
+            ),
+          )}
         </dl>
         <p>
           <a href={settingsHref}>{t('leagueSetup.allSettings')}</a>

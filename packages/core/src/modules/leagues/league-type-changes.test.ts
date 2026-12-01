@@ -1,6 +1,6 @@
 import { defaultSeasonRules, leagueTypePreset, type SeasonRules } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
-import { leagueTypeChanges } from './league-type-changes.ts';
+import { hasOwnDivisionWord, leagueTypeChanges, wordingAfterType } from './league-type-changes.ts';
 
 describe('leagueTypeChanges', () => {
   it('finds a season differing only in standings and timeouts (fix 1, H1)', () => {
@@ -53,5 +53,17 @@ describe('leagueTypeChanges', () => {
     expect(youth.map((c) => c.field)).toEqual(
       expect.arrayContaining(['division', 'periods', 'periodMinutes', 'recording', 'statistics']),
     );
+  });
+
+  it("before set-up keeps a word the admin typed, and replaces a kind's word (fix 2, M2)", () => {
+    const pool = { division: { one: 'Pool', many: 'Pools' } };
+    expect(hasOwnDivisionWord(pool)).toBe(true);
+    expect(wordingAfterType(pool, 'recreational', false)).toEqual(pool);
+    expect(leagueTypeChanges({ rules: null, wording: pool, setUp: false }, 'youth')).toEqual([]);
+    expect(wordingAfterType(pool, 'recreational', true).division?.one).toBe('Conference');
+    const conference = { division: { one: 'Conference', many: 'Conferences' } };
+    expect(hasOwnDivisionWord(conference)).toBe(false);
+    expect(wordingAfterType(conference, 'youth', false).division?.one).toBe('Age group');
+    expect(wordingAfterType(conference, 'own', false)).toEqual({});
   });
 });

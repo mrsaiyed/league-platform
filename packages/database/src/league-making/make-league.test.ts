@@ -73,6 +73,14 @@ describe('makeLeague', () => {
 
     const outcome = await makeLeague(target, plan);
     expect(outcome.ok).toBe(true);
+    // Made with its season and rules: counted as set up, never offered the set-up (fix 2, M4).
+    if (outcome.ok) {
+      expect(
+        await one(pglite, 'select set_up_at is not null as set_up from leagues where id = $1', [
+          outcome.made.leagueId,
+        ]),
+      ).toEqual({ set_up: true });
+    }
     if (!outcome.ok) return;
     const { leagueId, seasonId, ownerAccountId } = outcome.made;
     expect(outcome.made.owner).toBe('none');

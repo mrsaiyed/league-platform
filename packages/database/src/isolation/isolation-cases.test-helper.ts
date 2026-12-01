@@ -422,6 +422,7 @@ registerIsolationCase({
         listed: true,
         contactEmail: 'harness@example.test',
         city: 'Harness City',
+        setUp: false,
         defaultProgram: { slug: 'main', name: 'Main', sportKey: 'basketball' },
       });
       // A refusal leaves the transaction unusable, as the commands treat it: roll back.

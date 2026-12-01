@@ -310,6 +310,9 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
             version: 1,
           };
           s.programs.push({ id: 'program-new', ...league.defaultProgram, isDefault: true });
+          if (league.setUp) {
+            s.setup = { setUpAt: new Date().toISOString(), type: null, plannedTeamCount: null };
+          }
           return s.league;
         },
         renameShortName: async (slug, version, months) => {

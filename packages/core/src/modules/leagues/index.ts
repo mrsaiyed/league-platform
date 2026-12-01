@@ -78,7 +78,9 @@ export {
 } from './commands/apply-league-type.ts';
 export { chooseLeagueType, type ChooseLeagueTypeError } from './commands/choose-league-type.ts';
 export {
+  hasOwnDivisionWord,
   leagueTypeChanges,
+  wordingAfterType,
   type SettingChange,
   type SettingSection,
   type ChangeValue,

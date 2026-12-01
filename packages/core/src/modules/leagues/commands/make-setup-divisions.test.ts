@@ -90,4 +90,37 @@ describe('makeSetupDivisions', () => {
     ).toMatchObject({ ok: false, error: { code: 'not-allowed' } });
     expect(db.state.divisions).toEqual([]);
   });
+
+  it('sent no season, reuses the season a broken try made by that name, in one save (fix 2)', async () => {
+    const newSeason = { name: 'Fall 2026', slug: 'fall-2026' };
+    const { db, deps, as } = memoryLeagues({
+      seasons: [
+        { id: seasonId, programId: 'program-default', slug: 'fall-2026', isCurrent: false },
+      ],
+    });
+    const result = await makeSetupDivisions(
+      as(ownerId),
+      { seasonId: null, newSeason, names: ['District 1'], plannedTeamCount: 8 },
+      deps,
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(db.state.seasons).toHaveLength(1);
+    expect(db.state.seasons[0]).toMatchObject({ id: seasonId, isCurrent: true });
+    expect(db.state.divisions).toMatchObject([{ name: 'District 1', seasonId }]);
+    expect(db.state.activity.map((a) => a.action)).toEqual([
+      'leagues.set_current_season',
+      'leagues.make_setup_divisions',
+    ]);
+  });
+
+  it('sent no season and the league has none, makes it current with the divisions', async () => {
+    const { db, deps, as } = memoryLeagues();
+    const result = await makeSetupDivisions(
+      as(ownerId),
+      { seasonId: null, newSeason: { name: 'Fall 2026', slug: 'fall-2026' }, names: [] },
+      deps,
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(db.state.seasons).toMatchObject([{ slug: 'fall-2026', isCurrent: true }]);
+  });
 });

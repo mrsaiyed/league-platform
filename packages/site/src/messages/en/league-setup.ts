@@ -28,10 +28,14 @@ export const enLeagueSetup = {
   'leagueSetup.divisions.sub': 'You can name them later.',
   'leagueSetup.divisions.teams': 'About how many teams',
   'leagueSetup.divisions.teamsHint': 'For building the schedule',
+  // The school kind's teams are schools (the design's mock).
+  'leagueSetup.divisions.teamsSchools': 'About how many schools',
   'leagueSetup.divisions.title': 'How many {word:divisions}?',
   // {kind}: the kind of league now saved ("Youth league").
   'leagueSetup.later.changed':
     'Saved: {kind}. Its settings are in League settings and Season settings.',
+  'leagueSetup.later.readOnly':
+    'This league is archived or suspended, so its kind cannot be changed now.',
   'leagueSetup.later.see': 'See what changes',
   'leagueSetup.later.sub':
     'Choose another kind to see its usual settings. Nothing changes until you say so.',
@@ -47,10 +51,17 @@ export const enLeagueSetup = {
   'leagueSetup.place.sub': 'How the league is named on its pages.',
   'leagueSetup.place.title': 'Name and place',
   'leagueSetup.rules.accept': 'Looks right',
+  'leagueSetup.rules.bonus': 'Bonus',
+  // {fouls}: the team foul from which the other team shoots the bonus.
+  'leagueSetup.rules.bonusFrom': 'From foul {fouls}',
   'leagueSetup.rules.clock': 'Clock',
   'leagueSetup.rules.game': 'Game',
-  // {periods}: how many periods; {minutes}: each one's length.
-  'leagueSetup.rules.gameValue': '{periods} periods of {minutes} min',
+  // {periods}: how many; {length}: each one's length ("8 min"). Two halves.
+  'leagueSetup.rules.gameHalves': '{periods} halves of {length}',
+  // {periods}: how many; {length}: each one's length ("8 min"). Neither halves nor quarters.
+  'leagueSetup.rules.gamePeriods': '{periods} periods of {length}',
+  // {periods}: how many; {length}: each one's length ("8 min"). Four quarters.
+  'leagueSetup.rules.gameQuarters': '{periods} quarters of {length}',
   'leagueSetup.rules.mercy': 'Mercy rule',
   // {points}: the lead at which the mercy rule starts.
   'leagueSetup.rules.mercyLead': 'From a {points}-point lead',
@@ -60,6 +71,8 @@ export const enLeagueSetup = {
   'leagueSetup.rules.sub': 'Tap a line to change it.',
   'leagueSetup.rules.teamFouls': 'Team fouls start again',
   'leagueSetup.rules.title': 'Starting settings',
+  'leagueSetup.rules.who': 'Who plays',
+  'leagueSetup.rules.words': 'Words',
   // {years}: the year, or the two years a season spans ("2026–2027").
   'leagueSetup.seasonName.fall': 'Fall {years}',
   'leagueSetup.seasonName.spring': 'Spring {years}',
@@ -73,6 +86,8 @@ export const enLeagueSetup = {
   'leagueSetup.title': 'Set-up',
   'leagueSetup.type.own': 'I’ll set it all myself',
   'leagueSetup.type.own.sub': 'The basic settings. Change what you like.',
+  // Before set-up a word the admin typed for a group of teams is kept whatever kind is chosen.
+  'leagueSetup.type.ownWordKept': 'Your own word for a group of teams, “{Word:division}”, is kept.',
   'leagueSetup.type.recreational': 'Adult league',
   'leagueSetup.type.recreational.sub': 'Rec and city leagues. Two halves, running clock.',
   'leagueSetup.type.school': 'School league',

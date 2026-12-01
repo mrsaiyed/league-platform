@@ -8,7 +8,6 @@
 // set up, it saves nothing and answers with the screen that shows what would change.
 import {
   chooseLeagueType,
-  createSeason,
   finishLeagueSetup,
   getSeason,
   makeSetupDivisions,
@@ -16,7 +15,6 @@ import {
   readLeagueSettings,
   readLeagueSetup,
   seasonSlugOf,
-  setCurrentSeason,
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
@@ -58,30 +56,19 @@ async function leagueNow(context: Context, deps: Deps) {
 }
 
 /**
- * The current season, made first when the league has none (a league made with
- * `league:make --empty`): named for the part of the year in the league's own time zone,
- * and made the current one, as Season settings would.
+ * The season the set-up makes when the league has none (a league made with `league:make
+ * --empty`): named for the part of the year in the league's own time zone. The command
+ * that needs it makes it, or reuses one an earlier try made by this name, in its own
+ * transaction (fix 1 and 2, M3).
  */
-async function currentSeason(context: Context, deps: Deps, now: number): Promise<string | Saved> {
-  const setup = await readLeagueSetup(context, {}, deps);
-  if (!setup.ok) return refused(setup.error.code);
-  if (setup.value.currentSeasonId !== null) return setup.value.currentSeasonId;
+async function newSeasonOf(context: Context, deps: Deps, now: number) {
   const league = await leagueNow(context, deps);
   const zone = league?.profile?.timeZone ?? 'UTC';
   const suggestion = suggestedSeason(now, zone);
   const name = t(`leagueSetup.seasonName.${suggestion.part}`, {
     years: suggestion.years.join('–'),
   });
-  const made = await createSeason(context, { name, slug: seasonSlugOf(name) }, deps);
-  if (!made.ok) return refused(made.error.code);
-  const season = await getSeason(context, { seasonId: made.value.seasonId }, deps);
-  if (!season.ok) return refused(season.error.code);
-  const current = await setCurrentSeason(
-    context,
-    { seasonId: made.value.seasonId, version: season.value.version },
-    deps,
-  );
-  return current.ok ? made.value.seasonId : refused(current.error.code);
+  return { name, slug: seasonSlugOf(name) };
 }
 
 /**
@@ -157,15 +144,9 @@ async function saveType(
   shown: TypeShown,
   confirmed: boolean,
 ): Promise<Saved> {
-  const league = await leagueNow(context, deps);
-  const zone = league?.profile?.timeZone ?? 'UTC';
-  const suggestion = suggestedSeason(now, zone);
-  const name = t(`leagueSetup.seasonName.${suggestion.part}`, {
-    years: suggestion.years.join('–'),
-  });
   const chosen = await chooseLeagueType(
     context,
-    { type, ...shown, newSeason: { name, slug: seasonSlugOf(name) }, confirmed },
+    { type, ...shown, newSeason: await newSeasonOf(context, deps, now), confirmed },
     deps,
   );
   return chosen.ok ? done : refused(chosen.error.code);
@@ -225,14 +206,20 @@ async function saveDivisions(
   teams: number | undefined,
   now: number,
 ): Promise<Saved> {
-  const seasonId = await currentSeason(context, deps, now);
-  if (typeof seasonId !== 'string') return seasonId;
+  const setup = await readLeagueSetup(context, {}, deps);
+  if (!setup.ok) return refused(setup.error.code);
   const names = Array.from({ length: count }, (_, at) =>
     t('leagueSetup.divisions.name', { number: at + 1 }),
   );
+  // One command: the season (made or reused when there is none) and the divisions together.
   const made = await makeSetupDivisions(
     context,
-    { seasonId, names, plannedTeamCount: teams ?? null },
+    {
+      seasonId: setup.value.currentSeasonId,
+      newSeason: await newSeasonOf(context, deps, now),
+      names,
+      plannedTeamCount: teams ?? null,
+    },
     deps,
   );
   return made.ok ? done : refused(made.error.code);
@@ -263,9 +250,10 @@ export async function runSetupStep(
   });
 
   // "Skip the set-up" (the admin home's offer, or any screen): marks it set up, saves nothing else.
+  // A refusal is said on the screen it came from (fix 2, Low 1).
   if (intent === setupIntents.skipAll) {
-    await finishLeagueSetup(context, { skipped: true }, deps);
-    return { home: true };
+    const skipped = await finishLeagueSetup(context, { skipped: true }, deps);
+    return skipped.ok ? { home: true } : at(step, { problem: skipped.error.code });
   }
   const setup = await readLeagueSetup(context, {}, deps);
   const later = setup.ok && !setup.value.offered;
@@ -326,6 +314,10 @@ export async function runSetupStep(
   const next = nextSetupStep(step);
   if (next !== null) return at(next);
   // The last screen: "Looks right" finishes it, "Skip" skips it; both mark it set up.
-  await finishLeagueSetup(context, { skipped: intent !== setupIntents.save }, deps);
-  return { home: true };
+  const finished = await finishLeagueSetup(
+    context,
+    { skipped: intent !== setupIntents.save },
+    deps,
+  );
+  return finished.ok ? { home: true } : at(step, { problem: finished.error.code });
 }

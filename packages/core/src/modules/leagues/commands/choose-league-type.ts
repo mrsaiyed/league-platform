@@ -7,12 +7,7 @@
 // earlier under the same name, by a try that did not finish, is reused, never refused as
 // taken. The rules are saved as the season's own "Game rules" save saves them: decided
 // games that would move ask first (S-1), and an archived season refuses it (O-12).
-import {
-  leagueTypePreset,
-  leagueTypes,
-  sameWording,
-  type LeagueWording,
-} from '@srleagues/contracts';
+import { leagueTypePreset, leagueTypes, sameWording } from '@srleagues/contracts';
 import type { SeasonRules } from '@srleagues/contracts';
 import { z } from 'zod';
 import { leagueScope, recordActivity } from '../../access/index.ts';
@@ -27,6 +22,8 @@ import { seasonIsArchived } from '../archived-season.ts';
 import { leagueWordingChanged } from '../events.ts';
 import { mayEditLeague } from '../policy.ts';
 import type { LeaguesTx } from '../ports.ts';
+import { seasonMadeOrReused } from '../season-made-or-reused.ts';
+import { wordingAfterType } from '../league-type-changes.ts';
 import { readSeasonRules } from './season-view.ts';
 
 export type ChooseLeagueTypeError =
@@ -87,10 +84,11 @@ export const chooseLeagueType = defineCommand({
     if (current !== input.seasonId) return fail({ code: 'changed-since-read' });
     const preset = leagueTypePreset(input.type);
 
-    // The kind and its word, as "Kind of league" saves them.
-    const { division: _ours, ...others } = words;
-    const nextWords: LeagueWording =
-      preset.divisionWord === null ? others : { ...others, division: preset.divisionWord };
+    // The kind and its word, as "Kind of league" saves them; before set-up a word the
+    // admin typed is kept (fix 2, M2).
+    const setupRow = await tx.leagues.leagueSetup();
+    const setUp = setupRow !== undefined && setupRow.setUpAt !== null;
+    const nextWords = wordingAfterType(words, input.type, setUp);
     const wordsChanged = !sameWording(words, nextWords);
     if (wordsChanged) {
       const saved = await tx.leagues.setWording(nextWords, league.version);
@@ -104,33 +102,10 @@ export const chooseLeagueType = defineCommand({
     let seasonId: string;
     let seasonVersion: number;
     if (current === null) {
-      const earlier = await tx.leagues.seasonWithSlug(program.id, input.newSeason.slug);
-      const made =
-        earlier ??
-        (await tx.leagues.createSeason({
-          programId: program.id,
-          slug: input.newSeason.slug,
-          name: input.newSeason.name,
-          startsOn: null,
-          endsOn: null,
-        }));
-      if (made === 'slug-taken') return fail({ code: 'season-slug-taken' });
-      const season = await tx.leagues.findSeason(made);
-      if (season === undefined) throw new Error('leagues.choose_type: the season is gone.');
-      const madeCurrent = await tx.leagues.updateSeason(made, { isCurrent: true }, season.version);
-      if (typeof madeCurrent !== 'number') return fail({ code: 'changed-since-read' });
-      if (earlier === undefined) {
-        await recordActivity(tx, context, {
-          action: 'leagues.create_season',
-          target: { type: 'season', id: made },
-        });
-      }
-      await recordActivity(tx, context, {
-        action: 'leagues.set_current_season',
-        target: { type: 'season', id: made },
-      });
-      seasonId = made;
-      seasonVersion = madeCurrent;
+      const made = await seasonMadeOrReused(tx, context, program.id, input.newSeason);
+      if (typeof made === 'string') return fail({ code: made });
+      seasonId = made.seasonId;
+      seasonVersion = made.version;
     } else {
       const season = await tx.leagues.findSeason(current);
       if (season === undefined || season.version !== input.seasonVersion) {

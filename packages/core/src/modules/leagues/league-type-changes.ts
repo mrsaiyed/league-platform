@@ -8,6 +8,7 @@
 // never rounded), for the screen to put into words.
 import {
   leagueTypePreset,
+  leagueTypes,
   teamFoulsCounted,
   type LeagueType,
   type LeagueWording,
@@ -72,18 +73,54 @@ const same = (a: ChangeValue, b: ChangeValue): boolean =>
     : a === b;
 
 /**
+ * Whether the league's word for a group of teams is one the admin typed (fix 2, M2): it has
+ * a word of its own, and it is no kind's word (a word a kind set is the starting word of
+ * that kind, replaced by the next kind chosen).
+ */
+export function hasOwnDivisionWord(wording: LeagueWording): boolean {
+  const ours = wording.division;
+  if (ours === undefined) return false;
+  return !leagueTypes.some((type) => {
+    const theirs = leagueTypePreset(type).divisionWord;
+    return theirs !== null && theirs.one === ours.one && theirs.many === ours.many;
+  });
+}
+
+/**
+ * The league's words once `type` is chosen: the kind's word for a group of teams (ours
+ * where it has none), except that before the league is set up a word the admin typed is
+ * kept (fix 2, M2). Once set up, the kind is chosen on the "what would change" screen,
+ * which shows the word that goes, so the kind's word is taken.
+ */
+export function wordingAfterType(
+  wording: LeagueWording,
+  type: LeagueType,
+  setUp: boolean,
+): LeagueWording {
+  if (!setUp && hasOwnDivisionWord(wording)) return wording;
+  const word = leagueTypePreset(type).divisionWord;
+  const { division: _ours, ...others } = wording;
+  return word === null ? others : { ...others, division: word };
+}
+
+/**
  * Every setting choosing `type` would change: the league's word for a group of teams
- * (its own word now, or null for ours), then each rule of the current season (none when
- * the league has no season yet: the season the set-up makes starts with the preset's).
+ * (its own word now, or null for ours; kept before set-up when the admin typed it), then
+ * each rule of the current season (none when the league has no season yet: the season
+ * the set-up makes starts with the preset's).
  */
 export function leagueTypeChanges(
-  now: { readonly rules: SeasonRules | null; readonly wording: LeagueWording },
+  now: {
+    readonly rules: SeasonRules | null;
+    readonly wording: LeagueWording;
+    /** The league is set up (the default): its own word is replaced too. */
+    readonly setUp?: boolean;
+  },
   type: LeagueType,
 ): readonly SettingChange[] {
-  const preset = leagueTypePreset(type);
   const changes: SettingChange[] = [];
   const ours = now.wording.division;
-  const theirs = preset.divisionWord;
+  const theirs = wordingAfterType(now.wording, type, now.setUp ?? true).division;
   if (ours?.one !== theirs?.one || ours?.many !== theirs?.many) {
     changes.push({
       section: 'words',
@@ -94,6 +131,7 @@ export function leagueTypeChanges(
   }
   const rules = now.rules;
   if (rules === null) return changes;
+  const preset = leagueTypePreset(type);
   for (const [section, field, read] of ruleFields) {
     const before = read(rules);
     const after = read(preset.seasonRules);

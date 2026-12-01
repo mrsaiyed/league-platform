@@ -85,4 +85,17 @@ describe('chooseLeagueType', () => {
     ).toEqual({ ok: false, error: { code: 'changed-since-read' } });
     expect(db.state.activity).toEqual([]);
   });
+
+  it('before set-up keeps a word the admin typed (fix 2, M2)', async () => {
+    const { db, deps, as } = memoryLeagues();
+    db.state.wording = { division: { one: 'Pool', many: 'Pools' } };
+    const result = await chooseLeagueType(
+      as(ownerId),
+      { type: 'recreational', leagueVersion: 3, seasonId: null, seasonVersion: null, newSeason },
+      deps,
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(db.state.wording?.division).toEqual({ one: 'Pool', many: 'Pools' });
+    expect(db.state.setup?.type).toBe('recreational');
+  });
 });

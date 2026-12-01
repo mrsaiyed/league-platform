@@ -64,11 +64,10 @@ const kinds = [
     type: 'school',
     name: 'School league',
     asks: false,
-    audience: 'youth',
     groups: '1',
     groupsLabel: 'Districts',
     word: 'District',
-    game: '4 periods of 8 min',
+    game: '4 quarters of 8 min',
     recording: finalOnly,
     statistics: standard,
   },
@@ -76,11 +75,10 @@ const kinds = [
     type: 'youth',
     name: 'Youth league',
     asks: true,
-    audience: 'youth',
     groups: '1',
     groupsLabel: 'Age groups',
     word: 'Age group',
-    game: '4 periods of 6 min',
+    game: '4 quarters of 6 min',
     recording: finalOnly,
     statistics: pointsFouls,
   },
@@ -88,11 +86,10 @@ const kinds = [
     type: 'recreational',
     name: 'Adult league',
     asks: true,
-    audience: 'adult',
     groups: '2',
     groupsLabel: 'Conferences',
     word: 'Conference',
-    game: '2 periods of 20 min',
+    game: '2 halves of 20 min',
     recording: live,
     statistics: standard,
   },
@@ -102,11 +99,10 @@ const kinds = [
     type: 'own',
     name: 'I’ll set it all myself',
     asks: false,
-    audience: null,
     groups: '0',
     groupsLabel: 'Divisions',
     word: '',
-    game: '2 periods of 20 min',
+    game: '2 halves of 20 min',
     recording: live,
     statistics: standard,
   },
@@ -180,6 +176,7 @@ if (browser) {
     note('the type question: no accessibility problem', problems.length === 0, problems.join('; '));
   });
 
+  let savedAudience = null;
   for (const kind of kinds) {
     await step(`${kind.name}: its preset on the later screens and in the settings`, async () => {
       await page.goto(setupAt('?step=type'), limit);
@@ -206,12 +203,17 @@ if (browser) {
       note(`${kind.name}: then the name and place screen`, (await screenOf(page)) === 'place');
       await tap(page, page.getByRole('button', { name: 'Skip', exact: true }));
       note(`${kind.name}: skipped to who plays`, (await screenOf(page)) === 'who');
-      if (kind.audience !== null) {
-        note(
-          `${kind.name}: who plays is the preset's (${kind.audience})`,
-          await page.locator(`input[name="audience"][value="${kind.audience}"]`).isChecked(limit),
-        );
-      }
+      // The answer already saved, never the preset's (fix 2, M4): the same for every kind,
+      // though the school and adult presets differ.
+      const audience = await page
+        .locator('input[name="audience"]:checked')
+        .getAttribute('value', limit);
+      savedAudience ??= audience;
+      note(
+        `${kind.name}: who plays is the answer already saved (${String(savedAudience)})`,
+        audience !== null && audience === savedAudience,
+        String(audience),
+      );
       await tap(page, page.getByRole('button', { name: 'Skip', exact: true }));
       note(`${kind.name}: skipped to the divisions`, (await screenOf(page)) === 'divisions');
       const groups = page.locator('#league-setup-divisions');
@@ -228,6 +230,11 @@ if (browser) {
         label === kind.groupsLabel,
         label,
       );
+      const teamsLabel = (
+        await page.locator('label[for="league-setup-teams"]').innerText(limit)
+      ).trim();
+      const teamsWord = kind.type === 'school' ? 'About how many schools' : 'About how many teams';
+      note(`${kind.name}: the team word is the kind's`, teamsLabel === teamsWord, teamsLabel);
       await fits(page, `${kind.name}: the divisions screen`);
       await tap(page, page.getByRole('button', { name: 'Skip', exact: true }));
       note(`${kind.name}: skipped to the starting settings`, (await screenOf(page)) === 'rules');
@@ -239,6 +246,19 @@ if (browser) {
         rules,
       );
       note(`${kind.name}: the statistics are the preset's`, rules.includes(kind.statistics), rules);
+      // The mock's lines (fix 2): Bonus, Words and Who plays; each line leads to its section.
+      for (const line of ['Bonus', 'Words', 'Who plays']) {
+        note(`${kind.name}: the starting settings show ${line}`, rules.includes(line), rules);
+      }
+      const gameLink = await page
+        .locator('dl.league-setup-rules a')
+        .first()
+        .getAttribute('href', limit);
+      note(
+        `${kind.name}: the game line leads to the game section`,
+        gameLink?.includes('section=game') === true,
+        String(gameLink),
+      );
       await fits(page, `${kind.name}: the starting settings`);
 
       await page.goto(wordsAt, limit);

@@ -86,6 +86,11 @@ export type NewLeague = {
   readonly contactEmail: string | null;
   /** Where the league plays (P3 §1 step 2), or null until it is given. */
   readonly city: string | null;
+  /**
+   * Made with its first season and rules answered (fix 2, M4): counted as set up, so the
+   * owner is not offered the set-up. False for an empty league (`league:make --empty`).
+   */
+  readonly setUp: boolean;
   /** The hidden default program that is created with it (U-3, U-12). */
   readonly defaultProgram: {
     readonly slug: string;

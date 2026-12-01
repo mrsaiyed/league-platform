@@ -33,6 +33,7 @@ import type { DatabaseHandle } from '../db/database-handle.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { listPublicGames } from '../queries/list-public-games.ts';
+import { updateLeagueSetup } from '../queries/update-league-setup.ts';
 import {
   accessStore,
   activityLogStore,
@@ -269,6 +270,12 @@ export async function transferTrackerGames(
           plan,
           options: planOptions,
         });
+    // A league that holds transferred games is past its set-up (fix 2, M4): never offered it.
+    if (report !== null) {
+      await withTransaction(db, { leagueId: league.id, accountId: account.id }, (scope) =>
+        updateLeagueSetup(scope, { setUp: true }),
+      );
+    }
     return { ok: true, backup, timeZone: league.time_zone, plan, report };
   } finally {
     await db.close();
