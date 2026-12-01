@@ -22,6 +22,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
+  deleteScoringSession,
   findRosterEntry,
   findTableEntry,
   findTeam,
@@ -337,8 +338,12 @@ registerCommandCase(reviewTablePlayerCommand, harnessTx, {
   }),
 });
 
+// The target's upcoming game, of the walk-up's team, is held by a scoring session, which
+// keeps the walk-up out of the bin (S-261, step 2.278): its scorer has left it first.
 registerCommandCase(binTablePlayerCommand, harnessTx, {
-  name: "send the target's walk-up player to the bin",
+  name: "send the target's walk-up player to the bin, its team's scorer having left",
+  arrange: (inTarget, target) =>
+    deleteScoringSession(inTarget, target.upcomingGameId, target.scoringSessionId),
   input: (target) => ({ rosterEntryId: target.walkUpRosterEntryId, version: 1 }),
 });
 

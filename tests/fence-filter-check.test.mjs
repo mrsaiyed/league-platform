@@ -65,9 +65,13 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * email-address-blocked.ts and lift-email-block.ts, each only calling an owner-run function
  * of 0049 that reads the transaction's own league itself for a complaint block, a bounce
  * block being account-wide by S-251 (T-885, 142). Step 2.71 the review's name change, keyed by
- * the person its league-filtered update returned (T-897, 143).
+ * the person its league-filtered update returned (T-897, 143). Step 2.278 (T-899): four
+ * statements that only lock, in one order, rows a league-filtered write of the same query
+ * then takes (a lock of another league's row changes nothing a case can see), and
+ * lock-team-games.ts's sessions read, keyed by the game ids its league-filtered lock chose
+ * (148).
  */
-const reviewedExcused = 143;
+const reviewedExcused = 148;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [
