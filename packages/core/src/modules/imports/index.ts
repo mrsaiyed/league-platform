@@ -105,10 +105,12 @@ export {
   sourceStatisticsSet,
   sourceStatisticsNamed,
   sourceStatisticsOfSeason,
+  sourceSeasonStatistics,
 } from './source-statistics.ts';
 export {
   localDayAndTime,
   planSourceTransfer,
+  sourceCurrentSeasonId,
   shortNameOf,
   sourceGameId,
   sourceRoundLabel,

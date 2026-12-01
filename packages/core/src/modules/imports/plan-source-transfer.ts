@@ -259,6 +259,11 @@ function addDays(date: string, days: number): string {
 const byOrder = <T extends { readonly sortOrder: number; readonly id: string }>(a: T, b: T) =>
   a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** The source's current season: the one marked current (the last, if several), else the last. */
+export function sourceCurrentSeasonId(data: Pick<SourceData, 'seasons'>): string | undefined {
+  return [...data.seasons].reverse().find((s) => s.isCurrent)?.id ?? data.seasons.at(-1)?.id;
+}
+
 /** How the reports name a game: its week and its two teams, as the export names them. */
 export const sourceGameLabel = (
   teamNameOf: ReadonlyMap<string, string>,
@@ -277,8 +282,7 @@ export function planSourceTransfer(
   const gameLabel = (game: SourceGame) => sourceGameLabel(teamNameOf, game);
 
   // Seasons, in the export's order; the one marked current (the last, if several) is current.
-  const currentId =
-    [...data.seasons].reverse().find((s) => s.isCurrent)?.id ?? data.seasons.at(-1)?.id;
+  const currentId = sourceCurrentSeasonId(data);
   const seasons: PlannedSeason[] = data.seasons.map((s: SourceSeason) => ({
     sourceId: s.id,
     slug: shortNameOf(s.slug),

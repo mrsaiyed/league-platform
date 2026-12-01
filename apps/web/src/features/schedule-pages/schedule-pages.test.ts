@@ -418,12 +418,16 @@ describe('upcoming games', () => {
       '2 games from Sun, Nov 29 to Wed, Dec 2 (days not recorded)',
     );
     expect(roundSummary([guessed(noDay)], '2026-11-30', clock)).toBe('1 game, day not recorded');
-    // Beside dated games: their days, and the undated ones counted apart.
-    expect(roundSummary([monday, guessed(sunday)], '2026-11-30', clock)).toBe(
-      '2 games on Mon, Nov 30, 1 with its day not recorded',
+    expect(roundSummary([guessed(noDay), guessed(noDay)], null, clock)).toBe(
+      '2 games, days not recorded',
     );
-    expect(roundSummary([monday, guessed(sunday), guessed(noDay)], null, clock)).toBe(
-      '3 games on Mon, Nov 30, 2 with their day not recorded',
+    // Beside dated games: only the dated ones counted on their days (fix 1, M3), the
+    // undated ones counted apart.
+    expect(roundSummary([monday, guessed(sunday)], '2026-11-30', clock)).toBe(
+      '1 game on Mon, Nov 30, plus 1 with its day not recorded',
+    );
+    expect(roundSummary([monday, monday, guessed(sunday), guessed(noDay)], null, clock)).toBe(
+      '2 games on Mon, Nov 30, plus 2 with their day not recorded',
     );
   });
 

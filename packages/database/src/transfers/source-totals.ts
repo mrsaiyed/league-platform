@@ -8,6 +8,7 @@
 import {
   compareSourceTotals,
   planSourceTransfer,
+  readSeasonRules,
   sourceStatisticKeys,
   sourceTransferId,
   statisticsKept,
@@ -17,7 +18,11 @@ import {
   type SourceTotalsCheck,
   type SourceTransferPlan,
 } from '@srleagues/core';
-import { sessionOf, type SourceTransferWhere } from './source-transfer.ts';
+import {
+  sessionOf,
+  transferredStatisticsShown,
+  type SourceTransferWhere,
+} from './source-transfer.ts';
 
 export type SourceTotalsOptions = SourceTransferWhere & SourceTotalsWork;
 
@@ -69,7 +74,10 @@ export async function checkSourceTotals(
   ).rows[0];
   const plan = planSourceTransfer(options.data, {
     timeZone: league.time_zone,
-    statisticsShown: statisticsKept(current?.stat_keys ?? [], current?.rules),
+    statisticsShown: await transferredStatisticsShown(session, leagueId, options.data, {
+      rules: readSeasonRules(current?.rules).rules,
+      fallback: statisticsKept(current?.stat_keys ?? [], current?.rules),
+    }),
     ...(options.waiting === undefined ? {} : { waiting: options.waiting }),
   });
 

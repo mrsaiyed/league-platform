@@ -82,24 +82,45 @@ export function sourceStatisticsNamed(
 }
 
 /**
- * What one season of the export holds (step 2.275, T-841): the statistics its own games
- * have values (other than 0) of, so a season whose source kept no minutes (or no 2-pointers) names none,
- * and one that kept them names them. A season with no values at all yet (not played) keeps
- * every statistic the export defines, so the games still to be scored have their columns.
+ * What one season of the export holds (step 2.275, S-244, T-841). The source's current
+ * (running) season keeps every statistic the export defines, so the games it still has to
+ * score have their columns (fix 1, M1). A finished season keeps the statistics its own games
+ * hold: a row of a counted statistic (fouls, 2-pointers) counts even at 0, a real value; a
+ * minutes row counts only above 0, as the old site wrote 0 for minutes it did not keep (M2).
+ * A finished season with nothing at all keeps every statistic the export defines.
  */
 export function sourceStatisticsOfSeason(
   data: Pick<SourceData, 'statDefinitions'> & {
     readonly games: readonly Pick<SourceGame, 'id' | 'seasonId'>[];
     readonly gameStats: readonly Pick<SourceGameStat, 'gameId' | 'statDefinitionId' | 'value'>[];
   },
-  seasonSourceId: string,
+  season: { readonly sourceId: string; readonly current: boolean },
 ): Pick<SourceData, 'statDefinitions'> {
-  const games = new Set(data.games.filter((g) => g.seasonId === seasonSourceId).map((g) => g.id));
+  if (season.current) return { statDefinitions: data.statDefinitions };
+  const minutes = new Set(
+    data.statDefinitions.filter((d) => d.slug === sourceMinutesSlug).map((d) => d.id),
+  );
+  const games = new Set(data.games.filter((g) => g.seasonId === season.sourceId).map((g) => g.id));
   const used = new Set(
     data.gameStats
-      .filter((s) => games.has(s.gameId) && s.value !== 0)
+      .filter((s) => games.has(s.gameId) && (s.value !== 0 || !minutes.has(s.statDefinitionId)))
       .map((s) => s.statDefinitionId),
   );
   if (used.size === 0) return { statDefinitions: data.statDefinitions };
   return { statDefinitions: data.statDefinitions.filter((d) => used.has(d.id)) };
+}
+
+/**
+ * The set and the named list a transferred season with no rules saved is given (step
+ * 2.275): from what that season holds (sourceStatisticsOfSeason), never narrower than
+ * the league's starting set.
+ */
+export function sourceSeasonStatistics(
+  starting: StatSet,
+  data: Parameters<typeof sourceStatisticsOfSeason>[0],
+  season: Parameters<typeof sourceStatisticsOfSeason>[1],
+): { readonly set: StatSet; readonly named: readonly string[] } {
+  const held = sourceStatisticsOfSeason(data, season);
+  const set = sourceStatisticsSet(starting, held);
+  return { set, named: sourceStatisticsNamed(set, held) };
 }

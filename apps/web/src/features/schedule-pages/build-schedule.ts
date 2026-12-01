@@ -142,7 +142,8 @@ export function roundSummary(
   const daysOf = (list: readonly PublicGame[]) =>
     [...new Set(list.map((g) => dayOf(g, clock)).filter((d): d is string => d !== null))].sort();
   const unrecorded = games.filter((g) => g.dayNotRecorded === true);
-  const days = daysOf(games.filter((g) => g.dayNotRecorded !== true));
+  const dated = games.filter((g) => g.dayNotRecorded !== true);
+  const days = daysOf(dated);
   if (days.length === 0 && unrecorded.length > 0) {
     const guessed = daysOf(unrecorded);
     const [first, last] = [guessed[0], guessed.at(-1)];
@@ -158,13 +159,15 @@ export function roundSummary(
   }
   const first = days[0] ?? roundDate;
   const last = days.at(-1) ?? first;
+  // Only the dated games are counted on their days (fix 1, M3); the others apart below.
+  const count = dated.length;
   const summary = (): string => {
-    if (first === null || last === null) return t.plural('schedule.gamesNoDate', games.length);
-    if (days.length <= 1) return t.plural('schedule.games', games.length, { date: dayText(first) });
+    if (first === null || last === null) return t.plural('schedule.gamesNoDate', count);
+    if (days.length <= 1) return t.plural('schedule.games', count, { date: dayText(first) });
     const words = { first: dayText(first), last: dayText(last) };
     return days.length === 2
-      ? t.plural('schedule.gamesOnTwoDays', games.length, words)
-      : t.plural('schedule.gamesAcrossDays', games.length, words);
+      ? t.plural('schedule.gamesOnTwoDays', count, words)
+      : t.plural('schedule.gamesAcrossDays', count, words);
   };
   return unrecorded.length === 0
     ? summary()

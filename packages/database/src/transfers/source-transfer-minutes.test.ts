@@ -1,12 +1,14 @@
 // Step 2.275's Done test, part 2 (the third practice run, list A): a season whose own games
 // in the source hold minutes names them, so its box score and statistics page show them; a
-// season whose games hold none names none, so neither page shows a minutes column (T-841).
+// finished season whose games hold none names none, so neither page shows a minutes column;
+// the source's running season keeps every column the export holds (S-244, T-841).
 // Both pages draw their columns from the one list statisticsKept gives (L7, step 2.273).
 import type { PGlite } from '@electric-sql/pglite';
 import { readSeasonRules, statisticsKept, type SourceData } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ids, sampleExport } from './source-transfer-sample.test-helper.ts';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
+import { checkSourceTotals } from './source-totals.ts';
 import { transferSourceExport } from './source-transfer.ts';
 
 let pglite: PGlite;
@@ -65,26 +67,71 @@ async function transfer(data: SourceData) {
   return league;
 }
 
-describe('minutes on a transferred season (step 2.275, T-841)', () => {
-  it('a season whose source holds minutes shows them; one whose source holds none shows none', async () => {
+describe('minutes on a transferred season (step 2.275, S-244, T-841)', () => {
+  /** The sample with the fall marked current, so the spring is a finished season. */
+  const finished = (data: SourceData): SourceData => ({
+    ...data,
+    seasons: data.seasons.map((s) => ({ ...s, isCurrent: s.id !== ids.s2 })),
+  });
+
+  it('a finished season whose source holds minutes shows them; one whose source holds none shows none', async () => {
     // The sample: the fall's games hold minutes, the spring's (later) games hold none.
-    const league = await transfer(sampleExport());
+    const league = await transfer(finished(sampleExport()));
     expect(await columnsOf(league.leagueId, 'Fall 2025')).toContain('minutes');
     expect(await columnsOf(league.leagueId, 'Spring 2026')).not.toContain('minutes');
     // The spring keeps the 2-pointers its games do hold.
     expect(await columnsOf(league.leagueId, 'Spring 2026')).toContain('fg2');
   });
 
-  it('a later season whose games hold minutes too shows them', async () => {
-    const data = sampleExport();
-    const minutesId = data.statDefinitions.find((d) => d.slug === 'minutes')?.id ?? '';
+  it('the running season keeps every column the export holds, for the games still to score (S-244)', async () => {
+    // The sample's spring is the source's current season: its games hold no minutes yet.
+    const league = await transfer(sampleExport());
+    expect(await columnsOf(league.leagueId, 'Spring 2026')).toContain('minutes');
+  });
+
+  it('a counted statistic recorded as 0 is kept; minutes of 0 are not (S-244)', async () => {
+    const data = finished(sampleExport());
+    const twos = data.statDefinitions.find((d) => d.slug === '2s_made')?.id ?? '';
+    const minutes = data.statDefinitions.find((d) => d.slug === 'minutes')?.id ?? '';
     const spring = data.gameStats.find((s) => s.gameId === ids.g3);
     if (spring === undefined) throw new Error('the sample has no spring line');
-    const league = await transfer({
-      ...data,
-      gameStats: [...data.gameStats, { ...spring, statDefinitionId: minutesId, value: 18 }],
+    // The spring's 2-pointers all recorded as 0, and one minutes row of 0.
+    const gameStats = [
+      ...data.gameStats.map((s) =>
+        s.gameId === ids.g3 && s.statDefinitionId === twos ? { ...s, value: 0 } : s,
+      ),
+      { ...spring, statDefinitionId: minutes, value: 0 },
+    ];
+    const league = await transfer({ ...data, gameStats });
+    expect(await columnsOf(league.leagueId, 'Spring 2026')).toContain('fg2');
+    expect(await columnsOf(league.leagueId, 'Spring 2026')).not.toContain('minutes');
+  });
+
+  it('the totals check and a second run report no column an earlier season shows (fix 1, H1)', async () => {
+    // The fall (finished) keeps the 2-pointers its games hold; the admin then takes them
+    // off the running spring, the league's current season.
+    const data = sampleExport();
+    const league = await transfer(data);
+    expect(await columnsOf(league.leagueId, 'Fall 2025')).toContain('fg2');
+    await pglite.query(
+      `update seasons set stat_keys = '{points,fg3,fg1,fouls}' where league_id = $1 and name = $2`,
+      [league.leagueId, 'Spring 2026'],
+    );
+    expect(await columnsOf(league.leagueId, 'Spring 2026')).not.toContain('fg2');
+    const notShown = (plan: { readonly notPlaced: readonly { readonly kind: string }[] }) =>
+      plan.notPlaced.filter((n) => n.kind === 'statistic-not-shown');
+    const totals = await checkSourceTotals({ pglite, league: league.slug, data });
+    if (!totals.ok) throw new Error(totals.problem);
+    expect(notShown(totals.plan)).toEqual([]);
+    const again = await transferSourceExport({
+      pglite,
+      league: league.slug,
+      actorEmail: league.email,
+      data,
+      dryRun: true,
+      clock,
     });
-    expect(await columnsOf(league.leagueId, 'Fall 2025')).toContain('minutes');
-    expect(await columnsOf(league.leagueId, 'Spring 2026')).toContain('minutes');
+    if (!again.ok) throw new Error(again.problem);
+    expect(notShown(again.plan)).toEqual([]);
   });
 });
