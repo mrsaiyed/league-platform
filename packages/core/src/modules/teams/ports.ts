@@ -93,6 +93,41 @@ export type RosterEntryRecord = {
   readonly version: number;
 };
 
+/**
+ * A player added at a scorer's table who waits for an admin's review (S-6, step 2.71):
+ * who, the number and team, and the game they were added at. A person's private fields
+ * are never part of it (R-16).
+ */
+export type TableReviewLine = {
+  readonly rosterEntryId: string;
+  readonly version: number;
+  readonly personId: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly jerseyNumber: string | null;
+  readonly teamId: string;
+  readonly teamName: string;
+  readonly gameId: string;
+  /** When the game was set to start, or null with no time. */
+  readonly gameStartsAt: Date | null;
+};
+
+/** An entry's facts as the scorer's table left them, for the admin's review. */
+export type TableEntry = {
+  readonly teamId: string;
+  readonly personId: string;
+  readonly addedAtGameId: string | null;
+  readonly needsReview: boolean;
+  readonly version: number;
+};
+
+/** A review's change: a name, the end of the review, or both. */
+export type TableReview = {
+  readonly firstName?: string;
+  readonly lastName?: string;
+  readonly confirm: boolean;
+};
+
 /** A roster entry with the name of its person, for the roster list. */
 export type RosterLine = RosterEntryRecord & {
   readonly firstName: string;
@@ -210,6 +245,29 @@ export type TeamsStore = {
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
   /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */
   readonly seasonArchived: (seasonId: string) => Promise<boolean>;
+  /** The season's players added at a scorer's table and waiting for review, by team, number, name. */
+  readonly listTablePlayers: (seasonId: string) => Promise<readonly TableReviewLine[]>;
+  /** An entry's table facts, or undefined if it is not here or its team or person is in the bin. */
+  readonly findTableEntry: (entryId: string) => Promise<TableEntry | undefined>;
+  /**
+   * Names the person, ends the review, or both, in one savepoint, only while the entry
+   * still waits for review at `version`: the new version, `jersey-taken` where the season
+   * wants unique numbers and someone wears it (0015), or undefined if it moved on.
+   */
+  readonly reviewTablePlayer: (
+    entryId: string,
+    version: number,
+    review: TableReview,
+  ) => Promise<number | 'jersey-taken' | undefined>;
+  /**
+   * Takes the entry away and sends the person to the bin (T-45) when nothing else holds
+   * them; refused while the person has a box score line in any game (S-45).
+   */
+  readonly binTablePlayer: (
+    entryId: string,
+    personId: string,
+    gameId: string,
+  ) => Promise<'removed' | 'has-lines' | 'failed'>;
   /** The season a division belongs to and whether it is in the bin, or undefined if not found. */
   readonly findDivision: (
     divisionId: string,

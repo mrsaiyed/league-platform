@@ -258,6 +258,12 @@ export const enError = {
   'error.teams.add_to_roster.roster-locked':
     'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.add_to_roster.team-not-found': 'That team is not there.',
+  'error.teams.bin_table_player.changed-since-read':
+    'Someone changed this player since you opened the page. Open it again.',
+  'error.teams.bin_table_player.has-lines':
+    'This player has numbers in a game, so they stay. Give them a name or confirm them instead.',
+  'error.teams.bin_table_player.not-to-review': 'This player is not waiting for review.',
+  'error.teams.bin_table_player.roster-entry-not-found': 'That player is not there.',
   'error.teams.change_roster_entry.already-left':
     'This person has left the team, so their entry can no longer be changed.',
   'error.teams.change_roster_entry.jersey-taken':
@@ -311,6 +317,13 @@ export const enError = {
   'error.teams.reorder_roster.roster-locked':
     'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.reorder_roster.team-not-found': 'That team is not there.',
+  'error.teams.review_table_player.changed-since-read':
+    'Someone changed this player since you opened the page. Open it again.',
+  'error.teams.review_table_player.jersey-taken':
+    'Someone on the team already wears this number, and the season wants unique numbers. Change one number on the team first.',
+  'error.teams.review_table_player.needs-name-or-number': 'A player needs a name or a number.',
+  'error.teams.review_table_player.not-to-review': 'This player is not waiting for review.',
+  'error.teams.review_table_player.roster-entry-not-found': 'That player is not there.',
   'error.teams.set_logo.logo-not-png':
     'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.',
   'error.teams.set_logo.logo-too-big':

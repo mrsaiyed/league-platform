@@ -299,3 +299,6 @@ export { listExportTeams } from './list-export-teams.ts';
 export { lockExportBuild } from './lock-export-build.ts';
 export { updateExport } from './update-export.ts';
 export { searchByName } from './search-by-name.ts';
+export { listTablePlayersToReview } from './list-table-players-to-review.ts';
+export { findTableEntry } from './find-table-entry.ts';
+export { reviewTablePlayer } from './review-table-player.ts';

@@ -29,6 +29,10 @@ export type MemoryTeams = {
   today: string;
   /** Roster entries added at a scorer's table, waiting for an admin's review (S-6, 0015). */
   waitingForReview: string[];
+  /** The game each entry added at a scorer's table was added at, by entry id (step 2.71). */
+  addedAt: Record<string, string>;
+  /** People with a box score line in some game (S-45). */
+  withLines: string[];
   grants: Grant[];
   /** The league's stored setting rows by key, as setting_values keeps them. */
   settings: Record<string, StoredSetting[]>;
@@ -155,6 +159,8 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
     uniqueJerseys: false,
     today: '2026-11-15',
     waitingForReview: [],
+    addedAt: {},
+    withLines: [],
     grants: [],
     settings: {},
     activity: [],
@@ -327,6 +333,76 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
         seasonArchived: async (seasonId) =>
           s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
         seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
+        listTablePlayers: async (seasonId) =>
+          s.roster.flatMap((e) => {
+            const team = s.teams.find((t) => t.id === e.teamId && t.seasonId === seasonId);
+            const p = s.people.find((x) => x.id === e.personId && !x.binned);
+            const gameId = s.addedAt[e.id];
+            if (!s.waitingForReview.includes(e.id) || gameId === undefined) return [];
+            if (team === undefined || p === undefined || e.leftOn !== null) return [];
+            return [
+              {
+                rosterEntryId: e.id,
+                version: e.version,
+                personId: e.personId,
+                firstName: p.firstName,
+                lastName: p.lastName,
+                jerseyNumber: e.jerseyNumber,
+                teamId: e.teamId,
+                teamName: team.name,
+                gameId,
+                gameStartsAt: null,
+              },
+            ];
+          }),
+        findTableEntry: async (id) => {
+          const e = s.roster.find((x) => x.id === id && x.leftOn === null);
+          return e === undefined
+            ? undefined
+            : {
+                teamId: e.teamId,
+                personId: e.personId,
+                addedAtGameId: s.addedAt[e.id] ?? null,
+                needsReview: s.waitingForReview.includes(e.id),
+                version: e.version,
+              };
+        },
+        reviewTablePlayer: async (id, version, review) => {
+          const at = s.roster.findIndex((x) => x.id === id && x.version === version);
+          const e = s.roster[at];
+          if (e === undefined || !s.waitingForReview.includes(id)) return undefined;
+          const worn = s.roster.some(
+            (x) =>
+              x.teamId === e.teamId &&
+              x.id !== id &&
+              x.leftOn === null &&
+              !s.waitingForReview.includes(x.id) &&
+              e.jerseyNumber !== null &&
+              x.jerseyNumber === e.jerseyNumber,
+          );
+          if (review.confirm && worn && s.uniqueJerseys) return 'jersey-taken';
+          s.people = s.people.map((p) =>
+            p.id === e.personId
+              ? {
+                  ...p,
+                  ...(review.firstName === undefined ? {} : { firstName: review.firstName }),
+                  ...(review.lastName === undefined ? {} : { lastName: review.lastName }),
+                }
+              : p,
+          );
+          if (review.confirm) s.waitingForReview = s.waitingForReview.filter((x) => x !== id);
+          s.roster[at] = { ...e, version: e.version + 1 };
+          return e.version + 1;
+        },
+        binTablePlayer: async (id, personId) => {
+          if (s.withLines.includes(personId)) return 'has-lines';
+          s.roster = s.roster.filter((e) => e.id !== id);
+          s.waitingForReview = s.waitingForReview.filter((x) => x !== id);
+          if (!s.roster.some((e) => e.personId === personId)) {
+            s.people = s.people.map((p) => (p.id === personId ? { ...p, binned: true } : p));
+          }
+          return 'removed';
+        },
         findDivision: async (id) => s.divisions.find((d) => d.id === id),
       },
     };
