@@ -54,6 +54,12 @@ export function resendEmail(options: ResendEmailOptions): EmailSender {
             text: message.text,
             ...(message.replyTo === undefined ? {} : { reply_to: message.replyTo }),
             ...(message.headers === undefined ? {} : { headers: message.headers }),
+            // Sent back on every callback about this email (step 2.137, email-callbacks.ts).
+            ...(message.tags === undefined
+              ? {}
+              : {
+                  tags: Object.entries(message.tags).map(([name, value]) => ({ name, value })),
+                }),
           }),
           signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
         });

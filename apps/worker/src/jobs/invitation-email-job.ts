@@ -21,6 +21,15 @@
 // retry after the service's answer was lost or unreadable (`unavailable`,
 // `unexpected-answer`) may send a second email, whose link ends the first (record 023).
 //
+// A delivery row for every email (step 2.137, N-10, T-863): before anything else, an
+// invitation whose address is blocked (it hard-bounced or complained) is not emailed: no
+// link is made, and the delivery row says `blocked`, so the Admins page can say it could
+// not be delivered. Otherwise, once the service accepted the email, a second transaction
+// records it with the service's id; the email carries the league's and the job's ids as
+// tags, which the service sends back signed on every callback about it. The row is one per
+// job: the job run twice records one delivery, moved to its newest email. If that record
+// fails, the job fails and its retry sends a new link (record 023's case).
+//
 // Nothing to send (the invitation is no longer pending, the league takes no new
 // people, its program is gone, the sender can no longer give the role): the job
 // finishes quietly. A failure is thrown and kept by the queue as a fixed code only
@@ -32,6 +41,7 @@ import {
   issueInvitationLink,
   leagueUrl,
   type AccessTx,
+  type EmailDeliveriesStore,
   type EmailMessage,
   type EmailSender,
   type JobHandler,
@@ -45,6 +55,8 @@ import { leagueTranslator } from '@srleagues/site';
 /** What the job's transaction offers: the access module's stores and the league's own row. */
 export type InvitationEmailTx = AccessTx & {
   readonly leagues: Pick<LeaguesStore, 'currentLeague' | 'leagueWording'>;
+  /** The league's delivery rows and the blocked addresses (step 2.137, 0049). */
+  readonly emailDeliveries: EmailDeliveriesStore;
 };
 
 export type InvitationEmailDeps = {
@@ -131,6 +143,19 @@ export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
       async (tx): Promise<EmailMessage | undefined> => {
         const league = await tx.leagues.currentLeague();
         if (league === undefined) return undefined;
+        // A blocked address is not emailed, and no new link ends the one before (N-10).
+        const found = await tx.access.findInvitation(invitationId.toLowerCase());
+        if (found !== undefined && found.status === 'pending') {
+          if (await tx.emailDeliveries.isBlocked(found.email)) {
+            await tx.emailDeliveries.recordSent({
+              jobId: job.id,
+              invitationId: found.id,
+              address: found.email,
+              serviceMessageId: null,
+            });
+            return undefined;
+          }
+        }
         const words = leagueTranslator('en', await tx.leagues.leagueWording());
         const link = await issueInvitationLink(tx, invitationId);
         if (link === undefined) return undefined;
@@ -158,6 +183,7 @@ export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
             text: rendered.text,
             idempotencyKey: emailKeyFor(link.invitation.id, link.token),
             carries: 'link',
+            tags: { leagueId: job.leagueId, jobId: job.id },
           };
         } catch {
           // Thrown inside the transaction, so the new link is rolled back with it.
@@ -168,6 +194,17 @@ export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
     if (message === undefined) return;
 
     // 2. Only now, the email.
-    await deps.email.send(message);
+    const sent = await deps.email.send(message);
+
+    // 3. Its delivery row, one per job (step 2.137).
+    const invitedId = invitationId.toLowerCase();
+    await deps.transaction(context, (tx) =>
+      tx.emailDeliveries.recordSent({
+        jobId: job.id,
+        invitationId: invitedId,
+        address: message.to,
+        serviceMessageId: sent.id,
+      }),
+    );
   };
 }

@@ -55,7 +55,9 @@ const historyTables = [
  * its owner deleted over 30 days ago, the league set only, T-615)
  * (stores/delete-league-commands.test.ts). Step 2.209 part 2 added record_worker_beat (the
  * worker's one row, at most once in 15 s, T-680) and worker_health_figures (three counts and
- * times for the health answer, no league or person, T-681) (db/worker-health.test.ts).
+ * times for the health answer, no league or person, T-681) (db/worker-health.test.ts). Step
+ * 2.137 added email_address_blocked, block_email_address and unblock_email_address (an address
+ * key only, never an address; email_status.blocked_addresses) (stores/email-deliveries-store.test.ts).
  */
 /** Every owner-run function in every schema but the system's, as `schema.name`. */
 const ownerRunFunctions = `select n.nspname || '.' || p.proname as name from pg_proc p
@@ -67,6 +69,7 @@ const definerFunctions = [
   'public.access_list_names',
   'public.account_for_sign_in',
   'public.account_of_sign_in',
+  'public.block_email_address',
   'public.change_own_email',
   'public.check_league_has_default_program',
   'public.check_league_slug_free',
@@ -74,6 +77,7 @@ const definerFunctions = [
   'public.check_owner_not_erased',
   'public.claim_sign_in_removals',
   'public.create_own_profile',
+  'public.email_address_blocked',
   'public.email_free_for_own_account',
   'public.empty_binned_person',
   'public.empty_person',
@@ -91,6 +95,7 @@ const definerFunctions = [
   'public.settle_sign_in_removal',
   'public.sign_in_removals_waiting',
   'public.take_jobs',
+  'public.unblock_email_address',
   'public.worker_health_figures',
 ];
 /** The sign-in store's tables (record 052): schema sign_in, reached only by sign_in_store. */

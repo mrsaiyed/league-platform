@@ -67,6 +67,16 @@ const view = (i: StoredInvitation): Invitation => ({
   acceptedByAccountId: i.acceptedBy,
 });
 
+/** A delivery row as the memory stand-in keeps it (the address lower-cased, for the test). */
+export type MemoryDelivery = {
+  id: string;
+  jobId: string;
+  invitationId: string;
+  address: string;
+  serviceMessageId: string | null;
+  status: string;
+};
+
 export function memoryLeague() {
   const db = {
     state: {
@@ -84,6 +94,11 @@ export function memoryLeague() {
       activity: [],
     } as MemoryLeague,
     jobs: [] as Job[],
+    /** The delivery rows (one per job) and the blocked addresses (step 2.137, 0049). */
+    mail: {
+      deliveries: [] as MemoryDelivery[],
+      blocked: [] as string[],
+    },
     opened: [] as CommandContext[],
     /** Transactions running now: 0 once every one has committed or rolled back. */
     open: 0,
@@ -94,8 +109,41 @@ export function memoryLeague() {
     db.open++;
     try {
       const s = structuredClone(db.state);
+      const mail = structuredClone(db.mail);
       const staged: Job[] = [];
       const result = await work({
+        emailDeliveries: {
+          isBlocked: async (address) => mail.blocked.includes(address.toLowerCase()),
+          recordSent: async (d) => {
+            const status = d.serviceMessageId === null ? 'blocked' : 'sent';
+            const earlier = mail.deliveries.find((row) => row.jobId === d.jobId);
+            if (earlier !== undefined) {
+              Object.assign(earlier, { ...d, address: d.address.toLowerCase(), status });
+              return earlier.id;
+            }
+            const row = { id: nextId(), ...d, address: d.address.toLowerCase(), status };
+            mail.deliveries.push(row);
+            return row.id;
+          },
+          recordOutcome: async (c) => {
+            const row = mail.deliveries.find(
+              (d) => d.jobId === c.jobId && d.serviceMessageId === c.serviceMessageId,
+            );
+            if (row === undefined) return 'unknown';
+            const from = c.outcome === 'delivered' ? ['sent'] : ['sent', 'delivered'];
+            if (!from.includes(row.status)) return 'unchanged';
+            row.status = c.outcome;
+            if (c.outcome !== 'delivered' && !mail.blocked.includes(row.address)) {
+              mail.blocked.push(row.address);
+            }
+            return 'recorded';
+          },
+          unblock: async (address) => {
+            const before = mail.blocked.length;
+            mail.blocked = mail.blocked.filter((a) => a !== address.toLowerCase());
+            return mail.blocked.length < before;
+          },
+        },
         jobs: { enqueue: async (job) => void staged.push(job) },
         leagues: { currentLeague: async () => s.league, leagueWording: async () => s.wording },
         activity: { record: async (entry) => void s.activity.push(entry), list: async () => [] },
@@ -194,6 +242,7 @@ export function memoryLeague() {
       });
       // Commit: the copy and the jobs are kept only now.
       db.state = s;
+      db.mail = mail;
       db.jobs.push(...staged);
       return result;
     } finally {
