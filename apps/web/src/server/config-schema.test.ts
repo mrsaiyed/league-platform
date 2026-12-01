@@ -590,6 +590,10 @@ describe('loadConfig', () => {
     expect(loadConfig(localOnly)[name]).toBeUndefined();
     expect(loadConfig({ ...localOnly, [name]: 'still-waters' })[name]).toBe('still-waters');
     expect(failure({ ...localOnly, [name]: 'Still Waters' }).invalid.join()).toContain(name);
+    // Several, with commas between (step 2.277, fix 1); never an empty name.
+    const two = 'still-waters,harbor-city';
+    expect(loadConfig({ ...localOnly, [name]: two })[name]).toBe(two);
+    expect(failure({ ...localOnly, [name]: 'still-waters,' }).invalid.join()).toContain(name);
     for (const appEnv of ['staging', 'production']) {
       expect(failure({ ...production, APP_ENV: appEnv, [name]: 'still-waters' }).invalid).toEqual([
         `${name}: invalid, may be set only when APP_ENV is local or test`,

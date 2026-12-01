@@ -28,7 +28,7 @@ All six are mock screens of the made-up league "Larkvale", in `docs/design/mocks
 2. The answer fills in the usual settings. You can change every one of them later.
 3. Set-up is five short screens (step 2.269, S-227): the kind of league, name and place, who plays, how many groups, then its starting settings. Every screen can be skipped. The mock drew four; who plays got a screen of its own because moving to adults needs its own confirmation (full names shown), and the groups come before the starting settings so the settings show the groups' word.
 4. If nobody says who plays, the league is treated as a children's league until an admin answers. That is the safe side.
-5. A kind of league sets who plays. How names are shown then follows who plays, as it does today.
+5. A kind of league sets who plays: in the set-up it preselects the answer on the who-plays screen, unless the admin answered that screen earlier in the same set-up (S-255). How names are shown then follows who plays, as it does today.
 6. Choosing another kind later never changes who plays or names in one tap. Those still go through their own save, with its questions.
 7. League settings becomes one page of six sections: League, Season, Game rules, Scoring and stats, Standings, Privacy and public site.
 8. Each section shows its main value without being opened, and each setting has a few words, not a paragraph.

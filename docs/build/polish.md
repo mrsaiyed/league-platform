@@ -317,3 +317,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.129: one saved notice per person (`saved-notice.ts`): a search in one tab erases a "Saved" notice another tab has not drawn yet; key the store by holder and screen (review L5)
 
 - 2.262's check: a straight quote of 12+ letters passes when it is any part of a longer message; tighten to whole messages or a marked part.
+
+- 2.277: the mock shows one Skip beside Next; ours shows 'Skip the set-up' on its own line under it.

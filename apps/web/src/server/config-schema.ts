@@ -129,12 +129,16 @@ const schema = z.object({
     .string()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a short name')
     .optional(),
-  // A made-up league's short name, made "not set up" as the stand-in's world is made (step
-  // 2.269): so a browser test walks the set-up a new league is offered. Every other made-up
-  // league arrives set up. Only the stand-in's world reads it; only local and test.
+  // A made-up league's short name, or several with commas between, made "not set up" as the
+  // stand-in's world is made (step 2.269; several since step 2.277's fix 1): so a browser
+  // test walks the set-up a new league is offered. Every other made-up league arrives set
+  // up. Only the stand-in's world reads it; only local and test.
   LOCAL_NOT_SET_UP: z
     .string()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a short name')
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*(?:,[a-z0-9]+(?:-[a-z0-9]+)*)*$/,
+      'must be short names with commas between',
+    )
     .optional(),
   // What local work and tests run on (record 055): 'stand-in', the made-up leagues in
   // this process's memory (the default), or 'made-up-database', the made-up seed
