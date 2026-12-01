@@ -112,6 +112,21 @@ async function journey(browser, origin, scripts) {
       (await said.innerText(limit)).trim() === `Saved: ${named}.`,
     );
     note(`${how}: said once`, (await page.locator('[data-said]').count()) === 1);
+    if (scripts) {
+      // The pressed Save is gone with its page: the focus is in the saved row (review M1).
+      await page.waitForFunction(
+        (where) => document.querySelector(where)?.contains(document.activeElement) === true,
+        `li[data-row="${row}"]`,
+        limit,
+      );
+      note(
+        `${how}: the focus is in the saved row`,
+        await page.evaluate(
+          (where) => document.querySelector(where)?.contains(document.activeElement) === true,
+          `li[data-row="${row}"]`,
+        ),
+      );
+    }
     note(
       `${how}: the row shows the saved number`,
       (await page.locator(`li[data-row="${row}"] .settings-row-value`).innerText(limit)) === '4',

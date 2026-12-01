@@ -33,7 +33,14 @@ import { HandOverRow } from '../hand-over-area/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
 import { WordsPanel } from './words-panel.tsx';
 import { archiveAsk, publishAsk, PublishPanel, publishPlace } from './publish-panel.tsx';
-import { areaOf, SettingForms, valueText, type Say, type ShortWords } from './setting-fields.tsx';
+import {
+  areaOf,
+  noteLines,
+  SettingForms,
+  valueText,
+  type Say,
+  type ShortWords,
+} from './setting-fields.tsx';
 import {
   BackToSection,
   fewWords,
@@ -413,6 +420,18 @@ export async function SettingsPage({
               {open === 'scoring' && notes !== undefined && rows.length === 0 ? (
                 <EmptyPanel text={t('adminSettings.none')} />
               ) : null}
+              {/* A group's sentences (Privacy's audience and names policy, R-14) are said on
+                  the section's own page too, above its rows, so every setting of the group
+                  is reached past them (review of step 2.267, Low 1). */}
+              {notes === undefined
+                ? null
+                : [...new Set(rowsOf(open, rows).map((row) => areaOf(row.key)))].map((area) =>
+                    notes.area?.[area] === undefined ? null : (
+                      <div key={area} className="settings-section-notes" data-notes={area}>
+                        {noteLines(notes.area[area], say)}
+                      </div>
+                    ),
+                  )}
               <SettingRows rows={rowsIn(open)} />
               {open === 'league' ? (
                 <>

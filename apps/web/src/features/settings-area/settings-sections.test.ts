@@ -15,7 +15,7 @@ import { seasonParts } from '../season-settings/index.ts';
 import { standInAdminSettings } from '../../server/stand-in-admin-settings.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
 import { fewWords, SectionsNav, SettingRows } from './sections-nav.tsx';
-import { settingAddress } from './section-address.ts';
+import { settingAddress, statusAnswerAddress } from './section-address.ts';
 import { SettingForms } from './setting-fields.tsx';
 import {
   leagueRowNamed,
@@ -149,6 +149,16 @@ describe('each setting a row with its own page (step 2.267 part 3, T-822)', () =
     const league = { id: 'league-1', slug: 'made-up-league', status: 'live' } as const;
     expect(settingAddress(league, 'privacy', 'public-names')).toBe(
       '/made-up-league/admin/settings?section=privacy&setting=public-names',
+    );
+  });
+
+  it("says a refused Publish, Archive or Un-archive on Publishing's own page", () => {
+    const league = { id: 'league-1', slug: 'made-up-league', status: 'live' } as const;
+    expect(statusAnswerAddress(league, { kind: 'refused' })).toBe(
+      '/made-up-league/admin/settings?section=privacy&setting=publish',
+    );
+    expect(statusAnswerAddress(league, { kind: 'done' })).toBe(
+      '/made-up-league/admin/settings?section=privacy',
     );
   });
 

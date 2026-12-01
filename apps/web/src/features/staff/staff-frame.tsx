@@ -31,6 +31,7 @@ import { siteOfThisRequest } from '../../server/league-site.ts';
 import { requestPath, signedInEmail } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
+import { settingAddress } from '../settings-area/index.ts';
 import { accountMenuOf, displayStylesheet, SiteFooter } from '../shell/index.ts';
 import { CloseWhenLeft } from './close-when-left.tsx';
 import { staffPlaceAt } from './staff-area.ts';
@@ -136,7 +137,7 @@ export async function StaffFrame({
   // settings (step 2.240), Publishing's own page (step 2.267, T-822); the command decides
   // who may publish.
   const publishAt = view.areas.includes('settings')
-    ? `${leagueUrl(league, 'admin-area', { area: 'settings', query: { section: 'privacy', setting: 'publish' } })}#publish`
+    ? `${settingAddress(league, 'privacy', 'publish')}#publish`
     : null;
   const ports = await webPorts();
   const menu = (

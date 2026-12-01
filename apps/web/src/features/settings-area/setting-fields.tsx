@@ -221,6 +221,21 @@ function About({ row, say }: { readonly row: LeagueSettingRow; readonly say: Say
 }
 
 /** One form for each setting that can be set for the league. */
+/** A page's added sentences, each a paragraph, a link after its words when it has one. */
+export function noteLines(said: readonly Line[] | undefined, say: Say) {
+  return (said ?? []).map((line) => (
+    <p key={line.key}>
+      {say(line.key, line.params)}
+      {line.link === undefined ? null : (
+        <>
+          {' '}
+          <a href={line.link.href}>{say(line.link.key)}</a>
+        </>
+      )}
+    </p>
+  ));
+}
+
 export function SettingForms({
   rows,
   league,
@@ -246,18 +261,7 @@ export function SettingForms({
   /** Each setting's few words (step 2.267); without them, each is named by its full sentence. */
   readonly short?: (row: LeagueSettingRow) => ShortWords | undefined;
 }) {
-  const lines = (said: readonly Line[] | undefined) =>
-    (said ?? []).map((line) => (
-      <p key={line.key}>
-        {say(line.key, line.params)}
-        {line.link === undefined ? null : (
-          <>
-            {' '}
-            <a href={line.link.href}>{say(line.link.key)}</a>
-          </>
-        )}
-      </p>
-    ));
+  const lines = (said: readonly Line[] | undefined) => noteLines(said, say);
   return (
     <>
       {byArea(rows).map((group) => (

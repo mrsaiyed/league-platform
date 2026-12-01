@@ -87,7 +87,10 @@ export type SettingRow = {
   readonly name: string;
   /** Its current value in a few words. */
   readonly value?: string | undefined;
-  /** Its own form page; none for someone who may not change it. */
+  /**
+   * Its own form page; none for a row that has no page. A setting's row links to its page
+   * even for an admin who may not change it: the page shows the form, disabled.
+   */
   readonly href?: string | undefined;
   /** The row's own anchor, where a save comes back to. */
   readonly id?: string | undefined;
@@ -132,7 +135,11 @@ export function SettingRows({
                 {words}
               </a>
             )}
-            {row.said === undefined ? null : <SaidLine kind="saved">{row.said}</SaidLine>}
+            {row.said === undefined ? null : (
+              <SaidLine kind="saved" takeFocus>
+                {row.said}
+              </SaidLine>
+            )}
           </li>
         );
       })}

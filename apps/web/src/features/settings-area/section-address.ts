@@ -32,3 +32,16 @@ export const settingAddress = (
   section: SettingsSection,
   row: string,
 ): string => sectionAddress(league, section, { [settingQuery]: row });
+
+/**
+ * Where Publish, Archive and Un-archive send the browser back to (T-820): done, Privacy's
+ * section, whose list says the league's new state; refused, Publishing's own page, where
+ * the form and the list of what is missing are, so the refusal is said where it is mended.
+ */
+export const statusAnswerAddress = (
+  league: LeagueAddressee,
+  answer: { readonly kind: 'done' | 'refused' },
+): string =>
+  answer.kind === 'done'
+    ? sectionAddress(league, 'privacy')
+    : settingAddress(league, 'privacy', 'publish');

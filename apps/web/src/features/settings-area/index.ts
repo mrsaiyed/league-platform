@@ -9,7 +9,7 @@ export {
   type SectionValues,
   type SettingRow,
 } from './sections-nav.tsx';
-export { sectionAddress, settingsListAddress } from './section-address.ts';
+export { sectionAddress, settingAddress, settingsListAddress } from './section-address.ts';
 export {
   sectionHome,
   sectionNamed,

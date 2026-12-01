@@ -13,7 +13,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { answerQuery, leagueStatusThing, type Answer } from './answer.ts';
 import type { Fields } from './form-input.ts';
-import { sectionAddress } from './section-address.ts';
+import { statusAnswerAddress } from './section-address.ts';
 
 export type SettingsAction = {
   readonly context: CommandContext;
@@ -47,6 +47,7 @@ export async function runSettingsAction(
       said: answerQuery(answer),
     });
   }
-  // Publish, Archive and Un-archive are Privacy and public site's (T-820).
-  return redirect(sectionAddress(view.context.league, 'privacy'));
+  // Publish, Archive and Un-archive are Privacy and public site's (T-820); a refusal is
+  // said on Publishing's own page, beside the form and what is missing.
+  return redirect(statusAnswerAddress(view.context.league, answer));
 }

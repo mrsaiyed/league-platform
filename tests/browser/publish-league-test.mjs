@@ -264,12 +264,36 @@ if (browser) {
     await form.getByRole('button', { name: 'Archive' }).click();
     const refusal = page.locator('main > .ui-notice[data-kind=error][role=alert]');
     await refusal.waitFor({ timeout: 10_000 });
+    // Said on Publishing's own page, where the form and what is missing are (review M2).
+    const landed = new URL(page.url());
+    note(
+      "the refusal is said on Publishing's own page",
+      landed.searchParams.get('section') === 'privacy' &&
+        landed.searchParams.get('setting') === 'publish' &&
+        (await page.locator('section#publish').count()) === 1,
+      page.url(),
+    );
     await page.goto(settings);
     note(
       'nothing was archived',
       (await page.locator('section#publish').getAttribute('data-status')) === 'live',
     );
     await context.close();
+  });
+
+  // Privacy's own sentences (the audience, the names policy now, R-14) are said on the
+  // section's page, above the rows, not only on its first setting's page (review Low 1).
+  await step("Privacy's sentences are on its section page", async () => {
+    await owner.goto(`${origin}/${league}/admin/settings?section=privacy`);
+    const notes = owner.locator(
+      '.settings-section-page[data-section=privacy] [data-notes=privacy]',
+    );
+    const words = (await notes.innerText({ timeout: 10_000 })).trim();
+    note(
+      "Privacy's sentences are on its section page",
+      words.startsWith('Your league ') && words.includes('Choose less here at any time.'),
+      words.slice(0, 120),
+    );
   });
 }
 
