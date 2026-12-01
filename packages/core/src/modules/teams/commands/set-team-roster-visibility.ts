@@ -3,10 +3,11 @@
 // everyone else is sent none of them. Only the league's admins set it: the owner and an
 // admin of the whole league (`teams.manage` across the league, T-889). An admin limited to
 // one program is refused, as it is not sent a staff-only roster either (record 085); a
-// coach's own say waits for stage 4. The save names the version it started from (T-46).
+// coach's own say waits for stage 4. Not while the league is archived or suspended (U-9). The save names the version it started from (T-46).
 import { z } from 'zod';
-import { hasPermission, leagueScope, recordActivity } from '../../access/index.ts';
+import { leagueScope, recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
+import { mayChangeTeams } from '../policy.ts';
 import type { TeamsTx } from '../ports.ts';
 import { teamRosterVisibility } from '../team-fields.ts';
 import { teamInArchivedSeason } from '../archived-season.ts';
@@ -24,8 +25,7 @@ export const setTeamRosterVisibility = defineCommand({
     version: z.number().int().positive(),
     rosterVisibility: teamRosterVisibility,
   }),
-  allowed: async (context, _input, tx: TeamsTx) =>
-    hasPermission(context, tx, 'teams.manage', leagueScope),
+  allowed: async (context, _input, tx: TeamsTx) => mayChangeTeams(context, tx, leagueScope),
   run: async ({
     context,
     input,
