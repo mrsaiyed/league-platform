@@ -400,8 +400,8 @@ function GameList({
           <div className="admin-game-panel">
             <GameCard
               marks="emblem"
-              home={{ name: game.homeName, score: game.homeScore }}
-              away={{ name: game.awayName, score: game.awayScore }}
+              home={{ name: game.homeName, color: game.homeColor, score: game.homeScore }}
+              away={{ name: game.awayName, color: game.awayColor, score: game.awayScore }}
               status={game.status}
               finalPill={finalPillOf(t, game.overtimePeriods)}
               whenText={gameWhenText(game.startsAt, times)}
@@ -482,8 +482,16 @@ function WaitingList({
           <div className="admin-game-panel">
             <GameCard
               marks="emblem"
-              home={{ name: names.teams[game.homeTeamId] ?? '', score: null }}
-              away={{ name: names.teams[game.awayTeamId] ?? '', score: null }}
+              home={{
+                name: names.teams[game.homeTeamId] ?? '',
+                color: names.teamColors[game.homeTeamId] ?? null,
+                score: null,
+              }}
+              away={{
+                name: names.teams[game.awayTeamId] ?? '',
+                color: names.teamColors[game.awayTeamId] ?? null,
+                score: null,
+              }}
               status="postponed"
               whenText={gameWhenText(game.startsAt, scene.times)}
               labels={scene.labels}

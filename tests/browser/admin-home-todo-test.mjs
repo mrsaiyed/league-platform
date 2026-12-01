@@ -6,7 +6,9 @@
 // (APP_ENV=test); nothing leaves this computer. Builds the app first unless given
 // --no-build. Things are found by their own `data-…` marks. A game with no date yet, which
 // no screen makes, is put in a round of the current season by LOCAL_UNDATED_GAME: the home
-// says one game has no time yet, and its button lands on the schedule too.
+// says one game has no time yet, and its button lands on the schedule too. Part 2: the
+// owner's "Recent activity" at 390 and 1280 (one to ten lines, a link to the whole log), and
+// a scheduler's home with no activity and no walk-up line.
 import {
   buildNext,
   freePort,
@@ -100,6 +102,55 @@ if (built) {
     note('its button lands on the schedule', landed.pathname === scheduleAddress, landed.href);
     note('the schedule shows the draft', (await page.locator('[data-draft-count]').count()) === 1);
     await context.close();
+
+    // Part 2: "Recent activity" for who may read the log, at 390 and 1280; never for a
+    // scheduler, who has neither the log nor People (no walk-up line either).
+    for (const [who, token, width] of [
+      ['owner', 'local-owner-token', 390],
+      ['owner', 'local-owner-token', 1280],
+      ['scheduler', 'local-scheduler-token', 390],
+    ]) {
+      at = `recent activity, ${who} at ${width}`;
+      const seen = await browser.newContext({
+        javaScriptEnabled: false,
+        viewport: { width, height: 844 },
+      });
+      await seen.addCookies([{ name: 'srl_session', value: token, url: origin }]);
+      const home = await seen.newPage();
+      home.setDefaultTimeout(60_000);
+      await home.goto(`${origin}/north-valley/admin`);
+      const recent = home.locator('[data-recent-activity]');
+      const entries = recent.locator('li[data-entry]');
+      if (who === 'owner') {
+        note(`${who} ${width}: has "Recent activity"`, (await recent.count()) === 1);
+        const count = await entries.count();
+        note(`${who} ${width}: one to ten lines`, count >= 1 && count <= 10, String(count));
+        const newest = (await entries.first().textContent()) ?? '';
+        note(
+          `${who} ${width}: the newest line is the game just added to the draft`,
+          newest.includes('Added a game to the schedule draft'),
+          newest,
+        );
+        const link = recent.locator('a', { hasText: 'See the whole activity log' });
+        note(
+          `${who} ${width}: it links to the log`,
+          (await link.getAttribute('href')) === '/north-valley/admin/settings/activity',
+          (await link.getAttribute('href')) ?? 'none',
+        );
+        const wide = await home.evaluate(() => document.documentElement.scrollWidth);
+        note(`${who} ${width}: no sideways scroll`, wide <= width, String(wide));
+      } else {
+        note(`${who}: has a "To do"`, (await home.locator('[data-todo]').count()) === 1);
+        note(`${who}: no "Recent activity"`, (await recent.count()) === 0);
+        note(
+          `${who}: no walk-up line`,
+          (await home.locator('[data-todo-kind="walk-ups"]').count()) === 0,
+        );
+        note(`${who}: no log entry anywhere`, (await home.locator('[data-entry]').count()) === 0);
+      }
+      await home.screenshot({ path: `.local/admin-home-${who}-${width}.png`, fullPage: true });
+      await seen.close();
+    }
   } catch (error) {
     failures.push(`${at}: ${whatWentWrong(error)}`);
   } finally {

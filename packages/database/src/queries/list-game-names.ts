@@ -1,5 +1,5 @@
 // The words the games area and the tracker show beside a league's games (step 2.93 part 6,
-// apps/web's games.namesOf): every team of the scope's league by id and name, in the bin
+// apps/web's games.namesOf): every team of the scope's league by id, name and color, in the bin
 // or not (and whether it is), so an old game keeps its teams' names; every season by id and name, so an earlier
 // round of another season is named with its season (step 2.156); and who is assigned to
 // score each game, as account ids. An account's name is not read here: the fence lets an
@@ -14,6 +14,8 @@ export type GameNamesRows = {
     readonly id: string;
     readonly name: string;
     readonly removed: boolean;
+    /** The team's own color, #rrggbb, for its shield (step 2.129 part 2); null: none. */
+    readonly color: string | null;
   }[];
   readonly seasons: readonly { readonly id: string; readonly name: string }[];
   readonly assignments: readonly { readonly gameId: string; readonly accountId: string }[];
@@ -23,7 +25,7 @@ export async function listGameNames(scope: LeagueScope): Promise<GameNamesRows> 
   const tx = transactionOf(scope);
   const teams = await tx
     .selectFrom('teams')
-    .select(['id', 'name', 'deleted_at'])
+    .select(['id', 'name', 'deleted_at', 'color'])
     .where('league_id', '=', scope.leagueId)
     .orderBy('id')
     .execute();
@@ -42,7 +44,12 @@ export async function listGameNames(scope: LeagueScope): Promise<GameNamesRows> 
     .orderBy('id')
     .execute();
   return {
-    teams: teams.map((row) => ({ id: row.id, name: row.name, removed: row.deleted_at !== null })),
+    teams: teams.map((row) => ({
+      id: row.id,
+      name: row.name,
+      removed: row.deleted_at !== null,
+      color: row.color,
+    })),
     seasons: seasons.map((row) => ({ id: row.id, name: row.name })),
     assignments: assignments.map((row) => ({ gameId: row.game_id, accountId: row.account_id })),
   };

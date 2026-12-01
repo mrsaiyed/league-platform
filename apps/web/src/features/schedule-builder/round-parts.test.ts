@@ -13,6 +13,8 @@ const game = (n: number): GridGame => ({
   homeTeamId: 'h',
   awayTeamId: 'a',
   homeName: 'Badgers',
+  homeColor: null,
+  awayColor: null,
   awayName: 'Otters',
   roundId,
   date: '2026-11-30',

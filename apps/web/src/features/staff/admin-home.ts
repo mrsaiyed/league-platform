@@ -9,7 +9,7 @@ import type { AdminArea } from '@srleagues/core';
 export const needsResultAnchor = 'needs-result';
 
 /** One kind of thing waiting on the admin's home, each a button to its task. */
-export type TodoKind = 'needs-result' | 'no-time' | 'unpublished' | 'postponed';
+export type TodoKind = 'needs-result' | 'no-time' | 'unpublished' | 'postponed' | 'walk-ups';
 
 /** The area whose screen does each kind: a person sees a line only with that area. */
 export const todoArea: Readonly<Record<TodoKind, AdminArea>> = {
@@ -18,6 +18,10 @@ export const todoArea: Readonly<Record<TodoKind, AdminArea>> = {
   unpublished: 'schedule',
   // Its button lands on Games (`#to-reschedule`), so it is Games' line (step 2.129 fix 1).
   postponed: 'games',
+  // People added at a scorer's table with no age recorded (S-136), on People's own list of
+  // them (step 2.129 part 2). Ages are private: the read is empty for anyone who may not
+  // see them (people.read_sensitive), so the line shows only to who may act on it.
+  'walk-ups': 'people',
 };
 
 /** How many of each kind there are; null where the read was refused or not made. */
@@ -31,7 +35,13 @@ export type TodoLine = { readonly kind: TodoKind; readonly count: number };
  * lines it can act on).
  */
 export function todoLines(counts: TodoCounts, areas: readonly AdminArea[]): readonly TodoLine[] {
-  const order: readonly TodoKind[] = ['needs-result', 'no-time', 'unpublished', 'postponed'];
+  const order: readonly TodoKind[] = [
+    'needs-result',
+    'no-time',
+    'unpublished',
+    'postponed',
+    'walk-ups',
+  ];
   return order.flatMap((kind) => {
     const count = counts[kind];
     return count !== null && count > 0 && areas.includes(todoArea[kind]) ? [{ kind, count }] : [];

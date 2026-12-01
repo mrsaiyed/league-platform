@@ -16,7 +16,7 @@ export function standInSchedule(world: World): ScheduleAdminPorts {
       ((await world.read(leagueId))?.teams ?? [])
         .filter((t) => t.seasonId === seasonId)
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-        .map(({ id, name, binned, left }) => ({ id, name, removed: binned, left })),
+        .map(({ id, name, binned, left, color }) => ({ id, name, removed: binned, left, color })),
     seasonsOf: async (leagueId, holder) => {
       const s = await world.read(leagueId);
       const all = s?.seasons ?? [];

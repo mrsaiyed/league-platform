@@ -3,3 +3,4 @@
 export { ActivityLogPage } from './activity-log-page.tsx';
 export { AdminsPage } from './admins-page.tsx';
 export { InvitationPage } from './invitation-page.tsx';
+export { RecentActivity, recentActivityCount } from './recent-activity.tsx';

@@ -4,6 +4,7 @@ import { keptNames } from './kept-names.ts';
 
 const all: GameNames = {
   teams: { t1: 'Tigers', t2: 'Lions', t3: 'Hawks', t4: 'Bears', t5: 'Owls' },
+  teamColors: { t1: '#c8a84b', t5: '#123456' },
   removedTeams: ['t2', 't3'],
   scorekeepers: { g1: ['Sam'], g2: ['Kim'] },
   seasons: { s1: 'Spring', s2: 'Fall', s3: 'Draft season' },
@@ -17,6 +18,7 @@ describe('keptNames (step 2.227)', () => {
     ]);
     expect(names).toEqual({
       teams: { t1: 'Tigers', t2: 'Lions' },
+      teamColors: { t1: '#c8a84b' },
       removedTeams: ['t2'],
       scorekeepers: { g1: ['Sam'] },
       seasons: { s1: 'Spring' },
@@ -35,6 +37,7 @@ describe('keptNames (step 2.227)', () => {
     const names = keptNames(all, []);
     expect(names).toEqual({
       teams: {},
+      teamColors: {},
       removedTeams: [],
       scorekeepers: {},
       seasons: {},
