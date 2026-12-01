@@ -23,8 +23,7 @@ import {
   type SeasonView,
 } from '@srleagues/core';
 import { defaultSeasonRules } from '@srleagues/contracts';
-import { displayLabels } from '@srleagues/site';
-import { EmptyPanel, OptionPicker, PageHead } from '@srleagues/ui';
+import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { randomUUID } from 'node:crypto';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
@@ -196,7 +195,6 @@ export async function SeasonSettingsPage({
     read.ok && read.value.status === 'active' && firstValue(search['ask']) === 'hide'
       ? await liveGameIn(ports.publicSchedule, addressee.id, season.id)
       : false;
-  const labels = displayLabels(t);
   // The list of the six sections beside this one (T-820): League settings' sections at their
   // own addresses, this page's with the season shown.
   const hrefs = Object.fromEntries(
@@ -228,17 +226,6 @@ export async function SeasonSettingsPage({
       {startOpen ? <PageHead title={t('admin.area.season')} /> : top}
       {/* The season picker and the season's name, in one compact row under the head. */}
       <div className="admin-season-pick">
-        {seasons.length < 2 ? null : (
-          <OptionPicker
-            name="season"
-            label={labels.season}
-            submitLabel={labels.show}
-            action={seasonSettingsAddress(addressee)}
-            keep={{ [sectionQuery]: section }}
-            value={season.slug}
-            options={seasons.map((s) => ({ value: s.slug, label: s.name }))}
-          />
-        )}
         <p className="staff-quiet">{t('seasonSettings.seasonName', { name: season.name })}</p>
       </div>
       {notFound ? (

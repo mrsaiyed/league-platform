@@ -292,3 +292,4 @@ export { listExportStatistics } from './list-export-statistics.ts';
 export { listExportTeams } from './list-export-teams.ts';
 export { lockExportBuild } from './lock-export-build.ts';
 export { updateExport } from './update-export.ts';
+export { searchByName } from './search-by-name.ts';

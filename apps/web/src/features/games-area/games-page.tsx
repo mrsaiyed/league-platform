@@ -73,6 +73,7 @@ import {
   readNewDates,
   type NewDates,
 } from '../schedule-builder/index.ts';
+import { needsResultAnchor } from '../staff/index.ts';
 
 /** What the words of a saved notice read of the game it names. */
 type NamedGame = Pick<
@@ -708,21 +709,24 @@ export async function GamesPage({
         </p>
       ) : (
         <>
-          <Section
-            title={t('admin.games.needsResult.title')}
-            note={t('admin.games.needsResult.note')}
-          >
-            <Part
-              rows={rows(sections.needsResult)}
-              empty={needsResultEmptyText(needs.ok && needs.value.seesEveryGame)}
-              scene={scene}
-            />
-            {needs.ok && needs.value.more ? (
-              <p className="ui-section-note">
-                {t('admin.games.needsResult.more', { count: String(needsResultLimit) })}
-              </p>
-            ) : null}
-          </Section>
+          {/* Where the admin's home's "To do" lands (step 2.129). */}
+          <div id={needsResultAnchor}>
+            <Section
+              title={t('admin.games.needsResult.title')}
+              note={t('admin.games.needsResult.note')}
+            >
+              <Part
+                rows={rows(sections.needsResult)}
+                empty={needsResultEmptyText(needs.ok && needs.value.seesEveryGame)}
+                scene={scene}
+              />
+              {needs.ok && needs.value.more ? (
+                <p className="ui-section-note">
+                  {t('admin.games.needsResult.more', { count: String(needsResultLimit) })}
+                </p>
+              ) : null}
+            </Section>
+          </div>
           <Section title={t('admin.games.todayTitle')}>
             <Part rows={rows(sections.today)} empty={t('admin.games.todayEmpty')} scene={scene} />
           </Section>

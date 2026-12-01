@@ -9,6 +9,8 @@ import type {
   AccessHolder,
   AccountLeagueRow,
   CommandContext,
+  CommandDeps,
+  NameSearchTx,
   Result,
   SiteFacts,
 } from '@srleagues/core';
@@ -115,6 +117,8 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
   readonly signInOpen?: () => boolean;
   /** What the admin's People screens run on (step 2.50). */
   readonly adminPeople: AdminPeoplePorts;
+  /** What the admin home's search box runs on (step 2.129, T-869). */
+  readonly adminSearch: { readonly deps: CommandDeps<NameSearchTx> };
   /** What the admin's League settings screen runs on (step 2.48). */
   readonly adminSettings: AdminSettingsPorts;
   /** What the admin's Teams screens read and run (step 2.51). */

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 // Round and season pickers. A plain form that goes to an address with the choice in it, so
 // it works before any script has loaded and the page decides what each choice shows.
@@ -19,6 +19,8 @@ export type OptionPickerProps = {
   readonly action?: string;
   /** Other choices already in the address (a team filter, say) that must be kept. */
   readonly keep?: Readonly<Record<string, string>>;
+  /** Drawn inside the form, after its button: a script that sends it on a change, say. */
+  readonly children?: ReactNode;
 };
 
 export function OptionPicker({
@@ -30,6 +32,7 @@ export function OptionPicker({
   submitLabel,
   action,
   keep = {},
+  children,
 }: OptionPickerProps) {
   const generated = useId();
   const id = givenId ?? `ui-picker-${name}-${generated}`;
@@ -49,6 +52,7 @@ export function OptionPicker({
         ))}
       </select>
       <button type="submit">{submitLabel}</button>
+      {children}
     </form>
   );
 }

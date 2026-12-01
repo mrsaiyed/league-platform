@@ -38,6 +38,7 @@ import {
   type ImportScoresTx,
   type Job,
   type LeaguesTx,
+  type NameSearchTx,
   type PeopleTx,
   type SchedulingTx,
   type StandingsTx,
@@ -51,6 +52,7 @@ import { randomUUID } from 'node:crypto';
 import { worldBinStore } from './stand-in-world-bin.ts';
 import { worldGamesStore, worldLiveGames, worldScoringSessions } from './stand-in-world-games.ts';
 import { deepFreeze } from './stand-in-world-rows.ts';
+import { worldNameSearchStore } from './stand-in-world-search.ts';
 import { worldImportsStore, worldSchedulingStore } from './stand-in-world-scheduling.ts';
 import type { LeagueWorld } from './stand-in-world-state.ts';
 import { worldLeaguesStores, worldStandingsStore } from './stand-in-world-standings.ts';
@@ -65,6 +67,7 @@ export type WorldTx = TrackerTx &
   SchedulingTx &
   ImportScoresTx &
   LeaguesTx &
+  NameSearchTx &
   BinTx;
 
 /** What every area's transaction has: the core handlers find the rest of the world from it. */
@@ -190,6 +193,7 @@ export function madeUpWorld(options: WorldOptions): World {
       bin: worldBinStore(s, now),
       scheduling: worldSchedulingStore(s),
       imports: worldImportsStore(s, now),
+      search: worldNameSearchStore(s),
       ...worldLeaguesStores(s, access, now),
     };
     opened.set(activity, tx);

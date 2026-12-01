@@ -95,7 +95,7 @@ if (built) {
       await tap(
         p,
         p.locator('nav').getByRole('link', { name: 'Teams', exact: true }).first(),
-        /\/admin\/teams$/,
+        /\/admin\/teams(\?season=[a-z0-9-]+)?$/,
       );
     };
     const addTeam = async (p, name) => {

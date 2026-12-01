@@ -21,25 +21,30 @@ export function StaffNav({
   league,
   areas,
   current,
+  season,
 }: {
   readonly league: LeagueAddressee;
   readonly areas: readonly AdminArea[];
   /** The part of the admin the page is in, if any. */
   readonly current: StaffPlace | null;
+  /** The season chosen in the admin's picker, carried on to every screen (step 2.129). */
+  readonly season?: string | undefined;
 }) {
   const mark = (place: StaffPlace) => (place === current ? 'page' : undefined);
+  const held = (address: string) =>
+    season === undefined ? address : `${address}?${new URLSearchParams({ season }).toString()}`;
   return (
     <nav className="staff-nav" aria-label={t('admin.areasLabel')}>
       <ul>
         <li>
-          <a href={leagueUrl(league, 'admin')} aria-current={mark('home')}>
+          <a href={held(leagueUrl(league, 'admin'))} aria-current={mark('home')}>
             <StaffIcon name="home" />
             <span>{t('admin.area.home')}</span>
           </a>
         </li>
         {areas.map((area) => (
           <li key={area}>
-            <a href={leagueUrl(league, 'admin-area', { area })} aria-current={mark(area)}>
+            <a href={held(leagueUrl(league, 'admin-area', { area }))} aria-current={mark(area)}>
               <StaffIcon name={area} />
               <span>{t(`admin.area.${area}`)}</span>
               {isReadyArea(area) ? null : (

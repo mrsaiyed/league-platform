@@ -9,8 +9,15 @@ import {
   readLeagueSettings,
   setSeasonRules,
   updateSeason as updateSeasonCommand,
+  searchByName as searchByNameCommand,
 } from '@srleagues/core';
-import { countPrograms, findSeason, listLeagueSeasons, updateSeason } from '../queries/index.ts';
+import {
+  countPrograms,
+  findSeason,
+  listLeagueSeasons,
+  searchByName,
+  updateSeason,
+} from '../queries/index.ts';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 
@@ -71,4 +78,17 @@ registerCommandCase(previewSeasonRules, harnessTx, {
 registerCommandCase(setSeasonRosterSettings, harnessTx, {
   name: "switch on unique jerseys in the target's season",
   input: (target) => ({ seasonId: target.seasonId, version: 1, uniqueJerseys: true }),
+});
+
+// The admin home's search box (step 2.129, T-869): words every league's names hold ("Team",
+// "Player", "Opponent"), so a query with its league filter taken out would name the target's.
+registerIsolationCase({
+  subject: searchByName,
+  name: "search by name where the target's people, teams and games match",
+  run: (scope) => searchByName(scope, 'e', { people: true, teams: 'every', games: 'every' }, 50),
+});
+
+registerCommandCase(searchByNameCommand, harnessTx, {
+  name: "search by name where the target's people, teams and games match",
+  input: () => ({ words: 'e' }),
 });

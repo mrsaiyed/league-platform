@@ -53,6 +53,7 @@ export const fields = {
   LOCAL_DESIGN: { secret: false },
   LOCAL_NOW: { secret: false },
   LOCAL_NO_CURRENT_SEASON: { secret: false },
+  LOCAL_UNDATED_GAME: { secret: false },
   LOCAL_NOT_SET_UP: { secret: false },
   LOCAL_SCORING_NAMES: { secret: false },
   LOCAL_UNRELEASED: { secret: false },
@@ -200,6 +201,14 @@ const schema = z.object({
     .string()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a short name')
     .optional(),
+  // A made-up league's short name, given one game with no date in a round of its current
+  // season as the stand-in's world is made (step 2.129 fix 1), as a game brought in from
+  // the tracker can be: so a browser test sees the home's "no time yet" line. Only the
+  // stand-in's world reads it; only local and test.
+  LOCAL_UNDATED_GAME: z
+    .string()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a short name')
+    .optional(),
   // Whether the pages and admin areas not released yet are drawn (step 2.140, record 087):
   // 'shown', the default, as local work and tests always were; or 'hidden', exactly as
   // staging and production draw them (releases.ts), so a check on this computer can see
@@ -260,6 +269,7 @@ const optional: readonly ConfigName[] = [
   'LOCAL_DESIGN',
   'LOCAL_NOW',
   'LOCAL_NO_CURRENT_SEASON',
+  'LOCAL_UNDATED_GAME',
   'LOCAL_NOT_SET_UP',
   'LOCAL_SCORING_NAMES',
   'LOCAL_UNRELEASED',
@@ -304,6 +314,7 @@ const onlyIn: Readonly<Partial<Record<ConfigName, readonly string[]>>> = {
   LOCAL_DESIGN: ['local', 'test'],
   LOCAL_NOW: ['local', 'test'],
   LOCAL_NO_CURRENT_SEASON: ['local', 'test'],
+  LOCAL_UNDATED_GAME: ['local', 'test'],
   LOCAL_NOT_SET_UP: ['local', 'test'],
   LOCAL_SCORING_NAMES: ['local', 'test'],
   LOCAL_UNRELEASED: ['local', 'test'],

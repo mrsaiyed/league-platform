@@ -36,3 +36,32 @@ export function staffPlaceAt(
   }
   return null;
 }
+
+const idShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One team's or one game's own page in the admin, and the list it belongs to. */
+export type StaffThing = {
+  readonly kind: 'team' | 'game';
+  readonly id: string;
+  /** The address of its list: Teams or Games. */
+  readonly list: string;
+};
+
+/**
+ * The team or game whose own page `path` is (a game's edit page too), so the admin's frame
+ * can show that thing's season (step 2.129 fix 1, T-871). Null for every other address.
+ */
+export function staffThingAt(league: LeagueAddressee, path: string): StaffThing | null {
+  const at = plain(path);
+  const kinds = [
+    ['team', 'teams', /^\/([^/]+)$/],
+    ['game', 'games', /^\/([^/]+)(?:\/edit)?$/],
+  ] as const;
+  for (const [kind, area, rest] of kinds) {
+    const list = plain(leagueUrl(league, 'admin-area', { area }));
+    if (!at.startsWith(`${list}/`)) continue;
+    const id = rest.exec(at.slice(list.length))?.[1];
+    if (id !== undefined && idShape.test(id)) return { kind, id: id.toLowerCase(), list };
+  }
+  return null;
+}

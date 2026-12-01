@@ -13,6 +13,8 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { isReadyArea, shownHere } from '../../server/releases.ts';
 import { leagueHomeStayUrl } from '../team-pages/index.ts';
+import { AdminHomeBoard, type HomeAnchors } from './admin-home-board.tsx';
+import { AdminSearch } from './admin-search.tsx';
 import { StaffIcon } from './staff-icon.tsx';
 
 /** One line on what an area is for, for the areas that have a screen today. */
@@ -40,14 +42,24 @@ const mainActions: readonly (readonly [Area, TextKey])[] = [
 ];
 
 /** The admin's home, for a page that has already checked the admin is open to this person. */
-export async function StaffHome({ view }: { readonly view: LeagueView }) {
+export async function StaffHome({
+  view,
+  asked,
+  anchors,
+}: {
+  readonly view: LeagueView;
+  /** The `?season=` of the home's address, if any (step 2.129's season picker). */
+  readonly asked?: string | undefined;
+  readonly anchors: HomeAnchors;
+}) {
   const league = view.context.league;
   const site = await siteOf(league, await leagueSites());
   // The areas with a screen are the cards. The ones with no screen yet are not somewhere
   // to go: in local work and tests they are named quietly together under "Coming", and are
   // no links here (the menu lists each one, marked "Not ready"); in staging and production
   // they are not named at all (step 2.140, server/releases.ts). Someone left with nothing
-  // (a registrar, while Registration and People are not built) is told so, calmly.
+  // built (an editor, while Site is not built) is told so, calmly, whether or not what is
+  // coming is named beneath (step 2.129): never an empty page.
   const ready = view.areas.filter(isReadyArea);
   const coming = shownHere().unreleased ? view.areas.filter((area) => !isReadyArea(area)) : [];
   const action = mainActions.find(([area]) => ready.includes(area));
@@ -70,6 +82,10 @@ export async function StaffHome({ view }: { readonly view: LeagueView }) {
       </PageHead>
       {/* The short set-up, offered while the league is not set up (step 2.269, S-227). */}
       <SetupOffer league={league.slug} />
+      {/* What is waiting, today's games, the season's numbers and the first-time list (step 2.129). */}
+      {/* A person, a team or a game by name, each only if this person may open it (T-869). */}
+      {ready.length === 0 ? null : <AdminSearch view={view} season={asked} />}
+      {ready.length === 0 ? null : <AdminHomeBoard view={view} asked={asked} anchors={anchors} />}
       {ready.length === 0 ? null : (
         <section aria-labelledby="staff-home-areas">
           <h2 id="staff-home-areas" className="staff-label">
@@ -97,15 +113,13 @@ export async function StaffHome({ view }: { readonly view: LeagueView }) {
           </ul>
         </section>
       )}
-      {ready.length === 0 && coming.length === 0 ? (
+      {ready.length === 0 ? (
         <EmptyPanel
           title={t('admin.home.nothingYet.title')}
           text={t('admin.home.nothingYet.body', { league: site.name })}
           action={{ href: leagueHomeStayUrl(league), label: t('admin.viewSite') }}
         />
       ) : null}
-      {/* What else the home shows (numbers, a checklist of what to do next) is step
-          2.129's, and stands here, between the cards and what is coming. */}
       {coming.length === 0 ? null : (
         <section aria-labelledby="staff-home-coming" className="staff-coming">
           <h2 id="staff-home-coming" className="staff-label">

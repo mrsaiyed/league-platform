@@ -113,7 +113,7 @@ if (built) {
     const openTeam = async (name) => {
       // On a phone the admin's areas are behind its own menu button (step 2.103).
       await openStaffMenu(page);
-      await tap(adminLink('Teams'), /\/admin\/teams$/);
+      await tap(adminLink('Teams'), /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
       await tap(page.locator('main').getByRole('link', { name, exact: true }), /\/admin\/teams\//);
     };
     const count = (text, words) => text.split(words).length - 1;
@@ -214,7 +214,7 @@ if (built) {
 
     at = 'a team with two players is made';
     await openStaffMenu(page);
-    await tap(adminLink('Teams'), /\/admin\/teams$/);
+    await tap(adminLink('Teams'), /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
     await page.locator('input[name=name]').fill(wrens.team);
     await tap(
       page.getByRole('button', { name: 'Add team' }),
@@ -325,7 +325,7 @@ if (built) {
     at = 'a game is removed from the draft by mistake';
     const publicBefore = await publicText('/schedule');
     await openStaffMenu(page);
-    await tap(adminLink('Schedule'), /\/admin\/schedule$/);
+    await tap(adminLink('Schedule'), /\/admin\/schedule(\?season=[a-z0-9-]+)?$/);
     const summaryOf = async () => {
       const panel = page.locator('section', {
         has: page.getByRole('heading', { name: 'Publish' }),
@@ -458,7 +458,7 @@ if (built) {
     at = 'the way back the removal promised is offered by the bin';
     note('the removal said a published game goes to the bin when published', promisedFromBin);
     await openStaffMenu(page);
-    await tap(adminLink('Schedule'), /\/admin\/schedule$/);
+    await tap(adminLink('Schedule'), /\/admin\/schedule(\?season=[a-z0-9-]+)?$/);
     const toBin = page
       .locator('li[data-game]', { has: page.locator('summary', { hasText: 'Edit this game' }) })
       .first();

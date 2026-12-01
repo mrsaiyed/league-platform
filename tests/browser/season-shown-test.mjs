@@ -100,7 +100,7 @@ if (built) {
       await tap(
         on,
         on.locator('nav').getByRole('link', { name: 'Schedule', exact: true }).first(),
-        /\/admin\/schedule$/,
+        /\/admin\/schedule(\?season=[a-z0-9-]+)?$/,
       );
       const picker = on.locator('form', { has: on.locator('select[name=season]') }).first();
       await picker
