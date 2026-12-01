@@ -216,7 +216,7 @@ async function makeBackup(teamIdOf: Map<string, string>) {
           [
             f.id,
             playerId,
-            ids.includes(playerId) ? teamIdOf.get(tracked) : teamIdOf.get(f.opponent),
+            ids.some((id) => id === playerId) ? teamIdOf.get(tracked) : teamIdOf.get(f.opponent),
             p.name,
             p.jersey,
             line.appeared,
