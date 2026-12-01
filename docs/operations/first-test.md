@@ -175,13 +175,14 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
     goes to its "Saved" line at the top, which says "Saved: Ravens 45, Wolves 50 is final.
     It is now under Earlier games. See it there"; "See it there" leads to the game's card.
     Now each team has won one and lost one.
-15. **Let one game be enough for the leaders.** Tap "League settings". Find "Games a player
-    must have played to be ranked among the leaders. 0 ranks everyone. A player with fewer
-    still shows in the full table." It says "Now: the default." and "Default: 3". Type `1`
-    and tap "Save" beside it. It says "Now: set for this league." Why: by default a player
-    needs 3 games to be ranked, so after one game the statistics page would only say "No
-    leaders yet." and "A player needs at least 3 games to be ranked." The number is your
-    league's to choose.
+15. **See that one game is enough for the leaders.** Tap "League settings", then "Scoring
+    and stats", then "Games needed to be ranked". It says "Games in which a statistic must
+    be recorded for a player to be ranked on its leaders board. 0 sets no minimum. A player
+    with fewer still shows in the full table." and "0: ranked from the first game", with
+    "Now: the default." and "Default: 0". Leave it as it is. Why: a new league ranks a player
+    from their first game, and the leaders are up to date as soon as a game is final. The
+    number is your league's to choose: type a higher one and tap "Save" if you want players
+    to need more games before they lead a board.
 
 ## As a visitor sees it (steps 16 to 18)
 
@@ -212,13 +213,13 @@ so there is nothing to publish here.
     record and beat each other once each, so the next rule is points scored minus points
     let in, where the Wolves are 4 ahead. The note is beside both because it explains both
     their places.
-18. **The statistics.** Tap the menu, then "Stats". It says "A player needs at least 1 game
-    to be ranked." and "Statistics count the games that were scored live or entered as a
-    box score. A game with only a final score counts in the standings, not here." So the
-    typed 50 to 45 counts in the table but not here. The points leader is Ann Wolves, 3.0
-    per game ("Per game" is shown first; choose "Season totals" in the list labelled "Show",
-    and the page changes by itself to show 3). Under each leader, the list of the next
-    players also shows players with 0 (for example under 3-pointers made): you did nothing
-    wrong, and that list is being fixed.
+18. **The statistics.** Tap the menu, then "Stats". It does not say how many games a
+    player needs (there is no minimum). It says "Statistics count the games that were
+    scored live or entered as a box score. A game with only a final score counts in the
+    standings, not here." So the typed 50 to 45 counts in the table but not here. The
+    points leader is Ann Wolves, 3.0 per game ("Per game" is shown first; choose "Season
+    totals" in the list labelled "Show", and the page changes by itself to show 3). Under
+    each leader, the list of the next players also shows players with 0 (for example under
+    3-pointers made): you did nothing wrong, and that list is being fixed.
 
 That is the whole walk: an empty league to a final table, with one game scored live.

@@ -504,28 +504,19 @@ export async function walkFirstTest(o) {
       tap(page, page.locator(`li[data-row="${row}"] a`).first(), new RegExp(`&setting=${row}$`));
     await openSection('scoring');
     await openRow('minimum-games');
-    const setting = page.locator('section[data-setting="statistics.minimumGamesToRank"]');
-    say(15, await setting.innerText());
-    await setting.locator('input[name=value]').fill('1');
-    await tap(
-      page,
-      setting.getByRole('button', { name: 'Save' }),
-      /\/admin\/settings\?section=scoring#setting-statistics-minimumGamesToRank$/,
-    );
-    await page
-      .locator('li[data-row="minimum-games"] [data-said="saved"]')
-      .waitFor({ timeout: 10_000 });
-    await openRow('minimum-games');
+    // Step 2.263 (S-63 as changed): it starts at 0, so nothing is typed; the walk reads it.
     // How it stands is folded under "More about this" since step 2.267 (T-821): read whole.
-    const saved =
+    const setting =
       (await page.locator('section[data-setting="statistics.minimumGamesToRank"]').textContent()) ??
       '';
+    say(15, setting);
     note(
-      '15. the minimum is saved for this league',
-      saved.includes('Now: set for this league.'),
-      saved,
+      '15. "Games needed to be ranked" starts at 0 for a new league, left as it is',
+      setting.includes('Games needed to be ranked') &&
+        setting.includes('Default: 0') &&
+        setting.includes('Now: the default.'),
+      setting,
     );
-    say(15, `after Save: ${saved}`);
     await picture(page, 15);
 
     // A draft league (a league made by `league:make`, the rehearsal's): a visitor, signed
@@ -710,7 +701,8 @@ export async function walkFirstTest(o) {
       /points leader/i.test(stats) && /Ann Wolves/.test(stats),
       stats.slice(0, 500),
     );
-    note('18. "No leaders yet" is not said: the minimum is 1', !stats.includes('No leaders yet.'));
+    note('18. "No leaders yet" is not said: the minimum is 0', !stats.includes('No leaders yet.'));
+    note('18. no minimum is said: it is 0', !stats.includes('To be ranked in a statistic'));
     // Step 2.199: nobody is listed under a leader card for a statistic they have none of
     // (the founder read "2. Ann Ravens 0" there). The free throws list is the two level at 1.
     const listed = await away.locator('.ui-leader-list .ui-leader-value').allInnerTexts();
