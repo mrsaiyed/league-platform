@@ -277,3 +277,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.267 (review Low 3): a Profile save (contact, who plays) comes back to `#profile`, the League name row; its "Saved" is on its own row lower down, so the address points at the wrong row.
 - 2.267 (review Low 4): in an adult league the player-pages row says "On" for `byAudience`, though a player shown as a child has no page (S-199); a word such as "Adults" would be exact.
 - 2.267 (review Low 5): `docs/design/mocks/pictures/settings-rows-*.png` were drawn before S-242 and still show the long sentences and cut values; redraw them.
+
+- 2.267: with scripts on, a settings save returns to its section by a full page load, not a smooth in-page move (works; review whether Next can prefetch the section).
