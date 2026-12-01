@@ -320,3 +320,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.277: the mock shows one Skip beside Next; ours shows 'Skip the set-up' on its own line under it.
 - 2.271: `league:structure` and `transfer:tracker` do not load `.env` (`package.json`), so the hosted guard's "address kept in .env" check is idle for them; the project-reference check still holds (review L2)
 - 2.271: "never unattended" for the hosted terminal runs rests on `stdin.isTTY`, CI unset and the logins typed by hand; a session given a pseudo-terminal and the logins is stopped by rule only (review L4)
+
+- 2.271: no command yet writes the made-up Larkvale tracker backup into the founder's own folder (run 2 step 4 is skipped); league:make has no --kind; the S-237 'keeps statistics' switch is not built; insideFolder does not follow links; the page's 'Skip this question' can now be straight-quoted (2.277 landed).
