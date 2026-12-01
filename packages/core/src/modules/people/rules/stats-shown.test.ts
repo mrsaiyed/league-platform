@@ -72,7 +72,11 @@ describe('statsShown (S-22, T-87)', () => {
     const otherAdmin: Viewer = { leagueId: 'league-2', leagueAdmin: true, staffOfTeamIds: [team] };
     expect(statsShown(setting('staff'), otherAdmin)).toBe('team_totals');
     expect(statsShown(setting('everyone'), publicViewer('league-2'))).toBe('team_totals');
-    const noLeague = { teamId: team, statsVisibility: 'everyone', rosterVisibility: 'shown' } as unknown as TeamStatsSetting;
+    const noLeague = {
+      teamId: team,
+      statsVisibility: 'everyone',
+      rosterVisibility: 'shown',
+    } as unknown as TeamStatsSetting;
     expect(statsShown(noLeague, publicViewer(leagueId))).toBe('team_totals');
   });
 
