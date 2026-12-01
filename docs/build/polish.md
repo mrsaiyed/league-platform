@@ -269,3 +269,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
 
 - 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
+
+- 2.275: in a mixed round whose dated games have no day, the heading falls back to the round's own date, which may itself be worked out (only after an admin's later edits; the transfer never makes one)
+
+- 2.275: an empty round's heading still reads "0 games" (rounds with no shown games are presumably not drawn; not checked)
