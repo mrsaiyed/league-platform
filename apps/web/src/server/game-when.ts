@@ -27,6 +27,17 @@ export function leagueDayText(day: string, locale: string): string {
   }).format(at);
 }
 
+/**
+ * A day of the week in the page's language, "Sunday" for 0 to "Saturday" for 6, as the
+ * schedule generator counts the days a league plays (step 2.74). It names no date, so a
+ * fixed zone cannot move it.
+ */
+export function weekdayText(day: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2023, 0, 1 + day)),
+  );
+}
+
 /** "Sat, 5 Dec, 7:00 PM"; "Today, 7:00 PM" for a game the caller says is today. */
 export function gameWhenText(
   startsAt: string | null,

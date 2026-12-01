@@ -6,6 +6,7 @@
 // controls, the nightly purge erases it whole and nothing of league B, in which something
 // is binned and deleted-league-like rows exist first, so removing the purge's league
 // filter makes this fail.
+import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import {
   deleteLeague,
@@ -407,11 +408,25 @@ describe('restoring queues the unfinished work again (T-626 as rewritten)', () =
                now() - interval '1 day')`,
       [id, sent],
     );
+    // A schedule generation request still waiting in the season's draft (step 2.74 fix 2),
+    // and in a second season a request already done, which is not generated again.
+    const generation = { seasonId: league.seasonId, generationId: randomUUID() };
+    const doneSeason = await newSeason(pglite, id, league.defaultProgramId);
+    for (const [seasonId, request] of [
+      [league.seasonId, { id: generation.generationId, status: 'waiting' }],
+      [doneSeason, { id: randomUUID(), status: 'done' }],
+    ] as const) {
+      await pglite.query(
+        `insert into schedule_drafts (league_id, season_id, changes) values ($1, $2, $3::jsonb)`,
+        [id, seasonId, JSON.stringify({ version: 1, changes: [], generation: request })],
+      );
+    }
     const queuedBefore = [
       ['email.send', { invitationId: unsent }],
       ['exports.build', { exportId: preparing }],
       ['imports.run', { importId: reading }],
       ['cache.clear', {}],
+      ['schedule.generate', generation],
     ] as const;
     for (const [type, ids] of queuedBefore) {
       await pglite.query(`insert into jobs (league_id, type, ids) values ($1, $2, $3::jsonb)`, [
@@ -430,7 +445,7 @@ describe('restoring queues the unfinished work again (T-626 as rewritten)', () =
        where league_id = $1 and state = 'waiting'`,
       [id],
     );
-    return { league, unsent, preparing, reading };
+    return { league, unsent, preparing, reading, generation };
   }
 
   const waitingJobs = async (leagueId: string, type: string) =>
@@ -447,9 +462,10 @@ describe('restoring queues the unfinished work again (T-626 as rewritten)', () =
       'exports.build': [{ exportId: made.preparing }],
       'imports.run': [{ importId: made.reading }],
       'cache.clear': [{}],
+      'schedule.generate': [made.generation],
     }) as Record<string, readonly Record<string, string>[]>;
 
-  it.each(['email.send', 'exports.build', 'imports.run', 'cache.clear'])(
+  it.each(['email.send', 'exports.build', 'imports.run', 'cache.clear', 'schedule.generate'])(
     '%s: nothing while deleted, queued again on the restore, and then run as for a live league',
     async (type) => {
       const made = await deletedWithWork();
@@ -494,6 +510,25 @@ describe('restoring queues the unfinished work again (T-626 as rewritten)', () =
     expect(await waitingJobs(id, 'email.send')).toEqual([{ invitationId: made.unsent }]);
   });
 
+  it('does not queue a waiting schedule generation again while its job waits or pg-boss holds it (step 2.74 fix 2)', async () => {
+    for (const state of ['waiting', 'handed_over']) {
+      const made = await deletedWithWork();
+      const id = made.league.leagueId;
+      await pglite.query(
+        // A job pg-boss holds reads handed_over with its time, as the worker writes it.
+        `insert into jobs (league_id, type, ids, state, finished_at)
+         values ($1, $2, $3::jsonb, $4, case when $4 = 'handed_over' then now() end)`,
+        [id, 'schedule.generate', JSON.stringify(made.generation), state],
+      );
+      expect(await restoreAs(id, staffId, await slugOf(id))).toMatchObject({ ok: true });
+      const jobs = await pglite.query<{ state: string }>(
+        `select state from jobs where league_id = $1 and type = 'schedule.generate' and state <> 'done'`,
+        [id],
+      );
+      expect(jobs.rows, state).toEqual([{ state }]);
+    }
+  });
+
   it('does not queue a piece of work again while pg-boss holds its job (handed over, T-630)', async () => {
     const made = await deletedWithWork();
     const id = made.league.leagueId;
@@ -520,7 +555,13 @@ describe('restoring queues the unfinished work again (T-626 as rewritten)', () =
     const id = made.league.leagueId;
     await backdate(id, 31);
     expect(await restoreAs(id, staffId, await slugOf(id))).toMatchObject({ ok: false });
-    for (const type of ['email.send', 'exports.build', 'imports.run', 'cache.clear']) {
+    for (const type of [
+      'email.send',
+      'exports.build',
+      'imports.run',
+      'cache.clear',
+      'schedule.generate',
+    ]) {
       expect(await waitingJobs(id, type)).toEqual([]);
     }
   });

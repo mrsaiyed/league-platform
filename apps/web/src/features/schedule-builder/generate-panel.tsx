@@ -6,6 +6,7 @@
 import type { FairnessIssue, ScheduleGenerationView, VenueWithCourts } from '@srleagues/core';
 import { randomUUID } from 'node:crypto';
 import type { ReactNode } from 'react';
+import { weekdayText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 import { generateScheduleAction } from './actions.ts';
 import { generateAnchor } from './generate-anchor.ts';
@@ -27,10 +28,7 @@ type Team = { readonly id: string; readonly name: string };
 
 const days = [0, 1, 2, 3, 4, 5, 6] as const;
 /** A day of the week in the viewer's words: 0 is Sunday, as the generator counts. */
-const dayName = (day: number): string =>
-  new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(2023, 0, 1 + day)),
-  );
+const dayName = (day: number): string => weekdayText(day, locale);
 
 function issueText(issue: FairnessIssue, name: (id: string) => string): string {
   switch (issue.rule) {
