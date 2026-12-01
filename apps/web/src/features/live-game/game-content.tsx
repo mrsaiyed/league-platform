@@ -49,6 +49,8 @@ export type GameView = {
   /** This page's own address, to show newer plays. */
   readonly selfAddress: string;
   readonly boxScores: BoxScoresView | null;
+  /** False for a side whose roster this viewer is not sent (S-259); absent: both shared. */
+  readonly rosterShared?: { readonly home: boolean; readonly away: boolean } | undefined;
   /** The play-by-play, newest first, a period at a time. */
   readonly plays: readonly PlayPeriodView[];
   /**
@@ -185,7 +187,12 @@ export function GameContent({ view }: { readonly view: GameView }) {
         reopenMinutes={view.reopenMinutes}
         showPlayers={!arrivedFinal}
         words={gameWords()}
-        labels={liveGameLabels(view.status, view.truth.state, view.snapshot.foulRules?.counted)}
+        labels={liveGameLabels(
+          view.status,
+          view.truth.state,
+          view.snapshot.foulRules?.counted,
+          view.rosterShared,
+        )}
         board={{
           ...view.board,
           stateText: truthPill(view.truth.state) ?? boardStateText(view.status),

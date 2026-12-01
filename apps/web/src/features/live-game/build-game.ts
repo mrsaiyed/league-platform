@@ -101,6 +101,7 @@ export function liveGameLabels(
   status: string,
   state?: PublicGameState,
   counted: 'period' | 'half' | 'game' = 'period',
+  rosterShared: { readonly home: boolean; readonly away: boolean } = { home: true, away: true },
 ): LiveGameLabels {
   const labels = displayLabels(t);
   return {
@@ -118,7 +119,11 @@ export function liveGameLabels(
     ),
     bonus: { 1: t('game.bonus.1'), 2: t('game.bonus.2') },
     latestPlay: t('game.latestPlay'),
-    playersHidden: t('game.playersHidden'),
+    // The same true sentence as the box score's (S-259).
+    playersHidden: {
+      home: t(rosterShared.home ? 'game.playersHidden' : 'game.rosterNotShared'),
+      away: t(rosterShared.away ? 'game.playersHidden' : 'game.rosterNotShared'),
+    },
     nameNotShown: t('game.nameNotShown'),
     jerseyOnly: t('game.jerseyOnly'),
     playersTitle: t('game.liveStats'),
