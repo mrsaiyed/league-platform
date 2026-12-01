@@ -10,6 +10,7 @@ export type {
   TransferOutcome,
   TransferSetupProblem,
   TransferTrackerGamesOptions,
+  TransferTrackerGamesWork,
 } from './transfer-tracker-games.ts';
 export type {
   BackupEvent,
@@ -40,3 +41,17 @@ export type {
 } from './source-totals.ts';
 export { checkSourceTotalsInFolder } from './source-totals-in-folder.ts';
 export type { SourceTotalsInFolderOutcome } from './source-totals-in-folder.ts';
+export {
+  loadLeagueStructure,
+  loadLeagueStructureInFolder,
+  readLeagueStructure,
+} from './league-structure.ts';
+export type {
+  LeagueStructure,
+  LeagueStructureOptions,
+  LeagueStructureWork,
+  LeagueStructureOutcome,
+  LeagueStructureProblem,
+  StructureItem,
+  StructureRefusal,
+} from './league-structure.ts';

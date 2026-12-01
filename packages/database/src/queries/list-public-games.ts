@@ -3,7 +3,8 @@
 // by name and color, the venue's name and place, scores, status, a final game's overtime
 // periods (0021) and its regulation periods, whether the old site recorded its day (S-216),
 // and no person.
-// A game in the bin, or one of a season still being set up, is not there.
+// A game in the bin, or one of a season still being set up, is not there; the tracker
+// transfer alone asks for its league's own season whether shown or not (T-884).
 import { sql } from 'kysely';
 import { rulesOfGame, type PublicGame } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -17,6 +18,8 @@ export async function listPublicGames(
   scope: LeagueScope,
   seasonId: string,
   teamId?: string,
+  /** `{ seasonShown: false }`: the season's games whether it is shown or not (T-884). */
+  only: { readonly seasonShown: boolean } = { seasonShown: true },
 ): Promise<PublicGameInRound[]> {
   let query = transactionOf(scope)
     .selectFrom('games')
@@ -94,8 +97,8 @@ export async function listPublicGames(
     .where('games.league_id', '=', scope.leagueId)
     .where('games.season_id', '=', seasonId)
     .where('games.deleted_at', 'is', null)
-    .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', publicSeasonStatuses);
+    .where('seasons.deleted_at', 'is', null);
+  if (only.seasonShown) query = query.where('seasons.status', 'in', publicSeasonStatuses);
   if (teamId !== undefined) {
     query = query.where((eb) =>
       eb.or([eb('games.home_team_id', '=', teamId), eb('games.away_team_id', '=', teamId)]),

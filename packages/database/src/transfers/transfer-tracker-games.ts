@@ -6,10 +6,12 @@
 // league, the season and the account, and gives the module its reads and its commands'
 // transaction.
 //
-// Made-up data only (T-201): it takes a PGlite, never an address, so it cannot reach a
-// hosted database. The tracker's names are read to match people and to print, and are
+// Where it runs: a PGlite (a database folder on this computer, and the tests), or, with
+// --hosted (step 2.271 part 2, T-883), a hosted target opened and guarded by the script as
+// the source transfer's is (SourceTransferWhere): the tables' owner's session for the
+// finding reads, each command in its own fenced transaction. Nothing here reads a setting
+// or an address. Made-up data only until the founder's own run (T-201). The tracker's names are read to match people and to print, and are
 // stored only as the names of the people it adds; box score lines hold ids (T-220).
-import type { PGlite } from '@electric-sql/pglite';
 import {
   eventHandlers,
   keptForScoring,
@@ -46,11 +48,11 @@ import {
   teamsStore,
 } from '../stores/index.ts';
 import { readTrackerBackup } from './read-tracker-backup.ts';
+import { sessionOf, type SourceTransferWhere } from './source-transfer.ts';
 import type { TrackerBackup } from './tracker-backup.ts';
 
-export type TransferTrackerGamesOptions = {
-  /** The platform's local database, with every migration applied. */
-  readonly pglite: PGlite;
+/** What the transfer is told, wherever it runs. */
+export type TransferTrackerGamesWork = {
   /** The backup folder `npm run stats:copy -- --to <folder>` wrote. */
   readonly backupFolder: string;
   /** A folder of the caller's own for the reader's working copy (step 2.57). */
@@ -70,6 +72,9 @@ export type TransferTrackerGamesOptions = {
   /** Told the reader's working copy when it could not be removed (readTrackerBackup). */
   readonly onWorkLeftBehind?: (folder: string, error: unknown) => void;
 };
+
+/** The work and where: a PGlite with every migration applied, or an opened hosted target. */
+export type TransferTrackerGamesOptions = SourceTransferWhere & TransferTrackerGamesWork;
 
 /** Why the transfer could not start: what it was told to find is not there. */
 export type TransferSetupProblem =
@@ -139,7 +144,11 @@ async function readsOf(
       work,
     );
   const names = await scoped((scope) => importsStore(scope).seasonNames(seasonId));
-  const games = await scoped((scope) => listPublicGames(scope, seasonId));
+  // Every published game of the league's own season, shown to visitors or not (T-884,
+  // withdrawing S-257): an admin may bring history in before the season is shown.
+  const games = await scoped((scope) =>
+    listPublicGames(scope, seasonId, undefined, { seasonShown: false }),
+  );
   const season = await scoped((scope) => gamesStore(scope).findSeason(seasonId));
   return {
     timeZone,
@@ -215,16 +224,16 @@ async function readsOf(
 export async function transferTrackerGames(
   options: TransferTrackerGamesOptions,
 ): Promise<TransferOutcome> {
-  const { pglite } = options;
+  const session = sessionOf(options);
   const league = (
-    await pglite.query<{ id: string; time_zone: string }>(
+    await session.query<{ id: string; time_zone: string }>(
       'select id, time_zone from leagues where slug = $1 and deleted_at is null',
       [options.league],
     )
   ).rows[0];
   if (league === undefined) return { ok: false, problem: { kind: 'league-not-found' } };
   const seasons = (
-    await pglite.query<{ id: string }>(
+    await session.query<{ id: string }>(
       `select id from seasons
        where league_id = $1 and deleted_at is null and (slug = $2 or lower(name) = lower($2))`,
       [league.id, options.season],
@@ -234,14 +243,17 @@ export async function transferTrackerGames(
   if (season === undefined) return { ok: false, problem: { kind: 'season-not-found' } };
   if (seasons.length > 1) return { ok: false, problem: { kind: 'several-seasons' } };
   const account = (
-    await pglite.query<{ id: string }>('select id from accounts where lower(email) = lower($1)', [
+    await session.query<{ id: string }>('select id from accounts where lower(email) = lower($1)', [
       options.actorEmail,
     ])
   ).rows[0];
   if (account === undefined) return { ok: false, problem: { kind: 'account-not-found' } };
 
   const clock = options.clock ?? systemClock;
-  const db = createDatabase({ kind: 'pglite', pglite });
+  const db =
+    options.pglite !== undefined
+      ? createDatabase({ kind: 'pglite', pglite: options.pglite })
+      : options.on.db;
   try {
     const context: CommandContext = {
       leagueId: league.id,
@@ -275,6 +287,7 @@ export async function transferTrackerGames(
         });
     return { ok: true, backup, timeZone: league.time_zone, plan, report };
   } finally {
-    await db.close();
+    // A hosted target is the caller's to close.
+    if (options.pglite !== undefined) await db.close();
   }
 }

@@ -10,8 +10,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { insideFolder } from '../scripts/hosted-terminal-run.mjs';
 import { hostedTransferSourceFor, testSwitch } from '../scripts/transfer-hosted-source.mjs';
 import * as totalsWords from '../scripts/check-source-totals.messages.mjs';
+import { usage as structureUsage } from '../scripts/load-league-structure.messages.mjs';
+import { usage as trackerUsage } from '../scripts/transfer-tracker-games.messages.mjs';
 import {
   hostedDatabaseLine,
   hosted as words,
@@ -209,6 +212,130 @@ test('the scripts refuse before reading the export or connecting, and say why', 
       assert.ok(both.stderr.includes(words.hostedAndFolder));
     }
   }
+});
+
+// Step 2.271 part 2 (T-883): league:structure and transfer:tracker take --hosted through the
+// same guard; each refuses before reading its file or backup, or opening anything.
+test('league:structure and transfer:tracker --hosted refuse before reading or connecting, and say why', () => {
+  const planted = `postgres://postgres:made-up-pw@db.${tracker}.supabase.co:5432/postgres`;
+  // Outside the project's folder, so these reach the guard (a path inside it is refused first).
+  const outside = path.join(os.tmpdir(), 'made-up-nothing-here');
+  const scripts = {
+    'load-league-structure.mjs': ['--from', `${outside}.json`, '--league', 'made-up'],
+    'transfer-tracker-games.mjs': [
+      '--backup',
+      outside,
+      '--league',
+      'made-up',
+      '--season',
+      'made-up',
+    ],
+  };
+  for (const [script, args] of Object.entries(scripts)) {
+    const go = (extra, env) =>
+      spawnSync(
+        process.execPath,
+        [
+          '--disable-warning=ExperimentalWarning',
+          `scripts/${script}`,
+          ...args,
+          '--as',
+          'owner@example.test',
+          ...extra,
+        ],
+        { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...env } },
+      );
+    const r = go(
+      ['--hosted', '--apply', '--run'].filter((flag) =>
+        script === 'load-league-structure.mjs' ? flag !== '--run' : flag !== '--apply',
+      ),
+      { ...good, MIGRATION_DATABASE_URL: planted, CI: '1' },
+    );
+    assert.equal(r.status, 2, `${script}: ${r.stderr}`);
+    assert.match(r.stderr, /^MIGRATION_DATABASE_URL: /m, script);
+    assert.ok(r.stderr.includes(words.notInCi), script);
+    assert.ok(!r.stderr.includes('made-up-pw'), script);
+    assert.ok(!/no structure file|no backup folder/i.test(r.stderr), `${script} read first`);
+    // The app's login on the tracker's project, alone, is refused too.
+    const app = go(['--hosted'], { ...good, PLATFORM_DATABASE_URL: planted });
+    assert.equal(app.status, 2, script);
+    assert.match(app.stderr, /^PLATFORM_DATABASE_URL: /m, script);
+    // No terminal (a pipe), or no certificate checked: refused, nothing opened.
+    const piped = go(['--hosted'], good);
+    assert.equal(piped.status, 2, script);
+    assert.ok(piped.stderr.includes(words.needsTerminal), script);
+    const { MIGRATION_DATABASE_CA: _ca, ...noCa } = good;
+    assert.ok(go(['--hosted'], noCa).stderr.includes(words.tlsRequired), script);
+    // The test switch outside the test runner.
+    const switched = go(['--hosted'], { ...good, [testSwitch]: 'made-up' });
+    assert.ok(switched.stderr.includes(words.switchOutsideTests(testSwitch)), script);
+    const both = go(['--hosted', '--db', 'x'], {});
+    assert.equal(both.status, 2, script);
+    assert.ok(both.stderr.includes(words.hostedAndFolder), script);
+  }
+  assert.match(structureUsage, /--hosted/);
+  assert.match(trackerUsage, /--hosted/);
+});
+
+test('with --hosted, a file or folder inside this project is refused before anything is read (review M2)', () => {
+  assert.ok(insideFolder(root, root));
+  assert.ok(insideFolder(root, path.join(root, '.local', 'alhadi-backup')));
+  assert.ok(!insideFolder(root, path.join(os.tmpdir(), 'alhadi-backup')));
+  assert.ok(!insideFolder(root, path.join(root, '..', `${path.basename(root)}-backup`)));
+  const outside = path.join(os.tmpdir(), 'made-up-nothing-here');
+  const inside = path.join(root, '.local', 'made-up-nothing-here');
+  const runs = [
+    ['load-league-structure.mjs', ['--from', `${inside}.json`], '--from'],
+    ['transfer-tracker-games.mjs', ['--backup', inside, '--season', 'made-up'], '--backup'],
+    [
+      'transfer-tracker-games.mjs',
+      ['--backup', outside, '--work', inside, '--season', 'made-up'],
+      '--work',
+    ],
+  ];
+  for (const [script, args, option] of runs) {
+    for (const extra of [['--hosted'], ['--hosted', '--apply', '--run']]) {
+      const r = spawnSync(
+        process.execPath,
+        [
+          '--disable-warning=ExperimentalWarning',
+          `scripts/${script}`,
+          ...args,
+          '--league',
+          'made-up',
+          '--as',
+          'owner@example.test',
+          ...extra.filter((flag) =>
+            script === 'load-league-structure.mjs' ? flag !== '--run' : flag !== '--apply',
+          ),
+        ],
+        { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...good } },
+      );
+      assert.equal(r.status, 2, `${script} ${option}: ${r.stderr}`);
+      assert.ok(r.stderr.includes(words.insideProject(option)), `${script} ${option}: ${r.stderr}`);
+      assert.ok(!r.stderr.includes(words.needsTerminal), `${script} ${option}: guard first`);
+    }
+  }
+  // Without --hosted (made-up runs on this computer) the project's .local stays allowed.
+  const local = spawnSync(
+    process.execPath,
+    [
+      '--disable-warning=ExperimentalWarning',
+      'scripts/transfer-tracker-games.mjs',
+      '--backup',
+      inside,
+      '--league',
+      'made-up',
+      '--season',
+      'made-up',
+      '--as',
+      'owner@example.test',
+      '--db',
+      path.join(os.tmpdir(), 'made-up-no-db'),
+    ],
+    { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } },
+  );
+  assert.ok(!local.stderr.includes(words.insideProject('--backup')), local.stderr);
 });
 
 test('the words: each refusal and question of --hosted, and the totals check its own', () => {

@@ -43,6 +43,8 @@ const shownName = (value) =>
 /** The words of --hosted (step 2.258), shared with scripts/check-source-totals.mjs. */
 export const hosted = {
   hostedAndFolder: 'Say --hosted or --db <folder>, not both.',
+  insideProject: (option) =>
+    `${option} is inside this project's folder. With --hosted the file and folders it reads or writes stay in folders of your own outside this project: move it there and run this again. Nothing was opened.`,
   switchValue: (name) => `${name} is set to something other than made-up. Nothing was opened.`,
   switchOutsideTests: (name) =>
     `${name} is for the repository's own tests only, and this is not a test run. Unset it (in this terminal: unset ${name}). Nothing was opened.`,
