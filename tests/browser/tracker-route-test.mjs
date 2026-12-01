@@ -458,42 +458,39 @@ if (browser) {
     }
   });
 
-  await step('a game not recorded live is not opened in the tracker', async () => {
-    const { context, page } = await signedInAs('local-scorekeeper-token');
-    try {
-      await page.goto(`${origin}/north-valley/admin`);
-      await page.getByRole('heading', { level: 1, name: 'Your games' }).waitFor();
-      const card = page.locator(`li[data-game="${finalScoreGame}"]`);
-      note(
-        'a game recorded as a final score has no button to the tracker',
-        (await card.getByRole('link', { name: 'Score this game' }).count()) === 0,
-      );
-      note(
-        'its card says how it is recorded, with a link to enter the score',
-        (await card.getByText('Final score only').count()) === 1 &&
-          (await card.getByRole('link', { name: 'Enter the score' }).getAttribute('href')) ===
-            '/north-valley/admin/games',
-      );
-      await page.goto(origin + tracker(finalScoreGame));
-      await page
-        .getByText('This game is set to final score only, so there is no live scoring.')
-        .waitFor();
-      note(
-        'its tracker page says where its score is entered',
-        (await page.getByRole('link', { name: 'Enter the score' }).getAttribute('href')) ===
-          '/north-valley/admin/games' &&
-          (await page.getByRole('link', { name: 'Back to your games' }).count()) === 1,
-      );
-      note(
-        'its tracker page keeps nothing on the device',
-        (await keptOnDevice(page, finalScoreGame)) === null,
-      );
-      await accessible(page, 'a game not recorded live');
-      await noSidewaysScroll(page, 'a game not recorded live');
-    } finally {
-      await context.close();
-    }
-  });
+  await step(
+    'a game not recorded live is offered from the list as it is set, and opens live too',
+    async () => {
+      const { context, page } = await signedInAs('local-scorekeeper-token');
+      try {
+        await page.goto(`${origin}/north-valley/admin`);
+        await page.getByRole('heading', { level: 1, name: 'Your games' }).waitFor();
+        const card = page.locator(`li[data-game="${finalScoreGame}"]`);
+        note(
+          'a game recorded as a final score has no button to the tracker',
+          (await card.getByRole('link', { name: 'Score this game' }).count()) === 0,
+        );
+        note(
+          'its card says how it is recorded, with a link to enter the score',
+          (await card.getByText('Final score only').count()) === 1 &&
+            (await card.getByRole('link', { name: 'Enter the score' }).getAttribute('href')) ===
+              '/north-valley/admin/games',
+        );
+        // Every game may be scored live (S-222, step 2.265): its tracker address opens the
+        // scoring screen's confirmation, however the game is set to be recorded.
+        await page.goto(origin + tracker(finalScoreGame));
+        await page.getByRole('button', { name: 'Confirm and start scoring' }).waitFor();
+        note(
+          'its tracker address opens live scoring all the same (S-222)',
+          (await page.getByText('so there is no live scoring').count()) === 0,
+        );
+        await accessible(page, 'a game not recorded live');
+        await noSidewaysScroll(page, 'a game not recorded live');
+      } finally {
+        await context.close();
+      }
+    },
+  );
 
   await step("the scorekeeper's games are in game-night order", async () => {
     const { context, page } = await signedInAs('local-scorekeeper-token');

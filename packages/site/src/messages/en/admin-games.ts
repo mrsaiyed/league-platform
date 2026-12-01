@@ -329,7 +329,6 @@ export const enAdminGames = {
   'admin.games.noScorekeeper': 'No scorekeeper yet',
   'admin.games.noTime': 'No time set',
   'admin.games.notScorable': 'This league is archived or suspended, so games cannot be changed.',
-  'admin.games.openTracker': 'Open the tracker',
   'admin.games.otherActions': 'Forfeit, postpone or cancel',
   // A postponed game's panel: a forfeit or cancelling (step 2.158, S-75).
   'admin.games.otherActionsPostponed': 'Forfeit or cancel instead',
@@ -420,6 +419,8 @@ export const enAdminGames = {
   'admin.games.waiting.note':
     'Postponed games, oldest first. Give each a new date here; it waits here until the schedule with its new date is published.',
   'admin.games.waiting.title': 'Waiting for a new date',
+  'admin.games.way.fill': 'Fill in stats',
+  'admin.games.way.live': 'Live',
   'admin.games.weekEmpty': 'No more games in the next six days.',
   'admin.games.weekTitle': 'This week',
   'admin.games.when': '{day}, {time}',

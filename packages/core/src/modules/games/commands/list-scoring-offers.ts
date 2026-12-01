@@ -17,6 +17,7 @@ import { defineCommand, ok, type Result } from '../../../command/index.ts';
 import { accessOfAccount, type Scope } from '../../access/index.ts';
 import { archivedSeasonRefusesScoring } from '../archived-season.ts';
 import { recordingOf } from '../game-fields.ts';
+import { liveScoringOffered } from '../scoring-ways.ts';
 import { leagueScores } from '../my-games-of.ts';
 import { mayReadGames } from '../policy.ts';
 import type { GameInWindow, GamesTx } from '../ports.ts';
@@ -30,6 +31,11 @@ export const scoringOffersLimit = 100;
 export type ScoringOffer = {
   readonly gameId: string;
   readonly recording: 'live' | 'final-score' | 'box-score';
+  /**
+   * "Live" is offered as well as "Fill in stats" (S-222): false for a game still to play
+   * whose day has passed, which is never scored live afterwards (liveScoringOffered).
+   */
+  readonly live: boolean;
 };
 
 export type ScoringOffers = {
@@ -74,7 +80,8 @@ export const listScoringOffers = defineCommand({
       // An archived season's game (O-12, T-381, T-389): only while a correction is open on
       // it and to someone who may correct games there, by the commands' own rule.
       if (await archivedSeasonRefusesScoring(entry.game, tx, holder, scope)) continue;
-      offered.set(entry.game.id, { gameId: entry.game.id, recording });
+      const live = liveScoringOffered({ ...entry.game, day: entry.day }, found.today);
+      offered.set(entry.game.id, { gameId: entry.game.id, recording, live });
     }
     return ok({ games: asked.flatMap((id) => offered.get(id) ?? []) });
   },

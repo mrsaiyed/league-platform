@@ -1,6 +1,6 @@
 // What the games area draws for each game, worked out from what the commands and
 // stores gave (no reading, no wording): who can do what to it, and what it shows.
-import { allows, type AccessHolder, type MyGame } from '@srleagues/core';
+import { allows, liveScoringOffered, type AccessHolder, type MyGame } from '@srleagues/core';
 import type { GameNames } from '../../server/games-area-ports.ts';
 import type { ReopenView } from './reopen-view.ts';
 
@@ -30,8 +30,16 @@ export type GameRowView = {
   readonly playsRecorded: boolean;
   /** The tracker holds the line-ups of a game that has not started (step 2.56). */
   readonly lineupsSet: boolean;
-  /** The tracker is worth opening: the game is being played, or is scored live. */
+  /**
+   * "Live" is offered (S-222): the game is being played, or is still to play and its day
+   * has not passed in the league's time zone, however it is set to be recorded.
+   */
   readonly trackerLink: boolean;
+  /**
+   * The game is set to be recorded live, so "Live" is the main one of the two ways; else
+   * "Fill in stats" is (S-245).
+   */
+  readonly liveFirst: boolean;
   /**
    * The box score grid is worth opening: to enter a sheet for a game not being
    * tracked, or to see and correct one entered as a box score (step 2.64).
@@ -70,7 +78,9 @@ export function buildGameRows(
   games: readonly MyGame[],
   names: Pick<GameNames, 'teams' | 'scorekeepers'>,
   holder: AccessHolder | undefined,
-  reopens: ReadonlyMap<string, ReopenView> = new Map(),
+  reopens: ReadonlyMap<string, ReopenView>,
+  /** The league's today (YYYY-MM-DD), by the clock the games' days were read on. */
+  today: string,
 ): readonly GameRowView[] {
   return games.map((game) => {
     const status = statusOf(game.status);
@@ -96,7 +106,8 @@ export function buildGameRows(
       hasPlays: game.hasPlays,
       playsRecorded: game.hasPlays && status === 'live',
       lineupsSet: game.hasPlays && status !== 'live',
-      trackerLink: status === 'live' || (status === 'scheduled' && game.recording === 'live'),
+      trackerLink: liveScoringOffered(game, today),
+      liveFirst: game.recording === 'live',
       canScore: game.scorable && open,
       // A decided game's sheet is linked to whoever may view it (T-519), so an archived
       // league's box scores stay reachable (U-9); a game still to play only while scorable.

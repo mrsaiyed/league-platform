@@ -17,9 +17,9 @@
 // In a league that is archived or suspended nothing is scored (U-9): the page says which,
 // rather than "you do not have access".
 //
-// Only a game recorded live is scored here: one recorded as a final score or a box score
-// is shown how it is recorded and where its score is entered, and nothing of it goes to
-// the device.
+// Every game still to play or being played is scored here, however it is set to be
+// recorded (S-222), except one whose day has passed in the league's time zone: that is
+// sent to fill in its stats in Games, and nothing of it goes to the device.
 //
 // The rosters go to the device with the page and are stored there under the signed-in
 // account, so the device can let go of another account's games (T-115); the device
@@ -31,7 +31,16 @@
 // the league's own message pages, so it draws the league's look around itself here.
 import { catalogs, en } from '@srleagues/site';
 import { MessagePage } from '@srleagues/ui';
-import { leagueUrl, listMyGames, platformUrl, readTrackerRosters } from '@srleagues/core';
+import {
+  leagueUrl,
+  listMyGames,
+  listScoringOffers,
+  platformUrl,
+  readTrackerRosters,
+  type CommandContext,
+  type CommandDeps,
+  type TrackerTx,
+} from '@srleagues/core';
 import { forbidden, notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AccountButton, accountMenuOf, DesignStyle } from '../shell/index.ts';
@@ -72,7 +81,10 @@ export async function TrackerPage({
   const backHref = scoresOnly(view.areas)
     ? leagueUrl(here, 'admin')
     : leagueUrl(here, 'admin-area', { area: 'games' });
-  const refusal = (message: TextKey, enter?: { readonly href: string }) => (
+  const refusal = (
+    message: TextKey,
+    enter?: { readonly href: string; readonly label?: TextKey },
+  ) => (
     <LeagueLook league={here}>
       {accountMark}
       <TrackerRefusal
@@ -97,16 +109,15 @@ export async function TrackerPage({
   }
   // Only a signed-in account may score, so the read above already refused a visitor.
   if (context.accountId === null) return forbidden();
-  if (read.value.recording !== 'live') {
-    // A game still to be played or being played is scored in the games area; one over,
-    // postponed or cancelled is not scored now at all.
-    const open = read.value.status === 'scheduled' || read.value.status === 'live';
-    if (!open) return refusal('tracker.readOnly.game-not-live');
-    const boxScore = read.value.recording === 'box-score';
-    return refusal(boxScore ? 'tracker.notLive.box-score' : 'tracker.notLive.final-score', {
-      href: boxScore
-        ? leagueUrl(here, 'admin-area', { area: 'games', subpath: [read.value.gameId] })
-        : leagueUrl(here, 'admin-area', { area: 'games' }),
+  // Every game may be scored live (S-222), however it is set to be recorded: one over,
+  // postponed or cancelled is not scored now at all, and one still to play whose day has
+  // passed is never scored live afterwards: its stats are filled in in Games instead.
+  const open = read.value.status === 'scheduled' || read.value.status === 'live';
+  if (!open) return refusal('tracker.readOnly.game-not-live');
+  if (await dayHasPassed(context, read.value.gameId, ports.games.deps)) {
+    return refusal('tracker.dayPassed', {
+      href: leagueUrl(here, 'admin-area', { area: 'games', subpath: [read.value.gameId] }),
+      label: 'admin.games.way.fill',
     });
   }
   const names = await ports.games.namesOf(here.id);
@@ -156,6 +167,21 @@ export async function TrackerPage({
 }
 
 /**
+ * Whether the game is still to play and its day has passed in the league's time zone, by
+ * the rule the public card's buttons follow (games.list_scoring_offers, liveScoringOffered):
+ * such a game offers "Fill in stats" only, and its tracker address does not start live
+ * scoring (S-222). A game the read does not offer (no date, a day ahead) has not passed.
+ */
+async function dayHasPassed(
+  context: CommandContext,
+  gameId: string,
+  deps: CommandDeps<TrackerTx>,
+): Promise<boolean> {
+  const listed = await listScoringOffers(context, { gameIds: [gameId] }, deps);
+  return listed.ok && listed.value.games.some((g) => g.gameId === gameId && !g.live);
+}
+
+/**
  * The league's look around one of the tracker's refusals: its design as CSS variables and
  * the page's body, with no header, menu or footer (the league's layout draws none at the
  * tracker's address). The scoring screen is never inside this.
@@ -190,7 +216,7 @@ function TrackerRefusal({
 }: {
   readonly message: TextKey;
   readonly backHref: string;
-  readonly enter?: { readonly href: string };
+  readonly enter?: { readonly href: string; readonly label?: TextKey };
 }) {
   if (enter === undefined) {
     return (
@@ -204,7 +230,7 @@ function TrackerRefusal({
     <MessagePage title={t('tracker.title')}>
       <p role="alert">{t(message)}</p>
       <a className="ui-button" data-kind="main" href={enter.href}>
-        {t('admin.myGames.enterScore')}
+        {t(enter.label ?? 'admin.myGames.enterScore')}
       </a>
       <a className="ui-button" href={backHref}>
         {t('tracker.back')}

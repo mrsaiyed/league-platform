@@ -150,6 +150,8 @@ export const enTracker = {
   // period. The device is told whether the season allows ties (S-73): at a level score
   // the question says the game ends as a tie, or End game is refused at once in words
   // that say to play overtime.
+  'tracker.dayPassed':
+    'This game’s day has passed, so it is not scored live now. Fill in its stats in Games instead.',
   'tracker.end.ask.does':
     'This becomes the final score and goes into the standings. A game ended by mistake can be reopened.',
   'tracker.end.ask.level': 'The score is level, so the game ends as a tie.',

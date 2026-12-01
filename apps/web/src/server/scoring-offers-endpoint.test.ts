@@ -258,7 +258,7 @@ describe('the scoring read of a public page', () => {
 
   it("leads a box score game to its grid in Games, built by the league's address helper", () => {
     const league = { slug: 'made-up' };
-    expect(offerHref(league, { gameId: gameId(7), recording: 'box-score' })).toBe(
+    expect(offerHref(league, { gameId: gameId(7), recording: 'box-score', live: true })).toBe(
       `/made-up/admin/games/${gameId(7)}`,
     );
   });
