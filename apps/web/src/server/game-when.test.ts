@@ -7,7 +7,22 @@ import {
   momentDayText,
   momentText,
   timesAreText,
+  weekdayText,
 } from './game-when.ts';
+
+describe('weekdayText', () => {
+  it('names the day of the week the generator counts, 0 as Sunday, in any zone', () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map((day) => weekdayText(day, 'en'))).toEqual([
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ]);
+  });
+});
 
 describe('leagueDayText', () => {
   it('writes a day of the league’s calendar as the public pages write a day', () => {

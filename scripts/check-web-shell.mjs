@@ -696,6 +696,9 @@ const cases = [
     [
       adminLink('north-valley', 'schedule'),
       'Build the schedule here, round by round.',
+      // The schedule generator beside the manual way (step 2.74).
+      'Generate a schedule',
+      'data-generate=""',
       staffFrameAt('/north-valley/admin/schedule'),
       oneHeading,
     ],
@@ -1092,6 +1095,27 @@ const cases = [
     ['/north-valley/admin/settings/hand-over'],
   ],
   ['admin', '/quiet-pines/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  // League settings → Set-up (step 2.269, S-227): the stand-in's leagues are set up, so the
+  // owner is told so and offered nothing, on the page and on the admin home; whoever may not
+  // change the league's settings is refused it.
+  [
+    'owner',
+    '/north-valley/admin/settings/setup',
+    200,
+    // Set up already (step 2.269 part 3): only the kind of league, asked again; nothing
+    // changes until the owner says yes on the next screen.
+    [
+      'This league is set up',
+      'data-setup="later"',
+      'See what changes',
+      staffFrameAt('/north-valley/admin/settings'),
+      oneHeading,
+    ],
+    ['data-setup-step="place"', 'data-setup-step="who"', 'Skip the set-up', 'value="skip"'],
+  ],
+  ['owner', '/north-valley/admin', 200, ['/north-valley/admin/settings'], ['Set up your league']],
+  ['coach', '/north-valley/admin/settings/setup', 403, [noAccess], ['This league is set up']],
+  ['stranger', '/north-valley/admin/settings/setup', 403, [noAccess], ['This league is set up']],
   ['scheduler', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
   ['coach', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
   ['stranger', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],

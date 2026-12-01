@@ -90,6 +90,8 @@ export type GameTeamCard = {
   readonly seedText: string;
   readonly recordText: string;
   readonly divisionName: string | null;
+  /** Its page shows someone (step 2.232): its card says "Roster", else "Games". */
+  readonly showsPeople: boolean;
 };
 
 /** The page's content, drawn from what the server worked out. Nothing here reads anything. */
@@ -219,7 +221,7 @@ export function GameContent({ view }: { readonly view: GameView }) {
                   color={team.color}
                   logo={team.logo ?? null}
                   level={3}
-                  way={t('team.roster')}
+                  way={team.showsPeople ? t('team.roster') : t('teams.wayGames')}
                   figure={{ label: t('teams.col.record'), value: team.recordText }}
                   facts={[
                     { key: 'seed', label: t('teams.col.seed'), value: team.seedText },

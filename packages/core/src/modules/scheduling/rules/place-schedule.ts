@@ -1,7 +1,7 @@
 import { fairnessReport } from './fairness-report.ts';
 import { findClashes } from './find-clashes.ts';
-import { generatePairings } from './generate-pairings.ts';
-import type { FairnessRules, Pairing } from './pairing-types.ts';
+import { generatePairings, maxTimesEachPair } from './generate-pairings.ts';
+import type { FairnessRules, Pairing, PairingRound, PairingTeam } from './pairing-types.ts';
 import type {
   PlacementError,
   PlacementInput,
@@ -63,13 +63,22 @@ export function placeSchedule(input: PlacementInput): PlacementResult {
   const { rules } = input;
   const arrangement = input.arrangement ?? 0;
 
-  const pairings = generatePairings({
+  const perTeam = input.gamesPerTeam;
+  const timesEachPair =
+    perTeam === undefined
+      ? input.timesEachPair
+      : meetingsFor(perTeam, input.teams, rules.keepGamesWithinDivision);
+  if (timesEachPair === null) {
+    return { ok: false, error: { code: 'invalid-games-per-team', value: perTeam ?? 0 } };
+  }
+  const generated = generatePairings({
     teams: input.teams,
-    timesEachPair: input.timesEachPair,
+    timesEachPair,
     withinDivisions: rules.keepGamesWithinDivision,
     arrangement,
   });
-  if (!pairings.ok) return pairings;
+  if (!generated.ok) return generated;
+  const pairings = perTeam === undefined ? generated : upTo(generated.rounds, perTeam);
 
   const skipDates = new Set(input.skipDates ?? []);
   const weeks = seasonWeeks(firstDay, lastDay, new Set(input.playingDays), skipDates);
@@ -224,7 +233,8 @@ export function placeSchedule(input: PlacementInput): PlacementResult {
       rounds: schedule.rounds,
       games: schedule.games,
       rules,
-      timesEachPair: input.timesEachPair,
+      timesEachPair: perTeam === undefined ? input.timesEachPair : null,
+      gamesPerTeam: perTeam ?? null,
       withinDivisions: rules.keepGamesWithinDivision,
       unavailableDates: input.unavailableDates ?? [],
     });
@@ -709,6 +719,53 @@ function balanceHomeAndAway(alive: readonly Placed[], locked: readonly ScheduleG
 type Checked =
   | { ok: true; firstDay: number; lastDay: number; times: string[]; courts: SeasonCourt[] }
   | { ok: false; error: PlacementError };
+
+/** The most games a team may be given with `gamesPerTeam` (step 2.74). */
+export const maxGamesPerTeam = 200;
+
+/**
+ * How many meetings of each pair it takes for every team to have `perTeam` games: enough for
+ * the smallest group of teams that play each other. Null when `perTeam` is not a whole number
+ * from 1 to `maxGamesPerTeam` or would need more than `maxTimesEachPair` meetings.
+ */
+function meetingsFor(
+  perTeam: number,
+  teams: readonly PairingTeam[],
+  withinDivisions: boolean,
+): number | null {
+  if (!Number.isInteger(perTeam) || perTeam < 1 || perTeam > maxGamesPerTeam) return null;
+  const sizes = new Map<string | null, number>();
+  for (const t of teams) {
+    const group = withinDivisions ? t.divisionId : null;
+    sizes.set(group, (sizes.get(group) ?? 0) + 1);
+  }
+  // Too few teams is the pairings' own refusal; one meeting lets it say so.
+  const smallest = Math.min(...sizes.values());
+  if (!Number.isFinite(smallest) || smallest < 2) return 1;
+  const times = Math.ceil(perTeam / (smallest - 1));
+  return times > maxTimesEachPair ? null : times;
+}
+
+/** The pairings' rounds in order, each game kept while both its teams have fewer than `perTeam`. */
+function upTo(rounds: readonly PairingRound[], perTeam: number): { rounds: PairingRound[] } {
+  const count = new Map<string, number>();
+  const kept: PairingRound[] = [];
+  for (const r of rounds) {
+    const games: Pairing[] = [];
+    const byes = [...r.byes];
+    for (const g of r.games) {
+      const home = count.get(g.homeTeamId) ?? 0;
+      const away = count.get(g.awayTeamId) ?? 0;
+      if (home < perTeam && away < perTeam) {
+        games.push(g);
+        count.set(g.homeTeamId, home + 1);
+        count.set(g.awayTeamId, away + 1);
+      } else byes.push(g.homeTeamId, g.awayTeamId);
+    }
+    if (games.length > 0) kept.push({ games, byes });
+  }
+  return { rounds: kept };
+}
 
 function checkInput(input: PlacementInput): Checked {
   const fail = (error: PlacementError): Checked => ({ ok: false, error });

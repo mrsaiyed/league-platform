@@ -18,6 +18,13 @@ export type PlacementInput = {
   /** How many times each team plays each other team, as for the pairings. */
   timesEachPair: number;
   /**
+   * How many games each team plays, when the admin gives that instead of how many times each
+   * pair meets (P7 §4.1 "How much", step 2.74). Set, the pairings are made with as many meetings
+   * of each pair as it takes (`timesEachPair` is not used) and taken round by round until each
+   * team has this many; a team can end one short when the count cannot come out even.
+   */
+  gamesPerTeam?: number;
+  /**
    * The fairness switches. `keepGamesWithinDivision` also decides the pairings: on, every
    * team plays every other team of its own division; off, every other team in the league.
    */
@@ -67,7 +74,9 @@ export type PlacementError =
   | { code: 'no-times' }
   | { code: 'no-courts' }
   | { code: 'empty-court-name' }
-  | { code: 'unknown-locked-game'; gameId: string };
+  | { code: 'unknown-locked-game'; gameId: string }
+  /** `gamesPerTeam` is not a whole number from 1 to `maxGamesPerTeam`, or needs more meetings than allowed. */
+  | { code: 'invalid-games-per-team'; value: number };
 
 export type PlacementResult =
   | {

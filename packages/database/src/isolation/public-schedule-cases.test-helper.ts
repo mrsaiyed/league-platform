@@ -14,6 +14,7 @@ import {
   findPublicTeam,
   listPublicGames,
   listPublicRoster,
+  listPublicRosters,
   listPublicSchedule,
   listPublicSeasons,
   listPublicTeams,
@@ -273,5 +274,31 @@ registerIsolationCase({
     await openTargetSeason(scope, target);
     await moveOwnLeagueRowLast(scope);
     return listPublicRoster(scope, target.teamId, displayFor(scope));
+  },
+});
+
+// Step 2.232: several teams' rosters in one read, the same two ways as one team's.
+registerIsolationCase({
+  subject: listPublicRosters,
+  name: "list the scope's own rosters, a player of unknown age on one, the target set to youth",
+  arrange: setTargetLeagueApart,
+  run: async (scope, target) => {
+    const teamId = await ownTeamWithUnknownAge(scope, target);
+    await moveOwnLeagueRowLast(scope);
+    return [...(await listPublicRosters(scope, [teamId], displayFor(scope)))];
+  },
+});
+
+registerIsolationCase({
+  subject: listPublicRosters,
+  name: "list the target team's public roster among several after opening its season",
+  arrange: async (scope, target) => {
+    await openTargetSeason(scope, target);
+    await setTargetLeagueApart(scope);
+  },
+  run: async (scope, target) => {
+    await openTargetSeason(scope, target);
+    await moveOwnLeagueRowLast(scope);
+    return [...(await listPublicRosters(scope, [target.teamId], displayFor(scope)))];
   },
 });

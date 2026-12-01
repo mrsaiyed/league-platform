@@ -21,7 +21,7 @@ import {
 } from '@srleagues/core';
 import type { StatRow, StatsColumn } from '@srleagues/ui';
 import type { LeagueClock } from '../../server/public-schedule.ts';
-import type { PublicStatsSettings } from '../../server/public-stats.ts';
+import type { PublicStatsPorts, PublicStatsSettings } from '../../server/public-stats.ts';
 import { locale, t } from '../../server/messages.ts';
 import {
   comingOrder,
@@ -111,6 +111,24 @@ export async function loadTeamCardsOf(
   });
 }
 
+/**
+ * The ids of `teamIds`' teams whose page shows a visitor someone (step 2.232), read as a
+ * visitor reads each team's page, in one read whatever their number. Only their cards say
+ * "Roster" (the teams list, "my teams", a game page's two teams); the others say "Games".
+ * Only ids leave here: no one's name reaches a page that draws a card.
+ */
+export async function teamsShowingPeople(
+  publicStats: Pick<PublicStatsPorts, 'statisticsOf'>,
+  leagueId: string,
+  teamIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (teamIds.length === 0) return new Set();
+  const rosters = await publicStats.statisticsOf(leagueId, ({ rostersOf }) =>
+    rostersOf(teamIds, publicViewer(leagueId)),
+  );
+  return new Set(teamIds.filter((id) => (rosters.get(id)?.lines.length ?? 0) > 0));
+}
+
 export type RosterRowView = {
   readonly key: string;
   readonly number: string;
@@ -196,6 +214,20 @@ export function buildTeamGames(
     .sort(comingOrder(clock))
     .map(view);
   return { upcoming, results, awaiting };
+}
+
+/**
+ * Whether the season's last game is final (step 2.232): it has games, and every one not
+ * cancelled has its result by the one truth of each game (T-382). Then a team's page shows
+ * its results before anything to come. A game still to play, one waiting for its score and
+ * a postponed one each keep the season under way.
+ */
+export function seasonFinished(schedule: PublicSchedule | undefined, clock: LeagueClock): boolean {
+  if (schedule === undefined) return false;
+  const games = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames].filter(
+    (g) => g.status !== 'cancelled',
+  );
+  return games.length > 0 && games.every((g) => hasResult(gameTruth(g, clock).state));
 }
 
 export type TeamStatsView = {

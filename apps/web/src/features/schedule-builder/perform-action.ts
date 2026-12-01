@@ -25,6 +25,8 @@ import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { typedOf } from '../list-forms/index.ts';
 import { backToTeamId, backToTeamParam } from './back-to-team.ts';
+import { generateAnchor } from './generate-anchor.ts';
+import { runGenerateSchedule } from './generate-request.ts';
 import { answerParams, answerSaid, gridAnswerHolds, noticeOfAnswer } from './grid-answer.ts';
 import {
   runScheduleAction,
@@ -33,7 +35,7 @@ import {
 } from './run-schedule-action.ts';
 
 export async function performScheduleAction(
-  kind: ScheduleActionKind,
+  kind: ScheduleActionKind | 'generate',
   form: FormData,
 ): Promise<void> {
   const league = form.get('league');
@@ -45,7 +47,17 @@ export async function performScheduleAction(
   const deps = ports.scheduleAdmin.deps;
   const outcome = await sameRequestsHere<ScheduleActionOutcome>().once(
     requestKeyOf(context, { ...typedOf(form), gridButton: kind }),
-    () => runScheduleAction(kind, form, context, deps),
+    async () => {
+      if (kind !== 'generate') return runScheduleAction(kind, form, context, deps);
+      // The season's teams as the store holds them, never the form's (step 2.74 part 2).
+      const seasonId = form.get('seasonId');
+      const teams = await ports.scheduleAdmin.teamsOf(
+        view.context.league.id,
+        typeof seasonId === 'string' ? seasonId : '',
+      );
+      const teamIds = teams.filter((team) => !team.removed && !team.left).map((team) => team.id);
+      return runGenerateSchedule(form, teamIds, context, deps);
+    },
     async (kept) => {
       const seasonId = form.get('seasonId');
       if (typeof seasonId !== 'string' || seasonId === '') return kept.kind === 'refused';
@@ -78,7 +90,7 @@ export async function performScheduleAction(
       return;
     }
   }
-  redirect(`${address}${answer.hash}`);
+  redirect(`${address}${kind === 'generate' ? `#${generateAnchor}` : answer.hash}`);
 }
 
 /** Whether the page a post came from is `address` (its path and query; the place aside). */

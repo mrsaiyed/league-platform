@@ -279,6 +279,10 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.274 (review L6): logos are read on every league page and again by some pages; fold into the page's own read later
 - 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
 
+- 2.74 (review L1): the generator's fairness report shows dates as stored ("plays twice on 2027-01-10"), not in the league's date format (`generate-panel.tsx`).
+- 2.74 (review L2): a typing slip in a skip date or a team's date is caught only when the job runs (`invalid-date` failure), not when "Generate" is pressed; one extra round trip.
+- 2.74 (review L3): courts are checked only when the request is kept; a venue put in the bin before the job runs still gets games.
+- 2.74 (review L4): the report's "plays on {date}, a date it cannot play" tells part of a team's requests; harmless while only editors see the panel, to change if readers ever see the report.
 - 2.275: in a mixed round whose dated games have no day, the heading falls back to the round's own date, which may itself be worked out (only after an admin's later edits; the transfer never makes one)
 
 - 2.275: an empty round's heading still reads "0 games" (rounds with no shown games are presumably not drawn; not checked)
@@ -300,3 +304,13 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.263: a league made before shows "Now: set for this league." for "Games needed to be ranked" though nobody saved it (migration 0048's row, S-248); a word such as "kept from before" would be truer (review L1)
 - 2.263: the database seed (`seed-season-under-way.ts`) still saves 1, so no seeded league proves the 0 start through a real one-game ranking; only the stand-in walk does (review L2)
 - 2.263: the plan line and DECISIONS' S-63 row still say "starts at 0 for a new season"; S-248 makes it a new league (the lead corrects DECISIONS at landing) (review L3)
+- 2.269: the divisions screen saved twice (browser back, Next again) refuses the whole save on "Conference 1" taken, so the admin must Skip; with 0 divisions and no teams it still makes a season for an empty league and clears a kept team count (review L8)
+- 2.269: the set-up's tests: no web case of a full admin (not owner), nor of an empty league that skips the type screen and reaches "Starting settings" (it shows the preset's rules though no season holds them); the read-only "Kind of league" page is checked by no test (review L9, fix 2)
+
+- 2.74: the job's re-read of played games before saving is a second read in the same transaction, not a lock; a game going live in between is still possible (narrow)
+
+- 2.269: the read-only Kind of league page of an archived or suspended league has no test
+- 2.232: a team with only people who left says "No roster is listed for this team." above "Left the team", and its card says "Roster"; true but reads oddly (review L1)
+- 2.232: a game whose start passed with no score keeps a season "under way" for good, so one forgotten score keeps every team's coming games first (review L2)
+- 2.232: at 390 the team cards show no way word, so "Roster"/"Games" is seen only from a tablet up (review L3)
+- 2.232: `list-public-rosters.ts` repeats `list-public-roster.ts`'s query (kept apart for the fence check); a change to one must be made to the other (review L4)

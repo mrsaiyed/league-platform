@@ -25,6 +25,7 @@ import {
   insertRosterEntry,
   insertTeam,
   listLeftTeamsOfSeason,
+  listTeamDivisionsOfSeason,
   listRoster,
   listScheduleTeams,
   listStaffSeasonTeams,
@@ -96,6 +97,13 @@ registerIsolationCase({
       .execute(),
   name: "say which of the target's season's teams have left the league",
   run: (scope, target) => listLeftTeamsOfSeason(scope, target.seasonId, [target.teamId]),
+});
+
+registerIsolationCase({
+  subject: listTeamDivisionsOfSeason,
+  name: "read the divisions of the target's season's teams (step 2.74 part 2)",
+  run: (scope, target) =>
+    listTeamDivisionsOfSeason(scope, target.seasonId, [target.teamId, target.opponentId]),
 });
 
 registerIsolationCase({

@@ -35,6 +35,7 @@ import { findPublicSeason } from './find-public-season.ts';
 import { findPublicTeam } from './find-public-team.ts';
 import { listPublicGames } from './list-public-games.ts';
 import { listPublicRoster } from './list-public-roster.ts';
+import { listPublicRosters } from './list-public-rosters.ts';
 import { listPublicSchedule } from './list-public-schedule.ts';
 import { listPublicSeasons } from './list-public-seasons.ts';
 import { listPublicTeams } from './list-public-teams.ts';
@@ -395,6 +396,20 @@ describe('teams and rosters', () => {
   it('shows nothing for a team of a season being set up', async () => {
     const roster = await inLeague((scope) => listPublicRoster(scope, draftTeam, display));
     expect(roster.lines).toEqual([]);
+  });
+
+  it('reads several teams in one answer, each as its own read gives it (2.232)', async () => {
+    const many = await inLeague((scope) =>
+      listPublicRosters(scope, [hawks, owls, draftTeam], display),
+    );
+    for (const team of [hawks, owls, draftTeam]) {
+      const one = await inLeague((scope) => listPublicRoster(scope, team, display));
+      expect(many.get(team) ?? { lines: [] }).toEqual(one);
+    }
+    expect(many.get(hawks)?.lines.length).toBeGreaterThan(0);
+    // A team with no one on it is not in the answer.
+    expect(many.has(draftTeam)).toBe(false);
+    expect(await inLeague((scope) => listPublicRosters(scope, [], display))).toEqual(new Map());
   });
 });
 

@@ -7,6 +7,7 @@ export {
   loadTeamCardsOf,
   loadTeamHead,
   loadTeamStats,
+  teamsShowingPeople,
   type TeamCard,
 } from './build-team.ts';
 export { MyPage } from './my-page.tsx';

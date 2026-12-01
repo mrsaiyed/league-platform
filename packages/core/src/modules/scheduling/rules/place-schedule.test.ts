@@ -454,3 +454,43 @@ describe('placeSchedule, generated inputs (T-182)', () => {
     }
   });
 });
+
+describe('placeSchedule, games per team (P7 §4.1 "How much", step 2.74)', () => {
+  const season = (over: Partial<PlacementInput>) =>
+    sundays({
+      lastDate: '2027-03-28',
+      courts: [
+        { venueId: 'v1', court: 'Court 1' },
+        { venueId: 'v1', court: 'Court 2' },
+      ],
+      times: ['18:00', '19:00', '20:00'],
+      ...over,
+    });
+
+  it('gives every team the count asked for, more than one round robin when it takes more', () => {
+    const result = placed(season({ teams: teamsOf('abcdef'), gamesPerTeam: 7 }));
+    expect(result.report.teams.map((t) => t.games)).toEqual([7, 7, 7, 7, 7, 7]);
+    expect(
+      result.report.issues.filter(
+        (i) => i.rule === 'games-per-team' || i.rule === 'times-each-pair',
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports the team left one short when the count cannot come out even', () => {
+    // Five teams, three games each: fifteen team-games cannot make whole games.
+    const result = placed(season({ teams: teamsOf('abcde'), gamesPerTeam: 3 }));
+    const short = result.report.issues.filter((i) => i.rule === 'games-per-team');
+    expect(short).toHaveLength(1);
+    expect(short[0]).toMatchObject({ expected: 3, actual: 2 });
+  });
+
+  it('refuses a count it cannot use', () => {
+    for (const value of [0, 2.5, 201]) {
+      expect(placeSchedule(season({ gamesPerTeam: value }))).toEqual({
+        ok: false,
+        error: { code: 'invalid-games-per-team', value },
+      });
+    }
+  });
+});

@@ -33,6 +33,7 @@ describe('wireWorker', () => {
         'imports.run',
         'bin.empty',
         'exports.build',
+        'schedule.generate',
       ]);
       await worker.close();
     }

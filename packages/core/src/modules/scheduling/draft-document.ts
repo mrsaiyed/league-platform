@@ -2,6 +2,7 @@
 // document (T-50) whose shape is here, not in the database. Version 1 is a list of
 // the changes the admin made, in order, each one of the rules' DraftChange kinds.
 import { z } from 'zod';
+import { scheduleGeneration, type ScheduleGeneration } from './generation-document.ts';
 import type { DraftChange } from './rules/schedule-types.ts';
 
 const text = z.string().min(1).max(100);
@@ -45,7 +46,7 @@ const change = z.discriminatedUnion('kind', [
     kind: z.literal('add-round'),
     round: z.strictObject({
       id: text,
-      label: z.string().max(120),
+      label: z.string().max(120).nullable(),
       date: z.string().max(10).nullable(),
     }),
   }),
@@ -55,14 +56,22 @@ const change = z.discriminatedUnion('kind', [
 export const draftDocument = z.strictObject({
   version: z.literal(1),
   changes: z.array(change),
+  /** The latest request to generate the schedule and what came of it (step 2.74, T-847). */
+  generation: scheduleGeneration.optional(),
 });
 
-export type DraftDocument = { readonly version: 1; readonly changes: readonly DraftChange[] };
+export type DraftDocument = {
+  readonly version: 1;
+  readonly changes: readonly DraftChange[];
+  readonly generation?: ScheduleGeneration;
+};
 
 /** The changes of a stored draft, or undefined if the document is not one this code can read. */
 export function parseDraftDocument(stored: unknown): DraftDocument | undefined {
   const parsed = draftDocument.safeParse(stored);
-  return parsed.success ? (parsed.data as DraftDocument) : undefined;
+  // The generation's report and failure are kept as plain JSON; only the job writes them,
+  // in the shapes ScheduleGeneration names (generation-document.ts).
+  return parsed.success ? (parsed.data as unknown as DraftDocument) : undefined;
 }
 
 /**

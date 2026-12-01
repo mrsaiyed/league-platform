@@ -599,6 +599,12 @@ a.settings-row-link::after {
   max-inline-size: 100%;
   overflow-x: auto;
 }
+/* A table wider than a phone scrolls inside its own box, never the page (step 2.74 part 3). */
+.staff-table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
 .staff-table {
   inline-size: 100%;
   border-collapse: collapse;

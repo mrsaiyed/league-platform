@@ -63,6 +63,8 @@ export type FairnessInput = {
    * Separate from the `keepGamesWithinDivision` rule, which only flags cross-division games.
    */
   withinDivisions?: boolean;
+  /** When set, every team should play exactly this many games (step 2.74). */
+  gamesPerTeam?: number | null;
   unavailableDates?: readonly TeamUnavailableDate[];
 };
 
@@ -105,6 +107,7 @@ export type FairnessIssue =
     }
   | { rule: 'keep-games-within-division'; gameId: string; teamIds: [string, string] }
   | { rule: 'times-each-pair'; teamIds: [string, string]; expected: number; actual: number }
+  | { rule: 'games-per-team'; teamId: string; expected: number; actual: number }
   | { rule: 'team-unavailable-date'; teamId: string; date: string; gameId: string };
 
 export type FairnessReport = { teams: TeamFairness[]; issues: FairnessIssue[] };

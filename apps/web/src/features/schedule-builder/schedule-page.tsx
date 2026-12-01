@@ -43,6 +43,7 @@ import {
   swapGamesAction,
 } from './actions.ts';
 import { backToTeamOf, backToTeamParam, removeTeamPanelAnchor } from './back-to-team.ts';
+import { GeneratePanel } from './generate-panel.tsx';
 import { PlaceSelect } from './place-select.tsx';
 import { waitingListAnchor } from './waiting-anchor.ts';
 import {
@@ -461,6 +462,12 @@ export async function ScheduleBuilderPage({
       ? publishWarnings(preview.value.clashes, grid.allGames, teams)
       : [];
 
+  // The round a game to keep is listed under (its title), or "No round".
+  const lockRound = (roundId: string | null) => {
+    const round = grid.rounds.find((r) => r.id === roundId);
+    return round === undefined ? t('schedule.admin.noRound') : roundTitle(round);
+  };
+
   return (
     <main className="admin-schedule">
       {heading(top, firstRound)}
@@ -523,6 +530,30 @@ export async function ScheduleBuilderPage({
           {t.plural('schedule.admin.rejected', draft.rejected.length)}
         </p>
       )}
+      {/* The schedule generator (step 2.74), beside the manual way, which stays: under the
+          draft's line, so the line stays at the top where the person looks (step 2.74 fix 2). */}
+      {basis.canEdit ? (
+        <GeneratePanel
+          generation={draft.generation}
+          teams={seasonTeams.filter((team) => !team.removed && !team.left)}
+          venues={venues}
+          games={grid.allGames
+            .filter((game) => game.editable)
+            .map((game) => ({
+              id: game.id,
+              round: lockRound(game.roundId),
+              text: t('schedule.admin.generate.lockGame', {
+                game: t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName }),
+                when: detailsOf(game),
+              }),
+            }))}
+          basisFields={<BasisFields basis={basis} />}
+          venuesHref={venuesAddress(addressee)}
+          checkAgain={`${action}?${new URLSearchParams({ season: season.slug }).toString()}`}
+          open={noRounds}
+          typed={refusedAt?.form === 'generate' ? refusedAt.typed : undefined}
+        />
+      ) : null}
       {noRounds && grid.clashes.length === 0 ? null : grid.clashes.length === 0 ? (
         // No clash: one quiet line, not a panel of its own.
         <section className="admin-clashes" aria-labelledby="clashes-heading" data-clear="">

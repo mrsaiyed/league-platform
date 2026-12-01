@@ -12,6 +12,8 @@
 // 2.185): the game's id, what was done and the round it was in.
 import { gameAnchor, type ScheduleDraftView } from '@srleagues/core';
 import type { SavedNotice } from '../../server/saved-notice.ts';
+import { generateAnchor } from './generate-anchor.ts';
+import { keptTyped } from './generate-request.ts';
 import type {
   GameTyped,
   RefusedAt,
@@ -66,6 +68,7 @@ const answerWords = [
   'time',
   'place',
   'recording',
+  'typed',
 ];
 
 /** What an answer that is not a game's own notice leaves as `said`: its words, `?`-led. */
@@ -171,6 +174,16 @@ export function answerParams(outcome: ScheduleActionOutcome): {
       return {
         query: { ...query, at: 'game', game: at.gameId, ...typedQuery(at.typed) },
         hash: `#${gameAnchor(at.gameId)}`,
+      };
+    }
+    if (at.form === 'generate') {
+      return {
+        query: {
+          ...query,
+          at: 'generate',
+          typed: new URLSearchParams(at.typed.map(([name, value]) => [name, value])).toString(),
+        },
+        hash: `#${generateAnchor}`,
       };
     }
     if (at.form === 'swap') {
@@ -336,6 +349,12 @@ export function refusedAtOf(search: Search): RefusedAt | undefined {
   if (first(search['problem']) === undefined) return undefined;
   const at = first(search['at']);
   if (at === 'add-game') return { form: 'add-game', typed: gameTypedOf(search) };
+  if (at === 'generate') {
+    return {
+      form: 'generate',
+      typed: keptTyped(new URLSearchParams(first(search['typed']) ?? '')),
+    };
+  }
   if (at === 'game') {
     const gameId = idOf(first(search['game']));
     return gameId === undefined ? undefined : { form: 'game', gameId, typed: gameTypedOf(search) };

@@ -33,6 +33,7 @@ import {
   newSeason,
   newStage,
   newTeam,
+  one,
 } from '../schema/schema.test-helper.ts';
 import { createDatabase } from '../db/create-database.ts';
 import { withTransaction } from '../db/with-transaction.ts';
@@ -423,10 +424,16 @@ describe('the tracker transfer (step 2.58)', () => {
     expect(dry.report).toBeNull();
     expect(dry.plan.notBroughtOver).toEqual([]);
     expect(await fingerprint(pglite, league.leagueId)).toEqual(start);
+    const setUp = async () =>
+      await one(pglite, 'select set_up_at is not null as set_up from leagues where id = $1', [
+        league.leagueId,
+      ]);
+    expect(await setUp()).toEqual({ set_up: false });
 
-    // The real run.
+    // The real run: the league it fills is marked set up by its writes (fix 3, Low 5).
     const first = await run(optionsFor(league, 'made-up-transfer'));
     expect(first.report?.stopped, first.reportText).toBeNull();
+    expect(await setUp()).toEqual({ set_up: true });
     expect(first.report?.transferred).toHaveLength(10);
     expect(first.reportText).toContain('Done: every box score line of 10 games matches');
     // 6 owls added (Jo was there) and 15 opponents' players.

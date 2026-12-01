@@ -27,12 +27,15 @@ import { standInPeople } from '../../server/stand-in-ports.ts';
 import { newTeamInput } from '../teams-area/form-input.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
 import { myTeamSlugOf } from '../../server/my-team-cookie.ts';
+import { t } from '../../server/messages.ts';
 import {
   buildRoster,
   buildTeamGames,
+  seasonFinished,
   loadTeamCards,
   loadTeamHead,
   loadTeamStats,
+  teamsShowingPeople,
 } from './build-team.ts';
 import { chooseMyTeam, leagueHomeStayUrl, teamIdsFromGrants } from './start-page.ts';
 import { staffNumbersAddress } from '../staff-numbers/index.ts';
@@ -233,6 +236,56 @@ describe('the team cards', () => {
     expect(css).not.toMatch(/(^|[\s;{])order:\s*-/m);
   });
 
+  it('say "Roster" only on the card of a team whose page shows people (2.232)', () => {
+    const cards = [card('comets', null), card('herons', null)];
+    const drawn = renderToStaticMarkup(
+      createElement(TeamCards, {
+        cards,
+        colors: startingDesign(neutralStartingDesign).colors,
+        rostered: new Set(['id-herons']),
+      }),
+    );
+    const ways = [...drawn.matchAll(/class="ui-team-card-way"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(ways).toEqual(['Games', 'Roster']);
+    // The list's own promise names no roster.
+    expect(t('teams.lead')).toBe('Every team’s games and results.');
+  });
+
+  it('read which teams show people in one read, whatever their number (2.232)', async () => {
+    const s = await season(adult);
+    const cards = (await loadTeamCards(stats.readStoreOf(adult), addressee, s, s.isCurrent)) ?? [];
+    expect(cards.length).toBeGreaterThan(1);
+    let asked = 0;
+    const counted: Parameters<typeof teamsShowingPeople>[0] = {
+      statisticsOf: (leagueId, work) =>
+        stats.statisticsOf(leagueId, (read) =>
+          work({
+            ...read,
+            rosterOf: () => Promise.reject(new Error('one read per team')),
+            rostersOf: (ids, viewer) => {
+              asked += 1;
+              return read.rostersOf(ids, viewer);
+            },
+          }),
+        ),
+    };
+    const ids = [...cards.map((c) => c.id), 'no-such-team'];
+    const shown = await teamsShowingPeople(counted, adult, ids);
+    expect(asked).toBe(1);
+    // The same answer as reading each team's page as a visitor reads it.
+    const each = await stats.statisticsOf(adult, async ({ rosterOf }) => {
+      const out: string[] = [];
+      for (const id of ids) {
+        if ((await rosterOf(id, publicViewer(adult))).lines.length > 0) out.push(id);
+      }
+      return out;
+    });
+    expect(each.length).toBeGreaterThan(0);
+    expect([...shown]).toEqual(each);
+    expect(await teamsShowingPeople(counted, adult, [])).toEqual(new Set());
+    expect(asked).toBe(1);
+  });
+
   it('the stand-in league without divisions has none on its cards', async () => {
     const s = await season(youth);
     const cards = await loadTeamCards(
@@ -344,6 +397,24 @@ describe('a team page', () => {
     expect(text).toContain(
       '<td class="ui-num"><span class="ui-no-value" aria-hidden="true">–</span><span class="ui-visually-hidden">No number</span></td>',
     );
+  });
+
+  it('says one plain sentence for a team with no one to show, never an empty box (2.232)', () => {
+    const none = renderToStaticMarkup(
+      createElement(RosterSections, { roster: { current: [], former: [] } }),
+    );
+    expect(none).toBe('<p data-roster-none="">No roster is listed for this team.</p>');
+    const onlyFormer = renderToStaticMarkup(
+      createElement(RosterSections, {
+        roster: {
+          current: [],
+          former: [{ key: 'a', number: '4', name: 'Pat (left)', role: 'Player', former: true }],
+        },
+      }),
+    );
+    expect(onlyFormer).toContain('<p data-roster-none="">No roster is listed for this team.</p>');
+    expect(onlyFormer).toContain('Pat (left)');
+    expect(onlyFormer).not.toContain('ui-empty');
   });
 
   it('is not there for a team of another season', async () => {
@@ -556,6 +627,32 @@ describe('a team page', () => {
       results: [],
       awaiting: [],
     });
+  });
+
+  it('knows a season is finished only once its last game is final (2.232)', async () => {
+    const s = await season(adult);
+    const clock = await schedules.clockOf(adult);
+    const schedule = await schedules.scheduleOf(adult, s.id, clock.today);
+    if (schedule === undefined) throw new Error('no schedule');
+    // The stand-in season has games to come and a postponed one: under way.
+    expect(seasonFinished(schedule, clock)).toBe(false);
+    const every = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames];
+    const decided = every.filter((g) => g.status === 'final' || g.status === 'forfeit');
+    expect(decided.length).toBeGreaterThan(0);
+    const only = (games: typeof every) => ({ ...schedule, rounds: [], unplacedGames: games });
+    expect(seasonFinished(only(decided), clock)).toBe(true);
+    // A cancelled game is never played: it does not keep a season under way.
+    const base = every.find((g) => g.status === 'scheduled' || g.status === 'postponed');
+    if (base === undefined) throw new Error('no game to come');
+    const cancelled = { ...base, id: 'cancelled', status: 'cancelled' as const };
+    expect(seasonFinished(only([...decided, cancelled]), clock)).toBe(true);
+    // One game still to play, or postponed, keeps it under way.
+    expect(seasonFinished(only([...decided, base]), clock)).toBe(false);
+    expect(
+      seasonFinished(only([...decided, { ...base, status: 'postponed' as const }]), clock),
+    ).toBe(false);
+    expect(seasonFinished(only([]), clock)).toBe(false);
+    expect(seasonFinished(undefined, clock)).toBe(false);
   });
 
   it('lists a team its postponed game last, never first on the strength of its old date', async () => {

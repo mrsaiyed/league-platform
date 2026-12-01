@@ -9,7 +9,7 @@ import { loadLeaguePage, requestPath } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { signInFirstUrl } from '../../server/sign-in-first.ts';
 import { chooseSeason } from '../stats-pages/index.ts';
-import { loadTeamCards } from './build-team.ts';
+import { loadTeamCards, teamsShowingPeople } from './build-team.ts';
 import { myTeamsOf, myTeamWay } from './my-teams.ts';
 import { TeamCards } from './teams-page.tsx';
 
@@ -53,10 +53,16 @@ export async function MyPage({ league }: { readonly league: string }) {
     );
   }
   const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
+  // As on the teams list: "Roster" only on the card of a team whose page shows someone.
+  const rostered = await teamsShowingPeople(
+    ports.publicStats,
+    addressee.id,
+    own.map((card) => card.id),
+  );
   return (
     <main>
       <PageHead title={t('team.my.several')} kicker={season?.name} sub={t('team.my.severalLead')} />
-      <TeamCards cards={own} colors={design.colors} />
+      <TeamCards cards={own} colors={design.colors} rostered={rostered} />
     </main>
   );
 }

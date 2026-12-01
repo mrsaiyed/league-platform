@@ -33,6 +33,10 @@ export async function removeRoundAction(form: FormData): Promise<void> {
 export async function publishAction(form: FormData): Promise<void> {
   return performScheduleAction('publish', form);
 }
+/** "Generate" and "Generate again" (step 2.74 part 2). */
+export async function generateScheduleAction(form: FormData): Promise<void> {
+  return performScheduleAction('generate', form);
+}
 export async function discardAction(form: FormData): Promise<void> {
   return performScheduleAction('discard', form);
 }

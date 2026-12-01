@@ -40,6 +40,7 @@ export type PublicStatsQueries = Pick<
   | 'findLeagueAudience'
   | 'listSettingValues'
   | 'listPublicRoster'
+  | 'listPublicRosters'
   | 'playerPageStore'
 >;
 
@@ -130,6 +131,11 @@ export function databasePublicStats(
             isId(teamId)
               ? database.listPublicRoster(scope, teamId, { viewer, policy: settings.namePolicy })
               : { lines: [] },
+          rostersOf: async (teamIds, viewer) =>
+            database.listPublicRosters(scope, teamIds.filter(isId), {
+              viewer,
+              policy: settings.namePolicy,
+            }),
         });
       }),
   };
