@@ -27,6 +27,7 @@ import {
 import type { MyTeam, MyTeamReply, MyTeams } from '../features/team-pages/index.ts';
 import { commandContextOf, type LeagueRequestContext } from './context.ts';
 import { refusalAnswer, type ApiAnswer, type ApiRefusal } from './league-api.ts';
+import { logoAddresses, type LogoAddresses, type LogosPorts } from './logos.ts';
 import { t } from './messages.ts';
 
 const privately = { 'Cache-Control': 'private, no-store' } as const;
@@ -57,13 +58,20 @@ export type MyTeamReadPorts = {
    * choice and `slug` is one of its teams (chosenTeamOf); else undefined.
    */
   readonly chosenTeam: (leagueId: string, slug: string | undefined) => Promise<MyTeam | undefined>;
+  /** The league's kept logos (step 2.274): a marked team's is drawn in place of its shield. */
+  readonly logosOf: LogosPorts['logosOf'];
 };
 
-const markOf = (league: LeagueAddressee, team: MyTeam): MyTeamReply['marked'][number] => ({
+const markOf = (
+  league: LeagueAddressee,
+  team: MyTeam,
+  logos: LogoAddresses,
+): MyTeamReply['marked'][number] => ({
   slug: team.slug,
   name: team.name,
   color: team.color,
   href: leagueUrl(league, 'team', { team: team.slug }),
+  logo: logos.ofTeam(team.id),
 });
 
 /**
@@ -99,10 +107,11 @@ export async function myTeamRequest(
   const chosen = own.teams.length > 0 ? undefined : await ports.chosenTeam(league.id, remembered);
   const marked = own.teams.length > 0 ? own.teams : chosen === undefined ? [] : [chosen];
   if (marked.length === 0) return answer(nothingMine);
+  const logos = logoAddresses(league, await ports.logosOf(league.id));
   return answer({
     teams: own.teams.map((team) => team.slug),
     startsOn: own.startsOn ?? null,
-    marked: marked.map((team) => markOf(league, team)),
+    marked: marked.map((team) => markOf(league, team, logos)),
     words: {
       yours: t('team.yours'),
       opensHere: t('team.yoursOpensHere'),

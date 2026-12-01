@@ -150,6 +150,8 @@ export const enTracker = {
   // period. The device is told whether the season allows ties (S-73): at a level score
   // the question says the game ends as a tie, or End game is refused at once in words
   // that say to play overtime.
+  'tracker.dayPassed':
+    'This game’s day has passed, so it is not scored live now. Fill in its stats in Games instead.',
   'tracker.end.ask.does':
     'This becomes the final score and goes into the standings. A game ended by mistake can be reopened.',
   'tracker.end.ask.level': 'The score is level, so the game ends as a tie.',
@@ -352,6 +354,9 @@ export const enTracker = {
   'tracker.held.waiting_other': '{count} plays waiting to send',
   'tracker.heldByOther': '{name} is scoring this game on another device.',
   'tracker.heldBySelf': 'You are scoring this game on another device.',
+  // The “?” that opens the how-to (S-223): its name for a screen reader, and its mark.
+  'tracker.hint.button': 'How to score',
+  'tracker.hint.mark': '?',
   'tracker.hint.players':
     'Tap a player, then +1, +2, +3, Foul or Turnover. −Foul takes back that player’s latest foul.',
   'tracker.hint.saved':
@@ -465,15 +470,15 @@ export const enTracker = {
   'tracker.notApplied_other': '{count} plays were not applied. The game now shows what was saved.',
   'tracker.notAssigned':
     'You are not assigned to score this game. Ask a league admin to assign it to you.',
-  'tracker.notLive.box-score':
-    'This game is set to box score, so there is no live scoring. Enter its score in Games.',
-  // The tracker's own refusals, each with the way back to the games (step 2.33).
-  'tracker.notLive.final-score':
-    'This game is set to final score only, so there is no live scoring. Enter its score in Games.',
   'tracker.notSaved_one':
     '{count} play on this device was not saved. Enter it again if it is needed.',
   'tracker.notSaved_other':
     '{count} plays on this device were not saved. Enter them again if they are needed.',
+  // The tracker's address could not check whether the game may be scored live now (T-851):
+  // it is refused, with the same address again.
+  'tracker.offerRetry': 'Try again',
+  'tracker.offerUnknown':
+    'We could not check whether this game can be scored live right now. Check your connection and try again.',
   // Several minutes with no connection and plays waiting (T6 §4, step 2.37 part 2).
   'tracker.offlineLong_one':
     'No connection for several minutes. {count} play is only on this device until the connection comes back. Keep this page open and the device switched on: it is sent by itself.',

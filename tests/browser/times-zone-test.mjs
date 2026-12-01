@@ -148,11 +148,12 @@ if (browser) {
     };
     /** Sets the league's zone in League settings → Profile and waits for it to be saved. */
     const setZone = async (zone) => {
-      await owner.goto(`${origin}${league}/admin/settings`, limit);
+      // "Contact and place" is a row of the League section with its own page (step 2.267).
+      await owner.goto(`${origin}${league}/admin/settings?section=league&setting=profile`, limit);
       const form = owner.locator('form[data-form="league-profile"]');
       await form.locator('input[name="timeZone"]').fill(zone, limit);
       await form.getByRole('button').click(limit);
-      await owner.locator('form[data-form="league-profile"] + [data-said="saved"]').waitFor(limit);
+      await owner.locator('li[data-row="profile"] [data-said="saved"]').waitFor(limit);
     };
     let changed = false;
     try {

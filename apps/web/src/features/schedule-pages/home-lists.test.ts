@@ -336,4 +336,22 @@ describe('a game being corrected (step 2.159, S-47)', () => {
     expect(home.recent).toEqual([]);
     expect(home.upcoming.map((g) => [g.id, g.pill])).toEqual([['plain', undefined]]);
   });
+
+  it("carries each team's kept logo onto the home, schedule and team cards, and none where none is kept", async () => {
+    const { clock, schedule, base } = await load();
+    const logoOf = (teamId: string) =>
+      teamId === base.homeTeam.id ? `/north/logos/${teamId}` : null;
+    const cards = [
+      ...Object.values(buildHomeGames(schedule, clock, addressee, logoOf)).flat(),
+      ...buildScheduleView(schedule, clock, addressee, {}, logoOf).rounds.flatMap((r) => r.games),
+    ].filter((g): g is GameView => typeof g === 'object' && g !== null && 'home' in g);
+    const mine = cards.filter((g) => g.id === base.id);
+    expect(mine.length).toBeGreaterThan(1);
+    for (const g of mine) {
+      expect(g.home.logo).toBe(`/north/logos/${base.homeTeam.id}`);
+      expect(g.away.logo).toBeNull();
+    }
+    // Without the league's logos the cards are as before: no logo said at all.
+    expect('logo' in gameView(base, clock, addressee, schedule.season.slug).home).toBe(false);
+  });
 });

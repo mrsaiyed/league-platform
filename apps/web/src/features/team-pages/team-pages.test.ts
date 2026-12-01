@@ -127,6 +127,7 @@ describe('the teams list', () => {
 
 describe('the team cards', () => {
   const card = (slug: string, divisionName: string | null) => ({
+    id: `id-${slug}`,
     slug,
     name: slug,
     color: null,
@@ -150,6 +151,24 @@ describe('the team cards', () => {
     const fitted = teamFill('#ffffff', colors);
     expect(fitted).not.toBe('#ffffff');
     expect(text).toContain(`--team-color:${fitted ?? ''}`);
+  });
+
+  it("draw a team's kept logo in place of its shield, and the shield for a team with none (2.274)", () => {
+    const logos = {
+      crest: null,
+      ofTeam: (teamId: string) => (teamId === 'id-comets' ? '/north-valley/logos/l1' : null),
+    };
+    const text = renderToStaticMarkup(
+      createElement(TeamCards, {
+        cards: [card('comets', null), card('rockets', null)],
+        colors: startingDesign(neutralStartingDesign).colors,
+        logos,
+      }),
+    );
+    expect(
+      text.match(/<img class="ui-emblem ui-emblem-logo"[^>]*src="\/north-valley\/logos\/l1"/g),
+    ).toHaveLength(1);
+    expect(text.match(/<svg class="ui-emblem"/g)).toHaveLength(1);
   });
 
   it('mark a team that has left the league, and only that one (S-87)', () => {

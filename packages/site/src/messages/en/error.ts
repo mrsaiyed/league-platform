@@ -6,6 +6,12 @@
 export const enError = {
   'error.changed-since-read':
     'Someone else changed this while you were looking. The page now shows the latest; try again.',
+  // A form sent without scripts that is larger than the server reads (step 2.274): a file
+  // chosen as it is, such as a photo chosen as a logo. Answered before any page is drawn.
+  'error.formTooLarge.back': 'Back to the page',
+  'error.formTooLarge.body':
+    'That file is too large to send: a form here takes at most 2 MB. Nothing was saved. Go back and choose a smaller file. A logo is kept at most 64 KB.',
+  'error.formTooLarge.title': 'That file is too large',
   'error.games.assign_scorekeeper.already-assigned':
     'That person is already assigned to this game.',
   'error.games.assign_scorekeeper.cannot-score-game':
@@ -142,6 +148,12 @@ export const enError = {
     'Tick the confirmation to show more people as adults, then save again.',
   // Why a season's roster settings were refused (T-187): `error.`, the command's name,
   // the code, and the setting at fault when there is one.
+  'error.leagues.set_logo.logo-not-png':
+    'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.',
+  'error.leagues.set_logo.logo-too-big':
+    'That logo is too large a file: it can be at most 64 KB. Choose a simpler picture.',
+  'error.leagues.set_logo.logo-wrong-size':
+    'That logo is too large: it can be at most 256 pixels wide and 256 pixels high.',
   'error.leagues.set_season_roster_settings.invalid-rules': 'These roster settings are not valid.',
   'error.leagues.set_season_roster_settings.invalid-rules.locksOn':
     'The day rosters lock is not a valid date.',
@@ -285,6 +297,7 @@ export const enError = {
     'This roster is at the season’s largest size, so nobody more can join. Mark someone as having left first, or change the roster rules.',
   'error.teams.put_back_on_roster.roster-locked':
     'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
+  'error.teams.remove_logo.team-not-found': 'That team is not there.',
   // A-17: the team's own page says what is true now instead (adminTeams.remove.cannot, notYet).
   'error.teams.remove_team.team-has-games-to-play':
     'This team still has games without a result. Remove them from the schedule, or cancel them, first. Do not record them as forfeited: a forfeit is a result, and a team with a result cannot be removed.',
@@ -298,6 +311,13 @@ export const enError = {
   'error.teams.reorder_roster.roster-locked':
     'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.reorder_roster.team-not-found': 'That team is not there.',
+  'error.teams.set_logo.logo-not-png':
+    'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.',
+  'error.teams.set_logo.logo-too-big':
+    'That logo is too large a file: it can be at most 64 KB. Choose a simpler picture.',
+  'error.teams.set_logo.logo-wrong-size':
+    'That logo is too large: it can be at most 256 pixels wide and 256 pixels high.',
+  'error.teams.set_logo.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.teams-may-not-choose':
     'This league decides who sees the numbers; teams may not choose.',

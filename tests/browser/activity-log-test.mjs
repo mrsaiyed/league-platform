@@ -95,6 +95,12 @@ if (built) {
     };
     const toLog = async (p) => {
       await toArea(p, 'League settings', /\/admin\/settings$/);
+      // Admins is a row of the League section (step 2.267), opened from the list of sections.
+      await tap(
+        p,
+        p.locator('.settings-sections li[data-section="league"] a'),
+        /\/admin\/settings\?section=league$/,
+      );
       await tap(p, p.getByRole('link', { name: 'Admins', exact: true }), /\/settings\/admins$/);
       await tap(p, p.getByRole('link', { name: 'See the whole activity log' }), /\/activity$/);
     };

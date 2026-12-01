@@ -67,6 +67,11 @@ export type MyGame = {
    * that is decided, postponed or cancelled: it is not asked.
    */
   readonly hasPlays: boolean;
+  /**
+   * Plays, or a scoring session opened on it (T-851): a game still to play that is under
+   * way, so "Live" stays offered whatever the clock says. False where `hasPlays` is not asked.
+   */
+  readonly scoringOpened: boolean;
   readonly version: number;
   /**
    * The score a forfeit would record, winner's and loser's, by the rules the game is played
@@ -83,6 +88,7 @@ const view = (
   leagueOpen: boolean,
   viewable: boolean,
   hasPlays: boolean,
+  scoringOpened: boolean,
   forfeitScore: MyGame['forfeitScore'],
 ): MyGame => ({
   id: game.id,
@@ -105,6 +111,7 @@ const view = (
   leagueScores: leagueOpen,
   viewable,
   hasPlays,
+  scoringOpened,
   version: game.version,
   forfeitScore,
 });
@@ -144,6 +151,8 @@ export async function myGamesOf(
   const seasonRules = new Map<string, unknown>();
   for (const entry of mine) {
     const plays = stillOpen(entry.game.status) && (await tx.games.hasPlays(entry.game.id));
+    const opened =
+      plays || (entry.game.status === 'scheduled' && (await tx.games.scoringOpened(entry.game.id)));
     const { seasonId } = entry.game;
     if (!seasonRules.has(seasonId)) {
       seasonRules.set(seasonId, (await tx.games.findSeason(seasonId))?.rules);
@@ -153,7 +162,7 @@ export async function myGamesOf(
     const open = scorable && !(await archivedSeasonRefusesScoring(entry.game, tx, holder, scope));
     const archived = await gameInArchivedSeason({ gameId: entry.game.id }, tx);
     listed.push(
-      view(entry, today, open, archived, scorable, viewable, plays, {
+      view(entry, today, open, archived, scorable, viewable, plays, opened, {
         winner: forfeit.winnerScore,
         loser: forfeit.loserScore,
       }),

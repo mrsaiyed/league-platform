@@ -8,7 +8,14 @@ import type { Fields } from './form-input.ts';
 import type { Taken } from './taken-name.ts';
 
 /** The forms of a team's page that answer in the response to the post. */
-export type TeamFormName = 'details' | 'newPlayer' | 'stats' | 'fromList' | 'entry';
+export type TeamFormName =
+  | 'details'
+  | 'newPlayer'
+  | 'stats'
+  | 'fromList'
+  | 'entry'
+  | 'logo'
+  | 'logoRemove';
 
 /** Each form's boxes, in the order they are on the screen, with their labels. */
 const boxesOf: Readonly<Record<TeamFormName, Readonly<Record<string, TextKey>>>> = {
@@ -34,6 +41,8 @@ const boxesOf: Readonly<Record<TeamFormName, Readonly<Record<string, TextKey>>>>
     jerseyNumber: 'adminTeams.roster.number',
     role: 'adminTeams.roster.role',
   },
+  logo: { logo: 'adminTeams.logo.field' },
+  logoRemove: {},
 };
 
 /** A refusal a command gives for one box, by its code. */
@@ -45,6 +54,9 @@ const boxOfCode: Readonly<Record<string, string>> = {
   'jersey-taken': 'jerseyNumber',
   'person-not-found': 'personId',
   'already-on-team': 'personId',
+  'logo-not-png': 'logo',
+  'logo-too-big': 'logo',
+  'logo-wrong-size': 'logo',
 };
 
 /**

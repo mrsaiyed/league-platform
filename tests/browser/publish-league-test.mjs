@@ -72,7 +72,8 @@ if (browser) {
   owner.setDefaultTimeout(60_000);
   const visitor = await (await browser.newContext()).newPage();
   visitor.setDefaultTimeout(60_000);
-  const settings = `${origin}/${league}/admin/settings`;
+  // Publishing is Privacy's first row, with its own page (step 2.267, T-822).
+  const settings = `${origin}/${league}/admin/settings?section=privacy&setting=publish`;
   const panel = owner.locator('section#publish');
 
   await step('a visitor before publishing', async () => {
@@ -100,6 +101,11 @@ if (browser) {
   await step('putting each item right', async () => {
     const privacy = panel.locator('li[data-check="privacyChosen"][data-met="no"]');
     if ((await privacy.count()) > 0) {
+      // Its "put it right" link leads to the Names page (step 2.267, T-822).
+      await Promise.all([
+        owner.waitForURL(/[?&]setting=public-names(&|#|$)/),
+        privacy.locator('a').first().click(),
+      ]);
       const names = 'section[data-setting="privacy.publicNames"]';
       await owner.locator(`${names} input[type=radio][value="fullName"]`).check();
       const answer = await settingAnswer(
@@ -120,7 +126,7 @@ if (browser) {
   // The owner's own publish form, as the asking state draws it, is posted by hand with
   // another person's sign-in (or none): only the command's own check stands in the way.
   await step('a scheduler, a scorekeeper and a signed-out visitor cannot publish', async () => {
-    await owner.goto(`${settings}?publish=ask`);
+    await owner.goto(`${settings}&publish=ask`);
     const fields = await panel
       .locator('form input')
       .evaluateAll((inputs) => inputs.map((input) => [input.name, input.value]));
@@ -148,7 +154,7 @@ if (browser) {
       const context = await browser.newContext({ javaScriptEnabled: false });
       await context.addCookies([{ name: 'srl_session', value: token, url: origin }]);
       const page = await context.newPage();
-      await page.goto(`${settings}?publish=ask`);
+      await page.goto(`${settings}&publish=ask`);
       const part = page.locator('section#publish');
       const buttons =
         (await part.getByRole('link', { name: 'Publish' }).count()) +
@@ -175,7 +181,7 @@ if (browser) {
   await step('publishing', async () => {
     // An answer is the server's one-time notice (step 2.155 part 6): a typed address says
     // nothing, so it cannot make the page say a draft is published.
-    for (const typed of ['?done=published', '?problem=leagues.set_league_status.not-allowed']) {
+    for (const typed of ['&done=published', '&problem=leagues.set_league_status.not-allowed']) {
       await owner.goto(`${settings}${typed}`);
       note(
         `a typed ${typed} says nothing`,
@@ -203,16 +209,19 @@ if (browser) {
       owner.waitForEvent('load'),
       panel.getByRole('button', { name: 'Publish' }).click(),
     ]);
-    note('the answer is not in the address', new URL(owner.url()).search === '', owner.url());
+    // A save comes back to its section, Privacy, the row saying it (step 2.267, T-822).
+    note(
+      'the answer is not in the address',
+      new URL(owner.url()).search === '?section=privacy',
+      owner.url(),
+    );
     await answered(owner, 'The league is published.');
     const said = await owner.locator('[role=status], [role=alert]').first().innerText();
     note('the screen says it is published', said.includes('The league is published.'), said);
-    const after = await panel.innerText();
-    note('the screen says the league is live', after.includes('This league is published.'));
     note(
-      'no Publish button is drawn',
-      (await panel.getByRole('link', { name: 'Publish' }).count()) === 0 &&
-        (await panel.getByRole('button', { name: 'Publish' }).count()) === 0,
+      "Publishing's row says Published",
+      (await owner.locator('li[data-row="publish"] .settings-row-value').innerText()) ===
+        'Published',
     );
     note('the draft notice is gone', (await owner.locator('.staff-status').count()) === 0);
     await owner.reload();
@@ -222,6 +231,14 @@ if (browser) {
       'Back says nothing old',
       /publish=ask/.test(owner.url()) && (await saysNothingOf(owner, 'The league is published.')),
       owner.url(),
+    );
+    await owner.goto(settings);
+    const after = await panel.innerText();
+    note('the screen says the league is live', after.includes('This league is published.'));
+    note(
+      'no Publish button is drawn',
+      (await panel.getByRole('link', { name: 'Publish' }).count()) === 0 &&
+        (await panel.getByRole('button', { name: 'Publish' }).count()) === 0,
     );
   });
 
@@ -238,7 +255,7 @@ if (browser) {
     await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
-    await page.goto(`${settings}?archive=ask`);
+    await page.goto(`${settings}&archive=ask`);
     const form = page.locator('section#publish form[data-form=archive]');
     // As if someone else had changed the league since this page was drawn.
     await form.locator('input[name=version]').evaluate((input) => {
@@ -247,11 +264,36 @@ if (browser) {
     await form.getByRole('button', { name: 'Archive' }).click();
     const refusal = page.locator('main > .ui-notice[data-kind=error][role=alert]');
     await refusal.waitFor({ timeout: 10_000 });
+    // Said on Publishing's own page, where the form and what is missing are (review M2).
+    const landed = new URL(page.url());
+    note(
+      "the refusal is said on Publishing's own page",
+      landed.searchParams.get('section') === 'privacy' &&
+        landed.searchParams.get('setting') === 'publish' &&
+        (await page.locator('section#publish').count()) === 1,
+      page.url(),
+    );
+    await page.goto(settings);
     note(
       'nothing was archived',
       (await page.locator('section#publish').getAttribute('data-status')) === 'live',
     );
     await context.close();
+  });
+
+  // Privacy's own sentences (the audience, the names policy now, R-14) are said on the
+  // section's page, above the rows, not only on its first setting's page (review Low 1).
+  await step("Privacy's sentences are on its section page", async () => {
+    await owner.goto(`${origin}/${league}/admin/settings?section=privacy`);
+    const notes = owner.locator(
+      '.settings-section-page[data-section=privacy] [data-notes=privacy]',
+    );
+    const words = (await notes.innerText({ timeout: 10_000 })).trim();
+    note(
+      "Privacy's sentences are on its section page",
+      words.startsWith('Your league ') && words.includes('Choose less here at any time.'),
+      words.slice(0, 120),
+    );
   });
 }
 

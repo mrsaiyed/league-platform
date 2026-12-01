@@ -16,17 +16,23 @@ import type { FinalPill, GameStatus } from '@srleagues/ui';
 import type { LeagueClock } from '../../server/public-schedule.ts';
 import { locale, t } from '../../server/messages.ts';
 
+/** A team's kept logo's address (step 2.274), null where it has none. */
+export type TeamLogoOf = (teamId: string) => string | null;
+
 export type GameView = {
   readonly id: string;
   readonly home: {
     readonly name: string;
     readonly score: number | null;
     readonly color: string | null;
+    /** Its kept logo's address (step 2.274), drawn in place of its shield. */
+    readonly logo?: string | null;
   };
   readonly away: {
     readonly name: string;
     readonly score: number | null;
     readonly color: string | null;
+    readonly logo?: string | null;
   };
   readonly status: GameStatus;
   /**
@@ -129,24 +135,49 @@ function dayOf(game: PublicGame, clock: LeagueClock): string | null {
  * A round's heading line (step 2.261, F2): how many of its shown games there are and the
  * league's own days they are on ("2 games on Sun, Nov 29 and Mon, Nov 30"; three days or
  * more, the first and the last). Games with no day yet are counted and name no day; with
- * none of them on a day, the round's own date, else no day at all.
+ * none of them on a day, the round's own date, else no day at all. A game whose day the
+ * old site never recorded (S-216) never makes its best-guess day read as fact (step 2.275):
+ * it is counted and named apart, and a round of only such games says its days with the
+ * mark, never with the round's own date (worked out the same way).
  */
 export function roundSummary(
   games: readonly PublicGame[],
   roundDate: string | null,
   clock: LeagueClock,
 ): string {
-  const days = [
-    ...new Set(games.map((g) => dayOf(g, clock)).filter((d): d is string => d !== null)),
-  ].sort();
+  const daysOf = (list: readonly PublicGame[]) =>
+    [...new Set(list.map((g) => dayOf(g, clock)).filter((d): d is string => d !== null))].sort();
+  const unrecorded = games.filter((g) => g.dayNotRecorded === true);
+  const dated = games.filter((g) => g.dayNotRecorded !== true);
+  const days = daysOf(dated);
+  if (days.length === 0 && unrecorded.length > 0) {
+    const guessed = daysOf(unrecorded);
+    const [first, last] = [guessed[0], guessed.at(-1)];
+    if (first === undefined || last === undefined) {
+      return t.plural('schedule.gamesDayNotRecordedNoDate', games.length);
+    }
+    return guessed.length === 1
+      ? t.plural('schedule.gamesDayNotRecorded', games.length, { date: dayText(first) })
+      : t.plural('schedule.gamesDaysNotRecorded', games.length, {
+          first: dayText(first),
+          last: dayText(last),
+        });
+  }
   const first = days[0] ?? roundDate;
   const last = days.at(-1) ?? first;
-  if (first === null || last === null) return t.plural('schedule.gamesNoDate', games.length);
-  if (days.length <= 1) return t.plural('schedule.games', games.length, { date: dayText(first) });
-  const words = { first: dayText(first), last: dayText(last) };
-  return days.length === 2
-    ? t.plural('schedule.gamesOnTwoDays', games.length, words)
-    : t.plural('schedule.gamesAcrossDays', games.length, words);
+  // Only the dated games are counted on their days (fix 1, M3); the others apart below.
+  const count = dated.length;
+  const summary = (): string => {
+    if (first === null || last === null) return t.plural('schedule.gamesNoDate', count);
+    if (days.length <= 1) return t.plural('schedule.games', count, { date: dayText(first) });
+    const words = { first: dayText(first), last: dayText(last) };
+    return days.length === 2
+      ? t.plural('schedule.gamesOnTwoDays', count, words)
+      : t.plural('schedule.gamesAcrossDays', count, words);
+  };
+  return unrecorded.length === 0
+    ? summary()
+    : t.plural('schedule.gamesSomeDaysNotRecorded', unrecorded.length, { summary: summary() });
 }
 
 /** "Oct 31": a day without its weekday, short enough to sit on a card's first line. */
@@ -226,6 +257,7 @@ export function gameView(
   clock: LeagueClock,
   league: LeagueAddressee,
   seasonSlug: string,
+  logoOf?: TeamLogoOf,
 ): GameView {
   const status = statusOf(game.status);
   const place = placeOf(game);
@@ -243,11 +275,13 @@ export function gameView(
       name: game.homeTeam.name,
       score: stood === null ? game.homeScore : stood.home,
       color: game.homeTeam.color,
+      ...(logoOf === undefined ? {} : { logo: logoOf(game.homeTeam.id) }),
     },
     away: {
       name: game.awayTeam.name,
       score: stood === null ? game.awayScore : stood.away,
       color: game.awayTeam.color,
+      ...(logoOf === undefined ? {} : { logo: logoOf(game.awayTeam.id) }),
     },
     status: stood === null ? status : stood.decided,
     ...(finalPill === undefined ? {} : { finalPill }),
@@ -326,6 +360,7 @@ export function buildScheduleView(
   clock: LeagueClock,
   league: LeagueAddressee,
   choices: ScheduleChoices,
+  logoOf?: TeamLogoOf,
 ): ScheduleView {
   const everyGame = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames];
   const teams = new Map<string, string>();
@@ -343,7 +378,7 @@ export function buildScheduleView(
     g.awayTeam.slug === choices.team;
   const startOf = new Map(everyGame.map((g) => [g.id, lastTime(g)]));
   const views = (games: readonly PublicGame[]) =>
-    games.filter(keep).map((g) => gameView(g, clock, league, schedule.season.slug));
+    games.filter(keep).map((g) => gameView(g, clock, league, schedule.season.slug, logoOf));
   const oneRound = schedule.rounds.some((r) => r.number === choices.round)
     ? choices.round
     : undefined;
@@ -478,9 +513,10 @@ export function buildHomeGames(
   schedule: PublicSchedule,
   clock: LeagueClock,
   league: LeagueAddressee,
+  logoOf?: TeamLogoOf,
 ): HomeGames {
   const everyGame = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames];
-  const view = (g: PublicGame) => gameView(g, clock, league, schedule.season.slug);
+  const view = (g: PublicGame) => gameView(g, clock, league, schedule.season.slug, logoOf);
   const truthOf = new Map(everyGame.map((g) => [g.id, gameTruth(g, clock).state]));
   const stateOf = (g: PublicGame): PublicGameState => truthOf.get(g.id) ?? 'upcoming';
   // A recent result has a result: decided, or being corrected (the result as it stood).

@@ -18,6 +18,7 @@ import {
   gameRuleAnswersOf,
   getSeason,
   isLeagueHidden,
+  leagueUrl,
   readOnlyStatuses,
   type SeasonView,
 } from '@srleagues/core';
@@ -31,13 +32,33 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import type { PublicSchedulePorts } from '../../server/public-schedule.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
+import {
+  privacyValue,
+  SectionHeading,
+  SectionsNav,
+  sectionAddress,
+  sectionHome,
+  sectionNamed,
+  sectionQuery,
+  seasonPanelPlaces,
+  seasonPartsOf,
+  settingsListAddress,
+  settingsSections,
+  type SettingsSection,
+  BackToSection,
+  SettingRows,
+  settingQuery,
+  type SettingRow,
+} from '../settings-area/index.ts';
+import { seasonValuesOf } from './section-values.ts';
+import { redirect } from 'next/navigation';
 import { StaffNotice, StaffTrail } from '../staff/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { changeVisibilityAction, savePartAction } from './actions.ts';
 import { earnedDone, earnedStateDone, problemKey, seasonAnswerOf } from './answer.ts';
 import { mayShowSeason, mayStartSeason } from './may-show-season.ts';
 import { PartForm } from './part-form.tsx';
-import { partFacts, partGroups, partTexts, teamFoulsLine } from './part-words.ts';
+import { partFacts, partGroups, partTexts, partValue, teamFoulsLine } from './part-words.ts';
 import { panelWords } from './panel-words.ts';
 import { SeasonStatePanel, StartSeasonPanel } from './season-start-panels.tsx';
 import { lastMinutesKeptNote } from './last-minutes-kept.ts';
@@ -73,6 +94,23 @@ export async function SeasonSettingsPage({
 }) {
   const view = await loadLeaguePage(league, 'admin', 'season');
   const addressee = view.context.league;
+  // Which section's page this is (step 2.267 part 2, T-820). An old address with no section
+  // opens Season (T-821), with the rest of its query; League's and Privacy's sections are on
+  // League settings. A part's own form (`&edit=`) needs no section.
+  const open = sectionNamed(firstValue(search[sectionQuery]));
+  const editing = isSeasonPart(firstValue(search['edit']));
+  if (open !== undefined && sectionHome(open) === 'settings' && open !== 'scoring') {
+    redirect(sectionAddress(addressee, open));
+  }
+  if (open === undefined && !editing) {
+    const kept = Object.fromEntries(
+      Object.entries(search).flatMap(([name, value]) => {
+        const first = firstValue(value);
+        return first === undefined ? [] : [[name, first]];
+      }),
+    );
+    redirect(seasonSettingsAddress(addressee, undefined, { ...kept, [sectionQuery]: 'season' }));
+  }
   const ports = await webPorts();
   const context = commandContextOf(view.context);
   const holder = await ports.accessOf(context);
@@ -110,6 +148,9 @@ export async function SeasonSettingsPage({
     (s) => s.isCurrent && (programId === undefined || s.programId === programId),
   );
   const mayStart = mayStartSeason(holder, programId, addressee.status);
+  // "Start a new season" is a row of Season with its own page (step 2.267 part 3, T-822).
+  const startPage = { [sectionQuery]: 'season', [settingQuery]: 'start' };
+  const startOpen = open === 'season' && firstValue(search[settingQuery]) === 'start' && mayStart;
   // The game rules asked (S-106, step 2.245) are filled with the copied season's.
   const copiedRead =
     mayStart && current !== undefined
@@ -124,7 +165,7 @@ export async function SeasonSettingsPage({
       gameRules={gameRuleAnswersOf(startRules)}
       lastMinutesKept={lastMinutesKeptNote(current?.name, startRules)}
       teamFoulsSaid={teamFoulsLine(startRules)}
-      permalink={`${seasonSettingsAddress(addressee, season?.slug)}#${startSeasonAnchor}`}
+      permalink={`${seasonSettingsAddress(addressee, season?.slug, startPage)}#${startSeasonAnchor}`}
     />
   ) : null;
   if (season === undefined) {
@@ -156,9 +197,35 @@ export async function SeasonSettingsPage({
       ? await liveGameIn(ports.publicSchedule, addressee.id, season.id)
       : false;
   const labels = displayLabels(t);
+  // The list of the six sections beside this one (T-820): League settings' sections at their
+  // own addresses, this page's with the season shown.
+  const hrefs = Object.fromEntries(
+    settingsSections.map((section) => [
+      section,
+      sectionHome(section) === 'season'
+        ? seasonSettingsAddress(addressee, season.slug, { [sectionQuery]: section })
+        : sectionAddress(addressee, section),
+    ]),
+  ) as Record<SettingsSection, string>;
+  const say = (key: string, params?: Readonly<Record<string, string>>) => t(key as TextKey, params);
+  const panels = (section: SettingsSection) =>
+    read.ok
+      ? seasonPartsOf(section, seasonParts).map((part) => (
+          <PartPanel
+            key={part}
+            part={part}
+            season={read.value}
+            change={
+              mayChange ? partAddress(addressee, season.slug, part, partAnchor(part)) : undefined
+            }
+            saved={savedPart === part}
+          />
+        ))
+      : null;
+  const section = open ?? 'season';
   return (
-    <main className="admin-season">
-      {top}
+    <main className="admin-season settings-layout" data-open={section}>
+      {startOpen ? <PageHead title={t('admin.area.season')} /> : top}
       {/* The season picker and the season's name, in one compact row under the head. */}
       <div className="admin-season-pick">
         {seasons.length < 2 ? null : (
@@ -167,6 +234,7 @@ export async function SeasonSettingsPage({
             label={labels.season}
             submitLabel={labels.show}
             action={seasonSettingsAddress(addressee)}
+            keep={{ [sectionQuery]: section }}
             value={season.slug}
             options={seasons.map((s) => ({ value: s.slug, label: s.name }))}
           />
@@ -180,58 +248,111 @@ export async function SeasonSettingsPage({
       ) : null}
       {read.ok ? (
         <>
-          <VisibilityPanel
-            season={read.value}
-            base={seasonSettingsAddress(addressee)}
-            address={(more) => seasonSettingsAddress(addressee, season.slug, more)}
-            league={addressee.slug}
-            leagueHidden={isLeagueHidden(addressee.status)}
-            mayChange={mayChange}
-            gameUnderWay={gameUnderWay}
-            search={search}
-            answer={answer}
-            problem={problemFor('visibility')}
+          <SectionsNav
+            hrefs={hrefs}
+            say={say}
+            label={t('adminSettings.sections')}
+            values={{ ...seasonValuesOf(read.value), ...privacyValue(addressee.status, say) }}
+            open={section}
           />
-          <SeasonStatePanel
-            season={read.value}
-            league={league}
-            base={seasonSettingsAddress(addressee)}
-            back={seasonSettingsAddress(addressee, season.slug)}
-            mayChange={mayChange}
-            asked={firstValue(search['ask'])}
-            said={earnedStateDone(answer, {
-              isCurrent: read.value.isCurrent,
-              archived: read.value.status === archivedSeasonStatus,
-            })}
-            problem={problemFor('state')}
-          />
-          {readOnlyStatuses.includes(addressee.status) ? (
-            <p className="staff-quiet">{t('seasonSettings.readOnly')}</p>
-          ) : null}
-          {read.value.rulesWarnings.length > 0 ? (
-            <StaffNotice kind="refused">
-              <p>{t('seasonSettings.rulesUpgraded')}</p>
-            </StaffNotice>
-          ) : null}
-          {seasonParts.map((part) => (
-            <PartPanel
-              key={part}
-              part={part}
-              season={read.value}
-              change={
-                mayChange ? partAddress(addressee, season.slug, part, partAnchor(part)) : undefined
-              }
-              saved={savedPart === part}
+          <div
+            className="settings-section-page"
+            data-section={section}
+            data-setting={startOpen ? 'start' : undefined}
+          >
+            <SectionHeading
+              section={section}
+              say={say}
+              back={startOpen ? undefined : settingsListAddress(addressee)}
             />
-          ))}
-          {divisionsScreenBuilt ? (
-            <p>
-              <a className="ui-button" href={divisionsAddress(addressee, season.slug)}>
-                {t('seasonSettings.divisions')}
-              </a>
-            </p>
-          ) : null}
-          {start}
+            {section === 'season' && !startOpen ? (
+              <>
+                <VisibilityPanel
+                  season={read.value}
+                  base={seasonSettingsAddress(addressee)}
+                  address={(more) => seasonSettingsAddress(addressee, season.slug, more)}
+                  league={addressee.slug}
+                  leagueHidden={isLeagueHidden(addressee.status)}
+                  mayChange={mayChange}
+                  gameUnderWay={gameUnderWay}
+                  search={search}
+                  answer={answer}
+                  problem={problemFor('visibility')}
+                />
+                <SeasonStatePanel
+                  season={read.value}
+                  league={league}
+                  base={seasonSettingsAddress(addressee)}
+                  back={seasonSettingsAddress(addressee, season.slug)}
+                  mayChange={mayChange}
+                  asked={firstValue(search['ask'])}
+                  said={earnedStateDone(answer, {
+                    isCurrent: read.value.isCurrent,
+                    archived: read.value.status === archivedSeasonStatus,
+                  })}
+                  problem={problemFor('state')}
+                />
+                {readOnlyStatuses.includes(addressee.status) ? (
+                  <p className="staff-quiet">{t('seasonSettings.readOnly')}</p>
+                ) : null}
+                {read.value.rulesWarnings.length > 0 ? (
+                  <StaffNotice kind="refused">
+                    <p>{t('seasonSettings.rulesUpgraded')}</p>
+                  </StaffNotice>
+                ) : null}
+                <SettingRows
+                  rows={[
+                    ...(read.ok ? seasonPartsOf('season', seasonParts) : []).map(
+                      (part): SettingRow => ({
+                        key: part,
+                        name: t(partKey(part, 'title')),
+                        value: read.ok ? partValue(part, read.value) : undefined,
+                        href: mayChange
+                          ? partAddress(addressee, season.slug, part, partAnchor(part))
+                          : undefined,
+                        id: partAnchor(part),
+                        said: savedPart === part ? t(partKey(part, 'saved')) : undefined,
+                      }),
+                    ),
+                    ...(mayStart
+                      ? [
+                          {
+                            key: 'start',
+                            name: t('seasonSettings.start.title'),
+                            href: `${seasonSettingsAddress(addressee, season.slug, startPage)}#${startSeasonAnchor}`,
+                            id: startSeasonAnchor,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+                {divisionsScreenBuilt ? (
+                  <p>
+                    <a className="ui-button" href={divisionsAddress(addressee, season.slug)}>
+                      {t('seasonSettings.divisions')}
+                    </a>
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+            {startOpen ? (
+              <>
+                <BackToSection
+                  section="season"
+                  say={say}
+                  href={seasonSettingsAddress(addressee, season.slug, { [sectionQuery]: 'season' })}
+                />
+                {start}
+              </>
+            ) : null}
+            {section === 'season' ? null : panels(section)}
+            {section === 'scoring' ? (
+              <p className="staff-quiet settings-also">
+                {t('adminSettings.section.alsoOn', { section: t('adminSettings.section.scoring') })}{' '}
+                <a href={sectionAddress(addressee, 'scoring')}>{t('admin.area.settings')}</a>
+              </p>
+            ) : null}
+          </div>
         </>
       ) : (
         <StaffNotice kind="refused">
@@ -312,7 +433,9 @@ function PartPage({
   readonly season: SeasonView;
   readonly part: SeasonPart;
 }) {
-  const back = `${seasonSettingsAddress(league, season.slug)}#${partAnchor(part)}`;
+  const back = `${seasonSettingsAddress(league, season.slug, {
+    [sectionQuery]: seasonPanelPlaces[part],
+  })}#${partAnchor(part)}`;
   const title = t(partKey(part, 'title'));
   return (
     <main className="admin-season">

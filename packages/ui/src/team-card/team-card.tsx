@@ -10,6 +10,8 @@ export type TeamCardProps = {
   /** The team's page. The page builds it with the address helper. */
   readonly href: string;
   readonly color?: string | null | undefined;
+  /** The team's kept logo's address (step 2.274), drawn in place of its shield. */
+  readonly logo?: string | null | undefined;
   /** The one figure the card leads with: the team's record. */
   readonly figure: { readonly label: string; readonly value: string };
   readonly facts: readonly TeamCardFact[];
@@ -41,6 +43,7 @@ export function TeamCard({
   name,
   href,
   color,
+  logo,
   figure,
   facts,
   way,
@@ -54,7 +57,7 @@ export function TeamCard({
       // The team's own color, for the fine line at the card's top.
       style={safeColor(color) ? ({ '--team-color': safeColor(color) } as CSSProperties) : undefined}
     >
-      <Emblem name={name} color={color} />
+      <Emblem name={name} color={color} logo={logo} />
       <div className="ui-team-card-text">
         {/* Level two unless told: a teams page has its title and then its teams, with no
             level between. */}

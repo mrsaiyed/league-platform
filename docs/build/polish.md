@@ -268,9 +268,36 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
 
+- 2.274 (review L2): a removed logo, or a league made private, stays in shared caches up to a year; say so beside T-836 so nobody promises "Remove logo" takes it off the internet
+
+- 2.274 (review L3): the purge's logo delete repeats its read; delete by the read's team ids instead
+
+- 2.274 (review L4): the 2 MB form answer reads only the declared length and answers every address with HTML; mind it for any future multipart API
+
+- 2.274 (review L5): with scripts on, the hint's "SVG" and the refusal now agree; a no-script page could also hide JPEG and SVG from the hint
+
+- 2.274 (review L6): logos are read on every league page and again by some pages; fold into the page's own read later
 - 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
 
 - 2.74 (review L1): the generator's fairness report shows dates as stored ("plays twice on 2027-01-10"), not in the league's date format (`generate-panel.tsx`).
 - 2.74 (review L2): a typing slip in a skip date or a team's date is caught only when the job runs (`invalid-date` failure), not when "Generate" is pressed; one extra round trip.
 - 2.74 (review L3): courts are checked only when the request is kept; a venue put in the bin before the job runs still gets games.
 - 2.74 (review L4): the report's "plays on {date}, a date it cannot play" tells part of a team's requests; harmless while only editors see the panel, to change if readers ever see the report.
+- 2.275: in a mixed round whose dated games have no day, the heading falls back to the round's own date, which may itself be worked out (only after an admin's later edits; the transfer never makes one)
+
+- 2.275: an empty round's heading still reads "0 games" (rounds with no shown games are presumably not drawn; not checked)
+- 2.267 (review Low 2): "This season is read-only" and "the rules were upgraded" show only in the Season section; Game rules, Standings and the season's Scoring show their parts without them.
+- 2.267 (review Low 3): a Profile save (contact, who plays) comes back to `#profile`, the League name row; its "Saved" is on its own row lower down, so the address points at the wrong row.
+- 2.267 (review Low 4): in an adult league the player-pages row says "On" for `byAudience`, though a player shown as a child has no page (S-199); a word such as "Adults" would be exact.
+- 2.267 (review Low 5): `docs/design/mocks/pictures/settings-rows-*.png` were drawn before S-242 and still show the long sentences and cut values; redraw them.
+
+- 2.267: with scripts on, a settings save returns to its section by a full page load, not a smooth in-page move (works; review whether Next can prefetch the section).
+- 2.266: while a notice is in the pad on an upright phone there is no "?" at all, so the help cannot be reached until the notice goes (as the old hint was replaced)
+
+- 2.266: tablet upright, before the first play, the "?" and the opened help sit in the right-hand column with nothing to their left
+
+- 2.274: in one run of bot-check-box-test, the e-mail typed was not kept when the form went as with scripts off (clicked before the page's scripts loaded): check the no-script path keeps it.
+- 2.265: T-844 leaves a final-score game's Recording at "live" after it is reopened or marked not started, so its main button becomes "Live" (as hand entry already does); worth a line in S-245 (review L1)
+- 2.265: two scoring buttons at 390 px wrap with a gap in the card's foot and sit in a `<p>` on the game page; checked by width and 44 px only, no picture looked at (review L2)
+- 2.265: the scorekeeper's list shows the upload link on a past-day game never scored live; harmless, nothing on the device to upload (review L3)
+- 2.265: Games' "Live" is not gated on `scorable`, so a reader who may not score, or an archived season's game, sees it and the tracker refuses (as before the lane) (review L4)

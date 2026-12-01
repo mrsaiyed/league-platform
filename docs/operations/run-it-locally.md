@@ -105,7 +105,7 @@ To try it as a league's admin:
    person and put them on the roster"; do it again for a second player.
 4. Schedule: in this week's round open "Add a game", choose the new team and another, a time
    and a court, and tap "Add game"; then tap "Publish this schedule".
-5. Games: under the new game type both scores and tap "Save final score" (or tap "Box score",
+5. Games: under the new game type both scores and tap "Save final score" (or tap "Fill in stats",
    type each player's points and tap "Save box score and make it final"). Then sign out
    (account button, "Sign out") and look at the home page, the team, the game, the
    standings and the statistics.

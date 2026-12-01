@@ -84,6 +84,7 @@ describe('listMyGames', () => {
       leagueScores: true,
       viewable: true,
       hasPlays: false,
+      scoringOpened: false,
       version: 1,
       // The starting rules' forfeit score (step 2.158: the forfeit's question says it).
       forfeitScore: { winner: 20, loser: 0 },

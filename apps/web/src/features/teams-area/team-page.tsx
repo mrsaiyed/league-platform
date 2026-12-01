@@ -33,6 +33,7 @@ import {
   addPlayerAnchor,
   fromListAnchor,
   teamDetailsAnchor,
+  teamLogoAnchor,
   teamStatsAnchor,
 } from './answer.ts';
 import { removePanel, tapRefusal, type RemoveWayOn } from './remove-team-words.ts';
@@ -53,6 +54,8 @@ import {
   putBackAction,
   removeTeamAction,
   saveTeamAction,
+  removeTeamLogoAction,
+  saveTeamLogoAction,
   markTeamLeftAction,
   saveTeamStatsAction,
   undoTeamLeftAction,
@@ -117,6 +120,9 @@ export async function TeamPage({
   const query = answerQueryOf(notice, team.id);
   const teamUrl = leagueUrl(here, 'admin-area', { area: 'teams', subpath: [team.id] });
   const roster = await listRoster(context, { teamId: team.id }, ports.deps);
+  // The team's kept logo (step 2.274), shown above its box; none where the stand-in keeps none.
+  const logos = (await webPorts()).logos;
+  const keptLogo = (await logos.logosOf(here.id)).find((logo) => logo.teamId === team.id);
   const lines: readonly RosterLine[] = roster.ok ? roster.value : [];
   const open = lines.filter((line) => line.leftOn === null);
   // S-44: a clash of numbers is marked on both players, for the admin to put right.
@@ -314,6 +320,55 @@ export async function TeamPage({
           name="team-details"
         />
       </Section>
+
+      {logos.deps === null ? null : (
+        <Section title={t('adminTeams.logo.title')} id={teamLogoAnchor}>
+          {saved === 'logo' || saved === 'logoRemoved' ? (
+            <SaidLine kind="saved">
+              {t(saved === 'logo' ? 'adminTeams.saved.logo' : 'adminTeams.saved.logoRemoved', {
+                name: team.name,
+              })}
+            </SaidLine>
+          ) : null}
+          <ListForm
+            action={saveTeamLogoAction}
+            permalink={`${teamUrl}#${teamLogoAnchor}`}
+            hidden={{ league: here.slug, team: team.id, [requestTokenField]: randomUUID() }}
+            fields={[
+              {
+                kind: 'logo',
+                name: 'logo',
+                label: t('adminTeams.logo.field'),
+                hint: t('adminTeams.logo.hint'),
+                current:
+                  keptLogo === undefined
+                    ? null
+                    : {
+                        src: leagueUrl(here, 'logo', { logo: keptLogo.id }),
+                        alt: t('adminTeams.logo.current', { name: team.name }),
+                      },
+                ready: t('adminTeams.logo.ready'),
+                unreadable: t('adminTeams.logo.unreadable'),
+                tooBig: t('adminTeams.logo.tooBig'),
+              },
+            ]}
+            button={t('adminTeams.logo.submit')}
+            label={t('adminTeams.logo.title')}
+            name="team-logo"
+          />
+          {keptLogo === undefined ? null : (
+            <ListForm
+              action={removeTeamLogoAction}
+              permalink={`${teamUrl}#${teamLogoAnchor}`}
+              hidden={{ league: here.slug, team: team.id, [requestTokenField]: randomUUID() }}
+              button={t('adminTeams.logo.remove')}
+              kind="danger"
+              label={t('adminTeams.logo.removeLabel', { name: team.name })}
+              name="team-logo-remove"
+            />
+          )}
+        </Section>
+      )}
 
       <Section title={t('adminTeams.stats.title')} id={teamStatsAnchor}>
         {saved === 'stats' ? (

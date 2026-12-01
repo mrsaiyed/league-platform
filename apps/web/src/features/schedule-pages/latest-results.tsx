@@ -1,6 +1,7 @@
 import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
 import { Section } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
+import { logoAddresses } from '../../server/logos.ts';
 import { t } from '../../server/messages.ts';
 import { BeingCorrectedNote, countBeingCorrected } from './being-corrected-note.tsx';
 import { buildHomeGames, type GameView } from './build-schedule.ts';
@@ -64,14 +65,15 @@ export async function LatestResults({
   readonly addressee: LeagueAddressee & { readonly id: string };
   readonly season: { readonly id: string; readonly slug: string; readonly isCurrent: boolean };
 }) {
-  const { publicSchedule } = await webPorts();
+  const { publicSchedule, logos } = await webPorts();
   const clock = await publicSchedule.clockOf(addressee.id);
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
   if (schedule === undefined) return null;
+  const logoOf = logoAddresses(addressee, await logos.logosOf(addressee.id)).ofTeam;
   return (
     <LatestResultsSection
       leagueId={addressee.id}
-      games={buildHomeGames(schedule, clock, addressee).recent.slice(0, latestResultsCount)}
+      games={buildHomeGames(schedule, clock, addressee, logoOf).recent.slice(0, latestResultsCount)}
       scheduleHref={leagueUrl(
         addressee,
         'schedule',

@@ -3,7 +3,7 @@
 import { defaultSeasonRules, foulsWithReset, type SeasonRules } from '@srleagues/contracts';
 import type { SeasonView } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
-import { partFacts, partGroups, teamFoulsLine } from './part-words.ts';
+import { partFacts, partGroups, partValue, teamFoulsLine } from './part-words.ts';
 
 const base = defaultSeasonRules();
 const seasonWith = (rules: SeasonRules): SeasonView => ({
@@ -104,5 +104,37 @@ describe('the clock in words, with the mercy rule and the last minutes (step 2.2
       .map((field) => ('name' in field ? field.name : ''));
     const at = (name: string) => names.indexOf(name);
     expect(at('lastMinutes')).toBe(at('mercyLead') + 1);
+  });
+});
+
+// Step 2.267 part 3: each part's value in a few words, for its row and the list of sections.
+describe('a part in a few words', () => {
+  it('says the game format, how games are recorded and how the table ranks, shortly', () => {
+    const rules: SeasonRules = {
+      ...base,
+      gameFormat: { ...base.gameFormat, periods: 4, periodSeconds: 8 * 60 },
+      recording: 'live',
+      standings: {
+        ...base.standings,
+        rankBy: 'points',
+        pointsPerWin: 2,
+        pointsPerTie: 1,
+        pointsPerLoss: 0,
+      },
+    };
+    const season = seasonWith(rules);
+    expect(partValue('game', season)).toBe('4 × 8 min');
+    expect(partValue('recording', season)).toBe('Live tracking');
+    expect(partValue('standings', season)).toBe('Points 2-1-0');
+    expect(partValue('name', season)).toBe('Made-up season');
+    const halves = seasonWith({
+      ...base,
+      gameFormat: { ...base.gameFormat, periods: 2, periodSeconds: 20 * 60 },
+      recording: 'final-score',
+      standings: { ...base.standings, rankBy: 'win-percentage' },
+    });
+    expect(partValue('game', halves)).toBe('2 × 20 min');
+    expect(partValue('recording', halves)).toBe('Final score only');
+    expect(partValue('standings', halves)).toBe('Win percentage');
   });
 });

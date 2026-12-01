@@ -191,7 +191,7 @@ export async function walkFirstTest(o) {
       said: /Saved to the draft: .+ was added/,
     });
     // As the document says, at any hour: game 1 today (the "Date" box is already filled with
-    // the round's day) at a time still to come at both clocks, since "Score this game" is
+    // the round's day) at a time still to come at both clocks, since "Live" is
     // offered for any game today; game 2 yesterday, so its time has come and its result can
     // be typed. "How it is recorded" is left as it is.
     for (const [home, away, date, time] of [
@@ -288,17 +288,17 @@ export async function walkFirstTest(o) {
       );
     }
 
-    at = "step 7: 'Score this game' on the league home";
+    at = "step 7: 'Live' on the league home";
     const leagueHome = full(leagueUrl({ slug: league }, 'home'));
     await scoring.goto(leagueHome);
     const offer = scoring.getByRole('link', {
-      name: 'Score this game: Wolves against Ravens',
+      name: 'Live: Wolves against Ravens',
       exact: true,
     });
     await offer.waitFor().catch(async (error) => {
       const said = (await mainText(scoring).catch(() => '')).replace(/\s+/g, ' ').slice(0, 700);
       const why = error.message.split('\n')[0];
-      throw new Error(`no "Score this game" link (${why}); the home says: ${said}`);
+      throw new Error(`no "Live" link (${why}); the home says: ${said}`);
     });
     say(7, await mainText(scoring));
     await offer.scrollIntoViewIfNeeded();
@@ -307,10 +307,7 @@ export async function walkFirstTest(o) {
     const gameId = new URL(scoring.url()).pathname.split('/').pop() ?? '';
     const c = court(scoring);
     await c.open();
-    note(
-      '7. "Score this game" opens the tracker on game 1',
-      /\/score\/[0-9a-f-]{36}$/.test(scoring.url()),
-    );
+    note('7. "Live" opens the tracker on game 1', /\/score\/[0-9a-f-]{36}$/.test(scoring.url()));
     await fits(scoring, '7. the tracker');
     await picture(scoring, 7);
 
@@ -495,19 +492,33 @@ export async function walkFirstTest(o) {
     await picture(page, 14);
 
     at = "step 15: League settings' minimum games for the leaders";
-    await staffLink(page, 'League settings', /\/admin\/settings/);
+    // Since step 2.267 (T-820, T-822) each section is a page of its own and each setting a row
+    // in it leading to its own form; a save comes back to the section, its row saying "Saved".
+    const openSection = async (section) => {
+      await staffLink(page, 'League settings', /\/admin\/settings/);
+      const link = page.locator(`a[href$="/admin/settings?section=${section}"]`).first();
+      await tap(page, link, new RegExp(`/admin/settings\\?section=${section}$`));
+    };
+    const openRow = (row) =>
+      tap(page, page.locator(`li[data-row="${row}"] a`).first(), new RegExp(`&setting=${row}$`));
+    await openSection('scoring');
+    await openRow('minimum-games');
     const setting = page.locator('section[data-setting="statistics.minimumGamesToRank"]');
     say(15, await setting.innerText());
     await setting.locator('input[name=value]').fill('1');
     await tap(
       page,
       setting.getByRole('button', { name: 'Save' }),
-      /\/admin\/settings#setting-statistics-minimumGamesToRank$/,
+      /\/admin\/settings\?section=scoring#setting-statistics-minimumGamesToRank$/,
     );
-    await setting.locator('[data-said="saved"]').waitFor({ timeout: 10_000 });
-    const saved = await page
-      .locator('section[data-setting="statistics.minimumGamesToRank"]')
-      .innerText();
+    await page
+      .locator('li[data-row="minimum-games"] [data-said="saved"]')
+      .waitFor({ timeout: 10_000 });
+    await openRow('minimum-games');
+    // How it stands is folded under "More about this" since step 2.267 (T-821): read whole.
+    const saved =
+      (await page.locator('section[data-setting="statistics.minimumGamesToRank"]').textContent()) ??
+      '';
     note(
       '15. the minimum is saved for this league',
       saved.includes('Now: set for this league.'),
@@ -543,20 +554,25 @@ export async function walkFirstTest(o) {
       }
       await watcher.close();
       at = "publishing: League settings' Publishing part";
-      await staffLink(page, 'League settings', /\/admin\/settings/);
+      await openSection('privacy');
+      await openRow('publish');
       const panel = page.locator('section#publish');
       say(15, `the Publishing part: ${await panel.innerText()}`);
       if ((await panel.locator('li[data-check="privacyChosen"][data-met="no"]').count()) > 0) {
         at = 'publishing: saving "Names on public pages" as it starts, as the list asks';
+        await openSection('privacy');
+        await openRow('public-names');
         const names = page.locator('section[data-setting="privacy.publicNames"]');
         await tap(
           page,
           names.locator('button[type=submit]').first(),
-          /\/admin\/settings#setting-privacy-publicNames$/,
+          /\/admin\/settings\?section=privacy#setting-privacy-publicNames$/,
         );
-        // Said beside the setting (step 2.155 part 4), waited for with a limit.
-        await names.locator('[data-said="saved"]').waitFor({ timeout: 10_000 });
-        await staffLink(page, 'League settings', /\/admin\/settings/);
+        // Said on the setting's row (step 2.267), waited for with a limit.
+        await page
+          .locator('li[data-row="public-names"] [data-said="saved"]')
+          .waitFor({ timeout: 10_000 });
+        await openRow('publish');
       }
       note(
         '15. the Publishing part: every must-fix item is met',

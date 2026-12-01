@@ -23,6 +23,7 @@ export async function GET(): Promise<Response> {
     myTeams: (leagueId: string, accountId: string, holder: AccessHolder | undefined) =>
       myTeamsOf(ports, { leagueId, accountId, holder: async () => holder }),
     chosenTeam: (leagueId: string, slug: string | undefined) => chosenTeamOf(ports, leagueId, slug),
+    logosOf: ports.logos.logosOf,
   };
   return respond(await myTeamRequest({ ok: true, context, ports: read }, remembered));
 }

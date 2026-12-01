@@ -54,6 +54,7 @@ import {
   sourceGameId,
   sourceRoundLabel,
   sourceStatisticsNamed,
+  sourceSeasonStatistics,
   sourceStatisticsSet,
   sourceTransferId,
   statisticsKept,
@@ -109,6 +110,46 @@ export type SourceTransferTarget = {
 export type SourceTransferWhere =
   | { readonly pglite: PGlite; readonly on?: undefined }
   | { readonly on: SourceTransferTarget; readonly pglite?: undefined };
+
+/**
+ * The statistics the league's transferred seasons show together (step 2.275, fix 1, H1):
+ * a season with rules saved shows its own kept list; one not there yet, or with none saved,
+ * the list the transfer gives it (sourceSeasonStatistics). The plan's "not shown" notes, on
+ * the transfer, a re-run and the totals check alike, read this, so a column one season
+ * shows is never reported as not shown. With no seasons in the export: `fallback`.
+ */
+export async function transferredStatisticsShown(
+  session: SqlSession,
+  leagueId: string,
+  data: SourceData,
+  starting: {
+    readonly rules: ReturnType<typeof readSeasonRules>['rules'];
+    readonly fallback: readonly string[];
+  },
+): Promise<readonly string[]> {
+  if (data.seasons.length === 0) return starting.fallback;
+  const shown = new Set<string>();
+  for (const season of data.seasons) {
+    const id = await sourceTransferId(leagueId, 'season', season.id);
+    const row = (
+      await session.query<{ stat_keys: string[]; rules: unknown }>(
+        'select stat_keys, rules from seasons where league_id = $1 and id = $2 and deleted_at is null',
+        [leagueId, id],
+      )
+    ).rows[0];
+    const kept = (): readonly string[] => {
+      if (row !== undefined && readSeasonRules(row.rules).saved) {
+        return statisticsKept(row.stat_keys, row.rules);
+      }
+      const given = sourceSeasonStatistics(starting.rules.statistics, data, {
+        sourceId: season.id,
+      });
+      return statisticsKept(given.named, { ...starting.rules, statistics: given.set });
+    };
+    for (const key of kept()) shown.add(key);
+  }
+  return [...shown];
+}
 
 /** The reads' session of either place. */
 export const sessionOf = (where: SourceTransferWhere): SqlSession =>
@@ -244,10 +285,10 @@ export async function transferSourceExport(
   const startingNamed = sourceStatisticsNamed(startingRules.statistics, options.data);
   const plan = planSourceTransfer(options.data, {
     timeZone: league.time_zone,
-    statisticsShown:
-      (current?.stat_keys ?? []).length > 0
-        ? statisticsKept(current?.stat_keys ?? [], current?.rules)
-        : statisticsKept(startingNamed, startingRules),
+    statisticsShown: await transferredStatisticsShown(session, leagueId, options.data, {
+      rules: leagueRules,
+      fallback: statisticsKept(startingNamed, startingRules),
+    }),
     ...(options.waiting === undefined ? {} : { waiting: options.waiting }),
   });
 
@@ -919,15 +960,19 @@ export async function transferSourceExport(
         } else if (row !== undefined) {
           let version = row.version;
           if (!readSeasonRules(row.rules).saved) {
+            // The columns this season's own games hold (step 2.275, S-244, T-841), current
+            // or finished: none of minutes kept, none named.
+            const held = sourceSeasonStatistics(leagueRules.statistics, options.data, season);
+            const seasonRules = { ...leagueRules, statistics: held.set };
             // Saving the rules works the season's standings out again (setSeasonRules).
             const ruled = await setSeasonRules(
               as,
               {
                 seasonId,
                 version,
-                rules: startingRules,
+                rules: seasonRules,
                 confirmed: true,
-                ...(startingNamed.length > 0 ? { statKeys: startingNamed } : {}),
+                statKeys: held.named,
               },
               deps,
             );

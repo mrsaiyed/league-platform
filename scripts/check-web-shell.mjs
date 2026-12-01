@@ -520,6 +520,16 @@ const cases = [
   // the Rockets and that the league opens there, a visitor of nothing, or of the team their
   // device chose, and only a team of the league. `/my` signed out is the sign-in screen,
   // coming back; signed in, the coach's team; for someone on no team, a sentence.
+  // A kept logo's address (step 2.274, T-838): a logo the league does not keep and an id of
+  // the wrong shape are the one same plain "not found", never a page or another league's.
+  [
+    'visitor',
+    '/north-valley/logos/00000000-0000-4000-8000-000000000000',
+    404,
+    ['Not found'],
+    ['<html'],
+  ],
+  ['admin', '/north-valley/logos/not-a-logo', 404, ['Not found'], ['<html']],
   [
     'coach',
     '/harbor-city/teams/rockets',
@@ -915,29 +925,16 @@ const cases = [
   ],
   ['owner', '/north-valley/admin/teams/not-a-team', 404, [notFound]],
   ['scheduler', '/harbor-city/admin', 403, [noAccess]],
+  // Since step 2.267 each section is its own page (`?section=`) and each setting's form its
+  // own page in it (`&setting=`, T-822): the rows below read each where it now is.
   [
     'owner',
-    '/north-valley/admin/settings',
+    '/north-valley/admin/settings?section=league',
     200,
     [
       'League settings',
-      // Profile (step 2.125), with the short name's forwarding sentence.
-      'Profile',
-      'the old address keeps forwarding to the new one for 12 months',
-      // Words (step 2.139): the league's own words, one box for one and one for many.
-      'id="settings-words"',
-      'name="words.division.one"',
-      'name="words.round.many"',
-      'In place of &quot;captain&quot;',
-      'Save the words',
       adminLink('north-valley', 'people'),
       adminLink('north-valley', 'teams'),
-      // Drawn from the declarations (step 2.48): label, default and what it accepts.
-      'Where members land first',
-      'The league home',
-      'Default: Any game',
-      'Accepts yes or no.',
-      'Accepts one of the choices shown.',
       staffFrameAt('/north-valley/admin/settings'),
       // The Export row (step 2.132), drawn for the league's owner and admins.
       'href="/north-valley/admin/settings/export"',
@@ -945,6 +942,64 @@ const cases = [
       'href="/north-valley/admin/settings/delete"',
       oneHeading,
     ],
+  ],
+  // Profile (step 2.125), with the short name's forwarding sentence.
+  [
+    'owner',
+    '/north-valley/admin/settings?section=league&setting=short-name',
+    200,
+    [
+      'Profile',
+      'the old address keeps forwarding to the new one for 12 months',
+      staffFrameAt('/north-valley/admin/settings'),
+      oneHeading,
+    ],
+  ],
+  // Words (step 2.139): the league's own words, one box for one and one for many.
+  [
+    'owner',
+    '/north-valley/admin/settings?section=league&setting=words',
+    200,
+    [
+      'id="settings-words"',
+      'name="words.division.one"',
+      'name="words.round.many"',
+      'In place of &quot;captain&quot;',
+      'Save the words',
+      oneHeading,
+    ],
+  ],
+  // The league logo's own page (step 2.274): the stand-in keeps no logos, so no form there.
+  [
+    'owner',
+    '/north-valley/admin/settings?section=league&setting=logo',
+    200,
+    [staffFrameAt('/north-valley/admin/settings'), oneHeading],
+    ['data-form="league-crest"'],
+  ],
+  // Drawn from the declarations (step 2.48): label, default and what it accepts.
+  [
+    'owner',
+    '/north-valley/admin/settings?section=privacy&setting=start-page',
+    200,
+    [
+      'Where members land first',
+      'The league home',
+      'Accepts one of the choices shown.',
+      oneHeading,
+    ],
+  ],
+  [
+    'owner',
+    '/north-valley/admin/settings?section=scoring&setting=who-may-score',
+    200,
+    ['Default: Any game', 'Accepts one of the choices shown.', oneHeading],
+  ],
+  [
+    'owner',
+    '/north-valley/admin/settings?section=scoring&setting=change-format',
+    200,
+    ['Accepts yes or no.', oneHeading],
   ],
   ['scheduler', '/north-valley/admin/settings', 403, [noAccess]],
   ['coach', '/north-valley/admin/settings', 403, [noAccess]],
@@ -1006,7 +1061,13 @@ const cases = [
     ],
   ],
   ['admin', '/quiet-pines/admin/settings/delete', 403, [noAccess], ['data-form="delete-league"']],
-  ['admin', '/quiet-pines/admin/settings', 200, ['Export'], ['/quiet-pines/admin/settings/delete']],
+  [
+    'admin',
+    '/quiet-pines/admin/settings?section=league',
+    200,
+    ['Export'],
+    ['/quiet-pines/admin/settings/delete'],
+  ],
   ['scheduler', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
   ['coach', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
   ['stranger', '/north-valley/admin/settings/delete', 403, [noAccess], ['Your password']],
@@ -1027,7 +1088,12 @@ const cases = [
     ],
     ['data-form="accept-ownership"', 'data-form="withdraw-ownership-offer"'],
   ],
-  ['owner', '/north-valley/admin/settings', 200, ['/north-valley/admin/settings/hand-over']],
+  [
+    'owner',
+    '/north-valley/admin/settings?section=league',
+    200,
+    ['/north-valley/admin/settings/hand-over'],
+  ],
   ['admin', '/quiet-pines/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
   ['scheduler', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
   ['coach', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
@@ -1143,12 +1209,24 @@ const cases = [
   // hidden by the owner or an admin after one question; never a scheduler's.
   [
     'owner',
-    '/north-valley/admin/season',
+    '/north-valley/admin/season?section=season',
     200,
     [
       'Who can see this season',
       'Everyone can see Fall 2026.',
       'Hide it again',
+      // Drawn inside the staff frame, its menu at Season settings (step 2.103).
+      staffFrameAt('/north-valley/admin/season'),
+      oneHeading,
+    ],
+    [adminPlaceholder, 'Show this season to visitors', 'data-start-season-form'],
+  ],
+  // "Start a new season" is a row of Season with its own page (step 2.267, T-822).
+  [
+    'owner',
+    '/north-valley/admin/season?section=season&setting=start',
+    200,
+    [
       // Step 2.245: the start form asks the clock and the mercy rule, a form with its own
       // state (a refusal keeps what was typed), filled with Fall 2026's: a running clock.
       'data-form="start-season"',
@@ -1171,7 +1249,7 @@ const cases = [
   ],
   [
     'owner',
-    '/north-valley/admin/season?season=winter-2027',
+    '/north-valley/admin/season?season=winter-2027&section=season',
     200,
     ['Only the people who run the league can see Winter 2027.', 'Show this season to visitors'],
     ['Everyone can see', 'Yes, show it'],
@@ -1179,7 +1257,7 @@ const cases = [
   // A season the league does not list: the current one, said plainly, never "no season".
   [
     'owner',
-    '/north-valley/admin/season?season=no-such-season',
+    '/north-valley/admin/season?season=no-such-season&section=season',
     200,
     ['That season was not found, so this page shows Fall 2026.', 'Everyone can see Fall 2026.'],
     ['This league has no season yet.'],
@@ -1187,14 +1265,14 @@ const cases = [
   // An address alone never makes the panel say something happened that did not.
   [
     'owner',
-    '/north-valley/admin/season?season=winter-2027&done=shown',
+    '/north-valley/admin/season?season=winter-2027&done=shown&section=season',
     200,
     ['Only the people who run the league can see Winter 2027.'],
     ['Visitors can see Winter 2027 now.'],
   ],
   [
     'owner',
-    '/north-valley/admin/season?season=winter-2027&ask=show',
+    '/north-valley/admin/season?season=winter-2027&ask=show&section=season',
     200,
     [
       'Visitors will see its teams, schedule and results.',
@@ -1207,7 +1285,7 @@ const cases = [
   // Hiding the current season, with a game being scored (Hawks v Bears), says both.
   [
     'owner',
-    '/north-valley/admin/season?ask=hide',
+    '/north-valley/admin/season?ask=hide&section=season',
     200,
     [
       'Hide Fall 2026 from visitors?',
@@ -1222,7 +1300,7 @@ const cases = [
   // since step 2.155 part 6 a typed `done=shown` says nothing (the answer is a one-time notice).
   [
     'owner',
-    '/quiet-pines/admin/season?done=shown',
+    '/quiet-pines/admin/season?done=shown&section=season',
     200,
     ['is shown, but visitors cannot see this league until it is published.'],
     [
@@ -1234,14 +1312,14 @@ const cases = [
   ],
   [
     'owner',
-    '/quiet-pines/admin/season?ask=hide',
+    '/quiet-pines/admin/season?ask=hide&section=season',
     200,
     ['Yes, hide it'],
     ['Everyone can see', 'Visitors can see', 'Visitors will see its'],
   ],
   [
     'owner',
-    '/old-meadow/admin/season',
+    '/old-meadow/admin/season?section=season',
     200,
     ['A season that is over stays shown'],
     ['Hide it again', 'Show this season to visitors'],
@@ -1420,7 +1498,9 @@ const cases = [
     200,
     [
       'Your games',
-      'Score this game',
+      // Its two ways (S-222, step 2.265): the game under way offers "Live" to the tracker.
+      'data-way="live"',
+      '>Live</a>',
       `href="/north-valley/score/${liveGame}"`,
       staffFrameAt('/north-valley/admin'),
       oneHeading,
@@ -1541,7 +1621,7 @@ const cases = [
     'scorekeeper',
     `/api/v1/leagues/${northValley}/scoring?games=${liveGame},${game(5)}`,
     200,
-    [`"href":"/north-valley/score/${liveGame}"`, '"score":"Score this game"'],
+    [`"href":"/north-valley/score/${liveGame}"`, '"kind":"score"', '"score":"Live"'],
     [game(5)],
   ],
   ...['visitor', 'coach', 'otherAdmin'].map((who) => [
@@ -1646,6 +1726,9 @@ const securityHeaders = {
 const scriptPolicy =
   /^script-src 'self' 'nonce-([A-Za-z0-9+/]{24})'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'$/;
 
+/** A kept logo's own policy (proxy.ts, T-838): nothing loads, framed by nobody, sandboxed. */
+const logoPolicy = "default-src 'none'; frame-ancestors 'none'; sandbox";
+
 /** Every nonce an answer has carried: none may come twice (security-headers.ts, newNonce). */
 const noncesSeen = new Set();
 
@@ -1656,6 +1739,13 @@ const noncesSeen = new Set();
  */
 function policyProblems(label, response, text) {
   const policy = response.headers.get('content-security-policy') ?? '';
+  // A logo's address (step 2.274, T-838) carries the logo's own policy, stricter than the
+  // pages' (no script at all), found or not: exactly that policy, and no script in it.
+  if (/ \/[a-z0-9-]+\/logos\/[^/?#]+$/.test(label)) {
+    return policy === logoPolicy && !/<script\b/i.test(text)
+      ? []
+      : [`${label}: content-security-policy is "${policy}", not the logo's own`];
+  }
   const nonce = scriptPolicy.exec(policy)?.[1];
   if (nonce === undefined) return [`${label}: content-security-policy is "${policy}"`];
   const found = [];
@@ -2840,8 +2930,17 @@ async function checkTeams(origin) {
 async function checkSettings(origin) {
   const problems = [];
   const as = (who) => ({ cookie: `srl_session=${tokens[who]}` });
-  const page = '/north-valley/admin/settings';
-  const pageOf = async (who) => (await fetch(origin + page, { headers: as(who) })).text();
+  // Since step 2.267 (T-822) the setting's form is on its own page in its section, and a
+  // save goes back to the section, where the setting's row says "Saved" once.
+  const section = '/north-valley/admin/settings?section=scoring';
+  const page = `${section}&setting=who-may-score`;
+  const pageOf = async (who, at = page) => (await fetch(origin + at, { headers: as(who) })).text();
+  const rowOf = (html) => {
+    const start = html.indexOf('data-row="who-may-score"');
+    if (start < 0) return '';
+    const end = html.indexOf('data-row="', start + 1);
+    return html.slice(start, end < 0 ? undefined : end);
+  };
   async function post(who, fields) {
     const action = settingFormAction(await pageOf('owner'), fields.key);
     if (action === undefined) {
@@ -2873,22 +2972,23 @@ async function checkSettings(origin) {
   const token = { requestToken: '0b7c4a52-1f3e-4d2a-9c11-5e6f7a8b9c0d' };
   const saved = await post('owner', { ...once, ...token });
   const again = await post('owner', { ...once, ...token });
-  const place = `${page}#setting-games-whoMayScore`;
+  const place = `${section}#setting-games-whoMayScore`;
   if (saved?.to !== place || again?.to !== place) {
     problems.push(`saving a setting twice answers ${saved?.to} and ${again?.to}`);
     return problems;
   }
-  const after = await pageOf('owner');
-  if (!after.includes('Now: set for this league.') || !after.includes('Go back to the default')) {
-    problems.push('the settings page does not show the saved value');
-  }
+  const after = rowOf(await pageOf('owner', section));
   if (
     !after.includes('data-said="saved"') ||
     !after.includes('>Saved: Which games a scorekeeper may score.<')
   ) {
-    problems.push('the settings page does not say the setting was saved, by its name');
+    problems.push("the setting's row does not say the setting was saved, by its name");
   }
-  if ((await pageOf('owner')).includes('data-said="saved"')) {
+  const form = await pageOf('owner');
+  if (!form.includes('Now: set for this league.') || !form.includes('Go back to the default')) {
+    problems.push("the setting's page does not show the saved value");
+  }
+  if ((await pageOf('owner', section)).includes('data-said="saved"')) {
     problems.push('a reload of the settings page says the old "Saved" again');
   }
   const stale = await post('owner', {
@@ -2997,8 +3097,11 @@ async function checkSiteMarks(origin) {
         problems.push(`site marks: ${path} drew the notice as markup`);
     }
   }
+  // Each setting's form is on its own page in Privacy and public site (step 2.267, T-822).
+  const rows = { 'site.notice': 'site-notice', 'site.doNotIndex': 'do-not-index' };
   async function save(key, fields, league = 'north-valley') {
-    const page = `/${league}/admin/settings`;
+    const section = `/${league}/admin/settings?section=privacy`;
+    const page = `${section}&setting=${rows[key]}`;
     const html = await (await fetch(origin + page, { headers: as })).text();
     const action = settingFormAction(html, key);
     if (action === undefined) problems.push(`site marks: no one form sets ${key} in ${league}`);
@@ -3014,7 +3117,7 @@ async function checkSiteMarks(origin) {
       redirect: 'manual',
     });
     const to = response.headers.get('location') ?? '';
-    if (response.status !== 303 || !to.endsWith(`#setting-${key.replaceAll('.', '-')}`))
+    if (response.status !== 303 || to !== `${section}#setting-${key.replaceAll('.', '-')}`)
       problems.push(`site marks: saving ${key} in ${league} answers ${response.status} ${to}`);
   }
   const more = {
@@ -3025,15 +3128,14 @@ async function checkSiteMarks(origin) {
   await walk('north-valley', { marked: true, withNotice: false });
   await walk('harbor-city', { marked: true, withNotice: false });
   await walk('still-waters', { marked: false, withNotice: false });
-  const settings = await (
-    await fetch(`${origin}/north-valley/admin/settings`, { headers: as })
-  ).text();
-  for (const words of [
-    'Public site',
-    'A notice at the top of every public page',
-    'Ask search engines not to show this league',
+  for (const [at, words] of [
+    ['', 'Privacy and public site'],
+    ['&setting=site-notice', 'A notice at the top of every public page'],
+    ['&setting=do-not-index', 'Ask search engines not to show this league'],
   ]) {
-    if (!settings.includes(words)) problems.push(`site marks: the settings page lacks "${words}"`);
+    const page = `/north-valley/admin/settings?section=privacy${at}`;
+    const settings = await (await fetch(origin + page, { headers: as })).text();
+    if (!settings.includes(words)) problems.push(`site marks: ${page} lacks "${words}"`);
   }
   await save('site.notice', { version: '', value: notice });
   await save('site.doNotIndex', { version: '', value: 'true' });

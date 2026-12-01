@@ -54,16 +54,16 @@ const groupTitle = (subject) => `no case of '${subject}' reaches another league`
  * Key: `<file>.ts#<n>`, n counting the file's filters from 1 as `--list` prints them.
  */
 const excused = new Map([
-  // The purge's teams: #3 picks the binned teams nothing points at, and each of #4 to #6
+  // The purge's teams: #3 picks the binned teams nothing points at, and each of #5 to #7
   // removes only teams (and their rows) of those ids AND names the league again, so with
   // any one of the four taken out the others still keep another league's teams in place.
-  ['purge-binned.ts#3', 'its ids feed only #4 to #6, each of which names the league too'],
-  ['purge-binned.ts#4', "keyed by the team ids #3's league-filtered read chose"],
+  ['purge-binned.ts#3', 'its ids feed only #5 to #7, each of which names the league too'],
   ['purge-binned.ts#5', "keyed by the team ids #3's league-filtered read chose"],
   ['purge-binned.ts#6', "keyed by the team ids #3's league-filtered read chose"],
+  ['purge-binned.ts#7', "keyed by the team ids #3's league-filtered read chose"],
   // Step 2.114 (T-552): the kept binned people are erased by empty_binned_person, which
   // itself acts only on a binned person of the league set for the transaction.
-  ['purge-binned.ts#9', "empty_binned_person erases only in the transaction's own league"],
+  ['purge-binned.ts#10', "empty_binned_person erases only in the transaction's own league"],
   // Step 2.132 (the look's L1, T-566; T-581): the export's statements. Each names the
   // league in its where AND in every join (`.on('s.league_id', '=', scope.leagueId)`), and
   // every join follows a composite foreign key that names the league with the key, so
@@ -218,6 +218,7 @@ const excused = new Map([
     'insert-standings-coin-flip.ts',
     'insert-team.ts',
     'insert-venue.ts',
+    'put-logo.ts',
     'save-game-state.ts',
   ),
   ...wholeFiles(
@@ -305,6 +306,7 @@ const excused = new Map([
 // (public.my_owned_leagues, 0041, answers only for current_account_id(), T-693); its part 3
 // the five ownership files (O-7).
 // Step 2.131 added list-player-games.ts's three (one statement joined on league_id).
+// Step 2.274 added put-logo.ts (a lock and an insert; its delete is remove-logo.ts's, checked).
 const mostExcused = 141;
 
 /** Whole-file excuses: each file name with the one reason. */
@@ -367,7 +369,7 @@ const reviewedFiles = new Map(
     ['list-table-teams.ts', 2, '#2:2983ac7d'],
     ['list-teams-of-account.ts', 3, '#1:5f91450f #2:70d90293 #3:5b693c32'],
     ['list-venues.ts', 2, '#2:d7b516be'],
-    ['purge-binned.ts', 9, '#3:06901377 #4:0c9fbde6 #5:81e26238 #6:fe28f835 #9:b0a9594b'],
+    ['purge-binned.ts', 10, '#3:06901377 #5:0c9fbde6 #6:81e26238 #7:fe28f835 #10:b0a9594b'],
     ['remove-table-player.ts', 4, '#4:6f98646a'],
     ['restore-standings-adjustment.ts', 2, '#2:637e748a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],

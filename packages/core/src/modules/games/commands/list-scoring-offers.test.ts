@@ -91,21 +91,21 @@ describe('listScoringOffers', () => {
 
   it('offers the games still to be decided, in the order asked, with how each is recorded', async () => {
     expect(await offers(scorekeeperId, [gameUuid(3), ...every])).toEqual([
-      { gameId: gameUuid(3), recording: 'box-score' },
-      { gameId: gameUuid(1), recording: 'live' },
-      { gameId: gameUuid(2), recording: 'final-score' },
-      { gameId: gameUuid(9), recording: 'live' },
+      { gameId: gameUuid(3), recording: 'box-score', live: true, fill: false },
+      { gameId: gameUuid(1), recording: 'live', live: true, fill: true },
+      { gameId: gameUuid(2), recording: 'final-score', live: true, fill: true },
+      { gameId: gameUuid(9), recording: 'live', live: true, fill: true },
     ]);
     // A scorekeeper of the other program only is offered that program's game only.
     expect(await offers(programScorekeeperId, every)).toEqual([
-      { gameId: gameUuid(9), recording: 'live' },
+      { gameId: gameUuid(9), recording: 'live', live: true, fill: true },
     ]);
   });
 
   it('answers for ids in any case, once each, and leaves out ids of no game here', async () => {
     const unknown = '01900000-0000-7000-8000-0000000bffff';
     expect(await offers(scorekeeperId, [gameUuid(1).toUpperCase(), gameUuid(1), unknown])).toEqual([
-      { gameId: gameUuid(1), recording: 'live' },
+      { gameId: gameUuid(1), recording: 'live', live: true, fill: true },
     ]);
     expect(await offers(scorekeeperId, [])).toEqual([]);
   });
@@ -127,7 +127,7 @@ describe('listScoringOffers', () => {
       assignments: [{ gameId: gameUuid(2), accountId: scorekeeperId }],
     };
     expect(await offers(scorekeeperId, every, state)).toEqual([
-      { gameId: gameUuid(2), recording: 'final-score' },
+      { gameId: gameUuid(2), recording: 'final-score', live: true, fill: true },
     ]);
     // A scheduler and the owner score any game, assigned or not.
     expect(await offers(schedulerId, every, state)).toHaveLength(4);
@@ -182,6 +182,63 @@ describe('listScoringOffers', () => {
         lastWeek.id,
         live.id,
         liveNoDate.id,
+      ]);
+    });
+
+    it('offers both ways on a game of today, Live only on one under way, and only Fill in stats once its day has passed (S-222)', async () => {
+      const zone = 'America/Chicago';
+      const tonight = at(1, '2026-12-07T01:00:00.000Z'); // 19:00 on the 6th there
+      const yesterday = at(2, '2026-12-06T01:00:00.000Z', { captureMode: 'box' });
+      const live = at(3, '2026-12-05T02:00:00.000Z', { status: 'live' });
+      const day = [tonight, yesterday, live];
+      const listed = await offers(
+        ownerId,
+        day.map((g) => g.id),
+        { games: day, timeZone: zone, now: '2026-12-06T18:00:00.000Z' },
+      );
+      expect(
+        Array.isArray(listed) ? listed.map((o) => [o.gameId, o.live, o.fill]) : listed,
+      ).toEqual([
+        [tonight.id, true, true],
+        [yesterday.id, false, true],
+        [live.id, true, false],
+      ]);
+    });
+
+    it('keeps Live, not Fill in stats, on a game with line-ups set before midnight, and lets a late game go Live until 06:00 (T-851)', async () => {
+      const zone = 'America/Chicago';
+      const lineups = at(1, '2026-12-06T05:40:00.000Z'); // 23:40 on the 5th there
+      const late = at(2, '2026-12-06T05:00:00.000Z', { captureMode: 'final' }); // 23:00
+      const ahead = at(3, '2026-12-09T01:00:00.000Z');
+      const day = [lineups, late, ahead];
+      const ask = async (now: string, anyDay?: true) => {
+        const { deps, as } = memoryGames({
+          games: day,
+          grants,
+          tracked: [lineups.id],
+          timeZone: zone,
+          now,
+        });
+        const ids = day.map((g) => g.id);
+        const listed = await listScoringOffers(as(ownerId), { gameIds: ids, anyDay }, deps);
+        if (!listed.ok) throw new Error('refused');
+        return listed.value.games.map((o) => [o.gameId, o.live, o.fill]);
+      };
+      // 00:30 on the 6th there: both still go Live; the one with line-ups only Live.
+      expect(await ask('2026-12-06T06:30:00.000Z')).toEqual([
+        [lineups.id, true, false],
+        [late.id, true, true],
+      ]);
+      // 06:00: the late game's day has passed; the one with line-ups is still under way.
+      expect(await ask('2026-12-06T12:00:00.000Z')).toEqual([
+        [lineups.id, true, false],
+        [late.id, false, true],
+      ]);
+      // The tracker's address asks of any day: the game ahead is in the reply too.
+      expect(await ask('2026-12-06T12:00:00.000Z', true)).toEqual([
+        [lineups.id, true, false],
+        [late.id, false, true],
+        [ahead.id, true, true],
       ]);
     });
 

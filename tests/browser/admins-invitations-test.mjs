@@ -236,7 +236,9 @@ if (browser !== null) {
     await page.goto(`${origin}/lakeside/admin`);
     await openStaffMenu(page);
     await submit(page, page.locator('.staff-nav a', { hasText: 'League settings' }).first());
-    await submit(page, page.getByRole('link', { name: 'Admins' }));
+    // Admins is a row of the League section (step 2.267), opened from the list of sections.
+    await submit(page, page.locator('.settings-sections li[data-section="league"] a'));
+    await submit(page, page.getByRole('link', { name: 'Admins', exact: true }));
     note('Admins opens', new URL(page.url()).pathname === adminsPath, page.url());
     note(
       'it has its title',

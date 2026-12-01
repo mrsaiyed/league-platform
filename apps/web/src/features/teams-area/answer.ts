@@ -78,6 +78,8 @@ export const fromListAnchor = 'from-league-list';
 export const teamDetailsAnchor = 'team-details';
 /** Where "Who sees this team's numbers" is, so a save of it lands there (step 2.155). */
 export const teamStatsAnchor = 'team-stats';
+/** A team's logo, on its own page (step 2.274). */
+export const teamLogoAnchor = 'team-logo';
 
 /** The anchor of a roster line, where a refusal of its leaving date is said. */
 export const entryAnchor = (entryId: string): string => `entry-${entryId}`;

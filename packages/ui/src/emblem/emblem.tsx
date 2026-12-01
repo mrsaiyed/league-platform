@@ -41,6 +41,12 @@ export type EmblemProps = {
    * filled with the league's main color.
    */
   readonly kind?: 'team' | 'league';
+  /**
+   * The address of the team's (or the league's) own small logo, where one is kept (step
+   * 2.274, S-241): drawn in place of the shield, at the same height. Left out or null, the
+   * shield with its letter.
+   */
+  readonly logo?: string | null | undefined;
 };
 
 /**
@@ -48,8 +54,24 @@ export type EmblemProps = {
  * from the team's data alone, as part of the page, so there is no picture to fetch. It
  * says nothing to a screen reader: the team's name is always written beside it.
  */
-export function Emblem({ name, color, size = 'card', kind = 'team' }: EmblemProps) {
+export function Emblem({ name, color, size = 'card', kind = 'team', logo }: EmblemProps) {
   const safe = safeColor(color);
+  if (logo !== undefined && logo !== null && logo !== '') {
+    // As the shield, it says nothing to a screen reader: the name is written beside it.
+    return (
+      <img
+        className="ui-emblem ui-emblem-logo"
+        data-size={size}
+        data-kind={kind}
+        src={logo}
+        alt=""
+        width={48}
+        height={48}
+        loading="lazy"
+        decoding="async"
+      />
+    );
+  }
   return (
     <svg
       className="ui-emblem"

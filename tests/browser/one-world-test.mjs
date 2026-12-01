@@ -209,7 +209,7 @@ if (built) {
 
     at = "the owner types the second game's box score";
     await tap(
-      gameRow('Herons').getByRole('link', { name: 'Box score' }),
+      gameRow('Herons').getByRole('link', { name: 'Fill in stats' }),
       /\/admin\/games\/[0-9a-f-]{36}$/,
     );
     const ours = page.locator(`[role=region][aria-label="${team}"]`);

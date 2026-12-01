@@ -122,12 +122,12 @@ async function openGames(page) {
   await page.getByRole('heading', { level: 1, name: 'Games' }).waitFor();
 }
 
-/** From the games list to a game's box score grid, by tapping its "Box score". */
+/** From the games list to a game's box score grid, by tapping its "Fill in stats". */
 async function openBoxScore(page, id, title) {
   await openGames(page);
   await Promise.all([
     page.waitForURL((url) => url.pathname === `/north-valley/admin/games/${id}`),
-    gameOn(page, id).getByRole('link', { name: 'Box score' }).click(),
+    gameOn(page, id).getByRole('link', { name: 'Fill in stats' }).click(),
   ]);
   await page.getByRole('heading', { level: 1, name: title }).waitFor();
 }

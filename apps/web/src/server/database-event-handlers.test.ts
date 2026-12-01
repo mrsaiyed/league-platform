@@ -132,6 +132,8 @@ describe('core’s event handlers on the database', () => {
       'games.scorekeepersDeps',
       // The standings adjustments' commands on the games area's stores (step 2.56).
       'games.standingsDeps',
+      // The team and league logos' commands (step 2.274), their own transaction.
+      'logos',
       'scheduleAdmin',
       'tracker',
     ]);
@@ -193,13 +195,14 @@ describe('core’s event handlers on the database', () => {
       }
       expect(text, file).not.toMatch(/\beventHandlers\b/);
     }
-    // The five that build a command transaction: the access reads, settings, teams, the
-    // games (the tracker shares them) and the schedule.
+    // The six that build a command transaction: the access reads, settings, teams, the
+    // games (the tracker shares them), the logos (step 2.274) and the schedule.
     expect(new Set(handed)).toEqual(
       new Set([
         'database-admin-settings.ts',
         'database-admin-teams.ts',
         'database-games.ts',
+        'database-logos.ts',
         'database-ports.ts',
         'database-schedule-admin.ts',
       ]),

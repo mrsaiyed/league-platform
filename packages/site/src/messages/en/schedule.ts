@@ -20,10 +20,23 @@ export const enSchedule = {
   // translators: a round on two days or more has two games at least; "_one" is never shown.
   'schedule.gamesAcrossDays_one': '{count} game from {first} to {last}',
   'schedule.gamesAcrossDays_other': '{count} games from {first} to {last}',
+  // A round whose games' days the old site never recorded (S-216, step 2.275): the
+  // best-guess days carry the mark, as each game's own line does, never read as fact. A
+  // round on two days or more has two games at least, so its "_one" form is not kept.
+  'schedule.gamesDayNotRecordedNoDate_one': '{count} game, day not recorded',
+  'schedule.gamesDayNotRecordedNoDate_other': '{count} games, days not recorded',
+  'schedule.gamesDayNotRecorded_one': '{count} game on {date} (day not recorded)',
+  'schedule.gamesDayNotRecorded_other': '{count} games on {date} (day not recorded)',
+  'schedule.gamesDaysNotRecorded_other': '{count} games from {first} to {last} (days not recorded)',
   'schedule.gamesNoDate_one': '{count} game',
   'schedule.gamesNoDate_other': '{count} games',
   'schedule.gamesOnTwoDays_one': '{count} game on {first} and {last}',
   'schedule.gamesOnTwoDays_other': '{count} games on {first} and {last}',
+  // A round with some games whose day was not recorded (step 2.275, fix 1): {summary} is
+  // the round's line for the games with a day only (counting them alone), {count} the
+  // games without one.
+  'schedule.gamesSomeDaysNotRecorded_one': '{summary}, plus {count} with its day not recorded',
+  'schedule.gamesSomeDaysNotRecorded_other': '{summary}, plus {count} with their day not recorded',
   'schedule.games_one': '{count} game on {date}',
   'schedule.games_other': '{count} games on {date}',
   // The inner pages' heads (step 2.147 part 2, second landing): a phrased title and one
@@ -55,8 +68,8 @@ export const enSchedule = {
   // S-38, S-50, S-70): the tracker for a game recorded live, Games for one recorded as a
   // final score or a box score. `which` is what a screen reader hears where several are
   // near: the button's words ({action}) and the game.
-  'schedule.offer.enter': 'Enter the score',
-  'schedule.offer.score': 'Score this game',
+  'schedule.offer.enter': 'Fill in stats',
+  'schedule.offer.score': 'Live',
   'schedule.offer.which': '{action}: {away} against {home}',
   'schedule.otherGames': 'Other games',
   'schedule.phase.current': 'This {word:round}',

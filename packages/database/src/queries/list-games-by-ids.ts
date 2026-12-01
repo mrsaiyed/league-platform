@@ -12,12 +12,12 @@ export async function listGamesByIds(
   accountId: string,
   gameIds: readonly string[],
 ): Promise<GamesWindow> {
-  if (gameIds.length === 0) return { today: '', games: [] };
+  if (gameIds.length === 0) return { today: '', liveFrom: '', games: [] };
   const league = await leagueDayOf(scope);
-  if (league === undefined) return { today: '', games: [] };
+  if (league === undefined) return { today: '', liveFrom: '', games: [] };
   const rows = await gamesForLists(scope, accountId, league)
     .where('g.id', 'in', [...gameIds])
     .orderBy('g.id')
     .execute();
-  return { today: league.today, games: rows.map(gameInList) };
+  return { today: league.today, liveFrom: league.live_from, games: rows.map(gameInList) };
 }

@@ -12,7 +12,8 @@
 //   (the whole list is for whoever manages access for the whole league, S-131). The owner
 //   has the row and the owner's Admins page opens from it.
 // - The owner's League settings still draws every part: the profile, the publish part, the
-//   groups of settings with every setting, the privacy sentences and the Admins row.
+//   list of sections, every setting, the privacy sentences and the Admins row. Since step
+//   2.267 each section and setting has its own page: every one of them is looked at.
 // - A scorekeeper's games page lists their game and opens it, and draws no postponed games
 //   (the part is not drawn, T-472), while the owner's does; the schedule, where a season's
 //   draft is, is not theirs to open.
@@ -94,43 +95,81 @@ async function servedToClient(page, address) {
 
 /** What of a league's settings `body` holds: marks, privacy sentences and bare keys. */
 const leaksIn = (body, keys) => [
-  ...['settings-profile', 'settings-publish', 'settings-jump', 'data-setting='].filter((m) =>
+  ...['settings-profile', 'settings-publish', 'settings-row-link', 'data-setting='].filter((m) =>
     body.includes(m),
   ),
   ...privacyWords.filter((w) => body.includes(w)),
   ...keys.filter((key) => body.includes(key)),
 ];
 
-const settingsAddress = `/${draftLeague}/admin/settings`;
-/** The setting keys the owner's page draws, to look for in the program admin's. */
+const settingsAddress = `/${draftLeague}/admin/settings?section=league`;
+/** The setting keys the owner's pages draw, to look for in the program admin's. */
 let ownerSettingKeys = [];
+// Each section and each setting has its own page (step 2.267, T-822): the owner's pages,
+// every row's own page found from the sections, are the pages a program's admin is served.
+const settingsBase = `/${draftLeague}/admin/settings`;
+const ownerPages = {
+  league: `${settingsBase}?section=league`,
+  profile: `${settingsBase}?section=league&setting=profile`,
+  publish: `${settingsBase}?section=privacy&setting=publish`,
+  names: `${settingsBase}?section=privacy&setting=public-names`,
+};
+let settingsPages = [];
 
 if (browser !== undefined) {
   await step("the owner's League settings draws every part, as before", async () => {
     const { context, page } = await signedInAs('local-owner-token');
     try {
-      const { status, body } = await served(page, settingsAddress);
-      await page.getByRole('heading', { level: 1, name: 'League settings' }).waitFor();
-      ownerSettingKeys = await page
-        .locator('[data-setting]')
-        .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-setting') ?? ''));
-      note('the owner is answered 200', status === 200, String(status));
+      const rowPages = [];
+      for (const section of ['league', 'scoring', 'privacy']) {
+        await served(page, `${settingsBase}?section=${section}`);
+        const links = await page
+          .locator('.settings-rows a.settings-row-link')
+          .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('href') ?? ''));
+        for (const href of links) {
+          const url = new URL(href, origin);
+          rowPages.push(`${url.pathname}${url.search}`);
+        }
+      }
+      settingsPages = [...new Set([settingsBase, ...Object.values(ownerPages), ...rowPages])];
+      note('the owner has a page for each row', rowPages.length >= 20, String(rowPages.length));
+      const keys = new Set();
+      for (const address of settingsPages) {
+        const { status } = await served(page, address);
+        note(`the owner is answered 200 at ${address}`, status === 200, String(status));
+        for (const key of await page
+          .locator('section[data-setting]')
+          .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-setting') ?? ''))) {
+          keys.add(key);
+        }
+      }
+      ownerSettingKeys = [...keys];
+      await served(page, ownerPages.profile);
       note(
         'the owner sees the profile part',
         (await page.locator('.settings-profile').count()) === 1,
       );
+      await served(page, ownerPages.publish);
       note(
         'the owner sees the publish part',
         (await page.locator('.settings-publish').count()) === 1,
       );
       note(
-        'the owner sees the groups of settings',
-        (await page.locator('nav.settings-jump').count()) === 1,
+        'the owner sees the settings themselves',
+        ownerSettingKeys.length >= 14,
+        ownerSettingKeys.join(', '),
       );
-      note('the owner sees the settings themselves', ownerSettingKeys.length > 0);
+      const names = await served(page, ownerPages.names);
       note(
         'the owner reads who plays in the league',
-        privacyWords.slice(0, 3).some((w) => body.includes(w)),
+        privacyWords.slice(0, 3).some((w) => names.body.includes(w)),
+      );
+      const { status } = await served(page, settingsAddress);
+      await page.getByRole('heading', { level: 1, name: 'League settings' }).waitFor();
+      note('the owner is answered 200', status === 200, String(status));
+      note(
+        'the owner sees the list of sections',
+        (await page.locator('nav.settings-sections').count()) === 1,
       );
       note(
         'the owner sees the Admins row',
@@ -145,6 +184,27 @@ if (browser !== undefined) {
   await step("a program's admin sees no league setting and no Admins row", async () => {
     const { context, page } = await signedInAs('local-program-admin-token');
     try {
+      note('the owner gave pages to look at', settingsPages.length >= 20);
+      for (const address of settingsPages) {
+        const page200 = await served(page, address);
+        note(`Settings stays open to a program's admin at ${address}`, page200.status === 200);
+        const leakedHere = leaksIn(page200.body, ownerSettingKeys);
+        note(
+          `the page at ${address} as served to a program's admin holds no league setting`,
+          leakedHere.length === 0,
+          leakedHere.join(', '),
+        );
+        const clientHere = leaksIn((await servedToClient(page, address)).body, ownerSettingKeys);
+        note(
+          `a client-side visit of ${address} holds no league setting`,
+          clientHere.length === 0,
+          clientHere.join(', '),
+        );
+        note(
+          `the program's admin is drawn no form at ${address}`,
+          (await page.locator('main form').count()) === 0,
+        );
+      }
       const { status, body } = await served(page, settingsAddress);
       note("Settings stays open to a program's admin", status === 200, String(status));
       await page.getByRole('heading', { level: 1, name: 'League settings' }).waitFor();

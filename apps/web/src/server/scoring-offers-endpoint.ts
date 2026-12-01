@@ -1,8 +1,8 @@
 // GET /api/v1/leagues/{leagueId}/scoring?games={id},{id}… (step 2.153; S-38, S-50; P7 §5.1):
 // which of the games a public page shows the person signed in on this device may score, each
-// with its button's kind and where it leads, and the buttons' words. The page's own script
-// asks after the page has arrived (features/schedule-pages/scoring-offers.ts), so the page is
-// the same for everyone who opens it and holds no trace of a button (T5 §4).
+// with its two ways to score it (S-222: "Live" and "Fill in stats") and where they lead,
+// and the buttons' words. The page's own script asks after the page has arrived
+// (features/schedule-pages/scoring-offers.ts), so the page is the same for everyone who opens it and holds no trace of a button (T5 §4).
 //
 // The league comes from the address and the account from the session (league-api.ts), never
 // from the request; the ids asked are only a question. A league its visitor may not see (a
@@ -61,16 +61,29 @@ export type ScoringOffersPorts = {
   readonly games: () => CommandDeps<TrackerTx>;
 };
 
+/** A way to score a game, as the reply names it, and where it leads. */
+type Way = { readonly kind: 'score' | 'enter'; readonly href: string };
+
 /**
- * Where a button leads: the tracker's opening screen for a game recorded live; for one
- * recorded as a box score its grid in Games; for a final score its entry in the games list.
+ * The two ways to score a game (S-222): "Live" leads to the tracker's opening screen,
+ * "Fill in stats" to the game's box score grid in Games. The main one is the way the game
+ * is set to be recorded (S-245): "Live" for a game set to live, else "Fill in stats". A game
+ * being played offers "Live" only (it is ended in the tracker, S-46); a game still to play
+ * whose day has passed offers "Fill in stats" only.
  */
-export function offerHref(league: LeagueAddressee, offer: ScoringOffer): string {
-  if (offer.recording === 'live') return leagueUrl(league, 'score', { game: offer.gameId });
-  if (offer.recording === 'box-score') {
-    return leagueUrl(league, 'admin-area', { area: 'games', subpath: [offer.gameId] });
+export function offerWays(
+  league: LeagueAddressee,
+  offer: ScoringOffer,
+): { readonly main: Way; readonly also: Way | undefined } {
+  const live: Way = { kind: 'score', href: leagueUrl(league, 'score', { game: offer.gameId }) };
+  const fill: Way = {
+    kind: 'enter',
+    href: leagueUrl(league, 'admin-area', { area: 'games', subpath: [offer.gameId] }),
+  };
+  if (offer.live && (offer.recording === 'live' || !offer.fill)) {
+    return { main: live, also: offer.fill ? fill : undefined };
   }
-  return `${leagueUrl(league, 'admin-area', { area: 'games' })}#${gameAnchor(offer.gameId)}`;
+  return { main: fill, also: offer.live ? live : undefined };
 }
 
 /** The ids asked about, as the address gives them: games' ids only, at most the read's limit. */
@@ -166,11 +179,10 @@ async function scoringOffers(
   if (!listed.ok || listed.value.games.length === 0) return none;
   const league = context.league;
   return answer({
-    games: listed.value.games.map((offer) => ({
-      gameId: offer.gameId,
-      kind: offer.recording === 'live' ? 'score' : 'enter',
-      href: offerHref(league, offer),
-    })),
+    games: listed.value.games.map((offer) => {
+      const { main, also } = offerWays(league, offer);
+      return { gameId: offer.gameId, ...main, ...(also === undefined ? {} : { also }) };
+    }),
     words: {
       score: t('schedule.offer.score'),
       enter: t('schedule.offer.enter'),

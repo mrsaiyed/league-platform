@@ -26,11 +26,13 @@ import { staffCssText, type DesignDocument } from '@srleagues/site';
 import { Emblem } from '@srleagues/ui';
 import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
+import { logoAddresses } from '../../server/logos.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { requestPath, signedInEmail } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
+import { settingAddress } from '../settings-area/index.ts';
 import { accountMenuOf, displayStylesheet, SiteFooter } from '../shell/index.ts';
 import { CloseWhenLeft } from './close-when-left.tsx';
 import { staffPlaceAt } from './staff-area.ts';
@@ -133,11 +135,14 @@ export async function StaffFrame({
   const home = leagueUrl(league, 'admin');
   const notPublic = statuses[league.status];
   // A draft's notice points to where it is published, for those who may open League
-  // settings (step 2.240); the command decides who may publish.
+  // settings (step 2.240), Publishing's own page (step 2.267, T-822); the command decides
+  // who may publish.
   const publishAt = view.areas.includes('settings')
-    ? `${leagueUrl(league, 'admin-area', { area: 'settings' })}#publish`
+    ? `${settingAddress(league, 'privacy', 'publish')}#publish`
     : null;
   const ports = await webPorts();
+  // The league's crest (step 2.274), as the site header draws it; its initials otherwise.
+  const crest = logoAddresses(league, await ports.logos.logosOf(league.id)).crest;
   const menu = (
     <>
       <StaffNav league={league} areas={areas} current={place} />
@@ -152,7 +157,7 @@ export async function StaffFrame({
       </a>
       <header className="staff-bar">
         <a className="staff-bar-brand" href={home}>
-          <Emblem name={site.name} kind="league" />
+          <Emblem name={site.name} kind="league" logo={crest} />
           <span className="staff-bar-words">
             <span className="staff-bar-label">{t('admin.title')}</span>
             {place === null ? null : (
@@ -185,7 +190,7 @@ export async function StaffFrame({
       <aside className="staff-side">
         <div className="staff-side-held">
           <a className="staff-side-brand" href={home}>
-            <Emblem name={site.name} kind="league" />
+            <Emblem name={site.name} kind="league" logo={crest} />
             <span className="staff-side-words">
               <span className="staff-side-name" dir="auto">
                 {site.name}

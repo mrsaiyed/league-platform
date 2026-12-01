@@ -13,6 +13,7 @@ import type { DomainEvent, EventHandler, JobQueue } from '../../command/index.ts
 import type { ActivityEntry, Grant } from '../access/index.ts';
 import { dayIn, type StoredSetting } from '../leagues/index.ts';
 import { isClosed, isDecided } from './game-fields.ts';
+import { liveDayEndsAtHour } from './scoring-ways.ts';
 import { earlierPageOf, earlierRoundsOf, type GameWithRound } from './earlier-rounds-of.ts';
 import { needsResult, oldestFirst } from './needs-result.ts';
 import { inScoringReach } from './scoring-access.ts';
@@ -224,6 +225,8 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
     },
     games: {
       find: async (id) => s.games.find((g) => g.id === id),
+      // Plays as the box score stores count them (s.tracked); no sessions are kept here.
+      scoringOpened: async (id) => s.tracked.includes(id),
       // One transaction at a time here: the lock is only whether the game is here.
       lockGame: async (id) => s.games.some((g) => g.id === id),
       setResult: async (id, change, version) => {
@@ -359,15 +362,19 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
           .filter(({ g, day }) => g.status === 'live' || (day >= s.today && day < until))
           .sort((a, b) => oldestFirst(a.g, b.g))
           .map(({ g }) => entryOf(s, g, accountId));
-        return { today: s.today, games };
+        return { today: s.today, liveFrom: s.today, games };
       },
       // As the database: games of these ids not in the bin, of a season that is here, each
       // with its day in the league's zone when the test gives one.
       listByIds: async (accountId, gameIds) => {
         const zone = s.timeZone;
         const today = zone === undefined ? s.today : dayIn(zone, Date.parse(s.now));
+        // The day of 06:00 hours ago (T-851); with no zone, the test's today.
+        const lateBy = liveDayEndsAtHour * 3_600_000;
+        const liveFrom = zone === undefined ? s.today : dayIn(zone, Date.parse(s.now) - lateBy);
         return {
           today,
+          liveFrom,
           games: s.games
             .filter(
               (g) =>
@@ -384,6 +391,7 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
       // Each keeps the games in the person's reach first, then cuts, as the database does.
       listNeedingResult: async (accountId, reach, limit) => ({
         today: s.today,
+        liveFrom: s.today,
         games: s.games
           .filter((g) => !g.binned && needsResult(g, Date.parse(s.now)))
           .sort(oldestFirst)
@@ -399,6 +407,7 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
         ),
       listEarlierGames: async (accountId, reach, filter, limit) => ({
         today: s.today,
+        liveFrom: s.today,
         games: earlierPageOf(
           s.games.map((g) => withRound(s, g, accountId)),
           s.today,

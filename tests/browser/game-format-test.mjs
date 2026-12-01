@@ -450,7 +450,9 @@ if (browser) {
     async () => {
       const admin = await contextAs(boss);
       try {
-        await admin.page.goto(`${origin}/north-valley/admin/settings`);
+        await admin.page.goto(
+          `${origin}/north-valley/admin/settings?section=scoring&setting=change-format`,
+        );
         const section = 'section[data-setting="games.scorekeepersMayChangeFormat"]';
         const setting = admin.page.locator(section);
         await setting.locator('input[type=radio][value=false]').check();

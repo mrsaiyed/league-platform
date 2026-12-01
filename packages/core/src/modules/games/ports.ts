@@ -193,6 +193,11 @@ export type GameInWindow = {
 export type GamesWindow = {
   /** Today in the league's time zone (YYYY-MM-DD), by the database's clock. */
   readonly today: string;
+  /**
+   * The earliest day whose games still to play are offered "Live" (T-851): today, or
+   * yesterday before 06:00 in the league's time zone (liveFromOf), by the same clock.
+   */
+  readonly liveFrom: string;
   /** Games not in the bin with a start in the window, soonest first. */
   readonly games: readonly GameInWindow[];
 };
@@ -346,6 +351,11 @@ export type GamesStore = {
   /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */
   readonly seasonArchived: (seasonId: string) => Promise<boolean>;
   readonly hasPlays: (gameId: string) => Promise<boolean>;
+  /**
+   * Whether scoring of the game has begun (T-851): plays as `hasPlays` counts them, or a
+   * scoring session opened on it, held or lapsed. Such a game still to play is under way.
+   */
+  readonly scoringOpened: (gameId: string) => Promise<boolean>;
   /** The program a season belongs to and its rules as stored, or undefined if it is not here. */
   readonly findSeason: (
     seasonId: string,

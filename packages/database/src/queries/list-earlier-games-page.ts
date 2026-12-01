@@ -21,7 +21,7 @@ export async function listEarlierGamesPage(
   limit: number,
 ): Promise<GamesWindow> {
   const league = await leagueDayOf(scope);
-  if (league === undefined) return { today: '', games: [] };
+  if (league === undefined) return { today: '', liveFrom: '', games: [] };
   let games = gamesForLists(scope, accountId, league)
     .where('g.starts_at', '<', league.from_at)
     .where('g.status', 'in', overOrCalledOff)
@@ -46,5 +46,5 @@ export async function listEarlierGamesPage(
     .orderBy('g.id', 'desc')
     .limit(limit)
     .execute();
-  return { today: league.today, games: rows.map(gameInList) };
+  return { today: league.today, liveFrom: league.live_from, games: rows.map(gameInList) };
 }
