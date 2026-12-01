@@ -56,17 +56,24 @@ async function postTwice(page, origin, form) {
 async function partAnswer(page, button) {
   const before = 'data-answered-before';
   await page.evaluate((mark) => {
-    for (const old of document.querySelectorAll('[data-problem], [data-notice=saved]')) {
+    // A Season part's "Saved" is on its row (step 2.267); the other sections' on their panel.
+    for (const old of document.querySelectorAll(
+      '[data-problem], [data-notice=saved], [data-said=saved]',
+    )) {
       old.setAttribute(mark, '');
     }
   }, before);
   await button.click(limit);
   const fresh = page
-    .locator(`[data-problem="part"]:not([${before}]), [data-notice=saved]:not([${before}])`)
+    .locator(
+      `[data-problem="part"]:not([${before}]), [data-notice=saved]:not([${before}]), [data-said=saved]:not([${before}])`,
+    )
     .first();
   await fresh.waitFor(limit);
   return {
-    saved: (await fresh.getAttribute('data-notice', limit)) === 'saved',
+    saved: await fresh.evaluate((element) =>
+      element.matches('[data-notice=saved], [data-said=saved]'),
+    ),
     text: (await fresh.innerText(limit)).trim(),
     mark: await fresh.getAttribute('data-answer', limit),
   };
@@ -133,7 +140,7 @@ if (built) {
     ]);
     note(
       'the second tab saved',
-      (await other.locator('#season-name [data-notice=saved]').count()) === 1,
+      (await other.locator('#season-name [data-said=saved]').count()) === 1,
     );
     await other.close();
     await send(ask.getByRole('button', { name: 'Yes, save and move them' }));
@@ -229,7 +236,7 @@ if (built) {
     );
     note(
       'scripts on: said once',
-      (await live.locator('[data-notice=saved]').count()) === 1 && /#season-name$/.test(live.url()),
+      (await live.locator('[data-said=saved]').count()) === 1 && /#season-name$/.test(live.url()),
       live.url(),
     );
     await on.close();

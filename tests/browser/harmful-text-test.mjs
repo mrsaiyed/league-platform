@@ -600,7 +600,7 @@ if (browser) {
   });
 
   await step('a season is started with the attack as its name', async () => {
-    await page.goto(`${origin}/north-valley/admin/season`);
+    await page.goto(`${origin}/north-valley/admin/season?section=season&setting=start`);
     const form = page.locator('form[data-form=start-season]');
     await form.locator('input[name=name]').fill(typed.seasonName);
     await form.locator('input[name=slug]').fill('typed-attack-season');
@@ -919,7 +919,9 @@ if (browser) {
   await step('the site notice is typed as the attack', async () => {
     const ownerContext = await contextFor(owner);
     const settingsPage = await ownerContext.newPage();
-    await settingsPage.goto(`${origin}/north-valley/admin/settings`);
+    await settingsPage.goto(
+      `${origin}/north-valley/admin/settings?section=privacy&setting=site-notice`,
+    );
     const section = 'section[data-setting="site.notice"]';
     const form = settingsPage.locator(`${section} form`);
     await form.locator('input[name=value]').fill(typed.notice);
@@ -935,7 +937,10 @@ if (browser) {
   await step("Profile's boxes take the attack as text", async () => {
     const ownerContext = await contextFor(owner);
     const page = await ownerContext.newPage();
+    // Each Profile form is on its own page (step 2.267, T-822), its save said on its row.
     const at = `${origin}/still-waters/admin/settings`;
+    const formAt = (form) =>
+      `${at}?section=league&setting=${form === 'league-profile' ? 'profile' : form}`;
     const limit = { timeout: 60_000 };
     const text = attack('profile');
     const box = (form, name) => page.locator(`form[data-form="${form}"] input[name="${name}"]`);
@@ -943,23 +948,28 @@ if (browser) {
       ['league-name', 'name'],
       ['league-profile', 'city'],
     ]) {
-      await page.goto(at, limit);
+      await page.goto(formAt(form), limit);
       await box(form, name).fill(text);
       await page.locator(`form[data-form="${form}"] button`).click(limit);
-      // Saved: said beside the form, once (step 2.155 part 3), nothing in the address.
-      await page.locator(`form[data-form="${form}"] + [data-said="saved"]`).waitFor(limit);
+      // Saved: said once on its row back in League (step 2.267), nothing in the address.
+      const row = form === 'league-profile' ? 'profile' : form;
+      await page.locator(`li[data-row="${row}"] [data-said="saved"]`).waitFor(limit);
       typedInto.add(`/[league]/admin/settings ${name}`);
     }
     for (const address of [at, `${origin}/still-waters`]) {
       await page.goto(address, limit);
+      const boxIn = async (form, name) => {
+        await page.goto(formAt(form), limit);
+        return box(form, name).inputValue(limit);
+      };
       const ran = await page.evaluate(
         () => globalThis.__ran ?? document.querySelector('[data-ran]')?.getAttribute('data-ran'),
       );
       if (ran !== undefined && ran !== null) throw new Error(`${address} drew Profile as markup`);
       const shown =
         address === at
-          ? (await box('league-name', 'name').inputValue(limit)) === text &&
-            (await box('league-profile', 'city').inputValue(limit)) === text
+          ? (await boxIn('league-name', 'name')) === text &&
+            (await boxIn('league-profile', 'city')) === text
           : // The stand-in's public pages draw the cast's name (stand-in-league-sites.ts):
             // the league's home is read only for markup that ran.
             (await page.locator('body').innerText(limit)) !== '';
@@ -972,7 +982,7 @@ if (browser) {
       ['league-profile', 'contactEmail'],
       ['league-profile', 'timeZone'],
     ]) {
-      await page.goto(at, limit);
+      await page.goto(formAt(form), limit);
       const body = new FormData();
       for (const [field, value] of await page
         .locator(`form[data-form="${form}"] input`)
@@ -982,7 +992,7 @@ if (browser) {
         if (field !== '') body.set(field, value);
       }
       body.set(name, text);
-      const answer = await fetch(at, {
+      const answer = await fetch(formAt(form), {
         method: 'POST',
         body,
         headers: { origin, cookie: `srl_session=${owner}` },
@@ -1397,6 +1407,42 @@ function questionsOf(source) {
   return [...names];
 }
 
+/**
+ * League settings and Season settings draw each section, and each setting, on a page of its
+ * own (step 2.267, T-820, T-822): one route, many addresses. Each is read as every role, its
+ * fields written down under the route and posted the attack by hand like any other page's.
+ */
+const SETTING_PAGES = [
+  ...['league', 'scoring', 'privacy'].map((section) => `?section=${section}`),
+  ...[
+    ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words']],
+    ['scoring', ['minimum-games', 'who-may-score', 'reopen-minutes', 'change-format']],
+    [
+      'privacy',
+      [
+        'publish',
+        'public-names',
+        'children-in-full',
+        'ask-for-initials',
+        'scorekeepers-names',
+        'teams-choose-stats',
+        'starting-stats',
+        'player-pages',
+        'do-not-index',
+        'site-notice',
+        'start-page',
+      ],
+    ],
+  ].flatMap(([section, rows]) => rows.map((row) => `?section=${section}&setting=${row}`)),
+]
+  .map((query) => ['/[league]/admin/settings', `/north-valley/admin/settings${query}`])
+  .concat(
+    ['season', 'game', 'scoring', 'standings', 'season&setting=start'].map((query) => [
+      '/[league]/admin/season',
+      `/north-valley/admin/season?section=${query}`,
+    ]),
+  );
+
 async function walkEveryRoute() {
   // The routes: every one of the app's folders is known, and every known one is still a page.
   for (const { route } of pageRoutes) {
@@ -1428,9 +1474,13 @@ async function walkEveryRoute() {
   let at = await addressesFound();
   const toPost = new Map();
   await step('every route, as each role, is read from the server', async () => {
-    for (const { route } of pageRoutes) {
-      const address = ROUTES[route]?.(at) ?? '';
-      if (!Object.hasOwn(ROUTES, route)) continue;
+    const visits = [
+      ...pageRoutes
+        .filter(({ route }) => Object.hasOwn(ROUTES, route))
+        .map(({ route }) => [route, ROUTES[route]?.(at) ?? '']),
+      ...SETTING_PAGES,
+    ];
+    for (const [route, address] of visits) {
       note(`${route}: an address to open was found`, address !== '');
       if (address === '') continue;
       await Promise.all(
@@ -1741,8 +1791,10 @@ async function walkThePublishPart() {
   await step("the draft league's Publishing part is asked and posted the attack", async () => {
     const context = await contextFor(owner);
     const page = await context.newPage();
-    await page.goto(origin + settings);
+    // Publishing and Names on public pages each have their own page (step 2.267, T-822).
+    await page.goto(`${origin}${settings}?section=privacy&setting=publish`);
     if ((await page.locator('li[data-check="privacyChosen"][data-met="no"]').count()) > 0) {
+      await page.goto(`${origin}${settings}?section=privacy&setting=public-names`);
       const names = 'section[data-setting="privacy.publicNames"]';
       const answer = await settingAnswer(
         page,
@@ -1752,8 +1804,9 @@ async function walkThePublishPart() {
       if (!answer.saved) throw new Error(`names on public pages was not saved: ${answer.text}`);
     }
     await context.close();
-    const asked = `${settings}?publish=ask`;
-    for (const address of [asked, `${settings}?publish=${encodeURIComponent(typed.query)}`]) {
+    const publishing = `${settings}?section=privacy&setting=publish`;
+    const asked = `${publishing}&publish=ask`;
+    for (const address of [asked, `${publishing}&publish=${encodeURIComponent(typed.query)}`]) {
       const answer = await fetch(origin + address, { headers: asWho(owner) });
       const raw = unescapedIn(await answer.text());
       note(
