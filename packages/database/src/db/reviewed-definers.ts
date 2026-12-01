@@ -17,6 +17,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'names on the access list of the league the transaction set (current_league_id): the id and display name of each account holding a grant there, and its owner; no league set, no rows (0012, record 008)',
   ],
   [
+    'public.access_list_names(scope_league uuid)',
+    'names on the access list of the league the caller names, which must be the league the transaction set (current_league_id), else it refuses (42501): the id and display name of each account holding a grant there, and its owner (0045, T-802)',
+  ],
+  [
     'public.account_for_sign_in(given_sign_in_id text, given_email text)',
     'the account for a sign-in the sign-in store has just proved: finds it by sign-in id, else links the unlinked account with that email, else makes one; returns an id only and reads no league table (0012, record 052); it trusts its caller to have proved the email',
   ],

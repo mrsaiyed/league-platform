@@ -45,6 +45,12 @@ describe('putBackOnFirstChild (S-109)', () => {
     expect(clear).toHaveBeenCalledWith('privacy.childrenInFullConfirmed', 4);
     expect(clear).toHaveBeenCalledTimes(1);
     expect(activity.map((a) => a.action)).toEqual(['leagues.clear_setting']);
+    // T-801: `from` is the value the guard's league-filtered read found in this transaction.
+    expect(activity[0]?.details).toMatchObject({
+      key: 'privacy.childrenInFullConfirmed',
+      from: true,
+      to: null,
+    });
     expect(emit).toHaveBeenCalledWith({
       type: 'leagues.setting_changed',
       leagueId: 'league-1',

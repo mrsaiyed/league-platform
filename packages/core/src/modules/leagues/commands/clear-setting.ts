@@ -22,7 +22,8 @@ import {
   settingKey,
 } from '../settings/place.ts';
 import type { FirstChildGuard } from './put-back-on-first-child.ts';
-import { placeId } from './set-setting.ts';
+import { changeDetails } from '../settings/logged-value.ts';
+import { placeId, storedAt } from './set-setting.ts';
 
 export type ClearSettingError = {
   readonly code: 'unknown-setting' | 'place-not-found' | 'changed-since-read';
@@ -51,6 +52,7 @@ export function clearSettingFor(registry: SettingRegistry) {
       if (setting === undefined) return fail({ code: 'unknown-setting' });
       const place = await findPlace(tx, input);
       if (place === undefined) return fail({ code: 'place-not-found' });
+      const cleared = await storedAt(tx, setting.key, place);
       if (!(await tx.leagues.clearSetting(place, setting.key, input.version))) {
         return fail({ code: 'changed-since-read' });
       }
@@ -61,6 +63,7 @@ export function clearSettingFor(registry: SettingRegistry) {
           key: setting.key,
           level: place.level,
           label: setting.label,
+          ...changeDetails(setting, cleared?.document, null),
           ...(await placeScopeDetails(tx, place)),
         },
       });
@@ -78,21 +81,29 @@ export const clearSetting = clearSettingFor(declaredSettings);
  * setLeagueAudience (step 2.125), which clears "children in full" when an adult league
  * brings children in, and by putBackOnFirstChild (step 2.243, S-109) when a save records
  * an adult league's first child: a clearing only ever shows less (R-26). False if the
- * value moved.
+ * value moved. The entry's `from` is the stored value read in the same transaction by
+ * the league-filtered read, never text a caller passes (T-226, T-801); the clearing is
+ * version-checked, so a value that moved after the read refuses before anything is logged.
  */
 export async function clearLeagueValueInside(
-  tx: ActivityTx & { readonly leagues: Pick<LeaguesStore, 'clearSetting'> },
+  tx: ActivityTx & { readonly leagues: Pick<LeaguesStore, 'clearSetting' | 'settingRows'> },
   context: CommandContext,
   key: string,
   version: number,
 ): Promise<boolean> {
   const setting = declaredSettings.get(key);
   if (setting === undefined) return false;
+  const cleared = await storedAt(tx, setting.key, { level: 'league' });
   if (!(await tx.leagues.clearSetting({ level: 'league' }, setting.key, version))) return false;
   await recordActivity(tx, context, {
     action: 'leagues.clear_setting',
     target: { type: 'league', id: context.leagueId },
-    details: { key: setting.key, level: 'league', label: setting.label },
+    details: {
+      key: setting.key,
+      level: 'league',
+      label: setting.label,
+      ...changeDetails(setting, cleared?.document, null),
+    },
   });
   return true;
 }
@@ -127,6 +138,8 @@ export function clearGuardedValueInside(
 ): Promise<boolean> {
   const leagues = {
     clearSetting: (_place: unknown, k: string, v: number) => guard.clearLeagueSetting(k, v),
+    // The guard's read is the league's own rows (league-filtered by its store).
+    settingRows: (k: string) => guard.leagueSettingRows(k),
   };
   return clearLeagueValueInside({ ...tx, leagues }, context, key, version);
 }

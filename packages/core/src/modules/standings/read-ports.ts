@@ -227,6 +227,8 @@ export type PlayerGameRecord = {
   readonly captureMode: string;
   /** When the game was set to start, as an ISO time; null when it had none. */
   readonly startsAt: string | null;
+  /** Present, and true, when the old site recorded no day for it (S-216, step 2.273). */
+  readonly dayNotRecorded?: true;
   readonly homeTeamId: string;
   readonly awayTeamId: string;
   readonly homeScore: number | null;

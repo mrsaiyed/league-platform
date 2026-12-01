@@ -32,6 +32,8 @@ import {
 export type PlayerGameLine = {
   readonly gameId: string;
   readonly startsAt: string | null;
+  /** Present, and true, when the old site recorded no day for it: its day is a guess (S-216). */
+  readonly dayNotRecorded?: true;
   readonly teamId: string;
   readonly home: boolean;
   readonly opponentTeamId: string;
@@ -216,6 +218,7 @@ export async function readPlayerPage(
       games.push({
         gameId: record.gameId,
         startsAt: record.startsAt,
+        ...(record.dayNotRecorded === true ? { dayNotRecorded: true as const } : {}),
         teamId: record.teamId,
         home,
         opponentTeamId,

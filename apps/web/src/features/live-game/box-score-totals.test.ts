@@ -42,6 +42,8 @@ const viewing = {
 function worldWith(
   statistics: 'standard' | 'full',
   gameKeeps?: 'standard' | 'full',
+  /** The season's own named list (a transfer's minutes and 2-pointers, S-239). */
+  named: readonly string[] = [],
 ): ReturnType<typeof testWorld> {
   return testWorld(undefined, undefined, (leagues: LeagueWorld[]) => {
     const league = leagues.find((l) => l.leagueId === liveLeagueId);
@@ -52,7 +54,7 @@ function worldWith(
       statistics: keeps,
     });
     league.seasons = league.seasons.map((x) =>
-      x.id === game.seasonId ? { ...x, rules: rules(statistics), statKeys: [] } : x,
+      x.id === game.seasonId ? { ...x, rules: rules(statistics), statKeys: [...named] } : x,
     );
     // A game that was played under rules of its own (S-1): what the season kept then.
     if (gameKeeps !== undefined) {
@@ -160,5 +162,22 @@ describe("a box score's Total, played through core's commands (step 2.196)", () 
       expect(table.columns.map((c) => c.key)).toEqual(['points', 'fg3', 'fg1', 'fouls']);
       expect(table.notes).toEqual([]);
     }
+  });
+
+  it('shows minutes and 2-pointers on both pages when the season names them (step 2.273 fix 1, L7)', async () => {
+    const named = ['minutes', 'points', 'fg3', 'fg2', 'fg1', 'fouls'];
+    const { tables, statistics } = await play(worldWith('standard', undefined, named), [
+      { type: 'score', side: 'home', playerId: hawks[0], points: 2 },
+      { type: 'score', side: 'home', playerId: hawks[0], points: 3 },
+    ]);
+    expect(statistics.statKeys).toEqual(named);
+    for (const table of tables) {
+      expect(table.columns.map((c) => c.key)).toEqual(statistics.statKeys);
+    }
+    // The statistics page has the same 2-pointer the box score does.
+    const hawksTable = tables.find((x) => x.teamName === 'Hawks');
+    const scorer = statistics.players.find((p) => p.stats['fg2'] !== undefined);
+    expect(scorer?.stats['fg2']?.total).toBe(1);
+    expect(hawksTable?.totals['fg2']).toBe(1);
   });
 });

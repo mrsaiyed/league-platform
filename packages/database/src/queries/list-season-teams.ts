@@ -5,6 +5,7 @@
 // its opponents' records add up, but it has no page and is never linked.
 import type { SeasonTeamRow } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { decidedGameStatuses, publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export async function listSeasonTeams(
   scope: LeagueScope,
@@ -34,7 +35,7 @@ export async function listSeasonTeams(
             .where('games.league_id', '=', scope.leagueId)
             .whereRef('games.season_id', '=', 'teams.season_id')
             .where('games.deleted_at', 'is', null)
-            .where('games.status', 'in', ['final', 'forfeit'])
+            .where('games.status', 'in', decidedGameStatuses)
             .where((inner) =>
               inner.or([
                 inner('games.home_team_id', '=', inner.ref('teams.id')),
@@ -50,7 +51,7 @@ export async function listSeasonTeams(
         .select('seasons.id')
         .where('seasons.league_id', '=', scope.leagueId)
         .where('seasons.deleted_at', 'is', null)
-        .where('seasons.status', 'in', ['active', 'completed']),
+        .where('seasons.status', 'in', publicSeasonStatuses),
     )
     .orderBy('name')
     .orderBy('id')

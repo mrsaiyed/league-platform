@@ -358,7 +358,8 @@ describe('the real export’s shapes (step 2.259)', () => {
         [g6],
       ),
     ).toEqual(ruling);
-    // The store itself refuses an old score on a corrected forfeit, whoever calls it.
+    // Its season is left running (S-226: the transfer finishes none); the store itself
+    // refuses an old score on a corrected forfeit, whoever calls it.
     const kept = await keepForfeitOldScore(as, { gameId: g6, home: 50, away: 48 }, deps);
     expect(kept).toEqual({ ok: false, error: { code: 'game-not-found' } });
   });

@@ -1,6 +1,6 @@
 import { leagueApiUrl } from '@srleagues/core';
 import { Group } from '@srleagues/ui';
-import { displayLabels } from '@srleagues/site';
+import { displayLabels, teamFill, type DesignDocument } from '@srleagues/site';
 import { t } from '../../server/messages.ts';
 import { overtimeWords, type GameView, type RoundView } from './build-schedule.ts';
 import type { GameLinkWords } from './game-link-text.ts';
@@ -48,9 +48,16 @@ export function GameList({
   layout = 'rows',
   across = 'two',
   featured = false,
+  colors,
 }: {
   readonly leagueId: string;
   readonly games: readonly GameView[];
+  /**
+   * The league's design colors, where the cards are shown large (the home page): each
+   * team wears its own color fitted to them, so a white team shows on a light page and a
+   * black one on a dark page (step 2.272, fix 1).
+   */
+  readonly colors?: DesignDocument['colors'] | undefined;
   readonly layout?: 'rows' | 'board';
   readonly across?: 'one' | 'two' | 'pair';
   readonly featured?: boolean;
@@ -58,7 +65,15 @@ export function GameList({
   return (
     <LiveGameList
       leagueId={leagueId}
-      games={games}
+      games={
+        colors === undefined
+          ? games
+          : games.map((game) => ({
+              ...game,
+              home: { ...game.home, color: teamFill(game.home.color, colors) },
+              away: { ...game.away, color: teamFill(game.away.color, colors) },
+            }))
+      }
       layout={layout}
       across={across}
       featured={featured}

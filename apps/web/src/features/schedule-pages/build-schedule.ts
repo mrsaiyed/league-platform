@@ -167,6 +167,14 @@ function whenOf(game: PublicGame, clock: LeagueClock): string {
       ? t('schedule.postponedNoDate')
       : t('schedule.postponedFrom', { date: shortDayText(day) });
   }
+  // A game whose day the old site never recorded (S-216): its best-guess day and the mark,
+  // never a time, which would read as fact (step 2.273).
+  if (game.dayNotRecorded === true) {
+    const day = dayOf(game, clock);
+    return day === null
+      ? t('schedule.dayNotRecordedNoDate')
+      : t('schedule.dayNotRecorded', { date: dayText(day) });
+  }
   if (game.startsAt !== null) {
     return new Intl.DateTimeFormat(locale, {
       weekday: 'short',

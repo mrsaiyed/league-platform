@@ -588,3 +588,58 @@ describe('"children in full" in an adult league (S-109, T-402)', () => {
     ).toMatchObject({ ok: true });
   });
 });
+
+describe('the activity entry of a setting says what it was and what it became (T-801)', () => {
+  const notice = defineSetting({
+    key: 'site.notice',
+    type: z.string().trim().max(200),
+    default: '',
+    levels: ['league'],
+    permission: 'league.settings',
+    label: 'setting.site.notice.label',
+  });
+  const withNotice = settingRegistry([hours, leagueOnly, names, notice]);
+  const setAny = setSettingFor(withNotice);
+  const clearAny = clearSettingFor(withNotice);
+
+  it('reads a names setting changed twice with both values in order, then its clearing', async () => {
+    const { db, deps, context } = setUp();
+    const save = (value: string, version: number | null) =>
+      set(context, { level: 'league', key: names.key, value, version, confirmed: true }, deps);
+    expect(await save('hidden', null)).toMatchObject({ ok: true, value: { version: 1 } });
+    expect(await save('fullName', 1)).toMatchObject({ ok: true, value: { version: 2 } });
+    expect(await clear(context, { level: 'league', key: names.key, version: 2 }, deps)).toEqual({
+      ok: true,
+      value: { key: names.key },
+    });
+    expect(db.state.activity.map((a) => [a.action, a.details['from'], a.details['to']])).toEqual([
+      ['leagues.set_setting', null, 'hidden'],
+      ['leagues.set_setting', 'hidden', 'fullName'],
+      ['leagues.clear_setting', 'fullName', null],
+    ]);
+  });
+
+  it('logs a number and a yes or no as they are', async () => {
+    const { db, deps, context } = setUp();
+    await set(context, input({ value: 12 }), deps);
+    await set(context, input({ value: 48, version: 1 }), deps);
+    expect(db.state.activity.map((a) => [a.details['from'], a.details['to']])).toEqual([
+      [null, 12],
+      [12, 48],
+    ]);
+  });
+
+  it('never writes typed-in text into the log, saved or cleared', async () => {
+    const { db, deps, context } = setUp();
+    const typed = 'Made-up words an admin typed';
+    const at = { level: 'league', key: notice.key };
+    expect(await setAny(context, { ...at, value: typed, version: null }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect(await clearAny(context, { ...at, version: 1 }, deps)).toMatchObject({ ok: true });
+    expect(db.state.activity).toHaveLength(2);
+    expect(JSON.stringify(db.state.activity)).not.toContain(typed);
+    expect(db.state.activity[0]?.details).not.toHaveProperty('to');
+    expect(db.state.activity[1]?.details).not.toHaveProperty('from');
+  });
+});

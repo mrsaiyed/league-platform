@@ -6,6 +6,7 @@
 // before is still counted.
 import type { TableTeam } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { decidedGameStatuses } from '../db/shown-statuses.ts';
 
 export async function listTableTeams(
   scope: LeagueScope,
@@ -26,7 +27,7 @@ export async function listTableTeams(
             .where('games.league_id', '=', scope.leagueId)
             .whereRef('games.season_id', '=', 'teams.season_id')
             .where('games.deleted_at', 'is', null)
-            .where('games.status', 'in', ['final', 'forfeit'])
+            .where('games.status', 'in', decidedGameStatuses)
             .where((inner) =>
               inner.or([
                 inner('games.home_team_id', '=', inner.ref('teams.id')),

@@ -6,9 +6,11 @@
 // game starts or ends (record 051); a corrected game shows "corrected" with the date, not the
 // reason (S-7).
 import { leagueApiUrl, leagueUrl } from '@srleagues/core';
+import { teamFill } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { isGameIdFormat } from '../../server/league-api.ts';
+import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
@@ -56,10 +58,12 @@ export async function GamePage({
   // game shows the result as it stood (S-47).
   // A game with a day and no time is read with its day, as the schedule's lists read it.
   const truth = gameTruthOf(page, clock, listed?.localDate ?? null);
+  // A game whose day the old site never recorded shows its day, never a time (step 2.273).
+  const noDay = page.game.dayNotRecorded === true;
   // Only a game still to come says its day on the board.
   const when =
     truth.state === 'upcoming'
-      ? boardWhen(page.game.startsAt, clock.timeZone, page.game.status)
+      ? boardWhen(page.game.startsAt, clock.timeZone, page.game.status, noDay)
       : undefined;
   // A forfeit has no box scores (P7 §5.6), and a game being corrected shows its result as
   // it stood, not the sheet or plays the correction is changing (T-384).
@@ -77,6 +81,11 @@ export async function GamePage({
           [page.scoreboard.away.teamId, page.scoreboard.home.teamId],
         )
       : [];
+  // Where the teams are shown large (the board's sides, their cards) each wears its own
+  // color fitted to the league's design, so a white team shows on a light page and a black
+  // one on a dark page (step 2.272, fix 1).
+  const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
+  const colors = boardColors(page);
   return (
     <GameContent
       view={{
@@ -84,12 +93,21 @@ export async function GamePage({
         title: gameTitle(page),
         status: page.game.status,
         truth,
-        start: truthLine(page.game.startsAt, clock.timeZone, truth, listed?.localDate ?? null),
-        // The zone named as it is at the game's own start (review M1).
-        timesAre: timesAreText(
-          { locale, timeZone: clock.timeZone },
-          page.game.startsAt === null ? undefined : Date.parse(page.game.startsAt),
+        start: truthLine(
+          page.game.startsAt,
+          clock.timeZone,
+          truth,
+          listed?.localDate ?? null,
+          noDay,
         ),
+        // The zone named as it is at the game's own start (review M1).
+        // No time is shown for a game with no recorded day, so no time zone either (L2).
+        timesAre: noDay
+          ? null
+          : timesAreText(
+              { locale, timeZone: clock.timeZone },
+              page.game.startsAt === null ? undefined : Date.parse(page.game.startsAt),
+            ),
         corrected: correctedText(snapshot.correctedOn ?? page.game.correctedOn),
         dayNotRecorded: page.game.dayNotRecorded === true ? t('game.dayNotRecorded') : null,
         forfeitOldScore:
@@ -131,13 +149,16 @@ export async function GamePage({
           ? {}
           : { numberText: t('schedule.gameNumber', { number: listed.number }) }),
         board: {
-          colors: boardColors(page),
+          colors: {
+            home: teamFill(colors.home, design.colors),
+            away: teamFill(colors.away, design.colors),
+          },
           ...(when === undefined ? {} : { when }),
           ...(place === undefined ? {} : { placeText: place }),
           // "Final, OT" for a game won in overtime (P7 §5.6); "Final" alone otherwise.
           finalPill: boardFinalPill(page),
         },
-        teams,
+        teams: teams.map((team) => ({ ...team, color: teamFill(team.color, design.colors) })),
         // A team whose players are kept from the public: the box score says so already.
         ...(page.boxScores.some((box) => !box.playerLinesShown)
           ? {

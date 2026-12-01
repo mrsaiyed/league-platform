@@ -6,9 +6,6 @@ import type { PGlite } from '@electric-sql/pglite';
 import { seasonRulesPreset } from '@srleagues/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ids, sampleExport, sampleTotals } from './source-transfer-sample.test-helper.ts';
-import { createDatabase } from '../db/create-database.ts';
-import { withTransaction } from '../db/with-transaction.ts';
-import { listPublicGames } from '../queries/list-public-games.ts';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
 import { transferSourceExport } from './source-transfer.ts';
 
@@ -117,12 +114,16 @@ describe('transferSourceExport', () => {
       'select slug, status, is_current from seasons where league_id = $1 order by slug',
       [leagueId],
     );
-    // Seasons are left hidden and the league's own current season stays current (S-146).
+    // Each season it brought is opened and running (S-226), none finished: the export's
+    // current one also the league's current season. The league's own empty season is left
+    // hidden, and stops being the current one.
     expect(seasons.rows).toEqual([
-      { slug: 'fall2025', status: 'draft', is_current: false },
-      { slug: 'first', status: 'draft', is_current: true },
-      { slug: 'spring2026', status: 'draft', is_current: false },
+      { slug: 'fall2025', status: 'active', is_current: false },
+      { slug: 'first', status: 'draft', is_current: false },
+      { slug: 'spring2026', status: 'active', is_current: true },
     ]);
+    expect(outcome.done.seasonsShown).toEqual(['Fall 2025', 'Spring 2026']);
+    expect(outcome.done.seasonsLeftRunning).toEqual(['Fall 2025']);
     const a = await teamId('Made-up Comets', 'fall2025');
     const a2 = await teamId('Made-up Comets Two', 'spring2026');
     expect(a2.lineage_id).toBe(a.lineage_id);
@@ -197,21 +198,17 @@ describe('transferSourceExport', () => {
     expect(await counts()).toEqual(before);
   });
 
-  it('the league stays invisible to a signed-out reader', async () => {
-    const db = createDatabase({ kind: 'pglite', pglite });
-    try {
-      const season = await one<{ id: string }>(
-        pglite,
-        `select id from seasons where league_id = $1 and slug = 'spring2026'`,
-        [leagueId],
-      );
-      const games = await withTransaction(db, { leagueId }, (scope) =>
-        listPublicGames(scope, season.id),
-      );
-      expect(games).toEqual([]);
-    } finally {
-      await db.close();
-    }
+  it('the league stays unpublished, so the league gate hides it from a signed-out reader', async () => {
+    // Its seasons are opened (S-226), so what keeps the history from visitors until the
+    // admin publishes is the league's own state: a draft league is hidden by the league
+    // gate (step 2.223, apps/web league-gate-hidden.test.ts). Published, it shows
+    // (source-transfer-shows.test.ts).
+    const league = await one<{ status: string }>(
+      pglite,
+      'select status from leagues where id = $1',
+      [leagueId],
+    );
+    expect(league.status).toBe('draft');
   });
 
   it('goes only into an unpublished league', async () => {

@@ -95,6 +95,10 @@ export const entryOf = (total: number, gamesRecorded: number): StatEntry => ({
   average: gamesRecorded === 0 ? 0 : total / gamesRecorded,
 });
 
+/** Time on the court as whole minutes, over the games it was recorded in. */
+const minutesOf = (seconds: StatEntry): StatEntry =>
+  entryOf(Math.round(seconds.total / 60), seconds.gamesRecorded);
+
 const wholeCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
@@ -386,7 +390,12 @@ export async function statisticsSource(
       teamIds: row.teamIds,
       gamesPlayed: row.gamesPlayed,
       seconds: row.seconds,
-      stats: row.stats,
+      // A season that keeps minutes (its named list, step 2.273 fix 1) shows each player's
+      // time on the court as a statistic of its own, in whole minutes, as a box score does.
+      stats:
+        keys.includes('minutes') && row.seconds.gamesRecorded > 0
+          ? { ...row.stats, minutes: minutesOf(row.seconds) }
+          : row.stats,
     };
   });
   const totalsByTeam = new Map<string, Record<string, StatEntry>>();

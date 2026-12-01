@@ -42,8 +42,9 @@ export type PlannedSeason = {
   readonly slug: string;
   readonly name: string;
   /**
-   * The source's current season. Nothing is made current or shown by the run: the admin
-   * shows each season and picks the current one in Season settings (S-146).
+   * The source's current season. The run opens each season it brings over that is still
+   * hidden: this one running and current, every other one finished (S-226). The admin can
+   * change either in Season settings.
    */
   readonly current: boolean;
 };
@@ -119,6 +120,8 @@ export type PlannedGame = {
   readonly time: string;
   /** How the report names it: its week and its two teams, as the export names them. */
   readonly label: string;
+  /** The source's week: the game's round is that week's (step 2.273, sourceRoundLabel). */
+  readonly week: number;
   readonly result: PlannedResult;
   /**
    * Present, and true, for a played, scored game the source gave no day (S-216): its day was
@@ -561,6 +564,7 @@ export function planSourceTransfer(
       date: at.date,
       time: at.time,
       label: gameLabel(game),
+      week: game.week,
       result: resultOf(game),
       ...(scoredWithoutDay(game) ? { dayNotRecorded: true as const } : {}),
     });
@@ -711,8 +715,17 @@ export async function sourceGameId(
   return nameBasedId(`source-transfer:${leagueId.toLowerCase()}:${seasonSourceId}:${gameSourceId}`);
 }
 
-/** What the transfer makes besides games, each with an id of its own kind (T-608). */
-export type SourceTransferRowKind = 'season' | 'division' | 'team' | 'person' | 'roster';
+/**
+ * The name of the round a source week becomes (step 2.273): the source keeps a season's
+ * games by week, so each week is a round of the season, "Week 3". The admin can rename it.
+ */
+export const sourceRoundLabel = (week: number): string => `Week ${week}`;
+
+/**
+ * What the transfer makes besides games, each with an id of its own kind (T-608); a round
+ * (step 2.273) by its season's source id and its week.
+ */
+export type SourceTransferRowKind = 'season' | 'division' | 'team' | 'person' | 'roster' | 'round';
 
 /**
  * The id the transfer gives a season, division, team, person or roster place it makes

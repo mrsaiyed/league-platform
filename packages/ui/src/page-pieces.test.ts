@@ -65,6 +65,24 @@ describe('page head', () => {
     expect(html.indexOf('Owls')).toBeLessThan(html.indexOf('ui-facts'));
     expect(render(createElement(PageHead, { title: 'Owls', facts: [] }))).not.toContain('ui-facts');
   });
+
+  it('wears a team color as a bar and its title, or the league color for a team with none', () => {
+    const team = render(
+      createElement(PageHead, { title: 'Owls', band: { fill: '#7a1020', ink: '#7a1020' } }),
+    );
+    expect(team).toContain('data-band="team"');
+    expect(team).toContain('--band-fill:#7a1020;--band-ink:#7a1020');
+    const league = render(createElement(PageHead, { title: 'Owls', band: null }));
+    expect(league).toContain('data-band="league"');
+    expect(league).not.toContain('--band-fill');
+    // Nothing a league types reaches the style attribute.
+    const typed = render(
+      createElement(PageHead, { title: 'Owls', band: { fill: 'red;x:y', ink: '#000000' } }),
+    );
+    expect(typed).toContain('data-band="league"');
+    expect(typed).not.toContain('red;');
+    expect(render(createElement(PageHead, { title: 'Owls' }))).not.toContain('data-band');
+  });
 });
 
 describe('section', () => {

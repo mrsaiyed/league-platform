@@ -101,10 +101,16 @@ export {
   type SourceWaiting,
 } from './source-export-types.ts';
 export {
+  sourceStatisticsHeld,
+  sourceStatisticsSet,
+  sourceStatisticsNamed,
+} from './source-statistics.ts';
+export {
   localDayAndTime,
   planSourceTransfer,
   shortNameOf,
   sourceGameId,
+  sourceRoundLabel,
   sourceTransferId,
   type SourceTransferRowKind,
   sourceMinutesSlug,

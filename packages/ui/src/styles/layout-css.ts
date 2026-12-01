@@ -37,6 +37,17 @@ export const layoutCss = String.raw`
 .ui-page-head h1 {
   margin: 0;
 }
+/* A page that wears a team's color (step 2.272): a strong bar over its head, as the league's
+   own color is a strong bar over its pages, and the team's name in its color. Both values
+   are fitted to the league's design before they reach the page (teamTone): the bar shows
+   on the page, the name reads on every surface. A team with none wears the league's. */
+.ui-page-head[data-band] {
+  border-block-start: var(--step-2) solid var(--band-fill, var(--color-primary));
+  padding-block-start: var(--step-4);
+}
+.ui-page-head[data-band='team'] h1 {
+  color: var(--band-ink);
+}
 /* A page whose title is a phrase under a kicker, with one sentence beneath: a little more
    air, the sentence held to a line a reader takes in at once. */
 .ui-page-head[data-phrased='true'] {

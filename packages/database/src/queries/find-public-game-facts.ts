@@ -6,6 +6,7 @@
 import { sql } from 'kysely';
 import type { PublicGame } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export type PublicGameFactsRow = Pick<
   PublicGame,
@@ -63,7 +64,7 @@ export async function findPublicGameFacts(
     .where('games.id', '=', gameId)
     .where('games.deleted_at', 'is', null)
     .where('seasons.deleted_at', 'is', null)
-    .where('seasons.status', 'in', ['active', 'completed'])
+    .where('seasons.status', 'in', publicSeasonStatuses)
     .executeTakeFirst();
   if (row === undefined) return undefined;
   return {
