@@ -24,6 +24,7 @@
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { recordingOf } from '../game-fields.ts';
+import { tablePlayersOf } from '../table-players.ts';
 import { mayScoreGame } from '../policy.ts';
 import type { GameRosterPlayer, GamesTx } from '../ports.ts';
 import { lowerId } from '../scoring-session.ts';
@@ -46,6 +47,8 @@ export type TrackerRosters = {
   readonly allowTies: boolean;
   /** The statistics the season keeps, as the server takes taps (S-93, step 2.241). */
   readonly statistics: readonly string[];
+  /** The league lets players be added at the scorer's table (S-6, step 2.71). */
+  readonly mayAddPlayers: boolean;
   readonly players: readonly GameRosterPlayer[];
 };
 
@@ -72,6 +75,7 @@ export const readTrackerRosters = defineCommand({
       uniqueJerseys,
       allowTies,
       statistics,
+      mayAddPlayers: (await tablePlayersOf(tx)) !== 'notAllowed',
       players,
     });
   },

@@ -2154,6 +2154,7 @@ const divisionAndVenueRows: readonly Row[] = [
 const settingNeeds: Readonly<Record<string, Permission>> = {
   'games.scorekeeperReopenMinutes': 'league.settings',
   'games.scorekeepersMayChangeFormat': 'league.settings',
+  'games.tablePlayers': 'league.settings',
   'games.whoMayScore': 'league.settings',
   'members.startPage': 'league.settings',
   'privacy.childrenInFullConfirmed': 'league.settings',

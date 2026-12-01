@@ -225,7 +225,7 @@ function TeamPlayers(props: PlayersSheetProps & { readonly team: PanelTeam }) {
         {team.name}{' '}
         <span className="court-quiet">{t.plural('tracker.players.count', listed.length)}</span>
       </h3>
-      {readOnly ? null : (
+      {readOnly || !props.panel.mayAdd ? null : (
         <form
           className="court-players-add"
           onSubmit={(event) => {
@@ -431,6 +431,8 @@ function PlayerRow(
 export function PlayersButton(props: {
   readonly t: Translate;
   readonly where: 'more' | 'pregame' | PlayerSide;
+  /** Players may be added here (S-6): else More's help says only numbers are fixed. */
+  readonly mayAdd: boolean;
   readonly onOpen: () => void;
 }) {
   const { t } = props;
@@ -452,7 +454,9 @@ export function PlayersButton(props: {
   return props.where === 'more' ? (
     <div className="court-sheet-item">
       {button}
-      <p className="court-quiet">{t('tracker.players.openHelp')}</p>
+      <p className="court-quiet">
+        {t(props.mayAdd ? 'tracker.players.openHelp' : 'tracker.players.openHelpNoAdd')}
+      </p>
     </div>
   ) : (
     button

@@ -55,6 +55,12 @@ export type DeviceRosters = {
   /** The statistics the season keeps (S-93); missing in rosters an older page stored. */
   readonly statistics?: readonly string[];
   /**
+   * The league lets players be added at the scorer's table (S-6, step 2.71): Add is
+   * offered only then. Missing in rosters an older page stored: offered, as before; the
+   * server stays the judge and says why it refuses one.
+   */
+  readonly mayAddPlayers?: boolean;
+  /**
    * The names are the scoring screens' rule's (R-33, step 2.226). Missing in rosters a
    * page stored before, which hold every name as recorded: such a copy is not used again
    * unless taps of the game wait on the device (T-484).

@@ -1007,3 +1007,69 @@ describe('the parts', () => {
     expect(namedInState(state, walkUp(2))).toBe(false);
   });
 });
+
+describe("the league's choice for players added at the table (S-6, step 2.71)", () => {
+  const choice = (value: 'allowedFlagged' | 'allowed' | 'notAllowed') => ({
+    'games.tablePlayers': [{ level: 'league' as const, document: { version: 1, value } }],
+  });
+  const add = (n: number, jersey: string, name = ''): TablePlayerInput => ({
+    type: 'add-player',
+    side: 'away',
+    playerId: walkUp(n),
+    jersey,
+    name,
+  });
+
+  it('not allowed: refuses the player, and still takes a change of number', async () => {
+    {
+      const t = setUp({ settings: choice('notAllowed') });
+      const result = await run(t, commands([add(1, '12')]));
+      expect(reasonOf(result)).toMatchObject({ code: 'rule', problem: 'not-allowed' });
+      expect(t.db.state.roster.filter((r) => r.teamId === awayTeamId)).toEqual([]);
+      expect(t.db.state.tableMarks).toEqual([]);
+    }
+    const t = setUp({ settings: choice('notAllowed') });
+    const renumber: TablePlayerInput = {
+      type: 'change-player',
+      side: 'home',
+      playerId: homeIds[0] ?? '',
+      jersey: '33',
+    };
+    expect(statusesOf(await run(t, commands([renumber])))).toEqual(['accepted']);
+  });
+
+  it('allowed with no review: takes the player unmarked, so nobody waits for review', async () => {
+    const t = setUp({ settings: choice('allowed') });
+    expect(statusesOf(await run(t, commands([add(1, '12', 'Sam Lee')])))).toEqual(['accepted']);
+    expect(t.db.state.tableMarks).toEqual([
+      { teamId: awayTeamId, personId: walkUp(1), addedAtGameId: gameId, needsReview: false },
+    ]);
+    // Taken as an admin would confirm them (S-45, S-260): the table no longer renames them.
+    const rename: TablePlayerInput = {
+      type: 'change-player',
+      side: 'away',
+      playerId: walkUp(1),
+      name: 'Sam Leigh',
+    };
+    expect(reasonOf(await run(t, commands([rename], 2)))).toMatchObject({ problem: 'reviewed' });
+  });
+
+  it('allowed with no review: the season’s unique numbers apply at once, saying who wears it', async () => {
+    const t = setUp({ settings: choice('allowed'), uniqueJerseys: true });
+    const result = await run(t, commands([add(1, '12'), add(2, '12')]));
+    expect(statusesOf(result)).toEqual(['accepted', 'refused']);
+    expect(reasonOf(result, 1)).toMatchObject({
+      problem: 'jersey-taken',
+      wornBy: { playerId: walkUp(1), jersey: '12' },
+    });
+  });
+
+  it('allowed and marked, the starting setting: a worn number is taken and both wait for review', async () => {
+    for (const settings of [{}, choice('allowedFlagged')]) {
+      const t = setUp({ settings, uniqueJerseys: true });
+      const result = await run(t, commands([add(1, '12'), add(2, '12')]));
+      expect(statusesOf(result)).toEqual(['accepted', 'accepted']);
+      expect(t.db.state.tableMarks.map((m) => m.needsReview)).toEqual([true, true]);
+    }
+  });
+});

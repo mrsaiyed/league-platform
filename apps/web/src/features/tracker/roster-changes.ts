@@ -243,6 +243,8 @@ export type PlayersPanel = {
   readonly home: PanelTeam;
   readonly away: PanelTeam;
   readonly uniqueJerseys: boolean;
+  /** Players may be added at this table (S-6): the panel offers Add only then. */
+  readonly mayAdd: boolean;
   /** Null while the panel takes changes; else why not, as a message key. */
   readonly readOnly: { readonly reason: 'final' | 'device'; readonly key: WordKey } | null;
   readonly refused: readonly RefusedGroup[];
@@ -331,6 +333,7 @@ export function playersPanel(args: {
     home: team('home'),
     away: team('away'),
     uniqueJerseys: rosters.uniqueJerseys,
+    mayAdd: rosters.mayAddPlayers !== false,
     readOnly,
     refused: refusedChanges(args.refused),
   };

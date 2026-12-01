@@ -111,9 +111,30 @@ describe('reading the rosters for the tracker (T-115, T-258)', () => {
         uniqueJerseys: false,
         allowTies: false,
         statistics: ['points', 'fg3', 'fg1', 'fouls'],
+        mayAddPlayers: true,
         players: roster.slice(0, 3).map((p) => ({ ...p, ordinal: null })),
       },
     });
+  });
+
+  it("says whether players may be added at the table, from the league's setting (S-6, step 2.71)", async () => {
+    for (const [value, may] of [
+      ['allowedFlagged', true],
+      ['allowed', true],
+      ['notAllowed', false],
+    ] as const) {
+      const { deps, as } = memoryGames({
+        status: 'live',
+        games: [game(1, { captureMode: 'live' })],
+        grants: [scorekeeperGrant],
+        settings: {
+          'games.tablePlayers': [{ level: 'league', document: { version: 1, value } }],
+        },
+      });
+      const result = await readTrackerRosters(as(scorekeeperId), { gameId: gameUuid(1) }, deps);
+      if (!result.ok) throw new Error(result.error.code);
+      expect(result.value.mayAddPlayers).toBe(may);
+    }
   });
 
   it('says which statistics the season keeps as it stands, so the tracker offers only those (S-93)', async () => {

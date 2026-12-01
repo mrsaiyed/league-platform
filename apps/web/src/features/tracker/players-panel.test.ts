@@ -186,9 +186,35 @@ describe('the Players panel, drawn', () => {
     expect(html).toContain('data-players-said="away"');
     expect(html).toContain('5 players added.');
     for (const where of ['more', 'pregame', 'away'] as const) {
-      const button = renderToStaticMarkup(createElement(PlayersButton, { t, where, onOpen: none }));
+      const button = renderToStaticMarkup(
+        createElement(PlayersButton, { t, where, mayAdd: true, onOpen: none }),
+      );
       expect(button).toContain(`data-players-open="${where}"`);
     }
+  });
+});
+
+describe('a league that does not let players be added at the table (S-6, step 2.71)', () => {
+  it('draws no add line for either team, and keeps the list to renumber', () => {
+    const allowed = draw({ rosters: { ...rosters, mayAddPlayers: true } });
+    expect(allowed).toContain('data-players-add="home"');
+    const html = draw({ rosters: { ...rosters, mayAddPlayers: false } });
+    expect(html).not.toContain('data-players-add=');
+    expect(html).not.toContain('data-players-line=');
+    expect(html).not.toContain('data-players-name=');
+    expect(html).toContain('data-players-team="home"');
+  });
+
+  it('rosters an older page stored, with no word on it, still offer Add', () => {
+    expect(draw({})).toContain('data-players-add="away"');
+  });
+
+  it('says on More that only numbers are fixed here', () => {
+    const more = renderToStaticMarkup(
+      createElement(PlayersButton, { t, where: 'more', mayAdd: false, onOpen: none }),
+    );
+    expect(more).toContain(t('tracker.players.openHelpNoAdd'));
+    expect(more).not.toContain(t('tracker.players.openHelp'));
   });
 });
 

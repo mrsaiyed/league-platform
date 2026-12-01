@@ -140,10 +140,10 @@ export function usePlayersPanel(args: {
   const openedBySelf = useRef(false);
   const emptyTeam = someTeamIsEmpty(rosters);
   useEffect(() => {
-    if (openedBySelf.current || !emptyTeam || panel.readOnly !== null) return;
+    if (openedBySelf.current || !emptyTeam || panel.readOnly !== null || !panel.mayAdd) return;
     openedBySelf.current = true;
     setOpen(true);
-  }, [emptyTeam, panel.readOnly]);
+  }, [emptyTeam, panel.readOnly, panel.mayAdd]);
 
   // Escape shuts the panel, as it shuts More and the log.
   useEffect(() => {
@@ -262,16 +262,19 @@ export function usePlayersPanel(args: {
         on={on}
       />
     ) : null,
-    button: (where) => (
-      <PlayersButton
-        t={t}
-        where={where}
-        onOpen={() => {
-          args.onOpen?.();
-          setOpen(true);
-        }}
-      />
-    ),
+    // Not allowed to add (S-6): an empty team offers no Add, and More says what is left.
+    button: (where) =>
+      !panel.mayAdd && where !== 'more' && where !== 'pregame' ? null : (
+        <PlayersButton
+          t={t}
+          where={where}
+          mayAdd={panel.mayAdd}
+          onOpen={() => {
+            args.onOpen?.();
+            setOpen(true);
+          }}
+        />
+      ),
     shut: () => {
       if (!open) return false;
       setOpen(false);

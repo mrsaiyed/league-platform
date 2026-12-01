@@ -96,4 +96,11 @@ describe('the rosters as the device keeps them', () => {
     const rosters = deviceRosters(rostersOf([]), {});
     expect(rosters.home).toEqual({ teamId: home, name: '', players: [] });
   });
+
+  it('keeps whether players may be added, as the page gave it, through a refresh (S-6, T-895)', () => {
+    const shut = deviceRosters(rostersOf([player(home, 2)]), {}, false);
+    expect(shut.mayAddPlayers).toBe(false);
+    expect(refreshedRosters(shut, rostersOf([player(home, 2), walkUp])).mayAddPlayers).toBe(false);
+    expect(deviceRosters(rostersOf([]), {}).mayAddPlayers).toBeUndefined();
+  });
 });

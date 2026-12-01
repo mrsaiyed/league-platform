@@ -8,6 +8,12 @@ import type { DevicePlayer, DeviceRosters, DeviceTeam } from './opened-game-stor
 export function deviceRosters(
   rosters: TrackerRosters,
   teamNames: Readonly<Record<string, string>>,
+  /**
+   * Whether players may be added at the table (S-6, step 2.71): the tracker's page
+   * gives it, read with the rosters; the rosters address does not carry it (T-895), so a
+   * refresh keeps the value the page gave. The server stays the judge of each player.
+   */
+  mayAddPlayers?: boolean,
 ): DeviceRosters {
   const team = (teamId: string): DeviceTeam => ({
     teamId,
@@ -32,6 +38,7 @@ export function deviceRosters(
     uniqueJerseys: rosters.uniqueJerseys,
     allowTies: rosters.allowTies,
     statistics: rosters.statistics,
+    ...(mayAddPlayers === undefined ? {} : { mayAddPlayers }),
     // The server names players by the scoring screens' rule (R-33): marked, so a copy
     // stored before step 2.226 is told apart (T-484).
     scoringNames: true,
@@ -51,10 +58,14 @@ export const keepsTurnovers = (rosters: DeviceRosters): boolean =>
  * already holds (the address does not repeat them).
  */
 export const refreshedRosters = (kept: DeviceRosters, rosters: TrackerRosters): DeviceRosters =>
-  deviceRosters(rosters, {
-    [kept.home.teamId]: kept.home.name,
-    [kept.away.teamId]: kept.away.name,
-  });
+  deviceRosters(
+    rosters,
+    {
+      [kept.home.teamId]: kept.home.name,
+      [kept.away.teamId]: kept.away.name,
+    },
+    kept.mayAddPlayers,
+  );
 
 /**
  * A fresh answer wins for names (T-487): the rosters just fetched, with players of the

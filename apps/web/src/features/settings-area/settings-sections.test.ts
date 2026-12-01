@@ -57,6 +57,12 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
     "Scorekeepers may change a game's format",
     'Or they ask an admin',
   ],
+  [
+    'games.tablePlayers',
+    'scoring',
+    "Players added at the scorer's table",
+    'Players who turn up on game night',
+  ],
   ['games.whoMayScore', 'scoring', 'Which games a scorekeeper may score'],
   [
     'statistics.minimumGamesToRank',
@@ -104,6 +110,7 @@ const rowKeys: Readonly<Record<string, string>> = {
   'games.whoMayScore': 'who-may-score',
   'games.scorekeeperReopenMinutes': 'reopen-minutes',
   'games.scorekeepersMayChangeFormat': 'change-format',
+  'games.tablePlayers': 'table-players',
   'privacy.publicNames': 'public-names',
   'privacy.childrenInFullConfirmed': 'children-in-full',
   'privacy.playersMayAskForInitials': 'ask-for-initials',
@@ -299,6 +306,7 @@ describe('league settings in six sections', () => {
       'games.whoMayScore',
       'games.scorekeeperReopenMinutes',
       'games.scorekeepersMayChangeFormat',
+      'games.tablePlayers',
     ]);
     const html = renderToStaticMarkup(
       createElement(SettingForms, {

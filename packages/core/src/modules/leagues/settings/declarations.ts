@@ -83,6 +83,26 @@ export const scorekeepersMayChangeFormat = defineSetting({
 });
 
 /**
+ * Whether players may be added at the scorer's table (S-6, P7 §5.2; step 2.71): allowed
+ * and marked for an admin to review (the starting setting, so game night is never
+ * blocked by paperwork), allowed with no mark, or not allowed, so only a team's own
+ * roster is scored. The games module reads it (table-players.ts) and the tracker hides
+ * its Add when it says not allowed. With no mark a player is taken as an admin would
+ * confirm them: the season's unique-numbers rule applies at once, and the table no
+ * longer renames or takes them off (S-44, S-45; S-260, decided for you).
+ */
+export const tablePlayersChoices = ['allowedFlagged', 'allowed', 'notAllowed'] as const;
+
+export const tablePlayers = defineSetting({
+  key: 'games.tablePlayers',
+  type: z.enum(tablePlayersChoices),
+  default: 'allowedFlagged',
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.games.tablePlayers.label',
+});
+
+/**
  * Who sees a team's players' statistics (S-22) that can be chosen today: everyone, or
  * the team's staff and the league's admins. The two levels between (the league's
  * signed-in members, the team's own players and parents) arrive with accounts in stage 4.
@@ -279,6 +299,7 @@ export const declaredSettings = settingRegistry([
   whoMayScore,
   scorekeeperReopenMinutes,
   scorekeepersMayChangeFormat,
+  tablePlayers,
   startingStatsLevel,
   teamsMayChooseStatsLevel,
   minimumGamesToRank,
