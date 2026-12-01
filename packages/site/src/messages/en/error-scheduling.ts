@@ -51,12 +51,16 @@ export const enErrorScheduling = {
   'error.scheduling.discard_schedule_draft.season-not-found': 'That season is not there.',
   'error.scheduling.generate_schedule.change-refused':
     'The generated schedule did not fit the draft. This is our fault, not yours: generate again, or tell us if it keeps happening.',
+  'error.scheduling.generate_schedule.draft-changed':
+    'The schedule was changed while it was being made: generate again.',
   'error.scheduling.generate_schedule.draft-too-large':
     'The schedule draft has grown too large to hold a new schedule. Publish it or discard it, then generate again.',
   'error.scheduling.generate_schedule.duplicate-team':
     'The same team is listed twice. Take one out and generate again.',
   'error.scheduling.generate_schedule.empty-court-name':
     'A court has no name. Name it in Venues, then generate again.',
+  'error.scheduling.generate_schedule.game-played-meanwhile':
+    'A game started while the schedule was being made, so it was not changed: generate again.',
   'error.scheduling.generate_schedule.invalid-arrangement':
     'That arrangement number cannot be used. Generate again for a new one.',
   'error.scheduling.generate_schedule.invalid-date':

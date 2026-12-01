@@ -269,3 +269,8 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
 
 - 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
+
+- 2.74 (review L1): the generator's fairness report shows dates as stored ("plays twice on 2027-01-10"), not in the league's date format (`generate-panel.tsx`).
+- 2.74 (review L2): a typing slip in a skip date or a team's date is caught only when the job runs (`invalid-date` failure), not when "Generate" is pressed; one extra round trip.
+- 2.74 (review L3): courts are checked only when the request is kept; a venue put in the bin before the job runs still gets games.
+- 2.74 (review L4): the report's "plays on {date}, a date it cannot play" tells part of a team's requests; harmless while only editors see the panel, to change if readers ever see the report.

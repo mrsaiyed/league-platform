@@ -70,7 +70,11 @@ export type GenerationFailure =
   | { code: 'draft-too-large' }
   /** The generated schedule did not fit the draft's own rules: a fault of ours, never the admin's. */
   | { code: 'change-refused'; reason: ChangeError }
-  | { code: 'round-in-use'; roundId: string };
+  | { code: 'round-in-use'; roundId: string }
+  /** The draft was changed by hand while the request waited (T-847): the admin generates again. */
+  | { code: 'draft-changed' }
+  /** A game was started or played after the job read the schedule (step 2.74 fix 1, M4). */
+  | { code: 'game-played-meanwhile' };
 
 /** Every code a failed generation can carry: each has its plain words in the messages (T-187). */
 export const generationFailureCodes = [
@@ -93,6 +97,8 @@ export const generationFailureCodes = [
   'draft-too-large',
   'change-refused',
   'round-in-use',
+  'draft-changed',
+  'game-played-meanwhile',
 ] as const satisfies readonly GenerationFailure['code'][];
 
 export const scheduleGeneration = z.strictObject({
@@ -106,6 +112,8 @@ export const scheduleGeneration = z.strictObject({
   unplaced: z.array(z.strictObject({ homeTeamId: z.uuid(), awayTeamId: z.uuid() })).optional(),
   /** Failed: why, as the generator or the draft said it. */
   failure: z.json().optional(),
+  /** Waiting: the draft was changed by hand since the request was made (T-847). */
+  draftChanged: z.literal(true).optional(),
 });
 
 export type ScheduleGeneration = {
@@ -116,4 +124,5 @@ export type ScheduleGeneration = {
   readonly report?: FairnessReport;
   readonly unplaced?: readonly Pairing[];
   readonly failure?: GenerationFailure;
+  readonly draftChanged?: true;
 };

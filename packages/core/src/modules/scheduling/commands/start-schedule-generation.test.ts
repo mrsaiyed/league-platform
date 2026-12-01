@@ -18,6 +18,7 @@ import { applyDraft } from '../rules/apply-draft.ts';
 import { findClashes } from '../rules/find-clashes.ts';
 import { runScheduleGeneration, scheduleGenerateJob } from '../run-schedule-generation.ts';
 import { getScheduleDraft } from './get-schedule-draft.ts';
+import { addDraftRound } from './add-draft-round.ts';
 import { startScheduleGeneration } from './start-schedule-generation.ts';
 
 const generationUuid = (n: number) =>
@@ -372,5 +373,134 @@ describe('generating a schedule (P7 §4.1, §4.2; step 2.74)', () => {
     expect(reader).not.toHaveProperty('inputs');
     expect(reader).not.toHaveProperty('requestedBy');
     expect(JSON.stringify(reader)).not.toContain('2027-01-10');
+  });
+});
+
+/** A round added by hand, as the grid adds one. */
+const addRoundByHand = (world: World, n: number) =>
+  addDraftRound(
+    world.as(ownerId),
+    {
+      ...basisOf(world),
+      roundId: `01900000-0000-7000-8000-0000003c${String(n).padStart(4, '0')}`,
+      label: `By hand ${n}`,
+      date: '2027-07-04',
+    },
+    world.deps,
+  );
+
+const runJob = (world: World, n: number) =>
+  world.deps.transaction(world.as(null), (tx) =>
+    runScheduleGeneration(tx, { seasonId, generationId: generationUuid(n) }, ids(n)),
+  );
+
+const start = async (world: World, n: number, given: GenerationInputs = inputs()) => {
+  const started = await startScheduleGeneration(
+    world.as(ownerId),
+    { ...basisOf(world), generationId: generationUuid(n), inputs: asRequest(given) },
+    world.deps,
+  );
+  if (!started.ok) throw new Error(`not started: ${started.error.code}`);
+};
+
+describe('the generator and the draft meanwhile (step 2.74 fix 1)', () => {
+  it('keeps the report, the inputs and the ticked games through an edit by hand (T-847)', async () => {
+    const world = season();
+    expect(await generate(world, 1, inputs({ arrangement: 7 }))).toBe('done');
+    const before = draftOf(world).document.generation;
+    expect(await addRoundByHand(world, 1)).toMatchObject({ ok: true });
+    const after = draftOf(world);
+    expect(after.document.generation).toEqual(before);
+    expect(after.document.generation?.inputs.arrangement).toBe(7);
+    expect(after.document.generation?.report?.teams).toHaveLength(12);
+    expect(after.state.games).toHaveLength(132);
+  });
+
+  it('keeps a waiting request through an edit by hand, and its job says the draft changed (T-847)', async () => {
+    const world = season();
+    await start(world, 1, inputs({ arrangement: 3 }));
+    expect(await addRoundByHand(world, 1)).toMatchObject({ ok: true });
+    expect(draftOf(world).document.generation).toMatchObject({
+      id: generationUuid(1),
+      status: 'waiting',
+      draftChanged: true,
+    });
+    expect(await runJob(world, 1)).toBe('failed');
+    const { document, state } = draftOf(world);
+    expect(document.generation).toMatchObject({
+      status: 'failed',
+      failure: { code: 'draft-changed' },
+      inputs: { arrangement: 3 },
+    });
+    // Nothing generated; the edit by hand is still there.
+    expect(state.games).toEqual([]);
+    expect(state.rounds.map((r) => r.label)).toEqual(['By hand 1']);
+    // Generating again on the edited draft works.
+    expect(await generate(world, 2, inputs())).toBe('done');
+    expect(draftOf(world).document.generation?.draftChanged).toBeUndefined();
+  });
+
+  it('writes nothing into a season archived while its request waited (O-12)', async () => {
+    const world = season();
+    await start(world, 1);
+    const version = world.db.state.draft?.version;
+    world.db.state.seasons = world.db.state.seasons.map((x) => ({ ...x, status: 'completed' }));
+    expect(await runJob(world, 1)).toBe('nothing-to-do');
+    expect(world.db.state.draft?.version).toBe(version);
+    expect(draftOf(world).document.generation?.status).toBe('waiting');
+    expect(draftOf(world).state.games).toEqual([]);
+  });
+
+  it('refuses to save when a game started after the job read the schedule', async () => {
+    const published = {
+      id: '01900000-0000-7000-8000-0000004d0001',
+      roundId: '01900000-0000-7000-8000-0000004e0001',
+      date: '2027-01-03',
+      time: '18:00',
+      venueId: venueUuid(1),
+      court: 'Court 1',
+      homeTeamId: teamUuid(1),
+      awayTeamId: teamUuid(2),
+      status: 'scheduled' as const,
+    };
+    const world = memoryScheduling({
+      venues: [venue(1)],
+      courts: [court(1, 1), court(2, 1)],
+      teamIds: teams,
+      grants: [schedulerGrant],
+      seasons: [{ id: seasonId, programId }],
+      schedule: {
+        rounds: [{ id: published.roundId, number: 1, label: null, date: '2027-01-03' }],
+        games: [published],
+      },
+    });
+    await start(world, 1);
+    const version = world.db.state.draft?.version;
+    let reads = 0;
+    const outcome = await world.deps.transaction(world.as(null), (tx) => {
+      const loadSchedule = tx.scheduling.loadSchedule;
+      const scheduling = {
+        ...tx.scheduling,
+        loadSchedule: async (id: string) => {
+          reads += 1;
+          // The game goes live between the job's first read and its save.
+          const read = await loadSchedule(id);
+          if (reads < 2) return read;
+          return { ...read, games: read.games.map((g) => ({ ...g, status: 'live' as const })) };
+        },
+      };
+      return runScheduleGeneration(
+        { ...tx, scheduling },
+        { seasonId, generationId: generationUuid(1) },
+        ids(),
+      );
+    });
+    expect(reads).toBe(2);
+    expect(outcome).toBe('failed');
+    expect(world.db.state.draft?.version).toBe((version ?? 0) + 1);
+    const { document, state } = draftOf(world);
+    expect(document.generation?.failure).toEqual({ code: 'game-played-meanwhile' });
+    // Nothing generated: the published game is still the draft's only game.
+    expect(state.games).toEqual([published]);
   });
 });

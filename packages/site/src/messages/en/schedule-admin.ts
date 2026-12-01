@@ -130,7 +130,7 @@ export const enScheduleAdmin = {
   'schedule.admin.gameWhere': '{venue}, {court}',
   'schedule.admin.generate.again': 'Generate again',
   'schedule.admin.generate.againNote':
-    'Generating again gives another arrangement. It replaces every game in the draft you have not ticked to keep. Games already played or being played are never changed.',
+    'Generating again gives another arrangement. It replaces every game in the draft you have not ticked to keep. Games already played or being played are never changed. Discarding the draft brings the published schedule back.',
   'schedule.admin.generate.checkAgain': 'Check again',
   'schedule.admin.generate.courts': 'Courts to use',
   'schedule.admin.generate.datesHelp': 'Dates like 2027-04-04, separated by commas.',
@@ -165,6 +165,8 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.noPlaceLink': 'Add a venue',
   'schedule.admin.generate.open': 'Fill in and generate',
   'schedule.admin.generate.playingDays': 'Days games are played',
+  'schedule.admin.generate.replaceNote':
+    'Generating replaces every game in the draft you have not ticked to keep, published games included. Games already played or being played are never changed. Discarding the draft brings the published schedule back.',
   'schedule.admin.generate.report': 'Fairness report',
   'schedule.admin.generate.report.away': 'Away',
   'schedule.admin.generate.report.early': 'Earliest time',

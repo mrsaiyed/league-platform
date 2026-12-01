@@ -476,7 +476,14 @@ export function GeneratePanel({
                 </details>
               )}
               {again ? (
-                <p className="ui-field-help">{t('schedule.admin.generate.againNote')}</p>
+                <p className="ui-field-help" data-generate-replaces="">
+                  {t('schedule.admin.generate.againNote')}
+                </p>
+              ) : games.length > 0 ? (
+                // S-247: the first press replaces the draft's games too, published ones included.
+                <p className="ui-field-help" data-generate-replaces="">
+                  {t('schedule.admin.generate.replaceNote')}
+                </p>
               ) : null}
               <p className="staff-buttons">
                 <button

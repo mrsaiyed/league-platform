@@ -60,16 +60,17 @@ const draw = (
   given: ScheduleGeneration | null,
   venues: readonly VenueWithCourts[] = [venue],
   typed?: GenerateTyped,
+  games = [
+    { id: id(21), round: 'Week 1', text: 'Otters at Badgers, Sun, Jan 3' },
+    { id: id(22), round: 'Week 2', text: 'Badgers at Otters, Sun, Jan 10' },
+  ],
 ) =>
   renderToStaticMarkup(
     createElement(GeneratePanel, {
       generation: given,
       teams,
       venues,
-      games: [
-        { id: id(21), round: 'Week 1', text: 'Otters at Badgers, Sun, Jan 3' },
-        { id: id(22), round: 'Week 2', text: 'Badgers at Otters, Sun, Jan 10' },
-      ],
+      games,
       basisFields: createElement('input', { type: 'hidden', name: 'seasonId', value: id(40) }),
       venuesHref: '/l/admin/schedule/venues',
       checkAgain: '/l/admin/schedule?season=winter',
@@ -189,5 +190,16 @@ describe('Generate a schedule (step 2.74 part 2)', () => {
     expect(html).not.toContain('name="court" checked=""');
     expect(html).toContain(`data-lock="${id(22)}" name="lock" checked=""`);
     expect(html).not.toContain(`data-lock="${id(21)}" name="lock" checked=""`);
+  });
+
+  it("warns on the first press too that the draft's games are replaced (S-247, step 2.74 fix 1)", () => {
+    const first = draw(null);
+    expect(first).toContain('>Generate</button>');
+    expect(first).toContain('data-generate-replaces=""');
+    expect(first).toContain('published games included');
+    expect(first).toContain('Discarding the draft brings the published schedule back.');
+    expect(draw(generation({ status: 'done' }))).toContain('data-generate-replaces=""');
+    // An empty season has nothing to replace: no warning.
+    expect(draw(null, [venue], undefined, [])).not.toContain('data-generate-replaces');
   });
 });

@@ -1,7 +1,8 @@
 // The `schedule.generate` job (step 2.74, T-137): it hands the job's ids to core in a
 // transaction for nobody, and refuses ids that cannot be its own. What core does with them,
 // a 12-team season, locked games kept and a second run doing nothing, is tested in core
-// (start-schedule-generation.test.ts) and on the real stores in packages/database.
+// (start-schedule-generation.test.ts) and on the real stores in packages/database
+// (schedule-generation-job.test.ts).
 import type { DraftRecord, QueuedJob, SchedulingTx, TransactionRunner } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -28,6 +29,7 @@ function world() {
     opened.push({ leagueId: context.leagueId, accountId: context.accountId });
     const tx = {
       scheduling: {
+        seasonArchived: async () => false,
         findDraft: async (id: string): Promise<DraftRecord | undefined> => {
           asked.push(id);
           return undefined;

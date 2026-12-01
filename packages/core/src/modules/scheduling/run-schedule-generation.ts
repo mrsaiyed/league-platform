@@ -3,6 +3,8 @@
 // report, or writes why it could not (P7 §4.2). The job holds the season's and the request's ids
 // only. Run twice, it does no harm (T-137): it works only on a request still waiting, and saves
 // only at the draft version it read, so a second run finds the request done and changes nothing.
+// It never writes into an archived season (O-12), and refuses when the draft was changed by hand
+// while the request waited (T-847) or a game was started meanwhile (step 2.74 fix 1).
 import { maxDraftBytes, parseDraftDocument, type DraftDocument } from './draft-document.ts';
 import type { GenerationFailure, ScheduleGeneration } from './generation-document.ts';
 import type { SchedulingTx } from './ports.ts';
@@ -37,6 +39,7 @@ export async function runScheduleGeneration(
   newId: () => string,
 ): Promise<ScheduleGenerationOutcome> {
   const store = tx.scheduling;
+  if (await store.seasonArchived(ids.seasonId)) return 'nothing-to-do';
   const draft = await store.findDraft(ids.seasonId);
   if (draft === undefined) return 'nothing-to-do';
   const document = parseDraftDocument(draft.changes);
@@ -56,6 +59,7 @@ export async function runScheduleGeneration(
   if (draft.basedOnRevision !== (await store.latestRevision(ids.seasonId))) {
     return failed({ code: 'revision-out-of-date' });
   }
+  if (request.draftChanged === true) return failed({ code: 'draft-changed' });
   const { inputs } = request;
   const published = await store.loadSchedule(ids.seasonId);
   const current = applyDraft(published, document.changes, inputs.skipDates).state;
@@ -108,6 +112,11 @@ export async function runScheduleGeneration(
   if (new TextEncoder().encode(JSON.stringify(next)).length > maxDraftBytes) {
     return failed({ code: 'draft-too-large' });
   }
+  // A game started or played since the schedule was read must not be replaced: read it again.
+  const playedNow = applyDraft(await store.loadSchedule(ids.seasonId), document.changes, [])
+    .state.games.filter(played)
+    .map((g) => g.id);
+  if (playedNow.some((id) => !locked.has(id))) return failed({ code: 'game-played-meanwhile' });
   await save(next);
   return 'done';
 }
