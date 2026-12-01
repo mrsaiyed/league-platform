@@ -16,6 +16,10 @@ export async function leagueDayOf(scope: LeagueScope) {
       'id',
       'time_zone',
       sql<string>`to_char(now() at time zone time_zone, 'YYYY-MM-DD')`.as('today'),
+      // The earliest day still offered "Live" (T-851): the day of 06:00 hours ago (liveFromOf).
+      sql<string>`to_char((now() at time zone time_zone) - interval '6 hours', 'YYYY-MM-DD')`.as(
+        'live_from',
+      ),
       sql<Date>`date_trunc('day', now() at time zone time_zone) at time zone time_zone`.as(
         'from_at',
       ),

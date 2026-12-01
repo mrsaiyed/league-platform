@@ -471,6 +471,11 @@ export const enTracker = {
     '{count} play on this device was not saved. Enter it again if it is needed.',
   'tracker.notSaved_other':
     '{count} plays on this device were not saved. Enter them again if they are needed.',
+  // The tracker's address could not check whether the game may be scored live now (T-851):
+  // it is refused, with the same address again.
+  'tracker.offerRetry': 'Try again',
+  'tracker.offerUnknown':
+    'We could not check whether this game can be scored live right now. Check your connection and try again.',
   // Several minutes with no connection and plays waiting (T6 §4, step 2.37 part 2).
   'tracker.offlineLong_one':
     'No connection for several minutes. {count} play is only on this device until the connection comes back. Keep this page open and the device switched on: it is sent by itself.',

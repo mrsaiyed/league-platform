@@ -178,7 +178,13 @@ export type {
 export { recordFinalScoreWithin } from './record-score-within.ts';
 export type { DecideGameError } from './decide-game.ts';
 export { isOverOrCalledOff, recordingOf } from './game-fields.ts';
-export { liveScoringOffered, type ScoringWaysGame } from './scoring-ways.ts';
+export {
+  liveDayEndsAtHour,
+  liveFromOf,
+  scoringWays,
+  type ScoringWays,
+  type ScoringWaysGame,
+} from './scoring-ways.ts';
 export {
   readGamePage,
   type BoxScore,

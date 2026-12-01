@@ -23,6 +23,7 @@ describe('the scorekeeper’s admin (P4 §4)', () => {
     startsAt: '2026-12-07T01:00:00.000Z',
     day: today,
     hasPlays: false,
+    scoringOpened: false,
   } as const;
 
   it("offers both ways on tonight's game, the main one as it is set to be recorded (S-222, S-245)", () => {
@@ -53,9 +54,13 @@ describe('the scorekeeper’s admin (P4 §4)', () => {
       status: 'live',
       recording: 'final-score',
       hasPlays: true,
+      scoringOpened: true,
     } as const;
     expect(scoringWaysOf(playing, today)).toEqual({ live: true, fill: false, main: 'live' });
-    expect(scoringWaysOf({ ...tonight, hasPlays: true }, today)).toEqual({
+    const lineups = { ...tonight, hasPlays: true, scoringOpened: true };
+    expect(scoringWaysOf(lineups, today)).toEqual({ live: true, fill: false, main: 'live' });
+    // Under way, so "Live" stays whatever the clock says (T-851, review H1).
+    expect(scoringWaysOf({ ...lineups, day: '2026-12-01' }, today)).toEqual({
       live: true,
       fill: false,
       main: 'live',

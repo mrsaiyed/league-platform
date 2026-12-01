@@ -557,6 +557,7 @@ export async function GamesPage({
   const laterGames = laterShown?.ok === true ? laterShown.value.games : [];
   const ok = needs.ok && listed.ok && earlier.ok;
   const today = listed.ok ? listed.value.today : '';
+  const liveFrom = listed.ok ? listed.value.liveFrom : '';
   const sections = gamesSections(
     needs.ok ? needs.value.games : [],
     listed.ok ? listed.value.games : [],
@@ -580,7 +581,7 @@ export async function GamesPage({
     teamIds: laterTeams,
     seasonIds: (earlier.ok ? earlier.value.rounds : []).map((r) => r.seasonId),
   });
-  const rowsOf = (of: readonly MyGame[]) => buildGameRows(of, names, holder, reopens, today);
+  const rowsOf = (of: readonly MyGame[]) => buildGameRows(of, names, holder, reopens, liveFrom);
   // The ports' one clock (step 2.179): the made-up world's own on the stand-in, so a game's
   // time is never measured against another clock than the one it was read on.
   const clock = await ports.publicSchedule.clockOf(addressee.id);

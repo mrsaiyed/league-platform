@@ -1,6 +1,6 @@
 // What the games area draws for each game, worked out from what the commands and
 // stores gave (no reading, no wording): who can do what to it, and what it shows.
-import { allows, liveScoringOffered, type AccessHolder, type MyGame } from '@srleagues/core';
+import { allows, scoringWays, type AccessHolder, type MyGame } from '@srleagues/core';
 import type { GameNames } from '../../server/games-area-ports.ts';
 import type { ReopenView } from './reopen-view.ts';
 
@@ -79,8 +79,11 @@ export function buildGameRows(
   names: Pick<GameNames, 'teams' | 'scorekeepers'>,
   holder: AccessHolder | undefined,
   reopens: ReadonlyMap<string, ReopenView>,
-  /** The league's today (YYYY-MM-DD), by the clock the games' days were read on. */
-  today: string,
+  /**
+   * The earliest day still offered "Live" (T-851, liveFromOf), by the clock the games' days
+   * were read on.
+   */
+  liveFrom: string,
 ): readonly GameRowView[] {
   return games.map((game) => {
     const status = statusOf(game.status);
@@ -106,7 +109,7 @@ export function buildGameRows(
       hasPlays: game.hasPlays,
       playsRecorded: game.hasPlays && status === 'live',
       lineupsSet: game.hasPlays && status !== 'live',
-      trackerLink: liveScoringOffered(game, today),
+      trackerLink: scoringWays(game, liveFrom).live,
       liveFirst: game.recording === 'live',
       canScore: game.scorable && open,
       // A decided game's sheet is linked to whoever may view it (T-519), so an archived

@@ -269,3 +269,8 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
 
 - 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
+
+- 2.265: T-844 leaves a final-score game's Recording at "live" after it is reopened or marked not started, so its main button becomes "Live" (as hand entry already does); worth a line in S-245 (review L1)
+- 2.265: two scoring buttons at 390 px wrap with a gap in the card's foot and sit in a `<p>` on the game page; checked by width and 44 px only, no picture looked at (review L2)
+- 2.265: the scorekeeper's list shows the upload link on a past-day game never scored live; harmless, nothing on the device to upload (review L3)
+- 2.265: Games' "Live" is not gated on `scorable`, so a reader who may not score, or an archived season's game, sees it and the tracker refuses (as before the lane) (review L4)

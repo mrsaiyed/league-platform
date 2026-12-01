@@ -23,6 +23,7 @@ import {
   listGameClashes,
   listGameLines,
   listGameRoster,
+  findScoringSession,
   listEarlierGamesPage,
   listEarlierRounds,
   listGamesByIds,
@@ -79,6 +80,9 @@ export function gamesStore(scope: LeagueScope): GamesStore {
     },
     seasonArchived: (seasonId) => seasonIsArchived(scope, seasonId),
     hasPlays: (gameId) => gameHasPlays(scope, gameId),
+    scoringOpened: async (gameId) =>
+      (await gameHasPlays(scope, gameId)) ||
+      (await findScoringSession(scope, gameId)) !== undefined,
     findSeason: async (seasonId) => {
       const season = await findSeason(scope, seasonId);
       return season === undefined

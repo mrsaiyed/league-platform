@@ -114,14 +114,20 @@ export async function TrackerPage({
   // passed is never scored live afterwards: its stats are filled in in Games instead.
   const open = read.value.status === 'scheduled' || read.value.status === 'live';
   if (!open) return refusal('tracker.readOnly.game-not-live');
-  if (await dayHasPassed(context, read.value.gameId, ports.games.deps)) {
+  const trackerHref = leagueUrl(here, 'score', { game: read.value.gameId });
+  const day = await liveOfferOf(context, read.value.gameId, ports.games.deps);
+  // Not known (T-851): the read failed or left the game out, so it is refused, not let
+  // through, with the same address again as the way on.
+  if (day === 'unknown') {
+    return refusal('tracker.offerUnknown', { href: trackerHref, label: 'tracker.offerRetry' });
+  }
+  if (day === 'passed') {
     return refusal('tracker.dayPassed', {
       href: leagueUrl(here, 'admin-area', { area: 'games', subpath: [read.value.gameId] }),
       label: 'admin.games.way.fill',
     });
   }
   const names = await ports.games.namesOf(here.id);
-  const trackerHref = leagueUrl(here, 'score', { game: read.value.gameId });
   // The title says the game's day and time (checklist A3), in the league's time zone. The
   // scorekeeper's own list of games holds it; a game no longer on that list has none here.
   const listed = await listMyGames(context, {}, ports.games.deps);
@@ -167,18 +173,21 @@ export async function TrackerPage({
 }
 
 /**
- * Whether the game is still to play and its day has passed in the league's time zone, by
- * the rule the public card's buttons follow (games.list_scoring_offers, liveScoringOffered):
- * such a game offers "Fill in stats" only, and its tracker address does not start live
- * scoring (S-222). A game the read does not offer (no date, a day ahead) has not passed.
+ * Whether "Live" is offered on the game now, by the rule the public card's buttons follow
+ * (games.list_scoring_offers, scoringWays; T-843, T-851), asked of any day so a game ahead
+ * or with no date is in the reply: 'open'; 'passed' for a game still to play, not under way,
+ * whose day has passed (06:00 the next morning), which offers "Fill in stats" only (S-222);
+ * 'unknown' when the read failed or left the game out, which the page refuses (T-851).
  */
-async function dayHasPassed(
+async function liveOfferOf(
   context: CommandContext,
   gameId: string,
   deps: CommandDeps<TrackerTx>,
-): Promise<boolean> {
-  const listed = await listScoringOffers(context, { gameIds: [gameId] }, deps);
-  return listed.ok && listed.value.games.some((g) => g.gameId === gameId && !g.live);
+): Promise<'open' | 'passed' | 'unknown'> {
+  const listed = await listScoringOffers(context, { gameIds: [gameId], anyDay: true }, deps);
+  const offer = listed.ok ? listed.value.games.find((g) => g.gameId === gameId) : undefined;
+  if (offer === undefined) return 'unknown';
+  return offer.live ? 'open' : 'passed';
 }
 
 /**

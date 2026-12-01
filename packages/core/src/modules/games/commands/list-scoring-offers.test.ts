@@ -205,6 +205,43 @@ describe('listScoringOffers', () => {
       ]);
     });
 
+    it('keeps Live, not Fill in stats, on a game with line-ups set before midnight, and lets a late game go Live until 06:00 (T-851)', async () => {
+      const zone = 'America/Chicago';
+      const lineups = at(1, '2026-12-06T05:40:00.000Z'); // 23:40 on the 5th there
+      const late = at(2, '2026-12-06T05:00:00.000Z', { captureMode: 'final' }); // 23:00
+      const ahead = at(3, '2026-12-09T01:00:00.000Z');
+      const day = [lineups, late, ahead];
+      const ask = async (now: string, anyDay?: true) => {
+        const { deps, as } = memoryGames({
+          games: day,
+          grants,
+          tracked: [lineups.id],
+          timeZone: zone,
+          now,
+        });
+        const ids = day.map((g) => g.id);
+        const listed = await listScoringOffers(as(ownerId), { gameIds: ids, anyDay }, deps);
+        if (!listed.ok) throw new Error('refused');
+        return listed.value.games.map((o) => [o.gameId, o.live, o.fill]);
+      };
+      // 00:30 on the 6th there: both still go Live; the one with line-ups only Live.
+      expect(await ask('2026-12-06T06:30:00.000Z')).toEqual([
+        [lineups.id, true, false],
+        [late.id, true, true],
+      ]);
+      // 06:00: the late game's day has passed; the one with line-ups is still under way.
+      expect(await ask('2026-12-06T12:00:00.000Z')).toEqual([
+        [lineups.id, true, false],
+        [late.id, false, true],
+      ]);
+      // The tracker's address asks of any day: the game ahead is in the reply too.
+      expect(await ask('2026-12-06T12:00:00.000Z', true)).toEqual([
+        [lineups.id, true, false],
+        [late.id, false, true],
+        [ahead.id, true, true],
+      ]);
+    });
+
     it('keeps to the league’s own day on the day its clocks go back', async () => {
       // 1 November 2026 in Chicago: 02:00 summer time becomes 01:00 winter time, so the day
       // is 25 hours long; its midnight is 05:00 UTC and the next one 06:00 UTC.

@@ -17,6 +17,8 @@ export type { MyGame } from '../my-games-of.ts';
 export type MyGames = {
   /** Today in the league's time zone (YYYY-MM-DD). */
   readonly today: string;
+  /** The earliest day whose games still to play are offered "Live" (T-851, liveFromOf). */
+  readonly liveFrom: string;
   /** Soonest first. */
   readonly games: readonly MyGame[];
 };
@@ -29,9 +31,11 @@ export const listMyGames = defineCommand({
   allowed: (context, _input, tx: GamesTx) => mayReadGames(context, tx, 'games.score'),
   run: async ({ context, tx }): Promise<Result<MyGames, never>> => {
     const accountId = context.accountId;
-    if (accountId === null) return ok({ today: '', games: [] });
+    const none: MyGames = { today: '', liveFrom: '', games: [] };
+    if (accountId === null) return ok(none);
     const window = await tx.games.listWindow(accountId, myGamesDays);
     const games = await myGamesOf(tx, accountId, window.games, window.today);
-    return ok(games === undefined ? { today: '', games: [] } : { today: window.today, games });
+    if (games === undefined) return ok(none);
+    return ok({ today: window.today, liveFrom: window.liveFrom, games });
   },
 });

@@ -25,6 +25,7 @@ const game = (over: Partial<MyGame>): MyGame => ({
   leagueScores: true,
   viewable: true,
   hasPlays: false,
+  scoringOpened: false,
   version: 2,
   forfeitScore: { winner: 20, loser: 0 },
   ...over,

@@ -17,7 +17,7 @@ import { defineCommand, ok, type Result } from '../../../command/index.ts';
 import { accessOfAccount, type Scope } from '../../access/index.ts';
 import { archivedSeasonRefusesScoring } from '../archived-season.ts';
 import { recordingOf } from '../game-fields.ts';
-import { liveScoringOffered } from '../scoring-ways.ts';
+import { scoringWays } from '../scoring-ways.ts';
 import { leagueScores } from '../my-games-of.ts';
 import { mayReadGames } from '../policy.ts';
 import type { GameInWindow, GamesTx } from '../ports.ts';
@@ -32,13 +32,14 @@ export type ScoringOffer = {
   readonly gameId: string;
   readonly recording: 'live' | 'final-score' | 'box-score';
   /**
-   * "Live" is offered as well as "Fill in stats" (S-222): false for a game still to play
-   * whose day has passed, which is never scored live afterwards (liveScoringOffered).
+   * "Live" is offered (S-222): false for a game still to play, not under way, whose day has
+   * passed (06:00 the next morning, T-851), which is never scored live afterwards (scoringWays).
    */
   readonly live: boolean;
   /**
-   * "Fill in stats" is offered (S-222): a game still to play, today's or one whose day has
-   * passed. A game being played is ended only in the tracker (S-46), so it offers "Live" only.
+   * "Fill in stats" is offered (S-222): a game still to play with no plays, today's or one
+   * whose day has passed. A game being played, or one whose line-ups the tracker holds, is
+   * ended only in the tracker (S-46), so it offers "Live" only (scoringWays, T-851).
    */
   readonly fill: boolean;
 };
@@ -56,15 +57,23 @@ export type ScoringOffers = {
  * day are the store's, by its clock and the league's time zone: the very days the games
  * list reads (GamesWindow), so a game offered here is one the list shows.
  */
-export function offeredOnItsDay(entry: GameInWindow, today: string): boolean {
+export function offeredOnItsDay(entry: GameInWindow, today: string, anyDay = false): boolean {
   if (entry.game.status === 'live') return true;
-  return entry.game.status === 'scheduled' && entry.game.startsAt !== null && entry.day <= today;
+  if (entry.game.status !== 'scheduled') return false;
+  return anyDay || (entry.game.startsAt !== null && entry.day <= today);
 }
 
 export const listScoringOffers = defineCommand({
   name: 'games.list_scoring_offers',
   permission: 'games.score',
-  input: z.object({ gameIds: z.array(lowerId).max(scoringOffersLimit) }),
+  input: z.object({
+    gameIds: z.array(lowerId).max(scoringOffersLimit),
+    /**
+     * The tracker's address asks of any day (T-851): a game still to play of a day ahead,
+     * or with no date, is offered too, so a game left out is one not scored at all.
+     */
+    anyDay: z.boolean().optional(),
+  }),
   // Anyone who scores somewhere in the league; which games is decided game by game below.
   allowed: (context, _input, tx: GamesTx) => mayReadGames(context, tx, 'games.score'),
   run: async ({ context, input, tx }): Promise<Result<ScoringOffers, never>> => {
@@ -79,14 +88,20 @@ export const listScoringOffers = defineCommand({
     const offered = new Map<string, ScoringOffer>();
     for (const entry of found.games) {
       const recording = recordingOf(entry.game.captureMode);
-      if (recording === undefined || !offeredOnItsDay(entry, found.today)) continue;
+      if (recording === undefined || !offeredOnItsDay(entry, found.today, input.anyDay)) continue;
       const scope: Scope = { type: 'program', id: entry.programId };
       if (!mayScoreUnder(holder, scope, rule, entry.assigned)) continue;
       // An archived season's game (O-12, T-381, T-389): only while a correction is open on
       // it and to someone who may correct games there, by the commands' own rule.
       if (await archivedSeasonRefusesScoring(entry.game, tx, holder, scope)) continue;
-      const live = liveScoringOffered({ ...entry.game, day: entry.day }, found.today);
-      const fill = entry.game.status === 'scheduled';
+      // One read each (T-851): the line-ups or a session make it under way, and plays
+      // send it to the tracker only (S-46), as the list and Games read it (my-games-of.ts).
+      const id = entry.game.id;
+      const scheduled = entry.game.status === 'scheduled';
+      const hasPlays = scheduled && (await tx.games.hasPlays(id));
+      const scoringOpened = hasPlays || (scheduled && (await tx.games.scoringOpened(id)));
+      const ways = { ...entry.game, day: entry.day, hasPlays, scoringOpened };
+      const { live, fill } = scoringWays(ways, found.liveFrom);
       offered.set(entry.game.id, { gameId: entry.game.id, recording, live, fill });
     }
     return ok({ games: asked.flatMap((id) => offered.get(id) ?? []) });

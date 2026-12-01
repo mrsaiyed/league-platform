@@ -16,7 +16,7 @@ export async function listGamesNeedingResult(
   limit: number,
 ): Promise<GamesWindow> {
   const league = await leagueDayOf(scope);
-  if (league === undefined) return { today: '', games: [] };
+  if (league === undefined) return { today: '', liveFrom: '', games: [] };
   const rows = await gamesForLists(scope, accountId, league)
     .where((eb) =>
       eb.or([
@@ -30,5 +30,5 @@ export async function listGamesNeedingResult(
     .orderBy('g.id')
     .limit(limit)
     .execute();
-  return { today: league.today, games: rows.map(gameInList) };
+  return { today: league.today, liveFrom: league.live_from, games: rows.map(gameInList) };
 }
