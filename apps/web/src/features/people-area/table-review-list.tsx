@@ -6,7 +6,8 @@
 import { leagueUrl, listTablePlayers, type CommandContext } from '@srleagues/core';
 import { EmptyPanel } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
-import { t } from '../../server/messages.ts';
+import { momentDayText } from '../../server/game-when.ts';
+import { locale, t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { rosterName } from '../teams-area/index.ts';
 import { reviewTablePlayerAction } from './actions.ts';
@@ -27,13 +28,9 @@ export async function TableReviewList({
   if (season === undefined) return null;
   const read = await listTablePlayers(context, { seasonId: season.id }, ports.adminTeams.deps);
   if (!read.ok) return null;
+  // The game's day in the league's own zone, by the one time helper (step 2.165).
   const { timeZone } = await ports.publicSchedule.clockOf(league.id);
-  const day = new Intl.DateTimeFormat('en', {
-    timeZone,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+  const times = { locale, timeZone };
   const list = leagueUrl(league, 'admin-area', { area: 'people', query: { added: 'table' } });
   const words = {
     firstName: t('adminPeople.tableReview.firstName'),
@@ -70,7 +67,9 @@ export async function TableReviewList({
                 >
                   {line.gameStartsAt === null
                     ? t('adminPeople.tableReview.gameNoDay')
-                    : t('adminPeople.tableReview.game', { day: day.format(line.gameStartsAt) })}
+                    : t('adminPeople.tableReview.game', {
+                        day: momentDayText(line.gameStartsAt.getTime(), times),
+                      })}
                 </a>
                 <TableReviewForm
                   action={reviewTablePlayerAction}

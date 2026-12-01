@@ -99,6 +99,10 @@ const typed = {
   notice: attack('notice'),
   // Posted by hand into every field a plain form holds (the fix round, F3).
   posted: attack('posted'),
+  // Step 2.71: typed into the walk-up's name boxes on People's review list (`?added=table`),
+  // short marks: a name box keeps at most 100 characters.
+  walkUpFirst: attack('wu1'),
+  walkUpLast: attack('wu2'),
 };
 
 /**
@@ -356,6 +360,9 @@ if (built) {
     // North Valley starts not set up (step 2.269, the stand-in's world only), so the set-up's
     // Name and place screen is drawn and its fields are typed into.
     LOCAL_NOT_SET_UP: 'north-valley',
+    // One made-up walk-up player with a box score line (step 2.71), so People's review list
+    // (`?added=table`) is drawn and its name boxes are typed into below.
+    LOCAL_WALK_UP: 'north-valley',
   });
   await step('starting the server and the browser', async () => {
     await waitFor(`${origin}/`, server, [
@@ -1183,6 +1190,76 @@ if (browser) {
     note("the scorer's table name is on a team's admin page", shownOn !== '');
     if (shownOn !== '') await looked(owner, shownOn, ['table']);
   });
+  // Step 2.71: People's review list of players added at a scorer's table (`?added=table`).
+  // Its name boxes are named firstName and lastName like the add-a-person form's on the same
+  // route, so the walk's posts (one per route and name) reach only that form's: here the
+  // made-up walk-up's own review form, found by its rosterEntryId, is typed the attack.
+  // "Send to the bin" is refused (the walk-up has a box score line) and the boxes still hold
+  // what was typed, with scripts off and on; then "Confirm" saves it, and the notice and the
+  // list show the name as text.
+  const walkUpEntry = '0a0d0a7e-0000-4000-8000-000000000230';
+  for (const scripts of [false, true]) {
+    const who = `the owner, scripts ${scripts ? 'on' : 'off'}`;
+    await step(`${who}: the review list's name boxes are typed as the attack`, async () => {
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        javaScriptEnabled: scripts,
+        bypassCSP: true,
+      });
+      await context.addCookies([{ name: 'srl_session', value: owner, url: origin }]);
+      await context.addInitScript(listenForRefusals);
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      const dialogs = [];
+      page.on('dialog', (dialog) => {
+        dialogs.push(dialog.message());
+        void dialog.dismiss();
+      });
+      const form = () =>
+        page.locator(`form:has(input[name=rosterEntryId][value="${walkUpEntry}"])`);
+      const boxes = async () => ({
+        first: await form().locator('input[name=firstName]').inputValue(),
+        last: await form().locator('input[name=lastName]').inputValue(),
+      });
+      try {
+        await page.goto(`${origin}/north-valley/admin/people?added=table`);
+        note(`${who}: the walk-up's review form is drawn`, (await form().count()) === 1);
+        await form().locator('input[name=firstName]').fill(typed.walkUpFirst);
+        await form().locator('input[name=lastName]').fill(typed.walkUpLast);
+        await form().locator('button[name=do][value=bin]').click();
+        await form().locator('[role=alert][data-refused]').waitFor();
+        const kept = await boxes();
+        note(
+          `${who}: "Send to the bin" refused, the boxes still hold what was typed`,
+          kept.first === typed.walkUpFirst && kept.last === typed.walkUpLast,
+          `${kept.first} | ${kept.last}`,
+        );
+        let found = await harm(page);
+        note(
+          `${who}: the refused review form ran no script and made no element`,
+          found.ran === null && found.made.length === 0 && dialogs.length === 0,
+          [found.ran, ...found.made, ...dialogs].join(' | '),
+        );
+        if (scripts) {
+          await form().locator('button[name=do][value=confirm]').click();
+          await form().waitFor({ state: 'detached' });
+          await page.waitForTimeout(300);
+          found = await harm(page);
+          note(
+            `${who}: "Confirm" ended the review, and the name saved is shown as text`,
+            found.text.includes(typed.walkUpFirst) && found.text.includes(typed.walkUpLast),
+          );
+          note(
+            `${who}: the confirmed name ran no script and made no element`,
+            found.ran === null && found.made.length === 0 && dialogs.length === 0,
+            [found.ran, ...found.made, ...dialogs].join(' | '),
+          );
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
 }
 
 /** The made-up roles that each see a different screen of the first league. */
