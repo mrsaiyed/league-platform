@@ -393,6 +393,38 @@ describe('upcoming games', () => {
       {},
     );
     expect(view.rounds[0]?.summary).toBe('2 games on Sun, Nov 29 and Mon, Nov 30');
+
+    // Step 2.275 (list A, item 1): a week whose games' day was not recorded (S-216) never
+    // states its worked-out day as fact in the heading, nor the round's own date.
+    const guessed = (g: typeof sunday) => ({ ...g, dayNotRecorded: true as const });
+    const undatedWeek = buildScheduleView(
+      {
+        ...schedule,
+        rounds: [
+          {
+            ...firstRound,
+            date: '2026-11-30',
+            games: [guessed(sunday), guessed(lateSunday), guessed(sunday)],
+          },
+        ],
+        unplacedGames: [],
+      },
+      clock,
+      addressee,
+      {},
+    );
+    expect(undatedWeek.rounds[0]?.summary).toBe('3 games on Sun, Nov 29 (day not recorded)');
+    expect(roundSummary([guessed(sunday), guessed(wednesday)], '2026-11-30', clock)).toBe(
+      '2 games from Sun, Nov 29 to Wed, Dec 2 (days not recorded)',
+    );
+    expect(roundSummary([guessed(noDay)], '2026-11-30', clock)).toBe('1 game, day not recorded');
+    // Beside dated games: their days, and the undated ones counted apart.
+    expect(roundSummary([monday, guessed(sunday)], '2026-11-30', clock)).toBe(
+      '2 games on Mon, Nov 30, 1 with its day not recorded',
+    );
+    expect(roundSummary([monday, guessed(sunday), guessed(noDay)], null, clock)).toBe(
+      '3 games on Mon, Nov 30, 2 with their day not recorded',
+    );
   });
 
   it("lists tonight's game ahead of one earlier today that has no result yet, by the league's own clock", async () => {

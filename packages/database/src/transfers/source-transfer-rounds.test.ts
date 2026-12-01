@@ -134,7 +134,8 @@ describe('the second practice run, list A (step 2.273)', () => {
       `select stat_keys from seasons where league_id = $1 and name = 'Spring 2026'`,
       [league.leagueId],
     );
-    expect(named.stat_keys).toEqual(['minutes', 'points', 'fg3', 'fg2', 'fg1', 'fouls']);
+    // Spring's own games hold 2-pointers and no minutes, so it names no minutes (step 2.275).
+    expect(named.stat_keys).toEqual(['points', 'fg3', 'fg2', 'fg1', 'fouls']);
 
     // A re-run after the admin narrowed a season's statistics leaves them, and makes no
     // round twice.

@@ -129,24 +129,46 @@ function dayOf(game: PublicGame, clock: LeagueClock): string | null {
  * A round's heading line (step 2.261, F2): how many of its shown games there are and the
  * league's own days they are on ("2 games on Sun, Nov 29 and Mon, Nov 30"; three days or
  * more, the first and the last). Games with no day yet are counted and name no day; with
- * none of them on a day, the round's own date, else no day at all.
+ * none of them on a day, the round's own date, else no day at all. A game whose day the
+ * old site never recorded (S-216) never makes its best-guess day read as fact (step 2.275):
+ * it is counted and named apart, and a round of only such games says its days with the
+ * mark, never with the round's own date (worked out the same way).
  */
 export function roundSummary(
   games: readonly PublicGame[],
   roundDate: string | null,
   clock: LeagueClock,
 ): string {
-  const days = [
-    ...new Set(games.map((g) => dayOf(g, clock)).filter((d): d is string => d !== null)),
-  ].sort();
+  const daysOf = (list: readonly PublicGame[]) =>
+    [...new Set(list.map((g) => dayOf(g, clock)).filter((d): d is string => d !== null))].sort();
+  const unrecorded = games.filter((g) => g.dayNotRecorded === true);
+  const days = daysOf(games.filter((g) => g.dayNotRecorded !== true));
+  if (days.length === 0 && unrecorded.length > 0) {
+    const guessed = daysOf(unrecorded);
+    const [first, last] = [guessed[0], guessed.at(-1)];
+    if (first === undefined || last === undefined) {
+      return t.plural('schedule.gamesDayNotRecordedNoDate', games.length);
+    }
+    return guessed.length === 1
+      ? t.plural('schedule.gamesDayNotRecorded', games.length, { date: dayText(first) })
+      : t.plural('schedule.gamesDaysNotRecorded', games.length, {
+          first: dayText(first),
+          last: dayText(last),
+        });
+  }
   const first = days[0] ?? roundDate;
   const last = days.at(-1) ?? first;
-  if (first === null || last === null) return t.plural('schedule.gamesNoDate', games.length);
-  if (days.length <= 1) return t.plural('schedule.games', games.length, { date: dayText(first) });
-  const words = { first: dayText(first), last: dayText(last) };
-  return days.length === 2
-    ? t.plural('schedule.gamesOnTwoDays', games.length, words)
-    : t.plural('schedule.gamesAcrossDays', games.length, words);
+  const summary = (): string => {
+    if (first === null || last === null) return t.plural('schedule.gamesNoDate', games.length);
+    if (days.length <= 1) return t.plural('schedule.games', games.length, { date: dayText(first) });
+    const words = { first: dayText(first), last: dayText(last) };
+    return days.length === 2
+      ? t.plural('schedule.gamesOnTwoDays', games.length, words)
+      : t.plural('schedule.gamesAcrossDays', games.length, words);
+  };
+  return unrecorded.length === 0
+    ? summary()
+    : t.plural('schedule.gamesSomeDaysNotRecorded', unrecorded.length, { summary: summary() });
 }
 
 /** "Oct 31": a day without its weekday, short enough to sit on a card's first line. */

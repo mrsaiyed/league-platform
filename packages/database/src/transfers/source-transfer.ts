@@ -54,6 +54,7 @@ import {
   sourceGameId,
   sourceRoundLabel,
   sourceStatisticsNamed,
+  sourceStatisticsOfSeason,
   sourceStatisticsSet,
   sourceTransferId,
   statisticsKept,
@@ -919,15 +920,22 @@ export async function transferSourceExport(
         } else if (row !== undefined) {
           let version = row.version;
           if (!readSeasonRules(row.rules).saved) {
+            // The columns this season's own games hold (step 2.275, T-841): a season whose
+            // source kept minutes names them, one whose source kept none names none.
+            const held = sourceStatisticsOfSeason(options.data, season.sourceId);
+            const seasonRules = {
+              ...leagueRules,
+              statistics: sourceStatisticsSet(leagueRules.statistics, held),
+            };
             // Saving the rules works the season's standings out again (setSeasonRules).
             const ruled = await setSeasonRules(
               as,
               {
                 seasonId,
                 version,
-                rules: startingRules,
+                rules: seasonRules,
                 confirmed: true,
-                ...(startingNamed.length > 0 ? { statKeys: startingNamed } : {}),
+                statKeys: sourceStatisticsNamed(seasonRules.statistics, held),
               },
               deps,
             );

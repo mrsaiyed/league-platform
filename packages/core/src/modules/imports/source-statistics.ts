@@ -9,7 +9,7 @@
 import type { SeasonRules } from '@srleagues/contracts';
 import { boxScoreColumns } from '../games/index.ts';
 import { sourceMinutesSlug, sourceStatisticKeys } from './plan-source-transfer.ts';
-import type { SourceData } from './source-export-types.ts';
+import type { SourceData, SourceGame, SourceGameStat } from './source-export-types.ts';
 
 type StatSet = SeasonRules['statistics'];
 
@@ -79,4 +79,27 @@ export function sourceStatisticsNamed(
   const keys = statKeys.flatMap((key) => (key === 'fg3' && twos ? [key, 'fg2'] : [key]));
   const withTwos = twos && !keys.includes('fg2') ? [...keys, 'fg2'] : keys;
   return [...(held.minutes ? ['minutes'] : []), ...withTwos];
+}
+
+/**
+ * What one season of the export holds (step 2.275, T-841): the statistics its own games
+ * have values (other than 0) of, so a season whose source kept no minutes (or no 2-pointers) names none,
+ * and one that kept them names them. A season with no values at all yet (not played) keeps
+ * every statistic the export defines, so the games still to be scored have their columns.
+ */
+export function sourceStatisticsOfSeason(
+  data: Pick<SourceData, 'statDefinitions'> & {
+    readonly games: readonly Pick<SourceGame, 'id' | 'seasonId'>[];
+    readonly gameStats: readonly Pick<SourceGameStat, 'gameId' | 'statDefinitionId' | 'value'>[];
+  },
+  seasonSourceId: string,
+): Pick<SourceData, 'statDefinitions'> {
+  const games = new Set(data.games.filter((g) => g.seasonId === seasonSourceId).map((g) => g.id));
+  const used = new Set(
+    data.gameStats
+      .filter((s) => games.has(s.gameId) && s.value !== 0)
+      .map((s) => s.statDefinitionId),
+  );
+  if (used.size === 0) return { statDefinitions: data.statDefinitions };
+  return { statDefinitions: data.statDefinitions.filter((d) => used.has(d.id)) };
 }

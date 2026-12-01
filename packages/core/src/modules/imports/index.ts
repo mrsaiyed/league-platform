@@ -104,6 +104,7 @@ export {
   sourceStatisticsHeld,
   sourceStatisticsSet,
   sourceStatisticsNamed,
+  sourceStatisticsOfSeason,
 } from './source-statistics.ts';
 export {
   localDayAndTime,
