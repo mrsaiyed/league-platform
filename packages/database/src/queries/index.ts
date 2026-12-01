@@ -137,6 +137,7 @@ export { leagueIsDeleted } from './league-is-deleted.ts';
 export { listActiveGrantsOf } from './list-active-grants-of.ts';
 export { listActivityEntries } from './list-activity-entries.ts';
 export { listOpenInvitations } from './list-open-invitations.ts';
+export { listUndeliveredInvitations } from './list-undelivered-invitations.ts';
 export { listSettingValues, type SettingValueRow } from './list-setting-values.ts';
 export { listPrograms } from './list-programs.ts';
 export { listRoleGrants } from './list-role-grants.ts';

@@ -14,6 +14,8 @@ export type AccessList = {
   readonly ownerAccountId: string | null;
   readonly grants: readonly Grant[];
   readonly invitations: readonly Invitation[];
+  /** Of those invitations, the ones whose newest email could not be delivered (N-10). */
+  readonly undeliveredInvitationIds: readonly string[];
 };
 
 export const listAccess = defineCommand({
@@ -24,10 +26,13 @@ export const listAccess = defineCommand({
     hasPermission(context, tx, 'access.manage', input.scope),
   run: async ({ input, tx }): Promise<Result<AccessList, never>> => {
     const within = (item: Grant | Invitation) => covers(input.scope, item.scope);
+    const invitations = (await tx.access.listOpenInvitations()).filter(within);
+    const undelivered = new Set(await tx.access.listUndeliveredInvitations());
     return ok({
       ownerAccountId: (await tx.access.ownerAccountId()) ?? null,
       grants: (await tx.access.listGrants()).filter(within),
-      invitations: (await tx.access.listOpenInvitations()).filter(within),
+      invitations,
+      undeliveredInvitationIds: invitations.map((i) => i.id).filter((id) => undelivered.has(id)),
     });
   },
 });

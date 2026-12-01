@@ -497,6 +497,16 @@ async function invitationIn(
   return row.id;
 }
 
+/** An open invitation whose email bounced (N-10, 0049): the Admins page's "could not be delivered". */
+async function undeliveredInvitationIn(league: League, program = false) {
+  const invitationId = await invitationIn(league, { program });
+  await pglite.query(
+    `insert into email_deliveries (league_id, job_id, kind, invitation_id, address_key, service_message_id, status)
+     values ($1, $2, 'invitation', $3, $4, $5, 'bounced')`,
+    [league.leagueId, randomUUID(), invitationId, sha256(invitationId), unique('message')],
+  );
+}
+
 /** A grant to a new account, by its id. */
 async function grantId(leagueId: string, role: string, scope: string | null = null) {
   const accountId = await grant(leagueId, role, scope);
@@ -3037,7 +3047,10 @@ const rows: readonly Row[] = [
     command: 'access.list_access',
     name: 'see who has access',
     needs: 'access.manage',
-    prepare: async () => ({ input: {} }),
+    prepare: async (league) => {
+      await undeliveredInvitationIn(league);
+      return { input: {} };
+    },
     run: (c, i) => listAccess(c, i, accessDeps),
   },
   {
@@ -3045,7 +3058,10 @@ const rows: readonly Row[] = [
     name: 'see who has access to one program',
     needs: 'access.manage',
     scope: 'program',
-    prepare: async (league) => ({ input: { scope: { type: 'program', id: league.programId } } }),
+    prepare: async (league) => {
+      await undeliveredInvitationIn(league, true);
+      return { input: { scope: { type: 'program', id: league.programId } } };
+    },
     run: (c, i) => listAccess(c, i, accessDeps),
   },
   // A-6: the activity log is the owner's and admins'.

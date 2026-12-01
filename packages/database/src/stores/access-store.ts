@@ -15,6 +15,7 @@ import {
   insertRoleGrant,
   listActiveGrantsOf,
   listOpenInvitations,
+  listUndeliveredInvitations,
   listRoleGrants,
   markInvitationAccepted,
   markInvitationCancelled,
@@ -47,5 +48,6 @@ export function accessStore(scope: LeagueScope): AccessStore {
     endOwnershipOfferTo: (accountId) => endOwnershipOffer(scope, accountId),
     listGrants: () => listRoleGrants(scope),
     listOpenInvitations: () => listOpenInvitations(scope),
+    listUndeliveredInvitations: () => listUndeliveredInvitations(scope),
   };
 }

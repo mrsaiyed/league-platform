@@ -235,6 +235,7 @@ export function memoryLeague() {
           listGrants: async () => s.grants.filter((g) => g.revokedAt === null),
           listOpenInvitations: async () =>
             s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),
+          listUndeliveredInvitations: async () => [],
           erasePerson: async () => 'not-found',
           // This made-up league never holds an offer to hand it over (O-7).
           endOwnershipOfferTo: async () => false,

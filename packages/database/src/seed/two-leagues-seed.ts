@@ -669,6 +669,20 @@ export async function seededLeague(
       deliveryMessageId,
     ],
   );
+  // The captain's invitation's email bounced (N-10): the Admins page's "could not be
+  // delivered".
+  await id(
+    pglite,
+    `insert into email_deliveries (league_id, job_id, kind, invitation_id, address_key, service_message_id, status)
+     select $1, $2, 'invitation', id, $3, $4, 'bounced' from invitations
+     where league_id = $1 and role = 'captain'`,
+    [
+      leagueId,
+      randomUUID(),
+      createHash('sha256').update(`${m}-captain`).digest('hex'),
+      `${m}-bounced`,
+    ],
+  );
   // Its published design and its site (0020). The design is a starting design's with
   // the league's marker in a value of its own, so a read that met the other league's
   // release would carry its marker; each league's release is number 1.

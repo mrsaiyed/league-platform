@@ -3,7 +3,11 @@
 // league against the other's job, invitation and message ids. The address's key and the
 // two block queries reach no league's rows (isolation-coverage.test.ts gives why).
 // Imported by isolation-cases.test-helper.ts.
-import { insertEmailDelivery, recordEmailOutcomeRow } from '../queries/index.ts';
+import {
+  insertEmailDelivery,
+  listUndeliveredInvitations,
+  recordEmailOutcomeRow,
+} from '../queries/index.ts';
 import { emailDeliveriesStore } from '../stores/index.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 
@@ -28,6 +32,12 @@ registerIsolationCase({
       serviceMessageId: target.deliveryMessageId,
       outcome: 'bounced',
     }),
+});
+
+registerIsolationCase({
+  subject: listUndeliveredInvitations,
+  name: "list the scope's league's invitations that could not be delivered",
+  run: (scope) => listUndeliveredInvitations(scope),
 });
 
 // The store core's commands are given: its two calls that touch delivery rows.

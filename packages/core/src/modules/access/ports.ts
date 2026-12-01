@@ -121,6 +121,8 @@ export type AccessStore = AccessReader & {
   readonly listGrants: () => Promise<readonly Grant[]>;
   /** Every invitation neither accepted nor cancelled (pending or expired). */
   readonly listOpenInvitations: () => Promise<readonly Invitation[]>;
+  /** The invitations whose newest email bounced, met a complaint or was blocked (N-10). */
+  readonly listUndeliveredInvitations: () => Promise<readonly string[]>;
   /**
    * Erases the league's person in place (T-52, T-527): their name, birth date, contact
    * email and profile link emptied, their lines kept nameless, and the league's
