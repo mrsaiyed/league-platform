@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStaffAddress, staffPlaceAt } from './staff-area.ts';
+import { isStaffAddress, staffPlaceAt, staffThingAt } from './staff-area.ts';
 
 const league = { slug: 'north-valley' };
 
@@ -37,5 +37,27 @@ describe('where in the admin an address is', () => {
     expect(staffPlaceAt(league, '/north-valley/admin/settings', areas)).toBeNull();
     expect(staffPlaceAt(league, '/north-valley/admin/no-such-area', areas)).toBeNull();
     expect(staffPlaceAt(league, '/north-valley/admin/teamsters', areas)).toBeNull();
+  });
+
+  it("finds a team's or a game's own page, so the frame shows that thing's season", () => {
+    const id = '0f0e0d0c-0b0a-4908-8706-050403020100';
+    const teams = '/north-valley/admin/teams';
+    const games = '/north-valley/admin/games';
+    expect(staffThingAt(league, `${teams}/${id}?season=spring-2026`)).toEqual({
+      kind: 'team',
+      id,
+      list: teams,
+    });
+    expect(staffThingAt(league, `${games}/${id.toUpperCase()}`)).toEqual({
+      kind: 'game',
+      id,
+      list: games,
+    });
+    expect(staffThingAt(league, `${games}/${id}/edit`)?.kind).toBe('game');
+    expect(staffThingAt(league, teams)).toBeNull();
+    expect(staffThingAt(league, `${games}/scorekeepers`)).toBeNull();
+    expect(staffThingAt(league, `${teams}/${id}/edit`)).toBeNull();
+    expect(staffThingAt(league, `${games}/not-an-id`)).toBeNull();
+    expect(staffThingAt(league, `/north-valley/admin/people/${id}`)).toBeNull();
   });
 });

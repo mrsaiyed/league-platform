@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   firstSteps,
+  schedulePublished,
   seasonTally,
   todoLines,
   type LeagueStart,
@@ -36,15 +37,18 @@ describe('the home’s "To do"', () => {
   });
 
   it('shows each role only the lines whose screen it has', () => {
-    // A person with Games and not Schedule: no schedule lines, though the reads gave counts.
-    expect(todoLines(everything, ['games']).map((l) => l.kind)).toEqual(['needs-result']);
+    // A person with Games and not Schedule: no schedule lines, though the reads gave counts;
+    // "postponed" is Games' line, since its button lands on Games (step 2.129 fix 1).
+    expect(todoLines(everything, ['games']).map((l) => l.kind)).toEqual([
+      'needs-result',
+      'postponed',
+    ]);
     // A registrar (People only): nothing at all.
     expect(todoLines(everything, ['people'])).toEqual([]);
     // Schedule without Games: no "Needs a result".
     expect(todoLines(everything, ['schedule']).map((l) => l.kind)).toEqual([
       'no-time',
       'unpublished',
-      'postponed',
     ]);
   });
 });
@@ -114,5 +118,22 @@ describe('the home’s first-time list', () => {
       'publish-schedule',
     ]);
     expect(firstSteps(fresh, ['games', 'people'])).toBeNull();
+  });
+
+  it('shows a registrar of a new league, refused the draft, the list and its "Add teams"', () => {
+    // The draft read refused (undefined) and no published game visitors can see.
+    const published = schedulePublished(undefined, 0);
+    expect(published).toBe(false);
+    const registrar = ['teams', 'people'] as const;
+    const start: LeagueStart = {
+      leaguePublished: false,
+      season: { isPublic: false, teams: 0, games: 0, published },
+    };
+    expect(firstSteps(start, registrar)?.map((s) => s.kind)).toEqual(['add-teams']);
+    // A season visitors see with published games: no list, refused draft or not.
+    expect(schedulePublished(undefined, 3)).toBe(true);
+    expect(schedulePublished({ hasRevision: false, publishedGames: 0 }, 3)).toBe(false);
+    expect(schedulePublished({ hasRevision: true, publishedGames: 0 }, 0)).toBe(true);
+    expect(schedulePublished({ hasRevision: false, publishedGames: 2 }, 0)).toBe(true);
   });
 });

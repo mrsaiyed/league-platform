@@ -99,6 +99,37 @@ if (built) {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       note(`${how}: nothing scrolls sideways at 390`, wide <= 0, `${wide}px`);
+      at = `${how}: a team's page shows the team's own season`;
+      // Teams works on the current season (Fall 2026) whatever the address asks; a team's
+      // page shows its own season in the picker and the menu, not the address's (T-871).
+      await page.goto(`${origin}/north-valley/admin/teams?season=spring-2026&said=x`);
+      await Promise.all([
+        page.waitForEvent('load'),
+        page.locator('main a[href*="/admin/teams/"]').first().click(),
+      ]);
+      note(
+        `${how}: the team's picker shows its season`,
+        (await page.locator('[data-admin-season] select').inputValue()) === 'fall-2026',
+        page.url(),
+      );
+      note(
+        `${how}: the team's menu carries its season`,
+        /season=fall-2026/.test(
+          (await page.locator('.staff-nav a[href*="/admin/games"]').first().getAttribute('href')) ??
+            '',
+        ),
+      );
+      note(
+        `${how}: the team's picker sends a choice to Teams`,
+        /\/admin\/teams$/.test(
+          (await page.locator('[data-admin-season] form').getAttribute('action')) ?? '',
+        ),
+      );
+      await page.goto(`${origin}/north-valley/admin/season?section=season&said=x`);
+      note(
+        `${how}: the picker does not carry a one-time "said" on`,
+        (await page.locator('[data-admin-season] input[name="said"]').count()) === 0,
+      );
       await context.close();
     }
   } catch (error) {

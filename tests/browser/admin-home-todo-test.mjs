@@ -4,8 +4,9 @@
 // draft (date and time given), comes back to the home and is told one change is not
 // published; its button opens the schedule of the season. On the web app's made-up stand-in
 // (APP_ENV=test); nothing leaves this computer. Builds the app first unless given
-// --no-build. Things are found by their own `data-…` marks. Not here: a game with no date
-// yet ("no time" line), which the made-up world cannot make by any screen (lane note).
+// --no-build. Things are found by their own `data-…` marks. A game with no date yet, which
+// no screen makes, is put in a round of the current season by LOCAL_UNDATED_GAME: the home
+// says one game has no time yet, and its button lands on the schedule too.
 import {
   buildNext,
   freePort,
@@ -32,7 +33,11 @@ const screen = { width: 390, height: 844 };
 if (built) {
   const origin = `http://localhost:${await freePort()}`;
   const port = new URL(origin).port;
-  const server = startNext(['start', '--port', port], { APP_ENV: 'test', PUBLIC_BASE_URL: origin });
+  const server = startNext(['start', '--port', port], {
+    APP_ENV: 'test',
+    PUBLIC_BASE_URL: origin,
+    LOCAL_UNDATED_GAME: 'north-valley',
+  });
   let browser;
   let at = 'starting';
   try {
@@ -48,6 +53,18 @@ if (built) {
     await page.goto(`${origin}/north-valley/admin`);
     note('the home has a "To do"', (await page.locator('[data-todo]').count()) === 1);
     note('no change waits before', (await unpublished.count()) === 0);
+    const noTime = page.locator('[data-todo] li[data-todo-kind="no-time"]');
+    note(
+      'it says one game has no time yet',
+      ((await noTime.textContent()) ?? '').includes('One game has no time yet'),
+      (await noTime.textContent()) ?? '',
+    );
+    await Promise.all([page.waitForEvent('load'), noTime.locator('a').click()]);
+    note(
+      'the "no time" button lands on the schedule',
+      new URL(page.url()).pathname === '/north-valley/admin/schedule',
+      page.url(),
+    );
 
     at = 'a game added to the draft';
     await page.goto(`${origin}/north-valley/admin/schedule`);

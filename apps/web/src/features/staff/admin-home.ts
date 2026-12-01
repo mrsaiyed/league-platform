@@ -16,7 +16,8 @@ export const todoArea: Readonly<Record<TodoKind, AdminArea>> = {
   'needs-result': 'games',
   'no-time': 'schedule',
   unpublished: 'schedule',
-  postponed: 'schedule',
+  // Its button lands on Games (`#to-reschedule`), so it is Games' line (step 2.129 fix 1).
+  postponed: 'games',
 };
 
 /** How many of each kind there are; null where the read was refused or not made. */
@@ -90,6 +91,23 @@ export type FirstStep = { readonly kind: FirstStepKind; readonly done: boolean }
  * The first-time list (P4 line 26, step 2.129): null once the season's schedule is
  * published. Otherwise every line, ticked when done, for the areas this person can use.
  */
+/**
+ * Whether the chosen season's schedule counts as published, so the first-time list goes
+ * (step 2.129 fix 1): once a revision is, or its published schedule holds games (games
+ * brought in hold no revision of their own). Someone the draft is refused to (a registrar,
+ * a club admin) is told by the public schedule instead: a season visitors cannot see, or
+ * one with no published game, is not published, so a registrar of a new league still sees
+ * the first-time list and its "Add teams" line.
+ */
+export function schedulePublished(
+  draft:
+    | { readonly hasRevision: boolean; readonly publishedGames: number }
+    | undefined,
+  publicGames: number,
+): boolean {
+  return draft === undefined ? publicGames > 0 : draft.hasRevision || draft.publishedGames > 0;
+}
+
 export function firstSteps(
   start: LeagueStart,
   areas: readonly AdminArea[],

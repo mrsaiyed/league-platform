@@ -20,6 +20,7 @@ import { seasonSettingsAddress, visibilityAnchor } from '../season-settings/inde
 import { chooseSeason } from '../stats-pages/index.ts';
 import {
   firstSteps,
+  schedulePublished,
   seasonTally,
   todoArea,
   todoLines,
@@ -87,15 +88,27 @@ export async function AdminHomeBoard({
     ports.publicSchedule.clockOf(league.id),
   ]);
   const draft = drafted?.ok === true ? drafted.value : undefined;
+  // Every line counts the chosen season, as the picker says (step 2.129 fix 1, T-871).
+  const inSeason = (game: { readonly seasonId: string }) =>
+    season === undefined || game.seasonId === season.id;
   const lines = todoLines(
     {
-      'needs-result': needs.ok ? needs.value.games.length : null,
+      'needs-result': needs.ok ? needs.value.games.filter(inSeason).length : null,
       'no-time': draft === undefined ? null : draft.undated.length,
       unpublished: draft === undefined ? null : draft.toPublish,
-      postponed: postponed.ok ? postponed.value.length : null,
+      postponed: postponed.ok ? postponed.value.filter(inSeason).length : null,
     },
     areas,
   );
+  // Told only to someone the draft is refused to: what visitors see of the season.
+  const shown =
+    season === undefined || draft !== undefined || !season.isPublic
+      ? undefined
+      : await ports.publicSchedule.scheduleOf(league.id, season.id, clock.today);
+  const publicGames =
+    shown === undefined
+      ? 0
+      : shown.unplacedGames.length + shown.rounds.reduce((n, r) => n + r.games.length, 0);
   const teams = seasonTeams.filter((team) => !team.removed && !team.left).length;
   const tally =
     draft === undefined ? undefined : seasonTally(draft.published.games, draft.undated.length);
@@ -109,12 +122,15 @@ export async function AdminHomeBoard({
               isPublic: season.isPublic,
               teams,
               games: (draft?.result.games.length ?? 0) + (draft?.undated.length ?? 0),
-              // A season counts as published once a revision is, or its published
-              // schedule holds games (games brought in hold no revision of their own).
-              published:
-                draft === undefined ||
-                draft.latestRevision !== null ||
-                draft.published.games.length > 0,
+              published: schedulePublished(
+                draft === undefined
+                  ? undefined
+                  : {
+                      hasRevision: draft.latestRevision !== null,
+                      publishedGames: draft.published.games.length,
+                    },
+                publicGames,
+              ),
             },
     },
     areas,
