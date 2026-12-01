@@ -198,6 +198,20 @@ export function buildTeamGames(
   return { upcoming, results, awaiting };
 }
 
+/**
+ * Whether the season's last game is final (step 2.232): it has games, and every one not
+ * cancelled has its result by the one truth of each game (T-382). Then a team's page shows
+ * its results before anything to come. A game still to play, one waiting for its score and
+ * a postponed one each keep the season under way.
+ */
+export function seasonFinished(schedule: PublicSchedule | undefined, clock: LeagueClock): boolean {
+  if (schedule === undefined) return false;
+  const games = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames].filter(
+    (g) => g.status !== 'cancelled',
+  );
+  return games.length > 0 && games.every((g) => hasResult(gameTruth(g, clock).state));
+}
+
 export type TeamStatsView = {
   /** False: this viewer sees only the team's totals (S-22). */
   readonly playerLinesShown: boolean;

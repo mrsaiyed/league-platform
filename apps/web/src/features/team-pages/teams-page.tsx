@@ -1,4 +1,4 @@
-import { leagueApiUrl, leagueUrl } from '@srleagues/core';
+import { leagueApiUrl, leagueUrl, publicViewer } from '@srleagues/core';
 import { CallBand, EmptyPanel, PageHead, TeamCard as TeamCardPiece } from '@srleagues/ui';
 import { teamFill, type DesignDocument } from '@srleagues/site';
 import { notFound } from 'next/navigation';
@@ -25,8 +25,14 @@ export function TeamCards({
   colors,
   marks,
   logos,
+  rostered,
 }: {
   readonly cards: readonly TeamCard[];
+  /**
+   * The ids of the teams whose page shows people (step 2.232): only their cards say
+   * "Roster"; the others say what their page does show. Not given: every card says it.
+   */
+  readonly rostered?: ReadonlySet<string> | undefined;
   /** The league's kept logos (step 2.274): a team's is drawn in place of its shield. */
   readonly logos?: LogoAddresses | undefined;
   /** The league's design colors: each card's top line wears its team's fitted color. */
@@ -63,7 +69,11 @@ export function TeamCards({
                   ]
                 : []),
             ]}
-            way={t('team.roster')}
+            way={
+              rostered === undefined || rostered.has(card.id)
+                ? t('team.roster')
+                : t('teams.wayGames')
+            }
             mark={
               <>
                 {card.left ? (
@@ -102,6 +112,23 @@ export function TeamCards({
   );
 }
 
+/** The ids of `cards`' teams whose roster shows a visitor someone, in one snapshot. */
+async function teamsShowingPeople(
+  leagueId: string,
+  cards: readonly TeamCard[],
+): Promise<ReadonlySet<string>> {
+  if (cards.length === 0) return new Set();
+  const { publicStats } = await webPorts();
+  return publicStats.statisticsOf(leagueId, async ({ rosterOf }) => {
+    const shown = new Set<string>();
+    for (const card of cards) {
+      const roster = await rosterOf(card.id, publicViewer(leagueId));
+      if (roster.lines.length > 0) shown.add(card.id);
+    }
+    return shown;
+  });
+}
+
 /** `/{league}/teams`: every team of the season with its record and seed. */
 export async function TeamsPage({
   league,
@@ -129,6 +156,9 @@ export async function TeamsPage({
         );
   if (season !== undefined && cards === undefined) return notFound();
   const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
+  // Which teams' pages show anyone, read as a visitor reads each page, so no card promises
+  // a roster its page does not show (step 2.232). Who may see a roster is not decided here.
+  const rostered = await teamsShowingPeople(addressee.id, cards ?? []);
   return (
     <main>
       <PageHead title={t('teams.heading')} kicker={season?.name} sub={t('teams.lead')} />
@@ -150,6 +180,7 @@ export async function TeamsPage({
                   season's (my-team-endpoint.ts). */}
               <TeamCards
                 cards={cards}
+                rostered={rostered}
                 colors={design.colors}
                 logos={logoAddresses(addressee, await logos.logosOf(addressee.id))}
                 marks={season.isCurrent ? leagueApiUrl(addressee, ['my-team']) : undefined}

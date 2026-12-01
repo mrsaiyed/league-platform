@@ -124,7 +124,7 @@ A screen is finished when every line below is true for it, at 390 and at 1280, f
 
 **Empty, loading and refused**
 
-18. An empty screen is a calm panel that says in one sentence what will appear here and, where there is one, what to do next. Never a bare "Nothing here yet."
+18. An empty screen is a calm panel that says in one sentence what will appear here and, where there is one, what to do next. Never a bare "Nothing here yet." A part of a page that holds what is there is not an empty screen: a team with no one to show says one plain sentence under its roster heading, "No roster is listed for this team.", true of a roster not entered and of one not shared, never a panel (S-250).
 19. "Not built yet", "You do not have access" and "not found" pages are finished pages too: centered, titled, with one clear way on.
 
 **The admin area**
