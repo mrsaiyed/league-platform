@@ -16,6 +16,7 @@
 //
 // Opening is all it does: nothing connects yet. Reading the settings, checking the
 // login role and starting the queue are start-worker.ts's.
+import { randomUUID } from 'node:crypto';
 import {
   errorCodeOf,
   nightlyBinEmptyJob,
@@ -23,6 +24,7 @@ import {
   type EmailSender,
   type ExportsTx,
   type ImportsTx,
+  type SchedulingTx,
   type JobHandlers,
   type WorkQueue,
 } from '@srleagues/core';
@@ -167,6 +169,12 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
     access: accessStore(scope),
     activity: activityLogStore(scope),
   }));
+  const schedulingTransaction = commandTransaction<SchedulingTx>(db, (scope) => ({
+    jobs: jobsStore(scope),
+    scheduling: schedulingStore(scope),
+    access: accessStore(scope),
+    activity: activityLogStore(scope),
+  }));
   const exportsTransaction = commandTransaction<ExportsTx>(db, (scope) => ({
     jobs: jobsStore(scope),
     exports: exportsStore(scope),
@@ -202,6 +210,8 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
         onNotFound: (jobId) => logger.warn('worker.export_not_found', { jobId }),
       },
       importsTransaction,
+      // Step 2.74: generating a schedule; each new round and game gets a fresh id.
+      scheduling: { transaction: schedulingTransaction, newId: () => randomUUID() },
       transaction,
       email: sender,
       siteOrigin: settings.siteOrigin,

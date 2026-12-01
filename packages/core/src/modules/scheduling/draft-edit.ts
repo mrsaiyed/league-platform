@@ -136,7 +136,17 @@ export async function editDraft(args: {
   const applied = applyDraftChange(sofar, change, []);
   if (!applied.ok) return fail({ code: 'change-refused', reason: applied.error });
 
-  const next: DraftDocument = { version: 1, changes: [...document.changes, change] };
+  // The generator's request and its report stay with the draft (T-847). A request still
+  // waiting is kept but marked: its job then answers that the draft changed meanwhile.
+  const generation =
+    document.generation?.status === 'waiting'
+      ? { ...document.generation, draftChanged: true as const }
+      : document.generation;
+  const next: DraftDocument = {
+    ...document,
+    changes: [...document.changes, change],
+    ...(generation === undefined ? {} : { generation }),
+  };
   if (new TextEncoder().encode(JSON.stringify(next)).length > maxDraftBytes) {
     return fail({ code: 'draft-too-large' });
   }

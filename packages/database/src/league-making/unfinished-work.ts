@@ -8,7 +8,9 @@
 //     again; a second email's link ends the first, record 014);
 //   - an export still preparing, and an import whose file is still being read, each
 //     with no job of it waiting or running now (fix round 2: a job that still waits is
-//     not queued twice).
+//     not queued twice);
+//   - a schedule generation request still waiting in its season's draft (step 2.74 fix 2),
+//     with no schedule.generate job of it waiting or running now.
 // A job handed over to pg-boss (`handed_over`, staging and production) counts as waiting:
 // pg-boss holds it, so it is not queued a second time (T-630).
 // The league's row is locked first, in a statement of its own, and only then is the work
@@ -17,7 +19,12 @@
 import type { UnfinishedWork } from '@srleagues/core';
 import type { SqlSession } from '../migrations/index.ts';
 
-type Row = { invitation_ids: string[]; export_ids: string[]; import_ids: string[] };
+type Row = {
+  invitation_ids: string[];
+  export_ids: string[];
+  import_ids: string[];
+  generations: { seasonId: string; generationId: string }[];
+};
 
 export async function unfinishedWork(session: SqlSession): Promise<UnfinishedWork> {
   await session.query(
@@ -48,7 +55,20 @@ export async function unfinishedWork(session: SqlSession): Promise<UnfinishedWor
                  select 1 from public.jobs j
                  where j.league_id = l.id and j.type = 'imports.run'
                    and j.ids ->> 'importId' = m.id::text and j.state in ('waiting', 'running', 'handed_over'))
-             order by m.id) as import_ids
+             order by m.id) as import_ids,
+       coalesce((select jsonb_agg(jsonb_build_object(
+                          'seasonId', d.season_id::text,
+                          'generationId', d.changes -> 'generation' ->> 'id')
+                        order by d.season_id)
+                 from public.schedule_drafts d
+                 where d.league_id = l.id
+                   and d.changes -> 'generation' ->> 'status' = 'waiting'
+                   and not exists (
+                     select 1 from public.jobs j
+                     where j.league_id = l.id and j.type = 'schedule.generate'
+                       and j.ids ->> 'generationId' = d.changes -> 'generation' ->> 'id'
+                       and j.state in ('waiting', 'running', 'handed_over'))),
+                '[]'::jsonb) as generations
      from public.leagues l
      where l.id = public.current_league_id() and l.deleted_at is not null`,
   );
@@ -57,5 +77,6 @@ export async function unfinishedWork(session: SqlSession): Promise<UnfinishedWor
     invitationIds: row?.invitation_ids ?? [],
     exportIds: row?.export_ids ?? [],
     importIds: row?.import_ids ?? [],
+    generations: row?.generations ?? [],
   };
 }

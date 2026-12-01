@@ -16,6 +16,7 @@ import {
   removeDraftRound,
   renameDraftRound,
   setDraftRecording,
+  startScheduleGeneration,
   swapDraftGames,
   type DraftDocument,
 } from '@srleagues/core';
@@ -306,6 +307,35 @@ registerCommandCase(addDraftRound, harnessTx, {
     roundId: '01900000-0000-7000-8000-0000000b0160',
     label: 'Week 9',
     date: '2026-12-27',
+  }),
+});
+
+// Step 2.74: generating the target's season's schedule, with its teams, into its draft.
+registerCommandCase(startScheduleGeneration, harnessTx, {
+  name: "start generating the target's season's schedule into its draft",
+  input: (target) => ({
+    ...basis(target),
+    generationId: '01900000-0000-7000-8000-0000000b0274',
+    inputs: {
+      teamIds: [target.teamId, target.opponentId],
+      howMuch: { kind: 'times-each-pair' as const, times: 1 },
+      rules: {
+        noTeamTwiceInOneDay: true,
+        spreadEarlyAndLateSlots: true,
+        balanceHomeAndAway: true,
+        avoidSameMatchupTwoWeeksRunning: true,
+        keepGamesWithinDivision: false,
+      },
+      firstDate: '2027-01-03',
+      lastDate: '2027-03-28',
+      playingDays: [0],
+      times: ['18:00', '19:00'],
+      courts: [],
+      skipDates: [],
+      unavailableDates: [],
+      arrangement: 0,
+      lockedGameIds: [],
+    },
   }),
 });
 

@@ -14,6 +14,12 @@ const work: UnfinishedWork = {
   invitationIds: ['01900000-0000-7000-8000-0000000000e1'],
   exportIds: [],
   importIds: ['01900000-0000-7000-8000-0000000000b1', '01900000-0000-7000-8000-0000000000b2'],
+  generations: [
+    {
+      seasonId: '01900000-0000-7000-8000-0000000000c1',
+      generationId: '01900000-0000-7000-8000-0000000000f1',
+    },
+  ],
 };
 
 function deps(
@@ -73,6 +79,7 @@ describe('restoreDeletedLeague', () => {
       { type: 'imports.run', leagueId, ids: { importId: work.importIds[0] } },
       { type: 'imports.run', leagueId, ids: { importId: work.importIds[1] } },
       { type: 'cache.clear', leagueId, ids: {} },
+      { type: 'schedule.generate', leagueId, ids: work.generations[0] },
     ]);
     expect(result).toMatchObject({
       ok: true,
@@ -83,6 +90,7 @@ describe('restoreDeletedLeague', () => {
             { type: 'exports.build', count: 0 },
             { type: 'imports.run', count: 2 },
             { type: 'cache.clear', count: 1 },
+            { type: 'schedule.generate', count: 1 },
           ],
           nothingToRedo: [expect.stringContaining('bin.empty: nothing to redo')],
         },

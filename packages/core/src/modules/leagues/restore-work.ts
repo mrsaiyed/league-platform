@@ -1,7 +1,8 @@
 // What restoring a deleted league queues again (step 2.133, T-626 as rewritten). While a
 // league is deleted, every job of it but `bin.empty` does nothing (the worker's wrap,
 // T-627), and the league's own rows keep their unfinished state: an invitation pending
-// and unsent, an export preparing, an import still being read. Restoring the league
+// and unsent, an export preparing, an import still being read, a schedule generation
+// request still waiting in its season's draft (step 2.74). Restoring the league
 // queues that work again, kind by kind. Every kind the worker carries out has its entry
 // here, either the jobs it queues again or the one line that says there is nothing to
 // redo; the worker's test fails when a kind it carries out has none (T-627).
@@ -15,6 +16,8 @@ export type UnfinishedWork = {
   readonly exportIds: readonly string[];
   /** Imports whose file is still being read. */
   readonly importIds: readonly string[];
+  /** Schedule generation requests still waiting in a season's draft (step 2.74). */
+  readonly generations: readonly { readonly seasonId: string; readonly generationId: string }[];
 };
 
 export type RestoreWork =
@@ -42,6 +45,12 @@ export const workRedoneOnRestore: Readonly<Partial<Record<JobType, RestoreWork>>
   // A clear skipped while it was deleted is lost, and the cache may hold its pages as not
   // found: one league-wide clear (no ids) covers both.
   'cache.clear': { jobs: (_work, leagueId) => [{ type: 'cache.clear', leagueId, ids: {} }] },
+  // A generation request left waiting is generated as asked (step 2.74 fix 2): the job works
+  // only on a request still waiting, so a second run changes nothing (T-137).
+  'schedule.generate': {
+    jobs: (work, leagueId) =>
+      work.generations.map((ids) => ({ type: 'schedule.generate', leagueId, ids: { ...ids } })),
+  },
   'bin.empty': {
     nothingToRedo: 'bin.empty: nothing to redo, it ran every night while the league was deleted',
   },

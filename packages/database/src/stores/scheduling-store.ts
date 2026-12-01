@@ -22,6 +22,7 @@ import {
   insertScheduleDraft,
   latestScheduleRevision,
   listLeftTeamsOfSeason,
+  listTeamDivisionsOfSeason,
   listTeamsOfSeason,
   loadSchedule,
   updateScheduleDraft,
@@ -69,6 +70,8 @@ export function schedulingStore(scope: LeagueScope): SchedulingStore {
     gamesInRounds: (seasonId, roundIds) => listGamesInRounds(scope, seasonId, roundIds),
     insertRevision: (seasonId, revision) => insertScheduleRevision(scope, seasonId, revision),
     teamsOfSeason: (seasonId, teamIds) => listTeamsOfSeason(scope, seasonId, teamIds),
+    teamDivisionsOfSeason: (seasonId, teamIds) =>
+      listTeamDivisionsOfSeason(scope, seasonId, teamIds),
     leftTeamsOfSeason: (seasonId, teamIds) => listLeftTeamsOfSeason(scope, seasonId, teamIds),
     findVenue: (venueId) => findVenue(scope, venueId),
     listVenues: () => listVenues(scope),
