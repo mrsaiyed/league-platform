@@ -1,0 +1,108 @@
+// The walk page says what the screens say (step 2.262, T9, T-187): every text that
+// docs/operations/first-test.md quotes as a SCREEN's text must exist in the English message
+// files (packages/site/src/messages/en/), so the page cannot go stale again.
+//
+// How a screen text is told apart from any other quote (the founder edits the page, so this
+// is the whole rule): a text in STRAIGHT quotes, "like this", is a screen text and is
+// checked. Anything else that needs quotation marks (what you type, the made-up names, a
+// line that is built from names and numbers, words from another program or from a chat)
+// is written in CURLY quotes, “like this”, and is not checked. Inside a straight quote, "…"
+// stands for the part of the text that changes (a time, a name, a number). Capital letters
+// do not count: some screens draw a text in capitals ("Final" shows as FINAL).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+
+const pagePath = new URL('../docs/operations/first-test.md', import.meta.url);
+const messagesDir = new URL('../packages/site/src/messages/en/', import.meta.url);
+
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const plain = (text) =>
+  text.replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** The quoted screen texts of the page, each once, as the page writes them. */
+export const quotedScreenTexts = (markdown) => {
+  const prose = markdown.replace(/```[\s\S]*?```/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  const texts = [];
+  for (const found of prose.replace(/\s+/g, ' ').matchAll(/"([^"]+)"/g)) {
+    if (!texts.includes(found[1])) texts.push(found[1]);
+  }
+  return texts;
+};
+
+/** A message as a pattern: its {placeholders} stand for any text (numbers for a count). */
+const messagePattern = (message) => {
+  const pieces = message.split(/(\{[^}]*\})/);
+  let letters = 0;
+  let narrow = true;
+  const source = pieces
+    .map((piece) => {
+      if (!/^\{[^}]*\}$/.test(piece)) {
+        letters += (piece.match(/[a-z0-9]/g) ?? []).length;
+        return escape(piece);
+      }
+      const name = piece.slice(1, -1);
+      if (/^(count|number)$/.test(name)) return '\\d+';
+      if (/^word:/i.test(name)) return '[a-z]+';
+      narrow = false;
+      return '.+?';
+    })
+    .join('');
+  // A message that is mostly placeholder ("{a} to {b}") would accept almost any quote.
+  return narrow || letters >= 6 ? new RegExp(`^${source}$`) : null;
+};
+
+const loadMessages = async () => {
+  const values = [];
+  for (const file of fs.readdirSync(messagesDir).filter((name) => name.endsWith('.ts'))) {
+    const module = await import(new URL(file, messagesDir));
+    for (const catalog of Object.values(module)) {
+      for (const value of Object.values(catalog)) {
+        if (typeof value === 'string') values.push(plain(value));
+      }
+    }
+  }
+  return values;
+};
+
+/** The quoted texts that no screen text matches: a whole message, or, for a quote of
+ * twelve letters or more, a part of one. */
+export const textsNotOnAnyScreen = (quotes, messages) => {
+  const patterns = messages.map(messagePattern).filter((pattern) => pattern !== null);
+  return quotes.filter((quote) => {
+    const wanted = plain(quote);
+    const asPattern = new RegExp(`^${wanted.split('…').map(escape).join('.+?')}$`);
+    const whole = messages.includes(wanted) || patterns.some((pattern) => pattern.test(wanted));
+    const part =
+      wanted.replace(/[^a-z]/g, '').length >= 12 &&
+      messages.some(
+        (message) => message.includes(wanted.replace(/…/g, '')) && !wanted.includes('…'),
+      );
+    const pieces = messages.some((message) => asPattern.test(message));
+    return !(whole || part || pieces);
+  });
+};
+
+test('every text the walk page quotes as a screen text is in the English message files', async () => {
+  const quotes = quotedScreenTexts(fs.readFileSync(pagePath, 'utf8'));
+  assert.ok(quotes.length > 100, `the page quotes ${quotes.length} texts: the reading is broken`);
+  const missing = textsNotOnAnyScreen(quotes, await loadMessages());
+  assert.deepEqual(
+    missing,
+    [],
+    `first-test.md quotes these as a screen text, and no English message says so (mend the page, ` +
+      `or write the quote in curly quotes if it is not a screen text): ${missing.map((text) => `"${text}"`).join(' | ')}`,
+  );
+});
+
+test('a changed quoted text is found, by its words', () => {
+  const missing = textsNotOnAnyScreen(
+    ['Set clock to 12:00', 'Set the clock to 12:00', 'End the game?'],
+    ['set clock to {clock}', 'end the game?'],
+  );
+  assert.deepEqual(missing, ['Set the clock to 12:00']);
+});
+
+test('a text built from names and numbers is not a screen text while it is in curly quotes', () => {
+  assert.deepEqual(quotedScreenTexts('Tap “Ravens 7, Wolves 6” then "Undo".'), ['Undo']);
+});
