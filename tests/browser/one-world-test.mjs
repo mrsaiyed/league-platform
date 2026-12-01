@@ -190,7 +190,12 @@ if (built) {
     );
     await tap(
       gameRow('Tigers').getByRole('button', { name: 'Yes, make it final' }),
-      /\/admin\/games#game-/,
+      /\/admin\/games#saved$/,
+    );
+    // Since step 2.264 (T-833) a final score lands on the "Saved" line's own place.
+    note(
+      'the save lands on the "Saved" line',
+      /^Saved: /.test((await page.locator('[role=status][id="saved"]').textContent()) ?? ''),
     );
     note(
       'the games area says "Saved" beside the first game',

@@ -450,6 +450,7 @@ export async function walkFirstTest(o) {
     await staffLink(page, 'Games', /\/admin\/games$/);
     // Game 2's row: the game on the list that is not game 1.
     const row = page.locator(`[id^="game-"]:not([id="game-${gameId}"])`).first();
+    const game2 = await row.getAttribute('id');
     say(14, await row.innerText());
     await row.getByText('Enter the final score').tap();
     await row.locator('input[name=homeScore]').fill('50');
@@ -460,14 +461,35 @@ export async function walkFirstTest(o) {
     await tap(
       page,
       question.getByRole('button', { name: 'Yes, make it final' }),
-      /\/admin\/games#game-/,
+      /\/admin\/games#saved$/,
     );
     // Game 2, yesterday's, made final, leaves the list of games still to settle: its "Saved"
-    // line is then at the top of the page rather than beside it (step 2.156).
-    const savedLine = page.locator('main [role=status]', { hasText: /^Saved: / }).first();
+    // line is then at the top of the page rather than beside it (step 2.156), and the save
+    // lands on the line's own place (step 2.264, T-833), whose link leads to game 2's card.
+    const savedLine = page.locator('main [role=status][id="saved"]');
     note(
       '14. Games says "Saved" for game 2',
       /^Saved: /.test((await savedLine.textContent()) ?? ''),
+    );
+    note(
+      '14. the "Saved" line is on the screen without scrolling',
+      await savedLine.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        if (box.top < 0 || box.bottom > window.innerHeight || box.height === 0) return false;
+        const atCentre = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return atCentre !== null && el.contains(atCentre);
+      }),
+    );
+    const toCard = (await savedLine.getByRole('link').getAttribute('href')) ?? '';
+    note(
+      "14. the line's link leads to game 2's card",
+      game2 !== null &&
+        toCard.endsWith(`#${game2}`) &&
+        (await page.locator(`li[id="${game2}"]`).count()) === 1,
+      `${toCard} (game 2: ${game2})`,
     );
     say(14, `after Yes: ${await mainText(page)}`);
     await picture(page, 14);
