@@ -522,7 +522,7 @@ describe('a game page', () => {
       ...page,
       boxScores: page.boxScores.map((box) =>
         box.side === 'away' ? { ...box, rosterShared: false } : box,
-      ),
+      ) as unknown as GamePage['boxScores'],
     } as GamePage;
     const keptBuilt = buildBoxScores(kept);
     if (keptBuilt.kind !== 'tables') throw new Error(keptBuilt.kind);
