@@ -397,6 +397,20 @@ describe('the earlier games by round, on the database', () => {
     expect(shown.ok && shown.value.round?.number).toBe(27);
     expect(shown.ok && shown.value.games).toHaveLength(10);
     expect(shown.ok && shown.value.games.every((g) => g.status === 'final')).toBe(true);
+    // The round kept on the next page (step 2.264, fix 1): older than the third of its ten,
+    // the other seven of that round, none of the first three, no other round's game.
+    if (!shown.ok) throw new Error(shown.error.code);
+    const third = shown.value.games[2]?.id ?? '';
+    const inRound = shown.value.games.map((g) => g.id);
+    const next = await listEarlierGames(
+      l.as(),
+      { round: fourWeeks?.key ?? '', before: third },
+      deps,
+    );
+    if (!next.ok) throw new Error(next.error.code);
+    expect(next.value.round?.number).toBe(27);
+    expect(next.value.games.map((g) => g.id)).toEqual(inRound.slice(3));
+    expect(next.value.older).toBeNull();
     const made = await listEarlierGames(l.as(), { round: noRound?.key ?? '' }, deps);
     expect(made.ok && made.value.games.map((g) => g.id)).toEqual([makeUp]);
     // An id of no game of this league gives an empty page.

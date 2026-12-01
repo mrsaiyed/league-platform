@@ -60,8 +60,13 @@ import { SaidLine } from '../list-forms/said-line.tsx';
 import { notDoneOf, notDoneText } from './not-done-text.ts';
 import type { SaidKind } from '../list-forms/said-kind.ts';
 import { keptNames } from './kept-names.ts';
+import { movedLineOf } from './moved-line.ts';
 import { shownTeamNames } from './shown-team-names.ts';
-import { newDateAnchor, waitingListAnchor as waitingAnchor } from './waiting-anchor.ts';
+import {
+  newDateAnchor,
+  savedLineAnchor,
+  waitingListAnchor as waitingAnchor,
+} from './waiting-anchor.ts';
 import {
   mayGiveNewDates,
   NewDateForm,
@@ -370,7 +375,9 @@ function GameList({
       {rows.map((game) => (
         <li key={game.id} id={gameAnchor(game.id)} className="admin-game">
           {saved !== undefined && game === saved.row ? (
-            <SaidLine kind={saved.kind}>{saved.text}</SaidLine>
+            <SaidLine kind={saved.kind} id={savedLineAnchor}>
+              {saved.text}
+            </SaidLine>
           ) : null}
           {/* One panel a game: its card, then who scores it and what may be done to it. */}
           <div className="admin-game-panel">
@@ -583,12 +590,18 @@ export async function GamesPage({
   // A result just saved takes its game from the top of the page to "Earlier games" (S-221,
   // step 2.264): the notice stays at the top, in sight, with a line saying where it went
   // and a link to it there, and is not said again beside it.
-  const movedEarlier =
-    notice !== undefined &&
-    (notice.said === 'final' || notice.said === 'forfeit') &&
-    (aboutRow === undefined
-      ? offPage !== undefined
-      : earlierGames.some((g) => g.id === aboutRow.id));
+  const moved =
+    notice === undefined
+      ? undefined
+      : movedLineOf({
+          said: notice.said,
+          gameId: notice.thing,
+          earlierIds: earlierGames.map((g) => g.id),
+          onPage: aboutRow !== undefined,
+          foundOff: offPage !== undefined,
+          gameHref: leagueUrl(addressee, 'admin-area', { area: 'games', subpath: [notice.thing] }),
+        });
+  const movedEarlier = moved !== undefined;
   const savedKind: SaidKind =
     notice !== undefined && notDoneOf(notice.said) !== undefined ? 'error' : 'saved';
   const scene: ListScene = {
@@ -646,16 +659,23 @@ export async function GamesPage({
         {timesAreText(times)}
       </p>
       {saved === undefined || (aboutRow !== undefined && !movedEarlier) ? null : (
-        <SaidLine kind={savedKind}>
+        <SaidLine kind={savedKind} id={savedLineAnchor}>
           {movedEarlier ? (
             <>
               {saved}{' '}
-              <span data-moved-to="earlier">
-                {t('admin.games.saved.movedEarlier')}{' '}
-                <a href={aboutRow === undefined ? '#earlier' : `#${gameAnchor(aboutRow.id)}`}>
-                  {t('admin.games.saved.movedEarlierLink')}
-                </a>
-              </span>
+              {moved?.to === 'off-page' ? (
+                // Not among the earlier games shown (older than this page, or another round
+                // picked): said so, and linked to the game's own page, never to an empty list.
+                <span data-moved-to="off-page">
+                  {t('admin.games.saved.movedOff')}{' '}
+                  <a href={moved.href}>{t('admin.games.saved.movedOffLink')}</a>
+                </span>
+              ) : (
+                <span data-moved-to="earlier">
+                  {t('admin.games.saved.movedEarlier')}{' '}
+                  <a href={moved?.href}>{t('admin.games.saved.movedEarlierLink')}</a>
+                </span>
+              )}
             </>
           ) : (
             saved

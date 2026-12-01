@@ -10,9 +10,12 @@ import { saidRole, type SaidKind } from './said-kind.ts';
 
 export function SaidLine({
   kind,
+  id,
   children,
 }: {
   readonly kind: SaidKind;
+  /** Its own place (#…), for a save that sends the browser to the line itself. */
+  readonly id?: string | undefined;
   readonly children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -30,7 +33,14 @@ export function SaidLine({
     }
   }, [words]);
   return (
-    <div ref={ref} className="ui-notice" data-kind={kind} role={saidRole(kind)} data-said={kind}>
+    <div
+      ref={ref}
+      id={id}
+      className="ui-notice"
+      data-kind={kind}
+      role={saidRole(kind)}
+      data-said={kind}
+    >
       {children}
     </div>
   );

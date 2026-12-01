@@ -390,6 +390,9 @@ export const enAdminGames = {
     'Saved: {team} forfeited {game}. {winner} win {winnerScore}–{loserScore}.',
   'admin.games.saved.movedEarlier': 'It is now under Earlier games.',
   'admin.games.saved.movedEarlierLink': 'See it there',
+  'admin.games.saved.movedOff':
+    'It is now under Earlier games, but not among the games shown here.',
+  'admin.games.saved.movedOffLink': 'Open the game',
   'admin.games.saved.postpone':
     'Saved: {game} is postponed. It waits for a new date under “Waiting for a new date”.',
   'admin.games.saved.putBack': 'Saved: {game} is back on the schedule as a scheduled game.',

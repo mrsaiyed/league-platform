@@ -80,8 +80,8 @@ if (built) {
   });
 }
 
-async function signedInAs(token) {
-  const context = await browser.newContext({ viewport: phone });
+async function signedInAs(token, options = {}) {
+  const context = await browser.newContext({ viewport: phone, ...options });
   await context.addCookies([{ name: 'srl_session', value: token, url: origin }]);
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
@@ -337,7 +337,9 @@ if (browser) {
         firstPage.length === 20,
         String(firstPage.length),
       );
-      note('the page is small (under 400 KB)', size < 400_000, `${size} characters`);
+      console.log(`300 past games, first page: ${size} characters`);
+      // Measured 192,249 characters (step 2.264, fix 1): the ceiling is kept just above it.
+      note('the page is small (under 210 KB)', size < 210_000, `${size} characters`);
       const options = await part(page, 'Earlier games')
         .locator('select[name="round"]')
         .locator('option')
@@ -391,9 +393,11 @@ if (browser) {
         'a round of ten has no other page',
         (await page.locator('[data-earlier-paging]').count()) === 0,
       );
+      console.log(`300 past games, one round shown: ${after} characters`);
       note(
-        'with a round shown the page is still small (under 400 KB)',
-        after < 400_000,
+        // Measured 140,190 characters (step 2.264, fix 1).
+        'with a round shown the page is still small (under 155 KB)',
+        after < 155_000,
         `${after}`,
       );
       await accessible(page, '300 past games');
@@ -442,6 +446,56 @@ if (browser) {
       );
     } finally {
       await admin.context.close();
+    }
+  });
+
+  // Step 2.264, fix 1 (T-833): with scripts off the browser follows the save's address, so
+  // it must land on the "Saved" line itself (at the top), not on the game's card further
+  // down under "Earlier games". The draft league's unscored game, after the scorekeeper's
+  // step above has seen it under "Needs a result".
+  await step('with scripts off, "Saved" is on the screen after a final score', async () => {
+    const { context, page } = await signedInAs('local-admin-token', { javaScriptEnabled: false });
+    try {
+      await page.goto(`${origin}/quiet-pines/admin/games`);
+      const card = part(page, 'Needs a result').locator(`li[id="game-${draftUnscored}"]`);
+      await card.getByText('Enter the final score').click();
+      await card.getByLabel('Score for Hawks').fill('61');
+      await card.getByLabel('Score for Bears').fill('57');
+      await card.getByRole('button', { name: 'Save final score' }).click();
+      await page.getByRole('button', { name: 'Yes, make it final' }).click();
+      const saved = page.getByRole('status').filter({ hasText: 'Saved: Bears 57, Hawks 61' });
+      await saved.waitFor();
+      note(
+        'with scripts off, the save lands on the "Saved" line\'s own place',
+        new URL(page.url()).hash === '#saved',
+        page.url(),
+      );
+      note(
+        'with scripts off, "Saved" says where the game went',
+        (await saved.textContent())?.endsWith('It is now under Earlier games. See it there') ===
+          true,
+        (await saved.textContent()) ?? '',
+      );
+      const box = await saved.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return `top ${Math.round(r.top)}, scrollY ${Math.round(window.scrollY)}`;
+      });
+      note(
+        'with scripts off, "Saved" is on the screen without scrolling',
+        await seenWhole(saved),
+        box,
+      );
+      note(
+        'with scripts off, the line keeps its link to the game',
+        (await saved.getByRole('link', { name: 'See it there' }).getAttribute('href')) ===
+          `#game-${draftUnscored}`,
+      );
+      note(
+        'with scripts off, the game is under "Earlier games"',
+        (await idsIn(part(page, 'Earlier games'))).includes(draftUnscored),
+      );
+    } finally {
+      await context.close();
     }
   });
 }
