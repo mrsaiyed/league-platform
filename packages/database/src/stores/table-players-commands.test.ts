@@ -321,6 +321,100 @@ describe('players at the scorer’s table on the database (record 058)', () => {
     expect(await visitorsOf(l.homeTeamId)).toHaveLength(6);
   });
 
+  it("follows the league's own choice (S-6, step 2.71): another league's never reaches it", async () => {
+    const setChoice = (leagueId: string, value: string) =>
+      pglite.query(
+        `insert into setting_values (league_id, level, key, value, updated_at)
+         values ($1, 'league', 'games.tablePlayers', $2::jsonb, $3)
+         on conflict do nothing`,
+        // Switched before any tap (S-262), whatever the real day the test runs on.
+        [leagueId, JSON.stringify({ version: 1, value }), new Date(startOfTest - 3_600_000)],
+      );
+    const shut = await leagueWithGame();
+    const open = await leagueWithGame();
+    const plain = await leagueWithGame();
+    await setChoice(shut.leagueId, 'notAllowed');
+    await setChoice(plain.leagueId, 'allowed');
+    const add = (playerId: string) =>
+      commandsOf([{ type: 'add-player', side: 'away', playerId, jersey: '12', name: '' }]);
+    const refused = resultsOf(await shut.send(add(randomUUID())));
+    expect(refused[0]).toMatchObject({ status: 'refused', reason: { problem: 'not-allowed' } });
+    expect(await visitorsOf(shut.awayTeamId)).toEqual([]);
+    // The league beside it keeps the starting setting: taken, and waiting for review.
+    const openId = randomUUID();
+    expect(statusesOf(resultsOf(await open.send(add(openId))))).toEqual(['accepted']);
+    expect(await visitorsOf(open.awayTeamId)).toMatchObject([
+      { person_id: openId, needs_review: true },
+    ]);
+    // Allowed with no review: taken, and nobody waits for review.
+    const plainId = randomUUID();
+    expect(statusesOf(resultsOf(await plain.send(add(plainId))))).toEqual(['accepted']);
+    expect(await visitorsOf(plain.awayTeamId)).toMatchObject([
+      { person_id: plainId, needs_review: false, added_at_game_id: plain.gameId },
+    ]);
+  });
+
+  it('takes the taps made before the league switched to not allowed (S-262): the adds wait for review, the score counts', async () => {
+    const l = await leagueWithGame();
+    // The phone had no signal: eight adds, the lineups, the start and #12's basket were
+    // tapped; the admin switched to "not allowed" a minute later; the phone comes back.
+    await pglite.query(
+      `insert into setting_values (league_id, level, key, value, updated_at)
+       values ($1, 'league', 'games.tablePlayers', $2::jsonb, $3)`,
+      [
+        l.leagueId,
+        JSON.stringify({ version: 1, value: 'notAllowed' }),
+        new Date(startOfTest + 60_000),
+      ],
+    );
+    const ids = numbers.map(() => randomUUID());
+    const commands = commandsOf([
+      ...addAll(ids),
+      { type: 'lineup', side: 'home', playerIds: l.home },
+      { type: 'lineup', side: 'away', playerIds: ids.slice(0, 5) },
+      { type: 'start' },
+      { type: 'score', side: 'away', playerId: ids[3] ?? '', points: 2 },
+    ]);
+    clock.at = startOfTest + 120_000;
+    expect(statusesOf(resultsOf(await l.send(commands)))).toEqual(commands.map(() => 'accepted'));
+    expect((await visitorsOf(l.awayTeamId)).map((v) => v.needs_review)).toEqual(
+      numbers.map(() => true),
+    );
+    const game = await pglite.query<{ away_score: number }>(
+      'select away_score from games where id = $1',
+      [l.gameId],
+    );
+    expect(game.rows[0]).toEqual({ away_score: 2 });
+    // An add tapped after the switch is refused as before.
+    const late = {
+      commandId: randomUUID(),
+      at: startOfTest + 90_000,
+      input: { type: 'add-player', side: 'away', playerId: randomUUID(), jersey: '40', name: '' },
+    } as BatchCommand;
+    expect(resultsOf(await l.send([late]))[0]).toMatchObject({
+      status: 'refused',
+      reason: { problem: 'not-allowed' },
+    });
+  });
+
+  it('allowed with no review, unique numbers: a worn number is taken, and that player waits for review (S-44, S-260)', async () => {
+    const l = await leagueWithGame({ uniqueJerseys: true });
+    await pglite.query(
+      `insert into setting_values (league_id, level, key, value)
+       values ($1, 'league', 'games.tablePlayers', $2::jsonb)`,
+      [l.leagueId, JSON.stringify({ version: 1, value: 'allowed' })],
+    );
+    const first = randomUUID();
+    const second = randomUUID();
+    const add = (playerId: string) =>
+      commandsOf([{ type: 'add-player', side: 'away', playerId, jersey: '12', name: '' }]);
+    expect(statusesOf(resultsOf(await l.send(add(first))))).toEqual(['accepted']);
+    expect(statusesOf(resultsOf(await l.send(add(second))))).toEqual(['accepted']);
+    const visitors = await visitorsOf(l.awayTeamId);
+    expect(visitors.find((v) => v.person_id === first)).toMatchObject({ needs_review: false });
+    expect(visitors.find((v) => v.person_id === second)).toMatchObject({ needs_review: true });
+  });
+
   it('adds each player once when the same batch is sent twice', async () => {
     const l = await leagueWithGame();
     const ids = numbers.map(() => randomUUID());

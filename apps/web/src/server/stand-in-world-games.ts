@@ -660,9 +660,12 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
       if (jerseyNumber !== undefined && worn(entry.teamId, personId, jerseyNumber)) {
         return 'jersey-taken';
       }
-      if (jerseyNumber !== undefined) {
-        s.roster = replacedAt(s.roster, at, { ...entry, jerseyNumber, version: entry.version + 1 });
-      }
+      // A rename moves the entry's version too, as the database's (step 2.71, fix 1).
+      s.roster = replacedAt(s.roster, at, {
+        ...entry,
+        ...(jerseyNumber === undefined ? {} : { jerseyNumber }),
+        version: entry.version + 1,
+      });
       if (change.firstName !== undefined || change.lastName !== undefined) {
         s.people = s.people.map((p) =>
           same(p.id, personId)

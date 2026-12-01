@@ -60,6 +60,7 @@ const read: RostersRead = {
   homeTeamId: home,
   awayTeamId: away,
   recording: 'live',
+  mayAddPlayers: true,
   status: 'scheduled',
   uniqueJerseys: true,
   allowTies: false,

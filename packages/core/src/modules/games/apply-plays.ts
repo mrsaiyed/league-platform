@@ -221,6 +221,7 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
         uniqueJerseys,
         linesKept: before === undefined,
         input: command.input,
+        tappedAt: at,
       });
       if ('refused' in outcome) {
         // The player was never added: every later command naming them says so, in this

@@ -208,6 +208,86 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
     seasonArchived: async (seasonId) =>
       s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
+    listTablePlayers: async (seasonId) =>
+      s.roster
+        .filter((e) => e.needsReview && e.leftOn === null && e.addedAtGameId !== null)
+        .flatMap((e) => {
+          const team = s.teams.find((t) => t.id === e.teamId && t.seasonId === seasonId);
+          const p = s.people.find((x) => x.id === e.personId && !x.binned);
+          if (team === undefined || team.binned || p === undefined) return [];
+          const startsAt = s.games.find((g) => g.id === e.addedAtGameId)?.startsAt ?? null;
+          return [
+            {
+              rosterEntryId: e.id,
+              version: e.version,
+              personId: e.personId,
+              firstName: p.firstName,
+              lastName: p.lastName,
+              jerseyNumber: e.jerseyNumber,
+              teamId: e.teamId,
+              teamName: team.name,
+              gameId: e.addedAtGameId ?? '',
+              gameStartsAt: startsAt === null ? null : new Date(startsAt),
+            },
+          ];
+        }),
+    findTableEntry: async (id) => {
+      const e = s.roster.find((x) => x.id === id && x.leftOn === null);
+      return e === undefined
+        ? undefined
+        : {
+            teamId: e.teamId,
+            personId: e.personId,
+            addedAtGameId: e.addedAtGameId,
+            needsReview: e.needsReview,
+            version: e.version,
+          };
+    },
+    reviewTablePlayer: async (id, version, review) => {
+      const e = s.roster.find((x) => x.id === id && x.version === version && x.needsReview);
+      if (e === undefined) return undefined;
+      const worn = s.roster.some(
+        (x) =>
+          x.teamId === e.teamId &&
+          x.id !== e.id &&
+          x.leftOn === null &&
+          !x.needsReview &&
+          e.jerseyNumber !== null &&
+          x.jerseyNumber === e.jerseyNumber,
+      );
+      if (review.confirm && worn && uniqueJerseysOf(s, e.teamId)) return 'jersey-taken';
+      s.people = s.people.map((p) =>
+        p.id === e.personId
+          ? {
+              ...p,
+              ...(review.firstName === undefined ? {} : { firstName: review.firstName }),
+              ...(review.lastName === undefined ? {} : { lastName: review.lastName }),
+            }
+          : p,
+      );
+      const next = { ...e, needsReview: !review.confirm, version: e.version + 1 };
+      s.roster = s.roster.map((x) => (x === e ? next : x));
+      return next.version;
+    },
+    binTablePlayer: async (id, personId, gameId) => {
+      // As the database's: not while the game they were added at is not final (S-261).
+      const game = s.games.find((g) => g.id === gameId);
+      if (game !== undefined && !['final', 'forfeit', 'cancelled'].includes(game.status)) {
+        return 'game-going';
+      }
+      if (s.lines.some((l) => l.personId === personId)) return 'has-lines';
+      if (!s.roster.some((e) => e.id === id)) return 'failed';
+      s.roster = s.roster.filter((e) => e.id !== id);
+      const person = s.people.find((p) => p.id === personId);
+      if (
+        person !== undefined &&
+        person.accountId === null &&
+        !s.roster.some((e) => e.personId === personId)
+      ) {
+        s.people = s.people.map((p) => (p === person ? { ...p, binned: true } : p));
+      }
+      return 'removed';
+    },
     findDivision: async (id) => {
       const d = s.divisions.find((x) => x.id === id);
       return d === undefined ? undefined : { seasonId: d.seasonId, binned: d.binned };

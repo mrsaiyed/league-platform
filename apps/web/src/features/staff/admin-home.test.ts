@@ -5,7 +5,9 @@ import {
   firstSteps,
   schedulePublished,
   seasonTally,
+  todoCountText,
   todoLines,
+  walkUpsAsked,
   type LeagueStart,
   type TodoCounts,
 } from './admin-home.ts';
@@ -15,6 +17,7 @@ const everything: TodoCounts = {
   'no-time': 1,
   unpublished: 3,
   postponed: 1,
+  'walk-ups': 4,
 };
 
 describe('the home’s "To do"', () => {
@@ -25,6 +28,7 @@ describe('the home’s "To do"', () => {
       { kind: 'no-time', count: 1 },
       { kind: 'unpublished', count: 3 },
       { kind: 'postponed', count: 1 },
+      { kind: 'walk-ups', count: 4 },
     ]);
   });
 
@@ -43,13 +47,19 @@ describe('the home’s "To do"', () => {
       'needs-result',
       'postponed',
     ]);
-    // A registrar (People only): nothing at all.
-    expect(todoLines(everything, ['people'])).toEqual([]);
+    // A registrar (People only): the walk-up players only, when the read gave a count.
+    expect(todoLines(everything, ['people'])).toEqual([{ kind: 'walk-ups', count: 4 }]);
+    // A role that may not see ages is given no walk-ups by the read (an empty list): none.
+    expect(todoLines({ ...everything, 'walk-ups': 0 }, ['people'])).toEqual([]);
     // Schedule without Games: no "Needs a result".
     expect(todoLines(everything, ['schedule']).map((l) => l.kind)).toEqual([
       'no-time',
       'unpublished',
     ]);
+    // A scheduler (Teams, Schedule, Games; no People): no walk-up line, though counted.
+    expect(todoLines(everything, ['teams', 'schedule', 'games']).map((l) => l.kind)).not.toContain(
+      'walk-ups',
+    );
   });
 });
 
@@ -135,5 +145,15 @@ describe('the home’s first-time list', () => {
     expect(schedulePublished({ hasRevision: false, publishedGames: 0 }, 3)).toBe(false);
     expect(schedulePublished({ hasRevision: true, publishedGames: 0 }, 0)).toBe(true);
     expect(schedulePublished({ hasRevision: false, publishedGames: 2 }, 0)).toBe(true);
+  });
+});
+
+describe('the home’s walk-up count', () => {
+  it('names up to 100 exactly and says "100+" only above 100, asking for one more', () => {
+    expect(walkUpsAsked).toBe(101);
+    expect(todoCountText({ kind: 'walk-ups', count: 99 })).toBe('99');
+    expect(todoCountText({ kind: 'walk-ups', count: 100 })).toBe('100');
+    expect(todoCountText({ kind: 'walk-ups', count: 101 })).toBe('100+');
+    expect(todoCountText({ kind: 'needs-result', count: 101 })).toBe('101');
   });
 });

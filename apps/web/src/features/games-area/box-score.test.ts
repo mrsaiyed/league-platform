@@ -411,7 +411,7 @@ describe('the box score grid', () => {
     // The games list now links the final box-score game to its grid.
     const row = buildGameRows(
       await games(),
-      { teams: {}, scorekeepers: {} },
+      { teams: {}, teamColors: {}, scorekeepers: {} },
       undefined,
       new Map(),
       '2000-01-01',
@@ -494,7 +494,7 @@ describe('the box score grid', () => {
     expect((await sheetOf(live?.id ?? '')).locked).toBe('tracked');
     const row = buildGameRows(
       await games(),
-      { teams: {}, scorekeepers: {} },
+      { teams: {}, teamColors: {}, scorekeepers: {} },
       undefined,
       new Map(),
       '2000-01-01',

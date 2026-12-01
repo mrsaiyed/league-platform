@@ -48,6 +48,7 @@ const reads = new Set([
   'imports.get_fixture_import',
   'scheduling.preview_schedule_publish',
   'teams.list_roster',
+  'teams.list_table_players',
   // What a team has of games, said before it is removed (A-17): a read.
   'teams.count_team_games',
   'games.get_box_score_sheet',

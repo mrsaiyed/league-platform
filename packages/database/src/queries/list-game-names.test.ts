@@ -71,6 +71,7 @@ beforeAll(async () => {
   await seasonWithGame(a, 'Fall', ['Pines', 'Gulls'], []);
   // A team in the bin keeps its name: an old game still shows who played.
   await pglite.query('update teams set deleted_at = now() where id = $1', [ids['Gulls']]);
+  await pglite.query("update teams set color = '#1f6feb' where id = $1", [ids['Herons']]);
   await seasonWithGame(b, 'Other Winter', ['Comets', 'Rockets'], [otherScorer]);
   db = createDatabase({ kind: 'pglite', pglite });
 });
@@ -97,8 +98,24 @@ describe('listGameNames', () => {
 
   it('keeps the name of a team in the bin, and says it is there (step 2.56)', async () => {
     const names = await withTransaction(db, { leagueId: a.leagueId }, listGameNames);
-    expect(names.teams).toContainEqual({ id: ids['Gulls'], name: 'Gulls', removed: true });
-    expect(names.teams).toContainEqual({ id: ids['Herons'], name: 'Herons', removed: false });
+    expect(names.teams).toContainEqual({
+      id: ids['Gulls'],
+      name: 'Gulls',
+      removed: true,
+      color: null,
+    });
+    expect(names.teams).toContainEqual({
+      id: ids['Herons'],
+      name: 'Herons',
+      removed: false,
+      color: '#1f6feb',
+    });
+  });
+
+  it("gives each team's own color for its shield, null for none (step 2.129 part 2)", async () => {
+    const names = await withTransaction(db, { leagueId: a.leagueId }, listGameNames);
+    const colors = Object.fromEntries(names.teams.map((t) => [t.name, t.color]));
+    expect(colors).toMatchObject({ Herons: '#1f6feb', Gulls: null, Otters: null });
   });
 
   it("never returns another league's teams, seasons or assignments", async () => {

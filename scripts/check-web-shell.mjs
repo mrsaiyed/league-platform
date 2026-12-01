@@ -688,6 +688,7 @@ const cases = [
     200,
     [
       'data-todo=""',
+      'data-recent-activity=""',
       'data-todo-kind="needs-result"',
       'href="/north-valley/admin/games#needs-result"',
       'data-todo-kind="postponed"',
@@ -738,14 +739,21 @@ const cases = [
     ['data-todo-kind="needs-result"', 'data-todo-kind="postponed"'],
     ['href="/north-valley/admin/settings"', 'href="/north-valley/admin/people"'],
   ],
-  // A registrar (People only, part 1 has no people lines) gets no "To do" and no games; an
-  // editor, whose area is not built, gets a calm panel, never an empty page (S-253).
+  // A registrar (People only) gets "To do" for the walk-up players (step 2.129 part 2), but
+  // no games' lines, no games and no activity log; an editor, whose area is not built, gets a
+  // calm panel, never an empty page (S-253).
   [
     'registrar',
     '/quiet-pines/admin',
     200,
-    [adminLink('quiet-pines', 'people')],
-    ['data-todo=""', 'data-today=""', 'data-first-steps=""', 'Nothing to do here yet'],
+    [adminLink('quiet-pines', 'people'), 'data-todo=""'],
+    [
+      'data-todo-kind="needs-result"',
+      'data-today=""',
+      'data-first-steps=""',
+      'data-recent-activity=""',
+      'Nothing to do here yet',
+    ],
   ],
   ['editor', '/quiet-pines/admin', 200, ['Nothing to do here yet'], ['data-todo=""']],
   // A league with no published schedule: the first-time list, each line ticked when done.

@@ -486,6 +486,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'awayTeamId',
       'gameId',
       'homeTeamId',
+      'mayAddPlayers',
       'players[].addedAtGameId',
       'players[].firstName',
       'players[].jerseyNumber',
@@ -905,6 +906,21 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
     all: ['played', 'removedInDraft', 'toPlay', 'which[].date', 'which[].round'],
   },
   // A roster line has no private field (R-16): those are on the person's own record.
+  // The review list (step 2.71): who, their number, team and game; no private field (R-16).
+  'teams.list_table_players': {
+    all: [
+      '[].firstName',
+      '[].gameId',
+      '[].gameStartsAt',
+      '[].jerseyNumber',
+      '[].lastName',
+      '[].personId',
+      '[].rosterEntryId',
+      '[].teamId',
+      '[].teamName',
+      '[].version',
+    ],
+  },
   'teams.list_roster': {
     all: [
       '[].firstName',

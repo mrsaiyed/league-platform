@@ -67,7 +67,7 @@ import { basketball } from '@srleagues/sports';
 import { againCommandId } from './again-command-id.ts';
 import type { CommandTransport } from './command-transport.ts';
 import { commandsSince } from './commands-since.ts';
-import { freshOverKept, refreshedRosters } from './device-rosters.ts';
+import { freshOverKept, refreshedRosters, withPageMayAdd } from './device-rosters.ts';
 import type { GameDoors } from './game-doors.ts';
 import { mayEnterAgain } from './kept-plays.ts';
 import { sameData } from '../game-format/index.ts';
@@ -1021,7 +1021,11 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
             .map((c) => c.input.playerId.toLowerCase()),
         );
         keepRosters(freshOverKept(storedRosters, keptRosters, adds));
-      } else keepRosters(keptRosters);
+      } else {
+        // Whether players may be added: the page's word, never a copy kept before (S-6).
+        const page = options.rosters?.page;
+        keepRosters(page === undefined ? keptRosters : withPageMayAdd(keptRosters, page));
+      }
     }
     showGame();
     update({ mode: { kind: 'scoring' } });
@@ -1378,6 +1382,17 @@ export function createTrackerController(options: TrackerControllerOptions): Trac
       keepRosters(withChanges(storedRosters, taken, gameId));
     } else {
       showRosters();
+    }
+    // Refused because the league no longer lets players be added (S-6, step 2.71): the
+    // device stops offering Add now, and the worker's kept page, which still offers it,
+    // is replaced, as the rosters address never says it (T-895).
+    if (
+      refusedNow.some((r) => r.refusal.problem === 'not-allowed') &&
+      storedRosters !== null &&
+      storedRosters.mayAddPlayers !== false
+    ) {
+      keepRosters({ ...storedRosters, mayAddPlayers: false });
+      renewKeptPage();
     }
     if (refusedNow.length > 0) void refreshRosters();
   });

@@ -42,6 +42,12 @@ export type MemoryTracker = MemoryScoring & {
   binnedPeople: string[];
   /** Ids of people of another league: an id the database would refuse. */
   otherLeaguePeople: string[];
+  /**
+   * Numbers the database's unique rule counts (by team) that the tracker's list leaves
+   * out, as another role's or a binned person's would be (0015): a confirmed add of one is
+   * refused `jersey-taken`.
+   */
+  unseenJerseys: { teamId: string; jersey: string }[];
   /** The names people had before a rename at the table (0015). */
   previousNames: { personId: string; firstName: string; lastName: string }[];
   /** Every write of a change of players fails, as a database fault would. */
@@ -60,6 +66,7 @@ const initialTracker = (state: Partial<MemoryTracker>): MemoryTracker => ({
   uniqueJerseys: false,
   binnedPeople: [],
   otherLeaguePeople: [],
+  unseenJerseys: [],
   previousNames: [],
   failWrites: false,
   failRenames: false,
@@ -132,6 +139,8 @@ function tablePlayersOf(
       }
       if (s.failWrites) return 'failed';
       const { teamId, personId, jerseyNumber, firstName, lastName } = player;
+      const unseen = s.unseenJerseys.some((u) => u.teamId === teamId && u.jersey === jerseyNumber);
+      if (s.uniqueJerseys && !player.needsReview && unseen) return 'jersey-taken';
       s.players.push({ personId, teamId, jerseyNumber, onGameDay: true });
       s.roster.push({ teamId, personId, firstName, lastName, jerseyNumber, left: false });
       s.tableMarks.push({

@@ -140,6 +140,26 @@ export const enAdminPeople = {
   'adminPeople.showAs.title': 'Show as',
   'adminPeople.sub':
     'Everyone in the league, on a team or not. Find someone, fix their details or add someone new.',
+  // Step 2.71: the review list of players added at the scorer's table (S-6, S-45, S-261).
+  'adminPeople.tableReview.bin': 'Send to the bin',
+  'adminPeople.tableReview.binned':
+    'Sent to the bin: {name}. They can be brought back from the bin.',
+  'adminPeople.tableReview.confirm': 'Confirm',
+  'adminPeople.tableReview.confirmed':
+    'Confirmed: {name}. They are on their team’s roster like any other player now.',
+  'adminPeople.tableReview.firstName': 'First name',
+  'adminPeople.tableReview.game': 'Added at the game of {day}',
+  'adminPeople.tableReview.gameNoDay': 'Added at a game with no date yet',
+  'adminPeople.tableReview.label': 'Players to review',
+  'adminPeople.tableReview.lastName': 'Last name',
+  'adminPeople.tableReview.noNumber': 'No number',
+  'adminPeople.tableReview.none': 'No one added at the scorer’s table is waiting for review.',
+  'adminPeople.tableReview.notBinned': 'Not sent to the bin. {problem}',
+  'adminPeople.tableReview.notSaved': 'Not confirmed. {problem}',
+  'adminPeople.tableReview.number': '#{number}',
+  'adminPeople.tableReview.sub':
+    'Players a scorekeeper added at the table. Give each a name if you know it and confirm them, or send one added by mistake to the bin.',
+  'adminPeople.tableReview.title': 'Waiting for your review',
   'adminPeople.teams.add': 'Add to a team',
   'adminPeople.teams.addLabel': 'Add to another team',
   // The picker's label for someone on no team yet.

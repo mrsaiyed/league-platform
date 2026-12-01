@@ -724,7 +724,7 @@ describe('Admin → Schedule on the database ports, role by role', () => {
         divisionId: null,
         slug: 'binned-wrens',
         name: 'Binned Wrens',
-        color: null,
+        color: '#2e7d32',
         statsVisibility: 'everyone',
       });
       if (typeof id !== 'string' || id.endsWith('-taken')) throw new Error(`no team: ${id}`);
@@ -732,7 +732,8 @@ describe('Admin → Schedule on the database ports, role by role', () => {
       return id;
     });
     expect(await ports.scheduleAdmin.teamsOf(leagueId, campSeasonId)).toEqual([
-      { id: kept, name: 'Binned Wrens', removed: true, left: false },
+      // Its color too, for its shield (step 2.129 part 2).
+      { id: kept, name: 'Binned Wrens', removed: true, left: false, color: '#2e7d32' },
     ]);
   });
 

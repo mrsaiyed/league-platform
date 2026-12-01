@@ -90,6 +90,7 @@ import { madeUpWorld } from './stand-in-world.ts';
 import { binTeamOfFirstLeague } from './stand-in-world-binned-team.ts';
 import { withScoringNames } from './stand-in-world-scoring-names.ts';
 import { addUndatedGame } from './stand-in-world-undated-game.ts';
+import { addWalkUp } from './stand-in-world-walk-up.ts';
 import { leaveWithoutCurrentSeason } from './stand-in-world-no-current-season.ts';
 import { startNotSetUp } from './stand-in-world-standings.ts';
 import { answersOnlyHere, isLocalOrTestHost } from './this-computer.ts';
@@ -280,6 +281,11 @@ export type StandInOptions = {
    * game with no date in a round of its current season as the world is made.
    */
   readonly undatedGame?: string;
+  /**
+   * LOCAL_WALK_UP (step 2.129 part 2): the short name of a made-up league given one walk-up
+   * player with no age recorded, added at a scorer's table, as its world is made.
+   */
+  readonly walkUp?: string;
   /**
    * LOCAL_NOT_SET_UP (step 2.269): the short name of a made-up league that starts "not set
    * up", or several with commas between (step 2.277), so its owner is offered the set-up;
@@ -562,6 +568,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
   }
   for (const slug of options.notSetUp?.split(',') ?? []) startNotSetUp(worldLeagues, slug);
   if (options.undatedGame !== undefined) addUndatedGame(worldLeagues, options.undatedGame);
+  if (options.walkUp !== undefined) addWalkUp(worldLeagues, options.walkUp);
   if (options.scoringNames !== undefined) {
     withScoringNames(worldLeagues, options.scoringNames, new Date(clock.now()).toISOString());
   }

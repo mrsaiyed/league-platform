@@ -5,6 +5,7 @@ describe('the team names the games list shows', () => {
   it('marks a team in the bin as removed, and leaves the others', () => {
     const shown = shownTeamNames({
       teams: { a: 'Owls', b: 'Otters' },
+      teamColors: {},
       removedTeams: ['b'],
       scorekeepers: {},
       seasons: {},

@@ -155,7 +155,11 @@ export async function TrackerPage({
         leagueId={here.id}
         accountId={context.accountId}
         gameId={read.value.gameId}
-        rosters={deviceRosters(trackerRostersReply(read.value), names.teams)}
+        rosters={deviceRosters(
+          trackerRostersReply(read.value),
+          names.teams,
+          read.value.mayAddPlayers,
+        )}
         when={when}
         watchHref={leagueUrl(here, 'game', { game: read.value.gameId })}
         uploadHref={leagueUrl(here, 'score-upload', { game: read.value.gameId })}

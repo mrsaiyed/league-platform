@@ -139,6 +139,8 @@ export {
   whoMayScoreChoices,
   scorekeeperReopenMinutes,
   scorekeepersMayChangeFormat,
+  tablePlayers,
+  tablePlayersChoices,
   startingStatsLevel,
   statsLevelChoices,
   teamsMayChooseStatsLevel,

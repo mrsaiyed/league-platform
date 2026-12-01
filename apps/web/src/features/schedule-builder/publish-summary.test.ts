@@ -18,6 +18,8 @@ const gridGame = (over: Partial<GridGame>): GridGame => ({
   homeTeamId: 'bears',
   awayTeamId: 'owls',
   homeName: 'Bears',
+  homeColor: null,
+  awayColor: null,
   awayName: 'Owls',
   roundId: null,
   date: '2027-01-31',

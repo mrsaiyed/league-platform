@@ -38,6 +38,7 @@ export function keptNames(
   ]);
   return {
     teams: kept(all.teams, teams),
+    teamColors: kept(all.teamColors, teams),
     removedTeams: all.removedTeams.filter((id) => teams.has(id)),
     scorekeepers: kept(all.scorekeepers, new Set(games.map((g) => g.id))),
     seasons: kept(all.seasons, seasons),

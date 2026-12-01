@@ -118,6 +118,7 @@ export const enActivity = {
   'activity.standings.restore_adjustment': 'Restored a standings adjustment from the bin',
   'activity.teams.add_history_to_roster': 'Brought a person onto a roster from an earlier record',
   'activity.teams.add_to_roster': 'Added a person to a roster',
+  'activity.teams.bin_table_player': 'Sent a player added at the scorer’s table to the bin',
   'activity.teams.change_roster_entry': "Changed a player's number or role",
   'activity.teams.create_team': 'Added a team',
   'activity.teams.mark_left': 'Marked a person as having left a team',
@@ -126,6 +127,7 @@ export const enActivity = {
   'activity.teams.remove_logo': "Removed a team's logo",
   'activity.teams.remove_team': 'Moved a team to the bin',
   'activity.teams.reorder_roster': 'Changed the order of a roster',
+  'activity.teams.review_table_player': 'Reviewed a player added at the scorer’s table',
   'activity.teams.set_logo': "Changed a team's logo",
   'activity.teams.set_roster_visibility': "Changed who sees a team's roster",
   'activity.teams.set_stats_visibility': "Changed who sees a team's players' numbers",
@@ -196,6 +198,8 @@ export const enActivity = {
   'activityNamed.teams.add_history_to_roster':
     'Brought a person onto the roster of the team {name} from an earlier record',
   'activityNamed.teams.add_to_roster': 'Added a person to the roster of the team {name}',
+  'activityNamed.teams.bin_table_player':
+    'Sent a player added at the scorer’s table to the bin, from the team {name}',
   'activityNamed.teams.change_roster_entry': "Changed a player's number or role on the team {name}",
   'activityNamed.teams.create_team': 'Added the team {name}',
   'activityNamed.teams.mark_left': 'Marked a person as having left the team {name}',
@@ -205,6 +209,8 @@ export const enActivity = {
   'activityNamed.teams.remove_logo': 'Removed the logo of the team {name}',
   'activityNamed.teams.remove_team': 'Moved the team {name} to the bin',
   'activityNamed.teams.reorder_roster': 'Changed the order of the roster of the team {name}',
+  'activityNamed.teams.review_table_player':
+    'Reviewed a player added at the scorer’s table, on the team {name}',
   'activityNamed.teams.set_logo': 'Changed the logo of the team {name}',
   'activityNamed.teams.set_roster_visibility': 'Changed who sees the roster of the team {name}',
   'activityNamed.teams.set_stats_visibility':

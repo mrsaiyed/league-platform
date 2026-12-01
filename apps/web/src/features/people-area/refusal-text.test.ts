@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../../server/messages.ts';
-import { erasureRefusalText, notPutBackText, peopleRefusalText } from './refusal-text.ts';
+import {
+  erasureRefusalText,
+  notPutBackText,
+  peopleRefusalText,
+  tableReviewRefusalText,
+} from './refusal-text.ts';
 
 describe('the sentence a refused People form says', () => {
   it('names who was not removed', () => {
@@ -54,5 +59,22 @@ describe('the sentence a refused erasure says (step 2.114)', () => {
     );
     expect(erasureRefusalText('already-erased')).not.toBe(t('adminPeople.erase.refused.other'));
     expect(erasureRefusalText('something-else')).toBe(t('adminPeople.erase.refused.other'));
+  });
+});
+
+describe('the sentence a refused review of a walk-up says (step 2.71)', () => {
+  it('says plainly why a walk-up with a box score line stays out of the bin (S-261)', () => {
+    expect(tableReviewRefusalText('bin_table_player', 'has-lines')).toBe(
+      'Not sent to the bin. This player has numbers in a game, so they stay. Give them a name or confirm them instead.',
+    );
+  });
+
+  it('says why a confirm was refused, with the general words for a code it has none for', () => {
+    expect(tableReviewRefusalText('review_table_player', 'needs-name-or-number')).toBe(
+      'Not confirmed. Type a name to save, or confirm the player as they are.',
+    );
+    expect(tableReviewRefusalText('review_table_player', 'no-such-code')).toMatch(
+      /^Not confirmed\. [^{]+$/,
+    );
   });
 });

@@ -4,6 +4,10 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-01 22:13 UTC — Step 2.71 landed (2026-12-01, the fifteenth Opus lead): a league setting for players added at the scorer's table (allowed and flagged, allowed with no review, not allowed; server refuses, tracker hides Add), the admin's review list on People (name, confirm, bin), '#12 to review' on Teams; adds tapped before a switch to 'not allowed' are kept for review (S-262). Decisions S-260 to S-262, T-895 to T-897. The confirming look's four Mediums are step 2.278.
+
+- 2026-12-01 13:06 UTC — Step 2.129 landed whole (2026-12-01, the fifteenth Opus lead): part 2 adds the walk-up players line to To do (whoever has People and may see ages), Recent activity (the last ten log lines, for whoever may read the whole league's log), team colors on Admin Schedule and Games, and menu rows that fit at 800 high. Decision T-872.
+
 - 2026-12-01 12:35 UTC — Step 2.137 landed (2026-12-01, the fifteenth Opus lead): an invitation email that bounced, met a complaint or was blocked shows 'could not be delivered' on the Admins page; signed email-service callbacks; hard bounces block an address platform-wide by key only. Migration 0049. Decisions T-863 to T-866, T-875, T-885, S-251. lane/2.137-again failed GitHub only on bot-check-box-test's known race (Learned (gd)); it passed 3 of 3 locally and on lane/2.137-email-delivery and lane/2.137-again2.
 
 - 2026-12-01 12:00 UTC — Step 2.129 part 1 landed (2026-12-01, the fifteenth Opus lead): the admin's home with To do, one season picker on every admin screen, the search box. Decisions S-253, S-254, T-868 to T-870.

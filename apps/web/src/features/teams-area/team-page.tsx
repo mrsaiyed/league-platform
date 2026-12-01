@@ -65,6 +65,7 @@ import {
 } from './actions.ts';
 import { LeagueField, Notice, Section, Swatch } from './parts.tsx';
 import { answerQueryOf } from './answer-notice.ts';
+import { RosterLineName } from './roster-line-name.tsx';
 
 import { IntoView, ListForm, SaidLine, takeNotice } from '../list-forms/index.ts';
 import { requestTokenField } from '../../server/same-request.ts';
@@ -471,22 +472,18 @@ export async function TeamPage({
                 <p className="admin-roster-name">
                   {/* The name leads to the person's record in People (step 2.50), where a
                       misspelt name is put right; only for someone People is open to. */}
-                  <strong dir="auto">
-                    {personUrl === undefined ? (
-                      nameOf(line)
-                    ) : (
-                      <a href={personUrl(line.personId)}>{nameOf(line)}</a>
-                    )}
-                  </strong>
-                  {showAsOf(line) === undefined ? null : (
-                    <span className="staff-quiet" data-show-as={line.nameRequest}>
-                      {' '}
-                      {showAsOf(line)}
-                    </span>
-                  )}
-                  {line.needsReview === true ? (
-                    <span data-flag="review"> {t('adminTeams.roster.toReview')}</span>
-                  ) : null}
+                  <RosterLineName
+                    line={line}
+                    href={personUrl === undefined ? undefined : personUrl(line.personId)}
+                    between={
+                      showAsOf(line) === undefined ? null : (
+                        <span className="staff-quiet" data-show-as={line.nameRequest}>
+                          {' '}
+                          {showAsOf(line)}
+                        </span>
+                      )
+                    }
+                  />
                   {offTheLeagueList(line.personId, leagueList) ? (
                     <span data-flag="off-the-list"> {t('adminTeams.roster.notOnTheList')}</span>
                   ) : null}
