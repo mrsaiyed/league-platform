@@ -8,6 +8,8 @@ import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { freshSchema, newAccount, one } from '../schema/schema.test-helper.ts';
 import { changeOwnEmail } from './change-own-email.ts';
+import { emailAddressBlocked } from './email-address-blocked.ts';
+import { emailAddressKey } from './email-address-key.ts';
 import { emailFreeForOwnAccount } from './email-free-for-own-account.ts';
 
 let pglite: PGlite;
@@ -45,6 +47,27 @@ describe('a change of email in our own records (0032)', () => {
     expect(await free(cy, 'DEE@example.test')).toBe(false);
     expect(await change(cy, 'Dee@Example.test')).toBe('taken');
     expect(await emailOf(cy)).toBe('cy@example.test');
+  });
+
+  // N-10 "until fixed", S-251: the code that confirmed the change arrived at the new
+  // address, so a block on it is lifted; a refused change lifts nothing.
+  it('lifts the block on the address it moves to, and only on a change made', async () => {
+    const fay = await newAccount(pglite, 'fay@example.test');
+    await newAccount(pglite, 'gus@example.test');
+    for (const address of ['fay.new@example.test', 'gus@example.test']) {
+      await pglite.query('select public.block_email_address($1, $2)', [
+        emailAddressKey(address),
+        'bounced',
+      ]);
+    }
+    const blocked = (address: string) =>
+      withTransaction(db, { accountId: fay }, (scope) => emailAddressBlocked(scope, address));
+    expect(await change(fay, 'Gus@example.test')).toBe('taken');
+    expect(await blocked('gus@example.test')).toBe(true);
+    expect(await blocked('fay.new@example.test')).toBe(true);
+    expect(await change(fay, 'Fay.New@example.test')).toBe('changed');
+    expect(await blocked('fay.new@example.test')).toBe(false);
+    expect(await blocked('gus@example.test')).toBe(true);
   });
 
   it('refuses an address on .invalid, and a transaction with no account', async () => {

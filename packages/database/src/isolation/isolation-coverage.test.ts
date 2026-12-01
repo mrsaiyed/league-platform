@@ -58,6 +58,10 @@ const coreScanned = ['../core/index.ts', '../core/src'];
 
 /** Exported functions that read or write no league data, and why. */
 const reachNoLeagueData = new Map<unknown, string>([
+  [
+    databasePackage.emailAddressKey,
+    "an address's key (0049, T-864): trims, lower-cases A to Z and hashes the text given; runs no SQL",
+  ],
   [programSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [gameSummary, 'turns a row already read into the returned shape; runs no SQL'],
   [gameInList, 'turns a row already read into the returned shape; runs no SQL'],
@@ -452,6 +456,17 @@ const narrowLookups = new Map<unknown, string>([
     "the own profile of the account set (create_own_profile): that account's personal rows only",
   ],
   // Record 066: the product's one read across leagues for an ordinary person, by design.
+  // Step 2.137 (0049, T-864, S-251): an address that bounced or complained is blocked for
+  // every league, by design, and kept as its key only. Each asks or lifts the block on the
+  // one key given, through its owner-run function; no league's row is read or returned.
+  [
+    databasePackage.emailAddressBlocked,
+    'whether the key of the one address given is blocked (email_address_blocked): a yes or no, no league row read',
+  ],
+  [
+    databasePackage.unblockEmailAddress,
+    'lifts the block on the key of the one address given (unblock_email_address): a yes or no, no league row read or written',
+  ],
   [
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",
@@ -640,8 +655,10 @@ describe('every security-definer function in a schema app_user may use is review
       // and worker_health_figures(), 24 with step 2.133 part 2's my_owned_leagues() and
       // check_owner_not_erased(), 26 with its claim_sign_in_removals() and
       // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702),
-      // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719).
-      expect(rows.length).toBe(29);
+      // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719), 29 with
+      // step 2.231's access_list_names() (T-802), 32 with step 2.137's email_address_blocked(),
+      // block_email_address() and unblock_email_address() (T-864).
+      expect(rows.length).toBe(32);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

@@ -1,9 +1,12 @@
 // Moves the address of the account set for the transaction once the sign-in service has
 // confirmed a change of email (T-73, T-256, T-458), through the narrow function
 // public.change_own_email (0032), the only way accounts.email changes. `taken`: another
-// account holds the address, and nothing changed.
+// account holds the address, and nothing changed. A changed address was just proved by
+// the code its owner received there, so a block on it is lifted (N-10 "until fixed",
+// S-251), in the same transaction.
 import { sql } from 'kysely';
 import { transactionOf, type AppScope } from '../db/transaction-scope.ts';
+import { unblockEmailAddress } from './unblock-email-address.ts';
 
 export type ChangeOwnEmailAnswer = 'changed' | 'taken';
 
@@ -23,5 +26,6 @@ export async function changeOwnEmail(
   if (answer === undefined) {
     throw new Error(`change_own_email answered ${String(rows[0]?.answer)}.`);
   }
+  if (answer === 'changed') await unblockEmailAddress(scope, email);
   return answer;
 }

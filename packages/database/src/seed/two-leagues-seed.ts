@@ -108,6 +108,9 @@ export type LeagueRecords = MadeLeague & {
   /** The team's logo and the league's own (0046), each file holding the league's marker. */
   teamLogoId: string;
   leagueLogoId: string;
+  /** The pending invitation's email as sent (0049): its job's id and the email service's id for it, holding the league's marker. */
+  deliveryJobId: string;
+  deliveryMessageId: string;
   /** The league's first published site release, and its site pointed at it (0020). */
   siteReleaseId: string;
   siteId: string;
@@ -650,6 +653,22 @@ export async function seededLeague(
      values ($1, $2, ${logoPng}, 32, 32)`,
     [leagueId, null, `${m}-league-logo`],
   );
+  // Its invitation's email as sent (0049): one delivery row, its address kept as a key
+  // only, the email service's id for it holding the league's marker.
+  const deliveryJobId = randomUUID();
+  const deliveryMessageId = `${m}-message`;
+  await id(
+    pglite,
+    `insert into email_deliveries (league_id, job_id, kind, invitation_id, address_key, service_message_id)
+     values ($1, $2, 'invitation', $3, $4, $5)`,
+    [
+      leagueId,
+      deliveryJobId,
+      invitationId,
+      createHash('sha256').update(invitationEmail).digest('hex'),
+      deliveryMessageId,
+    ],
+  );
   // Its published design and its site (0020). The design is a starting design's with
   // the league's marker in a value of its own, so a read that met the other league's
   // release would carry its marker; each league's release is number 1.
@@ -736,6 +755,8 @@ export async function seededLeague(
     exportId,
     teamLogoId,
     leagueLogoId,
+    deliveryJobId,
+    deliveryMessageId,
     siteReleaseId,
     siteId,
   };
