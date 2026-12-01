@@ -58,15 +58,33 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
         and p.team_id = t.id)
   `.execute(trx);
   const teamIds = eligibleTeams.rows.map((row) => row.id);
+  // The logos of the teams it removes (step 2.274, 0046): of the league's binned teams that
+  // nothing points at, by the read's own conditions rather than by its ids, so this
+  // statement's league filter is the one that keeps another league's logos (a case in
+  // bin-cases proves it). Always the same teams as the ids: one transaction, same test.
+  await sql`
+    delete from logos l
+    where l.league_id = ${league} and exists (
+      select 1 from teams t
+      where t.league_id = l.league_id and t.id = l.team_id
+        and t.deleted_at <= ${at}::timestamptz
+        and not exists (select 1 from games g where g.league_id = t.league_id
+          and t.id in (g.home_team_id, g.away_team_id))
+        and not exists (select 1 from role_grants r where r.league_id = t.league_id
+          and r.scope_team_id = t.id)
+        and not exists (select 1 from invitations i where i.league_id = t.league_id
+          and i.scope_team_id = t.id)
+        and not exists (select 1 from standings_adjustments s where s.league_id = t.league_id
+          and s.team_id = t.id)
+        and not exists (select 1 from player_game_stats p where p.league_id = t.league_id
+          and p.team_id = t.id))
+  `.execute(trx);
   let teams = 0;
   if (teamIds.length > 0) {
     // What the teams own or have worked out goes with them.
     await sql`delete from standings_rows where league_id = ${league}
       and team_id = any(${teamIds}::uuid[])`.execute(trx);
     await sql`delete from roster_entries where league_id = ${league}
-      and team_id = any(${teamIds}::uuid[])`.execute(trx);
-    // Their logos too (step 2.274, 0046).
-    await sql`delete from logos where league_id = ${league}
       and team_id = any(${teamIds}::uuid[])`.execute(trx);
     teams = count(
       (

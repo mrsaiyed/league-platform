@@ -570,10 +570,18 @@ const leagueTables: LeagueTable[] = [
     // A new logo is a new row (T-836); removing one is the admin's to do (0046).
     canUpdate: false,
     canDelete: true,
-    insert: (leagueId) => [
-      `insert into logos (league_id, team_id, png, width, height)
-       values ($1, null, decode('89504e470d0a1a0a' || repeat('00', 40), 'hex'), 1, 1)`,
-      [leagueId],
+    // A fresh team's logo each time: a league keeps one crest only (logos_one_per_league).
+    insert: (leagueId, { defaultProgramId }) => [
+      `with season as (
+         insert into seasons (league_id, program_id, slug, name)
+         values ($1, $2, $3, 'Made-up Season') returning id
+       ), team as (
+         insert into teams (league_id, season_id, slug, name, stats_visibility)
+         select $1, season.id, 'first', 'First', 'everyone' from season returning id
+       )
+       insert into logos (league_id, team_id, png, width, height)
+       select $1, team.id, decode('89504e470d0a1a0a' || repeat('00', 40), 'hex'), 1, 1 from team`,
+      [leagueId, defaultProgramId, unique('season')],
     ],
   },
 ];

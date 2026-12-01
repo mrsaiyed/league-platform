@@ -3,6 +3,7 @@
 // Imported by isolation-cases.test-helper.ts.
 import { removeLeagueLogo, removeTeamLogo, setLeagueLogo, setTeamLogo } from '@srleagues/core';
 import { findLogo, findLogoFile, listLogos, putLogo, removeLogo } from '../queries/index.ts';
+import { logosStore } from '../stores/index.ts';
 import { madeUpPng } from '../stores/logo-png.test-helper.ts';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
@@ -36,6 +37,26 @@ registerIsolationCase({
   subject: removeLogo,
   name: "remove the target team's logo",
   run: (scope, target) => removeLogo(scope, target.teamId),
+});
+
+// The store core's commands are given: each of its three calls, aimed at the target.
+registerIsolationCase({
+  subject: logosStore,
+  name: "find the target team's logo through the store",
+  run: (scope, target) => logosStore(scope).find(target.teamId),
+});
+
+registerIsolationCase({
+  subject: logosStore,
+  name: "put a logo on the target's team through the store",
+  run: (scope, target) =>
+    logosStore(scope).put({ teamId: target.teamId, png: madeUpPng(8, 8), width: 8, height: 8 }),
+});
+
+registerIsolationCase({
+  subject: logosStore,
+  name: "remove the target team's logo through the store",
+  run: (scope, target) => logosStore(scope).remove(target.teamId),
 });
 
 registerCommandCase(setTeamLogo, harnessTx, {
