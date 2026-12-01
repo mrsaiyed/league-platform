@@ -8,7 +8,10 @@
 -- the old one from 3 to 0. A league made before keeps 3, for its current and new seasons
 -- (S-248, decided for you): this saves 3, as the league's own value, for every league that
 -- already has a season and has saved no value of its own. A league with no season yet holds
--- nothing, so it starts at 0 like a new one. A value a league saved is never touched.
+-- nothing, so it starts at 0 like a new one. Nor does a league still exactly as the internal
+-- tool makes it (league_removal_problems finds nothing, 0017/0030): nobody has done anything
+-- in it, so it starts at 0 like a new one, and it can still be removed, which a saved
+-- setting would refuse (step 2.263, fix 1). A value a league saved is never touched.
 --
 -- Run twice, it adds nothing the second time (the unique place index and "not exists").
 -- The value is the setting's stored document, { version, value }, as setSetting saves it.
@@ -22,6 +25,7 @@ insert into public.setting_values (league_id, level, key, value)
 select l.id, 'league', 'statistics.minimumGamesToRank', '{"version": 1, "value": 3}'::jsonb
 from public.leagues l
 where exists (select 1 from public.seasons s where s.league_id = l.id)
+  and cardinality(public.league_removal_problems(l.id)) > 0
   and not exists (
     select 1
     from public.setting_values v
