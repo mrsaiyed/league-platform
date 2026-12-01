@@ -263,6 +263,21 @@ const excused = new Map([
       " transaction's own (accounts has no league_id)",
     'lock-ownership-accounts.ts',
   ),
+  // Step 2.137 (T-885): an address's blocks, by its key only (0049). A complaint block is per
+  // league, by the transaction's own league read inside the function (current_league_id); a
+  // hard bounce blocks it for every league by design (S-251).
+  ...wholeFiles(
+    'only calls email_address_blocked (0049), which answers the account-wide bounce block' +
+      ' (S-251) or the complaint block of the league the transaction is set to itself' +
+      ' (current_league_id), for the one key given',
+    'email-address-blocked.ts',
+  ),
+  ...wholeFiles(
+    'only calls lift_email_block (0049), which lifts the account-wide bounce block (S-251)' +
+      ' or the complaint block of the league the transaction is set to itself' +
+      ' (current_league_id), for the one key given',
+    'lift-email-block.ts',
+  ),
   ...wholeFiles(
     'only calls purge_deleted_league (0039), which reads the league the transaction is set' +
       ' to itself (current_league_id) and names it on every line (T-615)',
@@ -308,7 +323,7 @@ const excused = new Map([
 // the five ownership files (O-7).
 // Step 2.131 added list-player-games.ts's three (one statement joined on league_id).
 // Step 2.274 added put-logo.ts (a lock and an insert; its delete is remove-logo.ts's, checked).
-const mostExcused = 141;
+const mostExcused = 142;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

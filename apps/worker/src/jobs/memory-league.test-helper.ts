@@ -143,11 +143,6 @@ export function memoryLeague() {
             }
             return 'recorded';
           },
-          unblock: async (address) => {
-            const before = mail.blocked.length;
-            mail.blocked = mail.blocked.filter((a) => a !== address.toLowerCase());
-            return mail.blocked.length < before;
-          },
         },
         jobs: { enqueue: async (job) => void staged.push(job) },
         leagues: { currentLeague: async () => s.league, leagueWording: async () => s.wording },

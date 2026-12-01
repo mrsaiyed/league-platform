@@ -8,7 +8,7 @@
 // row's league uses it (T-875).
 import { sql } from 'kysely';
 import { transactionOf, type AppScope } from '../db/transaction-scope.ts';
-import { unblockEmailAddress } from './unblock-email-address.ts';
+import { emailAddressKey } from '../db/email-address-key.ts';
 
 export type ChangeOwnEmailAnswer = 'changed' | 'taken';
 
@@ -32,7 +32,11 @@ export async function changeOwnEmail(
     throw new Error(`change_own_email answered ${String(rows[0]?.answer)}.`);
   }
   if (answer === 'changed') {
-    await unblockEmailAddress(scope, email);
+    // Every block on the new address goes, the account-wide bounce and each league's
+    // complaint, through the owner-run public.unblock_email_address (0049, T-885).
+    await sql`select public.unblock_email_address(${emailAddressKey(email)})`.execute(
+      transactionOf(scope),
+    );
     const former = before.rows[0]?.email ?? null;
     await sql`select public.forget_former_email_key(${former})`.execute(transactionOf(scope));
   }

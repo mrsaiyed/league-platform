@@ -6,7 +6,6 @@ import {
   emailAddressBlocked,
   insertEmailDelivery,
   recordEmailOutcomeRow,
-  unblockEmailAddress,
 } from '../queries/index.ts';
 
 export function emailDeliveriesStore(scope: LeagueScope): EmailDeliveriesStore {
@@ -14,6 +13,5 @@ export function emailDeliveriesStore(scope: LeagueScope): EmailDeliveriesStore {
     blockOf: (address) => emailAddressBlocked(scope, address),
     recordSent: (delivery) => insertEmailDelivery(scope, delivery),
     recordOutcome: (callback) => recordEmailOutcomeRow(scope, callback),
-    unblock: (address) => unblockEmailAddress(scope, address),
   };
 }

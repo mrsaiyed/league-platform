@@ -126,8 +126,14 @@ describe('email deliveries', () => {
         ])
       ).rows,
     ).toEqual([{ blocked_for: 'bounced' }]);
-    expect(await run(as(north), (tx) => tx.emailDeliveries.unblock(address))).toBe(true);
-    expect(await run(as(north), (tx) => tx.emailDeliveries.unblock(address))).toBe(false);
+    // Lifted as a confirmed change of email lifts it (changeOwnEmail, T-885).
+    const lift = `select public.unblock_email_address($1) as removed`;
+    expect((await pglite.query(lift, [emailAddressKey(address)])).rows).toEqual([
+      { removed: true },
+    ]);
+    expect((await pglite.query(lift, [emailAddressKey(address)])).rows).toEqual([
+      { removed: false },
+    ]);
     expect(await run(as(north), (tx) => tx.emailDeliveries.blockOf(address))).toBe(null);
   });
 

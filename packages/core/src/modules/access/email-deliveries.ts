@@ -80,8 +80,6 @@ export type EmailDeliveriesStore = {
     readonly serviceMessageId: string;
     readonly outcome: EmailOutcome;
   }) => Promise<EmailOutcomeRecorded>;
-  /** Lifts every block once the address's owner confirmed a change of email; whether one was there. */
-  readonly unblock: (address: string) => Promise<boolean>;
 };
 
 export type EmailDeliveriesTx = CommandTx & { readonly emailDeliveries: EmailDeliveriesStore };

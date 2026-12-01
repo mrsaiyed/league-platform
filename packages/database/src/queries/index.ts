@@ -58,7 +58,6 @@ export { emailAddressBlocked } from './email-address-blocked.ts';
 export { emailAddressKey } from '../db/email-address-key.ts';
 export { insertEmailDelivery } from './insert-email-delivery.ts';
 export { recordEmailOutcomeRow } from './record-email-outcome.ts';
-export { unblockEmailAddress } from './unblock-email-address.ts';
 export { liftEmailBlock } from './lift-email-block.ts';
 export { findLogo } from './find-logo.ts';
 export { findLogoFile } from './find-logo-file.ts';

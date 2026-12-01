@@ -97,8 +97,10 @@ describe('the invitation email and its delivery row', () => {
       status: 'blocked',
     });
 
-    // Once its owner fixed it, the address is emailed again.
-    expect(await transaction(context, (tx) => tx.emailDeliveries.unblock(address))).toBe(true);
+    // Once its owner fixed it (a confirmed change of email lifts the block, changeOwnEmail,
+    // T-885), the address is emailed again.
+    expect(db.mail.blocked).toContain(address.toLowerCase());
+    db.mail.blocked = db.mail.blocked.filter((a) => a !== address.toLowerCase());
     await runJob(again, secondJobId);
     expect(email.messages()).toHaveLength(2);
     expect(db.mail.deliveries.at(-1)).toMatchObject({ jobId: secondJobId, status: 'sent' });

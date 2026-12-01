@@ -468,10 +468,6 @@ const narrowLookups = new Map<unknown, string>([
     'which block stops the transaction league’s email to the key of the one address given (email_address_blocked): bounced, complained (that league’s own) or null, no league row read',
   ],
   [
-    databasePackage.unblockEmailAddress,
-    'lifts the block on the key of the one address given (unblock_email_address): a yes or no, no league row read or written',
-  ],
-  [
     databasePackage.liftEmailBlock,
     'lifts one block on the key of the one address given (lift_email_block): the hard bounce’s, or the complaint of the transaction’s own league only; a yes or no, no league row read or written; tested in email-deliveries-store.test.ts',
   ],
