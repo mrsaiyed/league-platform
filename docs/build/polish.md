@@ -308,6 +308,12 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.269: the set-up's tests: no web case of a full admin (not owner), nor of an empty league that skips the type screen and reaches "Starting settings" (it shows the preset's rules though no season holds them); the read-only "Kind of league" page is checked by no test (review L9, fix 2)
 
 - 2.74: the job's re-read of played games before saving is a second read in the same transaction, not a lock; a game going live in between is still possible (narrow)
+- 2.137: a signed email-service callback replayed inside its five minutes is accepted again (no store of `webhook-id`); harmless while every move only goes forward, a test should pin that (review L3)
+- 2.137: a `whsec_` callback secret too short (13 bytes decoded) passes the config's length check and stops the web app at start-up; check the decoded length in the config schema (review L4)
+- 2.137: the email callback's 64 KB cap is checked after the whole body is read (`email-status.ts`); with no `content-length` an unsigned caller can send any size: read `request.body` by chunks and stop at 64 KB (look L1)
+- 2.137: an erased account's delivery rows keep the email service's message id, by which the service's own record still gives the address; say so with the service's retention in the privacy record, or delete the service's record at erasure (look L2)
+- 2.137: the SQL address key trims spaces only (`btrim` in 0049) and `emailAddressKey` trims all white space; harmless while stored addresses have none, a test should pin that the two agree (look L3)
+- 2.137: a signed callback for a delivery we will never know answers 503 for as long as the service retries; answer 200 once its own timestamp is a few minutes old (`email-status.ts`, look L4)
 
 - 2.269: the read-only Kind of league page of an archived or suspended league has no test
 - 2.232: a team with only people who left says "No roster is listed for this team." above "Left the team", and its card says "Roster"; true but reads oddly (review L1)
@@ -328,3 +334,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.169 (review L3): the home page's leaders section holding only the wait sentence is not looked at in a browser at 390 wide (an `EmptyPanel` in a `Section`, as elsewhere).
 - 2.169 (review L4): `PublicSeason.completed` is optional so that test fakes need no change; both ports set it, and an absent value reads as a season still being played.
 - 2.277 (the founder's window's walk, 2026-12-01): on Starting settings the Clock row's value is a whole sentence that wraps to three lines ("Stop clock: it stops by itself when a foul is recorded"); the row wants two words ("Stop clock"), the sentence belongs on the row's own page.
+
+- 2.137 second look Lows (relayed by the fourteenth lead): L5 forget_former_email_key takes any address (0049:195-231), tighter inside change_own_email; L6 the invitation job reads without a lock, an erasure can leave a key (job reads `for share`, erase_account touches invitations first); L7 two keys of a former address outlive T-875 (a cancelled pending invitation's; a block after erasure); L8 0049:220 and 0049:524 update email_deliveries in different orders, change of email not behind onceMoreOnDeadlock; L9 startup.test.ts:988-991 swallows startWebApp failures, an alarm that throws stops start-up (startup.ts:273); L10 forget_former_email_key reads every account, no index.

@@ -64,6 +64,7 @@ export const fields = {
   TURNSTILE_SITE_KEY: { secret: false },
   TURNSTILE_SECRET_KEY: { secret: true },
   RESEND_API_KEY: { secret: true },
+  EMAIL_CALLBACK_SECRET: { secret: true },
   EMAIL_FROM: { secret: false },
   GOOGLE_SIGN_IN: { secret: false },
   CONTACT_EMAIL: { secret: false },
@@ -246,6 +247,10 @@ const schema = z.object({
   TURNSTILE_SECRET_KEY: secretText(16).optional(),
   // Only production sends email (T-140); elsewhere every email is captured.
   RESEND_API_KEY: secretText(8).optional(),
+  // The email service's signing secret for its callbacks (step 2.137, T-865): left out,
+  // POST /api/v1/email/status answers not-found and nothing is recorded; with RESEND_API_KEY
+  // set, start-up says so at error level (emailCallbackOffLine, fix 2) and starts all the same.
+  EMAIL_CALLBACK_SECRET: secretText(24).optional(),
   EMAIL_FROM: text.regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'must be an email address'),
   // Whether "Continue with Google" is set up on the sign-in service (record 091): 'on' once
   // Google is configured there, so the sign-in screens draw the button; 'off' (the default)
@@ -290,6 +295,7 @@ const optional: readonly ConfigName[] = [
   'TURNSTILE_SITE_KEY',
   'TURNSTILE_SECRET_KEY',
   'RESEND_API_KEY',
+  'EMAIL_CALLBACK_SECRET',
   'GOOGLE_SIGN_IN',
   'CONTACT_EMAIL',
 ];

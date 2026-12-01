@@ -22,6 +22,8 @@
 //
 // packages/database is handed in, not imported: Node.js loads it when the app starts
 // (container.ts), so Next.js never bundles it.
+import { emailCallbacks } from '@srleagues/providers';
+import { emailStatusHandler } from './email-status.ts';
 import {
   fail,
   isLeagueIdFormat,
@@ -34,6 +36,7 @@ import {
   type RestoreGameTx,
   type CommandDeps,
   type Result,
+  recordEmailOutcome,
 } from '@srleagues/core';
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
@@ -80,6 +83,7 @@ export type DatabaseQueries = Pick<
   typeof DatabaseModule,
   | 'withTransaction'
   | 'commandTransaction'
+  | 'emailDeliveriesStore'
   | 'exportsStore'
   | 'findLogoFile'
   | 'listLogos'
@@ -173,6 +177,8 @@ export type DatabasePortsOptions = {
    * made-up database. Left out, the worker builds them.
    */
   readonly buildQueuedExports?: ((leagueId: string, exportId: string) => Promise<void>) | null;
+  /** The email service's signing secret for its callbacks (step 2.137); left out, none are taken. */
+  readonly emailCallbackSecret?: string | null;
 };
 
 /** How often one sign-in user's account problem is logged again: once an hour (T-86). */
@@ -501,6 +507,20 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // saved play is not published; a watcher's page asks for the snapshot again.
     publishPlays: async () => {},
     liveFeed: null,
+    // The email service's callbacks, each proved by its signature (step 2.137).
+    emailStatus:
+      options.emailCallbackSecret === undefined || options.emailCallbackSecret === null
+        ? null
+        : emailStatusHandler({
+            checker: emailCallbacks({ secret: options.emailCallbackSecret }),
+            record: (callback) =>
+              database.commandTransaction(db, (scope) => ({
+                jobs: database.jobsStore(scope),
+                emailDeliveries: database.emailDeliveriesStore(scope),
+              }))({ leagueId: callback.leagueId, accountId: null, requestId: randomUUID() }, (tx) =>
+                recordEmailOutcome(tx, callback),
+              ),
+          }),
     madeUpWorld: false,
     testCopy: options.testCopy ?? false,
     // The health check asks the database itself (health.ts).

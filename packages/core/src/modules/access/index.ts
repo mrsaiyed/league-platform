@@ -79,6 +79,16 @@ export {
   type NonRoleRequirement,
 } from './command-requirements.ts';
 export { roleGranted, roleRevoked, type RoleGranted, type RoleRevoked } from './events.ts';
+export {
+  recordEmailOutcome,
+  type EmailCallback,
+  type EmailBlock,
+  type EmailCallbackChecker,
+  type EmailDeliveriesStore,
+  type EmailDeliveriesTx,
+  type EmailOutcome,
+  type EmailOutcomeRecorded,
+} from './email-deliveries.ts';
 export { issueInvitationLink, type InvitationLink } from './invitation-link.ts';
 export { hashInvitationToken } from './invitation-token.ts';
 export {
@@ -103,6 +113,7 @@ export type {
   ActivityTx,
   Grant,
   Invitation,
+  UndeliveredInvitation,
   NewGrant,
   NewInvitation,
   PermissionsTx,

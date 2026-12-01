@@ -37,6 +37,18 @@ describe('resendInvitation', () => {
     expect(db.state.activity.at(-1)).toMatchObject({ action: 'access.resend_invitation' });
   });
 
+  it('lifts a hard bounce of an invitation that could not be delivered, never a complaint (S-251)', async () => {
+    const { db, deps, as, invitationId } = await invited();
+    expect(await resendInvitation(as(adminId), { invitationId }, deps)).toMatchObject({ ok: true });
+    expect(db.state.liftedBlocks ?? []).toEqual([]);
+    db.state.undelivered = [{ invitationId, reason: 'complained' }];
+    expect(await resendInvitation(as(adminId), { invitationId }, deps)).toMatchObject({ ok: true });
+    expect(db.state.liftedBlocks ?? []).toEqual([]);
+    db.state.undelivered = [{ invitationId, reason: 'bounced' }];
+    expect(await resendInvitation(as(adminId), { invitationId }, deps)).toMatchObject({ ok: true });
+    expect(db.state.liftedBlocks).toEqual([{ address: 'a@example.test', why: 'bounced' }]);
+  });
+
   it('refuses an accepted or cancelled invitation, and an unknown one', async () => {
     const { db, deps, as, invitationId } = await invited();
     const stored = db.state.invitations[0];
