@@ -269,3 +269,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
 
 - 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
+
+- 2.266: while a notice is in the pad on an upright phone there is no "?" at all, so the help cannot be reached until the notice goes (as the old hint was replaced)
+
+- 2.266: tablet upright, before the first play, the "?" and the opened help sit in the right-hand column with nothing to their left

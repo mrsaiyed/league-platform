@@ -1676,11 +1676,8 @@
   font-size: 13px;
   line-height: 1.25;
 }
-/* While the Start clock button is offered the hint is its first two sentences, as before
-   the first play: the button's own line has said the rest. And before tip-off, once both
-   lineups are set, the button IS what to do next ("Start it at the tip."), so the words
+/* Before tip-off, once both lineups are set, the button IS what to do next ("Start it at the tip."), so the words
    that said to check the numbers and tap the starters make way for it. */
-.court-pad[data-start] .court-hint p:nth-of-type(n + 3),
 .court-pad[data-start] .court-pregame > .court-label,
 .court-pad[data-start] .court-pregame > p {
   display: none;
@@ -1742,9 +1739,6 @@
   block-size: 0;
   margin-block-end: -3px;
 }
-.court-pregame ~ .court-help .court-hint p:nth-of-type(n + 3) {
-  display: none;
-}
 .court[data-stage='lineups'] .court-help {
   display: none;
 }
@@ -1802,12 +1796,27 @@
     inset-block-start: 0;
     inset-inline-end: 0;
   }
-  .court-slot-rest:not(:empty) {
+  .court-rest:has(.court-help) .court-slot-rest:not(:empty) {
     margin-inline-end: 52px;
   }
 }
 .court-hint[hidden] {
   display: none;
+}
+/* Opened on the scorekeeper's own asking, the help shows all its sentences: it keeps its
+   height and the pad at rest scrolls within itself where they do not fit. */
+.court-help[data-open] {
+  flex: none;
+}
+.court-help[data-open] .court-hint {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+@media (min-width: 700px) and (min-height: 760px) {
+  .court-help[data-open] .court-hint {
+    flex: none;
+  }
 }
 /* How to substitute is said in the words that fit what is on the screen: the second
    wording only where the bench is folded away (a short phone, further down). */
@@ -4040,20 +4049,9 @@
 }
 
 /* ---- Wherever the pad at rest is a narrow column and holds the latest play's line (a
-   phone either way up; a wide screen too low for the log's own panel), that line takes
-   the place of part of the hint: once a game is under way the hint is its first three
-   sentences while the clock runs (the fourth, that every tap is kept, is what the saved
-   line and the latest play now show), and its first while the Start clock button or the
-   way to the next period stands over it. ------------------------------------------- */
+   phone either way up; a wide screen too low for the log's own panel). The opened help
+   shows every sentence (step 2.266): where they do not fit they scroll within the pad. ------------------------------------------- */
 @media (max-width: 699px), (max-height: 520px), (min-width: 880px) and (max-height: 759px) {
-  .court-slot-rest:not(:empty) ~ .court-help .court-hint p:nth-of-type(n + 4),
-  .court-pad[data-start]
-    .court-slot-rest:not(:empty)
-    ~ .court-help
-    .court-hint
-    p:nth-of-type(n + 2) {
-    display: none;
-  }
   /* Under that line the hint has no title of its own drawn: the line over it sets it
      apart, and a title can never be left standing alone where no sentence fits under
      it (a phone in its browser, the Start clock button offered and a sentence being

@@ -28,6 +28,8 @@ import {
   type PointerEvent,
   type ReactNode,
   type Ref,
+  useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -706,7 +708,7 @@ function Pad(props: CourtViewProps) {
           ) : null}
           {(props.noticesIn === 'pad' && props.notices !== undefined && props.notices !== null) ||
           (props.padNotice !== undefined && props.padNotice !== null) ? (
-            <div className="court-notices court-notices-pad" data-pad-notices="">
+            <div className="court-notices court-notices-pad" data-pad-notices="" tabIndex={-1}>
               {props.padNotice}
               {props.noticesIn === 'pad' ? props.notices : null}
             </div>
@@ -729,8 +731,24 @@ function Pad(props: CourtViewProps) {
 function HowTo(props: { readonly t: Translate; readonly turnovers: boolean }) {
   const { t, turnovers } = props;
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  // When a notice takes the help's place while "?" has the focus, the focus goes to the
+  // notice (or the pad's first button), never to the page's body.
+  useLayoutEffect(() => {
+    const mine = box.current;
+    return () => {
+      if (mine === null || !mine.contains(document.activeElement)) return;
+      queueMicrotask(() => {
+        const pad = document.querySelector<HTMLElement>('[data-pad]');
+        (
+          pad?.querySelector<HTMLElement>('[data-pad-notices]') ??
+          pad?.querySelector<HTMLElement>('button')
+        )?.focus();
+      });
+    };
+  }, []);
   return (
-    <div className="court-help" data-help="" data-open={open ? '' : undefined}>
+    <div className="court-help" data-help="" data-open={open ? '' : undefined} ref={box}>
       <button
         type="button"
         className="court-help-button"

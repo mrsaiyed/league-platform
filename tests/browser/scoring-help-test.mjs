@@ -82,12 +82,31 @@ const helpNow = (page) =>
         b.right <= window.innerWidth,
       hintDrawn: hint !== null && hint.getClientRects().length > 0,
       sentences: shown.length,
-      sentencesWhole: shown.every((p) => {
-        const r = p.getBoundingClientRect();
-        return (
-          edge !== undefined && r.bottom <= edge.bottom + 0.5 && r.right <= window.innerWidth + 0.5
+      // Every sentence is reached: the first at the top of the pad, the last at its end
+      // (the pad scrolls within itself where they do not all fit), none past the side. A
+      // pixel and a half is the pad's own rounding: the last line was measured 1 px under.
+      sentencesAll: hint === null ? 0 : hint.querySelectorAll('p').length,
+      sentencesWhole: (() => {
+        if (edge === undefined || rest === null || shown.length === 0) return shown.length === 0;
+        rest.scrollTop = 0;
+        const first = shown[0].getBoundingClientRect();
+        rest.scrollTop = rest.scrollHeight;
+        const last = shown[shown.length - 1].getBoundingClientRect();
+        const sideways = shown.some(
+          (p) => p.getBoundingClientRect().right > window.innerWidth + 0.5,
         );
-      }),
+        rest.scrollTop = 0;
+        return first.top >= edge.top - 0.5 && last.bottom <= edge.bottom + 1.5 && !sideways;
+      })(),
+      focusOnButton: document.activeElement === button,
+      focusIn:
+        document.activeElement !== document.body &&
+        (document.querySelector('[data-pad]')?.contains(document.activeElement) ?? false),
+      startBar: document.querySelector('[data-pad] [data-start-bar]') !== null,
+      slotMargin:
+        document.querySelector('.court-slot-rest') === null
+          ? null
+          : getComputedStyle(document.querySelector('.court-slot-rest')).marginInlineEnd,
       sideways: document.documentElement.scrollWidth - window.innerWidth,
     };
   });
@@ -150,7 +169,7 @@ async function oneGame(browser, size) {
         `${at}: opened: aria-expanded true, the sentences drawn and whole, nothing sideways`,
         open.expanded === 'true' &&
           open.hintDrawn &&
-          open.sentences >= 2 &&
+          open.sentences === open.sentencesAll &&
           open.sentencesWhole &&
           open.buttonWhole &&
           open.sideways <= 0,
@@ -179,6 +198,71 @@ async function oneGame(browser, size) {
       );
     });
 
+    await step(
+      `${at}: Escape closes the open help first, keeps focus on "?", keeps Start clock`,
+      async () => {
+        const button = page.locator('[data-help-button]');
+        const before = await helpNow(page);
+        await button.focus();
+        await button.press('Enter');
+        await twoFrames(page);
+        const opened = await helpNow(page);
+        await page.keyboard.press('Escape');
+        await twoFrames(page);
+        const after = await helpNow(page);
+        note(
+          `${at}: Escape closed the help, the focus is on "?" and Start clock is as it was`,
+          opened.expanded === 'true' &&
+            after.expanded === 'false' &&
+            !after.hintDrawn &&
+            after.focusOnButton &&
+            after.startBar === before.startBar,
+          JSON.stringify({ before: before.startBar, opened: opened.expanded, after }),
+        );
+        if (before.startBar) {
+          await page.keyboard.press('Escape');
+          await twoFrames(page);
+          note(
+            `${at}: with the help closed, Escape still hides Start clock`,
+            !(await helpNow(page)).startBar,
+          );
+        }
+      },
+    );
+
+    await step(`${at}: a tap on a player closes the help, and focus is not lost`, async () => {
+      const button = page.locator('[data-help-button]');
+      await button.tap();
+      await twoFrames(page);
+      note(`${at}: the help is open`, (await helpNow(page)).expanded === 'true');
+      await c.tile('home', 7).tap();
+      await c.pad.locator('[data-options]').waitFor();
+      const seen = await helpNow(page);
+      note(
+        `${at}: the player's buttons replace the help (it would cover them), which stays closed after`,
+        !seen.hintDrawn && !seen.button,
+        JSON.stringify(seen),
+      );
+      await page.keyboard.press('Escape');
+      await c.pad.locator('[data-rest]').waitFor();
+      const back = await helpNow(page);
+      note(`${at}: back at rest the help is closed`, back.expanded === 'false' && !back.hintDrawn);
+      // The help gives its place away while "?" has the focus (as a notice does): the
+      // focus goes into the pad, never to the page's body.
+      await page.evaluate(() => document.querySelector('[data-help-button]').focus());
+      await page.evaluate(() =>
+        document
+          .querySelector('[data-scoring] [data-side="home"][data-player], [data-player]')
+          // detail 1: a pointer's click, not the keyboard's, so nothing sets the focus
+          .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })),
+      );
+      await c.pad.locator('[data-options]').waitFor();
+      await twoFrames(page);
+      note(`${at}: the focus is in the pad, not on the page`, (await helpNow(page)).focusIn);
+      await page.keyboard.press('Escape');
+      await c.pad.locator('[data-rest]').waitFor();
+    });
+
     await step(`${at}: scoring is as before`, async () => {
       const id = await c.tile('home', 5).getAttribute('data-player');
       await c.tile('home', 5).tap();
@@ -192,6 +276,31 @@ async function oneGame(browser, size) {
         JSON.stringify(await c.score()),
       );
       note(`${at}: and the help is still closed after it`, !(await helpNow(page)).hintDrawn);
+    });
+
+    await step(`${at}: no margin kept for a "?" that is not there`, async () => {
+      const id = await c.tile('home', 3).getAttribute('data-player');
+      await context.setOffline(true);
+      await c.tile('home', 3).tap();
+      await c.pad.locator(`[data-options="${id}"]`).waitFor();
+      await c.pad.locator('[data-act="p1"]').tap();
+      await c.root.locator('[data-saved-banner][data-state="waiting"]').waitFor();
+      await c.pad.locator('[data-rest]').waitFor();
+      await twoFrames(page);
+      if (size.width < 700) {
+        note(`${at}: the latest play's line is drawn`, await c.latest.isVisible());
+        const margin = () =>
+          page.evaluate(
+            () => getComputedStyle(document.querySelector('.court-slot-rest')).marginInlineEnd,
+          );
+        note(`${at}: with the "?" beside it the line gives up 52 px`, (await margin()) === '52px');
+        // The "?" is taken out of the page, as a notice takes its place: no margin is kept.
+        await page.evaluate(() => document.querySelector('[data-help]').remove());
+        const without = await margin();
+        note(`${at}: with no "?" the line keeps no margin for it`, without === '0px', without);
+      }
+      await context.setOffline(false);
+      await c.saved();
     });
 
     note(`${at}: no script errors`, errors.length === 0, errors.join(' | '));
