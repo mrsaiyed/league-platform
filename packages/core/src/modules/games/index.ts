@@ -15,7 +15,7 @@ export {
   type GamesNeedingResult,
 } from './commands/list-games-needing-result.ts';
 export {
-  earlierRoundGamesLimit,
+  earlierGamesPageSize,
   earlierRoundsLimit,
   listEarlierGames,
   type EarlierGames,
@@ -53,6 +53,7 @@ export {
 } from './public-game-state.ts';
 export { earlierRoundKey, parseEarlierRoundKey } from './earlier-round-key.ts';
 export {
+  earlierPageOf,
   earlierRoundsOf,
   inEarlierRound,
   isEarlierGame,
@@ -275,6 +276,7 @@ export {
   type LeagueSettingRows,
 } from './queries/read-scoring-name-view.ts';
 export type {
+  EarlierGamesFilter,
   EarlierRoundCount,
   EarlierRoundRef,
   GameAtSameTime,

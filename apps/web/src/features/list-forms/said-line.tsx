@@ -10,10 +10,13 @@ import { saidRole, type SaidKind } from './said-kind.ts';
 
 export function SaidLine({
   kind,
+  id,
   children,
   takeFocus = false,
 }: {
   readonly kind: SaidKind;
+  /** Its own place (#…), for a save that sends the browser to the line itself. */
+  readonly id?: string | undefined;
   readonly children: ReactNode;
   /**
    * Arrived at after a redirect (a settings row's "Saved", step 2.267): the button that
@@ -42,6 +45,7 @@ export function SaidLine({
   return (
     <div
       ref={ref}
+      id={id}
       className="ui-notice"
       data-kind={kind}
       role={saidRole(kind)}

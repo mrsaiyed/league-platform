@@ -4,7 +4,13 @@
 // league's today, and is decided or called off (isOverOrCalledOff); every other game from
 // before today still needs a result and is listed there instead.
 import { isOverOrCalledOff } from './game-fields.ts';
-import type { EarlierRoundCount, EarlierRoundRef, GameInWindow } from './ports.ts';
+import { oldestFirst } from './needs-result.ts';
+import type {
+  EarlierGamesFilter,
+  EarlierRoundCount,
+  EarlierRoundRef,
+  GameInWindow,
+} from './ports.ts';
 
 /** A game with the round it is in, if any. */
 export type GameWithRound = GameInWindow & {
@@ -67,4 +73,35 @@ export function earlierRoundsOf(
         (a.roundId ?? '').localeCompare(b.roundId ?? ''),
     )
     .slice(0, limit);
+}
+
+/**
+ * A page of the earlier games (step 2.264), as list-earlier-games.ts reads it in SQL: those
+ * `kept` (the person's reach) of the round named, if one is, and older than the game named
+ * by `before` (found among every one of `entries`; none at all when it is not one of them),
+ * newest first, then by id, the higher first; at most `limit`.
+ */
+export function earlierPageOf(
+  entries: readonly GameWithRound[],
+  today: string,
+  filter: EarlierGamesFilter,
+  kept: (entry: GameWithRound) => boolean,
+  limit: number,
+): readonly GameInWindow[] {
+  const before =
+    filter.before === undefined
+      ? undefined
+      : entries.find((e) => e.game.id === filter.before)?.game;
+  if (filter.before !== undefined && (before === undefined || before.startsAt === null)) return [];
+  return entries
+    .filter(
+      (e) =>
+        isEarlierGame(e, today) &&
+        (filter.round === undefined || inEarlierRound(e, filter.round)) &&
+        (before === undefined || oldestFirst(e.game, before) < 0) &&
+        kept(e),
+    )
+    .sort((a, b) => oldestFirst(b.game, a.game))
+    .slice(0, limit)
+    .map(({ round: _round, ...entry }) => entry);
 }

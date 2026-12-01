@@ -13,10 +13,13 @@
 //   names it on the screen without scrolling, and it is gone from that list. Its page
 //   says the day it was played, and its week's heading on the schedule names its games'
 //   own days (step 2.261).
-// - A game from three weeks back is found under "Earlier games" in two taps: the way to
-//   Earlier games at the top, then its round in the round picker.
-// - The archived league has 300 past games: Games still opens quickly and small, offering
-//   its thirty rounds and drawing one round's ten games at a time.
+// - Step 2.264 (S-221): the game just made final stays in sight, the notice saying it is now
+//   under "Earlier games", and is seen there without choosing a round, its link leading to
+//   it. Earlier games show at once, newest first; a game from three weeks back is found
+//   with its round chosen in the round picker, which stays as a filter.
+// - The archived league has 300 past games: Games still opens quickly and small, drawing
+//   its newest twenty earlier games, a page at a time ("Older games", "Back to the newest
+//   games"), offering its thirty rounds as a filter, one round's ten games when chosen.
 // - In the league that scores assigned games only, a scorekeeper sees under "Needs a
 //   result" only their one assigned past game, while its admin sees the game under way.
 // - Accessibility checks (T-186) and no sideways scrolling at phone width (A-2).
@@ -77,8 +80,8 @@ if (built) {
   });
 }
 
-async function signedInAs(token) {
-  const context = await browser.newContext({ viewport: phone });
+async function signedInAs(token, options = {}) {
+  const context = await browser.newContext({ viewport: phone, ...options });
   await context.addCookies([{ name: 'srl_session', value: token, url: origin }]);
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
@@ -133,7 +136,7 @@ async function earlierRound(page, key) {
   await page.getByRole('link', { name: 'Earlier games', exact: true }).first().click();
   await Promise.all([
     page.waitForURL((url) => url.searchParams.get('round') === key),
-    part(page, 'Earlier games').getByLabel('Round').selectOption(key),
+    part(page, 'Earlier games').locator('select[name="round"]').selectOption(key),
   ]);
   await part(page, 'Earlier games').locator('li[id^="game-"]').first().waitFor();
 }
@@ -171,6 +174,7 @@ if (browser) {
         ...(await idsIn(needs)),
         ...(await idsIn(part(page, 'Today'))),
         ...(await idsIn(part(page, 'This week'))),
+        ...(await idsIn(part(page, 'Earlier games'))),
       ];
       note('each game is on the page once', new Set(all).size === all.length, all.join(' '));
       note(
@@ -186,9 +190,11 @@ if (browser) {
       await first.getByRole('button', { name: 'Yes, make it final' }).click();
       const saved = page.getByRole('status').filter({ hasText: 'Saved: Badgers 45, Herons 50' });
       await saved.waitFor();
+      const savedWords =
+        'Saved: Badgers 45, Herons 50 is final. It is now under Earlier games. See it there';
       note(
-        '"Saved" names the game and its score',
-        (await saved.textContent()) === 'Saved: Badgers 45, Herons 50 is final.',
+        '"Saved" names the game and its score, and says where it went',
+        (await saved.textContent()) === savedWords,
         (await saved.textContent()) ?? '',
       );
       note('"Saved" is on the screen without scrolling', await seenWhole(saved));
@@ -202,13 +208,41 @@ if (browser) {
         page.url(),
       );
 
-      // It is final: found in its earlier round, with its score.
-      await earlierRound(page, 'r-01900000-0000-7000-8000-0000b2000003');
-      const now = part(page, 'Earlier games').locator(`li[id="game-${threeDaysAgo}"]`);
+      // S-221: it is under "Earlier games" at once, no round chosen, final with its score,
+      // said once only (at the top), and the notice's link leads to it.
+      const earlier = part(page, 'Earlier games');
+      const now = earlier.locator(`li[id="game-${threeDaysAgo}"]`);
       note(
-        'the game is final, in its earlier round',
+        'with no round chosen, the game is under "Earlier games", final, with its score',
         (await now.getByText('Final', { exact: true }).count()) === 1 &&
           (await now.getByText('50').count()) >= 1,
+      );
+      note(
+        'the round picker offers every round, and is left at it',
+        (await earlier.locator('select[name="round"]').inputValue()) === '' &&
+          (await earlier.locator('h3').first().textContent()) === 'Every round, newest first',
+        (await earlier.locator('h3').first().textContent()) ?? '',
+      );
+      note(
+        '"Saved" is said once, not again beside the game',
+        (await page.locator('[data-said]').count()) === 1,
+      );
+      await saved.getByRole('link', { name: 'See it there' }).click();
+      await page.waitForURL((url) => url.hash === `#game-${threeDaysAgo}`);
+      await page.waitForFunction(
+        (id) => {
+          const box = document.getElementById(id)?.getBoundingClientRect();
+          return box !== undefined && box.top >= 0 && box.top < window.innerHeight;
+        },
+        `game-${threeDaysAgo}`,
+        { timeout: 5000 },
+      );
+      note('"See it there" leads to the game under "Earlier games"', true);
+      // The round, as a filter, still finds it.
+      await earlierRound(page, 'r-01900000-0000-7000-8000-0000b2000003');
+      note(
+        'the game is in its earlier round too',
+        (await idsIn(part(page, 'Earlier games'))).includes(threeDaysAgo),
       );
       await page.reload();
       note(
@@ -246,14 +280,14 @@ if (browser) {
     }
   });
 
-  await step('a game from three weeks back is found in two taps', async () => {
+  await step('a game from three weeks back is found with its round as a filter', async () => {
     const { context, page } = await signedInAs('local-owner-token');
     try {
       await openGames(page, 'north-valley');
       const earlier = part(page, 'Earlier games');
       note(
-        'before a round is chosen, "Earlier games" shows no game',
-        (await earlier.locator('li[id^="game-"]').count()) === 0,
+        'before a round is chosen, "Earlier games" shows its games at once',
+        (await earlier.locator('li[id^="game-"]').count()) > 0,
       );
       await earlierRound(page, fallRoundOne);
       note(
@@ -279,7 +313,7 @@ if (browser) {
     }
   });
 
-  await step('a league with 300 past games still opens quickly, a round at a time', async () => {
+  await step('a league with 300 past games still opens quickly, a page at a time', async () => {
     const { context, page } = await signedInAs('local-owner-token');
     try {
       await page.goto(`${origin}/old-meadow/admin`);
@@ -297,27 +331,73 @@ if (browser) {
       const took = Date.now() - started;
       const size = await page.evaluate(() => document.documentElement.outerHTML.length);
       note('Games opens within 5 seconds', took < 5000, `${took} ms`);
+      const firstPage = await idsIn(part(page, 'Earlier games'));
       note(
-        'the page holds no game before a round is chosen',
-        (await page.locator('li[id^="game-"]').count()) === 0,
+        'the newest twenty earlier games are drawn at once, no round chosen',
+        firstPage.length === 20,
+        String(firstPage.length),
       );
-      note('the page is small (under 150 KB)', size < 150_000, `${size} characters`);
+      console.log(`300 past games, first page: ${size} characters`);
+      // Measured 192,249 characters (step 2.264, fix 1): the ceiling is kept just above it.
+      note('the page is small (under 210 KB)', size < 210_000, `${size} characters`);
       const options = await part(page, 'Earlier games')
-        .getByLabel('Round')
+        .locator('select[name="round"]')
         .locator('option')
         .allTextContents();
       note(
-        'the picker offers the thirty rounds, ten games each',
-        options.length === 31 && options.slice(1).every((o) => o.endsWith('(10)')),
+        'the picker offers every round, then the thirty rounds, ten games each',
+        options.length === 31 &&
+          options[0] === 'Every round' &&
+          options.slice(1).every((o) => o.endsWith('(10)')),
         `${options.length}: ${options.slice(0, 3).join(' | ')}`,
+      );
+      // A page at a time: older games, then back to the newest.
+      note(
+        'the first page offers no way back, only "Older games"',
+        (await page.locator('[data-earlier-newest]').count()) === 0 &&
+          (await page.locator('[data-earlier-older]').count()) === 1,
+      );
+      await Promise.all([
+        page.waitForURL((url) => url.searchParams.get('before') === firstPage.at(-1)),
+        page.getByRole('link', { name: 'Older games', exact: true }).click(),
+      ]);
+      const secondPage = await idsIn(part(page, 'Earlier games'));
+      note(
+        'the next page holds the next twenty, none of the first',
+        secondPage.length === 20 && secondPage.every((id) => !firstPage.includes(id)),
+        secondPage.join(' '),
+      );
+      const ordered = [...firstPage, ...secondPage];
+      note(
+        'page after page, newest first',
+        ordered.every((id, i) => i === 0 || id < (ordered[i - 1] ?? '')),
+        ordered.join(' '),
+      );
+      await Promise.all([
+        page.waitForURL((url) => url.search === ''),
+        page.getByRole('link', { name: 'Back to the newest games', exact: true }).click(),
+      ]);
+      note(
+        '"Back to the newest games" shows the first page again',
+        (await idsIn(part(page, 'Earlier games'))).join(' ') === firstPage.join(' '),
       );
       await earlierRound(page, historyRoundTen);
       const shown = await idsIn(part(page, 'Earlier games'));
       const after = await page.evaluate(() => document.documentElement.outerHTML.length);
-      note('one round is drawn: its ten games', shown.length === 10, String(shown.length));
       note(
-        'with a round shown the page is still small (under 400 KB)',
-        after < 400_000,
+        'with a round chosen, its ten games are drawn',
+        shown.length === 10,
+        String(shown.length),
+      );
+      note(
+        'a round of ten has no other page',
+        (await page.locator('[data-earlier-paging]').count()) === 0,
+      );
+      console.log(`300 past games, one round shown: ${after} characters`);
+      note(
+        // Measured 140,190 characters (step 2.264, fix 1).
+        'with a round shown the page is still small (under 155 KB)',
+        after < 155_000,
         `${after}`,
       );
       await accessible(page, '300 past games');
@@ -366,6 +446,56 @@ if (browser) {
       );
     } finally {
       await admin.context.close();
+    }
+  });
+
+  // Step 2.264, fix 1 (T-833): with scripts off the browser follows the save's address, so
+  // it must land on the "Saved" line itself (at the top), not on the game's card further
+  // down under "Earlier games". The draft league's unscored game, after the scorekeeper's
+  // step above has seen it under "Needs a result".
+  await step('with scripts off, "Saved" is on the screen after a final score', async () => {
+    const { context, page } = await signedInAs('local-admin-token', { javaScriptEnabled: false });
+    try {
+      await page.goto(`${origin}/quiet-pines/admin/games`);
+      const card = part(page, 'Needs a result').locator(`li[id="game-${draftUnscored}"]`);
+      await card.getByText('Enter the final score').click();
+      await card.getByLabel('Score for Hawks').fill('61');
+      await card.getByLabel('Score for Bears').fill('57');
+      await card.getByRole('button', { name: 'Save final score' }).click();
+      await page.getByRole('button', { name: 'Yes, make it final' }).click();
+      const saved = page.getByRole('status').filter({ hasText: 'Saved: Bears 57, Hawks 61' });
+      await saved.waitFor();
+      note(
+        'with scripts off, the save lands on the "Saved" line\'s own place',
+        new URL(page.url()).hash === '#saved',
+        page.url(),
+      );
+      note(
+        'with scripts off, "Saved" says where the game went',
+        (await saved.textContent())?.endsWith('It is now under Earlier games. See it there') ===
+          true,
+        (await saved.textContent()) ?? '',
+      );
+      const box = await saved.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return `top ${Math.round(r.top)}, scrollY ${Math.round(window.scrollY)}`;
+      });
+      note(
+        'with scripts off, "Saved" is on the screen without scrolling',
+        await seenWhole(saved),
+        box,
+      );
+      note(
+        'with scripts off, the line keeps its link to the game',
+        (await saved.getByRole('link', { name: 'See it there' }).getAttribute('href')) ===
+          `#game-${draftUnscored}`,
+      );
+      note(
+        'with scripts off, the game is under "Earlier games"',
+        (await idsIn(part(page, 'Earlier games'))).includes(draftUnscored),
+      );
+    } finally {
+      await context.close();
     }
   });
 }

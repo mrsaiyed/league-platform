@@ -277,7 +277,7 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
       listByIds: async () => ({ today: '2026-12-20', games: [] }),
       listNeedingResult: async () => ({ today: '2026-12-20', games: [] }),
       listEarlierRounds: async () => [],
-      listEarlierRound: async () => ({ today: '2026-12-20', games: [] }),
+      listEarlierGames: async () => ({ today: '2026-12-20', games: [] }),
     },
     standings: standingsStores(s, options).standings,
   }));

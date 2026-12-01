@@ -150,8 +150,10 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
 14. **Type the second game's final score.** Go back to the admin (`…/still-waters/admin`)
     and tap "Games". On the second game, which says "AWAITING RESULT", tap "Enter the
     final score". Type 50 for the Wolves and 45 for the Ravens, and tap "Save final score".
-    It asks: "Ravens 45, Wolves 50. Make this final?" Tap "Yes, make it final". It says
-    "Saved: Ravens 45, Wolves 50 is final." Now each team has won one and lost one.
+    It asks: "Ravens 45, Wolves 50. Make this final?" Tap "Yes, make it final". The page
+    goes to its "Saved" line at the top, which says "Saved: Ravens 45, Wolves 50 is final.
+    It is now under Earlier games. See it there"; "See it there" leads to the game's card.
+    Now each team has won one and lost one.
 15. **Let one game be enough for the leaders.** Tap "League settings". Find "Games a player
     must have played to be ranked among the leaders. 0 ranks everyone. A player with fewer
     still shows in the full table." It says "Now: the default." and "Default: 3". Type `1`

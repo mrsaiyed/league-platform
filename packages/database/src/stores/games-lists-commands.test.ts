@@ -5,7 +5,7 @@
 // The isolation cases are in ../isolation, the roles in role-matrix.test.ts.
 import type { PGlite } from '@electric-sql/pglite';
 import {
-  earlierRoundGamesLimit,
+  earlierGamesPageSize,
   earlierRoundsLimit,
   listEarlierGames,
   listGamesNeedingResult,
@@ -37,7 +37,7 @@ import {
   newTeam,
   one,
 } from '../schema/schema.test-helper.ts';
-import { listEarlierRound } from '../queries/list-earlier-round.ts';
+import { listEarlierGamesPage } from '../queries/list-earlier-games-page.ts';
 import { listEarlierRounds } from '../queries/list-earlier-rounds.ts';
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
@@ -281,7 +281,7 @@ describe('the lists for people who score only some games, every branch, on the d
       const all = await listEarlierGames(asAccount(l.leagueId, account), {}, deps);
       const key = all.ok ? all.value.rounds.find((r) => r.roundId === firstRound)?.key : '';
       const r = await listEarlierGames(asAccount(l.leagueId, account), { round: key ?? '' }, deps);
-      return r.ok ? r.value.shown?.games.map((g) => g.id) : r.error.code;
+      return r.ok ? r.value.games.map((g) => g.id) : r.error.code;
     };
 
     // Only their program's assigned games: never the unassigned one, nor the other program's.
@@ -340,12 +340,14 @@ describe('the earlier rounds, for a person who scores only one program, on the d
       { round: program.value.rounds[0]?.key ?? '' },
       deps,
     );
-    expect(shown.ok && shown.value.shown?.games.map((g) => g.id)).toEqual([theirs]);
+    expect(shown.ok && shown.value.games.map((g) => g.id)).toEqual([theirs]);
+    // Shown at once too, with no round chosen: only theirs, behind the other program's games.
+    expect(program.value.games.map((g) => g.id)).toEqual([theirs]);
   });
 });
 
 describe('the earlier games by round, on the database', () => {
-  it('counts 300 past games by round, shows one round at a time, and keeps to its limits', async () => {
+  it('counts 300 past games by round, shows them a page at a time, newest first, a round as a filter', async () => {
     const l = await league();
     // Thirty weekly rounds of ten final games each, the latest a week ago.
     await pglite.query(
@@ -367,18 +369,53 @@ describe('the earlier games by round, on the database', () => {
     if (!all.ok) throw new Error(all.error.code);
     expect(all.value.rounds).toHaveLength(31);
     expect(all.value.moreRounds).toBe(false);
-    expect(all.value.shown).toBeNull();
+    expect(all.value.round).toBeNull();
+    // Shown at once, newest first: the latest round's ten, then the next round's.
+    expect(all.value.games).toHaveLength(earlierGamesPageSize);
+    const starts = all.value.games.map((g) => g.startsAt ?? '');
+    expect(starts).toEqual([...starts].sort().reverse());
+    expect(all.value.older).toBe(all.value.games.at(-1)?.id);
+    // Page after page, each older than the last, none twice, until all 301 are seen.
+    const seen = new Set(all.value.games.map((g) => g.id));
+    let before = all.value.older;
+    let pages = 1;
+    while (before !== null) {
+      const page = await listEarlierGames(l.as(), { before }, deps);
+      if (!page.ok) throw new Error(page.error.code);
+      for (const g of page.value.games) seen.add(g.id);
+      before = page.value.older;
+      pages += 1;
+    }
+    expect(seen.size).toBe(301);
+    expect(pages).toBe(Math.ceil(301 / earlierGamesPageSize));
     expect(all.value.rounds[0]).toMatchObject({ number: 30, games: 10 });
     const noRound = all.value.rounds.find((r) => r.roundId === null);
     expect(noRound).toMatchObject({ seasonId: l.seasonId, games: 1 });
 
     const fourWeeks = all.value.rounds.find((r) => r.number === 27);
     const shown = await listEarlierGames(l.as(), { round: fourWeeks?.key ?? '' }, deps);
-    expect(shown.ok && shown.value.shown?.games).toHaveLength(10);
-    expect(shown.ok && shown.value.shown?.games.every((g) => g.status === 'final')).toBe(true);
+    expect(shown.ok && shown.value.round?.number).toBe(27);
+    expect(shown.ok && shown.value.games).toHaveLength(10);
+    expect(shown.ok && shown.value.games.every((g) => g.status === 'final')).toBe(true);
+    // The round kept on the next page (step 2.264, fix 1): older than the third of its ten,
+    // the other seven of that round, none of the first three, no other round's game.
+    if (!shown.ok) throw new Error(shown.error.code);
+    const third = shown.value.games[2]?.id ?? '';
+    const inRound = shown.value.games.map((g) => g.id);
+    const next = await listEarlierGames(
+      l.as(),
+      { round: fourWeeks?.key ?? '', before: third },
+      deps,
+    );
+    if (!next.ok) throw new Error(next.error.code);
+    expect(next.value.round?.number).toBe(27);
+    expect(next.value.games.map((g) => g.id)).toEqual(inRound.slice(3));
+    expect(next.value.older).toBeNull();
     const made = await listEarlierGames(l.as(), { round: noRound?.key ?? '' }, deps);
-    expect(made.ok && made.value.shown?.games.map((g) => g.id)).toEqual([makeUp]);
-    expect(earlierRoundGamesLimit).toBeLessThan(300);
+    expect(made.ok && made.value.games.map((g) => g.id)).toEqual([makeUp]);
+    // An id of no game of this league gives an empty page.
+    const nowhere = await listEarlierGames(l.as(), { before: crypto.randomUUID() }, deps);
+    expect(nowhere.ok && nowhere.value.games).toEqual([]);
 
     // The queries hold to the limit they are given.
     const as = { leagueId: l.leagueId, accountId: l.ownerId };
@@ -388,7 +425,13 @@ describe('the earlier games by round, on the database', () => {
     );
     expect(counted.map((r) => r.number)).toEqual([30, 29, 28, 27, 26]);
     const round = await withTransaction(db, as, (scope) =>
-      listEarlierRound(scope, l.ownerId, everything, { roundId: fourWeeks?.roundId ?? '' }, 3),
+      listEarlierGamesPage(
+        scope,
+        l.ownerId,
+        everything,
+        { round: { roundId: fourWeeks?.roundId ?? '' } },
+        3,
+      ),
     );
     expect(round.games).toHaveLength(3);
   });

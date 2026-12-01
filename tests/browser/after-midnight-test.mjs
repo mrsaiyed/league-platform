@@ -106,15 +106,19 @@ if (browser) {
           .click(),
       ]);
       await page.getByRole('heading', { level: 1, name: 'Games' }).waitFor();
+      // Earlier games are listed at once (step 2.264, P4 section 3): the game ended last
+      // evening is there, newest first, and on none of today's lists.
+      await part(page, 'Earlier games').locator(`li[id="game-${liveGame}"]`).waitFor();
       note(
-        "the game ended last evening is not on today's lists",
-        (await gameOn(page, liveGame).count()) === 0,
+        "the game ended last evening is under Earlier games and not on today's lists",
+        (await part(page, 'Earlier games').locator(`li[id="game-${liveGame}"]`).count()) === 1 &&
+          (await gameOn(page, liveGame).count()) === 1,
         `world at ${worldNow}`,
       );
 
       // Two taps: the way to Earlier games, then the latest round the picker offers.
       await page.getByRole('link', { name: 'Earlier games', exact: true }).first().click();
-      const picker = part(page, 'Earlier games').getByLabel('Round');
+      const picker = part(page, 'Earlier games').locator('select[name="round"]');
       const latest = await picker
         .locator('option')
         .evaluateAll((options) => options.find((o) => o.value !== '')?.value ?? '');
