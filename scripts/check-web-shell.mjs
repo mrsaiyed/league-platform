@@ -1495,7 +1495,9 @@ const cases = [
     200,
     [
       'Your games',
-      'Score this game',
+      // Its two ways (S-222, step 2.265): the game under way offers "Live" to the tracker.
+      'data-way="live"',
+      '>Live</a>',
       `href="/north-valley/score/${liveGame}"`,
       staffFrameAt('/north-valley/admin'),
       oneHeading,
@@ -1616,7 +1618,7 @@ const cases = [
     'scorekeeper',
     `/api/v1/leagues/${northValley}/scoring?games=${liveGame},${game(5)}`,
     200,
-    [`"href":"/north-valley/score/${liveGame}"`, '"score":"Score this game"'],
+    [`"href":"/north-valley/score/${liveGame}"`, '"kind":"score"', '"score":"Live"'],
     [game(5)],
   ],
   ...['visitor', 'coach', 'otherAdmin'].map((who) => [

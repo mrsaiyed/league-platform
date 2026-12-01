@@ -28,6 +28,7 @@ import {
   type ScoringSession,
   type ScoringSessionsStore,
   type TablePlayerRefusal,
+  liveDayEndsAtHour,
 } from '@srleagues/core';
 import { newId } from './stand-in-world-ids.ts';
 import { addDays, dayIn, minorAt, momentIn, walkUpIn } from './stand-in-world-clock.ts';
@@ -82,6 +83,9 @@ const onDay = (entry: WorldRosterEntry, day: string) =>
 export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
   const assigned = (gameId: string, accountId: string) =>
     s.assignments.some((a) => a.gameId === gameId && a.accountId === accountId);
+  /** The earliest day still offered "Live" (T-851): the day of 06:00 hours ago (liveFromOf). */
+  const liveFrom = () =>
+    dayIn(new Date(now().getTime() - liveDayEndsAtHour * 3_600_000), s.timeZone);
   /** A game as the admin's lists read it; a game with no time (only a live one) is today's. */
   const entryOf = (g: WorldGame, accountId: string, today: string): GameInWindow => ({
     game: gameRecordOf(g),
@@ -304,6 +308,11 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     hasPlays: async (gameId) =>
       s.playsBefore.includes(gameId) || hasPlaysPastMarker(s.events, gameId),
+    // Plays, or a scoring session opened on it, held or lapsed (T-851).
+    scoringOpened: async (gameId) =>
+      s.playsBefore.includes(gameId) ||
+      hasPlaysPastMarker(s.events, gameId) ||
+      s.sessions.some((x) => x.gameId === gameId),
     findSeason: async (seasonId) => {
       const season = s.seasons.find((x) => x.id === seasonId);
       return season === undefined
@@ -335,6 +344,7 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       const until = momentIn(addDays(today, days), '00:00', s.timeZone);
       return {
         today,
+        liveFrom: liveFrom(),
         games: s.games
           .filter(
             (g) =>
@@ -351,6 +361,7 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       const today = dayIn(now(), s.timeZone);
       return {
         today,
+        liveFrom: liveFrom(),
         games: s.games
           .filter(
             (g) =>
@@ -365,6 +376,7 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       const today = dayIn(now(), s.timeZone);
       return {
         today,
+        liveFrom: liveFrom(),
         games: s.games
           .filter((g) => !g.binned && needsResult(g, now().getTime()))
           .sort(oldestFirst)
@@ -389,6 +401,7 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       const today = dayIn(now(), s.timeZone);
       return {
         today,
+        liveFrom: liveFrom(),
         games: earlierPageOf(
           s.games.map((g) => withRound(g, accountId, today)),
           today,

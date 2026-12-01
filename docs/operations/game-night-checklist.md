@@ -21,7 +21,7 @@ This page is for the platform's website. The Al-Hadi tracker (`apps/live-stats`)
 ## Before the first game
 
 - [ ] **The watch line** of [what is watched](what-is-watched.md), "The game-night watch": open the dashboard and the error reports, check the website's health check answers `200`, and keep the phone with its alerts on until the last game is decided. **Not built yet:** no dashboard, error report or phone alert exists until the Sentry and uptime-checker accounts are opened (step 2.209); until then the health check, opened by hand every half hour, is the watch.
-- [ ] **Each scorekeeper opens their game** from the schedule (**Score this game**) and sees the rosters.
+- [ ] **Each scorekeeper opens their game** from the schedule (**Live**) and sees the rosters. (**Fill in stats** beside it is for entering the box score after the game.)
 - [ ] **One device watches signed out**: the game's live page open on a phone that is not signed in, to see what parents see.
 
 ## During the games

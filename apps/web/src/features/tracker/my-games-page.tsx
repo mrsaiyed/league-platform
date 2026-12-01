@@ -17,12 +17,7 @@ import { locale, t } from '../../server/messages.ts';
 import { readReopenViews, ReopenLine } from '../games-area/index.ts';
 import { heldGameMark, heldGamesPrefix } from './held-games.ts';
 import { HeldGamesPanel } from './held-games-panel.tsx';
-import {
-  entersScoreInGames,
-  gameNightOrder,
-  notScoredBecause,
-  opensInTracker,
-} from './my-games.ts';
+import { gameNightOrder, notScoredBecause, scoringWaysOf } from './my-games.ts';
 
 const statuses: readonly GameStatus[] = [
   'scheduled',
@@ -51,20 +46,43 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
   const { timeZone } = await ports.publicSchedule.clockOf(here.id);
   const times: LeagueTimes = { locale, timeZone };
   const labels = displayLabels(t).game;
-  // A game recorded as a final score or a box score says so, and where its score is
-  // entered: the games area's form, or the game's box score.
-  const entersScoreIn = (game: MyGame) => {
-    const recording = entersScoreInGames(game);
-    if (recording === null) return null;
-    const href =
-      recording === 'box-score'
-        ? leagueUrl(here, 'admin-area', { area: 'games', subpath: [game.id] })
-        : leagueUrl(here, 'admin-area', { area: 'games' });
+  const liveFrom = listed.ok ? listed.value.liveFrom : '';
+  // The two ways to score a game (S-222): "Live" and "Fill in stats", the main one first
+  // (S-245); a game whose day has passed offers "Fill in stats" only.
+  const waysOf = (game: MyGame) => {
+    const ways = scoringWaysOf(game, liveFrom);
+    if (ways === null) return null;
+    const live = ways.live ? (
+      <a
+        key="live"
+        className="ui-button"
+        data-way="live"
+        {...(ways.main === 'live' ? { 'data-kind': 'main' } : {})}
+        href={leagueUrl(here, 'score', { game: game.id })}
+      >
+        {t('admin.games.way.live')}
+      </a>
+    ) : null;
+    const fill = ways.fill ? (
+      <a
+        key="fill"
+        className="ui-button"
+        data-way="fill"
+        {...(ways.main === 'fill' ? { 'data-kind': 'main' } : {})}
+        href={leagueUrl(here, 'admin-area', { area: 'games', subpath: [game.id] })}
+      >
+        {t('admin.games.way.fill')}
+      </a>
+    ) : null;
+    const [first, second] = ways.main === 'live' ? [live, fill] : [fill, live];
     return (
-      <p data-recording={recording}>
-        {t(`admin.myGames.recording.${recording}`)}{' '}
-        <a className="ui-button" href={href}>
-          {t('admin.myGames.enterScore')}
+      <p data-ways={ways.main}>
+        {first}
+        {second === null ? null : <> {second}</>}{' '}
+        {/* A copy saved on a device that cannot get back online (step 2.70): kept taps of
+            any game it may still take, its day passed or not (T-846). */}
+        <a data-upload-copy-link="" href={leagueUrl(here, 'score-upload', { game: game.id })}>
+          {t('tracker.upload.link')}
         </a>
       </p>
     );
@@ -116,25 +134,7 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
                   whenText={gameWhenText(game.startsAt, times, { today: game.isToday })}
                   labels={labels}
                 />
-                {opensInTracker(game) ? (
-                  <p>
-                    <a
-                      className="ui-button"
-                      data-kind="main"
-                      href={leagueUrl(here, 'score', { game: game.id })}
-                    >
-                      {t('admin.myGames.score')}
-                    </a>{' '}
-                    {/* A copy saved on a device that cannot get back online (step 2.70). */}
-                    <a
-                      data-upload-copy-link=""
-                      href={leagueUrl(here, 'score-upload', { game: game.id })}
-                    >
-                      {t('tracker.upload.link')}
-                    </a>
-                  </p>
-                ) : null}
-                {entersScoreIn(game)}
+                {waysOf(game)}
                 <ReopenLine
                   view={reopens.get(game.id)}
                   href={leagueUrl(here, 'admin-area', { area: 'games', subpath: [game.id] })}

@@ -155,6 +155,20 @@ describe('ending a tracked game (T6 §7)', () => {
     expect(t.events).toEqual([{ type: 'games.finalized', leagueId, gameId, seasonId }]);
   });
 
+  it('records as live a game set to a box score or a final score that was scored live (S-222, T-844)', async () => {
+    for (const captureMode of ['box', 'final'] as const) {
+      const t = setUp({ games: [game(1, { captureMode })] });
+      await underWay(t);
+      t.clock.advance(600);
+      const result = await endTrackedGame(t.as(ownerId), { gameId, version: versionOf(t) }, t.deps);
+      expect(result, captureMode).toEqual({ ok: true, value: { version: 3 } });
+      expect(t.db.state.games[0], captureMode).toMatchObject({
+        status: 'final',
+        captureMode: 'live',
+      });
+    }
+  });
+
   it('is all or nothing: when the standings fail, nothing of the end is saved', async () => {
     const failing: EventHandler<TrackerTx> = {
       type: 'games.finalized',

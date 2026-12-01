@@ -459,9 +459,10 @@ describe("a page's games the person may score, on the database", () => {
       );
       return r.ok ? r.value.games : r.error.code;
     };
+    // Both still to play today, with no plays: "Live" and "Fill in stats" (S-222, T-851).
     expect(await offered(keeper)).toEqual([
-      { gameId: box, recording: 'box-score' },
-      { gameId: live, recording: 'live' },
+      { gameId: box, recording: 'box-score', live: true, fill: true },
+      { gameId: live, recording: 'live', live: true, fill: true },
     ]);
     const chosen = await setSetting(
       l.as(),
@@ -469,7 +470,9 @@ describe("a page's games the person may score, on the database", () => {
       deps,
     );
     expect(chosen.ok).toBe(true);
-    expect(await offered(keeper)).toEqual([{ gameId: box, recording: 'box-score' }]);
+    expect(await offered(keeper)).toEqual([
+      { gameId: box, recording: 'box-score', live: true, fill: true },
+    ]);
     expect(await offered(l.ownerId)).toHaveLength(2);
     // Someone who scores nowhere here is refused, and so told nothing of any game.
     expect(await offered(await grant(l.leagueId, 'editor'))).toBe('not-allowed');

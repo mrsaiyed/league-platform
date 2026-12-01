@@ -13,8 +13,8 @@
 // - Someone not signed in is sent to sign in, told why, and brought back to the game (the
 //   made-up member, who scores nowhere, is then refused there); "Your games" does the same.
 // - The games are in game-night order (live, today, days ahead, finished), the first
-//   "Score this game" on a phone's first screen; a final-score game says so and links to
-//   where its score is entered, as its tracker page does.
+//   "Live" on a phone's first screen; a final-score game offers "Fill in stats" first, to
+//   its grid, and "Live" beside it (S-222, S-245), and its tracker address opens too.
 // - In the draft league, which scores assigned games only, the scorekeeper is told a game
 //   assigned to its admin is not theirs, with the way back, and does not see it on their
 //   games (P7 §5.1). An unknown game is refused with the way back too.
@@ -176,8 +176,11 @@ if (browser) {
     try {
       await page.goto(`${origin}/north-valley/admin`);
       await page.getByRole('heading', { level: 1, name: 'Your games' }).waitFor();
-      const buttons = page.getByRole('link', { name: 'Score this game' });
-      note('each game to be played has a button to the tracker', (await buttons.count()) >= 2);
+      const buttons = page.getByRole('link', { name: 'Live', exact: true });
+      note(
+        'each game to be played has a "Live" button to the tracker',
+        (await buttons.count()) >= 2,
+      );
       note(
         'the admin shows nothing but the games',
         (await page.getByText(adminPlaceholder).count()) === 0,
@@ -188,7 +191,7 @@ if (browser) {
           (await signOutLink(page).getAttribute('href')) === '/account',
       );
       note(
-        '"Score this game" is a tap at least 44px high',
+        '"Live" is a tap at least 44px high',
         (await tapHeight(buttons.first())) >= 44,
         String(await tapHeight(buttons.first())),
       );
@@ -205,7 +208,7 @@ if (browser) {
         page.waitForURL((url) => url.pathname === tracker(liveGame)),
         page
           .locator(`li[data-game="${liveGame}"]`)
-          .getByRole('link', { name: 'Score this game' })
+          .getByRole('link', { name: 'Live', exact: true })
           .click(),
       ]);
       // Since step 2.35 the tracker's title is the game itself (the two teams, the day and
@@ -458,42 +461,43 @@ if (browser) {
     }
   });
 
-  await step('a game not recorded live is not opened in the tracker', async () => {
-    const { context, page } = await signedInAs('local-scorekeeper-token');
-    try {
-      await page.goto(`${origin}/north-valley/admin`);
-      await page.getByRole('heading', { level: 1, name: 'Your games' }).waitFor();
-      const card = page.locator(`li[data-game="${finalScoreGame}"]`);
-      note(
-        'a game recorded as a final score has no button to the tracker',
-        (await card.getByRole('link', { name: 'Score this game' }).count()) === 0,
-      );
-      note(
-        'its card says how it is recorded, with a link to enter the score',
-        (await card.getByText('Final score only').count()) === 1 &&
-          (await card.getByRole('link', { name: 'Enter the score' }).getAttribute('href')) ===
-            '/north-valley/admin/games',
-      );
-      await page.goto(origin + tracker(finalScoreGame));
-      await page
-        .getByText('This game is set to final score only, so there is no live scoring.')
-        .waitFor();
-      note(
-        'its tracker page says where its score is entered',
-        (await page.getByRole('link', { name: 'Enter the score' }).getAttribute('href')) ===
-          '/north-valley/admin/games' &&
-          (await page.getByRole('link', { name: 'Back to your games' }).count()) === 1,
-      );
-      note(
-        'its tracker page keeps nothing on the device',
-        (await keptOnDevice(page, finalScoreGame)) === null,
-      );
-      await accessible(page, 'a game not recorded live');
-      await noSidewaysScroll(page, 'a game not recorded live');
-    } finally {
-      await context.close();
-    }
-  });
+  await step(
+    'a game not recorded live offers both ways, its own first, and opens live too',
+    async () => {
+      const { context, page } = await signedInAs('local-scorekeeper-token');
+      try {
+        await page.goto(`${origin}/north-valley/admin`);
+        await page.getByRole('heading', { level: 1, name: 'Your games' }).waitFor();
+        const card = page.locator(`li[data-game="${finalScoreGame}"]`);
+        // Today's game set to a final score offers both ways (S-222), "Fill in stats" first
+        // (S-245): the main button, to its box score grid; "Live" beside it, to the tracker.
+        const fill = card.getByRole('link', { name: 'Fill in stats', exact: true });
+        const live = card.getByRole('link', { name: 'Live', exact: true });
+        note(
+          'a game recorded as a final score offers "Fill in stats" first, to its grid',
+          (await fill.getAttribute('data-kind')) === 'main' &&
+            (await fill.getAttribute('href')) === `/north-valley/admin/games/${finalScoreGame}`,
+        );
+        note(
+          'and "Live" beside it, to its tracker address',
+          (await live.getAttribute('data-kind')) === null &&
+            (await live.getAttribute('href')) === tracker(finalScoreGame),
+        );
+        // Every game may be scored live (S-222, step 2.265): its tracker address opens the
+        // scoring screen's confirmation, however the game is set to be recorded.
+        await page.goto(origin + tracker(finalScoreGame));
+        await page.getByRole('button', { name: 'Confirm and start scoring' }).waitFor();
+        note(
+          'its tracker address opens live scoring all the same (S-222)',
+          (await page.getByText('so there is no live scoring').count()) === 0,
+        );
+        await accessible(page, 'a game not recorded live');
+        await noSidewaysScroll(page, 'a game not recorded live');
+      } finally {
+        await context.close();
+      }
+    },
+  );
 
   await step("the scorekeeper's games are in game-night order", async () => {
     const { context, page } = await signedInAs('local-scorekeeper-token');
@@ -521,18 +525,18 @@ if (browser) {
           ].includes(JSON.stringify(finished)),
         JSON.stringify(order),
       );
-      const first = page.getByRole('link', { name: 'Score this game' }).first();
+      const first = page.getByRole('link', { name: 'Live', exact: true }).first();
       const box = await first.boundingBox();
       note(
-        'on a phone the first "Score this game" is on the first screen',
+        'on a phone the first "Live" is on the first screen',
         box !== null && box.y + box.height <= 812,
         JSON.stringify(box),
       );
       note(
-        'the first "Score this game" is the game being played now',
+        'the first "Live" is the game being played now',
         (await page
           .locator(`li[data-game="${liveGame}"]`)
-          .getByRole('link', { name: 'Score this game' })
+          .getByRole('link', { name: 'Live', exact: true })
           .count()) === 1 && order[0] === liveGame,
       );
     } finally {

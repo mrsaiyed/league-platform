@@ -1,5 +1,5 @@
 'use client';
-// "Score this game" or "Enter the score" (step 2.153; S-38, S-50), drawn on this device only
+// "Live" and "Fill in stats" (step 2.153, step 2.265; S-38, S-50, S-222), drawn on this device only
 // once the page's one private read says the person signed in here may score the game
 // (scoring-offers.ts). The page as it arrives holds no trace of it, so it is the same for
 // everyone (T5 §4); with scripts off there is no button, and the account menu's "My games
@@ -39,7 +39,46 @@ export function useScoringOffers(
   return known;
 }
 
-/** The button itself; `which` names the game for a screen reader where several are near. */
+/** One way to score the game; `which` names the game for a screen reader where several are near. */
+function WayButton({
+  way,
+  main,
+  words,
+  which,
+}: {
+  readonly way: Pick<ScoringOffer, 'kind' | 'href'>;
+  readonly main: boolean;
+  readonly words: OfferWords;
+  readonly which: { readonly away: string; readonly home: string } | undefined;
+}) {
+  const label = way.kind === 'score' ? words.score : words.enter;
+  return (
+    <a
+      className="ui-button"
+      data-way={way.kind === 'score' ? 'live' : 'fill'}
+      // The main way carries the offer's own mark, so a game has one however many ways it has.
+      {...(main ? { 'data-kind': 'main', 'data-offer': way.kind } : {})}
+      href={way.href}
+    >
+      {which === undefined ? (
+        label
+      ) : (
+        <>
+          {/* Seen: the words. Heard: the words and the game, as one sentence. */}
+          <span aria-hidden="true">{label}</span>
+          <span className="ui-visually-hidden" dir="auto">
+            {offerWhich(words, way.kind, which.away, which.home)}
+          </span>
+        </>
+      )}
+    </a>
+  );
+}
+
+/**
+ * The game's ways to score it (S-222): the main one, then the other when it is offered too
+ * ("Live" never once the game's day has passed).
+ */
 export function OfferButton({
   offer,
   words,
@@ -49,21 +88,16 @@ export function OfferButton({
   readonly words: OfferWords;
   readonly which?: { readonly away: string; readonly home: string } | undefined;
 }) {
-  const label = offer.kind === 'score' ? words.score : words.enter;
   return (
-    <a className="ui-button" data-kind="main" data-offer={offer.kind} href={offer.href}>
-      {which === undefined ? (
-        label
-      ) : (
+    <>
+      <WayButton way={offer} main words={words} which={which} />
+      {offer.also === undefined ? null : (
         <>
-          {/* Seen: the words. Heard: the words and the game, as one sentence. */}
-          <span aria-hidden="true">{label}</span>
-          <span className="ui-visually-hidden" dir="auto">
-            {offerWhich(words, offer.kind, which.away, which.home)}
-          </span>
+          {' '}
+          <WayButton way={offer.also} main={false} words={words} which={which} />
         </>
       )}
-    </a>
+    </>
   );
 }
 

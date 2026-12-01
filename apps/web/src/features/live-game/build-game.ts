@@ -349,14 +349,18 @@ function totalNotes(box: GamePage['boxScores'][number], keys: readonly string[])
 }
 
 /**
- * A finished game's box scores, away team first as on the scoreboard. The columns are the
+ * A finished or live game's box scores, away team first as on the scoreboard. The columns are the
  * statistics the season keeps, in its order, as the statistics page draws them (P7 §1;
  * the numbers audit's L7), each one this game recorded: a column wholly empty in both
  * teams' lines was not kept for this game (P7 §5.2). A statistic the message file has no
  * words for is left out, so no raw key is ever a heading (T-187).
  */
 export function buildBoxScores(page: GamePage): BoxScoresView {
-  if (page.game.recording === 'final-score') return { kind: 'final-score-only' };
+  // A game being scored live shows its box score, whatever its Recording says (T-851): its
+  // Recording turns to live only when it is ended in the tracker (T-844).
+  if (page.game.recording === 'final-score' && page.game.status !== 'live') {
+    return { kind: 'final-score-only' };
+  }
   const recorded = new Set<string>();
   for (const box of page.boxScores) {
     for (const key of Object.keys(box.totals)) recorded.add(key);

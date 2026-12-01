@@ -275,16 +275,32 @@ function Controls({
         />
       ) : null}
       {game.trackerLink && !game.playsRecorded ? (
+        // The two ways to score it (S-222): "Live", then "Fill in stats"; the main one is
+        // the way the game is set to be recorded (S-245), unless its score is overdue.
         <p>
-          <a className="ui-button" href={trackerHref}>
-            {t('admin.games.openTracker')}
+          <a
+            className="ui-button"
+            data-way="live"
+            {...(game.liveFirst && !overdue ? { 'data-kind': 'main' } : {})}
+            href={trackerHref}
+          >
+            {t('admin.games.way.live')}
           </a>
         </p>
       ) : null}
       {game.boxScoreLink ? (
         <p>
-          <a className="ui-button" href={gameHref}>
-            {t('admin.games.boxScore')}
+          <a
+            className="ui-button"
+            {...(game.status === 'scheduled'
+              ? {
+                  'data-way': 'fill',
+                  ...(!game.liveFirst && !overdue ? { 'data-kind': 'main' } : {}),
+                }
+              : {})}
+            href={gameHref}
+          >
+            {t(game.status === 'scheduled' ? 'admin.games.way.fill' : 'admin.games.boxScore')}
           </a>
         </p>
       ) : null}
@@ -541,6 +557,7 @@ export async function GamesPage({
   const laterGames = laterShown?.ok === true ? laterShown.value.games : [];
   const ok = needs.ok && listed.ok && earlier.ok;
   const today = listed.ok ? listed.value.today : '';
+  const liveFrom = listed.ok ? listed.value.liveFrom : '';
   const sections = gamesSections(
     needs.ok ? needs.value.games : [],
     listed.ok ? listed.value.games : [],
@@ -564,7 +581,7 @@ export async function GamesPage({
     teamIds: laterTeams,
     seasonIds: (earlier.ok ? earlier.value.rounds : []).map((r) => r.seasonId),
   });
-  const rowsOf = (of: readonly MyGame[]) => buildGameRows(of, names, holder, reopens);
+  const rowsOf = (of: readonly MyGame[]) => buildGameRows(of, names, holder, reopens, liveFrom);
   // The ports' one clock (step 2.179): the made-up world's own on the stand-in, so a game's
   // time is never measured against another clock than the one it was read on.
   const clock = await ports.publicSchedule.clockOf(addressee.id);

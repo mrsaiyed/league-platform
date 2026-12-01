@@ -21,6 +21,10 @@ export async function listGamesInWindow(
     .select([
       'time_zone',
       sql<string>`to_char(now() at time zone time_zone, 'YYYY-MM-DD')`.as('today'),
+      // The earliest day still offered "Live" (T-851): the day of 06:00 hours ago (liveFromOf).
+      sql<string>`to_char((now() at time zone time_zone) - interval '6 hours', 'YYYY-MM-DD')`.as(
+        'live_from',
+      ),
       sql<Date>`date_trunc('day', now() at time zone time_zone) at time zone time_zone`.as(
         'from_at',
       ),
@@ -30,7 +34,7 @@ export async function listGamesInWindow(
     ])
     .where('id', '=', scope.leagueId)
     .executeTakeFirst();
-  if (league === undefined) return { today: '', games: [] };
+  if (league === undefined) return { today: '', liveFrom: '', games: [] };
   const rows = await gamesForLists(scope, accountId, league)
     .where((eb) =>
       eb.or([
@@ -42,5 +46,5 @@ export async function listGamesInWindow(
     .orderBy('g.starts_at')
     .orderBy('g.id')
     .execute();
-  return { today: league.today, games: rows.map(gameInList) };
+  return { today: league.today, liveFrom: league.live_from, games: rows.map(gameInList) };
 }

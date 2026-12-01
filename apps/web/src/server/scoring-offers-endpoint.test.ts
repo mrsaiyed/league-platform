@@ -8,7 +8,7 @@ import { offersAskedAtOnce } from '../features/schedule-pages/index.ts';
 import { gameSnapshot } from './game-snapshot-endpoint.ts';
 import { resolveLeagueApi } from './league-api.ts';
 import { standInLeagues, standInPeople } from './stand-in-ports.ts';
-import { askedGameIds, offerHref, scoringOffersRequest } from './scoring-offers-endpoint.ts';
+import { askedGameIds, offerWays, scoringOffersRequest } from './scoring-offers-endpoint.ts';
 import { trackerWorld, type League, type Person } from './tracker-endpoints.test-helper.ts';
 
 const gameId = (n: number) => `01900000-0000-7000-8000-006a${n.toString(16).padStart(8, '0')}`;
@@ -85,19 +85,26 @@ describe('the public pencil: "Correct this result" on a decided game (step 2.56,
 });
 
 describe('the scoring read of a public page', () => {
-  it("gives a scorekeeper each game they may score, the button's kind and where it leads", async () => {
+  it('gives a scorekeeper each game they may score, its two ways and where they lead (S-222)', async () => {
     const answer = await ask('scorekeeper');
     expect(answer.status).toBe(200);
     expect(answer.headers).toEqual({ 'Cache-Control': 'private, no-store' });
     // Today's game and the one under way (S-70): not tomorrow's (3) nor the one in two days (4).
     expect(answer.body).toEqual({
       games: [
-        { gameId: gameId(1), kind: 'enter', href: `/north-valley/admin/games#game-${gameId(1)}` },
+        // Today's game set to a final score: "Fill in stats" first, "Live" offered too (S-245).
+        {
+          gameId: gameId(1),
+          kind: 'enter',
+          href: `/north-valley/admin/games/${gameId(1)}`,
+          also: { kind: 'score', href: `/north-valley/score/${gameId(1)}` },
+        },
+        // The game under way is ended only in the tracker (S-46): "Live" alone.
         { gameId: gameId(2), kind: 'score', href: `/north-valley/score/${gameId(2)}` },
       ],
       words: {
-        score: 'Score this game',
-        enter: 'Enter the score',
+        score: 'Live',
+        enter: 'Fill in stats',
         which: '{action}: {away} against {home}',
       },
     });
@@ -230,7 +237,7 @@ describe('the scoring read of a public page', () => {
         {
           gameId: draftUnscored,
           kind: 'enter',
-          href: `/quiet-pines/admin/games#game-${draftUnscored}`,
+          href: `/quiet-pines/admin/games/${draftUnscored}`,
         },
       ],
     });
@@ -256,10 +263,20 @@ describe('the scoring read of a public page', () => {
     expect(offersAskedAtOnce).toBe(scoringOffersLimit);
   });
 
-  it("leads a box score game to its grid in Games, built by the league's address helper", () => {
+  it("leads to the tracker and to the game's grid, built by the league's address helper (S-222, S-245)", () => {
     const league = { slug: 'made-up' };
-    expect(offerHref(league, { gameId: gameId(7), recording: 'box-score' })).toBe(
-      `/made-up/admin/games/${gameId(7)}`,
-    );
+    const id = gameId(7);
+    const live = { kind: 'score', href: `/made-up/score/${id}` };
+    const fill = { kind: 'enter', href: `/made-up/admin/games/${id}` };
+    const ways = (recording: 'live' | 'final-score' | 'box-score', on: boolean, fills: boolean) =>
+      offerWays(league, { gameId: id, recording, live: on, fill: fills });
+    // Today's game: both ways, the main one as it is set to be recorded.
+    expect(ways('live', true, true)).toEqual({ main: live, also: fill });
+    expect(ways('box-score', true, true)).toEqual({ main: fill, also: live });
+    expect(ways('final-score', true, true)).toEqual({ main: fill, also: live });
+    // A game under way, however it is set: "Live" alone.
+    expect(ways('final-score', true, false)).toEqual({ main: live, also: undefined });
+    // A game whose day has passed, even one set to live: "Fill in stats" alone.
+    expect(ways('live', false, true)).toEqual({ main: fill, also: undefined });
   });
 });

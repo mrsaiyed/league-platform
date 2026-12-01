@@ -191,7 +191,7 @@ export async function walkFirstTest(o) {
       said: /Saved to the draft: .+ was added/,
     });
     // As the document says, at any hour: game 1 today (the "Date" box is already filled with
-    // the round's day) at a time still to come at both clocks, since "Score this game" is
+    // the round's day) at a time still to come at both clocks, since "Live" is
     // offered for any game today; game 2 yesterday, so its time has come and its result can
     // be typed. "How it is recorded" is left as it is.
     for (const [home, away, date, time] of [
@@ -288,17 +288,17 @@ export async function walkFirstTest(o) {
       );
     }
 
-    at = "step 7: 'Score this game' on the league home";
+    at = "step 7: 'Live' on the league home";
     const leagueHome = full(leagueUrl({ slug: league }, 'home'));
     await scoring.goto(leagueHome);
     const offer = scoring.getByRole('link', {
-      name: 'Score this game: Wolves against Ravens',
+      name: 'Live: Wolves against Ravens',
       exact: true,
     });
     await offer.waitFor().catch(async (error) => {
       const said = (await mainText(scoring).catch(() => '')).replace(/\s+/g, ' ').slice(0, 700);
       const why = error.message.split('\n')[0];
-      throw new Error(`no "Score this game" link (${why}); the home says: ${said}`);
+      throw new Error(`no "Live" link (${why}); the home says: ${said}`);
     });
     say(7, await mainText(scoring));
     await offer.scrollIntoViewIfNeeded();
@@ -307,10 +307,7 @@ export async function walkFirstTest(o) {
     const gameId = new URL(scoring.url()).pathname.split('/').pop() ?? '';
     const c = court(scoring);
     await c.open();
-    note(
-      '7. "Score this game" opens the tracker on game 1',
-      /\/score\/[0-9a-f-]{36}$/.test(scoring.url()),
-    );
+    note('7. "Live" opens the tracker on game 1', /\/score\/[0-9a-f-]{36}$/.test(scoring.url()));
     await fits(scoring, '7. the tracker');
     await picture(scoring, 7);
 

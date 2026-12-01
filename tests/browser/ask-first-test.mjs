@@ -451,7 +451,8 @@ if (browser) {
         note(
           'its card offers no score boxes and no box score',
           (await game.locator('[data-score-boxes]').count()) === 0 &&
-            (await game.getByRole('link', { name: 'Box score' }).count()) === 0,
+            (await game.getByRole('link', { name: 'Box score' }).count()) === 0 &&
+            (await game.getByRole('link', { name: 'Fill in stats' }).count()) === 0,
         );
         await accessible(page, 'a postponed game on the games list');
 

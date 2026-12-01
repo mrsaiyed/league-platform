@@ -85,6 +85,10 @@ export async function finishTrackedGame(args: {
       // regulation, 1 for the first overtime (P7 §5.6).
       overtimePeriods: overtimePeriodsOf(state),
       ...(game.format === null ? { format: args.rules } : {}),
+      // Any game may be scored live (S-222): one set to a final score or a box score that
+      // was ended in the tracker is from now on recorded live, so its page, its statistics
+      // and "Mark not started" read it as the tracker's (T-844).
+      ...(game.captureMode === 'live' ? {} : { captureMode: 'live' as const }),
     },
     game.version,
   );
