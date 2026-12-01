@@ -18,6 +18,23 @@ export const enAdminSettings = {
   'adminSettings.clear': 'Go back to the default',
   // Beside a setting whose value asks to be confirmed (its `setting.<key>.confirm`).
   'adminSettings.confirmNote': 'Tick this only if you are choosing {choice}:',
+  'adminSettings.crest.current': 'The logo of {name}',
+  'adminSettings.crest.field': 'Choose a picture',
+  'adminSettings.crest.hint':
+    'A PNG, JPEG or SVG picture. Your device makes it at most 256 pixels wide and high and keeps it as a PNG.',
+  'adminSettings.crest.intro':
+    "The league's own logo, shown in its header, on staff pages and in place of its initials. Without one, the league's initials and colors show.",
+  'adminSettings.crest.ready': 'This is the logo as it will be kept. Save it to keep it.',
+  'adminSettings.crest.remove': 'Remove logo',
+  'adminSettings.crest.removed':
+    "Removed: the league's logo. Its initials and colors show in its place.",
+  'adminSettings.crest.save': 'Save logo',
+  'adminSettings.crest.saved': "Saved: the league's logo.",
+  'adminSettings.crest.title': 'League logo',
+  'adminSettings.crest.tooBig':
+    'That picture is too large a file even made smaller: a logo can be at most 64 KB. Choose a simpler picture.',
+  'adminSettings.crest.unreadable':
+    'This browser cannot show that file as a picture. Choose another.',
   'adminSettings.default': 'Default: {value}',
   'adminSettings.defaultMark': '{choice} (the default)',
   'adminSettings.done.archived':
@@ -154,6 +171,9 @@ export const enAdminSettings = {
   'adminSettings.row.audience.adult': 'Adults',
   'adminSettings.row.audience.mixed': 'Both',
   'adminSettings.row.audience.youth': 'Under-18s',
+  // The league logo's row (step 2.274): whether a logo is kept.
+  'adminSettings.row.logo.none': 'None',
+  'adminSettings.row.logo.set': 'Set',
   'adminSettings.row.none': 'None',
   'adminSettings.row.profile': 'Contact and place',
   'adminSettings.row.value.anyGame': 'Any game',

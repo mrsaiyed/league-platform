@@ -25,6 +25,8 @@ export {
   type SetTeamStatsVisibilityError,
 } from './commands/set-team-stats-visibility.ts';
 export { updateTeam, type UpdateTeamError } from './commands/update-team.ts';
+export { setTeamLogo, type SetTeamLogoError } from './commands/set-team-logo.ts';
+export { removeTeamLogo, type RemoveTeamLogoError } from './commands/remove-team-logo.ts';
 export { markTeamLeft, type MarkTeamLeftError } from './commands/mark-team-left.ts';
 export { undoTeamLeft, type UndoTeamLeftError } from './commands/undo-team-left.ts';
 export {

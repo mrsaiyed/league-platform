@@ -268,6 +268,15 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
 
+- 2.274 (review L2): a removed logo, or a league made private, stays in shared caches up to a year; say so beside T-836 so nobody promises "Remove logo" takes it off the internet
+
+- 2.274 (review L3): the purge's logo delete repeats its read; delete by the read's team ids instead
+
+- 2.274 (review L4): the 2 MB form answer reads only the declared length and answers every address with HTML; mind it for any future multipart API
+
+- 2.274 (review L5): with scripts on, the hint's "SVG" and the refusal now agree; a no-script page could also hide JPEG and SVG from the hint
+
+- 2.274 (review L6): logos are read on every league page and again by some pages; fold into the page's own read later
 - 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
 
 - 2.275: in a mixed round whose dated games have no day, the heading falls back to the round's own date, which may itself be worked out (only after an admin's later edits; the transfer never makes one)
@@ -279,3 +288,8 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.267 (review Low 5): `docs/design/mocks/pictures/settings-rows-*.png` were drawn before S-242 and still show the long sentences and cut values; redraw them.
 
 - 2.267: with scripts on, a settings save returns to its section by a full page load, not a smooth in-page move (works; review whether Next can prefetch the section).
+- 2.266: while a notice is in the pad on an upright phone there is no "?" at all, so the help cannot be reached until the notice goes (as the old hint was replaced)
+
+- 2.266: tablet upright, before the first play, the "?" and the opened help sit in the right-hand column with nothing to their left
+
+- 2.274: in one run of bot-check-box-test, the e-mail typed was not kept when the form went as with scripts off (clicked before the page's scripts loaded): check the no-script path keeps it.

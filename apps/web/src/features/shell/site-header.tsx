@@ -175,9 +175,12 @@ export function SiteHeader({
   current = null,
   season = null,
   myTeam,
+  crest = null,
 }: {
   readonly league: LeagueAddressee;
   readonly name: string;
+  /** The league's kept crest's address (step 2.274), drawn in place of its shield. */
+  readonly crest?: string | null;
   /** The signed-in person's account button (account-menu.ts), or null for a visitor. */
   readonly account: AccountMenu | null;
   /** Where signing in leads: the sign-in screen, coming back to this page. */
@@ -198,7 +201,7 @@ export function SiteHeader({
     <header className="site-header">
       <div className="site-column site-header-top">
         <div className="site-brand">
-          <Emblem name={name} kind="league" />
+          <Emblem name={name} kind="league" logo={crest} />
           <a className="site-name" href={leagueHomeStayUrl(league)} dir="auto">
             <span>{name}</span>
           </a>

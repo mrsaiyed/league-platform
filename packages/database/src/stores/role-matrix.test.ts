@@ -58,6 +58,7 @@ import {
   type SettingRegistry,
   type StandingsTx,
   type TeamsTx,
+  type LogosTx,
   type TrackerTx,
   acceptInvitation,
   acceptOwnership,
@@ -195,6 +196,8 @@ import {
   setDraftRecording,
   setLeagueAudience,
   setLeagueName,
+  setLeagueLogo,
+  removeLeagueLogo,
   setLeagueProfile,
   setLeagueWording,
   applyLeagueType,
@@ -208,6 +211,8 @@ import {
   setSeasonRules,
   setSettingFor,
   setTeamStatsVisibility,
+  setTeamLogo,
+  removeTeamLogo,
   settingRegistry,
   startFixtureImport,
   swapDraftGames,
@@ -265,6 +270,8 @@ import { scoringSessionsStore } from './scoring-sessions-store.ts';
 import { readFields } from './role-matrix-fields.test-helper.ts';
 import { standingsStore } from './standings-store.ts';
 import { teamsStore } from './teams-store.ts';
+import { logosStore } from './logos-store.ts';
+import { madeUpPng } from './logo-png.test-helper.ts';
 
 const actors = [
   'owner',
@@ -327,6 +334,7 @@ let standingsDeps: CommandDeps<StandingsTx>;
 let importsDeps: CommandDeps<ImportScoresTx>;
 let removalDeps: CommandDeps<LeagueRemovalTx>;
 let exportsDeps: CommandDeps<ExportCommandsTx>;
+let logosDeps: CommandDeps<TeamsTx & LeaguesTx & LogosTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -344,6 +352,7 @@ beforeAll(async () => {
     clock: { now: () => matrixNow },
     people: peopleStore(scope),
     teams: teamsStore(scope),
+    logos: logosStore(scope),
     bin: binStore(scope),
     standings: standingsStore(scope),
     access: accessStore(scope),
@@ -361,6 +370,7 @@ beforeAll(async () => {
   trackerDeps = { transaction, events: [], ...rest };
   peopleDeps = { transaction, events: [], ...rest };
   teamsDeps = { transaction, events: [], ...rest };
+  logosDeps = { transaction, events: [], ...rest };
   binDeps = { transaction, events: [], ...rest };
   importsDeps = { transaction, events: [], ...rest };
   removalDeps = {
@@ -694,6 +704,19 @@ const teamCommandRows: readonly Row[] = [
       statsVisibility: 'staff',
     }),
     (c, i) => setTeamStatsVisibility(c, i, teamsDeps),
+  ),
+  // A team's logo (step 2.274, S-241): those who change the team.
+  ...teamRows(
+    'teams.set_logo',
+    "keep a team's logo",
+    async (league, program) => ({ teamId: await teamIn(league, program), png: madeUpPng(8, 8) }),
+    (c, i) => setTeamLogo(c, i, logosDeps),
+  ),
+  ...teamRows(
+    'teams.remove_logo',
+    "remove a team's logo",
+    async (league, program) => ({ teamId: await teamIn(league, program) }),
+    (c, i) => removeTeamLogo(c, i, logosDeps),
   ),
 ];
 
@@ -2477,6 +2500,21 @@ const rows: readonly Row[] = [
     needs: 'league.settings',
     prepare: async () => ({ input: { name: 'Renamed', version: 1 } }),
     run: (c, i) => setLeagueName(c, i, leaguesDeps),
+  },
+  // The league's logo, its crest (step 2.274, S-241): as its name.
+  {
+    command: 'leagues.set_logo',
+    name: "keep the league's logo",
+    needs: 'league.settings',
+    prepare: async () => ({ input: { png: madeUpPng(64, 64) } }),
+    run: (c, i) => setLeagueLogo(c, i, logosDeps),
+  },
+  {
+    command: 'leagues.remove_logo',
+    name: "remove the league's logo",
+    needs: 'league.settings',
+    prepare: async () => ({ input: {} }),
+    run: (c, i) => removeLeagueLogo(c, i, logosDeps),
   },
   // Exporting everything (step 2.132, O-9): the owner and admins (O-7).
   {

@@ -33,6 +33,9 @@ const historyTables = [
   'game_events',
   'site_releases',
 ];
+// Replaced, never changed (step 2.274, T-836): a new logo is a new row, so no version and
+// no updated_at either.
+const replacedTables = ['logos'];
 // History that is never changed at all, so no updated_at either.
 const neverChanged = [
   'activity_log',
@@ -86,6 +89,7 @@ describe('every table', () => {
         'jobs',
         'league_features',
         'league_slug_history',
+        'logos',
         'leagues',
         'people',
         'player_game_stats',
@@ -137,8 +141,10 @@ describe('every table', () => {
     for (const table of await tables()) {
       const has = (name: string) =>
         all.some((c) => c.table_name === table && c.column_name === name);
-      expect(has('updated_at'), `${table}.updated_at`).toBe(!neverChanged.includes(table));
-      const editable = !historyTables.includes(table);
+      expect(has('updated_at'), `${table}.updated_at`).toBe(
+        !neverChanged.includes(table) && !replacedTables.includes(table),
+      );
+      const editable = !historyTables.includes(table) && !replacedTables.includes(table);
       expect(has('version'), `${table}.version`).toBe(editable);
       expect(
         triggers.some((t) => t.table_name === table),

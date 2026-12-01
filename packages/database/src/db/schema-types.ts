@@ -274,6 +274,16 @@ export interface LeaguesTable {
   planned_team_count: number | null;
 }
 
+export interface LogosTable {
+  id: Generated<string>;
+  league_id: string;
+  team_id: string | null;
+  png: Uint8Array;
+  width: number;
+  height: number;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface PeopleTable {
   id: Generated<string>;
   league_id: string;
@@ -626,6 +636,7 @@ export interface Database {
   league_features: LeagueFeaturesTable;
   league_slug_history: LeagueSlugHistoryTable;
   leagues: LeaguesTable;
+  logos: LogosTable;
   people: PeopleTable;
   player_game_stats: PlayerGameStatsTable;
   profile_access: ProfileAccessTable;

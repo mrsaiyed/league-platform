@@ -59,6 +59,7 @@ export const enActivity = {
   'activity.leagues.publish_site_design':
     "Published a design for the league's site (version {number})",
   'activity.leagues.remove_division': 'Moved a {word:division} to the bin',
+  'activity.leagues.remove_logo': "Removed the league's logo",
   'activity.leagues.rename_short_name': "Changed the league's address to {slug}",
   'activity.leagues.reorder_divisions': 'Changed the order of the {word:divisions}',
   'activity.leagues.restore_deleted': 'Our staff brought the league back after it was deleted',
@@ -68,6 +69,7 @@ export const enActivity = {
   'activity.leagues.restore_team': 'Restored a team from the bin',
   'activity.leagues.set_audience': 'Changed who plays in the league',
   'activity.leagues.set_current_season': 'Changed the current season',
+  'activity.leagues.set_logo': "Changed the league's logo",
   'activity.leagues.set_name': "Changed the league's name",
   'activity.leagues.set_profile': "Changed the league's profile",
   'activity.leagues.set_season_roster_settings': "Changed a season's roster settings",
@@ -119,8 +121,10 @@ export const enActivity = {
   'activity.teams.mark_left': 'Marked a person as having left a team',
   'activity.teams.mark_team_left': 'Marked a team as having left the league',
   'activity.teams.put_back_on_roster': 'Put a person marked as left by mistake back on a roster',
+  'activity.teams.remove_logo': "Removed a team's logo",
   'activity.teams.remove_team': 'Moved a team to the bin',
   'activity.teams.reorder_roster': 'Changed the order of a roster',
+  'activity.teams.set_logo': "Changed a team's logo",
   'activity.teams.set_stats_visibility': "Changed who sees a team's players' numbers",
   'activity.teams.undo_team_left': 'Took off a team’s mark of having left the league',
   'activity.teams.update_team': 'Changed a team',
@@ -195,8 +199,10 @@ export const enActivity = {
   'activityNamed.teams.mark_team_left': 'Marked the team {name} as having left the league',
   'activityNamed.teams.put_back_on_roster':
     'Put a person marked as left by mistake back on the roster of the team {name}',
+  'activityNamed.teams.remove_logo': 'Removed the logo of the team {name}',
   'activityNamed.teams.remove_team': 'Moved the team {name} to the bin',
   'activityNamed.teams.reorder_roster': 'Changed the order of the roster of the team {name}',
+  'activityNamed.teams.set_logo': 'Changed the logo of the team {name}',
   'activityNamed.teams.set_stats_visibility':
     "Changed who sees the players' numbers of the team {name}",
   'activityNamed.teams.undo_team_left':

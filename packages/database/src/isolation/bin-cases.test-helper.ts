@@ -26,6 +26,7 @@ import {
 } from '../queries/index.ts';
 import { harnessTx, registerCommandCase, runAsApp } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
+import { madeUpPng } from '../stores/logo-png.test-helper.ts';
 import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
 
 const farFuture = new Date('9999-01-01T00:00:00.000Z');
@@ -111,6 +112,19 @@ async function binTargetsParts(scope: LeagueScope, target: LeagueRecords) {
       ...stamp,
     })
     .execute();
+  // Its logo (step 2.274): a purge that lost the logo delete's league filter takes it.
+  await trx
+    .insertInto('logos')
+    .values({
+      id: purgeable.logoId,
+      league_id: own,
+      team_id: purgeable.teamId,
+      png: madeUpPng(8, 8),
+      width: 8,
+      height: 8,
+      created_at: binnedAt,
+    })
+    .execute();
   await trx
     .insertInto('people')
     .values({
@@ -123,11 +137,12 @@ async function binTargetsParts(scope: LeagueScope, target: LeagueRecords) {
     .execute();
 }
 
-/** The ids of the arranged court, team and person nothing points at. */
+/** The ids of the arranged court, team and person nothing points at, and the team's logo. */
 const purgeable = {
   courtId: '01900000-0000-7000-8000-00000000b1c1',
   teamId: '01900000-0000-7000-8000-00000000b1c2',
   personId: '01900000-0000-7000-8000-00000000b1c3',
+  logoId: '01900000-0000-7000-8000-00000000b1c4',
 };
 
 const setVenueBinnedAt = (scope: LeagueScope, venueId: string) =>

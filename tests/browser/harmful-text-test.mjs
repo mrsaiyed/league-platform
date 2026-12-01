@@ -1292,6 +1292,8 @@ const ANSWERS = {
   // An invitation's link (step 2.97), with the attack as its token: it forwards to the
   // accept page and draws nothing; only its first answer and our own forward are read.
   '/[league]/invitation/[token]': [null, owner],
+  // A kept logo's address (step 2.274), with the attack as its id: "not found", no page.
+  '/[league]/logos/[logo]': [null, owner],
 };
 
 /** Decodes the few entities a server's HTML uses in attribute values. */
@@ -1677,6 +1679,7 @@ async function walkEveryRoute() {
         .replace('[league]', 'north-valley')
         .replace('[token]', encodeURIComponent(typed.query))
         .replace('[exportId]', encodeURIComponent(typed.query))
+        .replace('[logo]', encodeURIComponent(typed.query))
         .replace('[game]', liveGame)}${
         route.endsWith('/staff-numbers')
           ? `?page=team&season=${encodeURIComponent(typed.query)}&team=${encodeURIComponent(typed.query)}`

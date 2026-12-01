@@ -134,6 +134,7 @@ describe('each setting a row with its own page (step 2.267 part 3, T-822)', () =
       profile: 'league',
       'who-plays': 'league',
       words: 'league',
+      logo: 'league',
       publish: 'privacy',
     });
     expect(seasonRowPlaces).toEqual({ start: 'season' });

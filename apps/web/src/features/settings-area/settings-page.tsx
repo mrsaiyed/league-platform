@@ -33,6 +33,8 @@ import { confirmationKey, privacyNotes } from './privacy-notes.ts';
 import { HandOverRow } from '../hand-over-area/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
 import { WordsPanel } from './words-panel.tsx';
+import { CrestPanel } from './crest-panel.tsx';
+import { crestPlace } from './crest-place.ts';
 import { archiveAsk, publishAsk, PublishPanel, publishPlace } from './publish-panel.tsx';
 import {
   areaOf,
@@ -101,6 +103,7 @@ const profileFormOf: Readonly<Record<LeagueRow, Exclude<ProfileFormName, 'words'
   profile: 'profile',
   'who-plays': 'whoPlays',
   words: undefined,
+  logo: undefined,
   publish: undefined,
 };
 
@@ -171,6 +174,7 @@ export async function SettingsPage({
     adminPeople,
     adminSettings,
     exports: exportsPorts,
+    logos,
     publicSchedule,
   } = await webPorts();
   const context = commandContextOf(view.context);
@@ -242,6 +246,15 @@ export async function SettingsPage({
   // A Profile form's or a setting's "Saved" (step 2.155 parts 3 and 4): taken once, so a
   // reload says nothing old.
   const notice = takeNotice(context, 'settings');
+  // The league logo's "Saved" or "Removed" (step 2.274), said beside its row once.
+  const crestNotice = takeNotice(context, 'crest');
+  // Whether the league keeps a logo: nothing when logos are not kept here (the stand-in).
+  const crest =
+    shown?.league === undefined || logos.deps === null
+      ? undefined
+      : {
+          set: (await logos.logosOf(view.context.league.id)).some((logo) => logo.teamId === null),
+        };
   const saved = profileSaved(notice?.said);
   const settingSaid = settingSaved(
     notice,
@@ -324,6 +337,25 @@ export async function SettingsPage({
           ),
       wordsPlace,
     ),
+    // The league's logo (step 2.274): "Set" or "None"; its own page holds the two forms.
+    logo:
+      shown?.league === undefined || crest === undefined
+        ? undefined
+        : {
+            key: 'logo',
+            name: t('adminSettings.crest.title'),
+            value: t(crest.set ? 'adminSettings.row.logo.set' : 'adminSettings.row.logo.none'),
+            href: settingAddress(view.context.league, 'league', 'logo'),
+            id: crestPlace,
+            said:
+              crestNotice?.said === 'saved' || crestNotice?.said === 'removed'
+                ? t(
+                    crestNotice.said === 'saved'
+                      ? 'adminSettings.crest.saved'
+                      : 'adminSettings.crest.removed',
+                  )
+                : undefined,
+          },
     publish:
       shown?.league === undefined
         ? undefined
@@ -554,6 +586,13 @@ export async function SettingsPage({
                   wording={shown.wording}
                   mayChange={shown.mayEdit}
                   saved={saved}
+                />
+              )}
+              {leagueRow !== 'logo' || shown?.league === undefined ? null : (
+                <CrestPanel
+                  league={view.context.league}
+                  name={shown.league.name}
+                  mayChange={shown.mayEdit}
                 />
               )}
               {leagueRow !== 'publish' || shown?.league === undefined ? null : (

@@ -117,6 +117,8 @@ import {
   setSetting,
   updateDivision,
   updateSeason,
+  setLeagueLogo,
+  removeLeagueLogo,
 } from './modules/leagues/index.ts';
 import {
   createPerson,
@@ -178,6 +180,8 @@ import {
   updateTeam,
   markTeamLeft,
   undoTeamLeft,
+  setTeamLogo,
+  removeTeamLogo,
 } from './modules/teams/index.ts';
 
 export const commands = commandRegistry([
@@ -274,6 +278,7 @@ export const commands = commandRegistry([
   removeCoinFlip,
   removeCourt,
   removeDivision,
+  removeLeagueLogo,
   removeDraftGame,
   removeDraftLeague,
   restoreDeletedLeague,
@@ -281,6 +286,7 @@ export const commands = commandRegistry([
   removeDraftRound,
   removePerson,
   removeTeam,
+  removeTeamLogo,
   removeVenue,
   renameDraftRound,
   renameShortName,
@@ -308,6 +314,7 @@ export const commands = commandRegistry([
   archiveSeason,
   setDraftRecording,
   setLeagueAudience,
+  setLeagueLogo,
   setLeagueName,
   setLeagueProfile,
   setLeagueStatus,
@@ -320,6 +327,7 @@ export const commands = commandRegistry([
   setSeasonRosterSettings,
   setSeasonRules,
   setSetting,
+  setTeamLogo,
   setTeamStatsVisibility,
   markTeamLeft,
   undoTeamLeft,

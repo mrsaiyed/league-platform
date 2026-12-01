@@ -48,6 +48,8 @@ export type GameCardTeam = {
   readonly score: number | null;
   /** The team's own color, #rrggbb. */
   readonly color?: string | null;
+  /** The team's kept logo's address (step 2.274), drawn in place of its shield. */
+  readonly logo?: string | null;
 };
 
 export type GameCardLabels = {
@@ -203,7 +205,7 @@ function Team({
       style={color ? ({ '--team-color': color } as CSSProperties) : undefined}
     >
       {marks === 'emblem' ? (
-        <Emblem name={team.name} color={team.color} size="small" />
+        <Emblem name={team.name} color={team.color} logo={team.logo} size="small" />
       ) : (
         <span className="ui-team-chip" aria-hidden="true" />
       )}
@@ -274,7 +276,7 @@ function Side({
   return (
     <div className="ui-game-side" data-winner={isWinner ? 'true' : undefined}>
       <span className="ui-game-side-team">
-        <Emblem name={team.name} color={team.color} />
+        <Emblem name={team.name} color={team.color} logo={team.logo} />
         <span className="ui-game-team-name" dir="auto">
           {team.name}
         </span>

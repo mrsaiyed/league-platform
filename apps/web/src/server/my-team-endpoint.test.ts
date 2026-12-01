@@ -10,7 +10,8 @@ import { leagueApiUrl } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
 import { chosenTeamOf, myTeamsOf } from '../features/team-pages/index.ts';
 import { resolveLeagueApi } from './league-api.ts';
-import { myTeamRequest, nothingMine } from './my-team-endpoint.ts';
+import { myTeamRequest, nothingMine, type MyTeamReadPorts } from './my-team-endpoint.ts';
+import { youthTeams } from './stand-in-world-seed.ts';
 import { scoringOffersRequest } from './scoring-offers-endpoint.ts';
 import { standInLeagues, standInPeople } from './stand-in-ports.ts';
 import { trackerWorld, type League, type Person } from './tracker-endpoints.test-helper.ts';
@@ -25,7 +26,12 @@ const words = {
 };
 
 /** The read as `person` through the address of `league` (by its id), with this device's cookie. */
-async function askById(person: Person, leagueId: string, remembered?: string) {
+async function askById(
+  person: Person,
+  leagueId: string,
+  remembered?: string,
+  logosOf: MyTeamReadPorts['logosOf'] = async () => [],
+) {
   const { ports } = trackerWorld();
   const session = person === 'visitor' ? null : await ports.identify(standInPeople[person].token);
   const parts = ['my-team'];
@@ -40,6 +46,7 @@ async function askById(person: Person, leagueId: string, remembered?: string) {
     myTeams: (id: string, accountId: string) =>
       myTeamsOf(ports, { leagueId: id, accountId, holder: async () => undefined }),
     chosenTeam: (id: string, slug: string | undefined) => chosenTeamOf(ports, id, slug),
+    logosOf,
   };
   return myTeamRequest(resolved.ok ? { ...resolved, ports: read } : resolved, remembered);
 }
@@ -61,6 +68,7 @@ describe('the "your team" read of a public page', () => {
             name: 'Rockets',
             color: expect.any(String),
             href: '/harbor-city/teams/rockets',
+            logo: null,
           },
         ],
         words,
@@ -70,6 +78,24 @@ describe('the "your team" read of a public page', () => {
     const live = await ask('coach', 'live');
     expect(live.body).toMatchObject({ teams: ['herons'], startsOn: null, words });
     expect(live.headers).toEqual(privately);
+  });
+
+  it("gives a marked team's kept logo, read from the league asked for, by its own address", async () => {
+    const rockets = youthTeams.find((team) => team.slug === 'rockets')?.id ?? '';
+    const logoId = '7d4c2b9e-1f3a-4c5d-8e6f-0a1b2c3d4e5f';
+    const asked: string[] = [];
+    const logosOf: MyTeamReadPorts['logosOf'] = async (leagueId) => {
+      asked.push(leagueId);
+      return [
+        { id: logoId, teamId: rockets, width: 64, height: 64 },
+        { id: '0f0e0d0c-0b0a-4908-8706-050403020100', teamId: null, width: 64, height: 64 },
+      ];
+    };
+    const reply = await askById('coach', standInLeagues.other.id, undefined, logosOf);
+    expect(asked).toEqual([standInLeagues.other.id]);
+    expect(reply.body).toMatchObject({
+      marked: [{ slug: 'rockets', logo: `/harbor-city/logos/${logoId}` }],
+    });
   });
 
   it("never lets a device's choice stand above a member's own team", async () => {
@@ -87,6 +113,7 @@ describe('the "your team" read of a public page', () => {
           name: 'Comets',
           color: expect.any(String),
           href: '/harbor-city/teams/comets',
+          logo: null,
         },
       ],
       words,

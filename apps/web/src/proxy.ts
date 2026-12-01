@@ -27,6 +27,8 @@ import { getConfig, isDevelopmentServer } from './server/config.ts';
 import { webPorts } from './server/container.ts';
 import { doNotIndex, doNotIndexHeader } from './server/do-not-index.ts';
 import { t } from './server/messages.ts';
+import { formTooLargePage, isNoScriptFormTooLarge } from './server/form-too-large.ts';
+import { isLogoAddress, logoContentSecurityPolicy } from './server/logos.ts';
 import { isPageAskedUnderOtherHost } from './server/other-host-render.ts';
 import { pathHeader } from './server/request-facts-header.ts';
 import {
@@ -64,6 +66,23 @@ function notAnswered(): NextResponse {
       },
     },
   );
+}
+
+/** The plain page for a form too large to read (form-too-large.ts), with no script in it. */
+function formTooLarge(backTo: string): NextResponse {
+  const words = {
+    title: t('error.formTooLarge.title'),
+    body: t('error.formTooLarge.body'),
+    back: t('error.formTooLarge.back'),
+  };
+  return new NextResponse(formTooLargePage(words, backTo), {
+    status: 413,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'content-security-policy': fixedContentSecurityPolicy,
+    },
+  });
 }
 
 /** The app's ports, or undefined while it cannot start: the pages and /health say so. */
@@ -118,6 +137,11 @@ async function answer(request: NextRequest): Promise<NextResponse> {
     return noPageDataHere();
   }
   const url = new URL(request.url);
+  // A form sent without scripts larger than a server action reads (step 2.274): a plain
+  // answer here, never Next.js's own error page; nothing of it is read.
+  if (isNoScriptFormTooLarge(request.method, request.headers)) {
+    return formTooLarge(`${url.pathname}${url.search}`);
+  }
   const changes: Change[] = [];
   if (
     request.cookies.has(cookieNames.renew) &&
@@ -147,12 +171,16 @@ async function answer(request: NextRequest): Promise<NextResponse> {
   // after the request's own (resolve-routes.js: `resHeaders[key] = value; req.headers[key] =
   // value;`). Writing the policy into the request too, over any the browser sent, is therefore
   // not what makes it work; it is harmless and kept as a guard should the framework change.
+  // A logo's address (step 2.274, T-838) gets the logo's own policy, which allows nothing:
+  // Next.js keeps this header over the one its route sets, so it is chosen here.
   const widget = ports?.botCheck.widget;
-  const policy = contentSecurityPolicy({
-    nonce: newNonce(),
-    botCheckOrigin: widget?.kind === 'turnstile' ? widget.origin : undefined,
-    development: isDevelopmentServer(),
-  });
+  const policy = isLogoAddress(url.pathname)
+    ? logoContentSecurityPolicy
+    : contentSecurityPolicy({
+        nonce: newNonce(),
+        botCheckOrigin: widget?.kind === 'turnstile' ? widget.origin : undefined,
+        development: isDevelopmentServer(),
+      });
   headers.set('content-security-policy', policy);
   if (changes.length > 0) {
     const cookie = request.cookies.toString();

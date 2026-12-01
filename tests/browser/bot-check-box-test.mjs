@@ -153,9 +153,21 @@ async function openPage({ script = madeUpScript(), javaScriptEnabled = true, wid
   return { context, page, answers, posts, leftThisComputer, scriptAddress };
 }
 
-/** Sends the form holding `field` once its button no longer waits, and waits for the answer. */
-async function send(page, form) {
+/**
+ * The form's own box drawn: the page is the browser's and the box holds its button. Before
+ * it, the button the server drew is not yet held, and a click sends the form as if scripts
+ * were off (fix round 3 of step 2.274: a race that failed now and then on a busy computer).
+ */
+const boxDrawn = (page, form) =>
+  page.locator(`${form} [data-made-up-box]`).waitFor({ state: 'attached' });
+
+/**
+ * Sends the form holding `field` once its box is drawn (unless `box` is false: a check that
+ * cannot load draws none) and its button no longer waits, and waits for the answer.
+ */
+async function send(page, form, { box = true } = {}) {
   const button = page.locator(`${form} button[type="submit"]`);
+  if (box) await boxDrawn(page, form);
   await page.waitForFunction(
     (selector) => document.querySelector(selector)?.disabled === false,
     `${form} button[type="submit"]`,
@@ -252,6 +264,8 @@ if (browser) {
           new URL(page.url()).pathname === '/signup/code',
           page.url(),
         );
+        // The code screen's box is drawn once its page is the browser's: waited for by its mark.
+        await page.locator('[data-made-up-box]').first().waitFor({ state: 'attached' });
         note(
           `${name}: the code screen draws a box`,
           (await page.locator('[data-made-up-box]').count()) === 1,
@@ -301,6 +315,7 @@ if (browser) {
    */
   async function doubleSend(page, form, posts) {
     const before = posts.length;
+    await boxDrawn(page, form);
     await page.waitForFunction(
       (selector) => document.querySelector(selector)?.disabled === false,
       `${form} button[type="submit"]`,
@@ -361,7 +376,7 @@ if (browser) {
       await page.goto(`${origin}/signin`);
       await page.fill('input[name="email"]', 'parent@example.test');
       await page.fill('input[name="password"]', 'a made-up password');
-      await send(page, signInForm);
+      await send(page, signInForm, { box: false });
       const said = await alertText(page);
       note(
         'could not load: the fixed word was sent',

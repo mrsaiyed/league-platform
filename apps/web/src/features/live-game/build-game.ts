@@ -483,6 +483,8 @@ export function buildPlays(page: GamePage, words: GameWords): readonly PlayPerio
 /** What the scoreboard shows beside the scores: nothing here changes while a game is played. */
 export type GameBoard = {
   readonly colors: { readonly home: string | null; readonly away: string | null };
+  /** The two teams' kept logos' addresses (step 2.274), drawn in place of their shields. */
+  readonly logos?: { readonly home: string | null; readonly away: string | null } | undefined;
   /** A game still to play: its day and, when it has one, its time, in the league's own zone. */
   readonly when?: { readonly day: string; readonly time?: string } | undefined;
   /** Where it is played: the venue, and the court when it has one. */

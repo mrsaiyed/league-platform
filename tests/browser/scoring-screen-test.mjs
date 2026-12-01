@@ -276,12 +276,17 @@ async function tapWhereItIs(page, locator, what) {
  * counted as showing only where it is inside the hint's own place.
  */
 async function restFits(page, label, when, { latest = true } = {}) {
+  // The how-to is behind its "?" (S-223, step 2.266): opened to be measured, closed after.
+  const help = page.locator('[data-pad] [data-help-button]');
+  await help.click();
   await twoFrames(page);
   const { width, height } = page.viewportSize();
   const logHasItsPanel = width >= 880 && height >= 760;
-  const narrow = width < 700 || height <= 520 || (width >= 880 && !logHasItsPanel);
   const lineExpected = latest && !logHasItsPanel;
-  const sentences = latest && narrow ? (when === 'offered' ? 1 : 3) : when === 'offered' ? 2 : 4;
+  // Opened on the scorekeeper's asking, the help shows all four sentences, whatever
+  // stands over it (step 2.266, L1); where they do not fit the pad scrolls within itself.
+  const sentences = 4;
+  void when;
   const rest = await page.evaluate(() => {
     const el = document.querySelector('[data-pad] [data-rest]');
     if (el === null) return null;
@@ -299,10 +304,18 @@ async function restFits(page, label, when, { latest = true } = {}) {
       place: el.clientHeight,
       over: el.scrollHeight - el.clientHeight,
       sentences: shown.length,
-      cut: shown.filter((p) => {
-        const r = p.getBoundingClientRect();
-        return r.bottom > edge.bottom + 0.5 || r.bottom > place.bottom + 0.5;
-      }).length,
+      // Reached: the first at the top of the pad, the last at its end once scrolled
+      // there (the pad scrolls within itself), and each inside the hint's own width.
+      cut: (() => {
+        if (shown.length === 0) return 1;
+        // Measured where it stands, never scrolled (the page's scroll counter is on).
+        const top = shown[0].getBoundingClientRect().top < edge.top - 0.5;
+        const end =
+          shown[shown.length - 1].getBoundingClientRect().bottom - edge.top + el.scrollTop >
+          el.scrollHeight + 1.5;
+        const side = shown.some((p) => p.getBoundingClientRect().right > place.right + 0.5);
+        return [top, end, side].filter(Boolean).length;
+      })(),
       // The latest play's line: drawn whole inside the pad's rest, 44 or more high.
       line:
         lineAt === undefined || lineAt.height === 0
@@ -317,9 +330,8 @@ async function restFits(page, label, when, { latest = true } = {}) {
     };
   });
   note(
-    `${label}: at rest the pad’s words fit their place, nothing cut and nothing to scroll${lineExpected ? ', under the latest play’s line' : ''}`,
+    `${label}: the opened help shows every sentence, all reachable in the pad${lineExpected ? ', under the latest play’s line' : ''}`,
     rest !== null &&
-      rest.over <= 0 &&
       rest.cut === 0 &&
       rest.sentences === sentences &&
       (lineExpected
@@ -327,6 +339,7 @@ async function restFits(page, label, when, { latest = true } = {}) {
         : rest.line === null),
     JSON.stringify({ ...rest, expected: { sentences, lineExpected } }),
   );
+  await help.click();
 }
 
 /**

@@ -26,6 +26,7 @@ import { staffCssText, type DesignDocument } from '@srleagues/site';
 import { Emblem } from '@srleagues/ui';
 import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
+import { logoAddresses } from '../../server/logos.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { requestPath, signedInEmail } from '../../server/load-league-page.ts';
@@ -140,6 +141,8 @@ export async function StaffFrame({
     ? `${settingAddress(league, 'privacy', 'publish')}#publish`
     : null;
   const ports = await webPorts();
+  // The league's crest (step 2.274), as the site header draws it; its initials otherwise.
+  const crest = logoAddresses(league, await ports.logos.logosOf(league.id)).crest;
   const menu = (
     <>
       <StaffNav league={league} areas={areas} current={place} />
@@ -154,7 +157,7 @@ export async function StaffFrame({
       </a>
       <header className="staff-bar">
         <a className="staff-bar-brand" href={home}>
-          <Emblem name={site.name} kind="league" />
+          <Emblem name={site.name} kind="league" logo={crest} />
           <span className="staff-bar-words">
             <span className="staff-bar-label">{t('admin.title')}</span>
             {place === null ? null : (
@@ -187,7 +190,7 @@ export async function StaffFrame({
       <aside className="staff-side">
         <div className="staff-side-held">
           <a className="staff-side-brand" href={home}>
-            <Emblem name={site.name} kind="league" />
+            <Emblem name={site.name} kind="league" logo={crest} />
             <span className="staff-side-words">
               <span className="staff-side-name" dir="auto">
                 {site.name}

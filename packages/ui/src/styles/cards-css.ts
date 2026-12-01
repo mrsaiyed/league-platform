@@ -23,6 +23,11 @@ export const cardsCss = String.raw`
 .ui-emblem[data-size='large'] {
   block-size: calc(var(--step-8) + var(--step-5));
 }
+/* A kept logo (step 2.274) in the shield's place: as tall, square, never stretched. */
+.ui-emblem-logo {
+  aspect-ratio: 1;
+  object-fit: contain;
+}
 /* How much of the team's color fills the shield is the design's (--emblem-strength): a
    third on a dark panel, more than half on a white one, so it has the same strength on
    either. */
