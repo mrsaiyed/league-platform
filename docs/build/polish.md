@@ -315,3 +315,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.232: at 390 the team cards show no way word, so "Roster"/"Games" is seen only from a tablet up (review L3)
 - 2.232: `list-public-rosters.ts` repeats `list-public-roster.ts`'s query (kept apart for the fence check); a change to one must be made to the other (review L4)
 - 2.129: one saved notice per person (`saved-notice.ts`): a search in one tab erases a "Saved" notice another tab has not drawn yet; key the store by holder and screen (review L5)
+
+- 2.262's check: a straight quote of 12+ letters passes when it is any part of a longer message; tighten to whole messages or a marked part.
