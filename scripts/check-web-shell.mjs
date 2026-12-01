@@ -694,7 +694,7 @@ const cases = [
       'Games played: ',
       'data-home-season=""',
     ],
-    ['data-first-steps=""', 'Your part of the admin is not ready yet'],
+    ['data-first-steps=""', 'Nothing to do here yet'],
   ],
   // The button lands on the Games screen's "Needs a result" list.
   ['owner', '/north-valley/admin/games', 200, ['id="needs-result"', 'Needs a result']],
@@ -708,26 +708,15 @@ const cases = [
     ['href="/north-valley/admin/settings"', 'href="/north-valley/admin/people"'],
   ],
   // A registrar (People only, part 1 has no people lines) gets no "To do" and no games; an
-  // editor, whose area is not built, reads so, never an empty page.
+  // editor, whose area is not built, gets a calm panel, never an empty page (S-253).
   [
     'registrar',
     '/quiet-pines/admin',
     200,
     [adminLink('quiet-pines', 'people')],
-    [
-      'data-todo=""',
-      'data-today=""',
-      'data-first-steps=""',
-      'Your part of the admin is not ready yet',
-    ],
+    ['data-todo=""', 'data-today=""', 'data-first-steps=""', 'Nothing to do here yet'],
   ],
-  [
-    'editor',
-    '/quiet-pines/admin',
-    200,
-    ['Your part of the admin is not ready yet'],
-    ['data-todo=""'],
-  ],
+  ['editor', '/quiet-pines/admin', 200, ['Nothing to do here yet'], ['data-todo=""']],
   // A league with no published schedule: the first-time list, each line ticked when done.
   [
     'otherAdmin',
