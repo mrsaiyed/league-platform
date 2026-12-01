@@ -227,7 +227,8 @@ const schema = z.object({
   // Only production sends email (T-140); elsewhere every email is captured.
   RESEND_API_KEY: secretText(8).optional(),
   // The email service's signing secret for its callbacks (step 2.137, T-865): left out,
-  // POST /api/v1/email/status answers not-found and nothing is recorded.
+  // POST /api/v1/email/status answers not-found and nothing is recorded; with RESEND_API_KEY
+  // set, start-up says so at error level (emailCallbackOffLine, fix 2) and starts all the same.
   EMAIL_CALLBACK_SECRET: secretText(24).optional(),
   EMAIL_FROM: text.regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'must be an email address'),
   // Whether "Continue with Google" is set up on the sign-in service (record 091): 'on' once

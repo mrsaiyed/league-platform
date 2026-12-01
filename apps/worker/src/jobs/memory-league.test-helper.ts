@@ -72,7 +72,7 @@ export type MemoryDelivery = {
   id: string;
   jobId: string;
   invitationId: string;
-  address: string;
+  address: string | null;
   serviceMessageId: string | null;
   status: string;
 };
@@ -119,10 +119,10 @@ export function memoryLeague() {
             const status = d.serviceMessageId === null ? 'blocked' : 'sent';
             const earlier = mail.deliveries.find((row) => row.jobId === d.jobId);
             if (earlier !== undefined) {
-              Object.assign(earlier, { ...d, address: d.address.toLowerCase(), status });
+              Object.assign(earlier, { ...d, address: d.address?.toLowerCase() ?? null, status });
               return earlier.id;
             }
-            const row = { id: nextId(), ...d, address: d.address.toLowerCase(), status };
+            const row = { id: nextId(), ...d, address: d.address?.toLowerCase() ?? null, status };
             mail.deliveries.push(row);
             return row.id;
           },
@@ -134,7 +134,11 @@ export function memoryLeague() {
             const from = c.outcome === 'delivered' ? ['sent'] : ['sent', 'delivered'];
             if (!from.includes(row.status)) return 'unchanged';
             row.status = c.outcome;
-            if (c.outcome !== 'delivered' && !mail.blocked.includes(row.address)) {
+            if (
+              c.outcome !== 'delivered' &&
+              row.address !== null &&
+              !mail.blocked.includes(row.address)
+            ) {
               mail.blocked.push(row.address);
             }
             return 'recorded';

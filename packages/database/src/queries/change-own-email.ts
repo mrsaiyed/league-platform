@@ -3,7 +3,9 @@
 // public.change_own_email (0032), the only way accounts.email changes. `taken`: another
 // account holds the address, and nothing changed. A changed address was just proved by
 // the code its owner received there, so a block on it is lifted (N-10 "until fixed",
-// S-251), in the same transaction.
+// S-251), in the same transaction; and the delivery rows of the address it held before
+// stop keeping that address's key, wherever no other account or pending invitation of the
+// row's league uses it (T-875).
 import { sql } from 'kysely';
 import { transactionOf, type AppScope } from '../db/transaction-scope.ts';
 import { unblockEmailAddress } from './unblock-email-address.ts';
@@ -19,6 +21,9 @@ export async function changeOwnEmail(
   if (scope.accountId === null) {
     throw new Error('changeOwnEmail needs a transaction opened for an account.');
   }
+  const before = await sql<{ email: string }>`
+    select email from public.accounts where id = ${scope.accountId}
+  `.execute(transactionOf(scope));
   const { rows } = await sql<{ answer: string }>`
     select public.change_own_email(${email}) as answer
   `.execute(transactionOf(scope));
@@ -26,6 +31,10 @@ export async function changeOwnEmail(
   if (answer === undefined) {
     throw new Error(`change_own_email answered ${String(rows[0]?.answer)}.`);
   }
-  if (answer === 'changed') await unblockEmailAddress(scope, email);
+  if (answer === 'changed') {
+    await unblockEmailAddress(scope, email);
+    const former = before.rows[0]?.email ?? null;
+    await sql`select public.forget_former_email_key(${former})`.execute(transactionOf(scope));
+  }
   return answer;
 }

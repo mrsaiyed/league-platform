@@ -9,9 +9,17 @@ import { leagueId, memoryLeague, ownerId } from './memory-league.test-helper.ts'
 
 const address = 'new.helper@example.test';
 
-async function invited() {
+async function invited(duringSend: (made: ReturnType<typeof memoryLeague>) => void = () => {}) {
   const made = memoryLeague();
-  const email = captureEmail();
+  const captured = captureEmail();
+  const email: typeof captured = {
+    ...captured,
+    send: async (message) => {
+      const sent = await captured.send(message);
+      duringSend(made);
+      return sent;
+    },
+  };
   const result = await invite(made.as(ownerId), { email: address, role: 'editor' }, made.deps);
   if (!result.ok) throw new Error('not invited');
   const handler = jobHandlers({
@@ -107,6 +115,37 @@ describe('the invitation email and its delivery row', () => {
     ]) {
       expect(await transaction(context, (tx) => recordEmailOutcome(tx, callback))).toBe('unknown');
     }
+    expect(db.mail.blocked).toEqual([]);
+  });
+
+  // Fix 2, M3: the account of the address is erased while its email is on the way (0049's
+  // erase_account empties the invitation's address and cancels it, and the keys of the rows
+  // already there). The row the job then records keeps no key, so a bounce blocks nothing.
+  it('an erasure during the send leaves a keyless row: a later bounce blocks no address', async () => {
+    const { db, email, recorded, runJob, transaction } = await invited((made) => {
+      const invitation = made.db.state.invitations[0];
+      if (invitation === undefined) throw new Error('no invitation');
+      made.db.state.invitations[0] = {
+        ...invitation,
+        email: `${invitation.id}@erased.invalid`,
+        cancelled: true,
+      };
+    });
+    await runJob(recorded, firstJobId);
+    const sentId = email.messages()[0]?.id;
+    if (sentId === undefined) throw new Error('no email');
+    expect(db.mail.deliveries).toEqual([
+      expect.objectContaining({ jobId: firstJobId, address: null, status: 'sent' }),
+    ]);
+    const context = { leagueId, accountId: null, requestId: 'callback-3' };
+    const bounce = {
+      leagueId,
+      jobId: firstJobId,
+      serviceMessageId: sentId,
+      outcome: 'bounced' as const,
+    };
+    expect(await transaction(context, (tx) => recordEmailOutcome(tx, bounce))).toBe('recorded');
+    expect(db.mail.deliveries[0]?.status).toBe('bounced');
     expect(db.mail.blocked).toEqual([]);
   });
 });

@@ -310,6 +310,10 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.74: the job's re-read of played games before saving is a second read in the same transaction, not a lock; a game going live in between is still possible (narrow)
 - 2.137: a signed email-service callback replayed inside its five minutes is accepted again (no store of `webhook-id`); harmless while every move only goes forward, a test should pin that (review L3)
 - 2.137: a `whsec_` callback secret too short (13 bytes decoded) passes the config's length check and stops the web app at start-up; check the decoded length in the config schema (review L4)
+- 2.137: the email callback's 64 KB cap is checked after the whole body is read (`email-status.ts`); with no `content-length` an unsigned caller can send any size: read `request.body` by chunks and stop at 64 KB (look L1)
+- 2.137: an erased account's delivery rows keep the email service's message id, by which the service's own record still gives the address; say so with the service's retention in the privacy record, or delete the service's record at erasure (look L2)
+- 2.137: the SQL address key trims spaces only (`btrim` in 0049) and `emailAddressKey` trims all white space; harmless while stored addresses have none, a test should pin that the two agree (look L3)
+- 2.137: a signed callback for a delivery we will never know answers 503 for as long as the service retries; answer 200 once its own timestamp is a few minutes old (`email-status.ts`, look L4)
 
 - 2.269: the read-only Kind of league page of an archived or suspended league has no test
 - 2.232: a team with only people who left says "No roster is listed for this team." above "Left the team", and its card says "Roster"; true but reads oddly (review L1)

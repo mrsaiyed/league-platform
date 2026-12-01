@@ -188,14 +188,58 @@ begin
 end
 $$;
 
+-- After a confirmed change of email (T-875): the delivery rows of the address the account
+-- held before stop keeping its key, in every league where no pending invitation is to that
+-- address, unless an account holds it (the account's own new address, the same but for
+-- case, among them). Refused with a league set, like change_own_email. How many rows.
+create function public.forget_former_email_key(former text) returns integer
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+declare
+  me uuid;
+  wanted text;
+  emptied integer;
+begin
+  perform public.require_view_of_every_league();
+  me := public.current_account_id();
+  if me is null then
+    raise exception 'no account is set for this transaction'
+      using errcode = 'insufficient_privilege';
+  end if;
+  if former is null then
+    return 0;
+  end if;
+  wanted := lower(btrim(former) collate "C");
+  if exists (
+    select 1 from public.accounts a where lower(btrim(a.email) collate "C") = wanted
+  ) then
+    return 0;
+  end if;
+  update public.email_deliveries d set address_key = null
+  where d.address_key = encode(sha256(convert_to(wanted, 'UTF8')), 'hex')
+    and not exists (
+      select 1 from public.invitations i
+      where i.league_id = d.league_id
+        and i.accepted_by_account_id is null
+        and i.cancelled_at is null
+        and lower(btrim(i.email) collate "C") = wanted);
+  get diagnostics emptied = row_count;
+  return emptied;
+end
+$$;
+
 revoke all on function public.email_address_blocked(text) from public;
 revoke all on function public.block_email_address(text, text) from public;
 revoke all on function public.unblock_email_address(text) from public;
 revoke all on function public.lift_email_block(text, text) from public;
+revoke all on function public.forget_former_email_key(text) from public;
 grant execute on function public.email_address_blocked(text) to app_user;
 grant execute on function public.block_email_address(text, text) to app_user;
 grant execute on function public.unblock_email_address(text) to app_user;
 grant execute on function public.lift_email_block(text, text) to app_user;
+grant execute on function public.forget_former_email_key(text) to app_user;
 
 comment on function public.email_address_blocked(text) is
   'Which block stops the transaction''s league''s email to an address key: bounced (every league), complained (this league''s) or null (N-10, S-251, step 2.137).';
@@ -469,12 +513,23 @@ begin
       or (left(l.subject, 13) = 'known-device '
         and right(lower(l.subject), length(address) + 1) = ' ' || lower(address)));
 
-  -- The address's key (0049, step 2.137): its blocks go, and every league's delivery rows
-  -- of it stay, keyless. The key as emailAddressKey makes it: trimmed, A to Z lower-cased.
+  -- The address's key (0049, step 2.137): every league's delivery rows of it stay, keyless,
+  -- and so do those of the invitations this account accepted, whatever address they were
+  -- sent to (accepting does not compare addresses); then its blocks go. The deliveries
+  -- first: emptying a row waits for a callback that is recording on it, so the block that
+  -- callback made is committed, and seen, before the delete; a callback after meets a null
+  -- key and blocks nothing (record-email-outcome.ts). The key as emailAddressKey makes it:
+  -- trimmed, A to Z lower-cased.
   gone_key := encode(sha256(convert_to(lower(btrim(address) collate "C"), 'UTF8')), 'hex');
-  delete from email_status.blocked_addresses b where b.address_key = gone_key;
   update public.email_deliveries d set address_key = null
-  where d.address_key = gone_key;
+  where d.address_key = gone_key
+     or (d.address_key is not null
+       and exists (
+         select 1 from public.invitations i
+         where i.league_id = d.league_id
+           and i.id = d.invitation_id
+           and i.accepted_by_account_id = me));
+  delete from email_status.blocked_addresses b where b.address_key = gone_key;
 
   -- Invitations to the address never accepted, in every league (T-529).
   update public.invitations i
@@ -504,4 +559,4 @@ end
 $$;
 
 comment on function public.erase_account() is
-  'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0035), its invitations'' email emptied, its address''s key gone from the blocked addresses and every delivery row (0049); refused while it owns a league that is not deleted, and a deleted league it owns has its 30 days ended, with a platform log entry keeping when it was deleted (record 052, T-52, T-220, T-529, S-150, T-630); the sign-in user queued for removal and every league the person appeared in queued a cache.clear, in the same transaction (T-695, T-696).';
+  'Erases the account set for this transaction, at its own request: the row emptied in place, its profiles, grants, game assignments, scoring sessions and sign-in rows gone, each league''s person linked to a profile that goes emptied in place (0035), its invitations'' email emptied, its address''s key gone from the blocked addresses and every delivery row, and from the delivery rows of the invitations it accepted (0049); refused while it owns a league that is not deleted, and a deleted league it owns has its 30 days ended, with a platform log entry keeping when it was deleted (record 052, T-52, T-220, T-529, S-150, T-630); the sign-in user queued for removal and every league the person appeared in queued a cache.clear, in the same transaction (T-695, T-696).';

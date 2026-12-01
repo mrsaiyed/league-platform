@@ -3,7 +3,8 @@
 // an older email of the job, or another league's, changes nothing. `delivered` moves only
 // a `sent` row; a bounce or a complaint moves a `sent` or `delivered` row and blocks the
 // address by its key. A bounce or complaint is never overwritten: the same callback twice
-// records once.
+// records once. A row whose key was emptied by an erasure records its outcome and blocks
+// nothing.
 import { sql } from 'kysely';
 import type { EmailOutcome, EmailOutcomeRecorded } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -28,7 +29,9 @@ export async function recordEmailOutcomeRow(
     .returning('address_key')
     .executeTakeFirst();
   if (moved !== undefined) {
-    if (callback.outcome !== 'delivered') {
+    // An erased account's rows hold no key (0049's `erase_account`): the outcome is still
+    // recorded, and there is no address left to block.
+    if (callback.outcome !== 'delivered' && moved.address_key !== null) {
       await sql`select public.block_email_address(${moved.address_key}, ${callback.outcome})`.execute(
         db,
       );

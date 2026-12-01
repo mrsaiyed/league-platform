@@ -12,7 +12,7 @@ import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { emailAddressKey, liftEmailBlock, listUndeliveredInvitations } from '../queries/index.ts';
 import { eraseAccount } from '../queries/erase-account.ts';
-import { freshSchema, newAccount, newLeague } from '../schema/schema.test-helper.ts';
+import { freshSchema, newAccount, newLeague, one } from '../schema/schema.test-helper.ts';
 import { emailDeliveriesStore } from './email-deliveries-store.ts';
 import { jobsStore } from './jobs-store.ts';
 
@@ -293,5 +293,80 @@ describe('which leagues a block stops, and lifting one (S-251, fix 1)', () => {
       { status: 'complained', address_key: null },
       { status: 'bounced', address_key: null },
     ]);
+  });
+
+  // Fix 2, M1: a bounce called back after the erasure is recorded and answered, and blocks
+  // nothing (the row has no key left).
+  it('a bounce called back after the erasure is recorded, and blocks nothing (M1)', async () => {
+    const to = 'erased.later@example.test';
+    const accountId = await newAccount(pglite, to);
+    const job = '01900000-0000-7000-8000-00000000e101';
+    await sentFrom(north, job, to, 'made-up-e101');
+    expect(await withTransaction(db, { accountId }, (scope) => eraseAccount(scope))).toBe('erased');
+    expect(await outcome(north, job, 'made-up-e101', 'bounced')).toBe('recorded');
+    const row = await pglite.query(
+      `select status, address_key from email_deliveries where job_id = $1`,
+      [job],
+    );
+    expect(row.rows).toEqual([{ status: 'bounced', address_key: null }]);
+    const blocks = await pglite.query(
+      `select 1 from email_status.blocked_addresses where address_key = $1`,
+      [emailAddressKey(to)],
+    );
+    expect(blocks.rows).toEqual([]);
+  });
+
+  // Fix 2, M3 at the store: a row recorded with no address (the invitation was erased
+  // while its email was on the way) keeps no key, and its bounce blocks nothing.
+  it('a delivery recorded with no address keeps no key; its bounce blocks nothing (M3)', async () => {
+    const job = '01900000-0000-7000-8000-00000000e201';
+    await run(as(north), (tx) =>
+      tx.emailDeliveries.recordSent({
+        jobId: job,
+        invitationId,
+        address: null,
+        serviceMessageId: 'made-up-e201',
+      }),
+    );
+    const before = await pglite.query<{ n: number }>(
+      `select count(*)::int as n from email_status.blocked_addresses`,
+    );
+    expect(await outcome(north, job, 'made-up-e201', 'complained')).toBe('recorded');
+    const after = await pglite.query<{ n: number }>(
+      `select count(*)::int as n from email_status.blocked_addresses`,
+    );
+    expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
+    const row = await pglite.query(`select address_key from email_deliveries where job_id = $1`, [
+      job,
+    ]);
+    expect(row.rows).toEqual([{ address_key: null }]);
+  });
+
+  // Fix 2, M4: an invitation the account accepted may have been sent to another address
+  // (accepting does not compare addresses); its delivery rows lose their key too.
+  it('erasure also empties the keys of the invitations the account accepted (M4)', async () => {
+    const accountId = await newAccount(pglite, 'accepter@example.test');
+    const sentTo = 'Work.Address@example.test';
+    const { id: accepted } = await one<{ id: string }>(
+      pglite,
+      `insert into invitations (league_id, email, role, token_hash, expires_at,
+                                accepted_by_account_id, accepted_at)
+       values ($1, $2, 'editor', $3, now() + interval '7 days', $4, now()) returning id`,
+      [north, sentTo, 'f'.repeat(64), accountId],
+    );
+    const job = '01900000-0000-7000-8000-00000000e301';
+    await run(as(north), (tx) =>
+      tx.emailDeliveries.recordSent({
+        jobId: job,
+        invitationId: accepted,
+        address: sentTo,
+        serviceMessageId: 'made-up-e301',
+      }),
+    );
+    expect(await withTransaction(db, { accountId }, (scope) => eraseAccount(scope))).toBe('erased');
+    const row = await pglite.query(`select address_key from email_deliveries where job_id = $1`, [
+      job,
+    ]);
+    expect(row.rows).toEqual([{ address_key: null }]);
   });
 });

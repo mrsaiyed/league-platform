@@ -60,12 +60,14 @@ export type EmailDeliveriesStore = {
    * Records the email of one job: a job run twice records one delivery (its newest email).
    * `serviceMessageId` null records that it was not sent because the address is blocked,
    * by `blockedFor`. A delivery that bounced or met a complaint is never moved back.
+   * `address` null keeps no key: the invitation was erased or changed while its email was
+   * being sent, so a later bounce of it blocks nothing (step 2.137 fix 2).
    * Returns the delivery's id.
    */
   readonly recordSent: (delivery: {
     readonly jobId: string;
     readonly invitationId: string;
-    readonly address: string;
+    readonly address: string | null;
     readonly serviceMessageId: string | null;
     readonly blockedFor?: EmailBlock;
   }) => Promise<string>;

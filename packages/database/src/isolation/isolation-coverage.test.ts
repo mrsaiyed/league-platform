@@ -665,8 +665,9 @@ describe('every security-definer function in a schema app_user may use is review
       // settle_sign_in_removal() (T-695), 27 with its sign_in_removals_waiting() (T-702),
       // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719), 29 with
       // step 2.231's access_list_names() (T-802), 32 with step 2.137's email_address_blocked(),
-      // block_email_address() and unblock_email_address() (T-864); fix 1 lift_email_block().
-      expect(rows.length).toBe(33);
+      // block_email_address() and unblock_email_address() (T-864); fix 1 lift_email_block(),
+      // fix 2 forget_former_email_key() (T-875).
+      expect(rows.length).toBe(34);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

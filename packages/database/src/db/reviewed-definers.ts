@@ -133,6 +133,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the worker taking due jobs of every league (record 012): refused in a transaction with a league or account set; returns each job’s id, league, type, ids and lease, no other league data (0006)',
   ],
   [
+    'public.forget_former_email_key(former text)',
+    'after a confirmed change of email (T-875, step 2.137 fix 2): empties the address key of the delivery rows of the address the account set held before, only where no account holds that address and no pending invitation of the row’s league is to it; refused with a league set or no account set; returns a count only (0049)',
+  ],
+  [
     'public.lift_email_block(wanted text, why text)',
     'lifts one block on one address key (S-251, step 2.137 fix 1): the hard bounce’s (league-less) row, or the complaint row of the transaction’s own league (current_league_id) only, never another league’s; any other reason lifts nothing; writes only email_status.blocked_addresses and says whether there was one (0049)',
   ],

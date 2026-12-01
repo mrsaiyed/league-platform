@@ -198,15 +198,19 @@ export function sendInvitationEmail(deps: InvitationEmailDeps): JobHandler {
     // 2. Only now, the email.
     const sent = await deps.email.send(message);
 
-    // 3. Its delivery row, one per job (step 2.137).
+    // 3. Its delivery row, one per job (step 2.137). The invitation is read again: if its
+    // address's account was erased (or it was cancelled or accepted) while the email was
+    // on its way, the row keeps no key, so a later bounce blocks no address (fix 2, M3).
     const invitedId = invitationId.toLowerCase();
-    await deps.transaction(context, (tx) =>
-      tx.emailDeliveries.recordSent({
+    await deps.transaction(context, async (tx) => {
+      const now = await tx.access.findInvitation(invitedId);
+      const still = now !== undefined && now.status === 'pending' && now.email === message.to;
+      return tx.emailDeliveries.recordSent({
         jobId: job.id,
         invitationId: invitedId,
-        address: message.to,
+        address: still ? message.to : null,
         serviceMessageId: sent.id,
-      }),
-    );
+      });
+    });
   };
 }

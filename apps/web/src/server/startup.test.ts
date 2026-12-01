@@ -24,6 +24,8 @@ import { logLinesFor } from './container.ts';
 import {
   botCheckAlarmLine,
   botCheckOffLine,
+  emailCallbackCheck,
+  emailCallbackOffLine,
   hostedBotCheck,
   requireEmailConfirmation,
   signInShutLine,
@@ -45,6 +47,8 @@ const env = {
   TURNSTILE_SITE_KEY: 'made-up-turnstile-site-key',
   TURNSTILE_SECRET_KEY: 'made-up-turnstile-secret-key',
   RESEND_API_KEY: 'made-up-resend-key',
+  // A hosted app takes the email service's callbacks (step 2.137 fix 2, M5).
+  EMAIL_CALLBACK_SECRET: 'made-up-email-callback-secret-0000',
   EMAIL_FROM: 'hello@example.test',
   // Required in staging and production (config-schema.ts).
   TRUSTED_PROXY: 'one',
@@ -954,5 +958,36 @@ describe('the website reaches nothing of the job queue (step 2.112, T-490)', () 
     await exec(
       'revoke queue_owner from made_up_middle; revoke made_up_middle from made_up_web_login',
     );
+  });
+});
+
+describe('email callbacks off while email is sent (step 2.137 fix 2, M5)', () => {
+  it('says one error-level line, naming no value, only with a key and no callback secret', () => {
+    const alarmed: unknown[] = [];
+    const alarm = (m: string, f: Readonly<Record<string, string>>) => void alarmed.push([m, f]);
+    const key = 're_made_up_key_123';
+    emailCallbackCheck({ RESEND_API_KEY: key, EMAIL_CALLBACK_SECRET: undefined }, { alarm });
+    expect(alarmed).toEqual([[emailCallbackOffLine, {}]]);
+    expect(emailCallbackOffLine).not.toContain(key);
+    emailCallbackCheck(
+      { RESEND_API_KEY: key, EMAIL_CALLBACK_SECRET: env.EMAIL_CALLBACK_SECRET },
+      { alarm },
+    );
+    emailCallbackCheck({ RESEND_API_KEY: undefined, EMAIL_CALLBACK_SECRET: undefined }, { alarm });
+    expect(alarmed).toHaveLength(1);
+  });
+
+  it('starts the hosted app all the same, and says it at start-up', async () => {
+    const d = deps([]);
+    const alarmed: unknown[] = [];
+    const config = loadConfig({
+      ...env,
+      APP_ENV: 'staging',
+      EMAIL_CALLBACK_SECRET: undefined,
+    });
+    await startWebApp(config, { ...d.given, alarm: (m, f) => alarmed.push([m, f]) }).catch(
+      () => undefined,
+    );
+    expect(alarmed).toContainEqual([emailCallbackOffLine, {}]);
   });
 });

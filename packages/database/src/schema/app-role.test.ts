@@ -57,7 +57,9 @@ const historyTables = [
  * worker's one row, at most once in 15 s, T-680) and worker_health_figures (three counts and
  * times for the health answer, no league or person, T-681) (db/worker-health.test.ts). Step
  * 2.137 added email_address_blocked, block_email_address and unblock_email_address (an address
- * key only, never an address; email_status.blocked_addresses) (stores/email-deliveries-store.test.ts).
+ * key only, never an address; email_status.blocked_addresses) (stores/email-deliveries-store.test.ts);
+ * its fix 2 forget_former_email_key (a former address's delivery keys, T-875)
+ * (queries/change-own-email.test.ts).
  */
 /** Every owner-run function in every schema but the system's, as `schema.name`. */
 const ownerRunFunctions = `select n.nspname || '.' || p.proname as name from pg_proc p
@@ -83,6 +85,7 @@ const definerFunctions = [
   'public.empty_person',
   'public.erase_account',
   'public.find_league_by_slug',
+  'public.forget_former_email_key',
   'public.keep_email',
   'public.league_ids_for_nightly_jobs',
   'public.lift_email_block',

@@ -821,7 +821,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.erase_account()',
-      body: '38f1610dfe6e34878a6e3fea8ebb7ea87a44370b3575b3edd0c532e15855697e',
+      body: '7e1a5d064e6eea8c71fb93e9fc9a26495d4919f3ba30f7b74a8c6d7cab5e0d1c',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -836,6 +836,15 @@ export const migrationCatalog: MigrationCatalog = {
       language: 'sql',
       securityDefiner: true,
       volatility: 's',
+    },
+    {
+      signature: 'public.forget_former_email_key(former text)',
+      body: 'f3f3831797b612392b5418420e3512a27cd59e4c7b0462715955ae5e067a9b08',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
     },
     {
       signature: 'public.game_ever_decided(league uuid, game uuid)',

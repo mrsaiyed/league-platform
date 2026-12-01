@@ -203,6 +203,7 @@ const excused = new Map([
     'insert-activity.ts',
     'insert-court.ts',
     'insert-division.ts',
+    'insert-email-delivery.ts',
     'insert-game-assignment.ts',
     'insert-game-correction.ts',
     'insert-game-events.ts',
