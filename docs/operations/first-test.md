@@ -1,5 +1,11 @@
 # The first test: one league from empty to a final table
 
+<!-- Editing this page: a text in straight quotes, "like this", is the exact words of a screen
+and a test (tests/first-test-words.test.mjs) checks it against the English message files; a
+"…" inside it stands for a part that changes (a time, a number). Anything else that needs
+quotation marks (what you type, a made-up name, a line built from names and numbers) goes
+in curly quotes, “like this”, which the test leaves alone. -->
+
 This is the walk for your first test. You take one made-up league, Still Waters, from
 nothing at all to a final table, and you score one game live, from tip-off to "final". It
 takes about half an hour. Follow it on a phone or on a laptop; every step says what you
@@ -19,7 +25,8 @@ npm run league:make -- --empty
 
 (on the online practice copy, with `--hosted`; only the lead does that). When its owner
 signs in, the league's admin home shows "Set up your league": a few short questions, the
-first "What kind of league is it?", each one with "Skip this question" and "Skip the set-up". Your answers show afterwards in
+first "What kind of league is it?"; each question has "Skip this question", and "Skip the
+set-up" leaves all of them. Your answers show afterwards in
 League settings and Season settings, and League settings → "Kind of league and its usual
 settings" lets you choose another kind later; it shows what would change and changes
 nothing until you tap "Use these settings".
@@ -35,7 +42,7 @@ line Still Waters counts as set up, and the walk below is as written.
   empty again and whatever you added is gone.
 - **Any time of day works**, late at night too: the walk does not depend on the hour.
 - **If a step is not as written**, stop there and tell the lead its number and what you saw,
-  for example: "Step 12: after Set clock it said something else". A photo of the screen
+  for example: “Step 12: after Set clock it said something else”. A photo of the screen
   helps. You do not need to finish the walk first.
 - Nothing here sends an email or touches a real league.
 
@@ -46,9 +53,9 @@ it. (An online practice copy, which needs no computer set-up at all, is the next
 built.)
 
 **The easy way (nothing technical).** On your own computer, open the Claude desktop app.
-Open the app's Settings, choose "Claude Code", then "Remote Control", and add a folder there;
+Open the app's Settings, choose “Claude Code”, then “Remote Control”, and add a folder there;
 if that screen is not as described, the lead will walk you through it in the chat. Then write
-to the lead in the chat: "start the practice site on my computer". The lead does the
+to the lead in the chat: “start the practice site on my computer”. The lead does the
 technical part on that computer and tells you the address to open in your browser (it will
 be `http://127.0.0.1:3000` or the like). Nothing is installed by hand. That address is the
 start of every address below: where this page writes `…/signin`, add `/signin` to it.
@@ -59,10 +66,10 @@ Then start the work ON your computer instead: in the Claude desktop app, open Cl
 choose your folder, and start a new session there (not a cloud one). Paste this:
 
 > Clone https://github.com/mrsaiyed/league-platform.git into this folder if it is not here,
-> check out the branch `build/stage-1`, and follow `docs/operations/first-test.md`, "By hand":
+> check out the branch `build/stage-1`, and follow `docs/operations/first-test.md`, “By hand”:
 > install, set up `.env`, build and start the practice site. Install nothing outside this
 > folder without asking me. When it is running, tell me the address to open and walk me
-> through the page from "The walk". This is made-up data only.
+> through the page from “The walk”. This is made-up data only.
 
 On Windows the terminal is PowerShell: `cp` works there, and the session knows the rest.
 
@@ -87,9 +94,9 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
 
 1. **Sign in.** Open `…/signin`. The page says "Sign in". Type the email
    `owner@example.test` and the password `made-up owner password`, then tap "Sign in".
-   You see "Your account" and, under "Your leagues", "Still Waters League" with "Owner"
+   You see "Your account" and, under "Your leagues", “Still Waters League” with "Owner"
    beside it.
-2. **Open Still Waters' admin.** Beside "Still Waters League", tap "Admin" (the league's
+2. **Open Still Waters' admin.** Beside “Still Waters League”, tap "Admin" (the league's
    name itself opens the public site, the one visitors see). You see "Welcome back." and
    "Everything you run for Still Waters League is here.", with Teams, Schedule, Games,
    Season settings and League settings. On a phone these are behind the menu button at the
@@ -97,7 +104,7 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
    cards for Teams, Schedule and the rest; either way works.
 3. **Add three teams, and players for two of them.** Tap "Teams". Scroll down to "Add a
    team" (the "Add a team" button at the top only takes you down to it), type `Ravens` in
-   Name and tap "Add team". You see "The team was added." and the Ravens' own page, which
+   Name and tap "Add team". You see "Saved: Ravens was added to the season." and the Ravens' own page, which
    opens with "Team details": leave those as they are. The "Add a player" button at the top
    only takes you down the page. Under "A new player, not in the league yet" type First name
    `Ann`, Last name `Ravens`, Jersey number `1`, and tap "Add the person and put them on the
@@ -143,7 +150,7 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
     kept"), which has no turnovers, so the scoring screen shows no "0 turnovers" button
     and no "+ Team turnover" for either team (S-93). An admin who wants turnovers picks
     "the standard set with turnovers" there; nothing else in this walk counts one.
-11. **A wrong basket, taken back.** Tap Ravens 1 (Ann) and the +3 button: the Ravens show 5. That basket was a mistake. The "Undo" button names it ("+3 #1 Ann"). Tap "Undo". The
+11. **A wrong basket, taken back.** Tap Ravens 1 (Ann) and the +3 button: the Ravens show 5. That basket was a mistake. The "Undo" button names it (“#1 Ann Ravens +3”; on a narrow phone “+3 #1 Ann”). Tap "Undo". The
     Ravens are back to 2 and the screen says "Undone: #1 Ann Ravens +3."
 12. **More baskets, then the clock set wrongly and right again.** Ravens 4 (Dee), the +2
     button; Wolves 13 (Cal), the +2 button: Ravens 4, Wolves 6. Tap "Pause" and write down
@@ -163,17 +170,16 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
     "Start" (there are two start buttons now, "Start" under the score and a big "Start
     clock" lower down: either works). Ravens 3 (Cal), the +2 button; Wolves 11 (Ann),
     "Foul"; Ravens 5 (Eli), the +1 button: Ravens 7, Wolves 6. Let the clock run a little if
-    you like. Tap "More" at the top right, then "End game". It asks first: "End the game?
-    Ravens 7, Wolves 6 H2 still has … on the clock. This becomes the final score and goes
-    into the standings. A game ended by mistake can be reopened.", with "Keep playing" and
-    "End game". Tap "End game". You see "FINAL", "Ravens won, 7–6" and "Saved. It counts in
+    you like. Tap "More" at the top right, then "End game". It asks first: "End the game?", the score (“Ravens 7, Wolves 6”), "H2 still has … on the clock." and "This becomes the final score and goes into the standings. A game ended by mistake can be reopened.", with "Keep playing" and
+    "End game". Tap "End game". You see "FINAL", “Ravens won, 7–6” and "Saved. It counts in
     the standings."
 14. **Type the second game's final score.** Go back to the admin (`…/still-waters/admin`)
     and tap "Games". On the second game, which says "AWAITING RESULT", tap "Enter the
     final score". Type 50 for the Wolves and 45 for the Ravens, and tap "Save final score".
     It asks: "Ravens 45, Wolves 50. Make this final?" Tap "Yes, make it final". The page
-    goes to its "Saved" line at the top, which says "Saved: Ravens 45, Wolves 50 is final.
-    It is now under Earlier games. See it there"; "See it there" leads to the game's card.
+    goes to its saved line at the top, which says "Saved: Ravens 45, Wolves 50 is final."
+    and "It is now under Earlier games." with a link, "See it there", that leads to the
+    game's card.
     Now each team has won one and lost one.
 15. **See that one game is enough for the leaders.** Tap "League settings", then "Scoring
     and stats", then "Games needed to be ranked". It says "Games in which a statistic must
@@ -193,8 +199,8 @@ settings, in the Publishing part at the top; this practice league starts already
 so there is nothing to publish here.
 
 16. **The game's page.** In the private window, on `…/still-waters`, tap the first game,
-    now final. It says "Wolves at Ravens", "Played" with the day and your first game's
-    time, Wolves 6, Ravens 7 with "Winner" beside the Ravens, and "Wolves 6, Ravens 7." The
+    now final. It says “Wolves at Ravens”, "Played" with the day and your first game's
+    time, Wolves 6, Ravens 7 with "Winner" beside the Ravens, and the score line “Wolves 6, Ravens 7.” The
     box scores have PTS (points), 3PM (3-pointers made), FTM (free throws made) and PF
     (fouls): Ann Wolves 3, 1, 0, 1; Ben Wolves 1, 0, 1, 0; Cal Wolves 2, 0, 0, 0; the
     Wolves' Total 6, 1, 1, 1. Ann Ravens 2; Ben Ravens 0 with 1 foul; Cal Ravens 2; Dee
@@ -208,7 +214,7 @@ so there is nothing to publish here.
     Ravens second: both GP 2, W 1, L 1, PCT .500; the Wolves PF 56, PA 52, DIFF +4, STRK
     L1; the Ravens PF 52, PA 56, DIFF -4, STRK W1 (the last game played is today's, which
     the Ravens won). The Owls are third with no games. Beside both the Wolves and the Ravens
-    is "Note 1", and under the table: "Wolves and Ravens are level on win percentage (.500).
+    is the word "Note" with a number (“Note 1”), and under the table: "Wolves and Ravens are level on win percentage (.500).
     Point difference puts Wolves ahead: +4 against -4." In plain words: they have the same
     record and beat each other once each, so the next rule is points scored minus points
     let in, where the Wolves are 4 ahead. The note is beside both because it explains both

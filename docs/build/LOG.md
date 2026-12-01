@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-01 08:51 UTC — Step 2.262 landed (fourteenth Opus lead, 2026-12-01): first-test.md quotes the screens' real words (steps 3, 11, 13, 14, 17 and the set-up paragraph mended) and tests/first-test-words.test.mjs fails, by the quoted words, when a straight-quoted text is in no English message file; curly quotes mark text that is not a screen's (T-877, T-878). Built by Sonnet (a USAGE 15(c) trial step), reviewed by the lead: no fix round.
+
 - 2026-12-01 08:01 UTC — Step 2.263 landed (thirteenth Opus lead, 2026-12-01): 'Games needed to be ranked' starts at 0 for a new league, so a player is ranked after one game; leaders follow each final game at once (the minimum was the only lag, T-857). Migration 0048 keeps 3 as the own value of every league made before that was used (S-248); an untouched draft league starts at 0 and stays removable; it refuses to run under a role that cannot see every league. One builder, one review and fix (1 Medium), one fix (sites.test). Not tried: 0048 on a hosted database. Decisions S-248, T-856, T-857.
 
 - 2026-12-01 07:20 UTC — Step 2.232 landed (thirteenth Opus lead, 2026-12-01): a team page with nobody listed says 'No roster is listed for this team.' (no empty boxes); once every game of the season has a result, its results come first; the teams list promises 'Every team's games and results' and a card (also on my teams and a game page) says 'Roster' only for a team that lists people, else 'Games'; one read for every team's roster (listPublicRosters), nothing of the people sent. One builder, one review and fix (no High, 1 Medium). Decisions S-250, T-861.
