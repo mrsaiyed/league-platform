@@ -1284,3 +1284,26 @@ html:has(.staff) {
   font-size: var(--text-14);
   line-height: 1.35;
 }
+
+/* The home's own lists (step 2.129): "To do" buttons one under another, today's games and
+   the first-time list, each line wrapping at 390 wide rather than cut. */
+.staff-home-list {
+  display: grid;
+  gap: var(--step-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff-home-list li,
+.staff-home-list a {
+  overflow-wrap: anywhere;
+}
+.staff-home-list .ui-button {
+  justify-content: flex-start;
+  inline-size: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.staff-home-season {
+  margin-block-end: var(--step-3);
+}

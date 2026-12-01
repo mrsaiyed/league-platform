@@ -674,6 +674,76 @@ const cases = [
   ],
   // Someone the admin is not open to at all is refused on the plain screen of SR Leagues'
   // own: nothing of the admin's frame, and no way "back to the admin" (U-9).
+  // The admin's home (step 2.129, part 1): "To do", each line a button to its task, today's
+  // games with their scorekeeper, the season's numbers and its picker; no first-time list
+  // once the season's schedule is out.
+  [
+    'owner',
+    '/north-valley/admin',
+    200,
+    [
+      'data-todo=""',
+      'data-todo-kind="needs-result"',
+      'href="/north-valley/admin/games#needs-result"',
+      'data-todo-kind="postponed"',
+      'href="/north-valley/admin/games#to-reschedule"',
+      'One postponed game waits for a new date',
+      'data-today=""',
+      'Scorekeeper: Sam Scorekeeper',
+      'This season: Fall 2026',
+      'Games played: ',
+      'data-home-season=""',
+    ],
+    ['data-first-steps=""', 'Your part of the admin is not ready yet'],
+  ],
+  // The button lands on the Games screen's "Needs a result" list.
+  ['owner', '/north-valley/admin/games', 200, ['id="needs-result"', 'Needs a result']],
+  // A scheduler has Schedule and Games, so the same lines; no people lines, and none of
+  // the first-time list's steps on screens that are not theirs.
+  [
+    'scheduler',
+    '/north-valley/admin',
+    200,
+    ['data-todo-kind="needs-result"', 'data-todo-kind="postponed"'],
+    ['href="/north-valley/admin/settings"', 'href="/north-valley/admin/people"'],
+  ],
+  // A registrar (People only, part 1 has no people lines) gets no "To do" and no games; an
+  // editor, whose area is not built, reads so, never an empty page.
+  [
+    'registrar',
+    '/quiet-pines/admin',
+    200,
+    [adminLink('quiet-pines', 'people')],
+    [
+      'data-todo=""',
+      'data-today=""',
+      'data-first-steps=""',
+      'Your part of the admin is not ready yet',
+    ],
+  ],
+  [
+    'editor',
+    '/quiet-pines/admin',
+    200,
+    ['Your part of the admin is not ready yet'],
+    ['data-todo=""'],
+  ],
+  // A league with no published schedule: the first-time list, each line ticked when done.
+  [
+    'otherAdmin',
+    '/still-waters/admin',
+    200,
+    [
+      'data-first-steps=""',
+      'data-step="publish-league" data-done="yes"',
+      'data-step="add-teams" data-done="no"',
+      'href="/still-waters/admin/teams"',
+      'data-step="show-season" data-done="yes"',
+      'Show the season to visitors',
+      'data-step="publish-schedule" data-done="no"',
+      'Nothing is waiting on you.',
+    ],
+  ],
   ['stranger', '/north-valley/admin', 403, [noAccess], ['Admin areas', 'Back to the admin']],
   ['coach', '/north-valley/admin/teams', 403, [noAccess], ['Admin areas', 'Back to the admin']],
   [

@@ -13,3 +13,5 @@ export {
   type PillKind,
 } from './pieces.tsx';
 export { AdminArea, StaffHome, StaffNotFound } from './staff-pages.tsx';
+export { type HomeAnchors } from './admin-home-board.tsx';
+export { needsResultAnchor } from './admin-home.ts';
