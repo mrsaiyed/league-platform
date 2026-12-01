@@ -1,6 +1,9 @@
 // T5 §6 and record 019: a setting value is set once per key at one place (the
 // league, a program or a season of the same league), holds a small versioned
 // document, and never moves to another key or place.
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -189,5 +192,40 @@ describe('setting values', () => {
     });
     // Clearing a value removes its row; the lookup then falls back a level.
     expect((await db.query('delete from setting_values where id = $1', [id])).affectedRows).toBe(1);
+  });
+});
+
+// Step 2.263 (S-63 as changed, T-856): "Games needed to be ranked" starts at 0 in code, and
+// 0048 keeps 3 for every league that already had a season and had saved no value.
+const migrations = fileURLToPath(new URL('../../../../supabase/migrations/', import.meta.url));
+const leadersMigration = () => {
+  const file = readdirSync(migrations).find((n) => n.endsWith('_leaders_from_the_first_game.sql'));
+  if (file === undefined)
+    throw new Error('the migration that keeps the leaders minimum is missing');
+  return readFileSync(path.join(migrations, file), 'utf8');
+};
+
+describe('migration 0048: a season made before keeps its games needed to be ranked', () => {
+  const minimumKey = 'statistics.minimumGamesToRank';
+  const held = async (leagueId: string) =>
+    (
+      await db.query<{ value: { version: number; value: number } }>(
+        `select value from setting_values where league_id = $1 and level = 'league' and key = $2`,
+        [leagueId, minimumKey],
+      )
+    ).rows.map((row) => row.value);
+
+  it('saves 3 for a league with a season and no value, keeps a saved one, gives a league with no season none', async () => {
+    const withSeason = await league();
+    const saved = await league();
+    await setValue(saved.leagueId, { level: 'league' }, minimumKey, value(5, 1));
+    const noSeason = await newLeague(db);
+    await db.exec(leadersMigration());
+    expect(await held(withSeason.leagueId)).toEqual([{ version: 1, value: 3 }]);
+    expect(await held(saved.leagueId)).toEqual([{ version: 1, value: 5 }]);
+    expect(await held(noSeason.leagueId)).toEqual([]);
+    // Run twice: nothing more.
+    await db.exec(leadersMigration());
+    expect(await held(withSeason.leagueId)).toEqual([{ version: 1, value: 3 }]);
   });
 });
