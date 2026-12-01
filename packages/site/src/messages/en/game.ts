@@ -113,6 +113,7 @@ export const enGame = {
   // seconds (step 2.104; 2.106, M18); gone once it is back.
   'game.reconnecting': 'Reconnecting. The score will catch up.',
   'game.region': 'The game',
+  'game.rosterNotShared': "This team's roster is not shared on the site: only its total is shown.",
   'game.scheduledFor': 'Scheduled for {when}',
   'game.spokenScore': '{away} {awayScore}, {home} {homeScore}.',
   'game.startsAt': 'Starts {when}',

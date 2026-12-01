@@ -318,6 +318,7 @@ export const enError = {
   'error.teams.set_logo.logo-wrong-size':
     'That logo is too large: it can be at most 256 pixels wide and 256 pixels high.',
   'error.teams.set_logo.team-not-found': 'That team is not there.',
+  'error.teams.set_roster_visibility.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.teams-may-not-choose':
     'This league decides who sees the numbers; teams may not choose.',

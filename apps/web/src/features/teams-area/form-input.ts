@@ -73,6 +73,15 @@ export function teamStatsInput(fields: Fields) {
   };
 }
 
+/** "Roster on the public site" (step 2.219, S-259): shown, or staff only. */
+export function teamRosterShownInput(fields: Fields) {
+  return {
+    teamId: text(fields, 'team'),
+    version: versionOf(fields),
+    rosterVisibility: text(fields, 'rosterVisibility'),
+  };
+}
+
 /** The team and the version read, for marking it as having left the league or undoing it (S-87). */
 export function teamLeftInput(fields: Fields) {
   return { teamId: text(fields, 'team'), version: versionOf(fields) };

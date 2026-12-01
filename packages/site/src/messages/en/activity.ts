@@ -127,6 +127,7 @@ export const enActivity = {
   'activity.teams.remove_team': 'Moved a team to the bin',
   'activity.teams.reorder_roster': 'Changed the order of a roster',
   'activity.teams.set_logo': "Changed a team's logo",
+  'activity.teams.set_roster_visibility': "Changed who sees a team's roster",
   'activity.teams.set_stats_visibility': "Changed who sees a team's players' numbers",
   'activity.teams.undo_team_left': 'Took off a team’s mark of having left the league',
   'activity.teams.update_team': 'Changed a team',
@@ -205,6 +206,7 @@ export const enActivity = {
   'activityNamed.teams.remove_team': 'Moved the team {name} to the bin',
   'activityNamed.teams.reorder_roster': 'Changed the order of the roster of the team {name}',
   'activityNamed.teams.set_logo': 'Changed the logo of the team {name}',
+  'activityNamed.teams.set_roster_visibility': 'Changed who sees the roster of the team {name}',
   'activityNamed.teams.set_stats_visibility':
     "Changed who sees the players' numbers of the team {name}",
   'activityNamed.teams.undo_team_left':

@@ -9,6 +9,7 @@ import {
   listPeople,
   listRoster,
   rosterRoles,
+  rosterVisibilities,
   statsVisibilityChoices,
   type PersonRecord,
   type RosterLine,
@@ -18,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
-import { holdsHere, loadLeaguePage } from '../../server/load-league-page.ts';
+import { holdsAcrossLeague, holdsHere, loadLeaguePage } from '../../server/load-league-page.ts';
 import { binnedTeamPage } from '../bin-area/index.ts';
 import { ArchivedSeasonNotice, StaffField, StaffNotice, StaffTrail } from '../staff/index.ts';
 import { leagueDayText } from '../../server/game-when.ts';
@@ -34,6 +35,7 @@ import {
   fromListAnchor,
   teamDetailsAnchor,
   teamLogoAnchor,
+  teamRosterShownAnchor,
   teamStatsAnchor,
 } from './answer.ts';
 import { removePanel, tapRefusal, type RemoveWayOn } from './remove-team-words.ts';
@@ -58,6 +60,7 @@ import {
   saveTeamLogoAction,
   markTeamLeftAction,
   saveTeamStatsAction,
+  saveTeamRosterShownAction,
   undoTeamLeftAction,
 } from './actions.ts';
 import { LeagueField, Notice, Section, Swatch } from './parts.tsx';
@@ -200,6 +203,9 @@ export async function TeamPage({
   // person to the league (a club admin) is not offered "Someone not in the list yet", and
   // when they can neither choose nor add anyone, the head's "Add a player" is not drawn.
   const mayAddPeople = await holdsHere('people.manage');
+  // Whether the roster is on the public site is the whole league's admins' (S-259, T-889):
+  // an admin limited to one program is not offered a form it could only be refused.
+  const maySetRosterShown = await holdsAcrossLeague('teams.manage');
   const mayAddPlayer = mayAddPeople || !peopleNotAllowed;
   const readFailed = !roster.ok || (!people.ok && !peopleNotAllowed);
   const onRoster = new Set(open.map((line) => line.personId));
@@ -400,6 +406,42 @@ export async function TeamPage({
           name="team-stats"
         />
       </Section>
+
+      {maySetRosterShown ? (
+        <Section title={t('adminTeams.rosterShown.title')} id={teamRosterShownAnchor}>
+          {saved === 'rosterShown' ? (
+            <SaidLine kind="saved">
+              {t('adminTeams.saved.rosterShown', { name: team.name })}
+            </SaidLine>
+          ) : null}
+          <p className="staff-quiet">{t('adminTeams.rosterShown.about')}</p>
+          <ListForm
+            action={saveTeamRosterShownAction}
+            permalink={`${teamUrl}#${teamRosterShownAnchor}`}
+            hidden={{
+              league: here.slug,
+              team: team.id,
+              version: String(team.version),
+              [requestTokenField]: randomUUID(),
+            }}
+            fields={[
+              {
+                kind: 'select',
+                name: 'rosterVisibility',
+                label: t('adminTeams.field.rosterVisibility'),
+                value: team.rosterVisibility,
+                options: rosterVisibilities.map((choice) => ({
+                  value: choice,
+                  label: t(`adminTeams.rosterShown.${choice}` as TextKey),
+                })),
+              },
+            ]}
+            button={t('adminTeams.rosterShown.submit')}
+            label={t('adminTeams.rosterShown.title')}
+            name="team-roster-shown"
+          />
+        </Section>
+      ) : null}
 
       <Section title={t('adminTeams.roster.title')}>
         {ruleNotes.map((note) =>

@@ -308,6 +308,11 @@ export type BoxScoreView = {
   readonly columns: readonly BoxScoreColumn[];
   /** Null: this team's players are hidden from visitors (S-22). */
   readonly players: readonly BoxScorePlayer[] | null;
+  /**
+   * Said in place of the players when they are hidden: that the roster is not shared
+   * (S-259), or that only the team's total is public (S-22). Null when they are shown.
+   */
+  readonly hiddenNotice: string | null;
   readonly totals: Readonly<Record<string, number>>;
   /** Sentences under the table saying why a Total is not its column added up. */
   readonly notes: readonly string[];
@@ -413,6 +418,9 @@ export function buildBoxScores(page: GamePage): BoxScoresView {
       notes: totalNotes(box, keys),
       nothingRecorded:
         Object.keys(box.totals).length === 0 ? t('game.nothingRecordedForTeam') : null,
+      hiddenNotice: box.playerLinesShown
+        ? null
+        : t(box.rosterShared ? 'game.playersHidden' : 'game.rosterNotShared'),
     })),
   };
 }

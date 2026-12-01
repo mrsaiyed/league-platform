@@ -35,6 +35,7 @@ import {
   type Job,
   type LeaguesTx,
   type RestoreGameTx,
+  type TeamsTx,
   type TrackerTx,
 } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -66,7 +67,7 @@ import { teamsStore } from './teams-store.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
-let deps: CommandDeps<LeaguesTx & TrackerTx & RestoreGameTx & ImportScoresTx>;
+let deps: CommandDeps<LeaguesTx & TrackerTx & RestoreGameTx & ImportScoresTx & TeamsTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });

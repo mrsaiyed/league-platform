@@ -6,6 +6,7 @@
 import { fail, ok, type Result } from '../../../command/index.ts';
 import type { Audience } from '../../leagues/index.ts';
 import {
+  rosterShown,
   showName,
   statsShown,
   type NamePolicy,
@@ -59,6 +60,11 @@ export type BoxScore = {
   readonly color: string | null;
   /** False: this viewer sees the team's totals and no player lines. */
   readonly playerLinesShown: boolean;
+  /**
+   * False: the team keeps its roster to its staff and this viewer is not one of them
+   * (S-259), so the page says the roster is not shared, not only that numbers are hidden.
+   */
+  readonly rosterShared: boolean;
   /**
    * The team's Total (step 2.196): its players' lines added up, with what was charged to
    * the team itself (`teamTurnovers`) in its turnovers, and its points the game's score
@@ -376,6 +382,7 @@ export async function readGamePage(
       name: t.name,
       color: t.color,
       playerLinesShown: shown[side],
+      rosterShared: rosterShown(settingOf(t), viewing.viewer),
       totals,
       playersPoints,
       teamTurnovers,
