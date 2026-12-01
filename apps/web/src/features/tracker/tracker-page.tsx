@@ -37,9 +37,6 @@ import {
   listScoringOffers,
   platformUrl,
   readTrackerRosters,
-  type CommandContext,
-  type CommandDeps,
-  type TrackerTx,
 } from '@srleagues/core';
 import { forbidden, notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -54,6 +51,7 @@ import { loadLeaguePage, signedInEmail } from '../../server/load-league-page.ts'
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import { giveNameFirstUrl, signInFirstUrl } from '../../server/sign-in-first.ts';
 import { deviceRosters } from './device-rosters.ts';
+import { liveOfferStep } from './live-offer.ts';
 import { trackerRostersReply } from '../../server/tracker-rosters-reply.ts';
 import { notScoredBecause, scoresOnly } from './my-games.ts';
 import { trackerCatalog } from './tracker-catalog.ts';
@@ -115,18 +113,16 @@ export async function TrackerPage({
   const open = read.value.status === 'scheduled' || read.value.status === 'live';
   if (!open) return refusal('tracker.readOnly.game-not-live');
   const trackerHref = leagueUrl(here, 'score', { game: read.value.gameId });
-  const day = await liveOfferOf(context, read.value.gameId, ports.games.deps);
-  // Not known (T-851): the read failed or left the game out, so it is refused, not let
-  // through, with the same address again as the way on.
-  if (day === 'unknown') {
-    return refusal('tracker.offerUnknown', { href: trackerHref, label: 'tracker.offerRetry' });
-  }
-  if (day === 'passed') {
-    return refusal('tracker.dayPassed', {
-      href: leagueUrl(here, 'admin-area', { area: 'games', subpath: [read.value.gameId] }),
-      label: 'admin.games.way.fill',
-    });
-  }
+  // Not known (T-851): a failed read, or one that left the game out, is refused, not let
+  // through, with the same address again as the way on (liveOfferStep).
+  const offers = await listScoringOffers(
+    context,
+    { gameIds: [read.value.gameId], anyDay: true },
+    ports.games.deps,
+  );
+  const fillHref = leagueUrl(here, 'admin-area', { area: 'games', subpath: [read.value.gameId] });
+  const step = liveOfferStep(offers, read.value.gameId, trackerHref, fillHref);
+  if (!step.open) return refusal(step.key, step.way);
   const names = await ports.games.namesOf(here.id);
   // The title says the game's day and time (checklist A3), in the league's time zone. The
   // scorekeeper's own list of games holds it; a game no longer on that list has none here.
@@ -170,24 +166,6 @@ export async function TrackerPage({
       />
     </>
   );
-}
-
-/**
- * Whether "Live" is offered on the game now, by the rule the public card's buttons follow
- * (games.list_scoring_offers, scoringWays; T-843, T-851), asked of any day so a game ahead
- * or with no date is in the reply: 'open'; 'passed' for a game still to play, not under way,
- * whose day has passed (06:00 the next morning), which offers "Fill in stats" only (S-222);
- * 'unknown' when the read failed or left the game out, which the page refuses (T-851).
- */
-async function liveOfferOf(
-  context: CommandContext,
-  gameId: string,
-  deps: CommandDeps<TrackerTx>,
-): Promise<'open' | 'passed' | 'unknown'> {
-  const listed = await listScoringOffers(context, { gameIds: [gameId], anyDay: true }, deps);
-  const offer = listed.ok ? listed.value.games.find((g) => g.gameId === gameId) : undefined;
-  if (offer === undefined) return 'unknown';
-  return offer.live ? 'open' : 'passed';
 }
 
 /**

@@ -1327,6 +1327,21 @@ const gameCommandRows: readonly Row[] = [
     }),
     run: (c, i) => listScoringOffers(c, i, gamesDeps),
   },
+  // Step 2.265 (T-851): the tracker's address asks of any day.
+  {
+    command: 'games.list_scoring_offers',
+    name: "ask of any day whether I may score a game (the tracker's address)",
+    needs: 'games.score',
+    scope: 'program',
+    // A game three days ahead: offered only because `anyDay` asks of any day.
+    prepare: async (league) => ({
+      input: {
+        gameIds: [(await gameIn(league, true, { starts_at: inDays(3) })).gameId],
+        anyDay: true,
+      },
+    }),
+    run: (c, i) => listScoringOffers(c, i, gamesDeps),
+  },
   // Step 2.156: the top of the games list, and its earlier games by round.
   {
     command: 'games.list_games_needing_result',
