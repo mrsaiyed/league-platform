@@ -1289,6 +1289,9 @@ const ANSWERS = {
   // A person's own teams (step 2.168): the coach's carry the attack team's name, a person with
   // no team and a visitor are answered nothing to mark.
   '/api/v1/leagues/[leagueId]/my-team': [null, coach, stranger],
+  // The email service's callback (step 2.137): from outside, never signed in; the attack
+  // posted unsigned is refused (401, or 404 where no signing secret is set) and recorded nowhere.
+  '/api/v1/email/status': [null],
   '/display.css': [null],
   // A fixed text (step 2.93: "do not index" outside production): nothing typed reaches it.
   '/robots.txt': [null],
