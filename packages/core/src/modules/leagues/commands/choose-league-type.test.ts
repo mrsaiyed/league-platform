@@ -1,6 +1,9 @@
-import { defaultSeasonRules, leagueTypePreset } from '@srleagues/contracts';
+import { defaultSeasonRules, leagueTypePreset, type SeasonRules } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
+import type { GameRecord } from '../../games/index.ts';
+import { leagueTypeChanges } from '../league-type-changes.ts';
 import { memoryLeagues, ownerId } from '../memory-leagues.test-helper.ts';
+import { makeSetupDivisions } from './make-setup-divisions.ts';
 import { chooseLeagueType } from './choose-league-type.ts';
 
 const seasonId = '01900000-0000-7000-8000-0000000000c1';
@@ -97,5 +100,121 @@ describe('chooseLeagueType', () => {
     expect(result).toMatchObject({ ok: true });
     expect(db.state.wording?.division).toEqual({ one: 'Pool', many: 'Pools' });
     expect(db.state.setup?.type).toBe('recreational');
+  });
+
+  it("never empties the season's named statistics a kind does not name (fix 3, H1)", async () => {
+    const rules: SeasonRules = {
+      ...school.seasonRules,
+      clock: { ...school.seasonRules.clock, mercyLead: 20 },
+    };
+    const statKeys = ['minutes', 'twoPointersMade'];
+    expect(leagueTypeChanges({ rules, statKeys, wording: {} }, 'school')).toEqual([
+      { section: 'words', field: 'division', now: null, after: school.divisionWord?.one },
+      { section: 'game', field: 'mercyLead', now: 20, after: null },
+    ]);
+    const { db, deps, as } = memoryLeagues({
+      seasons: [
+        {
+          id: seasonId,
+          programId: 'program-default',
+          slug: 'one',
+          isCurrent: true,
+          rules,
+          statKeys,
+          version: 2,
+        },
+      ],
+    });
+    const result = await chooseLeagueType(
+      as(ownerId),
+      { type: 'school', leagueVersion: 3, seasonId, seasonVersion: 2, newSeason, confirmed: true },
+      deps,
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(db.state.seasons[0]?.rules).toEqual(school.seasonRules);
+    expect(db.state.seasons[0]?.statKeys).toEqual(statKeys);
+  });
+
+  it('never takes over an archived season, or one with a decided game (fix 3, M3)', async () => {
+    const archived = '01900000-0000-7000-8000-0000000000c2';
+    const played = '01900000-0000-7000-8000-0000000000c3';
+    const { db, deps, as } = memoryLeagues({
+      seasons: [
+        {
+          id: archived,
+          programId: 'program-default',
+          slug: 'fall-2026',
+          isCurrent: false,
+          status: 'completed',
+          rules: defaultSeasonRules(),
+        },
+        {
+          id: played,
+          programId: 'program-default',
+          slug: 'fall-2026-2',
+          isCurrent: false,
+          status: 'active',
+          rules: defaultSeasonRules(),
+        },
+      ],
+    });
+    db.state.standing.games = [
+      {
+        id: '01900000-0000-7000-8000-0000000b0001',
+        seasonId: played,
+        divisionId: null,
+        homeTeamId: '01900000-0000-7000-8000-0000000a0001',
+        awayTeamId: '01900000-0000-7000-8000-0000000a0002',
+        startsAt: '2026-12-01T18:00:00.000Z',
+        status: 'final',
+        captureMode: 'final',
+        homeScore: 50,
+        awayScore: 40,
+        overtimePeriods: null,
+        format: null,
+        finalizedAt: '2026-12-01T20:00:00.000Z',
+        binned: false,
+        version: 1,
+      } satisfies GameRecord,
+    ];
+    const result = await chooseLeagueType(
+      as(ownerId),
+      { type: 'school', leagueVersion: 3, seasonId: null, seasonVersion: null, newSeason },
+      deps,
+    );
+    const made = db.state.seasons.find((season) => season.slug === 'fall-2026-3');
+    expect(made).toMatchObject({ name: 'Fall 2026', isCurrent: true });
+    expect(result).toEqual({ ok: true, value: { seasonId: made?.id } });
+    for (const kept of [archived, played]) {
+      expect(db.state.seasons.find((season) => season.id === kept)).toMatchObject({
+        isCurrent: false,
+        rules: defaultSeasonRules(),
+      });
+    }
+  });
+
+  it('the divisions screen sent no season adds nothing to an archived one (fix 3, M3)', async () => {
+    const archived = '01900000-0000-7000-8000-0000000000c2';
+    const { db, deps, as } = memoryLeagues({
+      seasons: [
+        {
+          id: archived,
+          programId: 'program-default',
+          slug: 'fall-2026',
+          isCurrent: false,
+          status: 'completed',
+        },
+      ],
+    });
+    const result = await makeSetupDivisions(
+      as(ownerId),
+      { seasonId: null, newSeason, names: ['Conference 1'] },
+      deps,
+    );
+    expect(result).toMatchObject({ ok: true });
+    const made = db.state.seasons.find((season) => season.slug === 'fall-2026-2');
+    expect(made?.isCurrent).toBe(true);
+    expect(db.state.divisions.map((d) => d.seasonId)).toEqual([made?.id]);
+    expect(db.state.seasons.find((season) => season.id === archived)?.isCurrent).toBe(false);
   });
 });

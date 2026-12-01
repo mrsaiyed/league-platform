@@ -120,6 +120,11 @@ export const chooseLeagueType = defineCommand({
     if (season === undefined) throw new Error('leagues.choose_type: the season is gone.');
     const before = readSeasonRules(season.rules);
     const changed = changedParts(before.rules, preset.seasonRules);
+    // The season's named list of statistics is never emptied: it changes only when the kind
+    // names its own, and then it is one more value the screen lists (fix 3, H1). No kind
+    // names one today; the season read does not carry its list, so a kind's list is saved.
+    const statKeys = preset.statKeys;
+    if (statKeys !== undefined) changed.push('statKeys');
     let moved = 0;
     if (!before.saved || changed.length > 0) {
       await tx.standings.lockSeason(seasonId);
@@ -129,7 +134,9 @@ export const chooseLeagueType = defineCommand({
       moved = moves.length;
       const updated = await tx.leagues.updateSeason(
         seasonId,
-        { rules: preset.seasonRules, statKeys: [] },
+        statKeys === undefined
+          ? { rules: preset.seasonRules }
+          : { rules: preset.seasonRules, statKeys },
         seasonVersion,
       );
       if (updated === 'unique-jerseys-clash') return fail({ code: 'unique-jerseys-clash' });

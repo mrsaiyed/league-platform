@@ -10,6 +10,7 @@ import {
   chooseLeagueType,
   finishLeagueSetup,
   getSeason,
+  leagueTypeChanges,
   makeSetupDivisions,
   previewSeasonRules,
   readLeagueSettings,
@@ -23,15 +24,10 @@ import {
   type CommandDeps,
   type LeaguesTx,
   type StandingsTx,
+  typeAskNeeded,
 } from '@srleagues/core';
-import {
-  defaultSeasonRules,
-  isLeagueType,
-  leagueTypePreset,
-  type LeagueType,
-} from '@srleagues/contracts';
-import { isDeepStrictEqual } from 'node:util';
-import { t } from '../../server/messages.ts';
+import { isLeagueType, leagueTypePreset, type LeagueType } from '@srleagues/contracts';
+import { t, wordingOfThisRequest } from '../../server/messages.ts';
 import {
   countOf,
   nextSetupStep,
@@ -72,10 +68,9 @@ async function newSeasonOf(context: Context, deps: Deps, now: number) {
 }
 
 /**
- * Whether choosing this kind must first show what would change (S-227): the league is
- * already set up (choosing another kind later changes nothing until the admin says so), or
- * the current season's rules would change and either they are not the platform's starting
- * values (the admin may have set them) or a game has been decided (standings may move).
+ * Whether choosing this kind must first show what would change (S-227): `typeAskNeeded`
+ * decides it (fix 3, Low 4), from the same list the screen shows (`leagueTypeChanges`) and
+ * what a decided game would move. A read that fails asks.
  */
 export async function typeNeedsAsking(
   context: Context,
@@ -84,16 +79,22 @@ export async function typeNeedsAsking(
 ): Promise<boolean> {
   const setup = await readLeagueSetup(context, {}, deps);
   if (!setup.ok) return true;
-  if (!setup.value.offered) return true;
+  const setUp = !setup.value.offered;
   const seasonId = setup.value.currentSeasonId;
-  if (seasonId === null) return false;
-  const season = await getSeason(context, { seasonId }, deps);
-  if (!season.ok) return true;
-  const after = leagueTypePreset(type).seasonRules;
-  if (isDeepStrictEqual(season.value.rules, after)) return false;
-  if (!isDeepStrictEqual(season.value.rules, defaultSeasonRules())) return true;
-  const preview = await previewSeasonRules(context, { seasonId, rules: after }, deps);
-  return !preview.ok || preview.value.gamesDecided;
+  const season = seasonId === null ? undefined : await getSeason(context, { seasonId }, deps);
+  if (season !== undefined && !season.ok) return true;
+  const rules = season?.value.rules ?? null;
+  const changes = leagueTypeChanges({ rules, wording: wordingOfThisRequest() ?? {}, setUp }, type);
+  let gamesDecided = false;
+  let moves = 0;
+  if (seasonId !== null) {
+    const after = leagueTypePreset(type).seasonRules;
+    const preview = await previewSeasonRules(context, { seasonId, rules: after }, deps);
+    if (!preview.ok) return true;
+    gamesDecided = preview.value.gamesDecided;
+    moves = gamesDecided ? preview.value.moves.length : 0;
+  }
+  return typeAskNeeded({ changes, setUp, rules, gamesDecided, moves });
 }
 
 /** What the "what would change" screen read and showed: the versions a save is checked against. */

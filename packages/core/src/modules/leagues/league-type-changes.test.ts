@@ -1,6 +1,11 @@
 import { defaultSeasonRules, leagueTypePreset, type SeasonRules } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
-import { hasOwnDivisionWord, leagueTypeChanges, wordingAfterType } from './league-type-changes.ts';
+import {
+  hasOwnDivisionWord,
+  leagueTypeChanges,
+  typeAskNeeded,
+  wordingAfterType,
+} from './league-type-changes.ts';
 
 describe('leagueTypeChanges', () => {
   it('finds a season differing only in standings and timeouts (fix 1, H1)', () => {
@@ -65,5 +70,41 @@ describe('leagueTypeChanges', () => {
     expect(hasOwnDivisionWord(conference)).toBe(false);
     expect(wordingAfterType(conference, 'youth', false).division?.one).toBe('Age group');
     expect(wordingAfterType(conference, 'own', false)).toEqual({});
+  });
+});
+
+describe('typeAskNeeded (fix 3, Low 4)', () => {
+  const start = defaultSeasonRules();
+  const ask = (
+    rules: SeasonRules | null,
+    more: Partial<Parameters<typeof typeAskNeeded>[0]> = {},
+  ) =>
+    typeAskNeeded({
+      changes: leagueTypeChanges({ rules, wording: {}, setUp: more.setUp ?? false }, 'own'),
+      setUp: false,
+      rules,
+      gamesDecided: false,
+      moves: 0,
+      ...more,
+    });
+
+  it('does not ask when the starting values were saved once and nothing would change', () => {
+    // Season settings saves "each period" as a plain reset, with no mark that it was chosen.
+    const { teamFoulsResetChosen: _chosen, ...fouls } = start.fouls;
+    const saved: SeasonRules = { ...start, fouls: { ...fouls, teamFoulsReset: 'period' } };
+    expect(leagueTypeChanges({ rules: saved, wording: {}, setUp: false }, 'own')).toEqual([]);
+    expect(ask(saved)).toBe(false);
+    expect(ask(saved, { setUp: true })).toBe(false);
+  });
+
+  it('asks when a rule the admin set would change, or once set up, or a game was decided', () => {
+    const own: SeasonRules = { ...start, timeouts: { ...start.timeouts, full: 4 } };
+    expect(ask(own)).toBe(true);
+    expect(ask(start)).toBe(false);
+    expect(ask(null)).toBe(false);
+    const changes = [{ section: 'game', field: 'periods', now: 4, after: 2 }] as const;
+    expect(ask(start, { changes, setUp: true })).toBe(true);
+    expect(ask(start, { changes, gamesDecided: true })).toBe(true);
+    expect(ask(start, { changes: [], moves: 1 })).toBe(true);
   });
 });

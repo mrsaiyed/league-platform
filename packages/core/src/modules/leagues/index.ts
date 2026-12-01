@@ -80,6 +80,7 @@ export { chooseLeagueType, type ChooseLeagueTypeError } from './commands/choose-
 export {
   hasOwnDivisionWord,
   leagueTypeChanges,
+  typeAskNeeded,
   wordingAfterType,
   type SettingChange,
   type SettingSection,

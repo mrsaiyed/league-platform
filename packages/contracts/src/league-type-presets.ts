@@ -25,6 +25,11 @@ export type LeagueTypePreset = {
   readonly startingDivisions: number;
   /** The season's game rules, statistics and standings to start from. */
   readonly seasonRules: SeasonRules;
+  /**
+   * The season's own named list of statistics to keep, when the kind names one (step 2.269,
+   * fix 3, H1). Left out (as every kind is today), choosing the kind keeps the season's list.
+   */
+  readonly statKeys?: readonly string[];
   /** Who plays, suggested; null leaves it unanswered (treated as under-18s). */
   readonly audience: PresetAudience | null;
 };

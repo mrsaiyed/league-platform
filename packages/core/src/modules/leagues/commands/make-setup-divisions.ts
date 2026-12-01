@@ -17,7 +17,7 @@ import { seasonIsArchived } from '../archived-season.ts';
 import { divisionName } from '../division-fields.ts';
 import { mayEditLeague } from '../policy.ts';
 import type { LeaguesTx } from '../ports.ts';
-import { seasonMadeOrReused } from '../season-made-or-reused.ts';
+import { seasonMadeOrReused, type SeasonMadeTx } from '../season-made-or-reused.ts';
 
 export type MakeSetupDivisionsError = {
   readonly code:
@@ -54,7 +54,7 @@ export const makeSetupDivisions = defineCommand({
     /** About how many teams; null clears it, left out keeps it. */
     plannedTeamCount: z.number().int().min(2).max(400).nullable().optional(),
   }),
-  allowed: (context, _input, tx: LeaguesTx) =>
+  allowed: (context, _input, tx: SeasonMadeTx) =>
     mayEditLeague(context, tx, 'divisions.manage', leagueScope),
   run: async ({
     context,

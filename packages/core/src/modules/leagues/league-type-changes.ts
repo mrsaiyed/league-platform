@@ -7,6 +7,7 @@
 // they are counted, the stop-clock part as read when absent), and given exactly (seconds,
 // never rounded), for the screen to put into words.
 import {
+  defaultSeasonRules,
   leagueTypePreset,
   leagueTypes,
   teamFoulsCounted,
@@ -106,12 +107,15 @@ export function wordingAfterType(
 /**
  * Every setting choosing `type` would change: the league's word for a group of teams
  * (its own word now, or null for ours; kept before set-up when the admin typed it), then
- * each rule of the current season (none when the league has no season yet: the season
+ * each rule of the current season, then its named list of statistics when the kind names
+ * one (none when the league has no season yet: the season
  * the set-up makes starts with the preset's).
  */
 export function leagueTypeChanges(
   now: {
     readonly rules: SeasonRules | null;
+    /** The season's own named list of statistics (none when left out). */
+    readonly statKeys?: readonly string[];
     readonly wording: LeagueWording;
     /** The league is set up (the default): its own word is replaced too. */
     readonly setUp?: boolean;
@@ -132,10 +136,54 @@ export function leagueTypeChanges(
   const rules = now.rules;
   if (rules === null) return changes;
   const preset = leagueTypePreset(type);
-  for (const [section, field, read] of ruleFields) {
-    const before = read(rules);
-    const after = read(preset.seasonRules);
-    if (!same(before, after)) changes.push({ section, field, now: before, after });
+  changes.push(...ruleChanges(rules, preset.seasonRules));
+  // "Statistics kept", the named list: compared only when the kind names its own; else the
+  // season's list is kept as it is (fix 3, H1).
+  const statKeysNow = now.statKeys ?? [];
+  if (preset.statKeys !== undefined && !same(statKeysNow, preset.statKeys)) {
+    changes.push({
+      section: 'recording',
+      field: 'statKeys',
+      now: statKeysNow,
+      after: preset.statKeys,
+    });
   }
   return changes;
+}
+
+/** Each rule value that differs between two sets of rules, compared as the season reads them. */
+function ruleChanges(now: SeasonRules, after: SeasonRules): SettingChange[] {
+  const changes: SettingChange[] = [];
+  for (const [section, field, read] of ruleFields) {
+    const before = read(now);
+    const next = read(after);
+    if (!same(before, next)) changes.push({ section, field, now: before, after: next });
+  }
+  return changes;
+}
+
+/**
+ * Whether choosing a kind first shows what would change (S-227; fix 3, Low 4), the one
+ * decision the set-up's screen and its test use. Never when nothing would change and no
+ * decided game would move; always when a decided game would move. Otherwise when the league
+ * is set up, a game has been decided, or a rule would change and the season's rules (read
+ * as the season reads them) are not the platform's starting values: the admin may have set them.
+ */
+export function typeAskNeeded(now: {
+  readonly changes: readonly SettingChange[];
+  readonly setUp: boolean;
+  /** The current season's rules; null when the league has no season yet. */
+  readonly rules: SeasonRules | null;
+  readonly gamesDecided: boolean;
+  /** How many teams a decided game would move. */
+  readonly moves: number;
+}): boolean {
+  if (now.moves > 0) return true;
+  if (now.changes.length === 0) return false;
+  if (now.setUp || now.gamesDecided) return true;
+  // Before set-up the kind's word alone is no reason: the word is the kind's own choice.
+  const rulesChange = now.changes.some((change) => change.section !== 'words');
+  return (
+    rulesChange && now.rules !== null && ruleChanges(now.rules, defaultSeasonRules()).length > 0
+  );
 }
