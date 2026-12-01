@@ -279,3 +279,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.267 (review Low 5): `docs/design/mocks/pictures/settings-rows-*.png` were drawn before S-242 and still show the long sentences and cut values; redraw them.
 
 - 2.267: with scripts on, a settings save returns to its section by a full page load, not a smooth in-page move (works; review whether Next can prefetch the section).
+- 2.266: while a notice is in the pad on an upright phone there is no "?" at all, so the help cannot be reached until the notice goes (as the old hint was replaced)
+
+- 2.266: tablet upright, before the first play, the "?" and the opened help sit in the right-hand column with nothing to their left

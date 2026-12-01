@@ -1406,6 +1406,15 @@ export function ScoringScreen(props: ScoringScreenProps) {
       }
       const now = wanted.current;
       if (now.kind === 'rest') {
+        // An open help is closed first, and the focus stays on its "?" (step 2.266).
+        const help = root.current?.querySelector<HTMLButtonElement>(
+          '[data-help-button][aria-expanded="true"]',
+        );
+        if (help !== null && help !== undefined) {
+          help.click();
+          help.focus();
+          return;
+        }
         if (!startBarShown) return;
         setStartHiddenFor(hideStartFor);
         focusNext.current = { selector: '[data-clock-toggle]' };

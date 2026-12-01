@@ -352,6 +352,9 @@ export const enTracker = {
   'tracker.held.waiting_other': '{count} plays waiting to send',
   'tracker.heldByOther': '{name} is scoring this game on another device.',
   'tracker.heldBySelf': 'You are scoring this game on another device.',
+  // The “?” that opens the how-to (S-223): its name for a screen reader, and its mark.
+  'tracker.hint.button': 'How to score',
+  'tracker.hint.mark': '?',
   'tracker.hint.players':
     'Tap a player, then +1, +2, +3, Foul or Turnover. −Foul takes back that player’s latest foul.',
   'tracker.hint.saved':
