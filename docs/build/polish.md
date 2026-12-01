@@ -291,3 +291,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.266: while a notice is in the pad on an upright phone there is no "?" at all, so the help cannot be reached until the notice goes (as the old hint was replaced)
 
 - 2.266: tablet upright, before the first play, the "?" and the opened help sit in the right-hand column with nothing to their left
+
+- 2.274: in one run of bot-check-box-test, the e-mail typed was not kept when the form went as with scripts off (clicked before the page's scripts loaded): check the no-script path keeps it.
