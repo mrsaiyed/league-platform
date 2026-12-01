@@ -11,7 +11,8 @@ const uint32 = (n: number): number[] => [
   n & 255,
 ];
 
-function chunk(type: string, data: readonly number[], crc = true): number[] {
+/** One PNG chunk: its length, type, data and checksum (a false one when `crc` is false). */
+export function chunk(type: string, data: readonly number[], crc = true): number[] {
   const typed = [...type].map((c) => c.charCodeAt(0)).concat(data);
   const sum = pngCrc(Uint8Array.from(typed));
   return [...uint32(data.length), ...typed, ...uint32(crc ? sum : sum ^ 1)];
@@ -37,6 +38,10 @@ export function madeUpPng(
     ...chunk('IEND', []),
   ]);
 }
+
+/** The PNG signature followed by these chunks, as they are given. */
+export const pngOf = (...chunks: readonly (readonly number[])[]): Uint8Array =>
+  Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...chunks.flat()]);
 
 export const madeUpSvg = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',

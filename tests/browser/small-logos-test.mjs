@@ -220,6 +220,13 @@ if (browser !== null) {
         bytes.readUInt32BE(20) <= 256,
       `${file.status()} ${file.headers()['content-type']}`,
     );
+    note(
+      "the logo's answer carries its own policy that allows nothing, not the page policy",
+      file.headers()['content-security-policy'] ===
+        "default-src 'none'; frame-ancestors 'none'; sandbox" &&
+        file.headers()['x-content-type-options'] === 'nosniff',
+      String(file.headers()['content-security-policy']),
+    );
     for (const [where, path] of [
       ['the home page', '/lakeside'],
       ['the schedule', '/lakeside/schedule'],

@@ -6,7 +6,9 @@
 // changes (a new logo has a new id), so the answer is kept for a year: by any cache when
 // no one is signed in (a visitor may see the league), by the browser only otherwise. It
 // is always `image/png` with `nosniff`, so no browser reads it as anything else, and it
-// may never be framed or run script (its own Content-Security-Policy).
+// may never be framed or run script: its Content-Security-Policy allows nothing. That
+// policy is put on the answer by proxy.ts (isLogoAddress), not here alone: Next.js keeps
+// the proxy's header of a name over the route's, so the page policy would otherwise win.
 import {
   leagueUrl,
   type CommandDeps,
@@ -38,6 +40,16 @@ export type LogoViewer = { readonly leagueId: string; readonly signedIn: boolean
 
 const yearInSeconds = 31536000;
 
+/** A logo answer's Content-Security-Policy: nothing is loaded, framed or run. */
+export const logoContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'; sandbox";
+
+/**
+ * Whether an address (its path, still as it came) is of the logo kind, `/{league}/logos/{id}`
+ * (leagueUrl 'logo'): the proxy gives it the logo's policy instead of the page policy.
+ */
+export const isLogoAddress = (pathname: string): boolean =>
+  /^\/[^/]+\/logos\/[^/]+$/.test(pathname);
+
 function notFound(): Response {
   return new Response('Not found', {
     status: 404,
@@ -65,7 +77,7 @@ export async function logoAnswer(
       'Content-Length': String(png.length),
       'Cache-Control': `${viewer.signedIn ? 'private' : 'public'}, max-age=${yearInSeconds}, immutable`,
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
+      'Content-Security-Policy': logoContentSecurityPolicy,
     },
   });
 }

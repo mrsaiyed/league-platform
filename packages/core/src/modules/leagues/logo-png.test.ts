@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { checkLogoPng, logoMaxBytes } from './logo-png.ts';
-import { madeUpPng, madeUpSvg } from './logo-png.test-helper.ts';
+import { chunk, madeUpPng, madeUpSvg, pngOf } from './logo-png.test-helper.ts';
+
+const text = (value: string): number[] => [...new TextEncoder().encode(value)];
+const ihdr = chunk('IHDR', [0, 0, 0, 10, 0, 0, 0, 10, 8, 6, 0, 0, 0]);
+const idat = chunk('IDAT', new Array<number>(16).fill(7));
+const iend = chunk('IEND', []);
+const html = text('<html><script>alert(1)</script></html>');
+const notPng = { ok: false, code: 'logo-not-png' };
 
 describe('checkLogoPng', () => {
   it('keeps a PNG at most 256 pixels a side and gives its size', () => {
@@ -54,5 +61,40 @@ describe('checkLogoPng', () => {
       ok: false,
       code: 'logo-too-big',
     });
+  });
+
+  it('walks every chunk: keeps ancillary ones, refuses bytes that are not chunks', () => {
+    expect(checkLogoPng(pngOf(ihdr, idat, iend))).toMatchObject({ ok: true });
+    // Ancillary chunks (lower-case first letter) a reader may skip are kept.
+    expect(checkLogoPng(pngOf(ihdr, chunk('tEXt', html), idat, idat, iend))).toMatchObject({
+      ok: true,
+    });
+    // The review's case: the header, 38 bytes of a page that are no chunk, and IEND (83 bytes).
+    const raw = Uint8Array.from([...ihdr, ...text('<html><script>alert(1)</script></html>')]);
+    expect(pngOf([...raw], iend)).toHaveLength(83);
+    expect(checkLogoPng(pngOf([...raw], iend))).toEqual(notPng);
+  });
+
+  it('refuses a critical chunk the PNG standard does not define, and a type that is no name', () => {
+    expect(checkLogoPng(pngOf(ihdr, chunk('HTML', html), idat, iend))).toEqual(notPng);
+    expect(checkLogoPng(pngOf(ihdr, chunk('PLTE', [0, 0, 0]), idat, iend))).toMatchObject({
+      ok: true,
+    });
+    expect(checkLogoPng(pngOf(ihdr, chunk('t<Xt', html), idat, iend))).toEqual(notPng);
+  });
+
+  it('refuses a chunk whose length runs past the file, or whose checksum is false', () => {
+    const long = chunk('tEXt', html);
+    long.splice(0, 4, 0, 0, 0xff, 0xff);
+    expect(checkLogoPng(pngOf(ihdr, long, idat, iend))).toEqual(notPng);
+    expect(checkLogoPng(pngOf(ihdr, chunk('tEXt', html, false), idat, iend))).toEqual(notPng);
+    expect(checkLogoPng(pngOf(ihdr, chunk('IDAT', [1, 2, 3], false), iend))).toEqual(notPng);
+  });
+
+  it('refuses IHDR twice, no IDAT, and anything after the first IEND', () => {
+    expect(checkLogoPng(pngOf(ihdr, idat, ihdr, iend))).toEqual(notPng);
+    expect(checkLogoPng(pngOf(ihdr, iend))).toEqual(notPng);
+    expect(checkLogoPng(pngOf(ihdr, chunk('tEXt', html), iend))).toEqual(notPng);
+    expect(checkLogoPng(pngOf(ihdr, idat, iend, chunk('tEXt', html), iend))).toEqual(notPng);
   });
 });

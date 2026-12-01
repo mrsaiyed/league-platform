@@ -268,8 +268,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
 
-- 2.274 (review L1): the PNG check could walk every chunk (lengths, checksums, an IDAT, one IEND last), not only the header and the end
-
 - 2.274 (review L2): a removed logo, or a league made private, stays in shared caches up to a year; say so beside T-836 so nobody promises "Remove logo" takes it off the internet
 
 - 2.274 (review L3): the purge's logo delete repeats its read; delete by the read's team ids instead

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { logoAnswer, type LogosPorts } from './logos.ts';
+import { isLogoAddress, logoAnswer, type LogosPorts } from './logos.ts';
 
 const leagueId = '01900000-0000-7000-8000-000000000001';
 const logoId = '01900000-0000-7000-8000-0000000000aa';
@@ -43,5 +43,14 @@ describe('logoAnswer', () => {
     }
     // Only the first was asked of the database, and for its own league.
     expect(asked).toEqual([[otherLeague, logoId]]);
+  });
+});
+
+describe('isLogoAddress', () => {
+  it('is true for a logo address only, so the proxy gives it the logo policy', () => {
+    expect(isLogoAddress('/north-valley/logos/00000000-0000-4000-8000-000000000000')).toBe(true);
+    for (const other of ['/north-valley', '/north-valley/logos', '/a/logos/b/c', '/a/b/logos/c']) {
+      expect(isLogoAddress(other)).toBe(false);
+    }
   });
 });
