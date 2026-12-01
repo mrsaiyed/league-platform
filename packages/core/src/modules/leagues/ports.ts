@@ -249,6 +249,8 @@ export type LeaguesStore = {
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
   /** The season with this id, or undefined if it is not in this league or is in the bin. */
   readonly findSeason: (seasonId: string) => Promise<SeasonRecord | undefined>;
+  /** The program's season with this short name, not in the bin, or undefined (step 2.269, fix 1). */
+  readonly seasonWithSlug: (programId: string, slug: string) => Promise<string | undefined>;
   /** How many programs the league has, not counting the bin (U-3: one means none is shown). */
   readonly programCount: () => Promise<number>;
   /**

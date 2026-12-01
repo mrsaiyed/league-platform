@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { standInLeagues, standInPeople } from '../../server/stand-in-cast.ts';
 import { startNotSetUp } from '../../server/stand-in-world-standings.ts';
 import { testWorld, ownerOnly } from '../../server/stand-in-world.test-helper.ts';
-import { runSetupStep } from './run-setup-step.ts';
+import { runSetupStep, typeShownNow } from './run-setup-step.ts';
 
 const owner = standInPeople.owner.accountId;
 
@@ -36,12 +36,24 @@ function setup(slug: string, change: { notSetUp?: boolean; noSeason?: boolean } 
     const season = await getSeason(context, { seasonId }, deps);
     return season.ok ? season.value.rules : undefined;
   };
-  return { run, read, rules, context, deps };
+  /** The versions the "what would change" form sends back, as read now. */
+  const shown = async (): Promise<Record<string, string>> => {
+    const now = await typeShownNow(context, deps);
+    if (now === undefined) throw new Error('nothing read');
+    return {
+      leagueVersion: String(now.leagueVersion),
+      seasonId: now.seasonId ?? '',
+      seasonVersion: now.seasonVersion === null ? '' : String(now.seasonVersion),
+    };
+  };
+  const confirm = async (type: string) =>
+    run({ step: 'type', intent: 'save', type, confirmed: 'yes', ...(await shown()) });
+  return { run, read, rules, shown, confirm, context, deps };
 }
 
 describe('the set-up saves (step 2.269)', () => {
   it('saves a kind with nothing to overwrite at once, and asks before changing it again', async () => {
-    const { run, read, rules } = setup('still-waters', { notSetUp: true });
+    const { run, read, rules, confirm } = setup('still-waters', { notSetUp: true });
     expect(await rules()).toEqual(defaultSeasonRules());
     // The adult preset's rules are the platform's starting values themselves.
     expect(leagueTypePreset('recreational').seasonRules).toEqual(defaultSeasonRules());
@@ -60,7 +72,7 @@ describe('the set-up saves (step 2.269)', () => {
     });
     expect((await read()).type).toBe('school');
     expect(await rules()).toEqual(leagueTypePreset('school').seasonRules);
-    expect(await run({ step: 'type', intent: 'save', type: 'youth', confirmed: 'yes' })).toEqual({
+    expect(await confirm('youth')).toEqual({
       home: false,
       step: 'place',
       query: {},
@@ -68,7 +80,7 @@ describe('the set-up saves (step 2.269)', () => {
     expect((await read()).type).toBe('youth');
     expect(await rules()).toEqual(leagueTypePreset('youth').seasonRules);
     // "I'll set it all myself", said yes to, puts back the platform's plain starting values.
-    await run({ step: 'type', intent: 'save', type: 'own', confirmed: 'yes' });
+    await confirm('own');
     expect(await rules()).toEqual(defaultSeasonRules());
     expect((await read()).offered).toBe(true);
   });
@@ -134,7 +146,7 @@ describe('the set-up saves (step 2.269)', () => {
   });
 
   it('never walks a league already set up again; another kind asks, then saves on yes', async () => {
-    const { run, read, rules } = setup('still-waters');
+    const { run, read, rules, confirm } = setup('still-waters');
     expect((await read()).offered).toBe(false);
     expect(await run({ step: 'type', intent: 'save', type: 'youth' })).toEqual({
       home: false,
@@ -142,7 +154,7 @@ describe('the set-up saves (step 2.269)', () => {
       query: { ask: 'youth' },
     });
     expect(await rules()).toEqual(defaultSeasonRules());
-    expect(await run({ step: 'type', intent: 'save', type: 'youth', confirmed: 'yes' })).toEqual({
+    expect(await confirm('youth')).toEqual({
       home: false,
       step: 'type',
       query: { changed: 'youth' },
@@ -151,5 +163,37 @@ describe('the set-up saves (step 2.269)', () => {
     expect(await run({ step: 'place', intent: 'save', name: 'Something Else', city: 'X' })).toEqual(
       { home: false, step: 'type', query: {} },
     );
+  });
+
+  it('refuses "Use these settings" once the settings changed since shown, and asks again (fix 1, M1)', async () => {
+    const { run, read, rules, shown, confirm } = setup('still-waters', { notSetUp: true });
+    await run({ step: 'type', intent: 'save', type: 'school' });
+    const seen = await shown();
+    // Someone else saves meanwhile: the season's version moves.
+    await confirm('youth');
+    expect(
+      await run({ step: 'type', intent: 'save', type: 'own', confirmed: 'yes', ...seen }),
+    ).toEqual({ home: false, step: 'type', query: { ask: 'own', problem: 'changed' } });
+    expect((await read()).type).toBe('youth');
+    expect(await rules()).toEqual(leagueTypePreset('youth').seasonRules);
+    // A form with no versions at all is refused the same way, never saved on today's.
+    expect(await run({ step: 'type', intent: 'save', type: 'own', confirmed: 'yes' })).toEqual({
+      home: false,
+      step: 'type',
+      query: { ask: 'own', problem: 'changed' },
+    });
+    expect(await rules()).toEqual(leagueTypePreset('youth').seasonRules);
+  });
+
+  it('saves the kind, a new season and its rules in one go for a league with none (fix 1, M3)', async () => {
+    const { run, read, rules } = setup('still-waters', { notSetUp: true, noSeason: true });
+    expect((await read()).currentSeasonId).toBeNull();
+    expect(await run({ step: 'type', intent: 'save', type: 'school' })).toEqual({
+      home: false,
+      step: 'place',
+      query: {},
+    });
+    expect((await read()).type).toBe('school');
+    expect(await rules()).toEqual(leagueTypePreset('school').seasonRules);
   });
 });

@@ -668,6 +668,8 @@ export function worldLeaguesStores(
       return version + 1;
     },
     currentSeasonOf: async (programId) => currentWorldSeasonOf(s, programId),
+    seasonWithSlug: async (programId, slug) =>
+      s.seasons.find((x) => x.programId === programId && x.slug === slug)?.id,
     copySeasonSetup: async (copy) => copyWorldSeasonSetup(s, copy),
     setCurrentSeason: notYet('leagues.setCurrentSeason'),
     latestSiteReleaseNumber: notYet('leagues.latestSiteReleaseNumber'),

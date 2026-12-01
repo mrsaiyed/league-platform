@@ -33,6 +33,7 @@ import {
   setLeagueProfile,
   setLeagueWording,
   applyLeagueType,
+  chooseLeagueType,
   finishLeagueSetup,
   publicNames,
   setLeagueStatus,
@@ -230,6 +231,19 @@ registerCommandCase(setLeagueWording, harnessTx, {
 registerCommandCase(applyLeagueType, harnessTx, {
   name: 'apply a kind of league as its owner (step 2.269)',
   input: () => ({ type: 'school' as const, version: 1 }),
+});
+
+// The harness's target season is not current, so the league has none: the set-up makes
+// one (or reuses the one of this name) and saves its rules, all in its own league.
+registerCommandCase(chooseLeagueType, harnessTx, {
+  name: 'choose a kind of league with its starting settings as its owner (step 2.269, fix 1)',
+  input: () => ({
+    type: 'school' as const,
+    leagueVersion: 1,
+    seasonId: null,
+    seasonVersion: null,
+    newSeason: { name: 'Harness setup season', slug: 'harness-setup-season' },
+  }),
 });
 
 registerCommandCase(finishLeagueSetup, harnessTx, {

@@ -76,6 +76,13 @@ export {
   type ApplyLeagueTypeError,
   type LeagueTypeApplied,
 } from './commands/apply-league-type.ts';
+export { chooseLeagueType, type ChooseLeagueTypeError } from './commands/choose-league-type.ts';
+export {
+  leagueTypeChanges,
+  type SettingChange,
+  type SettingSection,
+  type ChangeValue,
+} from './league-type-changes.ts';
 export { finishLeagueSetup } from './commands/finish-league-setup.ts';
 export {
   makeSetupDivisions,

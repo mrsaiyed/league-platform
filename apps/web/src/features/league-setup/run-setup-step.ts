@@ -7,7 +7,7 @@
 // not the platform's starting values, or a game has been decided, or the league is already
 // set up, it saves nothing and answers with the screen that shows what would change.
 import {
-  applyLeagueType,
+  chooseLeagueType,
   createSeason,
   finishLeagueSetup,
   getSeason,
@@ -20,7 +20,6 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
-  setSeasonRules,
   suggestedSeason,
   type CommandContext,
   type CommandDeps,
@@ -110,36 +109,66 @@ export async function typeNeedsAsking(
   return !preview.ok || preview.value.gamesDecided;
 }
 
-/** The type screen: the kind, its word for a group of teams, then its game rules. */
+/** What the "what would change" screen read and showed: the versions a save is checked against. */
+export type TypeShown = {
+  readonly leagueVersion: number;
+  readonly seasonId: string | null;
+  readonly seasonVersion: number | null;
+};
+
+/** The versions sent back by the "what would change" form, or undefined if any is missing. */
+export function typeShownOf(
+  fields: Readonly<Record<string, string | undefined>>,
+): TypeShown | undefined {
+  const number = (value: string | undefined) =>
+    value !== undefined && /^[1-9][0-9]{0,9}$/.test(value) ? Number(value) : undefined;
+  const leagueVersion = number(fields['leagueVersion']);
+  const seasonId = fields['seasonId'] ?? '';
+  const seasonVersion = number(fields['seasonVersion']);
+  if (leagueVersion === undefined) return undefined;
+  if (seasonId === '') return { leagueVersion, seasonId: null, seasonVersion: null };
+  return seasonVersion === undefined ? undefined : { leagueVersion, seasonId, seasonVersion };
+}
+
+/** The versions as they are now: what a save with no "what would change" screen is checked against. */
+export async function typeShownNow(context: Context, deps: Deps): Promise<TypeShown | undefined> {
+  const league = await leagueNow(context, deps);
+  const setup = await readLeagueSetup(context, {}, deps);
+  if (league?.league === undefined || !setup.ok) return undefined;
+  const seasonId = setup.value.currentSeasonId;
+  if (seasonId === null)
+    return { leagueVersion: league.league.version, seasonId, seasonVersion: null };
+  const season = await getSeason(context, { seasonId }, deps);
+  return season.ok
+    ? { leagueVersion: league.league.version, seasonId, seasonVersion: season.value.version }
+    : undefined;
+}
+
+/**
+ * The type screen: the kind, its word for a group of teams, the current season (made first
+ * for an empty league) and its game rules, in ONE command (fix 1, M3): together or not at
+ * all. Checked against the versions the admin was shown (fix 1, M1).
+ */
 async function saveType(
   context: Context,
   deps: Deps,
   type: LeagueType,
   now: number,
+  shown: TypeShown,
+  confirmed: boolean,
 ): Promise<Saved> {
   const league = await leagueNow(context, deps);
-  if (league?.league === undefined) return refused('league-not-found');
-  const applied = await applyLeagueType(context, { type, version: league.league.version }, deps);
-  if (!applied.ok) return refused(applied.error.code);
-  const seasonId = await currentSeason(context, deps, now);
-  if (typeof seasonId !== 'string') return seasonId;
-  const season = await getSeason(context, { seasonId }, deps);
-  if (!season.ok) return refused(season.error.code);
-  // Saved only once the admin has chosen the kind with nothing to overwrite, or has seen
-  // what would change and said yes (typeNeedsAsking): that is the confirmation the rules'
-  // save asks for (S-1).
-  const rules = await setSeasonRules(
+  const zone = league?.profile?.timeZone ?? 'UTC';
+  const suggestion = suggestedSeason(now, zone);
+  const name = t(`leagueSetup.seasonName.${suggestion.part}`, {
+    years: suggestion.years.join('–'),
+  });
+  const chosen = await chooseLeagueType(
     context,
-    {
-      seasonId,
-      version: season.value.version,
-      rules: leagueTypePreset(type).seasonRules,
-      confirmed: true,
-      statisticsSaved: true,
-    },
+    { type, ...shown, newSeason: { name, slug: seasonSlugOf(name) }, confirmed },
     deps,
   );
-  return rules.ok ? done : refused(rules.error.code);
+  return chosen.ok ? done : refused(chosen.error.code);
 }
 
 /** The name and place screen: the league's name, then its city (the profile's other values kept). */
@@ -249,7 +278,18 @@ export async function runSetupStep(
       } else if (fields['confirmed'] !== 'yes' && (await typeNeedsAsking(context, deps, type))) {
         return at('type', { ask: type });
       } else {
-        saved = await saveType(context, deps, type, now);
+        // Confirmed: checked against what the admin was shown (M1); else against now.
+        const confirmed = fields['confirmed'] === 'yes';
+        const shown = confirmed ? typeShownOf(fields) : await typeShownNow(context, deps);
+        saved =
+          shown === undefined
+            ? refused(confirmed ? 'changed-since-read' : 'league-not-found')
+            : await saveType(context, deps, type, now, shown, confirmed);
+        // Changed meanwhile, or decided games would move: the fresh comparison, asked again.
+        if (!saved.ok && saved.code === 'changed-since-read' && confirmed) {
+          return at('type', { ask: type, problem: 'changed' });
+        }
+        if (!saved.ok && saved.code === 'confirmation-needed') return at('type', { ask: type });
         if (saved.ok && later) return at('type', { changed: type });
       }
     } else if (later) {

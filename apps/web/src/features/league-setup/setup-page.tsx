@@ -8,6 +8,7 @@
 // kind"), and choosing one shows what would change and saves nothing until the admin says so.
 import {
   getSeason,
+  leagueTypeChanges,
   leagueUrl,
   previewSeasonRules,
   readLeagueSettings,
@@ -15,6 +16,8 @@ import {
   type CommandContext,
   type CommandDeps,
   type LeaguesTx,
+  type SettingSection,
+  type ChangeValue,
   type StandingsTx,
 } from '@srleagues/core';
 import {
@@ -31,7 +34,8 @@ import type { ReactNode } from 'react';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { locale, t } from '../../server/messages.ts';
+import { locale, t, wordingOfThisRequest, type TextKey } from '../../server/messages.ts';
+import { typeShownNow } from './run-setup-step.ts';
 import { setupAction } from './actions.ts';
 import {
   setupIntents,
@@ -130,43 +134,114 @@ function TypeChoices({ chosen }: { readonly chosen: LeagueType | null }) {
   );
 }
 
+const lengthFields: ReadonlySet<string> = new Set([
+  'periodMinutes',
+  'overtimeMinutes',
+  'lastMinutes',
+]);
+const choiceFields: ReadonlySet<string> = new Set([
+  'periods',
+  'clockMode',
+  'stopClockScope',
+  'teamFoulsReset',
+  'timeoutsPer',
+  'rankBy',
+  'recording',
+  'statistics',
+]);
+/** A key put together from its parts; every one is in the message files. */
+const say = (key: string, params?: Readonly<Record<string, string | number>>): string =>
+  t(key as TextKey, params);
+
+/** A setting's value in Season settings' own words; lengths exactly (seconds where not whole minutes). */
+function settingText(field: string, value: ChangeValue): string {
+  if (value === null) return t('leagueSetup.value.none');
+  if (typeof value === 'object') {
+    if (field === 'columns') return value.map((c) => say(`seasonSettings.column.${c}`)).join(', ');
+    if (value.length === 0) return t('seasonSettings.value.noTiebreakers');
+    const text = value
+      .map((tb) => say(`standings.tiebreaker.${tb}`))
+      .join(t('standings.level.tiebreakerJoin'));
+    return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+  }
+  if (typeof value === 'boolean') {
+    if (field === 'allowTies')
+      return say(`seasonSettings.option.allowTies.${value ? 'yes' : 'no'}`);
+    return t(value ? 'seasonSettings.value.yes' : 'seasonSettings.value.no');
+  }
+  if (typeof value === 'number' && lengthFields.has(field)) {
+    const minutes = Math.floor(value / 60);
+    const seconds = value % 60;
+    return seconds === 0
+      ? t('leagueSetup.value.minutes', { minutes })
+      : t('leagueSetup.value.minutesSeconds', { minutes, seconds });
+  }
+  if (choiceFields.has(field)) return say(`seasonSettings.option.${field}.${String(value)}`);
+  return String(value);
+}
+
+/** Where a setting is changed, by name: League settings' Words, or a Season settings section. */
+const sectionTitle = (section: SettingSection): string =>
+  section === 'words'
+    ? t('adminSettings.words.title')
+    : say(`seasonSettings.part.${section}.title`);
+
 /**
- * Before a kind overwrites anything (S-227): each value that would change, now and after,
- * and whether games have been decided; "Use these settings" saves, "Keep what I have"
- * goes back and saves nothing.
+ * Before a kind overwrites anything (S-227; fix 1, H1, M1): EVERY setting that would change,
+ * now and after, under the section it is changed in (leagueTypeChanges, the one comparison),
+ * and whether games have been decided. The form sends back the versions it showed, so a save
+ * after someone else's change is refused and this screen is shown again, fresh.
+ * "Use these settings" saves, "Keep what I have" goes back and saves nothing.
  */
 async function TypeAsk({
   league,
   type,
-  seasonId,
   back,
+  changedMeanwhile,
   context,
   deps,
 }: {
   readonly league: string;
   readonly type: LeagueType;
-  readonly seasonId: string | null;
   readonly back: string;
+  /** The last "Use these settings" was refused: someone changed these settings meanwhile. */
+  readonly changedMeanwhile: boolean;
   readonly context: CommandContext;
   readonly deps: CommandDeps<LeaguesTx & StandingsTx>;
 }) {
   const preset = leagueTypePreset(type);
+  const shown = await typeShownNow(context, deps);
+  const seasonId = shown?.seasonId ?? null;
   const season = seasonId === null ? undefined : await getSeason(context, { seasonId }, deps);
-  const rulesNow = season?.ok === true ? rulesLines(season.value.rules) : [];
-  const after = rulesLines(preset.seasonRules);
-  const wordNow = t('leagueSetup.ask.wordNow');
+  const changes = leagueTypeChanges(
+    {
+      rules: season?.ok === true ? season.value.rules : null,
+      wording: wordingOfThisRequest() ?? {},
+    },
+    type,
+  );
   // The preset's word, or ours where it has none (applying it drops the league's own).
   const wordAfter = word(
     preset.divisionWord === null ? undefined : { division: preset.divisionWord },
     'division',
     { start: true, locale },
   );
-  const changes: (readonly [string, string, string])[] = [];
-  if (wordNow !== wordAfter) changes.push([t('leagueSetup.ask.word'), wordNow, wordAfter]);
-  for (const [label, value] of after) {
-    const now = rulesNow.find(([l]) => l === label)?.[1];
-    if (now !== undefined && now !== value) changes.push([label, now, value]);
-  }
+  const rows = changes.map((change) =>
+    change.section === 'words'
+      ? {
+          change,
+          label: t('leagueSetup.ask.word'),
+          now: t('leagueSetup.ask.wordNow'),
+          after: wordAfter,
+        }
+      : {
+          change,
+          label: say(`seasonSettings.field.${change.field}`),
+          now: settingText(change.field, change.now),
+          after: settingText(change.field, change.after),
+        },
+  );
+  const sections = [...new Set(changes.map((change) => change.section))];
   const preview =
     seasonId === null
       ? undefined
@@ -175,7 +250,12 @@ async function TypeAsk({
   return (
     <section className="league-setup-ask" data-setup-ask={type}>
       <h2>{t('leagueSetup.ask.title', { kind: t(`leagueSetup.type.${type}`) })}</h2>
-      {changes.length === 0 ? (
+      {changedMeanwhile ? (
+        <p className="ui-notice" role="alert" data-tone="problem" data-setup-changed="">
+          {t('leagueSetup.ask.changedMeanwhile')}
+        </p>
+      ) : null}
+      {rows.length === 0 ? (
         <p>{t('leagueSetup.ask.nothing')}</p>
       ) : (
         <table className="league-setup-changes">
@@ -186,15 +266,24 @@ async function TypeAsk({
               <th scope="col">{t('leagueSetup.ask.after')}</th>
             </tr>
           </thead>
-          <tbody>
-            {changes.map(([label, now, value]) => (
-              <tr key={label} data-change={label}>
-                <th scope="row">{label}</th>
-                <td>{now}</td>
-                <td>{value}</td>
+          {sections.map((section) => (
+            <tbody key={section} data-change-section={section}>
+              <tr>
+                <th scope="colgroup" colSpan={3}>
+                  {sectionTitle(section)}
+                </th>
               </tr>
-            ))}
-          </tbody>
+              {rows
+                .filter((row) => row.change.section === section)
+                .map((row) => (
+                  <tr key={row.change.field} data-change={row.change.field}>
+                    <th scope="row">{row.label}</th>
+                    <td>{row.now}</td>
+                    <td>{row.after}</td>
+                  </tr>
+                ))}
+            </tbody>
+          ))}
         </table>
       )}
       {decided ? <p className="ui-notice">{t('leagueSetup.ask.gamesDecided')}</p> : null}
@@ -204,6 +293,9 @@ async function TypeAsk({
         <input type="hidden" name="step" value="type" />
         <input type="hidden" name="type" value={type} />
         <input type="hidden" name="confirmed" value="yes" />
+        <input type="hidden" name="leagueVersion" value={shown?.leagueVersion ?? ''} />
+        <input type="hidden" name="seasonId" value={seasonId ?? ''} />
+        <input type="hidden" name="seasonVersion" value={shown?.seasonVersion ?? ''} />
         <p className="league-setup-actions">
           <button
             type="submit"
@@ -265,8 +357,8 @@ export async function SetupPage({
           <TypeAsk
             league={here.slug}
             type={ask}
-            seasonId={setup.value.currentSeasonId}
             back={typeHref}
+            changedMeanwhile={one(query['problem']) === 'changed'}
             context={context}
             deps={deps}
           />
@@ -294,8 +386,8 @@ export async function SetupPage({
       <TypeAsk
         league={formLeague}
         type={ask}
-        seasonId={setup.value.currentSeasonId}
         back={typeHref}
+        changedMeanwhile={problem === 'changed'}
         context={context}
         deps={deps}
       />
@@ -414,7 +506,7 @@ export async function SetupPage({
         title={t(`leagueSetup.${step}.title`)}
         sub={t(`leagueSetup.${step}.sub`)}
       />
-      {problem === undefined ? null : (
+      {problem === undefined || problem === 'changed' ? null : (
         <p className="ui-notice" role="alert" data-tone="problem">
           {problem === 'confirmation-needed'
             ? t('leagueSetup.who.confirmNeeded')

@@ -8,6 +8,8 @@ export const enLeagueSetup = {
   'leagueSetup.alreadySetUp':
     'This league is set up. Change any of its answers in League settings and Season settings.',
   'leagueSetup.ask.after': 'After',
+  'leagueSetup.ask.changedMeanwhile':
+    'Someone changed these settings while you were looking: here is what would change now.',
   'leagueSetup.ask.gamesDecided':
     'Games have already been decided this season: the standings may move when the rules change.',
   'leagueSetup.ask.kept': 'Nothing changes until you say so. Who plays and names are kept.',
@@ -80,6 +82,9 @@ export const enLeagueSetup = {
   'leagueSetup.type.title': 'What kind of league is it?',
   'leagueSetup.type.youth': 'Youth league',
   'leagueSetup.type.youth.sub': 'Kids’ teams by age group. Shorter quarters.',
+  'leagueSetup.value.minutes': '{minutes} min',
+  'leagueSetup.value.minutesSeconds': '{minutes} min {seconds} s',
+  'leagueSetup.value.none': 'None',
   'leagueSetup.who.adult': 'Adults',
   'leagueSetup.who.confirm':
     'I confirm everyone who plays is 18 or over (needed when moving to adults)',

@@ -85,6 +85,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'imports.record_imported_scores': 'import',
   'imports.start_fixture_import': 'season',
   'imports.undo_fixture_import': 'import',
+  'leagues.choose_type': 'season',
   'leagues.clear_setting': 'setting',
   'leagues.create_division': 'season',
   'leagues.make_setup_divisions': 'season',

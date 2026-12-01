@@ -396,6 +396,8 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           return x.version;
         },
         seasonProgramId: async (seasonId) => s.seasons.find((x) => x.id === seasonId)?.programId,
+        seasonWithSlug: async (programId, slug) =>
+          s.seasons.find((x) => x.programId === programId && x.slug === slug)?.id,
         currentSeasonOf: async (programId) =>
           s.seasons.find((x) => x.programId === programId && x.isCurrent)?.id,
         copySeasonSetup: async () => ({ divisions: 0, teams: 0, rosterEntries: 0 }),

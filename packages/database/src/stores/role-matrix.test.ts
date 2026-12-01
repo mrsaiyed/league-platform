@@ -201,6 +201,7 @@ import {
   setLeagueProfile,
   setLeagueWording,
   applyLeagueType,
+  chooseLeagueType,
   finishLeagueSetup,
   makeSetupDivisions,
   readLeagueSetup,
@@ -2613,6 +2614,21 @@ const rows: readonly Row[] = [
     needs: 'league.settings',
     prepare: async () => ({ input: { type: 'school', version: 1 } }),
     run: (c, i) => applyLeagueType(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.choose_type',
+    name: 'choose a kind of league with its starting settings',
+    needs: 'league.settings',
+    prepare: async () => ({
+      input: {
+        type: 'school',
+        leagueVersion: 1,
+        seasonId: null,
+        seasonVersion: null,
+        newSeason: { name: 'Fall 2026', slug: 'fall-2026' },
+      },
+    }),
+    run: (c, i) => chooseLeagueType(c, i, leaguesDeps),
   },
   {
     command: 'leagues.finish_setup',

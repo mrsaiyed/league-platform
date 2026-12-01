@@ -147,6 +147,7 @@ export {
   type SeasonSetupCopyRow,
 } from './copy-season-setup.ts';
 export { findCurrentSeasonId } from './find-current-season-id.ts';
+export { findSeasonIdBySlug } from './find-season-id-by-slug.ts';
 export { seasonIsArchived } from './season-is-archived.ts';
 export { settleJob, type JobSettlement } from './settle-job.ts';
 export { takeJobs, type NoLeagueScope, type TakenJob } from './take-jobs.ts';
