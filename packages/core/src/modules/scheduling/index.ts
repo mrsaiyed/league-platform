@@ -92,6 +92,7 @@ export {
   getScheduleDraft,
   type GetScheduleDraftError,
   type ScheduleDraftView,
+  type ScheduleGenerationView,
 } from './commands/get-schedule-draft.ts';
 export { moveDraftGame, type MoveDraftGameError } from './commands/move-draft-game.ts';
 export { putBackDraftGame, type PutBackDraftGameError } from './commands/put-back-draft-game.ts';

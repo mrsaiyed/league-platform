@@ -4,10 +4,17 @@
 // command (record 014). `draft` is null while there is none; `latestRevision` is what a
 // new edit must name as its basis.
 import { z } from 'zod';
-import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
+import {
+  defineCommand,
+  fail,
+  ok,
+  type CommandContext,
+  type Result,
+} from '../../../command/index.ts';
+import { hasPermission } from '../../access/index.ts';
 import { parseDraftDocument } from '../draft-document.ts';
 import type { ScheduleGeneration } from '../generation-document.ts';
-import { maySeeSchedule } from '../policy.ts';
+import { maySeeSchedule, seasonScope } from '../policy.ts';
 import type { GameInRound, SchedulingTx } from '../ports.ts';
 import { undatedGamesIn } from '../round-use.ts';
 import { applyDraft, type ApplyDraftResult } from '../rules/apply-draft.ts';
@@ -53,10 +60,23 @@ export type ScheduleDraftView = {
   /**
    * The draft's latest request to the schedule generator and what came of it (step 2.74):
    * null when it has none. A `waiting` one may never finish (its job lost): the screen
-   * always offers to generate again.
+   * always offers to generate again. Its inputs (each team's requests among them) and who
+   * asked are given only to whoever may change the schedule (`schedule.edit` at the
+   * season's program, step 2.74 part 3); anyone else who may read the draft sees how it
+   * went, the report and the games that found no place.
    */
-  readonly generation: ScheduleGeneration | null;
+  readonly generation: ScheduleGenerationView | null;
 };
+
+/** The generator's request as the draft read gives it: its inputs only to an editor. */
+export type ScheduleGenerationView = Omit<ScheduleGeneration, 'requestedBy' | 'inputs'> &
+  Partial<Pick<ScheduleGeneration, 'requestedBy' | 'inputs'>>;
+
+/** The request without what only an editor is given: its inputs and who asked. */
+function withoutInputs(generation: ScheduleGeneration): ScheduleGenerationView {
+  const { requestedBy: _asker, inputs: _inputs, ...seen } = generation;
+  return seen;
+}
 
 export type GetScheduleDraftError = { readonly code: 'season-not-found' | 'draft-unreadable' };
 
@@ -65,7 +85,11 @@ export const getScheduleDraft = defineCommand({
   permission: 'schedule.read',
   input: z.object({ seasonId: z.uuid() }),
   allowed: (context, input, tx: SchedulingTx) => maySeeSchedule(context, tx, input.seasonId),
-  run: async ({ input, tx }): Promise<Result<ScheduleDraftView, GetScheduleDraftError>> => {
+  run: async ({
+    context,
+    input,
+    tx,
+  }): Promise<Result<ScheduleDraftView, GetScheduleDraftError>> => {
     const store = tx.scheduling;
     if ((await store.findSeason(input.seasonId)) === undefined) {
       return fail({ code: 'season-not-found' });
@@ -102,7 +126,23 @@ export const getScheduleDraft = defineCommand({
       ),
       summary,
       toPublish: publishChangeCount(summary),
-      generation: document?.generation ?? null,
+      generation: await generationSeenBy(context, tx, input.seasonId, document?.generation),
     });
   },
 });
+
+async function generationSeenBy(
+  context: CommandContext,
+  tx: SchedulingTx,
+  seasonId: string,
+  generation: ScheduleGeneration | undefined,
+): Promise<ScheduleGenerationView | null> {
+  if (generation === undefined) return null;
+  const mayChange = await hasPermission(
+    context,
+    tx,
+    'schedule.edit',
+    await seasonScope(tx, seasonId),
+  );
+  return mayChange ? generation : withoutInputs(generation);
+}

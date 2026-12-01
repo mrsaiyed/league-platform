@@ -10,7 +10,7 @@ import {
   type SchedulingTx,
 } from '@srleagues/core';
 import { parsePlace } from './build-grid.ts';
-import type { ScheduleActionOutcome } from './run-schedule-action.ts';
+import type { GenerateTyped, ScheduleActionOutcome } from './run-schedule-action.ts';
 
 /** The fairness switches of P7 §4.1, in the order the form shows them. */
 export const generationRules = [
@@ -70,6 +70,25 @@ export function generationRequestOf(form: FormData, teamIds: readonly string[]):
   };
 }
 
+/** The generator form's own fields: only these are kept from what was typed. */
+const typedName =
+  /^(?:firstDate|lastDate|playingDay|times|court|howMuch|timesEachPair|gamesPerTeam|skipDates|rule|lock|unavailable-[0-9a-f-]{36})$/;
+/** At most this many fields (a season's games to keep among them), each this long. */
+const typedFields = 800;
+const typedLength = 4400;
+
+/** What was typed, from any list of names and values: the form's own fields only, bounded. */
+export function keptTyped(pairs: Iterable<readonly [string, unknown]>): GenerateTyped {
+  const kept: (readonly [string, string])[] = [];
+  for (const [name, value] of pairs) {
+    if (kept.length >= typedFields) break;
+    if (typedName.test(name) && typeof value === 'string') {
+      kept.push([name, value.slice(0, typedLength)]);
+    }
+  }
+  return kept;
+}
+
 const numberOrNull = (value: string): number | null => (value === '' ? null : whole(value));
 
 export async function runGenerateSchedule(
@@ -91,5 +110,10 @@ export async function runGenerateSchedule(
     deps,
   );
   if (started.ok) return { kind: 'saved' };
-  return { kind: 'refused', code: started.error.code };
+  // Said at the top; the form opens again with what was typed in it (step 2.74 part 3).
+  return {
+    kind: 'refused',
+    code: started.error.code,
+    at: { form: 'generate', typed: keptTyped(form.entries()) },
+  };
 }

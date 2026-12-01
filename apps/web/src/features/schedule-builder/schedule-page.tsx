@@ -462,6 +462,12 @@ export async function ScheduleBuilderPage({
       ? publishWarnings(preview.value.clashes, grid.allGames, teams)
       : [];
 
+  // The round a game to keep is listed under (its title), or "No round".
+  const lockRound = (roundId: string | null) => {
+    const round = grid.rounds.find((r) => r.id === roundId);
+    return round === undefined ? t('schedule.admin.noRound') : roundTitle(round);
+  };
+
   return (
     <main className="admin-schedule">
       {heading(top, firstRound)}
@@ -475,6 +481,7 @@ export async function ScheduleBuilderPage({
             .filter((game) => game.editable)
             .map((game) => ({
               id: game.id,
+              round: lockRound(game.roundId),
               text: t('schedule.admin.generate.lockGame', {
                 game: t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName }),
                 when: detailsOf(game),
@@ -484,6 +491,7 @@ export async function ScheduleBuilderPage({
           venuesHref={venuesAddress(addressee)}
           checkAgain={`${action}?${new URLSearchParams({ season: season.slug }).toString()}`}
           open={noRounds}
+          typed={refusedAt?.form === 'generate' ? refusedAt.typed : undefined}
         />
       ) : null}
       {fromTeam === undefined ? null : (

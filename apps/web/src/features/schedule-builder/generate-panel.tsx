@@ -3,7 +3,7 @@
 // place, and the games to keep where they are before generating again. The manual way of
 // adding rounds and games stays beside it on the same page. The form posts plainly, so it
 // works with no script in the page; while a request waits, a script draws the page again.
-import type { FairnessIssue, ScheduleGeneration, VenueWithCourts } from '@srleagues/core';
+import type { FairnessIssue, ScheduleGenerationView, VenueWithCourts } from '@srleagues/core';
 import { randomUUID } from 'node:crypto';
 import type { ReactNode } from 'react';
 import { locale, t } from '../../server/messages.ts';
@@ -11,9 +11,17 @@ import { generateScheduleAction } from './actions.ts';
 import { generateAnchor } from './generate-anchor.ts';
 import { generationRules, unavailableField } from './generate-request.ts';
 import { RefreshWhileGenerating } from './refresh-while-generating.tsx';
+import type { GenerateTyped } from './run-schedule-action.ts';
 
-/** A game of the draft that can be kept where it is, as the list names it. */
-export type LockableGame = { readonly id: string; readonly text: string };
+/** A game of the draft that can be kept where it is, as the list names it, with its round. */
+export type LockableGame = { readonly id: string; readonly text: string; readonly round: string };
+
+/** The games to keep, round by round in the order given (a season can have 130 and more). */
+function byRound(games: readonly LockableGame[]): { round: string; games: LockableGame[] }[] {
+  const groups = new Map<string, LockableGame[]>();
+  for (const game of games) groups.set(game.round, [...(groups.get(game.round) ?? []), game]);
+  return [...groups].map(([round, inIt]) => ({ round, games: inIt }));
+}
 
 type Team = { readonly id: string; readonly name: string };
 
@@ -80,7 +88,7 @@ function Outcome({
   name,
   checkAgain,
 }: {
-  readonly generation: ScheduleGeneration;
+  readonly generation: ScheduleGenerationView;
   readonly name: (id: string) => string;
   readonly checkAgain: string;
 }) {
@@ -178,8 +186,9 @@ export function GeneratePanel({
   venuesHref,
   checkAgain,
   open,
+  typed,
 }: {
-  readonly generation: ScheduleGeneration | null;
+  readonly generation: ScheduleGenerationView | null;
   /** The season's teams a game can be generated for (not in the bin, not left). */
   readonly teams: readonly Team[];
   readonly venues: readonly VenueWithCourts[];
@@ -192,6 +201,8 @@ export function GeneratePanel({
   readonly checkAgain: string;
   /** The form starts open (a season with no rounds yet). */
   readonly open: boolean;
+  /** What was typed in the form when the server refused it: it fills the form again. */
+  readonly typed?: GenerateTyped | undefined;
 }) {
   const allNames = new Map(teams.map((team) => [team.id, team.name]));
   const name = (id: string) => allNames.get(id) ?? t('schedule.admin.generate.unknownTeam');
@@ -206,17 +217,53 @@ export function GeneratePanel({
         })),
     );
   const asked = generation?.inputs;
+  // What was typed and refused comes first (step 2.74 part 3), then the last kept request.
+  const all = (field: string) =>
+    (typed ?? []).filter(([name]) => name === field).map(([, value]) => value);
+  const one = (field: string) => all(field)[0] ?? '';
   const chosenPlaces = new Set(
-    asked === undefined
-      ? places.map((p) => p.value)
-      : asked.courts.map((c) => `${c.venueId}|${c.court}`),
+    typed !== undefined
+      ? all('court')
+      : asked === undefined
+        ? places.map((p) => p.value)
+        : asked.courts.map((c) => `${c.venueId}|${c.court}`),
   );
-  const locked = new Set(asked?.lockedGameIds ?? []);
+  const locked = new Set(typed !== undefined ? all('lock') : (asked?.lockedGameIds ?? []));
   const unavailable = (teamId: string) =>
-    (asked?.unavailableDates ?? []).filter((u) => u.teamId === teamId).map((u) => u.date);
+    typed !== undefined
+      ? one(unavailableField(teamId))
+      : (asked?.unavailableDates ?? [])
+          .filter((u) => u.teamId === teamId)
+          .map((u) => u.date)
+          .join(', ');
   const ruleOn = (rule: (typeof generationRules)[number]) =>
-    asked === undefined ? rule !== 'keepGamesWithinDivision' : asked.rules[rule];
+    typed !== undefined
+      ? all('rule').includes(rule)
+      : asked === undefined
+        ? rule !== 'keepGamesWithinDivision'
+        : asked.rules[rule];
   const howMuch = asked?.howMuch ?? { kind: 'times-each-pair' as const, times: 1 };
+  const howMuchKind = typed !== undefined ? one('howMuch') || 'times-each-pair' : howMuch.kind;
+  const timesEachPair =
+    typed !== undefined
+      ? one('timesEachPair')
+      : howMuch.kind === 'times-each-pair'
+        ? String(howMuch.times)
+        : '1';
+  const gamesPerTeam =
+    typed !== undefined
+      ? one('gamesPerTeam')
+      : howMuch.kind === 'games-per-team'
+        ? String(howMuch.games)
+        : '';
+  const dayOn = (day: number) =>
+    typed !== undefined
+      ? all('playingDay').includes(String(day))
+      : (asked?.playingDays.includes(day) ?? false);
+  const firstDate = typed !== undefined ? one('firstDate') : (asked?.firstDate ?? '');
+  const lastDate = typed !== undefined ? one('lastDate') : (asked?.lastDate ?? '');
+  const times = typed !== undefined ? one('times') : (asked?.times.join(', ') ?? '');
+  const skipDates = typed !== undefined ? one('skipDates') : (asked?.skipDates.join(', ') ?? '');
   const again = generation !== null;
 
   return (
@@ -234,7 +281,7 @@ export function GeneratePanel({
           {generation === null ? null : (
             <Outcome generation={generation} name={name} checkAgain={checkAgain} />
           )}
-          <details open={open} data-generate-form="">
+          <details open={open || typed !== undefined} data-generate-form="">
             <summary>
               {again ? t('schedule.admin.generate.again') : t('schedule.admin.generate.open')}
             </summary>
@@ -255,7 +302,7 @@ export function GeneratePanel({
                   name="firstDate"
                   type="date"
                   required
-                  defaultValue={asked?.firstDate ?? ''}
+                  defaultValue={firstDate}
                 />
               </p>
               <p className="ui-field">
@@ -265,7 +312,7 @@ export function GeneratePanel({
                   name="lastDate"
                   type="date"
                   required
-                  defaultValue={asked?.lastDate ?? ''}
+                  defaultValue={lastDate}
                 />
               </p>
               <fieldset>
@@ -276,7 +323,7 @@ export function GeneratePanel({
                       type="checkbox"
                       name="playingDay"
                       value={day}
-                      defaultChecked={asked?.playingDays.includes(day) ?? false}
+                      defaultChecked={dayOn(day)}
                     />{' '}
                     {dayName(day)}
                   </label>
@@ -290,7 +337,7 @@ export function GeneratePanel({
                   type="text"
                   maxLength={400}
                   aria-describedby="generate-times-help"
-                  defaultValue={asked?.times.join(', ') ?? ''}
+                  defaultValue={times}
                 />
                 <span id="generate-times-help" className="ui-field-help">
                   {t('schedule.admin.generate.timesHelp')}
@@ -317,32 +364,38 @@ export function GeneratePanel({
                     type="radio"
                     name="howMuch"
                     value="times-each-pair"
-                    defaultChecked={howMuch.kind === 'times-each-pair'}
+                    defaultChecked={howMuchKind === 'times-each-pair'}
                   />{' '}
                   {t('schedule.admin.generate.timesEachPair')}
                 </label>
+                <label htmlFor="generate-times-each-pair" className="ui-visually-hidden">
+                  {t('schedule.admin.generate.timesEachPair')}
+                </label>
                 <input
+                  id="generate-times-each-pair"
                   name="timesEachPair"
                   type="number"
                   min={1}
-                  aria-label={t('schedule.admin.generate.timesEachPair')}
-                  defaultValue={howMuch.kind === 'times-each-pair' ? howMuch.times : 1}
+                  defaultValue={timesEachPair}
                 />
                 <label className="staff-check">
                   <input
                     type="radio"
                     name="howMuch"
                     value="games-per-team"
-                    defaultChecked={howMuch.kind === 'games-per-team'}
+                    defaultChecked={howMuchKind === 'games-per-team'}
                   />{' '}
                   {t('schedule.admin.generate.gamesPerTeam')}
                 </label>
+                <label htmlFor="generate-games-per-team" className="ui-visually-hidden">
+                  {t('schedule.admin.generate.gamesPerTeam')}
+                </label>
                 <input
+                  id="generate-games-per-team"
                   name="gamesPerTeam"
                   type="number"
                   min={1}
-                  aria-label={t('schedule.admin.generate.gamesPerTeam')}
-                  defaultValue={howMuch.kind === 'games-per-team' ? howMuch.games : ''}
+                  defaultValue={gamesPerTeam}
                 />
               </fieldset>
               <p className="ui-field">
@@ -355,7 +408,7 @@ export function GeneratePanel({
                   rows={2}
                   maxLength={4400}
                   aria-describedby="generate-skip-help"
-                  defaultValue={asked?.skipDates.join(', ') ?? ''}
+                  defaultValue={skipDates}
                 />
                 <span id="generate-skip-help" className="ui-field-help">
                   {t('schedule.admin.generate.datesHelp')}
@@ -383,7 +436,7 @@ export function GeneratePanel({
                       name={unavailableField(team.id)}
                       type="text"
                       maxLength={2200}
-                      defaultValue={unavailable(team.id).join(', ')}
+                      defaultValue={unavailable(team.id)}
                     />
                   </p>
                 ))}
@@ -392,17 +445,33 @@ export function GeneratePanel({
                 <details data-locks="" open={locked.size > 0}>
                   <summary>{t('schedule.admin.generate.locks')}</summary>
                   <p className="ui-field-help">{t('schedule.admin.generate.locksHelp')}</p>
-                  {games.map((game) => (
-                    <label key={game.id} className="staff-check">
-                      <input
-                        type="checkbox"
-                        name="lock"
-                        value={game.id}
-                        data-lock={game.id}
-                        defaultChecked={locked.has(game.id)}
-                      />{' '}
-                      {game.text}
-                    </label>
+                  {byRound(games).map((group) => (
+                    // Folded round by round, so 130 games stay a short list (step 2.74 part 3);
+                    // a round with a game kept opens.
+                    <details
+                      key={group.round}
+                      data-locks-round=""
+                      open={group.games.some((game) => locked.has(game.id))}
+                    >
+                      <summary>
+                        {t('schedule.admin.generate.locksRound', {
+                          round: group.round,
+                          count: String(group.games.length),
+                        })}
+                      </summary>
+                      {group.games.map((game) => (
+                        <label key={game.id} className="staff-check">
+                          <input
+                            type="checkbox"
+                            name="lock"
+                            value={game.id}
+                            data-lock={game.id}
+                            defaultChecked={locked.has(game.id)}
+                          />{' '}
+                          {game.text}
+                        </label>
+                      ))}
+                    </details>
                   ))}
                 </details>
               )}

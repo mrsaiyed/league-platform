@@ -3,6 +3,7 @@
 // offers "Generate again"; a done one shows its fairness report and the games that found no
 // place; a failed one says why in plain words; games kept before are ticked again.
 import type { ScheduleGeneration, VenueWithCourts } from '@srleagues/core';
+import type { GenerateTyped } from './run-schedule-action.ts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -55,20 +56,25 @@ const generation = (fields: Partial<ScheduleGeneration>): ScheduleGeneration => 
   ...fields,
 });
 
-const draw = (given: ScheduleGeneration | null, venues: readonly VenueWithCourts[] = [venue]) =>
+const draw = (
+  given: ScheduleGeneration | null,
+  venues: readonly VenueWithCourts[] = [venue],
+  typed?: GenerateTyped,
+) =>
   renderToStaticMarkup(
     createElement(GeneratePanel, {
       generation: given,
       teams,
       venues,
       games: [
-        { id: id(21), text: 'Otters at Badgers, Sun, Jan 3' },
-        { id: id(22), text: 'Badgers at Otters, Sun, Jan 10' },
+        { id: id(21), round: 'Week 1', text: 'Otters at Badgers, Sun, Jan 3' },
+        { id: id(22), round: 'Week 2', text: 'Badgers at Otters, Sun, Jan 10' },
       ],
       basisFields: createElement('input', { type: 'hidden', name: 'seasonId', value: id(40) }),
       venuesHref: '/l/admin/schedule/venues',
       checkAgain: '/l/admin/schedule?season=winter',
       open: false,
+      typed,
     }),
   );
 
@@ -140,5 +146,48 @@ describe('Generate a schedule (step 2.74 part 2)', () => {
     expect(html).toContain('data-generation="failed"');
     expect(html).toContain('The schedule could not be generated.');
     expect(html).not.toContain('no-times');
+  });
+
+  it('folds the games to keep round by round, opening only a round with a game kept', () => {
+    const html = draw(generation({ status: 'done' }));
+    expect(html.match(/data-locks-round=""/g)).toHaveLength(2);
+    expect(html).toContain('<details data-locks-round="" open=""><summary>Week 1 (1)</summary>');
+    expect(html).toContain('<details data-locks-round=""><summary>Week 2 (1)</summary>');
+  });
+
+  it('fills the form again with what was typed when the server refused it (step 2.74 part 3)', () => {
+    const html = draw(
+      generation({ status: 'done' }),
+      [venue],
+      [
+        ['firstDate', '2027-05-02'],
+        ['lastDate', '2027-04-01'],
+        ['playingDay', '6'],
+        ['times', '9:00, 10:00'],
+        ['howMuch', 'times-each-pair'],
+        ['timesEachPair', '3'],
+        ['skipDates', '2027-05-09'],
+        ['rule', 'keepGamesWithinDivision'],
+        [`unavailable-${id(1)}`, '2027-05-16'],
+        ['lock', id(22)],
+      ],
+    );
+    expect(html).toContain('<details open="" data-generate-form="">');
+    expect(html).toContain('value="2027-05-02"');
+    expect(html).toContain('value="2027-04-01"');
+    expect(html).not.toContain('value="2027-01-03"');
+    expect(html).toContain('name="playingDay" checked="" value="6"');
+    expect(html).not.toContain('name="playingDay" checked="" value="0"');
+    expect(html).toContain('value="9:00, 10:00"');
+    expect(html).toContain('name="timesEachPair" value="3"');
+    expect(html).toContain('2027-05-09</textarea>');
+    expect(html).toContain('name="rule" checked="" value="keepGamesWithinDivision"');
+    expect(html).not.toContain('name="rule" checked="" value="noTeamTwiceInOneDay"');
+    expect(html).toContain(`value="2027-05-16"`);
+    expect(html).not.toContain('value="2027-01-10"');
+    // No court was ticked when it was sent: none is ticked again.
+    expect(html).not.toContain('name="court" checked=""');
+    expect(html).toContain(`data-lock="${id(22)}" name="lock" checked=""`);
+    expect(html).not.toContain(`data-lock="${id(21)}" name="lock" checked=""`);
   });
 });

@@ -17,6 +17,7 @@ import type { GenerationInputs } from '../generation-document.ts';
 import { applyDraft } from '../rules/apply-draft.ts';
 import { findClashes } from '../rules/find-clashes.ts';
 import { runScheduleGeneration, scheduleGenerateJob } from '../run-schedule-generation.ts';
+import { getScheduleDraft } from './get-schedule-draft.ts';
 import { startScheduleGeneration } from './start-schedule-generation.ts';
 
 const generationUuid = (n: number) =>
@@ -326,5 +327,50 @@ describe('generating a schedule (P7 §4.1, §4.2; step 2.74)', () => {
     expect(await asked(ownerId, archived)).toMatchObject({ ok: false });
     expect(archived.db.jobs).toEqual([]);
     expect(archived.db.state.draft).toBeUndefined();
+  });
+
+  it("gives the request's inputs and who asked only to whoever may change the schedule", async () => {
+    // A club admin reads the schedule (schedule.read) and may not change it (P4 §4).
+    const readerId = '01900000-0000-7000-8000-0000000000c7';
+    const world = memoryScheduling({
+      venues: [venue(1)],
+      courts: [court(1, 1), court(2, 1)],
+      teamIds: teams,
+      grants: [
+        schedulerGrant,
+        {
+          id: '01900000-0000-7000-8000-0000000000f7',
+          accountId: readerId,
+          role: 'club_admin',
+          scope: { type: 'league' },
+          grantedByAccountId: ownerId,
+          revokedAt: null,
+        },
+      ],
+      seasons: [{ id: seasonId, programId }],
+    });
+    const started = await startScheduleGeneration(
+      world.as(schedulerId),
+      { ...basisOf(world), generationId: generationUuid(1), inputs: asRequest(inputs()) },
+      world.deps,
+    );
+    expect(started.ok).toBe(true);
+    await world.deps.transaction(world.as(null), (tx) =>
+      runScheduleGeneration(tx, { seasonId, generationId: generationUuid(1) }, ids()),
+    );
+    const seenBy = async (accountId: string) => {
+      const read = await getScheduleDraft(world.as(accountId), { seasonId }, world.deps);
+      if (!read.ok) throw new Error(read.error.code);
+      return read.value.generation;
+    };
+    const editor = await seenBy(schedulerId);
+    expect(editor).toMatchObject({ status: 'done', requestedBy: schedulerId });
+    expect(editor?.inputs?.unavailableDates).toEqual([{ teamId: teamUuid(3), date: '2027-01-10' }]);
+    const reader = await seenBy(readerId);
+    expect(reader?.status).toBe('done');
+    expect(reader?.report?.teams).toHaveLength(12);
+    expect(reader).not.toHaveProperty('inputs');
+    expect(reader).not.toHaveProperty('requestedBy');
+    expect(JSON.stringify(reader)).not.toContain('2027-01-10');
   });
 });

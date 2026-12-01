@@ -160,6 +160,7 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.locks': 'Games to keep where they are',
   'schedule.admin.generate.locksHelp':
     'A game you tick stays exactly as it is when you generate again.',
+  'schedule.admin.generate.locksRound': '{round} ({count})',
   'schedule.admin.generate.noPlace': 'To generate a schedule, first add a venue and its courts.',
   'schedule.admin.generate.noPlaceLink': 'Add a venue',
   'schedule.admin.generate.open': 'Fill in and generate',

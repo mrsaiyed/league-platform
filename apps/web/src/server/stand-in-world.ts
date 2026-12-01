@@ -23,6 +23,8 @@ import {
   pageOfActivity,
   readFixtureImport,
   rebuildSeason,
+  runScheduleGeneration,
+  scheduleGenerateJob,
   systemClock,
   type AccessReader,
   type ActivityLog,
@@ -45,6 +47,7 @@ import {
   type TransactionRunner,
 } from '@srleagues/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import { worldBinStore } from './stand-in-world-bin.ts';
 import { worldGamesStore, worldLiveGames, worldScoringSessions } from './stand-in-world-games.ts';
 import { deepFreeze } from './stand-in-world-rows.ts';
@@ -141,6 +144,9 @@ function kept(before: LeagueWorld, draft: LeagueWorld): LeagueWorld {
   return Object.freeze(draft);
 }
 
+/** How long after "Generate" the made-up world's stand-in worker generates the schedule. */
+const generationPickedUpMs = 3000;
+
 export function madeUpWorld(options: WorldOptions): World {
   // One clock for everything the world does: leases, stamps, today, "how long ago".
   const clock = options.clock ?? systemClock;
@@ -221,12 +227,32 @@ export function madeUpWorld(options: WorldOptions): World {
     // transaction for the job's league, acting for nobody (T-226), as the worker would
     // moments later. The command is kept whatever happens next, so a read that fails
     // leaves the file waiting to be read, as a failed job of the worker would; the page
-    // then shows it still reading, and it can be forgotten (discardFixtureImport). Other
-    // jobs (emails) have no worker here and are dropped.
+    // then shows it still reading, and it can be forgotten (discardFixtureImport). Each
+    // `schedule.generate` job does core's one pass the worker's job does (step 2.74 part 3),
+    // a moment after the command, as the worker picks it up moments later, so the screen's
+    // waiting state is seen; in its own transaction acting for nobody. One that fails leaves
+    // the request waiting, as the worker's would until its next attempt, and the screen keeps
+    // "Check again" and "Generate again". Other jobs (emails) have no worker here and are
+    // dropped.
     for (const job of jobs) {
       const importId = job.ids['importId'];
       if (job.type === importsRunJob && importId !== undefined && job.leagueId === leagueId) {
         await inTurn(leagueId, (tx) => readFixtureImport(tx, importId)).catch(() => undefined);
+      }
+      const seasonId = job.ids['seasonId'];
+      const generationId = job.ids['generationId'];
+      if (
+        job.type === scheduleGenerateJob &&
+        seasonId !== undefined &&
+        generationId !== undefined &&
+        job.leagueId === leagueId
+      ) {
+        const ids = { seasonId: seasonId.toLowerCase(), generationId: generationId.toLowerCase() };
+        setTimeout(() => {
+          inTurn(leagueId, (tx) => runScheduleGeneration(tx, ids, randomUUID)).catch(
+            () => undefined,
+          );
+        }, generationPickedUpMs);
       }
     }
     return result;
