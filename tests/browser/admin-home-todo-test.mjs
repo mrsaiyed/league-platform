@@ -109,8 +109,10 @@ if (built) {
     // Part 2: "Recent activity" for who may read the log, at 390 and 1280; never for a
     // scheduler, who has neither the log nor People (no walk-up line either).
     for (const [who, token, width] of [
-      ['owner', 'local-owner-token', 390],
+      // The owner at 1280 first: at 390 the walk-up is confirmed (step 2.71), which is then
+      // the newest line of the log.
       ['owner', 'local-owner-token', 1280],
+      ['owner', 'local-owner-token', 390],
       ['scheduler', 'local-scheduler-token', 390],
     ]) {
       at = `recent activity, ${who} at ${width}`;
@@ -177,6 +179,32 @@ if (built) {
         note(
           'that list names the walk-up',
           ((await home.locator('main').textContent()) ?? '').includes('Walker Upton'),
+        );
+        // Step 2.71: the same list holds the review of players added at the scorer's table:
+        // the walk-up with their number, team and game, and "Confirm" ends the review.
+        const line = home.locator('[data-table-review] li[data-walk-up]');
+        const lineSays = (await line.count()) === 1 ? ((await line.textContent()) ?? '') : '';
+        note(
+          'the review list shows the walk-up with their number and game',
+          lineSays.includes('#99') && lineSays.includes('Added at the game of'),
+          lineSays,
+        );
+        note(
+          'the review list holds their name, as stored, in its boxes',
+          (await line.locator('input[name="firstName"]').inputValue()) === 'Walker',
+        );
+        const pageWide = await home.evaluate(() => document.documentElement.scrollWidth);
+        note('the review list fits 390 wide', pageWide <= 390, String(pageWide));
+        await Promise.all([
+          home.waitForEvent('load'),
+          line.locator('button[name="do"][value="confirm"]').click(),
+        ]);
+        const confirmed = home.locator('[data-walk-up-reviewed]');
+        note(
+          'Confirm ends the review, said once',
+          ((await confirmed.textContent()) ?? '').includes('Confirmed: Walker Upton') &&
+            (await home.locator('[data-table-review] li[data-walk-up]').count()) === 0,
+          (await confirmed.count()) === 1 ? ((await confirmed.textContent()) ?? '') : 'no notice',
         );
       }
       await seen.close();
