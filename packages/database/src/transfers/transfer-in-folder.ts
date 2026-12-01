@@ -9,7 +9,7 @@ import { PGlite } from '@electric-sql/pglite';
 import {
   transferTrackerGames,
   type TransferOutcome,
-  type TransferTrackerGamesOptions,
+  type TransferTrackerGamesWork,
 } from './transfer-tracker-games.ts';
 
 /** Whether a value reads as a database address rather than a folder. */
@@ -20,7 +20,7 @@ export const isDatabaseAddress = (value: string) =>
 
 export async function transferTrackerGamesInFolder(
   databaseFolder: string,
-  options: Omit<TransferTrackerGamesOptions, 'pglite'>,
+  options: TransferTrackerGamesWork,
 ): Promise<TransferOutcome> {
   if (isDatabaseAddress(databaseFolder)) {
     return { ok: false, problem: { kind: 'address-not-allowed' } };

@@ -18,7 +18,6 @@ import {
   describeTransferPlan,
   publishSchedule,
   systemClock,
-  updateSeason,
   type CommandContext,
   type CommandDeps,
   type LeaguesTx,
@@ -342,19 +341,14 @@ describe('the association demo page, practised on Larkvale (step 2.271)', () => 
     if (!published.ok) throw new Error(`publish: ${JSON.stringify(published.error)}`);
 
     // 4. The tracker's games from the made-up backup: the plan, then the run.
-    // League settings → the season → "Show this season to visitors": the transfer finds
-    // only a shown season's games.
-    const seasonRow = await one<{ version: number }>(
+    // The season is left as the set-up made it, not shown to visitors: the transfer finds
+    // the league's own season's games all the same (T-884, withdrawing S-257).
+    const seasonRow = await one<{ status: string }>(
       pglite,
-      'select version from seasons where id = $1',
+      'select status from seasons where id = $1',
       [seasonId],
     );
-    const shown = await updateSeason(
-      as,
-      { seasonId, version: seasonRow.version, status: 'active' },
-      deps,
-    );
-    if (!shown.ok) throw new Error(`show: ${JSON.stringify(shown.error)}`);
+    expect(['active', 'completed']).not.toContain(seasonRow.status);
     await makeBackup(teamIdOf);
     const transfer = {
       pglite,

@@ -10,6 +10,7 @@ export type {
   TransferOutcome,
   TransferSetupProblem,
   TransferTrackerGamesOptions,
+  TransferTrackerGamesWork,
 } from './transfer-tracker-games.ts';
 export type {
   BackupEvent,
@@ -48,6 +49,7 @@ export {
 export type {
   LeagueStructure,
   LeagueStructureOptions,
+  LeagueStructureWork,
   LeagueStructureOutcome,
   LeagueStructureProblem,
   StructureItem,

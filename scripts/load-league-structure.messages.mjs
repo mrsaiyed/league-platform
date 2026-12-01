@@ -12,6 +12,10 @@ export const usage = [
   '  --league <name>    the league’s short name',
   '  --as <email>       the league’s owner or an admin, whom it acts as',
   '  --db <folder>      the local database folder (default .local/seed-db)',
+  '  --hosted           the hosted database the website reads instead (the test copy, later',
+  '                     the real one): its two logins from this terminal only, as for',
+  '                     transfer:source --hosted; with --apply it shows the plan first, then',
+  '                     asks you to type the league short name',
   '  --apply            make it (without it, nothing is changed)',
 ].join('\n');
 
@@ -19,7 +23,7 @@ export const missingOption = (name) => `Missing --${name}.`;
 
 export const problems = {
   'address-not-allowed':
-    'The database must be a folder on this computer, not an address. This never connects to a hosted database.',
+    'With --db the database must be a folder on this computer, not an address. A hosted database is reached only with --hosted.',
   'no-database': 'There is no database in that folder. Make one with `npm run seed`.',
   'file-missing': 'There is no structure file there.',
   'file-not-json': 'The structure file is not JSON: check its commas, quotes and brackets.',
@@ -51,3 +55,5 @@ export const refused = (name, code) =>
     : `  ${name}: refused (${code}).`;
 export const allDone = 'Everything in the file is in the league.';
 export const databaseLine = (folder) => `Database folder: ${folder}`;
+export const hostedPlanHeading =
+  'What --apply will make (worked out just now by a dry run; nothing was changed yet):';

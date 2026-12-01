@@ -3,12 +3,15 @@
 // packages/database does the work (loadLeagueStructureInFolder) through core's commands.
 // Without --apply it only says what it would make.
 //
-// Made-up data only (T-201): it opens a database folder on this computer, never an
-// address, and refuses anything that reads as one.
+// Where: a database folder on this computer (--db, or .local/seed-db; never an address),
+// or with --hosted the hosted database the website reads (step 2.271 part 2, T-883),
+// decided and opened by hosted-terminal-run.mjs exactly as transfer:source --hosted.
+// Made-up data only until the founder's own run (T-201).
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { loadLeagueStructureInFolder } from '@srleagues/database';
+import { loadLeagueStructure, loadLeagueStructureInFolder } from '@srleagues/database';
+import { hostedSourceOrExit, runOnHosted } from './hosted-terminal-run.mjs';
 import * as words from './load-league-structure.messages.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,6 +24,7 @@ try {
       league: { type: 'string' },
       as: { type: 'string' },
       db: { type: 'string' },
+      hosted: { type: 'boolean', default: false },
       apply: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
@@ -43,37 +47,77 @@ for (const name of ['from', 'league', 'as']) {
   }
 }
 
-const databaseFolder = values.db ?? path.join(root, '.local', 'seed-db');
-const outcome = await loadLeagueStructureInFolder(databaseFolder, {
+// Where, before the file is read: a hosted database's settings are checked first.
+const hostedSource = values.hosted
+  ? hostedSourceOrExit({ values, root, scriptUrl: import.meta.url })
+  : undefined;
+const work = {
   file: path.resolve(values.from),
   league: values.league,
   actorEmail: values.as,
-  dryRun: !values.apply,
-});
-if (!outcome.ok) {
+};
+
+/** Why it could not start, printed; false. */
+function said(outcome) {
+  if (outcome.ok) return true;
   console.error(words.problems[outcome.problem.kind]);
   if (outcome.problem.kind === 'file-wrong-shape')
     console.error(words.where(outcome.problem.where));
   if (outcome.problem.kind === 'file-names-twice') console.error(words.named(outcome.problem.name));
-  process.exit(1);
+  return false;
 }
-console.log(words.season(outcome.seasonName));
-for (const d of outcome.districts) {
-  console.log(words.district(d.name, d.there));
-  for (const s of outcome.schools.filter((s) => s.district === d.name)) {
-    console.log(words.school(s.name, s.there));
+
+/** The season, then each district and its schools. */
+function plan(outcome, indent = '') {
+  console.log(`${indent}${words.season(outcome.seasonName)}`);
+  for (const d of outcome.districts) {
+    console.log(`${indent}${words.district(d.name, d.there)}`);
+    for (const s of outcome.schools.filter((s) => s.district === d.name)) {
+      console.log(`${indent}${words.school(s.name, s.there)}`);
+    }
   }
 }
-if (outcome.report === null) {
-  console.log(words.dryRunDone);
-} else {
-  console.log(words.made(outcome.report.madeDistricts, outcome.report.madeSchools));
-  if (outcome.report.refused.length > 0) {
-    console.log(words.refusedTitle);
-    for (const r of outcome.report.refused) console.log(words.refused(r.name, r.code));
+
+/** The report, then the exit code: 1 when anything was refused. */
+function report(outcome, whereLine) {
+  if (!said(outcome)) return 1;
+  plan(outcome);
+  if (outcome.report === null) {
+    console.log(words.dryRunDone);
   } else {
-    console.log(words.allDone);
+    console.log(words.made(outcome.report.madeDistricts, outcome.report.madeSchools));
+    if (outcome.report.refused.length > 0) {
+      console.log(words.refusedTitle);
+      for (const r of outcome.report.refused) console.log(words.refused(r.name, r.code));
+    } else {
+      console.log(words.allDone);
+    }
   }
+  console.log(whereLine);
+  return outcome.report !== null && outcome.report.refused.length > 0 ? 1 : 0;
 }
-console.log(words.databaseLine(path.resolve(databaseFolder)));
-process.exit(outcome.report !== null && outcome.report.refused.length > 0 ? 1 : 0);
+
+if (hostedSource !== undefined) {
+  process.exit(
+    await runOnHosted({
+      source: hostedSource,
+      slug: values.league,
+      changing: values.apply,
+      planHeading: words.hostedPlanHeading,
+      showPlan: async (on) => {
+        const dry = await loadLeagueStructure({ ...work, dryRun: true, on });
+        if (!said(dry)) return false;
+        plan(dry, '  ');
+        return true;
+      },
+      carryOut: async (on, whereLine) =>
+        report(await loadLeagueStructure({ ...work, dryRun: !values.apply, on }), whereLine),
+    }),
+  );
+}
+const databaseFolder = values.db ?? path.join(root, '.local', 'seed-db');
+const outcome = await loadLeagueStructureInFolder(databaseFolder, {
+  ...work,
+  dryRun: !values.apply,
+});
+process.exit(report(outcome, words.databaseLine(path.resolve(databaseFolder))));

@@ -7,8 +7,10 @@
 // makes only what is not there yet (found by name in that season), so a run cut off
 // part-way is carried on by the next one.
 //
-// Made-up data only in the repository (T-201): the runner opens a database folder on
-// this computer, never an address (`loadLeagueStructureInFolder`).
+// Where it runs: a database folder on this computer (`loadLeagueStructureInFolder`, never
+// an address), the tests' PGlite, or, with --hosted (step 2.271 part 2, T-883), a hosted
+// target the script opens and guards as the source transfer's (SourceTransferWhere).
+// Made-up data only in the repository (T-201).
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -34,6 +36,7 @@ import type { LeagueScope } from '../db/transaction-scope.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { settingUpTransaction } from './setting-up-transaction.ts';
 import { isDatabaseAddress } from './transfer-in-folder.ts';
+import { sessionOf, type SourceTransferWhere } from './source-transfer.ts';
 import {
   accessStore,
   activityLogStore,
@@ -112,8 +115,11 @@ export type LeagueStructureOutcome =
       } | null;
     };
 
-export type LeagueStructureOptions = {
-  readonly pglite: PGlite;
+/** The work and where: a PGlite, or an opened hosted target (the caller closes it). */
+export type LeagueStructureOptions = SourceTransferWhere & LeagueStructureWork;
+
+/** What the load is told, wherever it runs. */
+export type LeagueStructureWork = {
   /** The structure file (JSON), kept outside the repository. */
   readonly file: string;
   /** The league's short name. */
@@ -191,18 +197,18 @@ const lower = (text: string) => text.trim().toLowerCase();
 export async function loadLeagueStructure(
   options: LeagueStructureOptions,
 ): Promise<LeagueStructureOutcome> {
-  const { pglite } = options;
+  const session = sessionOf(options);
   const read = await readLeagueStructure(options.file);
   if (!read.ok) return read;
   const league = (
-    await pglite.query<{ id: string }>(
+    await session.query<{ id: string }>(
       'select id from leagues where slug = $1 and deleted_at is null',
       [options.league],
     )
   ).rows[0];
   if (league === undefined) return { ok: false, problem: { kind: 'league-not-found' } };
   const season = (
-    await pglite.query<{ id: string; name: string }>(
+    await session.query<{ id: string; name: string }>(
       `select id, name from seasons
        where league_id = $1 and is_current and deleted_at is null
        order by created_at limit 1`,
@@ -211,14 +217,17 @@ export async function loadLeagueStructure(
   ).rows[0];
   if (season === undefined) return { ok: false, problem: { kind: 'no-current-season' } };
   const account = (
-    await pglite.query<{ id: string }>('select id from accounts where lower(email) = lower($1)', [
+    await session.query<{ id: string }>('select id from accounts where lower(email) = lower($1)', [
       options.actorEmail,
     ])
   ).rows[0];
   if (account === undefined) return { ok: false, problem: { kind: 'account-not-found' } };
 
   const clock = options.clock ?? systemClock;
-  const db = createDatabase({ kind: 'pglite', pglite });
+  const db =
+    options.pglite !== undefined
+      ? createDatabase({ kind: 'pglite', pglite: options.pglite })
+      : options.on.db;
   try {
     const context: CommandContext = {
       leagueId: league.id,
@@ -241,14 +250,14 @@ export async function loadLeagueStructure(
 
     const existing = async () => {
       const divisions = (
-        await pglite.query<{ id: string; name: string }>(
+        await session.query<{ id: string; name: string }>(
           `select id, name from divisions
            where league_id = $1 and season_id = $2 and deleted_at is null`,
           [league.id, season.id],
         )
       ).rows;
       const teams = (
-        await pglite.query<{ name: string; slug: string }>(
+        await session.query<{ name: string; slug: string }>(
           `select name, slug from teams
            where league_id = $1 and season_id = $2 and deleted_at is null`,
           [league.id, season.id],
@@ -330,14 +339,14 @@ export async function loadLeagueStructure(
       report: { madeDistricts, madeSchools, refused },
     };
   } finally {
-    await db.close();
+    if (options.pglite !== undefined) await db.close();
   }
 }
 
 /** The same, on a database folder on this computer; never an address (T-201). */
 export async function loadLeagueStructureInFolder(
   databaseFolder: string,
-  options: Omit<LeagueStructureOptions, 'pglite' | 'file'> & { readonly file: string },
+  options: LeagueStructureWork,
 ): Promise<LeagueStructureOutcome> {
   if (isDatabaseAddress(databaseFolder)) {
     return { ok: false, problem: { kind: 'address-not-allowed' } };

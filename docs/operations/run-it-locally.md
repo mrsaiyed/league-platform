@@ -197,7 +197,7 @@ Without `--run` it only shows the plan and changes nothing: which teams and play
 
 It is safe to run again: a game already brought over is only compared, and a run that was stopped part-way carries on where it was (a person it had added but not yet put on their team is put on it, not added twice).
 
-It opens a database folder on this computer and refuses anything that reads as a network address (T-201). Use it on made-up backups: a backup of the live tracker holds real people's names, and bringing one over waits for the founder.
+It finds the season's published games whether the season is shown to visitors or not (T-884). It opens a database folder on this computer and refuses anything that reads as a network address (T-201); with `--hosted` instead it goes to a hosted database exactly as `transfer:source --hosted` does (T-883, [the association demo](association-demo.md)), and so does `npm run league:structure`. Use it on made-up backups: a backup of the live tracker holds real people's names, and bringing one over waits for the founder.
 
 ## Play a whole made-up season with one command
 
