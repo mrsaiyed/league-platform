@@ -359,6 +359,18 @@ const reachNoLeagueData = new Map<unknown, string>([
     'opens a PGlite folder on disk (never an address) and runs checkSourceTotals on it',
   ],
   [
+    databasePackage.readLeagueStructure,
+    'reads and checks a structure file on disk (step 2.271); no database, no league rows',
+  ],
+  [
+    databasePackage.loadLeagueStructure,
+    'development and founder tool (step 2.271): takes a PGlite or an opened target, not a scope; finds one league and account by name, then reaches that one league only through stores fenced to it (each transaction sets its league) and its commands (own cases)',
+  ],
+  [
+    databasePackage.loadLeagueStructureInFolder,
+    'opens a PGlite folder on disk (never an address) and runs loadLeagueStructure on it',
+  ],
+  [
     databasePackage.transferTrackerGamesInFolder,
     'opens a PGlite folder on disk (never an address) and runs transferTrackerGames on it',
   ],
@@ -378,6 +390,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   [
     databasePackage.countLiveGames,
     'release command (step 2.95, T-158): as the migration login, one count of the games marked live across every league, read before any change is applied; returns a number only, no league, game or person',
+  ],
+  [
+    databasePackage.leagueNamedByShortName,
+    'hosted terminal runs (step 2.271 fix 1): as the migration login, the name and state of the one league the typed short name names, shown before the question so the person checks it; no other league, no team, person or game',
   ],
   [
     databasePackage.openMigrationTarget,

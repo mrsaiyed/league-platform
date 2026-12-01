@@ -12,6 +12,7 @@
 // proved on PGlite (association-demo.test.ts) and NOT here.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,7 +20,7 @@ import type { PostgresDriver } from '@srleagues/database';
 import { fresh, makeMadeUpLeague, ownerSession, server } from './server.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const scratch = mkdtempSync(path.join(root, '.local', 'structure-hosted-'));
+const scratch = mkdtempSync(path.join(tmpdir(), 'structure-hosted-'));
 const structureFile = path.join(scratch, 'structure.json');
 writeFileSync(
   structureFile,
