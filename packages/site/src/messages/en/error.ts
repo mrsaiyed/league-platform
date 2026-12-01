@@ -6,6 +6,12 @@
 export const enError = {
   'error.changed-since-read':
     'Someone else changed this while you were looking. The page now shows the latest; try again.',
+  // A form sent without scripts that is larger than the server reads (step 2.274): a file
+  // chosen as it is, such as a photo chosen as a logo. Answered before any page is drawn.
+  'error.formTooLarge.back': 'Back to the page',
+  'error.formTooLarge.body':
+    'That file is too large to send: a form here takes at most 2 MB. Nothing was saved. Go back and choose a smaller file. A logo is kept at most 64 KB.',
+  'error.formTooLarge.title': 'That file is too large',
   'error.games.assign_scorekeeper.already-assigned':
     'That person is already assigned to this game.',
   'error.games.assign_scorekeeper.cannot-score-game':

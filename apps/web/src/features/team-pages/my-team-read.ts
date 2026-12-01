@@ -27,6 +27,8 @@ export const myTeamReply = z.object({
       name: z.string(),
       color: z.string().nullable(),
       href: ownAddress,
+      /** Its kept logo's address (step 2.274), on this site; null where it has none. */
+      logo: ownAddress.nullable().optional(),
     }),
   ),
   words: z.object({ yours: z.string(), opensHere: z.string(), mark: z.string() }).optional(),

@@ -123,6 +123,8 @@ export const cutOff = (
 /** The scoreboard's facts that do not change while the game is played. */
 export type LiveGameBoard = {
   readonly colors?: { readonly home: string | null; readonly away: string | null } | undefined;
+  /** The two teams' kept logos' addresses (step 2.274). */
+  readonly logos?: { readonly home: string | null; readonly away: string | null } | undefined;
   /** In the pill of a game not played or decided off the court: "Postponed", "Forfeit". */
   readonly stateText?: string | undefined;
   /** A game still to play: its day and time. */
@@ -404,11 +406,13 @@ export function LiveGameView({
           name: teams.home.name,
           score: started ? game.score.home : null,
           color: board?.colors?.home,
+          logo: board?.logos?.home ?? null,
         }}
         away={{
           name: teams.away.name,
           score: started ? game.score.away : null,
           color: board?.colors?.away,
+          logo: board?.logos?.away ?? null,
         }}
         state={game.status === 'live' ? 'live' : game.status === 'final' ? 'final' : 'other'}
         periodText={

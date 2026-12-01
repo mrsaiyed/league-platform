@@ -53,7 +53,7 @@ async function answerCrestForm(
   return answerSaved(context, { screen: 'crest', thing: said, said }, `${at}#${crestPlace}`);
 }
 
-/** "Save crest": the PNG the form redrew in the browser, or the file as chosen without scripts. */
+/** "Save logo" (the league's): the PNG the form redrew in the browser, or the file as chosen without scripts. */
 export async function saveCrestAction(_state: FormState, form: FormData): Promise<FormState> {
   const png = await logoPngOf(form.get('logo'));
   return answerCrestForm('saved', setLeagueLogo.commandName, form, (context, deps) =>
@@ -61,7 +61,7 @@ export async function saveCrestAction(_state: FormState, form: FormData): Promis
   );
 }
 
-/** "Remove crest": the league's initials and colors show in its place. */
+/** "Remove logo" (the league's): the league's initials and colors show in its place. */
 export async function removeCrestAction(_state: FormState, form: FormData): Promise<FormState> {
   return answerCrestForm('removed', removeLeagueLogo.commandName, form, (context, deps) =>
     removeLeagueLogo(context, {}, deps),

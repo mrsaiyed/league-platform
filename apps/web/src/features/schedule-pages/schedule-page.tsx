@@ -10,6 +10,7 @@ import {
 import { displayLabels } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
+import { logoAddresses } from '../../server/logos.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
@@ -32,7 +33,7 @@ export async function SchedulePage({
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
-  const { publicSchedule } = await webPorts();
+  const { publicSchedule, logos } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
@@ -53,10 +54,16 @@ export async function SchedulePage({
   }
   const teamAsked = firstValue(search['team']);
   const roundAsked = parseRound(firstValue(search['round']));
-  const built = buildScheduleView(schedule, clock, addressee, {
-    team: teamAsked === undefined || teamAsked === '' ? undefined : teamAsked,
-    round: roundAsked,
-  });
+  const built = buildScheduleView(
+    schedule,
+    clock,
+    addressee,
+    {
+      team: teamAsked === undefined || teamAsked === '' ? undefined : teamAsked,
+      round: roundAsked,
+    },
+    logoAddresses(addressee, await logos.logosOf(addressee.id)).ofTeam,
+  );
   const team = built.teamOptions.some((o) => o.value === teamAsked) ? (teamAsked ?? '') : '';
   const round = built.roundOptions.some((o) => o.value === String(roundAsked))
     ? String(roundAsked)

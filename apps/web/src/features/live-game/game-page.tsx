@@ -9,6 +9,7 @@ import { leagueApiUrl, leagueUrl } from '@srleagues/core';
 import { teamFill } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
+import { logoAddresses } from '../../server/logos.ts';
 import { isGameIdFormat } from '../../server/league-api.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
@@ -45,7 +46,7 @@ export async function GamePage({
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
   if (!isGameIdFormat(game)) return notFound();
-  const { publicStats } = await webPorts();
+  const { publicStats, logos } = await webPorts();
   // The game, its snapshot, the clock and the schedule's facts of it, read once for this
   // request and shared with the page's link preview (game-page-read.ts).
   const read = await gamePageReadOf(addressee.id, game);
@@ -84,6 +85,7 @@ export async function GamePage({
   // one on a dark page (step 2.272, fix 1).
   const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
   const colors = boardColors(page);
+  const kept = logoAddresses(addressee, await logos.logosOf(addressee.id));
   return (
     <GameContent
       view={{
@@ -142,12 +144,20 @@ export async function GamePage({
             home: teamFill(colors.home, design.colors),
             away: teamFill(colors.away, design.colors),
           },
+          logos: {
+            home: kept.ofTeam(page.scoreboard.home.teamId),
+            away: kept.ofTeam(page.scoreboard.away.teamId),
+          },
           ...(when === undefined ? {} : { when }),
           ...(place === undefined ? {} : { placeText: place }),
           // "Final, OT" for a game won in overtime (P7 §5.6); "Final" alone otherwise.
           finalPill: boardFinalPill(page),
         },
-        teams: teams.map((team) => ({ ...team, color: teamFill(team.color, design.colors) })),
+        teams: teams.map((team) => ({
+          ...team,
+          color: teamFill(team.color, design.colors),
+          logo: kept.ofTeam(team.id),
+        })),
         // A team whose players are kept from the public: the box score says so already.
         ...(page.boxScores.some((box) => !box.playerLinesShown)
           ? {

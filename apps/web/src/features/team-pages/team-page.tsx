@@ -191,7 +191,8 @@ export async function TeamPage({
   const { head, stats, roster } = read;
   const clock = await publicSchedule.clockOf(addressee.id);
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
-  const games = buildTeamGames(schedule, head.team.slug, clock, addressee);
+  const teamLogos = logoAddresses(addressee, await logos.logosOf(addressee.id));
+  const games = buildTeamGames(schedule, head.team.slug, clock, addressee, teamLogos.ofTeam);
   const offersMyTeam = (await publicTeams.startPageOf(addressee.id)) === 'myTeam';
   const remembered = (await cookies()).get(myTeamCookieName(addressee.id))?.value;
   const isMine = remembered === head.team.slug;
@@ -246,7 +247,7 @@ export async function TeamPage({
           <Emblem
             name={head.team.name}
             color={band?.fill ?? null}
-            logo={logoAddresses(addressee, await logos.logosOf(addressee.id)).ofTeam(head.teamId)}
+            logo={teamLogos.ofTeam(head.teamId)}
             size="large"
           />
         }

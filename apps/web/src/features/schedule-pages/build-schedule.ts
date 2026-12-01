@@ -16,17 +16,23 @@ import type { FinalPill, GameStatus } from '@srleagues/ui';
 import type { LeagueClock } from '../../server/public-schedule.ts';
 import { locale, t } from '../../server/messages.ts';
 
+/** A team's kept logo's address (step 2.274), null where it has none. */
+export type TeamLogoOf = (teamId: string) => string | null;
+
 export type GameView = {
   readonly id: string;
   readonly home: {
     readonly name: string;
     readonly score: number | null;
     readonly color: string | null;
+    /** Its kept logo's address (step 2.274), drawn in place of its shield. */
+    readonly logo?: string | null;
   };
   readonly away: {
     readonly name: string;
     readonly score: number | null;
     readonly color: string | null;
+    readonly logo?: string | null;
   };
   readonly status: GameStatus;
   /**
@@ -218,6 +224,7 @@ export function gameView(
   clock: LeagueClock,
   league: LeagueAddressee,
   seasonSlug: string,
+  logoOf?: TeamLogoOf,
 ): GameView {
   const status = statusOf(game.status);
   const place = placeOf(game);
@@ -235,11 +242,13 @@ export function gameView(
       name: game.homeTeam.name,
       score: stood === null ? game.homeScore : stood.home,
       color: game.homeTeam.color,
+      ...(logoOf === undefined ? {} : { logo: logoOf(game.homeTeam.id) }),
     },
     away: {
       name: game.awayTeam.name,
       score: stood === null ? game.awayScore : stood.away,
       color: game.awayTeam.color,
+      ...(logoOf === undefined ? {} : { logo: logoOf(game.awayTeam.id) }),
     },
     status: stood === null ? status : stood.decided,
     ...(finalPill === undefined ? {} : { finalPill }),
@@ -318,6 +327,7 @@ export function buildScheduleView(
   clock: LeagueClock,
   league: LeagueAddressee,
   choices: ScheduleChoices,
+  logoOf?: TeamLogoOf,
 ): ScheduleView {
   const everyGame = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames];
   const teams = new Map<string, string>();
@@ -335,7 +345,7 @@ export function buildScheduleView(
     g.awayTeam.slug === choices.team;
   const startOf = new Map(everyGame.map((g) => [g.id, lastTime(g)]));
   const views = (games: readonly PublicGame[]) =>
-    games.filter(keep).map((g) => gameView(g, clock, league, schedule.season.slug));
+    games.filter(keep).map((g) => gameView(g, clock, league, schedule.season.slug, logoOf));
   const oneRound = schedule.rounds.some((r) => r.number === choices.round)
     ? choices.round
     : undefined;
@@ -470,9 +480,10 @@ export function buildHomeGames(
   schedule: PublicSchedule,
   clock: LeagueClock,
   league: LeagueAddressee,
+  logoOf?: TeamLogoOf,
 ): HomeGames {
   const everyGame = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames];
-  const view = (g: PublicGame) => gameView(g, clock, league, schedule.season.slug);
+  const view = (g: PublicGame) => gameView(g, clock, league, schedule.season.slug, logoOf);
   const truthOf = new Map(everyGame.map((g) => [g.id, gameTruth(g, clock).state]));
   const stateOf = (g: PublicGame): PublicGameState => truthOf.get(g.id) ?? 'upcoming';
   // A recent result has a result: decided, or being corrected (the result as it stood).
