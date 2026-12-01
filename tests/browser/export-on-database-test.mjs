@@ -39,8 +39,9 @@ const step = async (name, run) => {
 };
 
 const { slug } = demoLeague;
-const settings = `/${slug}/admin/settings`;
-const exportPage = `${settings}/export`;
+const settingsArea = `/${slug}/admin/settings`;
+const settings = `${settingsArea}?section=league`;
+const exportPage = `${settingsArea}/export`;
 const teamNames = demoLeague.divisions.flatMap((division) => division.teams.map((t) => t.name));
 
 let built = true;

@@ -264,17 +264,25 @@ if (browser) {
   });
 
   await step('Scorekeepers see full names, switched on by the owner', async () => {
-    await ownerPage.goto(`${origin}/${league}/admin/settings`);
+    await ownerPage.goto(
+      `${origin}/${league}/admin/settings?section=privacy&setting=scorekeepers-names`,
+    );
     const section = ownerPage.locator(fullNames);
     const words = await section.innerText();
+    // In sections (step 2.267) the setting is named in a few words, and its plain sentence
+    // is kept under "More about this", folded until it is opened.
     note(
       'the settings page draws "Scorekeepers see full names"',
       words.includes('Scorekeepers see full names'),
       words,
     );
+    const more = section.locator('details.settings-more');
+    await more.locator('summary').click();
     note(
       'with a plain sentence of what it does',
-      words.includes('Anyone shown as initials or with their name taken off always stays that way'),
+      (await more.innerText()).includes(
+        'Anyone shown as initials or with their name taken off always stays that way',
+      ),
     );
     // A yes-or-no setting is a choice of "Yes" and "No" (setting-fields.tsx).
     const asSelect = section.locator('select[name="value"]');
@@ -329,7 +337,9 @@ if (browser) {
       await page.evaluate(() => {
         window.leftOpen = true;
       });
-      await ownerPage.goto(`${origin}/${league}/admin/settings`);
+      await ownerPage.goto(
+        `${origin}/${league}/admin/settings?section=privacy&setting=scorekeepers-names`,
+      );
       const section = ownerPage.locator(fullNames);
       const asSelect = section.locator('select[name="value"]');
       if ((await asSelect.count()) > 0) await asSelect.selectOption('false');
@@ -367,7 +377,9 @@ if (browser) {
   );
 
   await step('switched off again: a reload holds the full names no longer (T-487)', async () => {
-    await ownerPage.goto(`${origin}/${league}/admin/settings`);
+    await ownerPage.goto(
+      `${origin}/${league}/admin/settings?section=privacy&setting=scorekeepers-names`,
+    );
     const section = ownerPage.locator(fullNames);
     const asSelect = section.locator('select[name="value"]');
     if ((await asSelect.count()) > 0) await asSelect.selectOption('false');

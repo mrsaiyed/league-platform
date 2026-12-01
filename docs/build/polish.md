@@ -277,3 +277,14 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.274 (review L5): with scripts on, the hint's "SVG" and the refusal now agree; a no-script page could also hide JPEG and SVG from the hint
 
 - 2.274 (review L6): logos are read on every league page and again by some pages; fold into the page's own read later
+- 2.273: played games from a league transferred BEFORE 2.273 keep no round (publishing refuses to move a played game); a fresh transfer is right; only practice copies are affected
+
+- 2.275: in a mixed round whose dated games have no day, the heading falls back to the round's own date, which may itself be worked out (only after an admin's later edits; the transfer never makes one)
+
+- 2.275: an empty round's heading still reads "0 games" (rounds with no shown games are presumably not drawn; not checked)
+- 2.267 (review Low 2): "This season is read-only" and "the rules were upgraded" show only in the Season section; Game rules, Standings and the season's Scoring show their parts without them.
+- 2.267 (review Low 3): a Profile save (contact, who plays) comes back to `#profile`, the League name row; its "Saved" is on its own row lower down, so the address points at the wrong row.
+- 2.267 (review Low 4): in an adult league the player-pages row says "On" for `byAudience`, though a player shown as a child has no page (S-199); a word such as "Adults" would be exact.
+- 2.267 (review Low 5): `docs/design/mocks/pictures/settings-rows-*.png` were drawn before S-242 and still show the long sentences and cut values; redraw them.
+
+- 2.267: with scripts on, a settings save returns to its section by a full page load, not a smooth in-page move (works; review whether Next can prefetch the section).

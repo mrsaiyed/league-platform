@@ -34,6 +34,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import {
   addDraftGame,
+  addDraftRound,
   addHistoryToRoster,
   createDivision,
   createPerson,
@@ -41,6 +42,7 @@ import {
   createTeam,
   eventHandlers,
   getScheduleDraft,
+  moveDraftGame,
   keepForfeitOldScore,
   markDayNotRecorded,
   planSourceTransfer,
@@ -50,6 +52,10 @@ import {
   setBoxScore,
   setSeasonRules,
   sourceGameId,
+  sourceRoundLabel,
+  sourceStatisticsNamed,
+  sourceSeasonStatistics,
+  sourceStatisticsSet,
   sourceTransferId,
   statisticsKept,
   systemClock,
@@ -65,6 +71,7 @@ import {
   type SourceTransferDone,
   type SourceTransferPlan,
   type SourceTransferRefusal,
+  type SourceTransferRowKind,
   type StandingsTx,
   type TeamsTx,
   type TransactionRunner,
@@ -103,6 +110,46 @@ export type SourceTransferTarget = {
 export type SourceTransferWhere =
   | { readonly pglite: PGlite; readonly on?: undefined }
   | { readonly on: SourceTransferTarget; readonly pglite?: undefined };
+
+/**
+ * The statistics the league's transferred seasons show together (step 2.275, fix 1, H1):
+ * a season with rules saved shows its own kept list; one not there yet, or with none saved,
+ * the list the transfer gives it (sourceSeasonStatistics). The plan's "not shown" notes, on
+ * the transfer, a re-run and the totals check alike, read this, so a column one season
+ * shows is never reported as not shown. With no seasons in the export: `fallback`.
+ */
+export async function transferredStatisticsShown(
+  session: SqlSession,
+  leagueId: string,
+  data: SourceData,
+  starting: {
+    readonly rules: ReturnType<typeof readSeasonRules>['rules'];
+    readonly fallback: readonly string[];
+  },
+): Promise<readonly string[]> {
+  if (data.seasons.length === 0) return starting.fallback;
+  const shown = new Set<string>();
+  for (const season of data.seasons) {
+    const id = await sourceTransferId(leagueId, 'season', season.id);
+    const row = (
+      await session.query<{ stat_keys: string[]; rules: unknown }>(
+        'select stat_keys, rules from seasons where league_id = $1 and id = $2 and deleted_at is null',
+        [leagueId, id],
+      )
+    ).rows[0];
+    const kept = (): readonly string[] => {
+      if (row !== undefined && readSeasonRules(row.rules).saved) {
+        return statisticsKept(row.stat_keys, row.rules);
+      }
+      const given = sourceSeasonStatistics(starting.rules.statistics, data, {
+        sourceId: season.id,
+      });
+      return statisticsKept(given.named, { ...starting.rules, statistics: given.set });
+    };
+    for (const key of kept()) shown.add(key);
+  }
+  return [...shown];
+}
 
 /** The reads' session of either place. */
 export const sessionOf = (where: SourceTransferWhere): SqlSession =>
@@ -226,15 +273,27 @@ export async function transferSourceExport(
       [],
     )
   )[0];
+  // The league's starting rules: its current season's, else the platform's starting set,
+  // keeping at least the statistics the export holds (step 2.273, S-239).
+  const leagueRules = readSeasonRules(current?.rules).rules;
+  const startingRules = {
+    ...leagueRules,
+    statistics: sourceStatisticsSet(leagueRules.statistics, options.data),
+  };
+  // The minutes and 2-pointers the export holds, which no set names: the season's own
+  // named list, the one list its box score and statistics page both show (fix 1, L7).
+  const startingNamed = sourceStatisticsNamed(startingRules.statistics, options.data);
   const plan = planSourceTransfer(options.data, {
     timeZone: league.time_zone,
-    statisticsShown: statisticsKept(current?.stat_keys ?? [], current?.rules),
+    statisticsShown: await transferredStatisticsShown(session, leagueId, options.data, {
+      rules: leagueRules,
+      fallback: statisticsKept(startingNamed, startingRules),
+    }),
     ...(options.waiting === undefined ? {} : { waiting: options.waiting }),
   });
 
   // Every row's id, worked out before anything is looked at (T-608).
-  const idOf = (kind: 'season' | 'division' | 'team' | 'person' | 'roster', key: string) =>
-    sourceTransferId(leagueId, kind, key);
+  const idOf = (kind: SourceTransferRowKind, key: string) => sourceTransferId(leagueId, kind, key);
   const divisionKey = (seasonSourceId: string, name: string) =>
     `${seasonSourceId}/${name.trim().toLowerCase()}`;
   const seasonIdOf = new Map<string, string>();
@@ -306,8 +365,6 @@ export async function transferSourceExport(
     seasonsShown,
     seasonsLeftRunning,
   });
-  // The league's starting rules: its current season's, else the platform's starting set.
-  const startingRules = readSeasonRules(current?.rules).rules;
   // What is there, or made now, or in a dry run would be made: what later steps may use.
   const seasonsReady = new Set<string>();
   const divisionsReady = new Set<string>();
@@ -541,6 +598,72 @@ export async function transferSourceExport(
       const gamesReady = new Set<string>();
       let toPublish = 0;
       const gameName = (label: string) => `${season.name}, ${label}`;
+      // Rounds (step 2.273): each source week a round of the season, "Week N", dated its
+      // first game's day, added to the draft once (by an id of its own, T-608) and published
+      // with its games. A round the admin has touched is theirs (T-825, as T-824 for a
+      // season's state): one already there or in the draft is left as it is, so a rename
+      // stands, and one a published schedule removed (its activity names it) is never
+      // made again. A game an earlier run made is given its week's round only when it has
+      // none (fix 1, M3): a game the admin placed stays where they put it.
+      const roundIdOf = new Map<number, string>();
+      const firstDayOf = new Map<number, string>();
+      for (const game of games) {
+        const first = firstDayOf.get(game.week);
+        if (first === undefined || game.date < first) firstDayOf.set(game.week, game.date);
+      }
+      for (const [week, date] of [...firstDayOf].sort((a, b) => a[0] - b[0])) {
+        const roundId = await idOf('round', `${season.sourceId}/${week}`);
+        roundIdOf.set(week, roundId);
+        if (!write || (await there('rounds', roundId))) continue;
+        const removed =
+          (
+            await q<{ one: number }>(
+              `select 1 as one from activity_log a
+               where a.league_id = $1 and a.target_type = 'season' and a.target_id = $2
+                 and a.action = 'scheduling.publish_schedule'
+                 and position($3 in coalesce(a.details ->> 'roundsRemoved', '')) > 0`,
+              [seasonId, roundId],
+            )
+          ).length > 0;
+        if (removed) {
+          roundIdOf.delete(week);
+          continue;
+        }
+        const inDraft =
+          (
+            await q<{ one: number }>(
+              `select 1 as one from schedule_drafts where league_id = $1 and season_id = $2
+               and position($3 in changes::text) > 0`,
+              [seasonId, roundId],
+            )
+          ).length > 0;
+        if (inDraft) continue;
+        const draft = await getScheduleDraft(as, { seasonId }, deps);
+        const r = draft.ok
+          ? await addDraftRound(
+              as,
+              {
+                seasonId,
+                basedOnRevision: draft.value.latestRevision,
+                draftId: draft.value.draft?.id ?? null,
+                version: draft.value.draft?.version ?? null,
+                roundId,
+                label: sourceRoundLabel(week),
+                date,
+              },
+              deps,
+            )
+          : draft;
+        if (r.ok) toPublish += 1;
+        else {
+          roundIdOf.delete(week);
+          refused.push({
+            what: 'schedule',
+            name: gameName(sourceRoundLabel(week)),
+            code: r.error.code,
+          });
+        }
+      }
       for (const game of games) {
         const gameId = await sourceGameId(leagueId, season.sourceId, game.sourceId);
         gameIds.set(game.sourceId, gameId);
@@ -551,6 +674,34 @@ export async function transferSourceExport(
         if (await there('games', gameId)) {
           found.games += 1;
           gamesReady.add(game.sourceId);
+          const roundId = roundIdOf.get(game.week);
+          if (!write || roundId === undefined) continue;
+          // Its week's round only when the game has none, in the draft as the admin left it.
+          const draft = await getScheduleDraft(as, { seasonId }, deps);
+          const now = draft.ok ? draft.value.result.games.find((g) => g.id === gameId) : undefined;
+          // A played game's slot is not the draft's to move (publishing refuses it,
+          // game-already-started): only a game not yet played is placed so.
+          const notPlayed = now?.status === 'scheduled' || now?.status === 'postponed';
+          if (!draft.ok || now === undefined || now.roundId !== null || !notPlayed) continue;
+          const moved = await moveDraftGame(
+            as,
+            {
+              seasonId,
+              basedOnRevision: draft.value.latestRevision,
+              draftId: draft.value.draft?.id ?? null,
+              version: draft.value.draft?.version ?? null,
+              gameId,
+              roundId,
+              date: now.date,
+              time: now.time,
+              venueId: now.venueId,
+              court: now.court,
+            },
+            deps,
+          );
+          if (moved.ok) toPublish += 1;
+          else
+            refused.push({ what: 'schedule', name: gameName(game.label), code: moved.error.code });
           continue;
         }
         const inDraft =
@@ -584,7 +735,7 @@ export async function transferSourceExport(
                 gameId,
                 homeTeamId: teamIdOf.get(game.homeTeamSourceId) ?? '',
                 awayTeamId: teamIdOf.get(game.awayTeamSourceId) ?? '',
-                roundId: null,
+                roundId: roundIdOf.get(game.week) ?? null,
                 date: game.date,
                 time: game.time,
                 venueId: null,
@@ -809,10 +960,20 @@ export async function transferSourceExport(
         } else if (row !== undefined) {
           let version = row.version;
           if (!readSeasonRules(row.rules).saved) {
+            // The columns this season's own games hold (step 2.275, S-244, T-841), current
+            // or finished: none of minutes kept, none named.
+            const held = sourceSeasonStatistics(leagueRules.statistics, options.data, season);
+            const seasonRules = { ...leagueRules, statistics: held.set };
             // Saving the rules works the season's standings out again (setSeasonRules).
             const ruled = await setSeasonRules(
               as,
-              { seasonId, version, rules: startingRules, confirmed: true },
+              {
+                seasonId,
+                version,
+                rules: seasonRules,
+                confirmed: true,
+                statKeys: held.named,
+              },
               deps,
             );
             if (ruled.ok) version = ruled.value.version;

@@ -58,9 +58,11 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * by the league and are no longer excused; lock-ownership-accounts.ts, its one call of
  * lock_ownership_accounts, which reads the transaction's own league (T-719), is.
  * Step 2.131 added list-player-games.ts's three: one statement joined on league_id.
- * Step 2.274 added put-logo.ts: a lock and an insert, like every insert file.
+ * 138 with step 2.264: list-earlier-round.ts (no filter of its own) became
+ * list-earlier-games-page.ts, whose one filter (b.league_id) the cases catch: no excuse.
+ * Step 2.274 added put-logo.ts: a lock and an insert, like every insert file (139).
  */
-const reviewedExcused = 140;
+const reviewedExcused = 139;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

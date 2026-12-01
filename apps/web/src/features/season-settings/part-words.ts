@@ -495,3 +495,31 @@ export function moveLines(
 export function askHeading(count: number, season: string): string {
   return t.plural('seasonSettings.ask.moves', count, { season });
 }
+
+/**
+ * A part's value in a few words (step 2.267 part 3, design 2.270 §4): what its row and the
+ * list of sections show without opening it. "4 × 8 min", "Live tracking", "Points 2-1-0";
+ * the season's name; a roster's limits.
+ */
+export function partValue(part: SeasonPart, season: SeasonView): string | undefined {
+  const r = season.rules;
+  switch (part) {
+    case 'game':
+      return say('seasonSettings.value.formatShort', {
+        periods: r.gameFormat.periods,
+        minutes: minutesOf(r.gameFormat.periodSeconds),
+      });
+    case 'recording':
+      return say(`seasonSettings.value.recordingShort.${r.recording}`);
+    case 'standings':
+      return r.standings.rankBy === 'points'
+        ? say('seasonSettings.value.rankByShort.points', {
+            win: r.standings.pointsPerWin,
+            tie: r.standings.pointsPerTie,
+            loss: r.standings.pointsPerLoss,
+          })
+        : say('seasonSettings.value.rankByShort.win-percentage');
+    default:
+      return partFacts(part, season)[0]?.value;
+  }
+}

@@ -5,7 +5,6 @@
 // PNG again and refuses any other kind, an SVG, a file over 64 KB or a picture over 256
 // pixels a side, each said beside the box in plain words.
 import {
-  leagueUrl,
   removeLeagueLogo,
   setLeagueLogo,
   type CommandContext,
@@ -19,9 +18,10 @@ import { logoPngOf } from '../../server/logo-upload.ts';
 import type { LogoCommandsTx } from '../../server/logos.ts';
 import { t } from '../../server/messages.ts';
 import { filesHeldOf, requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
-import { answerSaved, refusedWith, typedOf, type FormState } from '../list-forms/index.ts';
+import { answerSavedAt, refusedWith, typedOf, type FormState } from '../list-forms/index.ts';
 import { problemKey } from './answer.ts';
 import { crestPlace, type CrestSaid } from './crest-place.ts';
+import { sectionAddress } from './section-address.ts';
 
 type CrestResult = Result<unknown, { readonly code: string }>;
 
@@ -49,8 +49,9 @@ async function answerCrestForm(
     const wrong = code.startsWith('logo-') ? ['logo'] : [];
     return refusedWith(code, fields, wrong, why);
   }
-  const at = leagueUrl(view.context.league, 'admin-area', { area: 'settings' });
-  return answerSaved(context, { screen: 'crest', thing: said, said }, `${at}#${crestPlace}`);
+  // Back to League's section, at the logo's row, where "Saved" is said (as 2.267's rows do).
+  const at = sectionAddress(view.context.league, 'league');
+  return answerSavedAt(context, { screen: 'crest', thing: said, said }, `${at}#${crestPlace}`);
 }
 
 /** "Save logo" (the league's): the PNG the form redrew in the browser, or the file as chosen without scripts. */

@@ -177,7 +177,7 @@ Every setting on the two pages today, by its words on the page (from `packages/s
 | Scoring and stats       | Games needed to be ranked                                                                  | 0: ranked from the first game           |
 | Scoring and stats       | Which games a scorekeeper may score                                                        |                                         |
 | Scoring and stats       | How long a scorekeeper may reopen a game                                                   | To fix an early "End game"              |
-| Scoring and stats       | Whether scorekeepers may change a game's format                                            | Or they ask an admin                    |
+| Scoring and stats       | Scorekeepers may change a game's format                                                    | Or they ask an admin                    |
 | Standings               | Rank teams by; Points for a win, a tie, a loss                                             |                                         |
 | Standings               | Columns the public table shows                                                             |                                         |
 | Standings               | When teams are level (first to fourth tiebreaker)                                          |                                         |
@@ -185,12 +185,12 @@ Every setting on the two pages today, by its words on the page (from `packages/s
 | Standings               | Forfeit scores; Count forfeit scores in point difference                                   |                                         |
 | Privacy and public site | Names on public pages                                                                      |                                         |
 | Privacy and public site | Children's full names                                                                      | Only with parents' agreement            |
-| Privacy and public site | Whether adults may ask for initials                                                        | Children always may                     |
-| Privacy and public site | Whether scorekeepers see full names                                                        |                                         |
-| Privacy and public site | Whether teams may choose who sees their statistics                                         |                                         |
+| Privacy and public site | Adults may ask for initials                                                                | Children always may                     |
+| Privacy and public site | Scorekeepers see full names                                                                |                                         |
+| Privacy and public site | Teams choose who sees their statistics                                                     |                                         |
 | Privacy and public site | Who sees a new team's statistics                                                           | Until the team chooses                  |
 | Privacy and public site | Player pages                                                                               |                                         |
-| Privacy and public site | Asking search engines not to show the league                                               | Never shown if children play            |
+| Privacy and public site | Hide from search engines                                                                   | Never shown if children play            |
 | Privacy and public site | The notice on public pages                                                                 |                                         |
 | Privacy and public site | Where members land first                                                                   |                                         |
 | Privacy and public site | Publishing (Publish, Archive, Un-archive)                                                  |                                         |

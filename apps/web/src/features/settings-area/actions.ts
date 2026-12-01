@@ -18,19 +18,15 @@ import {
 import { wordKeys } from '@srleagues/contracts';
 import { clearIntent, tickValue, valueOf, versionOf } from './form-input.ts';
 import { runArchive, runPublish } from './run-publish.ts';
+import { sectionAddress } from './section-address.ts';
+import { sectionOf } from './settings-sections.ts';
 import { runSettingsAction, type SettingsAction } from './run-settings-action.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
-import {
-  answerSaved,
-  answerSavedAt,
-  refusedWith,
-  typedOf,
-  type FormState,
-} from '../list-forms/index.ts';
+import { answerSavedAt, refusedWith, typedOf, type FormState } from '../list-forms/index.ts';
 import {
   profileRefusal,
   wordBox,
@@ -115,8 +111,9 @@ export async function saveSettingAction(_state: FormState, form: FormData): Prom
     return refusedWith(result.code, fields, refusal.wrong, refusal.said, savedNow);
   }
   const notice = { screen: 'settings', thing: key, said: result.said } as const;
-  const at = leagueUrl(view.context.league, 'admin-area', { area: 'settings' });
-  return answerSaved(context, notice, `${at}#${settingPlace(key)}`);
+  const at = sectionAddress(view.context.league, sectionOf(key));
+  // Back to the section, scripts on or off (T-822, S-242): its row says "Saved" once.
+  return answerSavedAt(context, notice, `${at}#${settingPlace(key)}`);
 }
 
 /**
@@ -194,12 +191,13 @@ async function answerProfileForm(
   if (result.slug !== undefined) {
     // A new short name is a new address: the browser goes there, scripts on or off.
     const league = { ...view.context.league, slug: result.slug };
-    const at = leagueUrl(league, 'admin-area', { area: 'settings' });
+    const at = sectionAddress(league, 'league');
     return answerSavedAt(context, notice, `${at}#${profilePlace}`);
   }
-  const at = leagueUrl(view.context.league, 'admin-area', { area: 'settings' });
+  const at = sectionAddress(view.context.league, 'league');
   const place = formName === 'words' ? wordsPlace : profilePlace;
-  return answerSaved(context, notice, `${at}#${place}`);
+  // Back to the section, scripts on or off (T-822, S-242): its row says "Saved" once.
+  return answerSavedAt(context, notice, `${at}#${place}`);
 }
 
 /** The name the league shows (setLeagueName). */

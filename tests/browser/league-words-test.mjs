@@ -49,7 +49,8 @@ let browser;
 const origin = `http://localhost:${await freePort()}`;
 const limit = { timeout: 60_000 };
 const league = 'quiet-pines';
-const settings = `${origin}/${league}/admin/settings`;
+// Words is a row of the League section with its own page (step 2.267, T-822).
+const settings = `${origin}/${league}/admin/settings?section=league&setting=words`;
 const box = (page, name) => page.locator(`form[data-form="league-words"] input[name="${name}"]`);
 const section = 'section#settings-words';
 const saveButton = (page) => page.locator(`${section} form[data-form="league-words"] button`);
@@ -94,14 +95,22 @@ if (browser) {
   await step('scripts on: the owner calls rounds "Week", answered in place', async () => {
     const page = await signedIn(true);
     await page.goto(settings, limit);
-    let loads = 0;
-    page.on('load', () => (loads += 1));
     await box(page, 'words.round.one').fill('Week', limit);
     const answer = await settingAnswer(page, section, saveButton(page), 60_000);
-    note('scripts on: the save is said beside the form', answer.saved, answer.text);
-    note('scripts on: no new page was loaded for the answer', loads === 0, `${loads} loads`);
+    note('scripts on: the save is said on the Words row', answer.saved, answer.text);
+    // A save comes back to its section, scripts on or off (T-822, S-242): the League
+    // section's own page, at the Words row, not Words' own page.
+    const back = new URL(page.url());
+    note(
+      'scripts on: the save comes back to the League section at the Words row',
+      back.searchParams.get('section') === 'league' &&
+        !back.searchParams.has('setting') &&
+        back.hash === '#settings-words',
+      page.url(),
+    );
 
-    await page.reload(limit);
+    // Words' own page again, freshly loaded.
+    await page.goto(settings, limit);
     const values = {};
     for (const name of [
       'words.division.one',
@@ -160,7 +169,7 @@ if (browser) {
   await step('a league with "Conference" and "Week" shows neither word of ours', async () => {
     const page = await signedIn(false);
     const nv = `${origin}/north-valley`;
-    await page.goto(`${nv}/admin/settings`, limit);
+    await page.goto(`${nv}/admin/settings?section=league&setting=words`, limit);
     await box(page, 'words.division.one').fill('Conference', limit);
     await box(page, 'words.round.one').fill('Week', limit);
     await box(page, 'words.teamLeader.one').fill('Skipper', limit);
@@ -184,7 +193,7 @@ if (browser) {
       '/admin/schedule/venues',
       '/admin/season',
       '/admin/season/divisions',
-      '/admin/settings',
+      '/admin/settings?section=league',
       '/admin/settings/activity',
       '/admin/settings/admins',
       '/admin/settings/bin',

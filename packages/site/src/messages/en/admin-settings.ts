@@ -48,13 +48,15 @@ export const enAdminSettings = {
   // The admin's League settings screen (step 2.48). The words for each setting itself are
   // `setting.<key>.label` and `setting.<key>.option.<choice>`, declared with the setting.
   'adminSettings.intro':
-    'These settings apply to the whole league. Each shows what it is set to now, its default and what it accepts.',
+    'These settings apply to the whole league. Tap a part to see and change its settings.',
   'adminSettings.limits.choice': 'Accepts one of the choices shown.',
   'adminSettings.limits.number': 'Accepts a number from {min} to {max}.',
   'adminSettings.limits.other': 'This setting cannot be changed on this screen.',
   'adminSettings.limits.text': 'Accepts up to {max} characters.',
   'adminSettings.limits.toggle': 'Accepts yes or no.',
   'adminSettings.limits.whole': 'Accepts a whole number from {min} to {max}.',
+  // Under a setting named in a few words (step 2.267): its full sentence, folded away.
+  'adminSettings.more': 'More about this',
   'adminSettings.no': 'No',
   'adminSettings.none': 'This league has no settings to change yet.',
   // The line before the "Player pages" switch: on or off now, and why (step 2.131).
@@ -165,6 +167,28 @@ export const enAdminSettings = {
   'adminSettings.publish.notReady': 'Put the items above right first, then publish.',
   'adminSettings.publish.title': 'Publishing',
   'adminSettings.publish.unarchive': 'Un-archive',
+  // A row's value on a phone (S-242): one or two words, never cut; the sentence is on its page.
+  'adminSettings.row.audience.adult': 'Adults',
+  'adminSettings.row.audience.mixed': 'Both',
+  'adminSettings.row.audience.youth': 'Under-18s',
+  // The league logo's row (step 2.274): whether a logo is kept.
+  'adminSettings.row.logo.none': 'None',
+  'adminSettings.row.logo.set': 'Set',
+  'adminSettings.row.none': 'None',
+  'adminSettings.row.profile': 'Contact and place',
+  'adminSettings.row.value.anyGame': 'Any game',
+  'adminSettings.row.value.assigned': 'Assigned only',
+  'adminSettings.row.value.everyone': 'Everyone',
+  'adminSettings.row.value.firstNameLastInitial': 'Last initial',
+  'adminSettings.row.value.fullNames': 'Full names',
+  'adminSettings.row.value.hidden': 'Hidden',
+  'adminSettings.row.value.leagueHome': 'League home',
+  'adminSettings.row.value.off': 'Off',
+  'adminSettings.row.value.on': 'On',
+  'adminSettings.row.value.ownTeam': 'Own team',
+  'adminSettings.row.value.teamStaff': 'Team staff',
+  'adminSettings.row.words.ours': 'Ours',
+  'adminSettings.row.words.own': 'Own words',
   'adminSettings.save': 'Save',
   // Beside a saved Profile form (step 2.155 part 3), once: what was saved, named.
   'adminSettings.saved.audienceClearedFullNames':
@@ -185,6 +209,27 @@ export const enAdminSettings = {
   'adminSettings.savedNowNothing': '(nothing)',
   'adminSettings.savedNowTicked': 'ticked',
   'adminSettings.savedNowUnticked': 'not ticked',
+  // League settings in six sections (step 2.267, design 2.270 §4, S-234): each section's
+  // name and its few-word hint in the list at the top of League and Season settings.
+  'adminSettings.section.all': 'All settings',
+  'adminSettings.section.alsoOn': 'More of {section}:',
+  'adminSettings.section.backTo': 'Back to {section}',
+  'adminSettings.section.game': 'Game rules',
+  'adminSettings.section.game.hint': 'Clock, fouls, timeouts',
+  'adminSettings.section.league': 'League',
+  'adminSettings.section.league.hint': 'Name, words, admins, export',
+  'adminSettings.section.privacy': 'Privacy and public site',
+  'adminSettings.section.privacy.hint': 'Names, pages, publishing',
+  'adminSettings.section.scoring': 'Scoring and stats',
+  'adminSettings.section.scoring.hint': "Who scores, what's kept",
+  'adminSettings.section.season': 'Season',
+  'adminSettings.section.season.hint': 'Dates, groups, rosters',
+  'adminSettings.section.standings': 'Standings',
+  'adminSettings.section.standings.hint': 'Ranking, tiebreakers',
+  'adminSettings.section.value.archived': 'Archived',
+  'adminSettings.section.value.draft': 'Not published',
+  'adminSettings.section.value.live': 'Published',
+  'adminSettings.sections': 'Settings sections',
   'adminSettings.usingDefault': 'Now: the default.',
   'adminSettings.usingOwn': 'Now: set for this league.',
   'adminSettings.words.club.many': 'In place of "clubs"',
@@ -373,28 +418,27 @@ export const enAdminSettings = {
   'seasonSettings.option.timeoutsPer.game': 'For the whole game',
   'seasonSettings.option.timeoutsPer.half': 'For each half',
   'seasonSettings.part.game.about':
-    'How a game is played. The tracker follows these; games not started yet follow a change, and a game already played keeps the rules it was played under.',
+    'Clock, fouls, timeouts. A game already played keeps its rules.',
   'seasonSettings.part.game.change': 'Change the game rules',
   'seasonSettings.part.game.save': 'Save the game rules',
   'seasonSettings.part.game.saved': 'Saved: the game rules. Games not started yet follow them.',
   'seasonSettings.part.game.title': 'Game rules',
-  'seasonSettings.part.name.about': 'What the season is called, and when it runs.',
+  'seasonSettings.part.name.about': 'When the season runs.',
   'seasonSettings.part.name.change': 'Change the name and dates',
   'seasonSettings.part.name.save': 'Save the name and dates',
   'seasonSettings.part.name.saved': 'Saved: the name and dates.',
   'seasonSettings.part.name.title': 'Name and dates',
-  'seasonSettings.part.recording.about': 'How results come in, and which numbers are kept.',
+  'seasonSettings.part.recording.about': "Who scores, what's kept.",
   'seasonSettings.part.recording.change': 'Change how games are recorded',
   'seasonSettings.part.recording.save': 'Save how games are recorded',
   'seasonSettings.part.recording.saved': 'Saved: how games are recorded and the statistics kept.',
   'seasonSettings.part.recording.title': 'Games and statistics',
-  'seasonSettings.part.rosters.about': 'The rules for the players on each team.',
+  'seasonSettings.part.rosters.about': 'Roster sizes, lock day, numbers.',
   'seasonSettings.part.rosters.change': 'Change the roster rules',
   'seasonSettings.part.rosters.save': 'Save the roster rules',
   'seasonSettings.part.rosters.saved': 'Saved: the roster rules.',
   'seasonSettings.part.rosters.title': 'Rosters',
-  'seasonSettings.part.standings.about':
-    'How the table ranks teams, what it shows, and what decides between level teams.',
+  'seasonSettings.part.standings.about': 'Ranking, tiebreakers.',
   'seasonSettings.part.standings.change': 'Change the standings rules',
   'seasonSettings.part.standings.save': 'Save the standings rules',
   'seasonSettings.part.standings.saved':
@@ -556,6 +600,7 @@ export const enAdminSettings = {
     'Two halves of {minutes} minutes; overtime of {overtime} minutes',
   'seasonSettings.value.format.4':
     'Four quarters of {minutes} minutes; overtime of {overtime} minutes',
+  'seasonSettings.value.formatShort': '{periods} × {minutes} min',
   'seasonSettings.value.fouls': 'Bonus at {bonus} team fouls, {double}; {limit}',
   'seasonSettings.value.fouls.double': 'double bonus at {double}',
   'seasonSettings.value.fouls.limit': 'a player is out at {limit} fouls',
@@ -568,6 +613,11 @@ export const enAdminSettings = {
   'seasonSettings.value.presetNone': "None: the league's own game rules",
   'seasonSettings.value.rankBy.points':
     'Points: {win} for a win, {tie} for a tie, {loss} for a loss',
+  'seasonSettings.value.rankByShort.points': 'Points {win}-{tie}-{loss}',
+  'seasonSettings.value.rankByShort.win-percentage': 'Win percentage',
+  'seasonSettings.value.recordingShort.box-score': 'Box score',
+  'seasonSettings.value.recordingShort.final-score': 'Final score only',
+  'seasonSettings.value.recordingShort.live': 'Live tracking',
   'seasonSettings.value.rosterLimits': '{min} to {max} players',
   'seasonSettings.value.rosterMax': 'At most {max} players',
   'seasonSettings.value.rosterMin': 'At least {min} players',
@@ -621,13 +671,15 @@ export const enAdminSettings = {
     "A team of this season already has two players wearing one number. Change one of them on the team's page first, then switch this on.",
   'setting.games.scorekeeperReopenMinutes.label':
     'Minutes after a game ends during which the scorekeeper who ended it may reopen it from the tracker, with a reason, if they tapped End game too soon. 0 means never. After that, only an admin can reopen it.',
+  // A setting's second line in sections (step 2.267): only where its name does not say it.
+  'setting.games.scorekeeperReopenMinutes.line': 'To fix an early "End game"',
   // A setting's short name (step 2.155 part 4, T-419): a few words, no full stop, used in
   // "Saved: <name>.", "<name> is back to its default." and a refusal's "<name>: <why>".
   'setting.games.scorekeeperReopenMinutes.name': 'How long a scorekeeper may reopen a game',
   'setting.games.scorekeepersMayChangeFormat.label':
     "Scorekeepers may change a game's format before it starts. When this is off, they ask an admin, who can always give a game its own format from Games.",
-  'setting.games.scorekeepersMayChangeFormat.name':
-    "Whether scorekeepers may change a game's format",
+  'setting.games.scorekeepersMayChangeFormat.line': 'Or they ask an admin',
+  'setting.games.scorekeepersMayChangeFormat.name': "Scorekeepers may change a game's format",
   'setting.games.whoMayScore.label':
     'Which games a scorekeeper may score: any game, or only the games they are assigned to',
   'setting.games.whoMayScore.name': 'Which games a scorekeeper may score',
@@ -645,10 +697,12 @@ export const enAdminSettings = {
   // The parents' confirmation, a setting of its own (R-14, R-29, record 065).
   'setting.privacy.childrenInFullConfirmed.label':
     "Children's full names: shown only while names are on full names, and only with their parents' or guardians' agreement. In a youth or mixed league this also covers anyone whose age is not recorded.",
+  'setting.privacy.childrenInFullConfirmed.line': "Only with parents' agreement",
   'setting.privacy.childrenInFullConfirmed.name': "Children's full names",
   'setting.privacy.playersMayAskForInitials.label':
     'Adults may ask to appear as initials on public pages. Children always can, whatever this says: a request from a parent is always followed. Anyone can ask to have their name taken off. Switching this off only stops new requests: anyone already shown as initials stays that way until their own record is changed.',
-  'setting.privacy.playersMayAskForInitials.name': 'Whether adults may ask for initials',
+  'setting.privacy.playersMayAskForInitials.line': 'Children always may',
+  'setting.privacy.playersMayAskForInitials.name': 'Adults may ask for initials',
   'setting.privacy.publicNames.label':
     "Names on public pages: how players are shown on the team pages, game pages and statistics. If a person's own request for less is recorded (initials, or their name taken off), it always wins over this setting.",
   'setting.privacy.publicNames.name': 'Names on public pages',
@@ -662,11 +716,12 @@ export const enAdminSettings = {
   // R-33: names on the scoring screens (step 2.226).
   'setting.privacy.scorekeepersSeeFullNames.label':
     "Scorekeepers see full names: the scorer's player lists, the score page and the box score sheet show everyone's full name. Off, they show each player the way the public pages do. Anyone shown as initials or with their name taken off always stays that way, whatever this says.",
-  'setting.privacy.scorekeepersSeeFullNames.name': 'Whether scorekeepers see full names',
+  'setting.privacy.scorekeepersSeeFullNames.name': 'Scorekeepers see full names',
   // The site's two settings (step 2.60, U-10, U-18).
   'setting.site.doNotIndex.label':
     'Ask search engines not to show this league. A league with children in it is never shown by search engines, whatever this says.',
-  'setting.site.doNotIndex.name': 'Asking search engines not to show the league',
+  'setting.site.doNotIndex.line': 'Never shown if children play',
+  'setting.site.doNotIndex.name': 'Hide from search engines',
   'setting.site.notice.label':
     'A notice at the top of every public page, in your own words, for example "Unofficial demo". Leave it empty for none. At most 200 characters.',
   'setting.site.notice.name': 'The notice on public pages',
@@ -680,12 +735,14 @@ export const enAdminSettings = {
   'setting.site.playerPages.option.on': 'On: a page for each player',
   'setting.statistics.minimumGamesToRank.label':
     'Games in which a statistic must be recorded for a player to be ranked on its leaders board. 0 sets no minimum. A player with fewer still shows in the full table.',
+  'setting.statistics.minimumGamesToRank.line': '0: ranked from the first game',
   'setting.statistics.minimumGamesToRank.name': 'Games needed to be ranked',
   'setting.teams.mayChooseStatsLevel.label':
     "Whether each team may choose who sees its players' statistics",
-  'setting.teams.mayChooseStatsLevel.name': 'Whether teams may choose who sees their statistics',
+  'setting.teams.mayChooseStatsLevel.name': 'Teams choose who sees their statistics',
   'setting.teams.startingStatsLevel.label':
     "Who sees a new team's players' statistics until the team chooses",
+  'setting.teams.startingStatsLevel.line': 'Until the team chooses',
   'setting.teams.startingStatsLevel.name': "Who sees a new team's statistics",
   'setting.teams.startingStatsLevel.option.everyone': 'Everyone',
   'setting.teams.startingStatsLevel.option.staff': "Only the team's staff and the league's admins",

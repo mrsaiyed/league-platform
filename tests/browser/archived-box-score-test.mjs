@@ -86,14 +86,27 @@ if (browser) {
         await page.getByRole('link', { name: 'Earlier games', exact: true }).first().click();
         await Promise.all([
           page.waitForURL((url) => url.searchParams.get('round') === roundTen),
-          part(page, 'Earlier games').getByLabel('Round').selectOption(roundTen),
+          part(page, 'Earlier games').locator('select[name="round"]').selectOption(roundTen),
         ]);
         // Reached by its own link on the list, as the owner would (the review's Medium).
-        const first = part(page, 'Earlier games').locator('li[id^="game-"]').first();
-        await first.waitFor();
-        const gameId = (await first.getAttribute('id'))?.slice(5) ?? '';
-        const link = first.getByRole('link', { name: 'Box score', exact: true });
-        note("Earlier games links the final game's box score", (await link.count()) === 1);
+        // The round's games are newest first (step 2.264), so the box-scored game, the
+        // round's earliest, is found by its own "Box score" link, never by its place.
+        await part(page, 'Earlier games')
+          .locator('#earlier-round')
+          .filter({ hasText: /^Round 10, / })
+          .waitFor();
+        const games = part(page, 'Earlier games').locator('li[id^="game-"]');
+        const boxed = games.filter({
+          has: page.getByRole('link', { name: 'Box score', exact: true }),
+        });
+        await boxed.first().waitFor();
+        note(
+          "Earlier games links the final game's box score, on one game of the round",
+          (await games.count()) === 10 && (await boxed.count()) === 1,
+          `${await games.count()} games, ${await boxed.count()} with a box score link`,
+        );
+        const gameId = (await boxed.getAttribute('id'))?.slice(5) ?? '';
+        const link = boxed.getByRole('link', { name: 'Box score', exact: true });
         const [response] = await Promise.all([
           page.waitForResponse(
             (r) => new URL(r.url()).pathname === `/${league}/admin/games/${gameId}`,

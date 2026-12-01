@@ -265,7 +265,12 @@ if (browser !== null) {
   });
 
   await step("the league's logo is saved in League settings and shown, then removed", async () => {
-    await page.goto(`${origin}/lakeside/admin/settings`);
+    // Its row in League's section opens its own page (step 2.267's layout, T-822).
+    await page.goto(`${origin}/lakeside/admin/settings?section=league`);
+    const before = await page.locator('[data-row=logo]').innerText();
+    note('the League logo row says None', /League logo[\s\S]*None/.test(before), before);
+    await page.locator('[data-row=logo] a').first().click();
+    await page.waitForURL(/[?&]setting=logo/);
     await choose(
       page,
       'league-crest',
@@ -277,6 +282,22 @@ if (browser !== null) {
       .getByRole('button', { name: 'Save logo' })
       .click();
     await answered(page, "Saved: the league's logo.", 30_000);
+    const back = new URL(page.url());
+    const row = page.locator('[data-row=logo]');
+    const focused = await row.evaluate(
+      (el) =>
+        el.contains(document.activeElement) &&
+        document.activeElement !== el &&
+        (document.activeElement?.textContent ?? '').includes('Saved'),
+    );
+    note(
+      'the save comes back to League with focus on the row\'s "Saved"',
+      back.searchParams.get('section') === 'league' &&
+        !back.searchParams.has('setting') &&
+        focused &&
+        /Set/.test(await row.innerText()),
+      `${back.search} focused=${focused}`,
+    );
     const staff = await page
       .locator('.staff-frame img.ui-emblem-logo, header img.ui-emblem-logo')
       .count();
@@ -290,7 +311,7 @@ if (browser !== null) {
       header.some((src) => logoAddress.test(src ?? '') && src !== kept),
       String(header),
     );
-    await page.goto(`${origin}/lakeside/admin/settings`);
+    await page.goto(`${origin}/lakeside/admin/settings?section=league&setting=logo`);
     await page.locator('form[data-form=league-crest-remove] button').click();
     await answered(page, "Removed: the league's logo.", 30_000);
   });

@@ -3,6 +3,7 @@
 // `&ask=show`, or which part's form to draw (`&edit=game`, step 2.47). The
 // panel's own anchor, so a phone opens at the panel.
 import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
+import { sectionQuery, settingQuery } from '../settings-area/index.ts';
 
 export const visibilityAnchor = 'who-can-see';
 
@@ -47,7 +48,8 @@ export const startSeasonAnchor = 'start-season';
 /** "Make this the current season" and "Archive" (step 2.130): their panel's anchor. */
 export const seasonStateAnchor = 'season-state';
 
-/** Season settings at "Start a new season", by the one address helper. */
+/** "Start a new season": its own page in the Season section (step 2.267, T-822). */
 export function startSeasonAddress(league: LeagueAddressee): string {
-  return `${seasonSettingsAddress(league)}#${startSeasonAnchor}`;
+  const startPage = { [sectionQuery]: 'season', [settingQuery]: 'start' };
+  return `${seasonSettingsAddress(league, undefined, startPage)}#${startSeasonAnchor}`;
 }

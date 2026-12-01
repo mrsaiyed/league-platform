@@ -41,6 +41,7 @@ import {
   visibilityAnchor,
 } from './season-settings-address.ts';
 import { startRefusalKey } from './start-season-refusal.ts';
+import { seasonPanelPlaces, sectionQuery } from '../settings-area/index.ts';
 
 /**
  * Leaves a visibility, current-or-archived or start answer as the one-time notice (step 2.155
@@ -60,7 +61,7 @@ function answeredAt(
       said: answerSaid(answer),
     });
   }
-  return seasonSettingsAddress(league, seasonSlug);
+  return seasonSettingsAddress(league, seasonSlug, { [sectionQuery]: 'season' });
 }
 
 /** A form's text fields; files and repeated names are ignored. */
@@ -159,7 +160,9 @@ export async function savePartAction(_state: PartState, form: FormData): Promise
     });
   }
   redirect(
-    `${seasonSettingsAddress(view.context.league, result.seasonSlug)}#${partAnchor(result.part)}`,
+    `${seasonSettingsAddress(view.context.league, result.seasonSlug, {
+      [sectionQuery]: seasonPanelPlaces[result.part],
+    })}#${partAnchor(result.part)}`,
   );
   return untouched;
 }

@@ -23,7 +23,7 @@ import {
   listGameClashes,
   listGameLines,
   listGameRoster,
-  listEarlierRound,
+  listEarlierGamesPage,
   listEarlierRounds,
   listGamesByIds,
   listGamesInWindow,
@@ -97,7 +97,7 @@ export function gamesStore(scope: LeagueScope): GamesStore {
       listGamesNeedingResult(scope, accountId, reach, limit),
     listEarlierRounds: (accountId, reach, limit) =>
       listEarlierRounds(scope, accountId, reach, limit),
-    listEarlierRound: (accountId, reach, round, limit) =>
-      listEarlierRound(scope, accountId, reach, round, limit),
+    listEarlierGames: (accountId, reach, filter, limit) =>
+      listEarlierGamesPage(scope, accountId, reach, filter, limit),
   };
 }

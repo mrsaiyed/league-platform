@@ -450,6 +450,7 @@ export async function walkFirstTest(o) {
     await staffLink(page, 'Games', /\/admin\/games$/);
     // Game 2's row: the game on the list that is not game 1.
     const row = page.locator(`[id^="game-"]:not([id="game-${gameId}"])`).first();
+    const game2 = await row.getAttribute('id');
     say(14, await row.innerText());
     await row.getByText('Enter the final score').tap();
     await row.locator('input[name=homeScore]').fill('50');
@@ -460,32 +461,67 @@ export async function walkFirstTest(o) {
     await tap(
       page,
       question.getByRole('button', { name: 'Yes, make it final' }),
-      /\/admin\/games#game-/,
+      /\/admin\/games#saved$/,
     );
     // Game 2, yesterday's, made final, leaves the list of games still to settle: its "Saved"
-    // line is then at the top of the page rather than beside it (step 2.156).
-    const savedLine = page.locator('main [role=status]', { hasText: /^Saved: / }).first();
+    // line is then at the top of the page rather than beside it (step 2.156), and the save
+    // lands on the line's own place (step 2.264, T-833), whose link leads to game 2's card.
+    const savedLine = page.locator('main [role=status][id="saved"]');
     note(
       '14. Games says "Saved" for game 2',
       /^Saved: /.test((await savedLine.textContent()) ?? ''),
+    );
+    note(
+      '14. the "Saved" line is on the screen without scrolling',
+      await savedLine.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        if (box.top < 0 || box.bottom > window.innerHeight || box.height === 0) return false;
+        const atCentre = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return atCentre !== null && el.contains(atCentre);
+      }),
+    );
+    const toCard = (await savedLine.getByRole('link').getAttribute('href')) ?? '';
+    note(
+      "14. the line's link leads to game 2's card",
+      game2 !== null &&
+        toCard.endsWith(`#${game2}`) &&
+        (await page.locator(`li[id="${game2}"]`).count()) === 1,
+      `${toCard} (game 2: ${game2})`,
     );
     say(14, `after Yes: ${await mainText(page)}`);
     await picture(page, 14);
 
     at = "step 15: League settings' minimum games for the leaders";
-    await staffLink(page, 'League settings', /\/admin\/settings/);
+    // Since step 2.267 (T-820, T-822) each section is a page of its own and each setting a row
+    // in it leading to its own form; a save comes back to the section, its row saying "Saved".
+    const openSection = async (section) => {
+      await staffLink(page, 'League settings', /\/admin\/settings/);
+      const link = page.locator(`a[href$="/admin/settings?section=${section}"]`).first();
+      await tap(page, link, new RegExp(`/admin/settings\\?section=${section}$`));
+    };
+    const openRow = (row) =>
+      tap(page, page.locator(`li[data-row="${row}"] a`).first(), new RegExp(`&setting=${row}$`));
+    await openSection('scoring');
+    await openRow('minimum-games');
     const setting = page.locator('section[data-setting="statistics.minimumGamesToRank"]');
     say(15, await setting.innerText());
     await setting.locator('input[name=value]').fill('1');
     await tap(
       page,
       setting.getByRole('button', { name: 'Save' }),
-      /\/admin\/settings#setting-statistics-minimumGamesToRank$/,
+      /\/admin\/settings\?section=scoring#setting-statistics-minimumGamesToRank$/,
     );
-    await setting.locator('[data-said="saved"]').waitFor({ timeout: 10_000 });
-    const saved = await page
-      .locator('section[data-setting="statistics.minimumGamesToRank"]')
-      .innerText();
+    await page
+      .locator('li[data-row="minimum-games"] [data-said="saved"]')
+      .waitFor({ timeout: 10_000 });
+    await openRow('minimum-games');
+    // How it stands is folded under "More about this" since step 2.267 (T-821): read whole.
+    const saved =
+      (await page.locator('section[data-setting="statistics.minimumGamesToRank"]').textContent()) ??
+      '';
     note(
       '15. the minimum is saved for this league',
       saved.includes('Now: set for this league.'),
@@ -521,20 +557,25 @@ export async function walkFirstTest(o) {
       }
       await watcher.close();
       at = "publishing: League settings' Publishing part";
-      await staffLink(page, 'League settings', /\/admin\/settings/);
+      await openSection('privacy');
+      await openRow('publish');
       const panel = page.locator('section#publish');
       say(15, `the Publishing part: ${await panel.innerText()}`);
       if ((await panel.locator('li[data-check="privacyChosen"][data-met="no"]').count()) > 0) {
         at = 'publishing: saving "Names on public pages" as it starts, as the list asks';
+        await openSection('privacy');
+        await openRow('public-names');
         const names = page.locator('section[data-setting="privacy.publicNames"]');
         await tap(
           page,
           names.locator('button[type=submit]').first(),
-          /\/admin\/settings#setting-privacy-publicNames$/,
+          /\/admin\/settings\?section=privacy#setting-privacy-publicNames$/,
         );
-        // Said beside the setting (step 2.155 part 4), waited for with a limit.
-        await names.locator('[data-said="saved"]').waitFor({ timeout: 10_000 });
-        await staffLink(page, 'League settings', /\/admin\/settings/);
+        // Said on the setting's row (step 2.267), waited for with a limit.
+        await page
+          .locator('li[data-row="public-names"] [data-said="saved"]')
+          .waitFor({ timeout: 10_000 });
+        await openRow('publish');
       }
       note(
         '15. the Publishing part: every must-fix item is met',

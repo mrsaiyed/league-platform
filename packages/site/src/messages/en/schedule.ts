@@ -10,16 +10,33 @@ export const enSchedule = {
   'schedule.awaitingResult': 'Awaiting result',
   'schedule.dateAndTimeToBeSet': '{date}, time to be announced',
   'schedule.dateToBeSet': 'Date to be announced',
+  // A game brought from an old site that recorded no day for it (S-216, step 2.273): its
+  // day is a best guess, so it is said with this mark and never with a time.
+  'schedule.dayNotRecorded': '{date} (day not recorded)',
+  'schedule.dayNotRecordedNoDate': 'Day not recorded',
   'schedule.empty': 'No games have been scheduled for this season yet.',
   'schedule.gameNumber': 'Game {number}',
   // A round's heading whose games are on two days, or on three or more (step 2.261). For
   // translators: a round on two days or more has two games at least; "_one" is never shown.
   'schedule.gamesAcrossDays_one': '{count} game from {first} to {last}',
   'schedule.gamesAcrossDays_other': '{count} games from {first} to {last}',
+  // A round whose games' days the old site never recorded (S-216, step 2.275): the
+  // best-guess days carry the mark, as each game's own line does, never read as fact. A
+  // round on two days or more has two games at least, so its "_one" form is not kept.
+  'schedule.gamesDayNotRecordedNoDate_one': '{count} game, day not recorded',
+  'schedule.gamesDayNotRecordedNoDate_other': '{count} games, days not recorded',
+  'schedule.gamesDayNotRecorded_one': '{count} game on {date} (day not recorded)',
+  'schedule.gamesDayNotRecorded_other': '{count} games on {date} (day not recorded)',
+  'schedule.gamesDaysNotRecorded_other': '{count} games from {first} to {last} (days not recorded)',
   'schedule.gamesNoDate_one': '{count} game',
   'schedule.gamesNoDate_other': '{count} games',
   'schedule.gamesOnTwoDays_one': '{count} game on {first} and {last}',
   'schedule.gamesOnTwoDays_other': '{count} games on {first} and {last}',
+  // A round with some games whose day was not recorded (step 2.275, fix 1): {summary} is
+  // the round's line for the games with a day only (counting them alone), {count} the
+  // games without one.
+  'schedule.gamesSomeDaysNotRecorded_one': '{summary}, plus {count} with its day not recorded',
+  'schedule.gamesSomeDaysNotRecorded_other': '{summary}, plus {count} with their day not recorded',
   'schedule.games_one': '{count} game on {date}',
   'schedule.games_other': '{count} games on {date}',
   // The inner pages' heads (step 2.147 part 2, second landing): a phrased title and one
