@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-01 04:12 UTC — Step 2.266 landed (twelfth Opus lead, 2026-12-01): the scoring screen's how-to help behind a 44 px '?' button (aria-expanded; Escape closes it first; focus kept; all sentences reachable on phones). Built by Sonnet (the USAGE 15(c) trial, first of three), one Opus review by reading and use (0 High, 2 Medium), one Sonnet fix round. No decisions (S-223 settled it).
+
 - 2026-12-01 02:47 UTC — Step 2.267 landed (twelfth Opus lead, 2026-12-01): League settings and Season settings in six sections, each setting a row opening its own page with its short value; a save returns to its section with focus on the row's Saved; a refused publish/archive answers on Publishing's page. Six parts, one review, two fix rounds, one merge of the build branch. Decisions S-242, T-820 to T-822.
 
 - 2026-12-01 02:36 UTC — Step 2.275 landed (twelfth Opus lead, 2026-12-01): an undated round's heading says its day was not recorded instead of stating a worked-out day; a transferred season shows only the statistic columns its own games hold (minutes above 0, counted statistics even at 0; a season with none yet gets every column; the admin adds one back in Season settings). One review, two fix rounds (the lead took back its own first M1). Decisions S-244 (changes S-239), T-841, T-842. To confirm on the real export: the later season shows no Minutes column.
