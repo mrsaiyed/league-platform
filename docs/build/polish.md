@@ -293,3 +293,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.266: tablet upright, before the first play, the "?" and the opened help sit in the right-hand column with nothing to their left
 
 - 2.274: in one run of bot-check-box-test, the e-mail typed was not kept when the form went as with scripts off (clicked before the page's scripts loaded): check the no-script path keeps it.
+- 2.265: T-844 leaves a final-score game's Recording at "live" after it is reopened or marked not started, so its main button becomes "Live" (as hand entry already does); worth a line in S-245 (review L1)
+- 2.265: two scoring buttons at 390 px wrap with a gap in the card's foot and sit in a `<p>` on the game page; checked by width and 44 px only, no picture looked at (review L2)
+- 2.265: the scorekeeper's list shows the upload link on a past-day game never scored live; harmless, nothing on the device to upload (review L3)
+- 2.265: Games' "Live" is not gated on `scorable`, so a reader who may not score, or an archived season's game, sees it and the tracker refuses (as before the lane) (review L4)

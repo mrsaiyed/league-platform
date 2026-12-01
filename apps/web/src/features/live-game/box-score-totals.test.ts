@@ -112,6 +112,18 @@ async function play(world: ReturnType<typeof testWorld>, taps: readonly unknown[
 }
 
 describe("a box score's Total, played through core's commands (step 2.196)", () => {
+  it('shows a game being scored live with its box score, though it is set to a final score (T-851, M3)', async () => {
+    const { page } = await play(worldWith('standard'), [
+      { type: 'score', side: 'home', playerId: hawks[0], points: 2 },
+    ]);
+    const as = (status: string) => ({
+      ...page,
+      game: { ...page.game, recording: 'final-score' as const, status },
+    });
+    expect(buildBoxScores(as('live')).kind).toBe('tables');
+    expect(buildBoxScores(as('final')).kind).toBe('final-score-only');
+  });
+
   it("case 18 in a full-set season: the Hawks' Total of turnovers is 2, with the sentence, and so is their season's", async () => {
     const { page, tables, statistics } = await play(worldWith('full'), [
       { type: 'score', side: 'home', playerId: hawks[0], points: 3 },

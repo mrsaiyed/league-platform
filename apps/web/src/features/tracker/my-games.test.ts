@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  entersScoreInGames,
   gameNightOrder,
   leagueScores,
   notScoredBecause,
-  opensInTracker,
   scoresOnly,
+  scoringWaysOf,
 } from './my-games.ts';
 
 describe('the scorekeeper’s admin (P4 §4)', () => {
@@ -15,20 +14,64 @@ describe('the scorekeeper’s admin (P4 §4)', () => {
     expect(scoresOnly([])).toBe(false);
   });
 
-  it('offers the tracker for a game to be played or being played, in a league that may score', () => {
-    const live = { recording: 'live' } as const;
-    expect(opensInTracker({ ...live, status: 'scheduled', scorable: true })).toBe(true);
-    expect(opensInTracker({ ...live, status: 'live', scorable: true })).toBe(true);
-    for (const status of ['final', 'forfeit', 'postponed', 'cancelled']) {
-      expect(opensInTracker({ ...live, status, scorable: true })).toBe(false);
+  // The league's today is the 6th; tonight's game is on it.
+  const today = '2026-12-06';
+  const tonight = {
+    status: 'scheduled',
+    scorable: true,
+    recording: 'live',
+    startsAt: '2026-12-07T01:00:00.000Z',
+    day: today,
+    hasPlays: false,
+    scoringOpened: false,
+  } as const;
+
+  it("offers both ways on tonight's game, the main one as it is set to be recorded (S-222, S-245)", () => {
+    expect(scoringWaysOf(tonight, today)).toEqual({ live: true, fill: true, main: 'live' });
+    for (const recording of ['final-score', 'box-score'] as const) {
+      expect(scoringWaysOf({ ...tonight, recording }, today), recording).toEqual({
+        live: true,
+        fill: true,
+        main: 'fill',
+      });
     }
-    expect(opensInTracker({ ...live, status: 'live', scorable: false })).toBe(false);
+    // A game days ahead, and one with no date yet, offer both too.
+    expect(scoringWaysOf({ ...tonight, day: '2026-12-09' }, today)?.live).toBe(true);
+    expect(scoringWaysOf({ ...tonight, startsAt: null, day: '' }, today)?.live).toBe(true);
   });
 
-  it('offers the tracker only for a game recorded live', () => {
-    for (const recording of ['final-score', 'box-score', undefined] as const) {
-      expect(opensInTracker({ recording, status: 'scheduled', scorable: true })).toBe(false);
+  it('offers only Fill in stats once the game’s day has passed, even one set to live', () => {
+    expect(scoringWaysOf({ ...tonight, day: '2026-12-05' }, today)).toEqual({
+      live: false,
+      fill: true,
+      main: 'fill',
+    });
+  });
+
+  it('offers only Live on a game being played, or one whose line-ups are in the tracker', () => {
+    const playing = {
+      ...tonight,
+      status: 'live',
+      recording: 'final-score',
+      hasPlays: true,
+      scoringOpened: true,
+    } as const;
+    expect(scoringWaysOf(playing, today)).toEqual({ live: true, fill: false, main: 'live' });
+    const lineups = { ...tonight, hasPlays: true, scoringOpened: true };
+    expect(scoringWaysOf(lineups, today)).toEqual({ live: true, fill: false, main: 'live' });
+    // Under way, so "Live" stays whatever the clock says (T-851, review H1).
+    expect(scoringWaysOf({ ...lineups, day: '2026-12-01' }, today)).toEqual({
+      live: true,
+      fill: false,
+      main: 'live',
+    });
+  });
+
+  it('offers nothing on a game decided, put off or called off, or in a league that may not score', () => {
+    for (const status of ['final', 'forfeit', 'postponed', 'cancelled']) {
+      expect(scoringWaysOf({ ...tonight, status }, today), status).toBeNull();
     }
+    expect(scoringWaysOf({ ...tonight, scorable: false }, today)).toBeNull();
   });
 
   it('scores in a league that is not archived or suspended', () => {
@@ -41,21 +84,6 @@ describe('the scorekeeper’s admin (P4 §4)', () => {
     expect(notScoredBecause('draft')).toBeNull();
     expect(notScoredBecause('archived')).toBe('archived');
     expect(notScoredBecause('suspended')).toBe('suspended');
-  });
-
-  it('sends a final-score or box-score game to the games area, while it may be scored', () => {
-    const open = { status: 'scheduled', scorable: true } as const;
-    expect(entersScoreInGames({ ...open, recording: 'final-score' })).toBe('final-score');
-    expect(entersScoreInGames({ ...open, recording: 'box-score' })).toBe('box-score');
-    expect(entersScoreInGames({ ...open, status: 'live', recording: 'box-score' })).toBe(
-      'box-score',
-    );
-    expect(entersScoreInGames({ ...open, recording: 'live' })).toBeNull();
-    expect(entersScoreInGames({ ...open, recording: undefined })).toBeNull();
-    expect(entersScoreInGames({ ...open, scorable: false, recording: 'final-score' })).toBeNull();
-    for (const status of ['final', 'forfeit', 'postponed', 'cancelled']) {
-      expect(entersScoreInGames({ ...open, status, recording: 'final-score' })).toBeNull();
-    }
   });
 });
 

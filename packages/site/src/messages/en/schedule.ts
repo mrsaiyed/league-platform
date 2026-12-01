@@ -68,8 +68,8 @@ export const enSchedule = {
   // S-38, S-50, S-70): the tracker for a game recorded live, Games for one recorded as a
   // final score or a box score. `which` is what a screen reader hears where several are
   // near: the button's words ({action}) and the game.
-  'schedule.offer.enter': 'Enter the score',
-  'schedule.offer.score': 'Score this game',
+  'schedule.offer.enter': 'Fill in stats',
+  'schedule.offer.score': 'Live',
   'schedule.offer.which': '{action}: {away} against {home}',
   'schedule.otherGames': 'Other games',
   'schedule.phase.current': 'This {word:round}',

@@ -1,13 +1,15 @@
-// Step 2.153: "Score this game" where a scorer looks for it, in a real browser at phone width,
+// Step 2.153, step 2.265: "Live" and "Fill in stats" (S-222) where a scorer looks for them, in a real browser at phone width,
 // on the web app's made-up stand-in (APP_ENV=test). Nothing leaves this computer; every
 // person, league and game is made up (apps/web/src/server/stand-in-world-seed.ts).
 //
 // - The made-up scorekeeper signs in from the league home and, typing no address after the
-//   first, finds "Score this game" on tonight's game and reaches the tracker's opening screen
+//   first, finds "Live" on tonight's game and reaches the tracker's opening screen
 //   for that game in one tap; the card's own link still leads to the game, by touch and by
-//   keyboard; "Score this game" is on the schedule, a team's page and a game's page too.
-// - A game recorded as a final score shows "Enter the score", which leads to that game's
-//   own row in Games; a final game shows neither.
+//   keyboard; "Live" is on the schedule, a team's page and a game's page too.
+// - Today's game recorded as a final score shows "Fill in stats" first, to that game's box
+//   score grid in Games, and "Live" beside it (S-245), and each opens its screen; a final
+//   game shows neither. A game of an earlier day with no result shows "Fill in stats" only,
+//   and its tracker address does not start live scoring (S-222, the step's Done test).
 // - The button shows from the start of the game's own day in the league's time (S-70): on
 //   the game under way and tonight's, and on an earlier day's game with no result yet, never
 //   on tomorrow's. The made-up world starts at noon in the league's zone (worldAtNoon), so
@@ -124,7 +126,7 @@ async function noSidewaysScroll(page, label) {
 }
 /** Every button on a card shown, at least 44 high. */
 async function tallEnough(page, label) {
-  const short = await page.$$eval('main [data-offer]', (els) =>
+  const short = await page.$$eval('main [data-offer], main [data-way]', (els) =>
     els
       .filter((el) => el.getClientRects().length > 0)
       .map((el) => el.getBoundingClientRect().height)
@@ -142,7 +144,8 @@ const cardsOn = (page) =>
   page.$$eval('main .ui-game-card', (cards) =>
     cards.map((card) => {
       const href = card.querySelector('a.ui-game-link')?.getAttribute('href') ?? '';
-      const offer = card.querySelector('.ui-game-action a');
+      const offer = card.querySelector('.ui-game-action a[data-offer]');
+      const also = card.querySelector('.ui-game-action a:not([data-offer])');
       return {
         game: href.split('?')[0].split('/').pop(),
         offer:
@@ -152,6 +155,14 @@ const cardsOn = (page) =>
                 kind: offer.getAttribute('data-offer'),
                 words: offer.firstChild?.textContent?.trim(),
                 href: offer.getAttribute('href'),
+              },
+        also:
+          also === null
+            ? null
+            : {
+                way: also.getAttribute('data-way'),
+                words: also.firstChild?.textContent?.trim(),
+                href: also.getAttribute('href'),
               },
       };
     }),
@@ -164,7 +175,9 @@ const cardOf = (cards, id) => cards.find((card) => card.game === id);
 const offersDrawn = (page) =>
   page.locator('main [data-offer]').first().waitFor({ state: 'attached' });
 /** The game page's own button. */
-const gameOffer = (page) => page.locator('main [data-game-offer] a');
+const gameOffer = (page) => page.locator('main [data-game-offer] a[data-offer]');
+/** The game page's second way, beside its own button (S-222). */
+const gameAlso = (page) => page.locator('main [data-game-offer] a:not([data-offer])');
 
 /**
  * Waits for the page's one read of its buttons (none when the page has no game that could
@@ -230,8 +243,9 @@ if (browser) {
         await offersDrawn(page);
         const home = await cardsOn(page);
         note(
-          'the live game on the league home has "Score this game", to its opening screen',
-          cardOf(home, liveGame)?.offer?.words === 'Score this game' &&
+          'the live game on the league home has "Live" alone, to its opening screen',
+          cardOf(home, liveGame)?.offer?.words === 'Live' &&
+            cardOf(home, liveGame)?.also === null &&
             cardOf(home, liveGame)?.offer?.href === `/north-valley/score/${liveGame}`,
           JSON.stringify(cardOf(home, liveGame)),
         );
@@ -254,10 +268,10 @@ if (browser) {
         const card = page.locator('main .ui-game-card', {
           has: page.locator(`a.ui-game-link[href*="${liveGame}"]`),
         });
-        const button = card.locator('.ui-game-action a');
+        const button = card.locator('.ui-game-action a[data-offer]');
         const where = await card.evaluate((el) => {
           const box = el.getBoundingClientRect();
-          const b = el.querySelector('.ui-game-action a').getBoundingClientRect();
+          const b = el.querySelector('.ui-game-action a[data-offer]').getBoundingClientRect();
           const at = (x, y) => document.elementFromPoint(x, y)?.closest('a')?.className ?? '';
           return {
             top: at(box.left + box.width / 2, box.top + 12),
@@ -279,9 +293,8 @@ if (browser) {
         note(
           'a screen reader hears which game the button is for',
           (await page
-            .getByRole('link', { name: 'Score this game: Bears against Hawks', exact: true })
-            .count()) === 1 &&
-            (await button.locator('[aria-hidden]').textContent()) === 'Score this game',
+            .getByRole('link', { name: 'Live: Bears against Hawks', exact: true })
+            .count()) === 1 && (await button.locator('[aria-hidden]').textContent()) === 'Live',
           String(await button.textContent()),
         );
 
@@ -308,7 +321,7 @@ if (browser) {
         await offersDrawn(page);
         const schedule = await cardsOn(page);
         note(
-          'the schedule offers "Score this game" on the game under way, recorded live',
+          'the schedule offers "Live" on the game under way, recorded live',
           cardOf(schedule, liveGame)?.offer?.kind === 'score',
           JSON.stringify(cardOf(schedule, liveGame)),
         );
@@ -319,10 +332,13 @@ if (browser) {
           JSON.stringify(cardOf(schedule, trackedTomorrow)),
         );
         note(
-          'the schedule offers "Enter the score" on a game recorded as a final score',
-          cardOf(schedule, finalScoreToday)?.offer?.words === 'Enter the score' &&
+          'the schedule offers "Fill in stats" first on today\'s game recorded as a final score, "Live" beside it',
+          cardOf(schedule, finalScoreToday)?.offer?.words === 'Fill in stats' &&
             cardOf(schedule, finalScoreToday)?.offer?.href ===
-              `/north-valley/admin/games#game-${finalScoreToday}`,
+              `/north-valley/admin/games/${finalScoreToday}` &&
+            cardOf(schedule, finalScoreToday)?.also?.words === 'Live' &&
+            cardOf(schedule, finalScoreToday)?.also?.href ===
+              `/north-valley/score/${finalScoreToday}`,
           JSON.stringify(cardOf(schedule, finalScoreToday)),
         );
         note(
@@ -334,34 +350,45 @@ if (browser) {
         await noSidewaysScroll(page, 'the schedule with the buttons');
         await tallEnough(page, 'the schedule');
 
-        // "Enter the score" leads to that game's entry in Games.
+        // "Fill in stats" leads to that game's own box score grid in Games.
         const enter = page
           .locator('main .ui-game-card', {
             has: page.locator(`a.ui-game-link[href*="${finalScoreToday}"]`),
           })
-          .locator('.ui-game-action a');
+          .locator('.ui-game-action a[data-offer]');
         await enter.scrollIntoViewIfNeeded();
         await Promise.all([
-          page.waitForURL((url) => url.pathname === '/north-valley/admin/games'),
+          page.waitForURL((url) => url.pathname === `/north-valley/admin/games/${finalScoreToday}`),
           enter.click(),
         ]);
-        // The list shows today's game, and the phone lands on its own row, not the list's top.
-        const row = page.locator(`[id="game-${finalScoreToday}"]`);
-        await row.waitFor();
-        await page.waitForTimeout(300);
-        const landed = await row.evaluate((el) => ({
-          top: Math.round(el.getBoundingClientRect().top),
-          height: window.innerHeight,
-          scrolled: window.scrollY,
-        }));
+        await page.getByRole('heading', { level: 1 }).first().waitFor();
         note(
-          '"Enter the score" on a game of today lands on that game\'s own row in Games',
-          new URL(page.url()).hash === `#game-${finalScoreToday}` &&
-            (await row.count()) === 1 &&
-            landed.scrolled > 0 &&
-            landed.top >= 0 &&
-            landed.top < landed.height / 2,
-          `${page.url()} ${JSON.stringify(landed)}`,
+          '"Fill in stats" on a game of today opens that game\'s box score grid',
+          (await page.locator('main input').count()) > 0,
+          page.url(),
+        );
+        await page.goBack();
+        // "Live" beside it opens the same game in the tracker (S-222): every way it offers opens.
+        await offersDrawn(page);
+        const liveToo = page
+          .locator('main .ui-game-card', {
+            has: page.locator(`a.ui-game-link[href*="${finalScoreToday}"]`),
+          })
+          .locator('.ui-game-action a[data-way="live"]');
+        await liveToo.scrollIntoViewIfNeeded();
+        await Promise.all([
+          page.waitForURL((url) => url.pathname === `/north-valley/score/${finalScoreToday}`),
+          liveToo.click(),
+        ]);
+        await page
+          .getByText('This device is scoring the game.')
+          .or(page.getByRole('heading', { level: 2, name: 'Check the game format' }))
+          .or(page.locator('[data-scoring]'))
+          .first()
+          .waitFor();
+        note(
+          '"Live" on today\'s game set to a final score opens it in the tracker',
+          (await page.getByText('not scored live now').count()) === 0,
         );
         await page.goBack();
 
@@ -392,8 +419,8 @@ if (browser) {
         await gameRead;
         await gameOffer(page).waitFor();
         note(
-          'a game\'s page offers "Score this game", to that game\'s opening screen',
-          (await gameOffer(page).textContent())?.trim() === 'Score this game' &&
+          'a game\'s page offers "Live", to that game\'s opening screen',
+          (await gameOffer(page).textContent())?.trim() === 'Live' &&
             (await gameOffer(page).getAttribute('href')) === `/north-valley/score/${liveGame}`,
         );
         await accessible(page, "a game's page with the button");
@@ -423,7 +450,7 @@ if (browser) {
         await page.goto(`${origin}/north-valley`);
         await signInFromMenu(page, scorekeeper);
         await offersDrawn(page);
-        note('the scorekeeper sees "Score this game" before signing out', (await offersNow()) > 0);
+        note('the scorekeeper sees "Live" before signing out', (await offersNow()) > 0);
 
         // Signs out with the account menu.
         await openMenu(page);
@@ -570,15 +597,29 @@ if (browser) {
             cardOf(cards, finalScoreLater)?.offer === null,
           JSON.stringify(cardOf(cards, finalScoreLater)),
         );
-        // Their game of two days ago that nobody scored: "Enter the score", to its row.
+        // Their game of two days ago that nobody scored: "Fill in stats" only, to its grid;
+        // its day has passed, so never "Live" (S-222).
         await open(page, `/quiet-pines/games/${draftUnscored}`);
         await gameOffer(page).waitFor();
         note(
-          'their assigned game of two days ago with no result says "Enter the score"',
-          (await gameOffer(page).textContent())?.trim() === 'Enter the score' &&
+          'their assigned game of two days ago with no result offers only "Fill in stats"',
+          (await gameOffer(page).textContent())?.trim() === 'Fill in stats' &&
             (await gameOffer(page).getAttribute('href')) ===
-              `/quiet-pines/admin/games#game-${draftUnscored}`,
+              `/quiet-pines/admin/games/${draftUnscored}` &&
+            (await gameAlso(page).count()) === 0,
           String(await gameOffer(page).getAttribute('href')),
+        );
+        // Its tracker address, typed or kept, does not start live scoring: it says why, and
+        // "Fill in stats" leads to its grid (S-222). Kept taps are still taken (T-846).
+        await page.goto(`${origin}/quiet-pines/score/${draftUnscored}`);
+        await page.getByText('not scored live now').waitFor();
+        note(
+          'a past day\'s game at its tracker address is refused, with "Fill in stats" to its grid',
+          (await page.getByRole('button', { name: 'Confirm and start scoring' }).count()) === 0 &&
+            (await page.locator('[data-scoring]').count()) === 0 &&
+            (await page
+              .getByRole('link', { name: 'Fill in stats', exact: true })
+              .getAttribute('href')) === `/quiet-pines/admin/games/${draftUnscored}`,
         );
       } finally {
         await context.close();
@@ -614,9 +655,9 @@ if (browser) {
             mainOf(seen).length > 100 && mainOf(seen) === mainOf(signedIn),
           );
           const traces = [
-            'Score this game',
-            'Enter the score',
+            'Fill in stats',
             'data-offer',
+            'data-way',
             '/north-valley/score/',
             '/admin/games#game-',
           ].filter((trace) => signedIn.includes(trace) || seen.includes(trace));

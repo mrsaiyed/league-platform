@@ -13,8 +13,8 @@ import {
 } from './scoring-offers.ts';
 
 const words = {
-  score: 'Score this game',
-  enter: 'Enter the score',
+  score: 'Live',
+  enter: 'Fill in stats',
   which: '{action}: {away} against {home}',
 };
 const address = '/api/v1/leagues/made-up/scoring';
@@ -168,10 +168,21 @@ describe('the page’s one reader of its scoring buttons', () => {
     expect(scoringOfferReply.safeParse({ games: [{ ...offer, href: '/a/score/g' }] }).success).toBe(
       true,
     );
+    const fill = { kind: 'enter', href: '/a/admin/games/g' };
+    expect(
+      scoringOfferReply.safeParse({ games: [{ ...offer, href: '/a/score/g', also: fill }] })
+        .success,
+    ).toBe(true);
     for (const href of ['https://elsewhere.example/x', '//elsewhere.example/x', 'javascript:x']) {
       expect(scoringOfferReply.safeParse({ games: [{ ...offer, href }] }).success, href).toBe(
         false,
       );
+      // The second way leads only to this site too (S-222).
+      const also = { kind: 'enter', href };
+      expect(
+        scoringOfferReply.safeParse({ games: [{ ...offer, href: '/a/score/g', also }] }).success,
+        href,
+      ).toBe(false);
     }
     expect(
       scoringOfferReply.safeParse({ games: [{ ...offer, kind: 'other', href: '/a' }] }).success,
@@ -179,20 +190,16 @@ describe('the page’s one reader of its scoring buttons', () => {
   });
 
   it("names the game for a screen reader, after the button's words", () => {
-    expect(offerWhich(words, 'score', 'Bears', 'Hawks')).toBe(
-      'Score this game: Bears against Hawks',
-    );
-    expect(offerWhich(words, 'enter', 'Bears', 'Hawks')).toBe(
-      'Enter the score: Bears against Hawks',
-    );
+    expect(offerWhich(words, 'score', 'Bears', 'Hawks')).toBe('Live: Bears against Hawks');
+    expect(offerWhich(words, 'enter', 'Bears', 'Hawks')).toBe('Fill in stats: Bears against Hawks');
   });
 
   it('says a team as it is named, braces and dollar signs too', () => {
     expect(offerWhich(words, 'score', '$& Stars', '{home} Club')).toBe(
-      'Score this game: $& Stars against {home} Club',
+      'Live: $& Stars against {home} Club',
     );
     expect(offerWhich(words, 'enter', "$' and $$", '{away}{action}')).toBe(
-      "Enter the score: $' and $$ against {away}{action}",
+      "Fill in stats: $' and $$ against {away}{action}",
     );
   });
 });

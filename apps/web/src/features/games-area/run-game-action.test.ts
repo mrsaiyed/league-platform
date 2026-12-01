@@ -164,11 +164,17 @@ describe('the games area actions', () => {
     expect(result).toEqual({ ok: false, code: 'not-allowed' });
     // And a scorekeeper is offered the score form only, with the names beside each game;
     // a game the tracker has recorded plays of offers no form at all (S-46, step 2.154).
-    const rows = buildGameRows(mine, await ports.namesOf(assignedOnlyLeagueId), {
-      accountId: keeper,
-      isOwner: false,
-      grants,
-    });
+    const rows = buildGameRows(
+      mine,
+      await ports.namesOf(assignedOnlyLeagueId),
+      {
+        accountId: keeper,
+        isOwner: false,
+        grants,
+      },
+      new Map(),
+      '2000-01-01',
+    );
     expect(rows.every((r) => (r.hasPlays ? !r.canScore : r.canScore || r.status === 'final'))).toBe(
       true,
     );
@@ -216,12 +222,18 @@ describe('the games area actions', () => {
       ],
     };
     expect(
-      buildGameRows(list, names, limited).some(
+      buildGameRows(list, names, limited, new Map(), '2000-01-01').some(
         (r) => r.canForfeit || r.canPostpone || r.canCancel || r.canPutBack,
       ),
     ).toBe(false);
     const postponed = list.map((g) => ({ ...g, status: 'postponed' }));
-    const rows = buildGameRows(postponed, names, { accountId: owner, isOwner: true, grants: [] });
+    const rows = buildGameRows(
+      postponed,
+      names,
+      { accountId: owner, isOwner: true, grants: [] },
+      new Map(),
+      '2000-01-01',
+    );
     // A postponed game takes no score; since S-75 (step 2.158) it may be forfeited, cancelled
     // or put back on its date, never postponed again; a cancelled one is only put back.
     expect(rows.some((r) => r.canScore)).toBe(false);
@@ -231,7 +243,13 @@ describe('the games area actions', () => {
       ),
     ).toBe(true);
     const cancelled = list.map((g) => ({ ...g, status: 'cancelled' }));
-    const back = buildGameRows(cancelled, names, { accountId: owner, isOwner: true, grants: [] });
+    const back = buildGameRows(
+      cancelled,
+      names,
+      { accountId: owner, isOwner: true, grants: [] },
+      new Map(),
+      '2000-01-01',
+    );
     expect(back.every((r) => r.canPutBack && !r.canCancel && !r.canScore)).toBe(true);
   });
 
@@ -244,11 +262,17 @@ describe('the games area actions', () => {
       homeScore: null,
       awayScore: null,
     }));
-    const rows = buildGameRows(list, await ports.namesOf(leagueId), {
-      accountId: owner,
-      isOwner: true,
-      grants: [],
-    });
+    const rows = buildGameRows(
+      list,
+      await ports.namesOf(leagueId),
+      {
+        accountId: owner,
+        isOwner: true,
+        grants: [],
+      },
+      new Map(),
+      '2000-01-01',
+    );
     // Its score is the tracker's (S-46); postponing and cancelling keep its line-ups, and a
     // team that did not come may be forfeited (step 2.56). Not "plays are being recorded".
     expect(

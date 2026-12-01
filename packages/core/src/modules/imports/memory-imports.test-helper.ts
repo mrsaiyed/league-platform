@@ -234,11 +234,11 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         isAssigned: async () => false,
         assign: async () => false,
         unassign: async () => false,
-        listWindow: async () => ({ today: '2026-12-20', games: [] }),
-        listByIds: async () => ({ today: '2026-12-20', games: [] }),
-        listNeedingResult: async () => ({ today: '2026-12-20', games: [] }),
+        listWindow: async () => ({ today: '2026-12-20', liveFrom: '2026-12-20', games: [] }),
+        listByIds: async () => ({ today: '2026-12-20', liveFrom: '2026-12-20', games: [] }),
+        listNeedingResult: async () => ({ today: '2026-12-20', liveFrom: '2026-12-20', games: [] }),
         listEarlierRounds: async () => [],
-        listEarlierGames: async () => ({ today: '2026-12-20', games: [] }),
+        listEarlierGames: async () => ({ today: '2026-12-20', liveFrom: '2026-12-20', games: [] }),
         find: async (id) => s.games.find((g) => g.id === id),
         lockGame: async (id) => s.games.some((g) => g.id === id),
         setResult: async (id, change, version) => {
@@ -274,6 +274,7 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         inBin: async () => false,
         seasonArchived: async () => false,
         hasPlays: async (gameId) => s.tracked.includes(gameId),
+        scoringOpened: async (gameId) => s.tracked.includes(gameId),
         findSeason: async (id) => {
           const season = s.seasons.find((x) => x.id === id);
           return season === undefined ? undefined : { programId: season.programId, rules: null };

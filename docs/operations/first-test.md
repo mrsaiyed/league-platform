@@ -128,7 +128,8 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
    it says: "Everyone can see First Season." There is nothing to tap here; do not tap
    "Hide it again".
 7. **Open the tracker where a scorer finds it.** Open the league's home page,
-   `…/still-waters`. Both games are there, each with a "Score this game" button. Tap it on
+   `…/still-waters`. Both games are there, each with a "Live" button (and a "Fill in stats"
+   button beside it, for entering the box score afterwards: not needed here). Tap "Live" on
    the first game, today's, the one that shows Wolves and Ravens in that order. The tracker
    opens; if it shows "Check the game format", tap "Confirm and start scoring".
 8. **Pick the fives.** Under each team it says "Pick the starting 5: tap players below."

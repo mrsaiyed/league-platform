@@ -409,9 +409,13 @@ describe('the box score grid', () => {
     expect(after.locked).toBe('decided');
     expect(after.lines.find((l) => l.personId === someone)?.stats).toEqual({ points: 20 });
     // The games list now links the final box-score game to its grid.
-    const row = buildGameRows(await games(), { teams: {}, scorekeepers: {} }, undefined).find(
-      (r) => r.id === target?.id,
-    );
+    const row = buildGameRows(
+      await games(),
+      { teams: {}, scorekeepers: {} },
+      undefined,
+      new Map(),
+      '2000-01-01',
+    ).find((r) => r.id === target?.id);
     expect(row?.boxScoreLink).toBe(true);
     // Saving again is refused; reopening needs a reason.
     expect(await runBoxScoreAction('save', fields, ctx, ports.deps)).toEqual({
@@ -488,9 +492,13 @@ describe('the box score grid', () => {
     const { ports, ctx, games, sheetOf } = setup();
     const live = (await games()).find((g) => g.status === 'live');
     expect((await sheetOf(live?.id ?? '')).locked).toBe('tracked');
-    const row = buildGameRows(await games(), { teams: {}, scorekeepers: {} }, undefined).find(
-      (r) => r.id === live?.id,
-    );
+    const row = buildGameRows(
+      await games(),
+      { teams: {}, scorekeepers: {} },
+      undefined,
+      new Map(),
+      '2000-01-01',
+    ).find((r) => r.id === live?.id);
     expect(row?.boxScoreLink).toBe(false);
     expect(
       await runBoxScoreAction(

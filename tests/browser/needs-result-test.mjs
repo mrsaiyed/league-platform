@@ -414,10 +414,13 @@ if (browser) {
       const { page } = keeper;
       await page.goto(`${origin}/quiet-pines/admin`);
       await page.getByRole('heading', { level: 1, name: 'Your games' }).waitFor();
+      // "Fill in stats" leads to the game's own box score grid in Games (S-222); the list of
+      // games is a step back from there.
       await Promise.all([
-        page.waitForURL((url) => url.pathname === '/quiet-pines/admin/games'),
-        page.getByRole('link', { name: 'Enter the score' }).first().click(),
+        page.waitForURL((url) => url.pathname.startsWith('/quiet-pines/admin/games/')),
+        page.getByRole('link', { name: 'Fill in stats', exact: true }).first().click(),
       ]);
+      await page.goto(`${origin}/quiet-pines/admin/games`);
       await page.getByRole('heading', { level: 1, name: 'Games' }).waitFor();
       const theirs = await idsIn(part(page, 'Needs a result'));
       note(

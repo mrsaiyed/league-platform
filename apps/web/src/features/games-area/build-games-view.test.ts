@@ -25,13 +25,20 @@ const game = (over: Partial<MyGame>): MyGame => ({
   leagueScores: true,
   viewable: true,
   hasPlays: false,
+  scoringOpened: false,
   version: 2,
   forfeitScore: { winner: 20, loser: 0 },
   ...over,
 });
 
 const rowOf = (over: Partial<MyGame>) => {
-  const [row] = buildGameRows([game(over)], { teams: {}, scorekeepers: {} }, owner);
+  const [row] = buildGameRows(
+    [game(over)],
+    { teams: {}, scorekeepers: {} },
+    owner,
+    new Map(),
+    '2000-01-01',
+  );
   if (row === undefined) throw new Error('no row');
   return row;
 };
@@ -81,6 +88,7 @@ describe('buildGameRows', () => {
         { teams: {}, scorekeepers: {} },
         owner,
         new Map([[game({}).id, correct]]),
+        '2000-01-01',
       );
     expect(rows(true)[0]?.reopen).toEqual(correct);
     expect(rows(false)[0]?.reopen).toBeUndefined();

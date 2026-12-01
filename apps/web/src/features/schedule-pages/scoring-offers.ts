@@ -1,4 +1,4 @@
-// The "Score this game" buttons of a public page (step 2.153; S-38, S-50), as the page's
+// The "Live" and "Fill in stats" buttons of a public page (step 2.153, step 2.265; S-38, S-50, S-222), as the page's
 // script reads them once the page has arrived: one small private read for the person signed
 // in on this device (GET /api/v1/leagues/{leagueId}/scoring, scoring-offers-endpoint.ts). The
 // buttons are never part of the page, which is the same for everyone who opens it (T5 §4):
@@ -20,9 +20,14 @@ export const scoringOfferReply = z.object({
   games: z.array(
     z.object({
       gameId: z.string(),
-      /** `score`: the tracker's opening screen. `enter`: the game's entry in Games. */
+      /**
+       * The main one of the two ways to score it (S-222, S-245). `score`: "Live", the
+       * tracker's opening screen. `enter`: "Fill in stats", the game's box score grid in Games.
+       */
       kind: z.enum(['score', 'enter']),
       href: ownAddress,
+      /** The other way, when it is offered too: never "Live" once the game's day has passed. */
+      also: z.object({ kind: z.enum(['score', 'enter']), href: ownAddress }).optional(),
     }),
   ),
   words: z.object({ score: z.string(), enter: z.string(), which: z.string() }).optional(),
@@ -159,8 +164,8 @@ export const browserReadOffers: ReadOffers = async (address, gameIds) => {
 export const pageScoringOffers = sharedScoringOffers(browserReadOffers);
 
 /**
- * What a screen reader hears for a button where several are near, naming the game: "Score
- * this game: Bears against Hawks". The message's braces are filled in one pass, so a team
+ * What a screen reader hears for a button where several are near, naming the game: "Live:
+ * Bears against Hawks". The message's braces are filled in one pass, so a team
  * named with braces or $ patterns is said as it is named.
  */
 export function offerWhich(

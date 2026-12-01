@@ -17,9 +17,9 @@
 // In a league that is archived or suspended nothing is scored (U-9): the page says which,
 // rather than "you do not have access".
 //
-// Only a game recorded live is scored here: one recorded as a final score or a box score
-// is shown how it is recorded and where its score is entered, and nothing of it goes to
-// the device.
+// Every game still to play or being played is scored here, however it is set to be
+// recorded (S-222), except one whose day has passed in the league's time zone: that is
+// sent to fill in its stats in Games, and nothing of it goes to the device.
 //
 // The rosters go to the device with the page and are stored there under the signed-in
 // account, so the device can let go of another account's games (T-115); the device
@@ -31,7 +31,13 @@
 // the league's own message pages, so it draws the league's look around itself here.
 import { catalogs, en } from '@srleagues/site';
 import { MessagePage } from '@srleagues/ui';
-import { leagueUrl, listMyGames, platformUrl, readTrackerRosters } from '@srleagues/core';
+import {
+  leagueUrl,
+  listMyGames,
+  listScoringOffers,
+  platformUrl,
+  readTrackerRosters,
+} from '@srleagues/core';
 import { forbidden, notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AccountButton, accountMenuOf, DesignStyle } from '../shell/index.ts';
@@ -45,6 +51,7 @@ import { loadLeaguePage, signedInEmail } from '../../server/load-league-page.ts'
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import { giveNameFirstUrl, signInFirstUrl } from '../../server/sign-in-first.ts';
 import { deviceRosters } from './device-rosters.ts';
+import { liveOfferStep } from './live-offer.ts';
 import { trackerRostersReply } from '../../server/tracker-rosters-reply.ts';
 import { notScoredBecause, scoresOnly } from './my-games.ts';
 import { trackerCatalog } from './tracker-catalog.ts';
@@ -72,7 +79,10 @@ export async function TrackerPage({
   const backHref = scoresOnly(view.areas)
     ? leagueUrl(here, 'admin')
     : leagueUrl(here, 'admin-area', { area: 'games' });
-  const refusal = (message: TextKey, enter?: { readonly href: string }) => (
+  const refusal = (
+    message: TextKey,
+    enter?: { readonly href: string; readonly label?: TextKey },
+  ) => (
     <LeagueLook league={here}>
       {accountMark}
       <TrackerRefusal
@@ -97,20 +107,30 @@ export async function TrackerPage({
   }
   // Only a signed-in account may score, so the read above already refused a visitor.
   if (context.accountId === null) return forbidden();
-  if (read.value.recording !== 'live') {
-    // A game still to be played or being played is scored in the games area; one over,
-    // postponed or cancelled is not scored now at all.
-    const open = read.value.status === 'scheduled' || read.value.status === 'live';
-    if (!open) return refusal('tracker.readOnly.game-not-live');
-    const boxScore = read.value.recording === 'box-score';
-    return refusal(boxScore ? 'tracker.notLive.box-score' : 'tracker.notLive.final-score', {
-      href: boxScore
-        ? leagueUrl(here, 'admin-area', { area: 'games', subpath: [read.value.gameId] })
-        : leagueUrl(here, 'admin-area', { area: 'games' }),
+  // Every game may be scored live (S-222), however it is set to be recorded, and one still
+  // to play whose day has passed is never scored live afterwards: its stats are filled in
+  // in Games instead. One over, postponed or cancelled is not scored now at all; but one
+  // recorded live still opens here, as before step 2.265: the tracker shows it over, as
+  // its plays left it (a new device reads them), with its own read-only states.
+  const open = read.value.status === 'scheduled' || read.value.status === 'live';
+  if (!open && read.value.recording !== 'live') return refusal('tracker.readOnly.game-not-live');
+  const trackerHref = leagueUrl(here, 'score', { game: read.value.gameId });
+  if (open) {
+    // Not known (T-851): a failed read, or one that left the game out, is refused, not let
+    // through, with the same address again as the way on (liveOfferStep).
+    const offers = await listScoringOffers(
+      context,
+      { gameIds: [read.value.gameId], anyDay: true },
+      ports.games.deps,
+    );
+    const fillHref = leagueUrl(here, 'admin-area', {
+      area: 'games',
+      subpath: [read.value.gameId],
     });
+    const step = liveOfferStep(offers, read.value.gameId, trackerHref, fillHref);
+    if (!step.open) return refusal(step.key, step.way);
   }
   const names = await ports.games.namesOf(here.id);
-  const trackerHref = leagueUrl(here, 'score', { game: read.value.gameId });
   // The title says the game's day and time (checklist A3), in the league's time zone. The
   // scorekeeper's own list of games holds it; a game no longer on that list has none here.
   const listed = await listMyGames(context, {}, ports.games.deps);
@@ -190,7 +210,7 @@ function TrackerRefusal({
 }: {
   readonly message: TextKey;
   readonly backHref: string;
-  readonly enter?: { readonly href: string };
+  readonly enter?: { readonly href: string; readonly label?: TextKey };
 }) {
   if (enter === undefined) {
     return (
@@ -204,7 +224,7 @@ function TrackerRefusal({
     <MessagePage title={t('tracker.title')}>
       <p role="alert">{t(message)}</p>
       <a className="ui-button" data-kind="main" href={enter.href}>
-        {t('admin.myGames.enterScore')}
+        {t(enter.label ?? 'admin.games.way.fill')}
       </a>
       <a className="ui-button" href={backHref}>
         {t('tracker.back')}
