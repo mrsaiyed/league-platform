@@ -8,8 +8,7 @@ import { loadLeaguePage } from '../../../server/load-league-page.ts';
 /**
  * The admin's home; for someone who only scores, their games and nothing else (P4 §4).
  * Someone not signed in is sent to sign in and brought back here (step 2.33). `?season=`
- * picks the season its lines are about, and `?q=` is what its search box was asked
- * (step 2.129).
+ * picks the season its lines are about (step 2.129); its search box posts (T-870).
  */
 export default async function Page({
   params,
@@ -25,7 +24,6 @@ export default async function Page({
     <StaffHome
       view={view}
       asked={firstValue(query['season'])}
-      words={firstValue(query['q'])}
       anchors={{ needsResult: needsResultAnchor, waiting: waitingListAnchor }}
     />
   );

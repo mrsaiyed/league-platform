@@ -1,14 +1,19 @@
 // The admin home's search box (step 2.129, T-869): people by their name, teams by
 // theirs, games by the name of either team; none in the bin, each team and game with
-// its season and program, so core cuts them to what the person may read. Only the
-// kinds asked for are read at all. A season and a team are found by their id from a row
+// its season and program. Only the kinds asked for are read at all, and teams and games
+// only in the programs core hands in (the ones the person may read them in), so the
+// limit counts only what they may see (T-870). A season and a team are found by their id from a row
 // of the league, so each is the league's own: the one league filter is the row's.
-import type { NameSearchFound, NameSearchKinds } from '@srleagues/core';
+import type { NameSearchFound, NameSearchKinds, NameSearchPrograms } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 /** Makes `%`, `_` and `\` in what someone typed match themselves. */
 const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/** Whether a kind is read at all: not when it is asked in no program. */
+const readsIn = (programs: NameSearchPrograms): programs is 'every' | readonly string[] =>
+  programs === 'every' || (programs !== null && programs.length > 0);
 
 const curly = '‘’';
 const plain = "''";
@@ -41,7 +46,9 @@ export async function searchByName(
         .limit(limit)
         .execute()
     : [];
-  const teams = kinds.teams
+  const teamPrograms = kinds.teams;
+  const gamePrograms = kinds.games;
+  const teams = readsIn(teamPrograms)
     ? await tx
         .selectFrom('teams')
         .innerJoin('seasons', 'seasons.id', 'teams.season_id')
@@ -56,13 +63,16 @@ export async function searchByName(
         .where('teams.deleted_at', 'is', null)
         .where('seasons.deleted_at', 'is', null)
         .where(sql<boolean>`translate(teams.name, ${curly}, ${plain}) ilike ${pattern}`)
+        .$if(teamPrograms !== 'every', (q) =>
+          q.where('seasons.program_id', 'in', teamPrograms === 'every' ? [] : teamPrograms),
+        )
         .orderBy(sql`lower(teams.name)`)
         .orderBy('seasons.name')
         .orderBy('teams.id')
         .limit(limit)
         .execute()
     : [];
-  const games = kinds.games
+  const games = readsIn(gamePrograms)
     ? await tx
         .selectFrom('games')
         .innerJoin('seasons', 'seasons.id', 'games.season_id')
@@ -85,6 +95,9 @@ export async function searchByName(
             sql<boolean>`translate(home.name, ${curly}, ${plain}) ilike ${pattern}`,
             sql<boolean>`translate(away.name, ${curly}, ${plain}) ilike ${pattern}`,
           ]),
+        )
+        .$if(gamePrograms !== 'every', (q) =>
+          q.where('seasons.program_id', 'in', gamePrograms === 'every' ? [] : gamePrograms),
         )
         // The newest first; a game with no time yet before them all.
         .orderBy(sql`games.starts_at desc nulls first`)

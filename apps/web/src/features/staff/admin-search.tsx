@@ -1,6 +1,7 @@
 // The admin home's search box (step 2.129, T-869): a person, a team or a game by name.
-// A plain GET form, so it works with scripts off and the words stay in the box on the
-// answer page; the read (core's searchByName) gives each person only what they may read,
+// A posted form (T-870), so the words (an email included) never ride in an address: the
+// action leaves them as a one-time notice and sends the browser back here, the season
+// kept, with scripts on or off; the box takes them, keeps them and searches. The read (core's searchByName) gives each person only what they may read,
 // and every answer links to its screen by the one address helper (T-34).
 import { leagueUrl, searchByName, type LeagueAddressee } from '@srleagues/core';
 import { webPorts } from '../../server/container.ts';
@@ -8,30 +9,30 @@ import { commandContextOf } from '../../server/context.ts';
 import { gameWhenText } from '../../server/game-when.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { locale, t } from '../../server/messages.ts';
+import { takeNotice } from '../list-forms/answer.ts';
+import { adminSearchAction } from './admin-search-action.ts';
+import { searchMaxLength } from './admin-search-words.ts';
 import { StaffField } from './pieces.tsx';
-
-/** The longest words the box sends (the read refuses more). */
-const searchMaxLength = 100;
 
 export async function AdminSearch({
   view,
-  words,
   season,
 }: {
   readonly view: LeagueView;
-  /** The `?q=` of the home's address, if any. */
-  readonly words: string | undefined;
   /** The `?season=` of the home's address, kept for the season picker. */
   readonly season: string | undefined;
 }) {
   const league: LeagueAddressee = view.context.league;
-  const asked = (words ?? '').trim().slice(0, searchMaxLength);
+  // What the box was sent, left by its action for this person once (never the address).
+  const sent = takeNotice(commandContextOf(view.context), 'search');
+  const asked = (sent?.name ?? '').trim().slice(0, searchMaxLength);
   return (
     <section aria-labelledby="staff-home-search" data-admin-search="">
       <h2 id="staff-home-search" className="staff-label">
         {t('admin.home.search.title')}
       </h2>
-      <form action={leagueUrl(league, 'admin')} method="get" role="search" className="staff-form">
+      <form action={adminSearchAction} role="search" className="staff-form">
+        <input type="hidden" name="league" value={league.slug} />
         {season === undefined ? null : <input type="hidden" name="season" value={season} />}
         <StaffField label={t('admin.home.search.label')}>
           <input

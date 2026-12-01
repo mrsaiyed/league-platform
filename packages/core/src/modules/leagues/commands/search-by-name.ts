@@ -4,7 +4,8 @@
 // `people.read` league-wide (people are the league's own, people/policy.ts), a team
 // with `teams.manage` at its season's program, a game with `schedule.read` at its
 // season's program (the rule the schedule's own reads keep). A kind the person may
-// read nowhere is not read at all.
+// read nowhere is not read at all; teams and games are read only in the programs the
+// person may read them in, so the read's own limit counts only what they may see (T-870).
 import { z } from 'zod';
 import { defineCommand, ok, type Result } from '../../../command/index.ts';
 import {
@@ -14,12 +15,10 @@ import {
   type AccessHolder,
   type Permission,
 } from '../../access/index.ts';
-import type { NameSearchTx } from '../ports.ts';
+import type { NameSearchPrograms, NameSearchTx } from '../ports.ts';
 
 /** How many of each kind the box shows. */
 export const nameSearchShown = 10;
-/** How many of each kind are read before the program cut, so a program's own still show. */
-const nameSearchRead = 50;
 
 export type NameSearchResult = {
   readonly people: readonly {
@@ -45,12 +44,25 @@ export type NameSearchResult = {
 
 const nothing: NameSearchResult = { people: [], teams: [], games: [] };
 
-/** Whether `holder` holds `permission` anywhere: the league, or a grant of a program. */
-const anywhere = (holder: AccessHolder, permission: Permission): boolean =>
-  holder.isOwner ||
-  holder.grants.some(
-    (grant) => grant.revokedAt === null && allows(holder, permission, grant.scope),
-  );
+/**
+ * Where `holder` holds `permission`: every program (the league's own), the programs of
+ * their grants that give it, or nowhere (`null`).
+ */
+const programsOf = (holder: AccessHolder, permission: Permission): NameSearchPrograms => {
+  if (allows(holder, permission, leagueScope)) return 'every';
+  const ids = [
+    ...new Set(
+      holder.grants.flatMap((grant) =>
+        grant.revokedAt === null &&
+        grant.scope.type === 'program' &&
+        allows(holder, permission, grant.scope)
+          ? [grant.scope.id]
+          : [],
+      ),
+    ),
+  ].sort();
+  return ids.length === 0 ? null : ids;
+};
 
 const inProgram = (holder: AccessHolder, permission: Permission, programId: string) =>
   allows(holder, permission, { type: 'program', id: programId });
@@ -67,13 +79,13 @@ export const searchByName = defineCommand({
     if (holder === undefined) return ok(nothing);
     const kinds = {
       people: allows(holder, 'people.read', leagueScope),
-      teams: anywhere(holder, 'teams.manage'),
-      games: anywhere(holder, 'schedule.read'),
+      teams: programsOf(holder, 'teams.manage'),
+      games: programsOf(holder, 'schedule.read'),
     };
-    if (!kinds.people && !kinds.teams && !kinds.games) return ok(nothing);
+    if (!kinds.people && kinds.teams === null && kinds.games === null) return ok(nothing);
     // A curly apostrophe (as a phone types "o’neill") is a plain one, as People's search.
     const words = input.words.replace(/[‘’]/g, "'");
-    const found = await tx.search.byName(words, kinds, nameSearchRead);
+    const found = await tx.search.byName(words, kinds, nameSearchShown);
     return ok({
       people: kinds.people
         ? found.people
@@ -81,11 +93,14 @@ export const searchByName = defineCommand({
             .map(({ id, firstName, lastName }) => ({ id, firstName, lastName }))
         : [],
       teams: found.teams
-        .filter((team) => kinds.teams && inProgram(holder, 'teams.manage', team.programId))
+        // The read cut them already; kept here so a store that did not still shows none.
+        .filter((team) => kinds.teams !== null && inProgram(holder, 'teams.manage', team.programId))
         .slice(0, nameSearchShown)
         .map(({ id, name, seasonId, seasonName }) => ({ id, name, seasonId, seasonName })),
       games: found.games
-        .filter((game) => kinds.games && inProgram(holder, 'schedule.read', game.programId))
+        .filter(
+          (game) => kinds.games !== null && inProgram(holder, 'schedule.read', game.programId),
+        )
         .slice(0, nameSearchShown)
         .map(({ id, seasonId, seasonName, startsAt, homeTeamName, awayTeamName }) => ({
           id,

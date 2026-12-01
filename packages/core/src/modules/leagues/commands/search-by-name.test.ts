@@ -120,12 +120,26 @@ describe('searchByName (step 2.129, T-869)', () => {
 
   it('reads no kind the person may read nowhere', async () => {
     expect((await search('registrar')).asked.map((a) => a.kinds)).toEqual([
-      { people: true, teams: false, games: false },
+      { people: true, teams: null, games: null },
     ]);
     expect((await search('program-scheduler')).asked.map((a) => a.kinds)).toEqual([
-      { people: false, teams: false, games: true },
+      { people: false, teams: null, games: ['p2'] },
     ]);
     expect((await search('editor')).asked).toEqual([]);
+  });
+
+  // T-870: the store is handed the programs, so its own limit counts only what the
+  // person may see; a program-limited role is never given the whole league's rows.
+  it('hands the store the programs the person may read teams and games in', async () => {
+    expect((await search(ownerId)).asked.map((a) => a.kinds)).toEqual([
+      { people: true, teams: 'every', games: 'every' },
+    ]);
+    expect((await search('scheduler')).asked.map((a) => a.kinds)).toEqual([
+      { people: false, teams: null, games: 'every' },
+    ]);
+    expect((await search('program-admin')).asked.map((a) => a.kinds)).toEqual([
+      { people: false, teams: ['p2'], games: ['p2'] },
+    ]);
   });
 
   it('refuses a visitor', async () => {

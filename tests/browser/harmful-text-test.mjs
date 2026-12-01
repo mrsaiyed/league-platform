@@ -128,9 +128,9 @@ const formatBoxes = Object.fromEntries(
   FORMAT_BOXES.map((name) => [name, "the format form's boxes are typed"]),
 );
 const FIELDS = {
-  // Step 2.129: the admin home's search box, a GET form: the attack rides in `?q=`, which
-  // every page here is opened with (questionsOf), and is shown back in the box and the answer.
-  '/[league]/admin': { q: 'asked in the address (?q=), shown back' },
+  // Step 2.129: the admin home's search box, posted (T-870): the attack is typed and sent,
+  // left as a one-time notice, and shown back in the box and the answer.
+  '/[league]/admin': { q: 'posted to its action, shown back once' },
   // Step 2.269: the set-up's "Name and place" screen, drawn only for a league not set up
   // (North Valley here, by LOCAL_NOT_SET_UP below); saved through League settings' own commands (set_name,
   // set_profile), whose fields this test already attacks there.

@@ -45,14 +45,11 @@ const mainActions: readonly (readonly [Area, TextKey])[] = [
 export async function StaffHome({
   view,
   asked,
-  words,
   anchors,
 }: {
   readonly view: LeagueView;
   /** The `?season=` of the home's address, if any (step 2.129's season picker). */
   readonly asked?: string | undefined;
-  /** The `?q=` of the home's address, if any: what the search box was asked (step 2.129). */
-  readonly words?: string | undefined;
   readonly anchors: HomeAnchors;
 }) {
   const league = view.context.league;
@@ -87,7 +84,7 @@ export async function StaffHome({
       <SetupOffer league={league.slug} />
       {/* What is waiting, today's games, the season's numbers and the first-time list (step 2.129). */}
       {/* A person, a team or a game by name, each only if this person may open it (T-869). */}
-      {ready.length === 0 ? null : <AdminSearch view={view} words={words} season={asked} />}
+      {ready.length === 0 ? null : <AdminSearch view={view} season={asked} />}
       {ready.length === 0 ? null : <AdminHomeBoard view={view} asked={asked} anchors={anchors} />}
       {ready.length === 0 ? null : (
         <section aria-labelledby="staff-home-areas">

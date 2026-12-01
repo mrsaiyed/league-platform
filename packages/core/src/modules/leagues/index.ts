@@ -273,6 +273,7 @@ export type {
   LeaguesTx,
   NameSearchFound,
   NameSearchKinds,
+  NameSearchPrograms,
   NameSearchStore,
   NameSearchTx,
   NewDivision,

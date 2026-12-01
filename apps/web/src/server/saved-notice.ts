@@ -40,6 +40,8 @@ export const noticeScreens = [
   // Handing the league over and leaving it, what came of each (step 2.133 part 3).
   'hand-over',
   'leave-league',
+  // The admin home's search box (step 2.129, T-870): the words searched, posted, as `name`.
+  'search',
 ] as const;
 export type NoticeScreen = (typeof noticeScreens)[number];
 

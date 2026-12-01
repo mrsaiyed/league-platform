@@ -85,7 +85,7 @@ registerCommandCase(setSeasonRosterSettings, harnessTx, {
 registerIsolationCase({
   subject: searchByName,
   name: "search by name where the target's people, teams and games match",
-  run: (scope) => searchByName(scope, 'e', { people: true, teams: true, games: true }, 50),
+  run: (scope) => searchByName(scope, 'e', { people: true, teams: 'every', games: 'every' }, 50),
 });
 
 registerCommandCase(searchByNameCommand, harnessTx, {

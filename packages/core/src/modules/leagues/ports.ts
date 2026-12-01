@@ -521,15 +521,24 @@ export type NameSearchFound = {
   }[];
 };
 
+/**
+ * Where a search reads teams or games: `null` not at all, `'every'` in every program,
+ * or only in the programs listed (the ones the person may read there).
+ */
+export type NameSearchPrograms = null | 'every' | readonly string[];
+
 /** Which kinds a search reads at all: a kind the person may read nowhere is never read. */
 export type NameSearchKinds = {
   readonly people: boolean;
-  readonly teams: boolean;
-  readonly games: boolean;
+  readonly teams: NameSearchPrograms;
+  readonly games: NameSearchPrograms;
 };
 
 export type NameSearchStore = {
-  /** At most `limit` of each kind asked for, matching `words` anywhere in the name. */
+  /**
+   * At most `limit` of each kind asked for, matching `words` anywhere in the name; teams
+   * and games only in the programs `kinds` names, cut in the read itself (T-870).
+   */
   readonly byName: (
     words: string,
     kinds: NameSearchKinds,

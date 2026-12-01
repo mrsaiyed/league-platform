@@ -713,8 +713,8 @@ const cases = [
       'href="/north-valley/admin/games?season=fall-2026"',
     ],
   ],
-  // The home's search box (step 2.129, T-869): a GET form whose words stay in the box, and
-  // answers each a link to its admin screen; the season asked is carried with the words.
+  // The home's search box (step 2.129, T-869, T-870): a posted form that carries the season
+  // asked; words in the address are never searched (the box posts them), so none come back.
   [
     'owner',
     '/north-valley/admin?season=fall-2026&q=hawks',
@@ -722,16 +722,11 @@ const cases = [
     [
       'data-admin-search=""',
       'name="q"',
-      'value="hawks"',
+      'name="league" value="north-valley"',
       'name="season" value="fall-2026"',
-      'data-found-team=',
-      'href="/north-valley/admin/teams/',
-      'data-found-game=',
-      'href="/north-valley/admin/games/',
     ],
+    ['data-found-team=', 'data-found-game=', 'data-search-none'],
   ],
-  // A scheduler asking the same is given its games and no team (teams.manage, T-869).
-  ['scheduler', '/north-valley/admin?q=hawks', 200, ['data-found-game='], ['data-found-team=']],
   // The button lands on the Games screen's "Needs a result" list.
   ['owner', '/north-valley/admin/games', 200, ['id="needs-result"', 'Needs a result']],
   // A scheduler has Schedule and Games, so the same lines; no people lines, and none of
