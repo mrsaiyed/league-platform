@@ -1038,6 +1038,43 @@ describe("the league's choice for players added at the table (S-6, step 2.71)", 
     expect(statusesOf(await run(t, commands([renumber])))).toEqual(['accepted']);
   });
 
+  // S-262: a phone with no signal adds the visitors and scores; the admin switches to
+  // "not allowed"; the phone comes back. Taps made before the switch are never lost.
+  const switchedAt = (at: number) => ({
+    'games.tablePlayers': [
+      {
+        level: 'league' as const,
+        document: { version: 1, value: 'notAllowed' },
+        savedAt: new Date(at).toISOString(),
+      },
+    ],
+  });
+  const doneTest = () =>
+    commands([
+      ...addEight,
+      { type: 'lineup', side: 'home', playerIds: homeIds },
+      { type: 'lineup', side: 'away', playerIds: [1, 2, 3, 4, 5].map(walkUp) },
+      { type: 'start' },
+      { type: 'score', side: 'away', playerId: twelve, points: 2 },
+    ]);
+
+  it('not allowed after the taps (S-262): the adds tapped before the switch are taken to review, and the score counts', async () => {
+    const t = setUp({ settings: switchedAt(startOfTest + 60_000) });
+    const list = doneTest();
+    expect(statusesOf(await run(t, list))).toEqual(list.map(() => 'accepted'));
+    expect(t.db.state.tableMarks.map((m) => m.needsReview)).toEqual(eight.map(() => true));
+    expect(t.db.state.games[0]).toMatchObject({ status: 'live', awayScore: 2 });
+  });
+
+  it('not allowed before the taps (S-262): the adds are refused as before', async () => {
+    const t = setUp({ settings: switchedAt(startOfTest - 1000) });
+    const result = await run(t, doneTest());
+    expect(statusesOf(result).slice(0, 8)).toEqual(eight.map(() => 'refused'));
+    expect(reasonOf(result)).toMatchObject({ problem: 'not-allowed' });
+    expect(t.db.state.tableMarks).toEqual([]);
+    expect(t.db.state.games[0]).toMatchObject({ awayScore: 0 });
+  });
+
   it('allowed with no review: takes the player unmarked, so nobody waits for review', async () => {
     const t = setUp({ settings: choice('allowed') });
     expect(statusesOf(await run(t, commands([add(1, '12', 'Sam Lee')])))).toEqual(['accepted']);
@@ -1064,6 +1101,18 @@ describe("the league's choice for players added at the table (S-6, step 2.71)", 
     expect(t.db.state.tableMarks.map((m) => [m.personId, m.needsReview])).toEqual([
       [walkUp(1), false],
       [walkUp(2), true],
+    ]);
+  });
+
+  it('allowed with no review: a number only the database sees as worn is taken to review, never refused (S-44)', async () => {
+    const t = setUp({
+      settings: choice('allowed'),
+      uniqueJerseys: true,
+      unseenJerseys: [{ teamId: awayTeamId, jersey: '12' }],
+    });
+    expect(statusesOf(await run(t, commands([add(1, '12')])))).toEqual(['accepted']);
+    expect(t.db.state.tableMarks.map((m) => [m.personId, m.needsReview])).toEqual([
+      [walkUp(1), true],
     ]);
   });
 

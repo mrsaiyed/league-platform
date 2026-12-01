@@ -11,7 +11,9 @@
 //   starting setting has it, to review. The league's setting (S-6, step 2.71) may also
 //   say "allowed, with no review": the player is then taken as an admin would confirm
 //   them (S-260), unless their number is already worn, when they wait for review all the
-//   same; or "not allowed": the player is refused, `not-allowed`. Under either "allowed",
+//   same; or "not allowed": the player is refused, `not-allowed`, unless the add was
+//   tapped before the league switched to it, when they are taken to review (S-262: game
+//   night never loses taps). Under either "allowed",
 //   a number already worn never refuses the player (S-44): they are taken, and the answer carries a notice naming
 //   who wears it; the season's unique-numbers rule is applied when an admin confirms
 //   them (migration 0015).
@@ -111,6 +113,24 @@ export async function tablePlayersOf(tx: {
   readonly games: Pick<GamesTx['games'], 'leagueSettingRows'>;
 }): Promise<(typeof tablePlayersChoices)[number]> {
   return lookupSetting(tablePlayers, await tx.games.leagueSettingRows(tablePlayers.key)).value;
+}
+
+/**
+ * The league's choice as it stood when an add was tapped (S-262): game night never loses
+ * taps, so an add tapped before the league switched to "not allowed" (its tap time
+ * against the time the setting was last saved) is taken, and waits for an admin's
+ * review whatever the setting was. A setting saved at an unknown time counts as in force.
+ */
+export async function tablePlayersAt(
+  tx: { readonly games: Pick<GamesTx['games'], 'leagueSettingRows'> },
+  tappedAt: number,
+): Promise<(typeof tablePlayersChoices)[number] | 'tappedBeforeNotAllowed'> {
+  const rows = await tx.games.leagueSettingRows(tablePlayers.key);
+  const choice = lookupSetting(tablePlayers, rows).value;
+  if (choice !== 'notAllowed') return choice;
+  const saved = rows.find((row) => row.level === 'league')?.savedAt;
+  const savedAt = saved === undefined ? Number.NaN : Date.parse(saved);
+  return Number.isFinite(savedAt) && tappedAt < savedAt ? 'tappedBeforeNotAllowed' : choice;
 }
 
 /** A refusal with its fixed sentence for the log. */
@@ -220,8 +240,10 @@ export async function applyTablePlayer(args: {
    */
   readonly linesKept: boolean;
   readonly input: TablePlayerInput;
+  /** When the change was tapped (ms), never later than the batch's now. */
+  readonly tappedAt: number;
 }): Promise<{ readonly taken: TableTaken } | { readonly refused: TableRefusal }> {
-  const { context, tx, game, roster, state, uniqueJerseys, linesKept, input } = args;
+  const { context, tx, game, roster, state, uniqueJerseys, linesKept, input, tappedAt } = args;
   const refuse = (problem: TablePlayerProblem, wornBy?: WornBy) => ({
     refused: tableRefusal(problem, wornBy),
   });
@@ -232,9 +254,10 @@ export async function applyTablePlayer(args: {
   const target = { type: 'team', id: teamId } as const;
 
   if (input.type === 'add-player') {
-    const choice = await tablePlayersOf(tx);
+    const choice = await tablePlayersAt(tx, tappedAt);
     if (choice === 'notAllowed') return refuse('not-allowed');
-    const review = choice === 'allowedFlagged';
+    // Flagged, or tapped before the switch to "not allowed" (S-262): an admin reviews them.
+    const review = choice !== 'allowed';
     if (!randomId.test(personId)) return refuse('player-id-taken');
     const name = splitTableName(input.name);
     if (name === undefined) return refuse('name-not-readable');
@@ -250,16 +273,27 @@ export async function applyTablePlayer(args: {
     // number already worn is taken, and that one player waits for an admin after all, so
     // the clash is put right on the league's own screens (the database's unique rule
     // leaves out a player waiting for review, 0015). Otherwise they count as confirmed.
-    const needsReview = review || wornBy !== undefined;
-    const added = await tx.liveGames.addTablePlayer({
-      personId,
-      teamId,
-      gameId: game.id,
-      jerseyNumber,
-      firstName: name.firstName,
-      lastName: name.lastName,
-      needsReview,
-    });
+    const addAs = (needsReview: boolean) =>
+      tx.liveGames.addTablePlayer({
+        personId,
+        teamId,
+        gameId: game.id,
+        jerseyNumber,
+        firstName: name.firstName,
+        lastName: name.lastName,
+        needsReview,
+      });
+    let needsReview = review || wornBy !== undefined;
+    let added = await addAs(needsReview);
+    // The database's unique rule (0015) can see a wearer the tracker's list does not
+    // (another role, a person in the bin, an admin's add a moment ago): still never
+    // refused (S-44), the player is added again to wait for review, in its own savepoint.
+    let clash = false;
+    if (added === 'jersey-taken' && !needsReview) {
+      needsReview = true;
+      clash = true;
+      added = await addAs(true);
+    }
     if (added === 'id-taken') return refuse('player-id-taken');
     if (added !== 'added') return refuse('not-saved');
     roster.set(playerKey(teamId, personId), { personId, teamId, jerseyNumber, onGameDay: true });
@@ -268,7 +302,14 @@ export async function applyTablePlayer(args: {
       target,
       details: { gameId: game.id, personId, change: 'added', review: needsReview },
     });
-    return { taken: wornBy === undefined ? {} : { notice: { kind: 'jersey-also-worn', wornBy } } };
+    const toldWornBy =
+      wornBy ??
+      (clash && jerseyNumber !== null
+        ? await wearerOf(tx, game, teamId, jerseyNumber, personId)
+        : undefined);
+    return toldWornBy === undefined
+      ? { taken: {} }
+      : { taken: { notice: { kind: 'jersey-also-worn', wornBy: toldWornBy } } };
   }
 
   const player: TablePlayer | undefined = await tx.liveGames.findTablePlayer(teamId, personId);
