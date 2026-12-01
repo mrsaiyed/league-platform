@@ -138,7 +138,7 @@ if (built) {
     await accessible(page, 'published, but hidden');
 
     at = 'the owner taps the link and shows the season';
-    await tap(page, link, /\/admin\/season\?season=winter-2027#who-can-see$/);
+    await tap(page, link, /\/admin\/season\?season=winter-2027&section=season#who-can-see$/);
     const panel = page.locator('#who-can-see');
     note(
       'Season settings says only the people who run the league can see it',
@@ -174,8 +174,8 @@ if (built) {
     const shownSaid = 'Visitors can see Winter 2027 now.';
     const seasonSettingsAddress = page.url().replace(/#.*$/, '');
     note(
-      'the address holds only the season',
-      /\/admin\/season\?season=winter-2027$/.test(seasonSettingsAddress),
+      'the address holds only the season and its section',
+      /\/admin\/season\?season=winter-2027&section=season$/.test(seasonSettingsAddress),
       seasonSettingsAddress,
     );
     await page.reload();
