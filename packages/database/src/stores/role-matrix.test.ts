@@ -782,6 +782,13 @@ async function walkUpOn(teamId: string, league: League): Promise<string> {
     homeTeamId: teamId,
     awayTeamId: await newTeam(pglite, league.leagueId, seasonId),
   });
+  // The game was played: the bin waits for a game still going (S-261).
+  await pglite.query(
+    `update games set status = 'final', finalized_at = now(), home_score = 40, away_score = 38,
+       format = '{"version": 1}'::jsonb
+     where id = $1`,
+    [gameId],
+  );
   const { rows: entries } = await pglite.query<{ id: string }>(
     `insert into roster_entries (league_id, team_id, person_id, added_at_game_id, needs_review)
      values ($1, $2, $3, $4, true) returning id`,
