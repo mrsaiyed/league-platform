@@ -468,6 +468,20 @@ describe("a roster kept to the team's staff (S-259)", () => {
         shared: false,
         lines: [],
       });
+      // Read through another league, this league's staff-only team is no team at all: its
+      // setting is not read there, and the answer is the one for a team that does not exist.
+      const inOther = <T>(work: (scope: LeagueScope) => Promise<T>) =>
+        withTransaction(db, { leagueId: other.leagueId }, work);
+      const visitorThere = as({ leagueId: other.leagueId });
+      const noTeam = '01900000-0000-7000-8000-0000000fffff';
+      expect(await inOther((scope) => listPublicRoster(scope, hawks, visitorThere))).toEqual(
+        await inOther((scope) => listPublicRoster(scope, noTeam, visitorThere)),
+      );
+      const manyThere = await inOther((scope) =>
+        listPublicRosters(scope, [hawks, noTeam], visitorThere),
+      );
+      expect(manyThere.has(noTeam)).toBe(false);
+      expect(manyThere.has(hawks)).toBe(false);
     } finally {
       await keep('shown');
     }

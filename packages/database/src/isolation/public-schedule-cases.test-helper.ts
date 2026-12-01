@@ -302,3 +302,35 @@ registerIsolationCase({
     return [...(await listPublicRosters(scope, [target.teamId], displayFor(scope)))];
   },
 });
+
+/**
+ * The target's team keeps its roster to its staff (S-259), its season opened. The read of
+ * that setting (`where league_id = scope.leagueId`) is seen only where it changes the
+ * answer: without that filter another league's read finds the target's team and answers
+ * "not shared" for it, where a team it cannot see answers as one with no one on it.
+ */
+async function targetRosterKeptToStaff(inTarget: LeagueScope, target: LeagueRecords) {
+  await openTargetSeason(inTarget, target);
+  await transactionOf(inTarget)
+    .updateTable('teams')
+    .set({ roster_visibility: 'staff' })
+    .where('league_id', '=', inTarget.leagueId)
+    .where('id', '=', target.teamId)
+    .execute();
+}
+
+registerIsolationCase({
+  subject: listPublicRoster,
+  name: "read whether the target team's roster is shared, the team keeping it to its staff",
+  arrange: targetRosterKeptToStaff,
+  run: async (scope, target) => listPublicRoster(scope, target.teamId, displayFor(scope)),
+});
+
+registerIsolationCase({
+  subject: listPublicRosters,
+  name: "read whether the target team's roster is shared among several, the team keeping it to its staff",
+  arrange: targetRosterKeptToStaff,
+  run: async (scope, target) => [
+    ...(await listPublicRosters(scope, [target.teamId], displayFor(scope))),
+  ],
+});
