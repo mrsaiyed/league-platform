@@ -66,7 +66,7 @@ This is the tool organizers ask about first. It has four parts. Schedule has a "
 
 ### 4.2 Generate
 
-The builder produces a full schedule and a **fairness report**: for each team, how many early and late slots, home and away games, byes and back-to-back weeks, and any rule it could not fully satisfy and why. The admin can generate again for a different arrangement, or lock the games they like and regenerate the rest.
+The builder produces a full schedule and a **fairness report**: for each team, how many early and late slots, home and away games, byes and back-to-back weeks, and any rule it could not fully satisfy and why. The admin can generate again for a different arrangement, or lock the games they like and regenerate the rest. The builder works in the background and writes its schedule into the schedule draft, with the report beside it, so the grid adjusts it and publishing is as for any draft (**T-847**, **T-848**). Games per team is met round by round, a team one short when the count cannot come out even; generating again replaces every game that is not locked, games placed by hand included, but never one already played; new rounds are called by the league's word and number; games that find no place are listed for the admin (**S-247**, decided for you).
 
 ### 4.3 Adjust by hand
 
