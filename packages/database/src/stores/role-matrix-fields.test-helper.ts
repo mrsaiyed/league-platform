@@ -19,6 +19,17 @@ export type ReadFields = {
   readonly byActor?: Readonly<Record<string, readonly string[]>>;
 };
 
+const searchPeople = ['people[].firstName', 'people[].id', 'people[].lastName'];
+const searchTeams = ['teams[].id', 'teams[].name', 'teams[].seasonId', 'teams[].seasonName'];
+const searchGames = [
+  'games[].awayTeamName',
+  'games[].homeTeamName',
+  'games[].id',
+  'games[].seasonId',
+  'games[].seasonName',
+  'games[].startsAt',
+];
+
 /** By read command, in alphabetical order (a new read in its place, step 2.188). */
 export const readFields: Readonly<Record<string, ReadFields>> = {
   'access.list_access': {
@@ -40,6 +51,8 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'invitations[].scope.type',
       'invitations[].status',
       'ownerAccountId',
+      'undeliveredInvitationIds[]',
+      'complainedInvitationIds[]',
     ],
   },
   'access.list_activity': {
@@ -705,6 +718,20 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   },
   // R-16, T-76: a birth date, a contact email and whether someone is under 18 are
   // given only to whoever holds `people.read_sensitive` (the owner, admins, registrars).
+  // The admin home's search box (step 2.129, T-869), by hand from P4 §3-4: people to
+  // whoever holds people.read league-wide, teams to whoever holds teams.manage and games
+  // to whoever holds schedule.read, each at the season's program; empty lists for the rest.
+  'leagues.search_by_name': {
+    all: ['games[]', 'people[]', 'teams[]'],
+    byActor: {
+      owner: [...searchPeople, ...searchTeams, ...searchGames].sort(),
+      admin: [...searchPeople, ...searchTeams, ...searchGames].sort(),
+      program_admin: ['people[]', ...searchTeams, ...searchGames].sort(),
+      registrar: [...searchPeople, 'games[]', 'teams[]'].sort(),
+      scheduler: ['people[]', 'teams[]', ...searchGames].sort(),
+      program_scheduler: ['people[]', 'teams[]', ...searchGames].sort(),
+    },
+  },
   'people.get_person': {
     all: ['binned', 'firstName', 'id', 'lastName', 'publicName', 'version', 'visibility'],
     guarded: [

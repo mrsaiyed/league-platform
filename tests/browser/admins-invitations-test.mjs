@@ -268,6 +268,53 @@ if (browser !== null) {
     await accessible(page, 'Admins');
   });
 
+  // The seed's invitations whose email could not be delivered (step 2.137 fix 1, S-251):
+  // one hard-bounced, one complained about; each line says which, scripts off and on.
+  const undeliveredLines = async (where) => ({
+    bounced: await where
+      .locator('li[data-invitation="gone-away@lakeside.example.test"] [data-undelivered="bounced"]')
+      .allInnerTexts()
+      .then((texts) => texts.join(' | ')),
+    complained: await where
+      .locator(
+        'li[data-invitation="no-mail-please@lakeside.example.test"] [data-undelivered="complained"]',
+      )
+      .allInnerTexts()
+      .then((texts) => texts.join(' | ')),
+  });
+  const saysWhy = (lines) =>
+    lines.bounced.includes('the address does not exist') &&
+    lines.complained.includes('the person asked not to get our email');
+  await step('an invitation that could not be delivered says why (scripts off)', async () => {
+    const lines = await undeliveredLines(page);
+    note(
+      'the bounced and the complained-about lines say why',
+      saysWhy(lines),
+      JSON.stringify(lines),
+    );
+  });
+  await step('an invitation that could not be delivered says why (scripts on)', async () => {
+    const scriptsOn = await browser.newContext({
+      ...phone,
+      javaScriptEnabled: true,
+      storageState: session,
+    });
+    try {
+      const tab = await scriptsOn.newPage();
+      tab.setDefaultTimeout(60_000);
+      await tab.goto(`${origin}${adminsPath}`);
+      await tab.locator('li[data-invitation]').first().waitFor();
+      const lines = await undeliveredLines(tab);
+      note(
+        'the bounced and the complained-about lines say why',
+        saysWhy(lines),
+        JSON.stringify(lines),
+      );
+    } finally {
+      await scriptsOn.close();
+    }
+  });
+
   await step('the owner invites an address as Scorekeeper (scripts off)', async () => {
     await inviteFromThePage(page, volunteer, 'Scorekeeper', false);
     note(

@@ -35,6 +35,7 @@ import {
   type Job,
   type JobQueue,
   type LeaguesTx,
+  type NameSearchTx,
   type OwnershipTx,
   type PeopleTx,
   type SchedulingTx,
@@ -67,6 +68,7 @@ import {
   standingsStore,
   teamsStore,
   logosStore,
+  nameSearchStore,
 } from '../stores/index.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
@@ -85,7 +87,8 @@ export type HarnessTx = BinTx &
   LogosTx &
   AccessTx &
   OwnershipTx &
-  StandingsTx;
+  StandingsTx &
+  NameSearchTx;
 
 /** Every module's stores, bound to the run's scope. Grows with each module. */
 export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
@@ -112,6 +115,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     access: accessStore(scope),
     activity: activityLogStore(scope),
     ownership: ownershipStore(scope),
+    search: nameSearchStore(scope),
   };
 }
 

@@ -564,6 +564,21 @@ const leagueTables: LeagueTable[] = [
     ],
   },
   {
+    table: 'email_deliveries',
+    key: 'league_id',
+    touch: 'update email_deliveries set status = status where league_id = $1',
+    // Its status moves when the email service calls back (0049).
+    canUpdate: true,
+    // The record of what was sent stays; only a league's purge removes it.
+    canDelete: false,
+    insert: (leagueId) => [
+      `insert into email_deliveries (league_id, job_id, kind, invitation_id, address_key,
+         service_message_id)
+       values ($1, gen_random_uuid(), 'invitation', gen_random_uuid(), repeat('a', 64), 'made-up')`,
+      [leagueId],
+    ],
+  },
+  {
     table: 'logos',
     key: 'league_id',
     touch: 'update logos set width = width where league_id = $1',

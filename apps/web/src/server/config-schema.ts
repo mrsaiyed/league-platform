@@ -53,6 +53,7 @@ export const fields = {
   LOCAL_DESIGN: { secret: false },
   LOCAL_NOW: { secret: false },
   LOCAL_NO_CURRENT_SEASON: { secret: false },
+  LOCAL_UNDATED_GAME: { secret: false },
   LOCAL_NOT_SET_UP: { secret: false },
   LOCAL_SCORING_NAMES: { secret: false },
   LOCAL_UNRELEASED: { secret: false },
@@ -62,6 +63,7 @@ export const fields = {
   TURNSTILE_SITE_KEY: { secret: false },
   TURNSTILE_SECRET_KEY: { secret: true },
   RESEND_API_KEY: { secret: true },
+  EMAIL_CALLBACK_SECRET: { secret: true },
   EMAIL_FROM: { secret: false },
   GOOGLE_SIGN_IN: { secret: false },
   CONTACT_EMAIL: { secret: false },
@@ -200,6 +202,14 @@ const schema = z.object({
     .string()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a short name')
     .optional(),
+  // A made-up league's short name, given one game with no date in a round of its current
+  // season as the stand-in's world is made (step 2.129 fix 1), as a game brought in from
+  // the tracker can be: so a browser test sees the home's "no time yet" line. Only the
+  // stand-in's world reads it; only local and test.
+  LOCAL_UNDATED_GAME: z
+    .string()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a short name')
+    .optional(),
   // Whether the pages and admin areas not released yet are drawn (step 2.140, record 087):
   // 'shown', the default, as local work and tests always were; or 'hidden', exactly as
   // staging and production draw them (releases.ts), so a check on this computer can see
@@ -229,6 +239,10 @@ const schema = z.object({
   TURNSTILE_SECRET_KEY: secretText(16).optional(),
   // Only production sends email (T-140); elsewhere every email is captured.
   RESEND_API_KEY: secretText(8).optional(),
+  // The email service's signing secret for its callbacks (step 2.137, T-865): left out,
+  // POST /api/v1/email/status answers not-found and nothing is recorded; with RESEND_API_KEY
+  // set, start-up says so at error level (emailCallbackOffLine, fix 2) and starts all the same.
+  EMAIL_CALLBACK_SECRET: secretText(24).optional(),
   EMAIL_FROM: text.regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'must be an email address'),
   // Whether "Continue with Google" is set up on the sign-in service (record 091): 'on' once
   // Google is configured there, so the sign-in screens draw the button; 'off' (the default)
@@ -260,6 +274,7 @@ const optional: readonly ConfigName[] = [
   'LOCAL_DESIGN',
   'LOCAL_NOW',
   'LOCAL_NO_CURRENT_SEASON',
+  'LOCAL_UNDATED_GAME',
   'LOCAL_NOT_SET_UP',
   'LOCAL_SCORING_NAMES',
   'LOCAL_UNRELEASED',
@@ -271,6 +286,7 @@ const optional: readonly ConfigName[] = [
   'TURNSTILE_SITE_KEY',
   'TURNSTILE_SECRET_KEY',
   'RESEND_API_KEY',
+  'EMAIL_CALLBACK_SECRET',
   'GOOGLE_SIGN_IN',
   'CONTACT_EMAIL',
 ];
@@ -304,6 +320,7 @@ const onlyIn: Readonly<Partial<Record<ConfigName, readonly string[]>>> = {
   LOCAL_DESIGN: ['local', 'test'],
   LOCAL_NOW: ['local', 'test'],
   LOCAL_NO_CURRENT_SEASON: ['local', 'test'],
+  LOCAL_UNDATED_GAME: ['local', 'test'],
   LOCAL_NOT_SET_UP: ['local', 'test'],
   LOCAL_SCORING_NAMES: ['local', 'test'],
   LOCAL_UNRELEASED: ['local', 'test'],

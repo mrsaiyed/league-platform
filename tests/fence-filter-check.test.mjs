@@ -61,8 +61,12 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * 138 with step 2.264: list-earlier-round.ts (no filter of its own) became
  * list-earlier-games-page.ts, whose one filter (b.league_id) the cases catch: no excuse.
  * Step 2.274 added put-logo.ts: a lock and an insert, like every insert file (139).
+ * Step 2.137 added insert-email-delivery.ts, an insert the fence checks (140), and
+ * email-address-blocked.ts and lift-email-block.ts, each only calling an owner-run function
+ * of 0049 that reads the transaction's own league itself for a complaint block, a bounce
+ * block being account-wide by S-251 (T-885, 142).
  */
-const reviewedExcused = 139;
+const reviewedExcused = 142;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

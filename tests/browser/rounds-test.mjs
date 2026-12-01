@@ -127,7 +127,7 @@ if (built) {
     await openStaffMenu(page);
     await tap(
       page.locator('nav').getByRole('link', { name: 'Schedule', exact: true }).first(),
-      /\/admin\/schedule$/,
+      /\/admin\/schedule(\?season=[a-z0-9-]+)?$/,
     );
 
     at = 'the owner picks the season that is not public yet';
@@ -485,8 +485,12 @@ if (built) {
     await openStaffMenu(page);
     await tap(
       page.locator('nav').getByRole('link', { name: 'Schedule', exact: true }).first(),
-      /\/admin\/schedule$/,
+      /\/admin\/schedule(\?season=[a-z0-9-]+)?$/,
     );
+    // The admin's menu keeps the season picked before (step 2.129): pick the public one.
+    const back = page.locator('[data-admin-season] form');
+    await back.locator('select[name=season]').selectOption({ label: 'Fall 2026' });
+    await tap(back.locator('button'), /season=fall-2026/);
     const finals = 'Finals week';
     const finalsForm = await addRoundForm();
     await finalsForm.locator('input[name=label]').fill(finals);

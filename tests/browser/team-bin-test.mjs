@@ -123,7 +123,7 @@ if (built) {
       await tap(adminLink(name), url);
     };
     const openTeam = async (name) => {
-      await openArea('Teams', /\/admin\/teams$/);
+      await openArea('Teams', /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
       await tap(page.locator('main').getByRole('link', { name, exact: true }), /\/admin\/teams\//);
     };
     const bin = () =>
@@ -151,7 +151,7 @@ if (built) {
     await accessible("the admin's home");
 
     at = 'a new team with no games has its tick and button';
-    await openArea('Teams', /\/admin\/teams$/);
+    await openArea('Teams', /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
     await page.locator('input[name=name]').fill(kestrels);
     await tap(
       page.getByRole('button', { name: 'Add team' }),
@@ -173,7 +173,7 @@ if (built) {
     const teamAddress = page.url().split('?')[0];
 
     at = 'the new team is given three games and they are published';
-    await openArea('Schedule', /\/admin\/schedule$/);
+    await openArea('Schedule', /\/admin\/schedule(\?season=[a-z0-9-]+)?$/);
     for (const game of games) {
       const add = page.locator('section[data-round]').last().locator('details[data-add-game]');
       await add.locator('summary').click();
@@ -288,7 +288,7 @@ if (built) {
     await tap(binButtons(), { said: 'Moved to the bin: the team is kept there for 30 days.' });
     note(
       'back on the list of teams',
-      /\/admin\/teams$/.test(new URL(page.url()).pathname),
+      /\/admin\/teams(\?season=[a-z0-9-]+)?$/.test(new URL(page.url()).pathname),
       page.url(),
     );
     note(
@@ -326,7 +326,7 @@ if (built) {
     );
 
     at = 'the Otters, in the bin with their games, are named everywhere and linked nowhere';
-    await openArea('Schedule', /\/admin\/schedule$/);
+    await openArea('Schedule', /\/admin\/schedule(\?season=[a-z0-9-]+)?$/);
     const grid = await page.locator('main').innerText();
     note('the grid names them "(removed)"', grid.includes('Otters (removed)'));
     await noId('the admin schedule grid');
@@ -334,7 +334,7 @@ if (built) {
       .locator('select[name=homeTeamId] option', { hasText: 'Otters' })
       .count();
     note('the grid offers them for no new game', otterOptions === 0);
-    await openArea('Games', /\/admin\/games$/);
+    await openArea('Games', /\/admin\/games(\?season=[a-z0-9-]+)?$/);
     await noId("the admin's games");
     await publicPage.goto(`${origin}/north-valley/standings`);
     const standings = await publicPage.locator('main').innerText();

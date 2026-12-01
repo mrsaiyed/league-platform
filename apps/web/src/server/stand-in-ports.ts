@@ -89,6 +89,7 @@ import { madeUpLeagues, standInOwlsTeamId } from './stand-in-world-seed.ts';
 import { madeUpWorld } from './stand-in-world.ts';
 import { binTeamOfFirstLeague } from './stand-in-world-binned-team.ts';
 import { withScoringNames } from './stand-in-world-scoring-names.ts';
+import { addUndatedGame } from './stand-in-world-undated-game.ts';
 import { leaveWithoutCurrentSeason } from './stand-in-world-no-current-season.ts';
 import { startNotSetUp } from './stand-in-world-standings.ts';
 import { answersOnlyHere, isLocalOrTestHost } from './this-computer.ts';
@@ -213,6 +214,8 @@ function accessTx(leagueId: string): AccessTx {
           ? []
           : grants.filter((g) => g.leagueId === found.id).map((g) => g.grant),
       listOpenInvitations: async () => [],
+      listUndeliveredInvitations: async () => [],
+      liftEmailBlock: async () => false,
     },
   };
 }
@@ -272,6 +275,11 @@ export type StandInOptions = {
    * current season as the world is made, its seasons kept.
    */
   readonly noCurrentSeason?: string;
+  /**
+   * LOCAL_UNDATED_GAME (step 2.129 fix 1): the short name of a made-up league given one
+   * game with no date in a round of its current season as the world is made.
+   */
+  readonly undatedGame?: string;
   /**
    * LOCAL_NOT_SET_UP (step 2.269): the short name of a made-up league that starts "not set
    * up", or several with commas between (step 2.277), so its owner is offered the set-up;
@@ -553,6 +561,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     leaveWithoutCurrentSeason(worldLeagues, options.noCurrentSeason);
   }
   for (const slug of options.notSetUp?.split(',') ?? []) startNotSetUp(worldLeagues, slug);
+  if (options.undatedGame !== undefined) addUndatedGame(worldLeagues, options.undatedGame);
   if (options.scoringNames !== undefined) {
     withScoringNames(worldLeagues, options.scoringNames, new Date(clock.now()).toISOString());
   }
@@ -651,6 +660,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       warn: (message, fields) => options.warn?.(message, { kind: fields.reason }),
     }),
     liveFeed: (request) => hub.serve(request),
+    emailStatus: null,
     madeUpWorld: true,
     // Local work and tests, never the test copy (step 2.205).
     testCopy: false,
@@ -705,6 +715,8 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     adminAccess: standInAdminAccess(deps, ownershipDeps, world, ownNames),
     // The same made-up world's people, whom Admin → Teams puts on rosters (step 2.50).
     adminPeople: { deps: world.deps, putBack: world.deps },
+    // The same made-up world's names, for the admin home's search box (step 2.129).
+    adminSearch: { deps: world.deps },
     adminTeams: standInAdminTeams(world, accessOf),
     adminSettings,
     publicSchedule: standInPublicSchedule(world),

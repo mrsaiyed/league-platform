@@ -96,7 +96,7 @@ if (built) {
     await openStaffMenu(page);
     await tap(
       page.locator('nav').getByRole('link', { name: 'Schedule', exact: true }).first(),
-      /\/admin\/schedule$/,
+      /\/admin\/schedule(\?season=[a-z0-9-]+)?$/,
     );
 
     at = "the owner finds the current season's last round";

@@ -120,6 +120,8 @@ describe('core’s event handlers on the database', () => {
       'adminAccess.ownership',
       'adminPeople',
       'adminPeople.putBack',
+      // The admin home's search box (step 2.129, T-869): one read.
+      'adminSearch',
       'adminSettings',
       // Season settings' own commands (step 2.47) save the season's rules and can raise
       // the events a standings change raises, so they take core's handlers too.

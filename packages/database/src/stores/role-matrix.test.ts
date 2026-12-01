@@ -41,6 +41,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   type AccessTx,
   type OwnershipTx,
+  type NameSearchTx,
   type RestoreGameTx,
   type CommandContext,
   type CommandDeps,
@@ -114,6 +115,7 @@ import {
   listAdjustments,
   listBin,
   listBinPart,
+  searchByName,
   listDivisions,
   listEarlierGames,
   listGamesNeedingResult,
@@ -258,6 +260,7 @@ import {
   type MadeLeague,
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
+import { nameSearchStore } from './name-search-store.ts';
 import { ownershipStore } from './ownership-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
@@ -333,6 +336,7 @@ let trackerDeps: CommandDeps<TrackerTx>;
 let peopleDeps: CommandDeps<PeopleTx>;
 let teamsDeps: CommandDeps<TeamsTx>;
 let binDeps: CommandDeps<RestoreGameTx>;
+let searchDeps: CommandDeps<NameSearchTx>;
 let standingsDeps: CommandDeps<StandingsTx>;
 let importsDeps: CommandDeps<ImportScoresTx>;
 let removalDeps: CommandDeps<LeagueRemovalTx>;
@@ -361,6 +365,7 @@ beforeAll(async () => {
     access: accessStore(scope),
     activity: activityLogStore(scope),
     ownership: ownershipStore(scope),
+    search: nameSearchStore(scope),
   }));
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
@@ -375,6 +380,7 @@ beforeAll(async () => {
   teamsDeps = { transaction, events: [], ...rest };
   logosDeps = { transaction, events: [], ...rest };
   binDeps = { transaction, events: [], ...rest };
+  searchDeps = { transaction, events: [], ...rest };
   importsDeps = { transaction, events: [], ...rest };
   removalDeps = {
     transaction: removalTransaction(pgliteDriver(pglite), [staffId]),
@@ -501,6 +507,23 @@ async function invitationIn(
     ],
   );
   return row.id;
+}
+
+/** An open invitation whose email bounced (N-10, 0049): the Admins page's "could not be delivered". */
+async function undeliveredInvitationIn(league: League, program = false) {
+  const invitationId = await invitationIn(league, { program });
+  await pglite.query(
+    `insert into email_deliveries (league_id, job_id, kind, invitation_id, address_key, service_message_id, status)
+     values ($1, $2, 'invitation', $3, $4, $5, 'bounced')`,
+    [league.leagueId, randomUUID(), invitationId, sha256(invitationId), unique('message')],
+  );
+  // And one whose email met a spam complaint (S-251, fix 1).
+  const complainedId = await invitationIn(league, { program });
+  await pglite.query(
+    `insert into email_deliveries (league_id, job_id, kind, invitation_id, address_key, service_message_id, status)
+     values ($1, $2, 'invitation', $3, $4, $5, 'complained')`,
+    [league.leagueId, randomUUID(), complainedId, sha256(complainedId), unique('message')],
+  );
 }
 
 /** A grant to a new account, by its id. */
@@ -2018,6 +2041,15 @@ const divisionAndVenueRows: readonly Row[] = [
     prepare: async () => ({ input: {} }),
     run: (c, i) => listBinPart(c, i, binDeps),
   },
+  {
+    command: 'leagues.search_by_name',
+    name: 'search people, teams and games by name (step 2.129, T-869)',
+    // Anyone signed in; each is given only what they may read (people.read league-wide,
+    // teams.manage and schedule.read at each season's program): see readFields.
+    needs: 'signed-in',
+    prepare: async () => ({ input: { words: 'a' } }),
+    run: (c, i) => searchByName(c, i, searchDeps),
+  },
   ...divisionRows(
     'leagues.list_divisions',
     'see the divisions',
@@ -3106,7 +3138,10 @@ const rows: readonly Row[] = [
     command: 'access.list_access',
     name: 'see who has access',
     needs: 'access.manage',
-    prepare: async () => ({ input: {} }),
+    prepare: async (league) => {
+      await undeliveredInvitationIn(league);
+      return { input: {} };
+    },
     run: (c, i) => listAccess(c, i, accessDeps),
   },
   {
@@ -3114,7 +3149,10 @@ const rows: readonly Row[] = [
     name: 'see who has access to one program',
     needs: 'access.manage',
     scope: 'program',
-    prepare: async (league) => ({ input: { scope: { type: 'program', id: league.programId } } }),
+    prepare: async (league) => {
+      await undeliveredInvitationIn(league, true);
+      return { input: { scope: { type: 'program', id: league.programId } } };
+    },
     run: (c, i) => listAccess(c, i, accessDeps),
   },
   // A-6: the activity log is the owner's and admins'.
@@ -3783,6 +3821,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'leagues.list_divisions',
   'leagues.read_league_settings',
   'leagues.read_setup',
+  'leagues.search_by_name',
   'people.get_person',
   'people.list_people',
   'scheduling.count_place_games',

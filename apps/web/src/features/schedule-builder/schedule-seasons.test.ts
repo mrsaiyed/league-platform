@@ -13,7 +13,7 @@ import { standInLeagues } from '../../server/stand-in-cast.ts';
 import { standInSchedule } from '../../server/stand-in-schedule.ts';
 import { standInSeasonIds } from '../../server/stand-in-world-seed.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
-import { ScheduleHeading } from './schedule-heading.tsx';
+import { SeasonPickerForm } from '../staff/index.ts';
 
 const leagueId = standInLeagues.live.id;
 const programB = '01900000-0000-7000-8000-00000000b001';
@@ -90,16 +90,12 @@ describe("who is told of a season that is not public yet (P4 §4, the review's H
     expect(unsaid.every((s) => s.isPublic)).toBe(true);
   });
 
-  it("draws no other program's unpublished name, in the heading the refused page uses too", async () => {
+  it("draws no other program's unpublished name, in the admin's season picker", async () => {
     const shown = await ports.seasonsOf(leagueId, oneProgram());
     const first = shown[0];
     if (first === undefined) throw new Error('no season');
     const html = renderToStaticMarkup(
-      createElement(ScheduleHeading, {
-        seasons: shown,
-        season: first,
-        action: '/made-up/admin/schedule',
-      }),
+      createElement(SeasonPickerForm, { seasons: shown, path: '/made-up/admin/schedule' }),
     );
     expect(html).toContain('Winter 2027 (not public yet)');
     expect(html).not.toContain('Secret Winter');

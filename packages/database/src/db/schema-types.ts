@@ -73,6 +73,22 @@ export interface DivisionsTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface EmailDeliveriesTable {
+  id: Generated<string>;
+  league_id: string;
+  job_id: string;
+  kind: string;
+  invitation_id: string | null;
+  address_key: string | null;
+  service_message_id: string | null;
+  status: Generated<string>;
+  blocked_for: string | null;
+  status_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  version: Generated<number>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface ExportsTable {
   id: Generated<string>;
   league_id: string;
@@ -625,6 +641,7 @@ export interface Database {
   command_receipts: CommandReceiptsTable;
   courts: CourtsTable;
   divisions: DivisionsTable;
+  email_deliveries: EmailDeliveriesTable;
   exports: ExportsTable;
   game_assignments: GameAssignmentsTable;
   game_corrections: GameCorrectionsTable;

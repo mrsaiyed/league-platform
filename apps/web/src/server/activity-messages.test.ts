@@ -38,6 +38,8 @@ const reads = new Set([
   'leagues.read_league_settings',
   // Whether the league's set-up is offered, and its answers so far (step 2.269): a read.
   'leagues.read_setup',
+  // The admin home's search box (step 2.129, T-869): a read.
+  'leagues.search_by_name',
   'leagues.preview_season_rules',
   'scheduling.list_venues',
   // How many games each venue and court has, for the venues screen (step 2.49): a read.

@@ -95,6 +95,7 @@ import {
   runAsApp,
 } from './command-cases.test-helper.ts';
 import './divisions-venues-cases.test-helper.ts';
+import './email-deliveries-cases.test-helper.ts';
 import './exports-cases.test-helper.ts';
 import './games-cases.test-helper.ts';
 import './imports-cases.test-helper.ts';

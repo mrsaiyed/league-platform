@@ -41,6 +41,7 @@ import {
   keepEmail,
   keepFailureOf,
   leagueIsDeleted,
+  emailDeliveriesStore,
   leaguesStore,
   listLeagueIdsForNightly,
   pgBossQueue,
@@ -155,6 +156,7 @@ export function wireWorker(settings: WorkerSettings, logger: Logger): WiredWorke
     leagues: leaguesStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
+    emailDeliveries: emailDeliveriesStore(scope),
   }));
   const importsTransaction = commandTransaction<ImportsTx>(db, (scope) => ({
     jobs: jobsStore(scope),

@@ -128,6 +128,9 @@ const formatBoxes = Object.fromEntries(
   FORMAT_BOXES.map((name) => [name, "the format form's boxes are typed"]),
 );
 const FIELDS = {
+  // Step 2.129: the admin home's search box, posted (T-870): the attack is typed and sent,
+  // left as a one-time notice, and shown back in the box and the answer.
+  '/[league]/admin': { q: 'posted to its action, shown back once' },
   // Step 2.269: the set-up's "Name and place" screen, drawn only for a league not set up
   // (North Valley here, by LOCAL_NOT_SET_UP below); saved through League settings' own commands (set_name,
   // set_profile), whose fields this test already attacks there.
@@ -1289,6 +1292,9 @@ const ANSWERS = {
   // A person's own teams (step 2.168): the coach's carry the attack team's name, a person with
   // no team and a visitor are answered nothing to mark.
   '/api/v1/leagues/[leagueId]/my-team': [null, coach, stranger],
+  // The email service's callback (step 2.137): from outside, never signed in; the attack
+  // posted unsigned is refused (401, or 404 where no signing secret is set) and recorded nowhere.
+  '/api/v1/email/status': [null],
   '/display.css': [null],
   // A fixed text (step 2.93: "do not index" outside production): nothing typed reaches it.
   '/robots.txt': [null],

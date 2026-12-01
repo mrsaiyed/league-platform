@@ -1,0 +1,17 @@
+// The email deliveries' store (core's EmailDeliveriesStore, step 2.137), bound to one
+// league scope.
+import type { EmailDeliveriesStore } from '@srleagues/core';
+import type { LeagueScope } from '../db/transaction-scope.ts';
+import {
+  emailAddressBlocked,
+  insertEmailDelivery,
+  recordEmailOutcomeRow,
+} from '../queries/index.ts';
+
+export function emailDeliveriesStore(scope: LeagueScope): EmailDeliveriesStore {
+  return {
+    blockOf: (address) => emailAddressBlocked(scope, address),
+    recordSent: (delivery) => insertEmailDelivery(scope, delivery),
+    recordOutcome: (callback) => recordEmailOutcomeRow(scope, callback),
+  };
+}

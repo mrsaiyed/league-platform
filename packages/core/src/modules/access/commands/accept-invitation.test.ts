@@ -43,6 +43,12 @@ describe('acceptInvitation', () => {
     });
   });
 
+  it('lifts a complaint the person made about this league’s mail (S-251)', async () => {
+    const { db, deps, as, token } = await invited();
+    expect(await acceptInvitation(as(strangerId), { token }, deps)).toMatchObject({ ok: true });
+    expect(db.state.liftedBlocks).toEqual([{ address: 'a@example.test', why: 'complained' }]);
+  });
+
   it('works once only', async () => {
     const { db, deps, as, token } = await invited();
     await acceptInvitation(as(strangerId), { token }, deps);

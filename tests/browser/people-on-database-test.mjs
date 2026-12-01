@@ -138,7 +138,7 @@ if (browser !== null) {
   const toTeam = async (page, name) => {
     await openStaffMenu(page);
     await Promise.all([
-      page.waitForURL(/\/admin\/teams$/),
+      page.waitForURL(/\/admin\/teams(\?season=[a-z0-9-]+)?$/),
       page.locator('nav').getByRole('link', { name: 'Teams', exact: true }).first().click(),
     ]);
     await Promise.all([
@@ -155,7 +155,7 @@ if (browser !== null) {
     await page.goto(`${origin}/lakeside/admin`);
     await openStaffMenu(page);
     await Promise.all([
-      page.waitForURL(/\/admin\/people$/),
+      page.waitForURL(/\/admin\/people(\?season=[a-z0-9-]+)?$/),
       page.locator('nav').getByRole('link', { name: 'People', exact: true }).first().click(),
     ]);
     const names = await page.locator('main .staff-rows a').allInnerTexts();

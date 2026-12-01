@@ -119,7 +119,12 @@ const staffFrameAt = (href) => ({
     if (menus.length !== 2) return `${menus.length} copies of the admin's menu drawn, not 2`;
     for (const [, menu] of menus) {
       const marked = [...menu.matchAll(/<a\b[^>]*\baria-current="page"[^>]*>/g)];
-      if (marked.length !== 1 || !marked[0][0].includes(`href="${href}"`)) {
+      // The menu carries a season chosen in the admin's picker (`?season=`, step 2.129).
+      const at = marked[0]?.[0] ?? '';
+      if (
+        marked.length !== 1 ||
+        !(at.includes(`href="${href}"`) || at.includes(`href="${href}?season=`))
+      ) {
         return `the admin's menu marks ${marked.map((m) => m[0]).join(', ') || 'nothing'}`;
       }
     }
@@ -674,6 +679,91 @@ const cases = [
   ],
   // Someone the admin is not open to at all is refused on the plain screen of SR Leagues'
   // own: nothing of the admin's frame, and no way "back to the admin" (U-9).
+  // The admin's home (step 2.129, part 1): "To do", each line a button to its task, today's
+  // games with their scorekeeper, the season's numbers and its picker; no first-time list
+  // once the season's schedule is out.
+  [
+    'owner',
+    '/north-valley/admin',
+    200,
+    [
+      'data-todo=""',
+      'data-todo-kind="needs-result"',
+      'href="/north-valley/admin/games#needs-result"',
+      'data-todo-kind="postponed"',
+      'href="/north-valley/admin/games#to-reschedule"',
+      'One postponed game waits for a new date',
+      'data-today=""',
+      'Scorekeeper: Sam Scorekeeper',
+      'This season: Fall 2026',
+      'Games played: ',
+      'data-admin-season=""',
+    ],
+    ['data-first-steps=""', 'Nothing to do here yet'],
+  ],
+  // The season picker is the frame's, at the top of every admin screen; a chosen season
+  // stays chosen in the menu's links and the picker keeps the address's other choices.
+  [
+    'owner',
+    '/north-valley/admin/season?season=fall-2026&section=season',
+    200,
+    [
+      'data-admin-season=""',
+      'name="section" value="season"',
+      'href="/north-valley/admin/games?season=fall-2026"',
+    ],
+  ],
+  // The home's search box (step 2.129, T-869, T-870): a posted form that carries the season
+  // asked; words in the address are never searched (the box posts them), so none come back.
+  [
+    'owner',
+    '/north-valley/admin?season=fall-2026&q=hawks',
+    200,
+    [
+      'data-admin-search=""',
+      'name="q"',
+      'name="league" value="north-valley"',
+      'name="season" value="fall-2026"',
+    ],
+    ['data-found-team=', 'data-found-game=', 'data-search-none'],
+  ],
+  // The button lands on the Games screen's "Needs a result" list.
+  ['owner', '/north-valley/admin/games', 200, ['id="needs-result"', 'Needs a result']],
+  // A scheduler has Schedule and Games, so the same lines; no people lines, and none of
+  // the first-time list's steps on screens that are not theirs.
+  [
+    'scheduler',
+    '/north-valley/admin',
+    200,
+    ['data-todo-kind="needs-result"', 'data-todo-kind="postponed"'],
+    ['href="/north-valley/admin/settings"', 'href="/north-valley/admin/people"'],
+  ],
+  // A registrar (People only, part 1 has no people lines) gets no "To do" and no games; an
+  // editor, whose area is not built, gets a calm panel, never an empty page (S-253).
+  [
+    'registrar',
+    '/quiet-pines/admin',
+    200,
+    [adminLink('quiet-pines', 'people')],
+    ['data-todo=""', 'data-today=""', 'data-first-steps=""', 'Nothing to do here yet'],
+  ],
+  ['editor', '/quiet-pines/admin', 200, ['Nothing to do here yet'], ['data-todo=""']],
+  // A league with no published schedule: the first-time list, each line ticked when done.
+  [
+    'otherAdmin',
+    '/still-waters/admin',
+    200,
+    [
+      'data-first-steps=""',
+      'data-step="publish-league" data-done="yes"',
+      'data-step="add-teams" data-done="no"',
+      'href="/still-waters/admin/teams"',
+      'data-step="show-season" data-done="yes"',
+      'Show the season to visitors',
+      'data-step="publish-schedule" data-done="no"',
+      'Nothing is waiting on you.',
+    ],
+  ],
   ['stranger', '/north-valley/admin', 403, [noAccess], ['Admin areas', 'Back to the admin']],
   ['coach', '/north-valley/admin/teams', 403, [noAccess], ['Admin areas', 'Back to the admin']],
   [

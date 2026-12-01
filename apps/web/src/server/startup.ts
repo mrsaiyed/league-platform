@@ -233,6 +233,9 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
       ...(config.LOCAL_NO_CURRENT_SEASON === undefined
         ? {}
         : { noCurrentSeason: config.LOCAL_NO_CURRENT_SEASON }),
+      ...(config.LOCAL_UNDATED_GAME === undefined
+        ? {}
+        : { undatedGame: config.LOCAL_UNDATED_GAME }),
       ...(config.LOCAL_NOT_SET_UP === undefined ? {} : { notSetUp: config.LOCAL_NOT_SET_UP }),
       ...(config.LOCAL_SCORING_NAMES === undefined
         ? {}
@@ -270,6 +273,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
   // The bot check (record 081), made here once for staging and production and handed to
   // the database ports below: the one place it is wired online (step 2.93's last part).
   const botCheck = hostedBotCheck(config, deps);
+  emailCallbackCheck(config, deps);
   const database = await deps.database();
   const db = database.createDatabase({
     kind: 'postgres',
@@ -355,6 +359,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
     return databasePorts({
       database,
       db,
+      emailCallbackSecret: config.EMAIL_CALLBACK_SECRET ?? null,
       signIn: gate === null ? signIn : gate.signIn,
       signInOpen: gate === null ? () => true : gate.open,
       signInMail,
@@ -386,6 +391,26 @@ function onThisComputer(address: string): boolean {
     return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(address).hostname);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Said once at start-up, at error level, when email is really sent (RESEND_API_KEY) but the
+ * email service's callbacks cannot be believed (no EMAIL_CALLBACK_SECRET): the callback
+ * address then answers not-found and no bounce or complaint is ever recorded or blocked
+ * (step 2.137 fix 2, M5). Never a refusal to start: that would stop the test copy's deploys.
+ * Names the settings only, never a value.
+ */
+export const emailCallbackOffLine =
+  'Email callbacks are off: RESEND_API_KEY is set but EMAIL_CALLBACK_SECRET is not, so no bounce or complaint is recorded and no address is ever blocked.';
+
+/** Says emailCallbackOffLine once when the email service's callbacks cannot be taken. */
+export function emailCallbackCheck(
+  config: Pick<Config, 'RESEND_API_KEY' | 'EMAIL_CALLBACK_SECRET'>,
+  deps: Pick<StartupDeps, 'alarm'>,
+): void {
+  if (config.RESEND_API_KEY !== undefined && config.EMAIL_CALLBACK_SECRET === undefined) {
+    deps.alarm?.(emailCallbackOffLine, {});
   }
 }
 

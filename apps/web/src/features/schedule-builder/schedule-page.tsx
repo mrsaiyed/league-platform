@@ -213,7 +213,7 @@ export async function ScheduleBuilderPage({
     </div>
   );
   const heading = (top: ReactNode, firstRound: ReactNode = null) => (
-    <ScheduleHeading seasons={seasons} season={season} action={action} actions={headActions()}>
+    <ScheduleHeading season={season} actions={headActions()}>
       {/* An archived season (O-12): read-only, so seasonControls offers no change. */}
       {season.archived ? <ArchivedSeasonNotice season={season.name} /> : null}
       {/* The grid's days and times are the league's own: its zone, named once (step 2.165). */}
