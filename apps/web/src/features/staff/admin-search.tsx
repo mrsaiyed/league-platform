@@ -65,7 +65,7 @@ async function SearchAnswers({
   const ports = await webPorts();
   const context = commandContextOf(view.context);
   const [found, clock] = await Promise.all([
-    searchByName(context, { words }, ports.adminSearch),
+    searchByName(context, { words }, ports.adminSearch.deps),
     ports.publicSchedule.clockOf(league.id),
   ]);
   const answer = found.ok ? found.value : { people: [], teams: [], games: [] };

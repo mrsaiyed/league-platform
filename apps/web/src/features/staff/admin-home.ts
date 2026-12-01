@@ -100,9 +100,7 @@ export type FirstStep = { readonly kind: FirstStepKind; readonly done: boolean }
  * the first-time list and its "Add teams" line.
  */
 export function schedulePublished(
-  draft:
-    | { readonly hasRevision: boolean; readonly publishedGames: number }
-    | undefined,
+  draft: { readonly hasRevision: boolean; readonly publishedGames: number } | undefined,
   publicGames: number,
 ): boolean {
   return draft === undefined ? publicGames > 0 : draft.hasRevision || draft.publishedGames > 0;

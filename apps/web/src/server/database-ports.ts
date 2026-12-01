@@ -28,6 +28,7 @@ import {
   ok,
   readSiteFacts,
   type AccessTx,
+  type NameSearchTx,
   type OwnershipTx,
   type ExportCommandsTx,
   type RestoreGameTx,
@@ -454,17 +455,23 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // and a person's private fields are read only for people.read_sensitive (T-76).
     // Putting a removed person back (A-5): the bin's command on the bin's own store, as
     // the worker's purge has it; restoring a person sets off no handler.
-    // The admin home's search box (step 2.129, T-869): a read, so it sets off no handler.
+    // The admin home's search box (step 2.129, T-869): a read, so it sets off no handler;
+    // given core's handlers all the same, from the one place, as every port that runs commands.
     adminSearch: {
-      transaction: database.commandTransaction(db, (scope) => ({
-        jobs: database.jobsStore(scope),
-        search: database.nameSearchStore(scope),
-        access: database.accessStore(scope),
-        activity: database.activityLogStore(scope),
-      })),
-      events: [],
-      log: options.log,
-      now: () => performance.now(),
+      deps: {
+        transaction: database.commandTransaction(db, (scope) => ({
+          jobs: database.jobsStore(scope),
+          search: database.nameSearchStore(scope),
+          access: database.accessStore(scope),
+          activity: database.activityLogStore(scope),
+          // The stores core's handlers use, as every port given them holds.
+          standings: database.standingsStore(scope),
+          games: database.gamesStore(scope),
+        })),
+        events: coreEventHandlers<NameSearchTx>(),
+        log: options.log,
+        now: () => performance.now(),
+      },
     },
     adminPeople: {
       deps: peopleDepsOf(adminTeams.deps),
