@@ -216,6 +216,20 @@ export function fairnessReport(input: FairnessInput): FairnessReport {
     }
   }
 
+  const perTeam = input.gamesPerTeam;
+  if (perTeam !== undefined && perTeam !== null) {
+    for (const t of report) {
+      if (t.games !== perTeam) {
+        issues.push({
+          rule: 'games-per-team',
+          teamId: t.teamId,
+          expected: perTeam,
+          actual: t.games,
+        });
+      }
+    }
+  }
+
   for (const { teamId, date } of input.unavailableDates ?? []) {
     for (const gameId of gamesOn.get(teamId)?.get(date) ?? []) {
       issues.push({ rule: 'team-unavailable-date', teamId, date, gameId });

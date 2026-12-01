@@ -31,7 +31,26 @@ export {
 export { publishGameChanges, type PublishGameChange } from './rules/publish-game-changes.ts';
 export { generatePairings, maxTimesEachPair } from './rules/generate-pairings.ts';
 export { fairnessReport } from './rules/fairness-report.ts';
-export { placeSchedule, strictRules } from './rules/place-schedule.ts';
+export { maxGamesPerTeam, placeSchedule, strictRules } from './rules/place-schedule.ts';
+export { compactChanges, generationChanges } from './rules/generation-changes.ts';
+export {
+  generationFailureCodes,
+  generationInputs,
+  type GenerationFailure,
+  type GenerationInputs,
+  type ScheduleGeneration,
+} from './generation-document.ts';
+export {
+  DraftMovedOnError,
+  runScheduleGeneration,
+  scheduleGenerateJob,
+  type ScheduleGenerationOutcome,
+} from './run-schedule-generation.ts';
+export {
+  startScheduleGeneration,
+  type StartScheduleGenerationError,
+  type StartScheduleGenerationValue,
+} from './commands/start-schedule-generation.ts';
 export type {
   PlacementError,
   PlacementInput,

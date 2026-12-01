@@ -1,0 +1,294 @@
+import { describe, expect, it } from 'vitest';
+import {
+  court,
+  courtUuid,
+  memoryScheduling,
+  ownerId,
+  programId,
+  schedulerGrant,
+  schedulerId,
+  seasonId,
+  teamUuid,
+  venue,
+  venueUuid,
+} from '../memory-scheduling.test-helper.ts';
+import { parseDraftDocument } from '../draft-document.ts';
+import type { GenerationInputs } from '../generation-document.ts';
+import { applyDraft } from '../rules/apply-draft.ts';
+import { findClashes } from '../rules/find-clashes.ts';
+import { runScheduleGeneration, scheduleGenerateJob } from '../run-schedule-generation.ts';
+import { startScheduleGeneration } from './start-schedule-generation.ts';
+
+const generationUuid = (n: number) =>
+  `01900000-0000-7000-8000-0000001a${String(n).padStart(4, '0')}`;
+const teams = Array.from({ length: 12 }, (_, i) => teamUuid(i + 1));
+
+/** A 12-team season with one venue of two courts, nothing scheduled yet. */
+const season = (status?: string) =>
+  memoryScheduling({
+    venues: [venue(1)],
+    courts: [court(1, 1), court(2, 1)],
+    teamIds: teams,
+    grants: [schedulerGrant],
+    seasons: [{ id: seasonId, programId, ...(status === undefined ? {} : { status }) }],
+  });
+
+const inputs = (fields: Partial<GenerationInputs> = {}): GenerationInputs => ({
+  teams: teams.map((id) => ({ id, divisionId: null })),
+  howMuch: { kind: 'times-each-pair', times: 2 },
+  rules: {
+    noTeamTwiceInOneDay: true,
+    spreadEarlyAndLateSlots: true,
+    balanceHomeAndAway: true,
+    avoidSameMatchupTwoWeeksRunning: true,
+    keepGamesWithinDivision: false,
+  },
+  firstDate: '2027-01-03',
+  lastDate: '2027-06-27',
+  playingDays: [0],
+  times: ['18:00', '19:00', '20:00'],
+  courts: [
+    { venueId: venueUuid(1), court: 'Court 1' },
+    { venueId: venueUuid(1), court: 'Court 2' },
+  ],
+  skipDates: ['2027-04-04'],
+  unavailableDates: [{ teamId: teamUuid(3), date: '2027-01-10' }],
+  arrangement: 0,
+  lockedGameIds: [],
+  ...fields,
+});
+
+/** Fresh ids for the job, as the worker gives them. */
+const ids = (generation = 1) => {
+  let n = 0;
+  return () =>
+    `01900000-0000-7000-8000-00${String(generation).padStart(2, '0')}002b${String((n += 1)).padStart(4, '0')}`;
+};
+
+type World = ReturnType<typeof season>;
+
+const draftOf = (world: World) => {
+  const draft = world.db.state.draft;
+  if (draft === undefined) throw new Error('no draft');
+  const document = parseDraftDocument(draft.changes);
+  if (document === undefined) throw new Error('draft unreadable');
+  const state = applyDraft(world.db.state.schedule, document.changes, []).state;
+  return { draft, document, state };
+};
+
+const basisOf = (world: World) => {
+  const draft = world.db.state.draft;
+  return {
+    seasonId,
+    basedOnRevision: null,
+    version: draft?.version ?? null,
+    draftId: draft?.id ?? null,
+  };
+};
+
+async function generate(world: World, n: number, given: GenerationInputs, newId = ids(n)) {
+  const started = await startScheduleGeneration(
+    world.as(ownerId),
+    { ...basisOf(world), generationId: generationUuid(n), inputs: given },
+    world.deps,
+  );
+  if (!started.ok) throw new Error(`not started: ${started.error.code}`);
+  const job = {
+    leagueId: world.db.jobs.at(-1)?.leagueId ?? '',
+    seasonId,
+    generationId: generationUuid(n),
+  };
+  return world.deps.transaction(world.as(null), (tx) => runScheduleGeneration(tx, job, newId));
+}
+
+describe('generating a schedule (P7 §4.1, §4.2; step 2.74)', () => {
+  it('generates a 12-team season into the draft, with its fairness report, and queues one job', async () => {
+    const world = season();
+    const started = await startScheduleGeneration(
+      world.as(ownerId),
+      { ...basisOf(world), generationId: generationUuid(1), inputs: inputs() },
+      world.deps,
+    );
+    expect(started).toMatchObject({ ok: true, value: { generationId: generationUuid(1) } });
+    expect(world.db.jobs).toEqual([
+      {
+        type: scheduleGenerateJob,
+        leagueId: world.as(null).leagueId,
+        ids: { seasonId, generationId: generationUuid(1) },
+        dedupeKey: generationUuid(1),
+      },
+    ]);
+    expect(draftOf(world).document.generation).toMatchObject({
+      status: 'waiting',
+      requestedBy: ownerId,
+    });
+    // Nothing is generated until the job runs.
+    expect(draftOf(world).state.games).toEqual([]);
+
+    const outcome = await world.deps.transaction(world.as(null), (tx) =>
+      runScheduleGeneration(tx, { seasonId, generationId: generationUuid(1) }, ids()),
+    );
+    expect(outcome).toBe('done');
+    const { document, state } = draftOf(world);
+    // Every pair twice: 66 pairs, 132 games, none clashing, none on the skipped date.
+    expect(state.games).toHaveLength(132);
+    expect(findClashes(state.games, ['2027-04-04'])).toEqual([]);
+    expect(state.games.some((g) => g.date === '2027-04-04')).toBe(false);
+    expect(
+      state.games.some(
+        (g) => g.date === '2027-01-10' && [g.homeTeamId, g.awayTeamId].includes(teamUuid(3)),
+      ),
+    ).toBe(false);
+    expect(state.rounds.length).toBeGreaterThanOrEqual(22);
+    expect(state.rounds.every((r) => r.label === null)).toBe(true);
+    expect(document.generation?.status).toBe('done');
+    expect(document.generation?.unplaced).toEqual([]);
+    expect(document.generation?.report?.teams).toHaveLength(12);
+    expect(document.generation?.report?.teams.every((t) => t.games === 22)).toBe(true);
+    // A job run twice does no harm (T-137).
+    const version = world.db.state.draft?.version;
+    expect(
+      await world.deps.transaction(world.as(null), (tx) =>
+        runScheduleGeneration(tx, { seasonId, generationId: generationUuid(1) }, ids()),
+      ),
+    ).toBe('nothing-to-do');
+    expect(world.db.state.draft?.version).toBe(version);
+  });
+
+  it('keeps three locked games exactly as they are when generating again', async () => {
+    const world = season();
+    expect(await generate(world, 1, inputs())).toBe('done');
+    const first = draftOf(world).state.games;
+    const lockedGames = [first[0], first[40], first[100]].flatMap((g) =>
+      g === undefined ? [] : [g],
+    );
+    expect(lockedGames).toHaveLength(3);
+    const again = await generate(
+      world,
+      2,
+      inputs({ arrangement: 7, lockedGameIds: lockedGames.map((g) => g.id) }),
+    );
+    expect(draftOf(world).document.generation?.failure).toBeUndefined();
+    expect(again).toBe('done');
+    const { state, document } = draftOf(world);
+    for (const g of lockedGames) expect(state.games.find((s) => s.id === g.id)).toEqual(g);
+    expect(state.games).toHaveLength(132);
+    expect(findClashes(state.games, ['2027-04-04'])).toEqual([]);
+    // Another arrangement: the rest are not the same as before.
+    const unlocked = (games: typeof first) =>
+      games
+        .filter((g) => !lockedGames.some((l) => l.id === g.id))
+        .map((g) => [g.date, g.time, g.homeTeamId, g.awayTeamId].join());
+    expect(unlocked(state.games)).not.toEqual(unlocked(first));
+    // The first generation's games leave no trace in the draft (compaction, T-848).
+    const added = document.changes.filter((c) => c.kind === 'add-game');
+    expect(added).toHaveLength(132);
+    expect(document.changes.some((c) => c.kind === 'remove-game')).toBe(false);
+  });
+
+  it('gives each team the games per team asked for, when that is the measure', async () => {
+    const world = season();
+    expect(
+      await generate(world, 1, inputs({ howMuch: { kind: 'games-per-team', games: 14 } })),
+    ).toBe('done');
+    const { document, state } = draftOf(world);
+    expect(state.games).toHaveLength(84);
+    expect(document.generation?.report?.teams.map((t) => t.games)).toEqual(teams.map(() => 14));
+    expect(document.generation?.report?.issues.filter((i) => i.rule === 'games-per-team')).toEqual(
+      [],
+    );
+  });
+
+  it('writes why when the inputs cannot work, and adds nothing', async () => {
+    const world = season();
+    expect(await generate(world, 1, inputs({ lastDate: '2026-12-01' }))).toBe('failed');
+    expect(draftOf(world).document.generation).toMatchObject({
+      status: 'failed',
+      failure: { code: 'season-ends-before-it-starts' },
+    });
+    expect(await generate(world, 2, inputs({ times: [] }))).toBe('failed');
+    expect(draftOf(world).document.generation?.failure).toEqual({ code: 'no-times' });
+    expect(draftOf(world).state.games).toEqual([]);
+    // A season too short for every game: what fits is placed, the rest is listed as unplaced.
+    expect(await generate(world, 3, inputs({ lastDate: '2027-02-28' }))).toBe('done');
+    const { document } = draftOf(world);
+    expect(document.generation?.unplaced?.length).toBeGreaterThan(0);
+    expect(document.generation?.report?.issues.some((i) => i.rule === 'times-each-pair')).toBe(
+      true,
+    );
+  });
+
+  it('refuses what the season does not hold, before queuing anything', async () => {
+    const world = season();
+    const start = (given: GenerationInputs) =>
+      startScheduleGeneration(
+        world.as(ownerId),
+        { ...basisOf(world), generationId: generationUuid(1), inputs: given },
+        world.deps,
+      );
+    const stranger = '01900000-0000-7000-8000-0000000dffff';
+    expect(await start(inputs({ teams: [{ id: stranger, divisionId: null }] }))).toMatchObject({
+      ok: false,
+      error: { code: 'unknown-team' },
+    });
+    expect(
+      await start(inputs({ courts: [{ venueId: venueUuid(1), court: 'Court 9' }] })),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'unknown-court' },
+    });
+    expect(await start(inputs({ lockedGameIds: [courtUuid(1)] }))).toMatchObject({
+      ok: false,
+      error: { code: 'unknown-locked-game' },
+    });
+    expect(world.db.jobs).toEqual([]);
+    expect(world.db.state.draft).toBeUndefined();
+  });
+
+  it('starts once for a retried request, and a newer request makes the older job do nothing', async () => {
+    const world = season();
+    const request = (n: number) => ({
+      ...basisOf(world),
+      generationId: generationUuid(n),
+      inputs: inputs(),
+    });
+    const first = request(1);
+    expect(await startScheduleGeneration(world.as(ownerId), first, world.deps)).toMatchObject({
+      ok: true,
+    });
+    expect(await startScheduleGeneration(world.as(ownerId), first, world.deps)).toMatchObject({
+      ok: true,
+    });
+    expect(world.db.jobs).toHaveLength(1);
+    expect(await startScheduleGeneration(world.as(ownerId), request(2), world.deps)).toMatchObject({
+      ok: true,
+    });
+    expect(
+      await world.deps.transaction(world.as(null), (tx) =>
+        runScheduleGeneration(tx, { seasonId, generationId: generationUuid(1) }, ids()),
+      ),
+    ).toBe('nothing-to-do');
+    expect(draftOf(world).state.games).toEqual([]);
+  });
+
+  it('lets a scheduler start it, nobody without a role, and nobody in an archived season', async () => {
+    const world = season();
+    const asked = (accountId: string | null, w: World = world) =>
+      startScheduleGeneration(
+        w.as(accountId),
+        { ...basisOf(w), generationId: generationUuid(1), inputs: inputs() },
+        w.deps,
+      );
+    expect(await asked(null)).toMatchObject({ ok: false, error: { code: 'not-allowed' } });
+    expect(await asked('01900000-0000-7000-8000-0000000000a9')).toMatchObject({
+      ok: false,
+      error: { code: 'not-allowed' },
+    });
+    expect(world.db.jobs).toEqual([]);
+    expect(await asked(schedulerId)).toMatchObject({ ok: true });
+    const archived = season('completed');
+    expect(await asked(ownerId, archived)).toMatchObject({ ok: false });
+    expect(archived.db.jobs).toEqual([]);
+    expect(archived.db.state.draft).toBeUndefined();
+  });
+});

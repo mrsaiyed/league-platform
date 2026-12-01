@@ -1,0 +1,108 @@
+// What the admin asks the schedule generator for (P7 §4.1) and what came of it (§4.2), as the
+// schedule draft keeps them (step 2.74, T-847). The draft holds the latest request only: a new
+// request replaces it, and the worker's job writes its outcome beside it. The inputs are checked
+// here for shape and size only; the generator itself says what it cannot use (placeSchedule).
+import { z } from 'zod';
+import { maxGamesPerTeam } from './rules/place-schedule.ts';
+import { maxTimesEachPair } from './rules/generate-pairings.ts';
+import type { FairnessReport, Pairing } from './rules/pairing-types.ts';
+import type { PlacementError } from './rules/placement-types.ts';
+import type { ChangeError } from './rules/schedule-types.ts';
+
+const date = z.string().max(10);
+
+/** The inputs of P7 §4.1. Teams come with their division, as the season holds them. */
+export const generationInputs = z.strictObject({
+  teams: z
+    .array(z.strictObject({ id: z.uuid(), divisionId: z.uuid().nullable() }))
+    .min(1)
+    .max(200),
+  /** "How much": times each team plays each other team, or games per team. */
+  howMuch: z.discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('times-each-pair'),
+      times: z.number().int().min(1).max(maxTimesEachPair),
+    }),
+    z.strictObject({
+      kind: z.literal('games-per-team'),
+      games: z.number().int().min(1).max(maxGamesPerTeam),
+    }),
+  ]),
+  rules: z.strictObject({
+    noTeamTwiceInOneDay: z.boolean(),
+    spreadEarlyAndLateSlots: z.boolean(),
+    balanceHomeAndAway: z.boolean(),
+    avoidSameMatchupTwoWeeksRunning: z.boolean(),
+    keepGamesWithinDivision: z.boolean(),
+  }),
+  firstDate: date,
+  lastDate: date,
+  playingDays: z.array(z.number().int()).max(7),
+  times: z.array(z.string().max(5)).max(48),
+  courts: z
+    .array(z.strictObject({ venueId: z.uuid().nullable(), court: z.string().max(100) }))
+    .max(100),
+  skipDates: z.array(date).max(400),
+  unavailableDates: z.array(z.strictObject({ teamId: z.uuid(), date })).max(2000),
+  /** "Generate again": another number gives another arrangement of the same inputs. */
+  arrangement: z.number().int().min(0).max(1_000_000),
+  /** Games of the draft that stay exactly where they are (P7 §4.2). */
+  lockedGameIds: z.array(z.uuid()).max(2000),
+});
+
+export type GenerationInputs = z.infer<typeof generationInputs>;
+
+/** Why a generation gave no schedule: the generator's refusal, or the draft's. */
+export type GenerationFailure =
+  | PlacementError
+  | { code: 'revision-out-of-date' }
+  | { code: 'draft-too-large' }
+  /** The generated schedule did not fit the draft's own rules: a fault of ours, never the admin's. */
+  | { code: 'change-refused'; reason: ChangeError }
+  | { code: 'round-in-use'; roundId: string };
+
+/** Every code a failed generation can carry: each has its plain words in the messages (T-187). */
+export const generationFailureCodes = [
+  'duplicate-team',
+  'empty-court-name',
+  'invalid-arrangement',
+  'invalid-date',
+  'invalid-games-per-team',
+  'invalid-playing-day',
+  'invalid-time',
+  'invalid-times-each-pair',
+  'no-courts',
+  'no-playing-days',
+  'no-times',
+  'season-ends-before-it-starts',
+  'season-too-long',
+  'too-few-teams',
+  'unknown-locked-game',
+  'revision-out-of-date',
+  'draft-too-large',
+  'change-refused',
+  'round-in-use',
+] as const satisfies readonly GenerationFailure['code'][];
+
+export const scheduleGeneration = z.strictObject({
+  /** The request's id, the caller's: a retried request finds its own (T-137). */
+  id: z.uuid(),
+  status: z.enum(['waiting', 'done', 'failed']),
+  requestedBy: z.uuid(),
+  inputs: generationInputs,
+  /** Done: the fairness report of the whole schedule and the games that found no place. */
+  report: z.json().optional(),
+  unplaced: z.array(z.strictObject({ homeTeamId: z.uuid(), awayTeamId: z.uuid() })).optional(),
+  /** Failed: why, as the generator or the draft said it. */
+  failure: z.json().optional(),
+});
+
+export type ScheduleGeneration = {
+  readonly id: string;
+  readonly status: 'waiting' | 'done' | 'failed';
+  readonly requestedBy: string;
+  readonly inputs: GenerationInputs;
+  readonly report?: FairnessReport;
+  readonly unplaced?: readonly Pairing[];
+  readonly failure?: GenerationFailure;
+};
