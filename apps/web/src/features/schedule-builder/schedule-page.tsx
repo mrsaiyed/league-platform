@@ -44,6 +44,7 @@ import {
 } from './actions.ts';
 import { backToTeamOf, backToTeamParam, removeTeamPanelAnchor } from './back-to-team.ts';
 import { GeneratePanel } from './generate-panel.tsx';
+import { MoveGamesPanel, type MoveRefusal } from './move-games-panel.tsx';
 import { PlaceSelect } from './place-select.tsx';
 import { waitingListAnchor } from './waiting-anchor.ts';
 import {
@@ -338,6 +339,17 @@ export async function ScheduleBuilderPage({
     swapAt === undefined || swapWhy === undefined
       ? undefined
       : { gameId: swapAt.gameId, otherGameId: swapAt.otherGameId, text: swapWhy };
+  // A refused "Move several games" opens its form again as it was, the reason beside it.
+  const moveWhy = refusedAt?.form === 'move-games' ? whyNotSaved(search) : undefined;
+  const moveRefusal: MoveRefusal | undefined =
+    refusedAt?.form !== 'move-games' || moveWhy === undefined
+      ? undefined
+      : {
+          gameIds: refusedAt.gameIds,
+          roundId: refusedAt.roundId,
+          date: refusedAt.date,
+          text: moveWhy,
+        };
   const basis: Basis = {
     ...seasonControls(holder, season),
     league,
@@ -382,7 +394,8 @@ export async function ScheduleBuilderPage({
     (besideRound !== undefined ||
       besideAdd !== undefined ||
       gameRefusal !== undefined ||
-      swapRefusal !== undefined);
+      swapRefusal !== undefined ||
+      moveRefusal !== undefined);
   const roundName = (r: GridRound) => roundTitle(r);
   // "Saved", said beside what was saved (A-4); at the top only when that is not on the page.
   const here = savedHere(saved, grid, roundName, basis, action, {
@@ -552,6 +565,37 @@ export async function ScheduleBuilderPage({
           checkAgain={`${action}?${new URLSearchParams({ season: season.slug }).toString()}`}
           open={noRounds}
           typed={refusedAt?.form === 'generate' ? refusedAt.typed : undefined}
+        />
+      ) : null}
+      {/* Many games into a round in one save (step 2.237): only where there is a round to
+          move them to and a game that can still be moved. */}
+      {basis.canEdit && !noRounds && grid.allGames.some((game) => game.editable) ? (
+        <MoveGamesPanel
+          targets={grid.rounds.map((round) => ({ id: round.id, title: roundTitle(round) }))}
+          groups={[
+            ...grid.rounds.map((round) => ({
+              roundId: round.id,
+              title: roundTitle(round),
+              games: round.games,
+            })),
+            { roundId: null, title: t('schedule.admin.noRound'), games: grid.looseGames },
+          ]
+            .map((group) => ({
+              ...group,
+              games: group.games
+                .filter((game) => game.editable)
+                .map((game) => ({
+                  id: game.id,
+                  text: t('schedule.admin.moveGamesGame', {
+                    game: t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName }),
+                    when: detailsOf(game),
+                  }),
+                })),
+            }))
+            .filter((group) => group.games.length > 0)}
+          basisFields={<BasisFields basis={basis} />}
+          refused={moveRefusal}
+          saved={savedAt({ moveGames: true })}
         />
       ) : null}
       {noRounds && grid.clashes.length === 0 ? null : grid.clashes.length === 0 ? (
@@ -1627,9 +1671,12 @@ type SavedGame = { readonly node: ReactNode; readonly asks: boolean } | undefine
 type SavedPlace =
   | { readonly round: string | null }
   | { readonly game: string }
-  | { readonly afterRound: string | null };
+  | { readonly afterRound: string | null }
+  /** "Move several games" (step 2.237). */
+  | { readonly moveGames: true };
 
 const samePlace = (a: SavedPlace, b: SavedPlace): boolean =>
+  ('moveGames' in a && 'moveGames' in b) ||
   ('round' in a && 'round' in b && a.round === b.round) ||
   ('game' in a && 'game' in b && a.game === b.game) ||
   ('afterRound' in a && 'afterRound' in b && a.afterRound === b.afterRound);
@@ -1767,6 +1814,16 @@ function savedHere(
               }),
         ),
       };
+    }
+    case 'games-moved': {
+      const round = roundOf(saved.roundId);
+      // A round removed since: said at the top, as a plain "Saved".
+      if (saved.roundId !== null && round === undefined) return undefined;
+      const text =
+        round === undefined
+          ? t.plural('schedule.admin.savedGamesMovedNoRound', saved.count)
+          : t.plural('schedule.admin.savedGamesMoved', saved.count, { round: roundName(round) });
+      return { place: { moveGames: true }, node: said(text) };
     }
     case 'game-saved':
     case 'game-round': {

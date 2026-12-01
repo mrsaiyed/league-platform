@@ -9,6 +9,8 @@ import {
   discardScheduleDraft,
   getScheduleDraft,
   moveDraftGame,
+  moveDraftGames,
+  maxGamesMovedAtOnce,
   publishSchedule,
   putBackDraftGame,
   removeDraftGame,
@@ -29,6 +31,7 @@ export type ScheduleActionKind =
   | 'remove-game'
   | 'put-back-game'
   | 'swap-games'
+  | 'move-games'
   | 'rename-round'
   | 'change-round-date'
   | 'add-round'
@@ -75,7 +78,17 @@ export type SavedDetail =
    * "Put it back" on a game the draft holds already (a second tap, or a page from before
    * the first): nothing was added, and the grid says the game is already back (step 2.185).
    */
-  | { readonly what: 'game-already-back'; readonly gameId: string };
+  | { readonly what: 'game-already-back'; readonly gameId: string }
+  /**
+   * "Move several games" (step 2.237): how many went to which round (null: no round). The
+   * games are kept only on the server, to tell whether a second tap's answer still holds.
+   */
+  | {
+      readonly what: 'games-moved';
+      readonly roundId: string | null;
+      readonly count: number;
+      readonly gameIds?: readonly string[];
+    };
 
 /** Which form a refusal belongs beside: the new round's, or one round's own. */
 export type RefusedAt =
@@ -93,6 +106,13 @@ export type RefusedAt =
   | { readonly form: 'add-game'; readonly typed: GameTyped }
   /** A game's "Swap with", with the game chosen in it (step 2.155). */
   | { readonly form: 'swap'; readonly gameId: string; readonly otherGameId: string }
+  /** "Move several games", with the games chosen, the round and the day (step 2.237). */
+  | {
+      readonly form: 'move-games';
+      readonly gameIds: readonly string[];
+      readonly roundId: string;
+      readonly date: string;
+    }
   /** "Generate a schedule", with what its form held (step 2.74 part 3). */
   | { readonly form: 'generate'; readonly typed: GenerateTyped };
 
@@ -335,6 +355,8 @@ export async function runScheduleAction(
         ? { kind: 'saved', detail: { what: 'game-saved', gameId } }
         : { ...refusal(done), at: { form: 'swap', gameId, otherGameId } };
     }
+    case 'move-games':
+      return moveGames(form, basis, context, deps);
     case 'rename-round':
     case 'change-round-date': {
       const roundId = text(form, 'roundId');
@@ -445,4 +467,64 @@ async function putBackGame(
         },
       }
     : refusal(done);
+}
+
+/** The form's name for each game ticked in "Move several games". */
+export const moveGameField = 'moveGame';
+
+/**
+ * "Move several games" (step 2.237): the games ticked go to the round chosen ('' : no round)
+ * in one save (scheduling.move_draft_games), all or none. Each keeps its own time and place,
+ * and its own day unless a day is given for all. Where each game stands now is read from the
+ * draft on the server, never from the form; the form's basis still guards the save, so a page
+ * someone else has changed since is refused as every other form of the grid is.
+ */
+async function moveGames(
+  form: FormData,
+  basis: Basis,
+  context: CommandContext,
+  deps: CommandDeps<SchedulingTx>,
+): Promise<ScheduleActionOutcome> {
+  const gameIds = [
+    ...new Set(
+      form
+        .getAll(moveGameField)
+        .filter((v): v is string => typeof v === 'string' && v !== '')
+        .map((v) => v.trim()),
+    ),
+  ];
+  const roundId = text(form, 'moveTo');
+  const date = text(form, 'moveDate');
+  const at: RefusedAt = {
+    form: 'move-games',
+    gameIds: gameIds.slice(0, maxGamesMovedAtOnce),
+    roundId,
+    date,
+  };
+  if (gameIds.length === 0) return { kind: 'refused', code: 'no-games-chosen', at };
+  if (gameIds.length > maxGamesMovedAtOnce) return { kind: 'refused', code: 'too-many-games', at };
+  const read = await getScheduleDraft(context, { seasonId: basis.seasonId }, deps);
+  if (!read.ok) return { ...refusal(read), at };
+  const moves = [];
+  for (const gameId of gameIds) {
+    const game = read.value.result.games.find((g) => g.id === gameId);
+    if (game === undefined) {
+      return { kind: 'refused', code: 'change-refused', reason: 'unknown-game', at };
+    }
+    moves.push({
+      gameId,
+      roundId: orNull(roundId),
+      date: date === '' ? game.date : date,
+      time: game.time,
+      venueId: game.venueId,
+      court: game.court,
+    });
+  }
+  const done = await moveDraftGames(context, { ...basis, moves }, deps);
+  return done.ok
+    ? {
+        kind: 'saved',
+        detail: { what: 'games-moved', roundId: orNull(roundId), count: gameIds.length, gameIds },
+      }
+    : { ...refusal(done), at };
 }

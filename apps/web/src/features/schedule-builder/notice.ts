@@ -1,7 +1,7 @@
 // How the grid says what just happened. The address carries only fixed words
 // (`?done=saved`, `?problem=changed-since-read`); the words themselves are looked up
 // here, so nothing a visitor types into an address can become text on the page.
-import { maxRounds, roundYears } from '@srleagues/core';
+import { maxGamesMovedAtOnce, maxRounds, roundYears } from '@srleagues/core';
 import type { TextKey } from '../../server/messages.ts';
 import { t } from '../../server/messages.ts';
 import type { GameTyped } from './run-schedule-action.ts';
@@ -46,6 +46,10 @@ const problems = {
   'round-in-use': () => t('schedule.admin.error.round-in-use'),
   'round-cannot-be-added': () => t('schedule.admin.error.round-cannot-be-added'),
   'nothing-to-put-back': () => t('schedule.admin.error.nothing-to-put-back'),
+  // "Move several games" (step 2.237).
+  'no-games-chosen': () => t('schedule.admin.error.no-games-chosen'),
+  'too-many-games': () =>
+    t('schedule.admin.error.too-many-games', { max: String(maxGamesMovedAtOnce) }),
 } as const;
 
 const reasons = {
