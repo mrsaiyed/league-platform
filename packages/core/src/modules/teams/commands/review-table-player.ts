@@ -20,7 +20,16 @@ export type ReviewTablePlayerError = {
     | 'needs-name-or-number';
 };
 
-const namePart = z.string().trim().max(100);
+/**
+ * A name part tidied as the scorer's table tidies a name (splitTableName: NFKC, spaces
+ * run together), at most 100 characters as the database counts them (0008). An empty box
+ * gives no name: it keeps the one the table gave (S-34, step 2.71 fix 1).
+ */
+const namePart = z
+  .string()
+  .transform((part) => part.normalize('NFKC').trim().split(/\s+/u).filter(Boolean).join(' '))
+  .refine((part) => Array.from(part).length <= 100)
+  .transform((part) => (part === '' ? undefined : part));
 
 export const reviewTablePlayer = defineCommand({
   name: 'teams.review_table_player',
@@ -44,14 +53,10 @@ export const reviewTablePlayer = defineCommand({
     if (entry === undefined) return fail({ code: 'roster-entry-not-found' });
     if (entry.addedAtGameId === null || !entry.needsReview) return fail({ code: 'not-to-review' });
     if (entry.version !== input.version) return fail({ code: 'changed-since-read' });
-    const found = await tx.teams.findRosterEntry(input.rosterEntryId);
-    const named = `${input.firstName ?? ''}${input.lastName ?? ''}`.trim() !== '';
-    // S-34: a player is a number, a name, or both; a name may be given, never taken away.
-    if ((input.firstName !== undefined || input.lastName !== undefined) && !named) {
-      if (found?.jerseyNumber === null || found === undefined) {
-        return fail({ code: 'needs-name-or-number' });
-      }
-    }
+    // S-34: a player is a number, a name, or both; a name may be given, never taken away
+    // (an empty box is no name given), so a player keeps whichever they had.
+    const named = input.firstName !== undefined || input.lastName !== undefined;
+    if (!named && !input.confirm) return fail({ code: 'needs-name-or-number' });
     const updated = await tx.teams.reviewTablePlayer(input.rosterEntryId, input.version, {
       ...(input.firstName === undefined ? {} : { firstName: input.firstName }),
       ...(input.lastName === undefined ? {} : { lastName: input.lastName }),

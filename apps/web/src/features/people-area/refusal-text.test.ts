@@ -71,7 +71,7 @@ describe('the sentence a refused review of a walk-up says (step 2.71)', () => {
 
   it('says why a confirm was refused, with the general words for a code it has none for', () => {
     expect(tableReviewRefusalText('review_table_player', 'needs-name-or-number')).toBe(
-      'Not confirmed. A player needs a name or a number.',
+      'Not confirmed. Type a name to save, or confirm the player as they are.',
     );
     expect(tableReviewRefusalText('review_table_player', 'no-such-code')).toMatch(
       /^Not confirmed\. [^{]+$/,

@@ -76,6 +76,40 @@ describe('reviewTablePlayer', () => {
     expect(db.state.activity.map((a) => a.action)).toEqual(['teams.review_table_player']);
   });
 
+  it('never wipes a name the table gave: an empty box keeps it, and names are tidied as at the table', async () => {
+    const { db, deps, as } = world();
+    // Tidied as splitTableName tidies a name at the table: NFKC, spaces run together.
+    const tidied = await reviewTablePlayer(
+      as(ownerId),
+      {
+        rosterEntryId: entryUuid(2),
+        version: 1,
+        firstName: ' Ｓａｍ ',
+        lastName: ' Lee \u00a0  Smith ',
+        confirm: false,
+      },
+      deps,
+    );
+    expect(tidied).toMatchObject({ ok: true });
+    expect(db.state.people[1]).toMatchObject({ firstName: 'Sam', lastName: 'Lee Smith' });
+    // Nothing typed and nothing confirmed is not a save.
+    expect(
+      await reviewTablePlayer(
+        as(ownerId),
+        { rosterEntryId: entryUuid(2), version: 2, firstName: ' ', confirm: false },
+        deps,
+      ),
+    ).toMatchObject({ error: { code: 'needs-name-or-number' } });
+    // Empty boxes give no name: confirming keeps the one there.
+    const emptied = await reviewTablePlayer(
+      as(ownerId),
+      { rosterEntryId: entryUuid(2), version: 2, firstName: '  ', lastName: '', confirm: true },
+      deps,
+    );
+    expect(emptied).toMatchObject({ ok: true });
+    expect(db.state.people[1]).toMatchObject({ firstName: 'Sam', lastName: 'Lee Smith' });
+  });
+
   it('confirming applies the season’s unique numbers (S-44), then ends the review (S-45)', async () => {
     const { db, deps, as } = world({ uniqueJerseys: true });
     const confirm = (version: number) =>

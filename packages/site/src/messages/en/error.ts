@@ -323,7 +323,8 @@ export const enError = {
     'Someone changed this player since you opened the list. Open it again.',
   'error.teams.review_table_player.jersey-taken':
     'Someone on the team already wears this number, and the season wants unique numbers. Change one number on the team first.',
-  'error.teams.review_table_player.needs-name-or-number': 'A player needs a name or a number.',
+  'error.teams.review_table_player.needs-name-or-number':
+    'Type a name to save, or confirm the player as they are.',
   'error.teams.review_table_player.not-to-review': 'This player is not waiting for review.',
   'error.teams.review_table_player.roster-entry-not-found': 'That player is not there.',
   'error.teams.set_logo.logo-not-png':

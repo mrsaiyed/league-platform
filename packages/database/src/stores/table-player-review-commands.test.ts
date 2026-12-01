@@ -148,7 +148,7 @@ describe('the review of players added at a scorer table, on the database', () =>
     expect(after).toEqual({ ok: true, value: [] });
   });
 
-  it('refuses a walk-up with no number left with no name (needs-name-or-number)', async () => {
+  it('keeps the name the table gave a walk-up with no number when the boxes are empty', async () => {
     const l = await leagueWithWalkUp({ jersey: null });
     await pglite.query(`update people set first_name = 'Nour' where id = $1`, [l.personId]);
     const emptied = await reviewTablePlayer(
@@ -156,8 +156,8 @@ describe('the review of players added at a scorer table, on the database', () =>
       { rosterEntryId: l.entryId, version: 1, firstName: ' ', lastName: '', confirm: true },
       deps,
     );
-    expect(emptied).toEqual({ ok: false, error: { code: 'needs-name-or-number' } });
-    expect(await entryRow(l.entryId)).toEqual({ version: 1, needs_review: true });
+    expect(emptied).toEqual({ ok: true, value: { version: 2 } });
+    expect(await entryRow(l.entryId)).toEqual({ version: 2, needs_review: false });
     expect((await personRow(l.personId)).first_name).toBe('Nour');
   });
 

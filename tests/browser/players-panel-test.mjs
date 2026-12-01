@@ -910,7 +910,25 @@ async function withEachSetting(browser) {
         (await panel.locator('[data-players-line], [data-players-add]').count()) === 0,
       );
       // The worker's kept page was replaced: a reload with the game open offers no Add.
-      await page.waitForTimeout(2000);
+      // Waited for by its own mark: the kept copy of this page says no add (with a limit).
+      const keptSaysNoAdd = await page
+        .waitForFunction(
+          async (address) => {
+            for (const name of await caches.keys()) {
+              const answer = await (await caches.open(name)).match(address);
+              const text = answer === undefined ? '' : await answer.text();
+              if (/mayAddPlayers\\*"\s*:\s*false/u.test(text)) return true;
+            }
+            return false;
+          },
+          page.url(),
+          { timeout: 15000, polling: 200 },
+        )
+        .then(
+          () => true,
+          () => false,
+        );
+      note('the worker keeps the replaced page, which offers no Add', keptSaysNoAdd);
       await page.reload();
       await c.open();
       await s.openPanel();
