@@ -17,6 +17,8 @@ export type ScheduleTeam = {
   readonly removed: boolean;
   /** Has left the league (S-87): offered for no new game. */
   readonly left: boolean;
+  /** The team's own color, #rrggbb, for its shield; null: none (step 2.129 part 2). */
+  readonly color: string | null;
 };
 
 /**

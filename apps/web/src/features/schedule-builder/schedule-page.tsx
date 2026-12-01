@@ -1045,8 +1045,8 @@ function RemovedGameItem({
   return (
     <li id={gameAnchor(game.id)} data-removed-game={game.id}>
       <p className="admin-slot-line">
-        <Emblem name={game.awayName} size="small" />
-        <Emblem name={game.homeName} size="small" />
+        <Emblem name={game.awayName} color={game.awayColor} size="small" />
+        <Emblem name={game.homeName} color={game.homeColor} size="small" />
         <strong>
           <del>{t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName })}</del>
         </strong>
@@ -1139,8 +1139,8 @@ function GameItem({
     <li id={gameAnchor(game.id)} data-game={game.id} data-clash={game.clashed ? 'yes' : 'no'}>
       {/* One row a game: its two teams' marks and names, then its day, time and place. */}
       <p className="admin-slot-line">
-        <Emblem name={game.awayName} size="small" />
-        <Emblem name={game.homeName} size="small" />
+        <Emblem name={game.awayName} color={game.awayColor} size="small" />
+        <Emblem name={game.homeName} color={game.homeColor} size="small" />
         <strong>{t('schedule.admin.gameVs', { away: game.awayName, home: game.homeName })}</strong>
         <span>{detailsOf(game)}</span>
       </p>

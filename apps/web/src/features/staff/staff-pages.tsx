@@ -4,6 +4,7 @@
 // the areas with a screen as cards (the menu's own links, so a phone's first screen is
 // somewhere to go, not a list above an empty page), and the areas still to come named
 // quietly beneath, not as cards that lead to an empty page.
+import type { ReactNode } from 'react';
 import { SetupOffer } from '../league-setup/index.ts';
 import { leagueUrl, type AdminArea as Area, type LeagueAddressee } from '@srleagues/core';
 import { EmptyPanel, MessagePage, PageHead } from '@srleagues/ui';
@@ -46,11 +47,14 @@ export async function StaffHome({
   view,
   asked,
   anchors,
+  recent,
 }: {
   readonly view: LeagueView;
   /** The `?season=` of the home's address, if any (step 2.129's season picker). */
   readonly asked?: string | undefined;
   readonly anchors: HomeAnchors;
+  /** "Recent activity", drawn by the log's own area for who may read the log (step 2.129). */
+  readonly recent?: ReactNode;
 }) {
   const league = view.context.league;
   const site = await siteOf(league, await leagueSites());
@@ -86,6 +90,7 @@ export async function StaffHome({
       {/* A person, a team or a game by name, each only if this person may open it (T-869). */}
       {ready.length === 0 ? null : <AdminSearch view={view} season={asked} />}
       {ready.length === 0 ? null : <AdminHomeBoard view={view} asked={asked} anchors={anchors} />}
+      {ready.length === 0 ? null : recent}
       {ready.length === 0 ? null : (
         <section aria-labelledby="staff-home-areas">
           <h2 id="staff-home-areas" className="staff-label">

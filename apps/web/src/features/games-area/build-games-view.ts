@@ -12,6 +12,9 @@ export type GameRowView = {
   readonly awayTeamId: string;
   readonly homeName: string;
   readonly awayName: string;
+  /** Each team's own color, #rrggbb, for its shield; null: none (step 2.129 part 2). */
+  readonly homeColor: string | null;
+  readonly awayColor: string | null;
   readonly homeScore: number | null;
   readonly awayScore: number | null;
   /** A final game's overtime periods (P7 §5.6), for its card's pill; null when none is known. */
@@ -76,7 +79,7 @@ export function mayChangeResult(holder: AccessHolder | undefined, programId: str
 
 export function buildGameRows(
   games: readonly MyGame[],
-  names: Pick<GameNames, 'teams' | 'scorekeepers'>,
+  names: Pick<GameNames, 'teams' | 'teamColors' | 'scorekeepers'>,
   holder: AccessHolder | undefined,
   reopens: ReadonlyMap<string, ReopenView>,
   /**
@@ -101,6 +104,8 @@ export function buildGameRows(
       awayTeamId: game.awayTeamId,
       homeName: names.teams[game.homeTeamId] ?? '',
       awayName: names.teams[game.awayTeamId] ?? '',
+      homeColor: names.teamColors[game.homeTeamId] ?? null,
+      awayColor: names.teamColors[game.awayTeamId] ?? null,
       homeScore: game.homeScore,
       awayScore: game.awayScore,
       overtimePeriods: game.overtimePeriods,

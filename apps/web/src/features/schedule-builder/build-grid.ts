@@ -13,7 +13,14 @@ export type GridTeam = {
   readonly removed?: boolean;
   /** Has left the league (S-87): named in its games, offered for no new game. */
   readonly left?: boolean;
+  /** Its own color, #rrggbb, for its shield (step 2.129 part 2); none: the plain shield. */
+  readonly color?: string | null;
 };
+
+/** A team's color for its shield in the grid; null for none or a team the list lacks. */
+export function gridTeamColor(teams: readonly GridTeam[], id: string): string | null {
+  return teams.find((x) => x.id === id)?.color ?? null;
+}
 
 /**
  * A team's name in the grid: "Badgers (removed)" for one in the bin (A-17), and words, never
@@ -51,6 +58,8 @@ export type GridGame = {
   readonly awayTeamId: string;
   readonly homeName: string;
   readonly awayName: string;
+  readonly homeColor: string | null;
+  readonly awayColor: string | null;
   readonly roundId: string | null;
   readonly date: string;
   readonly time: string | null;
@@ -215,6 +224,8 @@ export function buildGrid(
     awayTeamId: g.awayTeamId,
     homeName: teamName(g.homeTeamId),
     awayName: teamName(g.awayTeamId),
+    homeColor: gridTeamColor(teams, g.homeTeamId),
+    awayColor: gridTeamColor(teams, g.awayTeamId),
     roundId: g.roundId,
     date: g.date,
     time: g.time,

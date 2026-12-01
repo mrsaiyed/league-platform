@@ -144,6 +144,9 @@ export function databaseGames(
         }
         return {
           teams: Object.fromEntries(rows.teams.map((t) => [t.id, t.name])),
+          teamColors: Object.fromEntries(
+            rows.teams.flatMap((t) => (t.color === null ? [] : [[t.id, t.color]])),
+          ),
           removedTeams: rows.teams.filter((t) => t.removed).map((t) => t.id),
           scorekeepers,
           seasons: Object.fromEntries(rows.seasons.map((s) => [s.id, s.name])),

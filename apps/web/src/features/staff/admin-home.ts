@@ -9,7 +9,7 @@ import type { AdminArea } from '@srleagues/core';
 export const needsResultAnchor = 'needs-result';
 
 /** One kind of thing waiting on the admin's home, each a button to its task. */
-export type TodoKind = 'needs-result' | 'no-time' | 'unpublished' | 'postponed';
+export type TodoKind = 'needs-result' | 'no-time' | 'unpublished' | 'postponed' | 'walk-ups';
 
 /** The area whose screen does each kind: a person sees a line only with that area. */
 export const todoArea: Readonly<Record<TodoKind, AdminArea>> = {
@@ -18,6 +18,10 @@ export const todoArea: Readonly<Record<TodoKind, AdminArea>> = {
   unpublished: 'schedule',
   // Its button lands on Games (`#to-reschedule`), so it is Games' line (step 2.129 fix 1).
   postponed: 'games',
+  // People added at a scorer's table with no age recorded (S-136), on People's own list of
+  // them (step 2.129 part 2). Ages are private: the read is empty for anyone who may not
+  // see them (people.read_sensitive), so the line shows only to who may act on it.
+  'walk-ups': 'people',
 };
 
 /** How many of each kind there are; null where the read was refused or not made. */
@@ -25,13 +29,32 @@ export type TodoCounts = Readonly<Record<TodoKind, number | null>>;
 
 export type TodoLine = { readonly kind: TodoKind; readonly count: number };
 
+/** The most walk-up players the home names exactly; above it the line says "100+". */
+export const walkUpsCounted = 100;
+
+/** How many walk-ups the home asks for: one more than it names, so 100 is told from 101. */
+export const walkUpsAsked = walkUpsCounted + 1;
+
+/** The number a "To do" line shows: its count, or "100+" for more walk-ups than are named. */
+export function todoCountText(line: TodoLine): string {
+  return line.kind === 'walk-ups' && line.count > walkUpsCounted
+    ? `${walkUpsCounted}+`
+    : String(line.count);
+}
+
 /**
  * The "To do" lines in their order, for the areas this person can use: only kinds with
  * something waiting, and only those whose screen is this person's (each role sees only the
  * lines it can act on).
  */
 export function todoLines(counts: TodoCounts, areas: readonly AdminArea[]): readonly TodoLine[] {
-  const order: readonly TodoKind[] = ['needs-result', 'no-time', 'unpublished', 'postponed'];
+  const order: readonly TodoKind[] = [
+    'needs-result',
+    'no-time',
+    'unpublished',
+    'postponed',
+    'walk-ups',
+  ];
   return order.flatMap((kind) => {
     const count = counts[kind];
     return count !== null && count > 0 && areas.includes(todoArea[kind]) ? [{ kind, count }] : [];

@@ -7,6 +7,7 @@ import {
   leagueUrl,
   listGamesNeedingResult,
   listMyGames,
+  listPeople,
   listPostponedGames,
   type LeagueAddressee,
   type MyGame,
@@ -23,7 +24,9 @@ import {
   schedulePublished,
   seasonTally,
   todoArea,
+  todoCountText,
   todoLines,
+  walkUpsAsked,
   type FirstStepKind,
   type TodoKind,
   type TodoLine,
@@ -37,6 +40,7 @@ const todoText: Readonly<Record<TodoKind, readonly [TextKey, TextKey]>> = {
   'no-time': ['admin.home.todo.noTimeOne', 'admin.home.todo.noTime'],
   unpublished: ['admin.home.todo.unpublishedOne', 'admin.home.todo.unpublished'],
   postponed: ['admin.home.todo.postponedOne', 'admin.home.todo.postponed'],
+  'walk-ups': ['admin.home.todo.walkUpsOne', 'admin.home.todo.walkUps'],
 };
 
 const stepText: Readonly<Record<FirstStepKind, TextKey>> = {
@@ -76,19 +80,32 @@ export async function AdminHomeBoard({
   const seasons = await ports.scheduleAdmin.seasonsOf(league.id, holder);
   const chosen = chooseSeason(seasons, asked);
   const season = seasons.find((s) => s.id === chosen?.id);
-  const [drafted, seasonTeams, needs, postponed, listed, names, clock] = await Promise.all([
-    season === undefined
-      ? undefined
-      : getScheduleDraft(context, { seasonId: season.id }, ports.scheduleAdmin.deps),
-    season === undefined ? [] : ports.scheduleAdmin.teamsOf(league.id, season.id),
-    listGamesNeedingResult(context, {}, ports.games.deps),
-    listPostponedGames(context, {}, ports.games.deps),
-    listMyGames(context, {}, ports.games.deps),
-    ports.games.namesOf(league.id),
-    ports.publicSchedule.clockOf(league.id),
-  ]);
+  const [drafted, seasonTeams, needs, postponed, listed, names, clock, walkUps] = await Promise.all(
+    [
+      season === undefined
+        ? undefined
+        : getScheduleDraft(context, { seasonId: season.id }, ports.scheduleAdmin.deps),
+      season === undefined ? [] : ports.scheduleAdmin.teamsOf(league.id, season.id),
+      listGamesNeedingResult(context, {}, ports.games.deps),
+      listPostponedGames(context, {}, ports.games.deps),
+      listMyGames(context, {}, ports.games.deps),
+      ports.games.namesOf(league.id),
+      ports.publicSchedule.clockOf(league.id),
+      // People's own list of walk-ups (step 2.129 part 2): empty for a role that may not see
+      // ages (people.read_sensitive), refused to one without people.read.
+      areas.includes('people')
+        ? listPeople(
+            context,
+            { walkUps: true, limit: walkUpsAsked, privateFields: true },
+            ports.adminPeople.deps,
+          )
+        : undefined,
+    ],
+  );
   const draft = drafted?.ok === true ? drafted.value : undefined;
-  // Every line counts the chosen season, as the picker says (step 2.129 fix 1, T-871).
+  // The game lines count the chosen season, as the picker says (step 2.129 fix 1, T-871).
+  // The walk-up line does not: it counts the league's walk-ups, as People's own list of
+  // them does, so choosing another season leaves it unchanged.
   const inSeason = (game: { readonly seasonId: string }) =>
     season === undefined || game.seasonId === season.id;
   const lines = todoLines(
@@ -97,6 +114,7 @@ export async function AdminHomeBoard({
       'no-time': draft === undefined ? null : draft.undated.length,
       unpublished: draft === undefined ? null : draft.toPublish,
       postponed: postponed.ok ? postponed.value.filter(inSeason).length : null,
+      'walk-ups': walkUps?.ok === true ? walkUps.value.length : null,
     },
     areas,
   );
@@ -176,7 +194,9 @@ export async function AdminHomeBoard({
                   <a className="ui-button" href={todoHref(line, league, season?.slug, anchors)}>
                     {line.count === 1
                       ? t(todoText[line.kind][0])
-                      : t(todoText[line.kind][1], { count: String(line.count) })}
+                      : t(todoText[line.kind][1], {
+                          count: todoCountText(line),
+                        })}
                   </a>
                 </li>
               ))}
@@ -256,6 +276,10 @@ function todoHref(
   const games = leagueUrl(league, 'admin-area', { area: 'games' });
   if (line.kind === 'needs-result') return `${games}#${anchors.needsResult}`;
   if (line.kind === 'postponed') return `${games}#${anchors.waiting}`;
+  // People's own list of them, as its "Added at the scorer's table" button opens it.
+  if (line.kind === 'walk-ups') {
+    return leagueUrl(league, 'admin-area', { area: 'people', query: { added: 'table' } });
+  }
   return scheduleOf(league, season);
 }
 

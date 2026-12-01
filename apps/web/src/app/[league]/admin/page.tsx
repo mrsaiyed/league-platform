@@ -1,3 +1,4 @@
+import { RecentActivity } from '../../../features/access-area/index.ts';
 import { waitingListAnchor } from '../../../features/games-area/index.ts';
 import type { LeagueRouteProps } from '../../../features/shell/index.ts';
 import { needsResultAnchor, StaffHome } from '../../../features/staff/index.ts';
@@ -25,6 +26,7 @@ export default async function Page({
       view={view}
       asked={firstValue(query['season'])}
       anchors={{ needsResult: needsResultAnchor, waiting: waitingListAnchor }}
+      recent={<RecentActivity view={view} />}
     />
   );
 }

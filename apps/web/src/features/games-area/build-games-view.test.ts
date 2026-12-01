@@ -34,7 +34,7 @@ const game = (over: Partial<MyGame>): MyGame => ({
 const rowOf = (over: Partial<MyGame>) => {
   const [row] = buildGameRows(
     [game(over)],
-    { teams: {}, scorekeepers: {} },
+    { teams: {}, teamColors: {}, scorekeepers: {} },
     owner,
     new Map(),
     '2000-01-01',
@@ -85,7 +85,7 @@ describe('buildGameRows', () => {
     const rows = (leagueScores: boolean) =>
       buildGameRows(
         [game({ ...decided, leagueScores })],
-        { teams: {}, scorekeepers: {} },
+        { teams: {}, teamColors: {}, scorekeepers: {} },
         owner,
         new Map([[game({}).id, correct]]),
         '2000-01-01',
