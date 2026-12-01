@@ -228,6 +228,19 @@ describe('the review of players added at a scorer table, on the database', () =>
     expect(gone).toEqual({ ok: true, value: null });
   });
 
+  it('bins a walk-up of a final game whose scorer never left it: a closed game cannot be scored or taken over (step 2.278, fix 1)', async () => {
+    const l = await leagueWithWalkUp();
+    // The phone died after the final whistle: its session row stays, never lost.
+    await pglite.query(
+      `insert into scoring_sessions (league_id, game_id, account_id, device_id, held_until)
+       values ($1, $2, $3, 'tablet', now() - interval '3 days')`,
+      [l.leagueId, l.gameId, l.ownerId],
+    );
+    const binned = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
+    expect(binned).toEqual({ ok: true, value: null });
+    expect((await personRow(l.personId)).deleted_at).not.toBeNull();
+  });
+
   it('never bins a walk-up while another game of the team is live (a phone may still name them there)', async () => {
     const l = await leagueWithWalkUp();
     const other = await one<{ season_id: string; stage_id: string; away_team_id: string }>(

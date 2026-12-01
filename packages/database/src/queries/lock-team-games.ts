@@ -6,11 +6,14 @@
 // waits until the bin is done (and finds the player gone). `going` while any game of the
 // team is live or still has its scoring session (one that was not taken from it, even
 // one whose hold ran out: S-261, the lead's decision), so a phone may still send their
-// taps; a game put back to "not started", or one not played yet, is not. Game rows only,
+// taps; a game put back to "not started", or one not played yet, is not; a session on a
+// final, forfeit or cancelled game is not counted (fix 1). Game rows only,
 // after any account or league row a command holds
 // (T-719's order: account rows first, then the league row). `not-found` when the game is
 // not one of the team's in the scope's league.
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+
+const CLOSED: readonly string[] = ['final', 'forfeit', 'cancelled'];
 
 export async function lockTeamGames(
   scope: LeagueScope,
@@ -28,15 +31,17 @@ export async function lockTeamGames(
     .execute();
   if (!rows.some((row) => row.id === gameId)) return 'not-found';
   if (rows.some((row) => row.status === 'live')) return 'going';
+  // A session counts only on a game that can still be scored: ending a game does not
+  // end its session, and a final, forfeit or cancelled game refuses every batch
+  // (`game-not-live`) and every opening or takeover (`game-closed`), so a session left
+  // there for ever would block the bin with nothing the admin could do (step 2.278, fix 1).
+  const open = rows.filter((row) => !CLOSED.includes(row.status)).map((row) => row.id);
+  if (open.length === 0) return 'quiet';
   const held = await tx
     .selectFrom('scoring_sessions')
     .select('id')
     .where('league_id', '=', scope.leagueId)
-    .where(
-      'game_id',
-      'in',
-      rows.map((row) => row.id),
-    )
+    .where('game_id', 'in', open)
     .where('lost_at', 'is', null)
     .limit(1)
     .executeTakeFirst();
