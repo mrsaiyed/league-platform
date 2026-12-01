@@ -17,6 +17,8 @@ export type NewTeamRow = {
   statsVisibility: string;
   /** The lineage of the team it continues (T-605); the table's default when left out. */
   lineageId?: string;
+  /** S-259: the roster setting of the team it continues (T-892); the default 'shown' when left out. */
+  rosterVisibility?: string;
 };
 
 /** The new team's id, or which field is taken (a lineage already in the season, T-608). */
@@ -37,6 +39,9 @@ export async function insertTeam(
         color: team.color,
         stats_visibility: team.statsVisibility,
         ...(team.lineageId === undefined ? {} : { lineage_id: team.lineageId }),
+        ...(team.rosterVisibility === undefined
+          ? {}
+          : { roster_visibility: team.rosterVisibility }),
       })
       .returning('id')
       .executeTakeFirstOrThrow();

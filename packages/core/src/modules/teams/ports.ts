@@ -38,6 +38,8 @@ export type NewTeam = {
   readonly statsVisibility: string;
   /** The lineage of the team it continues; a lineage of its own when left out. */
   readonly lineageId?: string;
+  /** S-259: the roster setting of the team it continues (T-892); 'shown' when left out. */
+  readonly rosterVisibility?: string;
 };
 
 /** What a team change sets; a field left out stays as it is, null clears a division or color. */

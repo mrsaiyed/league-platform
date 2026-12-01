@@ -170,6 +170,15 @@ describe('createTeam', () => {
       expect(db.state.teams.at(-1)?.lineageId).toBe('lineage-club');
     });
 
+    it('keeps the roster setting of the team it continues (S-259, T-892)', async () => {
+      const { db, deps, as } = withEarlier();
+      db.state.teams[0] = { ...earlier, rosterVisibility: 'staff' };
+      await createTeam(as(ownerId), { ...input, sameTeamAs: earlier.id }, deps);
+      expect(db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
+      await createTeam(as(ownerId), { ...input, name: 'Owls', shortName: 'owls' }, deps);
+      expect(db.state.teams.at(-1)?.rosterVisibility).toBe('shown');
+    });
+
     it('refuses a team that is not there, in the bin, of this season or of another program', async () => {
       for (const [sameTeamAs, binned] of [
         ['01900000-0000-7000-8000-0000000a9999', false],

@@ -5,7 +5,7 @@
 // lineage of its own, so later seasons can be tied to it, unless it is said to be the same
 // team as one of an earlier season of the same program (`sameTeamAs`, step 2.79's source
 // transfer, T-605): then it takes that team's lineage, as a team carried by "Start a new
-// season" does (step 2.130). The short name and the name must each differ from every
+// season" does (step 2.130), and that team's roster setting (S-259, T-892). The short name and the name must each differ from every
 // other team's in the season, not in the bin, and a season holds one team of a lineage
 // (`same-team-in-season`).
 import { z } from 'zod';
@@ -63,6 +63,7 @@ export const createTeam = defineCommand({
       }
     }
     let lineageId: string | undefined;
+    let rosterVisibility: string | undefined;
     if (input.sameTeamAs !== undefined) {
       const earlier = await tx.teams.find(input.sameTeamAs);
       // In the bin, of this season or of another program: as good as not there.
@@ -76,9 +77,12 @@ export const createTeam = defineCommand({
         return fail({ code: 'same-team-not-found' });
       }
       lineageId = earlier.lineageId;
+      // T-892: the team it continues keeps its roster setting (S-259), as a copied one does.
+      rosterVisibility = earlier.rosterVisibility;
     }
     const created = await tx.teams.create({
       ...(lineageId === undefined ? {} : { lineageId }),
+      ...(rosterVisibility === undefined ? {} : { rosterVisibility }),
       seasonId: input.seasonId,
       divisionId: input.divisionId ?? null,
       slug: input.shortName,

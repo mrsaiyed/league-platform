@@ -417,4 +417,33 @@ describe("a team's roster setting on the database (S-259)", () => {
     );
     expect(log.rows).toHaveLength(1);
   });
+
+  it("gives a team added as continuing an earlier season's team that team's setting (T-892)", async () => {
+    const a = await league();
+    const earlier = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+    value(
+      await setTeamRosterVisibility(
+        a.as,
+        { teamId: earlier.teamId, version: 1, rosterVisibility: 'staff' },
+        deps,
+      ),
+    );
+    const nextSeasonId = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    const continued = value(
+      await createTeam(
+        a.as,
+        { ...hawks, seasonId: nextSeasonId, sameTeamAs: earlier.teamId },
+        deps,
+      ),
+    );
+    const fresh = value(
+      await createTeam(
+        a.as,
+        { ...hawks, name: 'Owls', shortName: 'owls', seasonId: nextSeasonId },
+        deps,
+      ),
+    );
+    expect(await rosterOf(continued.teamId)).toMatchObject({ roster_visibility: 'staff' });
+    expect(await rosterOf(fresh.teamId)).toMatchObject({ roster_visibility: 'shown' });
+  });
 });
