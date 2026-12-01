@@ -31,6 +31,7 @@ import {
   openStaffMenu,
   startNext,
   waitFor,
+  worldAtNoon,
 } from './web-browser-kit.mjs';
 
 const failures = [];
@@ -56,6 +57,12 @@ const liveGame = '01900000-0000-7000-8000-006a00000002'; // Bears at Hawks, unde
 // The draft league's game two days ago with no score, assigned to its scorekeeper.
 const draftUnscored = '01900000-0000-7000-8000-0000b20003e8'; // Bears at Hawks
 const phone = { width: 390, height: 844 };
+// The made-up world's clock starts at noon in the league's zone (`--now=<UTC time>` starts
+// it elsewhere). In the two hours after the league's midnight, this week's game "finished
+// two hours before now" fell on last night and joined last week's round, ending that week
+// a day after the game played three days ago (step 2.276); at noon it is always this
+// morning's, in this week's round.
+const worldNow = worldAtNoon();
 
 let built = true;
 if (!process.argv.includes('--no-build')) {
@@ -73,6 +80,7 @@ if (built) {
   server = startNext(['start', '--port', new URL(origin).port], {
     APP_ENV: 'test',
     PUBLIC_BASE_URL: origin,
+    LOCAL_NOW: worldNow,
   });
   await step('starting the server and the browser', async () => {
     await waitFor(`${origin}/`, server);
