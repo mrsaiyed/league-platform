@@ -150,6 +150,8 @@ const FIELDS = {
   },
   // People: the search box (a plain question, shown back) and the add-a-person form, each
   // posted the attack by hand; what is kept is read back by the walk below.
+  // Step 2.71: the review list of players added at the scorer's table (`?added=table`)
+  // names its two boxes firstName and lastName too, posted to reviewTablePlayerAction.
   '/[league]/admin/people': {
     q: POSTED,
     firstName: POSTED,
