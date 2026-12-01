@@ -326,3 +326,4 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.169 (review L2): a completed season with nobody at the minimum says "No leaders yet."; "No leaders this season." would read better.
 - 2.169 (review L3): the home page's leaders section holding only the wait sentence is not looked at in a browser at 390 wide (an `EmptyPanel` in a `Section`, as elsewhere).
 - 2.169 (review L4): `PublicSeason.completed` is optional so that test fakes need no change; both ports set it, and an absent value reads as a season still being played.
+- 2.277 (the founder's window's walk, 2026-12-01): on Starting settings the Clock row's value is a whole sentence that wraps to three lines ("Stop clock: it stops by itself when a foul is recorded"); the row wants two words ("Stop clock"), the sentence belongs on the row's own page.
