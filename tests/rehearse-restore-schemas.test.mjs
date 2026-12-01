@@ -60,9 +60,29 @@ describe('the schemas the restore brings back', () => {
 
   it("the page's dump command names exactly ourSchemas", () => {
     const text = fs.readFileSync(page, 'utf8');
-    const dump = text.match(/pg_dump [^`]*?--file restore-YYYY-MM-DD\.dump[^`]*?```/);
+    const dump = text.match(
+      /pg_dump [^`]*?--file "\$HOME\/srleagues-backups\/restore-YYYY-MM-DD\.dump"[^`]*?```/,
+    );
     assert.ok(dump, 'the dump command of our data is on the page');
     const named = [...dump[0].matchAll(/--schema ([a-z_][a-z0-9_]*)/g)].map((m) => m[1]);
     assert.deepEqual(named, ourSchemas);
+  });
+
+  // Step 2.63 fix A: a dump holds real people's data, so every file the page writes or reads
+  // is in a folder outside the project, and git ignores dumps as a second guard.
+  it('writes every dump, list and certificate outside the project, and git ignores dumps', () => {
+    const text = fs.readFileSync(page, 'utf8');
+    // The commands only: the text inside the page's code blocks.
+    const code = [...text.matchAll(/```[a-z]*\n([\s\S]*?)```/g)].map((m) => m[1]).join('\n');
+    const files = [
+      ...code.matchAll(/(?:--file|PGSSLROOTCERT=|--use-list|> ) *("?)([^\s"]+)\1/g),
+    ].map((m) => m[2]);
+    assert.ok(files.length >= 8, `the page's files: ${files.join(', ')}`);
+    for (const file of files) assert.match(file, /^\$HOME\/srleagues-backups\//, file);
+    for (const named of text.matchAll(/(\S*)(restore|accounts|damaged)-YYYY-MM-DD\.dump"/g)) {
+      assert.match(named[1] ?? '', /srleagues-backups\/$/, named[0]);
+    }
+    const ignored = fs.readFileSync(new URL('../.gitignore', import.meta.url), 'utf8').split('\n');
+    assert.ok(ignored.includes('*.dump') && ignored.includes('restore.list'));
   });
 });

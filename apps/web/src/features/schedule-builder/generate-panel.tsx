@@ -10,7 +10,7 @@ import { weekdayText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 import { generateScheduleAction } from './actions.ts';
 import { generateAnchor } from './generate-anchor.ts';
-import { generationRules, unavailableField } from './generate-request.ts';
+import { generationRules, unavailableField, wrongStartTime } from './generate-request.ts';
 import { RefreshWhileGenerating } from './refresh-while-generating.tsx';
 import type { GenerateTyped } from './run-schedule-action.ts';
 
@@ -103,11 +103,16 @@ function Outcome({
     );
   }
   if (generation.status === 'failed') {
-    const code = generation.failure?.code ?? 'change-refused';
+    const failure = generation.failure;
+    const code = failure?.code ?? 'change-refused';
     return (
       <p role="status" data-generation="failed">
         {t('schedule.admin.generate.failed', {
-          reason: t(`error.scheduling.generate_schedule.${code}`),
+          // A time the generator could not read is named (step 2.63 fix A, S-264).
+          reason:
+            failure?.code === 'invalid-time'
+              ? t('schedule.admin.generate.timeNotRead', { time: failure.value })
+              : t(`error.scheduling.generate_schedule.${code}`),
         })}
       </p>
     );
@@ -182,6 +187,7 @@ export function GeneratePanel({
   games,
   basisFields,
   venuesHref,
+  teamsHref,
   checkAgain,
   open,
   typed,
@@ -195,6 +201,8 @@ export function GeneratePanel({
   /** The grid's basis fields: the season, the draft and its version, the one-time token. */
   readonly basisFields: ReactNode;
   readonly venuesHref: string;
+  /** Teams, for whoever may open it; undefined for anyone else (step 2.63 fix A). */
+  readonly teamsHref: string | undefined;
   /** This page's own address, to look again while a request waits. */
   readonly checkAgain: string;
   /** The form starts open (a season with no rounds yet). */
@@ -263,6 +271,8 @@ export function GeneratePanel({
   const times = typed !== undefined ? one('times') : (asked?.times.join(', ') ?? '');
   const skipDates = typed !== undefined ? one('skipDates') : (asked?.skipDates.join(', ') ?? '');
   const again = generation !== null;
+  // A start time refused as typed, named beside its box (S-264).
+  const wrongTime = typed === undefined ? undefined : wrongStartTime(times);
 
   return (
     <section className="staff-panel" aria-labelledby={generateAnchor} data-generate="">
@@ -273,6 +283,17 @@ export function GeneratePanel({
         <p data-generate-no-place="">
           {t('schedule.admin.generate.noPlace')}{' '}
           <a href={venuesHref}>{t('schedule.admin.generate.noPlaceLink')}</a>
+        </p>
+      ) : teams.length < 2 ? (
+        // Teams come first (S-264): the form would only be refused without them.
+        <p data-generate-no-teams="">
+          {t('schedule.admin.generate.noTeams')}
+          {teamsHref === undefined ? null : (
+            <>
+              {' '}
+              <a href={teamsHref}>{t('schedule.admin.generate.noTeamsLink')}</a>
+            </>
+          )}
         </p>
       ) : (
         <>
@@ -335,11 +356,22 @@ export function GeneratePanel({
                   type="text"
                   maxLength={400}
                   aria-describedby="generate-times-help"
+                  aria-invalid={wrongTime === undefined ? undefined : true}
                   defaultValue={times}
                 />
                 <span id="generate-times-help" className="ui-field-help">
                   {t('schedule.admin.generate.timesHelp')}
                 </span>
+                {wrongTime === undefined ? null : (
+                  <span className="ui-field-error" role="alert" data-generate-wrong-time="">
+                    {t(
+                      wrongTime.why === 'no-am-pm'
+                        ? 'schedule.admin.generate.timeNoAmPm'
+                        : 'schedule.admin.generate.timeNotRead',
+                      { time: wrongTime.typed },
+                    )}
+                  </span>
+                )}
               </p>
               <fieldset>
                 <legend>{t('schedule.admin.generate.courts')}</legend>

@@ -108,12 +108,15 @@ The site is ready. A small daily job (**Keep Supabase awake** in Actions) stops 
 
 The same tracker runs on a laptop with Node.js 24 (`npm ci`, then `npm run dev:stats`, then <http://127.0.0.1:4180>). This is useful at a gym with no internet, or to keep scoring if the site cannot be reached.
 
+The Supabase connection string holds the database password, so it is never written into a file in the project's folder (not `.env`, not a note): it is given to one command at a time, in the terminal that runs it.
+
+- **Giving the connection string to a command:** in the terminal, type `read -rs DATABASE_URL`, press Enter, paste the Supabase **Session pooler** connection string (**Connect → Session pooler**, with the database password in place of `[YOUR-PASSWORD]`; nothing shows as you paste) and press Enter. Then start each command below with `DATABASE_URL="$DATABASE_URL"`, as written, so only that command gets it. When you are done, type `unset DATABASE_URL` or close the terminal.
 - **Saving to this laptop:** this is the default. Copy the games up to Supabase afterwards:
-  1. Copy `.env.example` to `.env` and set `DATABASE_URL` to the Supabase **Session pooler** connection string (**Connect → Session pooler**), with the database password in place of `[YOUR-PASSWORD]`.
-  2. Run `npm run stats:db-check`. It connects, checks saving works and reports how fast the database answers.
-  3. Stop the laptop tracker, then run `npm run stats:copy`. It lists what it will copy and asks first. Nothing is doubled, and it is safe to repeat.
-- **Saving to Supabase from the laptop:** with `DATABASE_URL` in `.env`, `npm run dev:stats` saves to the same database as the site. The laptop's scorer passcode is separate (`LIVE_STATS_SCORER_PASSCODE`, only needed for other devices).
-- **Backups:** `npm run stats:copy -- --from DATABASE_URL --to .local/backups/2026-12-02 --yes` copies everything from Supabase into a folder on the laptop.
+  1. Give the connection string to the terminal as above.
+  2. Run `DATABASE_URL="$DATABASE_URL" npm run stats:db-check`. It connects, checks saving works and reports how fast the database answers.
+  3. Stop the laptop tracker, then run `DATABASE_URL="$DATABASE_URL" npm run stats:copy`. It lists what it will copy and asks first. Nothing is doubled, and it is safe to repeat.
+- **Saving to Supabase from the laptop:** `DATABASE_URL="$DATABASE_URL" npm run dev:stats` saves to the same database as the site. The laptop's scorer passcode is separate (`LIVE_STATS_SCORER_PASSCODE`, only needed for other devices).
+- **Backups:** a backup holds the league's real games, so it goes in a folder outside the project's folder. Make it once: `mkdir -p ~/live-stats-backups`. Then `DATABASE_URL="$DATABASE_URL" npm run stats:copy -- --from DATABASE_URL --to ~/live-stats-backups/2026-12-02` (the day's date) copies everything from Supabase into it. It says what it will copy from where to where and asks first: read both before you answer yes.
 
 ## How it works
 

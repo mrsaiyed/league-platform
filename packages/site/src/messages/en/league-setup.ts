@@ -25,6 +25,8 @@ export const enLeagueSetup = {
   'leagueSetup.divisions.count': '{Word:divisions}',
   // {number}: 1, 2, 3...: the empty groups the divisions screen makes, renamed later.
   'leagueSetup.divisions.name': '{Word:division} {number}',
+  'leagueSetup.divisions.nameTaken':
+    'That was not saved: this season already has a {word:division} by one of those names. Rename it in {Word:divisions}, or skip this.',
   'leagueSetup.divisions.sub': 'You can name them later.',
   'leagueSetup.divisions.teams': 'About how many teams',
   'leagueSetup.divisions.teamsHint': 'For building the schedule',

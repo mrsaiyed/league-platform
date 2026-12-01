@@ -11,6 +11,7 @@ import {
   finishLeagueSetup,
   getSeason,
   leagueTypeChanges,
+  listDivisions,
   makeSetupDivisions,
   previewSeasonRules,
   readLeagueSettings,
@@ -203,6 +204,35 @@ async function saveWho(
   return saved.ok ? done : refused(saved.error.code);
 }
 
+/**
+ * `count` new division names, numbered after the highest number the season's names already
+ * take in the same words ("Division 3" taken: "Division 4" on), any name taken skipped,
+ * whatever the capitals (S-264).
+ */
+export function setupDivisionNames(
+  count: number,
+  taken: readonly string[],
+  nameOf: (number: number) => string,
+): string[] {
+  const fold = (name: string) => name.trim().toLocaleLowerCase();
+  const takenFolded = new Set(taken.map(fold));
+  const mark = '\u0000';
+  const [before = '', after = ''] = fold(nameOf(Number.NaN).replace('NaN', mark)).split(mark);
+  let number = 0;
+  for (const name of takenFolded) {
+    if (!name.startsWith(before) || !name.endsWith(after)) continue;
+    const middle = name.slice(before.length, name.length - after.length);
+    if (/^\d{1,6}$/.test(middle)) number = Math.max(number, Number(middle));
+  }
+  const names: string[] = [];
+  while (names.length < count) {
+    number += 1;
+    const name = nameOf(number);
+    if (!takenFolded.has(fold(name))) names.push(name);
+  }
+  return names;
+}
+
 /** The divisions screen: that many empty divisions, named from the league's own word. */
 async function saveDivisions(
   context: Context,
@@ -213,8 +243,14 @@ async function saveDivisions(
 ): Promise<Saved> {
   const setup = await readLeagueSetup(context, {}, deps);
   if (!setup.ok) return refused(setup.error.code);
-  const names = Array.from({ length: count }, (_, at) =>
-    t('leagueSetup.divisions.name', { number: at + 1 }),
+  // Numbered after the divisions the season holds already, so saving the screen again (Back,
+  // then a new number) adds more and is never refused on a name (step 2.63 fix A, S-264).
+  const seasonId = setup.value.currentSeasonId;
+  const held = seasonId === null ? undefined : await listDivisions(context, { seasonId }, deps);
+  const names = setupDivisionNames(
+    count,
+    held?.ok === true ? held.value.map((division) => division.name) : [],
+    (number) => t('leagueSetup.divisions.name', { number }),
   );
   // One command: the season (made or reused when there is none) and the divisions together.
   const made = await makeSetupDivisions(

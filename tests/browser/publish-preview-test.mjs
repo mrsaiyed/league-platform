@@ -108,7 +108,14 @@ if (built) {
       addedText,
     );
     const reach = (await box.locator('[data-publish-reach]').innerText()).trim();
-    note('the summary counts teams and people', /\d+ teams and \d+ people/.test(reach), reach);
+    // Nobody is messaged yet (S-264): the summary never says the change reaches people.
+    note(
+      'the summary counts the teams and says nobody is sent a message yet',
+      /affects \d+ teams/.test(reach) &&
+        reach.includes('does not send anyone a message') &&
+        !/reaches|people/.test(reach),
+      reach,
+    );
     const ask = box.locator('[data-publish-ask]');
     const askText = (await ask.count()) === 1 ? await ask.innerText() : '';
     note(

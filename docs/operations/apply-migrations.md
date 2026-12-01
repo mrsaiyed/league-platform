@@ -4,7 +4,7 @@ How the database's structure changes, how the runner applies the numbered SQL fi
 
 ## The files
 
-- The schema lives in numbered SQL files in `supabase/migrations/`. Today there are eleven, `0001_migration_log.sql` to `0011_game_corrections_by_transaction.sql`.
+- The schema lives in numbered SQL files in `supabase/migrations/`: every `.sql` file in that folder belongs, numbered from `0001_migration_log.sql`; the newest is the one with the highest number.
 - **Name**: four digits, an underscore, then a lower-case name with underscores, ending `.sql`: `0012_example_change.sql`. The number is the order.
 - **No gaps and no repeats.** The first file is `0001`; the next is `0002`, and so on. A duplicate number or a gap stops the run before anything is applied.
 - **Only `.sql` files belong in the folder.** A sub-folder, a symbolic link, or a `.sql` file with another name stops the run. Other files (such as a README) are ignored.

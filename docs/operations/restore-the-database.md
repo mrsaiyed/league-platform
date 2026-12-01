@@ -10,9 +10,9 @@ For the test copy alone there is a quicker way: [make it again](restoring-the-da
 
 ## Which case are you in?
 
-- **(a) The project is damaged but can still be reached** (rows spoiled or deleted, a bad change): restore from a dump made **before** the damage, [our own](#before-anything-goes-wrong-our-own-dump) (the dated files from before it) or the plan's daily backup from before it. **Never restore a fresh dump of the damaged project**: it copies the damage. But before restoring from any backup, dump the damaged project as it is (step 1, the first command of our own dump with `--file damaged-YYYY-MM-DD.dump`, then step 2's `revoke`) and keep that file: it is never restored from, it holds the games played since the backup, which the lead puts back by hand afterwards [as one league is put back](#one-league-put-back-by-hand-t-155). Then follow steps 3 to 9 with the dated files from before the damage.
-- **(b) The project is lost** (deleted, or cannot be reached at all): if the plan has its own daily backup, restore the latest one from Supabase's dashboard (to confirm on the day: whether the plan has one, how far back it goes, whether it can go into a new project, and whether it brings back the sign-in data), then follow steps 6 to 8 against it (to confirm). Otherwise use our own last dump, from the copy kept off the computer if this one is gone: steps 3 to 9.
-- **(c) Nothing is wrong** (moving to a new project, or the founder's supervised run): steps 1 to 9.
+- **(a) The project is damaged but can still be reached** (rows spoiled or deleted, a bad change): restore from a dump made **before** the damage, [our own](#before-anything-goes-wrong-our-own-dump) (the dated files from before it) or the plan's daily backup from before it. **Never restore a fresh dump of the damaged project**: it copies the damage. But before restoring from any backup, dump the damaged project as it is (step 1, the first command of our own dump with `--file "$HOME/srleagues-backups/damaged-YYYY-MM-DD.dump"`, then step 2's `revoke`) and keep that file: it is never restored from, it holds the games played since the backup, which the lead puts back by hand afterwards [as one league is put back](#one-league-put-back-by-hand-t-155). Then follow steps 3 to 10 with the dated files from before the damage.
+- **(b) The project is lost** (deleted, or cannot be reached at all): if the plan has its own daily backup, restore the latest one from Supabase's dashboard (to confirm on the day: whether the plan has one, how far back it goes, whether it can go into a new project, and whether it brings back the sign-in data), then follow steps 6 to 10 against it (to confirm). Otherwise use our own last dump, from the copy kept off the computer if this one is gone: steps 3 to 10.
+- **(c) Nothing is wrong** (moving to a new project, or the founder's supervised run): steps 1 to 10.
 
 ## What Supabase keeps
 
@@ -22,13 +22,15 @@ For the test copy alone there is a quicker way: [make it again](restoring-the-da
 
 ## Before anything goes wrong: our own dump
 
-**Weekly while real leagues are on**, and before any risky change, make our own dump of the project. Each command asks for the password at its hidden question: never put a password in a command. Before them, let the owner read the job queue (SQL editor): `grant queue_owner to postgres with inherit true;`, and after them take it back: `revoke queue_owner from postgres;`.
+**Weekly while real leagues are on**, and before any risky change, make our own dump of the project.
+
+**The files go in a folder outside the project's folder**, never in it, so no commit can ever take them and no AI session working in the project can read them: `~/srleagues-backups/`. Make it once, readable by you alone: `mkdir -p ~/srleagues-backups && chmod 700 ~/srleagues-backups`. Download the project's certificate into it as `project-ca.crt` (and the new project's, in a restore, as `new-ca.crt`). Every command below names that folder in full, so it writes there whichever folder the terminal is in. The project's `.gitignore` also ignores `*.dump` and `restore.list`, as a second guard, never as the place to keep them. Each command asks for the password at its hidden question: never put a password in a command. Before them, let the owner read the job queue (SQL editor): `grant queue_owner to postgres with inherit true;`, and after them take it back: `revoke queue_owner from postgres;`.
 
 Our data, the same schemas and options as the rehearsal (`ourSchemas` in `scripts/rehearse-restore-rules.mjs`), the certificate checked:
 
 ```bash
-PGSSLMODE=verify-full PGSSLROOTCERT=project-ca.crt pg_dump --host ‹the Session pooler's host› --port 5432 \
-  --username postgres.‹ref› --dbname postgres --format custom --file restore-YYYY-MM-DD.dump \
+PGSSLMODE=verify-full PGSSLROOTCERT="$HOME/srleagues-backups/project-ca.crt" pg_dump --host ‹the Session pooler's host› --port 5432 \
+  --username postgres.‹ref› --dbname postgres --format custom --file "$HOME/srleagues-backups/restore-YYYY-MM-DD.dump" \
   --schema public --schema sign_in --schema email_status --schema platform --schema kept_emails --schema migration_log --schema pgboss \
   --schema worker_watch
 ```
@@ -36,12 +38,12 @@ PGSSLMODE=verify-full PGSSLROOTCERT=project-ca.crt pg_dump --host ‹the Session
 The sign-in data, rows only (so every account comes back with its own id and every admin keeps their league; to confirm on the test copy):
 
 ```bash
-PGSSLMODE=verify-full PGSSLROOTCERT=project-ca.crt pg_dump --host ‹the Session pooler's host› --port 5432 \
-  --username postgres.‹ref› --dbname postgres --format custom --file accounts-YYYY-MM-DD.dump \
+PGSSLMODE=verify-full PGSSLROOTCERT="$HOME/srleagues-backups/project-ca.crt" pg_dump --host ‹the Session pooler's host› --port 5432 \
+  --username postgres.‹ref› --dbname postgres --format custom --file "$HOME/srleagues-backups/accounts-YYYY-MM-DD.dump" \
   --data-only --table auth.users --table auth.identities
 ```
 
-pg_dump must be the same version as the project's PostgreSQL or newer (to confirm). **Each file's name carries the day it was made** (`YYYY-MM-DD` is that day, for example `restore-2026-11-29.dump`), so the right one is found when something goes wrong. **Where the two files are kept:** never in this repository. They hold real people's data: keep them in a folder of their own on this computer, and a copy **off the computer as well, encrypted** with a passphrase kept in the password manager (`gpg --symmetric restore-YYYY-MM-DD.dump` makes `restore-YYYY-MM-DD.dump.gpg`; the same for `accounts-YYYY-MM-DD.dump`), so a lost computer does not lose the backup or give it away. Keep the last eight weeks, here and off the computer, and delete older ones, but **never delete a copy from before damage was noticed**: once something is wrong, delete nothing until it is put right.
+pg_dump must be the same version as the project's PostgreSQL or newer (to confirm). **Each file's name carries the day it was made** (`YYYY-MM-DD` is that day, for example `restore-2026-11-29.dump`), so the right one is found when something goes wrong. **Where the two files are kept:** never in this repository. They hold real people's data: keep them in `~/srleagues-backups/` on this computer (above), and a copy **off the computer as well, encrypted** with a passphrase kept in the password manager (`gpg --symmetric restore-YYYY-MM-DD.dump` makes `restore-YYYY-MM-DD.dump.gpg`; the same for `accounts-YYYY-MM-DD.dump`), so a lost computer does not lose the backup or give it away. Keep the last eight weeks, here and off the computer, and delete older ones, but **never delete a copy from before damage was noticed**: once something is wrong, delete nothing until it is put right.
 
 ## Why the roles and logins come first
 
@@ -55,6 +57,8 @@ A dump of ours carries every table, every row, the fence's rules (row security a
 - **Uploaded files** are kept by the file store, not the database (T8 §5); they are not part of this page.
 
 ## Steps
+
+**First, stop the real website**, whichever case you are in, so nothing is written to the old project while it is dumped and restored (a score, a roster change or a sign-up made then would be lost): check that no game is being scored right now (Admin → Games, today's games; if one is live, wait for it to end), then in Render open **the real web service** (read its name aloud: not the test copy's), Settings, **Suspend** (to confirm the button's name). It stays suspended until the last step below.
 
 Each command runs at your terminal. A password is typed at the program's hidden question, never written in a command. Where you see `‹old›`, `‹new›` or `‹ref›`, use the project's reference read from the dashboard, read aloud; never the one in `supabase/site.json`, which is the Al-Hadi tracker's.
 
@@ -78,25 +82,27 @@ Each command runs at your terminal. A password is typed at the program's hidden 
 4. **Make the restore list without the schema `public`**, from the dated file you restore (in case (a), the last one from before the damage; never `damaged-…`), which every new project already has (otherwise the restore stops at "schema public already exists"):
 
    ```bash
-   pg_restore --list restore-YYYY-MM-DD.dump | grep -v ' SCHEMA - public ' > restore.list
+   pg_restore --list "$HOME/srleagues-backups/restore-YYYY-MM-DD.dump" | grep -v ' SCHEMA - public ' \
+     > "$HOME/srleagues-backups/restore.list"
    ```
 
 5. **Restore as the tables' owner**, in one transaction, stopping at the first error, after letting the owner give the job queue's schema back to `queue_owner` (SQL editor: `grant queue_owner to postgres with set true, inherit false;`):
 
    ```bash
-   PGSSLMODE=verify-full PGSSLROOTCERT=new-ca.crt pg_restore --host ‹the new Session pooler's host› --port 5432 \
+   PGSSLMODE=verify-full PGSSLROOTCERT="$HOME/srleagues-backups/new-ca.crt" pg_restore --host ‹the new Session pooler's host› --port 5432 \
      --username postgres.‹new› --dbname postgres --single-transaction --exit-on-error \
-     --use-list restore.list restore-YYYY-MM-DD.dump
+     --use-list "$HOME/srleagues-backups/restore.list" "$HOME/srleagues-backups/restore-YYYY-MM-DD.dump"
    ```
 
    Then: `revoke queue_owner from postgres;`. Any error means nothing was restored: stop there. Then the accounts, rows only, from the file of the same date (to confirm on the test copy):
 
    ```bash
-   PGSSLMODE=verify-full PGSSLROOTCERT=new-ca.crt pg_restore --host ‹the new Session pooler's host› --port 5432 \
-     --username postgres.‹new› --dbname postgres --data-only --single-transaction --exit-on-error accounts-YYYY-MM-DD.dump
+   PGSSLMODE=verify-full PGSSLROOTCERT="$HOME/srleagues-backups/new-ca.crt" pg_restore --host ‹the new Session pooler's host› --port 5432 \
+     --username postgres.‹new› --dbname postgres --data-only --single-transaction --exit-on-error \
+     "$HOME/srleagues-backups/accounts-YYYY-MM-DD.dump"
    ```
 
-   **Only if that file could not be put back** (refused, or there is none): the fallback, before sign-up is reopened (step 9). As the tables' owner (SQL editor), in one transaction:
+   **Only if that file could not be put back** (refused, or there is none): the fallback, before sign-up is reopened (step 10). As the tables' owner (SQL editor), in one transaction:
 
    ```sql
    begin;
@@ -137,7 +143,15 @@ Each command runs at your terminal. A password is typed at the program's hidden 
 
    Write the counts before and after, and `owners_found` of `leagues_expected`, in the "followed on" line at the top. An owner is found when their account is linked to a sign-in user that is there, or is not linked (after the fallback, or never signed in) and so is claimed at their next sign-in by email. Fewer found than expected: those owners cannot reach their league; the restore is not finished.
 
-9. **Point the website at the new project** as [making the test copy again](restoring-the-database.md) steps 5 to 8 say (the four settings on Render, the vault).
+9. **Point the real website at the new project.** In Render open **the real web service** (read its name aloud: not the test copy's), **Environment**, and change the four settings that name the old project:
+   - `PLATFORM_DATABASE_URL`: `app_login`'s address on the new project's Session pooler, with the new reference in its user name and step 3's new password;
+   - `PLATFORM_DATABASE_CA`: the text of the new project's certificate (`new-ca.crt`);
+   - `SUPABASE_URL`: `https://‹new›.supabase.co`;
+   - `SUPABASE_SECRET_KEY`: the new project's secret key (Supabase dashboard, API keys).
+
+   If the worker runs as a service of its own, change the same settings there. Then put the new project's owner password and `app_login`'s new password in your vault in place of the old ones.
+
+10. **Resume the real web service** (Render, Settings, **Resume**), deploy the commit it ran before by hand and read the log together ([releasing and going back](releasing-and-going-back.md), section 2), then save one form and see the page it leads to. Only now is sign-up open again.
 
 ## One league put back by hand (T-155)
 

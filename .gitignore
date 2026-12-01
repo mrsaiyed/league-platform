@@ -27,3 +27,7 @@ apps/web/AGENTS.md
 # Pictures of a real school's pages are never committed (START-HERE section 3).
 docs/design/mocks/pictures/alhadi-*
 docs/design/mocks/pictures/comparison-*
+
+# A database dump holds real people's data: it is kept outside the project (restore-the-database.md), and ignored here as a second guard.
+*.dump
+restore.list

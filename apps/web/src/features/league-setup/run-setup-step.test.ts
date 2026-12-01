@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { standInLeagues, standInPeople } from '../../server/stand-in-cast.ts';
 import { startNotSetUp } from '../../server/stand-in-world-standings.ts';
 import { testWorld, ownerOnly } from '../../server/stand-in-world.test-helper.ts';
-import { runSetupStep, typeShownNow } from './run-setup-step.ts';
+import { runSetupStep, setupDivisionNames, typeShownNow } from './run-setup-step.ts';
 
 const owner = standInPeople.owner.accountId;
 
@@ -134,6 +134,37 @@ describe('the set-up saves (step 2.269)', () => {
       'Division 2',
       'Division 3',
     ]);
+  });
+
+  // Step 2.63 fix A (S-264): Back, a new number, and save again adds more, never refused.
+  it('saved a second time, numbers the new divisions after those the season holds', async () => {
+    const { run, read, context, deps } = setup('still-waters', { notSetUp: true, noSeason: true });
+    const save = (count: string) =>
+      run({ step: 'divisions', intent: 'save', divisions: count, teams: '12' });
+    const next = { home: false, step: 'rules', query: {} };
+    expect(await save('2')).toEqual(next);
+    expect(await save('2')).toEqual(next);
+    const seasonId = (await read()).currentSeasonId ?? '';
+    const divisions = await listDivisions(context, { seasonId }, deps);
+    expect(divisions.ok && divisions.value.map((d) => d.name)).toEqual([
+      'Division 1',
+      'Division 2',
+      'Division 3',
+      'Division 4',
+    ]);
+  });
+
+  it('numbers after the highest number taken in the same words, skipping taken names', () => {
+    const nameOf = (n: number) => `Conference ${n}`;
+    expect(setupDivisionNames(2, [], nameOf)).toEqual(['Conference 1', 'Conference 2']);
+    expect(setupDivisionNames(2, ['conference 3', 'East', 'Conference 1'], nameOf)).toEqual([
+      'Conference 4',
+      'Conference 5',
+    ]);
+    // "Conference 10b" and "Big Conference 9" are not numbered names: they move nothing.
+    expect(
+      setupDivisionNames(1, ['Conference 10b', 'Big Conference 9', 'Conference 2'], nameOf),
+    ).toEqual(['Conference 3']);
   });
 
   it('finishes on the last screen, and "Skip the set-up" marks it set up', async () => {

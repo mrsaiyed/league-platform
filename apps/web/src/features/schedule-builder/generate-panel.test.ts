@@ -56,6 +56,8 @@ const generation = (fields: Partial<ScheduleGeneration>): ScheduleGeneration => 
   ...fields,
 });
 
+let drawnTeams: readonly { id: string; name: string }[] = teams;
+let drawnTeamsHref: string | undefined = '/l/admin/teams';
 const draw = (
   given: ScheduleGeneration | null,
   venues: readonly VenueWithCourts[] = [venue],
@@ -68,11 +70,12 @@ const draw = (
   renderToStaticMarkup(
     createElement(GeneratePanel, {
       generation: given,
-      teams,
+      teams: drawnTeams,
       venues,
       games,
       basisFields: createElement('input', { type: 'hidden', name: 'seasonId', value: id(40) }),
       venuesHref: '/l/admin/schedule/venues',
+      teamsHref: drawnTeamsHref,
       checkAgain: '/l/admin/schedule?season=winter',
       open: false,
       typed,
@@ -201,5 +204,37 @@ describe('Generate a schedule (step 2.74 part 2)', () => {
     expect(draw(generation({ status: 'done' }))).toContain('data-generate-replaces=""');
     // An empty season has nothing to replace: no warning.
     expect(draw(null, [venue], undefined, [])).not.toContain('data-generate-replaces');
+  });
+
+  // Step 2.63 fix A (S-264).
+  it('tells a season with fewer than two teams to add teams first, with its link, and offers no form', () => {
+    for (const [few, href] of [
+      [[], '/l/admin/teams'],
+      [teams.slice(0, 1), undefined],
+    ] as const) {
+      drawnTeams = few;
+      drawnTeamsHref = href;
+      const html = draw(null);
+      drawnTeams = teams;
+      drawnTeamsHref = '/l/admin/teams';
+      expect(html).toContain('data-generate-no-teams');
+      expect(html).toContain('first add at least two teams');
+      expect(html.includes('href="/l/admin/teams"')).toBe(href !== undefined);
+      expect(html).not.toContain('data-generate-form');
+    }
+    expect(draw(null)).not.toContain('data-generate-no-teams');
+  });
+
+  it('names a start time it could not read, beside its box, and the one a job refused', () => {
+    const html = draw(null, [venue], [['times', '18:00, 7:00, 20:00']]);
+    expect(html).toContain('data-generate-wrong-time');
+    expect(html).toContain('“7:00” could be morning or evening: write it as 6:00 PM or 18:00.');
+    expect(draw(null, [venue], [['times', '6:00 PM, 19:30']])).not.toContain(
+      'data-generate-wrong-time',
+    );
+    const failed = draw(
+      generation({ status: 'failed', failure: { code: 'invalid-time', value: '25:00' } }),
+    );
+    expect(failed).toContain('“25:00” is not a start time we can read');
   });
 });

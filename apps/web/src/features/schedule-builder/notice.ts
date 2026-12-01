@@ -25,6 +25,9 @@ const problems = {
   'no-account': () => t('error.scheduling.start_schedule_generation.no-account'),
   'unknown-locked-game': () => t('error.scheduling.start_schedule_generation.unknown-locked-game'),
   'invalid-input': () => t('schedule.admin.error.invalid-input'),
+  // Refused before any job starts (step 2.63 fix A, S-264); the form says which time.
+  'invalid-time': () => t('error.scheduling.start_schedule_generation.invalid-time'),
+  'too-few-teams': () => t('error.scheduling.start_schedule_generation.too-few-teams'),
   'changed-since-read': () => t('schedule.admin.error.changed-since-read'),
   'revision-out-of-date': () => t('schedule.admin.error.revision-out-of-date'),
   'season-not-found': () => t('schedule.admin.error.season-not-found'),
