@@ -467,11 +467,6 @@ export const enTracker = {
   'tracker.notApplied_other': '{count} plays were not applied. The game now shows what was saved.',
   'tracker.notAssigned':
     'You are not assigned to score this game. Ask a league admin to assign it to you.',
-  'tracker.notLive.box-score':
-    'This game is set to box score, so there is no live scoring. Enter its score in Games.',
-  // The tracker's own refusals, each with the way back to the games (step 2.33).
-  'tracker.notLive.final-score':
-    'This game is set to final score only, so there is no live scoring. Enter its score in Games.',
   'tracker.notSaved_one':
     '{count} play on this device was not saved. Enter it again if it is needed.',
   'tracker.notSaved_other':

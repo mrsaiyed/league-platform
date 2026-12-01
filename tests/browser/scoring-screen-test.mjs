@@ -3,7 +3,7 @@
 // made up. Builds the app first unless given --no-build (npm run test:web:browser builds
 // it once in web-exit-test.mjs, then runs this with --no-build).
 //
-// - The scorekeeper starts where they start (the admin's home), taps "Score this game",
+// - The scorekeeper starts where they start (the admin's home), taps "Live",
 //   confirms the format and is on the scoring screen: a frame of its own, with no public
 //   header, menu or footer, the title saying the two teams, the day and the time, and one
 //   way out behind More.
@@ -575,7 +575,7 @@ if (browser) {
       await page.goto(`${origin}/${league}/admin`);
       await page
         .locator(`li[data-game="${otherGame}"]`)
-        .getByRole('link', { name: 'Score this game' })
+        .getByRole('link', { name: 'Live', exact: true })
         .click();
       const c = await openCourt(page);
       note('the address is the game’s tracker', page.url().endsWith(trackerPath(otherGame)));
@@ -751,7 +751,7 @@ if (browser) {
         await page.goto(`${origin}/${league}/admin`);
         await page
           .locator(`li[data-game="${liveGame}"]`)
-          .getByRole('link', { name: 'Score this game' })
+          .getByRole('link', { name: 'Live', exact: true })
           .click();
         const c = await openCourt(page);
         await c.pick('home', starters);

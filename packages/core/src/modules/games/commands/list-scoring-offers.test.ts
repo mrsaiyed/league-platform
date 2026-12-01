@@ -91,21 +91,21 @@ describe('listScoringOffers', () => {
 
   it('offers the games still to be decided, in the order asked, with how each is recorded', async () => {
     expect(await offers(scorekeeperId, [gameUuid(3), ...every])).toEqual([
-      { gameId: gameUuid(3), recording: 'box-score', live: true },
-      { gameId: gameUuid(1), recording: 'live', live: true },
-      { gameId: gameUuid(2), recording: 'final-score', live: true },
-      { gameId: gameUuid(9), recording: 'live', live: true },
+      { gameId: gameUuid(3), recording: 'box-score', live: true, fill: false },
+      { gameId: gameUuid(1), recording: 'live', live: true, fill: true },
+      { gameId: gameUuid(2), recording: 'final-score', live: true, fill: true },
+      { gameId: gameUuid(9), recording: 'live', live: true, fill: true },
     ]);
     // A scorekeeper of the other program only is offered that program's game only.
     expect(await offers(programScorekeeperId, every)).toEqual([
-      { gameId: gameUuid(9), recording: 'live', live: true },
+      { gameId: gameUuid(9), recording: 'live', live: true, fill: true },
     ]);
   });
 
   it('answers for ids in any case, once each, and leaves out ids of no game here', async () => {
     const unknown = '01900000-0000-7000-8000-0000000bffff';
     expect(await offers(scorekeeperId, [gameUuid(1).toUpperCase(), gameUuid(1), unknown])).toEqual([
-      { gameId: gameUuid(1), recording: 'live', live: true },
+      { gameId: gameUuid(1), recording: 'live', live: true, fill: true },
     ]);
     expect(await offers(scorekeeperId, [])).toEqual([]);
   });
@@ -127,7 +127,7 @@ describe('listScoringOffers', () => {
       assignments: [{ gameId: gameUuid(2), accountId: scorekeeperId }],
     };
     expect(await offers(scorekeeperId, every, state)).toEqual([
-      { gameId: gameUuid(2), recording: 'final-score', live: true },
+      { gameId: gameUuid(2), recording: 'final-score', live: true, fill: true },
     ]);
     // A scheduler and the owner score any game, assigned or not.
     expect(await offers(schedulerId, every, state)).toHaveLength(4);
@@ -185,7 +185,7 @@ describe('listScoringOffers', () => {
       ]);
     });
 
-    it('offers Live on a game of today or under way, and only Fill in stats once its day has passed (S-222)', async () => {
+    it('offers both ways on a game of today, Live only on one under way, and only Fill in stats once its day has passed (S-222)', async () => {
       const zone = 'America/Chicago';
       const tonight = at(1, '2026-12-07T01:00:00.000Z'); // 19:00 on the 6th there
       const yesterday = at(2, '2026-12-06T01:00:00.000Z', { captureMode: 'box' });
@@ -196,10 +196,12 @@ describe('listScoringOffers', () => {
         day.map((g) => g.id),
         { games: day, timeZone: zone, now: '2026-12-06T18:00:00.000Z' },
       );
-      expect(Array.isArray(listed) ? listed.map((o) => [o.gameId, o.live]) : listed).toEqual([
-        [tonight.id, true],
-        [yesterday.id, false],
-        [live.id, true],
+      expect(
+        Array.isArray(listed) ? listed.map((o) => [o.gameId, o.live, o.fill]) : listed,
+      ).toEqual([
+        [tonight.id, true, true],
+        [yesterday.id, false, true],
+        [live.id, true, false],
       ]);
     });
 

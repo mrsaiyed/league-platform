@@ -1,6 +1,11 @@
 // Who gets the scorekeeper's admin, and which of their games it offers to open in the
 // tracker (P4 §4, P7 §5.1). Used by my-games-page.tsx and the tracker's page.
-import { readOnlyLeagueStatuses, type AdminArea, type MyGame } from '@srleagues/core';
+import {
+  liveScoringOffered,
+  readOnlyLeagueStatuses,
+  type AdminArea,
+  type MyGame,
+} from '@srleagues/core';
 
 /** Whether someone uses the admin only to score: Games is the one area open to them. */
 export function scoresOnly(areas: readonly AdminArea[]): boolean {
@@ -8,29 +13,24 @@ export function scoresOnly(areas: readonly AdminArea[]): boolean {
 }
 
 /**
- * The tracker opens a game recorded live that is to be played or being played, in a
- * league that may score. A game recorded as a final score or a box score is entered in
- * the games area instead.
+ * The ways a scorekeeper's game is scored (S-222, P7 §5.2), by the one rule every page
+ * follows (liveScoringOffered, T-843): "Live" (the tracker) while the game is being played
+ * or is still to play and its day has not passed; "Fill in stats" (its box score grid in
+ * Games) while it is still to play and no plays are recorded, its day passed or not. The
+ * main one is the way the game is set to be recorded (S-245). Null for a game not scored
+ * here at all: not scorable, or decided, put off or called off. `today` is the league's
+ * today (YYYY-MM-DD), by the clock the games' days were read on.
  */
-export function opensInTracker(game: Pick<MyGame, 'status' | 'scorable' | 'recording'>): boolean {
-  return (
-    game.scorable &&
-    game.recording === 'live' &&
-    (game.status === 'scheduled' || game.status === 'live')
-  );
-}
-
-/**
- * How a game is recorded when its score is entered in the games area rather than in the
- * tracker: a game recorded as a final score or a box score that is to be played or being
- * played, in a league that may score. Null for any other game. A scorekeeper may enter
- * it (games.record_final_score and the box score need only games.score).
- */
-export function entersScoreInGames(
-  game: Pick<MyGame, 'status' | 'scorable' | 'recording'>,
-): 'final-score' | 'box-score' | null {
-  if (!game.scorable || (game.status !== 'scheduled' && game.status !== 'live')) return null;
-  return game.recording === 'final-score' || game.recording === 'box-score' ? game.recording : null;
+export function scoringWaysOf(
+  game: Pick<MyGame, 'status' | 'scorable' | 'recording' | 'startsAt' | 'day' | 'hasPlays'>,
+  today: string,
+): { readonly live: boolean; readonly fill: boolean; readonly main: 'live' | 'fill' } | null {
+  if (!game.scorable) return null;
+  const live = liveScoringOffered(game, today);
+  const fill = game.status === 'scheduled' && !game.hasPlays;
+  if (!live && !fill) return null;
+  const main = live && (game.recording === 'live' || !fill) ? 'live' : 'fill';
+  return { live, fill, main };
 }
 
 /**

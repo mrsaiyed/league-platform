@@ -610,13 +610,13 @@ describe("the tracker: who may reopen, and another league's admin", () => {
   });
 });
 
-describe('"Score this game" on the database ports (step 2.153)', () => {
+describe('"Live" and "Fill in stats" on the database ports (step 2.153, step 2.265)', () => {
   it("offers a game under way to its scorekeeper, never another league's game", async () => {
     const gameId = await underWay();
     const asked = { gameIds: [gameId, w.otherGameId] };
     expect(await listScoringOffers(w.contextOf('scorekeeper'), asked, w.ports.games.deps)).toEqual({
       ok: true,
-      value: { games: [{ gameId, recording: 'live' }] },
+      value: { games: [{ gameId, recording: 'live', live: true, fill: false }] },
     });
     expect(await listScoringOffers(w.contextOf('coach'), asked, w.ports.games.deps)).toEqual(
       refused,

@@ -427,12 +427,8 @@ export const enAdminGames = {
   // Why a league's games are not scored (U-9), saying which.
   'admin.myGames.archived': 'This league is archived, so its games cannot be scored or changed.',
   'admin.myGames.empty': 'You have no games to score this week.',
-  'admin.myGames.enterScore': 'Enter the score',
-  'admin.myGames.intro': 'Tonight’s games first. Tap Score this game to open one.',
-  'admin.myGames.recording.box-score': 'Box score',
-  // A game whose score is entered in the games area, not in the tracker.
-  'admin.myGames.recording.final-score': 'Final score only',
-  'admin.myGames.score': 'Score this game',
+  'admin.myGames.intro':
+    'Tonight’s games first. Tap Live to score a game as it is played, or Fill in stats to enter it afterwards.',
   'admin.myGames.suspended': 'This league is suspended, so its games cannot be scored or changed.',
   // A scorekeeper's admin: only their games, each with a way to the tracker (P4 §4, step 2.33).
   'admin.myGames.title': 'Your games',

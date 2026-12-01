@@ -713,7 +713,7 @@ if (browser) {
       await link(page, 'My games to score').click();
       await page
         .locator(`li[data-game="${liveGame}"]`)
-        .getByRole('link', { name: 'Score this game', exact: true })
+        .getByRole('link', { name: 'Live', exact: true })
         .click();
       await gameOpen(page).waitFor();
       await openAccountOnTracker(page);
@@ -765,7 +765,7 @@ if (browser) {
       await link(page, 'My games to score').click();
       await page
         .locator(`li[data-game="${liveGame}"]`)
-        .getByRole('link', { name: 'Score this game', exact: true })
+        .getByRole('link', { name: 'Live', exact: true })
         .click();
       await gameOpen(page).waitFor();
       // A play made while the connection to the server is down stays waiting.

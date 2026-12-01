@@ -230,7 +230,7 @@ function TrackerRefusal({
     <MessagePage title={t('tracker.title')}>
       <p role="alert">{t(message)}</p>
       <a className="ui-button" data-kind="main" href={enter.href}>
-        {t(enter.label ?? 'admin.myGames.enterScore')}
+        {t(enter.label ?? 'admin.games.way.fill')}
       </a>
       <a className="ui-button" href={backHref}>
         {t('tracker.back')}

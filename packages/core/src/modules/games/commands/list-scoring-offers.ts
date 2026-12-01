@@ -36,6 +36,11 @@ export type ScoringOffer = {
    * whose day has passed, which is never scored live afterwards (liveScoringOffered).
    */
   readonly live: boolean;
+  /**
+   * "Fill in stats" is offered (S-222): a game still to play, today's or one whose day has
+   * passed. A game being played is ended only in the tracker (S-46), so it offers "Live" only.
+   */
+  readonly fill: boolean;
 };
 
 export type ScoringOffers = {
@@ -81,7 +86,8 @@ export const listScoringOffers = defineCommand({
       // it and to someone who may correct games there, by the commands' own rule.
       if (await archivedSeasonRefusesScoring(entry.game, tx, holder, scope)) continue;
       const live = liveScoringOffered({ ...entry.game, day: entry.day }, found.today);
-      offered.set(entry.game.id, { gameId: entry.game.id, recording, live });
+      const fill = entry.game.status === 'scheduled';
+      offered.set(entry.game.id, { gameId: entry.game.id, recording, live, fill });
     }
     return ok({ games: asked.flatMap((id) => offered.get(id) ?? []) });
   },
