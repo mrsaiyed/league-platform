@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { requestKeyOf, requestTokenField, sameRequests, sameRequestsHere } from './same-request.ts';
+import {
+  filesHeldOf,
+  requestKeyOf,
+  requestTokenField,
+  sameRequests,
+  sameRequestsHere,
+} from './same-request.ts';
 
 const token = '0b6f7c1e-2a34-4d5e-8f90-1a2b3c4d5e6f';
 const account = '01900000-0000-7000-8000-0000000000a1';
@@ -136,5 +142,37 @@ describe('a save sent twice is the same request (T-271)', () => {
     expect(runs).toBe(2);
     // With no `holds`, a kept answer is given as before.
     expect(await store.once('k', run)).toBe('back 2');
+  });
+});
+
+describe('a form that sends a file (step 2.274, review H1)', () => {
+  const posted = (logo: Uint8Array<ArrayBuffer>) => {
+    const form = new FormData();
+    form.set('league', 'lakeside');
+    form.set('team', '01900000-0000-7000-8000-0000000000e1');
+    form.set(requestTokenField, token);
+    form.set('logo', new File([logo], 'logo.png', { type: 'image/png' }));
+    return form;
+  };
+  const keyOf = async (form: FormData) => {
+    const fields: Record<string, string> = {};
+    for (const [name, value] of form.entries()) if (typeof value === 'string') fields[name] = value;
+    return requestKeyOf(me, { ...fields, ...(await filesHeldOf(form)), teamForm: 'logo' });
+  };
+
+  it('is a new request when another file is chosen on the same token', async () => {
+    const refused = await keyOf(posted(new TextEncoder().encode('<svg></svg>')));
+    const good = await keyOf(posted(new Uint8Array([137, 80, 78, 71, 1, 2, 3])));
+    expect(refused).toMatch(/^[0-9a-f]{64}$/);
+    expect(good).not.toBe(refused);
+    // The same file sent twice (a double tap) is still the same request.
+    expect(await keyOf(posted(new TextEncoder().encode('<svg></svg>')))).toBe(refused);
+  });
+
+  it('answers a good logo after a refused one on the same token with its own answer', async () => {
+    const store = sameRequests<string>({ keepMs: 600_000, most: 10 });
+    const first = await store.once(await keyOf(posted(new Uint8Array([1]))), async () => 'refused');
+    const second = await store.once(await keyOf(posted(new Uint8Array([2]))), async () => 'saved');
+    expect([first, second]).toEqual(['refused', 'saved']);
   });
 });

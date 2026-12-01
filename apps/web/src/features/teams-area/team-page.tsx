@@ -349,6 +349,7 @@ export async function TeamPage({
                       },
                 ready: t('adminTeams.logo.ready'),
                 unreadable: t('adminTeams.logo.unreadable'),
+                tooBig: t('adminTeams.logo.tooBig'),
               },
             ]}
             button={t('adminTeams.logo.submit')}

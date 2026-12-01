@@ -31,6 +31,8 @@ export const enAdminSettings = {
   'adminSettings.crest.save': 'Save logo',
   'adminSettings.crest.saved': "Saved: the league's logo.",
   'adminSettings.crest.title': 'League logo',
+  'adminSettings.crest.tooBig':
+    'That picture is too large a file even made smaller: a logo can be at most 64 KB. Choose a simpler picture.',
   'adminSettings.crest.unreadable':
     'This browser cannot show that file as a picture. Choose another.',
   'adminSettings.default': 'Default: {value}',

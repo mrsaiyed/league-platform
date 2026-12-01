@@ -267,3 +267,15 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.268: the transfer's dry run and report could say per season what kept it from being complete (review Lows)
 
 - 2.272: a white or pale team in a light design gets a gray bar (readable, but it no longer looks like the team); the game page's play rows now share the fitted colors with no test of their own
+
+- 2.274 (review L1): the PNG check could walk every chunk (lengths, checksums, an IDAT, one IEND last), not only the header and the end
+
+- 2.274 (review L2): a removed logo, or a league made private, stays in shared caches up to a year; say so beside T-836 so nobody promises "Remove logo" takes it off the internet
+
+- 2.274 (review L3): the purge's logo delete repeats its read; delete by the read's team ids instead
+
+- 2.274 (review L4): the 2 MB form answer reads only the declared length and answers every address with HTML; mind it for any future multipart API
+
+- 2.274 (review L5): with scripts on, the hint's "SVG" and the refusal now agree; a no-script page could also hide JPEG and SVG from the hint
+
+- 2.274 (review L6): logos are read on every league page and again by some pages; fold into the page's own read later

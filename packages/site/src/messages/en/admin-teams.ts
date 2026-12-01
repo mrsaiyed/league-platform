@@ -57,7 +57,8 @@ export const enAdminTeams = {
   // A team's color offered from its logo (step 2.272): worked out in the admin's own
   // browser from the picture's pixels; the picture is not sent or kept, only the color.
   'adminTeams.field.logo': "Take the color from the team's logo",
-  'adminTeams.field.logoHint': 'The picture stays on your device. Only the color is saved.',
+  'adminTeams.field.logoHint':
+    "This picture only picks the team's colors. To show it as the team's logo, save it under Logo.",
   'adminTeams.field.logoNoColor': 'No color was found in that picture. Pick one above.',
   'adminTeams.field.logoOffered': 'Color taken from the logo. Keep it or pick another, then save.',
   'adminTeams.field.logoUnreadable':
@@ -108,6 +109,8 @@ export const enAdminTeams = {
   'adminTeams.logo.removeLabel': 'Remove the logo of {name}',
   'adminTeams.logo.submit': 'Save logo',
   'adminTeams.logo.title': 'Logo',
+  'adminTeams.logo.tooBig':
+    'That picture is too large a file even made smaller: a logo can be at most 64 KB. Choose a simpler picture.',
   'adminTeams.logo.unreadable': 'This browser cannot show that file as a picture. Choose another.',
   'adminTeams.newPerson.firstName': 'First name',
   'adminTeams.newPerson.lastName': 'Last name',

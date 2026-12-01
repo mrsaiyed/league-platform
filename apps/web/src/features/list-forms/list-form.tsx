@@ -18,7 +18,7 @@ import {
   type TypedFields,
 } from './form-state.ts';
 import { colorFromPicture, UNREADABLE } from './color-from-picture.ts';
-import { logoFromPicture } from './logo-from-picture.ts';
+import { logoFromPicture, type LogoDrawn } from './logo-from-picture.ts';
 import { useOneSubmit } from './use-one-submit.ts';
 
 export type ListField =
@@ -68,6 +68,8 @@ export type ListField =
       readonly ready: string;
       /** Said of a file the browser cannot draw as a picture at all. */
       readonly unreadable: string;
+      /** Said of a picture too large a file even drawn at its smallest (review M1). */
+      readonly tooBig: string;
     }
   | {
       /** Words between the boxes, drawn by the server (what a change puts back). */
@@ -623,7 +625,7 @@ function LogoChoice({
   readonly children: ReactNode;
 }) {
   const boxId = useId();
-  const [said, setSaid] = useState<'ready' | 'unreadable' | undefined>(undefined);
+  const [said, setSaid] = useState<LogoDrawn['kind'] | undefined>(undefined);
   const [preview, setPreview] = useState<string | undefined>(undefined);
   useEffect(
     () => () => {
@@ -634,17 +636,17 @@ function LogoChoice({
   const redraw = async (box: HTMLInputElement) => {
     const file = box.files?.[0];
     if (file === undefined) return;
-    const png = await logoFromPicture(file);
-    if (png === null) {
+    const drawn = await logoFromPicture(file);
+    if (drawn.kind !== 'ready') {
       box.value = '';
       setPreview(undefined);
-      setSaid('unreadable');
+      setSaid(drawn.kind);
       return;
     }
     const files = new DataTransfer();
-    files.items.add(png);
+    files.items.add(drawn.png);
     box.files = files.files;
-    setPreview(URL.createObjectURL(png));
+    setPreview(URL.createObjectURL(drawn.png));
     setSaid('ready');
   };
   const shown = preview ?? field.current?.src;
@@ -675,7 +677,13 @@ function LogoChoice({
         {field.hint}
       </small>
       <p role="status" data-logo-said={said ?? ''}>
-        {said === 'ready' ? field.ready : said === 'unreadable' ? field.unreadable : null}
+        {said === 'ready'
+          ? field.ready
+          : said === 'unreadable'
+            ? field.unreadable
+            : said === 'too-big'
+              ? field.tooBig
+              : null}
       </p>
       {children}
     </div>

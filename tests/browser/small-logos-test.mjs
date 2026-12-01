@@ -10,7 +10,8 @@
 // same logo id under another league's address is "not found". The league's logo is saved
 // in League settings and shows in the site header and the staff header, then is removed.
 // The team's logo is removed and its initials are back on its page and cards. Without
-// scripts: an SVG chosen as the logo is refused in plain words and nothing is kept; a file
+// scripts: an SVG chosen as the logo is refused in plain words and nothing is kept; a good
+// PNG then chosen on the same refused form is saved, not given the old refusal; a file
 // over 2 MB gets the plain "That file is too large" page (413), not Next.js's error page.
 import { deflateSync } from 'node:zlib';
 import {
@@ -45,7 +46,7 @@ const chosenPassword = 'a made-up chosen password';
 const teamName = 'Lakeside Foxes';
 const logoAddress = /^\/lakeside\/logos\/[0-9a-f-]{36}$/;
 const notPng =
-  'Only a PNG picture can be kept as a logo, and an SVG file cannot be used. Choose another picture.';
+  'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.';
 
 let built = true;
 if (!process.argv.includes('--no-build')) {
@@ -311,6 +312,28 @@ if (browser !== null) {
       (await bare.locator('[role=alert]').filter({ hasText: notPng }).count()) >= 1,
       (await bare.locator('main').innerText()).slice(0, 300),
     );
+    // The same refused form, its one-time token unchanged, with a good PNG chosen: saved,
+    // not answered with the SVG's refusal again (review H1).
+    await choose(
+      bare,
+      'team-logo',
+      { name: 'foxes-again.png', mimeType: 'image/png', buffer: logoPng(48) },
+      false,
+    );
+    await Promise.all([
+      bare.waitForEvent('load'),
+      bare.locator('form[data-form=team-logo]').getByRole('button', { name: 'Save logo' }).click(),
+    ]);
+    note(
+      'a good PNG chosen after the refusal, on the same form, is saved',
+      (await bare.getByText(`Saved: the logo of ${teamName}.`).count()) >= 1,
+      (await bare.locator('main').innerText()).slice(0, 300),
+    );
+    await bare.goto(`${origin}/lakeside/teams/foxes`);
+    const replaced = (await logosOn(bare))[0] ?? '';
+    note('the good PNG is the logo kept now', logoAddress.test(replaced), replaced);
+    kept = replaced;
+    await bare.goto(`${origin}${teamPath}`);
     await choose(
       bare,
       'team-logo',
@@ -332,7 +355,7 @@ if (browser !== null) {
           teamPath,
     );
     await bare.goto(`${origin}/lakeside/teams/foxes`);
-    note('neither refused file replaced the kept logo', (await logosOn(bare)).includes(kept));
+    note('the file over 2 MB did not replace the kept logo', (await logosOn(bare)).includes(kept));
     await plain.close();
   });
 

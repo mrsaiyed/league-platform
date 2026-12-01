@@ -65,6 +65,7 @@ export async function CrestPanel({
                   src === null ? null : { src, alt: t('adminSettings.crest.current', { name }) },
                 ready: t('adminSettings.crest.ready'),
                 unreadable: t('adminSettings.crest.unreadable'),
+                tooBig: t('adminSettings.crest.tooBig'),
               },
             ]}
           />

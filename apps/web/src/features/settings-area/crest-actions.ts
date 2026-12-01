@@ -18,7 +18,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { logoPngOf } from '../../server/logo-upload.ts';
 import type { LogoCommandsTx } from '../../server/logos.ts';
 import { t } from '../../server/messages.ts';
-import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
+import { filesHeldOf, requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import { answerSaved, refusedWith, typedOf, type FormState } from '../list-forms/index.ts';
 import { problemKey } from './answer.ts';
 import { crestPlace, type CrestSaid } from './crest-place.ts';
@@ -40,7 +40,7 @@ async function answerCrestForm(
     deps === null
       ? { ok: false, error: { code: 'not-allowed' } }
       : await sameRequestsHere<CrestResult>().once(
-          requestKeyOf(context, { ...fields, crestForm: said }),
+          requestKeyOf(context, { ...fields, ...(await filesHeldOf(form)), crestForm: said }),
           () => run(context, deps),
         );
   if (!result.ok) {

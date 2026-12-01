@@ -149,7 +149,7 @@ export const enError = {
   // Why a season's roster settings were refused (T-187): `error.`, the command's name,
   // the code, and the setting at fault when there is one.
   'error.leagues.set_logo.logo-not-png':
-    'Only a PNG picture can be kept as a logo, and an SVG file cannot be used. Choose another picture.',
+    'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.',
   'error.leagues.set_logo.logo-too-big':
     'That logo is too large a file: it can be at most 64 KB. Choose a simpler picture.',
   'error.leagues.set_logo.logo-wrong-size':
@@ -312,7 +312,7 @@ export const enError = {
     'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.reorder_roster.team-not-found': 'That team is not there.',
   'error.teams.set_logo.logo-not-png':
-    'Only a PNG picture can be kept as a logo, and an SVG file cannot be used. Choose another picture.',
+    'Only a PNG picture can be kept as a logo. With scripts off in this browser only a PNG can be sent: turn them on to use a JPEG or SVG picture, or choose a PNG.',
   'error.teams.set_logo.logo-too-big':
     'That logo is too large a file: it can be at most 64 KB. Choose a simpler picture.',
   'error.teams.set_logo.logo-wrong-size':

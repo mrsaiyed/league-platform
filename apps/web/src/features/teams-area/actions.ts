@@ -28,7 +28,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
-import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
+import { filesHeldOf, requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import {
   answerSaved,
   answerSavedAt,
@@ -107,7 +107,7 @@ async function answerTeamForm(
   const { adminTeams: ports } = await webPorts();
   const context = commandContextOf(view.context);
   const result = await sameRequestsHere<FormResult>().once(
-    requestKeyOf(context, { ...fields, teamForm: formName }),
+    requestKeyOf(context, { ...fields, ...(await filesHeldOf(form)), teamForm: formName }),
     async () => {
       const season = await ports.currentSeason(context);
       return work({ context, ports, seasonId: season?.id, fields });
