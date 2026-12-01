@@ -353,7 +353,9 @@ if (browser) {
     const { context, page } = await asToken('local-scheduler-token');
     try {
       await page.goto(`${origin}/north-valley/admin/schedule`);
-      await page.locator('main form').first().waitFor();
+      // The schedule is drawn: its season picker, the admin frame's since step 2.129 (outside
+      // `main`, at the top of every screen of the admin).
+      await page.locator('[data-admin-season] form').waitFor();
       // Another tab on the same device: the coach is signed in now.
       await context.clearCookies();
       await context.addCookies([{ name: 'srl_session', value: 'local-coach-token', url: origin }]);
@@ -574,7 +576,9 @@ if (browser) {
     const { context, page } = await asToken('local-owner-token');
     try {
       await page.goto(`${origin}/north-valley/admin/schedule`);
-      await page.locator('main form').first().waitFor();
+      // The schedule is drawn: its season picker, the admin frame's since step 2.129 (outside
+      // `main`, at the top of every screen of the admin).
+      await page.locator('[data-admin-season] form').waitFor();
       await context.clearCookies();
       const form = page
         .locator('main form')
