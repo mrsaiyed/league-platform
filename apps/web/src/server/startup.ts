@@ -354,6 +354,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
     return databasePorts({
       database,
       db,
+      emailCallbackSecret: config.EMAIL_CALLBACK_SECRET ?? null,
       signIn: gate === null ? signIn : gate.signIn,
       signInOpen: gate === null ? () => true : gate.open,
       signInMail,

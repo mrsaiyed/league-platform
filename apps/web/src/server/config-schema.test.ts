@@ -47,6 +47,7 @@ const valid: Record<ConfigName, string> = {
   TURNSTILE_SITE_KEY: '0x4AAAAAAAmadeUpSiteKey',
   TURNSTILE_SECRET_KEY: longValue('TURNSTILE_SECRET_KEY'),
   RESEND_API_KEY: longValue('RESEND_API_KEY'),
+  EMAIL_CALLBACK_SECRET: longValue('EMAIL_CALLBACK_SECRET'),
   EMAIL_FROM: 'hello@example.test',
   GOOGLE_SIGN_IN: 'on',
   CONTACT_EMAIL: 'contact@example.test',

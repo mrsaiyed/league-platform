@@ -29,6 +29,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the account one sign-in id belongs to: its id only, from accounts; reads no league table (0012, record 052)',
   ],
   [
+    'public.block_email_address(wanted text, why text)',
+    'blocks one address key (64 hex characters, never an address) for a hard bounce or a complaint, refusing any other key or reason (22023); a second block keeps the first; writes only email_status.blocked_addresses, reads no league table, returns nothing (0049, step 2.137)',
+  ],
+  [
     'public.change_own_email(given_email text)',
     'moves the address of the account the transaction set, after a confirmed change of email (T-73, T-458): refuses an .invalid address, takes the address’s lock, returns taken when another account holds it (by lower()), else sets that one account’s email and returns changed; reads no league table (0032)',
   ],
@@ -47,6 +51,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   [
     'public.create_own_profile(given_first_name text, given_last_name text, given_birth_date date)',
     'makes the own profile of the account the transaction set, once: that account’s personal rows only; reads no league table (0012)',
+  ],
+  [
+    'public.email_address_blocked(wanted text)',
+    'whether one address key is blocked: a yes or no from email_status.blocked_addresses; reads no league table (0049, step 2.137)',
   ],
   [
     'public.email_free_for_own_account(given_email text)',
@@ -123,6 +131,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   [
     'public.take_jobs(how_many integer, lease_seconds integer)',
     'the worker taking due jobs of every league (record 012): refused in a transaction with a league or account set; returns each job’s id, league, type, ids and lease, no other league data (0006)',
+  ],
+  [
+    'public.unblock_email_address(wanted text)',
+    'lifts the block on one address key once its owner fixed it: removes its row of email_status.blocked_addresses and says whether there was one; reads no league table (0049, step 2.137)',
   ],
   [
     'public.worker_health_figures()',

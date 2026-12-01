@@ -155,6 +155,11 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    */
   readonly liveFeed: ((request: Request) => Promise<Response>) | null;
   /**
+   * The email service's callbacks (step 2.137, email-status.ts): null where no signing
+   * secret is set, and on the made-up world, which sends no real email.
+   */
+  readonly emailStatus: ((request: Request) => Promise<Response>) | null;
+  /**
    * The made-up world in this process's memory (stand-in-world.ts), not a database: its
    * pages say so, and it answers only requests made on this computer (step 2.152).
    */
