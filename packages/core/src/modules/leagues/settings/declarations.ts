@@ -87,9 +87,9 @@ export const scorekeepersMayChangeFormat = defineSetting({
  * and marked for an admin to review (the starting setting, so game night is never
  * blocked by paperwork), allowed with no mark, or not allowed, so only a team's own
  * roster is scored. The games module reads it (table-players.ts) and the tracker hides
- * its Add when it says not allowed. With no mark a player is taken as an admin would
- * confirm them: the season's unique-numbers rule applies at once, and the table no
- * longer renames or takes them off (S-44, S-45; S-260, decided for you).
+ * its Add when it says not allowed. With no mark a player counts as confirmed, and the
+ * table no longer renames or takes them off (S-45); a number already worn is still
+ * taken, never refused, and that one player waits for review (S-44; S-260, decided for you).
  */
 export const tablePlayersChoices = ['allowedFlagged', 'allowed', 'notAllowed'] as const;
 

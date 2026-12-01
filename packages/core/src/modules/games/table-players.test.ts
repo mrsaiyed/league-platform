@@ -1054,14 +1054,17 @@ describe("the league's choice for players added at the table (S-6, step 2.71)", 
     expect(reasonOf(await run(t, commands([rename], 2)))).toMatchObject({ problem: 'reviewed' });
   });
 
-  it('allowed with no review: the season’s unique numbers apply at once, saying who wears it', async () => {
+  it('allowed with no review: a worn number is taken, never refused, and that player waits for review', async () => {
     const t = setUp({ settings: choice('allowed'), uniqueJerseys: true });
     const result = await run(t, commands([add(1, '12'), add(2, '12')]));
-    expect(statusesOf(result)).toEqual(['accepted', 'refused']);
-    expect(reasonOf(result, 1)).toMatchObject({
-      problem: 'jersey-taken',
-      wornBy: { playerId: walkUp(1), jersey: '12' },
-    });
+    // S-44: game night is never blocked by paperwork, whatever the setting.
+    expect(statusesOf(result)).toEqual(['accepted', 'accepted']);
+    expect(JSON.stringify(result)).toContain('"jersey-also-worn"');
+    // The first counts as confirmed; the clash waits for the admin (S-260).
+    expect(t.db.state.tableMarks.map((m) => [m.personId, m.needsReview])).toEqual([
+      [walkUp(1), false],
+      [walkUp(2), true],
+    ]);
   });
 
   it('allowed and marked, the starting setting: a worn number is taken and both wait for review', async () => {

@@ -353,6 +353,24 @@ describe('players at the scorer’s table on the database (record 058)', () => {
     ]);
   });
 
+  it('allowed with no review, unique numbers: a worn number is taken, and that player waits for review (S-44, S-260)', async () => {
+    const l = await leagueWithGame({ uniqueJerseys: true });
+    await pglite.query(
+      `insert into setting_values (league_id, level, key, value)
+       values ($1, 'league', 'games.tablePlayers', $2::jsonb)`,
+      [l.leagueId, JSON.stringify({ version: 1, value: 'allowed' })],
+    );
+    const first = randomUUID();
+    const second = randomUUID();
+    const add = (playerId: string) =>
+      commandsOf([{ type: 'add-player', side: 'away', playerId, jersey: '12', name: '' }]);
+    expect(statusesOf(resultsOf(await l.send(add(first))))).toEqual(['accepted']);
+    expect(statusesOf(resultsOf(await l.send(add(second))))).toEqual(['accepted']);
+    const visitors = await visitorsOf(l.awayTeamId);
+    expect(visitors.find((v) => v.person_id === first)).toMatchObject({ needs_review: false });
+    expect(visitors.find((v) => v.person_id === second)).toMatchObject({ needs_review: true });
+  });
+
   it('adds each player once when the same batch is sent twice', async () => {
     const l = await leagueWithGame();
     const ids = numbers.map(() => randomUUID());

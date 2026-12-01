@@ -10,9 +10,9 @@
 //   and puts them on that side's team, marked as added at this game and, as S-6's
 //   starting setting has it, to review. The league's setting (S-6, step 2.71) may also
 //   say "allowed, with no review": the player is then taken as an admin would confirm
-//   them (S-260), so the season's unique-numbers rule applies at once; or "not allowed":
-//   the player is refused, `not-allowed`. Marked for review, a number already worn never
-//   refuses the player (S-44): they are taken, and the answer carries a notice naming
+//   them (S-260), unless their number is already worn, when they wait for review all the
+//   same; or "not allowed": the player is refused, `not-allowed`. Under either "allowed",
+//   a number already worn never refuses the player (S-44): they are taken, and the answer carries a notice naming
 //   who wears it; the season's unique-numbers rule is applied when an admin confirms
 //   them (migration 0015).
 // - A number is changed for any player of the team (S-37); where the season wants
@@ -246,9 +246,11 @@ export async function applyTablePlayer(args: {
       jerseyNumber === null || !uniqueJerseys
         ? undefined
         : await wearerOf(tx, game, teamId, jerseyNumber, personId);
-    // With no review, no admin will confirm them: the rule applies now, as at a change
-    // of number (S-37, S-260), and the database would refuse the number anyway (0015).
-    if (!review && wornBy !== undefined) return refuse('jersey-taken', wornBy);
+    // Game night is never blocked by paperwork (S-44): even with no review (S-260), a
+    // number already worn is taken, and that one player waits for an admin after all, so
+    // the clash is put right on the league's own screens (the database's unique rule
+    // leaves out a player waiting for review, 0015). Otherwise they count as confirmed.
+    const needsReview = review || wornBy !== undefined;
     const added = await tx.liveGames.addTablePlayer({
       personId,
       teamId,
@@ -256,7 +258,7 @@ export async function applyTablePlayer(args: {
       jerseyNumber,
       firstName: name.firstName,
       lastName: name.lastName,
-      needsReview: review,
+      needsReview,
     });
     if (added === 'id-taken') return refuse('player-id-taken');
     if (added !== 'added') return refuse('not-saved');
@@ -264,7 +266,7 @@ export async function applyTablePlayer(args: {
     await recordActivity(tx, context, {
       action,
       target,
-      details: { gameId: game.id, personId, change: 'added', review },
+      details: { gameId: game.id, personId, change: 'added', review: needsReview },
     });
     return { taken: wornBy === undefined ? {} : { notice: { kind: 'jersey-also-worn', wornBy } } };
   }
