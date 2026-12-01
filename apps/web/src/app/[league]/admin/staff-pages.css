@@ -1363,12 +1363,13 @@ fieldset:disabled .league-setup-choice {
 }
 /* The skips as the mock draws them (fix 1, L4): plain underlined words at the right of
    the buttons, a full tap's height, still real buttons in the form. "Skip the set-up"
-   sits under them, at the right too. */
+   sits under them, at the right too. Under `.ui-root`, so it outweighs the base button's
+   outline (packages/ui base-css, the same weight and loaded later). */
 .league-setup-leave {
   display: flex;
   justify-content: flex-end;
 }
-.league-setup-skip {
+.ui-root .league-setup-skip {
   display: inline-flex;
   align-items: center;
   min-block-size: 44px;
@@ -1381,10 +1382,10 @@ fieldset:disabled .league-setup-choice {
   text-decoration: underline;
   cursor: pointer;
 }
-.league-setup-skip:hover {
+.ui-root .league-setup-skip:hover {
   color: var(--color-text);
 }
-.league-setup-skip:focus-visible {
+.ui-root .league-setup-skip:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }

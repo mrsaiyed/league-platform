@@ -290,9 +290,20 @@ if (browser) {
     await cardsAsDesigned(page, 'the type question');
     await saidOnce(page, 'What kind of league is it?', 'the type question');
     for (const skip of ['Skip this question', 'Skip the set-up']) {
+      const button = page.getByRole('button', { name: skip, exact: true });
+      note(`the type question offers "${skip}"`, (await button.count()) === 1);
+      // Drawn as the mock's plain "Skip" (fix 1, L4): no edge, underlined words.
+      const drawn = await button.evaluate((b) => {
+        const style = getComputedStyle(b);
+        return {
+          edge: parseFloat(style.borderTopWidth) + parseFloat(style.borderLeftWidth),
+          line: style.textDecorationLine,
+        };
+      });
       note(
-        `the type question offers "${skip}"`,
-        (await page.getByRole('button', { name: skip, exact: true }).count()) === 1,
+        `"${skip}" is plain underlined words, no edge`,
+        drawn.edge === 0 && drawn.line.includes('underline'),
+        JSON.stringify(drawn),
       );
     }
     await picture(page, 'league-setup-type');
