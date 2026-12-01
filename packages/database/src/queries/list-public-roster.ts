@@ -15,6 +15,7 @@ import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { isMinorSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
 import { publicSeasonStatuses } from '../db/shown-statuses.ts';
+import { rosterVisibilitySql } from './roster-visibility-sql.ts';
 
 export async function listPublicRoster(
   scope: LeagueScope,
@@ -31,7 +32,7 @@ export async function listPublicRoster(
   // read for them (T-890).
   const team = await trx
     .selectFrom('teams')
-    .select('roster_visibility')
+    .select(rosterVisibilitySql(scope.leagueId).as('roster_visibility'))
     .where('league_id', '=', scope.leagueId)
     .where('id', '=', teamId)
     .executeTakeFirst();

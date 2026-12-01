@@ -18,6 +18,7 @@ import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { isMinorSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
 import { publicSeasonStatuses } from '../db/shown-statuses.ts';
+import { rosterVisibilitySql } from './roster-visibility-sql.ts';
 
 export async function listPublicRosters(
   scope: LeagueScope,
@@ -35,7 +36,7 @@ export async function listPublicRosters(
   // read for them (T-890). Only this league's teams are found, so no other id is echoed.
   const settings = await trx
     .selectFrom('teams')
-    .select(['id', 'roster_visibility'])
+    .select(['id', rosterVisibilitySql(scope.leagueId).as('roster_visibility')])
     .where('league_id', '=', scope.leagueId)
     .where('id', 'in', [...teamIds])
     .execute();

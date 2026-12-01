@@ -6,6 +6,7 @@
 import type { SeasonTeamRow } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { decidedGameStatuses, publicSeasonStatuses } from '../db/shown-statuses.ts';
+import { rosterVisibilitySql } from './roster-visibility-sql.ts';
 
 export async function listSeasonTeams(
   scope: LeagueScope,
@@ -20,7 +21,7 @@ export async function listSeasonTeams(
       'color',
       'division_id',
       'stats_visibility',
-      'roster_visibility',
+      rosterVisibilitySql(scope.leagueId).as('roster_visibility'),
       'deleted_at',
       'left_at',
     ])

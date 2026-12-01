@@ -4,6 +4,7 @@
 import { publicTeam, type PublicDisplay, type PublicTeam } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { publicSeasonStatuses } from '../db/shown-statuses.ts';
+import { rosterVisibilitySql } from './roster-visibility-sql.ts';
 
 export async function listPublicTeams(
   scope: LeagueScope,
@@ -28,7 +29,7 @@ export async function listPublicTeams(
       'teams.name as name',
       'teams.color as color',
       'teams.stats_visibility as stats_visibility',
-      'teams.roster_visibility as roster_visibility',
+      rosterVisibilitySql(scope.leagueId).as('roster_visibility'),
       'divisions.id as division_id',
       'divisions.name as division_name',
       'divisions.color as division_color',
