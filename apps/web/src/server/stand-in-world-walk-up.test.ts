@@ -15,6 +15,10 @@ describe('LOCAL_WALK_UP (step 2.129 part 2)', () => {
     const place = league?.roster.find((e) => e.personId === walkUpPersonId);
     const team = league?.teams.find((t) => t.id === place?.teamId);
     expect(team?.seasonId).toBe(league?.currentSeasonId);
+    // A box score line in the game they were added at: the bin is refused (S-261).
+    expect(league?.lines.filter((l) => l.personId === walkUpPersonId).map((l) => l.gameId)).toEqual(
+      [place?.addedAtGameId],
+    );
     // No other league is given one.
     const other = leagues.find((l) => l.slug !== 'north-valley');
     expect(other?.people.some((p) => p.id === walkUpPersonId)).toBe(false);
