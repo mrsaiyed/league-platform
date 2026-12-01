@@ -7,7 +7,13 @@ import { publicViewer, readStatLeaders, readStatisticsTable } from '@srleagues/c
 import type { StandingsReadStore } from '@srleagues/core';
 import { t } from '../../server/messages.ts';
 import type { PublicStatsPorts, PublicStatsSettings } from '../../server/public-stats.ts';
-import { leaderValues, noLeaderCard, playerNameText, statLabel } from './build-stats.ts';
+import {
+  leaderValues,
+  leadersWaitFor,
+  leadsACard,
+  playerNameText,
+  statLabel,
+} from './build-stats.ts';
 
 /**
  * How many places the home page asks for. Players level with the last of them come too
@@ -68,10 +74,30 @@ export async function loadHomeLeaders(
   settings: PublicStatsSettings,
   input: { readonly leagueId: string; readonly seasonId: string },
 ): Promise<readonly HomeLeader[]> {
+  return (await loadHomeLeadersState(store, settings, input)).leaders;
+}
+
+/**
+ * The home page's leaders and, while there are none because no player has played the
+ * league's minimum games, that minimum: the page then says when they appear (S-63).
+ */
+export type HomeLeadersState = {
+  readonly leaders: readonly HomeLeader[];
+  readonly waitFor: number | null;
+};
+
+const noLeaders: HomeLeadersState = { leaders: [], waitFor: null };
+
+/** loadHomeLeaders, with the minimum the leaders still wait for (step 2.169). */
+export async function loadHomeLeadersState(
+  store: StandingsReadStore,
+  settings: PublicStatsSettings,
+  input: { readonly leagueId: string; readonly seasonId: string },
+): Promise<HomeLeadersState> {
   try {
     return await readHomeLeaders(readOnce(store), settings, input);
   } catch {
-    return [];
+    return noLeaders;
   }
 }
 
@@ -84,12 +110,20 @@ export async function homeLeadersOf(
   ports: Pick<PublicStatsPorts, 'statisticsOf'>,
   input: { readonly leagueId: string; readonly seasonId: string },
 ): Promise<readonly HomeLeader[]> {
+  return (await homeLeadersStateOf(ports, input)).leaders;
+}
+
+/** homeLeadersOf, with the minimum the leaders still wait for (step 2.169). */
+export async function homeLeadersStateOf(
+  ports: Pick<PublicStatsPorts, 'statisticsOf'>,
+  input: { readonly leagueId: string; readonly seasonId: string },
+): Promise<HomeLeadersState> {
   try {
     return await ports.statisticsOf(input.leagueId, ({ store, settings }) =>
-      loadHomeLeaders(store, settings, input),
+      loadHomeLeadersState(store, settings, input),
     );
   } catch {
-    return [];
+    return noLeaders;
   }
 }
 
@@ -97,7 +131,7 @@ async function readHomeLeaders(
   store: StandingsReadStore,
   settings: PublicStatsSettings,
   input: { readonly leagueId: string; readonly seasonId: string },
-): Promise<readonly HomeLeader[]> {
+): Promise<HomeLeadersState> {
   const viewing = {
     leagueId: input.leagueId,
     viewer: publicViewer(input.leagueId),
@@ -105,9 +139,14 @@ async function readHomeLeaders(
     policy: settings.namePolicy,
   };
   const table = await readStatisticsTable(store, { seasonId: input.seasonId, viewing });
-  if (!table.ok) return [];
-  const measure = table.value.statKeys.find((key) => !noLeaderCard.has(key));
-  if (measure === undefined) return [];
+  if (!table.ok) return noLeaders;
+  // Fouls and turnovers lead no card unless the league switches them on (S-48, step 2.169).
+  const measure = table.value.statKeys.find((key) => leadsACard(key, settings));
+  if (measure === undefined) return noLeaders;
+  const waitFor = leadersWaitFor(
+    table.value.players.map((player) => player.gamesPlayed),
+    settings.minimumGames,
+  );
   const result = await readStatLeaders(
     store,
     {
@@ -119,37 +158,36 @@ async function readHomeLeaders(
     },
     viewing,
   );
-  if (!result.ok) return [];
+  if (!result.ok) return noLeaders;
   const teams = new Map(table.value.teams.map((team) => [team.teamId, team]));
   const stat = statLabel(measure).full;
-  return (
-    result.value.leaders
-      // A leader with nothing to their name yet is no leader.
-      .filter((leader) => leader.value > 0)
-      .map((leader, index, shown) => {
-        const theirs = leader.teamIds.flatMap((id) => teams.get(id) ?? []);
-        const only = theirs.length === 1 ? theirs[0] : undefined;
-        return {
-          // A place on this page only: a person's id does not go into the page.
-          id: `leader-${index}`,
-          rank: leader.rank,
-          // The leader's rank, as the statistics page gives it: players who are level
-          // share a place (01, 01, 03), they are not numbered by where they happen to stand.
-          label: t('home.leaders.label', { place: String(leader.rank).padStart(2, '0'), stat }),
-          // Written as the statistics page writes them: two that would read the same but
-          // are not level get the decimals that tell them apart (step 2.199).
-          value: leaderValues(shown, 'average')[index] ?? '',
-          unit: t('home.leaders.perGame'),
-          name: playerNameText(leader.name),
-          detail: t('stats.leaderDetail', {
-            team: theirs.map((team) => team.name).join(t('stats.teamsJoin')),
-            // The games the statistic was recorded in: what the average is over (S-63).
-            games: t.plural('stats.leaderGames', leader.gamesRecorded),
-          }),
-          team: only === undefined ? undefined : { name: only.name, color: only.color },
-        };
-      })
-  );
+  const leaders = result.value.leaders
+    // A leader with nothing to their name yet is no leader.
+    .filter((leader) => leader.value > 0)
+    .map((leader, index, shown) => {
+      const theirs = leader.teamIds.flatMap((id) => teams.get(id) ?? []);
+      const only = theirs.length === 1 ? theirs[0] : undefined;
+      return {
+        // A place on this page only: a person's id does not go into the page.
+        id: `leader-${index}`,
+        rank: leader.rank,
+        // The leader's rank, as the statistics page gives it: players who are level
+        // share a place (01, 01, 03), they are not numbered by where they happen to stand.
+        label: t('home.leaders.label', { place: String(leader.rank).padStart(2, '0'), stat }),
+        // Written as the statistics page writes them: two that would read the same but
+        // are not level get the decimals that tell them apart (step 2.199).
+        value: leaderValues(shown, 'average')[index] ?? '',
+        unit: t('home.leaders.perGame'),
+        name: playerNameText(leader.name),
+        detail: t('stats.leaderDetail', {
+          team: theirs.map((team) => team.name).join(t('stats.teamsJoin')),
+          // The games the statistic was recorded in: what the average is over (S-63).
+          games: t.plural('stats.leaderGames', leader.gamesRecorded),
+        }),
+        team: only === undefined ? undefined : { name: only.name, color: only.color },
+      };
+    });
+  return { leaders, waitFor: leaders.length === 0 ? waitFor : null };
 }
 
 /** The leaders a part of the home page draws, in the room it has. */

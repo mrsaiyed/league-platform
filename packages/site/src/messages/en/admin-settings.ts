@@ -734,6 +734,11 @@ export const enAdminSettings = {
     'As the league starts: off in a youth league (or one with both); on in an adult league, except for a player shown as a child',
   'setting.site.playerPages.option.off': 'Off: no player pages',
   'setting.site.playerPages.option.on': 'On: a page for each player',
+  // Leaders cards for fouls and turnovers (step 2.169, S-48): off, they stay in the tables.
+  'setting.statistics.leadersForFoulsAndTurnovers.label':
+    'Whether fouls and turnovers get leaders cards on the statistics page and the home page. Off, they stay in the full tables and nobody is shown as leading them.',
+  'setting.statistics.leadersForFoulsAndTurnovers.line': 'Off: only in the tables',
+  'setting.statistics.leadersForFoulsAndTurnovers.name': 'Leaders for fouls and turnovers',
   'setting.statistics.minimumGamesToRank.label':
     'Games in which a statistic must be recorded for a player to be ranked on its leaders board. 0 sets no minimum. A player with fewer still shows in the full table.',
   'setting.statistics.minimumGamesToRank.line': '0: ranked from the first game',

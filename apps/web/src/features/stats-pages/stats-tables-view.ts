@@ -138,7 +138,12 @@ export function statsTablesView(
       title: t('stats.leaders'),
       note: data.minimumGames > 0 ? t.plural('stats.minimumGames', data.minimumGames) : null,
       columns,
-      noneText: t('stats.leadersNone'),
+      // While no player has played the league's minimum, one calm sentence says when the
+      // leaders appear (S-63, step 2.169), never an empty space.
+      noneText:
+        data.leadersWaitFor === null
+          ? t('stats.leadersNone')
+          : t.plural('stats.leadersAfterGames', data.leadersWaitFor),
     },
     // What both tables' numbers count, said once above them (build-stats.ts, tableNotes).
     tableNote: data.tableNotes.join(t('stats.noteJoin')),

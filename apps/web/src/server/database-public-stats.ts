@@ -17,6 +17,7 @@
 // in core (statisticsSource, showName); these ports only fetch.
 import {
   fail,
+  leadersForFoulsAndTurnovers,
   lookupSetting,
   minimumGamesToRank,
   readNamePolicy,
@@ -69,6 +70,13 @@ export function databasePublicStats(
     minimumGames: lookupSetting(
       minimumGamesToRank,
       (await database.listSettingValues(scope, minimumGamesToRank.key, {})).filter(
+        (row) => row.level === 'league',
+      ),
+    ).value,
+    // Whether fouls and turnovers get leaders cards (S-48, step 2.169), saved the same way.
+    leadersForFoulsAndTurnovers: lookupSetting(
+      leadersForFoulsAndTurnovers,
+      (await database.listSettingValues(scope, leadersForFoulsAndTurnovers.key, {})).filter(
         (row) => row.level === 'league',
       ),
     ).value,

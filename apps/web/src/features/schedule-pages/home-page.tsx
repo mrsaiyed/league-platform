@@ -24,7 +24,7 @@ import {
   firstValue,
   fitHomeLeaders,
   homeAcrossRoom,
-  homeLeadersOf,
+  homeLeadersStateOf,
   type SearchParams,
   type StandingsTableView,
 } from '../stats-pages/index.ts';
@@ -136,7 +136,7 @@ export async function HomePage({
   // The season's leaders, as the statistics page reads them: names by the league's name
   // setting, and nobody from a team whose numbers are staff only. A read that fails
   // leaves the leaders out; it never takes the page down.
-  const leaders = await homeLeadersOf(publicStats, {
+  const { leaders, waitFor: leadersWaitFor } = await homeLeadersStateOf(publicStats, {
     leagueId: addressee.id,
     seasonId: season.id,
   });
@@ -317,6 +317,7 @@ export async function HomePage({
           levelCut={leadersAcross.levelCut}
           placing="across"
           statsHref={statsHref}
+          waitFor={leadersWaitFor}
         />
         <CallBand
           title={t('home.call.title')}

@@ -10,6 +10,7 @@ import {
   resultBeingCorrected,
   lookupSetting,
   scorekeeperReopenMinutes,
+  leadersForFoulsAndTurnovers,
   membersStartPage,
   minimumGamesToRank,
   placeRounds,
@@ -347,6 +348,14 @@ export function worldMinimumGames(s: ReadWorld | undefined): number {
     .filter((r) => r.key === minimumGamesToRank.key && r.place.level === 'league')
     .map((r) => ({ level: r.place.level, document: r.document }));
   return lookupSetting(minimumGamesToRank, rows).value;
+}
+
+/** Whether the league gives fouls and turnovers leaders cards (S-48), as League settings saves it. */
+export function worldLeadersForFoulsAndTurnovers(s: ReadWorld | undefined): boolean {
+  const rows = (s?.settings ?? [])
+    .filter((r) => r.key === leadersForFoulsAndTurnovers.key && r.place.level === 'league')
+    .map((r) => ({ level: r.place.level, document: r.document }));
+  return lookupSetting(leadersForFoulsAndTurnovers, rows).value;
 }
 
 /** The teams of the season the account has a roster place on now, through its person. */

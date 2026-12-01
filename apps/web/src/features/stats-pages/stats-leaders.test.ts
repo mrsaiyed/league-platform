@@ -7,7 +7,8 @@ import { defaultSeasonRules } from '@srleagues/contracts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { loadHomeLeaders } from './build-home-leaders.ts';
+import { HomeLeaders } from '../schedule-pages/home-leaders.tsx';
+import { loadHomeLeaders, loadHomeLeadersState } from './build-home-leaders.ts';
 import { loadStatsPage, type StatsPageData } from './build-stats.ts';
 import { StatsTables } from './stats-page.tsx';
 
@@ -97,10 +98,11 @@ async function page(
   players: readonly Player[],
   minimumGames = 0,
   by: 'average' | 'total' = 'average',
+  leadersForFoulsAndTurnovers = false,
 ): Promise<{ readonly data: StatsPageData; readonly text: string }> {
   const data = await loadStatsPage(
     season(players),
-    { audience: 'adult', namePolicy: defaultNamePolicy, minimumGames },
+    { audience: 'adult', namePolicy: defaultNamePolicy, minimumGames, leadersForFoulsAndTurnovers },
     { leagueId, seasonId, by },
   );
   if ('code' in data) throw new Error(data.code);
@@ -353,6 +355,86 @@ describe('the Team column names the teams a player has numbers with (case 36)', 
   });
 });
 
+describe('fouls lead no card unless the league asks (step 2.169, S-48)', () => {
+  const fouled: readonly Player[] = [
+    { name: 'Ada', played: [ash], games: 2, stats: { points: [20, 2], fouls: [5, 2] } },
+    { name: 'Ben', played: [birch], games: 2, stats: { points: [10, 2], fouls: [2, 2] } },
+  ];
+
+  it('draws no Fouls board or card while the setting is off, and keeps the fouls column', async () => {
+    const { data, text } = await page(fouled);
+    expect(data.leaders.map((board) => board.key)).not.toContain('fouls');
+    expect(text).not.toContain('Fouls leader');
+    expect(data.playerColumns.map((column) => column.key)).toContain('fouls');
+    expect(data.teamColumns.map((column) => column.key)).toContain('fouls');
+  });
+
+  it('draws the Fouls card once the admin switches the setting on', async () => {
+    const { data, text } = await page(fouled, 0, 'average', true);
+    expect(linesOf(data, 'fouls')).toEqual([
+      ['1. Ada Player', 'Ash', 2, '2.5'],
+      ['2. Ben Player', 'Birch', 2, '1.0'],
+    ]);
+    expect(text).toContain('Fouls leader');
+  });
+});
+
+describe("the leaders wait calmly for the league's minimum (step 2.169, S-63)", () => {
+  const early: readonly Player[] = [
+    { name: 'Ada', played: [ash], games: 2, stats: { points: [20, 2] } },
+  ];
+
+  it('says when they appear while no player has played the minimum', async () => {
+    const { data, text } = await page(early, 3);
+    expect(data.leadersWaitFor).toBe(3);
+    expect(text).toContain('Leaders appear once players have played 3 games.');
+    expect(text).not.toContain('No leaders yet.');
+  });
+
+  it('says nothing of the kind with no minimum, or once a player has played it', async () => {
+    for (const minimum of [0, 2]) {
+      const { data, text } = await page(early, minimum);
+      expect(data.leadersWaitFor).toBeNull();
+      expect(text).not.toContain('Leaders appear once');
+    }
+  });
+
+  it('waits on the home page too, in the same words', async () => {
+    const state = await loadHomeLeadersState(
+      season(early),
+      {
+        audience: 'adult',
+        namePolicy: defaultNamePolicy,
+        minimumGames: 3,
+        leadersForFoulsAndTurnovers: false,
+      },
+      { leagueId, seasonId },
+    );
+    expect(state).toEqual({ leaders: [], waitFor: 3 });
+    const home = renderToStaticMarkup(
+      createElement(HomeLeaders, {
+        leaders: [],
+        placing: 'across',
+        statsHref: '/x/stats',
+        waitFor: 3,
+      }),
+    );
+    expect(home).toContain('Leaders appear once players have played 3 games.');
+    const ready = await loadHomeLeadersState(
+      season(early),
+      {
+        audience: 'adult',
+        namePolicy: defaultNamePolicy,
+        minimumGames: 2,
+        leadersForFoulsAndTurnovers: false,
+      },
+      { leagueId, seasonId },
+    );
+    expect(ready.waitFor).toBeNull();
+    expect(ready.leaders).toHaveLength(1);
+  });
+});
+
 describe("the home page's leaders write what the statistics page writes", () => {
   it('7.33 and 7.25 for case 39, each with the games its average is over', async () => {
     const home = await loadHomeLeaders(
@@ -360,7 +442,12 @@ describe("the home page's leaders write what the statistics page writes", () => 
         { name: 'Ada', played: [ash], games: 4, stats: { points: [22, 3] } },
         { name: 'Ben', played: [birch], games: 4, stats: points(29, 4) },
       ]),
-      { audience: 'adult', namePolicy: defaultNamePolicy, minimumGames: 0 },
+      {
+        audience: 'adult',
+        namePolicy: defaultNamePolicy,
+        minimumGames: 0,
+        leadersForFoulsAndTurnovers: false,
+      },
       { leagueId, seasonId },
     );
     expect(home.map((leader) => [leader.label, leader.name, leader.value, leader.detail])).toEqual([
@@ -377,7 +464,12 @@ describe("the home page's leaders write what the statistics page writes", () => 
         { name: 'Cy', played: [ash], games: 3, stats: points(30, 3) },
         { name: 'Dee', played: [birch], games: 3, stats: points(30, 3) },
       ]),
-      { audience: 'adult', namePolicy: defaultNamePolicy, minimumGames: 0 },
+      {
+        audience: 'adult',
+        namePolicy: defaultNamePolicy,
+        minimumGames: 0,
+        leadersForFoulsAndTurnovers: false,
+      },
       { leagueId, seasonId },
     );
     expect(home.map((leader) => [leader.label, leader.name, leader.value])).toEqual([

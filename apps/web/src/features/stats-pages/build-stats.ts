@@ -161,6 +161,8 @@ export type LeaderBoard = {
 export type StatsPageData = {
   readonly by: StatsBy;
   readonly minimumGames: number;
+  /** The minimum while no player has played it yet: the leaders wait for it (S-63). */
+  readonly leadersWaitFor: number | null;
   readonly leaders: readonly LeaderBoard[];
   readonly playerColumns: readonly StatsColumn[];
   readonly playerRows: readonly StatRow[];
@@ -187,10 +189,29 @@ const leaderLimit = 5;
 
 /**
  * Statistics nobody is glad to lead: they stay in the tables and get no leaders card, on
- * the statistics page or the home page (decision S-48: in any league, until a league's
- * setting switches the cards on; that setting is a later step's).
+ * the statistics page or the home page (decision S-48), unless the league's setting
+ * "Leaders for fouls and turnovers" is on (step 2.169).
  */
 export const noLeaderCard: ReadonlySet<string> = new Set(['fouls', 'turnovers']);
+
+/** Whether a statistic gets a leaders card in a league with these settings (S-48). */
+export const leadsACard = (
+  measure: string,
+  settings: Pick<PublicStatsSettings, 'leadersForFoulsAndTurnovers'>,
+): boolean => settings.leadersForFoulsAndTurnovers || !noLeaderCard.has(measure);
+
+/**
+ * The league's minimum games while no player has played them yet, or nothing: a page then
+ * says in one calm sentence when its leaders appear (S-63, step 2.169). A minimum of 0
+ * ranks from the first game, so it never waits.
+ */
+export function leadersWaitFor(
+  gamesPlayed: readonly number[],
+  minimumGames: number,
+): number | null {
+  if (minimumGames <= 0 || gamesPlayed.length === 0) return null;
+  return gamesPlayed.some((games) => games >= minimumGames) ? null : minimumGames;
+}
 
 /**
  * A row's link to the player's page, or nothing (step 2.131). Whether the row links is
@@ -236,8 +257,9 @@ export async function loadStatsPage(
   if (!table.ok) return { code: table.error.code };
   const boards: StatLeaders[] = [];
   for (const measure of table.value.statKeys) {
-    // Fouls and turnovers are in the tables below and have no leaders card (S-48).
-    if (noLeaderCard.has(measure)) continue;
+    // Fouls and turnovers are in the tables below and have no leaders card unless the
+    // league switches them on (S-48, step 2.169).
+    if (!leadsACard(measure, settings)) continue;
     const result = await readStatLeaders(
       store,
       {
@@ -451,6 +473,10 @@ function pageData(
   return {
     by,
     minimumGames: settings.minimumGames,
+    leadersWaitFor: leadersWaitFor(
+      table.players.map((player) => player.gamesPlayed),
+      settings.minimumGames,
+    ),
     leaders,
     recordedInFewer,
     playerColumns,

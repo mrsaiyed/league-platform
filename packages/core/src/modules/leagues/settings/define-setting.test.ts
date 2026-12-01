@@ -201,6 +201,15 @@ describe('the settings stage 2 declares', () => {
     }
   });
 
+  it('give fouls and turnovers no leaders card until the league switches them on (S-48, step 2.169)', () => {
+    const setting = declaredSettings.get('statistics.leadersForFoulsAndTurnovers');
+    expect(setting?.default).toBe(false);
+    expect(setting?.levels).toEqual(['league']);
+    expect(setting?.permission).toBe('league.settings');
+    expect(setting?.type.safeParse(true).success).toBe(true);
+    expect(setting?.type.safeParse('true').success).toBe(false);
+  });
+
   it('start a new team at everyone and let teams choose (S-22, S-23, S-24)', () => {
     const level = declaredSettings.get('teams.startingStatsLevel');
     expect(level?.default).toBe('everyone');
