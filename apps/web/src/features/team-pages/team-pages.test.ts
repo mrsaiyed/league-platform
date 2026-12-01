@@ -35,6 +35,7 @@ import {
   loadTeamCards,
   loadTeamHead,
   loadTeamStats,
+  teamsShowingPeople,
 } from './build-team.ts';
 import { chooseMyTeam, leagueHomeStayUrl, teamIdsFromGrants } from './start-page.ts';
 import { staffNumbersAddress } from '../staff-numbers/index.ts';
@@ -248,6 +249,41 @@ describe('the team cards', () => {
     expect(ways).toEqual(['Games', 'Roster']);
     // The list's own promise names no roster.
     expect(t('teams.lead')).toBe('Every team’s games and results.');
+  });
+
+  it('read which teams show people in one read, whatever their number (2.232)', async () => {
+    const s = await season(adult);
+    const cards = (await loadTeamCards(stats.readStoreOf(adult), addressee, s, s.isCurrent)) ?? [];
+    expect(cards.length).toBeGreaterThan(1);
+    let asked = 0;
+    const counted: Parameters<typeof teamsShowingPeople>[0] = {
+      statisticsOf: (leagueId, work) =>
+        stats.statisticsOf(leagueId, (read) =>
+          work({
+            ...read,
+            rosterOf: () => Promise.reject(new Error('one read per team')),
+            rostersOf: (ids, viewer) => {
+              asked += 1;
+              return read.rostersOf(ids, viewer);
+            },
+          }),
+        ),
+    };
+    const ids = [...cards.map((c) => c.id), 'no-such-team'];
+    const shown = await teamsShowingPeople(counted, adult, ids);
+    expect(asked).toBe(1);
+    // The same answer as reading each team's page as a visitor reads it.
+    const each = await stats.statisticsOf(adult, async ({ rosterOf }) => {
+      const out: string[] = [];
+      for (const id of ids) {
+        if ((await rosterOf(id, publicViewer(adult))).lines.length > 0) out.push(id);
+      }
+      return out;
+    });
+    expect(each.length).toBeGreaterThan(0);
+    expect([...shown]).toEqual(each);
+    expect(await teamsShowingPeople(counted, adult, [])).toEqual(new Set());
+    expect(asked).toBe(1);
   });
 
   it('the stand-in league without divisions has none on its cards', async () => {

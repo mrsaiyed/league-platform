@@ -1,4 +1,4 @@
-import { leagueApiUrl, leagueUrl, publicViewer } from '@srleagues/core';
+import { leagueApiUrl, leagueUrl } from '@srleagues/core';
 import { CallBand, EmptyPanel, PageHead, TeamCard as TeamCardPiece } from '@srleagues/ui';
 import { teamFill, type DesignDocument } from '@srleagues/site';
 import { notFound } from 'next/navigation';
@@ -9,7 +9,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { logoAddresses, type LogoAddresses } from '../../server/logos.ts';
 import { t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
-import { loadTeamCards, type TeamCard } from './build-team.ts';
+import { loadTeamCards, teamsShowingPeople, type TeamCard } from './build-team.ts';
 import { TeamMark } from './my-team-marks.tsx';
 import { leagueHomeStayUrl } from './start-page.ts';
 
@@ -112,23 +112,6 @@ export function TeamCards({
   );
 }
 
-/** The ids of `cards`' teams whose roster shows a visitor someone, in one snapshot. */
-async function teamsShowingPeople(
-  leagueId: string,
-  cards: readonly TeamCard[],
-): Promise<ReadonlySet<string>> {
-  if (cards.length === 0) return new Set();
-  const { publicStats } = await webPorts();
-  return publicStats.statisticsOf(leagueId, async ({ rosterOf }) => {
-    const shown = new Set<string>();
-    for (const card of cards) {
-      const roster = await rosterOf(card.id, publicViewer(leagueId));
-      if (roster.lines.length > 0) shown.add(card.id);
-    }
-    return shown;
-  });
-}
-
 /** `/{league}/teams`: every team of the season with its record and seed. */
 export async function TeamsPage({
   league,
@@ -158,7 +141,11 @@ export async function TeamsPage({
   const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
   // Which teams' pages show anyone, read as a visitor reads each page, so no card promises
   // a roster its page does not show (step 2.232). Who may see a roster is not decided here.
-  const rostered = await teamsShowingPeople(addressee.id, cards ?? []);
+  const rostered = await teamsShowingPeople(
+    (await webPorts()).publicStats,
+    addressee.id,
+    (cards ?? []).map((card) => card.id),
+  );
   return (
     <main>
       <PageHead title={t('teams.heading')} kicker={season?.name} sub={t('teams.lead')} />

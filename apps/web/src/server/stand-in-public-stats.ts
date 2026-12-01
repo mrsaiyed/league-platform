@@ -59,6 +59,26 @@ export function standInPublicStats(
             { viewer, policy: settings.namePolicy },
             moment,
           ),
+        rostersOf: async (teamIds, viewer) => {
+          const world_ = await world.read(leagueId);
+          // As the database's read: only teams with someone to show are in the answer.
+          return new Map(
+            teamIds
+              .map(
+                (teamId) =>
+                  [
+                    teamId,
+                    worldPublicRoster(
+                      world_,
+                      teamId,
+                      { viewer, policy: settings.namePolicy },
+                      moment,
+                    ),
+                  ] as const,
+              )
+              .filter(([, roster]) => roster.lines.length > 0),
+          );
+        },
       });
     },
     playerPagesOf: async (leagueId) => worldPlayerPages(await world.read(leagueId)),
