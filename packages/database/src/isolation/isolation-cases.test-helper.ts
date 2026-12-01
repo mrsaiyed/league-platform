@@ -32,6 +32,8 @@ import {
   setLeagueName,
   setLeagueProfile,
   setLeagueWording,
+  applyLeagueType,
+  finishLeagueSetup,
   publicNames,
   setLeagueStatus,
   deleteLeague,
@@ -79,6 +81,7 @@ import {
   updateLeagueName,
   updateLeagueProfile,
   updateLeagueWording,
+  updateLeagueSetup,
   updateLeagueStatus,
   markLeagueDeleted,
   writeSettingValue,
@@ -181,6 +184,12 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: updateLeagueSetup,
+  name: "mark the scope's league set up, with its kind and team count (step 2.269)",
+  run: (scope) => updateLeagueSetup(scope, { setUp: true, type: 'school', plannedTeamCount: 8 }),
+});
+
+registerIsolationCase({
   subject: updateLeagueAudience,
   name: "change who plays in the scope's league (step 2.125)",
   run: (scope) => updateLeagueAudience(scope, 'adult', 1, true),
@@ -215,6 +224,16 @@ registerCommandCase(setLeagueWording, harnessTx, {
     },
     version: 1,
   }),
+});
+
+registerCommandCase(applyLeagueType, harnessTx, {
+  name: 'apply a kind of league as its owner (step 2.269)',
+  input: () => ({ type: 'school' as const, version: 1 }),
+});
+
+registerCommandCase(finishLeagueSetup, harnessTx, {
+  name: "finish the league's set-up as its owner (step 2.269)",
+  input: () => ({ skipped: false }),
 });
 
 registerCommandCase(setLeagueAudience, harnessTx, {

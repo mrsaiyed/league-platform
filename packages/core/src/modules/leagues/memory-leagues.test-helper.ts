@@ -18,6 +18,7 @@ import type { Audience, SeasonStatus } from './league-values.ts';
 import type {
   DivisionRecord,
   LeagueRecord,
+  LeagueSetup,
   LeaguesTx,
   NewLeague,
   NewSiteRelease,
@@ -78,6 +79,7 @@ export type MemoryLeagues = {
   listed: boolean;
   /** The league's own words (step 2.139); none to start. */
   wording?: LeagueWording;
+  setup?: LeagueSetup;
   activity: ActivityEntry[];
   /** The season's teams, results, adjustments and saved standings (the standings module's). */
   standing: Omit<StandingsData, 'seasons'>;
@@ -258,6 +260,25 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           s.timeZone = profile.timeZone;
           s.listed = profile.listed;
           return next;
+        },
+        leagueSetup: async () =>
+          s.league === undefined
+            ? undefined
+            : (s.setup ?? { setUpAt: null, type: null, plannedTeamCount: null }),
+        changeSetup: async (change) => {
+          if (s.league === undefined) return undefined;
+          const before = s.setup ?? { setUpAt: null, type: null, plannedTeamCount: null };
+          s.setup = {
+            setUpAt:
+              change.setUp === true ? (before.setUpAt ?? new Date().toISOString()) : before.setUpAt,
+            type: change.type ?? before.type,
+            plannedTeamCount:
+              change.plannedTeamCount === undefined
+                ? before.plannedTeamCount
+                : change.plannedTeamCount,
+          };
+          s.league = { ...s.league, version: s.league.version + 1 };
+          return s.league.version;
         },
         leagueWording: async () => (s.league === undefined ? undefined : (s.wording ?? {})),
         setWording: async (wording, version) => {

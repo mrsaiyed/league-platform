@@ -657,6 +657,9 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'leagues.preview_season_rules': {
     all: ['gamesDecided', 'moves[]'],
   },
+  'leagues.read_setup': {
+    all: ['currentSeasonId', 'offered', 'plannedTeamCount', 'setUpAt', 'type'],
+  },
   'leagues.read_league_settings': {
     all: [
       'checks[].key',

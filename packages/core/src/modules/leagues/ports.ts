@@ -6,6 +6,7 @@ import type { AccessReader, ActivityLog } from '../access/index.ts';
 import type {
   DesignDocument,
   LeagueWording,
+  LeagueType,
   SeasonRules,
   StartingDesignKey,
 } from '@srleagues/contracts';
@@ -53,6 +54,24 @@ export type LeagueRecord = {
   readonly status: LeagueStatus;
   readonly ownerAccountId: string;
   readonly version: number;
+};
+
+/** The league's set-up (step 2.269, S-227, S-228; 0046). */
+export type LeagueSetup = {
+  /** When the owner finished or skipped the set-up; null while it is still offered. */
+  readonly setUpAt: string | null;
+  /** The kind of league whose preset was last applied; null when none was. */
+  readonly type: LeagueType | null;
+  /** About how many teams, kept for "Generate schedule" (2.74); null when not given. */
+  readonly plannedTeamCount: number | null;
+};
+
+/** What a set-up save changes; a part left out stays as it is. */
+export type LeagueSetupChange = {
+  /** Marks the league set up; a league already set up keeps its first moment. */
+  readonly setUp?: true;
+  readonly type?: LeagueType;
+  readonly plannedTeamCount?: number | null;
 };
 
 /** A league to create. Its id is the transaction's league id (chosen first, record 008). */
@@ -204,6 +223,10 @@ export type LeaguesStore = {
     profile: LeagueProfileChange,
     version: number,
   ) => Promise<number | undefined>;
+  /** The league's set-up (step 2.269, S-227), or undefined if it is in the bin or out of sight. */
+  readonly leagueSetup: () => Promise<LeagueSetup | undefined>;
+  /** Changes the set-up: the new version, or undefined if the league is gone (no version check). */
+  readonly changeSetup: (change: LeagueSetupChange) => Promise<number | undefined>;
   /** The league's own words (step 2.139, U-4), or undefined if it is in the bin or out of sight. */
   readonly leagueWording: () => Promise<LeagueWording | undefined>;
   /** Keeps the league's own words at `version` (T-46): the new version, or undefined if it moved. */

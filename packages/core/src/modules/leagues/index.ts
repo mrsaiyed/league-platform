@@ -60,6 +60,18 @@ export {
 } from './commands/set-league-audience.ts';
 export { setLeagueProfile, type SetLeagueProfileError } from './commands/set-league-profile.ts';
 export { setLeagueWording, type SetLeagueWordingError } from './commands/set-league-wording.ts';
+export {
+  applyLeagueType,
+  type ApplyLeagueTypeError,
+  type LeagueTypeApplied,
+} from './commands/apply-league-type.ts';
+export { finishLeagueSetup } from './commands/finish-league-setup.ts';
+export {
+  makeSetupDivisions,
+  setupDivisionsMax,
+  type MakeSetupDivisionsError,
+} from './commands/make-setup-divisions.ts';
+export { readLeagueSetup, type LeagueSetupView } from './commands/read-league-setup.ts';
 export { setLeagueStatus, type SetLeagueStatusError } from './commands/set-league-status.ts';
 export { deleteLeague, type DeleteLeagueError } from './commands/delete-league.ts';
 export {
@@ -230,6 +242,8 @@ export type {
   DraftLeagueRemovalAsked,
   LeagueProfile,
   LeagueProfileChange,
+  LeagueSetup,
+  LeagueSetupChange,
   LeagueRecord,
   LeagueRemovalFinding,
   LeagueRemovalStore,

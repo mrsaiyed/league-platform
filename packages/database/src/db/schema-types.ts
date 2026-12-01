@@ -269,6 +269,9 @@ export interface LeaguesTable {
   ownership_offered_to_account_id: string | null;
   ownership_offered_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
   ownership_offer_owner_stays_admin: boolean | null;
+  set_up_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  league_type: string | null;
+  planned_team_count: number | null;
 }
 
 export interface PeopleTable {

@@ -87,6 +87,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'imports.undo_fixture_import': 'import',
   'leagues.clear_setting': 'setting',
   'leagues.create_division': 'season',
+  'leagues.make_setup_divisions': 'season',
   'leagues.remove_division': 'division',
   'leagues.reorder_divisions': 'season',
   'leagues.restore_division': 'division',

@@ -13,6 +13,7 @@ import {
   type AccessReader,
   type DivisionRecord,
   type DivisionsStore,
+  type LeagueSetup,
   type LeaguesStore,
   type SettingPlace,
   type StandingsReadStore,
@@ -65,6 +66,17 @@ const inStandings = (
       decided(g.status) &&
       (g.homeTeamId === team.id || g.awayTeamId === team.id),
   );
+
+/**
+ * Each made-up league's set-up (step 2.269). The made-up leagues arrive ready-made, so
+ * each counts as set up from the start; a kind applied in this process is kept here.
+ */
+const standInSetup = new Map<string, LeagueSetup>();
+const readyMadeSetup: LeagueSetup = {
+  setUpAt: '2026-01-01T00:00:00.000Z',
+  type: null,
+  plannedTeamCount: null,
+};
 
 /** Each made-up league's own words (step 2.139), set through League settings → Words. */
 const standInWording = new Map<string, LeagueWording>();
@@ -562,6 +574,20 @@ export function worldLeaguesStores(
       return next;
     },
     // League settings → Words (step 2.139): kept beside the world's row for this process.
+    leagueSetup: async () => standInSetup.get(s.leagueId) ?? readyMadeSetup,
+    changeSetup: async (change) => {
+      const before = standInSetup.get(s.leagueId) ?? readyMadeSetup;
+      const next = changeStandInLeague(s.leagueId, standInStatusVersion(s.leagueId));
+      if (next === undefined) return undefined;
+      standInSetup.set(s.leagueId, {
+        setUpAt:
+          change.setUp === true ? (before.setUpAt ?? new Date().toISOString()) : before.setUpAt,
+        type: change.type ?? before.type,
+        plannedTeamCount:
+          change.plannedTeamCount === undefined ? before.plannedTeamCount : change.plannedTeamCount,
+      });
+      return next;
+    },
     leagueWording: async () => standInWording.get(s.leagueId) ?? {},
     setWording: async (wording, version) => {
       const next = changeStandInLeague(s.leagueId, version);

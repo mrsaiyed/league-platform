@@ -5,6 +5,8 @@ import {
   countPlaceGames,
   createCourt,
   createDivision,
+  makeSetupDivisions,
+  readLeagueSetup,
   createVenue,
   listDivisions as listDivisionsCommand,
   listVenues as listVenuesCommand,
@@ -201,6 +203,16 @@ registerIsolationCase({
 registerCommandCase(createDivision, harnessTx, {
   name: "add a division to the target's season",
   input: (target) => ({ seasonId: target.seasonId, name: 'Harness division' }),
+});
+
+registerCommandCase(makeSetupDivisions, harnessTx, {
+  name: "make the set-up's divisions in the target's season (step 2.269)",
+  input: (target) => ({ seasonId: target.seasonId, names: ['Harness setup'], plannedTeamCount: 8 }),
+});
+
+registerCommandCase(readLeagueSetup, harnessTx, {
+  name: "read the league's set-up as its owner (step 2.269)",
+  input: () => ({}),
 });
 
 registerCommandCase(updateDivisionCommand, harnessTx, {
