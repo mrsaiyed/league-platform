@@ -12,11 +12,18 @@ export function SaidLine({
   kind,
   id,
   children,
+  takeFocus = false,
 }: {
   readonly kind: SaidKind;
   /** Its own place (#…), for a save that sends the browser to the line itself. */
   readonly id?: string | undefined;
   readonly children: ReactNode;
+  /**
+   * Arrived at after a redirect (a settings row's "Saved", step 2.267): the button that
+   * was pressed is gone with its page, so the line takes the focus once it is drawn. A
+   * keyboard carries on from the saved row and a screen reader reads the line out.
+   */
+  readonly takeFocus?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // Words given as plain text bring the line into view again when they change; anything
@@ -32,6 +39,9 @@ export function SaidLine({
       line.scrollIntoView({ block: 'center' });
     }
   }, [words]);
+  useEffect(() => {
+    if (takeFocus) ref.current?.focus({ preventScroll: true });
+  }, [takeFocus]);
   return (
     <div
       ref={ref}
@@ -40,6 +50,7 @@ export function SaidLine({
       data-kind={kind}
       role={saidRole(kind)}
       data-said={kind}
+      tabIndex={takeFocus ? -1 : undefined}
     >
       {children}
     </div>

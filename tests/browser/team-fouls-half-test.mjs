@@ -61,7 +61,9 @@ async function byTheHalf() {
       page.waitForEvent('load', { timeout: pageLimit }),
       page.getByRole('button', { name: 'Save the game rules' }).click({ timeout: tapLimit }),
     ]);
-    await page.goto(`${origin}/${league}/admin/season?season=fall-2026`, { timeout: pageLimit });
+    await page.goto(`${origin}/${league}/admin/season?season=fall-2026&section=game`, {
+      timeout: pageLimit,
+    });
     const said = (await page.locator('main').textContent({ timeout: tapLimit })) ?? '';
     note(
       'the settings page says fouls start again each half',

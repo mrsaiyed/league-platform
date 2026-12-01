@@ -59,6 +59,7 @@ export function ProfilePanel({
   resets,
   mayChange,
   saved,
+  only,
 }: {
   /** The route's `[league]` value, for the forms. */
   readonly league: string;
@@ -74,7 +75,10 @@ export function ProfilePanel({
   readonly mayChange: boolean;
   /** The form just saved and its "Saved" words, from the one-time notice. */
   readonly saved?: { readonly form: ProfileFormName; readonly text: string } | undefined;
+  /** Only this form, on its own page (step 2.267 part 3, T-822); else all four. */
+  readonly only?: Exclude<ProfileFormName, 'words'> | undefined;
 }) {
+  const shows = (form: ProfileFormName) => only === undefined || only === form;
   const disabled = !mayChange;
   const { asks, putsBack } = choicesFrom(profile.audience, resets);
   const hidden = () => ({
@@ -93,165 +97,181 @@ export function ProfilePanel({
     >
       <h2 id="profile-title">{t('adminSettings.profile.title')}</h2>
       {mayChange ? null : <p>{t('adminSettings.profile.readOnly')}</p>}
-      <ListForm
-        action={saveLeagueNameAction}
-        permalink={permalink}
-        hidden={hidden()}
-        name="league-name"
-        label={t('adminSettings.profile.name')}
-        button={t('adminSettings.profile.saveName')}
-        disabled={disabled}
-        fields={[
-          {
-            kind: 'text',
-            name: 'name',
-            label: t('adminSettings.profile.name'),
-            value: name,
-            required: true,
-            maxLength: 120,
-          },
-        ]}
-      />
-      {savedBeside('name')}
-      <ListForm
-        action={renameShortNameAction}
-        permalink={permalink}
-        hidden={hidden()}
-        name="short-name"
-        label={t('adminSettings.profile.shortName')}
-        button={t('adminSettings.profile.saveShortName')}
-        disabled={disabled}
-        fields={[
-          {
-            kind: 'text',
-            name: 'slug',
-            label: t('adminSettings.profile.shortName'),
-            value: slug,
-            required: true,
-            minLength: 3,
-            maxLength: 40,
-            pattern: '[a-z0-9-]{3,40}',
-          },
-          {
-            kind: 'note',
-            name: 'forwards',
-            content: (
-              <p className="staff-row-facts">{t('adminSettings.profile.shortNameForwards')}</p>
-            ),
-          },
-        ]}
-      />
-      {savedBeside('shortName')}
-      <ListForm
-        action={saveLeagueProfileAction}
-        permalink={permalink}
-        hidden={hidden()}
-        name="league-profile"
-        label={t('adminSettings.profile.contactEmail')}
-        button={t('adminSettings.profile.save')}
-        disabled={disabled}
-        fields={[
-          {
-            kind: 'email',
-            name: 'contactEmail',
-            label: t('adminSettings.profile.contactEmail'),
-            value: profile.contactEmail ?? '',
-            required: true,
-            maxLength: 320,
-          },
-          {
-            kind: 'text',
-            name: 'city',
-            label: t('adminSettings.profile.city'),
-            value: profile.city ?? '',
-            maxLength: 100,
-          },
-          {
-            kind: 'text',
-            name: 'timeZone',
-            label: t('adminSettings.profile.timeZone'),
-            value: profile.timeZone,
-            required: true,
-            maxLength: 64,
-          },
-          {
-            kind: 'note',
-            name: 'timeZoneMovesGames',
-            content: (
-              <p className="staff-row-facts" data-says="time-zone-moves-games">
-                {t('adminSettings.profile.timeZoneMovesGames')}
-              </p>
-            ),
-          },
-          {
-            kind: 'tick',
-            name: 'listed',
-            label: t('adminSettings.profile.listed'),
-            checked: profile.listed,
-          },
-        ]}
-      />
-      {savedBeside('profile')}
-      <ListForm
-        action={saveLeagueAudienceAction}
-        permalink={permalink}
-        hidden={hidden()}
-        name="who-plays"
-        label={t('adminSettings.profile.whoPlays')}
-        button={t('adminSettings.profile.saveWhoPlays')}
-        disabled={disabled}
-        fields={[
-          {
-            kind: 'choice',
-            name: 'audience',
-            label: t('adminSettings.profile.whoPlays'),
-            value: profile.audience,
-            options: audiences.map((audience) => ({
-              value: audience,
-              label: t(`adminSettings.profile.audience.${audience}` as TextKey),
-            })),
-          },
-          ...(putsBack.length === 0
-            ? []
-            : [
-                {
-                  kind: 'note' as const,
-                  name: 'youthResets',
-                  content: (
-                    <div className="ui-notice" data-kind="warning" data-says="youth-resets">
-                      <p>{t('adminSettings.profile.youthResets')}</p>
-                      <ul>
-                        {putsBack.map((key) => (
-                          <li
-                            key={key}
-                            data-resets={key}
-                            {...(key === 'childrenInFull'
-                              ? { 'data-says': 'clears-full-names' }
-                              : {})}
-                          >
-                            {t(`adminSettings.profile.youthResets.${key}` as TextKey)}
-                          </li>
-                        ))}
-                      </ul>
-                      <p>{t('adminSettings.profile.youthResetsAfter')}</p>
-                    </div>
-                  ),
-                },
-              ]),
-          ...(asks
-            ? [
-                {
-                  kind: 'tick' as const,
-                  name: 'confirmed',
-                  label: t('adminSettings.profile.confirmTowardAdults'),
-                  checked: false,
-                  says: 'confirm-toward-adults',
-                },
-              ]
-            : []),
-        ]}
-      />
-      {savedBeside('whoPlays')}
+      {shows('name') ? (
+        <>
+          <ListForm
+            action={saveLeagueNameAction}
+            permalink={permalink}
+            hidden={hidden()}
+            name="league-name"
+            label={t('adminSettings.profile.name')}
+            button={t('adminSettings.profile.saveName')}
+            disabled={disabled}
+            fields={[
+              {
+                kind: 'text',
+                name: 'name',
+                label: t('adminSettings.profile.name'),
+                value: name,
+                required: true,
+                maxLength: 120,
+              },
+            ]}
+          />
+          {savedBeside('name')}
+        </>
+      ) : null}
+      {shows('shortName') ? (
+        <>
+          <ListForm
+            action={renameShortNameAction}
+            permalink={permalink}
+            hidden={hidden()}
+            name="short-name"
+            label={t('adminSettings.profile.shortName')}
+            button={t('adminSettings.profile.saveShortName')}
+            disabled={disabled}
+            fields={[
+              {
+                kind: 'text',
+                name: 'slug',
+                label: t('adminSettings.profile.shortName'),
+                value: slug,
+                required: true,
+                minLength: 3,
+                maxLength: 40,
+                pattern: '[a-z0-9-]{3,40}',
+              },
+              {
+                kind: 'note',
+                name: 'forwards',
+                content: (
+                  <p className="staff-row-facts">{t('adminSettings.profile.shortNameForwards')}</p>
+                ),
+              },
+            ]}
+          />
+          {savedBeside('shortName')}
+        </>
+      ) : null}
+      {shows('profile') ? (
+        <>
+          <ListForm
+            action={saveLeagueProfileAction}
+            permalink={permalink}
+            hidden={hidden()}
+            name="league-profile"
+            label={t('adminSettings.profile.contactEmail')}
+            button={t('adminSettings.profile.save')}
+            disabled={disabled}
+            fields={[
+              {
+                kind: 'email',
+                name: 'contactEmail',
+                label: t('adminSettings.profile.contactEmail'),
+                value: profile.contactEmail ?? '',
+                required: true,
+                maxLength: 320,
+              },
+              {
+                kind: 'text',
+                name: 'city',
+                label: t('adminSettings.profile.city'),
+                value: profile.city ?? '',
+                maxLength: 100,
+              },
+              {
+                kind: 'text',
+                name: 'timeZone',
+                label: t('adminSettings.profile.timeZone'),
+                value: profile.timeZone,
+                required: true,
+                maxLength: 64,
+              },
+              {
+                kind: 'note',
+                name: 'timeZoneMovesGames',
+                content: (
+                  <p className="staff-row-facts" data-says="time-zone-moves-games">
+                    {t('adminSettings.profile.timeZoneMovesGames')}
+                  </p>
+                ),
+              },
+              {
+                kind: 'tick',
+                name: 'listed',
+                label: t('adminSettings.profile.listed'),
+                checked: profile.listed,
+              },
+            ]}
+          />
+          {savedBeside('profile')}
+        </>
+      ) : null}
+      {shows('whoPlays') ? (
+        <>
+          <ListForm
+            action={saveLeagueAudienceAction}
+            permalink={permalink}
+            hidden={hidden()}
+            name="who-plays"
+            label={t('adminSettings.profile.whoPlays')}
+            button={t('adminSettings.profile.saveWhoPlays')}
+            disabled={disabled}
+            fields={[
+              {
+                kind: 'choice',
+                name: 'audience',
+                label: t('adminSettings.profile.whoPlays'),
+                value: profile.audience,
+                options: audiences.map((audience) => ({
+                  value: audience,
+                  label: t(`adminSettings.profile.audience.${audience}` as TextKey),
+                })),
+              },
+              ...(putsBack.length === 0
+                ? []
+                : [
+                    {
+                      kind: 'note' as const,
+                      name: 'youthResets',
+                      content: (
+                        <div className="ui-notice" data-kind="warning" data-says="youth-resets">
+                          <p>{t('adminSettings.profile.youthResets')}</p>
+                          <ul>
+                            {putsBack.map((key) => (
+                              <li
+                                key={key}
+                                data-resets={key}
+                                {...(key === 'childrenInFull'
+                                  ? { 'data-says': 'clears-full-names' }
+                                  : {})}
+                              >
+                                {t(`adminSettings.profile.youthResets.${key}` as TextKey)}
+                              </li>
+                            ))}
+                          </ul>
+                          <p>{t('adminSettings.profile.youthResetsAfter')}</p>
+                        </div>
+                      ),
+                    },
+                  ]),
+              ...(asks
+                ? [
+                    {
+                      kind: 'tick' as const,
+                      name: 'confirmed',
+                      label: t('adminSettings.profile.confirmTowardAdults'),
+                      checked: false,
+                      says: 'confirm-toward-adults',
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          {savedBeside('whoPlays')}
+        </>
+      ) : null}
     </section>
   );
 }

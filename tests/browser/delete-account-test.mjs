@@ -38,8 +38,9 @@ const step = async (name, run) => {
 };
 
 const { slug } = demoLeague;
-const settings = `/${slug}/admin/settings`;
-const deletePage = `${settings}/delete`;
+const settingsArea = `/${slug}/admin/settings`;
+const settings = `${settingsArea}?section=league`;
+const deletePage = `${settingsArea}/delete`;
 const chosenPassword = 'a made-up chosen password';
 
 let built = true;

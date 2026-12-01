@@ -4,7 +4,7 @@
 // settings area. A change then runs as a command on the app's own transaction, its answer
 // is left as the one-time notice (answer.ts, never the address, step 2.155 part 6) and the
 // browser is sent back to the page. Plain forms, so it all works with no script in the page.
-import { leagueUrl, type CommandContext } from '@srleagues/core';
+import type { CommandContext } from '@srleagues/core';
 import { redirect } from 'next/navigation';
 import type { AdminSettingsPorts } from '../../server/admin-settings.ts';
 import { commandContextOf } from '../../server/context.ts';
@@ -13,6 +13,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { answerQuery, leagueStatusThing, type Answer } from './answer.ts';
 import type { Fields } from './form-input.ts';
+import { statusAnswerAddress } from './section-address.ts';
 
 export type SettingsAction = {
   readonly context: CommandContext;
@@ -46,5 +47,7 @@ export async function runSettingsAction(
       said: answerQuery(answer),
     });
   }
-  return redirect(leagueUrl(view.context.league, 'admin-area', { area: 'settings' }));
+  // Publish, Archive and Un-archive are Privacy and public site's (T-820); a refusal is
+  // said on Publishing's own page, beside the form and what is missing.
+  return redirect(statusAnswerAddress(view.context.league, answer));
 }

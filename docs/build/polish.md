@@ -273,3 +273,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.275: in a mixed round whose dated games have no day, the heading falls back to the round's own date, which may itself be worked out (only after an admin's later edits; the transfer never makes one)
 
 - 2.275: an empty round's heading still reads "0 games" (rounds with no shown games are presumably not drawn; not checked)
+- 2.267 (review Low 2): "This season is read-only" and "the rules were upgraded" show only in the Season section; Game rules, Standings and the season's Scoring show their parts without them.
+- 2.267 (review Low 3): a Profile save (contact, who plays) comes back to `#profile`, the League name row; its "Saved" is on its own row lower down, so the address points at the wrong row.
+- 2.267 (review Low 4): in an adult league the player-pages row says "On" for `byAudience`, though a player shown as a child has no page (S-199); a word such as "Adults" would be exact.
+- 2.267 (review Low 5): `docs/design/mocks/pictures/settings-rows-*.png` were drawn before S-242 and still show the long sentences and cut values; redraw them.

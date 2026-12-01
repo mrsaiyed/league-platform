@@ -72,7 +72,12 @@ if (browser) {
   admin.setDefaultTimeout(60_000);
   page.setDefaultTimeout(60_000);
 
-  const settings = (league) => `${origin}/${league}/admin/settings`;
+  // Each setting has its own page (step 2.267, T-822): Names, with Privacy's sentences, and
+  // the parents' tick.
+  const settings = (league) =>
+    `${origin}/${league}/admin/settings?section=privacy&setting=public-names`;
+  const tickPage = (league) =>
+    `${origin}/${league}/admin/settings?section=privacy&setting=children-in-full`;
   // "Saved: <the setting's short name>." whole (T-419), beside the setting itself (step 2.155 part 4).
   const saved = (label, answer, setting) => {
     const said = answer.text;
@@ -95,7 +100,7 @@ if (browser) {
   };
   /** Ticks or unticks the parents' confirmation and saves it. */
   const tick = async (league, ticked) => {
-    await admin.goto(settings(league));
+    await admin.goto(tickPage(league));
     const box = admin.locator(`${confirmation} input[type=checkbox]`);
     if (ticked) await box.check();
     else await box.uncheck();
@@ -131,14 +136,16 @@ if (browser) {
       ),
     );
     note(
-      'adult with a recorded child: the tick is offered',
-      privacy.includes('This league has players recorded as children.') &&
-        (await admin.locator(`${confirmation} input[type=checkbox]`).count()) === 1,
-    );
-    note(
       'adult: the settings screen passes the checks',
       (await accessibilityProblems(admin)).length === 0,
       (await accessibilityProblems(admin)).join('; '),
+    );
+    await admin.goto(tickPage('north-valley'));
+    note(
+      'adult with a recorded child: the tick is offered',
+      (await admin.locator('main').innerText()).includes(
+        'This league has players recorded as children.',
+      ) && (await admin.locator(`${confirmation} input[type=checkbox]`).count()) === 1,
     );
 
     const start = await seen('/north-valley/teams/falcons');
@@ -212,6 +219,7 @@ if (browser) {
       /Confirmed on [A-Z][a-z]+ \d{1,2}, \d{4} by [^.\n]+\./.test(confirmed) &&
         confirmed.includes('Now: everyone is shown by full name, children too.'),
     );
+    await admin.goto(tickPage('harbor-city'));
     note(
       'youth: the tick is drawn ticked',
       await admin.locator(`${confirmation} input[type=checkbox]`).isChecked(),

@@ -43,7 +43,9 @@ async function journey(browser, origin, scripts) {
   // The setting's short name (T-419), and each sentence checked whole.
   const named = scripts ? 'Games needed to be ranked' : 'How long a scorekeeper may reopen a game';
   const section = `section[data-setting="${key}"]`;
-  const settings = `${origin}/north-valley/admin/settings`;
+  // Each setting has its own page (step 2.267, T-822).
+  const row = scripts ? 'minimum-games' : 'reopen-minutes';
+  const settings = `${origin}/north-valley/admin/settings?section=scoring&setting=${row}`;
   const context = await browser.newContext({ javaScriptEnabled: scripts, viewport: phone });
   await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
   const page = await context.newPage();
@@ -101,23 +103,41 @@ async function journey(browser, origin, scripts) {
 
     await box.fill('4');
     await form.getByRole('button', { name: 'Save' }).click(limit);
-    const said = page.locator(`${section} [data-said="saved"]`);
+    // A save comes back to the section, scripts on or off (T-822, S-242): its row says it.
+    const rowSaid = `li[data-row="${row}"] [data-said="saved"]`;
+    const said = page.locator(rowSaid);
     await said.waitFor(limit);
     note(
       `${how}: "Saved" names the setting`,
       (await said.innerText(limit)).trim() === `Saved: ${named}.`,
     );
     note(`${how}: said once`, (await page.locator('[data-said]').count()) === 1);
-    note(`${how}: the box shows the saved number`, (await box.inputValue(limit)) === '4');
+    if (scripts) {
+      // The pressed Save is gone with its page: the focus is in the saved row (review M1).
+      await page.waitForFunction(
+        (where) => document.querySelector(where)?.contains(document.activeElement) === true,
+        `li[data-row="${row}"]`,
+        limit,
+      );
+      note(
+        `${how}: the focus is in the saved row`,
+        await page.evaluate(
+          (where) => document.querySelector(where)?.contains(document.activeElement) === true,
+          `li[data-row="${row}"]`,
+        ),
+      );
+    }
     note(
-      `${how}: the refusal is gone`,
-      (await page.locator(`${section} [data-problem]`).count()) === 0,
+      `${how}: the row shows the saved number`,
+      (await page.locator(`li[data-row="${row}"] .settings-row-value`).innerText(limit)) === '4',
     );
+    note(`${how}: the refusal is gone`, (await page.locator('[data-problem]').count()) === 0);
     await page.goto(settings);
+    note(`${how}: the box shows the saved number`, (await box.inputValue(limit)) === '4');
     note(
       `${how}: a reload says nothing old`,
       (await page.locator('[data-said]').count()) === 0 &&
-        (await page.locator(`${section}`).innerText(limit)).includes('Now: set for this league.'),
+        (await page.locator(`${section}`).textContent(limit)).includes('Now: set for this league.'),
     );
 
     // Saved meanwhile in a second tab: this tab's save keeps what was typed.
@@ -125,7 +145,7 @@ async function journey(browser, origin, scripts) {
     await other.goto(settings);
     await other.locator(`${section} input[name=value]`).fill('7');
     await other.locator(`${section} form`).getByRole('button', { name: 'Save' }).click(limit);
-    await other.locator(`${section} [data-said="saved"]`).waitFor(limit);
+    await other.locator(rowSaid).waitFor(limit);
     await other.close();
     await box.fill('9');
     await form.getByRole('button', { name: 'Save' }).click(limit);
@@ -147,12 +167,13 @@ async function journey(browser, origin, scripts) {
     await form.getByRole('button', { name: 'Go back to the default' }).click(limit);
     await said.waitFor(limit);
     note(
-      `${how}: going back to the default is said beside it`,
+      `${how}: going back to the default is said on its row`,
       (await said.innerText(limit)).trim() === `${named} is back to its default.`,
     );
+    await page.goto(settings);
     note(
       `${how}: the pill says the default`,
-      (await page.locator(section).innerText(limit)).includes('Now: the default.'),
+      (await page.locator(section).textContent(limit)).includes('Now: the default.'),
     );
   } finally {
     await context.close();

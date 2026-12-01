@@ -31,6 +31,7 @@ import { siteOfThisRequest } from '../../server/league-site.ts';
 import { requestPath, signedInEmail } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
+import { settingAddress } from '../settings-area/index.ts';
 import { accountMenuOf, displayStylesheet, SiteFooter } from '../shell/index.ts';
 import { CloseWhenLeft } from './close-when-left.tsx';
 import { staffPlaceAt } from './staff-area.ts';
@@ -133,9 +134,10 @@ export async function StaffFrame({
   const home = leagueUrl(league, 'admin');
   const notPublic = statuses[league.status];
   // A draft's notice points to where it is published, for those who may open League
-  // settings (step 2.240); the command decides who may publish.
+  // settings (step 2.240), Publishing's own page (step 2.267, T-822); the command decides
+  // who may publish.
   const publishAt = view.areas.includes('settings')
-    ? `${leagueUrl(league, 'admin-area', { area: 'settings' })}#publish`
+    ? `${settingAddress(league, 'privacy', 'publish')}#publish`
     : null;
   const ports = await webPorts();
   const menu = (
