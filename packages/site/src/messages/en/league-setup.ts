@@ -79,7 +79,7 @@ export const enLeagueSetup = {
   'leagueSetup.seasonName.summer': 'Summer {years}',
   'leagueSetup.seasonName.winter': 'Winter {years}',
   'leagueSetup.settingsLink': 'Kind of league and its usual settings',
-  'leagueSetup.skip': 'Skip',
+  'leagueSetup.skip': 'Skip this question',
   'leagueSetup.skipAll': 'Skip the set-up',
   // {at}: this screen; {of}: how many there are.
   'leagueSetup.stepOf': 'Set-up {at} of {of}',

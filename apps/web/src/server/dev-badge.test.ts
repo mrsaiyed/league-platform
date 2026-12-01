@@ -1,14 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { devIndicatorsFor } from './dev-badge.ts';
+import { devBadge } from './dev-badge.ts';
 
-describe('the dev badge on the practice start (step 2.273)', () => {
-  it('is hidden when the start brings a source export', () => {
-    expect(devIndicatorsFor(true)).toEqual({
-      devIndicators: false,
-    });
+describe('the dev badge (steps 2.273 and 2.277)', () => {
+  it('is hidden', () => {
+    expect(devBadge).toEqual({ devIndicators: false });
   });
 
-  it("keeps the framework's own setting on every other start", () => {
-    expect(devIndicatorsFor(false)).toEqual({});
+  it('is hidden on every start: the app settings spread it with no condition', () => {
+    const config = readFileSync(new URL('../../next.config.ts', import.meta.url), 'utf8');
+    expect(config).toMatch(/^\s*\.\.\.devBadge,\s*$/m);
+    expect(config).not.toMatch(/devIndicatorsFor|isPracticeStart\(\)\s*\?/);
   });
 });

@@ -1,7 +1,6 @@
 // Next.js settings for the web app (record 020).
 import type { NextConfig } from 'next';
-import { isPracticeStart } from './src/server/config.ts';
-import { devIndicatorsFor } from './src/server/dev-badge.ts';
+import { devBadge } from './src/server/dev-badge.ts';
 import {
   fixedContentSecurityPolicy,
   strictTransportSecurity,
@@ -74,8 +73,8 @@ const config: NextConfig = {
   // title late: Next.js's own rule; every browser names itself.)
   htmlLimitedBots: /.*/,
   poweredByHeader: false,
-  // No dev badge on the practice start (step 2.273); a build never draws one.
-  ...devIndicatorsFor(isPracticeStart()),
+  // No dev badge on any start (steps 2.273 and 2.277, T-874); a build never draws one.
+  ...devBadge,
   headers: async () => [
     { source: '/:path*', headers: everyAnswer },
     // An invitation's address holds its secret: it is never passed on (record 023).

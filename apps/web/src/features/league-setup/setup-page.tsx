@@ -2,7 +2,7 @@
 // first time they open a league that has not been set up. One screen at a time, in the
 // order of setup-steps.ts; the type question first, whose preset fills every later screen.
 // Every screen is a plain form (it works with no script in the page) with "Next", which
-// saves through the product's own commands, and "Skip", which saves nothing. Everything
+// saves through the product's own commands, and "Skip this question", which saves nothing. Everything
 // answered here shows in League settings and Season settings, and is changed there later.
 // Once the league is set up, the page offers only the type question again ("choose another
 // kind"), and choosing one shows what would change and saves nothing until the admin says so.
@@ -32,6 +32,7 @@ import {
 } from '@srleagues/contracts';
 import { word } from '@srleagues/site';
 import { PageHead } from '@srleagues/ui';
+import { cookies } from 'next/headers';
 import { forbidden } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { commandContextOf } from '../../server/context.ts';
@@ -41,6 +42,7 @@ import { locale, t, wordingOfThisRequest, type TextKey } from '../../server/mess
 import { sectionAddress, settingAddress } from '../settings-area/index.ts';
 import { typeShownNow } from './run-setup-step.ts';
 import { setupAction } from './actions.ts';
+import { whoAnsweredCookie, whoPreselected } from './who-answered.ts';
 import {
   setupIntents,
   setupLimits,
@@ -53,7 +55,7 @@ export type SetupQuery = Readonly<Record<string, string | string[] | undefined>>
 const one = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;
 
-/** A screen's form: the league and the step, its own fields, then "Next" and "Skip". */
+/** A screen's form: the league and the step, its own fields, then "Next" and "Skip this question". */
 function StepForm({
   league,
   step,
@@ -65,7 +67,7 @@ function StepForm({
   readonly step: SetupStep;
   readonly next: string;
   readonly children: ReactNode;
-  /** False where "Skip" means nothing (the type question asked again once set up). */
+  /** False where "Skip this question" means nothing (the type question asked again once set up). */
   readonly skip?: boolean;
 }) {
   return (
@@ -175,12 +177,14 @@ function TypeChoices({
 }) {
   return (
     <fieldset className="league-setup-choices" disabled={disabled}>
-      <legend className="visually-hidden">{t('leagueSetup.type.title')}</legend>
+      <legend className="ui-visually-hidden">{t('leagueSetup.type.title')}</legend>
       {leagueTypes.map((type) => (
-        <label key={type} className="league-setup-choice">
-          <input type="radio" name="type" value={type} defaultChecked={type === chosen} required />{' '}
-          <strong>{t(`leagueSetup.type.${type}`)}</strong>{' '}
-          <span>{t(`leagueSetup.type.${type}.sub`)}</span>
+        <label key={type} className="league-setup-choice" data-choice={type}>
+          <input type="radio" name="type" value={type} defaultChecked={type === chosen} required />
+          <span className="league-setup-choice-text">
+            <strong>{t(`leagueSetup.type.${type}`)}</strong>{' '}
+            <span>{t(`leagueSetup.type.${type}.sub`)}</span>
+          </span>
         </label>
       ))}
     </fieldset>
@@ -496,21 +500,28 @@ export async function SetupPage({
       </StepForm>
     );
   } else if (step === 'who') {
-    // The answer already saved; the preset's only when none is (fix 2, M4).
-    const chosen = profile?.audience ?? preset.audience ?? 'youth';
+    // The kind chosen first preselects who plays, unless the admin answered this screen
+    // earlier in this set-up: then their own saved answer (S-255, T-873; was fix 2, M4).
+    const chosen = whoPreselected({
+      answered: (await cookies()).get(whoAnsweredCookie)?.value === 'yes',
+      saved: profile?.audience,
+      kind: preset.audience,
+    });
     body = (
       <StepForm league={formLeague} step={step} next={t('leagueSetup.next')}>
         <fieldset className="league-setup-choices">
-          <legend className="visually-hidden">{t('leagueSetup.who.title')}</legend>
+          <legend className="ui-visually-hidden">{t('leagueSetup.who.title')}</legend>
           {(['adult', 'youth', 'mixed'] as const).map((audience) => (
-            <label key={audience} className="league-setup-choice">
+            <label key={audience} className="league-setup-choice" data-choice={audience}>
               <input
                 type="radio"
                 name="audience"
                 value={audience}
                 defaultChecked={audience === chosen}
-              />{' '}
-              {t(`leagueSetup.who.${audience}`)}
+              />
+              <span className="league-setup-choice-text">
+                <strong>{t(`leagueSetup.who.${audience}`)}</strong>
+              </span>
             </label>
           ))}
         </fieldset>
@@ -566,18 +577,18 @@ export async function SetupPage({
     };
     body = (
       <StepForm league={formLeague} step={step} next={t('leagueSetup.rules.accept')}>
-        <dl className="league-setup-rules">
+        <ul className="league-setup-rules settings-rows">
           {rulesLines(rules, profile?.audience ?? preset.audience ?? 'youth', to).map(
             ([label, value, href]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  <a href={href}>{value}</a>
-                </dd>
-              </div>
+              <li key={label} data-setup-line="">
+                <a className="settings-row-link" href={href}>
+                  <span className="settings-row-name">{label}</span>{' '}
+                  <span className="settings-row-value">{value}</span>
+                </a>
+              </li>
             ),
           )}
-        </dl>
+        </ul>
         <p>
           <a href={settingsHref}>{t('leagueSetup.allSettings')}</a>
         </p>

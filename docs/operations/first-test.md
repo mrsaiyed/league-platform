@@ -19,7 +19,7 @@ npm run league:make -- --empty
 
 (on the online practice copy, with `--hosted`; only the lead does that). When its owner
 signs in, the league's admin home shows "Set up your league": a few short questions, the
-first "What kind of league is it?", each one with "Skip". Your answers show afterwards in
+first "What kind of league is it?", each one with "Skip this question" and "Skip the set-up". Your answers show afterwards in
 League settings and Season settings, and League settings → "Kind of league and its usual
 settings" lets you choose another kind later; it shows what would change and changes
 nothing until you tap "Use these settings".

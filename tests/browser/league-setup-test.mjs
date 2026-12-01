@@ -10,6 +10,7 @@
 // is. Choosing another kind later, from League settings, shows what would change and
 // changes nothing until the owner says yes. All at 390 wide with scripts off. Pages are
 // found by their own marks; no check passes on a timeout.
+import path from 'node:path';
 import {
   accessibilityProblems,
   buildNext,
@@ -62,6 +63,7 @@ const pointsFouls = 'Points and fouls';
 const kinds = [
   {
     type: 'school',
+    who: 'youth',
     name: 'School league',
     asks: false,
     groups: '1',
@@ -73,6 +75,7 @@ const kinds = [
   },
   {
     type: 'youth',
+    who: 'youth',
     name: 'Youth league',
     asks: true,
     groups: '1',
@@ -84,6 +87,7 @@ const kinds = [
   },
   {
     type: 'recreational',
+    who: 'adult',
     name: 'Adult league',
     asks: true,
     groups: '2',
@@ -97,6 +101,8 @@ const kinds = [
     // "I'll set it all myself": the platform's plain values, ours word, no groups; it asks
     // nothing, for the adult preset's rules are the plain starting values themselves.
     type: 'own',
+    // Suggests nothing: who plays stays what the stand-in's Still Waters holds, adults.
+    who: 'adult',
     name: 'I’ll set it all myself',
     asks: false,
     groups: '0',
@@ -147,6 +153,107 @@ const fits = async (page, label) => {
 const screenOf = (page) =>
   page.locator('form.league-setup-form').first().getAttribute('data-setup-step', limit);
 const offerCount = (page) => page.locator('.league-setup-offer').count();
+// Pictures for a person to look at (step 2.277), only when asked for: LEAGUE_SETUP_PICTURES.
+const pictures = process.env.LEAGUE_SETUP_PICTURES;
+const picture = async (page, name) => {
+  if (pictures)
+    await page.screenshot({ path: path.join(pictures, `${name}-390.png`), fullPage: true });
+};
+/** A heading's words drawn on the screen exactly once (no title and legend twice, step 2.277). */
+const saidOnce = async (page, words, label) => {
+  const shown = await page.getByText(words, { exact: true }).evaluateAll(
+    (all) =>
+      all.filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.width > 1 && box.height > 1 && getComputedStyle(el).visibility !== 'hidden';
+      }).length,
+  );
+  note(`${label}: "${words}" is said once on the screen`, shown === 1, `${shown} times`);
+};
+/**
+ * The type question as the mock draws it (step 2.277): four separate cards, each a box of its
+ * own with an edge, apart from the next, each the label of its radio button, the name in bold
+ * on a line of its own above the line under it.
+ */
+const cardsAsDesigned = async (page, label) => {
+  const cards = await page.locator('fieldset.league-setup-choices label').evaluateAll((all) =>
+    all.map((card) => {
+      const box = card.getBoundingClientRect();
+      const style = getComputedStyle(card);
+      const radio = card.querySelector('input[type="radio"]');
+      const name = card.querySelector('strong');
+      const line = card.querySelector('strong + span');
+      const inside = (el) => {
+        const b = el?.getBoundingClientRect();
+        return (
+          b !== undefined &&
+          b.left >= box.left &&
+          b.right <= box.right &&
+          b.top >= box.top &&
+          b.bottom <= box.bottom
+        );
+      };
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        edge: parseFloat(style.borderTopWidth) >= 1 && style.borderTopStyle !== 'none',
+        bold: name === null ? 0 : Number(getComputedStyle(name).fontWeight),
+        nameAbove:
+          name !== null &&
+          line !== null &&
+          name.getBoundingClientRect().bottom <= line.getBoundingClientRect().top + 1,
+        inside: inside(radio) && inside(name) && inside(line),
+      };
+    }),
+  );
+  note(`${label}: four answers`, cards.length === 4, `${cards.length}`);
+  const apart = cards.every((card, at) => at === 0 || card.top > cards[at - 1].bottom + 4);
+  note(
+    `${label}: each answer is a card of its own, apart from the next`,
+    apart,
+    JSON.stringify(cards),
+  );
+  note(
+    `${label}: each card has an edge, its radio, a bold name and a line under it inside it`,
+    cards.every((card) => card.edge && card.inside && card.bold >= 600 && card.nameAbove),
+    JSON.stringify(cards),
+  );
+};
+/** "Starting settings" as the mock draws it: one panel of rows, name left, value right, a chevron. */
+const panelAsDesigned = async (page, label) => {
+  const panel = page.locator('ul.league-setup-rules');
+  note(`${label}: the starting settings are one panel`, (await panel.count()) === 1);
+  const drawn = await panel.evaluate((list) => {
+    const style = getComputedStyle(list);
+    const rows = [...list.querySelectorAll(':scope > li > a')].map((row) => {
+      const box = row.getBoundingClientRect();
+      const name = row.querySelector('.settings-row-name').getBoundingClientRect();
+      const value = row.querySelector('.settings-row-value').getBoundingClientRect();
+      return {
+        nameLeft: name.left - box.left < 24,
+        valueRight: box.right - value.right < 48 && value.left >= name.right,
+        oneLine: Math.abs(name.top - value.top) < 12 || value.top >= name.top,
+        chevron: getComputedStyle(row, '::after').content.includes('›'),
+      };
+    });
+    return {
+      background: style.backgroundColor,
+      edge: parseFloat(style.borderTopWidth) >= 1,
+      rows,
+    };
+  });
+  note(
+    `${label}: the panel is white-filled and edged`,
+    drawn.edge && drawn.background !== 'rgba(0, 0, 0, 0)' && drawn.background !== 'transparent',
+    drawn.background,
+  );
+  note(
+    `${label}: every row has its name left, its value right and a chevron`,
+    drawn.rows.length >= 7 &&
+      drawn.rows.every((row) => row.nameLeft && row.valueRight && row.chevron),
+    JSON.stringify(drawn.rows),
+  );
+};
 
 if (browser) {
   const page = await signedIn();
@@ -172,11 +279,19 @@ if (browser) {
     await tap(page, offer.getByRole('link', { name: 'Set up the league', exact: true }));
     note('the offer opens the type question first', (await screenOf(page)) === 'type');
     await fits(page, 'the type question');
+    await cardsAsDesigned(page, 'the type question');
+    await saidOnce(page, 'What kind of league is it?', 'the type question');
+    for (const skip of ['Skip this question', 'Skip the set-up']) {
+      note(
+        `the type question offers "${skip}"`,
+        (await page.getByRole('button', { name: skip, exact: true }).count()) === 1,
+      );
+    }
+    await picture(page, 'league-setup-type');
     const problems = await accessibilityProblems(page);
     note('the type question: no accessibility problem', problems.length === 0, problems.join('; '));
   });
 
-  let savedAudience = null;
   for (const kind of kinds) {
     await step(`${kind.name}: its preset on the later screens and in the settings`, async () => {
       await page.goto(setupAt('?step=type'), limit);
@@ -201,20 +316,20 @@ if (browser) {
         await tap(page, ask.getByRole('button', { name: 'Use these settings', exact: true }));
       }
       note(`${kind.name}: then the name and place screen`, (await screenOf(page)) === 'place');
-      await tap(page, page.getByRole('button', { name: 'Skip', exact: true }));
+      await tap(page, page.getByRole('button', { name: 'Skip this question', exact: true }));
       note(`${kind.name}: skipped to who plays`, (await screenOf(page)) === 'who');
-      // The answer already saved, never the preset's (fix 2, M4): the same for every kind,
-      // though the school and adult presets differ.
+      // The kind preselects who plays, the screen not yet answered in this set-up (S-255);
+      // "I'll set it all myself" suggests nothing: what the league holds.
       const audience = await page
         .locator('input[name="audience"]:checked')
         .getAttribute('value', limit);
-      savedAudience ??= audience;
       note(
-        `${kind.name}: who plays is the answer already saved (${String(savedAudience)})`,
-        audience !== null && audience === savedAudience,
+        `${kind.name}: who plays starts at the kind's answer (${kind.who})`,
+        audience === kind.who,
         String(audience),
       );
-      await tap(page, page.getByRole('button', { name: 'Skip', exact: true }));
+      await saidOnce(page, 'Who plays?', `${kind.name}: who plays`);
+      await tap(page, page.getByRole('button', { name: 'Skip this question', exact: true }));
       note(`${kind.name}: skipped to the divisions`, (await screenOf(page)) === 'divisions');
       const groups = page.locator('#league-setup-divisions');
       note(
@@ -236,9 +351,9 @@ if (browser) {
       const teamsWord = kind.type === 'school' ? 'About how many schools' : 'About how many teams';
       note(`${kind.name}: the team word is the kind's`, teamsLabel === teamsWord, teamsLabel);
       await fits(page, `${kind.name}: the divisions screen`);
-      await tap(page, page.getByRole('button', { name: 'Skip', exact: true }));
+      await tap(page, page.getByRole('button', { name: 'Skip this question', exact: true }));
       note(`${kind.name}: skipped to the starting settings`, (await screenOf(page)) === 'rules');
-      const rules = await page.locator('dl.league-setup-rules').innerText(limit);
+      const rules = await page.locator('ul.league-setup-rules').innerText(limit);
       note(`${kind.name}: the game is ${kind.game}`, rules.includes(kind.game), rules);
       note(
         `${kind.name}: games are recorded as the preset says`,
@@ -251,7 +366,7 @@ if (browser) {
         note(`${kind.name}: the starting settings show ${line}`, rules.includes(line), rules);
       }
       const gameLink = await page
-        .locator('dl.league-setup-rules a')
+        .locator('ul.league-setup-rules a')
         .first()
         .getAttribute('href', limit);
       note(
@@ -260,6 +375,9 @@ if (browser) {
         String(gameLink),
       );
       await fits(page, `${kind.name}: the starting settings`);
+      await panelAsDesigned(page, `${kind.name}: the starting settings`);
+      await saidOnce(page, 'Starting settings', `${kind.name}: the starting settings`);
+      if (kind.type === 'school') await picture(page, 'league-setup-rules-school');
 
       await page.goto(wordsAt, limit);
       const word = await page
@@ -287,6 +405,44 @@ if (browser) {
       );
     });
   }
+
+  await step('who plays answered in this set-up stays over the kind (S-255)', async () => {
+    await page.goto(setupAt('?step=type'), limit);
+    await page.locator('input[name="type"][value="recreational"]').check(limit);
+    await tap(page, page.getByRole('button', { name: 'Next', exact: true }));
+    const ask = page.locator('[data-setup-ask="recreational"]');
+    if ((await ask.count()) === 1) {
+      await tap(page, ask.getByRole('button', { name: 'Use these settings', exact: true }));
+    }
+    note(
+      'answered: the adult kind chosen, on to name and place',
+      (await screenOf(page)) === 'place',
+    );
+    await page.goto(setupAt('?step=who'), limit);
+    const checked = () =>
+      page.locator('input[name="audience"]:checked').getAttribute('value', limit);
+    note(
+      'answered: before an answer, the adult kind preselects adults',
+      (await checked()) === 'adult',
+    );
+    await page.locator('input[name="audience"][value="youth"]').check(limit);
+    await tap(page, page.getByRole('button', { name: 'Next', exact: true }));
+    note('answered: under-18s saved, on to the divisions', (await screenOf(page)) === 'divisions');
+    await page.goto(setupAt('?step=who'), limit);
+    const kept = await checked();
+    note(
+      "answered: the admin's under-18s stays chosen over the adult kind",
+      kept === 'youth',
+      String(kept),
+    );
+    await page.goto(setupAt('?step=rules'), limit);
+    const rules = await page.locator('ul.league-setup-rules').innerText(limit);
+    note(
+      'answered: the starting settings show who plays as saved',
+      rules.includes('Under-18s'),
+      rules,
+    );
+  });
 
   await step('each screen answered, and the settings show the answers', async () => {
     await page.goto(setupAt('?step=type'), limit);
