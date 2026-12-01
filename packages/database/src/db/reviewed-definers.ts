@@ -29,6 +29,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the account one sign-in id belongs to: its id only, from accounts; reads no league table (0012, record 052)',
   ],
   [
+    'public.block_email_address(wanted text, why text)',
+    'blocks one address key (64 hex characters, never an address) for a hard bounce (a league-less row, every league) or a complaint (a row of the transaction’s own league, current_league_id; refused with no league), refusing any other key or reason (22023); a second block keeps the first; writes only email_status.blocked_addresses, reads no league table, returns nothing (0049, step 2.137)',
+  ],
+  [
     'public.change_own_email(given_email text)',
     'moves the address of the account the transaction set, after a confirmed change of email (T-73, T-458): refuses an .invalid address, takes the address’s lock, returns taken when another account holds it (by lower()), else sets that one account’s email and returns changed; reads no league table (0032)',
   ],
@@ -47,6 +51,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   [
     'public.create_own_profile(given_first_name text, given_last_name text, given_birth_date date)',
     'makes the own profile of the account the transaction set, once: that account’s personal rows only; reads no league table (0012)',
+  ],
+  [
+    'public.email_address_blocked(wanted text)',
+    'which block stops the transaction’s league’s email to one address key: bounced (a league-less row), complained (a row of the transaction’s own league, current_league_id) or null, from email_status.blocked_addresses; reads no league table (0049, S-251, step 2.137)',
   ],
   [
     'public.email_free_for_own_account(given_email text)',
@@ -90,7 +98,7 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   ],
   [
     'public.erase_account()',
-    'erases the account the transaction set (T-52): refuses while it owns a league; empties in place each league’s person linked to a profile that goes, by empty_person_in_place (T-529); ends that account’s grants, removes its game assignments and scoring sessions, empties its accepted invitations’ email and its address on those never accepted, in every league; removes its sign-in user, sessions, devices and proofs and the address’s codes, proofs, code requests, guesses and locks, a known device’s under the address too (T-504); and nothing of anyone else’s (0035)',
+    'erases the account the transaction set (T-52): removes its address’s key from email_status.blocked_addresses and empties it on every league’s email_deliveries rows (0049, step 2.137 fix 1); refuses while it owns a league; empties in place each league’s person linked to a profile that goes, by empty_person_in_place (T-529); ends that account’s grants, removes its game assignments and scoring sessions, empties its accepted invitations’ email and its address on those never accepted, in every league; removes its sign-in user, sessions, devices and proofs and the address’s codes, proofs, code requests, guesses and locks, a known device’s under the address too (T-504); and nothing of anyone else’s (0035)',
   ],
   [
     'public.find_league_by_slug(wanted text)',
@@ -123,6 +131,18 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   [
     'public.take_jobs(how_many integer, lease_seconds integer)',
     'the worker taking due jobs of every league (record 012): refused in a transaction with a league or account set; returns each job’s id, league, type, ids and lease, no other league data (0006)',
+  ],
+  [
+    'public.forget_former_email_key(former text)',
+    'after a confirmed change of email (T-875, step 2.137 fix 2): empties the address key of the delivery rows of the address the account set held before, only where no account holds that address and no pending invitation of the row’s league is to it; refused with a league set or no account set; returns a count only (0049)',
+  ],
+  [
+    'public.lift_email_block(wanted text, why text)',
+    'lifts one block on one address key (S-251, step 2.137 fix 1): the hard bounce’s (league-less) row, or the complaint row of the transaction’s own league (current_league_id) only, never another league’s; any other reason lifts nothing; writes only email_status.blocked_addresses and says whether there was one (0049)',
+  ],
+  [
+    'public.unblock_email_address(wanted text)',
+    'lifts every block on one address key once its owner confirmed a change of email: removes its rows of email_status.blocked_addresses and says whether there was one; reads no league table (0049, step 2.137)',
   ],
   [
     'public.worker_health_figures()',

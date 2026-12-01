@@ -6,6 +6,11 @@ export {
   type CaptureEmailOptions,
   type CapturedEmail,
 } from './src/email/capture-email.ts';
+export {
+  emailCallbacks,
+  signEmailCallback,
+  type EmailCallbacksOptions,
+} from './src/email/email-callbacks.ts';
 export { emailSenderFor, type EmailSettings } from './src/email/email-sender-for.ts';
 export { keptEmailAnswer, type KeptEmailAnswer } from './src/email/kept-email-answer.ts';
 export {

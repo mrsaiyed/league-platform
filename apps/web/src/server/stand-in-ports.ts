@@ -214,6 +214,8 @@ function accessTx(leagueId: string): AccessTx {
           ? []
           : grants.filter((g) => g.leagueId === found.id).map((g) => g.grant),
       listOpenInvitations: async () => [],
+      listUndeliveredInvitations: async () => [],
+      liftEmailBlock: async () => false,
     },
   };
 }
@@ -658,6 +660,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
       warn: (message, fields) => options.warn?.(message, { kind: fields.reason }),
     }),
     liveFeed: (request) => hub.serve(request),
+    emailStatus: null,
     madeUpWorld: true,
     // Local work and tests, never the test copy (step 2.205).
     testCopy: false,

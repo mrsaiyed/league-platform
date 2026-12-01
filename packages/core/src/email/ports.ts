@@ -31,6 +31,11 @@ export type EmailMessage = {
    * that does not say is kept as a link.
    */
   readonly carries?: 'code' | 'link';
+  /**
+   * Names and values the email service keeps with the email and sends back, signed, on
+   * every callback about it (step 2.137): the league's and the job's ids, never a person's.
+   */
+  readonly tags?: Readonly<Record<string, string>>;
 };
 
 /** The email service's id for a message it accepted. */

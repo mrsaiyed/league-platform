@@ -45,6 +45,8 @@ const list: AccessList = {
       acceptedByAccountId: null,
     },
   ],
+  undeliveredInvitationIds: ['i1'],
+  complainedInvitationIds: [],
 };
 const names = new Map<string, string | null>([
   [owner, 'Ola Owner'],
@@ -83,12 +85,22 @@ describe('the Admins page, worked out (step 2.97)', () => {
     expect(JSON.stringify(view.people)).not.toContain('@');
   });
 
-  it('lists the newest invitation first, saying which have run out', () => {
+  it('lists the newest invitation first, saying which have run out and which could not be delivered', () => {
     const view = adminsView({ list, names, activity: [], you: owner });
-    expect(view.invitations.map((i) => [i.email, i.expired])).toEqual([
-      ['newer@example.test', false],
-      ['older@example.test', true],
+    expect(view.invitations.map((i) => [i.email, i.expired, i.undelivered])).toEqual([
+      ['newer@example.test', false, null],
+      ['older@example.test', true, 'bounced'],
     ]);
+  });
+
+  it('says a complaint apart from a hard bounce (S-251)', () => {
+    const view = adminsView({
+      list: { ...list, complainedInvitationIds: ['i1'] },
+      names,
+      activity: [],
+      you: owner,
+    });
+    expect(view.invitations.map((i) => i.undelivered)).toEqual([null, 'complained']);
   });
 
   it('shows only the changes to who has access, newest first as the log gives them', () => {

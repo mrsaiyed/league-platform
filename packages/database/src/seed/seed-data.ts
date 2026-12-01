@@ -55,6 +55,16 @@ export type SeedLeague = {
   readonly owner: { readonly email: string; readonly displayName: string };
   readonly members: readonly SeedMember[];
   /**
+   * Invitations to the whole league whose email could not be delivered (N-10, S-251):
+   * each pending, its email recorded as sent and then hard-bounced or complained about,
+   * so the Admins page says "could not be delivered" and why (step 2.137 fix 1).
+   */
+  readonly undeliveredInvitations?: readonly {
+    readonly email: string;
+    readonly role: SeedMember['role'];
+    readonly reason: 'bounced' | 'complained';
+  }[];
+  /**
    * Programs besides the default one, with no season, so a role can be limited to one
    * that is not the season's: what shows a scheduler of another program is told nothing
    * of a season not public yet (P4 §4, step 2.93 part 4).
@@ -77,6 +87,10 @@ export const seedLeagues: readonly SeedLeague[] = [
     audience: 'adult',
     design: 'crest',
     owner: { email: 'owner@lakeside.example.test', displayName: 'Ola Lakeside' },
+    undeliveredInvitations: [
+      { email: 'gone-away@lakeside.example.test', role: 'admin', reason: 'bounced' },
+      { email: 'no-mail-please@lakeside.example.test', role: 'scheduler', reason: 'complained' },
+    ],
     members: [
       { email: 'admin@lakeside.example.test', displayName: 'Adele Admin', role: 'admin' },
       { email: 'scheduler@lakeside.example.test', displayName: 'Sam Scheduler', role: 'scheduler' },
