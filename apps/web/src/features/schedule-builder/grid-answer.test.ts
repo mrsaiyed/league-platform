@@ -57,6 +57,25 @@ describe('answerShown', () => {
     expect(read).toEqual({ season: 's', done: 'published', removed: '2' });
   });
 
+  it("keeps the generator form's own fields through the notice, and only those (step 2.74 part 3)", () => {
+    const team = '01900000-0000-7000-8000-0000000e0001';
+    const typed = [
+      ['firstDate', '2027-05-02'],
+      ['playingDay', '0'],
+      ['playingDay', '6'],
+      ['times', '<b>9:00</b>, 10:00'],
+      [`unavailable-${team}`, '2027-05-16'],
+      ['lock', team],
+    ] as const;
+    const said = answerSaid({
+      kind: 'refused',
+      code: 'invalid-input',
+      at: { form: 'generate', typed: [...typed, ['seasonId', 'not kept'], ['league', 'x']] },
+    });
+    const read = answerShown({}, { thing: base, said }, base);
+    expect(refusedAtOf(read)).toEqual({ form: 'generate', typed });
+  });
+
   it("keeps a refused form's typed boxes in the notice, the harmful text only as text", () => {
     const label = '<img src=x onerror=alert(1)>';
     const said = answerSaid({

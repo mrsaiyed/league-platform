@@ -49,6 +49,48 @@ export const enErrorScheduling = {
   'error.scheduling.discard_schedule_draft.draft-not-found':
     'There is no schedule draft to discard.',
   'error.scheduling.discard_schedule_draft.season-not-found': 'That season is not there.',
+  'error.scheduling.generate_schedule.change-refused':
+    'The generated schedule did not fit the draft. This is our fault, not yours: generate again, or tell us if it keeps happening.',
+  'error.scheduling.generate_schedule.draft-changed':
+    'The schedule was changed while it was being made: generate again.',
+  'error.scheduling.generate_schedule.draft-too-large':
+    'The schedule draft has grown too large to hold a new schedule. Publish it or discard it, then generate again.',
+  'error.scheduling.generate_schedule.duplicate-team':
+    'The same team is listed twice. Take one out and generate again.',
+  'error.scheduling.generate_schedule.empty-court-name':
+    'A court has no name. Name it in Venues, then generate again.',
+  'error.scheduling.generate_schedule.game-played-meanwhile':
+    'A game started while the schedule was being made, so it was not changed: generate again.',
+  'error.scheduling.generate_schedule.invalid-arrangement':
+    'That arrangement number cannot be used. Generate again for a new one.',
+  'error.scheduling.generate_schedule.invalid-date':
+    'One of the dates is not a real date. Check the first and last dates and the dates to skip.',
+  'error.scheduling.generate_schedule.invalid-games-per-team':
+    'That many games per team is not possible: choose a whole number from 1 to 200, or fewer games for so few teams.',
+  'error.scheduling.generate_schedule.invalid-playing-day':
+    'One of the days to play is not a day of the week. Choose the days again.',
+  'error.scheduling.generate_schedule.invalid-time':
+    'One of the times is not a time of day. Choose the times again.',
+  'error.scheduling.generate_schedule.invalid-times-each-pair':
+    'Each team can play each other team from 1 to 20 times. Choose a number in that range.',
+  'error.scheduling.generate_schedule.no-courts':
+    'There is nowhere to play. Add a venue and its courts, then choose at least one court.',
+  'error.scheduling.generate_schedule.no-playing-days':
+    'Choose at least one day of the week to play on.',
+  'error.scheduling.generate_schedule.no-times':
+    'Choose at least one time to play at on those days.',
+  'error.scheduling.generate_schedule.revision-out-of-date':
+    'The schedule was published while it was being generated. Open the draft again and generate again.',
+  'error.scheduling.generate_schedule.round-in-use':
+    'A {word:round} holds a game with no date yet, so the new schedule cannot replace it. Give that game a date or move it, then generate again.',
+  'error.scheduling.generate_schedule.season-ends-before-it-starts':
+    'The last date is before the first date. Swap them or choose new dates.',
+  'error.scheduling.generate_schedule.season-too-long':
+    'The season is longer than two years. Choose a shorter span of dates.',
+  'error.scheduling.generate_schedule.too-few-teams':
+    'There are not enough teams to make games: each group that plays each other needs at least two teams.',
+  'error.scheduling.generate_schedule.unknown-locked-game':
+    'A game you locked is no longer in the draft. Unlock it and generate again.',
   'error.scheduling.get_schedule_draft.draft-unreadable':
     'The saved schedule draft cannot be read. Discard it and start again.',
   'error.scheduling.get_schedule_draft.season-not-found': 'That season is not there.',
@@ -160,6 +202,26 @@ export const enErrorScheduling = {
   'error.scheduling.set_draft_recording.revision-out-of-date':
     'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
   'error.scheduling.set_draft_recording.season-not-found': 'That season is not there.',
+  'error.scheduling.start_schedule_generation.changed-since-read':
+    'Someone else changed the schedule draft since you opened it. Reload it, then generate again.',
+  'error.scheduling.start_schedule_generation.draft-too-large':
+    'The schedule draft has grown too large. Publish it or discard it, then generate again.',
+  'error.scheduling.start_schedule_generation.draft-unreadable':
+    'The saved schedule draft cannot be read. Discard it and start again.',
+  'error.scheduling.start_schedule_generation.no-account': 'Sign in to generate a schedule.',
+  'error.scheduling.start_schedule_generation.revision-out-of-date':
+    'The schedule was published since you opened it. Discard this draft or open it again, then generate.',
+  'error.scheduling.start_schedule_generation.season-not-found': 'That season is not there.',
+  'error.scheduling.start_schedule_generation.team-left':
+    'A team you chose has left the league. Take it out and generate again.',
+  'error.scheduling.start_schedule_generation.unknown-court':
+    'A court you chose is not at its venue any more. Choose the courts again.',
+  'error.scheduling.start_schedule_generation.unknown-locked-game':
+    'A game you locked is no longer in the draft. Unlock it and generate again.',
+  'error.scheduling.start_schedule_generation.unknown-team':
+    'A team you chose is not in this season. Choose the teams again.',
+  'error.scheduling.start_schedule_generation.unknown-venue':
+    'A venue you chose is in the bin or not there. Choose the courts again.',
   'error.scheduling.swap_draft_games.change-refused':
     'That change cannot be made to the schedule as it stands.',
   'error.scheduling.swap_draft_games.changed-since-read':

@@ -42,6 +42,8 @@ export type MemoryScheduling = {
   teamIds: string[];
   /** The teams of the season that have left the league (S-87). */
   leftTeamIds: string[];
+  /** The division of a team of the season, by its id (none: no division). */
+  teamDivisions: Record<string, string>;
   /** Games that exist besides the published schedule's (in the bin, undated, scored). */
   otherGames: GameFacts[];
   /** The season's rules as stored; none yet by default. */
@@ -138,6 +140,7 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
     schedule: { rounds: [], games: [] },
     teamIds: [],
     leftTeamIds: [],
+    teamDivisions: {},
     otherGames: [],
     seasonRules: undefined,
     people: 0,
@@ -279,6 +282,10 @@ export function memoryScheduling(state: Partial<MemoryScheduling> = {}) {
           return true;
         },
         teamsOfSeason: async (_season, ids) => ids.filter((t) => s.teamIds.includes(t)),
+        teamDivisionsOfSeason: async (_season, ids) =>
+          ids
+            .filter((t) => s.teamIds.includes(t))
+            .map((id) => ({ id, divisionId: s.teamDivisions[id] ?? null })),
         leftTeamsOfSeason: async (_season, ids) => ids.filter((t) => s.leftTeamIds.includes(t)),
         findVenue: async (id) => s.venues.find((v) => v.id === id),
         listVenues: async () =>

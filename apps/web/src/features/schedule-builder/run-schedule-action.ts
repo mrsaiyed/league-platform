@@ -92,7 +92,15 @@ export type RefusedAt =
   /** A round's "Add a game" (its round in `typed.roundId`; '': "Games with no round"). */
   | { readonly form: 'add-game'; readonly typed: GameTyped }
   /** A game's "Swap with", with the game chosen in it (step 2.155). */
-  | { readonly form: 'swap'; readonly gameId: string; readonly otherGameId: string };
+  | { readonly form: 'swap'; readonly gameId: string; readonly otherGameId: string }
+  /** "Generate a schedule", with what its form held (step 2.74 part 3). */
+  | { readonly form: 'generate'; readonly typed: GenerateTyped };
+
+/**
+ * What the generator's form held, as its fields' names and values: each goes back into its
+ * own box or box to tick, never shown as text (T-187). Only the form's own names are kept.
+ */
+export type GenerateTyped = readonly (readonly [string, string])[];
 
 /** What a game's form held, text only: each goes back into its own box, never shown (T-187). */
 export type GameTyped = {

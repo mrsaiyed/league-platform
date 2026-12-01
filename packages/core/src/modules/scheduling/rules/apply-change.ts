@@ -216,7 +216,8 @@ export function applyDraftChange(
       }
       const number = Math.max(0, ...[...state.rounds, ...removed].map((r) => r.number)) + 1;
       if (number > maxRounds) return fail({ code: 'too-many-rounds', roundId: round.id });
-      const label = round.label.trim();
+      // A round with no name of its own is null, never empty text (T-777).
+      const label = round.label === null ? null : round.label.trim();
       if (label === '') return fail({ code: 'empty-round-label', roundId: round.id });
       if (round.date !== null) {
         const bad = badRoundDate(round.date);

@@ -746,6 +746,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
     all: [
       'clashes[]',
       'draft',
+      'generation',
       'latestRevision',
       'published.games[].awayTeamId',
       'published.games[].court',

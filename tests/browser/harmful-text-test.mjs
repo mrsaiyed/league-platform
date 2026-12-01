@@ -161,7 +161,13 @@ const FIELDS = {
     lastName: POSTED,
     contactEmail: POSTED,
   },
-  '/[league]/admin/schedule': { label: 'a round is renamed' },
+  // Step 2.74: the schedule generator's boxes (start times, dates to skip, each team's dates).
+  '/[league]/admin/schedule': {
+    label: 'a round is renamed',
+    times: POSTED,
+    skipDates: POSTED,
+    'unavailable-{id}': POSTED,
+  },
   // Step 2.49: a venue's and a court's boxes share the name "name"; each is typed into.
   '/[league]/admin/schedule/venues': {
     name: 'a venue and its court are added',

@@ -56,7 +56,8 @@ export type PlannedRound = Omit<ScheduleRound, 'number'> & { number?: number };
 /** A round as a draft adds it: the rules number it. */
 export type NewScheduleRound = {
   id: string;
-  label: string;
+  /** Null: the round has no name of its own (T-777), as the generator adds it (step 2.74). */
+  label: string | null;
   date: string | null;
 };
 
