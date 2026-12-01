@@ -40,3 +40,16 @@ export type {
 } from './source-totals.ts';
 export { checkSourceTotalsInFolder } from './source-totals-in-folder.ts';
 export type { SourceTotalsInFolderOutcome } from './source-totals-in-folder.ts';
+export {
+  loadLeagueStructure,
+  loadLeagueStructureInFolder,
+  readLeagueStructure,
+} from './league-structure.ts';
+export type {
+  LeagueStructure,
+  LeagueStructureOptions,
+  LeagueStructureOutcome,
+  LeagueStructureProblem,
+  StructureItem,
+  StructureRefusal,
+} from './league-structure.ts';

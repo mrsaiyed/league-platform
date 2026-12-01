@@ -106,3 +106,16 @@ test('a changed quoted text is found, by its words', () => {
 test('a text built from names and numbers is not a screen text while it is in curly quotes', () => {
   assert.deepEqual(quotedScreenTexts('Tap “Ravens 7, Wolves 6” then "Undo".'), ['Undo']);
 });
+
+// Step 2.271: the association demo page follows the same marker (straight = screen text).
+test('every text the association demo page quotes as a screen text is in the English message files', async () => {
+  const page = new URL('../docs/operations/association-demo.md', import.meta.url);
+  const quotes = quotedScreenTexts(fs.readFileSync(page, 'utf8'));
+  assert.ok(quotes.length >= 10, `the page quotes ${quotes.length} texts: the reading is broken`);
+  const missing = textsNotOnAnyScreen(quotes, await loadMessages());
+  assert.deepEqual(
+    missing,
+    [],
+    `association-demo.md quotes these as a screen text, and no English message says so: ${missing.map((text) => `"${text}"`).join(' | ')}`,
+  );
+});
