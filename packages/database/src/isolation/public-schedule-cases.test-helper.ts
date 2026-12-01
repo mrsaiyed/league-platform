@@ -20,6 +20,8 @@ import {
   listPublicTeams,
   listTeamsOfAccount,
 } from '../queries/index.ts';
+import { listGameTeams } from '../queries/list-game-teams.ts';
+import { rosterVisibilitySql } from '../queries/roster-visibility-sql.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import type { LeagueRecords } from './two-leagues.test-helper.ts';
 
@@ -333,4 +335,44 @@ registerIsolationCase({
   run: async (scope, target) => [
     ...(await listPublicRosters(scope, [target.teamId], displayFor(scope))),
   ],
+});
+
+/**
+ * S-259 across seasons (step 2.219 fix 2): the lineage expression's own league filter
+ * (`lineage_team.league_id = …`, roster-visibility-sql.ts) is seen only where another
+ * league's team shares a lineage id with one of the scope's. Lineage ids are drawn per row,
+ * so the case gives the target's team, kept to its staff, and one of the scope's own the
+ * same made-up lineage: without the filter the scope's team reads "staff" from the target.
+ */
+const sharedLineage = '01900000-0000-7000-8000-00000000a259';
+
+registerIsolationCase({
+  subject: rosterVisibilitySql,
+  name: "read the scope's own team's roster setting, the target's team of the same lineage kept to its staff",
+  arrange: async (inTarget, target) => {
+    await targetRosterKeptToStaff(inTarget, target);
+    await transactionOf(inTarget)
+      .updateTable('teams')
+      .set({ lineage_id: sharedLineage })
+      .where('league_id', '=', inTarget.leagueId)
+      .where('id', '=', target.teamId)
+      .execute();
+  },
+  run: async (scope) => {
+    const trx = transactionOf(scope);
+    const own = await trx
+      .selectFrom('teams')
+      .select('id')
+      .where('league_id', '=', scope.leagueId)
+      .where('deleted_at', 'is', null)
+      .orderBy('id')
+      .executeTakeFirstOrThrow();
+    await trx
+      .updateTable('teams')
+      .set({ lineage_id: sharedLineage })
+      .where('league_id', '=', scope.leagueId)
+      .where('id', '=', own.id)
+      .execute();
+    return listGameTeams(scope, [own.id]);
+  },
 });
