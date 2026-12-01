@@ -42,6 +42,8 @@ export function newTeamInput(fields: Fields, seasonId: string) {
   const color = noColorChosen(fields, 'useOwnColors') ? undefined : given(fields, 'color');
   const divisionId = given(fields, 'divisionId');
   const statsVisibility = given(fields, 'statsVisibility');
+  // S-259: sent only by the whole league's admins' form; left out, the team starts shown.
+  const rosterVisibility = given(fields, 'rosterVisibility');
   return {
     seasonId,
     name,
@@ -49,6 +51,7 @@ export function newTeamInput(fields: Fields, seasonId: string) {
     ...(color === undefined ? {} : { color }),
     ...(divisionId === undefined ? {} : { divisionId }),
     ...(statsVisibility === undefined ? {} : { statsVisibility }),
+    ...(rosterVisibility === undefined ? {} : { rosterVisibility }),
   };
 }
 

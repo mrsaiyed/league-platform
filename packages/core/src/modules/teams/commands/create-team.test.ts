@@ -127,6 +127,43 @@ describe('createTeam', () => {
     });
   });
 
+  it("adds a team kept to staff from its first line, said by the league's admins only (S-259, T-889)", async () => {
+    const { db, deps, as } = memoryTeams({ grants: [programAdminGrant] });
+    expect(
+      await createTeam(as(ownerId), { ...input, rosterVisibility: 'staff' }, deps),
+    ).toMatchObject({ ok: true });
+    expect(db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
+    // An admin limited to one program may add the team, but not say staff only.
+    expect(
+      await createTeam(
+        as(programAdminId),
+        { ...input, shortName: 'b', name: 'B', rosterVisibility: 'staff' },
+        deps,
+      ),
+    ).toMatchObject({ error: { code: 'not-allowed' } });
+    expect(db.state.teams).toHaveLength(1);
+    for (const [shortName, said] of [
+      ['c', { rosterVisibility: 'shown' }],
+      ['d', {}],
+    ] as const) {
+      expect(
+        await createTeam(
+          as(programAdminId),
+          { ...input, shortName, name: shortName, ...said },
+          deps,
+        ),
+      ).toMatchObject({ ok: true });
+      expect(db.state.teams.at(-1)?.rosterVisibility).toBe('shown');
+    }
+    expect(
+      await createTeam(
+        as(ownerId),
+        { ...input, shortName: 'e', name: 'E', rosterVisibility: 'none' },
+        deps,
+      ),
+    ).toMatchObject({ ok: false });
+  });
+
   describe('without a statistics level', () => {
     const { statsVisibility: _stated, ...unstated } = input;
 
@@ -177,6 +214,18 @@ describe('createTeam', () => {
       expect(db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
       await createTeam(as(ownerId), { ...input, name: 'Owls', shortName: 'owls' }, deps);
       expect(db.state.teams.at(-1)?.rosterVisibility).toBe('shown');
+    });
+
+    it('keeps a continued team kept to staff so when shown is said; staff said wins over shown', async () => {
+      const kept = withEarlier();
+      kept.db.state.teams[0] = { ...earlier, rosterVisibility: 'staff' };
+      const said = { ...input, sameTeamAs: earlier.id, rosterVisibility: 'shown' as const };
+      expect(await createTeam(kept.as(ownerId), said, kept.deps)).toMatchObject({ ok: true });
+      expect(kept.db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
+      const shown = withEarlier();
+      const staff = { ...input, sameTeamAs: earlier.id, rosterVisibility: 'staff' as const };
+      expect(await createTeam(shown.as(ownerId), staff, shown.deps)).toMatchObject({ ok: true });
+      expect(shown.db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
     });
 
     it('refuses a team that is not there, in the bin, of this season or of another program', async () => {

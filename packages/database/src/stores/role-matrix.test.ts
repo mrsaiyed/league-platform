@@ -687,6 +687,24 @@ const teamCommandRows: readonly Row[] = [
     }),
     (c, i) => createTeam(c, i, teamsDeps),
   ),
+  // Added kept to its staff from the first line (S-259, fix 2 of step 2.219): what the
+  // roster switch takes, the whole league's admins (T-889), so no scope, as below.
+  ...[false, true].map(
+    (program): Row => ({
+      command: 'teams.create_team',
+      name: `add a team kept to its staff ${program ? 'of one program' : 'of the default program'}`,
+      needs: 'teams.manage',
+      prepare: async (league) => ({
+        input: {
+          seasonId: await seasonIn(league, program),
+          name: 'Kites',
+          shortName: 'kites',
+          rosterVisibility: 'staff',
+        },
+      }),
+      run: (c, i) => createTeam(c, i, teamsDeps),
+    }),
+  ),
   ...teamRows(
     'teams.update_team',
     'rename a team',

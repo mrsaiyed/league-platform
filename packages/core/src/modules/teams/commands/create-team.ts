@@ -5,16 +5,26 @@
 // lineage of its own, so later seasons can be tied to it, unless it is said to be the same
 // team as one of an earlier season of the same program (`sameTeamAs`, step 2.79's source
 // transfer, T-605): then it takes that team's lineage, as a team carried by "Start a new
-// season" does (step 2.130), and that team's roster setting (S-259, T-892). The short name and the name must each differ from every
+// season" does (step 2.130), and that team's roster setting (S-259, T-892). A team added
+// fresh starts with its roster shown unless the caller says staff only (S-259, fix 2 of
+// step 2.219); a continued team kept to staff stays so whatever is said. Saying staff
+// only takes what the roster switch takes: the league's admins, not an admin limited to
+// one program (T-889). The short name and the name must each differ from every
 // other team's in the season, not in the bin, and a season holds one team of a lineage
 // (`same-team-in-season`).
 import { z } from 'zod';
-import { recordActivity } from '../../access/index.ts';
+import { leagueScope, recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { mayChangeTeams, seasonScope } from '../policy.ts';
 import type { TeamsTx } from '../ports.ts';
 import { leagueStartingStatsLevel } from '../stats-level-settings.ts';
-import { teamColor, teamName, teamSlug, teamStatsVisibility } from '../team-fields.ts';
+import {
+  teamColor,
+  teamName,
+  teamRosterVisibility,
+  teamSlug,
+  teamStatsVisibility,
+} from '../team-fields.ts';
 import { seasonArchivedForTeams } from '../archived-season.ts';
 
 export type CreateTeamError = {
@@ -38,6 +48,8 @@ export const createTeam = defineCommand({
     color: teamColor.optional(),
     divisionId: z.uuid().optional(),
     statsVisibility: teamStatsVisibility.optional(),
+    /** S-259: 'shown' (when left out) or 'staff'. */
+    rosterVisibility: teamRosterVisibility.optional(),
     /** A team of another season of the same program whose lineage it continues. */
     sameTeamAs: z.uuid().optional(),
     /**
@@ -48,7 +60,9 @@ export const createTeam = defineCommand({
     fixedId: z.uuid().optional(),
   }),
   allowed: async (context, input, tx: TeamsTx) =>
-    mayChangeTeams(context, tx, await seasonScope(tx, input.seasonId)),
+    (await mayChangeTeams(context, tx, await seasonScope(tx, input.seasonId))) &&
+    // T-889: keeping a roster to its staff is the league's admins' to say.
+    (input.rosterVisibility !== 'staff' || (await mayChangeTeams(context, tx, leagueScope))),
   run: async ({ context, input, tx }): Promise<Result<{ teamId: string }, CreateTeamError>> => {
     if ((await tx.teams.seasonProgramId(input.seasonId)) === undefined) {
       return fail({ code: 'season-not-found' });
@@ -63,7 +77,7 @@ export const createTeam = defineCommand({
       }
     }
     let lineageId: string | undefined;
-    let rosterVisibility: string | undefined;
+    let rosterVisibility: string | undefined = input.rosterVisibility;
     if (input.sameTeamAs !== undefined) {
       const earlier = await tx.teams.find(input.sameTeamAs);
       // In the bin, of this season or of another program: as good as not there.
@@ -78,7 +92,7 @@ export const createTeam = defineCommand({
       }
       lineageId = earlier.lineageId;
       // T-892: the team it continues keeps its roster setting (S-259), as a copied one does.
-      rosterVisibility = earlier.rosterVisibility;
+      if (input.rosterVisibility !== 'staff') rosterVisibility = earlier.rosterVisibility;
     }
     const created = await tx.teams.create({
       ...(lineageId === undefined ? {} : { lineageId }),
