@@ -56,7 +56,7 @@ export type LeagueRecord = {
   readonly version: number;
 };
 
-/** The league's set-up (step 2.269, S-227, S-228; 0046). */
+/** The league's set-up (step 2.269, S-227, S-228; 0047). */
 export type LeagueSetup = {
   /** When the owner finished or skipped the set-up; null while it is still offered. */
   readonly setUpAt: string | null;

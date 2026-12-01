@@ -1,4 +1,4 @@
--- 0046 (to be 0047 at landing, after the 0046 another lane holds): a league's set-up, its kind and the teams it plans for (step 2.269, S-227, S-228, T-852).
+-- 0047: a league's set-up, its kind and the teams it plans for (step 2.269, S-227, S-228, T-852).
 --
 -- The first time an owner opens a league that has not been set up, the admin home offers a
 -- short set-up (S-227). `set_up_at` is when it was finished or skipped; null means it is

@@ -1,4 +1,4 @@
-// The league's set-up (step 2.269, 0046): when it was finished or skipped, the kind of
+// The league's set-up (step 2.269, 0047): when it was finished or skipped, the kind of
 // league last applied and about how many teams it plans for. Undefined if the league is in
 // the bin or out of sight. A kind the column holds but this code does not know reads as none.
 import { isLeagueType } from '@srleagues/contracts';

@@ -1,4 +1,4 @@
-// Changes the league's set-up (step 2.269, 0046): marks it set up (the first time only: a
+// Changes the league's set-up (step 2.269, 0047): marks it set up (the first time only: a
 // second mark keeps the first moment), records the kind of league applied, or keeps about
 // how many teams it plans for. The database adds one to the version itself (0002).
 import type { LeagueSetupChange } from '@srleagues/core';
