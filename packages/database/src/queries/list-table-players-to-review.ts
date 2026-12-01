@@ -1,7 +1,8 @@
 // The review list (P7 §5.2; S-6, step 2.71): a season's players added at a scorer's
 // table who still wait for an admin's review, with their team, number, name and the game
 // they were added at. Never a person's private fields (R-16). A person or a team in the
-// bin is left out. Every table is filtered to the league (T-28).
+// bin is left out. The entries are filtered to the league (T-28) and every join names the
+// league with its key, so each joined row is the entry's league's (T-897).
 import type { TableReviewLine } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
@@ -33,9 +34,6 @@ export async function listTablePlayersToReview(
       'g.starts_at',
     ])
     .where('r.league_id', '=', scope.leagueId)
-    .where('p.league_id', '=', scope.leagueId)
-    .where('t.league_id', '=', scope.leagueId)
-    .where('g.league_id', '=', scope.leagueId)
     .where('t.season_id', '=', seasonId)
     .where('r.needs_review', '=', true)
     .where('r.left_on', 'is', null)

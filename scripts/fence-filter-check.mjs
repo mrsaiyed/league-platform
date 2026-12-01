@@ -134,6 +134,9 @@ const excused = new Map([
   ...joinedOnLeague('list-player-games.ts', 3),
   ...joinedOnLeague('list-game-roster.ts', 4),
   ...joinedOnLeague('list-teams-of-account.ts', 3),
+  // Step 2.71 (T-897): the review's name change is keyed by the person its league-filtered
+  // update of the entry returned.
+  ['review-table-player.ts#2', "keyed by the person id #1's league-filtered update returned"],
   // Step 2.224, part 3: a statement keyed by ids that another league-filtered statement of
   // the same query chose, or one whose write a composite foreign key refuses for another
   // league's row (courts_venue, games_court, games_home_team, games_away_team, games_round,
@@ -323,7 +326,8 @@ const excused = new Map([
 // the five ownership files (O-7).
 // Step 2.131 added list-player-games.ts's three (one statement joined on league_id).
 // Step 2.274 added put-logo.ts (a lock and an insert; its delete is remove-logo.ts's, checked).
-const mostExcused = 142;
+// Step 2.71 added review-table-player.ts#2 (keyed by the person #1 returned, T-897).
+const mostExcused = 143;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -387,6 +391,7 @@ const reviewedFiles = new Map(
     ['list-venues.ts', 2, '#2:d7b516be'],
     ['purge-binned.ts', 10, '#3:06901377 #5:0c9fbde6 #6:81e26238 #7:fe28f835 #10:b0a9594b'],
     ['remove-table-player.ts', 4, '#4:6f98646a'],
+    ['review-table-player.ts', 2, '#2:4a318b46'],
     ['restore-standings-adjustment.ts', 2, '#2:637e748a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],
     ['update-published-game.ts', 3, '#2:93321121'],
