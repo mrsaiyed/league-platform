@@ -80,7 +80,7 @@ The schedule is a draft until published. After that, every change is also a draf
 
 ### Also
 
-- **Import** a schedule from a spreadsheet, for leagues that already have one. This is how the demo league's fixtures come in.
+- **Import** a schedule from a spreadsheet, for leagues that already have one. This is how the demo league's fixtures come in. A "Round" (or "Week") column puts each game in that round: one the draft already has by that name, or a new one dated by its first game (**S-265**, decided for you). Many games can also be moved in one save (T-905).
 - **Game states**: scheduled, live, final, postponed, cancelled, forfeited. A postponed game sits in a "to be rescheduled" list until given a new slot. Postponing offers a new date at once, or "decide later" (**S-49**, decided for you): its question has two answers, "postpone it and give it a new date now", which leads straight to the game's "Give it a new date", and "postpone it, decide the new date later". "Waiting for a new date" in Admin → Games, linked from Games and from Schedule, gives each postponed game a new date, time and court; like every change to a published schedule it goes into the schedule draft, with the same clash checks, and reaches everyone when the schedule is published, which makes the game scheduled again (**A-21**, decided for you). "Put it back on its date" stays for a postponement made by mistake.
 - **Calendar feed**: every team and the whole league has a calendar link that phones subscribe to.
 

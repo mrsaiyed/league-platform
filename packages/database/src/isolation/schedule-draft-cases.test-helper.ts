@@ -9,6 +9,7 @@ import {
   discardScheduleDraft,
   getScheduleDraft,
   moveDraftGame,
+  moveDraftGames,
   previewSchedulePublish,
   publishSchedule,
   putBackDraftGame,
@@ -253,6 +254,21 @@ registerCommandCase(moveDraftGame, harnessTx, {
     time: '18:00',
     venueId: target.venueId,
     court: null,
+  }),
+});
+
+registerCommandCase(moveDraftGames, harnessTx, {
+  name: "move the target's two games at once in its draft",
+  input: (target) => ({
+    ...basis(target),
+    moves: [target.upcomingGameId, target.gameId].map((gameId) => ({
+      gameId,
+      roundId: target.roundId,
+      date: '2026-12-20',
+      time: '18:00',
+      venueId: target.venueId,
+      court: null,
+    })),
   }),
 });
 

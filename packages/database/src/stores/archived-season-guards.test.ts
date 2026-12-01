@@ -104,6 +104,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'scheduling.change_draft_round_date': 'season',
   'scheduling.discard_schedule_draft': 'season',
   'scheduling.move_draft_game': 'season',
+  'scheduling.move_draft_games': 'season',
   'scheduling.publish_schedule': 'season',
   'scheduling.put_back_draft_game': 'season',
   'scheduling.remove_draft_game': 'season',

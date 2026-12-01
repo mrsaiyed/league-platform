@@ -128,8 +128,9 @@ export type PlayedLeague = {
   readonly timings: readonly { readonly part: string; readonly seconds: number }[];
   /**
    * What one schedule-draft command took while the games were put in rounds: the first
-   * tenth of them and the last tenth, in milliseconds each. Every draft edit replays the
-   * draft's changes so far (packages/core, draft-edit.ts), so the last cost more.
+   * tenth of them and the last tenth, in milliseconds each. Since step 2.237 the import
+   * puts the games in the rounds the file names and one command moves a week's games, so
+   * there are few or none.
    */
   readonly moves: { readonly count: number; readonly firstMs: number; readonly lastMs: number };
 };

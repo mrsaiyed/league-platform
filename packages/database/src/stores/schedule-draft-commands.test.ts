@@ -9,12 +9,14 @@ import {
   discardScheduleDraft,
   getScheduleDraft,
   moveDraftGame,
+  moveDraftGames,
   renameDraftRound,
   setDraftRecording,
   type CommandDeps,
   type Job,
   type SchedulingTx,
 } from '@srleagues/core';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
@@ -316,3 +318,82 @@ async function programOf(s: { seasonId: string }) {
   );
   return row.program_id;
 }
+
+describe('moving many games of the draft at once (step 2.237)', () => {
+  async function twoGames() {
+    const s = await season();
+    const other = await newGame(pglite, {
+      leagueId: s.leagueId,
+      seasonId: s.seasonId,
+      stageId: s.stageId,
+      homeTeamId: s.teams[2],
+      awayTeamId: s.teams[0],
+      columns: { starts_at: '2026-12-14T00:30:00Z' },
+    });
+    const to = (gameId: string, time: string, roundId: string = s.roundId) => ({
+      gameId,
+      roundId,
+      date: '2026-12-20',
+      time,
+      venueId: s.venueId,
+      court: 'Court A',
+    });
+    return { ...s, other, to };
+  }
+
+  it('saves every move as one edit, with the clashes among the games it moved', async () => {
+    const s = await twoGames();
+    const moved = await moveDraftGames(
+      s.as,
+      { ...basis(s.seasonId), moves: [s.to(s.gameId, '18:00'), s.to(s.other, '18:00')] },
+      deps,
+    );
+    // Team a plays both games at 18:00 on the same court: two clashes, said once each.
+    expect(moved).toMatchObject({ ok: true, value: { version: 1 } });
+    expect(moved.ok && moved.value.clashes.map((c) => c.kind).sort()).toEqual([
+      'court-booked-twice',
+      'team-in-two-places',
+    ]);
+    const view = await getScheduleDraft(s.as, { seasonId: s.seasonId }, deps);
+    expect(view).toMatchObject({ ok: true, value: { draft: { version: 1, savedEdits: 2 } } });
+    const games = view.ok ? view.value.result.games : [];
+    expect(
+      games
+        .map((g) => [g.id, g.roundId, g.date, g.time])
+        .sort((a, b) => a[0]!.localeCompare(b[0]!)),
+    ).toEqual(
+      [
+        [s.gameId, s.roundId, '2026-12-20', '18:00'],
+        [s.other, s.roundId, '2026-12-20', '18:00'],
+      ].sort((a, b) => a[0]!.localeCompare(b[0]!)),
+    );
+  });
+
+  it('saves none of the moves when one does not fit, and refuses a game named twice', async () => {
+    const s = await twoGames();
+    const refused = await moveDraftGames(
+      s.as,
+      {
+        ...basis(s.seasonId),
+        moves: [s.to(s.gameId, '18:00'), s.to(s.other, '19:00', randomUUID())],
+      },
+      deps,
+    );
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'change-refused', reason: { code: 'unknown-round' } },
+    });
+    const twice = await moveDraftGames(
+      s.as,
+      { ...basis(s.seasonId), moves: [s.to(s.gameId, '18:00'), s.to(s.gameId, '19:00')] },
+      deps,
+    );
+    expect(twice).toMatchObject({ ok: false, error: { code: 'invalid-input' } });
+    const left = await one<{ n: string }>(
+      pglite,
+      'select count(*)::text as n from schedule_drafts where league_id = $1',
+      [s.leagueId],
+    );
+    expect(left.n).toBe('0');
+  });
+});

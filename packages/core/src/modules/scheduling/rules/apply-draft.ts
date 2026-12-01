@@ -32,7 +32,8 @@ export function applyDraft(
   let state: ScheduleState = { rounds: [...published.rounds], games: [...published.games] };
   const rejected: ApplyDraftResult['rejected'] = [];
   changes.forEach((change, index) => {
-    const result = applyDraftChange(state, change, skippedDates);
+    // The clashes are found once, at the end, on the whole schedule.
+    const result = applyDraftChange(state, change, skippedDates, false);
     if (result.ok) state = result.state;
     else rejected.push({ index, error: result.error });
   });
