@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-01 04:34 UTC — Step 2.265 landed (thirteenth Opus lead, 2026-12-01): every game still to play offers Live (the tracker) and Fill in stats (the box score grid); the Recording setting picks the main one; a late game can still be scored (T-851: a game with line-ups or a session is under way; the day passes at 06:00 next morning; a game recorded live opens on a new device whatever its state). Two parts, one Opus review (1 High), fix rounds 1, 1b and 2. Not in a browser test: the two late-game cases (unit tests only). Decisions S-245, T-843, T-844, T-846, T-851; Change of S-38, S-50, S-70.
+
 - 2026-12-01 04:22 UTC — Step 2.274 landed (twelfth Opus lead, 2026-12-01): one small PNG logo for each team and the league (migration 0046 logos; chunk-walked PNG check, 64 KB, 256 px; served image/png, nosniff, its own strict policy from the proxy); chosen on the team page and as the League logo row in League settings; shown on cards, scoreboards, the team page, the staff and site headers. Four parts, one Opus review (1 High), a strongest-model look (land; 2 should-fix mended), three fix rounds (the third a sign-up test race), one merge. Fence excused count 139. Decisions S-241, S-243, T-835 to T-838.
 
 - 2026-12-01 04:12 UTC — Step 2.266 landed (twelfth Opus lead, 2026-12-01): the scoring screen's how-to help behind a 44 px '?' button (aria-expanded; Escape closes it first; focus kept; all sentences reachable on phones). Built by Sonnet (the USAGE 15(c) trial, first of three), one Opus review by reading and use (0 High, 2 Medium), one Sonnet fix round. No decisions (S-223 settled it).
