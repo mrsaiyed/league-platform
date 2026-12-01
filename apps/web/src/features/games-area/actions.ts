@@ -31,7 +31,7 @@ import {
   type CommandContext,
 } from '@srleagues/core';
 import { mayGiveNewDates, takeBackNewDate } from '../schedule-builder/index.ts';
-import { newDateAnchor } from './waiting-anchor.ts';
+import { newDateAnchor, savedLineAnchor } from './waiting-anchor.ts';
 import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -214,7 +214,8 @@ export async function finalScoreAction(
   if (result === 'ask') return { kind: 'ask', ...scores, version, typed };
   if (result.ok) {
     leaveNotice(context, 'games', gameId, 'final');
-    await showSaved(`${list}#${gameAnchor(gameId)}`);
+    // To the "Saved" line itself: the game has gone to Earlier games, the line stays on top.
+    await showSaved(`${list}#${savedLineAnchor}`);
     return untouched;
   }
   return refused(
@@ -267,10 +268,13 @@ async function act(
             : 'putBack';
     leaveNotice(context, 'games', gameId, said, result.putBack?.clashes);
     // Postponed with its new date given at once (S-49): to its "Give it a new date".
+    // A forfeit is a result: to the "Saved" line itself, as a final score is.
     const place =
       action === 'postpone' && fields['newDate'] === newDateNow
         ? newDateAnchor(gameId)
-        : gameAnchor(gameId);
+        : action === 'forfeit'
+          ? savedLineAnchor
+          : gameAnchor(gameId);
     // Sent from another screen (a game's own page): to the list, where "Saved" is.
     if (fields['then'] === 'games') return redirect(`${list}#${place}`);
     await showSaved(`${list}#${place}`);

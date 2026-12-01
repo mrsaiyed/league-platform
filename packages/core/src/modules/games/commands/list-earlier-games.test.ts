@@ -17,7 +17,7 @@ import {
   type MemoryGames,
 } from '../memory-games.test-helper.ts';
 import {
-  earlierRoundGamesLimit,
+  earlierGamesPageSize,
   earlierRoundsLimit,
   listEarlierGames,
 } from './list-earlier-games.ts';
@@ -49,17 +49,28 @@ const rounds = {
 };
 const grants = [scorekeeperGrant, editorGrant, programScorekeeperGrant];
 
-async function earlier(account: string, round?: string, state: Partial<MemoryGames> = {}) {
+async function earlier(
+  account: string,
+  round?: string,
+  state: Partial<MemoryGames> = {},
+  before?: string,
+) {
   const { deps, as } = memoryGames({ games, grants, rounds, ...state });
-  const result = await listEarlierGames(as(account), round === undefined ? {} : { round }, deps);
+  const input = {
+    ...(round === undefined ? {} : { round }),
+    ...(before === undefined ? {} : { before }),
+  };
+  const result = await listEarlierGames(as(account), input, deps);
   if (!result.ok) throw new Error(result.error.code);
   return result.value;
 }
 
 describe('listEarlierGames', () => {
-  it('offers the rounds of earlier games, latest played first, none of them shown', async () => {
+  it('offers the rounds of earlier games, latest played first, and shows every earlier game at once, newest first', async () => {
     const value = await earlier(ownerId);
-    expect(value.shown).toBeNull();
+    expect(value.round).toBeNull();
+    expect(value.older).toBeNull();
+    expect(value.games.map((g) => g.id)).toEqual([6, 4, 3, 2, 1, 8].map(gameUuid));
     expect(value.moreRounds).toBe(false);
     expect(value.rounds.map((r) => [r.key, r.games, r.firstDay, r.lastDay])).toEqual([
       [`s-${seasonId}`, 1, '2026-11-20', '2026-11-20'],
@@ -70,19 +81,49 @@ describe('listEarlierGames', () => {
     expect(value.rounds[1]).toMatchObject({ seasonId, roundId: r2.id, number: 2, label: 'Week 2' });
   });
 
-  it('shows one round at a time, soonest first, and nothing for a key it does not offer', async () => {
+  it('keeps the list to a round chosen, newest first, and to every round for a key it does not offer', async () => {
     const value = await earlier(ownerId, `r-${r2.id}`);
-    expect(value.shown?.round.key).toBe(`r-${r2.id}`);
-    expect(value.shown?.games.map((g) => [g.id, g.status])).toEqual([
-      [gameUuid(3), 'postponed'],
+    expect(value.round?.key).toBe(`r-${r2.id}`);
+    expect(value.games.map((g) => [g.id, g.status])).toEqual([
       [gameUuid(4), 'final'],
+      [gameUuid(3), 'postponed'],
     ]);
-    expect((await earlier(ownerId, `s-${seasonId}`)).shown?.games.map((g) => g.id)).toEqual([
-      gameUuid(6),
-    ]);
+    expect((await earlier(ownerId, `s-${seasonId}`)).games.map((g) => g.id)).toEqual([gameUuid(6)]);
     for (const wrong of ['', 'r-nothing', `r-${gameUuid(1)}`, `s-${otherSeasonId}`]) {
-      expect((await earlier(ownerId, wrong)).shown, wrong).toBeNull();
+      const all = await earlier(ownerId, wrong);
+      expect(all.round, wrong).toBeNull();
+      expect(all.games, wrong).toHaveLength(6);
     }
+  });
+
+  it('pages by start then id, newest first, the next page older than the last one shown', async () => {
+    // Two games at each minute, so the id decides between games that start together.
+    const count = earlierGamesPageSize * 2 + 3;
+    const many = Array.from({ length: count }, (_, i) =>
+      finalGame(100 + i, {
+        startsAt: new Date(Date.UTC(2026, 10, 1, 8) + Math.floor(i / 2) * 60_000).toISOString(),
+      }),
+    );
+    const state = { games: many, rounds: Object.fromEntries(many.map((g) => [g.id, r1])) };
+    const newestFirst = many.map((g) => g.id).reverse();
+    const seen: string[] = [];
+    let before: string | undefined;
+    for (let page = 0; page < 3; page += 1) {
+      const value = await earlier(ownerId, undefined, state, before);
+      seen.push(...value.games.map((g) => g.id));
+      expect(value.games.length).toBe(page < 2 ? earlierGamesPageSize : 3);
+      expect(value.older).toBe(page < 2 ? (value.games.at(-1)?.id ?? 'none') : null);
+      before = value.older ?? undefined;
+    }
+    expect(seen).toEqual(newestFirst);
+    // With a round chosen too; and an id of no game gives an empty page, not the first.
+    const inRound = await earlier(ownerId, `r-${r1.id}`, state, newestFirst[4]);
+    expect(inRound.games.map((g) => g.id)).toEqual(newestFirst.slice(5, 5 + earlierGamesPageSize));
+    expect((await earlier(ownerId, undefined, state, gameUuid(9999))).games).toEqual([]);
+    // Anything that is not an id is read as no page asked for: the newest.
+    expect((await earlier(ownerId, undefined, state, 'not-an-id')).games[0]?.id).toBe(
+      newestFirst[0],
+    );
   });
 
   it("gives a scorekeeper only what they may score, and a program's scorekeeper its program", async () => {
@@ -90,29 +131,15 @@ describe('listEarlierGames', () => {
     const assignments = [{ gameId: gameUuid(4), accountId: scorekeeperId }];
     const theirs = await earlier(scorekeeperId, `r-${r2.id}`, { settings, assignments });
     expect(theirs.rounds.map((r) => [r.key, r.games])).toEqual([[`r-${r2.id}`, 1]]);
-    expect(theirs.shown?.games.map((g) => g.id)).toEqual([gameUuid(4)]);
-    // A round with none of theirs is not offered, nor shown.
-    expect(
-      (await earlier(scorekeeperId, `r-${r1.id}`, { settings, assignments })).shown,
-    ).toBeNull();
+    expect(theirs.games.map((g) => g.id)).toEqual([gameUuid(4)]);
+    // A round with none of theirs is not offered: their games are listed, and only theirs.
+    const notTheirs = await earlier(scorekeeperId, `r-${r1.id}`, { settings, assignments });
+    expect(notTheirs.round).toBeNull();
+    expect(notTheirs.games.map((g) => g.id)).toEqual([gameUuid(4)]);
     const program = await earlier(programScorekeeperId, `r-${r1.id}`);
     expect(program.rounds.map((r) => r.key)).toEqual([`r-${r9.id}`]);
-    expect(program.shown).toBeNull();
-  });
-
-  it('shows at most its limit of one round, and says there are more', async () => {
-    const many = Array.from({ length: earlierRoundGamesLimit + 3 }, (_, i) =>
-      finalGame(100 + i, {
-        startsAt: new Date(Date.UTC(2026, 10, 1, 8) + i * 60_000).toISOString(),
-      }),
-    );
-    const value = await earlier(ownerId, `r-${r1.id}`, {
-      games: many,
-      rounds: Object.fromEntries(many.map((g) => [g.id, r1])),
-    });
-    expect(value.rounds.map((r) => r.games)).toEqual([earlierRoundGamesLimit + 3]);
-    expect(value.shown?.games.length).toBe(earlierRoundGamesLimit);
-    expect(value.shown?.more).toBe(true);
+    expect(program.round).toBeNull();
+    expect(program.games.map((g) => g.id)).toEqual([gameUuid(8)]);
   });
 
   // The review's M1: the rounds are counted from the person's own games, then cut.
@@ -140,28 +167,28 @@ describe('listEarlierGames', () => {
     const program = await earlier(programScorekeeperId, `r-${r9.id}`, state);
     expect(program.rounds.map((r) => [r.key, r.games])).toEqual([[`r-${r9.id}`, 1]]);
     expect(program.moreRounds).toBe(false);
-    expect(program.shown?.games.map((g) => g.id)).toEqual([gameUuid(950)]);
+    expect(program.games.map((g) => g.id)).toEqual([gameUuid(950)]);
     const owner = await earlier(ownerId, undefined, state);
     expect(owner.rounds).toHaveLength(earlierRoundsLimit);
     expect(owner.moreRounds).toBe(true);
   });
 
-  it("still shows an assigned-only scorekeeper's game behind more games than a round's limit", async () => {
-    const many = Array.from({ length: earlierRoundGamesLimit + 3 }, (_, i) =>
+  it("still shows an assigned-only scorekeeper's game behind more games than a page", async () => {
+    const many = Array.from({ length: earlierGamesPageSize + 3 }, (_, i) =>
       finalGame(100 + i, {
         startsAt: new Date(Date.UTC(2026, 10, 1, 8) + i * 60_000).toISOString(),
       }),
     );
-    const last = gameUuid(100 + earlierRoundGamesLimit + 2);
+    const first = gameUuid(100);
     const value = await earlier(scorekeeperId, `r-${r1.id}`, {
       games: many,
       rounds: Object.fromEntries(many.map((g) => [g.id, r1])),
       settings: scoringRule('assignedOnly'),
-      assignments: [{ gameId: last, accountId: scorekeeperId }],
+      assignments: [{ gameId: first, accountId: scorekeeperId }],
     });
     expect(value.rounds.map((r) => r.games)).toEqual([1]);
-    expect(value.shown?.games.map((g) => g.id)).toEqual([last]);
-    expect(value.shown?.more).toBe(false);
+    expect(value.games.map((g) => g.id)).toEqual([first]);
+    expect(value.older).toBeNull();
   });
 
   it('says whether the person sees every game, so an empty list speaks only of theirs', async () => {

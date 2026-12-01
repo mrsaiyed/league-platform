@@ -13,12 +13,7 @@ import type { DomainEvent, EventHandler, JobQueue } from '../../command/index.ts
 import type { ActivityEntry, Grant } from '../access/index.ts';
 import { dayIn, type StoredSetting } from '../leagues/index.ts';
 import { isClosed, isDecided } from './game-fields.ts';
-import {
-  earlierRoundsOf,
-  inEarlierRound,
-  isEarlierGame,
-  type GameWithRound,
-} from './earlier-rounds-of.ts';
+import { earlierPageOf, earlierRoundsOf, type GameWithRound } from './earlier-rounds-of.ts';
 import { needsResult, oldestFirst } from './needs-result.ts';
 import { inScoringReach } from './scoring-access.ts';
 import type {
@@ -402,16 +397,15 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
           s.today,
           limit,
         ),
-      listEarlierRound: async (accountId, reach, ref, limit) => ({
+      listEarlierGames: async (accountId, reach, filter, limit) => ({
         today: s.today,
-        games: s.games
-          .map((g) => withRound(s, g, accountId))
-          .filter(
-            (e) => isEarlierGame(e, s.today) && inEarlierRound(e, ref) && inScoringReach(reach, e),
-          )
-          .sort((a, b) => oldestFirst(a.game, b.game))
-          .slice(0, limit)
-          .map(({ round: _round, ...e }) => e),
+        games: earlierPageOf(
+          s.games.map((g) => withRound(s, g, accountId)),
+          s.today,
+          filter,
+          (e) => inScoringReach(reach, e),
+          limit,
+        ),
       }),
     },
   };

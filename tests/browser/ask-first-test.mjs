@@ -116,6 +116,22 @@ const gameOn = (page, id) => page.locator(`li[id="game-${id}"]`);
 /** A game on the games list by its two teams, away team first. */
 const gameNamed = (page, away, home) =>
   page.locator('li.admin-game[id^="game-"]').filter({ hasText: away }).filter({ hasText: home });
+/** A part of the Games screen by its own heading: "Needs a result", "Today", … */
+const part = (page, title) =>
+  page.locator('section.ui-section').filter({
+    has: page.getByRole('heading', { level: 2, name: title, exact: true }),
+  });
+/**
+ * Today's game of two teams, away team first, in the list it belongs to: "Needs a result"
+ * while it is past its start with no result, "Today" once called off. Never an earlier game
+ * of the same two teams, which Earlier games now lists at once (step 2.264).
+ */
+const todayGameNamed = (page, away, home) =>
+  part(page, 'Needs a result')
+    .or(part(page, 'Today'))
+    .locator('li.admin-game[id^="game-"]')
+    .filter({ hasText: away })
+    .filter({ hasText: home });
 const statusOf = (game) => game.locator('.ui-game-card').first().getAttribute('data-status');
 const idOf = async (game) => ((await game.getAttribute('id')) ?? '').slice('game-'.length);
 
@@ -713,7 +729,7 @@ if (browser) {
     const { context, page } = await signedInAs('local-scheduler-token');
     try {
       await openGames(page);
-      const game = gameNamed(page, 'Herons', 'Falcons');
+      const game = todayGameNamed(page, 'Herons', 'Falcons');
       const id = await idOf(game);
       const before = await publicLinkOf(page, id);
       await openGames(page);
@@ -901,7 +917,7 @@ if (browser) {
         await bears().getByRole('status').waitFor();
         // "Put it back on the schedule" on a cancelled game (Herons at Falcons): its one
         // change is made once, and nothing more.
-        const herons = () => gameNamed(page, 'Herons', 'Falcons');
+        const herons = () => todayGameNamed(page, 'Herons', 'Falcons');
         for (const gap of gaps) {
           await openGames(page);
           await tapToCallOff(herons(), 'Cancel the game');
@@ -1044,12 +1060,12 @@ if (browser) {
       const theirs = await signedInAs('local-scheduler-token');
       try {
         const page = mine.page;
-        const game = () => gameNamed(page, 'Herons', 'Falcons');
+        const game = () => todayGameNamed(page, 'Herons', 'Falcons');
         await openGames(page);
         await tapToCallOff(game(), 'Postpone');
         await questionOf(game()).waitFor();
         // Someone else cancels it meanwhile.
-        const other = () => gameNamed(theirs.page, 'Herons', 'Falcons');
+        const other = () => todayGameNamed(theirs.page, 'Herons', 'Falcons');
         await openGames(theirs.page);
         await tapToCallOff(other(), 'Cancel the game');
         await sayYes(other(), 'Yes, cancel it');

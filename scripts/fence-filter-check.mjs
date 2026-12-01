@@ -284,7 +284,6 @@ const excused = new Map([
   ...wholeFiles(
     'reads only through other query files, whose filters are checked there with these cases',
     'games-read-store.ts',
-    'list-earlier-round.ts',
     'list-games-by-ids.ts',
     'list-games-needing-result.ts',
     'standings-read-store.ts',
