@@ -24,7 +24,8 @@ export function getConfig(): Config {
 
 /**
  * The practice start (step 2.260, T-810): a start that brings a source export into the
- * made-up database. Its dev badge is hidden (T-831, apps/web/src/server/dev-badge.ts).
+ * made-up database. The dev badge is hidden on every start, this one included (T-831,
+ * widened by T-874; apps/web/src/server/dev-badge.ts).
  */
 export function isPracticeStart(): boolean {
   return (process.env['LOCAL_SOURCE_EXPORT'] ?? '').trim() !== '';

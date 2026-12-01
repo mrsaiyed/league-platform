@@ -48,6 +48,8 @@ let browser;
 const origin = `http://localhost:${await freePort()}`;
 const limit = { timeout: 60_000 };
 const league = 'still-waters';
+const skipped = 'harbor-city';
+const leftAtOnce = 'reed-marsh';
 const setupAt = (query = '') => `${origin}/${league}/admin/settings/setup${query}`;
 const wordsAt = `${origin}/${league}/admin/settings?section=league&setting=words`;
 // Season settings' scoring section: how games are recorded and the statistics kept.
@@ -101,7 +103,8 @@ const kinds = [
     // "I'll set it all myself": the platform's plain values, ours word, no groups; it asks
     // nothing, for the adult preset's rules are the plain starting values themselves.
     type: 'own',
-    // Suggests nothing: who plays stays what the stand-in's Still Waters holds, adults.
+    // Suggests nothing: who plays stays what the stand-in's Still Waters holds, adults (an
+    // answer its seed gave; a league made from nothing holds none and is under-18s).
     who: 'adult',
     name: 'I’ll set it all myself',
     asks: false,
@@ -119,7 +122,10 @@ if (built) {
     APP_ENV: 'test',
     PUBLIC_BASE_URL: origin,
     // The test's own league that is not set up (step 2.269, the stand-in's world only).
-    LOCAL_NOT_SET_UP: league,
+    // Harbor City too (fix 1): skipped with scripts on, and the whole set-up skipped from
+    // its first screen, without touching Still Waters' walk.
+    // Reed Marsh: the whole set-up skipped from its first screen with scripts off.
+    LOCAL_NOT_SET_UP: `${league},${skipped},${leftAtOnce}`,
   });
   await step('starting the server and the browser', async () => {
     await waitFor(`${origin}/`, server, [
@@ -129,9 +135,9 @@ if (built) {
   });
 }
 
-const signedIn = async () => {
+const signedIn = async (scripts = false) => {
   const context = await browser.newContext({
-    javaScriptEnabled: false,
+    javaScriptEnabled: scripts,
     viewport: { width: 390, height: 844 },
   });
   await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
@@ -232,7 +238,9 @@ const panelAsDesigned = async (page, label) => {
       return {
         nameLeft: name.left - box.left < 24,
         valueRight: box.right - value.right < 48 && value.left >= name.right,
-        oneLine: Math.abs(name.top - value.top) < 12 || value.top >= name.top,
+        // Side by side, never the value on a line under the name: their heights overlap
+        // (a value wrapped to two lines sits centred beside the name).
+        oneLine: value.top < name.bottom && value.bottom > name.top,
         chevron: getComputedStyle(row, '::after').content.includes('›'),
       };
     });
@@ -248,9 +256,9 @@ const panelAsDesigned = async (page, label) => {
     drawn.background,
   );
   note(
-    `${label}: every row has its name left, its value right and a chevron`,
+    `${label}: every row has its name left, its value right beside it and a chevron`,
     drawn.rows.length >= 7 &&
-      drawn.rows.every((row) => row.nameLeft && row.valueRight && row.chevron),
+      drawn.rows.every((row) => row.nameLeft && row.valueRight && row.oneLine && row.chevron),
     JSON.stringify(drawn.rows),
   );
 };
@@ -290,6 +298,70 @@ if (browser) {
     await picture(page, 'league-setup-type');
     const problems = await accessibilityProblems(page);
     note('the type question: no accessibility problem', problems.length === 0, problems.join('; '));
+    // Fix 1 (H1): a fresh type question has no answer chosen and its radios are required;
+    // "Skip this question" still goes on, saving nothing.
+    note(
+      'the fresh type question has no answer chosen',
+      (await page.locator('input[name="type"]:checked').count()) === 0,
+    );
+    await tap(page, page.getByRole('button', { name: 'Skip this question', exact: true }));
+    note(
+      'scripts off: "Skip this question" on the fresh type question reaches name and place',
+      (await screenOf(page)) === 'place',
+      page.url(),
+    );
+    await page.goto(`${origin}/${league}/admin`, limit);
+    note(
+      'scripts off: the skip saved nothing, the set-up still offered',
+      (await offerCount(page)) === 1,
+    );
+  });
+
+  await step('scripts off: the whole set-up skipped from its first screen', async () => {
+    await page.goto(`${origin}/${leftAtOnce}/admin`, limit);
+    note('Reed Marsh: the admin home offers the set-up', (await offerCount(page)) === 1);
+    await page.goto(`${origin}/${leftAtOnce}/admin/settings/setup?step=type`, limit);
+    await tap(page, page.getByRole('button', { name: 'Skip the set-up', exact: true }));
+    note(
+      'scripts off: "Skip the set-up" from the first screen reaches the admin home',
+      new URL(page.url()).pathname === `/${leftAtOnce}/admin`,
+      page.url(),
+    );
+    note('scripts off: the home no longer offers the set-up', (await offerCount(page)) === 0);
+  });
+
+  await step('scripts on: the fresh type question skipped, then the whole set-up', async () => {
+    const live = await signedIn(true);
+    const setupOf = (query) => `${origin}/${skipped}/admin/settings/setup${query}`;
+    await live.goto(`${origin}/${skipped}/admin`, limit);
+    note('Harbor City: the admin home offers the set-up', (await offerCount(live)) === 1);
+    await live.goto(setupOf('?step=type'), limit);
+    note(
+      'scripts on: the fresh type question has no answer chosen',
+      (await live.locator('form[data-setup-step="type"] input[name="type"]:checked').count()) === 0,
+    );
+    await Promise.all([
+      live.waitForURL((url) => url.searchParams.get('step') === 'place', limit),
+      live.getByRole('button', { name: 'Skip this question', exact: true }).click(limit),
+    ]);
+    await live.locator('form[data-setup-step="place"]').waitFor(limit);
+    note(
+      'scripts on: "Skip this question" reaches name and place',
+      (await screenOf(live)) === 'place',
+    );
+    await live.goto(setupOf('?step=type'), limit);
+    await Promise.all([
+      live.waitForURL((url) => url.pathname === `/${skipped}/admin`, limit),
+      live.getByRole('button', { name: 'Skip the set-up', exact: true }).click(limit),
+    ]);
+    await live.locator('main').first().waitFor(limit);
+    note(
+      'scripts on: "Skip the set-up" from the first screen reaches the admin home',
+      new URL(live.url()).pathname === `/${skipped}/admin`,
+      live.url(),
+    );
+    note('scripts on: the home no longer offers the set-up', (await offerCount(live)) === 0);
+    await live.context().close();
   });
 
   for (const kind of kinds) {

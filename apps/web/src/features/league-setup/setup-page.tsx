@@ -88,7 +88,16 @@ function StepForm({
         {skip ? (
           <>
             {' '}
-            <button type="submit" className="ui-button" name="intent" value={setupIntents.skip}>
+            {/* Drawn as the mock's plain "Skip" beside Next (L4). It saves nothing, so the
+                browser never checks the screen's fields first: a fresh type question has no
+                answer chosen and its radios are required (fix 1, H1). */}
+            <button
+              type="submit"
+              className="league-setup-skip"
+              formNoValidate
+              name="intent"
+              value={setupIntents.skip}
+            >
               {t('leagueSetup.skip')}
             </button>
           </>
@@ -616,8 +625,8 @@ export async function SetupPage({
         <input type="hidden" name="step" value={step} />
         <button
           type="submit"
-          className="ui-button"
-          data-kind="quiet"
+          className="league-setup-skip"
+          formNoValidate
           name="intent"
           value={setupIntents.skipAll}
         >

@@ -80,8 +80,12 @@ const readyMadeSetup: LeagueSetup = {
 
 /**
  * LOCAL_NOT_SET_UP (step 2.269). FOR LOCAL WORK AND TESTS ONLY. The named made-up league
- * starts as a league made from nothing does: not set up, no kind, no team count, so its
- * owner is offered the set-up. A league that is not there stops the app.
+ * starts with the set-up a league made from nothing has: not set up, no kind, no team
+ * count, so its owner is offered the set-up. Everything else it holds stays as seeded,
+ * who plays included: Still Waters' adults (step 2.192) are an answer already given, not
+ * the unanswered who plays of a league made from nothing, which is treated as under-18s
+ * (design, league types section 1; `league:make --empty`). A league that is not there
+ * stops the app.
  */
 export function startNotSetUp(leagues: readonly LeagueWorld[], slug: string): void {
   const league = leagues.find((l) => l.slug === slug);

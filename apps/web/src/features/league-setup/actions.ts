@@ -21,12 +21,16 @@ export async function setupAction(form: FormData): Promise<void> {
   const deps = (await webPorts()).adminSettings.seasons;
   const league = view.context.league;
   const go = await runSetupStep(fields, context, deps);
+  const path = leagueUrl(league, 'admin-area', { area: 'settings', subpath: ['setup'] });
   // Who plays answered here: the kind no longer preselects it in this set-up (S-255, T-873).
   if (answersWho(fields, go)) {
-    const path = leagueUrl(league, 'admin-area', { area: 'settings', subpath: ['setup'] });
     (await cookies()).set(whoAnsweredCookie, 'yes', whoAnsweredOptions(path, secureCookies()));
   }
-  if (go.home) return redirect(leagueUrl(league, 'admin'));
+  if (go.home) {
+    // The set-up ended, finished or skipped whole: its mark goes with it (fix 1, L1).
+    (await cookies()).delete({ name: whoAnsweredCookie, path });
+    return redirect(leagueUrl(league, 'admin'));
+  }
   return redirect(
     leagueUrl(league, 'admin-area', {
       area: 'settings',
