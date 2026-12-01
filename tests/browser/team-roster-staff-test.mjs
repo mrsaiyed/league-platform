@@ -39,6 +39,9 @@ if (!process.argv.includes('--no-build')) {
 const phone = { width: 390, height: 844 };
 const pictures = new URL('../../.local/pictures-2.219/', import.meta.url);
 const teamPath = '/north-valley/teams/falcons';
+// The same Falcons last season (a completed one, tied by lineage): the newest team decides
+// for every season of it (S-259, fix 3 of step 2.219).
+const earlierPath = `${teamPath}?season=spring-2026`;
 const notShared = "This team's roster is not shared on the site.";
 const staffOnly = "Only the team's staff and the league's admins";
 
@@ -146,6 +149,30 @@ async function visitorChecks(browser, origin, before) {
     note('signed out: no sideways scrolling', wide <= phone.width, String(wide));
     await page.screenshot({ path: new URL('team-page-not-shared.png', pictures).pathname });
 
+    // Last season's Falcons: withheld too, by this season's setting.
+    await page.goto(`${origin}${earlierPath}`);
+    const earlierWords = await page.locator('main').innerText();
+    note(
+      "signed out: last season's team page says the roster is not shared",
+      earlierWords.includes(notShared),
+    );
+    note(
+      "signed out: last season's team page has no roster table",
+      (await rosterOf(page)).length === 0,
+    );
+    const earlierDrawn = await page.content();
+    const earlierSent = await sentAs(visitor, origin, earlierPath);
+    for (const name of before.earlierNames) {
+      const leaks = writings(name).filter(
+        (w) => earlierDrawn.includes(w) || earlierSent.includes(w),
+      );
+      note(
+        `signed out: last season's team page holds nothing of ${name}`,
+        leaks.length === 0,
+        String(leaks),
+      );
+    }
+
     // The game whose box score named them before.
     const game = await sentAs(visitor, origin, before.game);
     for (const name of before.gameNames) {
@@ -176,13 +203,15 @@ async function shownNow(browser, origin) {
     const games = await page
       .locator('main a[href*="/north-valley/games/"]')
       .evaluateAll((links) => [...new Set(links.map((a) => new URL(a.href).pathname))]);
+    await page.goto(`${origin}${earlierPath}`);
+    const earlierNames = await rosterOf(page);
     // The first of their games whose box score names one of them.
     for (const game of games) {
       const html = await sentAs(visitor, origin, game);
       const gameNames = names.filter((name) => html.includes(name));
-      if (gameNames.length > 0) return { names, sent, game, gameNames };
+      if (gameNames.length > 0) return { names, sent, game, gameNames, earlierNames };
     }
-    return { names, sent, game: '', gameNames: [] };
+    return { names, sent, game: '', gameNames: [], earlierNames };
   } finally {
     await visitor.close();
   }
@@ -202,6 +231,11 @@ if (built) {
     const before = await shownNow(browser, origin);
     note('before: the team page lists people', before.names.length > 0, String(before.names));
     note('before: one of their games names them', before.gameNames.length > 0, before.game);
+    note(
+      "before: last season's team page lists people",
+      before.earlierNames.length > 0,
+      String(before.earlierNames),
+    );
     const adminNames = await setRoster(browser, origin, false, 'staff');
     note(
       'scripts off: the admin page still lists the team people',
@@ -219,6 +253,11 @@ if (built) {
       'shown again: the team page lists the same people',
       JSON.stringify(again.names) === JSON.stringify(before.names),
       String(again.names),
+    );
+    note(
+      "shown again: last season's team page lists the same people",
+      JSON.stringify(again.earlierNames) === JSON.stringify(before.earlierNames),
+      String(again.earlierNames),
     );
   } catch (error) {
     failures.push(whatWentWrong(error));

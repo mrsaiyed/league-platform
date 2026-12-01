@@ -13,7 +13,14 @@ import type { RosterEntryRecord, TeamRecord, TeamsTx } from './ports.ts';
 export type MemoryTeams = {
   status: string;
   /** Seasons and the program each belongs to. */
-  seasons: { id: string; programId: string; status?: string; rules?: unknown }[];
+  seasons: {
+    id: string;
+    programId: string;
+    status?: string;
+    rules?: unknown;
+    /** yyyy-mm-dd; none counts as the newest, then the order given (T-892's newest team). */
+    startsOn?: string;
+  }[];
   divisions: { id: string; seasonId: string; binned: boolean }[];
   teams: TeamRecord[];
   /** People of the league (not merged away), in or out of the bin. */
@@ -337,6 +344,18 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
         lockLeague: async () => {},
         seasonArchived: async (seasonId) =>
           s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
+        lineageRosterVisibility: async (teamId) => {
+          const lineageId = s.teams.find((t) => t.id === teamId)?.lineageId;
+          const when = (seasonId: string): string => {
+            const at = s.seasons.findIndex((x) => x.id === seasonId);
+            return `${s.seasons[at]?.startsOn ?? '9999-12-31'}/${String(at).padStart(6, '0')}`;
+          };
+          const newest = s.teams
+            .filter((t) => t.lineageId === lineageId && !t.binned)
+            .filter((t) => s.seasons.some((x) => x.id === t.seasonId))
+            .sort((a, b) => when(b.seasonId).localeCompare(when(a.seasonId)))[0];
+          return newest?.rosterVisibility;
+        },
         seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
         listTablePlayers: async (seasonId) =>
           s.roster.flatMap((e) => {

@@ -34,6 +34,7 @@ import {
   createWorldSeason,
   currentWorldSeasonOf,
 } from './stand-in-world-new-season.ts';
+import { worldRosterVisibility } from './stand-in-world-roster-visibility.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
 import type { LeagueWorld, SavedPlayerTotals, WorldDivision } from './stand-in-world-state.ts';
 import type { Frozen, ReadWorld } from './stand-in-world.ts';
@@ -262,10 +263,11 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
     seasonStatKeys: async (seasonId) => at()?.seasons.find((x) => x.id === seasonId)?.statKeys,
     teams: async (seasonId) => {
       const season = at()?.seasons.find((x) => x.id === seasonId);
-      if (season === undefined || season.status === 'draft') return [];
+      const world = at();
+      if (world === undefined || season === undefined || season.status === 'draft') return [];
       // As queries/list-season-teams.ts: a team in the bin with a result stays, marked.
-      return (at()?.teams ?? [])
-        .filter((t) => t.seasonId === seasonId && inStandings(at()?.games ?? [], t))
+      return world.teams
+        .filter((t) => t.seasonId === seasonId && inStandings(world.games, t))
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
         .map((t) => ({
           id: t.id,
@@ -274,7 +276,8 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
           color: t.color,
           divisionId: t.divisionId,
           statsVisibility: t.statsVisibility,
-          rosterVisibility: t.rosterVisibility,
+          // S-259 as list-season-teams.ts: the lineage's setting, through its newest team.
+          rosterVisibility: worldRosterVisibility(world, t),
           removed: t.binned,
           left: t.left,
         }));

@@ -91,8 +91,12 @@ export const createTeam = defineCommand({
         return fail({ code: 'same-team-not-found' });
       }
       lineageId = earlier.lineageId;
-      // T-892: the team it continues keeps its roster setting (S-259), as a copied one does.
-      if (input.rosterVisibility !== 'staff') rosterVisibility = earlier.rosterVisibility;
+      // T-892: the team it continues keeps its lineage's current roster setting (S-259), its
+      // newest team's, whichever row of the lineage is named, as a copied one does.
+      if (input.rosterVisibility !== 'staff') {
+        rosterVisibility =
+          (await tx.teams.lineageRosterVisibility(earlier.id)) ?? earlier.rosterVisibility;
+      }
     }
     const created = await tx.teams.create({
       ...(lineageId === undefined ? {} : { lineageId }),

@@ -15,6 +15,7 @@ import type {
 } from '@srleagues/core';
 import { tickedButGrownOn } from '@srleagues/core';
 import { dayIn, minorAt, recordedOnly, walkUpIn } from './stand-in-world-clock.ts';
+import { worldLineageRosterVisibility } from './stand-in-world-roster-visibility.ts';
 import { newId } from './stand-in-world-ids.ts';
 import { uniqueJerseysOf } from './stand-in-world-games.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
@@ -62,8 +63,8 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
         {
           id,
           ...t,
-          rosterVisibility: 'shown',
-          lineageId: newId(),
+          rosterVisibility: t.rosterVisibility ?? 'shown',
+          lineageId: t.lineageId ?? newId(),
           binned: false,
           left: false,
           version: 1,
@@ -207,6 +208,10 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
     lockLeague: async () => {},
     seasonArchived: async (seasonId) =>
       s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
+    lineageRosterVisibility: async (teamId) => {
+      const team = s.teams.find((t) => t.id === teamId);
+      return team === undefined ? undefined : worldLineageRosterVisibility(s, team.lineageId);
+    },
     seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
     listTablePlayers: async (seasonId) =>
       s.roster

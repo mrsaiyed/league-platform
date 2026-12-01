@@ -490,7 +490,7 @@ describe("a roster kept to the team's staff (S-259)", () => {
     expect(await inLeague((scope) => listPublicRoster(scope, hawks, display))).toEqual(before);
   });
 
-  it('withholds the same team in every season while one of a season not archived is kept to staff (fix 2)', async () => {
+  it('withholds the same team in every season when its newest team is kept to staff (fixes 2 and 3)', async () => {
     const L = league.leagueId;
     const { lineage_id: lineage } = await one<{ lineage_id: string }>(
       pglite,
@@ -508,6 +508,9 @@ describe("a roster kept to the team's staff (S-259)", () => {
       name: 'Hawks',
       lineageId: lineage,
     });
+    await pglite.query("update seasons set starts_on = '2027-09-01' where id = $1", [
+      draftSeasonId,
+    ]);
     // A team of another lineage in last season: never withheld by the Hawks' setting.
     const stranger = await newTeam(pglite, L, oldSeasonId, { slug: 'kites', name: 'Kites' });
     const samira = await newPerson(pglite, L, { firstName: 'Samira', lastName: 'Okafor' });
@@ -538,9 +541,9 @@ describe("a roster kept to the team's staff (S-259)", () => {
       expect(before.team?.rosterShared).toBe(true);
       expect(settingOf(before, lastYear)).toEqual(['shown', 'shown']);
 
-      // This season's team kept to staff: last season's is withheld too.
-      for (const keeper of [hawks, nextYear]) {
-        await set(keeper, 'staff');
+      const hawksPage = async () =>
+        (await inLeague((scope) => listPublicRoster(scope, hawks, display))).shared;
+      const withheld = async () => {
         const sent = await lastYearSent(display);
         expect(sent.roster).toEqual({ shared: false, lines: [] });
         expect(new Map(sent.many).get(lastYear)).toEqual({ shared: false, lines: [] });
@@ -550,38 +553,60 @@ describe("a roster kept to the team's staff (S-259)", () => {
         expect(settingOf(sent, stranger)).toEqual(['shown', 'shown']);
         const out = JSON.stringify(sent);
         for (const secret of secrets) expect(out).not.toContain(secret);
-        // The current season's own page follows as well.
-        const now = await inLeague((scope) => listPublicRoster(scope, hawks, display));
-        expect(now).toEqual({ shared: false, lines: [] });
-        // Its own coach (last season's team) and the league's admins still get it.
-        for (const viewer of [
-          { ...display, viewer: { ...display.viewer, staffOfTeamIds: [lastYear] } },
-          { ...display, viewer: { ...display.viewer, leagueAdmin: true } },
-        ]) {
-          expect((await lastYearSent(viewer)).roster).toEqual(before.roster);
-        }
-        // Switched back, every season shows them again.
-        await set(keeper, 'shown');
-        expect(await lastYearSent(display)).toEqual(before);
+      };
+
+      // The newest team (next season's, being set up) decides: kept to staff, every season
+      // of the Hawks is withheld, this season's and last season's (a completed one) too.
+      await set(nextYear, 'staff');
+      await withheld();
+      expect(await hawksPage()).toBe(false);
+      // Its own coach (last season's team) and the league's admins still get it.
+      for (const viewer of [
+        { ...display, viewer: { ...display.viewer, staffOfTeamIds: [lastYear] } },
+        { ...display, viewer: { ...display.viewer, leagueAdmin: true } },
+      ]) {
+        expect((await lastYearSent(viewer)).roster).toEqual(before.roster);
       }
+      // Switched back, every season shows them again.
+      await set(nextYear, 'shown');
+      expect(await lastYearSent(display)).toEqual(before);
 
-      // A completed season keeps its own row: last season's team kept to staff stays
-      // withheld, and does not reach forward to this season's (an archived season, T-376).
-      await set(lastYear, 'staff');
-      expect((await lastYearSent(display)).roster).toEqual({ shared: false, lines: [] });
-      expect((await inLeague((scope) => listPublicRoster(scope, hawks, display))).shared).toBe(
-        true,
-      );
-      await set(lastYear, 'shown');
+      // An older team kept to staff is withheld in its own season only: the newest decides.
+      await set(hawks, 'staff');
+      expect(await hawksPage()).toBe(false);
+      expect(await lastYearSent(display)).toEqual(before);
 
-      // A team of the lineage in the bin, or in a season in the bin, withholds nothing.
+      // The staff newest team in the bin: the one before decides (this season's, staff).
       await set(nextYear, 'staff');
       await pglite.query('update teams set deleted_at = now() where id = $1', [nextYear]);
+      await withheld();
+      await set(hawks, 'shown');
+      expect(await lastYearSent(display)).toEqual(before);
+      await set(hawks, 'staff');
+
+      // The staff season completed: nothing changes, the season before is still withheld.
+      await pglite.query("update seasons set status = 'completed' where id = $1", [seasonId]);
+      try {
+        await withheld();
+        expect(await hawksPage()).toBe(false);
+      } finally {
+        await pglite.query("update seasons set status = 'active' where id = $1", [seasonId]);
+      }
+      await set(hawks, 'shown');
+
+      // A completed season's own staff row is withheld in its own season, and does not
+      // reach forward: the newest team decides the others.
+      await set(lastYear, 'staff');
+      expect((await lastYearSent(display)).roster).toEqual({ shared: false, lines: [] });
+      expect(await hawksPage()).toBe(true);
+      await set(lastYear, 'shown');
       expect(await lastYearSent(display)).toEqual(before);
     } finally {
       await pglite.query('update teams set deleted_at = now() where id = any($1)', [
         [lastYear, nextYear, stranger],
       ]);
+      await pglite.query("update teams set roster_visibility = 'shown' where id = $1", [hawks]);
+      await pglite.query('update seasons set starts_on = null where id = $1', [draftSeasonId]);
     }
   });
 });

@@ -12,6 +12,7 @@ import {
   removeTablePlayer,
   reviewTablePlayer,
   findScheduleDraft,
+  findLineageRosterVisibility,
   findSeasonProgramId,
   findSeasonRules,
   lockLeagueRow,
@@ -76,6 +77,7 @@ export function teamsStore(scope: LeagueScope): TeamsStore {
         throw new Error('teams store: the league is not there.');
       }
     },
+    lineageRosterVisibility: (teamId) => findLineageRosterVisibility(scope, teamId),
     seasonProgramId: (seasonId) => findSeasonProgramId(scope, seasonId),
     seasonArchived: (seasonId) => seasonIsArchived(scope, seasonId),
     listTablePlayers: (seasonId) => listTablePlayersToReview(scope, seasonId),

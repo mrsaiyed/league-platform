@@ -446,4 +446,38 @@ describe("a team's roster setting on the database (S-259)", () => {
     expect(await rosterOf(continued.teamId)).toMatchObject({ roster_visibility: 'staff' });
     expect(await rosterOf(fresh.teamId)).toMatchObject({ roster_visibility: 'shown' });
   });
+
+  it("gives a team continued from an older row of the lineage the lineage's current setting (T-892, fix 3)", async () => {
+    const a = await league();
+    await pglite.query(`update seasons set starts_on = '2025-09-01' where id = $1`, [a.seasonId]);
+    const first = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+    const secondSeasonId = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    await pglite.query(`update seasons set starts_on = '2026-09-01' where id = $1`, [
+      secondSeasonId,
+    ]);
+    const second = value(
+      await createTeam(
+        a.as,
+        { ...hawks, seasonId: secondSeasonId, sameTeamAs: first.teamId },
+        deps,
+      ),
+    );
+    value(
+      await setTeamRosterVisibility(
+        a.as,
+        { teamId: second.teamId, version: 1, rosterVisibility: 'staff' },
+        deps,
+      ),
+    );
+    // The first season's row says shown; the lineage's newest team says staff.
+    const thirdSeasonId = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    await pglite.query(`update seasons set starts_on = '2027-09-01' where id = $1`, [
+      thirdSeasonId,
+    ]);
+    const third = value(
+      await createTeam(a.as, { ...hawks, seasonId: thirdSeasonId, sameTeamAs: first.teamId }, deps),
+    );
+    expect(await rosterOf(first.teamId)).toMatchObject({ roster_visibility: 'shown' });
+    expect(await rosterOf(third.teamId)).toMatchObject({ roster_visibility: 'staff' });
+  });
 });

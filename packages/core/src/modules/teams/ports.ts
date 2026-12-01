@@ -247,6 +247,12 @@ export type TeamsStore = {
    * additions to one roster are counted one after the other.
    */
   readonly lockLeague: () => Promise<void>;
+  /**
+   * The roster setting (S-259) of the newest team of this team's lineage (not in the bin,
+   * of a season not in the bin, by its season's start), as the public site follows it;
+   * undefined if there is none (T-892).
+   */
+  readonly lineageRosterVisibility: (teamId: string) => Promise<string | undefined>;
   /** The program a season belongs to (where a team's permission is checked), or undefined. */
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
   /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */

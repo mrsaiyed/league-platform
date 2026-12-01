@@ -10,9 +10,6 @@ import { sql, type RawBuilder } from 'kysely';
 /** The seasons whose pages, standings, statistics and games the public may read. */
 export const publicSeasonStatuses = ['active', 'completed'] as const;
 
-/** An archived season (O-12): the completed state, not another one (T-376). */
-export const archivedSeasonStatus = 'completed' as const;
-
 /** A game whose result counts: played to the end, or decided by a forfeit. */
 export const decidedGameStatuses = ['final', 'forfeit'] as const;
 

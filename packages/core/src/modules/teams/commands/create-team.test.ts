@@ -216,6 +216,46 @@ describe('createTeam', () => {
       expect(db.state.teams.at(-1)?.rosterVisibility).toBe('shown');
     });
 
+    it("takes the lineage's current setting, its newest team's, from whichever row is named (fix 3)", async () => {
+      const laterSeasonId = '01900000-0000-7000-8000-0000000000c4';
+      const { db, deps, as } = memoryTeams({
+        seasons: [
+          ...seasons,
+          { id: earlierSeasonId, programId: 'p1', startsOn: '2025-09-01' },
+          { id: laterSeasonId, programId: 'p1', startsOn: '2026-01-10' },
+        ],
+        teams: [
+          earlier,
+          team(4, {
+            seasonId: laterSeasonId,
+            lineageId: 'lineage-club',
+            rosterVisibility: 'staff',
+          }),
+        ],
+      });
+      await createTeam(as(ownerId), { ...input, sameTeamAs: earlier.id }, deps);
+      expect(db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
+      // The newest team in the bin: the one before decides.
+      const binned = memoryTeams({
+        seasons: [
+          ...seasons,
+          { id: earlierSeasonId, programId: 'p1', startsOn: '2025-09-01' },
+          { id: laterSeasonId, programId: 'p1', startsOn: '2026-01-10' },
+        ],
+        teams: [
+          earlier,
+          team(4, {
+            seasonId: laterSeasonId,
+            lineageId: 'lineage-club',
+            rosterVisibility: 'staff',
+            binned: true,
+          }),
+        ],
+      });
+      await createTeam(binned.as(ownerId), { ...input, sameTeamAs: earlier.id }, binned.deps);
+      expect(binned.db.state.teams.at(-1)?.rosterVisibility).toBe('shown');
+    });
+
     it('keeps a continued team kept to staff so when shown is said; staff said wins over shown', async () => {
       const kept = withEarlier();
       kept.db.state.teams[0] = { ...earlier, rosterVisibility: 'staff' };

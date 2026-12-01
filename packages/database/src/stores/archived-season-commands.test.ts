@@ -217,16 +217,18 @@ describe("an admin's open correction lets in only those who may correct games (O
 });
 
 describe('the rest of an archived season is read-only (O-12)', () => {
-  it("refuses keeping a team's roster to its staff, and changes nothing (S-259)", async () => {
+  it("still lets the league's admins keep a team's roster to its staff, and back (S-259, fix 3)", async () => {
+    // The one change allowed in an archived season: it changes what the public sees, never
+    // a result. A read-only league still refuses it (role-matrix.test.ts, U-9).
     const s = await aSeason();
     await s.archive();
+    const set = (version: number, rosterVisibility: string) =>
+      setTeamRosterVisibility(s.owner, { teamId: s.home, version, rosterVisibility }, deps);
+    expect(await set(1, 'staff')).toEqual({ ok: true, value: { version: 2 } });
     expect(
-      await setTeamRosterVisibility(
-        s.owner,
-        { teamId: s.home, version: 1, rosterVisibility: 'staff' },
-        deps,
-      ),
-    ).toEqual(refused);
+      await one(pglite, 'select roster_visibility from teams where id = $1', [s.home]),
+    ).toEqual({ roster_visibility: 'staff' });
+    expect(await set(2, 'shown')).toEqual({ ok: true, value: { version: 3 } });
     expect(
       await one(pglite, 'select roster_visibility from teams where id = $1', [s.home]),
     ).toEqual({ roster_visibility: 'shown' });

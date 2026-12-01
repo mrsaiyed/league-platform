@@ -3,14 +3,17 @@
 // everyone else is sent none of them. Only the league's admins set it: the owner and an
 // admin of the whole league (`teams.manage` across the league, T-889). An admin limited to
 // one program is refused, as it is not sent a staff-only roster either (record 085); a
-// coach's own say waits for stage 4. Not while the league is archived or suspended (U-9). The save names the version it started from (T-46).
+// coach's own say waits for stage 4. Not while the league is archived or suspended (U-9).
+// It may be set on a team of a completed (archived) season, an exception to O-12 for this
+// command alone (fix 3 of step 2.219): it changes what the public site shows, never a
+// result, and a team not tied to the next season by lineage can be reached no other way.
+// The save names the version it started from (T-46).
 import { z } from 'zod';
 import { leagueScope, recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { mayChangeTeams } from '../policy.ts';
 import type { TeamsTx } from '../ports.ts';
 import { teamRosterVisibility } from '../team-fields.ts';
-import { teamInArchivedSeason } from '../archived-season.ts';
 
 export type SetTeamRosterVisibilityError = {
   readonly code: 'team-not-found' | 'changed-since-read';
@@ -19,7 +22,6 @@ export type SetTeamRosterVisibilityError = {
 export const setTeamRosterVisibility = defineCommand({
   name: 'teams.set_roster_visibility',
   permission: 'teams.manage',
-  refusedInArchivedSeason: teamInArchivedSeason,
   input: z.object({
     teamId: z.uuid(),
     version: z.number().int().positive(),
