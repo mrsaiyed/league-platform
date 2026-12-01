@@ -1742,10 +1742,71 @@
   block-size: 0;
   margin-block-end: -3px;
 }
-.court-pregame ~ .court-hint p:nth-of-type(n + 3) {
+.court-pregame ~ .court-help .court-hint p:nth-of-type(n + 3) {
   display: none;
 }
-.court[data-stage='lineups'] .court-hint {
+.court[data-stage='lineups'] .court-help {
+  display: none;
+}
+/* The how-to sits behind the "?" (S-223, step 2.266): the button, 44 high, stands at the
+   start of the row; the sentences, once it is tapped, take the rest of the row. */
+.court-help {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  flex: 0 1 auto;
+  min-block-size: 44px;
+  min-inline-size: 0;
+}
+.court-help-button {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 1px solid var(--court-muted);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--court-muted);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.court-help .court-hint {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  align-self: stretch;
+}
+/* Where the pad has height to spare (a tablet), the sentences keep the pad's whole width
+   and stand under the button. */
+@media (min-width: 700px) and (min-height: 760px) {
+  .court-help {
+    flex-direction: column;
+  }
+  .court-help .court-hint {
+    flex: 0 1 auto;
+    align-self: auto;
+  }
+}
+/* Where the pad holds the latest play's line (a phone either way up) the button stands at
+   the end of that line's row, which gives up its width for it: a short phone (390 x 664)
+   has no height for a row of its own. */
+@media (max-width: 699px), (max-height: 520px), (min-width: 880px) and (max-height: 759px) {
+  .court-rest:has(.court-slot-rest:not(:empty)) {
+    position: relative;
+  }
+  .court-rest:has(.court-slot-rest:not(:empty)) .court-help {
+    min-block-size: 0;
+  }
+  .court-rest:has(.court-slot-rest:not(:empty)) .court-help-button {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+  .court-slot-rest:not(:empty) {
+    margin-inline-end: 52px;
+  }
+}
+.court-hint[hidden] {
   display: none;
 }
 /* How to substitute is said in the words that fit what is on the screen: the second
@@ -3985,8 +4046,12 @@
    line and the latest play now show), and its first while the Start clock button or the
    way to the next period stands over it. ------------------------------------------- */
 @media (max-width: 699px), (max-height: 520px), (min-width: 880px) and (max-height: 759px) {
-  .court-slot-rest:not(:empty) ~ .court-hint p:nth-of-type(n + 4),
-  .court-pad[data-start] .court-slot-rest:not(:empty) ~ .court-hint p:nth-of-type(n + 2) {
+  .court-slot-rest:not(:empty) ~ .court-help .court-hint p:nth-of-type(n + 4),
+  .court-pad[data-start]
+    .court-slot-rest:not(:empty)
+    ~ .court-help
+    .court-hint
+    p:nth-of-type(n + 2) {
     display: none;
   }
   /* Under that line the hint has no title of its own drawn: the line over it sets it
@@ -3994,7 +4059,7 @@
      it (a phone in its browser, the Start clock button offered and a sentence being
      said). It is still the hint's heading for a screen reader: out of sight, never out
      of the page. */
-  .court-slot-rest:not(:empty) ~ .court-hint .court-label {
+  .court-slot-rest:not(:empty) ~ .court-help .court-hint .court-label {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

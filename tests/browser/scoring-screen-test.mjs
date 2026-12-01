@@ -276,6 +276,9 @@ async function tapWhereItIs(page, locator, what) {
  * counted as showing only where it is inside the hint's own place.
  */
 async function restFits(page, label, when, { latest = true } = {}) {
+  // The how-to is behind its "?" (S-223, step 2.266): opened to be measured, closed after.
+  const help = page.locator('[data-pad] [data-help-button]');
+  await help.click();
   await twoFrames(page);
   const { width, height } = page.viewportSize();
   const logHasItsPanel = width >= 880 && height >= 760;
@@ -327,6 +330,7 @@ async function restFits(page, label, when, { latest = true } = {}) {
         : rest.line === null),
     JSON.stringify({ ...rest, expected: { sentences, lineExpected } }),
   );
+  await help.click();
 }
 
 /**

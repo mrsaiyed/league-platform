@@ -758,6 +758,11 @@ describe('the frame (checklist A3, A4, A6, I7, T1; DESIGN.md section 7, line 11)
     // The hint, in four sentences (I7).
     const hint = html.slice(html.indexOf('data-hint=""'));
     expect(hint.slice(0, hint.indexOf('</div>')).match(/<p>/g)).toHaveLength(4);
+    // Behind the "?" (S-223, step 2.266): closed, hidden, and the button names it. The
+    // sentences are in the page all the same.
+    expect(html).toMatch(
+      /<button type="button" class="court-help-button" data-help-button="" aria-expanded="false" aria-controls="court-help-body" aria-label="How to score">\?<\/button><div class="court-hint" data-hint="" id="court-help-body" hidden="">/,
+    );
     // No game's day and time: only the teams.
     expect(drawn(device.view(), { when: null })).not.toContain('court-title-when');
   });

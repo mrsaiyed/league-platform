@@ -28,6 +28,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type Ref,
+  useState,
 } from 'react';
 import {
   ClockButton,
@@ -710,23 +711,51 @@ function Pad(props: CourtViewProps) {
               {props.noticesIn === 'pad' ? props.notices : null}
             </div>
           ) : (
-            <div className="court-hint" data-hint="">
-              <h2 className="court-label">{t('tracker.hint.title')}</h2>
-              <p>{t('tracker.hint.players')}</p>
-              {/* The hint says only what this size offers: where the bench is folded away
-                (a short phone) there is no bench tile to tap or drag, and the stylesheet
-                shows the second wording in place of the first. */}
-              <p>
-                <span className="court-hint-bench">{t('tracker.hint.subs')}</span>
-                <span className="court-hint-folded">{t('tracker.hint.subsFolded')}</span>
-              </p>
-              {props.turnovers === false ? null : <p>{t('tracker.hint.turnovers')}</p>}
-              <p>{t('tracker.hint.saved')}</p>
-            </div>
+            <HowTo t={t} turnovers={props.turnovers !== false} />
           )}
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * The how-to behind a "?" (S-223, step 2.266): closed until the button is tapped, then
+ * open until it is tapped again. The sentences are always in the page, hidden while
+ * closed, so the button names them (aria-controls). The scoring screen is drawn by the
+ * device's scripts alone (the game is opened from the device), so there is no page
+ * without scripts on which the help could be out of reach.
+ */
+function HowTo(props: { readonly t: Translate; readonly turnovers: boolean }) {
+  const { t, turnovers } = props;
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="court-help" data-help="" data-open={open ? '' : undefined}>
+      <button
+        type="button"
+        className="court-help-button"
+        data-help-button=""
+        aria-expanded={open}
+        aria-controls="court-help-body"
+        aria-label={t('tracker.hint.button')}
+        onClick={() => setOpen(!open)}
+      >
+        {t('tracker.hint.mark')}
+      </button>
+      <div className="court-hint" data-hint="" id="court-help-body" hidden={!open}>
+        <h2 className="court-label">{t('tracker.hint.title')}</h2>
+        <p>{t('tracker.hint.players')}</p>
+        {/* The hint says only what this size offers: where the bench is folded away
+            (a short phone) there is no bench tile to tap or drag, and the stylesheet
+            shows the second wording in place of the first. */}
+        <p>
+          <span className="court-hint-bench">{t('tracker.hint.subs')}</span>
+          <span className="court-hint-folded">{t('tracker.hint.subsFolded')}</span>
+        </p>
+        {turnovers ? <p>{t('tracker.hint.turnovers')}</p> : null}
+        <p>{t('tracker.hint.saved')}</p>
+      </div>
+    </div>
   );
 }
 
