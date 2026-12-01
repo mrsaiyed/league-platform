@@ -476,6 +476,15 @@ html:has(.staff) {
     min-block-size: calc(var(--tap) - var(--step-1));
     padding-block: var(--step-1);
   }
+  /* On a laptop 800 high or less, the menu's areas are a little tighter, so a full menu
+     under a "Not published" mark still ends with "League settings" in view, not fading
+     at the foot (step 2.129). A pointer's row stays well over 24 high. */
+  @media (max-height: 50rem) {
+    .staff .staff-side .staff-nav a {
+      min-block-size: var(--step-6);
+      padding-block: 0;
+    }
+  }
   .staff .staff-side-brand {
     flex: none;
     padding-inline: var(--step-2);

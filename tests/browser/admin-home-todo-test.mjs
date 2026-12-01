@@ -8,7 +8,9 @@
 // no screen makes, is put in a round of the current season by LOCAL_UNDATED_GAME: the home
 // says one game has no time yet, and its button lands on the schedule too. Part 2: the
 // owner's "Recent activity" at 390 and 1280 (one to ten lines, a link to the whole log), and
-// a scheduler's home with no activity and no walk-up line.
+// a scheduler's home with no activity and no walk-up line. LOCAL_WALK_UP gives North Valley
+// one walk-up player with no age: the owner's home says so and its button lands on People's
+// list of walk-ups, which names them; the scheduler's home has no such line.
 import {
   buildNext,
   freePort,
@@ -39,6 +41,7 @@ if (built) {
     APP_ENV: 'test',
     PUBLIC_BASE_URL: origin,
     LOCAL_UNDATED_GAME: 'north-valley',
+    LOCAL_WALK_UP: 'north-valley',
   });
   let browser;
   let at = 'starting';
@@ -120,6 +123,7 @@ if (built) {
       home.setDefaultTimeout(60_000);
       await home.goto(`${origin}/north-valley/admin`);
       const recent = home.locator('[data-recent-activity]');
+      let walkUpSays = 'no line';
       const entries = recent.locator('li[data-entry]');
       if (who === 'owner') {
         note(`${who} ${width}: has "Recent activity"`, (await recent.count()) === 1);
@@ -137,6 +141,14 @@ if (built) {
           (await link.getAttribute('href')) === '/north-valley/admin/settings/activity',
           (await link.getAttribute('href')) ?? 'none',
         );
+        const walkUp = home.locator('[data-todo] li[data-todo-kind="walk-ups"]');
+        walkUpSays =
+          (await walkUp.count()) === 1 ? ((await walkUp.textContent()) ?? '') : 'no line';
+        note(
+          `${who} ${width}: one walk-up player to review`,
+          walkUpSays.includes('One walk-up player to review: age not recorded'),
+          walkUpSays,
+        );
         const wide = await home.evaluate(() => document.documentElement.scrollWidth);
         note(`${who} ${width}: no sideways scroll`, wide <= width, String(wide));
       } else {
@@ -149,8 +161,60 @@ if (built) {
         note(`${who}: no log entry anywhere`, (await home.locator('[data-entry]').count()) === 0);
       }
       await home.screenshot({ path: `.local/admin-home-${who}-${width}.png`, fullPage: true });
+      if (who === 'owner' && width === 390 && walkUpSays !== 'no line') {
+        at = 'the walk-up button';
+        await Promise.all([
+          home.waitForEvent('load'),
+          home.locator('[data-todo] li[data-todo-kind="walk-ups"] a').click(),
+        ]);
+        const landed = new URL(home.url());
+        note(
+          "the walk-up button lands on People's list of walk-ups",
+          landed.pathname === '/north-valley/admin/people' &&
+            landed.searchParams.get('added') === 'table',
+          home.url(),
+        );
+        note(
+          'that list names the walk-up',
+          ((await home.locator('main').textContent()) ?? '').includes('Walker Upton'),
+        );
+      }
       await seen.close();
     }
+
+    // A laptop 800 high, a league not published (its "Not published" mark above the menu):
+    // the side menu's areas all fit, so "League settings" is not left fading at its foot.
+    at = 'the side menu at 800 high';
+    const laptop = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 1280, height: 800 },
+    });
+    await laptop.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const side = await laptop.newPage();
+    side.setDefaultTimeout(60_000);
+    await side.goto(`${origin}/quiet-pines/admin`);
+    const menu = await side.evaluate(() => {
+      const nav = document.querySelector('.staff-side .staff-nav');
+      const links = [...(nav?.querySelectorAll('a') ?? [])];
+      const last = links.at(-1);
+      return {
+        marked: document.querySelector('.staff-side .staff-status') !== null,
+        scrolls: nav === null ? true : nav.scrollHeight > nav.clientHeight,
+        last: last?.textContent ?? '',
+        lastInView:
+          nav !== null &&
+          last !== undefined &&
+          last.getBoundingClientRect().bottom <= nav.getBoundingClientRect().bottom,
+      };
+    });
+    note('800 high: the unpublished league has its mark above the menu', menu.marked);
+    note('800 high: the menu does not scroll', !menu.scrolls);
+    note(
+      '800 high: "League settings" is whole, above the fade',
+      menu.last.includes('League settings') && menu.lastInView,
+      JSON.stringify(menu),
+    );
+    await laptop.close();
   } catch (error) {
     failures.push(`${at}: ${whatWentWrong(error)}`);
   } finally {
