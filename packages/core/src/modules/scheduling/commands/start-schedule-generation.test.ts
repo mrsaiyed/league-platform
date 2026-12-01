@@ -279,6 +279,20 @@ describe('generating a schedule (P7 §4.1, §4.2; step 2.74)', () => {
       ok: false,
       error: { code: 'unknown-locked-game' },
     });
+    // Step 2.63 fix A (S-264): fewer than two teams, and a start time the generator cannot
+    // read, are refused here, naming the time, never after a job has run.
+    expect(await start(inputs({ teams: [{ id: teams[0] ?? '', divisionId: null }] }))).toEqual({
+      ok: false,
+      error: { code: 'too-few-teams' },
+    });
+    expect(await start(inputs({ times: ['18:00', '6:00', '20:00'] }))).toEqual({
+      ok: false,
+      error: { code: 'invalid-time', value: '6:00' },
+    });
+    expect(await start(inputs({ times: ['6pm'] }))).toEqual({
+      ok: false,
+      error: { code: 'invalid-time', value: '6pm' },
+    });
     expect(world.db.jobs).toEqual([]);
     expect(world.db.state.draft).toBeUndefined();
   });

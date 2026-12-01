@@ -616,7 +616,10 @@ export async function SetupPage({
         <p className="ui-notice" role="alert" data-tone="problem">
           {problem === 'confirmation-needed'
             ? t('leagueSetup.who.confirmNeeded')
-            : t('leagueSetup.notSaved')}
+            : problem === 'division-name-taken'
+              ? // Its own cause, named (step 2.63 fix A, S-264).
+                t('leagueSetup.divisions.nameTaken')
+              : t('leagueSetup.notSaved')}
         </p>
       )}
       {body}

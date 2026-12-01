@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GridGame } from './build-grid.ts';
+import { en } from '@srleagues/site';
 import { publishLines, publishWarnings } from './publish-summary.ts';
 
 const teams = [
@@ -141,5 +142,18 @@ describe('publishWarnings (S-53, S-62)', () => {
 
   it('says nothing when nothing is odd', () => {
     expect(publishWarnings([], [gridGame({})], teams)).toEqual([]);
+  });
+});
+
+// Step 2.63 fix A (S-264): nobody is sent a message when a schedule is published until
+// P8's notices exist (stage 4), so the publish box never says the change reaches people.
+describe('what the publish box says of who is told (S-264)', () => {
+  it('counts the teams and says the site sends nobody a message yet', () => {
+    for (const key of ['schedule.admin.publishReach', 'schedule.admin.publishSummary']) {
+      const words = en[key as keyof typeof en];
+      expect(words).toContain('{teams} teams');
+      expect(words).toContain('the site does not send anyone a message about it yet');
+      expect(words).not.toMatch(/reach|\{people\}/);
+    }
   });
 });

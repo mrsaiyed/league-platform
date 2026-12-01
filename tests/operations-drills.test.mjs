@@ -107,7 +107,10 @@ test('a spoiled real database is not sent to the test copy’s restore page', ()
   const page = read('respond-to-an-incident.md');
   const row = page.split('\n').find((line) => line.startsWith('| The database is spoiled or lost'));
   assert.ok(row, 'no row for a spoiled database');
-  assert.match(row, /\*\*Not built yet\. Do not make a new project and do not delete one\./);
+  assert.match(row, /\*\*Do not make a new project and do not delete one\.\*\*/);
+  // Since step 2.210 the real restore exists; the row names it, never as "not built" (2.63 fix A).
+  assert.match(row, /\[Restore the database\]\(restore-the-database\.md\)/);
+  assert.doesNotMatch(row, /[Nn]ot built/);
   assert.match(read('restoring-the-database.md'), /For the test copy only; never for real data/);
 });
 

@@ -163,6 +163,9 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.locksRound': '{round} ({count})',
   'schedule.admin.generate.noPlace': 'To generate a schedule, first add a venue and its courts.',
   'schedule.admin.generate.noPlaceLink': 'Add a venue',
+  'schedule.admin.generate.noTeams':
+    'To generate a schedule, first add at least two teams to this season.',
+  'schedule.admin.generate.noTeamsLink': 'Add teams',
   'schedule.admin.generate.open': 'Fill in and generate',
   'schedule.admin.generate.playingDays': 'Days games are played',
   'schedule.admin.generate.replaceNote':
@@ -186,9 +189,14 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.rules': 'Fairness',
   'schedule.admin.generate.skipDates': 'Dates to skip',
   'schedule.admin.generate.submit': 'Generate',
+  'schedule.admin.generate.timeNoAmPm':
+    '“{time}” could be morning or evening: write it as 6:00 PM or 18:00.',
+  'schedule.admin.generate.timeNotRead':
+    '“{time}” is not a start time we can read: write it as 6:00 PM or 18:00.',
   'schedule.admin.generate.times': 'Start times',
   'schedule.admin.generate.timesEachPair': 'Each team plays each other team this many times',
-  'schedule.admin.generate.timesHelp': 'Separate them with commas, for example 18:00, 19:30.',
+  'schedule.admin.generate.timesHelp':
+    'Separate them with commas, for example 6:00 PM, 7:30 PM or 18:00, 19:30.',
   'schedule.admin.generate.unknownTeam': 'A team no longer in the season',
   'schedule.admin.generate.unplaced_one':
     '{count} game found no place. Add it by hand or change the inputs:',
@@ -251,14 +259,14 @@ export const enScheduleAdmin = {
   'schedule.admin.publishNothing':
     'The draft is the same as the published schedule, so there is nothing to publish.',
   'schedule.admin.publishReach':
-    'It reaches {teams} teams and {people} people. New games get their game number when published.',
+    'It affects {teams} teams. Once published it shows on the league’s site, but the site does not send anyone a message about it yet, so tell the teams yourself. New games get their game number when published.',
   'schedule.admin.publishRecorded_one': '{count} game changes how it is recorded.',
   'schedule.admin.publishRecorded_other': '{count} games change how they are recorded.',
   'schedule.admin.publishRounds':
     '{Word:rounds} added: {added}. {Word:rounds} removed: {removed}. {Word:rounds} renamed: {renamed}. {Word:round} dates changed: {dates}.',
   'schedule.admin.publishSubmit': 'Publish this schedule',
   'schedule.admin.publishSummary':
-    'Publishing will add {added}, move {moved}, remove {removed}, and change how {recorded} are recorded. It reaches {teams} teams and {people} people.',
+    'Publishing will add {added}, move {moved}, remove {removed}, and change how {recorded} are recorded. It affects {teams} teams; the site does not send anyone a message about it yet.',
   'schedule.admin.publishUnknownGame': 'A game',
   'schedule.admin.publishUnknownTeam': 'a team no longer in the season',
   'schedule.admin.publishWhen': '{date} at {time}',

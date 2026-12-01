@@ -208,12 +208,16 @@ export const enErrorScheduling = {
     'The schedule draft has grown too large. Publish it or discard it, then generate again.',
   'error.scheduling.start_schedule_generation.draft-unreadable':
     'The saved schedule draft cannot be read. Discard it and start again.',
+  'error.scheduling.start_schedule_generation.invalid-time':
+    'One of the start times cannot be read. Write each as 6:00 PM or 18:00, then generate again.',
   'error.scheduling.start_schedule_generation.no-account': 'Sign in to generate a schedule.',
   'error.scheduling.start_schedule_generation.revision-out-of-date':
     'The schedule was published since you opened it. Discard this draft or open it again, then generate.',
   'error.scheduling.start_schedule_generation.season-not-found': 'That season is not there.',
   'error.scheduling.start_schedule_generation.team-left':
     'A team you chose has left the league. Take it out and generate again.',
+  'error.scheduling.start_schedule_generation.too-few-teams':
+    'A schedule needs at least two teams in the season. Add teams first, then generate.',
   'error.scheduling.start_schedule_generation.unknown-court':
     'A court you chose is not at its venue any more. Choose the courts again.',
   'error.scheduling.start_schedule_generation.unknown-locked-game':

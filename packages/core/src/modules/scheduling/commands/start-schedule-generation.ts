@@ -23,20 +23,28 @@ import type { SchedulingTx } from '../ports.ts';
 import { applyDraft } from '../rules/apply-draft.ts';
 import { scheduleGenerateJob } from '../run-schedule-generation.ts';
 
-export type StartScheduleGenerationError = {
-  readonly code:
-    | 'season-not-found'
-    | 'no-account'
-    | 'changed-since-read'
-    | 'revision-out-of-date'
-    | 'draft-unreadable'
-    | 'draft-too-large'
-    | 'unknown-team'
-    | 'team-left'
-    | 'unknown-venue'
-    | 'unknown-court'
-    | 'unknown-locked-game';
-};
+export type StartScheduleGenerationError =
+  | {
+      readonly code:
+        | 'season-not-found'
+        | 'no-account'
+        | 'changed-since-read'
+        | 'revision-out-of-date'
+        | 'draft-unreadable'
+        | 'draft-too-large'
+        | 'unknown-team'
+        | 'team-left'
+        | 'unknown-venue'
+        | 'unknown-court'
+        | 'unknown-locked-game'
+        /** Fewer than two teams in the season: teams come first (step 2.63 fix A, S-264). */
+        | 'too-few-teams';
+    }
+  /** A start time that is not a 24-hour `HH:MM`, named, before any job starts (S-264). */
+  | { readonly code: 'invalid-time'; readonly value: string };
+
+/** A start time as the generator takes it: 24-hour, two digits each (as `placeSchedule`). */
+const startTimeShape = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export type StartScheduleGenerationValue = {
   readonly draftId: string;
@@ -92,6 +100,9 @@ export const startScheduleGeneration = defineCommand({
 
     const { teamIds: asked, ...rest } = input.inputs;
     const teamIds = [...new Set(asked)];
+    // Checked here, before any job is queued, so the admin is told at once (S-264).
+    const wrongTime = rest.times.find((time) => !startTimeShape.test(time));
+    if (wrongTime !== undefined) return fail({ code: 'invalid-time', value: wrongTime });
     // Each team's division is the store's, never the request's (step 2.74 part 2).
     const rows = await store.teamDivisionsOfSeason(input.seasonId, teamIds);
     const divisionOf = new Map(rows.map((row) => [row.id, row.divisionId]));
@@ -103,6 +114,7 @@ export const startScheduleGeneration = defineCommand({
     if ((await store.leftTeamsOfSeason(input.seasonId, teamIds)).length > 0) {
       return fail({ code: 'team-left' });
     }
+    if (teamIds.length < 2) return fail({ code: 'too-few-teams' });
     for (const court of inputs.courts) {
       const refused = await checkSlotPlace(tx, court);
       if (refused !== undefined)

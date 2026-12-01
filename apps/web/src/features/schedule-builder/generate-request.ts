@@ -32,6 +32,56 @@ const all = (form: FormData, name: string): string[] =>
   form.getAll(name).flatMap((v) => (typeof v === 'string' && v.trim() !== '' ? [v.trim()] : []));
 /** A list typed in one box: commas, spaces or new lines between its items. */
 export const listOf = (value: string): string[] => value.split(/[\s,]+/).filter((v) => v !== '');
+/**
+ * One start time as typed, read (step 2.63 fix A, S-264): 24-hour `18:00`, `9:30` written
+ * `09:30`, or 12-hour `6:00 PM`, `6:30pm`, `6 pm` (any case, with or without the space). A
+ * bare `1:00` to `11:59` with no AM or PM could be morning or evening, so it is not guessed.
+ */
+export type StartTime =
+  | { readonly ok: true; readonly time: string }
+  | { readonly ok: false; readonly typed: string; readonly why: 'no-am-pm' | 'not-a-time' };
+
+const two = (n: number): string => String(n).padStart(2, '0');
+
+export function startTimeOf(typed: string): StartTime {
+  const twelve = /^(\d{1,2})(?::([0-5]\d))?\s*([ap])\.?m\.?$/i.exec(typed);
+  if (twelve !== null) {
+    const hour = Number(twelve[1]);
+    if (hour < 1 || hour > 12) return { ok: false, typed, why: 'not-a-time' };
+    const pm = twelve[3]?.toLowerCase() === 'p';
+    return { ok: true, time: `${two((hour % 12) + (pm ? 12 : 0))}:${twelve[2] ?? '00'}` };
+  }
+  const plain = /^(\d{1,2}):([0-5]\d)$/.exec(typed);
+  if (plain === null) return { ok: false, typed, why: 'not-a-time' };
+  const hourText = plain[1] ?? '';
+  const hour = Number(hourText);
+  if (hour > 23) return { ok: false, typed, why: 'not-a-time' };
+  // `09:30` is plainly 24-hour; `9:30` or `11:00` could be either.
+  if (hour >= 1 && hour <= 11 && !hourText.startsWith('0')) {
+    return { ok: false, typed, why: 'no-am-pm' };
+  }
+  return { ok: true, time: `${two(hour)}:${plain[2] ?? '00'}` };
+}
+
+/**
+ * The start times box, read: items between commas, semicolons or new lines, or spaces, with
+ * an AM or PM kept to the time before it ("6:00 PM 7:00 PM" is two times).
+ */
+export function startTimesOf(value: string): StartTime[] {
+  const items: string[] = [];
+  for (const word of value.split(/[\s,;]+/).filter((v) => v !== '')) {
+    const last = items.length - 1;
+    if (/^[ap]\.?m\.?$/i.test(word) && last >= 0) items[last] = `${items[last] ?? ''} ${word}`;
+    else items.push(word);
+  }
+  return items.map(startTimeOf);
+}
+
+/** The first start time that cannot be read, as typed, or undefined when all can. */
+export function wrongStartTime(value: string): Extract<StartTime, { ok: false }> | undefined {
+  return startTimesOf(value).find((one): one is Extract<StartTime, { ok: false }> => !one.ok);
+}
+
 const whole = (value: string): number => {
   const n = Number(value);
   return value !== '' && Number.isInteger(n) ? n : Number.NaN;
@@ -56,7 +106,8 @@ export function generationRequestOf(form: FormData, teamIds: readonly string[]):
     firstDate: text(form, 'firstDate'),
     lastDate: text(form, 'lastDate'),
     playingDays: all(form, 'playingDay').map(whole),
-    times: listOf(text(form, 'times')),
+    // Read into 24-hour times; one that cannot be read goes as typed, for the command to name.
+    times: startTimesOf(text(form, 'times')).map((one) => (one.ok ? one.time : one.typed)),
     courts: all(form, 'court').map((value) => {
       const place = parsePlace(value);
       return { venueId: place.venueId, court: place.court ?? '' };
@@ -97,6 +148,21 @@ export async function runGenerateSchedule(
   context: CommandContext,
   deps: CommandDeps<SchedulingTx>,
 ): Promise<ScheduleActionOutcome> {
+  // Refused here, before any job starts, with the form kept as typed (S-264): the panel names
+  // the time beside its box, and says teams come first.
+  const before =
+    teamIds.length < 2
+      ? 'too-few-teams'
+      : wrongStartTime(text(form, 'times')) === undefined
+        ? undefined
+        : 'invalid-time';
+  if (before !== undefined) {
+    return {
+      kind: 'refused',
+      code: before,
+      at: { form: 'generate', typed: keptTyped(form.entries()) },
+    };
+  }
   const started = await startScheduleGeneration(
     context,
     {

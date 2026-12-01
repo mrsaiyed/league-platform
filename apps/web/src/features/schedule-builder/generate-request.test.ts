@@ -2,7 +2,13 @@
 // server's, never the form's, and no division rides in the request at all.
 import { generationRequest } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
-import { generationRequestOf, unavailableField } from './generate-request.ts';
+import {
+  generationRequestOf,
+  runGenerateSchedule,
+  startTimesOf,
+  unavailableField,
+  wrongStartTime,
+} from './generate-request.ts';
 
 const id = (n: number) => `01900000-0000-7000-8000-0000000f${String(n).padStart(4, '0')}`;
 
@@ -71,5 +77,59 @@ describe("the generator's form (step 2.74 part 2)", () => {
     );
     expect(asked.howMuch).toEqual({ kind: 'times-each-pair', times: Number.NaN });
     expect(generationRequest.safeParse(asked).success).toBe(false);
+  });
+});
+
+// Step 2.63 fix A (S-264): start times typed the everyday way, and what is refused before
+// any job starts.
+describe('start times as people type them (S-264)', () => {
+  it('reads 24-hour and 12-hour times into 24-hour ones', () => {
+    expect(
+      startTimesOf('18:00, 09:30\n6:00 PM, 7:30pm; 8 pm 6:00 p.m. 12:00 AM 12:15 PM 0:45'),
+    ).toEqual(
+      ['18:00', '09:30', '18:00', '19:30', '20:00', '18:00', '00:00', '12:15', '00:45'].map(
+        (time) => ({ ok: true, time }),
+      ),
+    );
+    const asked = generationRequestOf(form([['times', '6:00 PM, 7:00 PM, 8:00 PM']]), [id(1)]);
+    expect(asked.times).toEqual(['18:00', '19:00', '20:00']);
+  });
+
+  it('names a bare 1:00 to 11:59 and anything else it cannot read, as typed', () => {
+    expect(wrongStartTime('18:00, 6:00, 20:00')).toEqual({
+      ok: false,
+      typed: '6:00',
+      why: 'no-am-pm',
+    });
+    expect(wrongStartTime('11:59')).toMatchObject({ typed: '11:59', why: 'no-am-pm' });
+    expect(wrongStartTime('1:00')).toMatchObject({ typed: '1:00', why: 'no-am-pm' });
+    expect(wrongStartTime('18:00 noon')).toMatchObject({ typed: 'noon', why: 'not-a-time' });
+    expect(wrongStartTime('24:00')).toMatchObject({ typed: '24:00', why: 'not-a-time' });
+    expect(wrongStartTime('13:00 PM')).toMatchObject({ typed: '13:00 PM', why: 'not-a-time' });
+    expect(wrongStartTime('12:00, 23:59, 00:00')).toBeUndefined();
+  });
+
+  it('refuses before the command runs: too few teams, then an unclear time', async () => {
+    const never = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('the command was run');
+        },
+      },
+    );
+    const context = never as Parameters<typeof runGenerateSchedule>[2];
+    const deps = never as Parameters<typeof runGenerateSchedule>[3];
+    const typed = form([['times', '18:00, 7:00']]);
+    expect(await runGenerateSchedule(typed, [id(1)], context, deps)).toMatchObject({
+      kind: 'refused',
+      code: 'too-few-teams',
+      at: { form: 'generate', typed: [['times', '18:00, 7:00']] },
+    });
+    expect(await runGenerateSchedule(typed, [id(1), id(2)], context, deps)).toMatchObject({
+      kind: 'refused',
+      code: 'invalid-time',
+      at: { form: 'generate', typed: [['times', '18:00, 7:00']] },
+    });
   });
 });

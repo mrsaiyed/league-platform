@@ -4,6 +4,7 @@ import {
   isLeagueHidden,
   leagueUrl,
   listVenues,
+  openAdminAreas,
   previewSchedulePublish,
   type ScheduleGame,
   type ScheduleRound,
@@ -549,6 +550,11 @@ export async function ScheduleBuilderPage({
             }))}
           basisFields={<BasisFields basis={basis} />}
           venuesHref={venuesAddress(addressee)}
+          teamsHref={
+            openAdminAreas(holder).includes('teams')
+              ? leagueUrl(addressee, 'admin-area', { area: 'teams' })
+              : undefined
+          }
           checkAgain={`${action}?${new URLSearchParams({ season: season.slug }).toString()}`}
           open={noRounds}
           typed={refusedAt?.form === 'generate' ? refusedAt.typed : undefined}
@@ -1924,10 +1930,9 @@ function PublishPanel({
         </p>
       )}
       <p data-publish-reach="">
-        {t('schedule.admin.publishReach', {
-          teams: preview.teamCount,
-          people: preview.peopleCount,
-        })}
+        {/* Nobody is messaged until P8's notices (stage 4): the words never say they are
+            (step 2.63 fix A, S-264). */}
+        {t('schedule.admin.publishReach', { teams: preview.teamCount })}
       </p>
       {warnings.length === 0 || blockers.length > 0 ? null : (
         // A question, not a refusal: the admin may mean it (S-53, S-62).
