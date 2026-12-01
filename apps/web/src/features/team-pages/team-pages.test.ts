@@ -369,6 +369,7 @@ describe('a team page', () => {
         { viewer: publicViewer(adult), policy: defaultNamePolicy },
       );
     const roster = buildRoster({
+      shared: true,
       lines: [line('a', '12'), line('b', '7', 'Yusuf'), line('c', null)],
     });
     expect(roster.current.map((r) => [r.number, r.name])).toEqual([

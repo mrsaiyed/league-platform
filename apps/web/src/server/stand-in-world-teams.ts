@@ -59,7 +59,15 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
       const id = newId();
       s.teams = [
         ...s.teams,
-        { id, ...t, lineageId: newId(), binned: false, left: false, version: 1 },
+        {
+          id,
+          ...t,
+          rosterVisibility: 'shown',
+          lineageId: newId(),
+          binned: false,
+          left: false,
+          version: 1,
+        },
       ];
       return id;
     },

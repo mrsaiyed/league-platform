@@ -1236,6 +1236,7 @@ function leagueOf(
         name: t.name,
         color: t.color,
         statsVisibility: t.statsVisibility,
+        rosterVisibility: 'shown',
         lineageId: lineageOf(t.slug),
         binned: false,
         left: false,

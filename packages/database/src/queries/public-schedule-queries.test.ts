@@ -404,12 +404,74 @@ describe('teams and rosters', () => {
     );
     for (const team of [hawks, owls, draftTeam]) {
       const one = await inLeague((scope) => listPublicRoster(scope, team, display));
-      expect(many.get(team) ?? { lines: [] }).toEqual(one);
+      expect(many.get(team) ?? { shared: true, lines: [] }).toEqual(one);
     }
     expect(many.get(hawks)?.lines.length).toBeGreaterThan(0);
     // A team with no one on it is not in the answer.
     expect(many.has(draftTeam)).toBe(false);
     expect(await inLeague((scope) => listPublicRosters(scope, [], display))).toEqual(new Map());
+  });
+});
+
+describe("a roster kept to the team's staff (S-259)", () => {
+  const keep = (visibility: string) =>
+    pglite.query('update teams set roster_visibility = $1 where id = $2', [visibility, hawks]);
+  const as = (viewer: Partial<PublicDisplay['viewer']>): PublicDisplay => ({
+    ...display,
+    viewer: { ...display.viewer, ...viewer },
+  });
+
+  it("sends a visitor and another team's coach none of its people; its coach and an admin all", async () => {
+    const before = await inLeague((scope) => listPublicRoster(scope, hawks, display));
+    const sent = JSON.stringify(before);
+    // What must not leave: every shown name and every shirt number of the roster.
+    const secrets = before.lines.flatMap((line) => [
+      ...(line.name.shown ? [line.name.text] : []),
+      ...(line.jerseyNumber === null ? [] : [`"jerseyNumber":"${line.jerseyNumber}"`]),
+    ]);
+    expect(secrets.length).toBeGreaterThan(4);
+    for (const secret of secrets) expect(sent).toContain(secret);
+    const { slug } = await one<{ slug: string }>(pglite, 'select slug from teams where id = $1', [
+      hawks,
+    ]);
+    await keep('staff');
+    try {
+      for (const viewer of [display, as({ staffOfTeamIds: [owls] })]) {
+        const roster = await inLeague((scope) => listPublicRoster(scope, hawks, viewer));
+        expect(roster).toEqual({ shared: false, lines: [] });
+        const many = await inLeague((scope) => listPublicRosters(scope, [hawks, owls], viewer));
+        expect(many.get(hawks)).toEqual({ shared: false, lines: [] });
+        // The other team is unchanged: no one on it, so not in the answer, as before.
+        expect(many.has(owls)).toBe(false);
+        const team = await inLeague((scope) => findPublicTeam(scope, seasonId, slug, viewer));
+        expect(team).toMatchObject({ rosterShared: false, statsShown: 'team_totals' });
+        const listed = await inLeague((scope) => listPublicTeams(scope, seasonId, viewer));
+        expect(listed.find((t) => t.id === hawks)?.rosterShared).toBe(false);
+        const out = JSON.stringify([roster, [...many], team, listed]);
+        for (const secret of secrets) expect(out).not.toContain(secret);
+      }
+      for (const viewer of [as({ staffOfTeamIds: [hawks] }), as({ leagueAdmin: true })]) {
+        expect(await inLeague((scope) => listPublicRoster(scope, hawks, viewer))).toEqual({
+          ...before,
+          shared: true,
+        });
+        const team = await inLeague((scope) => findPublicTeam(scope, seasonId, slug, viewer));
+        expect(team?.rosterShared).toBe(true);
+      }
+      // Another league's admin is no one here.
+      const elsewhere = as({
+        leagueId: other.leagueId,
+        leagueAdmin: true,
+        staffOfTeamIds: [hawks],
+      });
+      expect(await inLeague((scope) => listPublicRoster(scope, hawks, elsewhere))).toEqual({
+        shared: false,
+        lines: [],
+      });
+    } finally {
+      await keep('shown');
+    }
+    expect(await inLeague((scope) => listPublicRoster(scope, hawks, display))).toEqual(before);
   });
 });
 

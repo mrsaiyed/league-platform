@@ -15,6 +15,8 @@ import {
   minimumGamesToRank,
   placeRounds,
   publicRosterLine,
+  rosterNotShared,
+  rosterShared,
   rulesOfGame,
   type GameSnapshotStore,
   type PublicGame,
@@ -223,6 +225,7 @@ export function worldGameSnapshot(
           slug: t.slug,
           color: t.color,
           statsVisibility: t.statsVisibility,
+          rosterVisibility: t.rosterVisibility,
         })),
     state: async (gameId) => (await read())?.states.find((x) => x.gameId === gameId)?.state,
     savedState: async (gameId) => {
@@ -292,9 +295,19 @@ export function worldPublicRoster(
 ): PublicRoster {
   const team = s?.teams.find((t) => t.id === teamId && !t.binned);
   if (s === undefined || team === undefined || publicSeason(s, team.seasonId) === undefined) {
-    return { lines: [] };
+    return { shared: true, lines: [] };
+  }
+  // S-259, as list-public-roster.ts: a roster kept to its staff is sent to no one else.
+  if (
+    !rosterShared(
+      { leagueId: s.leagueId, teamId, rosterVisibility: team.rosterVisibility },
+      display.viewer,
+    )
+  ) {
+    return rosterNotShared;
   }
   return {
+    shared: true,
     lines: s.roster
       .filter((e) => e.teamId === teamId)
       .sort(

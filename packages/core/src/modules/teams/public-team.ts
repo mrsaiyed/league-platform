@@ -5,6 +5,7 @@
 // entry with their number (R-17).
 import type { Audience } from '../leagues/index.ts';
 import {
+  rosterShown,
   showName,
   statsShown,
   type NamePolicy,
@@ -36,6 +37,12 @@ export type PublicTeam = {
   readonly division: PublicDivision | null;
   /** Whether this viewer may see the team's player lines or only its totals (S-22). */
   readonly statsShown: StatsShown;
+  /**
+   * Whether this viewer is sent the team's people (S-259). False for a staff-only roster
+   * and a viewer who is neither the team's staff nor the league's admin: its roster then
+   * comes empty, marked not shared, and its player lines are its totals only.
+   */
+  readonly rosterShared: boolean;
 };
 
 export type PublicRosterLine = {
@@ -52,8 +59,32 @@ export type PublicRosterLine = {
 };
 
 export type PublicRoster = {
+  /**
+   * False when the team's roster is kept to its staff and this viewer is not sent it
+   * (S-259): `lines` is then empty, and the page says the roster is not shared rather
+   * than that no one is on the team.
+   */
+  readonly shared: boolean;
   readonly lines: readonly PublicRosterLine[];
 };
+
+/** A team's roster setting as stored, with whom it belongs to, for rosterShared. */
+export type TeamRosterSource = {
+  readonly leagueId: string;
+  readonly teamId: string;
+  readonly rosterVisibility: string;
+};
+
+/** Whether this viewer is sent the team's people (S-259): the one check every read uses. */
+export function rosterShared(team: TeamRosterSource, viewer: Viewer): boolean {
+  return rosterShown(team, viewer);
+}
+
+/** The roster a viewer not sent the team's people gets: no one, marked not shared. */
+export const rosterNotShared: PublicRoster = Object.freeze({
+  shared: false,
+  lines: Object.freeze([]),
+});
 
 /** What a roster line is built from: the entry and the person's name fields. */
 export type RosterLineSource = {
@@ -85,6 +116,7 @@ export function publicTeam(
     readonly name: string;
     readonly color: string | null;
     readonly statsVisibility: string;
+    readonly rosterVisibility: string;
     readonly division: PublicDivision | null;
   },
   viewer: Viewer,
@@ -104,13 +136,25 @@ export function publicTeam(
       level === 'unknown'
         ? 'team_totals'
         : statsShown(
-            { leagueId: source.leagueId, teamId: source.id, statsVisibility: level },
+            {
+              leagueId: source.leagueId,
+              teamId: source.id,
+              statsVisibility: level,
+              rosterVisibility: source.rosterVisibility,
+            },
             viewer,
           ),
+    rosterShared: rosterShown(
+      { leagueId: source.leagueId, teamId: source.id, rosterVisibility: source.rosterVisibility },
+      viewer,
+    ),
   };
 }
 
-/** One roster line. A roster stands beside no statistics, so no team's setting hides it. */
+/**
+ * One roster line. A roster stands beside no statistics, so S-22's level does not hide it;
+ * its own setting (S-259) does, before a line is made: see rosterShared.
+ */
 export function publicRosterLine(
   source: RosterLineSource,
   audience: Audience,

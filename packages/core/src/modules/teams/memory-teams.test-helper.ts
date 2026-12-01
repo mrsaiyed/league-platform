@@ -93,6 +93,7 @@ export function team(n: number, fields: Partial<TeamRecord> = {}): TeamRecord {
     divisionId: null,
     slug: `team-${n}`,
     name: `Team ${n}`,
+    rosterVisibility: 'shown',
     color: null,
     statsVisibility: 'everyone',
     lineageId: `lineage-${n}`,
@@ -200,6 +201,7 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
           const id = fixedId ?? teamUuid(s.teams.length + 1);
           s.teams.push({
             id,
+            rosterVisibility: 'shown',
             ...fields,
             lineageId: lineageId ?? `lineage-${s.teams.length + 1}`,
             left: false,

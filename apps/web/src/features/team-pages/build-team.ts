@@ -398,6 +398,7 @@ export async function loadTeamHead(
       name: row.name,
       color: row.color,
       statsVisibility: row.statsVisibility,
+      rosterVisibility: row.rosterVisibility,
       division:
         division === undefined
           ? null

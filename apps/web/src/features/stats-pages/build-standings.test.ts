@@ -80,6 +80,7 @@ async function tableAfter(
           color: null,
           divisionId: null,
           statsVisibility: 'everyone',
+          rosterVisibility: 'shown',
           removed: (options.kept ?? []).includes(name),
           left: (options.left ?? []).includes(name),
         })),

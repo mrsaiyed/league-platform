@@ -211,6 +211,7 @@ import {
   setSeasonRosterSettings,
   setSeasonRules,
   setSettingFor,
+  setTeamRosterVisibility,
   setTeamStatsVisibility,
   setTeamLogo,
   removeTeamLogo,
@@ -706,6 +707,19 @@ const teamCommandRows: readonly Row[] = [
       statsVisibility: 'staff',
     }),
     (c, i) => setTeamStatsVisibility(c, i, teamsDeps),
+  ),
+  // Whether a team's roster is public (S-259, T-889): the league's admins only, so an admin
+  // limited to one program is refused even for a team of its own program (no scope).
+  ...[false, true].map(
+    (program): Row => ({
+      command: 'teams.set_roster_visibility',
+      name: `keep a team's roster to its staff ${program ? 'of one program' : 'of the default program'}`,
+      needs: 'teams.manage',
+      prepare: async (league) => ({
+        input: { teamId: await teamIn(league, program), version: 1, rosterVisibility: 'staff' },
+      }),
+      run: (c, i) => setTeamRosterVisibility(c, i, teamsDeps),
+    }),
   ),
   // A team's logo (step 2.274, S-241): those who change the team.
   ...teamRows(

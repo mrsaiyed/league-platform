@@ -11,6 +11,7 @@ import {
   createTeam,
   removeDivision,
   removeTeam,
+  setTeamRosterVisibility,
   setTeamStatsVisibility,
   updateTeam,
   type CommandDeps,
@@ -369,5 +370,51 @@ describe("the league's statistics-level settings on the database (S-22, S-23, S-
     expect(await setTeamStatsVisibility(b.as, change(teamB.teamId), deps)).toMatchObject({
       ok: true,
     });
+  });
+});
+
+describe("a team's roster setting on the database (S-259)", () => {
+  const rosterOf = async (teamId: string) =>
+    (
+      await pglite.query<{ roster_visibility: string; version: number }>(
+        'select roster_visibility, version from teams where id = $1',
+        [teamId],
+      )
+    ).rows[0];
+
+  it("keeps a team's roster to its staff: the league's admins only, its own league only (S-259)", async () => {
+    const a = await league();
+    const b = await league();
+    const teamA = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+    const teamB = value(await createTeam(b.as, { ...hawks, seasonId: b.seasonId }, deps));
+    // Every team starts shown: nothing changes for a league that does nothing.
+    expect(await rosterOf(teamA.teamId)).toMatchObject({ roster_visibility: 'shown' });
+    const adminId = await newAccount(pglite);
+    await pglite.query(
+      `insert into role_grants (league_id, account_id, role, scope_type, scope_id, granted_by_account_id)
+       values ($1, $2, 'admin', 'program', $3, $4)`,
+      [a.leagueId, adminId, a.defaultProgramId, a.ownerId],
+    );
+    const staffOnly = (teamId: string) => ({ teamId, version: 1, rosterVisibility: 'staff' });
+    // An admin limited to the team's own program is refused (T-889).
+    expect(
+      await setTeamRosterVisibility({ ...a.as, accountId: adminId }, staffOnly(teamA.teamId), deps),
+    ).toMatchObject({ error: { code: 'not-allowed' } });
+    // League B's owner cannot reach league A's team: it is not found in B.
+    expect(await setTeamRosterVisibility(b.as, staffOnly(teamA.teamId), deps)).toMatchObject({
+      ok: false,
+    });
+    expect(await rosterOf(teamA.teamId)).toMatchObject({ roster_visibility: 'shown', version: 1 });
+    expect(await setTeamRosterVisibility(a.as, staffOnly(teamA.teamId), deps)).toEqual({
+      ok: true,
+      value: { version: 2 },
+    });
+    expect(await rosterOf(teamA.teamId)).toMatchObject({ roster_visibility: 'staff' });
+    expect(await rosterOf(teamB.teamId)).toMatchObject({ roster_visibility: 'shown' });
+    const log = await pglite.query<{ action: string }>(
+      'select action from activity_log where league_id = $1 and action = $2',
+      [a.leagueId, 'teams.set_roster_visibility'],
+    );
+    expect(log.rows).toHaveLength(1);
   });
 });

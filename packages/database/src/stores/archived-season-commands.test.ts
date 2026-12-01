@@ -9,6 +9,7 @@ import {
   applyFixtureImport,
   applyTrackerCommands,
   archiveSeason,
+  setTeamRosterVisibility,
   clearSetting,
   putSheetBack,
   readGameFormat,
@@ -215,6 +216,21 @@ describe("an admin's open correction lets in only those who may correct games (O
 });
 
 describe('the rest of an archived season is read-only (O-12)', () => {
+  it("refuses keeping a team's roster to its staff, and changes nothing (S-259)", async () => {
+    const s = await aSeason();
+    await s.archive();
+    expect(
+      await setTeamRosterVisibility(
+        s.owner,
+        { teamId: s.home, version: 1, rosterVisibility: 'staff' },
+        deps,
+      ),
+    ).toEqual(refused);
+    expect(
+      await one(pglite, 'select roster_visibility from teams where id = $1', [s.home]),
+    ).toEqual({ roster_visibility: 'shown' });
+  });
+
   it('refuses division edits, removal, order and restore', async () => {
     const s = await aSeason();
     const binned = await newDivision(pglite, s.league.leagueId, s.seasonId, { name: 'Gone' });

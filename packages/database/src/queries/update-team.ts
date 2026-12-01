@@ -11,6 +11,7 @@ export type TeamChangeRow = {
   name?: string;
   color?: string | null;
   statsVisibility?: string;
+  rosterVisibility?: string;
   /** S-87: true sets left_at to now, false clears it. */
   left?: boolean;
 };
@@ -34,6 +35,9 @@ export async function updateTeam(
         ...(change.statsVisibility === undefined
           ? {}
           : { stats_visibility: change.statsVisibility }),
+        ...(change.rosterVisibility === undefined
+          ? {}
+          : { roster_visibility: change.rosterVisibility }),
       })
       .where('league_id', '=', scope.leagueId)
       .where('id', '=', teamId)

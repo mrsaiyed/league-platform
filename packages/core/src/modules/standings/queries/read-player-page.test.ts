@@ -16,13 +16,19 @@ import { playerPageShown, readPlayerPage } from './read-player-page.ts';
 
 const league = 'league-a';
 const [oldSeason, newSeason] = ['season-old', 'season-new'];
-const team = (id: string, statsVisibility: string, removed = false): SeasonTeamRow => ({
+const team = (
+  id: string,
+  statsVisibility: string,
+  removed = false,
+  rosterVisibility = 'shown',
+): SeasonTeamRow => ({
   id,
   name: `Team ${id}`,
   slug: id,
   color: null,
   divisionId: null,
   statsVisibility,
+  rosterVisibility,
   removed,
 });
 const teamsOf: Record<string, SeasonTeamRow[]> = {
@@ -192,6 +198,26 @@ describe('readPlayerPage (step 2.131)', () => {
       viewing({ leagueId: league, leagueAdmin: true, staffOfTeamIds: [] }),
     );
     expect(admin.ok).toBe(true);
+  });
+
+  it('is not found to a visitor for a player of a roster kept to its staff, its numbers public (S-259)', async () => {
+    const kept = teamsOf[newSeason] ?? [];
+    teamsOf[newSeason] = kept.map((t) =>
+      t.id === 'staffonly' ? { ...t, statsVisibility: 'everyone', rosterVisibility: 'staff' } : t,
+    );
+    try {
+      expect(await read('p-hidden')).toEqual(notFound);
+      expect(await read('p-hidden', viewing(coach('open')))).toEqual(notFound);
+      expect(await read('p-hidden', viewing(coach('staffonly')))).toMatchObject({ ok: true });
+      const admin = viewing({ leagueId: league, leagueAdmin: true, staffOfTeamIds: [] });
+      expect((await read('p-hidden', admin)).ok).toBe(true);
+      // A player also on a shown team keeps that team's page, without the kept one's number.
+      const mixed = JSON.stringify(await read('p-mixed'));
+      expect(mixed).not.toContain('"23"');
+      expect(mixed).not.toContain('staffonly');
+    } finally {
+      teamsOf[newSeason] = kept;
+    }
   });
 
   it('leaves out a hidden team whole: its season, name, number and lines', async () => {

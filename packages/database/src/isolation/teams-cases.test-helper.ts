@@ -11,6 +11,7 @@ import {
   putBackOnRoster,
   removeTeam,
   reorderRoster,
+  setTeamRosterVisibility,
   setTeamStatsVisibility,
   updateTeam as updateTeamCommand,
   markTeamLeft,
@@ -186,6 +187,11 @@ registerIsolationCase({
       .execute();
     return runAsApp(removeTeam, harnessTx, scope, { teamId: target.teamId });
   },
+});
+
+registerCommandCase(setTeamRosterVisibility, harnessTx, {
+  name: "keep the target team's roster to its staff",
+  input: (target) => ({ teamId: target.teamId, version: 1, rosterVisibility: 'staff' }),
 });
 
 registerCommandCase(setTeamStatsVisibility, harnessTx, {

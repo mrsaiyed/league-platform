@@ -5,7 +5,13 @@ import {
   privateValuesOf,
   publicViewer,
 } from '../people/index.ts';
-import { publicRosterLine, publicTeam, type RosterLineSource } from './public-team.ts';
+import {
+  publicRosterLine,
+  publicTeam,
+  rosterNotShared,
+  rosterShared,
+  type RosterLineSource,
+} from './public-team.ts';
 
 const display = { viewer: publicViewer('L1'), policy: defaultNamePolicy };
 const source = (extra: Partial<RosterLineSource> = {}): RosterLineSource => ({
@@ -65,6 +71,7 @@ describe('publicTeam', () => {
     name: 'X',
     color: null,
     division: null,
+    rosterVisibility: 'shown',
   };
   it('shows team totals only for a staff-only team, and for a level it does not know', () => {
     expect(publicTeam({ ...team, statsVisibility: 'staff' }, display.viewer).statsShown).toBe(
@@ -76,5 +83,35 @@ describe('publicTeam', () => {
     expect(publicTeam({ ...team, statsVisibility: 'everyone' }, display.viewer).statsShown).toBe(
       'player_lines',
     );
+  });
+
+  it("sends a staff-only team's people only to its staff and the league's admins (S-259)", () => {
+    const staffOnly = { ...team, statsVisibility: 'everyone', rosterVisibility: 'staff' };
+    const visitor = publicViewer('L1');
+    const otherCoach = { leagueId: 'L1', leagueAdmin: false, staffOfTeamIds: ['t2'] };
+    const ownCoach = { leagueId: 'L1', leagueAdmin: false, staffOfTeamIds: ['t1'] };
+    const admin = { leagueId: 'L1', leagueAdmin: true, staffOfTeamIds: [] };
+    const adminElsewhere = { leagueId: 'L2', leagueAdmin: true, staffOfTeamIds: ['t1'] };
+    for (const viewer of [visitor, otherCoach, adminElsewhere]) {
+      const shown = publicTeam(staffOnly, viewer);
+      expect(shown.rosterShared).toBe(false);
+      // Its numbers' lines carry names: not sent either, whatever S-22 says.
+      expect(shown.statsShown).toBe('team_totals');
+    }
+    for (const viewer of [ownCoach, admin]) {
+      const shown = publicTeam(staffOnly, viewer);
+      expect(shown.rosterShared).toBe(true);
+      expect(shown.statsShown).toBe('player_lines');
+    }
+    // A shown roster is unchanged; a value not known is read as staff only.
+    expect(publicTeam({ ...team, statsVisibility: 'everyone' }, visitor).rosterShared).toBe(true);
+    expect(
+      publicTeam({ ...team, statsVisibility: 'everyone', rosterVisibility: 'Shown' }, visitor)
+        .rosterShared,
+    ).toBe(false);
+    expect(rosterShared({ leagueId: 'L1', teamId: 't1', rosterVisibility: 'staff' }, admin)).toBe(
+      true,
+    );
+    expect(rosterNotShared).toEqual({ shared: false, lines: [] });
   });
 });

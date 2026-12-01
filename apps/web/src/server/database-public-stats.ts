@@ -139,7 +139,7 @@ export function databasePublicStats(
           rosterOf: async (teamId, viewer) =>
             isId(teamId)
               ? database.listPublicRoster(scope, teamId, { viewer, policy: settings.namePolicy })
-              : { lines: [] },
+              : { shared: true, lines: [] },
           rostersOf: async (teamIds, viewer) =>
             database.listPublicRosters(scope, teamIds.filter(isId), {
               viewer,

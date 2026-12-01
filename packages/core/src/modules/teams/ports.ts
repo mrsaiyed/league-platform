@@ -17,6 +17,8 @@ export type TeamRecord = {
   readonly color: string | null;
   /** S-22: 'everyone', 'members', 'team' or 'staff' (the database knows all four). */
   readonly statsVisibility: string;
+  /** S-259: 'shown' or 'staff' (only its staff and the league's admins are sent its people). */
+  readonly rosterVisibility: string;
   /** The same team across seasons (a new team gets its own). */
   readonly lineageId: string;
   readonly binned: boolean;
@@ -45,6 +47,8 @@ export type TeamChange = {
   name?: string;
   color?: string | null;
   statsVisibility?: string;
+  /** S-259: 'shown' or 'staff'. */
+  rosterVisibility?: string;
   /** S-87: true marks the team as having left the league now, false takes the mark off. */
   left?: boolean;
 };

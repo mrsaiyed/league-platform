@@ -603,6 +603,7 @@ export interface TeamsTable {
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
   left_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  roster_visibility: Generated<string>;
 }
 
 export interface VenuesTable {

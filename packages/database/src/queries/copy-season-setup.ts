@@ -102,7 +102,16 @@ export async function copySeasonSetup(
   if (copy.teams) {
     const oldTeams = await trx
       .selectFrom('teams')
-      .select(['id', 'division_id', 'slug', 'name', 'color', 'stats_visibility', 'lineage_id'])
+      .select([
+        'id',
+        'division_id',
+        'slug',
+        'name',
+        'color',
+        'stats_visibility',
+        'roster_visibility',
+        'lineage_id',
+      ])
       .where('league_id', '=', leagueId)
       .where('season_id', '=', copy.fromSeasonId)
       .where('deleted_at', 'is', null)
@@ -142,6 +151,7 @@ export async function copySeasonSetup(
           name: team.name,
           color: team.color,
           stats_visibility: team.stats_visibility,
+          roster_visibility: team.roster_visibility,
           lineage_id: team.lineage_id,
         })
         .returning('id')

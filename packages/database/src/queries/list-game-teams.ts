@@ -10,7 +10,7 @@ export async function listGameTeams(
   if (teamIds.length === 0) return [];
   const rows = await transactionOf(scope)
     .selectFrom('teams')
-    .select(['id', 'name', 'slug', 'color', 'stats_visibility', 'deleted_at'])
+    .select(['id', 'name', 'slug', 'color', 'stats_visibility', 'roster_visibility', 'deleted_at'])
     .where('league_id', '=', scope.leagueId)
     .where('id', 'in', [...teamIds])
     .orderBy('id')
@@ -22,5 +22,6 @@ export async function listGameTeams(
     ...(row.deleted_at === null ? {} : { binned: true as const }),
     color: row.color,
     statsVisibility: row.stats_visibility,
+    rosterVisibility: row.roster_visibility,
   }));
 }

@@ -274,6 +274,7 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
           color: t.color,
           divisionId: t.divisionId,
           statsVisibility: t.statsVisibility,
+          rosterVisibility: t.rosterVisibility,
           removed: t.binned,
           left: t.left,
         }));

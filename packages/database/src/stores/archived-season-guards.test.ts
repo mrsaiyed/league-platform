@@ -127,6 +127,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'teams.remove_team': 'team',
   'teams.reorder_roster': 'team',
   'teams.set_logo': 'team',
+  'teams.set_roster_visibility': 'team',
   'teams.set_stats_visibility': 'team',
   'teams.undo_team_left': 'team',
   'teams.update_team': 'team',

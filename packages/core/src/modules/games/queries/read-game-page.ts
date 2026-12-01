@@ -253,6 +253,7 @@ export async function readGamePage(
     leagueId: viewing.leagueId,
     teamId: t.id,
     statsVisibility: t.statsVisibility as TeamStatsSetting['statsVisibility'],
+    rosterVisibility: t.rosterVisibility,
   });
   // The side kept as a team (T-771) is shown as a team whose numbers are not public, to
   // everyone: its players are stand-ins, no one's, and never named or listed.

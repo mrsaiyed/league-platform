@@ -183,7 +183,7 @@ describe('showName: the league display policy (R-14, R-15, R-24, R-29)', () => {
 });
 
 describe('showName: who sees statistics (S-22, T-87)', () => {
-  const staffOnly: TeamStatsSetting = { leagueId, teamId, statsVisibility: 'staff' };
+  const staffOnly: TeamStatsSetting = { leagueId, teamId, statsVisibility: 'staff', rosterVisibility: 'shown' };
 
   it("drops a staff-only team's player names beside its numbers for the public", () => {
     expect(showName(person(), where('adult', {}, { statsOf: staffOnly }))).toEqual({
@@ -217,7 +217,7 @@ describe('showName: every combination of policy, setting and viewer', () => {
   ];
   const settings: ReadonlyArray<TeamStatsSetting | undefined> = [
     undefined,
-    ...statsVisibilities.map((statsVisibility) => ({ leagueId, teamId, statsVisibility })),
+    ...statsVisibilities.map((statsVisibility) => ({ leagueId, teamId, statsVisibility, rosterVisibility: 'shown' })),
   ];
   const ages: ReadonlyArray<boolean | null> = [true, false, null];
 
@@ -365,7 +365,7 @@ describe('showName: fails closed on values it does not know', () => {
   it('hides the name beside numbers for a level it does not know or another league', () => {
     const admin: Viewer = { leagueId, leagueAdmin: true, staffOfTeamIds: [teamId] };
     const restricted = { shown: false, why: 'restricted' };
-    const stage4 = { leagueId, teamId, statsVisibility: 'members' } as unknown as TeamStatsSetting;
+    const stage4 = { leagueId, teamId, statsVisibility: 'members', rosterVisibility: 'shown' } as unknown as TeamStatsSetting;
     expect(showName(person(), where('adult', {}, { statsOf: stage4, viewer: admin }))).toEqual(
       restricted,
     );
@@ -373,6 +373,7 @@ describe('showName: fails closed on values it does not know', () => {
       leagueId: 'league-2',
       teamId,
       statsVisibility: 'everyone',
+      rosterVisibility: 'shown',
     };
     expect(showName(person(), where('adult', {}, { statsOf: elsewhere }))).toEqual(restricted);
   });

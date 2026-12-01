@@ -189,6 +189,7 @@ export function teamSetting(leagueId: string, team: SeasonTeamRow): TeamStatsSet
     leagueId,
     teamId: team.id,
     statsVisibility: team.statsVisibility as TeamStatsSetting['statsVisibility'],
+    rosterVisibility: team.rosterVisibility,
   };
 }
 
