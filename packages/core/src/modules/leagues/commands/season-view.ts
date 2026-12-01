@@ -18,6 +18,8 @@ export type SeasonView = {
   readonly rulesSaved: boolean;
   /** Anything dropped on the way to the current format (S-1 shows the admin). */
   readonly rulesWarnings: readonly string[];
+  /** The season's own named list of statistics; `[]` names none ("Statistics kept" rules). */
+  readonly statKeys: readonly string[];
   readonly version: number;
   /** Only in a league with more than one program (U-3). */
   readonly programId?: string;
@@ -49,6 +51,7 @@ export async function seasonView(tx: LeaguesTx, season: SeasonRecord): Promise<S
     rules,
     rulesSaved: saved,
     rulesWarnings: warnings,
+    statKeys: season.statKeys ?? [],
     version: season.version,
     ...(several ? { programId: season.programId } : {}),
   };

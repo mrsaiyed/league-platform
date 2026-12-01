@@ -22,6 +22,7 @@
 //   error.ts: error
 //   error-scheduling.ts: error.scheduling
 //   game.ts: game, stat
+//   league-setup.ts: leagueSetup
 //   legal.ts: legal
 //   player.ts: player
 //   schedule.ts: schedule
@@ -50,6 +51,7 @@ import { enAdminVenues } from './en/admin-venues.ts';
 import { enError } from './en/error.ts';
 import { enErrorScheduling } from './en/error-scheduling.ts';
 import { enGame } from './en/game.ts';
+import { enLeagueSetup } from './en/league-setup.ts';
 import { enLegal } from './en/legal.ts';
 import { enPlayer } from './en/player.ts';
 import { enSchedule } from './en/schedule.ts';
@@ -78,6 +80,7 @@ export const en = {
   ...enError,
   ...enErrorScheduling,
   ...enGame,
+  ...enLeagueSetup,
   ...enLegal,
   ...enPlayer,
   ...enSchedule,

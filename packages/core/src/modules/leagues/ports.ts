@@ -6,6 +6,7 @@ import type { AccessReader, ActivityLog } from '../access/index.ts';
 import type {
   DesignDocument,
   LeagueWording,
+  LeagueType,
   SeasonRules,
   StartingDesignKey,
 } from '@srleagues/contracts';
@@ -55,6 +56,24 @@ export type LeagueRecord = {
   readonly version: number;
 };
 
+/** The league's set-up (step 2.269, S-227, S-228; 0047). */
+export type LeagueSetup = {
+  /** When the owner finished or skipped the set-up; null while it is still offered. */
+  readonly setUpAt: string | null;
+  /** The kind of league whose preset was last applied; null when none was. */
+  readonly type: LeagueType | null;
+  /** About how many teams, kept for "Generate schedule" (2.74); null when not given. */
+  readonly plannedTeamCount: number | null;
+};
+
+/** What a set-up save changes; a part left out stays as it is. */
+export type LeagueSetupChange = {
+  /** Marks the league set up; a league already set up keeps its first moment. */
+  readonly setUp?: true;
+  readonly type?: LeagueType;
+  readonly plannedTeamCount?: number | null;
+};
+
 /** A league to create. Its id is the transaction's league id (chosen first, record 008). */
 export type NewLeague = {
   readonly slug: string;
@@ -67,6 +86,11 @@ export type NewLeague = {
   readonly contactEmail: string | null;
   /** Where the league plays (P3 §1 step 2), or null until it is given. */
   readonly city: string | null;
+  /**
+   * Made with its first season and rules answered (fix 2, M4): counted as set up, so the
+   * owner is not offered the set-up. False for an empty league (`league:make --empty`).
+   */
+  readonly setUp: boolean;
   /** The hidden default program that is created with it (U-3, U-12). */
   readonly defaultProgram: {
     readonly slug: string;
@@ -103,6 +127,11 @@ export type SeasonRecord = {
   readonly isCurrent: boolean;
   readonly rules: unknown;
   readonly version: number;
+  /**
+   * The season's own named list of statistics (`seasons.stat_keys`); `[]` or absent names
+   * none (step 2.269: the set-up's type screen compares a kind's list against it).
+   */
+  readonly statKeys?: readonly string[];
 };
 
 /** What a season change sets; a field left out stays as it is. */
@@ -204,6 +233,10 @@ export type LeaguesStore = {
     profile: LeagueProfileChange,
     version: number,
   ) => Promise<number | undefined>;
+  /** The league's set-up (step 2.269, S-227), or undefined if it is in the bin or out of sight. */
+  readonly leagueSetup: () => Promise<LeagueSetup | undefined>;
+  /** Changes the set-up: the new version, or undefined if the league is gone (no version check). */
+  readonly changeSetup: (change: LeagueSetupChange) => Promise<number | undefined>;
   /** The league's own words (step 2.139, U-4), or undefined if it is in the bin or out of sight. */
   readonly leagueWording: () => Promise<LeagueWording | undefined>;
   /** Keeps the league's own words at `version` (T-46): the new version, or undefined if it moved. */
@@ -226,6 +259,8 @@ export type LeaguesStore = {
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
   /** The season with this id, or undefined if it is not in this league or is in the bin. */
   readonly findSeason: (seasonId: string) => Promise<SeasonRecord | undefined>;
+  /** The program's season with this short name, not in the bin, or undefined (step 2.269, fix 1). */
+  readonly seasonWithSlug: (programId: string, slug: string) => Promise<string | undefined>;
   /** How many programs the league has, not counting the bin (U-3: one means none is shown). */
   readonly programCount: () => Promise<number>;
   /**

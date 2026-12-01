@@ -8,6 +8,26 @@ should see, in the exact words the screen uses.
 An automatic test does every step here, in the same order, each time the product changes.
 So if a step is not as written, that is worth telling the lead.
 
+## First: a league with nothing in it
+
+The second walk starts from a league that has only its name, its address and its owner: no
+season, no settings, nothing else. The lead makes it before you start, with
+
+```sh
+npm run league:make -- --empty
+```
+
+(on the online practice copy, with `--hosted`; only the lead does that). When its owner
+signs in, the league's admin home shows "Set up your league": a few short questions, the
+first "What kind of league is it?", each one with "Skip". Your answers show afterwards in
+League settings and Season settings, and League settings → "Kind of league and its usual
+settings" lets you choose another kind later; it shows what would change and changes
+nothing until you tap "Use these settings".
+
+On the practice site on a computer, Still Waters plays that part when `.env` has
+`LOCAL_NOT_SET_UP=still-waters`: it is then offered the set-up the same way. Without that
+line Still Waters counts as set up, and the walk below is as written.
+
 ## Before you start
 
 - **Do it in one sitting.** Everything here is made up and lives only in the practice

@@ -81,6 +81,11 @@ const teamId = async (name: string, seasonSlug: string) =>
     [leagueId, name, seasonSlug],
   );
 
+const setUp = async () =>
+  await one(pglite, 'select set_up_at is not null as set_up from leagues where id = $1', [
+    leagueId,
+  ]);
+
 describe('transferSourceExport', () => {
   it('a dry run changes nothing and says what it would make', async () => {
     const before = await counts();
@@ -96,6 +101,7 @@ describe('transferSourceExport', () => {
       results: 3,
     });
     expect(await counts()).toEqual(before);
+    expect(await setUp()).toEqual({ set_up: false });
   });
 
   it('lands the two seasons in the unpublished league', async () => {
@@ -147,6 +153,8 @@ describe('transferSourceExport', () => {
       [leagueId],
     );
     expect(league.status).toBe('draft');
+    // A league the transfer filled is never offered the set-up (fix 3, H2).
+    expect(await setUp()).toEqual({ set_up: true });
   });
 
   it('standings and player totals equal the export', async () => {

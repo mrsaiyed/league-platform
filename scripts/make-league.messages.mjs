@@ -23,6 +23,9 @@ export const usage = [
   '',
   'npm run league:make -- --name <name> --short-name <name> --city <city> \\',
   '  --contact-email <email> --owner-email <email> --as <email>',
+  '  --empty                  an empty league: its name, address and owner only, no first',
+  '                           season (who plays, left out, is under-18s); the owner is',
+  '                           offered the set-up in the browser (step 2.269)',
   '  --name <name>            the league’s name, such as "Lakeside Hoops League"',
   '  --short-name <name>      its address: 3 to 40 lowercase letters, numbers and hyphens',
   '  --sport <sport>          basketball (the only sport for now)',
@@ -260,11 +263,18 @@ export const planLines = (plan, preview, place, address) => [
   `  Time zone       ${plan.timeZone}`,
   `  Contact email   ${plan.contactEmail}`,
   `  Owner           ${plan.ownerEmail} ${accountWords.owner[preview.owner]}`,
-  `  First season    ${plan.season.name}, the current one, ${seasonDates(plan.season)}`,
-  `  Design          ${designWords(plan.design)}; the admin can change its colors later`,
-  `  Clock           ${clockWords[plan.gameRules.clockMode]}`,
-  `  Mercy rule      ${mercyWords(plan.gameRules.mercyLead)}`,
-  `  Team fouls      start again: ${teamFoulsResetWords[plan.gameRules.teamFoulsReset ?? 'period']}; all three can be changed in Season settings`,
+  ...(plan.season === null
+    ? [
+        '  First season    none: the owner is offered the set-up when they first open the league',
+        `  Design          ${designWords(plan.design)}; the admin can change its colors later`,
+      ]
+    : [
+        `  First season    ${plan.season.name}, the current one, ${seasonDates(plan.season)}`,
+        `  Design          ${designWords(plan.design)}; the admin can change its colors later`,
+        `  Clock           ${clockWords[plan.gameRules.clockMode]}`,
+        `  Mercy rule      ${mercyWords(plan.gameRules.mercyLead)}`,
+        `  Team fouls      start again: ${teamFoulsResetWords[plan.gameRules.teamFoulsReset ?? 'period']}; all three can be changed in Season settings`,
+      ]),
   '  State           draft: only the league’s own staff can see it until it is published',
   `  Made by         ${plan.staffEmail} ${accountWords.staff[preview.staff]}`,
   `  Where           ${placeWords(place)}`,
@@ -500,12 +510,12 @@ const readBackLines = (facts, plan) => {
     .map((e) => `${e.action} by ${e.actorEmail ?? 'nobody named'}`)
     .join('; ');
   const logRight =
-    facts.log.length === 2 &&
+    facts.log.length === (plan.season === null ? 1 : 2) &&
     facts.log.every((e) => (e.actorEmail ?? '').toLowerCase() === plan.staffEmail.toLowerCase());
   return [
     'Read back from the database:',
     `  League          ${facts.league === undefined ? 'not found' : `${facts.league.slug}, ${facts.league.status}`} (${yesNo(facts.league?.status === 'draft')})`,
-    `  Season          ${season === undefined ? 'none' : `${season.name}, ${season.status}, ${season.isCurrent ? 'the current one' : 'not current'}`}${facts.seasons.length > 1 ? `, and ${facts.seasons.length - 1} more` : ''} (${yesNo(facts.seasons.length === 1 && season?.isCurrent === true)})`,
+    `  Season          ${season === undefined ? 'none' : `${season.name}, ${season.status}, ${season.isCurrent ? 'the current one' : 'not current'}`}${facts.seasons.length > 1 ? `, and ${facts.seasons.length - 1} more` : ''} (${yesNo(plan.season === null ? facts.seasons.length === 0 : facts.seasons.length === 1 && season?.isCurrent === true)})`,
     `  Activity log    ${logWho} (${yesNo(logRight)})`,
     `  Owner’s account ${facts.owner === undefined ? 'not found' : `${facts.owner.email}, ${facts.owner.signedUp ? 'someone has signed in with it' : 'no sign-in link yet'}`} (${yesNo(facts.owner !== undefined)})`,
     `  Our staff       ${facts.staffGrants} role grants in the league (${yesNo(facts.staffGrants === 0)})`,
@@ -513,7 +523,9 @@ const readBackLines = (facts, plan) => {
 };
 
 export const made = (outcome, plan, address) => [
-  `Made: ${plan.name}, at ${address}, in draft, with ${plan.season.name} as its current season.`,
+  plan.season === null
+    ? `Made: ${plan.name}, at ${address}, in draft, empty: no season yet. Its owner is offered the set-up when they first sign in.`
+    : `Made: ${plan.name}, at ${address}, in draft, with ${plan.season.name} as its current season.`,
   ownerMadeWords[outcome.owner](plan.ownerEmail),
   `League id: ${outcome.leagueId}`,
   ...readBackLines(outcome.readBack, plan),

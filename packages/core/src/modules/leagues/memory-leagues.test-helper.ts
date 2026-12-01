@@ -18,6 +18,7 @@ import type { Audience, SeasonStatus } from './league-values.ts';
 import type {
   DivisionRecord,
   LeagueRecord,
+  LeagueSetup,
   LeaguesTx,
   NewLeague,
   NewSiteRelease,
@@ -78,6 +79,7 @@ export type MemoryLeagues = {
   listed: boolean;
   /** The league's own words (step 2.139); none to start. */
   wording?: LeagueWording;
+  setup?: LeagueSetup;
   activity: ActivityEntry[];
   /** The season's teams, results, adjustments and saved standings (the standings module's). */
   standing: Omit<StandingsData, 'seasons'>;
@@ -259,6 +261,25 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           s.listed = profile.listed;
           return next;
         },
+        leagueSetup: async () =>
+          s.league === undefined
+            ? undefined
+            : (s.setup ?? { setUpAt: null, type: null, plannedTeamCount: null }),
+        changeSetup: async (change) => {
+          if (s.league === undefined) return undefined;
+          const before = s.setup ?? { setUpAt: null, type: null, plannedTeamCount: null };
+          s.setup = {
+            setUpAt:
+              change.setUp === true ? (before.setUpAt ?? new Date().toISOString()) : before.setUpAt,
+            type: change.type ?? before.type,
+            plannedTeamCount:
+              change.plannedTeamCount === undefined
+                ? before.plannedTeamCount
+                : change.plannedTeamCount,
+          };
+          s.league = { ...s.league, version: s.league.version + 1 };
+          return s.league.version;
+        },
         leagueWording: async () => (s.league === undefined ? undefined : (s.wording ?? {})),
         setWording: async (wording, version) => {
           const next = bump(version);
@@ -289,6 +310,9 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
             version: 1,
           };
           s.programs.push({ id: 'program-new', ...league.defaultProgram, isDefault: true });
+          if (league.setUp) {
+            s.setup = { setUpAt: new Date().toISOString(), type: null, plannedTeamCount: null };
+          }
           return s.league;
         },
         renameShortName: async (slug, version, months) => {
@@ -345,6 +369,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
             isCurrent: x.isCurrent,
             rules: x.rules ?? { version: 1 },
             version: x.version ?? 1,
+            ...(x.statKeys !== undefined ? { statKeys: x.statKeys } : {}),
           };
         },
         programCount: async () => s.programs.length,
@@ -375,6 +400,8 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           return x.version;
         },
         seasonProgramId: async (seasonId) => s.seasons.find((x) => x.id === seasonId)?.programId,
+        seasonWithSlug: async (programId, slug) =>
+          s.seasons.find((x) => x.programId === programId && x.slug === slug)?.id,
         currentSeasonOf: async (programId) =>
           s.seasons.find((x) => x.programId === programId && x.isCurrent)?.id,
         copySeasonSetup: async () => ({ divisions: 0, teams: 0, rosterEntries: 0 }),

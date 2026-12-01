@@ -29,6 +29,22 @@ describe('getSeason', () => {
     expect(result).toMatchObject({ ok: true, value: { programId: 'program-default' } });
   });
 
+  it("carries the season's own named list of statistics, [] when it names none (step 2.269)", async () => {
+    const named = [{ ...seasons[0]!, statKeys: ['points', 'rebounds', 'minutes'] }];
+    const withList = memoryLeagues({ seasons: named });
+    expect(await getSeason(withList.as(ownerId), { seasonId: id(1) }, withList.deps)).toMatchObject(
+      {
+        ok: true,
+        value: { statKeys: ['points', 'rebounds', 'minutes'] },
+      },
+    );
+    const none = memoryLeagues({ seasons });
+    expect(await getSeason(none.as(ownerId), { seasonId: id(1) }, none.deps)).toMatchObject({
+      ok: true,
+      value: { statKeys: [] },
+    });
+  });
+
   it('refuses a missing season and non-admins', async () => {
     const { deps, as } = memoryLeagues({ seasons });
     expect(await getSeason(as(ownerId), { seasonId: id(9) }, deps)).toMatchObject({

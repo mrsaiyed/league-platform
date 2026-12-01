@@ -61,8 +61,8 @@ type Made = { leagueId: string; slug: string; seasonId: string; ownerAccountId: 
 async function made(change: Record<string, string> = {}): Promise<Made> {
   const plan = planFor(change);
   const outcome = await makeLeague(target, plan);
-  if (!outcome.ok) throw new Error(JSON.stringify(outcome));
-  return { ...outcome.made, slug: plan.slug };
+  if (!outcome.ok || outcome.made.seasonId === null) throw new Error(JSON.stringify(outcome));
+  return { ...outcome.made, seasonId: outcome.made.seasonId, slug: plan.slug };
 }
 
 /** What a plan shows of the league with this short name now (a league that is not there: nothing). */
