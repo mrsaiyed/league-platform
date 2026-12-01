@@ -75,6 +75,19 @@ if (browser) {
   const owner = await ownerContext.newPage();
   owner.setDefaultTimeout(60_000);
   const settings = (section = 'league') => `${origin}/${league}/admin/settings?section=${section}`;
+  // Since step 2.267 (T-822) each Profile form, Words and Publishing is on its own page in its
+  // section (`&setting=<row>`), and a save goes back to the section, its row saying "Saved".
+  const rows = {
+    'league-name': 'league-name',
+    'short-name': 'short-name',
+    'league-profile': 'profile',
+    'who-plays': 'who-plays',
+    words: 'words',
+  };
+  const publishPage = () => `${settings('privacy')}&setting=publish`;
+  const formPage = (mark) =>
+    mark === 'archive' ? `${publishPage()}&archive=ask` : `${settings()}&setting=${rows[mark]}`;
+  const settingPage = (row) => `${settings('privacy')}&setting=${row}`;
   const profile = owner.locator('section#settings-profile');
   const panel = owner.locator('section#publish');
   const form = (mark) => owner.locator(`form[data-form="${mark}"]`);
@@ -108,12 +121,12 @@ if (browser) {
     await line.waitFor(limit);
     return (await line.innerText(limit)).trim();
   };
-  /** The "Saved" line that stands right after Profile form `mark`. */
-  const savedBeside = (mark) => profile.locator(`form[data-form="${mark}"] + [data-said="saved"]`);
+  /** The "Saved" line on Profile form `mark`'s row of League. */
+  const savedBeside = (mark) => owner.locator(`li[data-row="${rows[mark]}"] [data-said="saved"]`);
   /** The hidden fields of the owner's form `mark` (its action among them), as drawn now. */
   const hiddenOf = async (mark) => {
     // The Archive form is drawn only while it asks (?archive=ask).
-    await owner.goto(mark === 'archive' ? `${settings('privacy')}&archive=ask` : settings(), limit);
+    await owner.goto(formPage(mark), limit);
     return form(mark)
       .locator('input[type=hidden]')
       .evaluateAll((inputs) => inputs.map((input) => [input.name, input.value]));
@@ -128,7 +141,7 @@ if (browser) {
     );
     for (const [name, value] of hidden) if (name !== '') body.append(name, value);
     for (const [name, value] of Object.entries(extra)) body.set(name, value);
-    const answer = await fetch(settings(), {
+    const answer = await fetch(formPage(mark), {
       method: 'POST',
       body,
       headers: { origin, cookie: `srl_session=${token}` },
@@ -184,10 +197,6 @@ if (browser) {
         .locator('.staff-status-band a', { hasText: 'Publish it in League settings' })
         .click(limit),
     ]);
-    const first = await owner.locator('main section.staff-panel').first().getAttribute('id', limit);
-    note('Profile is the first part of League settings', first === 'settings-profile', `${first}`);
-    const audience = await form('who-plays').locator('input[type=radio]:checked').inputValue(limit);
-    note('the draft league is for under-18s', audience === 'youth', audience);
     const problems = await accessibilityProblems(owner);
     note(
       'the settings screen on a phone has no accessibility problems',
@@ -200,9 +209,22 @@ if (browser) {
       width <= phone.width,
       `${width}`,
     );
+    await owner.goto(settings(), limit);
+    const first = await owner.locator('li.settings-row').first().getAttribute('data-row', limit);
+    note('Profile is the first part of League settings', first === 'league-name', `${first}`);
+    await owner.goto(formPage('who-plays'), limit);
+    const audience = await form('who-plays').locator('input[type=radio]:checked').inputValue(limit);
+    note('the draft league is for under-18s', audience === 'youth', audience);
+    const formProblems = await accessibilityProblems(owner);
+    note(
+      "who plays' own page on a phone has no accessibility problems",
+      formProblems.length === 0,
+      formProblems.join('; '),
+    );
   });
 
   await step('an under-18s league asks for its privacy choice before publishing', async () => {
+    await owner.goto(publishPage(), limit);
     const privacy = panel.locator('li[data-check="privacyChosen"][data-met="no"]');
     note('the privacy choice is listed as not done', (await privacy.count()) === 1);
     note(
@@ -210,6 +232,7 @@ if (browser) {
       (await panel.getByRole('link', { name: 'Publish' }).count()) === 0,
     );
     const names = 'section[data-setting="privacy.publicNames"]';
+    await owner.goto(settingPage('public-names'), limit);
     await owner.locator(`${names} input[type=radio][value="fullName"]`).check(limit);
     const named = await settingAnswer(
       owner,
@@ -217,7 +240,7 @@ if (browser) {
       owner.locator(`${names} button[type=submit]`).first(),
     );
     note('names on public pages is saved, said beside it', named.saved, named.text);
-    await owner.goto(settings('privacy'), limit);
+    await owner.goto(publishPage(), limit);
     note(
       'every item is met once the choice is made',
       (await panel.locator('li[data-met="no"]').count()) === 0,
@@ -232,15 +255,17 @@ if (browser) {
   });
 
   await step('the name and the short name', async () => {
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('league-name'), limit);
     await form('league-name').locator('input[name="name"]').fill('Quiet Pines Spring League');
     const savedName = await saveProfile('league-name');
     note('"Saved" beside the name names it', savedName === "Saved: the league's name.", savedName);
+    await owner.goto(formPage('league-name'), limit);
     note(
       'the new name is saved',
       (await form('league-name').locator('input[name="name"]').inputValue(limit)) ===
         'Quiet Pines Spring League',
     );
+    await owner.goto(formPage('short-name'), limit);
     const words = await form('short-name').innerText(limit);
     note(
       'the short name says the old address forwards for 12 months',
@@ -269,7 +294,10 @@ if (browser) {
       ),
     );
     await owner.reload(limit);
-    note('a reload says nothing old', (await profile.locator('[data-said]').count()) === 0);
+    note(
+      'a reload says nothing old',
+      (await owner.locator('li.settings-row [data-said]').count()) === 0,
+    );
     const old = await fetch(`${origin}/${league}`, {
       redirect: 'manual',
       signal: AbortSignal.timeout(60_000),
@@ -323,7 +351,7 @@ if (browser) {
       savedProfile.startsWith('Saved: the contact email, city, time zone and listing.'),
       savedProfile,
     );
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('league-profile'), limit);
     note(
       'the contact email is the new one',
       (await fields.locator('input[name="contactEmail"]').inputValue(limit)) ===
@@ -343,7 +371,7 @@ if (browser) {
     );
     await fields.locator('input[name="listed"]').setChecked(before, limit);
     await saveProfile('league-profile');
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('league-profile'), limit);
     note(
       'the listing changed back',
       (await fields.locator('input[name="listed"]').isChecked(limit)) === before,
@@ -361,7 +389,7 @@ if (browser) {
     );
     const plays = form('who-plays');
     // The same refusal in the page (step 2.155 part 3): the choice is kept, the tick marked.
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('who-plays'), limit);
     await plays.locator('input[type=radio][value="adult"]').check(limit);
     await plays.getByRole('button').click(limit);
     const problem = plays.locator('[data-problem="who-plays"]');
@@ -376,7 +404,7 @@ if (browser) {
         (await plays.locator('input[name="confirmed"]').getAttribute('aria-invalid', limit)) ===
           'true',
     );
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('who-plays'), limit);
     note(
       'still under-18s after the refusal',
       (await plays.locator('input[type=radio]:checked').inputValue(limit)) === 'youth',
@@ -388,7 +416,7 @@ if (browser) {
     await plays.locator('input[type=radio][value="adult"]').check(limit);
     await plays.locator('input[name="confirmed"]').check(limit);
     note('"Saved" beside who plays', (await saveProfile('who-plays')) === 'Saved: who plays.');
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('who-plays'), limit);
     note(
       'the league is now for adults',
       (await plays.locator('input[type=radio]:checked').inputValue(limit)) === 'adult',
@@ -402,6 +430,7 @@ if (browser) {
       (await plays.locator('[data-says="clears-full-names"]').count()) === 0,
     );
     const full = owner.locator('section[data-setting="privacy.childrenInFullConfirmed"]');
+    await owner.goto(settingPage('children-in-full'), limit);
     await full.locator('input[type=checkbox]').first().check(limit);
     const confirmed = await settingAnswer(
       owner,
@@ -409,11 +438,12 @@ if (browser) {
       full.locator('button[type=submit]').first(),
     );
     note('the confirmation is saved, said beside it', confirmed.saved, confirmed.text);
-    await owner.goto(settings('privacy'), limit);
+    await owner.goto(settingPage('children-in-full'), limit);
     note(
       'children in full is confirmed',
       (await full.textContent(limit)).includes('Now: set for this league.'),
     );
+    await owner.goto(formPage('who-plays'), limit);
     const warning = plays.locator('[data-says="clears-full-names"]');
     note(
       'before saving, the screen says bringing children in clears full names',
@@ -426,6 +456,7 @@ if (browser) {
       back.includes('back where a youth league starts'),
       back,
     );
+    await owner.goto(publishPage(), limit);
     note(
       'the published league stays published, and asks for its privacy choices (S-96)',
       (await panel.getAttribute('data-status', limit)) === 'live' &&
@@ -439,6 +470,7 @@ if (browser) {
       'the public page now keeps search engines out, as for any league with children (U-18)',
       /<meta name="robots" content="[^"]*noindex/.test(await publicPage()),
     );
+    await owner.goto(formPage('who-plays'), limit);
     note(
       'the league is for under-18s again',
       (await plays.locator('input[type=radio]:checked').inputValue(limit)) === 'youth',
@@ -446,11 +478,12 @@ if (browser) {
     await plays.locator('input[type=radio][value="adult"]').check(limit);
     await plays.locator('input[name="confirmed"]').check(limit);
     await saveProfile('who-plays');
-    await owner.goto(settings('privacy'), limit);
+    await owner.goto(settingPage('children-in-full'), limit);
     note(
       'children in full was cleared',
       (await full.textContent(limit)).includes('Now: the default.'),
     );
+    await owner.goto(formPage('who-plays'), limit);
     note(
       'so nothing says it clears them now',
       (await plays.locator('[data-says="clears-full-names"]').count()) === 0,
@@ -479,24 +512,28 @@ if (browser) {
         );
       }
     }
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('league-name'), limit);
     note(
       'the name is unchanged',
       (await form('league-name').locator('input[name="name"]').inputValue(limit)) ===
         'Quiet Pines Spring League',
     );
+    await owner.goto(formPage('short-name'), limit);
     note(
       'the short name is unchanged',
       (await form('short-name').locator('input[name="slug"]').inputValue(limit)) === renamed,
     );
+    await owner.goto(formPage('who-plays'), limit);
     note(
       'who plays is unchanged',
       (await form('who-plays').locator('input[type=radio]:checked').inputValue(limit)) === 'adult',
     );
+    await owner.goto(publishPage(), limit);
     note(
       'the league is still published',
       (await panel.getAttribute('data-status', limit)) === 'live',
     );
+    await owner.goto(formPage('league-profile'), limit);
     const kept = form('league-profile');
     note(
       'the contact email, city and time zone are unchanged',
@@ -512,7 +549,7 @@ if (browser) {
   });
 
   await step('archive and un-archive', async () => {
-    await owner.goto(settings('privacy'), limit);
+    await owner.goto(publishPage(), limit);
     await Promise.all([
       owner.waitForURL(/archive=ask/, limit),
       panel.getByRole('link', { name: 'Archive' }).click(limit),
@@ -520,6 +557,7 @@ if (browser) {
     note('Archive asks once', (await panel.innerText(limit)).includes('Archive this league?'));
     await submit(panel.getByRole('button', { name: 'Archive' }), 'The league is archived.');
     note('the screen says it is archived', (await said()).includes('The league is archived.'));
+    await owner.goto(formPage('league-profile'), limit);
     note(
       'the profile cannot be changed while archived',
       (await profile.innerText(limit)).includes('cannot be changed now'),
@@ -542,6 +580,7 @@ if (browser) {
       'the screen says it is published again',
       (await said()).includes('The league is published again.'),
     );
+    await owner.goto(publishPage(), limit);
     note('the league is live again', (await panel.getAttribute('data-status', limit)) === 'live');
   });
 
@@ -552,7 +591,7 @@ if (browser) {
       return texts.filter((text) => text.includes("Changed the league's profile")).length;
     };
     const before = await profileChanges();
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('league-profile'), limit);
     // Every box of the form as drawn, its one-time token among them; then a new city.
     const fields = await form('league-profile').evaluate((element) =>
       Object.fromEntries([...new FormData(element).entries()].map(([k, v]) => [k, String(v)])),
@@ -563,7 +602,7 @@ if (browser) {
       const body = new FormData();
       for (const [name, value] of Object.entries(fields)) body.append(name, value);
       body.set('city', 'Twice Pine Ridge');
-      const answer = await fetch(settings(), {
+      const answer = await fetch(formPage('league-profile'), {
         method: 'POST',
         body,
         headers: { origin, cookie: 'srl_session=local-owner-token' },
@@ -602,9 +641,10 @@ if (browser) {
       );
     };
     const before = await counts();
-    await owner.goto(settings(), limit);
+    await owner.goto(formPage('league-profile'), limit);
     await form('league-profile').locator('input[name="city"]').fill('Lower Pine Ridge', limit);
     await saveProfile('league-profile');
+    await owner.goto(formPage('who-plays'), limit);
     await form('who-plays').locator('input[type=radio][value="mixed"]').check(limit);
     await saveProfile('who-plays');
     await owner.goto(`${settings('privacy')}&archive=ask`, limit);
