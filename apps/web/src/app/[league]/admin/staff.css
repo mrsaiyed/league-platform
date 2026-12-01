@@ -469,17 +469,22 @@ html:has(.staff) {
     position: static;
     margin-block-start: var(--step-2);
   }
-  /* At the side the rows are a pointer's: 40 high, so every area of a full menu is on a
-     laptop's screen at once and the current one is never out of sight. */
-  .staff .staff-side .staff-nav a,
-  .staff .staff-side .staff-foot-link {
-    min-block-size: calc(var(--tap) - var(--step-1));
-    padding-block: var(--step-1);
+  /* At the side, with a fine pointer (a mouse or a trackpad), the rows are a pointer's:
+     40 high, so every area of a full menu is on a laptop's screen at once and the current
+     one is never out of sight. A touch screen this wide (a tablet held sideways, a touch
+     laptop) keeps the 44 of --tap for a thumb. */
+  @media (pointer: fine) {
+    .staff .staff-side .staff-nav a,
+    .staff .staff-side .staff-foot-link {
+      min-block-size: calc(var(--tap) - var(--step-1));
+      padding-block: var(--step-1);
+    }
   }
   /* On a laptop 800 high or less, the menu's areas are a little tighter, so a full menu
      under a "Not published" mark still ends with "League settings" in view, not fading
-     at the foot (step 2.129). A pointer's row stays well over 24 high. */
-  @media (max-height: 50rem) {
+     at the foot (step 2.129). A pointer's row stays well over 24 high; a touch screen's
+     stays 44. */
+  @media (max-height: 50rem) and (pointer: fine) {
     .staff .staff-side .staff-nav a {
       min-block-size: var(--step-6);
       padding-block: 0;

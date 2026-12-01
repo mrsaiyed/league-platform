@@ -24,7 +24,9 @@ import {
   schedulePublished,
   seasonTally,
   todoArea,
+  todoCountText,
   todoLines,
+  walkUpsAsked,
   type FirstStepKind,
   type TodoKind,
   type TodoLine,
@@ -40,9 +42,6 @@ const todoText: Readonly<Record<TodoKind, readonly [TextKey, TextKey]>> = {
   postponed: ['admin.home.todo.postponedOne', 'admin.home.todo.postponed'],
   'walk-ups': ['admin.home.todo.walkUpsOne', 'admin.home.todo.walkUps'],
 };
-
-/** The most walk-up players counted; beyond it the line says "{walkUpsCounted}+". */
-const walkUpsCounted = 100;
 
 const stepText: Readonly<Record<FirstStepKind, TextKey>> = {
   'publish-league': 'admin.home.first.publishLeague',
@@ -97,14 +96,16 @@ export async function AdminHomeBoard({
       areas.includes('people')
         ? listPeople(
             context,
-            { walkUps: true, limit: walkUpsCounted, privateFields: true },
+            { walkUps: true, limit: walkUpsAsked, privateFields: true },
             ports.adminPeople.deps,
           )
         : undefined,
     ],
   );
   const draft = drafted?.ok === true ? drafted.value : undefined;
-  // Every line counts the chosen season, as the picker says (step 2.129 fix 1, T-871).
+  // The game lines count the chosen season, as the picker says (step 2.129 fix 1, T-871).
+  // The walk-up line does not: it counts the league's walk-ups, as People's own list of
+  // them does, so choosing another season leaves it unchanged.
   const inSeason = (game: { readonly seasonId: string }) =>
     season === undefined || game.seasonId === season.id;
   const lines = todoLines(
@@ -194,10 +195,7 @@ export async function AdminHomeBoard({
                     {line.count === 1
                       ? t(todoText[line.kind][0])
                       : t(todoText[line.kind][1], {
-                          count:
-                            line.kind === 'walk-ups' && line.count >= walkUpsCounted
-                              ? `${walkUpsCounted}+`
-                              : String(line.count),
+                          count: todoCountText(line),
                         })}
                   </a>
                 </li>

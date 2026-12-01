@@ -5,7 +5,9 @@ import {
   firstSteps,
   schedulePublished,
   seasonTally,
+  todoCountText,
   todoLines,
+  walkUpsAsked,
   type LeagueStart,
   type TodoCounts,
 } from './admin-home.ts';
@@ -143,5 +145,15 @@ describe('the home’s first-time list', () => {
     expect(schedulePublished({ hasRevision: false, publishedGames: 0 }, 3)).toBe(false);
     expect(schedulePublished({ hasRevision: true, publishedGames: 0 }, 0)).toBe(true);
     expect(schedulePublished({ hasRevision: false, publishedGames: 2 }, 0)).toBe(true);
+  });
+});
+
+describe('the home’s walk-up count', () => {
+  it('names up to 100 exactly and says "100+" only above 100, asking for one more', () => {
+    expect(walkUpsAsked).toBe(101);
+    expect(todoCountText({ kind: 'walk-ups', count: 99 })).toBe('99');
+    expect(todoCountText({ kind: 'walk-ups', count: 100 })).toBe('100');
+    expect(todoCountText({ kind: 'walk-ups', count: 101 })).toBe('100+');
+    expect(todoCountText({ kind: 'needs-result', count: 101 })).toBe('101');
   });
 });

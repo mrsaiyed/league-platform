@@ -182,6 +182,34 @@ if (built) {
       await seen.close();
     }
 
+    // A program's admin has League settings in the menu but may not read the league's
+    // log (access.search_activity asks activity.read for the whole league): no "Recent
+    // activity", so a later read scoped to the program or a dropped refusal shows here.
+    at = "recent activity, a program's admin";
+    const programSeen = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 1280, height: 844 },
+    });
+    await programSeen.addCookies([
+      { name: 'srl_session', value: 'local-program-admin-token', url: origin },
+    ]);
+    const programHome = await programSeen.newPage();
+    programHome.setDefaultTimeout(60_000);
+    await programHome.goto(`${origin}/quiet-pines/admin`);
+    note(
+      "a program's admin: the menu has League settings",
+      (await programHome.locator('a[href="/quiet-pines/admin/settings"]').count()) >= 1,
+    );
+    note(
+      'a program\'s admin: no "Recent activity"',
+      (await programHome.locator('[data-recent-activity]').count()) === 0,
+    );
+    note(
+      "a program's admin: no log entry anywhere",
+      (await programHome.locator('[data-entry]').count()) === 0,
+    );
+    await programSeen.close();
+
     // A laptop 800 high, a league not published (its "Not published" mark above the menu):
     // the side menu's areas all fit, so "League settings" is not left fading at its foot.
     at = 'the side menu at 800 high';

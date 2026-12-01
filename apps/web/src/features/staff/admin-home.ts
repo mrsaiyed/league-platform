@@ -29,6 +29,19 @@ export type TodoCounts = Readonly<Record<TodoKind, number | null>>;
 
 export type TodoLine = { readonly kind: TodoKind; readonly count: number };
 
+/** The most walk-up players the home names exactly; above it the line says "100+". */
+export const walkUpsCounted = 100;
+
+/** How many walk-ups the home asks for: one more than it names, so 100 is told from 101. */
+export const walkUpsAsked = walkUpsCounted + 1;
+
+/** The number a "To do" line shows: its count, or "100+" for more walk-ups than are named. */
+export function todoCountText(line: TodoLine): string {
+  return line.kind === 'walk-ups' && line.count > walkUpsCounted
+    ? `${walkUpsCounted}+`
+    : String(line.count);
+}
+
 /**
  * The "To do" lines in their order, for the areas this person can use: only kinds with
  * something waiting, and only those whose screen is this person's (each role sees only the
