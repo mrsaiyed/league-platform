@@ -342,11 +342,7 @@ export {
 export { binEmptyJob, emptyBin, nightlyBinEmptyJob } from './empty-bin.ts';
 export { listBin, type BinList } from './commands/list-bin.ts';
 export { listBinPart, type BinPart } from './commands/list-bin-part.ts';
-export {
-  nameSearchShown,
-  searchByName,
-  type NameSearchResult,
-} from './commands/search-by-name.ts';
+export { nameSearchShown, searchByName, type NameSearchResult } from './commands/search-by-name.ts';
 export { restoreGame, type RestoreGameError, type RestoredGame } from './commands/restore-game.ts';
 export { restorePerson, type RestorePersonError } from './commands/restore-person.ts';
 export { restoreTeam, type RestoreTeamError } from './commands/restore-team.ts';
