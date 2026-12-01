@@ -179,12 +179,114 @@ describe('the review of players added at a scorer table, on the database', () =>
     expect((await personRow(clean.personId)).deleted_at).not.toBeNull();
   });
 
-  it('never bins a walk-up whose game is not final (S-261): their taps may still be on a phone', async () => {
+  it('never bins a walk-up while their game is live or held by a scoring session (S-261): their taps may still be on a phone', async () => {
     const l = await leagueWithWalkUp({ final: false });
+    await pglite.query(
+      `update games set status = 'live', capture_mode = 'live', format = '{"version": 1}'::jsonb where id = $1`,
+      [l.gameId],
+    );
+    const binned = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
+    expect(binned).toEqual({ ok: false, error: { code: 'game-going' } });
+    // Put back to "not started" (update-game-not-started.ts) while a phone still holds it.
+    await pglite.query(`update games set status = 'scheduled' where id = $1`, [l.gameId]);
+    await pglite.query(
+      `insert into scoring_sessions (league_id, game_id, account_id, device_id, held_until)
+       values ($1, $2, $3, 'tablet', now() + interval '1 minute')`,
+      [l.leagueId, l.gameId, l.ownerId],
+    );
+    const held = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
+    expect(held).toEqual({ ok: false, error: { code: 'game-going' } });
+    expect((await personRow(l.personId)).deleted_at).toBeNull();
+    expect(await entryRow(l.entryId)).toEqual({ version: 1, needs_review: true });
+  });
+
+  it('bins a walk-up whose game was put back to not started, its session ended (step 2.278)', async () => {
+    const l = await leagueWithWalkUp({ final: false });
+    // A scorekeeper opened the wrong game, added #12, and the game was marked not started.
+    await pglite.query(`update games set status = 'scheduled' where id = $1`, [l.gameId]);
+    const gone = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
+    expect(gone).toEqual({ ok: true, value: null });
+    expect((await personRow(l.personId)).deleted_at).not.toBeNull();
+  });
+
+  it('never bins a walk-up while another game of the team is live (a phone may still name them there)', async () => {
+    const l = await leagueWithWalkUp();
+    const other = await one<{ season_id: string; stage_id: string; away_team_id: string }>(
+      pglite,
+      'select season_id, stage_id, away_team_id from games where id = $1',
+      [l.gameId],
+    );
+    const live = await newGame(pglite, {
+      leagueId: l.leagueId,
+      seasonId: other.season_id,
+      stageId: other.stage_id,
+      homeTeamId: other.away_team_id,
+      awayTeamId: l.home,
+    });
+    await pglite.query(
+      `update games set status = 'live', capture_mode = 'live', format = '{"version": 1}'::jsonb where id = $1`,
+      [live],
+    );
     const binned = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
     expect(binned).toEqual({ ok: false, error: { code: 'game-going' } });
     expect((await personRow(l.personId)).deleted_at).toBeNull();
+  });
+
+  it('saves nothing for a walk-up whose person is already in the bin: the name would be lost (step 2.278)', async () => {
+    const l = await leagueWithWalkUp();
+    await pglite.query(`update people set deleted_at = now() where id = $1`, [l.personId]);
+    // The command finds no such entry (its read leaves out a person in the bin).
+    const named = await reviewTablePlayer(
+      l.as,
+      { rosterEntryId: l.entryId, version: 1, firstName: 'Sam', confirm: true },
+      deps,
+    );
+    expect(named).toEqual({ ok: false, error: { code: 'roster-entry-not-found' } });
+    // The store's own write, asked directly: nothing saved, the review not ended either.
+    const direct = await deps.transaction(l.as, (tx) =>
+      tx.teams.reviewTablePlayer(l.entryId, 1, { firstName: 'Sam', confirm: true }),
+    );
+    expect(direct).toBeUndefined();
     expect(await entryRow(l.entryId)).toEqual({ version: 1, needs_review: true });
+    expect((await personRow(l.personId)).first_name).toBe('');
+  });
+
+  it('refuses the bin when another admin confirmed the walk-up after this one read it (changed-since-read)', async () => {
+    const l = await leagueWithWalkUp();
+    // Admin A's read, as the command makes it, kept from before B's Confirm.
+    const stale = commandTransaction(db, (scope): TeamsTx => {
+      const teams = teamsStore(scope);
+      return {
+        jobs: { enqueue: async (_job: Job) => {} },
+        teams: {
+          ...teams,
+          findTableEntry: async () => ({
+            teamId: l.home,
+            personId: l.personId,
+            addedAtGameId: l.gameId,
+            needsReview: true,
+            version: 1,
+          }),
+        },
+        access: accessStore(scope),
+        activity: activityLogStore(scope),
+      };
+    });
+    // Admin B confirms #12 and is told "Confirmed".
+    const confirmed = await reviewTablePlayer(
+      l.as,
+      { rosterEntryId: l.entryId, version: 1, confirm: true },
+      deps,
+    );
+    expect(confirmed.ok).toBe(true);
+    const binned = await binTablePlayer(
+      l.as,
+      { rosterEntryId: l.entryId, version: 1 },
+      { ...deps, transaction: stale },
+    );
+    expect(binned).toEqual({ ok: false, error: { code: 'changed-since-read' } });
+    expect(await entryRow(l.entryId)).toEqual({ version: 2, needs_review: false });
+    expect((await personRow(l.personId)).deleted_at).toBeNull();
   });
 
   // PGlite runs one transaction at a time, so what can be shown here is the order the bin

@@ -8,10 +8,16 @@
 // (none yet), a line of this game, one entered from paper, refuses it (`in-box-score`),
 // so no line is left for a person in the bin. Run in a savepoint (in-savepoint.ts): a
 // refusal is `failed`, never thrown. Every table is filtered to the league (T-28).
+// Before the lines are read it holds the entry, then the person as a save to the bin
+// does (lock-row-to-bin.ts, T-780; step 2.278): the order of the table's rename and the
+// admin's review (entry, then person), and a save putting the person on another team
+// (which holds them FOR SHARE first) either committed before (the person then has
+// another entry and stays) or waits until the bin is done.
 import type { TablePlayerRefusal } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { inSavepoint } from './in-savepoint.ts';
+import { lockRowToBin } from './lock-row-to-bin.ts';
 
 export async function removeTablePlayer(
   scope: LeagueScope,
@@ -21,6 +27,14 @@ export async function removeTablePlayer(
   thisGameToo: boolean,
 ): Promise<'removed' | TablePlayerRefusal> {
   const tx = transactionOf(scope);
+  await tx
+    .selectFrom('roster_entries')
+    .select('id')
+    .where('league_id', '=', scope.leagueId)
+    .where('id', '=', entryId)
+    .forUpdate()
+    .execute();
+  await lockRowToBin(scope, 'people', personId);
   const lines = await tx
     .selectFrom('player_game_stats')
     .select('game_id')

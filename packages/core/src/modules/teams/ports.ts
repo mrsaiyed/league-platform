@@ -261,14 +261,18 @@ export type TeamsStore = {
   ) => Promise<number | 'jersey-taken' | undefined>;
   /**
    * Takes the entry away and sends the person to the bin (T-45) when nothing else holds
-   * them; refused while the person has a box score line in any game (S-45).
+   * them; refused while the person has a box score line in any game (S-45), while a game
+   * of the team is live or still has its scoring session (`game-going`, S-261), or when
+   * the entry no longer waits for review at `version` (`changed-since-read`): judged
+   * again after the team's games are locked, as another admin may have confirmed them.
    */
   readonly binTablePlayer: (
     entryId: string,
     personId: string,
     gameId: string,
     teamId: string,
-  ) => Promise<'removed' | 'has-lines' | 'game-going' | 'failed'>;
+    version: number,
+  ) => Promise<'removed' | 'has-lines' | 'game-going' | 'changed-since-read' | 'failed'>;
   /** The season a division belongs to and whether it is in the bin, or undefined if not found. */
   readonly findDivision: (
     divisionId: string,

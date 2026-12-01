@@ -397,8 +397,16 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
           s.roster[at] = { ...e, version: e.version + 1 };
           return e.version + 1;
         },
-        binTablePlayer: async (id, personId, gameId) => {
+        binTablePlayer: async (id, personId, gameId, _teamId, version) => {
           if (s.gamesGoing.includes(gameId)) return 'game-going';
+          const entry = s.roster.find((e) => e.id === id);
+          if (
+            entry === undefined ||
+            entry.version !== version ||
+            !s.waitingForReview.includes(id)
+          ) {
+            return 'changed-since-read';
+          }
           if (s.withLines.includes(personId)) return 'has-lines';
           s.roster = s.roster.filter((e) => e.id !== id);
           s.waitingForReview = s.waitingForReview.filter((x) => x !== id);

@@ -227,11 +227,14 @@ export const applyTrackerCommands = defineCommand({
      * session's kept plays, once some were taken, were sent up to it.
      */
     let noteAnswer: (() => Promise<void>) | undefined;
+    /** When the batch's session was opened, on the server's clock (S-262). */
+    let sessionSince: number | undefined;
     if (batch.notSavedSince === undefined) {
       const standing = await sessionStanding(tx, gameId, namedSession, accountId);
       if (!standing.held || otherMaker) {
         return ok(reply(seq, refuseAll('session-not-held', messages['session-not-held'], taken)));
       }
+      sessionSince = standing.session.since;
       noteAnswer = () => tx.scoringSessions.heard(gameId, namedSession, seq);
     } else {
       // "Send these plays" (S-43, T-335): the scorekeeper's own tap, whoever holds the
@@ -266,6 +269,7 @@ export const applyTrackerCommands = defineCommand({
         }
         return ok(reply(seq, refuseAll('game-moved', messages['game-moved'], taken)));
       }
+      sessionSince = lost?.since;
       const seqBefore = seq;
       const sentBefore = lost?.sentSeq ?? since;
       noteAnswer = async () => {
@@ -308,6 +312,7 @@ export const applyTrackerCommands = defineCommand({
       version,
       accountId,
       playedWithout: playedWithout === true,
+      ...(sessionSince === undefined ? {} : { sessionSince }),
       ...(sideAsTeam === undefined ? {} : { sideAsTeam }),
     });
     seq = applied.seq;

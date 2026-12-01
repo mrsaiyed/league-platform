@@ -537,6 +537,8 @@ export type ScoringSessionsStore = {
 export type LostScoringSession = {
   readonly id: string;
   readonly accountId: string;
+  /** When it began, on the server's clock (ms): judges its adds under "not allowed" (S-262). */
+  readonly since: number;
   /** The game's sequence when the server last answered it while it held the game. */
   readonly heardSeq: number;
   /** The game's sequence after the last batch of its kept plays the server took. */

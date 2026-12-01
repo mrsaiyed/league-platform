@@ -8,6 +8,7 @@ import {
   findRosterEntry,
   findTableEntry,
   listTablePlayersToReview,
+  lockTableEntry,
   lockTeamGames,
   removeTablePlayer,
   reviewTablePlayer,
@@ -28,9 +29,6 @@ import {
   setTeamBinned,
   updateTeam,
 } from '../queries/index.ts';
-
-/** A game no tap can reach any more: ended, forfeited or called off. */
-const finalStatuses: readonly string[] = ['final', 'forfeit', 'cancelled'];
 
 export function teamsStore(scope: LeagueScope): TeamsStore {
   return {
@@ -83,12 +81,15 @@ export function teamsStore(scope: LeagueScope): TeamsStore {
     reviewTablePlayer: (entryId, version, review) =>
       reviewTablePlayer(scope, entryId, version, review),
     // As the table's own take-off, but never with a line in any game, this one too (S-45),
-    // nor while the game they were added at is not final: a phone may still hold their
-    // taps (S-261). The team's games are locked before the lines are read.
-    binTablePlayer: async (entryId, personId, gameId, teamId) => {
-      const status = await lockTeamGames(scope, teamId, gameId);
-      if (status === undefined) return 'failed';
-      if (!finalStatuses.includes(status)) return 'game-going';
+    // nor while a game of the team is live or still has its scoring session: a phone may
+    // still send their taps (S-261). Locks in one order (step 2.278): the team's games,
+    // then the entry, read again at the admin's version, then the person
+    // (remove-table-player.ts); the lines are read after all three.
+    binTablePlayer: async (entryId, personId, gameId, teamId, version) => {
+      const games = await lockTeamGames(scope, teamId, gameId);
+      if (games === 'not-found') return 'failed';
+      if (games === 'going') return 'game-going';
+      if (!(await lockTableEntry(scope, entryId, version))) return 'changed-since-read';
       const removed = await removeTablePlayer(scope, entryId, personId, gameId, true);
       if (removed === 'removed' || removed === 'failed') return removed;
       return removed === 'has-lines' || removed === 'in-box-score' ? 'has-lines' : 'failed';

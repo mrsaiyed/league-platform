@@ -1075,6 +1075,28 @@ describe("the league's choice for players added at the table (S-6, step 2.71)", 
     expect(t.db.state.games[0]).toMatchObject({ awayScore: 0 });
   });
 
+  // S-262 as amended (step 2.278): judged by the session's opening, on the server's clock,
+  // never by the tap time a sender states.
+  it('a session opened after the switch (S-262): an add stating a tap time from long before is refused', async () => {
+    const t = setUp({ settings: switchedAt(startOfTest - 1000) });
+    for (const at of [0, startOfTest - 3_600_000]) {
+      const list = commands([addEight[0] as Input]).map((c) => ({ ...c, at }));
+      const result = await run(t, list);
+      expect(reasonOf(result)).toMatchObject({ code: 'rule', problem: 'not-allowed' });
+    }
+    expect(t.db.state.tableMarks).toEqual([]);
+  });
+
+  it('a session opened before the switch (S-262): adds tapped after it, by a phone that never learned, are taken to review', async () => {
+    const t = setUp({ settings: switchedAt(startOfTest + 1000) });
+    // The phone, with no signal, taps every add after the switch and comes back later.
+    t.clock.at = startOfTest + 30_000;
+    const list = doneTest().map((c) => ({ ...c, at: c.at + 5000 }));
+    expect(statusesOf(await run(t, list))).toEqual(list.map(() => 'accepted'));
+    expect(t.db.state.tableMarks.map((m) => m.needsReview)).toEqual(eight.map(() => true));
+    expect(t.db.state.games[0]).toMatchObject({ awayScore: 2 });
+  });
+
   it('allowed with no review: takes the player unmarked, so nobody waits for review', async () => {
     const t = setUp({ settings: choice('allowed') });
     expect(statusesOf(await run(t, commands([add(1, '12', 'Sam Lee')])))).toEqual(['accepted']);

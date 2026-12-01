@@ -29,6 +29,18 @@ export async function deleteRounds(
     .execute();
   if (free.length === 0) return { roundIds: [], gameIds: [] };
   const freeIds = free.map((r) => r.id);
+  // The games in id order first, as the admin's bin of a walk-up locks a team's games
+  // (lock-team-games.ts, step 2.278): one statement locks in no set order.
+  await trx
+    .selectFrom('games')
+    .select('id')
+    .where('league_id', '=', scope.leagueId)
+    .where('season_id', '=', seasonId)
+    .where('round_id', 'in', freeIds)
+    .where('deleted_at', 'is not', null)
+    .orderBy('id')
+    .forNoKeyUpdate()
+    .execute();
   const cleared = await trx
     .updateTable('games')
     .set({ round_id: null })
