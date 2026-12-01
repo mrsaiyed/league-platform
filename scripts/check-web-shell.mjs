@@ -520,6 +520,16 @@ const cases = [
   // the Rockets and that the league opens there, a visitor of nothing, or of the team their
   // device chose, and only a team of the league. `/my` signed out is the sign-in screen,
   // coming back; signed in, the coach's team; for someone on no team, a sentence.
+  // A kept logo's address (step 2.274, T-838): a logo the league does not keep and an id of
+  // the wrong shape are the one same plain "not found", never a page or another league's.
+  [
+    'visitor',
+    '/north-valley/logos/00000000-0000-4000-8000-000000000000',
+    404,
+    ['Not found'],
+    ['<html'],
+  ],
+  ['admin', '/north-valley/logos/not-a-logo', 404, ['Not found'], ['<html']],
   [
     'coach',
     '/harbor-city/teams/rockets',

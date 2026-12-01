@@ -33,6 +33,8 @@ import {
 import { hrefOf, playerNameText, statLabel, type PlayerLinks } from '../stats-pages/index.ts';
 
 export type TeamCard = {
+  /** The team's id, for its kept logo (step 2.274). */
+  readonly id: string;
   readonly slug: string;
   readonly name: string;
   readonly color: string | null;
@@ -71,6 +73,7 @@ function cardOf(
   isCurrent: boolean,
 ): TeamCard {
   return {
+    id: record.team.id,
     slug: record.team.slug,
     name: record.team.name,
     color: record.team.color,

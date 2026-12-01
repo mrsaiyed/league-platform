@@ -28,6 +28,7 @@ import { confirmationKey, privacyNotes } from './privacy-notes.ts';
 import { HandOverRow } from '../hand-over-area/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
 import { WordsPanel } from './words-panel.tsx';
+import { CrestPanel } from './crest-panel.tsx';
 import { archiveAsk, publishAsk, PublishPanel } from './publish-panel.tsx';
 import { areaOf, SettingForms, type Say } from './setting-fields.tsx';
 
@@ -242,6 +243,15 @@ export async function SettingsPage({
           wording={shown.wording}
           mayChange={shown.mayEdit}
           saved={saved}
+        />
+      )}
+      {/* The league's crest (step 2.274): one self-contained panel, placed with its forms. */}
+      {shown?.league === undefined ? null : (
+        <CrestPanel
+          league={view.context.league}
+          name={shown.league.name}
+          context={context}
+          mayChange={shown.mayEdit}
         />
       )}
       {shown?.league === undefined ? null : (

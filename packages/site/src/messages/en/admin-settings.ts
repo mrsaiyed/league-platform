@@ -18,6 +18,21 @@ export const enAdminSettings = {
   'adminSettings.clear': 'Go back to the default',
   // Beside a setting whose value asks to be confirmed (its `setting.<key>.confirm`).
   'adminSettings.confirmNote': 'Tick this only if you are choosing {choice}:',
+  'adminSettings.crest.current': 'The crest of {name}',
+  'adminSettings.crest.field': 'Choose a picture',
+  'adminSettings.crest.hint':
+    'A PNG, JPEG or SVG picture. Your device makes it at most 256 pixels wide and high and keeps it as a PNG.',
+  'adminSettings.crest.intro':
+    "The league's own logo, shown on its pages and in place of its initials. Without one, the league's initials and colors show.",
+  'adminSettings.crest.ready': 'This is the crest as it will be kept. Save it to keep it.',
+  'adminSettings.crest.remove': 'Remove crest',
+  'adminSettings.crest.removed':
+    "Removed: the league's crest. Its initials and colors show in its place.",
+  'adminSettings.crest.save': 'Save crest',
+  'adminSettings.crest.saved': "Saved: the league's crest.",
+  'adminSettings.crest.title': 'Crest',
+  'adminSettings.crest.unreadable':
+    'This browser cannot show that file as a picture. Choose another.',
   'adminSettings.default': 'Default: {value}',
   'adminSettings.defaultMark': '{choice} (the default)',
   'adminSettings.done.archived':

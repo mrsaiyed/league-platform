@@ -4,6 +4,7 @@ import { Emblem, EmptyPanel, NoValue, PageHead, Section } from '@srleagues/ui';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
+import { logoAddresses } from '../../server/logos.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
@@ -163,7 +164,7 @@ export async function TeamPage({
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
-  const { publicStats, publicSchedule, publicTeams } = await webPorts();
+  const { publicStats, publicSchedule, publicTeams, logos } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
@@ -241,7 +242,14 @@ export async function TeamPage({
                 },
               ]),
         ]}
-        lead={<Emblem name={head.team.name} color={band?.fill ?? null} size="large" />}
+        lead={
+          <Emblem
+            name={head.team.name}
+            color={band?.fill ?? null}
+            logo={logoAddresses(addressee, await logos.logosOf(addressee.id)).ofTeam(head.teamId)}
+            size="large"
+          />
+        }
         band={band}
       >
         {/* S-105: the record leaves out a game of this team being corrected; one line says so. */}

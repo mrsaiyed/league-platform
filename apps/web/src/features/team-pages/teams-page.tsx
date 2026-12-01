@@ -6,6 +6,7 @@ import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { logoAddresses, type LogoAddresses } from '../../server/logos.ts';
 import { t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import { loadTeamCards, type TeamCard } from './build-team.ts';
@@ -23,8 +24,11 @@ export function TeamCards({
   cards,
   colors,
   marks,
+  logos,
 }: {
   readonly cards: readonly TeamCard[];
+  /** The league's kept logos (step 2.274): a team's is drawn in place of its shield. */
+  readonly logos?: LogoAddresses | undefined;
   /** The league's design colors: each card's top line wears its team's fitted color. */
   readonly colors: DesignDocument['colors'];
   readonly marks?: string | undefined;
@@ -45,6 +49,7 @@ export function TeamCards({
             name={card.name}
             href={card.href}
             color={teamFill(card.color, colors)}
+            logo={logos?.ofTeam(card.id) ?? null}
             figure={{ label: t('teams.col.record'), value: card.recordText }}
             facts={[
               { key: 'seed', label: t('teams.col.seed'), value: card.seedText },
@@ -108,7 +113,7 @@ export async function TeamsPage({
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
-  const { publicStats } = await webPorts();
+  const { publicStats, logos } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
@@ -146,6 +151,7 @@ export async function TeamsPage({
               <TeamCards
                 cards={cards}
                 colors={design.colors}
+                logos={logoAddresses(addressee, await logos.logosOf(addressee.id))}
                 marks={season.isCurrent ? leagueApiUrl(addressee, ['my-team']) : undefined}
               />
               {/* The page closes as the home page does: one band, one way on. */}

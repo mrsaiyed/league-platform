@@ -12,6 +12,8 @@ import {
   markTeamLeft,
   putBackOnRoster,
   removeTeam,
+  removeTeamLogo,
+  setTeamLogo,
   setTeamStatsVisibility,
   undoTeamLeft,
   updateTeam,
@@ -42,6 +44,7 @@ import {
   entryAnchor,
   refused,
   teamDetailsAnchor,
+  teamLogoAnchor,
   teamStatsAnchor,
   type DoneName,
 } from './answer.ts';
@@ -60,6 +63,7 @@ import { findQuery, pickOf, pickQuery } from './person-pick.ts';
 import { addNewPerson, moveEntry } from './roster-changes.ts';
 import { runTeamsAction, type TeamsAction, type TeamsActionResult } from './run-teams-action.ts';
 import { teamFormRefusal, type TeamFormName } from './team-form-answer.ts';
+import { logoPngOf } from '../../server/logo-upload.ts';
 import { isTaken, takenRefusal, type OtherTeam, type Taken } from './taken-name.ts';
 
 type Issues = readonly { readonly path: string }[];
@@ -230,6 +234,53 @@ export async function saveTeamAction(_state: FormState, form: FormData): Promise
     },
     () => ({ said: 'details' }),
     () => teamDetailsAnchor,
+  );
+}
+
+/**
+ * A team's logo (step 2.274, S-241): the PNG the form redrew in the browser (or, with
+ * scripts off, the file as chosen), kept by teams.set_logo, which checks it again and
+ * refuses any other kind, an SVG, a file over 64 KB or a picture over 256 pixels a side.
+ */
+export async function saveTeamLogoAction(_state: FormState, form: FormData): Promise<FormState> {
+  const png = await logoPngOf(form.get('logo'));
+  return answerTeamForm(
+    'logo',
+    form,
+    async ({ context, fields }) => {
+      const { logos } = await webPorts();
+      if (logos.deps === null) return { answer: refused(setTeamLogo.commandName, 'not-allowed') };
+      const teamId = (fields['team'] ?? '').toLowerCase();
+      return settle(
+        setTeamLogo,
+        await setTeamLogo(context, { teamId, png }, logos.deps),
+        'updated',
+      );
+    },
+    () => ({ said: 'logo' }),
+    () => teamLogoAnchor,
+  );
+}
+
+/** "Remove logo" (step 2.274): the team's initials and color show in its place. */
+export async function removeTeamLogoAction(_state: FormState, form: FormData): Promise<FormState> {
+  return answerTeamForm(
+    'logoRemove',
+    form,
+    async ({ context, fields }) => {
+      const { logos } = await webPorts();
+      if (logos.deps === null) {
+        return { answer: refused(removeTeamLogo.commandName, 'not-allowed') };
+      }
+      const teamId = (fields['team'] ?? '').toLowerCase();
+      return settle(
+        removeTeamLogo,
+        await removeTeamLogo(context, { teamId }, logos.deps),
+        'updated',
+      );
+    },
+    () => ({ said: 'logoRemoved' }),
+    () => teamLogoAnchor,
   );
 }
 

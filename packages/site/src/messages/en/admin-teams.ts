@@ -99,6 +99,16 @@ export const enAdminTeams = {
   'adminTeams.leftLeague.undoBody':
     'Marked by mistake, or the team is back? Taking the mark off makes it a team of the league again, offered for new games.',
   'adminTeams.leftMark': 'Left the league',
+  'adminTeams.logo.current': 'The logo of {name}',
+  'adminTeams.logo.field': 'Choose a picture',
+  'adminTeams.logo.hint':
+    'A PNG, JPEG or SVG picture. Your device makes it at most 256 pixels wide and high and keeps it as a PNG.',
+  'adminTeams.logo.ready': 'This is the logo as it will be kept. Save it to keep it.',
+  'adminTeams.logo.remove': 'Remove logo',
+  'adminTeams.logo.removeLabel': 'Remove the logo of {name}',
+  'adminTeams.logo.submit': 'Save logo',
+  'adminTeams.logo.title': 'Logo',
+  'adminTeams.logo.unreadable': 'This browser cannot show that file as a picture. Choose another.',
   'adminTeams.newPerson.firstName': 'First name',
   'adminTeams.newPerson.lastName': 'Last name',
   'adminTeams.newPerson.submit': 'Add the person and put them on the roster',
@@ -209,6 +219,9 @@ export const enAdminTeams = {
     '{name} is back on the roster with no number: someone else on the team now wears {number}. Give them a number.',
   // Beside the team's details, once, after they were saved (step 2.155).
   'adminTeams.saved.details': 'Saved: the details of {name}.',
+  'adminTeams.saved.logo': 'Saved: the logo of {name}.',
+  'adminTeams.saved.logoRemoved':
+    'Removed: the logo of {name}. Its initials and color show in its place.',
   'adminTeams.saved.stats': 'Saved: who sees the numbers of {name}.',
   'adminTeams.savedNow': 'Saved now:',
   'adminTeams.savedNowNothing': '(nothing)',

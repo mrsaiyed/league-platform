@@ -18,6 +18,7 @@ import {
   type TypedFields,
 } from './form-state.ts';
 import { colorFromPicture, UNREADABLE } from './color-from-picture.ts';
+import { logoFromPicture } from './logo-from-picture.ts';
 import { useOneSubmit } from './use-one-submit.ts';
 
 export type ListField =
@@ -50,6 +51,23 @@ export type ListField =
       readonly label: string;
       readonly value: string;
       readonly options: readonly { readonly value: string; readonly label: string }[];
+    }
+  | {
+      /**
+       * A small logo to keep (step 2.274, S-241): the picture chosen is redrawn in the
+       * browser at most 256 pixels a side and sent as a PNG (logo-from-picture.ts); with
+       * scripts off the file is sent as it is, and the server keeps only a PNG that fits.
+       */
+      readonly kind: 'logo';
+      readonly name: string;
+      readonly label: string;
+      readonly hint: string;
+      /** The logo kept now, drawn above the box; null where none is kept. */
+      readonly current: { readonly src: string; readonly alt: string } | null;
+      /** Said once the chosen picture is redrawn and ready to save. */
+      readonly ready: string;
+      /** Said of a file the browser cannot draw as a picture at all. */
+      readonly unreadable: string;
     }
   | {
       /** Words between the boxes, drawn by the server (what a change puts back). */
@@ -164,7 +182,7 @@ function savedNowOf(
     if (savedOwn === typedOwn && (savedOwn || sameColor)) return undefined;
     return field.value ?? field.noneLabel;
   }
-  if (field.kind === 'note') return undefined;
+  if (field.kind === 'note' || field.kind === 'logo') return undefined;
   if (field.kind === 'tick') {
     // The words beside a tick name what it means, so only whether it is ticked now differs.
     const typedTick = typed[field.name] === tickedValue;
@@ -281,6 +299,13 @@ export function ListForm({
         }
         if (field.kind === 'note') {
           return <div key={field.name}>{field.content}</div>;
+        }
+        if (field.kind === 'logo') {
+          return (
+            <LogoChoice key={field.name} field={field} marked={marked(field.name)}>
+              {wrongField === field.name ? problem : null}
+            </LogoChoice>
+          );
         }
         if (field.kind === 'tick') {
           const ticked = refused === undefined ? field.checked : typed(field.name) === tickedValue;
@@ -579,5 +604,80 @@ function ColorChoice({
       ) : null}
       {children}
     </fieldset>
+  );
+}
+
+/**
+ * A logo to keep (step 2.274): the logo kept now, then a file box. With the page's scripts
+ * the picture chosen is redrawn at most 256 pixels a side as a PNG and put in the box in
+ * place of the file chosen, and shown as it will be kept; a file the browser cannot draw is
+ * taken out of the box and said to be unreadable. Without scripts the file goes as it is.
+ */
+function LogoChoice({
+  field,
+  marked,
+  children,
+}: {
+  readonly field: Extract<ListField, { readonly kind: 'logo' }>;
+  readonly marked: { readonly 'aria-invalid'?: boolean; readonly 'aria-describedby'?: string };
+  readonly children: ReactNode;
+}) {
+  const boxId = useId();
+  const [said, setSaid] = useState<'ready' | 'unreadable' | undefined>(undefined);
+  const [preview, setPreview] = useState<string | undefined>(undefined);
+  useEffect(
+    () => () => {
+      if (preview !== undefined) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  const redraw = async (box: HTMLInputElement) => {
+    const file = box.files?.[0];
+    if (file === undefined) return;
+    const png = await logoFromPicture(file);
+    if (png === null) {
+      box.value = '';
+      setPreview(undefined);
+      setSaid('unreadable');
+      return;
+    }
+    const files = new DataTransfer();
+    files.items.add(png);
+    box.files = files.files;
+    setPreview(URL.createObjectURL(png));
+    setSaid('ready');
+  };
+  const shown = preview ?? field.current?.src;
+  return (
+    <div className="admin-field-group" data-logo-field={field.name}>
+      {shown === undefined ? null : (
+        <img
+          className="logo-preview"
+          src={shown}
+          alt={field.current?.alt ?? ''}
+          width={64}
+          height={64}
+          data-logo-preview={preview === undefined ? 'kept' : 'chosen'}
+        />
+      )}
+      <label htmlFor={boxId}>{field.label}</label>
+      <input
+        id={boxId}
+        name={field.name}
+        type="file"
+        accept="image/*"
+        required
+        aria-describedby={`${boxId}-hint`}
+        onChange={(event) => void redraw(event.currentTarget)}
+        {...marked}
+      />
+      <small className="ui-field-help" id={`${boxId}-hint`}>
+        {field.hint}
+      </small>
+      <p role="status" data-logo-said={said ?? ''}>
+        {said === 'ready' ? field.ready : said === 'unreadable' ? field.unreadable : null}
+      </p>
+      {children}
+    </div>
   );
 }

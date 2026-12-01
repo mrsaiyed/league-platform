@@ -7,11 +7,26 @@
 // no one is signed in (a visitor may see the league), by the browser only otherwise. It
 // is always `image/png` with `nosniff`, so no browser reads it as anything else, and it
 // may never be framed or run script (its own Content-Security-Policy).
-import type { LogoRecord } from '@srleagues/core';
+import {
+  leagueUrl,
+  type CommandDeps,
+  type LeaguesTx,
+  type LogoRecord,
+  type LogosTx,
+  type TeamsTx,
+} from '@srleagues/core';
 import { isDatabaseId } from './database-id.ts';
 
-/** What the logos' address and the pages that show logos read. */
+/** What the four logo commands run in: a team's and the league's stores, and the logos'. */
+export type LogoCommandsTx = TeamsTx & LeaguesTx & LogosTx;
+
+/** What the logos' address and the pages that show logos read, and the forms run. */
 export type LogosPorts = {
+  /**
+   * The logo commands' transaction (teams.set_logo, teams.remove_logo, leagues.set_logo,
+   * leagues.remove_logo); null where no logo can be kept (the made-up stand-in).
+   */
+  readonly deps: CommandDeps<LogoCommandsTx> | null;
   /** The PNG of this league's logo with that id, or undefined. */
   readonly logoFile: (leagueId: string, logoId: string) => Promise<Uint8Array | undefined>;
   /** Every logo the league keeps (its own has team null), without the files. */
@@ -28,7 +43,7 @@ function notFound(): Response {
     status: 404,
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     },
   });
@@ -53,4 +68,26 @@ export async function logoAnswer(
       'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
     },
   });
+}
+
+/** Where the pages find a league's kept logos: the crest, and each team's, or null. */
+export type LogoAddresses = {
+  readonly crest: string | null;
+  readonly ofTeam: (teamId: string) => string | null;
+};
+
+/** The addresses of the league's kept logos, each built by the address helper (T-34). */
+export function logoAddresses(
+  league: Parameters<typeof leagueUrl>[0],
+  logos: readonly LogoRecord[],
+): LogoAddresses {
+  const address = (logo: LogoRecord) => leagueUrl(league, 'logo', { logo: logo.id });
+  const crest = logos.find((logo) => logo.teamId === null);
+  const teams = new Map(
+    logos.flatMap((logo) => (logo.teamId === null ? [] : [[logo.teamId, address(logo)] as const])),
+  );
+  return {
+    crest: crest === undefined ? null : address(crest),
+    ofTeam: (teamId) => teams.get(teamId.toLowerCase()) ?? null,
+  };
 }

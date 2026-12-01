@@ -10,6 +10,8 @@ export type ScoreboardTeam = {
   readonly score: number | null;
   /** The team's own color, #rrggbb. */
   readonly color?: string | null | undefined;
+  /** The team's kept logo's address (step 2.274), drawn in place of its shield. */
+  readonly logo?: string | null | undefined;
 };
 
 export type ScoreboardLabels = {
@@ -71,7 +73,7 @@ function Side({
     >
       <span className="ui-scoreboard-role">{role}</span>
       <span className="ui-scoreboard-name">
-        <Emblem name={team.name} color={team.color} size="large" />
+        <Emblem name={team.name} color={team.color} logo={team.logo} size="large" />
         <span dir="auto">{team.name}</span>
       </span>
       {team.score === null ? null : <span className="ui-scoreboard-score">{team.score}</span>}

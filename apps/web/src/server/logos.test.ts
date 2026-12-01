@@ -39,7 +39,7 @@ describe('logoAnswer', () => {
     ]) {
       expect(answer.status).toBe(404);
       expect(answer.headers.get('Content-Type')).not.toBe('image/png');
-      expect(answer.headers.get('Cache-Control')).toBe('no-store');
+      expect(answer.headers.get('Cache-Control')).toBe('private, no-store');
     }
     // Only the first was asked of the database, and for its own league.
     expect(asked).toEqual([[otherLeague, logoId]]);

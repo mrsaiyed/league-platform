@@ -22,6 +22,7 @@ import { isStaffAddress } from '../../features/staff/index.ts';
 import { myTeamsOf } from '../../features/team-pages/index.ts';
 import { isTrackerAddress } from '../../features/tracker/index.ts';
 import { webPorts } from '../../server/container.ts';
+import { logoAddresses } from '../../server/logos.ts';
 import { commandContextOf } from '../../server/context.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
@@ -147,6 +148,7 @@ export default async function LeagueLayout({
       <SiteHeader
         league={league}
         name={site.name}
+        crest={logoAddresses(league, await ports.logos.logosOf(league.id)).crest}
         account={accountMenuOf(view, email, path)}
         myTeam={
           teams === null ? undefined : (
