@@ -60,6 +60,7 @@ try {
       as: { type: 'string' },
       db: { type: 'string' },
       hosted: { type: 'boolean', default: false },
+      empty: { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
     strict: true,
@@ -76,6 +77,7 @@ if (values.help) {
 }
 
 const answers = {
+  empty: values.empty,
   name: values.name,
   shortName: values['short-name'],
   sport: values.sport,
@@ -176,6 +178,18 @@ for (const field of optional) {
 const leftOut = new Set(
   [...optional].filter((field) => values[optionOf(field)]?.trim().toLowerCase() === 'none'),
 );
+
+/** What an empty league (--empty) never asks: its season, rules and who plays (step 2.269). */
+const notAskedWhenEmpty = new Set([
+  'whoPlays',
+  'seasonName',
+  'seasonStartsOn',
+  'seasonEndsOn',
+  'clock',
+  'mercyLead',
+  'teamFoulsReset',
+]);
+if (values.empty) for (const field of notAskedWhenEmpty) leftOut.add(field);
 
 async function askForMissing() {
   const waiting = Object.keys(words.questions).filter(

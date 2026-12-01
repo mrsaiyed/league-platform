@@ -175,6 +175,39 @@ describe('makeLeague', () => {
     });
   });
 
+  it('makes an empty league (--empty): name, address and owner, no season, not set up', async () => {
+    const slug = unique('empty');
+    const empty = planNewLeague({
+      name: 'Made-up Empty League',
+      shortName: slug,
+      sport: 'basketball',
+      city: 'Springfield',
+      timeZone: 'America/Chicago',
+      contactEmail: 'hello@example.test',
+      ownerEmail: 'empty.owner@example.test',
+      staffEmail,
+      empty: true,
+    });
+    expect(empty.ok).toBe(true);
+    if (!empty.ok) return;
+    expect(empty.plan.season).toBeNull();
+    expect(empty.plan.audience).toBe('youth');
+    const outcome = await makeLeague(target, empty.plan);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.made.seasonId).toBeNull();
+    expect(outcome.made.readBack).toMatchObject({
+      league: { slug: slug, status: 'draft' },
+      seasons: [],
+      log: [{ action: 'leagues.create', actorEmail: staffEmail }],
+    });
+    expect(
+      await one(pglite, 'select audience, set_up_at from leagues where id = $1', [
+        outcome.made.leagueId,
+      ]),
+    ).toEqual({ audience: 'youth', set_up_at: null });
+  });
+
   it('uses the accounts already there, whatever the capitals of their emails', async () => {
     const ownerId = await newAccount(pglite, 'Has.Account@example.test');
     const plan = planFor({
