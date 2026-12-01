@@ -16,4 +16,5 @@ export {
   hasResult,
   placeOf,
   type GameView,
+  type TeamLogoOf,
 } from './build-schedule.ts';

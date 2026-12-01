@@ -54,7 +54,7 @@ export const UNREADABLE = 'unreadable';
  * The picture in `file`, drawn by the browser through an image element, so an SVG logo is
  * read as a PNG or a JPEG is; rejected where the browser cannot draw it.
  */
-function pictureOf(file: Blob): Promise<{ image: HTMLImageElement; address: string }> {
+export function pictureOf(file: Blob): Promise<{ image: HTMLImageElement; address: string }> {
   const address = URL.createObjectURL(file);
   const image = new Image();
   return new Promise((resolve, reject) => {

@@ -12,6 +12,7 @@ import { displayLabels } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
+import { logoAddresses } from '../../server/logos.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
@@ -79,7 +80,7 @@ export async function HomePage({
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
   const { name, design } = await siteOf(addressee, await leagueSites());
-  const { publicStats, publicSchedule } = await webPorts();
+  const { publicStats, publicSchedule, logos } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
@@ -106,7 +107,12 @@ export async function HomePage({
         }),
       )
     : [];
-  const games = buildHomeGames(schedule, clock, addressee);
+  const games = buildHomeGames(
+    schedule,
+    clock,
+    addressee,
+    logoAddresses(addressee, await logos.logosOf(addressee.id)).ofTeam,
+  );
   const labels = displayLabels(t);
   const askedSeason = asked === undefined || asked === '' ? undefined : asked;
   const hasStandings = tables.some((table) => table.rows.length > 0);

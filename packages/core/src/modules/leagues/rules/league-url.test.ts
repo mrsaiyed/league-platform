@@ -192,6 +192,7 @@ describe('the names the site uses under a league', () => {
         'draft',
         'games',
         'invitation',
+        'logos',
         'media',
         'my',
         'news',

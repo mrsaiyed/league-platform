@@ -99,7 +99,7 @@ export function YourTeamLine({ address }: { readonly address: string }) {
       <span className="ui-badge">{mark}</span>
       {reply.marked.map((team) => (
         <a key={team.slug} className="team-mine-way" href={team.href} dir="auto">
-          <Emblem name={team.name} color={team.color} />
+          <Emblem name={team.name} color={team.color} logo={team.logo ?? null} />
           <span>{team.name}</span>
         </a>
       ))}

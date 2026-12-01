@@ -84,6 +84,8 @@ export type GameTeamCard = {
   readonly slug: string;
   readonly name: string;
   readonly color: string | null;
+  /** Its kept logo's address (step 2.274), drawn in place of its shield. */
+  readonly logo?: string | null;
   readonly href: string;
   readonly seedText: string;
   readonly recordText: string;
@@ -215,6 +217,7 @@ export function GameContent({ view }: { readonly view: GameView }) {
                   name={team.name}
                   href={team.href}
                   color={team.color}
+                  logo={team.logo ?? null}
                   level={3}
                   way={t('team.roster')}
                   figure={{ label: t('teams.col.record'), value: team.recordText }}

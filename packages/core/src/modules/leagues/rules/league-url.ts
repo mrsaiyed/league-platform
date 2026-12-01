@@ -81,6 +81,12 @@ export const leaguePages = {
   'tracker-manifest': { path: ['score', 'manifest.webmanifest'], level: 'private' },
   'tracker-worker': { path: ['score', 'tracker-worker.js'], level: 'private' },
   /**
+   * A kept logo, the league's own or a team's (step 2.274, S-241, T-836): the PNG by its
+   * id, kept by a cache for a year since a logo's row never changes. The pages show it
+   * wherever the league or the team is drawn with its emblem.
+   */
+  logo: { path: ['logos', ':logo'], level: 'league' },
+  /**
    * Accepting an invitation (P4 §4, T-226): the link in the invitation's email, built
    * only by the worker as it sends. `token` is the link's secret, in the path (record
    * 023): the page that opens it must answer with `Referrer-Policy: no-referrer` and

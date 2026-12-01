@@ -29,10 +29,13 @@ import {
   gameView,
   hasResult,
   type GameView,
+  type TeamLogoOf,
 } from '../schedule-pages/index.ts';
 import { hrefOf, playerNameText, statLabel, type PlayerLinks } from '../stats-pages/index.ts';
 
 export type TeamCard = {
+  /** The team's id, for its kept logo (step 2.274). */
+  readonly id: string;
   readonly slug: string;
   readonly name: string;
   readonly color: string | null;
@@ -71,6 +74,7 @@ function cardOf(
   isCurrent: boolean,
 ): TeamCard {
   return {
+    id: record.team.id,
     slug: record.team.slug,
     name: record.team.name,
     color: record.team.color,
@@ -170,6 +174,7 @@ export function buildTeamGames(
   teamSlug: string,
   clock: LeagueClock,
   league: LeagueAddressee,
+  logoOf?: TeamLogoOf,
 ): TeamGames {
   if (schedule === undefined) return { upcoming: [], results: [], awaiting: [] };
   const mine = [...schedule.rounds.flatMap((r) => r.games), ...schedule.unplacedGames].filter(
@@ -180,7 +185,7 @@ export function buildTeamGames(
   const decided = (g: PublicGame) => hasResult(states.get(g.id) ?? 'upcoming');
   const latest = (a: PublicGame, b: PublicGame) =>
     (timeOf(b) ?? Number.NEGATIVE_INFINITY) - (timeOf(a) ?? Number.NEGATIVE_INFINITY);
-  const view = (g: PublicGame) => gameView(g, clock, league, schedule.season.slug);
+  const view = (g: PublicGame) => gameView(g, clock, league, schedule.season.slug, logoOf);
   const results = mine.filter(decided).sort(latest).map(view);
   const waiting = (g: PublicGame) => states.get(g.id) === 'awaiting-score';
   const awaiting = mine.filter(waiting).sort(latest).map(view);

@@ -41,6 +41,7 @@ import {
   type ScoringTx,
   type StandingsTx,
   type TeamsTx,
+  type LogosTx,
   type TrackerTx,
   type TransactionRunner,
   type ExportCommandsTx,
@@ -65,6 +66,7 @@ import {
   scoringSessionsStore,
   standingsStore,
   teamsStore,
+  logosStore,
 } from '../stores/index.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
@@ -80,6 +82,7 @@ export type HarnessTx = BinTx &
   TrackerTx &
   PeopleTx &
   TeamsTx &
+  LogosTx &
   AccessTx &
   OwnershipTx &
   StandingsTx;
@@ -103,6 +106,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     imports: importsStore(scope),
     people: peopleStore(scope),
     teams: teamsStore(scope),
+    logos: logosStore(scope),
     bin: binStore(scope),
     standings: standingsStore(scope),
     access: accessStore(scope),

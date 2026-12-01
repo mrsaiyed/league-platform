@@ -520,6 +520,16 @@ const cases = [
   // the Rockets and that the league opens there, a visitor of nothing, or of the team their
   // device chose, and only a team of the league. `/my` signed out is the sign-in screen,
   // coming back; signed in, the coach's team; for someone on no team, a sentence.
+  // A kept logo's address (step 2.274, T-838): a logo the league does not keep and an id of
+  // the wrong shape are the one same plain "not found", never a page or another league's.
+  [
+    'visitor',
+    '/north-valley/logos/00000000-0000-4000-8000-000000000000',
+    404,
+    ['Not found'],
+    ['<html'],
+  ],
+  ['admin', '/north-valley/logos/not-a-logo', 404, ['Not found'], ['<html']],
   [
     'coach',
     '/harbor-city/teams/rockets',
@@ -955,6 +965,14 @@ const cases = [
       'Save the words',
       oneHeading,
     ],
+  ],
+  // The league logo's own page (step 2.274): the stand-in keeps no logos, so no form there.
+  [
+    'owner',
+    '/north-valley/admin/settings?section=league&setting=logo',
+    200,
+    [staffFrameAt('/north-valley/admin/settings'), oneHeading],
+    ['data-form="league-crest"'],
   ],
   // Drawn from the declarations (step 2.48): label, default and what it accepts.
   [
@@ -1703,6 +1721,9 @@ const securityHeaders = {
 const scriptPolicy =
   /^script-src 'self' 'nonce-([A-Za-z0-9+/]{24})'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'$/;
 
+/** A kept logo's own policy (proxy.ts, T-838): nothing loads, framed by nobody, sandboxed. */
+const logoPolicy = "default-src 'none'; frame-ancestors 'none'; sandbox";
+
 /** Every nonce an answer has carried: none may come twice (security-headers.ts, newNonce). */
 const noncesSeen = new Set();
 
@@ -1713,6 +1734,13 @@ const noncesSeen = new Set();
  */
 function policyProblems(label, response, text) {
   const policy = response.headers.get('content-security-policy') ?? '';
+  // A logo's address (step 2.274, T-838) carries the logo's own policy, stricter than the
+  // pages' (no script at all), found or not: exactly that policy, and no script in it.
+  if (/ \/[a-z0-9-]+\/logos\/[^/?#]+$/.test(label)) {
+    return policy === logoPolicy && !/<script\b/i.test(text)
+      ? []
+      : [`${label}: content-security-policy is "${policy}", not the logo's own`];
+  }
   const nonce = scriptPolicy.exec(policy)?.[1];
   if (nonce === undefined) return [`${label}: content-security-policy is "${policy}"`];
   const found = [];

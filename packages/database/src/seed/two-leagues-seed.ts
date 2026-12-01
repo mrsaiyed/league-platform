@@ -105,6 +105,9 @@ export type LeagueRecords = MadeLeague & {
   readingImportId: string;
   /** A ready export (0036), its file holding the league's marker. */
   exportId: string;
+  /** The team's logo and the league's own (0046), each file holding the league's marker. */
+  teamLogoId: string;
+  leagueLogoId: string;
   /** The league's first published site release, and its site pointed at it (0020). */
   siteReleaseId: string;
   siteId: string;
@@ -632,6 +635,21 @@ export async function seededLeague(
        now() - interval '1 hour')`,
     [leagueId, ownerId, `${m}-export-old`, `${m}-export-old.zip`],
   );
+  // Its logos (0046): the team's and the league's, each a PNG signature followed by the
+  // league's marker, so a read that met the other league's file would carry its marker.
+  const logoPng = `decode('89504e470d0a1a0a', 'hex') || convert_to(rpad($3, 48, '.'), 'UTF8')`;
+  const teamLogoId = await id(
+    pglite,
+    `insert into logos (league_id, team_id, png, width, height)
+     values ($1, $2, ${logoPng}, 64, 64)`,
+    [leagueId, teamId, `${m}-team-logo`],
+  );
+  const leagueLogoId = await id(
+    pglite,
+    `insert into logos (league_id, team_id, png, width, height)
+     values ($1, $2, ${logoPng}, 32, 32)`,
+    [leagueId, null, `${m}-league-logo`],
+  );
   // Its published design and its site (0020). The design is a starting design's with
   // the league's marker in a value of its own, so a read that met the other league's
   // release would carry its marker; each league's release is number 1.
@@ -716,6 +734,8 @@ export async function seededLeague(
     readyImportId,
     readingImportId,
     exportId,
+    teamLogoId,
+    leagueLogoId,
     siteReleaseId,
     siteId,
   };

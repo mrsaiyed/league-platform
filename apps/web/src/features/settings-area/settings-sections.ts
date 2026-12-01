@@ -214,7 +214,8 @@ export const rowKeyOf = (key: string): string =>
 
 /**
  * League settings' rows that are not declared settings (T-822), each with its own form page:
- * Profile's four forms and Words in League, Publishing in Privacy and public site. Admins,
+ * Profile's four forms, Words and the league's logo (step 2.274) in League, Publishing in
+ * Privacy and public site. Admins,
  * Export, Hand over and Delete are rows already, each leading to a page of its own.
  */
 export const leagueRowPlaces = {
@@ -223,6 +224,7 @@ export const leagueRowPlaces = {
   profile: 'league',
   'who-plays': 'league',
   words: 'league',
+  logo: 'league',
   publish: 'privacy',
 } as const satisfies Readonly<Record<string, SettingsSection>>;
 export type LeagueRow = keyof typeof leagueRowPlaces;

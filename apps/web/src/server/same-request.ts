@@ -38,6 +38,27 @@ export function requestKeyOf(
     .digest('hex');
 }
 
+/** How much of a file sent with a form is read for its key: a larger file is refused anyway. */
+const fileReadAtMost = 256 * 1024;
+
+/**
+ * The files a form sent, as fields for its key (step 2.274, review H1): each file's size and
+ * a digest of its bytes, so the same form sent again with another file (a refused logo, then
+ * a good one, on the same one-time token) is a new request, not the old refusal again.
+ */
+export async function filesHeldOf(form: FormData): Promise<Record<string, string>> {
+  const held: Record<string, string> = {};
+  for (const [name, value] of form.entries()) {
+    if (typeof value === 'string' || name.startsWith('$ACTION')) continue;
+    const bytes = new Uint8Array(await value.slice(0, fileReadAtMost).arrayBuffer());
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const key = `file:${name}`;
+    held[key] =
+      held[key] === undefined ? `${value.size}:${digest}` : `${held[key]},${value.size}:${digest}`;
+  }
+  return held;
+}
+
 export type SameRequests<T> = {
   /**
    * The answer to this request: the first one's, if it was sent before; else run's. With

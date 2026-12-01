@@ -30,6 +30,8 @@ export const noticeScreens = [
   'bin',
   // League settings → Profile (step 2.155 part 3).
   'settings',
+  // League settings → the league's crest, its own form (step 2.274).
+  'crest',
   'teams',
   // The fixture import, each step's answer (step 2.155 part 6).
   'import',

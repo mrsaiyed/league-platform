@@ -82,6 +82,8 @@ export const leaguePageReleases = {
   // The tracker on the home screen and with no signal (step 2.38).
   'tracker-manifest': 'released',
   'tracker-worker': 'released',
+  // A kept logo, the league's or a team's (step 2.274).
+  logo: 'released',
   // Accepting an invitation: the email's link and the page it leads to (step 2.97).
   invitation: 'released',
   'invitation-held': 'released',
