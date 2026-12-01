@@ -46,6 +46,7 @@ export const enActivity = {
   'activity.imports.record_imported_scores': 'Recorded final scores from a fixtures import',
   'activity.imports.start_fixture_import': 'Uploaded a fixtures file to import',
   'activity.imports.undo_fixture_import': 'Undid a fixtures import',
+  'activity.leagues.apply_type': "Chose the league's kind",
   'activity.leagues.archive_season': 'Archived a season',
   'activity.leagues.clear_setting': 'Went back to the default for a setting',
   'activity.leagues.create': 'Created the league',
@@ -53,6 +54,8 @@ export const enActivity = {
   'activity.leagues.create_season': 'Added a season',
   'activity.leagues.delete': 'Deleted the league',
   'activity.leagues.empty_bin': 'Removed old things from the bin for good',
+  'activity.leagues.finish_setup': "Finished or skipped the league's set-up",
+  'activity.leagues.make_setup_divisions': 'Made the {word:divisions} in the set-up',
   'activity.leagues.publish_site_design':
     "Published a design for the league's site (version {number})",
   'activity.leagues.remove_division': 'Moved a {word:division} to the bin',

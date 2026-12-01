@@ -128,6 +128,13 @@ const formatBoxes = Object.fromEntries(
   FORMAT_BOXES.map((name) => [name, "the format form's boxes are typed"]),
 );
 const FIELDS = {
+  // Step 2.269: the set-up's "Name and place" screen, drawn only for a league not set up
+  // (never in the stand-in); saved through League settings' own commands (set_name,
+  // set_profile), whose fields this test already attacks there.
+  '/[league]/admin/settings/setup': {
+    name: "the set-up's name and place screen",
+    city: "the set-up's name and place screen",
+  },
   '/[league]/admin/teams': { name: 'a team is added', shortName: 'a team is added' },
   '/[league]/admin/teams/[team]': {
     name: "a team's own page",
@@ -1215,6 +1222,8 @@ const ROUTES = {
   '/[league]/admin/settings/export': () => '/north-valley/admin/settings/export',
   // Step 2.133 part 3: handing the league over (an admin chosen from a list, a password).
   '/[league]/admin/settings/hand-over': () => '/north-valley/admin/settings/hand-over',
+  // Step 2.269: the set-up (the stand-in's leagues are set up, so it says so and draws no form).
+  '/[league]/admin/settings/setup': () => '/north-valley/admin/settings/setup',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',
   '/[league]/admin/teams/[team]': () => teamAdmin,

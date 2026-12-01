@@ -1074,6 +1074,19 @@ const cases = [
     ['/north-valley/admin/settings/hand-over'],
   ],
   ['admin', '/quiet-pines/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
+  // League settings → Set-up (step 2.269, S-227): the stand-in's leagues are set up, so the
+  // owner is told so and offered nothing, on the page and on the admin home; whoever may not
+  // change the league's settings is refused it.
+  [
+    'owner',
+    '/north-valley/admin/settings/setup',
+    200,
+    ['This league is set up', staffFrameAt('/north-valley/admin/settings'), oneHeading],
+    ['data-setup-step=', 'Skip the set-up'],
+  ],
+  ['owner', '/north-valley/admin', 200, ['/north-valley/admin/settings'], ['Set up your league']],
+  ['coach', '/north-valley/admin/settings/setup', 403, [noAccess], ['This league is set up']],
+  ['stranger', '/north-valley/admin/settings/setup', 403, [noAccess], ['This league is set up']],
   ['scheduler', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
   ['coach', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],
   ['stranger', '/north-valley/admin/settings/hand-over', 403, [noAccess], ['Offer the league']],

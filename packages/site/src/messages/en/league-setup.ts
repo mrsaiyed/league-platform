@@ -1,0 +1,72 @@
+// English interface text (T-187), one part of `en`, which ../en.ts joins:
+// League settings → Set-up (step 2.269, S-227), a new league's short set-up, in the words of
+// the design's mock screens (docs/design/mocks, step 2.270).
+// Keys in alphabetical order: a new key goes in its place, never at the end (step 2.188).
+// A comment above a key is about that key.
+export const enLeagueSetup = {
+  'leagueSetup.allSettings': 'All settings',
+  'leagueSetup.alreadySetUp':
+    'This league is set up. Change any of its answers in League settings and Season settings.',
+  'leagueSetup.divisions.count': '{word:divisions}',
+  // {number}: 1, 2, 3...: the empty groups the divisions screen makes, renamed later.
+  'leagueSetup.divisions.name': '{word:division} {number}',
+  'leagueSetup.divisions.sub': 'You can name them later.',
+  'leagueSetup.divisions.teams': 'About how many teams',
+  'leagueSetup.divisions.teamsHint': 'For building the schedule',
+  'leagueSetup.divisions.title': 'How many {word:divisions}?',
+  'leagueSetup.next': 'Next',
+  'leagueSetup.notSaved': 'That was not saved. Check it and try again, or skip it.',
+  'leagueSetup.offer.start': 'Set up the league',
+  'leagueSetup.offer.sub':
+    'A few short questions, and we fill in the usual settings for you. You can skip any of them.',
+  'leagueSetup.offer.title': 'Set up your league',
+  'leagueSetup.place.city': 'City or town',
+  'leagueSetup.place.name': 'League name',
+  'leagueSetup.place.sub': 'How the league is named on its pages.',
+  'leagueSetup.place.title': 'Name and place',
+  'leagueSetup.rules.accept': 'Looks right',
+  'leagueSetup.rules.clock': 'Clock',
+  'leagueSetup.rules.game': 'Game',
+  // {periods}: how many periods; {minutes}: each one's length.
+  'leagueSetup.rules.gameValue': '{periods} periods of {minutes} min',
+  'leagueSetup.rules.mercy': 'Mercy rule',
+  // {points}: the lead at which the mercy rule starts.
+  'leagueSetup.rules.mercyLead': 'From a {points}-point lead',
+  'leagueSetup.rules.mercyNone': 'None',
+  'leagueSetup.rules.recording': 'Games recorded as',
+  'leagueSetup.rules.statistics': 'Statistics',
+  'leagueSetup.rules.sub': 'Tap a line to change it.',
+  'leagueSetup.rules.teamFouls': 'Team fouls start again',
+  'leagueSetup.rules.title': 'Starting settings',
+  // {years}: the year, or the two years a season spans ("2026–2027").
+  'leagueSetup.seasonName.fall': 'Fall {years}',
+  'leagueSetup.seasonName.spring': 'Spring {years}',
+  'leagueSetup.seasonName.summer': 'Summer {years}',
+  'leagueSetup.seasonName.winter': 'Winter {years}',
+  'leagueSetup.skip': 'Skip',
+  'leagueSetup.skipAll': 'Skip the set-up',
+  // {at}: this screen; {of}: how many there are.
+  'leagueSetup.stepOf': 'Set-up {at} of {of}',
+  'leagueSetup.title': 'Set-up',
+  'leagueSetup.type.own': 'I’ll set it all myself',
+  'leagueSetup.type.own.sub': 'The basic settings. Change what you like.',
+  'leagueSetup.type.recreational': 'Adult league',
+  'leagueSetup.type.recreational.sub': 'Rec and city leagues. Two halves, running clock.',
+  'leagueSetup.type.school': 'School league',
+  'leagueSetup.type.school.sub': 'Schools in districts. High school rules.',
+  'leagueSetup.type.sub':
+    'We fill in the usual settings for you. You can change any of them later.',
+  'leagueSetup.type.title': 'What kind of league is it?',
+  'leagueSetup.type.youth': 'Youth league',
+  'leagueSetup.type.youth.sub': 'Kids’ teams by age group. Shorter quarters.',
+  'leagueSetup.who.adult': 'Adults',
+  'leagueSetup.who.confirm':
+    'I confirm everyone who plays is 18 or over (needed when moving to adults)',
+  'leagueSetup.who.confirmNeeded':
+    'Moving to adults shows players’ full names. Tick the box to confirm everyone is 18 or over.',
+  'leagueSetup.who.mixed': 'Both',
+  'leagueSetup.who.sub':
+    'This decides how players’ names are shown. Change it later in League settings.',
+  'leagueSetup.who.title': 'Who plays?',
+  'leagueSetup.who.youth': 'Under-18s',
+} as const;
