@@ -84,7 +84,10 @@ describe('restoreDeletedLeague', () => {
             { type: 'imports.run', count: 2 },
             { type: 'cache.clear', count: 1 },
           ],
-          nothingToRedo: [expect.stringContaining('bin.empty: nothing to redo')],
+          nothingToRedo: [
+            expect.stringContaining('schedule.generate: nothing queued again'),
+            expect.stringContaining('bin.empty: nothing to redo'),
+          ],
         },
       },
     });

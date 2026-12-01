@@ -42,6 +42,12 @@ export const workRedoneOnRestore: Readonly<Partial<Record<JobType, RestoreWork>>
   // A clear skipped while it was deleted is lost, and the cache may hold its pages as not
   // found: one league-wide clear (no ids) covers both.
   'cache.clear': { jobs: (_work, leagueId) => [{ type: 'cache.clear', leagueId, ids: {} }] },
+  // A generation request left waiting stays in the draft as waiting; the admin starts it
+  // again by generating again (step 2.74), which replaces it with a new request.
+  'schedule.generate': {
+    nothingToRedo:
+      'schedule.generate: nothing queued again, a waiting request is started again by generating again',
+  },
   'bin.empty': {
     nothingToRedo: 'bin.empty: nothing to redo, it ran every night while the league was deleted',
   },

@@ -6,7 +6,9 @@
 // `cache.clear` clears a decided or reopened game's season pages from the cache in front of the
 // site (ids `{ seasonId, gameId }`, step 2.26) and is always offered. `exports.build` builds
 // a league's export (ids `{ exportId }`, step 2.132) and is offered when the worker is given
-// the exports' transaction. Every handler but `bin.empty` first asks whether the job's league
+// the exports' transaction. `schedule.generate` generates a season's schedule into its draft (ids
+// `{ seasonId, generationId }`, step 2.74) and is offered when the worker is given the scheduling
+// transaction. Every handler but `bin.empty` first asks whether the job's league
 // has been deleted by its owner; for such a league it says one line and the job is done
 // (step 2.133, T-626); the league's rows keep their unfinished state and restoring it queues
 // that work again (core's workRedoneOnRestore). The check is put on by a loop over the whole
@@ -18,6 +20,7 @@ import {
   importsRunJob,
   invitationEmailJob,
   pageCacheClearJob,
+  scheduleGenerateJob,
   type BinTx,
   type ExportsTx,
   type ImportsTx,
@@ -31,6 +34,10 @@ import { runBinEmptying } from './bin-job.ts';
 import { runCacheClear } from './cache-clear-job.ts';
 import { runExportBuild, type ExportJobDeps } from './export-job.ts';
 import { runImport } from './import-job.ts';
+import {
+  runScheduleGenerationJob,
+  type ScheduleGenerationJobDeps,
+} from './schedule-generation-job.ts';
 import { sendInvitationEmail, type InvitationEmailDeps } from './invitation-email-job.ts';
 
 /** Whether a job's league has been deleted, and the one line said for its job (T-626). */
@@ -55,6 +62,8 @@ export type JobHandlerDeps = InvitationEmailDeps & {
   };
   /** Offered with the clock it runs by: building a league's export (step 2.132). */
   readonly exports?: ExportJobDeps;
+  /** Offered with the ids it gives new rounds and games: generating a schedule (step 2.74). */
+  readonly scheduling?: ScheduleGenerationJobDeps;
 };
 
 /** The handler, except that a deleted league's job does nothing: one line, then done. */
@@ -80,6 +89,9 @@ export function jobHandlers(deps: JobHandlerDeps): JobHandlers {
       : { [importsRunJob]: runImport({ transaction: deps.importsTransaction }) }),
     ...(deps.bin === undefined ? {} : { [binEmptyJob]: runBinEmptying(deps.bin) }),
     ...(deps.exports === undefined ? {} : { [exportsBuildJob]: runExportBuild(deps.exports) }),
+    ...(deps.scheduling === undefined
+      ? {}
+      : { [scheduleGenerateJob]: runScheduleGenerationJob(deps.scheduling) }),
   };
   return Object.fromEntries(
     Object.entries(handlers).map(([type, handler]) => [

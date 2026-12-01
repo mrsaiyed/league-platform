@@ -42,6 +42,10 @@ function handlersFor() {
       now: () => new Date(0),
     },
     exports: { transaction: refuse('the exports transaction') as never, now: () => new Date(0) },
+    scheduling: {
+      transaction: refuse('the scheduling transaction') as never,
+      newId: () => '01900000-0000-7000-8000-0000000000d9',
+    },
   };
   return { handlers: jobHandlers(deps), reached, skipped, asked, pageCache };
 }
@@ -63,6 +67,10 @@ const idsOf: Readonly<Record<string, Record<string, string>>> = {
   },
   'imports.run': { importId: '01900000-0000-7000-8000-0000000000b1' },
   'exports.build': { exportId: '01900000-0000-7000-8000-0000000000a1' },
+  'schedule.generate': {
+    seasonId: '01900000-0000-7000-8000-0000000000c1',
+    generationId: '01900000-0000-7000-8000-0000000000c2',
+  },
 };
 
 /** Every kind the worker carries out, with every dependency given: read from the map. */
@@ -76,7 +84,7 @@ describe('jobs of a deleted league (T-626, T-627)', () => {
     expect(everyKind).toContain('bin.empty');
     expect([...runsForDeletedLeague]).toEqual(['bin.empty']);
     expect(kinds.map(([type]) => type).sort()).toEqual(
-      ['cache.clear', 'email.send', 'exports.build', 'imports.run'].sort(),
+      ['cache.clear', 'email.send', 'exports.build', 'imports.run', 'schedule.generate'].sort(),
     );
   });
 
