@@ -4,15 +4,34 @@
 // Every screen is a plain form (it works with no script in the page) with "Next", which
 // saves through the product's own commands, and "Skip", which saves nothing. Everything
 // answered here shows in League settings and Season settings, and is changed there later.
-import { getSeason, leagueUrl, readLeagueSettings, readLeagueSetup } from '@srleagues/core';
-import { leagueTypePreset, leagueTypes, type SeasonRules } from '@srleagues/contracts';
+// Once the league is set up, the page offers only the type question again ("choose another
+// kind"), and choosing one shows what would change and saves nothing until the admin says so.
+import {
+  getSeason,
+  leagueUrl,
+  previewSeasonRules,
+  readLeagueSettings,
+  readLeagueSetup,
+  type CommandContext,
+  type CommandDeps,
+  type LeaguesTx,
+  type StandingsTx,
+} from '@srleagues/core';
+import {
+  isLeagueType,
+  leagueTypePreset,
+  leagueTypes,
+  type LeagueType,
+  type SeasonRules,
+} from '@srleagues/contracts';
+import { word } from '@srleagues/site';
 import { PageHead } from '@srleagues/ui';
 import { forbidden } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
-import { t } from '../../server/messages.ts';
+import { locale, t } from '../../server/messages.ts';
 import { setupAction } from './actions.ts';
 import {
   setupIntents,
@@ -32,11 +51,14 @@ function StepForm({
   step,
   next,
   children,
+  skip = true,
 }: {
   readonly league: string;
   readonly step: SetupStep;
   readonly next: string;
   readonly children: ReactNode;
+  /** False where "Skip" means nothing (the type question asked again once set up). */
+  readonly skip?: boolean;
 }) {
   return (
     <form action={setupAction} className="league-setup-form" data-setup-step={step}>
@@ -52,10 +74,15 @@ function StepForm({
           value={setupIntents.save}
         >
           {next}
-        </button>{' '}
-        <button type="submit" className="ui-button" name="intent" value={setupIntents.skip}>
-          {t('leagueSetup.skip')}
         </button>
+        {skip ? (
+          <>
+            {' '}
+            <button type="submit" className="ui-button" name="intent" value={setupIntents.skip}>
+              {t('leagueSetup.skip')}
+            </button>
+          </>
+        ) : null}
       </p>
     </form>
   );
@@ -87,6 +114,115 @@ function rulesLines(rules: SeasonRules): readonly (readonly [string, string])[] 
   ];
 }
 
+/** The four kinds to choose from, the league's own kind chosen. */
+function TypeChoices({ chosen }: { readonly chosen: LeagueType | null }) {
+  return (
+    <fieldset className="league-setup-choices">
+      <legend className="visually-hidden">{t('leagueSetup.type.title')}</legend>
+      {leagueTypes.map((type) => (
+        <label key={type} className="league-setup-choice">
+          <input type="radio" name="type" value={type} defaultChecked={type === chosen} required />{' '}
+          <strong>{t(`leagueSetup.type.${type}`)}</strong>{' '}
+          <span>{t(`leagueSetup.type.${type}.sub`)}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/**
+ * Before a kind overwrites anything (S-227): each value that would change, now and after,
+ * and whether games have been decided; "Use these settings" saves, "Keep what I have"
+ * goes back and saves nothing.
+ */
+async function TypeAsk({
+  league,
+  type,
+  seasonId,
+  back,
+  context,
+  deps,
+}: {
+  readonly league: string;
+  readonly type: LeagueType;
+  readonly seasonId: string | null;
+  readonly back: string;
+  readonly context: CommandContext;
+  readonly deps: CommandDeps<LeaguesTx & StandingsTx>;
+}) {
+  const preset = leagueTypePreset(type);
+  const season = seasonId === null ? undefined : await getSeason(context, { seasonId }, deps);
+  const rulesNow = season?.ok === true ? rulesLines(season.value.rules) : [];
+  const after = rulesLines(preset.seasonRules);
+  const wordNow = t('leagueSetup.ask.wordNow');
+  // The preset's word, or ours where it has none (applying it drops the league's own).
+  const wordAfter = word(
+    preset.divisionWord === null ? undefined : { division: preset.divisionWord },
+    'division',
+    { start: true, locale },
+  );
+  const changes: (readonly [string, string, string])[] = [];
+  if (wordNow !== wordAfter) changes.push([t('leagueSetup.ask.word'), wordNow, wordAfter]);
+  for (const [label, value] of after) {
+    const now = rulesNow.find(([l]) => l === label)?.[1];
+    if (now !== undefined && now !== value) changes.push([label, now, value]);
+  }
+  const preview =
+    seasonId === null
+      ? undefined
+      : await previewSeasonRules(context, { seasonId, rules: preset.seasonRules }, deps);
+  const decided = preview?.ok === true && preview.value.gamesDecided;
+  return (
+    <section className="league-setup-ask" data-setup-ask={type}>
+      <h2>{t('leagueSetup.ask.title', { kind: t(`leagueSetup.type.${type}`) })}</h2>
+      {changes.length === 0 ? (
+        <p>{t('leagueSetup.ask.nothing')}</p>
+      ) : (
+        <table className="league-setup-changes">
+          <thead>
+            <tr>
+              <th scope="col">{t('leagueSetup.ask.setting')}</th>
+              <th scope="col">{t('leagueSetup.ask.now')}</th>
+              <th scope="col">{t('leagueSetup.ask.after')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {changes.map(([label, now, value]) => (
+              <tr key={label} data-change={label}>
+                <th scope="row">{label}</th>
+                <td>{now}</td>
+                <td>{value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {decided ? <p className="ui-notice">{t('leagueSetup.ask.gamesDecided')}</p> : null}
+      <p>{t('leagueSetup.ask.kept')}</p>
+      <form action={setupAction} className="league-setup-form" data-setup-step="type">
+        <input type="hidden" name="league" value={league} />
+        <input type="hidden" name="step" value="type" />
+        <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="confirmed" value="yes" />
+        <p className="league-setup-actions">
+          <button
+            type="submit"
+            className="ui-button"
+            data-kind="main"
+            name="intent"
+            value={setupIntents.save}
+          >
+            {t('leagueSetup.ask.yes')}
+          </button>{' '}
+          <a className="ui-button" href={back}>
+            {t('leagueSetup.ask.no')}
+          </a>
+        </p>
+      </form>
+    </section>
+  );
+}
+
 export async function SetupPage({
   league,
   query,
@@ -102,10 +238,39 @@ export async function SetupPage({
   const setup = await readLeagueSetup(context, {}, deps);
   if (!setup.ok) return forbidden();
   const settingsHref = leagueUrl(here, 'admin-area', { area: 'settings' });
+  const typeHref = leagueUrl(here, 'admin-area', {
+    area: 'settings',
+    subpath: ['setup'],
+    query: { step: 'type' },
+  });
+  const asked = one(query['ask']);
+  const ask = isLeagueType(asked) ? asked : undefined;
   if (!setup.value.offered) {
+    // Set up already: the kind may be chosen again; nothing changes until the admin says so.
+    const changed = one(query['changed']);
     return (
-      <main className="league-setup">
-        <PageHead title={t('leagueSetup.title')} sub={t('leagueSetup.alreadySetUp')} />
+      <main className="league-setup" data-setup="later">
+        <PageHead title={t('leagueSetup.later.title')} sub={t('leagueSetup.alreadySetUp')} />
+        {isLeagueType(changed) ? (
+          <p className="ui-notice" role="status" data-kind="saved">
+            {t('leagueSetup.later.changed', { kind: t(`leagueSetup.type.${changed}`) })}
+          </p>
+        ) : null}
+        {ask === undefined ? (
+          <StepForm league={here.slug} step="type" next={t('leagueSetup.later.see')} skip={false}>
+            <p>{t('leagueSetup.later.sub')}</p>
+            <TypeChoices chosen={setup.value.type} />
+          </StepForm>
+        ) : (
+          <TypeAsk
+            league={here.slug}
+            type={ask}
+            seasonId={setup.value.currentSeasonId}
+            back={typeHref}
+            context={context}
+            deps={deps}
+          />
+        )}
         <p>
           <a className="ui-button" href={settingsHref}>
             {t('leagueSetup.allSettings')}
@@ -124,25 +289,21 @@ export async function SetupPage({
   const formLeague = here.slug;
 
   let body: ReactNode;
-  if (step === 'type') {
+  if (step === 'type' && ask !== undefined) {
+    body = (
+      <TypeAsk
+        league={formLeague}
+        type={ask}
+        seasonId={setup.value.currentSeasonId}
+        back={typeHref}
+        context={context}
+        deps={deps}
+      />
+    );
+  } else if (step === 'type') {
     body = (
       <StepForm league={formLeague} step={step} next={t('leagueSetup.next')}>
-        <fieldset className="league-setup-choices">
-          <legend className="visually-hidden">{t('leagueSetup.type.title')}</legend>
-          {leagueTypes.map((type) => (
-            <label key={type} className="league-setup-choice">
-              <input
-                type="radio"
-                name="type"
-                value={type}
-                defaultChecked={type === setup.value.type}
-                required
-              />{' '}
-              <strong>{t(`leagueSetup.type.${type}`)}</strong>{' '}
-              <span>{t(`leagueSetup.type.${type}.sub`)}</span>
-            </label>
-          ))}
-        </fieldset>
+        <TypeChoices chosen={setup.value.type} />
       </StepForm>
     );
   } else if (step === 'place') {

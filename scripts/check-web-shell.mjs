@@ -1081,8 +1081,16 @@ const cases = [
     'owner',
     '/north-valley/admin/settings/setup',
     200,
-    ['This league is set up', staffFrameAt('/north-valley/admin/settings'), oneHeading],
-    ['data-setup-step=', 'Skip the set-up'],
+    // Set up already (step 2.269 part 3): only the kind of league, asked again; nothing
+    // changes until the owner says yes on the next screen.
+    [
+      'This league is set up',
+      'data-setup="later"',
+      'See what changes',
+      staffFrameAt('/north-valley/admin/settings'),
+      oneHeading,
+    ],
+    ['data-setup-step="place"', 'data-setup-step="who"', 'Skip the set-up', 'value="skip"'],
   ],
   ['owner', '/north-valley/admin', 200, ['/north-valley/admin/settings'], ['Set up your league']],
   ['coach', '/north-valley/admin/settings/setup', 403, [noAccess], ['This league is set up']],

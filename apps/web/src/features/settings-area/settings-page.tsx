@@ -402,6 +402,21 @@ export async function SettingsPage({
           open={open}
         />
       )}
+      {/* The kind of league, chosen again (step 2.269, S-227): its own page shows what its
+          preset would change and saves nothing until the admin says so. */}
+      {shown === undefined || open !== undefined ? null : (
+        <p className="settings-setup-link">
+          <a
+            href={leagueUrl(view.context.league, 'admin-area', {
+              area: 'settings',
+              subpath: ['setup'],
+            })}
+            data-setup-link=""
+          >
+            {t('leagueSetup.settingsLink')}
+          </a>
+        </p>
+      )}
       {shown === undefined || open === undefined ? null : (
         <div className="settings-section-page" data-section={open} data-setting={pageRow}>
           {pageRow === undefined ? null : (

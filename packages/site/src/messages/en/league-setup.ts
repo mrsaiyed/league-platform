@@ -7,13 +7,33 @@ export const enLeagueSetup = {
   'leagueSetup.allSettings': 'All settings',
   'leagueSetup.alreadySetUp':
     'This league is set up. Change any of its answers in League settings and Season settings.',
-  'leagueSetup.divisions.count': '{word:divisions}',
+  'leagueSetup.ask.after': 'After',
+  'leagueSetup.ask.gamesDecided':
+    'Games have already been decided this season: the standings may move when the rules change.',
+  'leagueSetup.ask.kept': 'Nothing changes until you say so. Who plays and names are kept.',
+  'leagueSetup.ask.no': 'Keep what I have',
+  'leagueSetup.ask.nothing': 'Your settings already match it.',
+  'leagueSetup.ask.now': 'Now',
+  'leagueSetup.ask.setting': 'Setting',
+  // {kind}: the kind of league chosen ("Adult league").
+  'leagueSetup.ask.title': '{kind}: what would change',
+  'leagueSetup.ask.word': 'A group of teams is called',
+  'leagueSetup.ask.wordNow': '{Word:division}',
+  'leagueSetup.ask.yes': 'Use these settings',
+  'leagueSetup.divisions.count': '{Word:divisions}',
   // {number}: 1, 2, 3...: the empty groups the divisions screen makes, renamed later.
-  'leagueSetup.divisions.name': '{word:division} {number}',
+  'leagueSetup.divisions.name': '{Word:division} {number}',
   'leagueSetup.divisions.sub': 'You can name them later.',
   'leagueSetup.divisions.teams': 'About how many teams',
   'leagueSetup.divisions.teamsHint': 'For building the schedule',
   'leagueSetup.divisions.title': 'How many {word:divisions}?',
+  // {kind}: the kind of league now saved ("Youth league").
+  'leagueSetup.later.changed':
+    'Saved: {kind}. Its settings are in League settings and Season settings.',
+  'leagueSetup.later.see': 'See what changes',
+  'leagueSetup.later.sub':
+    'Choose another kind to see its usual settings. Nothing changes until you say so.',
+  'leagueSetup.later.title': 'Kind of league',
   'leagueSetup.next': 'Next',
   'leagueSetup.notSaved': 'That was not saved. Check it and try again, or skip it.',
   'leagueSetup.offer.start': 'Set up the league',
@@ -43,6 +63,7 @@ export const enLeagueSetup = {
   'leagueSetup.seasonName.spring': 'Spring {years}',
   'leagueSetup.seasonName.summer': 'Summer {years}',
   'leagueSetup.seasonName.winter': 'Winter {years}',
+  'leagueSetup.settingsLink': 'Kind of league and its usual settings',
   'leagueSetup.skip': 'Skip',
   'leagueSetup.skipAll': 'Skip the set-up',
   // {at}: this screen; {of}: how many there are.

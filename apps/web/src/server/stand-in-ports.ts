@@ -90,6 +90,7 @@ import { madeUpWorld } from './stand-in-world.ts';
 import { binTeamOfFirstLeague } from './stand-in-world-binned-team.ts';
 import { withScoringNames } from './stand-in-world-scoring-names.ts';
 import { leaveWithoutCurrentSeason } from './stand-in-world-no-current-season.ts';
+import { startNotSetUp } from './stand-in-world-standings.ts';
 import { answersOnlyHere, isLocalOrTestHost } from './this-computer.ts';
 import type { TrackerPorts } from './tracker-ports.ts';
 
@@ -271,6 +272,11 @@ export type StandInOptions = {
    * current season as the world is made, its seasons kept.
    */
   readonly noCurrentSeason?: string;
+  /**
+   * LOCAL_NOT_SET_UP (step 2.269): the short name of a made-up league that starts "not set
+   * up", so its owner is offered the set-up; every other made-up league arrives set up.
+   */
+  readonly notSetUp?: string;
   /**
    * LOCAL_SCORING_NAMES (step 2.226): the short name of a made-up league made a youth
    * league, its game under way given a removed child (#12) and an adult shown as initials.
@@ -545,6 +551,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
   if (options.noCurrentSeason !== undefined) {
     leaveWithoutCurrentSeason(worldLeagues, options.noCurrentSeason);
   }
+  if (options.notSetUp !== undefined) startNotSetUp(worldLeagues, options.notSetUp);
   if (options.scoringNames !== undefined) {
     withScoringNames(worldLeagues, options.scoringNames, new Date(clock.now()).toISOString());
   }

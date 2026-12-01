@@ -78,6 +78,19 @@ const readyMadeSetup: LeagueSetup = {
   plannedTeamCount: null,
 };
 
+/**
+ * LOCAL_NOT_SET_UP (step 2.269). FOR LOCAL WORK AND TESTS ONLY. The named made-up league
+ * starts as a league made from nothing does: not set up, no kind, no team count, so its
+ * owner is offered the set-up. A league that is not there stops the app.
+ */
+export function startNotSetUp(leagues: readonly LeagueWorld[], slug: string): void {
+  const league = leagues.find((l) => l.slug === slug);
+  if (league === undefined) {
+    throw new Error(`LOCAL_NOT_SET_UP: no made-up league "${slug}".`);
+  }
+  standInSetup.set(league.leagueId, { setUpAt: null, type: null, plannedTeamCount: null });
+}
+
 /** Each made-up league's own words (step 2.139), set through League settings → Words. */
 const standInWording = new Map<string, LeagueWording>();
 /** A made-up league's words, for its pages (league-site.ts); undefined if it set none. */
