@@ -261,7 +261,12 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
       s.roster = s.roster.map((x) => (x === e ? next : x));
       return next.version;
     },
-    binTablePlayer: async (id, personId) => {
+    binTablePlayer: async (id, personId, gameId) => {
+      // As the database's: not while the game they were added at is not final (S-261).
+      const game = s.games.find((g) => g.id === gameId);
+      if (game !== undefined && !['final', 'forfeit', 'cancelled'].includes(game.status)) {
+        return 'game-going';
+      }
       if (s.lines.some((l) => l.personId === personId)) return 'has-lines';
       if (!s.roster.some((e) => e.id === id)) return 'failed';
       s.roster = s.roster.filter((e) => e.id !== id);

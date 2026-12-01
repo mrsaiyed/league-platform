@@ -33,6 +33,7 @@ import {
   listRoster,
   listScheduleTeams,
   listTablePlayersToReview,
+  lockTeamGames,
   listStaffSeasonTeams,
   reviewTablePlayer,
   setTeamBinned,
@@ -328,4 +329,11 @@ registerCommandCase(reviewTablePlayerCommand, harnessTx, {
 registerCommandCase(binTablePlayerCommand, harnessTx, {
   name: "send the target's walk-up player to the bin",
   input: (target) => ({ rosterEntryId: target.walkUpRosterEntryId, version: 1 }),
+});
+
+// "Send to the bin" locks the walk-up's team's games before reading lines (step 2.71, fix 1).
+registerIsolationCase({
+  subject: lockTeamGames,
+  name: "lock the target team's games and read its final game's status",
+  run: (scope, target) => lockTeamGames(scope, target.teamId, target.gameId),
 });

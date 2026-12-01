@@ -251,6 +251,7 @@ export { findTablePlayer } from './find-table-player.ts';
 export { insertTablePlayer } from './insert-table-player.ts';
 export { changeTablePlayer } from './change-table-player.ts';
 export { listRefusedAdds } from './list-refused-adds.ts';
+export { lockTeamGames } from './lock-team-games.ts';
 export { removeTablePlayer } from './remove-table-player.ts';
 export { findLastEventSeq } from './find-last-event-seq.ts';
 export { listGameEventsAfter } from './list-game-events-after.ts';

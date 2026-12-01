@@ -14,12 +14,15 @@ export function addWalkUp(leagues: LeagueWorld[], slug: string): void {
   const league = leagues.find((l) => l.slug === slug);
   const seasonId = league?.currentSeasonId ?? null;
   const team = league?.teams.find((t) => t.seasonId === seasonId && !t.binned);
-  const game = league?.games.find(
+  const games = (league?.games ?? []).filter(
     (g) =>
       g.seasonId === seasonId &&
       !g.binned &&
       (g.homeTeamId === team?.id || g.awayTeamId === team?.id),
   );
+  // A game already played where there is one: a box score line is kept in it, and the bin
+  // is refused for that line, not for a game still going (S-261).
+  const game = games.find((g) => g.status === 'final') ?? games[0];
   if (league === undefined || team === undefined || game === undefined) {
     throw new Error(
       `LOCAL_WALK_UP: no made-up league "${slug}" with a team and a game in its current season.`,

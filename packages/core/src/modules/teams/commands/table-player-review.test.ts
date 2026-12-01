@@ -145,4 +145,18 @@ describe('binTablePlayer', () => {
     expect(await bin(1)).toMatchObject({ error: { code: 'not-to-review' } });
     expect(db.state.roster).toHaveLength(2);
   });
+
+  it('refuses one whose game is not final yet (S-261): a phone may still hold their taps', async () => {
+    const { db, deps, as } = world();
+    const gameId = db.state.addedAt[entryUuid(2)] ?? '';
+    db.state.gamesGoing = [gameId];
+    const result = await binTablePlayer(
+      as(ownerId),
+      { rosterEntryId: entryUuid(2), version: 1 },
+      deps,
+    );
+    expect(result).toMatchObject({ error: { code: 'game-going' } });
+    expect(db.state.roster).toHaveLength(2);
+    expect(db.state.people[1]).not.toMatchObject({ binned: true });
+  });
 });

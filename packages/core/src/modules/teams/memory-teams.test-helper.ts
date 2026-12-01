@@ -33,6 +33,8 @@ export type MemoryTeams = {
   addedAt: Record<string, string>;
   /** People with a box score line in some game (S-45). */
   withLines: string[];
+  /** Games not yet final (S-261): a walk-up added at one is not sent to the bin. */
+  gamesGoing: string[];
   grants: Grant[];
   /** The league's stored setting rows by key, as setting_values keeps them. */
   settings: Record<string, StoredSetting[]>;
@@ -161,6 +163,7 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
     waitingForReview: [],
     addedAt: {},
     withLines: [],
+    gamesGoing: [],
     grants: [],
     settings: {},
     activity: [],
@@ -394,7 +397,8 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
           s.roster[at] = { ...e, version: e.version + 1 };
           return e.version + 1;
         },
-        binTablePlayer: async (id, personId) => {
+        binTablePlayer: async (id, personId, gameId) => {
+          if (s.gamesGoing.includes(gameId)) return 'game-going';
           if (s.withLines.includes(personId)) return 'has-lines';
           s.roster = s.roster.filter((e) => e.id !== id);
           s.waitingForReview = s.waitingForReview.filter((x) => x !== id);

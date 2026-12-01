@@ -30,6 +30,7 @@ import {
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
+import { liveGamesStore } from './live-games-store.ts';
 import { teamsStore } from './teams-store.ts';
 
 let pglite: PGlite;
@@ -55,7 +56,7 @@ afterAll(async () => {
 });
 
 /** A league with a season, two teams, one game, and a walk-up "#12" added at that game. */
-async function leagueWithWalkUp({ jersey = '12' as string | null } = {}) {
+async function leagueWithWalkUp({ jersey = '12' as string | null, final = true } = {}) {
   const made = await newLeague(pglite);
   const seasonId = await newSeason(pglite, made.leagueId, made.defaultProgramId);
   const stageId = await newStage(pglite, made.leagueId, seasonId);
@@ -68,6 +69,15 @@ async function leagueWithWalkUp({ jersey = '12' as string | null } = {}) {
     homeTeamId: home,
     awayTeamId: away,
   });
+  // The game was played (S-261: the bin waits for a game still going).
+  if (final) {
+    await pglite.query(
+      `update games set status = 'final', finalized_at = now(), home_score = 40, away_score = 38,
+         format = '{"version": 1}'::jsonb
+       where id = $1`,
+      [gameId],
+    );
+  }
   const personId = await newPerson(pglite, made.leagueId, { firstName: '', lastName: '' });
   const entry = await one<{ id: string }>(
     pglite,
@@ -167,6 +177,63 @@ describe('the review of players added at a scorer table, on the database', () =>
     const gone = await binTablePlayer(clean.as, { rosterEntryId: clean.entryId, version: 1 }, deps);
     expect(gone).toEqual({ ok: true, value: null });
     expect((await personRow(clean.personId)).deleted_at).not.toBeNull();
+  });
+
+  it('never bins a walk-up whose game is not final (S-261): their taps may still be on a phone', async () => {
+    const l = await leagueWithWalkUp({ final: false });
+    const binned = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
+    expect(binned).toEqual({ ok: false, error: { code: 'game-going' } });
+    expect((await personRow(l.personId)).deleted_at).toBeNull();
+    expect(await entryRow(l.entryId)).toEqual({ version: 1, needs_review: true });
+  });
+
+  // PGlite runs one transaction at a time, so what can be shown here is the order the bin
+  // works in: the team's games locked (as a tracker batch locks its game, T-111) before
+  // the box score lines are read, so a batch writing the player's first line either
+  // committed first (the line is read) or waits for the bin.
+  it("locks the team's games before it reads the walk-up's box score lines", async () => {
+    const l = await leagueWithWalkUp();
+    const seen: string[] = [];
+    const query = pglite.query.bind(pglite);
+    pglite.query = ((text: string, ...rest: unknown[]) => {
+      seen.push(text);
+      return (query as (t: string, ...r: unknown[]) => Promise<unknown>)(text, ...rest);
+    }) as typeof pglite.query;
+    try {
+      const gone = await binTablePlayer(l.as, { rosterEntryId: l.entryId, version: 1 }, deps);
+      expect(gone).toEqual({ ok: true, value: null });
+    } finally {
+      pglite.query = query;
+    }
+    const lock = seen.findIndex((t) => /from "games".*for no key update/su.test(t));
+    const lines = seen.findIndex((t) => t.includes('from "player_game_stats"'));
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(lines).toBeGreaterThan(lock);
+  });
+
+  it('refuses an admin save from a list read before the table renamed the walk-up (changed-since-read)', async () => {
+    const l = await leagueWithWalkUp();
+    const listed = await listTablePlayers(l.as, { seasonId: l.seasonId }, deps);
+    const version = listed.ok ? (listed.value[0]?.version ?? 0) : 0;
+    expect(version).toBe(1);
+    // The scorekeeper renames #12 at the table, as the tracker's batch does.
+    const table = commandTransaction(db, (scope) => ({
+      jobs: { enqueue: async (_job: Job) => {} },
+      access: accessStore(scope),
+      activity: activityLogStore(scope),
+      liveGames: liveGamesStore(scope),
+    }));
+    const renamed = await table(l.as, (tx) =>
+      tx.liveGames.changeTablePlayer(l.entryId, l.personId, { firstName: 'Sam', lastName: 'Lee' }),
+    );
+    expect(renamed).toBe('changed');
+    const stale = await reviewTablePlayer(
+      l.as,
+      { rosterEntryId: l.entryId, version, firstName: 'Sami', confirm: false },
+      deps,
+    );
+    expect(stale).toEqual({ ok: false, error: { code: 'changed-since-read' } });
+    expect(await personRow(l.personId)).toMatchObject({ first_name: 'Sam', last_name: 'Lee' });
   });
 
   it("never lists, names or bins another league's walk-up", async () => {

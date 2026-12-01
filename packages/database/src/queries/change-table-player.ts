@@ -22,15 +22,19 @@ export async function changeTablePlayer(
   try {
     return await inSavepoint(scope, async () => {
       const tx = transactionOf(scope);
-      if (change.jerseyNumber !== undefined) {
-        await tx
-          .updateTable('roster_entries')
-          .set({ jersey_number: change.jerseyNumber })
-          .where('league_id', '=', scope.leagueId)
-          .where('id', '=', entryId)
-          .where('person_id', '=', personId)
-          .execute();
-      }
+      // The entry is written on a rename too, so its version moves (0002) and an admin's
+      // save from a list read before the rename is refused as changed (step 2.71, fix 1).
+      await tx
+        .updateTable('roster_entries')
+        .set(
+          change.jerseyNumber === undefined
+            ? { version: sql<number>`version` }
+            : { jersey_number: change.jerseyNumber },
+        )
+        .where('league_id', '=', scope.leagueId)
+        .where('id', '=', entryId)
+        .where('person_id', '=', personId)
+        .execute();
       if (change.firstName !== undefined || change.lastName !== undefined) {
         // The first name given is kept: written only while nothing is kept yet.
         const untouched = sql<boolean>`previous_first_name is null and previous_last_name is null`;

@@ -259,7 +259,9 @@ export const enError = {
     'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.add_to_roster.team-not-found': 'That team is not there.',
   'error.teams.bin_table_player.changed-since-read':
-    'Someone changed this player since you opened the page. Open it again.',
+    'Someone changed this player since you opened the list. Open it again.',
+  'error.teams.bin_table_player.game-going':
+    'The game this player was added at is not over yet, and the table may still send their plays. Send them to the bin once it has ended.',
   'error.teams.bin_table_player.has-lines':
     'This player has numbers in a game, so they stay. Give them a name or confirm them instead.',
   'error.teams.bin_table_player.not-to-review': 'This player is not waiting for review.',
@@ -318,7 +320,7 @@ export const enError = {
     'Rosters in this season are locked, so from the lock date on only the owner and admins can change them.',
   'error.teams.reorder_roster.team-not-found': 'That team is not there.',
   'error.teams.review_table_player.changed-since-read':
-    'Someone changed this player since you opened the page. Open it again.',
+    'Someone changed this player since you opened the list. Open it again.',
   'error.teams.review_table_player.jersey-taken':
     'Someone on the team already wears this number, and the season wants unique numbers. Change one number on the team first.',
   'error.teams.review_table_player.needs-name-or-number': 'A player needs a name or a number.',

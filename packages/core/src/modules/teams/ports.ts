@@ -267,7 +267,8 @@ export type TeamsStore = {
     entryId: string,
     personId: string,
     gameId: string,
-  ) => Promise<'removed' | 'has-lines' | 'failed'>;
+    teamId: string,
+  ) => Promise<'removed' | 'has-lines' | 'game-going' | 'failed'>;
   /** The season a division belongs to and whether it is in the bin, or undefined if not found. */
   readonly findDivision: (
     divisionId: string,

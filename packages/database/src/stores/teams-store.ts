@@ -8,6 +8,7 @@ import {
   findRosterEntry,
   findTableEntry,
   listTablePlayersToReview,
+  lockTeamGames,
   removeTablePlayer,
   reviewTablePlayer,
   findScheduleDraft,
@@ -27,6 +28,9 @@ import {
   setTeamBinned,
   updateTeam,
 } from '../queries/index.ts';
+
+/** A game no tap can reach any more: ended, forfeited or called off. */
+const finalStatuses: readonly string[] = ['final', 'forfeit', 'cancelled'];
 
 export function teamsStore(scope: LeagueScope): TeamsStore {
   return {
@@ -78,8 +82,13 @@ export function teamsStore(scope: LeagueScope): TeamsStore {
     findTableEntry: (entryId) => findTableEntry(scope, entryId),
     reviewTablePlayer: (entryId, version, review) =>
       reviewTablePlayer(scope, entryId, version, review),
-    // As the table's own take-off, but never with a line in any game, this one too (S-45).
-    binTablePlayer: async (entryId, personId, gameId) => {
+    // As the table's own take-off, but never with a line in any game, this one too (S-45),
+    // nor while the game they were added at is not final: a phone may still hold their
+    // taps (S-261). The team's games are locked before the lines are read.
+    binTablePlayer: async (entryId, personId, gameId, teamId) => {
+      const status = await lockTeamGames(scope, teamId, gameId);
+      if (status === undefined) return 'failed';
+      if (!finalStatuses.includes(status)) return 'game-going';
       const removed = await removeTablePlayer(scope, entryId, personId, gameId, true);
       if (removed === 'removed' || removed === 'failed') return removed;
       return removed === 'has-lines' || removed === 'in-box-score' ? 'has-lines' : 'failed';
