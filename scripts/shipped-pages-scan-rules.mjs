@@ -44,6 +44,7 @@ export const BUILD_ENV_SECRETS = [
   },
   { name: 'SUPABASE_SECRET_KEY', value: 'build-env-made-up-supabase-secret-key' },
   { name: 'RESEND_API_KEY', value: 'build-env-made-up-resend-key' },
+  { name: 'EMAIL_CALLBACK_SECRET', value: 'build-env-made-up-email-callback-secret' },
   { name: 'STRIPE_SECRET_KEY', value: 'build-env-made-up-stripe-secret-key' },
   { name: 'STRIPE_WEBHOOK_SECRET', value: 'build-env-made-up-stripe-webhook-secret' },
   { name: 'SESSION_SECRET', value: 'build-env-made-up-session-secret-0123456789abcdef' },

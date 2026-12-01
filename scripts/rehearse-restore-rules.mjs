@@ -185,8 +185,8 @@ export const aroundTheRestore = {
  */
 export const ourSchemas = [
   'public',
-  'email_status',
   'sign_in',
+  'email_status',
   'platform',
   'kept_emails',
   'migration_log',

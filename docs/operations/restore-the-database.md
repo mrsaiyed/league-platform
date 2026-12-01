@@ -29,7 +29,7 @@ Our data, the same schemas and options as the rehearsal (`ourSchemas` in `script
 ```bash
 PGSSLMODE=verify-full PGSSLROOTCERT=project-ca.crt pg_dump --host ‹the Session pooler's host› --port 5432 \
   --username postgres.‹ref› --dbname postgres --format custom --file restore-YYYY-MM-DD.dump \
-  --schema public --schema email_status --schema sign_in --schema platform --schema kept_emails --schema migration_log --schema pgboss \
+  --schema public --schema sign_in --schema email_status --schema platform --schema kept_emails --schema migration_log --schema pgboss \
   --schema worker_watch
 ```
 
