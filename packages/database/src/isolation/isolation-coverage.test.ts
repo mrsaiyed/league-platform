@@ -364,7 +364,7 @@ const reachNoLeagueData = new Map<unknown, string>([
   ],
   [
     databasePackage.loadLeagueStructure,
-    'development and founder tool (step 2.271): takes a PGlite or an opened target, not a scope; finds one league and account by name, then reaches that one league only through stores fenced to it (each transaction sets its league) and its commands (own cases)',
+    'development and founder tool (step 2.271): takes a PGlite or an opened target, not a scope; finds one league, its current season and one account by name; reads that league’s divisions and teams of that season by direct statements that carry its league id (the login’s own session, outside the fence); changes it only through stores fenced to it (each transaction sets its league) and its commands (own cases)',
   ],
   [
     databasePackage.loadLeagueStructureInFolder,

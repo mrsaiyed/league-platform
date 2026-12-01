@@ -291,7 +291,7 @@ export const checkBeforeAnswering = (place) =>
   place.kind === 'postgres' && place.project !== null
     ? [
         `Supabase project: ${place.project}`,
-        'Check that reference against the test copy’s project in the Supabase dashboard, and that it is not the one in supabase/site.json, before you answer.',
+        'Check that reference against the project of THIS run in the Supabase dashboard (a practice run: the test copy’s; a real run: the platform’s real project, NOT the test copy’s), and that it is not the one in supabase/site.json, before you answer.',
       ]
     : [
         `Database: ${placeWords(place)}`,

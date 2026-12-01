@@ -79,6 +79,9 @@ test('the hosted question does not print its own answer, and the project is show
   });
   assert.equal(shown[0], 'Supabase project: madeupprojectref0001');
   assert.match(shown[1], /Supabase dashboard/);
+  // Run-neutral (step 2.271 fix 2): never says the test copy is the right answer in a real run.
+  assert.match(shown[1], /THIS run/);
+  assert.match(shown[1], /a real run: the platform’s real project, NOT the test copy’s/);
 });
 
 test('after making it, it prints what the database holds, read back, and that nothing was sent', () => {

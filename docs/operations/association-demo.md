@@ -58,6 +58,8 @@ The commands carry the database's two logins and its certificate file for that w
 - **Run 2, the test copy**: download it from the test copy's project in the Supabase dashboard (its database settings, “SSL configuration”, “Download certificate”) and save it in this project's folder as `staging-ca.crt`. Take both logins from the test copy's project.
 - **Run 3, the real database**: download it the same way from the platform's own real project and save it as `real-ca.crt`; write `real-ca.crt` wherever the lines below say `staging-ca.crt`. Take both logins from that real project's dashboard, never the test copy's and never the tracker's.
 
+**Before run 2, write down both project references** (the 20 letters in each project's dashboard address and in its database settings): the test copy's and the platform's real project's, on paper, side by side. Every command prints a line “Supabase project: …” before its question. In run 2 it must be the test copy's. **In run 3 it must be the real project's: if it matches the test copy's, stop at once** (press Ctrl+C: nothing is changed), close the window, and type the real project's logins in a new one. The terminal cannot tell the two apart for you.
+
 **In run 3, make Al-Hadi's backup first, in a window of its own** (step 4 says how), and close that window. Then **open a new PowerShell window for the sitting, in this project's folder**, start nothing else in it, and type the two addresses hidden (stars show):
 
 ```powershell
@@ -95,7 +97,7 @@ The first line changes nothing: it lists each district and school with “would 
 
 ### 3. Put Al-Hadi's games in the schedule
 
-In the league's admin, open the schedule, then "Import fixtures from a spreadsheet": a spreadsheet saved as CSV with one row per Al-Hadi game (date, home team, away team, time), the team names as in your structure file. Then "Publish this schedule". The season does not need to be shown to visitors for the transfer to find its games: show it when you are ready (League settings, the season); the league itself stays unpublished either way.
+In the league's admin, open the schedule, then "Import fixtures from a spreadsheet": a spreadsheet saved as CSV with one row per Al-Hadi game (run 2: made-up rows, a few dates between Larkvale schools; run 3: the real games) (date, home team, away team, time), the team names as in your structure file. Then "Publish this schedule". The season does not need to be shown to visitors for the transfer to find its games: show it when you are ready (League settings, the season); the league itself stays unpublished either way.
 
 ### 4. Bring Al-Hadi's games from the tracker
 
@@ -111,6 +113,8 @@ Never add `--yes`. Without its options this command copies the other way, from t
 - `To:` must say `local PostgreSQL in` and your own folder outside this project (here `alhadi-backup`).
 
 If `From:` says `local PostgreSQL`, or `To:` says `PostgreSQL at`, or anything else, answer `N` (or press Enter): nothing is copied. Close the window and ask for help, in your own words.
+
+If a transfer is stopped part-way (Ctrl+C, the window closed, the computer off), it may leave a copy of the backup in your computer's temporary folder: open it (in PowerShell, `explorer $env:TEMP`) and delete any folder whose name starts with `tracker-backup-`. In run 3 that copy holds the children's names.
 
 Then, in the sitting's window, bring it over, first as a dry run:
 

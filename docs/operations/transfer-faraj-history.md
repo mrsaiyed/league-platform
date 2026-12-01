@@ -98,7 +98,7 @@ What --apply will do (worked out just now by a dry run; nothing was changed yet)
 The league in that database: Faraj League, short name faraj, unpublished (a draft).
 
 Supabase project: abcdefghijklmnopqrst
-Check that reference against the test copy’s project in the Supabase dashboard, and that it is not the one in supabase/site.json, before you answer.
+Check that reference against the project of THIS run in the Supabase dashboard (a practice run: the test copy’s; a real run: the platform’s real project, NOT the test copy’s), and that it is not the one in supabase/site.json, before you answer.
 This changes a hosted database. To go ahead, type the league short name shown above:
 ```
 
