@@ -316,3 +316,8 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.232: `list-public-rosters.ts` repeats `list-public-roster.ts`'s query (kept apart for the fence check); a change to one must be made to the other (review L4)
 
 - 2.262's check: a straight quote of 12+ letters passes when it is any part of a longer message; tighten to whole messages or a marked part.
+
+- 2.169 (review L1): "Leaders appear once players have played 3 games." counts games played; a player who played 3 games in which the statistic was not recorded still has no board, and the page then says "No leaders yet." (true, but the promise was early). Count recorded games if a league records statistics only some nights.
+- 2.169 (review L2): a completed season with nobody at the minimum says "No leaders yet."; "No leaders this season." would read better.
+- 2.169 (review L3): the home page's leaders section holding only the wait sentence is not looked at in a browser at 390 wide (an `EmptyPanel` in a `Section`, as elsewhere).
+- 2.169 (review L4): `PublicSeason.completed` is optional so that test fakes need no change; both ports set it, and an absent value reads as a season still being played.

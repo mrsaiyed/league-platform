@@ -62,6 +62,7 @@ export function worldPublicSeasons(s: ReadWorld | undefined): PublicSeason[] {
     name: x.name,
     slug: x.slug,
     isCurrent: s?.currentSeasonId === x.id,
+    completed: x.status === 'completed',
   }));
 }
 

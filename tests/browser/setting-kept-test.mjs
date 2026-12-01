@@ -8,6 +8,9 @@
 //   nothing old; "Go back to the default" says so beside it, and the pill says the default;
 // - saved in a second tab meanwhile, a save in the first is refused with what was typed
 //   kept, "Someone else changed the league…" and "Saved now: …" beside the box.
+// - step 2.169's review: "Leaders for fouls and turnovers" switched on and saved draws the
+//   Fouls card on the statistics page; switched off again, the card is gone and the fouls
+//   column stays.
 // `--no-build` serves the build already here.
 import {
   accessibilityProblems,
@@ -180,6 +183,52 @@ async function journey(browser, origin, scripts) {
   }
 }
 
+/** Step 2.169: the fouls leaders switch, saved on the settings screen, reaches the statistics page. */
+async function foulsSwitch(browser, origin, scripts) {
+  const how = scripts ? 'scripts on' : 'scripts off';
+  const section = 'section[data-setting="statistics.leadersForFoulsAndTurnovers"]';
+  const settings = `${origin}/north-valley/admin/settings?section=scoring&setting=fouls-leaders`;
+  const context = await browser.newContext({ javaScriptEnabled: scripts, viewport: phone });
+  await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(60_000);
+  const leadersText = async () => {
+    await page.goto(`${origin}/north-valley/stats`);
+    const leaders = page.locator('.stats-leaders');
+    await leaders.waitFor(limit);
+    return {
+      leaders: await leaders.innerText(limit),
+      // The tables' headings say each statistic's short name and, for a reader, its full one.
+      fouls: await page.evaluate(
+        () =>
+          [...document.querySelectorAll('table th')].filter((th) =>
+            /\bfouls\b/iu.test(th.textContent ?? ''),
+          ).length,
+      ),
+    };
+  };
+  const save = async (value) => {
+    await page.goto(settings);
+    const form = page.locator(`${section} form`);
+    await form.locator(`input[name=value][value="${value}"]`).check(limit);
+    await form.getByRole('button', { name: 'Save' }).click(limit);
+    await page.locator('li[data-row="fouls-leaders"] [data-said="saved"]').waitFor(limit);
+  };
+  try {
+    const before = await leadersText();
+    note(`${how}: no Fouls card while the switch is off`, !/fouls/iu.test(before.leaders));
+    await save('true');
+    const on = await leadersText();
+    note(`${how}: the Fouls card once it is switched on`, /fouls/iu.test(on.leaders), on.leaders);
+    await save('false');
+    const off = await leadersText();
+    note(`${how}: no Fouls card once it is off again`, !/fouls/iu.test(off.leaders), off.leaders);
+    note(`${how}: the fouls column stays in the tables`, off.fouls > 0);
+  } finally {
+    await context.close();
+  }
+}
+
 if (built) {
   const origin = `http://localhost:${await freePort()}`;
   const server = startNext(['start', '--port', new URL(origin).port], {
@@ -194,6 +243,7 @@ if (built) {
     for (const scripts of [true, false]) {
       try {
         await journey(browser, origin, scripts);
+        await foulsSwitch(browser, origin, scripts);
       } catch (error) {
         failures.push(`scripts ${scripts ? 'on' : 'off'}: ${whatWentWrong(error)}`);
       }

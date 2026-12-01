@@ -69,6 +69,7 @@ describe('databasePublicStats', () => {
         name: 'Winter Season',
         slug: 'winter-seed',
         isCurrent: true,
+        completed: false,
       },
     ]);
   });
@@ -190,7 +191,9 @@ describe('databasePublicStats', () => {
     expect(saved.ok).toBe(true);
     expect((await ports.settingsOf(league('maple-street'))).minimumGames).toBe(2);
     expect(await leadersNow()).toEqual([]);
-    // The home page then says when they appear (step 2.169, T-888).
+    // The home page then says when they appear (step 2.169, S-258): the season is still
+    // being played, as the database port says it.
+    expect((await seasonOf('maple-street')).completed).toBe(false);
     expect(
       (
         await homeLeadersStateOf(ports, {

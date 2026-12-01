@@ -72,10 +72,17 @@ function readOnce(store: StandingsReadStore): StandingsReadStore {
 export async function loadHomeLeaders(
   store: StandingsReadStore,
   settings: PublicStatsSettings,
-  input: { readonly leagueId: string; readonly seasonId: string },
+  input: HomeLeadersInput,
 ): Promise<readonly HomeLeader[]> {
   return (await loadHomeLeadersState(store, settings, input)).leaders;
 }
+
+/** Which season's leaders; a completed season waits for no more games (S-258). */
+export type HomeLeadersInput = {
+  readonly leagueId: string;
+  readonly seasonId: string;
+  readonly seasonOver?: boolean;
+};
 
 /**
  * The home page's leaders and, while there are none because no player has played the
@@ -92,7 +99,7 @@ const noLeaders: HomeLeadersState = { leaders: [], waitFor: null };
 export async function loadHomeLeadersState(
   store: StandingsReadStore,
   settings: PublicStatsSettings,
-  input: { readonly leagueId: string; readonly seasonId: string },
+  input: HomeLeadersInput,
 ): Promise<HomeLeadersState> {
   try {
     return await readHomeLeaders(readOnce(store), settings, input);
@@ -108,7 +115,7 @@ export async function loadHomeLeadersState(
  */
 export async function homeLeadersOf(
   ports: Pick<PublicStatsPorts, 'statisticsOf'>,
-  input: { readonly leagueId: string; readonly seasonId: string },
+  input: HomeLeadersInput,
 ): Promise<readonly HomeLeader[]> {
   return (await homeLeadersStateOf(ports, input)).leaders;
 }
@@ -116,7 +123,7 @@ export async function homeLeadersOf(
 /** homeLeadersOf, with the minimum the leaders still wait for (step 2.169). */
 export async function homeLeadersStateOf(
   ports: Pick<PublicStatsPorts, 'statisticsOf'>,
-  input: { readonly leagueId: string; readonly seasonId: string },
+  input: HomeLeadersInput,
 ): Promise<HomeLeadersState> {
   try {
     return await ports.statisticsOf(input.leagueId, ({ store, settings }) =>
@@ -130,7 +137,7 @@ export async function homeLeadersStateOf(
 async function readHomeLeaders(
   store: StandingsReadStore,
   settings: PublicStatsSettings,
-  input: { readonly leagueId: string; readonly seasonId: string },
+  input: HomeLeadersInput,
 ): Promise<HomeLeadersState> {
   const viewing = {
     leagueId: input.leagueId,
@@ -143,10 +150,7 @@ async function readHomeLeaders(
   // Fouls and turnovers lead no card unless the league switches them on (S-48, step 2.169).
   const measure = table.value.statKeys.find((key) => leadsACard(key, settings));
   if (measure === undefined) return noLeaders;
-  const waitFor = leadersWaitFor(
-    table.value.players.map((player) => player.gamesPlayed),
-    settings.minimumGames,
-  );
+  const waitFor = leadersWaitFor(table.value, settings, input.seasonOver === true);
   const result = await readStatLeaders(
     store,
     {

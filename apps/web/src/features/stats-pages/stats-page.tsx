@@ -75,6 +75,8 @@ export async function StatsPage({
             leagueId: addressee.id,
             seasonId: season.id,
             by,
+            // A completed season's leaders wait for no more games (S-258).
+            seasonOver: season.completed === true,
             ...(playerHref === undefined ? {} : { playerHref }),
             teamHref: (team) =>
               leagueUrl(addressee, 'team', {

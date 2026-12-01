@@ -94,6 +94,7 @@ export function databasePublicStats(
         name: season.name,
         slug: season.slug,
         isCurrent: season.isCurrent,
+        completed: season.status === 'completed',
       })),
     settingsOf: (leagueId) => inLeague(leagueId, settingsIn),
     readStoreOf: (leagueId) =>

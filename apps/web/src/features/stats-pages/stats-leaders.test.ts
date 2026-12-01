@@ -32,7 +32,10 @@ type Player = {
 const personOf = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 /** A season of Ash and Birch, open to everyone, and a team whose numbers are staff only. */
-function season(players: readonly Player[]): StandingsReadStore {
+function season(
+  players: readonly Player[],
+  keys: readonly string[] = ['points', 'fg3', 'fouls'],
+): StandingsReadStore {
   const people = players.map((player, n) => ({ ...player, id: personOf(n + 1) }));
   const team = (id: string, name: string, statsVisibility: string) => ({
     id,
@@ -46,7 +49,7 @@ function season(players: readonly Player[]): StandingsReadStore {
   return {
     findSeason: async (id) =>
       id === seasonId ? { id, name: 'Fall', rules: defaultSeasonRules() } : undefined,
-    seasonStatKeys: async (id) => (id === seasonId ? ['points', 'fg3', 'fouls'] : undefined),
+    seasonStatKeys: async (id) => (id === seasonId ? [...keys] : undefined),
     teams: async () => [
       team(ash, 'Ash', 'everyone'),
       team(birch, 'Birch', 'everyone'),
@@ -99,11 +102,12 @@ async function page(
   minimumGames = 0,
   by: 'average' | 'total' = 'average',
   leadersForFoulsAndTurnovers = false,
+  seasonOver = false,
 ): Promise<{ readonly data: StatsPageData; readonly text: string }> {
   const data = await loadStatsPage(
     season(players),
     { audience: 'adult', namePolicy: defaultNamePolicy, minimumGames, leadersForFoulsAndTurnovers },
-    { leagueId, seasonId, by },
+    { leagueId, seasonId, by, seasonOver },
   );
   if ('code' in data) throw new Error(data.code);
   return { data, text: renderToStaticMarkup(createElement(StatsTables, { data })) };
@@ -432,6 +436,84 @@ describe("the leaders wait calmly for the league's minimum (step 2.169, S-63)", 
     );
     expect(ready.waitFor).toBeNull();
     expect(ready.leaders).toHaveLength(1);
+  });
+});
+
+describe('the review of step 2.169: the wait and the switch hold everywhere (S-258)', () => {
+  const settingsOf = (minimumGames: number, leadersForFoulsAndTurnovers = false) => ({
+    audience: 'adult' as const,
+    namePolicy: defaultNamePolicy,
+    minimumGames,
+    leadersForFoulsAndTurnovers,
+  });
+  const early: readonly Player[] = [
+    { name: 'Ada', played: [ash], games: 2, stats: { fouls: [4, 2], points: [20, 2] } },
+  ];
+
+  it('promises nothing for a completed (archived) season, on either page', async () => {
+    const { data, text } = await page(early, 3, 'average', false, true);
+    expect(data.leadersWaitFor).toBeNull();
+    expect(text).not.toContain('Leaders appear once');
+    const home = await loadHomeLeadersState(season(early), settingsOf(3), {
+      leagueId,
+      seasonId,
+      seasonOver: true,
+    });
+    expect(home).toEqual({ leaders: [], waitFor: null });
+  });
+
+  it('never promises leaders where no statistic the season keeps leads a card', async () => {
+    const foulsOnly: readonly Player[] = [
+      { name: 'Ada', played: [ash], games: 2, stats: { fouls: [4, 2] } },
+    ];
+    const data = await loadStatsPage(season(foulsOnly, ['fouls']), settingsOf(3), {
+      leagueId,
+      seasonId,
+      by: 'average',
+    });
+    if ('code' in data) throw new Error(data.code);
+    expect(data.leaders).toEqual([]);
+    expect(data.leadersWaitFor).toBeNull();
+    const text = renderToStaticMarkup(createElement(StatsTables, { data }));
+    expect(text).not.toContain('Leaders appear once');
+    const home = await loadHomeLeadersState(season(foulsOnly, ['fouls']), settingsOf(3), {
+      leagueId,
+      seasonId,
+    });
+    expect(home.waitFor).toBeNull();
+  });
+
+  it('has the home page and the statistics page agree, the switch off and on', async () => {
+    for (const [minimum, on] of [
+      [3, false],
+      [3, true],
+      [0, false],
+      [0, true],
+    ] as const) {
+      const { data } = await page(early, minimum, 'average', on);
+      const home = await loadHomeLeadersState(season(early), settingsOf(minimum, on), {
+        leagueId,
+        seasonId,
+      });
+      expect(home.waitFor).toBe(data.leadersWaitFor);
+      expect(home.leaders.length > 0).toBe(data.leaders.some((board) => board.first !== undefined));
+    }
+  });
+
+  it("sends nothing of a fouls leader in either page's data while the switch is off", async () => {
+    const youth = settingsOf(0);
+    const foulsFirst = () => season(early, ['fouls', 'points']);
+    const data = await loadStatsPage(foulsFirst(), youth, { leagueId, seasonId, by: 'total' });
+    const home = await loadHomeLeadersState(foulsFirst(), youth, { leagueId, seasonId });
+    expect(JSON.stringify('code' in data ? data : data.leaders)).not.toMatch(/fouls/iu);
+    expect(JSON.stringify(home)).not.toMatch(/fouls/iu);
+    // The home page leads with points, though fouls come first in the season's statistics.
+    expect(home.leaders[0]?.label).toContain('Points');
+    const on = await loadHomeLeadersState(foulsFirst(), settingsOf(0, true), {
+      leagueId,
+      seasonId,
+    });
+    expect(JSON.stringify(on)).toMatch(/fouls/iu);
   });
 });
 

@@ -22,6 +22,8 @@ export type PublicSeason = {
   readonly name: string;
   readonly slug: string;
   readonly isCurrent: boolean;
+  /** Completed (archived, O-12): waits for no more games (S-258). Both ports set it. */
+  readonly completed?: boolean;
 };
 
 /** How the league shows its statistics: read from the league's own settings. */

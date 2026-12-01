@@ -202,15 +202,20 @@ export const leadsACard = (
 
 /**
  * The league's minimum games while no player has played them yet, or nothing: a page then
- * says in one calm sentence when its leaders appear (S-63, step 2.169). A minimum of 0
- * ranks from the first game, so it never waits.
+ * says in one calm sentence when its leaders appear (S-63, step 2.169; when, S-258). A
+ * minimum of 0 ranks from the first game, so it never waits; a season that is over waits
+ * for nothing more, nor does a season none of whose statistics leads a card. Both pages
+ * ask this one rule, so the home page and the statistics page say the same.
  */
 export function leadersWaitFor(
-  gamesPlayed: readonly number[],
-  minimumGames: number,
+  table: Pick<StatisticsTable, 'players' | 'statKeys'>,
+  settings: Pick<PublicStatsSettings, 'minimumGames' | 'leadersForFoulsAndTurnovers'>,
+  seasonOver: boolean,
 ): number | null {
-  if (minimumGames <= 0 || gamesPlayed.length === 0) return null;
-  return gamesPlayed.some((games) => games >= minimumGames) ? null : minimumGames;
+  const { minimumGames } = settings;
+  if (seasonOver || minimumGames <= 0 || table.players.length === 0) return null;
+  if (!table.statKeys.some((key) => leadsACard(key, settings))) return null;
+  return table.players.some((player) => player.gamesPlayed >= minimumGames) ? null : minimumGames;
 }
 
 /**
@@ -245,6 +250,8 @@ export async function loadStatsPage(
     readonly playerHref?: PlayerLinks;
     /** A team's page by its address word: each team's name leads there (step 2.164). */
     readonly teamHref?: (slug: string) => string;
+    /** The season is completed: its leaders wait for no more games (S-258). */
+    readonly seasonOver?: boolean;
   },
 ): Promise<StatsPageData | StatsFailure> {
   const viewing = {
@@ -274,7 +281,15 @@ export async function loadStatsPage(
     if (!result.ok) return { code: result.error.code };
     boards.push(result.value);
   }
-  return pageData(table.value, boards, settings, input.by, input.playerHref, input.teamHref);
+  return pageData(
+    table.value,
+    boards,
+    settings,
+    input.by,
+    input.seasonOver === true,
+    input.playerHref,
+    input.teamHref,
+  );
 }
 
 function pageData(
@@ -282,6 +297,7 @@ function pageData(
   boards: readonly StatLeaders[],
   settings: PublicStatsSettings,
   by: StatsBy,
+  seasonOver: boolean,
   playerHref?: PlayerLinks,
   teamHref?: (slug: string) => string,
 ): StatsPageData {
@@ -473,10 +489,7 @@ function pageData(
   return {
     by,
     minimumGames: settings.minimumGames,
-    leadersWaitFor: leadersWaitFor(
-      table.players.map((player) => player.gamesPlayed),
-      settings.minimumGames,
-    ),
+    leadersWaitFor: leadersWaitFor(table, settings, seasonOver),
     leaders,
     recordedInFewer,
     playerColumns,

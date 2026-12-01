@@ -139,6 +139,8 @@ export async function HomePage({
   const { leaders, waitFor: leadersWaitFor } = await homeLeadersStateOf(publicStats, {
     leagueId: addressee.id,
     seasonId: season.id,
+    // A completed season's leaders wait for no more games (S-258).
+    seasonOver: season.completed === true,
   });
   const leadersPlace = homeLeadersPlace(empty ? 0 : results.length, tableHeights, leaders.length);
   // A whole place at a time: a shared place the room cannot hold is left to one line.
