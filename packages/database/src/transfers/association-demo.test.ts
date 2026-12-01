@@ -15,7 +15,9 @@ import { PGlite } from '@electric-sql/pglite';
 import {
   addDraftGame,
   chooseLeagueType,
+  defaultNamePolicy,
   describeTransferPlan,
+  publicViewer,
   publishSchedule,
   systemClock,
   type CommandContext,
@@ -30,6 +32,8 @@ import { freshSchema, newLeague, one } from '../schema/schema.test-helper.ts';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { listPublicRoster } from '../queries/index.ts';
 import {
   accessStore,
   activityLogStore,
@@ -259,6 +263,9 @@ describe('the association demo page, practised on Larkvale (step 2.271)', () => 
       deps,
     );
     if (!chosen.ok) throw new Error(`setup: ${JSON.stringify(chosen.error)}`);
+    // The page's "Who plays?": Under-18s. Transferred players have no birth date, so this
+    // is what shows them as first name and last initial (shownAsChild, name-policy.ts).
+    await pglite.query(`update leagues set audience = 'youth' where id = $1`, [l.leagueId]);
     const seasonId = chosen.value.seasonId;
     const leagueRow = await one<{ league_type: string }>(
       pglite,
@@ -414,6 +421,19 @@ describe('the association demo page, practised on Larkvale (step 2.271)', () => 
         [l.leagueId, seasonId],
       ),
     ).toBe(5);
+
+    // Children's names (the page's hard limit and step 5's check): once the season is shown,
+    // every transferred player's public name is first name and last initial, never in full.
+    await pglite.query(`update seasons set status = 'active' where id = $1`, [seasonId]);
+    const roster = await withTransaction(db, { leagueId: l.leagueId }, (scope) =>
+      listPublicRoster(scope, prep, {
+        viewer: publicViewer(l.leagueId),
+        policy: defaultNamePolicy,
+      }),
+    );
+    expect(
+      roster.lines.map((line) => (line.name.shown ? line.name.text : line.name.why)).sort(),
+    ).toEqual(prepPlayers.map((name) => `${name.split(' ')[0]} ${name.split(' ')[1]![0]}.`).sort());
   }, 240_000);
 
   it('refuses a file of the wrong shape, an account that is not the league’s, and an address', async () => {

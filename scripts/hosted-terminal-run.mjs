@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { openLeagueMakingTarget } from '@srleagues/database';
+import { leagueNamedByShortName, openLeagueMakingTarget } from '@srleagues/database';
 import { trackerProjectFor } from '@srleagues/providers';
 import { answerGoesAhead } from './make-league-source.mjs';
 import { checkBeforeAnswering, placeWords, targetProblemLines } from './make-league.messages.mjs';
@@ -21,10 +21,18 @@ import { hostedDatabaseLine, hosted as words } from './transfer-source-export.me
  * The hosted source, decided from this terminal's settings; or the refusal's lines printed
  * and the program ended (exit 2). Call it before reading any file or opening anything.
  */
-export function hostedSourceOrExit({ values, root, scriptUrl }) {
+export function hostedSourceOrExit({ values, root, scriptUrl, folders = [] }) {
   if (values.db !== undefined) {
     console.error(words.hostedAndFolder);
     process.exit(2);
+  }
+  // Nothing real goes into the project's folder, where AI sessions work (review M2): a file
+  // or folder a hosted run reads or writes is refused there, before anything is read.
+  for (const [option, value] of folders) {
+    if (value !== undefined && insideFolder(root, value)) {
+      console.error(words.insideProject(option));
+      process.exit(2);
+    }
   }
   const envFile = path.join(root, '.env');
   const chosen = hostedTransferSourceFor({
@@ -39,6 +47,13 @@ export function hostedSourceOrExit({ values, root, scriptUrl }) {
     process.exit(2);
   }
   return chosen.source;
+}
+
+/** Whether `place` (a path as typed) is the folder `root` or anywhere inside it. */
+export function insideFolder(root, place) {
+  const fold = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+  const relative = path.relative(fold(path.resolve(root)), fold(path.resolve(place)));
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
 /** A short error code only (SQLSTATE such as 23505, or ECONNRESET), never a message. */
@@ -86,12 +101,7 @@ export async function runOnHosted({ source, slug, changing, planHeading, showPla
       console.log('');
       console.log(planHeading);
       if (!(await showPlan(target))) return 1;
-      const league = (
-        await target.login.query(
-          'select name, status from leagues where slug = $1 and deleted_at is null',
-          [slug],
-        )
-      ).rows[0];
+      const league = await leagueNamedByShortName(target.login, slug);
       if (league !== undefined) {
         console.log(words.leagueInDatabase(league.name, slug, league.status));
       }

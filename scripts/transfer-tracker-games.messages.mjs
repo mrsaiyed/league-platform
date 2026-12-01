@@ -17,7 +17,7 @@ export const usage = [
   '                     the real one): its two logins from this terminal only, as for',
   '                     transfer:source --hosted; with --run it shows the plan first, then',
   '                     asks you to type the league short name',
-  '  --work <folder>    where the backup is copied while it is read (default .local/transfer-work)',
+  '  --work <folder>    where the backup is copied while it is read (default .local/transfer-work; with --hosted the system’s temporary folder, and never inside this project)',
   '  --with-opponents   also make people of the other teams’ players the games name (without it each game’s other side comes in as that team’s totals)',
   '  --run              carry the plan out (without it, nothing is changed)',
 ].join('\n');

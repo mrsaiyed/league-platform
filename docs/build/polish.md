@@ -316,3 +316,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.232: `list-public-rosters.ts` repeats `list-public-roster.ts`'s query (kept apart for the fence check); a change to one must be made to the other (review L4)
 
 - 2.262's check: a straight quote of 12+ letters passes when it is any part of a longer message; tighten to whole messages or a marked part.
+- 2.271: `league:structure` and `transfer:tracker` do not load `.env` (`package.json`), so the hosted guard's "address kept in .env" check is idle for them; the project-reference check still holds (review L2)
+- 2.271: "never unattended" for the hosted terminal runs rests on `stdin.isTTY`, CI unset and the logins typed by hand; a session given a pseudo-terminal and the logins is stopped by rule only (review L4)

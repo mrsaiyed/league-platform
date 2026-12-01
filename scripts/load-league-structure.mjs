@@ -49,7 +49,12 @@ for (const name of ['from', 'league', 'as']) {
 
 // Where, before the file is read: a hosted database's settings are checked first.
 const hostedSource = values.hosted
-  ? hostedSourceOrExit({ values, root, scriptUrl: import.meta.url })
+  ? hostedSourceOrExit({
+      values,
+      root,
+      scriptUrl: import.meta.url,
+      folders: [['--from', values.from]],
+    })
   : undefined;
 const work = {
   file: path.resolve(values.from),

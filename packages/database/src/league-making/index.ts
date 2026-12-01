@@ -37,6 +37,8 @@ export {
 } from './make-league.ts';
 export { type MigrationState } from './migration-state.ts';
 export { type MadeLeagueFacts } from './login-queries.ts';
+// The hosted terminal runs' (step 2.271 fix 1): the league's name shown before the question.
+export { leagueNamedByShortName, type LeagueNamed } from './league-named-by-short-name.ts';
 // Removing a league made by mistake (step 2.150, record 063), for scripts/remove-league.mjs.
 export {
   previewLeagueRemoval,

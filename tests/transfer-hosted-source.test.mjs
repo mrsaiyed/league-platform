@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { insideFolder } from '../scripts/hosted-terminal-run.mjs';
 import { hostedTransferSourceFor, testSwitch } from '../scripts/transfer-hosted-source.mjs';
 import * as totalsWords from '../scripts/check-source-totals.messages.mjs';
 import { usage as structureUsage } from '../scripts/load-league-structure.messages.mjs';
@@ -217,11 +218,13 @@ test('the scripts refuse before reading the export or connecting, and say why', 
 // same guard; each refuses before reading its file or backup, or opening anything.
 test('league:structure and transfer:tracker --hosted refuse before reading or connecting, and say why', () => {
   const planted = `postgres://postgres:made-up-pw@db.${tracker}.supabase.co:5432/postgres`;
+  // Outside the project's folder, so these reach the guard (a path inside it is refused first).
+  const outside = path.join(os.tmpdir(), 'made-up-nothing-here');
   const scripts = {
-    'load-league-structure.mjs': ['--from', 'nothing-here.json', '--league', 'made-up'],
+    'load-league-structure.mjs': ['--from', `${outside}.json`, '--league', 'made-up'],
     'transfer-tracker-games.mjs': [
       '--backup',
-      'nothing-here',
+      outside,
       '--league',
       'made-up',
       '--season',
@@ -272,6 +275,67 @@ test('league:structure and transfer:tracker --hosted refuse before reading or co
   }
   assert.match(structureUsage, /--hosted/);
   assert.match(trackerUsage, /--hosted/);
+});
+
+test('with --hosted, a file or folder inside this project is refused before anything is read (review M2)', () => {
+  assert.ok(insideFolder(root, root));
+  assert.ok(insideFolder(root, path.join(root, '.local', 'alhadi-backup')));
+  assert.ok(!insideFolder(root, path.join(os.tmpdir(), 'alhadi-backup')));
+  assert.ok(!insideFolder(root, path.join(root, '..', `${path.basename(root)}-backup`)));
+  const outside = path.join(os.tmpdir(), 'made-up-nothing-here');
+  const inside = path.join(root, '.local', 'made-up-nothing-here');
+  const runs = [
+    ['load-league-structure.mjs', ['--from', `${inside}.json`], '--from'],
+    ['transfer-tracker-games.mjs', ['--backup', inside, '--season', 'made-up'], '--backup'],
+    [
+      'transfer-tracker-games.mjs',
+      ['--backup', outside, '--work', inside, '--season', 'made-up'],
+      '--work',
+    ],
+  ];
+  for (const [script, args, option] of runs) {
+    for (const extra of [['--hosted'], ['--hosted', '--apply', '--run']]) {
+      const r = spawnSync(
+        process.execPath,
+        [
+          '--disable-warning=ExperimentalWarning',
+          `scripts/${script}`,
+          ...args,
+          '--league',
+          'made-up',
+          '--as',
+          'owner@example.test',
+          ...extra.filter((flag) =>
+            script === 'load-league-structure.mjs' ? flag !== '--run' : flag !== '--apply',
+          ),
+        ],
+        { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...good } },
+      );
+      assert.equal(r.status, 2, `${script} ${option}: ${r.stderr}`);
+      assert.ok(r.stderr.includes(words.insideProject(option)), `${script} ${option}: ${r.stderr}`);
+      assert.ok(!r.stderr.includes(words.needsTerminal), `${script} ${option}: guard first`);
+    }
+  }
+  // Without --hosted (made-up runs on this computer) the project's .local stays allowed.
+  const local = spawnSync(
+    process.execPath,
+    [
+      '--disable-warning=ExperimentalWarning',
+      'scripts/transfer-tracker-games.mjs',
+      '--backup',
+      inside,
+      '--league',
+      'made-up',
+      '--season',
+      'made-up',
+      '--as',
+      'owner@example.test',
+      '--db',
+      path.join(os.tmpdir(), 'made-up-no-db'),
+    ],
+    { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } },
+  );
+  assert.ok(!local.stderr.includes(words.insideProject('--backup')), local.stderr);
 });
 
 test('the words: each refusal and question of --hosted, and the totals check its own', () => {

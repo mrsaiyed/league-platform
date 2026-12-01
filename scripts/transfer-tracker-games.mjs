@@ -7,6 +7,7 @@
 // or with --hosted the hosted database the website reads (step 2.271 part 2, T-883),
 // decided and opened by hosted-terminal-run.mjs exactly as transfer:source --hosted.
 // Made-up data only until the founder's own run (T-201). The backup is read from a copy.
+import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -57,11 +58,22 @@ for (const name of ['backup', 'league', 'season', 'as']) {
 
 // Where, before the backup is read: a hosted database's settings are checked first.
 const hostedSource = values.hosted
-  ? hostedSourceOrExit({ values, root, scriptUrl: import.meta.url })
+  ? hostedSourceOrExit({
+      values,
+      root,
+      scriptUrl: import.meta.url,
+      folders: [
+        ['--backup', values.backup],
+        ['--work', values.work],
+      ],
+    })
   : undefined;
+// With --hosted the backup's working copy goes in the system's temporary folder, never in
+// this project's folder (review M2); a made-up local run keeps .local/transfer-work.
+const defaultWork = values.hosted ? os.tmpdir() : path.join(root, '.local', 'transfer-work');
 const work = {
   backupFolder: values.backup,
-  workDir: path.resolve(values.work ?? path.join(root, '.local', 'transfer-work')),
+  workDir: path.resolve(values.work ?? defaultWork),
   league: values.league,
   season: values.season,
   actorEmail: values.as,
