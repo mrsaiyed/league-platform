@@ -318,7 +318,7 @@ export async function runSetupStep(
   if (later) return at('type');
   const next = nextSetupStep(step);
   if (next !== null) return at(next);
-  // The last screen: "Looks right" finishes it, "Skip" skips it; both mark it set up.
+  // The last screen: "Looks right" finishes it, "Skip this question" skips it; both mark it set up.
   const finished = await finishLeagueSetup(
     context,
     { skipped: intent !== setupIntents.save },

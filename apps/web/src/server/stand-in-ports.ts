@@ -274,7 +274,8 @@ export type StandInOptions = {
   readonly noCurrentSeason?: string;
   /**
    * LOCAL_NOT_SET_UP (step 2.269): the short name of a made-up league that starts "not set
-   * up", so its owner is offered the set-up; every other made-up league arrives set up.
+   * up", or several with commas between (step 2.277), so its owner is offered the set-up;
+   * every other made-up league arrives set up.
    */
   readonly notSetUp?: string;
   /**
@@ -551,7 +552,7 @@ export function standInPorts(options: StandInOptions): StandInPorts {
   if (options.noCurrentSeason !== undefined) {
     leaveWithoutCurrentSeason(worldLeagues, options.noCurrentSeason);
   }
-  if (options.notSetUp !== undefined) startNotSetUp(worldLeagues, options.notSetUp);
+  for (const slug of options.notSetUp?.split(',') ?? []) startNotSetUp(worldLeagues, slug);
   if (options.scoringNames !== undefined) {
     withScoringNames(worldLeagues, options.scoringNames, new Date(clock.now()).toISOString());
   }
