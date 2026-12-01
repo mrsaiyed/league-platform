@@ -11,8 +11,6 @@ import {
   type LeagueAddressee,
   type MyGame,
 } from '@srleagues/core';
-import { displayLabels } from '@srleagues/site';
-import { OptionPicker } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { gameWhenText, type LeagueTimes } from '../../server/game-when.ts';
@@ -127,24 +125,8 @@ export async function AdminHomeBoard({
   const shownGames = today.length > 0 ? today : games.filter((g) => g.day === nextDay);
   const times: LeagueTimes = { locale, timeZone: clock.timeZone };
   const home = leagueUrl(league, 'admin');
-  const labels = displayLabels(t);
   return (
     <>
-      {seasons.length > 1 && season !== undefined ? (
-        <div className="staff-home-season" data-home-season="">
-          <OptionPicker
-            name="season"
-            label={labels.season}
-            submitLabel={labels.show}
-            action={home}
-            value={season.slug}
-            options={seasons.map((s) => ({
-              value: s.slug,
-              label: s.isPublic ? s.name : t('schedule.admin.seasonNotPublic', { name: s.name }),
-            }))}
-          />
-        </div>
-      ) : null}
       {steps === null ? null : (
         <section aria-labelledby="staff-home-first" data-first-steps="">
           <h2 id="staff-home-first" className="staff-label">

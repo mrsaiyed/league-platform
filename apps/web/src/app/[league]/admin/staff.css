@@ -1304,6 +1304,11 @@ html:has(.staff) {
   white-space: normal;
   text-align: start;
 }
-.staff-home-season {
+/* The season picker at the top of every screen of the admin (step 2.129). With scripts on
+   a choice is shown at once (show-at-once.tsx), so its "Show" button is put away. */
+.staff-season {
   margin-block-end: var(--step-3);
+}
+.staff-season form[data-at-once] button[type='submit'] {
+  display: none;
 }

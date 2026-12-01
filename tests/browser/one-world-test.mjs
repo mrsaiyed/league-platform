@@ -98,7 +98,7 @@ if (built) {
     at = 'the owner adds a team';
     // The admin's areas are behind its own menu button on a phone (step 2.103).
     await openMenu();
-    await tap(adminLink('Teams'), /\/admin\/teams$/);
+    await tap(adminLink('Teams'), /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
     await page.locator('input[name=name]').fill(team);
     await page.locator('select[name=divisionId]').selectOption({ label: 'East' });
     await tap(
@@ -133,7 +133,7 @@ if (built) {
 
     at = 'the owner adds two games to this week and publishes';
     await openMenu();
-    await tap(adminLink('Schedule'), /\/admin\/schedule$/);
+    await tap(adminLink('Schedule'), /\/admin\/schedule(\?season=[a-z0-9-]+)?$/);
     // This week's round: the one dated the world's today. That day is the world's own,
     // taken once when the server made it, not this test's clock (a midnight could fall
     // between): the seed's six rounds are a week apart, three weeks of them before today.
@@ -173,7 +173,7 @@ if (built) {
 
     at = "the owner types the first game's final score";
     await openMenu();
-    await tap(adminLink('Games'), /\/admin\/games$/);
+    await tap(adminLink('Games'), /\/admin\/games(\?season=[a-z0-9-]+)?$/);
     const gameRow = (away) =>
       page.locator('li', { hasText: team }).filter({ hasText: away }).first();
     const first = gameRow('Tigers');

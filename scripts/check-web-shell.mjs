@@ -119,7 +119,12 @@ const staffFrameAt = (href) => ({
     if (menus.length !== 2) return `${menus.length} copies of the admin's menu drawn, not 2`;
     for (const [, menu] of menus) {
       const marked = [...menu.matchAll(/<a\b[^>]*\baria-current="page"[^>]*>/g)];
-      if (marked.length !== 1 || !marked[0][0].includes(`href="${href}"`)) {
+      // The menu carries a season chosen in the admin's picker (`?season=`, step 2.129).
+      const at = marked[0]?.[0] ?? '';
+      if (
+        marked.length !== 1 ||
+        !(at.includes(`href="${href}"`) || at.includes(`href="${href}?season=`))
+      ) {
         return `the admin's menu marks ${marked.map((m) => m[0]).join(', ') || 'nothing'}`;
       }
     }
@@ -692,9 +697,21 @@ const cases = [
       'Scorekeeper: Sam Scorekeeper',
       'This season: Fall 2026',
       'Games played: ',
-      'data-home-season=""',
+      'data-admin-season=""',
     ],
     ['data-first-steps=""', 'Nothing to do here yet'],
+  ],
+  // The season picker is the frame's, at the top of every admin screen; a chosen season
+  // stays chosen in the menu's links and the picker keeps the address's other choices.
+  [
+    'owner',
+    '/north-valley/admin/season?season=fall-2026&section=season',
+    200,
+    [
+      'data-admin-season=""',
+      'name="section" value="season"',
+      'href="/north-valley/admin/games?season=fall-2026"',
+    ],
   ],
   // The button lands on the Games screen's "Needs a result" list.
   ['owner', '/north-valley/admin/games', 200, ['id="needs-result"', 'Needs a result']],

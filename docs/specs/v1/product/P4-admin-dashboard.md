@@ -25,9 +25,9 @@ The first screen answers "what needs me right now?"
 - **Recent activity**: who changed what.
 - During first setup, the checklist from [P3](P3-organizer-signup-and-setup.md) sits at the top.
 
-Built so far (step 2.129 part 1, S-253): "To do" lists games past their start with no result, games with no time yet, schedule changes not published and postponed games waiting for a new date; registrations and the walk-up players come with part 2. Each line shows only to someone whose admin menu has the screen it leads to. Until the chosen season's schedule is published, a short first-time list, "Before your first game" (publish the league, settle the season, add teams, build the schedule, show the season to visitors, publish the schedule), sits above "To do", each step a link to its screen and ticked when done. Someone whose admin areas are not built yet reads "Nothing to do here yet", never an empty page (no production page says "not ready yet", step 2.140).
+Built so far (step 2.129 part 1, S-253): "To do" lists games past their start with no result, games with no time yet, schedule changes not published and postponed games waiting for a new date; registrations and the walk-up players come with part 2. Each line shows only to someone whose admin menu has the screen it leads to. Until the chosen season's schedule is published, a short first-time list, "Before your first game" (publish the league, settle the season, add teams, build the schedule, show the season to visitors, publish the schedule), sits above "To do", each step a link to its screen and ticked when done. Someone whose admin areas are not built yet (an editor today) reads "Nothing to do here yet", never an empty page and never the plan's first wording "Your part of the admin is not ready yet": step 2.140's rule, that no page a live league can see says "not ready yet", wins.
 
-A season picker is at the top of every screen. Leagues with several programs also get a program picker beside it.
+A season picker is at the top of every screen (built in step 2.129: one picker, drawn by the admin's frame for anyone who may see two seasons or more; with scripts on a choice is shown at once, with scripts off a "Show" button sends it; the menu's links carry the chosen season on to the next screen, S-253). Leagues with several programs also get a program picker beside it.
 
 ## 3. The areas
 

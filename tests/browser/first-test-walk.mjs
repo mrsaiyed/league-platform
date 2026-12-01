@@ -127,7 +127,7 @@ export async function walkFirstTest(o) {
       ['Wolves', 11],
       ['Owls', null],
     ]) {
-      await staffLink(page, 'Teams', /\/admin\/teams$/);
+      await staffLink(page, 'Teams', /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
       await page.locator('input[name=name]').fill(name);
       await tap(
         page,
@@ -173,7 +173,7 @@ export async function walkFirstTest(o) {
       );
       if (name === 'Wolves') await picture(page, 3);
     }
-    await staffLink(page, 'Teams', /\/admin\/teams$/);
+    await staffLink(page, 'Teams', /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
     const teams = await mainText(page);
     note(
       '3. Teams lists the Ravens, the Wolves and the Owls',
@@ -182,7 +182,7 @@ export async function walkFirstTest(o) {
     await fits(page, '3. Teams');
 
     at = 'step 4: a round today and two games with no place';
-    await staffLink(page, 'Schedule', /\/admin\/schedule$/);
+    await staffLink(page, 'Schedule', /\/admin\/schedule(\?season=[a-z0-9-]+)?$/);
     say(4, await mainText(page));
     const first = page.locator('[data-no-rounds] form');
     await first.getByLabel('Round name').fill('Week 1');
@@ -444,7 +444,8 @@ export async function walkFirstTest(o) {
     );
 
     at = "step 14: game 2's final score, typed";
-    await staffLink(page, 'Games', /\/admin\/games$/);
+    // The admin's menu carries the season chosen before (step 2.129), so `?season=` may follow.
+    await staffLink(page, 'Games', /\/admin\/games(\?season=[a-z0-9-]+)?$/);
     // Game 2's row: the game on the list that is not game 1.
     const row = page.locator(`[id^="game-"]:not([id="game-${gameId}"])`).first();
     const game2 = await row.getAttribute('id');

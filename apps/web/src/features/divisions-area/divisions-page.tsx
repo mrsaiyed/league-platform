@@ -16,8 +16,7 @@ import {
   type DivisionRecord,
   type TeamRecord,
 } from '@srleagues/core';
-import { displayLabels } from '@srleagues/site';
-import { Emblem, EmptyPanel, OptionPicker, PageHead } from '@srleagues/ui';
+import { Emblem, EmptyPanel, PageHead } from '@srleagues/ui';
 import { randomUUID } from 'node:crypto';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
@@ -104,7 +103,6 @@ export async function DivisionsPage({
   const mayPutBack =
     holder !== undefined &&
     allows(holder, 'bin.restore', { type: 'program', id: season.programId });
-  const labels = displayLabels(t);
   const divisions = listed.ok ? listed.value : [];
   const top = divisions.filter((d) => d.parentDivisionId === null);
   const under = (parent: DivisionRecord) =>
@@ -137,18 +135,6 @@ export async function DivisionsPage({
       </PageHead>
       {/* An archived season (O-12): its divisions are listed, with no form to change one. */}
       {season.archived ? <ArchivedSeasonNotice season={season.name} /> : null}
-      {seasons.length < 2 ? null : (
-        <div className="admin-season-pick">
-          <OptionPicker
-            name="season"
-            label={labels.season}
-            submitLabel={labels.show}
-            action={divisionsAddress(addressee)}
-            value={season.slug}
-            options={seasons.map((s) => ({ value: s.slug, label: s.name }))}
-          />
-        </div>
-      )}
       <div id={divisionsListAnchor} aria-label={t('adminDivisions.list')} role="region">
         {notice?.said === 'removed' ? (
           <SaidLine kind="removed">

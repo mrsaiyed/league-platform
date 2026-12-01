@@ -94,7 +94,7 @@ if (built) {
       await tap(p, p.locator('nav').getByRole('link', { name, exact: true }).first(), url);
     };
     const toLog = async (p) => {
-      await toArea(p, 'League settings', /\/admin\/settings$/);
+      await toArea(p, 'League settings', /\/admin\/settings(\?season=[a-z0-9-]+)?$/);
       // Admins is a row of the League section (step 2.267), opened from the list of sections.
       await tap(
         p,
@@ -122,7 +122,7 @@ if (built) {
 
     at = 'enough teams are added for a second page of the log';
     await page.goto(`${origin}/north-valley/admin`);
-    await toArea(page, 'Teams', /\/admin\/teams$/);
+    await toArea(page, 'Teams', /\/admin\/teams(\?season=[a-z0-9-]+)?$/);
     for (let n = 1; n <= 18; n += 1) {
       await addTeam(page, `Filler ${run} ${n}`);
       await page.goBack();

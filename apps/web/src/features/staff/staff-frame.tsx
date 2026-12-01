@@ -34,6 +34,7 @@ import { t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
 import { settingAddress } from '../settings-area/index.ts';
 import { accountMenuOf, displayStylesheet, SiteFooter } from '../shell/index.ts';
+import { AdminSeasonPicker, seasonAsked } from './admin-season-picker.tsx';
 import { CloseWhenLeft } from './close-when-left.tsx';
 import { staffPlaceAt } from './staff-area.ts';
 import { StaffFoot, StaffNav } from './staff-nav.tsx';
@@ -145,7 +146,7 @@ export async function StaffFrame({
   const crest = logoAddresses(league, await ports.logos.logosOf(league.id)).crest;
   const menu = (
     <>
-      <StaffNav league={league} areas={areas} current={place} />
+      <StaffNav league={league} areas={areas} current={place} season={seasonAsked(path)} />
       <StaffFoot league={league} account={account} />
     </>
   );
@@ -204,6 +205,8 @@ export async function StaffFrame({
       </aside>
       <div className="staff-main">
         <div className="staff-body" id="content">
+          {/* The season picker, at the top of every screen of the admin (step 2.129). */}
+          <AdminSeasonPicker view={view} path={path} />
           {children}
         </div>
         <SiteFooter from={path} madeUp={ports.madeUpWorld} testCopy={ports.testCopy} />
