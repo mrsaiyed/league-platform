@@ -188,9 +188,9 @@ describe('the settings stage 2 declares', () => {
     }
   });
 
-  it('rank a player among the leaders from 3 games, which the league can change (P7 section 6)', () => {
+  it('rank a player among the leaders from the first game, which the league can change (S-63, step 2.263)', () => {
     const setting = declaredSettings.get('statistics.minimumGamesToRank');
-    expect(setting?.default).toBe(3);
+    expect(setting?.default).toBe(0);
     expect(setting?.levels).toEqual(['league']);
     expect(setting?.permission).toBe('league.settings');
     for (const games of [0, 1, 3, 1000]) {
