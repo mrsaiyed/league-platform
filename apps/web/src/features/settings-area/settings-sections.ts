@@ -3,6 +3,8 @@
 // section here, and both pages draw from this one map. Pure: no words (the screen takes
 // them from the message files, `adminSettings.section.<id>` and `.hint`, T-187).
 
+import { childrenInFullConfirmed, publicNames } from '@srleagues/core';
+
 /** The six sections, in the order they are listed and drawn. */
 export const settingsSections = [
   'league',
@@ -86,7 +88,7 @@ export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
   },
   'games.scorekeeperReopenMinutes': { section: 'scoring', row: 'reopen-minutes', line: true },
   'games.scorekeepersMayChangeFormat': { section: 'scoring', row: 'change-format', line: true },
-  'privacy.publicNames': {
+  [publicNames.key]: {
     section: 'privacy',
     row: 'public-names',
     values: {
@@ -95,7 +97,7 @@ export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
       hidden: 'hidden',
     },
   },
-  'privacy.childrenInFullConfirmed': { section: 'privacy', row: 'children-in-full', line: true },
+  [childrenInFullConfirmed.key]: { section: 'privacy', row: 'children-in-full', line: true },
   'privacy.playersMayAskForInitials': { section: 'privacy', row: 'ask-for-initials', line: true },
   'privacy.scorekeepersSeeFullNames': { section: 'privacy', row: 'scorekeepers-names' },
   'teams.mayChooseStatsLevel': { section: 'privacy', row: 'teams-choose-stats' },

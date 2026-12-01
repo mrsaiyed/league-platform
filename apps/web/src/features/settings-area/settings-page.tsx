@@ -5,6 +5,7 @@ import {
   listAccess,
   mayChangeLeagueSettings,
   mayEditLeague,
+  publicNames,
   readLeagueSettings,
   readNamePolicy,
   readPlayerPages,
@@ -555,7 +556,7 @@ export async function SettingsPage({
                     privacyChosen: settingAddress(
                       view.context.league,
                       'privacy',
-                      rowKeyOf('privacy.publicNames'),
+                      rowKeyOf(publicNames.key),
                     ),
                   }}
                 />

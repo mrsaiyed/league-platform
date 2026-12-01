@@ -95,14 +95,22 @@ if (browser) {
   await step('scripts on: the owner calls rounds "Week", answered in place', async () => {
     const page = await signedIn(true);
     await page.goto(settings, limit);
-    let loads = 0;
-    page.on('load', () => (loads += 1));
     await box(page, 'words.round.one').fill('Week', limit);
     const answer = await settingAnswer(page, section, saveButton(page), 60_000);
-    note('scripts on: the save is said beside the form', answer.saved, answer.text);
-    note('scripts on: no new page was loaded for the answer', loads === 0, `${loads} loads`);
+    note('scripts on: the save is said on the Words row', answer.saved, answer.text);
+    // A save comes back to its section, scripts on or off (T-822, S-242): the League
+    // section's own page, at the Words row, not Words' own page.
+    const back = new URL(page.url());
+    note(
+      'scripts on: the save comes back to the League section at the Words row',
+      back.searchParams.get('section') === 'league' &&
+        !back.searchParams.has('setting') &&
+        back.hash === '#settings-words',
+      page.url(),
+    );
 
-    await page.reload(limit);
+    // Words' own page again, freshly loaded.
+    await page.goto(settings, limit);
     const values = {};
     for (const name of [
       'words.division.one',
