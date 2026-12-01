@@ -65,7 +65,7 @@ describe('databasePublicTeams', () => {
       await stats.statisticsOf(leagueId, ({ rosterOf }) =>
         rosterOf('not-an-id', publicViewer(leagueId)),
       ),
-    ).toEqual({ lines: [] });
+    ).toEqual({ shared: true, lines: [] });
     expect(
       await ports.teamIdsOfAccount(leagueId, 'not-an-id', league('lakeside').ownerAccountId),
     ).toEqual([]);
