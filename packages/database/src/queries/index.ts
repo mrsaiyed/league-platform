@@ -55,7 +55,7 @@ export { hasGameLiveNow } from './has-game-live-now.ts';
 export { hasLiveTeams } from './has-live-teams.ts';
 export { findTeam } from './find-team.ts';
 export { emailAddressBlocked } from './email-address-blocked.ts';
-export { emailAddressKey } from './email-address-key.ts';
+export { emailAddressKey } from '../db/email-address-key.ts';
 export { insertEmailDelivery } from './insert-email-delivery.ts';
 export { recordEmailOutcomeRow } from './record-email-outcome.ts';
 export { unblockEmailAddress } from './unblock-email-address.ts';

@@ -5,7 +5,7 @@
 import { sql } from 'kysely';
 import type { EmailBlock } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { emailAddressKey } from './email-address-key.ts';
+import { emailAddressKey } from '../db/email-address-key.ts';
 
 export async function liftEmailBlock(
   scope: LeagueScope,

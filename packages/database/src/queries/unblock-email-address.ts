@@ -2,7 +2,7 @@
 // whether one was there. By its key, through the owner-run function.
 import { sql } from 'kysely';
 import { transactionOf, type AppScope } from '../db/transaction-scope.ts';
-import { emailAddressKey } from './email-address-key.ts';
+import { emailAddressKey } from '../db/email-address-key.ts';
 
 export async function unblockEmailAddress(scope: AppScope, address: string): Promise<boolean> {
   const answer = await sql<{

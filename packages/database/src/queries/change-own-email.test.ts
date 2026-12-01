@@ -9,7 +9,7 @@ import { withTransaction } from '../db/with-transaction.ts';
 import { freshSchema, newAccount, newLeague, one } from '../schema/schema.test-helper.ts';
 import { changeOwnEmail } from './change-own-email.ts';
 import { emailAddressBlocked } from './email-address-blocked.ts';
-import { emailAddressKey } from './email-address-key.ts';
+import { emailAddressKey } from '../db/email-address-key.ts';
 import { emailFreeForOwnAccount } from './email-free-for-own-account.ts';
 
 let pglite: PGlite;
