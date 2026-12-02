@@ -7,7 +7,8 @@
 // each told apart by birth year and team with nothing chosen for the admin; it is refused
 // until each is chosen (the row named) and until an unlikely birth date is confirmed, keeping
 // the choices; then it uses Zoe and adds the rest as new; undo removes exactly what each
-// import added; and a small file goes through with scripts off (step 2.75 fix 1). Accessibility and no sideways scrolling at
+// import added; a small file goes through with scripts off (step 2.75 fix 1); and rows of
+// one name are added only as the admin answers, kept on a refused page (step 2.296). Accessibility and no sideways scrolling at
 // 390 wide. Builds the app first unless given --no-build.
 //
 // With --on-database (people-import-on-database-test.mjs, step 2.75 fix 2) the same steps run
@@ -284,6 +285,60 @@ if (browser) {
         'scripts off: undone',
         (await page.locator('[data-people-import="undone"]').count()) === 1,
       );
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Step 2.296 (S-295): rows of one name in the file are never merged unasked. Two groups:
+  // rows 2 and 3, and rows 4 and 5, on two new teams. With scripts off, one answer is
+  // refused for the other group (its row named) and kept on the refused page; then both.
+  await step('scripts off: rows of one name need an answer, kept when refused', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      javaScriptEnabled: false,
+    });
+    try {
+      await context.addCookies([{ name: 'srl_session', value: ownerSession, url: origin }]);
+      const page = await context.newPage();
+      await page.goto(origin + screen);
+      await upload(
+        page,
+        'made-up-same-name.csv',
+        [
+          'First name,Last name,Team',
+          'Twin,Madeup888,Sameteam Madeup A',
+          'twin,MADEUP888,Sameteam Madeup B',
+          'Pair,Madeup889,Sameteam Madeup A',
+          'Pair,Madeup889,Sameteam Madeup B',
+        ].join('\n'),
+      );
+      note(
+        'two groups are asked about, nothing chosen',
+        (await page.locator('[data-same-group]').count()) === 2 &&
+          (await page.locator('input[name^="same-"]:checked').count()) === 0,
+      );
+      await checkPage(page, 'a preview with rows of one name');
+      await page.locator('input[name="same-2"][value="apart"]').check();
+      await press(page, 'Add the people and teams', 'Some rows have the same name.');
+      note('the refusal names row 4', (await page.locator('[data-notice-row="4"]').count()) === 1);
+      note(
+        'the refused page keeps the answer given',
+        await page.locator('input[name="same-2"][value="apart"]').isChecked(),
+      );
+      note(
+        'and leaves the other unanswered',
+        (await page.locator('input[name="same-4"]:checked').count()) === 0,
+      );
+      await page.locator('input[name="same-4"][value="one"]').check();
+      await press(page, 'Add the people and teams', 'The people and teams were added.');
+      const made = await page.locator('[data-people-created]').innerText();
+      note(
+        'different people twice, one person once: 3 people on 2 teams',
+        made.includes('3 people, 2 teams, 4 places'),
+        made,
+      );
+      await press(page, 'Undo this import', 'The import was undone. The people');
     } finally {
       await context.close();
     }

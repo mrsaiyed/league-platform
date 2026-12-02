@@ -12,6 +12,7 @@ import type { ActivityEntry, Grant } from '../access/index.ts';
 import { type Audience, childrenInFullConfirmed, publicNames } from '../leagues/index.ts';
 import { applyPeopleImport } from './apply-people-import.ts';
 import { discardFixtureImport } from './discard-fixture-import.ts';
+import { discardPeopleImport } from './discard-people-import.ts';
 import { getPeopleImport } from './get-people-import.ts';
 import {
   importUuid,
@@ -24,7 +25,11 @@ import {
   scorekeeperId,
   seasonId,
 } from './memory-imports.test-helper.ts';
-import type { CreatedPeople, PeopleImportTx } from './people-import-documents.ts';
+import {
+  parsePeopleReport,
+  type CreatedPeople,
+  type PeopleImportTx,
+} from './people-import-documents.ts';
 import type { ImportRecord } from './ports.ts';
 import { undoPeopleImport } from './undo-people-import.ts';
 
@@ -589,18 +594,33 @@ describe('fix 3: an upload not yet read is given up by who may import people (M3
   it('a registrar gives it up: the upload text is gone', async () => {
     const { db, deps } = world({ imports: [reading], grants: [registrar] });
     const as = { ...owner, accountId: registrarId };
-    expect(await discardFixtureImport(as, { importId: reading.id }, deps)).toEqual({
+    expect(await discardPeopleImport(as, { importId: reading.id }, deps)).toEqual({
       ok: true,
       value: {},
     });
     expect(db.state.imports[0]?.status).toBe('failed');
     expect(storedText(db.state.imports[0])).not.toContain('Lee');
+    // Step 2.296: the report left is a people report, read by the people reader.
+    const left = parsePeopleReport(db.state.imports[0]?.report);
+    expect(left?.rows).toEqual([]);
+    expect(left?.fileProblem).toBe('The file could not be read in time. Upload it again.');
+  });
+
+  it('the fixtures command does not give up a people upload (step 2.296)', async () => {
+    const { db, deps } = world({ imports: [reading] });
+    const refused = await discardFixtureImport(owner, { importId: reading.id }, deps);
+    expect(refused.ok ? 'ok' : refused.error.code).toBe('import-not-found');
+    expect(db.state.imports[0]?.status).toBe('reading');
+  });
+
+  it('names the people import permission, written here by hand (step 2.296)', () => {
+    expect(discardPeopleImport.permission).toBe('people.import');
   });
 
   it('a scheduler, who may import fixtures but not people, is refused', async () => {
     const { db, deps } = world({ imports: [reading], grants: [schedulerGrant] });
     const as = { ...owner, accountId: schedulerId };
-    const refused = await discardFixtureImport(as, { importId: reading.id }, deps);
+    const refused = await discardPeopleImport(as, { importId: reading.id }, deps);
     expect(refused.ok ? 'ok' : refused.error.code).toBe('not-allowed');
     expect(db.state.imports[0]?.status).toBe('reading');
   });
@@ -625,10 +645,18 @@ describe('fix 3: one name twice in the file (M4, M5)', () => {
     deps: ReturnType<typeof world>['deps'],
     shownDuplicates: number[],
     duplicates: { rowNumber: number; personId: string }[],
+    sameInFile: { rowNumber: number; onePerson: boolean }[] = [{ rowNumber: 2, onePerson: true }],
   ) =>
     applyPeopleImport(
       owner,
-      { importId: twice.id, version: 1, shownDuplicates, duplicates, agesConfirmed: true },
+      {
+        importId: twice.id,
+        version: 1,
+        shownDuplicates,
+        duplicates,
+        agesConfirmed: true,
+        sameInFile,
+      },
       deps,
     );
 
@@ -659,7 +687,7 @@ describe('fix 3: one name twice in the file (M4, M5)', () => {
       ],
     );
     expect(refused.ok ? 'ok' : refused.error).toEqual({
-      code: 'duplicates-changed',
+      code: 'same-name-choices-differ',
       rowNumber: 3,
     });
     expect(db.state.people).toEqual([zoe, sam]);
@@ -673,5 +701,48 @@ describe('fix 3: one name twice in the file (M4, M5)', () => {
     );
     if (!applied.ok) throw new Error(applied.error.code);
     expect(db.state.entries.filter((e) => e.personId === sam.id)).toHaveLength(2);
+  });
+
+  it('S-295: a group of one name with no answer is refused, naming its first row', async () => {
+    const { db, deps } = world({ imports: [twice] });
+    const refused = await choose(deps, [], [], []);
+    expect(refused.ok ? 'ok' : refused.error).toEqual({
+      code: 'same-name-unconfirmed',
+      rowNumber: 2,
+    });
+    expect(db.state.people).toEqual([zoe]);
+    expect(db.state.entries).toEqual([]);
+  });
+
+  it('S-295: "one person" makes one person on both teams', async () => {
+    const { db, deps } = world({ imports: [twice] });
+    const applied = await choose(deps, [], []);
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(db.state.people.map((p) => p.firstName)).toEqual(['Zoe', 'Sam', 'Kim']);
+    const samId = db.state.people[1]?.id;
+    expect(db.state.entries.map((e) => e.personId)).toEqual([samId, samId]);
+  });
+
+  it('S-295: "different people" makes one person per row, each with its own choice', async () => {
+    const { db, deps } = world({ imports: [twice] });
+    const applied = await choose(deps, [], [], [{ rowNumber: 2, onePerson: false }]);
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(db.state.people.map((p) => p.firstName)).toEqual(['Zoe', 'Sam', 'sam', 'Kim']);
+    const [, first, second] = db.state.people;
+    expect(db.state.entries.map((e) => e.personId)).toEqual([first?.id, second?.id]);
+
+    const withSam = world({ imports: [twice], people: [zoe, sam] });
+    const split = await choose(
+      withSam.deps,
+      [2, 3],
+      [
+        { rowNumber: 2, personId: sam.id },
+        { rowNumber: 3, personId: 'new' },
+      ],
+      [{ rowNumber: 2, onePerson: false }],
+    );
+    if (!split.ok) throw new Error(split.error.code);
+    expect(withSam.db.state.entries.filter((e) => e.personId === sam.id)).toHaveLength(1);
+    expect(withSam.db.state.people.map((p) => p.firstName)).toEqual(['Zoe', 'Sam', 'sam', 'Kim']);
   });
 });

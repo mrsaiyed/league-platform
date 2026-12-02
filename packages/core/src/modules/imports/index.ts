@@ -5,6 +5,7 @@ export {
   type FixtureImportApplied,
 } from './apply-fixture-import.ts';
 export { discardFixtureImport, type DiscardFixtureImportError } from './discard-fixture-import.ts';
+export { discardPeopleImport, type DiscardPeopleImportError } from './discard-people-import.ts';
 export {
   getFixtureImport,
   previewGameLimit,

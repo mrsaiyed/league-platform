@@ -89,6 +89,9 @@ export const enError = {
   'error.imports.discard_fixture_import.import-not-found': 'That import is not there.',
   'error.imports.discard_fixture_import.not-reading':
     'This import is not waiting to be read, so there is nothing to discard.',
+  'error.imports.discard_people_import.import-not-found': 'That import is not there.',
+  'error.imports.discard_people_import.not-reading':
+    'This import is not waiting to be read, so there is nothing to discard.',
   'error.imports.get_fixture_import.import-not-found': 'That import is not there.',
   'error.imports.record_imported_scores.changed-since-read':
     'Someone else changed this import since you opened it. Reload it to see where it stands.',

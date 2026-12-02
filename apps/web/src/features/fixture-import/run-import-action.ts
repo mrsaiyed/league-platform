@@ -7,6 +7,7 @@
 import {
   applyFixtureImport,
   discardFixtureImport,
+  discardPeopleImport,
   applyPeopleImport,
   getFixtureImport,
   getPeopleImport,
@@ -20,7 +21,8 @@ import {
   type PeopleImportTx,
 } from '@srleagues/core';
 
-// The last three are a people-and-teams file's own steps (step 2.75); discard serves both.
+// The last three are a people-and-teams file's own steps (step 2.75); discard serves both,
+// each kind by its own command (step 2.296).
 export const importActions = [
   'upload',
   'apply',
@@ -61,10 +63,14 @@ export type ImportActionResult =
       readonly kept?: PeopleChoices;
     };
 
-/** What the admin chose on a people preview: each duplicate's person (or 'new'), and the tick. */
+/**
+ * What the admin chose on a people preview: each duplicate's person (or 'new'), the tick, and
+ * for each group of rows of one name, by its first row, one person or not (S-295).
+ */
 export type PeopleChoices = {
   readonly duplicates: readonly { readonly rowNumber: number; readonly personId: string }[];
   readonly agesConfirmed: boolean;
+  readonly sameInFile: readonly { readonly rowNumber: number; readonly onePerson: boolean }[];
 };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,7 +78,8 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /**
  * The people preview's form (fix 1): `shown` lists the rows shown as possible duplicates,
  * and `dup-<row>` holds each one's choice, a person's id or `new`. A row with no choice
- * sends none: the apply refuses it, never picks for the admin (S-281).
+ * sends none: the apply refuses it, never picks for the admin (S-281). `same-<row>` holds a
+ * group of one name's answer, `one` or `apart`; a group with none sends none (S-295).
  */
 export function peopleChoicesOf(text: ImportFields['text']): PeopleChoices & {
   readonly shown: readonly number[];
@@ -87,7 +94,13 @@ export function peopleChoicesOf(text: ImportFields['text']): PeopleChoices & {
       ? [{ rowNumber, personId: chosen.toLowerCase() }]
       : [];
   });
-  return { shown, duplicates, agesConfirmed: text['agesConfirmed'] === 'yes' };
+  const sameInFile = Object.entries(text).flatMap(([name, value]) => {
+    const row = /^same-(\d{1,5})$/.exec(name)?.[1];
+    return row !== undefined && (value === 'one' || value === 'apart')
+      ? [{ rowNumber: Number(row), onePerson: value === 'one' }]
+      : [];
+  });
+  return { shown, duplicates, agesConfirmed: text['agesConfirmed'] === 'yes', sameInFile };
 }
 
 /**
@@ -112,6 +125,8 @@ export async function runImportAction(
   seasonId: string | undefined,
 ): Promise<ImportActionResult> {
   const importId = fields.text['importId'];
+  // Set below when a discard finds a people upload, not a fixtures one.
+  let peopleUpload = false;
   if (action !== 'upload' && action !== 'upload-people') {
     const refused: ImportActionResult = {
       ok: false,
@@ -129,6 +144,7 @@ export async function runImportAction(
         : found;
     if (!either.ok) return { ok: false, code: either.error.code, importId };
     if (either.value.seasonId !== seasonId) return refused;
+    peopleUpload = action === 'discard' && either !== found;
   }
   switch (action) {
     case 'upload':
@@ -176,6 +192,7 @@ export async function runImportAction(
           shownDuplicates: choices.shown,
           duplicates: choices.duplicates,
           agesConfirmed: choices.agesConfirmed,
+          sameInFile: choices.sameInFile,
         },
         deps,
       );
@@ -185,7 +202,11 @@ export async function runImportAction(
         code: applied.error.code,
         ...(importId ? { importId } : {}),
         ...('rowNumber' in applied.error ? { rowNumber: applied.error.rowNumber } : {}),
-        kept: { duplicates: choices.duplicates, agesConfirmed: choices.agesConfirmed },
+        kept: {
+          duplicates: choices.duplicates,
+          agesConfirmed: choices.agesConfirmed,
+          sameInFile: choices.sameInFile,
+        },
       };
     }
     case 'undo-people': {
@@ -203,7 +224,9 @@ export async function runImportAction(
         : { ok: false, code: undone.error.code, ...(importId ? { importId } : {}) };
     }
     case 'discard': {
-      const discarded = await discardFixtureImport(context, { importId }, deps);
+      const discarded = peopleUpload
+        ? await discardPeopleImport(context, { importId }, deps)
+        : await discardFixtureImport(context, { importId }, deps);
       return discarded.ok
         ? { ok: true, importId: importId ?? '' }
         : { ok: false, code: discarded.error.code, ...(importId ? { importId } : {}) };

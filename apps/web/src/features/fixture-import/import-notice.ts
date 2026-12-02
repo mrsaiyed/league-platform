@@ -55,6 +55,9 @@ const problemKeys: readonly TextKey[] = [
   'admin.import.error.team-not-found',
   'admin.import.error.duplicate-unchosen',
   'admin.import.error.duplicates-changed',
+  // Rows of one name in the file (step 2.296, S-295).
+  'admin.import.error.same-name-unconfirmed',
+  'admin.import.error.same-name-choices-differ',
 ];
 
 export type ImportNotice = {
@@ -70,7 +73,8 @@ export type ImportNotice = {
 
 /**
  * What a refused step keeps for the page (fix 1), as the notice's `about`: `row.<n>`, each
- * duplicate's choice `dup.<row>.<person id or new>`, and `ages` for the tick.
+ * duplicate's choice `dup.<row>.<person id or new>`, `ages` for the tick, and each group of
+ * one name's answer `same.<first row>.one` or `same.<first row>.apart` (S-295).
  */
 export function importAbout(result: ImportActionResult): readonly string[] {
   if (result.ok) return [];
@@ -78,6 +82,9 @@ export function importAbout(result: ImportActionResult): readonly string[] {
     ...(result.rowNumber === undefined ? [] : [`row.${result.rowNumber}`]),
     ...(result.kept?.duplicates.map((d) => `dup.${d.rowNumber}.${d.personId}`) ?? []),
     ...(result.kept?.agesConfirmed === true ? ['ages'] : []),
+    ...(result.kept?.sameInFile.map(
+      (g) => `same.${g.rowNumber}.${g.onePerson ? 'one' : 'apart'}`,
+    ) ?? []),
   ];
 }
 
@@ -92,12 +99,20 @@ function keptOf(about: readonly string[] | undefined): Pick<ImportNotice, 'rowNu
         return m === null ? [] : [[`dup-${m[1]}`, m[2]]];
       }),
       ['agesConfirmed', about.includes('ages') ? 'yes' : ''],
+      ...about.flatMap((a) => {
+        const m = /^same\.(\d{1,5})\.(one|apart)$/.exec(a);
+        return m === null ? [] : [[`same-${m[1]}`, m[2]]];
+      }),
     ]),
   );
   const row = about.flatMap((a) => /^row\.(\d{1,5})$/.exec(a)?.[1] ?? [])[0];
   return {
     ...(row === undefined ? {} : { rowNumber: Number(row) }),
-    kept: { duplicates: choices.duplicates, agesConfirmed: choices.agesConfirmed },
+    kept: {
+      duplicates: choices.duplicates,
+      agesConfirmed: choices.agesConfirmed,
+      sameInFile: choices.sameInFile,
+    },
   };
 }
 
