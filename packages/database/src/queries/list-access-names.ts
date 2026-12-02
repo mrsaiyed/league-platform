@@ -14,6 +14,7 @@ export type AccessListName = {
 };
 
 export async function listAccessNames(scope: LeagueScope): Promise<AccessListName[]> {
+  // Bounded: the names of the league's own admins and helpers, a few dozen at most.
   const { rows } = await sql<{ account_id: string; display_name: string | null }>`
     select account_id, display_name from public.access_list_names(${scope.leagueId}::uuid)
   `.execute(transactionOf(scope));

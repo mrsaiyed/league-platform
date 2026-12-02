@@ -57,7 +57,7 @@ export function standInGames(world: World, options: StandInGamesOptions): StandI
         (await world.read(leagueId)) === undefined ? '' : (options.people[accountId] ?? ''),
       clock: world.clock,
     },
-    namesOf: async (leagueId, gameIds): Promise<GameNames> => {
+    namesOf: async (leagueId, gameIds, also = {}): Promise<GameNames> => {
       const s = await world.read(leagueId);
       if (s === undefined)
         return {
@@ -69,11 +69,14 @@ export function standInGames(world: World, options: StandInGamesOptions): StandI
           people: {},
         };
       // As the database reads it (step 2.216): the teams, seasons and scorekeepers of the
-      // games named only.
+      // games named only, and the teams and seasons named beside them.
       const named = new Set(gameIds);
       const shown = s.games.filter((g) => named.has(g.id));
-      const teamIds = new Set(shown.flatMap((g) => [g.homeTeamId, g.awayTeamId]));
-      const seasonIds = new Set(shown.map((g) => g.seasonId));
+      const teamIds = new Set([
+        ...shown.flatMap((g) => [g.homeTeamId, g.awayTeamId]),
+        ...(also.teamIds ?? []),
+      ]);
+      const seasonIds = new Set([...shown.map((g) => g.seasonId), ...(also.seasonIds ?? [])]);
       const teams = s.teams.filter((t) => teamIds.has(t.id));
       const scorekeepers: Record<string, string[]> = {};
       for (const a of s.assignments.filter((x) => named.has(x.gameId))) {

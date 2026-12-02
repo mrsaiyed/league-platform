@@ -30,6 +30,7 @@ function rolesOf(values: readonly string[]): Role[] {
 
 export async function listMyLeagues(scope: AppScope): Promise<AccountLeagueRow[]> {
   if (scope.accountId === null) return [];
+  // Bounded: the leagues of one signed-in account, a few.
   const { rows } = await sql<Row>`
     select league_id, slug, name, status, is_owner, roles, league_wide_roles, on_roster
     from public.my_leagues()

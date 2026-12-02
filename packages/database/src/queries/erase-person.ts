@@ -20,6 +20,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 export type PersonErasure = 'erased' | 'already-erased' | 'not-found';
 
 export async function erasePerson(scope: LeagueScope, personId: string): Promise<PersonErasure> {
+  // Bounded: one row, the person named by id.
   const { rows } = await sql<{ erased: PersonErasure }>`
     select public.empty_person(p.league_id, p.id) as erased
     from public.people p

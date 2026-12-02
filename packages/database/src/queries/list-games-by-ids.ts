@@ -15,6 +15,7 @@ export async function listGamesByIds(
   if (gameIds.length === 0) return { today: '', liveFrom: '', games: [] };
   const league = await leagueDayOf(scope);
   if (league === undefined) return { today: '', liveFrom: '', games: [] };
+  // Bounded: the games named by id, the ones the page draws.
   const rows = await gamesForLists(scope, accountId, league)
     .where('g.id', 'in', [...gameIds])
     .orderBy('g.id')

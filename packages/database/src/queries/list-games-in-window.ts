@@ -35,6 +35,7 @@ export async function listGamesInWindow(
     .where('id', '=', scope.leagueId)
     .executeTakeFirst();
   if (league === undefined) return { today: '', liveFrom: '', games: [] };
+  // Bounded: one window of days (today or the week) and the games live now.
   const rows = await gamesForLists(scope, accountId, league)
     .where((eb) =>
       eb.or([

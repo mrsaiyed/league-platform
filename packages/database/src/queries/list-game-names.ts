@@ -23,16 +23,31 @@ export type GameNamesRows = {
   readonly assignments: readonly { readonly gameId: string; readonly accountId: string }[];
 };
 
+/** Teams and seasons a page names beside its games: a picker's teams, a round's season. */
+export type AlsoNamedIds = {
+  readonly teamIds?: readonly string[];
+  readonly seasonIds?: readonly string[];
+};
+
 export async function listGameNames(
   scope: LeagueScope,
   gameIds: readonly string[],
+  also: AlsoNamedIds = {},
 ): Promise<GameNamesRows> {
-  if (gameIds.length === 0) return { teams: [], seasons: [], assignments: [] };
+  const teamIds = [...new Set(also.teamIds ?? [])];
+  const seasonIds = [...new Set(also.seasonIds ?? [])];
+  if (gameIds.length === 0 && teamIds.length === 0 && seasonIds.length === 0) {
+    return { teams: [], seasons: [], assignments: [] };
+  }
   const tx = transactionOf(scope);
   // The games named, by id alone: each read below keeps to the scope's league by its own
   // filter, so another league's game id among them names nothing (T-28).
-  const shown = () => tx.selectFrom('games').where('id', 'in', [...gameIds]);
-  // Bounded: the two teams of each game named, and gameIds is the games one page shows.
+  // An empty list is never sent: `in ()` is not SQL, so an id no row has stands in.
+  const none = ['00000000-0000-0000-0000-000000000000'];
+  const listed = (ids: readonly string[]) => (ids.length === 0 ? none : [...ids]);
+  const shown = () => tx.selectFrom('games').where('id', 'in', listed(gameIds));
+  // Bounded: the two teams of each game named and the teams named beside them (a picker's),
+  // and gameIds is the games one page shows.
   const teams = await tx
     .selectFrom('teams')
     .select(['id', 'name', 'deleted_at', 'color'])
@@ -41,16 +56,19 @@ export async function listGameNames(
       eb.or([
         eb('id', 'in', shown().select('home_team_id')),
         eb('id', 'in', shown().select('away_team_id')),
+        eb('id', 'in', listed(teamIds)),
       ]),
     )
     .orderBy('id')
     .execute();
-  // Bounded: the seasons of the games named, at most one each.
+  // Bounded: the seasons of the games named, at most one each, and those named beside them.
   const seasons = await tx
     .selectFrom('seasons')
     .select(['id', 'name'])
     .where('league_id', '=', scope.leagueId)
-    .where('id', 'in', shown().select('season_id'))
+    .where((eb) =>
+      eb.or([eb('id', 'in', shown().select('season_id')), eb('id', 'in', listed(seasonIds))]),
+    )
     .orderBy('id')
     .execute();
   // Bounded: the scorekeepers of the games named, a few each.
@@ -58,7 +76,7 @@ export async function listGameNames(
     .selectFrom('game_assignments')
     .select(['game_id', 'account_id'])
     .where('league_id', '=', scope.leagueId)
-    .where('game_id', 'in', [...gameIds])
+    .where('game_id', 'in', listed(gameIds))
     // In the order they were made, so a game's scorekeepers are listed as they were added.
     .orderBy('created_at')
     .orderBy('id')

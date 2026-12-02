@@ -11,6 +11,7 @@ export async function readOwnName(
   if (scope.accountId === null) {
     throw new Error('readOwnName needs a transaction opened for an account.');
   }
+  // Bounded: one row, the signed-in account's own profile.
   const { rows } = await sql<{ first_name: string; last_name: string }>`
     select p.first_name, p.last_name
       from public.profile_access pa

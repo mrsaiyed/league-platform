@@ -586,23 +586,23 @@ export async function GamesPage({
   // team picker; a game a notice names off the page is named by its own read (gameNamedOff).
   // Never the whole league's names (step 2.216, T-908); what the page draws and sends holds
   // only names of the games it shows (step 2.227, T-475).
-  const shownGames = [
-    ...games,
-    ...(postponed.ok ? postponed.value : []),
-    ...(laterAll.ok ? laterAll.value.games : []),
-  ];
+  // The later games' picker names every team with a later game, past the first page of
+  // them, and the earlier rounds' picker the season of each round listed (step 2.216 fix).
+  const alsoNamed = {
+    teamIds: laterTeams,
+    seasonIds: (earlier.ok ? earlier.value.rounds : []).map((r) => r.seasonId),
+  };
+  const shownGames = [...games, ...(postponed.ok ? postponed.value : [])];
   const allNames = shownTeamNames(
     await ports.games.namesOf(
       addressee.id,
       shownGames.map((g) => g.id),
+      alsoNamed,
     ),
   );
   const namesOff = async (gameIds: readonly string[]) =>
     shownTeamNames(await ports.games.namesOf(addressee.id, gameIds));
-  const names = keptNames(allNames, [...games, ...(postponed.ok ? postponed.value : [])], {
-    teamIds: laterTeams,
-    seasonIds: (earlier.ok ? earlier.value.rounds : []).map((r) => r.seasonId),
-  });
+  const names = keptNames(allNames, shownGames, alsoNamed);
   const rowsOf = (of: readonly MyGame[]) => buildGameRows(of, names, holder, reopens, liveFrom);
   // The ports' one clock (step 2.179): the made-up world's own on the stand-in, so a game's
   // time is never measured against another clock than the one it was read on.

@@ -118,6 +118,64 @@ describe('listGameNames', () => {
     expect(fall.assignments).toEqual([]);
   });
 
+  it("names the earlier rounds' other season beside the games shown (review M2)", async () => {
+    // The page is on a Winter round; the earlier-round picker also lists a Fall round.
+    const names = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+      listGameNames(scope, [ids['Winter game'] ?? ''], { seasonIds: [ids['Fall'] ?? ''] }),
+    );
+    expect(sorted(names.seasons)).toEqual(['Fall', 'Winter']);
+    // Only the games shown give teams and scorekeepers.
+    expect(sorted(names.teams)).toEqual(['Herons', 'Otters']);
+    expect(names.assignments.map((x) => x.gameId)).toEqual([
+      ids['Winter game'],
+      ids['Winter game'],
+    ]);
+    // Another league's season asked for by id names nothing.
+    const other = await withTransaction(db, { leagueId: b.leagueId }, (scope) =>
+      listGameNames(scope, [], { seasonIds: [ids['Fall'] ?? ''], teamIds: [ids['Pines'] ?? ''] }),
+    );
+    expect(other).toEqual({ teams: [], seasons: [], assignments: [] });
+  });
+
+  it('names every later team the picker offers, past the first 100 later games (review M1)', async () => {
+    // 101 games of one pair, then the Pines' only game: the page shows the first 100.
+    const seasonId = ids['Winter'] ?? '';
+    const stageId = (
+      await pglite.query<{ id: string }>('select id from stages where season_id = $1', [seasonId])
+    ).rows[0]?.id;
+    if (stageId === undefined) throw new Error('the Winter season has no stage');
+    const late = await newTeam(pglite, a.leagueId, seasonId, { name: 'Late Larks' });
+    const games: string[] = [];
+    for (let k = 0; k < 101; k++) {
+      games.push(
+        await newGame(pglite, {
+          leagueId: a.leagueId,
+          seasonId,
+          stageId,
+          homeTeamId: ids['Herons'] ?? '',
+          awayTeamId: ids['Otters'] ?? '',
+        }),
+      );
+    }
+    await newGame(pglite, {
+      leagueId: a.leagueId,
+      seasonId,
+      stageId,
+      homeTeamId: late,
+      awayTeamId: ids['Herons'] ?? '',
+    });
+    const firstPage = games.slice(0, 100);
+    const pickerTeams = [ids['Herons'] ?? '', ids['Otters'] ?? '', late];
+    const without = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+      listGameNames(scope, firstPage),
+    );
+    expect(sorted(without.teams)).not.toContain('Late Larks');
+    const named = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+      listGameNames(scope, firstPage, { teamIds: pickerTeams }),
+    );
+    expect(sorted(named.teams)).toEqual(['Herons', 'Late Larks', 'Otters']);
+  });
+
   it('reads nothing for no games', async () => {
     const names = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
       listGameNames(scope, []),

@@ -21,6 +21,7 @@ export async function changeOwnEmail(
   if (scope.accountId === null) {
     throw new Error('changeOwnEmail needs a transaction opened for an account.');
   }
+  // Bounded: one row, the signed-in account's own.
   const before = await sql<{ email: string }>`
     select email from public.accounts where id = ${scope.accountId}
   `.execute(transactionOf(scope));

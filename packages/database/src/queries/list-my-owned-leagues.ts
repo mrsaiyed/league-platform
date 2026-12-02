@@ -18,6 +18,7 @@ type Row = { league_id: string; slug: string; name: string; deleted: boolean };
 
 export async function listMyOwnedLeagues(scope: AppScope): Promise<OwnedLeagueRow[]> {
   if (scope.accountId === null) return [];
+  // Bounded: the leagues one signed-in account owns, a few.
   const { rows } = await sql<Row>`
     select league_id, slug, name, deleted from public.my_owned_leagues()
   `.execute(transactionOf(scope));

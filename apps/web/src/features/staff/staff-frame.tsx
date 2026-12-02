@@ -26,7 +26,7 @@ import { staffCssText, type DesignDocument } from '@srleagues/site';
 import { Emblem } from '@srleagues/ui';
 import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
-import { logoAddresses } from '../../server/logos.ts';
+import { crestAddress } from '../../server/logos.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { siteOfThisRequest } from '../../server/league-site.ts';
 import { requestPath, signedInEmail } from '../../server/load-league-page.ts';
@@ -145,7 +145,7 @@ export async function StaffFrame({
   // The season shown: a team's or a game's own (T-871), else the address's (step 2.129).
   const choice = await adminSeasonChoice(view, path);
   // The league's crest (step 2.274), as the site header draws it; its initials otherwise.
-  const crest = logoAddresses(league, await ports.logos.logosOf(league.id)).crest;
+  const crest = crestAddress(league, await ports.logos.crestOf(league.id));
   const menu = (
     <>
       <StaffNav league={league} areas={areas} current={place} season={choice.season} />

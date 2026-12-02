@@ -8,6 +8,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { listActiveGrantsOf } from './list-active-grants-of.ts';
 
 export async function heldDeletedLeague(scope: LeagueScope, accountId: string): Promise<boolean> {
+  // Bounded: one row, the league of the scope.
   const { rows } = await sql<{ owner_account_id: string }>`
     select owner_account_id from leagues
     where id = ${scope.leagueId} and deleted_at is not null

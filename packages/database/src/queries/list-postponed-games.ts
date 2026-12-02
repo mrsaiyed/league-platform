@@ -15,6 +15,7 @@ export async function listPostponedGames(
     .where('status', '=', 'postponed')
     .where('deleted_at', 'is', null);
   if (seasonId !== undefined) query = query.where('season_id', '=', seasonId);
+  // Bounded: the games waiting to be rescheduled, a few at a time in any league.
   const rows = await query
     .orderBy('starts_at', (o) => o.asc().nullsLast())
     .orderBy('id')

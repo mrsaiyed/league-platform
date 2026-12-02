@@ -64,6 +64,7 @@ function adminName(leagueId: string, firstName: string, lastName: string): strin
 
 export async function listBinned(scope: LeagueScope): Promise<readonly BinnedItem[]> {
   const league = scope.leagueId;
+  // Bounded: what the league put in the bin, which is emptied nightly once 30 days have passed.
   const result = await sql<Row>`
     select 'team' as kind, t.id, t.name, null::text as second_name, t.season_id, t.deleted_at,
       null::text as first_name, null::text as last_name,
@@ -164,6 +165,7 @@ export async function listBinned(scope: LeagueScope): Promise<readonly BinnedIte
         and g.status in ('scheduled', 'postponed', 'cancelled')
     order by deleted_at desc, id
   `.execute(transactionOf(scope));
+  // Bounded: the binned adjustments of one league, emptied nightly once 30 days have passed.
   const adjustments = await sql<AdjustmentRow>`
     select s.id, t.name, o.name as second_name, s.season_id, s.deleted_at,
       exists (select 1 from standings_adjustments p where p.league_id = s.league_id

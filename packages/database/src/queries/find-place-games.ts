@@ -11,7 +11,8 @@ import { decidedGameList } from '../db/shown-statuses.ts';
 
 export async function findPlaceGames(scope: LeagueScope): Promise<PlaceGamesRecord> {
   const trx = transactionOf(scope);
-  // Bounded: the league's games that have a place, read to tell which venues and courts are in use; it grows with the league's years, to be paged when a venue page lists them.
+  // Bounded: one row a venue and court of the league (grouped); it counts every game with a
+  // place, so the work grows with the years but the rows returned do not.
   const rows = await trx
     .selectFrom('games as g')
     .select([

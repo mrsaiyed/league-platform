@@ -1097,6 +1097,27 @@ const plantedQueries = {
     '  return [paged, one, plays, vague, raw, rawPage];',
     '}',
   ].join('\n'),
+  // The typed raw form and queries kept in a variable (review H1 of step 2.216).
+  'packages/database/src/queries/hidden.ts': [
+    'export async function hidden(tx, sql, built) {',
+    '  const typed = await sql<{ id: string }>`select id from people`.execute(tx);',
+    '  const nested = await sql<{ a: Array<string> }>`',
+    '    select a from people`.execute(tx);',
+    "  let query = tx.selectFrom('games').selectAll();",
+    "  if (built) query = query.where('id', '=', 1);",
+    "  const kept = await query.orderBy('id').execute();",
+    "  let page = tx.selectFrom('games').selectAll().limit(20);",
+    "  const paged = await page.orderBy('id').execute();",
+    "  let removal = tx.deleteFrom('games');",
+    "  if (built) removal = removal.where('id', '=', 1);",
+    '  await removal.execute();',
+    '  await sql`savepoint one`.execute(tx);',
+    '  await tx.transaction().execute(async () => 1);',
+    "  const elsewhere = await built(tx).orderBy('id').execute();",
+    "  const ordered = await tx.selectFrom('games').selectAll().orderBy(sql`id desc`).execute();",
+    '  return [typed, nested, kept, paged, elsewhere, ordered];',
+    '}',
+  ].join('\n'),
   // Not a query folder, and a test: not judged.
   'packages/database/src/db/helper.ts':
     "export const all = (tx) => tx.selectFrom('games').selectAll().execute();\n",
@@ -1108,7 +1129,12 @@ test('T-907 fails a list query with no limit, page or written reason, in plain w
   assertExactly(found(t, plantedQueries), [
     ['packages/database/src/queries/list-everything.ts:2 [T-907]', 'reads a list with no limit'],
     ['packages/database/src/queries/kinds.ts:7 [T-907]', '"// Bounded: ..."'],
-    ['packages/database/src/queries/kinds.ts:11 [T-907]', 'or a page'],
+    ['packages/database/src/queries/kinds.ts:11 [T-907]', 'a page, or a written reason'],
+    ['packages/database/src/queries/hidden.ts:2 [T-907]', 'reads a list with no limit'],
+    ['packages/database/src/queries/hidden.ts:3 [T-907]', 'reads a list with no limit'],
+    ['packages/database/src/queries/hidden.ts:7 [T-907]', 'reads a list with no limit'],
+    ['packages/database/src/queries/hidden.ts:15 [T-907]', 'cannot tell what it reads'],
+    ['packages/database/src/queries/hidden.ts:16 [T-907]', 'lock of the named rows'],
   ]);
   // npm run check runs the same command and says it in plain words.
   const cli = path.join(repoRoot, 'scripts/structure/index.mjs');
@@ -1118,7 +1144,7 @@ test('T-907 fails a list query with no limit, page or written reason, in plain w
   assert.equal(failed.status, 1);
   assert.match(
     failed.stderr,
-    /list-everything\.ts:2 \[T-907\] reads a list with no limit\. Add \.limit\(\.\.\.\) or a page, or write why it stays small/,
+    /list-everything\.ts:2 \[T-907\] reads a list with no limit\. Add a limit, a page, or a written reason "\/\/ Bounded: \.\.\." on the line above/,
   );
 });
 

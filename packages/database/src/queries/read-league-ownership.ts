@@ -7,6 +7,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { ownershipOfRow, type OwnershipRow } from './lock-league-ownership.ts';
 
 export async function readLeagueOwnership(scope: LeagueScope): Promise<OwnershipNow | undefined> {
+  // Bounded: one row, the league of the scope.
   const { rows } = await sql<OwnershipRow>`
     select l.owner_account_id, l.ownership_offered_to_account_id, l.ownership_offered_at,
            l.ownership_offer_owner_stays_admin,

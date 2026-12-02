@@ -60,6 +60,7 @@ export async function findActivityTargets(
     ...new Set(asks.filter((a) => a.kind === kind && uuid.test(a.id)).map((a) => a.id)),
   ];
   if (asks.every((a) => !uuid.test(a.id))) return [];
+  // Bounded: the teams, people and games named by id on one page of the activity log.
   const { rows } = await sql<Row>`
     select 'team' as kind, t.id, t.name, null::text as second_name,
         null::timestamptz as starts_at

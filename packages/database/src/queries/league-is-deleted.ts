@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function leagueIsDeleted(scope: LeagueScope): Promise<boolean> {
+  // Bounded: one row, the league of the scope.
   const { rows } = await sql<{ id: string }>`
     select id from leagues
     where id = ${scope.leagueId} and deleted_at is not null

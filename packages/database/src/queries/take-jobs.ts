@@ -36,6 +36,7 @@ export async function takeJobs(
   howMany: number,
   leaseSeconds: number,
 ): Promise<TakenJob[]> {
+  // Bounded: at most howMany jobs, the caller's batch size.
   const { rows } = await sql<Row>`
     select * from public.take_jobs(${howMany}::integer, ${leaseSeconds}::integer)`.execute(
     transactionOf(scope),

@@ -21,6 +21,7 @@ export async function listTeamStatTotals(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<TeamStatTotalRecord[]> {
+  // Bounded: one row a team and stat of one season.
   const result = await sql<{
     team_id: string;
     stat_key: string;

@@ -16,6 +16,7 @@ export async function binPublishedGames(
   // In id order first, as the admin's bin of a walk-up locks a team's games
   // (lock-team-games.ts, step 2.278): one statement locks in no set order, so the two
   // could each hold a game the other waits for.
+  // Bounded: lock of the named rows, the games of one season the admin picked to bin.
   await tx
     .selectFrom('games')
     .select('id')

@@ -6,6 +6,7 @@ import { sql } from 'kysely';
 import { transactionOf, type AppScope } from '../db/transaction-scope.ts';
 
 export async function listLeagueIdsForNightly(scope: AppScope): Promise<string[]> {
+  // Bounded: one id a league, and the nightly run needs every one; page it when leagues number in the tens of thousands.
   const { rows } = await sql<{ id: string }>`
     select id from public.league_ids_for_nightly_jobs() as id
   `.execute(transactionOf(scope));
