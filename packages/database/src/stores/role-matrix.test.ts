@@ -4542,6 +4542,10 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     // rows ask for less than the full name a new person starts with.
     case 'people.set_name_request':
       return true;
+    // T-921 (2.299): clearing a kept award name is how a removal request is honoured and
+    // changes no result, so a read-only league does not refuse it.
+    case 'content.clear_award_note':
+      return true;
     // U-9 (T-559): a read-only league's data is still its staff's to take away; the
     // suspended league's banner promises the export.
     case 'exports.request':
