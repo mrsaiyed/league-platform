@@ -3,6 +3,7 @@ import type { AwardTypeRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function listAwardTypes(scope: LeagueScope): Promise<readonly AwardTypeRecord[]> {
+  // Bounded: the awards one league gives, a handful.
   const rows = await transactionOf(scope)
     .selectFrom('award_types')
     .select(['id', 'name', 'source_key', 'sort_order', 'version'])

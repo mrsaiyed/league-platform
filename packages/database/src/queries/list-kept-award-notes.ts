@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function listKeptAwardNotes(scope: LeagueScope): Promise<readonly KeptAwardNote[]> {
+  // Bounded: the league's kept names, a few per week of an old site's seasons; all are shown.
   const rows = await transactionOf(scope)
     .selectFrom('awards')
     .innerJoin('award_types', (join) =>

@@ -15,6 +15,7 @@ export async function listSeasonAwards(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<readonly SeasonAwardRow[]> {
+  // Bounded: one season's awards, a few per week; every one is shown.
   const rows = await transactionOf(scope)
     .selectFrom('awards')
     .innerJoin('award_types', (join) =>
