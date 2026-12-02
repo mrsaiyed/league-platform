@@ -133,6 +133,12 @@ export type PlayedLeague = {
    * there are few or none.
    */
   readonly moves: { readonly count: number; readonly firstMs: number; readonly lastMs: number };
+  /**
+   * What one final score took (step 2.237 item 4): the first tenth of the season's final
+   * scores and the last tenth, in milliseconds each, to show whether it grows as the
+   * season fills.
+   */
+  readonly finals: { readonly count: number; readonly firstMs: number; readonly lastMs: number };
 };
 
 /** The device the simulation scores on, as a scoring session names it. */
@@ -340,6 +346,7 @@ export async function simulateLeagueInto(
     );
     let tracked = 0;
     let finals = 0;
+    const finalTook: number[] = [];
     let calledOff = 0;
     for (const game of plan.games) {
       const gameId = gameIds.get(game.number)!;
@@ -350,6 +357,7 @@ export async function simulateLeagueInto(
       } else if (game.callOff === null) {
         await finalScore(owner, game, gameId, { home: game.homeScore, away: game.awayScore }, deps);
         finals += performance.now() - started;
+        finalTook.push(performance.now() - started);
       } else {
         await callOff(owner, game, gameId, game.callOff, deps);
         calledOff += performance.now() - started;
@@ -368,6 +376,7 @@ export async function simulateLeagueInto(
       rules: seasonRulesPreset('high-school'),
       timings,
       moves,
+      finals: tenths(finalTook),
     };
   } finally {
     await db.close();
@@ -547,14 +556,7 @@ async function schedule(
   };
   await putInRounds(pglite, owner, seasonId, fixtures, timed);
   lap('schedule: games put in rounds');
-  const tenth = Math.max(1, Math.floor(took.length / 10));
-  const average = (part: number[]) =>
-    Math.round((10 * part.reduce((s, t) => s + t, 0)) / Math.max(1, part.length)) / 10;
-  const moves = {
-    count: took.length,
-    firstMs: average(took.slice(0, tenth)),
-    lastMs: average(took.slice(-tenth)),
-  };
+  const moves = tenths(took);
 
   // The draft's games, matched to the plan's by day and teams.
   const teamIds = new Map(
@@ -704,4 +706,16 @@ async function scoreLive(
     `letting game ${game.number} go`,
     await releaseScoringSession(owner, { gameId, sessionId: opened.sessionId }, deps),
   );
+}
+
+/** How many there were, and the average of the first tenth and of the last, in ms each. */
+function tenths(took: readonly number[]): PlayedLeague['moves'] {
+  const tenth = Math.max(1, Math.floor(took.length / 10));
+  const average = (part: readonly number[]) =>
+    Math.round((10 * part.reduce((s, t) => s + t, 0)) / Math.max(1, part.length)) / 10;
+  return {
+    count: took.length,
+    firstMs: average(took.slice(0, tenth)),
+    lastMs: average(took.slice(-tenth)),
+  };
 }
