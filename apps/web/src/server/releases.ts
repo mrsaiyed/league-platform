@@ -68,7 +68,8 @@ export const leaguePageReleases = {
   my: 'released',
   news: 'not-built',
   'news-post': 'not-built',
-  awards: 'not-built',
+  // A season's awards by week (step 2.282).
+  awards: 'released',
   draft: 'not-built',
   media: 'not-built',
   sponsors: 'not-built',

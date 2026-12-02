@@ -166,7 +166,7 @@ describe('a season’s awards come across (step 2.282)', () => {
         activity: activityLogStore(scope),
         content: contentStore(scope),
       })),
-      events: eventHandlers,
+      events: [],
       log: () => {},
       now: () => clock.now(),
     };

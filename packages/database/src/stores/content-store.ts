@@ -6,12 +6,16 @@ import {
   findAwardType,
   insertAward,
   insertAwardType,
+  listAwardTypes,
+  listKeptAwardNotes,
   seasonNotBinned,
   updateAwardTypeName,
 } from '../queries/index.ts';
 
 export function contentStore(scope: LeagueScope): ContentStore {
   return {
+    listAwardTypes: () => listAwardTypes(scope),
+    listKeptNotes: () => listKeptAwardNotes(scope),
     findAwardType: (awardTypeId) => findAwardType(scope, awardTypeId),
     insertAwardType: (type) => insertAwardType(scope, type),
     renameAwardType: (awardTypeId, name, version) =>

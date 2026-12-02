@@ -6,6 +6,8 @@
 export const enError = {
   'error.changed-since-read':
     'Someone else changed this while you were looking. The page now shows the latest; try again.',
+  'error.content.rename_award_type.award-type-not-found':
+    'That award is no longer there. Open Awards again.',
   // A form sent without scripts that is larger than the server reads (step 2.274): a file
   // chosen as it is, such as a photo chosen as a logo. Answered before any page is drawn.
   'error.formTooLarge.back': 'Back to the page',

@@ -108,6 +108,9 @@ export type LeagueRecords = MadeLeague & {
   /** The team's logo and the league's own (0046), each file holding the league's marker. */
   teamLogoId: string;
   leagueLogoId: string;
+  /** An award the league gives and two given on its first round (0052): to its person, and a kept note, both holding the league's marker. */
+  awardTypeId: string;
+  awardId: string;
   /** The pending invitation's email as sent (0049): its job's id and the email service's id for it, holding the league's marker. */
   deliveryJobId: string;
   deliveryMessageId: string;
@@ -653,6 +656,25 @@ export async function seededLeague(
      values ($1, $2, ${logoPng}, 32, 32)`,
     [leagueId, null, `${m}-league-logo`],
   );
+  // Its awards (0052): one award type named with the league's marker, given on the first
+  // round to its person and, as a kept note holding the marker, to nobody matched.
+  const awardTypeId = await id(
+    pglite,
+    'insert into award_types (league_id, name, source_key) values ($1, $2, $3)',
+    [leagueId, `${m}-award`, 'mvp'],
+  );
+  const awardId = await id(
+    pglite,
+    `insert into awards (league_id, season_id, round_id, award_type_id, person_id)
+     values ($1, $2, $3, $4, $5)`,
+    [leagueId, seasonId, roundId, awardTypeId, personId],
+  );
+  await id(
+    pglite,
+    `insert into awards (league_id, season_id, round_id, award_type_id, note, sort_order)
+     values ($1, $2, $3, $4, $5, 1)`,
+    [leagueId, seasonId, roundId, awardTypeId, `${m}-award-note`],
+  );
   // Its invitation's email as sent (0049): one delivery row, its address kept as a key
   // only, the email service's id for it holding the league's marker.
   const deliveryJobId = randomUUID();
@@ -769,6 +791,8 @@ export async function seededLeague(
     exportId,
     teamLogoId,
     leagueLogoId,
+    awardTypeId,
+    awardId,
     deliveryJobId,
     deliveryMessageId,
     siteReleaseId,

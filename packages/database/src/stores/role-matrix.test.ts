@@ -158,6 +158,7 @@ import {
   markDayNotRecorded,
   keepForfeitOldScore,
   bringTransferredAwards,
+  readAwards,
   renameAwardType,
   type ContentTx,
   recordForfeit,
@@ -1404,6 +1405,22 @@ const gameCommandRows: readonly Row[] = [
     }),
     run: (c, i) => renameAwardType(c, i, contentDeps),
   },
+  // What League settings → Awards draws (step 2.282): `content.edit` over the whole league; a
+  // read, so it works in an archived or suspended league too.
+  {
+    command: 'content.read_awards',
+    name: "read the league's awards and the names kept as notes",
+    needs: 'content.edit',
+    prepare: async (league) => {
+      await one<{ id: string }>(
+        pglite,
+        `insert into award_types (league_id, name) values ($1, 'Read award') returning id`,
+        [league.leagueId],
+      );
+      return { input: {} };
+    },
+    run: (c, i) => readAwards(c, i, contentDeps),
+  },
   {
     command: 'content.bring_transferred_awards',
     name: "bring a season's awards from the old site",
@@ -2391,6 +2408,7 @@ const settingNeeds: Readonly<Record<string, Permission>> = {
   'site.doNotIndex': 'league.settings',
   'site.notice': 'league.settings',
   'site.playerPages': 'league.settings',
+  'site.awards': 'league.settings',
   'statistics.leadersForFoulsAndTurnovers': 'league.settings',
   'statistics.minimumGamesToRank': 'league.settings',
   'teams.mayChooseStatsLevel': 'league.settings',
@@ -4037,6 +4055,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'access.my_access',
   'access.read_ownership_offer',
   'access.search_activity',
+  'content.read_awards',
   'games.list_earlier_games',
   'games.list_games_needing_result',
   'games.list_later_games',

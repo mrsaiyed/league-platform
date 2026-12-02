@@ -100,6 +100,7 @@ import './exports-cases.test-helper.ts';
 import './games-cases.test-helper.ts';
 import './imports-cases.test-helper.ts';
 import './logos-cases.test-helper.ts';
+import './awards-cases.test-helper.ts';
 import { moveOwnLeagueRowLast, setTargetLeagueApart } from './public-schedule-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import './league-removal-cases.test-helper.ts';

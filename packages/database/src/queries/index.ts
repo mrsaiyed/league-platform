@@ -312,4 +312,7 @@ export { findAwardType } from './find-award-type.ts';
 export { insertAwardType } from './insert-award-type.ts';
 export { updateAwardTypeName } from './update-award-type-name.ts';
 export { insertAward } from './insert-award.ts';
+export { listAwardTypes } from './list-award-types.ts';
+export { listKeptAwardNotes } from './list-kept-award-notes.ts';
+export { listSeasonAwards } from './list-season-awards.ts';
 export { seasonNotBinned } from './season-not-binned.ts';

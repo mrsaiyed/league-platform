@@ -33,7 +33,20 @@ export type NewAward = {
   readonly sortOrder: number;
 };
 
+/** An old site's name that matched nobody, kept on its award (admins only, T-921). */
+export type KeptAwardNote = {
+  readonly awardId: string;
+  readonly seasonName: string;
+  readonly roundNumber: number | null;
+  readonly typeName: string;
+  readonly note: string;
+};
+
 export type ContentStore = {
+  /** Every award the league gives, by its order. */
+  listAwardTypes(): Promise<readonly AwardTypeRecord[]>;
+  /** Every kept note of the league's seasons not in the bin, newest season first. */
+  listKeptNotes(): Promise<readonly KeptAwardNote[]>;
   findAwardType(awardTypeId: string): Promise<AwardTypeRecord | undefined>;
   /** Adds it; false when a row of that id is already there (left as it is). */
   insertAwardType(type: NewAwardType): Promise<boolean>;

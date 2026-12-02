@@ -82,6 +82,8 @@ const reads = new Set([
   'exports.list_mine',
   // The league's open offer, for the hand-over and leave screens (step 2.133 part 3): a read.
   'access.read_ownership_offer',
+  // League settings → Awards, the awards and the names kept as notes (step 2.282): a read.
+  'content.read_awards',
 ]);
 // The tracker's taps (step 2.29) are not copied into the activity log: every one is
 // already kept as a game event with who sent it, and a game sends hundreds. The players
