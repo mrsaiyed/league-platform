@@ -63,14 +63,19 @@ describe('the simulated association plan', () => {
 
   it('scores each sport as it counts: volleyball in sets, American football in 7s and 3s', () => {
     const plans = planAssociation(associationOn);
-    const gamesOf = (key: string) => plans.find((p) => p.sportKey === key)!.games;
-    for (const g of gamesOf('volleyball')) {
+    // Found by the list's own words (no sport is named in code): the one played in sets, and
+    // the one with small scores played in quarters.
+    const gamesOf = (periodWord: string) =>
+      plans.find(
+        (p, k) => k > 1 && sports.find((s) => s.key === p.sportKey)?.periodWord === periodWord,
+      )!.games;
+    for (const g of gamesOf('set')) {
       expect([g.homeScore, g.awayScore].sort()).toEqual([Math.min(g.homeScore, g.awayScore), 3]);
       expect(Math.min(g.homeScore, g.awayScore)).toBeLessThanOrEqual(2);
     }
     const madeOfSevensAndThrees = (n: number) =>
       Array.from({ length: n + 1 }, (_, t) => t).some((t) => 7 * t <= n && (n - 7 * t) % 3 === 0);
-    const football = gamesOf('football');
+    const football = gamesOf('quarter');
     for (const g of football) {
       expect(madeOfSevensAndThrees(g.homeScore) && madeOfSevensAndThrees(g.awayScore)).toBe(true);
     }

@@ -12,7 +12,7 @@
 //   the rest spread between, so the tables look like a season;
 // - each game's result, drawn from the two strengths with a small edge for the home side,
 //   never a tie; and, for the `tracked` games, the plays a scorer would tap to reach it.
-import type { SportKey } from '@srleagues/contracts';
+import { sportOf, type SportKey } from '@srleagues/contracts';
 import { demoLeague } from './demo-league-data.ts';
 
 export type SimulationOptions = {
@@ -335,15 +335,17 @@ function fewPoints(own: number, other: number, home: boolean, random: () => numb
 }
 
 /**
- * A small score as the sport counts it (step 2.294 fix 1), the winner kept: volleyball in
- * sets (the winner 3, the loser at most 2); American football in touchdowns and field goals
- * (7s and 3s); the rest as goals or runs. Soccer's draws are not played (S-291).
+ * A small score as the sport counts it (step 2.294 fix 1), the winner kept, read from the
+ * sports list: a sport played in sets counts sets (the winner 3, the loser at most 2); one
+ * with small scores played in quarters counts touchdowns and field goals (7s and 3s); the
+ * rest goals or runs. No game is drawn, not even where the sport allows it (S-291).
  */
 function scoredAs(sportKey: string, home: number, away: number): [number, number] {
-  if (sportKey === 'volleyball') {
+  const periodWord = sportOf(sportKey)?.periodWord;
+  if (periodWord === 'set') {
     return home > away ? [3, Math.min(away, 2)] : [Math.min(home, 2), 3];
   }
-  if (sportKey === 'football') {
+  if (periodWord === 'quarter') {
     const counted = (n: number) => 7 * n + 3 * (n % 2);
     return [counted(home), counted(away)];
   }
