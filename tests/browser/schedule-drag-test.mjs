@@ -3,8 +3,11 @@
 // wide a game is dragged to another round and another onto a game to swap them: each is one
 // save to the draft (the draft's version goes up by one), and the page then says and flags
 // exactly what the same change made with the forms says and flags. At 390 wide and with
-// scripts off nothing can be dragged and the forms work as before. `--no-build` uses the
-// build already there.
+// scripts off nothing can be dragged and the forms work as before. Fix 1 (S-280): a second
+// drop while the first is on its way is not taken (the first save is held back to prove the
+// two met), a game whose form holds typing is not taken and the typing stays, and a game with
+// no date yet (drawn so in the page) is not offered a round and is told why. Every save is
+// counted by its POST. `--no-build` uses the build already there.
 import {
   answered,
   buildNext,
@@ -38,7 +41,17 @@ if (built) {
     await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
-    await page.goto(address);
+    // Every form sent is a POST: counted, so a doubled or a stray send is seen.
+    let posts = 0;
+    page.on('request', (request) => {
+      if (request.method() === 'POST') posts += 1;
+    });
+    // From the admin's home, as a person comes, to Schedule.
+    await page.goto(`${origin}/north-valley/admin`);
+    await Promise.all([
+      page.waitForURL(address),
+      page.locator('nav').getByRole('link', { name: 'Schedule', exact: true }).first().click(),
+    ]);
 
     const round = (n) => page.locator('section[data-round]').nth(n - 1);
     const game = (id) => page.locator(`.admin-slots > li[data-game="${id}"]`);
@@ -90,9 +103,17 @@ if (built) {
     }
     async function drag(id, onto) {
       const was = await version();
+      const before = posts;
       await dragOnly(id, onto);
-      return savedFrom(was);
+      const saved = await savedFrom(was);
+      return posts - before === 1 ? saved : `${posts - before} posts`;
     }
+    /** Waits a second after a drop that must send nothing: a late send would be counted. */
+    async function nothingSent(before, label) {
+      await page.waitForTimeout(1_000);
+      note(posts === before, `${label}: ${posts - before} posts were sent`);
+    }
+    const hint = () => page.locator('[data-drag-hint]').innerText();
     /** What the grid flags: each game's clash mark, and the list of clashes. */
     const flags = async () => ({
       marks: await page
@@ -206,10 +227,90 @@ if (built) {
 
     // 3. A game dropped on its own round is not sent: the next save is the only one.
     const was = await version();
+    const ownPosts = posts;
     await dragOnly(g2, round(1).locator('h2'));
+    await nothingSent(ownPosts, 'a drop on its own round');
     note((await round(1).locator(`li[data-game="${g2}"]`).count()) === 1, 'G2 left round 1');
     note((await roundByForm(g3, round3 ?? '')) === 1, 'a drop on its own round was saved too');
     note((await version()) === was + 1, 'a drop on its own round was saved');
+
+    // 6. Two quick drops: G2 to round 2, and while its save is held on its way, G1 to round 3.
+    // The second is not taken ("Saving…"), so no false "Someone else changed" (M1).
+    const usual = await hint();
+    let release = () => {};
+    const held = new Promise((done) => {
+      release = done;
+    });
+    let holding = 0;
+    await page.route(
+      (url) => url.pathname === new URL(address).pathname,
+      async (route) => {
+        if (route.request().method() !== 'POST') return route.continue();
+        holding += 1;
+        await held;
+        return route.continue();
+      },
+    );
+    const raceFrom = await version();
+    const racePosts = posts;
+    await dragOnly(g2, round(2).locator('h2'));
+    await page.waitForFunction(() => document.querySelector('[data-drag-saving]') !== null);
+    note((await hint()) === 'Saving…', `while saving the hint says "${await hint()}"`);
+    await dragOnly(g1, round(3).locator('h2'));
+    // Both sides met: the first save was on its way, unanswered, when the second drop came.
+    const met = holding === 1 && (await version()) === raceFrom;
+    release();
+    note(met, `did not race (held ${holding}, version ${(await version()) - raceFrom} up)`);
+    note((await savedFrom(raceFrom)) === 1, 'the first of two quick drops was not one save');
+    await page.unroute((url) => url.pathname === new URL(address).pathname);
+    await page.waitForFunction((was) => {
+      const said = document.querySelector('[data-drag-hint]')?.textContent;
+      return said === was && document.querySelector('[data-drag-saving]') === null;
+    }, usual);
+    await nothingSent(racePosts + 1, 'two quick drops');
+    note((await round(2).locator(`li[data-game="${g2}"]`).count()) === 1, 'G2 is not in round 2');
+    note((await round(2).locator(`li[data-game="${g1}"]`).count()) === 1, 'G1 moved too');
+    note(
+      (await page.getByText('Someone else changed').count()) === 0,
+      'the second quick drop was answered "Someone else changed"',
+    );
+    note((await drag(g1, round(3).locator('h2'))) === 1, 'no drag after the answer was drawn');
+
+    // 7. A game whose form holds typing is not taken, and the typing stays (M2, L1).
+    await unfold(game(g3).locator('details').first());
+    await game(g3).locator('form.admin-slot-form input[name=time]').fill('09:45');
+    const typedPosts = posts;
+    await dragOnly(g3, round(1).locator('h2'));
+    await nothingSent(typedPosts, 'a game holding typing');
+    note(/Save or undo your changes/.test(await hint()), `typing: the hint says "${await hint()}"`);
+    note(
+      (await game(g3).locator('form.admin-slot-form input[name=time]').inputValue()) === '09:45',
+      'the typed time was not kept',
+    );
+    note((await round(3).locator(`li[data-game="${g3}"]`).count()) === 1, 'G3 left round 3');
+    await game(g3).locator('form.admin-slot-form input[name=time]').fill('07:15');
+
+    // 8. A game with no date yet is offered no round, and is told why (M3). No screen and
+    // no stand-in puts such a game in the grid (LOCAL_UNDATED_GAME's is not on the schedule),
+    // so G2's row is drawn here as the server draws one: its date box and saved date empty.
+    await game(g2).evaluate((li) => {
+      const form = li.querySelector('select[name=roundId]')?.form;
+      const date = form?.elements.namedItem('date');
+      const slot = form?.elements.namedItem('wasSlot');
+      if (!(date instanceof HTMLInputElement) || !(slot instanceof HTMLInputElement)) {
+        throw new Error('G2 has no edit form');
+      }
+      date.defaultValue = '';
+      date.value = '';
+      const parts = slot.value.split('~');
+      parts[1] = '';
+      slot.value = parts.join('~');
+    });
+    const undatedPosts = posts;
+    await dragOnly(g2, round(1).locator('h2'));
+    await nothingSent(undatedPosts, 'a game with no date');
+    note(/fill in "Date"/.test(await hint()), `no date: the hint says "${await hint()}"`);
+    note((await round(2).locator(`li[data-game="${g2}"]`).count()) === 1, 'G2 with no date moved');
 
     // 4. At 390 wide: nothing to drag; the forms work as before.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -217,7 +318,7 @@ if (built) {
     note((await page.locator('[data-drag-hint]').count()) === 0, 'the word on dragging at 390');
     note((await page.locator('[data-drag-games]').count()) === 0, 'dragging is on at 390');
     note((await swapByForm(g1, g2)) === 1, 'the swap form at 390 was not one save');
-    note((await round(1).locator(`li[data-game="${g1}"]`).count()) === 1, 'the 390 swap');
+    note((await round(2).locator(`li[data-game="${g1}"]`).count()) === 1, 'the 390 swap');
     note(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -247,7 +348,7 @@ if (built) {
     ]);
     await answered(plain, 'Saved to the draft');
     note(
-      (await plain.locator(`section[data-round="${round2}"] li[data-game="${g1}"]`).count()) === 1,
+      (await plain.locator(`section[data-round="${round3}"] li[data-game="${g1}"]`).count()) === 1,
       'the swap form with scripts off did not move G1',
     );
   } catch (error) {

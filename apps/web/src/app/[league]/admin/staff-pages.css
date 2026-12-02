@@ -1391,10 +1391,14 @@ fieldset:disabled .league-setup-choice {
 }
 /* Dragging a game with a mouse on a laptop (step 2.173): a game is taken by its name line;
    the game or the round it would land on is outlined. */
-[data-drag-games='on'] .admin-slots > li[data-game] > .admin-slot-line {
+[data-drag-games='on'] .admin-slots > li[data-can-drag]:not([data-drag-held]) > .admin-slot-line {
   cursor: grab;
 }
-[data-drag-games='on'] .admin-slots > li[data-dragging] {
+[data-drag-games='on'] .admin-slots > li[data-drag-saving] > .admin-slot-line::after {
+  content: attr(data-drag-saving);
+}
+[data-drag-games='on'] .admin-slots > li[data-dragging],
+[data-drag-games='on'] .admin-slots > li[data-drag-saving] {
   opacity: 0.5;
 }
 [data-drag-games='on'] [data-drop-over] {

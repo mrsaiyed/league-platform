@@ -45,7 +45,7 @@ import {
   swapGamesAction,
 } from './actions.ts';
 import { backToTeamOf, backToTeamParam, removeTeamPanelAnchor } from './back-to-team.ts';
-import { DragGames } from './drag-games.tsx';
+import { DragGames, type DragWords } from './drag-games.tsx';
 import { GeneratePanel } from './generate-panel.tsx';
 import { MoveGamesPanel, type MoveRefusal } from './move-games-panel.tsx';
 import { PlaceSelect } from './place-select.tsx';
@@ -641,7 +641,7 @@ export async function ScheduleBuilderPage({
       ) : null}
       {/* A game dragged with a mouse on a laptop is sent by its own forms (step 2.173). */}
       {basis.canEdit && grid.allGames.some((game) => game.editable) ? (
-        <DragGames hint={t('schedule.admin.dragHint')} />
+        <DragGames words={dragWords()} drawn={randomUUID()} />
       ) : null}
       {noRounds && grid.clashes.length === 0 ? null : grid.clashes.length === 0 ? (
         // No clash: one quiet line, not a panel of its own.
@@ -928,6 +928,34 @@ function TeamSelect({
 }
 
 /** Where a game dragged with a mouse can be dropped (step 2.173): only for whoever may edit. */
+/**
+ * A game that can be dragged (step 2.173) is marked so, and held while its forms show a
+ * refused save's typing: a drag never sends that typing (S-280).
+ */
+function dragMarks(
+  canDrag: boolean,
+  refused: unknown,
+): { readonly 'data-can-drag'?: ''; readonly 'data-drag-held'?: '' } {
+  if (!canDrag) return {};
+  return refused === undefined
+    ? { 'data-can-drag': '' }
+    : { 'data-can-drag': '', 'data-drag-held': '' };
+}
+
+/** What dragging says, from the messages (step 2.173). */
+function dragWords(): DragWords {
+  const wanting = (field: string) => t('schedule.admin.dragWanting', { field });
+  return {
+    hint: t('schedule.admin.dragHint'),
+    held: t('schedule.admin.dragHeld'),
+    saving: t('schedule.admin.dragSaving'),
+    wanting: {
+      date: wanting(t('schedule.admin.date')),
+      form: t('schedule.admin.dragWantingForm'),
+    },
+  };
+}
+
 function dropRound(basis: Basis, roundId: string): { readonly 'data-drop-round'?: string } {
   return basis.canEdit ? { 'data-drop-round': roundId } : {};
 }
@@ -1273,8 +1301,14 @@ function GameItem({
       : undefined;
   const boxes = gameBoxes(refused);
   const swapRefused = basis.swapRefused?.gameId === game.id ? basis.swapRefused : undefined;
+  const savedSlot = [game.roundId ?? '', game.date, game.time ?? '', game.place].join('~');
   return (
-    <li id={gameAnchor(game.id)} data-game={game.id} data-clash={game.clashed ? 'yes' : 'no'}>
+    <li
+      id={gameAnchor(game.id)}
+      data-game={game.id}
+      data-clash={game.clashed ? 'yes' : 'no'}
+      {...dragMarks(basis.canEdit && game.editable, refused ?? swapRefused)}
+    >
       {/* One row a game: its two teams' marks and names, then its day, time and place. */}
       <p className="admin-slot-line">
         <Emblem name={game.awayName} color={game.awayColor} size="small" />
@@ -1333,15 +1367,13 @@ function GameItem({
       ) : (
         <details open={refused === undefined && swapRefused === undefined ? undefined : true}>
           <summary>{t('schedule.admin.edit')}</summary>
-          <form action={saveGameAction} className="staff-form admin-slot-form">
+          {/* Drawn afresh when the game's saved place changes, so its boxes show it (a
+              drag sends what they hold, step 2.173). */}
+          <form key={savedSlot} action={saveGameAction} className="staff-form admin-slot-form">
             {boxes.top}
             <BasisFields basis={basis} />
             <input type="hidden" name="gameId" value={game.id} />
-            <input
-              type="hidden"
-              name="wasSlot"
-              value={[game.roundId ?? '', game.date, game.time ?? '', game.place].join('~')}
-            />
+            <input type="hidden" name="wasSlot" value={savedSlot} />
             <input type="hidden" name="wasRecording" value={game.recording ?? ''} />
             <Field
               label={t('schedule.admin.roundField')}
