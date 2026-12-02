@@ -71,9 +71,11 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * lock-team-games.ts's sessions read, keyed by the game ids its league-filtered lock chose
  * (148). Its fix 1: the review's jersey lock moved to lock-entry-jerseys.ts, whose own
  * cases catch its filter, and change-table-player's rename, which runs only once its
- * league-filtered entry update found the entry, took its excuse (148).
+ * league-filtered entry update found the entry, took its excuse (148). Step 2.282:
+ * insert-award-type's and insert-award's clash checks, unreachable once each id is checked
+ * as worked out from the scope's league (T-921) (150).
  */
-const reviewedExcused = 148;
+const reviewedExcused = 150;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

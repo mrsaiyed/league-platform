@@ -40,6 +40,7 @@ export const bringTransferredAwards = defineCommand({
         z
           .object({
             id: z.uuid(),
+            sourceKey: z.string().min(1).max(200),
             awardTypeId: z.uuid(),
             roundId: z.uuid().nullable(),
             personId: z.uuid().nullable(),

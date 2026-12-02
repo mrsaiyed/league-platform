@@ -1411,11 +1411,25 @@ const gameCommandRows: readonly Row[] = [
     command: 'content.read_awards',
     name: "read the league's awards and the names kept as notes",
     needs: 'content.edit',
+    // A kept note too, so the notes' fields are compared, not an empty list.
     prepare: async (league) => {
-      await one<{ id: string }>(
+      const type = await one<{ id: string }>(
         pglite,
         `insert into award_types (league_id, name) values ($1, 'Read award') returning id`,
         [league.leagueId],
+      );
+      const season = await one<{ id: string }>(
+        pglite,
+        `insert into seasons (league_id, program_id, slug, name)
+         values ($1, $2, 'ra-' || substr(md5(random()::text), 1, 10), 'Read awards season')
+         returning id`,
+        [league.leagueId, league.programId],
+      );
+      await one<{ id: string }>(
+        pglite,
+        `insert into awards (league_id, season_id, award_type_id, note)
+         values ($1, $2, $3, 'Made-up kept name') returning id`,
+        [league.leagueId, season.id, type.id],
       );
       return { input: {} };
     },

@@ -15,6 +15,7 @@ export type AwardTypeRecord = {
 };
 
 export type NewAwardType = {
+  /** Worked out from the league and `sourceKey` (T-608, T-921); storage refuses any other. */
   readonly id: string;
   readonly name: string;
   readonly sourceKey: string | null;
@@ -23,7 +24,10 @@ export type NewAwardType = {
 
 /** An award given: to a person, a team, or neither with the old name kept as a note. */
 export type NewAward = {
+  /** Worked out from the league and `sourceKey` (T-608, T-921); storage refuses any other. */
   readonly id: string;
+  /** The source's week and column it came from (`season/3/motm2`). */
+  readonly sourceKey: string;
   readonly seasonId: string;
   readonly roundId: string | null;
   readonly awardTypeId: string;
@@ -48,11 +52,13 @@ export type ContentStore = {
   /** Every kept note of the league's seasons not in the bin, newest season first. */
   listKeptNotes(): Promise<readonly KeptAwardNote[]>;
   findAwardType(awardTypeId: string): Promise<AwardTypeRecord | undefined>;
-  /** Adds it; false when a row of that id is already there (left as it is). */
+  /** Adds it; false when a row of that id is already there (left as it is). Throws for an
+   * id not worked out from this league and the source key. */
   insertAwardType(type: NewAwardType): Promise<boolean>;
   /** Renames it at that version; the new version, or undefined when it changed since. */
   renameAwardType(awardTypeId: string, name: string, version: number): Promise<number | undefined>;
-  /** Adds it; false when a row of that id is already there (left as it is). */
+  /** Adds it; false when a row of that id is already there (left as it is). Throws for an
+   * id not worked out from this league and the source key. */
   insertAward(award: NewAward): Promise<boolean>;
   /** Whether the season is the league's and not in the bin. */
   seasonThere(seasonId: string): Promise<boolean>;

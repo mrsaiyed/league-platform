@@ -164,6 +164,14 @@ const excused = new Map([
   ['insert-published-games.ts#5', 'the away team read for its division; games_away_team refuses'],
   ['insert-published-games.ts#6', "a court found at the game's venue; games_court refuses"],
   ['insert-roster-entry.ts#1', "the sort over the entry's own team; roster_entries_team refuses"],
+  [
+    'insert-award-type.ts#1',
+    "the clash check after the insert: its insert's id is checked first as worked out from the scope's league (T-921), so no other league's row can clash; and the fence hides one",
+  ],
+  [
+    'insert-award.ts#1',
+    "the clash check after the insert: its insert's id is checked first as worked out from the scope's league (T-921), so no other league's row can clash; and the fence hides one",
+  ],
   ['insert-table-player.ts#1', "the sort over the entry's own team; roster_entries_team refuses"],
   ['list-season-names.ts#3', "courts are kept only for the venues #2's league-filtered read found"],
   ['list-table-teams.ts#2', "a game of #1's teams and season; games_home_team, games_away_team"],
@@ -346,8 +354,9 @@ const excused = new Map([
 // 2.278 moved it to #3 and added five lock-only statements (T-899): 143 to 148. Its fix 1
 // moved the review's jersey lock to lock-entry-jerseys.ts (its cases catch its filter, #2
 // again) and excused change-table-player's rename, keyed by its league-filtered entry
-// update: 148.
-const mostExcused = 148;
+// update: 148. Step 2.282 added insert-award-type's and insert-award's clash checks (T-921):
+// 150.
+const mostExcused = 150;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -391,6 +400,8 @@ const reviewedFiles = new Map(
     ['find-table-player.ts', 3, '#1:25235fe9 #2:9f5402e5 #3:c6fdbf4f'],
     ['games-for-lists.ts', 5, '#2:737306aa #3:53141c2d #4:25c7777a #5:4ea42f7d'],
     ['insert-published-games.ts', 7, '#4:c7893d9a #5:57bc3665 #6:06f4d20d'],
+    ['insert-award-type.ts', 1, '#1:7e157198'],
+    ['insert-award.ts', 1, '#1:181a1de5'],
     ['insert-roster-entry.ts', 1, '#1:d7152751'],
     ['insert-table-player.ts', 1, '#1:1e47bf4f'],
     ['is-person-on-roster.ts', 2, '#1:bd91ec9f #2:075519b6'],

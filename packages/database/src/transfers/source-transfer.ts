@@ -1050,6 +1050,7 @@ export async function transferSourceExport(
             const teamHere = teamId !== undefined && teamsReady.has(award.teamSourceId ?? '');
             rows.push({
               id: await idOf('award', awardKey(award)),
+              sourceKey: awardKey(award),
               awardTypeId: await idOf('award-type', award.typeKey),
               roundId: roundId !== undefined && (await there('rounds', roundId)) ? roundId : null,
               personId: personHere ? personId : null,

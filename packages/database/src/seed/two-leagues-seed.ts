@@ -2,6 +2,7 @@
 // test-helper.ts) and without vitest, so a script run by Node can seed the same leagues on a real PostgreSQL as the
 // tables' owner (npm run check:real-database, step 2.208). two-leagues.test-helper.ts
 // opens it on PGlite; two-leagues.test.ts holds it to a row in every league table.
+import { sourceTransferId } from '@srleagues/core';
 import { basketball } from '@srleagues/sports';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseHandle } from '../db/database-handle.ts';
@@ -129,6 +130,9 @@ export type TwoLeagues = {
   sharedAccountId: string;
   close: () => Promise<void>;
 };
+
+/** The source key the seeded award given to the league's person is worked out from (T-921). */
+export const twoLeaguesAwardKey = 'two-leagues/1/mvp';
 
 const id = async (db: Sql, text: string, params: unknown[]) =>
   (await one<{ id: string }>(db, `${text} returning id`, params)).id;
@@ -658,16 +662,24 @@ export async function seededLeague(
   );
   // Its awards (0052): one award type named with the league's marker, given on the first
   // round to its person and, as a kept note holding the marker, to nobody matched.
+  // Their ids are worked out from the league as a transfer's are (T-921).
   const awardTypeId = await id(
     pglite,
-    'insert into award_types (league_id, name, source_key) values ($1, $2, $3)',
-    [leagueId, `${m}-award`, 'mvp'],
+    'insert into award_types (id, league_id, name, source_key) values ($1, $2, $3, $4)',
+    [await sourceTransferId(leagueId, 'award-type', 'mvp'), leagueId, `${m}-award`, 'mvp'],
   );
   const awardId = await id(
     pglite,
-    `insert into awards (league_id, season_id, round_id, award_type_id, person_id)
-     values ($1, $2, $3, $4, $5)`,
-    [leagueId, seasonId, roundId, awardTypeId, personId],
+    `insert into awards (id, league_id, season_id, round_id, award_type_id, person_id)
+     values ($1, $2, $3, $4, $5, $6)`,
+    [
+      await sourceTransferId(leagueId, 'award', twoLeaguesAwardKey),
+      leagueId,
+      seasonId,
+      roundId,
+      awardTypeId,
+      personId,
+    ],
   );
   await id(
     pglite,

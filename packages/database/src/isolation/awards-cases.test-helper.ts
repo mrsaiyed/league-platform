@@ -1,8 +1,12 @@
 // The two-league harness's cases for awards (step 2.282, T-65): every awards query in
 // ../queries, the content store and the content module's three commands, run in one league
 // against the other's ids. Imported by isolation-cases.test-helper.ts.
-import { randomUUID } from 'node:crypto';
-import { bringTransferredAwards, readAwards, renameAwardType } from '@srleagues/core';
+import {
+  bringTransferredAwards,
+  readAwards,
+  renameAwardType,
+  sourceTransferId,
+} from '@srleagues/core';
 import {
   findAwardType,
   insertAward,
@@ -16,6 +20,7 @@ import {
 import { contentStore } from '../stores/index.ts';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
+import { twoLeaguesAwardKey } from './two-leagues.test-helper.ts';
 
 registerIsolationCase({
   subject: listSeasonAwards,
@@ -62,9 +67,28 @@ registerIsolationCase({
 registerIsolationCase({
   subject: insertAward,
   name: "give an award on the target's season, round, type and person",
+  run: async (scope, target) =>
+    insertAward(scope, {
+      id: await sourceTransferId(scope.leagueId, 'award', 'made-up/1/mvp'),
+      sourceKey: 'made-up/1/mvp',
+      seasonId: target.seasonId,
+      roundId: target.roundId,
+      awardTypeId: target.awardTypeId,
+      personId: target.personId,
+      teamId: null,
+      note: null,
+      sortOrder: 0,
+    }),
+});
+
+registerIsolationCase({
+  subject: insertAward,
+  // Its id and source key are the target's own: in league B that is its award, found.
+  name: "give an award with the target's award id",
   run: (scope, target) =>
     insertAward(scope, {
-      id: randomUUID(),
+      id: target.awardId,
+      sourceKey: twoLeaguesAwardKey,
       seasonId: target.seasonId,
       roundId: target.roundId,
       awardTypeId: target.awardTypeId,
@@ -116,7 +140,8 @@ registerCommandCase(bringTransferredAwards, harnessTx, {
     types: [],
     awards: [
       {
-        id: randomUUID(),
+        id: target.awardId,
+        sourceKey: twoLeaguesAwardKey,
         awardTypeId: target.awardTypeId,
         roundId: target.roundId,
         personId: target.personId,
