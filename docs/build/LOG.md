@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 14:08 UTC — Step 2.295 landed (nineteenth Opus lead): docs/operations/walk-moving-faraj.md and walk-an-association.md, each opening with the Windows PowerShell lines and ending with what is not in yet; tests/first-test-words.test.mjs checks both, with a waiting list for the words of steps not yet landed (each landing takes its own off).
+
 - 2026-12-02 12:39 UTC — Step 2.75 landed (nineteenth Opus lead): People, import a file of people and teams (a template; a preview naming every row it cannot take; possible duplicates chosen one by one, never merged unseen; birth dates and roles only to those allowed them); undo removes what the import made, keeps a roster place someone has played on, and puts back the children-in-full setting only while the league is still for adults; no name or birth date kept in a report after apply, undo, discard or 24 hours; works on the real database; S-281, T-920; Opus review (2 High), three fix rounds, two looks by the strongest model (1 High, fixed and confirmed).
 
 - 2026-12-02 12:23 UTC — Step 2.292 landed (nineteenth Opus lead): Your leagues in the admin's side menu (folded; the phone's menu links to the account page), each opening the same area in that league when the person may use it there; the account page groups leagues owned, helped run, then the rest, with each one's sport and state, and Start a league at the end when it is on; the cross-league read fenced in the database (listProgramsSeenByAccount); S-286, T-925; Opus review (3 Medium), the strongest model's look (0 High, 1 Medium, fixed), five fix rounds (page size kept under 210 KB).
