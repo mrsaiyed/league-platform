@@ -10,6 +10,7 @@ import { t } from '../../server/messages.ts';
 import { playerPageHref } from '../../server/player-address.ts';
 import { loadStatsPage, parseBy, type StatsPageData } from './build-stats.ts';
 import { chooseSeason, firstValue } from './choose-season.ts';
+import { parseStage, stageKeep, stageOptions, stageParam } from './season-stage.ts';
 import type { SearchParams } from './standings-page.tsx';
 import { staffNumbersAddress } from '../staff-numbers/index.ts';
 import { StaffStatsTables } from './staff-stats-tables.tsx';
@@ -67,6 +68,7 @@ export async function StatsPage({
   // A sport with no tracker keeps no statistics (step 2.291, S-293): no page for them.
   if (season?.finalScoreOnly === true) return notFound();
   const by = parseBy(firstValue(search['by']));
+  const stage = parseStage(firstValue(search[stageParam]));
   const playerHref = playerPageHref(addressee, await publicStats.playerPagesOf(addressee.id));
   const data =
     season === undefined
@@ -77,6 +79,7 @@ export async function StatsPage({
             leagueId: addressee.id,
             seasonId: season.id,
             by,
+            stage,
             // A completed season's leaders wait for no more games (S-258).
             seasonOver: season.completed === true,
             ...(playerHref === undefined ? {} : { playerHref }),
@@ -90,6 +93,8 @@ export async function StatsPage({
   if (data !== undefined && 'code' in data) return notFound();
   const labels = displayLabels(t);
   const action = leagueUrl(addressee, 'stats');
+  const seasonKeep: Record<string, string> =
+    asked === undefined || asked === '' ? {} : { season: asked };
   const tables =
     data === undefined ? null : (
       <StatsTables
@@ -117,12 +122,27 @@ export async function StatsPage({
                 { value: 'average', label: t('stats.by.average') },
                 { value: 'total', label: t('stats.by.total') },
               ]}
-              keep={asked === undefined || asked === '' ? {} : { season: asked }}
+              keep={{ ...seasonKeep, ...stageKeep(stage) }}
+            />
+            <OptionPicker
+              id="stats-stage"
+              name={stageParam}
+              label={t('stats.showStage')}
+              submitLabel={labels.show}
+              action={action}
+              value={stage}
+              options={stageOptions()}
+              keep={{ ...seasonKeep, by }}
             />
           </FilterToolbar>
           <StatsTablesPart
             data={data}
-            staffAddress={staffNumbersAddress(addressee, { page: 'stats', season: season.id, by })}
+            staffAddress={staffNumbersAddress(addressee, {
+              page: 'stats',
+              season: season.id,
+              by,
+              stage,
+            })}
           >
             {tables}
           </StatsTablesPart>

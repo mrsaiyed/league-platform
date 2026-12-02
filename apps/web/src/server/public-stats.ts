@@ -10,6 +10,7 @@ import type {
   PublicRoster,
   ReadPlayerPageError,
   ReadStandingsError,
+  SeasonStage,
   Result,
   Standings,
   StandingsReadStore,
@@ -91,6 +92,8 @@ export type PublicStatsPorts = {
     leagueId: string,
     personId: string,
     viewer: Viewer,
+    /** Step 2.303: the games counted; every decided game when left out. */
+    stage?: SeasonStage,
   ) => Promise<Result<PlayerPage, ReadPlayerPageError>>;
   /** A season's standings (core's readStandings), its reads taken as one snapshot. */
   readonly standingsOf: (

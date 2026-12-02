@@ -14,12 +14,14 @@
 // decided without being played, its score is the forfeit's and not points anyone scored,
 // so it never adds to a stat total; the numbers a person sees stay as they were.
 import { sql } from 'kysely';
-import type { TeamStatTotalRecord } from '@srleagues/core';
+import type { PlayedStage, TeamStatTotalRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { stageFilter } from './stage-filter.ts';
 
 export async function listTeamStatTotals(
   scope: LeagueScope,
   seasonId: string,
+  stage?: PlayedStage,
 ): Promise<TeamStatTotalRecord[]> {
   // Bounded: one row a team and stat of one season.
   const result = await sql<{
@@ -42,7 +44,7 @@ export async function listTeamStatTotals(
           from player_game_stats s
           join games g on g.league_id = s.league_id and g.id = s.game_id
           cross join lateral jsonb_each(s.stats) e
-         where s.league_id = ${scope.leagueId} and g.season_id = ${seasonId}
+         where s.league_id = ${scope.leagueId} and g.season_id = ${seasonId} ${stageFilter(stage)}
            and g.status = 'final' and g.deleted_at is null and s.played
            and jsonb_typeof(e.value) = 'number' and (e.value #>> '{}') ~ '^[0-9]{1,15}$'
          group by s.team_id, e.key, s.game_id

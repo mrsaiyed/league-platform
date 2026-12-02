@@ -2,7 +2,7 @@
 // and every team's totals. A team whose player numbers are hidden from this viewer
 // (S-22, T-87) shows its totals and no player lines.
 import { fail, ok, type Result } from '../../../command/index.ts';
-import type { StandingsReadStore } from '../read-ports.ts';
+import type { SeasonStage, StandingsReadStore } from '../read-ports.ts';
 import {
   statisticsSource,
   type StatisticsViewing,
@@ -22,9 +22,14 @@ export type ReadStatisticsTableError = { readonly code: 'season-not-found' };
 
 export async function readStatisticsTable(
   store: StandingsReadStore,
-  input: { readonly seasonId: string; readonly viewing: StatisticsViewing },
+  input: {
+    readonly seasonId: string;
+    readonly viewing: StatisticsViewing;
+    /** Step 2.303: the regular season, the playoffs or every decided game; all when left out. */
+    readonly stage?: SeasonStage;
+  },
 ): Promise<Result<StatisticsTable, ReadStatisticsTableError>> {
-  const source = await statisticsSource(store, input.seasonId, input.viewing);
+  const source = await statisticsSource(store, input.seasonId, input.viewing, input.stage);
   if (source === undefined) return fail({ code: 'season-not-found' });
   const players = [...source.players].sort(
     (a, b) =>

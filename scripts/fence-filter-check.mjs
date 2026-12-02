@@ -260,6 +260,10 @@ const excused = new Map([
     'an SQL piece the people queries select, joined to their rows; their filters are checked',
     'minor-by-age-sql.ts',
   ),
+  ...wholeFiles(
+    "an SQL piece the statistics reads add to their games' where clause: the stage is found by the game's own league (step 2.303); their filters are checked",
+    'stage-filter.ts',
+  ),
   ...wholeFiles('reads no table: a savepoint around another write', 'in-savepoint.ts'),
   ...wholeFiles(
     "reads no table: a lock keyed by the scope's own league (step 2.132, T-563)",
@@ -414,7 +418,8 @@ const excused = new Map([
 // T-923): 153. Step 2.283 excused its sponsor inserts: 156. Step 2.284 added
 // insert-old-site-plays.ts (a plain insert; old_site_plays_game refuses another league's
 // game, T-936): 157. Step 2.302 excused seven (the playoff stage's reads and writes, T-938): 167.
-const mostExcused = 167;
+// Step 2.303 excused one whole file (stage-filter.ts, a piece of the statistics reads): 168.
+const mostExcused = 168;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

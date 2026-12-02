@@ -100,9 +100,12 @@ export {
   teamsBeyondPublicInput,
   type ReadTeamsBeyondPublicError,
 } from './queries/read-teams-beyond-public.ts';
+export { inStage, seasonStages } from './read-ports.ts';
 export type {
   DecidedGameLines,
   DecidedGameRecord,
+  PlayedStage,
+  SeasonStage,
   PersonDisplayRecord,
   PlayerGameRecord,
   PlayerPageSeasonRecord,

@@ -91,9 +91,21 @@ export type PlayerTeamLink = {
   readonly jerseyNumber?: string | null;
 };
 
+/** A stage of a season whose games a read keeps (step 2.303, S-298). */
+export type PlayedStage = 'regular' | 'playoff';
+/** What the public statistics pages offer: one stage, or every decided game. */
+export type SeasonStage = PlayedStage | 'all';
+export const seasonStages: readonly SeasonStage[] = ['regular', 'playoff', 'all'];
+
+/** Whether a game, `playoff` or not, counts under this choice. */
+export const inStage = (playoff: boolean | undefined, stage: SeasonStage): boolean =>
+  stage === 'all' || (stage === 'playoff') === (playoff === true);
+
 /** A decided game with the box score lines of some players: what a mixed-team player's totals are recomputed from. */
 export type DecidedGameLines = {
   readonly gameId: string;
+  /** Present, and true, for a game of the season's playoff stage (step 2.303). */
+  readonly playoff?: true;
   readonly status: string;
   readonly captureMode: string;
   readonly homeTeamId: string;
@@ -207,11 +219,21 @@ export type StandingsReadStore = {
   ) => Promise<readonly DecidedGameLines[]>;
   /** The season's decided games (not in the bin), their teams only, no box score line. */
   readonly decidedGames: (seasonId: string) => Promise<readonly DecidedGameRecord[]>;
-  readonly teamStatTotals: (seasonId: string) => Promise<readonly TeamStatTotalRecord[]>;
+  /** Over the games of one stage when it is given, of every stage when not (step 2.303). */
+  readonly teamStatTotals: (
+    seasonId: string,
+    stage?: PlayedStage,
+  ) => Promise<readonly TeamStatTotalRecord[]>;
   /** Each team's own turnovers in each of the season's final games, not in the bin. */
-  readonly teamTurnoverGames: (seasonId: string) => Promise<readonly TeamOwnTurnoversRecord[]>;
+  readonly teamTurnoverGames: (
+    seasonId: string,
+    stage?: PlayedStage,
+  ) => Promise<readonly TeamOwnTurnoversRecord[]>;
   /** The season's final games with a side kept as a team (step 2.233, T-771). */
-  readonly sideAsTeamGames: (seasonId: string) => Promise<readonly SideAsTeamGameRecord[]>;
+  readonly sideAsTeamGames: (
+    seasonId: string,
+    stage?: PlayedStage,
+  ) => Promise<readonly SideAsTeamGameRecord[]>;
   readonly people: (personIds: readonly string[]) => Promise<readonly PersonDisplayRecord[]>;
   /** The season's coin flips not in the bin, in the order recorded (step 2.222). */
   readonly coinFlips: (seasonId: string) => Promise<readonly StandingsCoinFlipRecord[]>;
@@ -239,6 +261,8 @@ export type PlayerGameRecord = {
   readonly played: boolean;
   readonly secondsPlayed: number | null;
   readonly stats: Readonly<Record<string, number>>;
+  /** Present, and true, for a game of the season's playoff stage (step 2.303). */
+  readonly playoff?: true;
 };
 
 /** A season a visitor may read (running or finished), newest first. */

@@ -665,7 +665,7 @@ describe('statistics page', () => {
 describe('the staff request on the statistics page (step 2.46)', () => {
   const staffAddress = staffNumbersAddress(
     { id: adult },
-    { page: 'stats', season: 'a-season', by: 'total' },
+    { page: 'stats', season: 'a-season', by: 'total', stage: 'regular' },
   );
   /** What the page sends a visitor for the part: the props a client part is given. */
   const sent = (totalsNoteTeams: readonly string[]) =>
