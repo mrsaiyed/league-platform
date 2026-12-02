@@ -388,3 +388,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.283: who reaches the sponsors panel without league.settings is not confirmed (look L11); the look's Lows 6, 8, 9, 10 are in the lane note; awards still drop rows of a season the export does not hold.
 
 - 2.298: a people-upload page open from before 2.298 posts the old discard and gets 'not found' until reloaded; 2.296's L2 (old failed people imports show no reason) left.
+
+- 2.190: the picture run's admin-schedule-add-round-refused lands on #add-round, not at=add-round (seen outside the step).
