@@ -481,6 +481,42 @@ export type LeagueRemovalTx = CommandTx & {
   readonly leagueRemoval: LeagueRemovalStore;
 };
 
+/** A staff action's entry in the security log (T4, T-86; step 2.136): kinds, ids and a reason. */
+export type StaffSecurityEntry = {
+  readonly kind: 'league.suspended' | 'league.suspension_lifted' | 'league.short_name_taken_back';
+  /** Our staff's own words (S-270, T-77): required. */
+  readonly reason: string;
+  /** Ids and fixed words only, never personal details (T-220). */
+  readonly details: Readonly<Record<string, string>>;
+};
+
+/**
+ * What our staff's league actions need (step 2.136): the league's row held under a lock,
+ * its state and short name changed only at the version read, and the security log. The
+ * league and the staff account are the transaction's own, never an argument.
+ */
+export type StaffLeagueStore = {
+  /** The league, locked for the rest of the transaction; undefined if it is gone or in the bin. */
+  readonly lockedLeague: () => Promise<
+    { readonly slug: string; readonly status: LeagueStatus; readonly version: number } | undefined
+  >;
+  /** The new version, or undefined if the league moved on. */
+  readonly setStatus: (status: LeagueStatus, version: number) => Promise<number | undefined>;
+  /** A new short name with no forwarding from the old one (S-269); 'taken' if another league holds it. */
+  readonly takeBackShortName: (
+    slug: string,
+    version: number,
+  ) => Promise<number | 'taken' | undefined>;
+  /** Writes the entry for the transaction's league and account; returns its id. */
+  readonly recordSecurity: (entry: StaffSecurityEntry) => Promise<string>;
+};
+
+/** A staff action's transaction: who is our staff, and the actions themselves. */
+export type StaffLeagueTx = CommandTx & {
+  readonly leagues: Pick<LeaguesStore, 'isPlatformStaff'>;
+  readonly staffLeague: StaffLeagueStore;
+};
+
 /**
  * A leagues command's transaction: its own store, the access reader its policy
  * checks permissions with (T-74, T-75), and the activity log it writes (A-6).

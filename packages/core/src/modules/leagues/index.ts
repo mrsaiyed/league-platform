@@ -94,6 +94,9 @@ export {
 } from './commands/make-setup-divisions.ts';
 export { readLeagueSetup, type LeagueSetupView } from './commands/read-league-setup.ts';
 export { setLeagueStatus, type SetLeagueStatusError } from './commands/set-league-status.ts';
+export { liftSuspension } from './commands/lift-suspension.ts';
+export { suspendLeague, type StaffLeagueError } from './commands/suspend-league.ts';
+export { takeBackShortName, type TakeBackShortNameError } from './commands/take-back-short-name.ts';
 export { deleteLeague, type DeleteLeagueError } from './commands/delete-league.ts';
 export {
   restoreDeletedLeague,
@@ -272,6 +275,9 @@ export type {
   LeagueRemovalFinding,
   LeagueRemovalStore,
   LeagueRemovalTx,
+  StaffLeagueStore,
+  StaffLeagueTx,
+  StaffSecurityEntry,
   LeaguesStore,
   LeaguesTx,
   NameSearchFound,

@@ -168,6 +168,10 @@ import {
   removeDraftGame,
   removeDraftLeague,
   restoreDeletedLeague,
+  liftSuspension,
+  suspendLeague,
+  takeBackShortName,
+  type StaffLeagueTx,
   removeDraftRound,
   removePerson,
   removeTeam,
@@ -242,6 +246,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
+import { staffTransaction } from '../league-making/staff-transaction.ts';
 import { removalTransaction } from '../league-making/removal-transaction.ts';
 import { pgliteDriver } from '../migrations/index.ts';
 import {
@@ -344,6 +349,7 @@ let searchDeps: CommandDeps<NameSearchTx>;
 let standingsDeps: CommandDeps<StandingsTx>;
 let importsDeps: CommandDeps<ImportScoresTx>;
 let removalDeps: CommandDeps<LeagueRemovalTx>;
+let staffDeps: CommandDeps<StaffLeagueTx>;
 let exportsDeps: CommandDeps<ExportCommandsTx>;
 let logosDeps: CommandDeps<TeamsTx & LeaguesTx & LogosTx>;
 beforeAll(async () => {
@@ -388,6 +394,11 @@ beforeAll(async () => {
   importsDeps = { transaction, events: [], ...rest };
   removalDeps = {
     transaction: removalTransaction(pgliteDriver(pglite), [staffId]),
+    events: [],
+    ...rest,
+  };
+  staffDeps = {
+    transaction: staffTransaction(pgliteDriver(pglite), [staffId]),
     events: [],
     ...rest,
   };
@@ -626,6 +637,28 @@ const programLimited: readonly (readonly [Actor, LesserRole])[] = [
  * person may (T-500).
  */
 const teamRolesHold: readonly Permission[] = [];
+
+/** A fresh league of a staff action's row, made by our staff and put in `status`. */
+async function staffLeagueIn(ownerId: string, status: string, label: string) {
+  const leagueId = randomUUID();
+  const slug = unique(label);
+  const created = await createLeague(
+    { leagueId, accountId: staffId, requestId: 'matrix' },
+    {
+      slug,
+      name: 'A league our staff act on',
+      timeZone: 'UTC',
+      audience: 'adult',
+      ownerAccountId: ownerId,
+      sportKey: 'basketball',
+      firstSeason: { slug: 'first', name: 'First season' },
+    },
+    leaguesDeps,
+  );
+  if (!created.ok) throw new Error(`the league for our staff was not made: ${created.error.code}`);
+  await pglite.query('update leagues set status = $1 where id = $2', [status, leagueId]);
+  return { leagueId, input: { typedSlug: slug, reason: 'A reason our staff gave' } };
+}
 
 /** The binned stand-in: a row put in the bin, for the restore commands. */
 async function binned(table: 'divisions' | 'venues' | 'courts', id: string) {
@@ -2863,13 +2896,6 @@ const rows: readonly Row[] = [
     prepare: async () => ({ input: { status: 'live', version: 1 } }),
     run: (c, i) => setLeagueStatus(c, i, leaguesDeps),
   },
-  {
-    command: 'leagues.set_status',
-    name: 'suspend the league (our staff only, U-9)',
-    needs: 'platform-staff',
-    prepare: async () => ({ input: { status: 'suspended', version: 1 } }),
-    run: (c, i) => setLeagueStatus(c, i, leaguesDeps),
-  },
   // The league's site (P5 §2, step 2.187): publishing its design is the Site area's
   // `site.publish`, which the owner, admins and editors hold (P4 §4).
   {
@@ -3167,6 +3193,33 @@ const rows: readonly Row[] = [
     },
     run: (c, i) => restoreDeletedLeague(c, i, removalDeps),
   },
+  // Our staff's league actions (step 2.136): staff only, with a reason, in a
+  // transaction of the tables' owner (staff-transaction.ts). Each row has a fresh league
+  // of its own in the state the action starts from.
+  {
+    command: 'leagues.suspend',
+    name: 'suspend a league with a reason (our staff only, U-9)',
+    needs: 'platform-staff',
+    prepare: async (league) => staffLeagueIn(league.ownerId, 'live', 'suspend'),
+    run: (c, i) => suspendLeague(c, i, staffDeps),
+  },
+  {
+    command: 'leagues.lift_suspension',
+    name: 'lift a suspension, back to draft (our staff only, U-9)',
+    needs: 'platform-staff',
+    prepare: async (league) => staffLeagueIn(league.ownerId, 'suspended', 'lift'),
+    run: (c, i) => liftSuspension(c, i, staffDeps),
+  },
+  {
+    command: 'leagues.take_back_short_name',
+    name: 'take back a short name (our staff only, S-269)',
+    needs: 'platform-staff',
+    prepare: async (league) => {
+      const made = await staffLeagueIn(league.ownerId, 'live', 'take-back');
+      return { ...made, input: { ...made.input, newSlug: unique('taken-back') } };
+    },
+    run: (c, i) => takeBackShortName(c, i, staffDeps),
+  },
   // Who has access (P4 §4, §6): the owner and admins; a program's admin for it.
   {
     command: 'access.invite',
@@ -3393,9 +3446,6 @@ const rows: readonly Row[] = [
  * Every other row must need exactly what its command names.
  */
 const namedExceptions: Readonly<Record<string, readonly CommandRequirement[]>> = {
-  // Names `league.settings` for publishing and archiving; suspending and lifting a
-  // suspension are our staff's (U-9), which its own check decides.
-  'leagues.set_status': ['platform-staff'],
   // Names `games.score`, for a game with only lineups and clock taps; once a basket,
   // foul or turnover is recorded it takes `games.correct` (S-40), which its own check decides.
   'games.mark_not_started': ['games.correct'],
@@ -4057,6 +4107,15 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     case 'leagues.set_status':
       if (state === 'archived') return true;
       return row.needs === 'platform-staff' ? false : 'illegal-transition';
+    // Step 2.136: our staff suspend an archived league; a suspended one has nothing to
+    // suspend, and only a suspended one has a suspension to lift. Taking back a short
+    // name works in either: an impersonating name must go whatever the league's state.
+    case 'leagues.suspend':
+      return state === 'archived' ? true : 'illegal-transition';
+    case 'leagues.lift_suspension':
+      return state === 'suspended' ? true : 'illegal-transition';
+    case 'leagues.take_back_short_name':
+      return true;
     default:
       return false;
   }

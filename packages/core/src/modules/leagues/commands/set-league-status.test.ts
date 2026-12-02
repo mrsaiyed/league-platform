@@ -40,19 +40,22 @@ describe('setLeagueStatus', () => {
     expect(db.jobs).toHaveLength(1);
   });
 
-  it('lets only our staff suspend, and only they lift it', async () => {
+  it('lets nobody suspend or lift a suspension here, our staff included: they have their own commands (step 2.136)', async () => {
     const { db, deps, as } = inState('live');
     const suspend = { status: 'suspended', version: 3 };
-    const lift = { status: 'draft', version: 4 };
-    expect(await setLeagueStatus(as(ownerId), suspend, deps)).toMatchObject({
-      error: { code: 'not-allowed' },
-    });
-    expect(await setLeagueStatus(as(staffId), suspend, deps)).toMatchObject({ ok: true });
-    expect(await setLeagueStatus(as(ownerId), lift, deps)).toMatchObject({
-      error: { code: 'not-allowed' },
-    });
-    expect(await setLeagueStatus(as(staffId), lift, deps)).toMatchObject({ ok: true });
-    expect(db.state.league?.status).toBe('draft');
+    for (const who of [ownerId, staffId]) {
+      expect(await setLeagueStatus(as(who), suspend, deps)).toMatchObject({
+        error: { code: 'not-allowed' },
+      });
+    }
+    expect(db.state.league?.status).toBe('live');
+    const down = inState('suspended');
+    for (const who of [ownerId, staffId]) {
+      expect(
+        await setLeagueStatus(down.as(who), { status: 'draft', version: 3 }, down.deps),
+      ).toMatchObject({ error: { code: 'not-allowed' } });
+    }
+    expect(down.db.state.league?.status).toBe('suspended');
   });
 
   it('refuses every change that is not in the table, with a typed error', async () => {

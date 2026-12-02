@@ -116,7 +116,7 @@ A past season is the same address with `?season=fall-2025`. Without it, you get 
 - 3 to 40 characters: lowercase letters, numbers and hyphens.
 - First come, first served. We keep a blocked list of our own words (`account`, `admin`, `api`, `find`, `help`, `pricing`, `signin`, `start`, `status`, `terms`, `privacy` and a few dozen more) and of obviously offensive words. **U-16 (decided for you):** the offensive list starts with a few dozen English words for the founder to review, and refuses a name that is one of them or has one as a word between its hyphens (`shit-hoops`); our own words are refused only as the whole name.
 - An organizer can change it. The old address forwards to the new one for 12 months and is not given to anyone else during that time.
-- We can take back a name that impersonates another organization. This is in the terms.
+- We can take back a name that impersonates another organization. This is in the terms. Our staff give such a league a new short name, with a reason; the old name does not forward and is free at once (S-269).
 
 Inside a league, a program or custom page cannot use a name the site already uses (`schedule`, `teams`, `admin`, `invitation` and so on). The admin is told at the moment they type it.
 
@@ -129,7 +129,7 @@ Inside a league, a program or custom page cannot use a name the site already use
 - The same mark is in the footer of every email and on the tracker's opening screen. No league can remove it.
 - A league shows its own sponsors, and can let its teams show theirs on team pages (B-13).
 
-**U-9 (agreed): a league is not visible until its organizer publishes it.** States are: **draft** (only the league's own staff can see it: the owner, admins and everyone with an admin area, so they can prepare before launch), **live**, **archived** (read-only, still viewable), and **suspended** (taken down by us for abuse or non-payment, with notice; data is kept and exportable). We never delete a league's history because a payment failed. Only a league still in draft can be removed: an archived or suspended league cannot be, even one never published, until it is back in draft (S-132).
+**U-9 (agreed): a league is not visible until its organizer publishes it.** States are: **draft** (only the league's own staff can see it: the owner, admins and everyone with an admin area, so they can prepare before launch), **live**, **archived** (read-only, still viewable), and **suspended** (taken down by us for abuse or non-payment, with notice; data is kept and exportable; our staff give a reason each time they suspend or lift a suspension, kept in the security log, S-270). We never delete a league's history because a payment failed. Only a league still in draft can be removed: an archived or suspended league cannot be, even one never published, until it is back in draft (S-132).
 
 **U-14 (decided for you, November 14): the owner and any admin publish, archive and un-archive the league**, and change its name, its short name and whether it is listed (U-10) under League settings → Profile. Admins have the owner's access except for three things (O-7), and none of these is one of them. Only we suspend, as U-9 says.
 
