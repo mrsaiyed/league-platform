@@ -838,6 +838,11 @@ describe('tables', () => {
     expect(displayCss).toMatch(/@keyframes ui-table-more \{[^@]*100% \{\s*opacity: 0;/);
     // It never takes a tap from the table, and never fades the notes under it.
     expect(displayCss).toMatch(/\.ui-table-frame::after \{[^}]*pointer-events: none;/);
+    // It is the muted "this way" arrow, not a bold ">" that reads as a button (step 2.172).
+    expect(displayCss).toMatch(
+      /\.ui-table-frame::after \{[^}]*background: var\(--color-muted\);[^}]*mask: var\(--ui-arrow\)/,
+    );
+    expect(displayCss).not.toMatch(/\.ui-table-frame::after \{[^}]*rotate\(-45deg\)/);
     expect(displayCss).toMatch(
       /\.ui-footnotes,\s*\.ui-table-notice \{[^}]*z-index: 3;[^}]*background: var\(--color-panel\);/,
     );

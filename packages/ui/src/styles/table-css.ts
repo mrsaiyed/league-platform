@@ -95,17 +95,19 @@ export const tableCss = String.raw`
       ),
       linear-gradient(to left, transparent, var(--color-panel));
   }
+  /* The arrow is the site's own "this way" arrow in the muted color, never a bold ">" in
+     the text's color, which read as a button to tap (step 2.172, audit 2.106 L8). */
   .ui-table-frame::after {
-    inset-block-start: var(--step-4);
-    inset-inline-end: var(--step-2);
-    inline-size: var(--step-2);
-    block-size: var(--step-2);
-    border-block-end: var(--line-heavy) solid var(--color-text);
-    border-inline-end: var(--line-heavy) solid var(--color-text);
-    transform: rotate(-45deg);
+    inset-block-start: calc(var(--step-4) + var(--step-1) - var(--step-3) / 2);
+    inset-inline-end: calc((var(--step-4) - var(--step-3)) / 2);
+    inline-size: var(--step-3);
+    block-size: var(--step-3);
+    background: var(--color-muted);
+    -webkit-mask: var(--ui-arrow) center / contain no-repeat;
+    mask: var(--ui-arrow) center / contain no-repeat;
   }
   [dir='rtl'] .ui-table-frame::after {
-    transform: rotate(45deg);
+    transform: scaleX(-1);
   }
   /* Over a table with no name in view the sign is the arrow of a way on, standing above
      the box's far corner in the gap under the section's title: no strip is kept for it

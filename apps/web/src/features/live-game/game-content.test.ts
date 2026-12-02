@@ -982,6 +982,31 @@ describe('a game page', () => {
       expect(truthLine(setFor, zone, truth, null)).toBe('Ended Saturday, November 14');
     });
 
+    it("a past season's game writes its year, exactly (step 2.172, fix 1)", () => {
+      const truth = publicGameState(
+        {
+          ...facts,
+          status: 'final',
+          homeScore: 40,
+          awayScore: 38,
+          finalizedAt: '2026-11-15T02:30:00.000Z',
+        },
+        later,
+      );
+      expect(truthLine(setFor, zone, truth, null, false, true)).toBe(
+        'Ended Saturday, November 14, 2026',
+      );
+      const set = publicGameState({ ...facts, status: 'postponed' }, later);
+      expect(truthLine(setFor, zone, set, null, false, true)).toMatch(
+        /^Was set for Saturday, November 14, 2026 at /,
+      );
+      expect(startText(setFor, zone, 'final', true)).toMatch(
+        /^Played Saturday, November 14, 2026 at /,
+      );
+      expect(boardWhen(setFor, zone, 'scheduled', false, true)?.day).toBe('Sat, Nov 14, 2026');
+      expect(boardWhen(setFor, zone, 'scheduled')?.day).toBe('Sat, Nov 14');
+    });
+
     describe('the day a final game was played: its scheduled day (step 2.261, F1; T-816)', () => {
       const finalAt = (finalizedAt: string, startsAt: string | null = setFor) =>
         publicGameState(

@@ -11,6 +11,8 @@ export type GroupProps = {
   readonly open: boolean;
   /** Which group to pick out: the current one is marked in the main color. */
   readonly phase?: string | undefined;
+  /** The group's own name on the page (a round's key), which a kept open state is filed under. */
+  readonly id?: string | undefined;
   readonly children: ReactNode;
 };
 
@@ -18,9 +20,9 @@ export type GroupProps = {
  * A group that opens and closes: a round of the schedule. A plain disclosure, so it works
  * without any script.
  */
-export function Group({ title, mark, note, summary, open, phase, children }: GroupProps) {
+export function Group({ title, mark, note, summary, open, phase, id, children }: GroupProps) {
   return (
-    <details className="ui-group" open={open} data-phase={phase}>
+    <details className="ui-group" open={open} data-phase={phase} data-group={id}>
       <summary>
         <h2 dir="auto">{title}</h2>
         {mark ? <span className="ui-group-mark">{mark}</span> : null}{' '}

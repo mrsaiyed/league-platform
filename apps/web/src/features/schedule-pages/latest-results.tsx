@@ -1,10 +1,12 @@
 import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
 import { Section } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
+import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { logoAddresses } from '../../server/logos.ts';
 import { t } from '../../server/messages.ts';
 import { BeingCorrectedNote, countBeingCorrected } from './being-corrected-note.tsx';
-import { buildHomeGames, type GameView } from './build-schedule.ts';
+import { isPastSeason } from '../stats-pages/index.ts';
+import { buildHomeGames, seasonClock, type GameView } from './build-schedule.ts';
 import { GameList } from './schedule-views.tsx';
 
 /** How many results stand under the standings: one row of three on a laptop. */
@@ -66,7 +68,11 @@ export async function LatestResults({
   readonly season: { readonly id: string; readonly slug: string; readonly isCurrent: boolean };
 }) {
   const { publicSchedule, logos } = await webPorts();
-  const clock = await publicSchedule.clockOf(addressee.id);
+  // A past season's results carry their year, as its schedule's do (step 2.172, fix 1).
+  const clock = seasonClock(
+    await publicSchedule.clockOf(addressee.id),
+    isPastSeason(await seasonsOfLeague(addressee.id), season),
+  );
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
   if (schedule === undefined) return null;
   const logoOf = logoAddresses(addressee, await logos.logosOf(addressee.id)).ofTeam;

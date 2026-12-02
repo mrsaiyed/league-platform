@@ -23,6 +23,7 @@ import {
   chooseSeason,
   firstValue,
   fitHomeLeaders,
+  isPastSeason,
   homeAcrossRoom,
   homeLeadersStateOf,
   type SearchParams,
@@ -30,7 +31,7 @@ import {
 } from '../stats-pages/index.ts';
 import { BeingCorrectedNote, countBeingCorrected } from './being-corrected-note.tsx';
 import { buildHomeNumbers } from './build-home-numbers.ts';
-import { buildHomeGames } from './build-schedule.ts';
+import { buildHomeGames, seasonClock } from './build-schedule.ts';
 import { HomeLeaders } from './home-leaders.tsx';
 import { homeLeadersPlace, homeNextGames, homeNextTitle, homeResults } from './home-lists.ts';
 import { GameList } from './schedule-views.tsx';
@@ -95,7 +96,10 @@ export async function HomePage({
       </main>
     );
   }
-  const clock = await publicSchedule.clockOf(addressee.id);
+  const clock = seasonClock(
+    await publicSchedule.clockOf(addressee.id),
+    isPastSeason(seasons, season),
+  );
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
   if (schedule === undefined) return notFound();
   const standings = await publicStats.standingsOf(addressee.id, season.id);

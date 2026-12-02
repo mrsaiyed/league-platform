@@ -13,6 +13,20 @@ export function chooseSeason(
   return seasons.find((s) => s.isCurrent) ?? seasons[0];
 }
 
+/**
+ * Whether a season is a past one for a visitor (step 2.172, fix 1): any season but the one a
+ * page shows without asking (chooseSeason with no name). The one rule the header's
+ * past-season line and every date's year follow, so between seasons (no current one, S-103)
+ * the newest season is not past on either.
+ */
+export function isPastSeason(
+  seasons: readonly PublicSeason[],
+  season: { readonly id: string } | undefined,
+): boolean {
+  const usual = chooseSeason(seasons, undefined);
+  return season !== undefined && usual !== undefined && season.id !== usual.id;
+}
+
 /** The `?season=` value of a page's address: the first one given, if any. */
 export function firstValue(value: string | readonly string[] | undefined): string | undefined {
   return typeof value === 'string' ? value : value?.[0];

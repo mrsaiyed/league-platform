@@ -110,6 +110,7 @@ export function RoundSections({
       {rounds.map((round) => (
         <Group
           key={round.key}
+          id={round.key}
           title={round.title}
           mark={round.phase === null ? undefined : t(`schedule.phase.${round.phase}`)}
           note={round.note}

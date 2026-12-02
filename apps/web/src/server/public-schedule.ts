@@ -13,6 +13,11 @@ export type LeagueClock = {
   readonly now: string;
   /** An IANA zone name, such as `Europe/Paris`. */
   readonly timeZone: string;
+  /**
+   * Set by a page of a past season (step 2.172): its dates are written with their year.
+   * Never read from the database; the page that knows the season adds it.
+   */
+  readonly pastSeason?: boolean;
 };
 
 /**

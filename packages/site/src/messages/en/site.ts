@@ -194,6 +194,10 @@ export const enSite = {
     'This league is archived, so nothing here can be changed until it is un-archived.',
   'shell.lockedSuspended': 'This league has been taken down, so nothing here can be changed.',
   'shell.notBuilt': 'This page is not built yet.',
+  // Under the header while a visitor looks at a past season (step 2.172): its name, then a
+  // link to the same page in the current season.
+  'shell.pastSeason': 'You are looking at {season}.',
+  'shell.pastSeasonCurrent': 'Go to the current season.',
   // The web app's shell (step 1.17). Pages not built yet say so plainly.
   'shell.siteName': 'SR Leagues',
   'shell.skipToContent': 'Skip to the content',
