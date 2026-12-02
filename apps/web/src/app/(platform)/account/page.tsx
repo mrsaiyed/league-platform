@@ -1,4 +1,4 @@
-import { platformUrl } from '@srleagues/core';
+import { allTimeZones, commonTimeZones, platformUrl } from '@srleagues/core';
 import type { SessionSummary } from '@srleagues/providers';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -15,9 +15,11 @@ import {
   changePasswordStart,
   DeleteAccountForm,
   deleteAccountStart,
+  StartLeagueForm,
   type ChangeEmailWords,
   type ChangePasswordWords,
   type DeleteAccountWords,
+  type StartLeagueWords,
 } from '../../../features/account-forms/index.ts';
 import {
   LocalTime,
@@ -27,6 +29,7 @@ import {
   type SearchProps,
 } from '../../../features/sign-in/index.ts';
 import { SignOutForm } from '../../../features/tracker/index.ts';
+import { getConfig } from '../../../server/config.ts';
 import { webPorts } from '../../../server/container.ts';
 import type { AccountProblem } from '../../../server/context.ts';
 import { locale, t, type TextKey } from '../../../server/messages.ts';
@@ -43,6 +46,8 @@ import { safeReturnPath } from '../../../server/sign-in/device.ts';
 import { screenUrl } from '../../../server/sign-in/problems.ts';
 import { leaguesOfThisRequest, signedInPerson } from '../../../server/signed-in-leagues.ts';
 import { timeInWords } from '../../../server/sign-in/sign-in-mail.ts';
+import { startLeagueAction } from '../../../server/start-league-action.ts';
+import type { StartLeagueCode } from '../../../server/start-league.ts';
 import { thisRequestFacts } from '../../../server/this-request.ts';
 
 // The account page (P6 §5): the devices signed in, by device and time, with "sign
@@ -125,6 +130,21 @@ export default async function Page({ searchParams }: SearchProps) {
         />
         <h2>{t('account.leagues')}</h2>
         <MyLeaguesList leagues={leagues} />
+        {/* Step 2.289: only when the platform setting is on (never on the live site). */}
+        {getConfig().START_A_LEAGUE === 'on' ? (
+          <StartLeagueForm
+            action={startLeagueAction}
+            words={startLeagueWords()}
+            problems={startProblems(textOf(query['startProblem']))}
+            typed={{
+              name: textOf(query['startName']),
+              shortName: textOf(query['startShortName']),
+              timeZone: textOf(query['startTimeZone']),
+            }}
+            commonTimeZones={commonTimeZones}
+            allTimeZones={allTimeZones}
+          />
+        ) : null}
         <h2>{t('account.devices')}</h2>
         {sessions.length === 0 ? (
           <p data-devices-unreadable="">{t('account.devicesUnreadable')}</p>
@@ -342,4 +362,48 @@ function AccountProblemPage({ problem }: { readonly problem: AccountProblem }) {
       </main>
     </StandalonePage>
   );
+}
+
+/** One query value as text: the first when given twice, empty when left out. */
+function textOf(value: string | readonly string[] | undefined): string {
+  return (typeof value === 'string' ? value : (value?.[0] ?? '')).slice(0, 200);
+}
+
+const startProblemKeys: Readonly<Record<StartLeagueCode, TextKey>> = {
+  'name-missing': 'account.start.problem.name-missing',
+  'name-invalid': 'account.start.problem.name-invalid',
+  'name-blocked': 'account.start.problem.refused',
+  'name-offensive': 'account.start.problem.refused',
+  'shortName-missing': 'account.start.problem.shortName-missing',
+  'shortName-invalid': 'account.start.problem.shortName-invalid',
+  'shortName-blocked': 'account.start.problem.shortName-blocked',
+  'shortName-offensive': 'account.start.problem.shortName-offensive',
+  'time-zone': 'account.start.problem.time-zone',
+  taken: 'account.start.problem.taken',
+  'too-many': 'account.start.problem.too-many',
+  refused: 'account.start.problem.refused',
+};
+
+/** The problems a refused start came back with, in words; codes not known are left out. */
+function startProblems(codes: string): readonly string[] {
+  const perDay = getConfig().START_A_LEAGUE_PER_DAY;
+  return codes
+    .split(',')
+    .filter((code): code is StartLeagueCode => Object.hasOwn(startProblemKeys, code))
+    .map((code) => t(startProblemKeys[code], { count: perDay }));
+}
+
+function startLeagueWords(): StartLeagueWords {
+  return {
+    heading: t('account.start.heading'),
+    help: t('account.start.help'),
+    name: t('account.start.name'),
+    shortName: t('account.start.shortName'),
+    shortNameHelp: t('account.start.shortNameHelp'),
+    timeZone: t('account.start.timeZone'),
+    timeZoneChoose: t('account.start.timeZoneChoose'),
+    timeZoneCommon: t('account.start.timeZoneCommon'),
+    timeZoneAll: t('account.start.timeZoneAll'),
+    submit: t('account.start.submit'),
+  };
 }

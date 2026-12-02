@@ -204,6 +204,13 @@ export type LeaguesStore = {
   readonly leagueContactEmail: () => Promise<string | null>;
   /** Whether the acting account is one of our own staff (named in the app settings; not a league role). */
   readonly isPlatformStaff: () => Promise<boolean>;
+  /**
+   * "Start a league" (step 2.289, T-923): holds the acting account's starting lock until the
+   * transaction ends, then counts the leagues that account started itself (its
+   * `leagues.create` entries with `startedBy: 'owner'`) in the last 24 hours, in every
+   * league. Two starts at once by one person count one after the other.
+   */
+  readonly leaguesStartedToday: () => Promise<number>;
   /** Creates the transaction's league and its default program together. */
   readonly createLeague: (
     league: NewLeague,
