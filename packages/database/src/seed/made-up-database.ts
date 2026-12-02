@@ -23,6 +23,7 @@ import { addSeedTrackedGames } from './seed-tracked-games.ts';
 import type { SimulationOptions } from './simulate-league-plan.ts';
 import { checkSimulatedLeague, type SimulationReport } from './simulate-league-check.ts';
 import { simulateLeagueInto, type PlayedLeague } from './simulate-league.ts';
+import { simulateAssociationInto, type AssociationOptions } from './simulate-association.ts';
 import {
   transferIntoDraftLeague,
   type ExportToTransfer,
@@ -47,6 +48,15 @@ export type MadeUpDatabase = {
   readonly simulated?: PlayedLeague;
   /** The simulated league's self-check (the command's seven checks), run once it is played. */
   readonly simulatedReport?: SimulationReport;
+  /**
+   * The simulated association, when `association` asked for one (step 2.294): each season
+   * played (the first league's two programs, then each other league), with its check.
+   */
+  readonly association?: {
+    readonly played: readonly PlayedLeague[];
+    readonly reports: readonly SimulationReport[];
+    readonly seconds: number;
+  };
   /** How the source export went in, when `sourceExport` gave one (step 2.260). */
   readonly transferred?: TransferIntoDraft;
   /** Ends it; everything in it is gone. */
@@ -86,6 +96,11 @@ export type MadeUpOptions = {
    */
   readonly simulate?: SimulationOptions;
   /**
+   * A made-up association of school leagues of that size as well, owned by one person
+   * (simulate-association.ts, step 2.294), each league played and checked.
+   */
+  readonly association?: AssociationOptions;
+  /**
    * A source export brought into a draft league of its own by the source transfer itself
    * (transfer-into-draft-league.ts, step 2.260): for looking at a practice transfer.
    */
@@ -115,6 +130,18 @@ export async function madeUpDatabase(options: MadeUpOptions = {}): Promise<MadeU
     // Checked as the command checks it, while the session may still read every row.
     const simulatedReport =
       simulated === undefined ? undefined : await checkSimulatedLeague(pglite, simulated);
+    const played =
+      options.association === undefined
+        ? undefined
+        : await simulateAssociationInto(pglite, options.association);
+    const association =
+      played === undefined
+        ? undefined
+        : {
+            played: played.played,
+            seconds: played.seconds,
+            reports: await checkEach(pglite, played.played),
+          };
     const transferred =
       options.sourceExport === undefined
         ? undefined
@@ -155,6 +182,7 @@ export async function madeUpDatabase(options: MadeUpOptions = {}): Promise<MadeU
       leagues: Object.freeze(rows.map((row) => Object.freeze({ ...row }))),
       ...(simulated === undefined ? {} : { simulated }),
       ...(simulatedReport === undefined ? {} : { simulatedReport }),
+      ...(association === undefined ? {} : { association }),
       ...(transferred === undefined ? {} : { transferred }),
       close: () => pglite.close(),
     };
@@ -162,4 +190,14 @@ export async function madeUpDatabase(options: MadeUpOptions = {}): Promise<MadeU
     await pglite.close();
     throw error;
   }
+}
+
+/** Each season's check, one after another on the one database. */
+async function checkEach(
+  pglite: PGlite,
+  played: readonly PlayedLeague[],
+): Promise<SimulationReport[]> {
+  const reports: SimulationReport[] = [];
+  for (const season of played) reports.push(await checkSimulatedLeague(pglite, season));
+  return reports;
 }

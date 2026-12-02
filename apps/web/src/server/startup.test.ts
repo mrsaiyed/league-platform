@@ -30,6 +30,8 @@ import {
   requireEmailConfirmation,
   signInShutLine,
   simulatedLeagueSize,
+  simulatedAssociationSize,
+  associationStartGuess,
   startWebApp,
   startupQuestionMilliseconds,
   type DatabasePackage,
@@ -237,7 +239,7 @@ describe('startWebApp', () => {
       /^Playing a simulated league at start: 8 teams in 1 division\(s\), 7 rounds, 2 tracked, seed 1\. This takes some seconds\.$/,
     );
     expect(said[1]).toMatch(
-      /^Simulated league ready: Simulated Made-up League, 28 games, all 11 checks hold, at http:\/\/localhost:3000\/simulated \(start took \d+\.\d s\)\./,
+      /^Simulated league ready: Simulated Made-up League, 28 games, all 13 checks hold, at http:\/\/localhost:3000\/simulated \(start took \d+\.\d s\)\./,
     );
     expect(await ports.findLeague('simulated')).toMatchObject({ slug: 'simulated' });
     expect(await ports.findLeague('lakeside')).toMatchObject({ slug: 'lakeside' });
@@ -249,6 +251,70 @@ describe('startWebApp', () => {
       inSimulated.map((p) => [p.email, p.places.flatMap((place) => place.memberships)]),
     ).toEqual([[simulatedOwner.email, ['owner']]]);
   }, 120_000);
+
+  it('plays a simulated association at start, its owner listed for every league, and says how long (step 2.294)', async () => {
+    const config = loadConfig({
+      ...env,
+      APP_ENV: 'test',
+      LOCAL_DATA: 'made-up-database',
+      LOCAL_SIMULATED_ASSOCIATION: '--schools 8 --leagues 2 --districts 2 --rounds 1 --tracked 1',
+    });
+    const database = vi.fn(() => import('@srleagues/database'));
+    const realSignIn = vi.fn(
+      (_wiring: RealSignInWiring) => answering('off') as unknown as SignInService,
+    );
+    const said: string[] = [];
+    const ports = await startWebApp(config, {
+      database,
+      realSignIn,
+      log: () => {},
+      say: (line) => said.push(line),
+    });
+    // One line before the play (how long it will take), one after (how long it took).
+    expect(said).toHaveLength(2);
+    expect(said[0]).toBe(
+      'Playing a simulated association at start: 2 school leagues of 8 schools in 2 districts, 1 rounds played, seed 1. This takes some seconds.',
+    );
+    expect(said[1]).toMatch(
+      /^Simulated association ready: 2 leagues, \d+ games, every league's checks hold \(start took \d+\.\d s\)\. Sign in as "Association Owner" at http:\/\/localhost:3000\/signin\/made-up-people; your leagues are on http:\/\/localhost:3000\/account\.$/,
+    );
+    const { associationOwner, planAssociation } = await import('@srleagues/database');
+    const slugs = [
+      ...new Set(
+        planAssociation({
+          schools: 8,
+          leagues: 2,
+          districts: 2,
+          rounds: 1,
+          tracked: 1,
+          seed: 1,
+        }).map((plan) => plan.slug),
+      ),
+    ];
+    for (const slug of slugs) expect(await ports.findLeague(slug)).toMatchObject({ slug });
+    // "Be Association Owner": one person, the owner of each league, each listed once.
+    const listed = (await ports.localTools?.madeUpPeople()) ?? [];
+    const owner = listed.find((p) => p.email === associationOwner.email);
+    expect(owner?.name).toBe('Association Owner');
+    expect(owner?.places.map((place) => [place.slug, place.memberships])).toEqual(
+      slugs.map((slug) => [slug, ['owner']]),
+    );
+  }, 300_000);
+
+  it('reads LOCAL_SIMULATED_ASSOCIATION and says how long a start will take (step 2.294)', async () => {
+    const database = await import('@srleagues/database');
+    expect(simulatedAssociationSize(database, 'on')).toEqual(database.associationOn);
+    expect(simulatedAssociationSize(database, '--schools 40 --leagues 3')).toEqual({
+      ...database.associationOn,
+      schools: 40,
+      leagues: 3,
+    });
+    expect(simulatedAssociationSize(database, '--leagues 9')).toMatch(/^Between 1 and \d+ leagues/);
+    expect(associationStartGuess(database.associationOn)).toBe('about a minute');
+    expect(associationStartGuess({ schools: 150, leagues: 7, districts: 8, rounds: 6 })).toMatch(
+      /^about \d+ minutes$/,
+    );
+  });
 
   it('reads LOCAL_SIMULATED_LEAGUE with the simulate command’s own reader (step 2.236)', async () => {
     const database = await import('@srleagues/database');

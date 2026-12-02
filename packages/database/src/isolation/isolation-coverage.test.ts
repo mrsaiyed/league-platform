@@ -336,6 +336,22 @@ const reachNoLeagueData = new Map<unknown, string>([
   ],
   [databasePackage.simulationOptionsFrom, 'reads the simulate command’s options; runs no SQL'],
   [
+    databasePackage.planAssociation,
+    'makes the seeded plans of a simulated association’s leagues; pure, runs no SQL',
+  ],
+  [
+    databasePackage.associationOptionsFrom,
+    'reads a simulated association’s size in words; runs no SQL',
+  ],
+  [
+    databasePackage.associationProblem,
+    'says what is wrong with a simulated association’s size; runs no SQL',
+  ],
+  [
+    databasePackage.simulateAssociationInto,
+    'development tool (step 2.294): takes a PGlite, not a scope; plays each made-up league through simulateLeagueInto, whose own league it reaches through the product’s commands and stores, its further program written by the league’s own id',
+  ],
+  [
     databasePackage.simulationProblem,
     'says what is wrong with a simulation’s options; runs no SQL',
   ],

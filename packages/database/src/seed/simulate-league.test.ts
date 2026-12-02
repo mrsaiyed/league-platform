@@ -91,6 +91,8 @@ describe('simulateLeagueInto', () => {
         ['called-off', true],
         ['overtime', true],
         ['standings', true],
+        ['league-shape', true],
+        ['privacy', true],
       ]);
       expect(report.passed).toBe(true);
       expect(lines[0]).toContain('12 games (2 tracked, 10 final scores)');

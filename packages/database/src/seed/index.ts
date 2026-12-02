@@ -30,7 +30,20 @@ export {
   expectedTables,
 } from './simulate-league-expected.ts';
 export {
+  associationOn,
+  associationOptionNames,
+  associationOptionsFrom,
+  associationOwner,
+  associationProblem,
+  planAssociation,
+  simulateAssociationInto,
+  type AssociationOptions,
+  type PlayedAssociation,
+} from './simulate-association.ts';
+export {
   planSimulation,
+  simulatedLeagueShape,
+  type SimulationShape,
   simulatedOwner,
   simulationDefaults,
   simulationOptionNames,

@@ -22,15 +22,22 @@
 // - standings: each row's games, wins, losses, ties, points for and against (and points in
 //   a points table) are the plan's, and so is the order, teams level on the table's measure
 //   included (the season's tiebreakers as the spec words them); teams nothing separates may
-//   come in either order, and are counted.
+//   come in either order, and are counted;
+// - league-shape (step 2.294): the league is owned by the plan's owner, has its audience,
+//   its season's program is of the plan's sport (and named as planned), the league's word
+//   for a group of teams is the kind's, and the season holds the planned divisions by name;
+// - privacy (step 2.294): in an under-18s league every rostered player is a minor, and no
+//   team's public roster, read as a visitor with the league's own name rule, shows a
+//   player's full name.
 // Each failing check is named, and its detail names the games, players or teams it found wrong.
 import type { PGlite } from '@electric-sql/pglite';
-import { SeasonRules } from '@srleagues/contracts';
+import { leagueTypePreset, SeasonRules } from '@srleagues/contracts';
 import { publicViewer, readNamePolicy, readStandings, readStatisticsTable } from '@srleagues/core';
 import { createDatabase } from '../db/create-database.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { findLeagueAudience } from '../queries/find-league-audience.ts';
+import { listPublicRoster } from '../queries/list-public-roster.ts';
 import { listPublicSchedule } from '../queries/list-public-schedule.ts';
 import { listSettingValues } from '../queries/list-setting-values.ts';
 import { gamesStore, liveGamesStore, standingsReadStore } from '../stores/index.ts';
@@ -55,7 +62,9 @@ export type CheckName =
   | 'player-totals'
   | 'called-off'
   | 'overtime'
-  | 'standings';
+  | 'standings'
+  | 'league-shape'
+  | 'privacy';
 
 export type Check = { readonly name: CheckName; readonly ok: boolean; readonly detail: string };
 
@@ -308,8 +317,8 @@ export async function checkSimulatedLeague(
     }>(
       `select teams.name as team, roster_entries.jersey_number as jersey, roster_entries.person_id
        from roster_entries join teams on teams.id = roster_entries.team_id
-       where teams.league_id = $1 and roster_entries.left_on is null`,
-      [leagueId],
+       where teams.league_id = $1 and teams.season_id = $2 and roster_entries.left_on is null`,
+      [leagueId, seasonId],
     );
     const personByJersey = new Map(rosterRows.map((r) => [`${r.team} ${r.jersey}`, r.person_id]));
     const jerseyOf = (team: string, place: number) =>
@@ -544,6 +553,109 @@ export async function checkSimulatedLeague(
         wrong.length === 0
           ? `every row (games, wins, losses, ties, points for and against${byPoints ? ', points' : ''}) and every place as the plan gives them; ${ordered} level group(s) put in order by the tiebreakers (${rules.tiebreakers.join(', ')}), ${unseparated} group(s) nothing separates`
           : listed(wrong),
+    });
+
+    // league-shape (step 2.294): who owns it, who plays, its sport, word and divisions.
+    const shapeWrong: string[] = [];
+    const shape = await pglite.query<{
+      owner: string;
+      audience: string;
+      sport: string;
+      program: string;
+      is_default: boolean;
+      wording: unknown;
+    }>(
+      `select a.email as owner, l.audience, l.wording, p.sport_key as sport, p.name as program,
+              p.is_default
+       from leagues l join accounts a on a.id = l.owner_account_id
+       join seasons s on s.league_id = l.id and s.id = $2
+       join programs p on p.league_id = l.id and p.id = s.program_id
+       where l.id = $1`,
+      [leagueId, seasonId],
+    );
+    const found = shape.rows[0];
+    if (found === undefined) shapeWrong.push('the league, season or program cannot be read');
+    else {
+      if (found.owner.toLowerCase() !== plan.owner.email.toLowerCase())
+        shapeWrong.push(`owned by ${found.owner}, planned ${plan.owner.email}`);
+      if (found.audience !== plan.audience)
+        shapeWrong.push(`audience ${found.audience}, planned ${plan.audience}`);
+      if (found.sport !== plan.sportKey)
+        shapeWrong.push(`sport ${found.sport}, planned ${plan.sportKey}`);
+      if (plan.program !== null && found.program !== plan.program.name)
+        shapeWrong.push(`program ${found.program}, planned ${plan.program.name}`);
+      if (plan.program !== null && found.is_default !== plan.program.default)
+        shapeWrong.push(`program ${found.program}: default ${found.is_default}, planned not`);
+      const want = plan.leagueType === null ? null : leagueTypePreset(plan.leagueType).divisionWord;
+      if (want !== null && !JSON.stringify(found.wording).includes(`"${want.one}"`))
+        shapeWrong.push(`the league's word for a division is not ${want.one}`);
+    }
+    const divisionNames = (
+      await pglite.query<{ name: string }>(
+        `select name from divisions where league_id = $1 and season_id = $2 and deleted_at is null
+         order by name`,
+        [leagueId, seasonId],
+      )
+    ).rows.map((r) => r.name);
+    const plannedNames = plan.divisions.map((d) => d.name).sort();
+    if (JSON.stringify(divisionNames) !== JSON.stringify(plannedNames))
+      shapeWrong.push(`divisions ${divisionNames.join(', ')}, planned ${plannedNames.join(', ')}`);
+    checks.push({
+      name: 'league-shape',
+      ok: shapeWrong.length === 0,
+      detail:
+        shapeWrong.length === 0
+          ? `owned by ${plan.owner.email}, ${plan.audience}, ${plan.sportKey}${plan.program === null ? '' : ` (program ${plan.program.name})`}, ${plan.divisions.length} division(s) as planned`
+          : listed(shapeWrong),
+    });
+
+    // privacy (step 2.294): under-18s are minors, and a visitor never sees a full name.
+    const privacyWrong: string[] = [];
+    let linesRead = 0;
+    if (plan.audience === 'youth') {
+      const adults = await pglite.query<{ n: number }>(
+        `select count(*)::int as n from roster_entries r
+         join teams t on t.id = r.team_id join people p on p.id = r.person_id
+         where t.league_id = $1 and t.season_id = $2 and p.is_minor is not true`,
+        [leagueId, seasonId],
+      );
+      const notMinors = adults.rows[0]?.n ?? 0;
+      if (notMinors > 0) privacyWrong.push(`${notMinors} rostered player(s) not marked minors`);
+      const teamIds = await pglite.query<{ id: string }>(
+        'select id from teams where league_id = $1 and season_id = $2 and deleted_at is null',
+        [leagueId, seasonId],
+      );
+      const fullNames = new Set(
+        plan.divisions.flatMap((d) =>
+          d.teams.flatMap((t) => t.players.map((p) => `${p.firstName} ${p.lastName}`)),
+        ),
+      );
+      for (const { id } of teamIds.rows) {
+        const roster = await read(async (scope) =>
+          listPublicRoster(scope, id, {
+            viewer: publicViewer(leagueId),
+            policy: await readNamePolicy({
+              settingRows: (key, places) => listSettingValues(scope, key, places),
+            }),
+          }),
+        );
+        for (const line of roster.lines) {
+          linesRead += 1;
+          if (line.name.shown && fullNames.has(line.name.text))
+            privacyWrong.push(`${line.name.text} is shown in full`);
+        }
+      }
+      if (linesRead === 0) privacyWrong.push('no public roster line was read');
+    }
+    checks.push({
+      name: 'privacy',
+      ok: privacyWrong.length === 0,
+      detail:
+        plan.audience !== 'youth'
+          ? 'an adult league: names follow the league’s rule for adults'
+          : privacyWrong.length === 0
+            ? `every player a minor; ${linesRead} public roster lines, none with a full name`
+            : listed(privacyWrong),
     });
 
     return {

@@ -1,0 +1,143 @@
+// Step 2.294: a made-up association at start. The made-up database with
+// `association: associationOn` (what LOCAL_SIMULATED_ASSOCIATION=on asks for) makes 6
+// leagues owned by the association's owner, the first (the list's sport with a tracker) with
+// two programs, each with its districts and played rounds, under-18s with the school
+// preset's privacy, and every season passes the extended check; all of it under the stated
+// start limit. Faults planted afterwards fail the new checks by name.
+import { sports } from '@srleagues/contracts';
+import { PGlite } from '@electric-sql/pglite';
+import { describe, expect, it } from 'vitest';
+import { applyMigrations, pgliteDriver } from '../migrations/index.ts';
+import { madeUpDatabase } from './made-up-database.ts';
+import {
+  associationOn,
+  associationOptionsFrom,
+  associationOwner,
+  planAssociation,
+  simulateAssociationInto,
+} from './simulate-association.ts';
+import { checkSimulatedLeague } from './simulate-league-check.ts';
+
+/** The start's stated limit: "about two minutes" (STAGE-2 step 2.294). */
+const startLimitSeconds = 120;
+
+describe('the simulated association plan', () => {
+  it('reads its size in the setting’s words and refuses what cannot be read', () => {
+    expect(associationOptionsFrom([])).toEqual(associationOn);
+    expect(associationOptionsFrom(['--schools', '40', '--leagues', '3'])).toEqual({
+      ...associationOn,
+      schools: 40,
+      leagues: 3,
+    });
+    expect(associationOptionsFrom(['--teams', '4'])).toMatch(/^Not understood: --teams 4\./);
+    expect(associationOptionsFrom(['--leagues', '0'])).toMatch(/leagues/);
+    expect(associationOptionsFrom(['--schools', '5', '--districts', '4'])).toBe(
+      'Each district needs at least 2 schools.',
+    );
+  });
+
+  it('makes one league a sport, the first with two programs and season names unique in it', () => {
+    const plans = planAssociation(associationOn);
+    expect(plans).toHaveLength(7);
+    const [boys, girls] = plans;
+    expect(boys!.slug).toBe(girls!.slug);
+    expect(boys!.sportKey).toBe(sports[0].key);
+    expect([boys!.program, girls!.program]).toEqual([
+      { slug: 'boys', name: 'Boys', default: true },
+      { slug: 'girls', name: 'Girls', default: false },
+    ]);
+    expect(boys!.season.slug).not.toBe(girls!.season.slug);
+    // The same schools in every league, 4 districts of 7.
+    const schools = (i: number) => plans[i]!.divisions.flatMap((d) => d.teams.map((t) => t.name));
+    for (let i = 1; i < plans.length; i += 1) expect(schools(i).sort()).toEqual(schools(0).sort());
+    for (const plan of plans) {
+      expect(plan.owner).toEqual(associationOwner);
+      expect(plan.audience).toBe('youth');
+      expect(plan.divisions.map((d) => d.teams.length)).toEqual([7, 7, 7, 7]);
+      // Only a sport with a tracker has tracked games (box scores); the others final scores.
+      const tracker = sports.find((s) => s.key === plan.sportKey)?.tracker === true;
+      expect(plan.games.some((g) => g.plays !== null)).toBe(tracker);
+    }
+    expect(new Set(plans.map((p) => p.slug)).size).toBe(6);
+  });
+});
+
+describe('the practice site started with a simulated association', () => {
+  it('makes 6 leagues owned by one person, every season checked, under the start limit', async () => {
+    const started = performance.now();
+    const made = await madeUpDatabase({ association: associationOn });
+    const seconds = (performance.now() - started) / 1000;
+    try {
+      const association = made.association!;
+      // The start limit, for the whole made-up database with the association in it.
+      expect(seconds).toBeLessThan(startLimitSeconds);
+      expect(association.seconds).toBeLessThan(startLimitSeconds);
+      for (const [k, report] of association.reports.entries()) {
+        const failed = report.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`);
+        expect(failed, association.played[k]!.plan.slug).toEqual([]);
+        expect(report.checks.map((c) => c.name)).toEqual(
+          expect.arrayContaining(['league-shape', 'privacy', 'box-scores', 'standings']),
+        );
+      }
+      // 6 leagues, all owned by the association's owner (league-shape checks the owner per
+      // season), the first with its two programs' seasons in one league.
+      const leagueIds = association.played.map((p) => p.leagueId);
+      expect(new Set(leagueIds).size).toBe(6);
+      expect(leagueIds[0]).toBe(leagueIds[1]);
+      expect(association.played.map((p) => p.plan.program?.name ?? null)).toEqual([
+        'Boys',
+        'Girls',
+        null,
+        null,
+        null,
+        null,
+        null,
+      ]);
+      // Played rounds in every league; box scores (tracked games) in the first league only.
+      for (const played of association.played) {
+        expect(played.plan.games.filter((g) => g.callOff === null).length).toBeGreaterThan(0);
+        const boxes = association.reports[association.played.indexOf(played)]!.checks.find(
+          (c) => c.name === 'box-scores',
+        );
+        expect(boxes?.ok).toBe(true);
+      }
+      expect(
+        association.played.filter((p) => p.plan.games.some((g) => g.plays !== null)),
+      ).toHaveLength(2);
+    } finally {
+      await made.close();
+    }
+  }, 400_000);
+});
+
+describe('the extended check', () => {
+  it('fails league-shape and privacy by name when a fault is planted', async () => {
+    const pglite = new PGlite();
+    const run = await applyMigrations(pgliteDriver(pglite));
+    if (!run.ok) throw new Error(`migrations failed: ${run.error.code}`);
+    const size = { schools: 8, leagues: 2, districts: 2, rounds: 1, tracked: 1, seed: 3 };
+    const { played } = await simulateAssociationInto(pglite, size);
+    const programs = await pglite.query<{ n: number }>(
+      'select count(*)::int as n from programs where league_id = $1',
+      [played[0]!.leagueId],
+    );
+    expect(programs.rows[0]!.n).toBe(2);
+    const girls = played[1]!;
+    expect((await checkSimulatedLeague(pglite, girls)).passed).toBe(true);
+    await pglite.query(
+      `update people set is_minor = false where id = (select r.person_id from roster_entries r
+         join teams t on t.id = r.team_id where t.season_id = $1 limit 1)`,
+      [girls.seasonId],
+    );
+    await pglite.query('update programs set sport_key = $2 where league_id = $1', [
+      girls.leagueId,
+      sports[1].key,
+    ]);
+    const after = await checkSimulatedLeague(pglite, girls);
+    expect(after.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual([
+      'league-shape',
+      'privacy',
+    ]);
+    await pglite.close();
+  }, 200_000);
+});
