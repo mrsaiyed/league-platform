@@ -227,7 +227,7 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.waitingStuck': 'If nothing changes after a minute, generate again.',
   'schedule.admin.hiddenPill': 'Not public yet',
   'schedule.admin.home': 'Home team',
-  'schedule.admin.importLink': 'Import fixtures from a spreadsheet',
+  'schedule.admin.importLink': 'Import games from a spreadsheet',
   'schedule.admin.intro':
     'Build the schedule here, {word:round} by {word:round}. Every change is saved to a draft that only you and the other schedulers see. Nothing reaches the public site until you publish it.',
   // "Move several games": many games into a round in one save (step 2.237).
@@ -272,7 +272,7 @@ export const enScheduleAdmin = {
   'schedule.admin.outside_one': '{count} game is outside its {word:round}',
   'schedule.admin.outside_other': '{count} games are outside their {word:rounds}',
   'schedule.admin.place': 'Venue and court',
-  'schedule.admin.problem': 'That was not saved: {reason}',
+  'schedule.admin.problem': 'Not saved: {reason}',
   'schedule.admin.problemPartial':
     'The new time and place were saved to the draft, but the recording change was not: {reason}',
   'schedule.admin.problemRoundGone': '{round}: that was not saved. {reason}',
@@ -325,7 +325,8 @@ export const enScheduleAdmin = {
   'schedule.admin.putBackInDraft': 'Put it back in the draft',
   'schedule.admin.putBackNamed': 'Put it back in the draft: {game}',
   'schedule.admin.putBackRoundNamed': 'Put it back in the draft: {round}',
-  'schedule.admin.recording': 'How it is recorded',
+  'schedule.admin.recording':
+    'How it is recorded: the final score only, a box score typed afterwards, or scored live',
   'schedule.admin.recording.box-score': 'Box score',
   'schedule.admin.recording.final-score': 'Final score only',
   'schedule.admin.recording.live': 'Live scoring',

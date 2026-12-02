@@ -41,7 +41,7 @@ export const enAdminGames = {
   'admin.boxScore.error.season-archived':
     "This game's season is archived, so it is read-only. Nothing was saved. Reopen the game with a reason first (a correction).",
   'admin.boxScore.help':
-    'Copy the paper score sheet. Tick each player who played; a player with any number filled in counts as played. Leave a whole column empty if the sheet did not keep that number; it then does not count in that player’s averages. In a column you fill in, an empty box counts as 0.',
+    'Type what the paper sheet shows, and tick each player who played. Leave a column empty if the sheet did not keep it: it then does not count in anyone’s averages. In a column you fill in, an empty box counts as 0.',
   'admin.boxScore.jersey': '#{number}',
   'admin.boxScore.left': '(left the team)',
   'admin.boxScore.locked.archived':
@@ -403,7 +403,9 @@ export const enAdminGames = {
   'admin.games.saved.putBackPostponed':
     'Saved: {game} is back as it was before it was cancelled: postponed, waiting for a new date.',
   'admin.games.scoreGame': 'Score this game',
-  'admin.games.scoreOf': 'Score for {team}',
+  // The two score boxes of a game say which team is at home (step 2.171).
+  'admin.games.scoreOfAway': 'Score for {team} (away)',
+  'admin.games.scoreOfHome': 'Score for {team} (home)',
   'admin.games.scorekeeper': 'Scorekeeper: {names}',
   'admin.games.toEarlier': 'Earlier games',
   'admin.games.toLater': 'Later games',

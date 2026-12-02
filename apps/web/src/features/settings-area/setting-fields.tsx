@@ -44,8 +44,12 @@ export function valueText(row: LeagueSettingRow, value: unknown, say: Say): stri
     : JSON.stringify(value);
 }
 
-/** What the setting accepts, in words, from its limits. */
-export function limitsText(row: LeagueSettingRow, say: Say): string {
+/**
+ * What the setting accepts, in words, from its limits: a number or a text says its limits,
+ * a setting this screen cannot set says so; a choice or a yes-or-no shows its own choices
+ * already, so it says nothing more (step 2.171).
+ */
+export function limitsText(row: LeagueSettingRow, say: Say): string | undefined {
   const { field } = row;
   switch (field.kind) {
     case 'number':
@@ -56,11 +60,28 @@ export function limitsText(row: LeagueSettingRow, say: Say): string {
     case 'text':
       return say('adminSettings.limits.text', { max: field.maxLength });
     case 'choice':
-      return say('adminSettings.limits.choice');
     case 'toggle':
-      return say('adminSettings.limits.toggle');
+      return undefined;
     case 'other':
       return say('adminSettings.limits.other');
+  }
+}
+
+/**
+ * Whether the league's saved value differs from where every league starts, by kind: a
+ * league row may hold the start value itself (an admin can save it to keep it), and then
+ * the league has changed nothing (step 2.171 fix 1).
+ */
+export function changedFromStart(row: LeagueSettingRow): boolean {
+  if (row.source !== 'league') return false;
+  switch (row.field.kind) {
+    case 'number':
+    case 'text':
+    case 'choice':
+    case 'toggle':
+      return row.value !== row.default;
+    case 'other':
+      return JSON.stringify(row.value) !== JSON.stringify(row.default);
   }
 }
 
@@ -230,16 +251,29 @@ function shortNotes(row: LeagueSettingRow, say: Say, short: ShortWords | undefin
   ];
 }
 
-/** What it is set to, quietly, in one line: a small pill, then its default and limits. */
+/**
+ * What it is set to, each on its own line (step 2.171): the choice in force now, with a
+ * small pill when the league's value differs from the start value; what every league
+ * starts on; and what it accepts, when a choice or a yes-or-no does not show it already.
+ */
 function About({ row, say }: { readonly row: LeagueSettingRow; readonly say: Say }) {
+  const limits = limitsText(row, say);
   return (
-    <p id={`${row.key}-about`} className="settings-about">
-      <span className="staff-pill" data-kind={row.source === 'league' ? 'good' : 'plain'}>
-        {say(row.source === 'league' ? 'adminSettings.usingOwn' : 'adminSettings.usingDefault')}
-      </span>{' '}
-      <span>{say('adminSettings.default', { value: valueText(row, row.default, say) })}</span>{' '}
-      <span>{limitsText(row, say)}</span>
-    </p>
+    <span id={`${row.key}-about`} className="settings-about">
+      <span>
+        {say('adminSettings.now', { value: valueText(row, row.value, say) })}
+        {changedFromStart(row) ? (
+          <>
+            {' '}
+            <span className="staff-pill" data-kind="good">
+              {say('adminSettings.usingOwn')}
+            </span>
+          </>
+        ) : null}
+      </span>
+      <span>{say('adminSettings.default', { value: valueText(row, row.default, say) })}</span>
+      {limits === undefined ? null : <span>{limits}</span>}
+    </span>
   );
 }
 

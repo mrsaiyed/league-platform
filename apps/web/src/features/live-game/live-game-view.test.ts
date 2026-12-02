@@ -52,7 +52,7 @@ describe('the live lines of a team whose players are not drawn (S-259)', () => {
       "This team's roster is not shared on the site: only its total is shown.",
     );
     expect(said.playersHidden.away).toBe(
-      "Only this team's total is shown. Its players' numbers are not public.",
+      "This team shows its total only. Its players' statistics are not public.",
     );
     expect(liveGameLabels('live').playersHidden.home).toBe(said.playersHidden.away);
   });

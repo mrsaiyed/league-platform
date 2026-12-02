@@ -97,7 +97,7 @@ The first line changes nothing: it lists each district and school with “would 
 
 ### 3. Put Al-Hadi's games in the schedule
 
-In the league's admin, open the schedule, then "Import fixtures from a spreadsheet": a spreadsheet saved as CSV with one row per Al-Hadi game (run 2: made-up rows, a few dates between Larkvale schools; run 3: the real games) (date, home team, away team, time), the team names as in your structure file. Then "Publish this schedule". The season does not need to be shown to visitors for the transfer to find its games: show it when you are ready (League settings, the season); the league itself stays unpublished either way.
+In the league's admin, open the schedule, then "Import games from a spreadsheet": a spreadsheet saved as CSV with one row per Al-Hadi game (run 2: made-up rows, a few dates between Larkvale schools; run 3: the real games) (date, home team, away team, time), the team names as in your structure file. Then "Publish this schedule". The season does not need to be shown to visitors for the transfer to find its games: show it when you are ready (League settings, the season); the league itself stays unpublished either way.
 
 ### 4. Bring Al-Hadi's games from the tracker
 
