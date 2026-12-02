@@ -10,6 +10,7 @@
 // reopen-form.tsx); a save by the one-time notice, read here once and said under the
 // title, which names the game, naming its score.
 import {
+  gameAnchor,
   getBoxScoreSheet,
   leagueUrl,
   readGameFormat,
@@ -276,13 +277,15 @@ export async function BoxScorePage({
         here={t('admin.games.game', { away: awayName, home: homeName })}
       />
       <PageHead
-        title={t(calledOff ? 'admin.boxScore.titleCalledOff' : 'admin.boxScore.title', {
-          away: awayName,
-          home: homeName,
-        })}
+        title={t(
+          calledOff || sheet.finalScoreOnly
+            ? 'admin.boxScore.titleCalledOff'
+            : 'admin.boxScore.title',
+          { away: awayName, home: homeName },
+        )}
         sub={
           sheet.locked === null
-            ? t('admin.boxScore.help')
+            ? t(sheet.finalScoreOnly ? 'admin.boxScore.finalScoreOnly' : 'admin.boxScore.help')
             : t(`admin.boxScore.locked.${sheet.locked}`)
         }
       >
@@ -452,8 +455,17 @@ export async function BoxScorePage({
           )}
         </div>
       ) : null}
-      {calledOff ? null : (
-        // A game called off has no score to enter (step 2.158, M32): no grid at all.
+      {sheet.finalScoreOnly && editable ? (
+        // A sport with no tracker (step 2.291): its final score is typed on Games, beside it.
+        <p data-final-score-only>
+          <a className="ui-button" data-kind="main" href={`${back}#${gameAnchor(game.id)}`}>
+            {t('admin.games.way.finalScore')}
+          </a>
+        </p>
+      ) : null}
+      {calledOff || sheet.finalScoreOnly ? null : (
+        // A game called off has no score to enter (step 2.158, M32): no grid at all; nor
+        // has a game of a sport with no tracker (step 2.291), whose final score is on Games.
         <BoxScoreSheetForm
           action={saveBoxScoreAction}
           permalink={`${sheetHref}#${sheetScoresId}`}

@@ -93,7 +93,10 @@ export function buildGameRows(
     // A postponed game waits for a new date (P7 §5.6): it is scored only once it is played
     // then, but it may be forfeited (S-75, step 2.158). A game with plays is ended in the
     // tracker (S-46): no score typed by hand, no forfeit, no paper sheet.
-    const open = (status === 'scheduled' || status === 'live') && !game.hasPlays;
+    // A sport with no tracker has none to end it in (step 2.291): its final score is typed,
+    // plays or not.
+    const open =
+      (status === 'scheduled' || status === 'live') && (!game.hasPlays || game.finalScoreOnly);
     const mayChange = mayChangeResult(holder, game.programId);
     const callOff = game.scorable && mayChange && !game.inArchivedSeason;
     return {

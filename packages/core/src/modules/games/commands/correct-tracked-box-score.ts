@@ -37,6 +37,7 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { applyPlays } from '../apply-plays.ts';
 import { gameInArchivedSeasonNotReopened } from '../archived-season.ts';
 import { isDecided } from '../game-fields.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 import {
   gridCorrectionPlays,
   gridCounts,
@@ -142,7 +143,13 @@ export const correctTrackedBoxScore = defineCommand({
     const accountId = context.accountId;
     if (accountId === null) return fail({ code: 'not-allowed' });
     const saved = await tx.liveGames.findState(gameId);
-    if (saved === undefined || !(await tx.games.hasPlays(gameId))) {
+    // A sport with no tracker has no grid to read or correct (step 2.291, T-933), whatever
+    // plays it was given while its league had a tracker.
+    if (
+      saved === undefined ||
+      !(await tx.games.hasPlays(gameId)) ||
+      (await seasonFinalScoreOnly(tx, game.seasonId))
+    ) {
       return fail({ code: 'not-tracked' });
     }
     if (isDecided(game.status)) return fail({ code: 'game-final' });

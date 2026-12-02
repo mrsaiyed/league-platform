@@ -218,7 +218,12 @@ export function worldGameSnapshot(
       const s = await read();
       const season = s?.seasons.find((x) => x.id === seasonId);
       if (season === undefined) return undefined;
-      return { statKeys: publicSeason(s, seasonId)?.statKeys ?? [], rules: season.rules };
+      const sport = s?.programSports?.[season.programId];
+      return {
+        statKeys: publicSeason(s, seasonId)?.statKeys ?? [],
+        rules: season.rules,
+        ...(sport === undefined ? {} : { sportKey: sport.key }),
+      };
     },
     teams: async (teamIds) => {
       const s = await read();

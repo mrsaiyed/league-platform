@@ -16,6 +16,7 @@ import { scoringWays } from './scoring-ways.ts';
 import { openScoringSession } from './commands/open-scoring-session.ts';
 import { setBoxScore } from './commands/set-box-score.ts';
 import { recordFinalScore } from './commands/record-final-score.ts';
+import { getBoxScoreSheet } from './commands/get-box-score-sheet.ts';
 
 const soccer = <T extends { db: { state: { seasons: { sportKey?: string }[] } } }>(made: T) => {
   for (const season of made.db.state.seasons) season.sportKey = 'soccer';
@@ -78,9 +79,50 @@ describe('a sport with no tracker (step 2.291)', () => {
       fill: true,
     });
     expect(scoringWays(today, '2026-12-01')).toEqual({ live: true, fill: true });
-    expect(scoringWays({ ...today, status: 'live', finalScoreOnly: true }, '2026-12-01')).toEqual({
+    // A game live when its league took such a sport: its final score, plays or not.
+    const wasLive = { ...today, status: 'live', hasPlays: true, finalScoreOnly: true };
+    expect(scoringWays(wasLive, '2026-12-01')).toEqual({ live: false, fill: true });
+    expect(scoringWays({ ...wasLive, status: 'scheduled' }, '2026-12-01')).toEqual({
       live: false,
+      fill: true,
+    });
+    expect(scoringWays({ ...today, status: 'live', hasPlays: true }, '2026-12-01')).toEqual({
+      live: true,
       fill: false,
     });
+  });
+
+  it('takes the final score of a game live with plays, which basketball ends in the tracker', async () => {
+    const live = { games: [game(1, { status: 'live' })], tracked: [gameUuid(1)] };
+    const input = { gameId: gameUuid(1), version: 1, homeScore: 2, awayScore: 1 };
+    const made = soccer(memoryGames(live));
+    expect((await recordFinalScore(made.as(ownerId), input, made.deps)).ok).toBe(true);
+    expect(made.db.state.games[0]).toMatchObject({ status: 'final', homeScore: 2, awayScore: 1 });
+    const basketball = memoryGames(live);
+    expect(await recordFinalScore(basketball.as(ownerId), input, basketball.deps)).toEqual({
+      ok: false,
+      error: { code: 'game-is-tracked' },
+    });
+  });
+
+  it('gives a sheet with no players, lines or columns, never tracked', async () => {
+    const live = { games: [game(1, { status: 'live' })], tracked: [gameUuid(1)] };
+    const made = soccer(memoryGames(live));
+    const read = await getBoxScoreSheet(made.as(ownerId), { gameId: gameUuid(1) }, made.deps);
+    expect(read.ok && read.value).toMatchObject({
+      finalScoreOnly: true,
+      players: [],
+      lines: [],
+      statKeys: [],
+      minutes: false,
+      locked: null,
+    });
+    const basketball = memoryGames(live);
+    const kept = await getBoxScoreSheet(
+      basketball.as(ownerId),
+      { gameId: gameUuid(1) },
+      basketball.deps,
+    );
+    expect(kept.ok && kept.value).toMatchObject({ finalScoreOnly: false, locked: 'tracked' });
   });
 });

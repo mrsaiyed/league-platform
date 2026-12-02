@@ -11,6 +11,7 @@ import {
   findSavedGameState,
   findGameSideAsTeam,
   findGameTransferNotes,
+  findProgramSport,
   listGamePlayerLines,
   listGameTeams,
   listPeopleForDisplay,
@@ -53,7 +54,13 @@ export function gamesReadStore(scope: LeagueScope): GameSnapshotStore {
       const season = await findSeason(scope, seasonId);
       if (season === undefined) return undefined;
       const statKeys = (await listSeasonStatKeys(scope, season.id)) ?? [];
-      return { statKeys, rules: season.rules };
+      // Its program's sport (step 2.291): a sport with no tracker shows no box score.
+      const sport = await findProgramSport(scope, season.programId);
+      return {
+        statKeys,
+        rules: season.rules,
+        ...(sport === undefined ? {} : { sportKey: sport.key }),
+      };
     },
     teams: (teamIds) => listGameTeams(scope, teamIds),
     state: (gameId) => findGameState(scope, gameId),

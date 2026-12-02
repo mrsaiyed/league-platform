@@ -47,13 +47,19 @@ export type ScoringWays = { readonly live: boolean; readonly fill: boolean };
  * opened, T-851), whatever the clock says; or one still to play whose day has not passed
  * (a game with no date yet included). "Fill in stats": a game still to play with no plays,
  * its day passed or not; once the tracker holds plays it is ended there (S-46). A game over,
- * put off or called off offers neither. `liveFrom` is liveFromOf the league's clock now.
+ * put off or called off offers neither. A sport with no tracker (step 2.291) never offers
+ * "Live", and offers its final score while the game is still to play or live, plays or not.
+ * `liveFrom` is liveFromOf the league's clock now.
  */
 export function scoringWays(game: ScoringWaysGame, liveFrom: string): ScoringWays {
-  if (game.status === 'live') return { live: game.finalScoreOnly !== true, fill: false };
+  // A game of a sport with no tracker that was live when its league took that sport has
+  // no tracker to end it in: its final score is entered (step 2.291).
+  if (game.status === 'live') {
+    return game.finalScoreOnly === true ? { live: false, fill: true } : { live: true, fill: false };
+  }
   if (game.status !== 'scheduled') return { live: false, fill: false };
   const live =
     game.finalScoreOnly !== true &&
     (game.scoringOpened || game.startsAt === null || game.day >= liveFrom);
-  return { live, fill: !game.hasPlays };
+  return { live, fill: game.finalScoreOnly === true || !game.hasPlays };
 }

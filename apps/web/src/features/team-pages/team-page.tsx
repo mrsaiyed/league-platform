@@ -389,20 +389,23 @@ export async function TeamPage({
       </div>
       {/* Beside a short roster the results take the page's width, under both columns. */}
       {resultsBeside || finished ? null : results}
-      <Section title={t('team.stats')}>
-        {stats === undefined ? (
-          <EmptyPanel text={t('team.statsNone')} />
-        ) : (
-          <TeamStatsPart
-            stats={stats}
-            staffAddress={staffNumbersAddress(addressee, {
-              page: 'team',
-              season: season.id,
-              team: head.teamId,
-            })}
-          />
-        )}
-      </Section>
+      {/* A sport with no tracker keeps no statistics (step 2.291, S-293): no section. */}
+      {season.finalScoreOnly === true ? null : (
+        <Section title={t('team.stats')}>
+          {stats === undefined ? (
+            <EmptyPanel text={t('team.statsNone')} />
+          ) : (
+            <TeamStatsPart
+              stats={stats}
+              staffAddress={staffNumbersAddress(addressee, {
+                page: 'team',
+                season: season.id,
+                team: head.teamId,
+              })}
+            />
+          )}
+        </Section>
+      )}
     </main>
   );
 }
