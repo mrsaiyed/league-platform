@@ -118,6 +118,15 @@ export type AccessStore = AccessReader & {
   /** Ends a grant in force, at once: false if it was already ended. */
   readonly revokeGrant: (grantId: string, byAccountId: string) => Promise<boolean>;
   /**
+   * Takes the account off every game of the league it was assigned to score and gives up
+   * every scoring lease it holds here, so another scorer can take the game over (R-17,
+   * T-716): what was scored stays. Leaving runs it, and so does removing
+   * someone's access when they can no longer score anywhere in the league (step 2.63 fix B). How many of each ended.
+   */
+  readonly endScoringOf: (
+    accountId: string,
+  ) => Promise<{ readonly assignments: number; readonly leases: number }>;
+  /**
    * Ends the league's open offer to hand it over (O-7) while it names the account, taking
    * the league row's lock when it does: false if no open offer names it (T-715). Removing
    * an admin's access ends an offer to them before their grant ends, so the league row is
@@ -232,14 +241,6 @@ export type OwnershipStore = {
    * or a row cannot be read.
    */
   readonly lockAccounts: () => Promise<string | undefined>;
-  /**
-   * Takes the account off every game of the league it was assigned to score and gives up
-   * every scoring lease it holds here, so another scorer can take the game over (R-17,
-   * T-716): what was scored stays. How many of each ended.
-   */
-  readonly endScoringOf: (
-    accountId: string,
-  ) => Promise<{ readonly assignments: number; readonly leases: number }>;
   /** Opens an offer to the account while none is open: false if one is. */
   readonly offerOwnership: (toAccountId: string, ownerStaysAdmin: boolean) => Promise<boolean>;
   /** Ends the open offer to the account (withdrawn or declined): false if it is not open. */

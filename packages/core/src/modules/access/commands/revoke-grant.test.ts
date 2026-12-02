@@ -19,7 +19,12 @@ describe('revokeGrant', () => {
     expect(await invite(as(adminId), input, deps)).toMatchObject({ ok: true });
     expect(await revokeGrant(as(ownerId), { grantId: adminGrant.id }, deps)).toEqual({
       ok: true,
-      value: { grantId: adminGrant.id, cancelledInvitations: 1 },
+      value: {
+        grantId: adminGrant.id,
+        cancelledInvitations: 1,
+        endedAssignments: 0,
+        endedLeases: 0,
+      },
     });
     expect(await invite(as(adminId), { ...input, email: 'b@example.test' }, deps)).toEqual({
       ok: false,
@@ -85,5 +90,42 @@ describe('revokeGrant', () => {
       ok: true,
     });
     expect(db.state.offer).toBeNull();
+  });
+
+  // Step 2.63 fix B (T-716, S-271): a removed scorer does not stay on game night.
+  it('takes someone who can score nowhere here off their games and leases, as leaving does', async () => {
+    const scorer = grantOf(strangerId, 'scorekeeper');
+    const { db, deps, as } = memoryAccess({
+      grants: [grantOf(adminId, 'admin'), scorer],
+      assignments: [strangerId, adminId, strangerId],
+      leases: [strangerId, adminId],
+    });
+    expect(await revokeGrant(as(adminId), { grantId: scorer.id }, deps)).toEqual({
+      ok: true,
+      value: { grantId: scorer.id, cancelledInvitations: 0, endedAssignments: 2, endedLeases: 1 },
+    });
+    expect(db.state.assignments).toEqual([adminId]);
+    expect(db.state.leases).toEqual([adminId]);
+    expect(db.state.activity.at(-1)).toMatchObject({
+      action: 'access.revoke_grant',
+      details: { accountId: strangerId, endedAssignments: 2, endedLeases: 1 },
+    });
+  });
+
+  it('ends nothing of scoring while another role still lets them score somewhere here', async () => {
+    const scorer = grantOf(strangerId, 'scorekeeper');
+    // A program's admin may score that program's games (games.score): still a scorer here.
+    const programAdmin = grantOf(strangerId, 'admin', { type: 'program', id: programId });
+    const { db, deps, as } = memoryAccess({
+      grants: [grantOf(adminId, 'admin'), scorer, programAdmin],
+      assignments: [strangerId, adminId],
+      leases: [strangerId],
+    });
+    expect(await revokeGrant(as(adminId), { grantId: scorer.id }, deps)).toMatchObject({
+      ok: true,
+      value: { endedAssignments: 0, endedLeases: 0 },
+    });
+    expect(db.state.assignments).toEqual([strangerId, adminId]);
+    expect(db.state.leases).toEqual([strangerId]);
   });
 });

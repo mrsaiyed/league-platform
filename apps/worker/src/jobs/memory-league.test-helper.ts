@@ -232,6 +232,7 @@ export function memoryLeague() {
             s.grants = s.grants.map((g) => (g === found ? { ...g, revokedAt: 'now' } : g));
             return true;
           },
+          endScoringOf: async () => ({ assignments: 0, leases: 0 }),
           listGrants: async () => s.grants.filter((g) => g.revokedAt === null),
           listOpenInvitations: async () =>
             s.invitations.filter((i) => i.acceptedBy === null && !i.cancelled).map(view),

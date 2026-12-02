@@ -3,8 +3,6 @@
 import type { OwnershipStore } from '@srleagues/core';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
-  deleteAccountGameAssignments,
-  deleteAccountScoringSessions,
   endOwnershipOffer,
   handOverLeague,
   lockLeagueOwnership,
@@ -18,10 +16,6 @@ export function ownershipStore(scope: LeagueScope): OwnershipStore {
     lockOwnership: () => lockLeagueOwnership(scope),
     readOwnership: () => readLeagueOwnership(scope),
     lockAccounts: () => lockOwnershipAccounts(scope),
-    endScoringOf: async (accountId) => ({
-      assignments: await deleteAccountGameAssignments(scope, accountId),
-      leases: await deleteAccountScoringSessions(scope, accountId),
-    }),
     offerOwnership: (to, stays) => openOwnershipOffer(scope, to, stays),
     endOwnershipOffer: (to) => endOwnershipOffer(scope, to),
     handOver: (from, to) => handOverLeague(scope, from, to),
