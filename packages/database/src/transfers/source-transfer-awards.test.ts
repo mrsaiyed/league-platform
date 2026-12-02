@@ -50,12 +50,12 @@ async function madeUpLeague(): Promise<Made> {
   return { leagueId: league.leagueId, ownerId: league.ownerId, slug, email };
 }
 
-const run = (at: Made, dryRun = false) =>
+const run = (at: Made, dryRun = false, data = sampleExport()) =>
   transferSourceExport({
     pglite,
     league: at.slug,
     actorEmail: at.email,
-    data: sampleExport(),
+    data,
     dryRun,
     clock,
   });
@@ -209,6 +209,110 @@ describe('a season’s awards come across (step 2.282)', () => {
         .name,
     ).toBe('Good character');
     expect(ids.s1).toBeTruthy();
+  });
+
+  it('keeps the name of a winner with no roster place in the season as a note and brings the rest (2.299, T-921)', async () => {
+    const at = await madeUpLeague();
+    const data = sampleExport();
+    // Eve Hart comes over (a roster place in the second season) and is registered in the
+    // first too, but on none of its teams: her first-season award has no place to link to.
+    const eve = '00000000-0000-4000-8000-000000000038';
+    const reg = (n: number, seasonId: string) => ({
+      id: `00000000-0000-4000-8000-0000000000${n}`,
+      seasonId,
+      personId: eve,
+      name: 'Eve Hart',
+      jerseyNumber: null,
+    });
+    const withEve = {
+      ...data,
+      people: [...data.people, { id: eve }],
+      players: [...data.players, reg(70, ids.s1), reg(71, ids.s2)],
+      rosters: [
+        ...data.rosters,
+        { playerId: '00000000-0000-4000-8000-000000000071', teamId: ids.teamA2, sortOrder: 3 },
+      ],
+      awards: [...data.awards, { seasonId: ids.s1, week: 2, field: 'motm1', name: 'Eve Hart' }],
+    };
+    const first = await run(at, false, withEve);
+    if (!first.ok) throw new Error(first.problem);
+    expect(first.done.made.awards).toBe(6);
+    expect(first.done.skipped.awards).toBe(0);
+    const rows = await awardsOf(at.leagueId);
+    // Linked as before: Ada Lane's MVP of week 1.
+    expect(rows).toContainEqual({
+      type: 'MVP',
+      source_key: 'mvp',
+      round: 'Week 1',
+      person: 'Ada Lane',
+      team: null,
+      note: null,
+    });
+    // Eve Hart's award: the name kept as a note, linked to no one.
+    expect(rows).toContainEqual({
+      type: 'Player of the match',
+      source_key: 'motm',
+      round: 'Week 2',
+      person: null,
+      team: null,
+      note: 'Eve Hart',
+    });
+    expect(first.done.refused.filter((r) => r.what === 'award')).toEqual([
+      {
+        what: 'award',
+        name: expect.stringContaining('week 2, Player of the match'),
+        code: 'winner-not-in-season',
+      },
+    ]);
+    const words = describeSourceTransfer(first.plan, first.done, false).join('\n');
+    expect(words).toContain('week 2, Player of the match');
+    expect(words).toContain(
+      'holds no roster place in this season: brought with the name kept as a note',
+    );
+    expect(words).not.toMatch(/Season .*: a week or team it names is not of this season/);
+  });
+
+  it('keeps the name of a winner placed only in an earlier season, and the later season’s other awards come (2.299)', async () => {
+    const at = await madeUpLeague();
+    const data = sampleExport();
+    // Eve Hart has a place in the first season and is registered in the second on no team;
+    // the second season's award to her once refused that season's awards as a whole.
+    const eve = '00000000-0000-4000-8000-000000000038';
+    const reg = (n: number, seasonId: string) => ({
+      id: `00000000-0000-4000-8000-0000000000${n}`,
+      seasonId,
+      personId: eve,
+      name: 'Eve Hart',
+      jerseyNumber: null,
+    });
+    const reversed = {
+      ...data,
+      people: [...data.people, { id: eve }],
+      players: [...data.players, reg(70, ids.s1), reg(71, ids.s2)],
+      rosters: [
+        ...data.rosters,
+        { playerId: '00000000-0000-4000-8000-000000000070', teamId: ids.teamA, sortOrder: 3 },
+      ],
+      awards: [
+        ...data.awards,
+        { seasonId: ids.s2, week: 1, field: 'mvp', name: 'Eve Hart' },
+        { seasonId: ids.s2, week: 1, field: 'champ', name: 'Made-up Rockets' },
+      ],
+    };
+    const first = await run(at, false, reversed);
+    if (!first.ok) throw new Error(first.problem);
+    expect(first.done.made.awards).toBe(7);
+    expect(first.done.skipped.awards).toBe(0);
+    const rows = await awardsOf(at.leagueId);
+    expect(rows.filter((row) => row.team === 'Made-up Rockets')).toHaveLength(1);
+    expect(rows.filter((row) => row.note === 'Eve Hart')).toHaveLength(1);
+    expect(first.done.refused.filter((r) => r.what === 'season' || r.what === 'award')).toEqual([
+      {
+        what: 'award',
+        name: expect.stringContaining('week 1, MVP'),
+        code: 'winner-not-in-season',
+      },
+    ]);
   });
 
   it('gives the awards of a week whose round a published schedule removed to the season, as removing it later would (merge, T-921)', async () => {

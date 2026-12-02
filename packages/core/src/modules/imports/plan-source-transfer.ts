@@ -157,6 +157,11 @@ export type PlannedAward = {
   readonly teamSourceId: string | null;
   /** The name as typed, kept when it matched no one person or team of the season. */
   readonly note: string | null;
+  /**
+   * The name as typed (trimmed, cut as a note is), which the transfer keeps as the note
+   * when the person it matched holds no roster place in the season (T-921, 2.299).
+   */
+  readonly typedName: string;
 };
 
 /**
@@ -868,6 +873,7 @@ export function planSourceTransfer(
         personSourceId,
         teamSourceId,
         note,
+        typedName: cutKeptName(a.name.trim()),
       });
     }
   }

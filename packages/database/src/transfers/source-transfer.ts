@@ -1049,6 +1049,26 @@ export async function transferSourceExport(
               })),
           );
           const rows = [];
+          // The people holding a roster place on a team of the season, the bin included: the
+          // command refuses an award to anyone else (2.299). A winner the plan gives no place
+          // in the season keeps their name as the award's note and the report names the
+          // award, and the season's other awards still come (T-921, the lead's decision after
+          // part 1); one whose planned place this run did not make waits, as any winner does.
+          const plannedHere = new Set(
+            plan.rosters
+              .filter((r) => teamOfSource.get(r.teamSourceId)?.seasonSourceId === season.sourceId)
+              .map((r) => r.personSourceId),
+          );
+          const placed = new Set(
+            (
+              await q<{ person_id: string }>(
+                `select distinct re.person_id from roster_entries re
+                 join teams t on t.league_id = re.league_id and t.id = re.team_id
+                 where re.league_id = $1 and t.season_id = $2`,
+                [seasonId],
+              )
+            ).map((row) => row.person_id),
+          );
           // An award whose winner or week this run did not make is skipped, counted and named
           // in the report, never written with a stand-in a later run could not mend (fix 1,
           // M3); the next run, once they are there, brings it. A week the source's schedule
@@ -1059,11 +1079,16 @@ export async function transferSourceExport(
               award.personSourceId === null ? undefined : personIdOf.get(award.personSourceId);
             const teamId =
               award.teamSourceId === null ? undefined : teamIdOf.get(award.teamSourceId);
+            const noPlace = award.personSourceId !== null && !plannedHere.has(award.personSourceId);
             const personHere =
-              personId !== undefined && peopleReady.has(award.personSourceId ?? '');
+              !noPlace &&
+              personId !== undefined &&
+              peopleReady.has(award.personSourceId ?? '') &&
+              placed.has(personId);
             const teamHere = teamId !== undefined && teamsReady.has(award.teamSourceId ?? '');
-            const winnerReady =
-              award.personSourceId !== null
+            const winnerReady = noPlace
+              ? true
+              : award.personSourceId !== null
                 ? personHere
                 : award.teamSourceId !== null
                   ? teamHere
@@ -1080,6 +1105,13 @@ export async function transferSourceExport(
               });
               continue;
             }
+            if (noPlace) {
+              refused.push({
+                what: 'award',
+                name: `${season.name}, week ${award.week}, ${typeNameOf(award.typeKey)}`,
+                code: 'winner-not-in-season',
+              });
+            }
             rows.push({
               id: await idOf('award', awardKey(award)),
               sourceKey: awardKey(award),
@@ -1087,7 +1119,7 @@ export async function transferSourceExport(
               roundId: roundId ?? null,
               personId: personHere ? (personId ?? null) : null,
               teamId: !personHere && teamHere ? (teamId ?? null) : null,
-              note: award.note,
+              note: noPlace ? award.typedName : award.note,
               sortOrder: award.sortOrder,
             });
           }
