@@ -22,6 +22,8 @@ const gamesKeys: readonly TextKey[] = [
   'admin.games.error.choose-team',
   'admin.games.error.choose-reason',
   'admin.games.error.season-archived',
+  'admin.games.error.league-archived',
+  'admin.games.error.league-suspended',
 ];
 
 const boxScoreKeys: readonly TextKey[] = [

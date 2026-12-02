@@ -369,7 +369,7 @@ export async function ScheduleBuilderPage({
                 }),
         };
   const basis: Basis = {
-    ...seasonControls(holder, season),
+    ...seasonControls(holder, season, addressee.status),
     league,
     seasonSlug: season.slug,
     seasonId: season.id,

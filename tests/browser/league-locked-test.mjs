@@ -1,0 +1,200 @@
+// Step 2.167 (U-9, R-26): a league that cannot be changed says so before you try, in a real
+// browser at phone width, against the web app on its made-up stand-in (APP_ENV=test).
+// Nothing leaves this computer; every team, game and person is made up. Builds the app
+// first unless given --no-build.
+//
+// - The owner of the archived league (Old Meadow) opens Teams, Schedule and Games:
+//   each says once, under the banner, "This league is archived, so nothing here can be
+//   changed.", and offers no form that changes anything (no "Add a team"); a form that
+//   only picks what is shown (method get, a round, a season) stays.
+// - League settings → Privacy: switching names to Hidden (it shows less, R-26) is saved.
+// - The owner of the suspended league (Closed Gate): "has been taken down", and the
+//   banner's promise of an export leads to League settings → Export, which opens (S-277).
+// - No page the owner opened answers "You are not allowed to do that.".
+// - Accessibility checks (T-186) and no sideways scrolling at phone width (A-2).
+// Pictures go to the lane's .local/ (never committed) when LOCKED_PICTURES names a folder.
+import {
+  accessibilityProblems,
+  buildNext,
+  freePort,
+  launch,
+  settingAnswer,
+  startNext,
+  waitFor,
+} from './web-browser-kit.mjs';
+
+const failures = [];
+const checked = [];
+const note = (label, ok, detail = '') => {
+  checked.push(label);
+  if (!ok) failures.push(`${label}${detail ? `: ${detail}` : ''}`);
+};
+const step = async (name, run) => {
+  try {
+    await run();
+  } catch (error) {
+    failures.push(`${name}: ${String(error?.message ?? error).split('\n')[0]}`);
+  }
+};
+
+const league = 'old-meadow';
+const lockedLine = 'This league is archived, so nothing here can be changed.';
+const suspended = 'closed-gate';
+const downLine = 'This league has been taken down, so nothing here can be changed.';
+const notAllowed = 'You are not allowed to do that.';
+const phone = { width: 390, height: 844 };
+const pictures = process.env.LOCKED_PICTURES;
+
+let built = true;
+if (!process.argv.includes('--no-build')) {
+  await step('building the web app', async () => {
+    built = await buildNext();
+    if (!built) throw new Error('next build failed or took over 10 minutes');
+  });
+}
+
+let server;
+let browser;
+const origin = `http://localhost:${await freePort()}`;
+
+if (built) {
+  server = startNext(['start', '--port', new URL(origin).port], {
+    APP_ENV: 'test',
+    PUBLIC_BASE_URL: origin,
+  });
+  await step('starting the server and the browser', async () => {
+    await waitFor(`${origin}/`, server);
+    browser = await launch();
+  });
+}
+
+/** One admin page of the archived league: the sentence once, no form in its content. */
+async function lockedPage(page, path, name, line = lockedLine) {
+  const answer = await page.goto(`${origin}${path}`);
+  note(`${name}: the page opens`, answer?.status() === 200, String(answer?.status()));
+  const lines = page.locator('[data-league-locked]');
+  note(
+    `${name}: the sentence is said once`,
+    (await lines.count()) === 1,
+    String(await lines.count()),
+  );
+  const said = (await lines.first().innerText()).trim();
+  note(`${name}: it says why nothing can be changed`, said === line, said);
+  note(
+    `${name}: the sentence is under the banner, before the page's own content`,
+    await page.evaluate(() => {
+      const line = document.querySelector('[data-league-locked]');
+      const main = document.querySelector('#content main');
+      return (
+        line !== null &&
+        main !== null &&
+        (line.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      );
+    }),
+  );
+  const forms = await page
+    .locator('#content main form:not([method="get"])')
+    .evaluateAll((all) =>
+      all.map((form) => form.getAttribute('data-form') ?? form.outerHTML.slice(0, 120)),
+    );
+  note(`${name}: no form is offered`, forms.length === 0, forms.join(' | '));
+  const text = await page.locator('body').innerText();
+  note(`${name}: nothing says "${notAllowed}"`, !text.includes(notAllowed));
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  note(`${name}: no sideways scrolling at 390`, wide <= phone.width, String(wide));
+  const problems = await accessibilityProblems(page);
+  note(`${name}: accessibility checks`, problems.length === 0, problems.join('; '));
+  if (pictures !== undefined) {
+    await page.screenshot({ path: `${pictures}/locked-${name.toLowerCase()}.png` });
+  }
+}
+
+if (browser) {
+  await step('the owner of the archived league, page by page', async () => {
+    const context = await browser.newContext({ viewport: phone });
+    await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    try {
+      await lockedPage(page, `/${league}/admin/teams`, 'Teams');
+      note(
+        'Teams: no "Add a team"',
+        (await page.getByText('Add a team', { exact: true }).count()) === 0,
+      );
+      note(
+        'Teams: no "Start a new season" either',
+        (await page.getByText('Start a new season', { exact: true }).count()) === 0,
+      );
+      await lockedPage(page, `/${league}/admin/schedule`, 'Schedule');
+      await lockedPage(page, `/${league}/admin/games`, 'Games');
+
+      // Names: Hidden shows less, so it still works in an archived league (R-26).
+      const names = 'section[data-setting="privacy.publicNames"]';
+      await page.goto(`${origin}/${league}/admin/settings?section=privacy&setting=public-names`);
+      const said = (await page.locator('[data-league-locked]').first().innerText()).trim();
+      note('Settings: the sentence is said', said === lockedLine, said);
+      await page.locator(`${names} input[type=radio][value="hidden"]`).check();
+      const answer = await settingAnswer(
+        page,
+        names,
+        page.locator(`${names} button[type=submit]`).first(),
+      );
+      note('Settings: names switched to Hidden are saved', answer.saved, answer.text);
+      note('Settings: nothing says "not allowed"', !answer.text.includes(notAllowed), answer.text);
+      await page.goto(`${origin}/${league}/admin/settings?section=privacy&setting=public-names`);
+      note(
+        'Settings: Hidden is what is kept',
+        await page.locator(`${names} input[type=radio][value="hidden"]`).isChecked(),
+      );
+      if (pictures !== undefined) {
+        await page.screenshot({ path: `${pictures}/locked-settings.png` });
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('the owner of the suspended league: the sentence, and the export', async () => {
+    const context = await browser.newContext({ viewport: phone });
+    await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    try {
+      await lockedPage(page, `/${suspended}/admin/teams`, 'Suspended Teams', downLine);
+      // The banner promises an export (S-277): it leads to it, and it is there.
+      const link = page.locator('.staff-status-band a');
+      note(
+        'the banner names the export',
+        (await link.innerText()).trim() === 'Export it in League settings',
+      );
+      const href = await link.getAttribute('href');
+      note(
+        'it leads to League settings → Export',
+        href === `/${suspended}/admin/settings/export`,
+        String(href),
+      );
+      const answer = await page.goto(`${origin}${href}`);
+      note('the export page opens', answer?.status() === 200, String(answer?.status()));
+      note(
+        'it offers "Prepare export"',
+        (await page.locator('form[data-form="prepare-export"]').count()) === 1,
+      );
+      if (pictures !== undefined) {
+        await page.goto(`${origin}/${suspended}/admin/teams`);
+        await page.screenshot({ path: `${pictures}/locked-suspended.png` });
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+await browser?.close();
+server?.child.kill();
+
+console.log(`league-locked: ${checked.length} checks`);
+if (failures.length > 0) {
+  console.error(failures.map((failure) => `FAILED ${failure}`).join('\n'));
+  process.exit(1);
+}
+console.log('league-locked: every check passed');

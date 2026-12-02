@@ -24,6 +24,7 @@ import { runSettingsAction, type SettingsAction } from './run-settings-action.ts
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import { answerSavedAt, refusedWith, typedOf, type FormState } from '../list-forms/index.ts';
@@ -94,7 +95,9 @@ export async function saveSettingAction(_state: FormState, form: FormData): Prom
   if (result.kind === 'refused') {
     const label = (described?.label ?? 'adminSettings.field.value') as TextKey;
     const asTick = fields['value'] === tickValue;
-    const refusal = settingRefusal(label, result.command, result.code, asTick);
+    // In an archived or suspended league, said by its state (step 2.167).
+    const code = lockedRefusalCode(result.code, view.context.league.status);
+    const refusal = settingRefusal(label, result.command, code, asTick);
     // Not allowed: said where it was tapped, the page not drawn again (as Profile).
     if (result.code === 'not-allowed') {
       return { kind: 'refused', code: result.code, typed: fields, wrong: [], said: refusal.said };
@@ -171,7 +174,8 @@ async function answerProfileForm(
     () => work({ context, ports, fields }),
   );
   if (result.kind === 'refused') {
-    const refusal = profileRefusal(formName, result.command, result.code, result.issues);
+    const code = lockedRefusalCode(result.code, view.context.league.status);
+    const refusal = profileRefusal(formName, result.command, code, result.issues);
     // Not allowed: said where it was tapped, the page not drawn again (as a team's page).
     if (result.code === 'not-allowed') {
       return { kind: 'refused', code: result.code, typed: fields, wrong: [], said: refusal.said };

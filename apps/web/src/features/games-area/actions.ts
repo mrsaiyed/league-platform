@@ -38,6 +38,7 @@ import { redirect } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
 import { questionKeyOf, questionTimesHere } from '../../server/question-times.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
@@ -182,7 +183,7 @@ export async function finalScoreAction(
   form: FormData,
 ): Promise<FinalScoreState> {
   const fields = typedOf(form);
-  const { context, list } = await gamesOf(fields);
+  const { context, league, list } = await gamesOf(fields);
   const gameId = gameIdOf(fields['gameId']);
   const typed = {
     awayScore: fields['awayScore'] ?? '',
@@ -218,11 +219,13 @@ export async function finalScoreAction(
     await showSaved(`${list}#${savedLineAnchor}`);
     return untouched;
   }
+  // In an archived or suspended league, said by its state (step 2.167).
+  const code = lockedRefusalCode(result.code, league.status);
   return refused(
-    result.code,
+    code,
     typed,
-    result.code === 'tie-not-allowed' ? scoreFields : [],
-    t(gamesProblemKey(result.code)),
+    code === 'tie-not-allowed' ? scoreFields : [],
+    t(gamesProblemKey(code)),
   );
 }
 
@@ -239,7 +242,8 @@ async function act(
   const { context, league, list } = await gamesOf(fields);
   const gameId = gameIdOf(fields['gameId']);
   if (action === 'postpone' && newDateRefused(fields, await mayGiveNewDates(league, context))) {
-    return refused('not-allowed', fields, [], t(gamesProblemKey('not-allowed')));
+    const code = lockedRefusalCode('not-allowed', league.status);
+    return refused(code, fields, [], t(gamesProblemKey(code)));
   }
   const { games } = await webPorts();
   // A postponed game put back on its date: its season, read before, so a new date the
@@ -299,7 +303,7 @@ async function act(
       ? field === 'reason'
         ? 'choose-reason'
         : 'choose-team'
-      : result.code;
+      : lockedRefusalCode(result.code, league.status);
   return refused(code, fields, fieldWrong ? [field] : [], t(gamesProblemKey(code)));
 }
 
@@ -356,9 +360,13 @@ export async function putBackAction(_state: FormState, form: FormData): Promise<
 async function onBoxScore(action: BoxScoreAction, fields: TypedFields) {
   const { context, ...rest } = await gamesOf(fields);
   const { games } = await webPorts();
-  const result = await requests().once(requestKeyOf(context, fields), () =>
+  const answer = await requests().once(requestKeyOf(context, fields), () =>
     runBoxScoreAction(action, fields, context, games.deps),
   );
+  // In an archived or suspended league, said by its state (step 2.167).
+  const result = answer.ok
+    ? answer
+    : { ...answer, code: lockedRefusalCode(answer.code, rest.league.status) };
   return { result, context, gameId: gameIdOf(fields['gameId']), ...rest };
 }
 

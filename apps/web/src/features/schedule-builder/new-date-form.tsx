@@ -10,6 +10,7 @@ import {
   listVenues,
   moveDraftGame,
   type CommandContext,
+  type LeagueStatus,
   type VenueWithCourts,
 } from '@srleagues/core';
 import { webPorts } from '../../server/container.ts';
@@ -54,7 +55,10 @@ export type NewDates = ReadonlyMap<string, NewDate>;
  */
 export async function readNewDates(
   league: string,
-  addressee: Parameters<typeof leagueUrl>[0] & { readonly id: string },
+  addressee: Parameters<typeof leagueUrl>[0] & {
+    readonly id: string;
+    readonly status: LeagueStatus;
+  },
   context: CommandContext,
   games: readonly { readonly id: string; readonly seasonId: string }[],
 ): Promise<NewDates> {
@@ -69,7 +73,7 @@ export async function readNewDates(
   const schedule = leagueUrl(addressee, 'admin-area', { area: 'schedule' });
   for (const seasonId of new Set(games.map((g) => g.seasonId))) {
     const season = seasons.find((s) => s.id === seasonId);
-    if (season === undefined || !seasonControls(holder, season).canEdit) continue;
+    if (season === undefined || !seasonControls(holder, season, addressee.status).canEdit) continue;
     const drafted = await getScheduleDraft(context, { seasonId }, deps);
     if (!drafted.ok) continue;
     const draft = drafted.value;
@@ -119,13 +123,13 @@ export async function readNewDates(
  * now" is offered, and taken, only then (step 2.53 fix round).
  */
 export async function mayGiveNewDates(
-  addressee: { readonly id: string },
+  addressee: { readonly id: string; readonly status: LeagueStatus },
   context: CommandContext,
 ): Promise<boolean> {
   const ports = await webPorts();
   const holder = await ports.accessOf(context);
   const seasons = await ports.scheduleAdmin.seasonsOf(addressee.id, holder);
-  return seasons.some((s) => seasonControls(holder, s).canEdit);
+  return seasons.some((s) => seasonControls(holder, s, addressee.status).canEdit);
 }
 
 /**

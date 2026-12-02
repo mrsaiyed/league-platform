@@ -21,6 +21,9 @@ const done = {
 
 const problems = {
   'not-allowed': () => t('schedule.admin.error.not-allowed'),
+  // An archived or suspended league (step 2.167): said by its state.
+  'league-archived': () => t('error.league-archived'),
+  'league-suspended': () => t('error.league-suspended'),
   // The refusals only "Generate" meets (step 2.74 part 2).
   'no-account': () => t('error.scheduling.start_schedule_generation.no-account'),
   'unknown-locked-game': () => t('error.scheduling.start_schedule_generation.unknown-locked-game'),

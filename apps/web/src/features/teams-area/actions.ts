@@ -28,6 +28,7 @@ import { redirect } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
 import { filesHeldOf, requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import {
@@ -121,7 +122,8 @@ async function answerTeamForm(
     const refusal = teamFormRefusal(
       formName,
       answer.command,
-      answer.code,
+      // In an archived or suspended league, said by its state (step 2.167).
+      lockedRefusalCode(answer.code, view.context.league.status),
       fields,
       result.issues,
       result.taken,
@@ -202,7 +204,7 @@ export async function createTeamAction(_state: FormState, form: FormData): Promi
       const taken = takenRefusal(code, fields, await othersOf(ports, context, season?.id));
       if (taken !== undefined) return refusedWith(code, fields, [taken.box], taken.why);
     }
-    const refusal = createTeamRefusal(code, issues);
+    const refusal = createTeamRefusal(lockedRefusalCode(code, view.context.league.status), issues);
     return refusedWith(code, fields, refusal.wrong, t(refusal.said));
   }
   const teamId = outcome.value.teamId;
