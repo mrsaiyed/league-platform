@@ -92,9 +92,9 @@ League: faraj
 Database: the database postgres on db.abcdefghijklmnopqrst.supabase.co:5432, Supabase project abcdefghijklmnopqrst, NOT on this computer: a hosted database; ...
 
 What --apply will do (worked out just now by a dry run; nothing was changed yet):
-  Would make: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games, 3 results, 0 awards and 0 sponsors.
-  Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.
-  Would skip, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.
+  Would make: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games, 3 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
+  Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
+  Would skip, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
 The league in that database: Faraj League, short name faraj, unpublished (a draft).
 
 Supabase project: abcdefghijklmnopqrst
@@ -127,9 +127,9 @@ A made-up example:
 
 ```text
 The transfer ran. The league is still unpublished: nothing was published.
-Made: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games, 3 results, 0 awards and 0 sponsors.
-Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.
-Skipped, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.
+Made: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games, 3 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
+Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
+Skipped, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
 Opened 2 seasons (Fall 2025, Spring 2026) so publishing the league shows them: the league's starting rules where a season had none, its standings worked out, each one running, the export's current season also the league's current one. Nothing was finished. Fall 2025 is a past season left running: finish each in League settings (the season) once you have checked it. Each season's rules, state and the current season stay yours to change in League settings.
 
 Everything was placed.
@@ -169,9 +169,13 @@ Each line says what happened; most need nothing from you. What to do:
 - **is a forfeit with … statistic values**: the old site gave this forfeit numbers but no score; nothing to do, a forfeit counts no numbers here.
 - A forfeit the old site had scored (played, then ruled a forfeit) is not listed here: the report lists it under "Brought as the forfeit the source says", with the old score. Its page says the old site kept that score and that its numbers are not counted. The totals check names that game for each player whose totals differ because of it. If the game should count as played, open it, reopen it and enter the score (S-218).
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.
-- **is not brought by this transfer: it waits for a later step**: photos, play-by-play and the league's own text (they come later). A season's awards now come across: a name that matches nobody of the season is kept on its award as a note and listed, never dropped. Sponsors come across too: each on its season, a conference's on the division of that name, its old label as its tier.
+- **is not brought by this transfer: it waits for a later step**: photos and the league's own text (they come later). A season's awards now come across: a name that matches nobody of the season is kept on its award as a note and listed, never dropped. Sponsors come across too: each on its season, a conference's on the division of that name, its old label as its tier. A game's play-by-play comes across too: its page shows it under "Play by play" with the line "Plays from the old site", each player by their name here, never by the names the old log kept (T-936).
 - **logo not brought: add it in League settings when sponsors can carry a picture**: the old site's logo address is not fetched during a transfer. Nothing to do now; the sponsor shows by its name.
 - **matches no division of the season: brought as a sponsor of the whole season**: the old conference name matches no division here. Rename the division or leave the sponsor on the whole season.
+- **… plays of its play-by-play could not be read (plays …)**: the old log has a play its tracker would have refused (a foul taken back that was never given, a player swapped who was not in). Those plays are left out; the rest are brought. Nothing to do.
+- **its play-by-play log could not be read: not brought**: the game's log is not in the shape the old site saves. The game and its box score are brought; it shows no play-by-play.
+- **… players of its play-by-play matched no one brought: their plays are shown without a name**: a player in the log is not on the season's registrations. Their plays show with their team only (S-296).
+- **play-by-play logs of a game not brought: not brought**: the log's game was not brought (see its own line above); nothing to do for the log.
 - **The platform refused these, or left them out**: each line names the season, team, person or game and why (a name or number already taken, a tie the rules do not allow). Fix the thing it names in the league, or in a copy of the export, and run `--apply` again. Two reasons need something else:
   - **the account the transfer acts as may not do this**: the email after `--as` is not the league's owner or one of its admins. Run it again with the owner's email (or an admin's).
   - **the season is archived**: someone archived that season in the league, and an archived season cannot change. If you want the rest brought in, un-archive it in League settings and run `--apply` again; if it was archived on purpose, leave it.

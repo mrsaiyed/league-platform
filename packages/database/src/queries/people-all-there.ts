@@ -8,6 +8,7 @@ export async function peopleAllThere(
 ): Promise<boolean> {
   const wanted = [...new Set(personIds.map((id) => id.toLowerCase()))];
   if (wanted.length === 0) return true;
+  // Bounded: the named ids only (at most the play-by-play's players).
   const rows = await transactionOf(scope)
     .selectFrom('people')
     .select('id')

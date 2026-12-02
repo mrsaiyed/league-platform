@@ -108,6 +108,8 @@ export const enGame = {
   'game.plays': 'Play by play',
   'game.playsAsOpened': 'These are the plays up to when you opened this page.',
   'game.playsBeforeStart': 'Before the start',
+  // Under "Play by play" of a game whose plays a transfer brought (step 2.284, P7, T-936).
+  'game.playsFromOldSite': 'Plays from the old site',
   'game.postponed': 'This game has been postponed.',
   // Beside the scoreboard of a live game while the page has lost its live connection a few
   // seconds (step 2.104; 2.106, M18); gone once it is back.
