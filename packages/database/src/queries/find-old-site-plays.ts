@@ -1,5 +1,5 @@
 // A game's plays from the old site (step 2.284, T-936), or undefined when it has none: the
-// engine's plays, each player by a person id of the league or null, never a name.
+// platform's play words, each player by a person id of the league or null, never a name.
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function findOldSitePlays(

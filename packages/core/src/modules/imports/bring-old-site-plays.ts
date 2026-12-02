@@ -7,7 +7,12 @@
 // score (T-806). It writes into a completed or archived season on purpose: bringing a
 // finished season's games is what a transfer is for.
 import { z } from 'zod';
-import { hasPermission, recordActivity } from '../access/index.ts';
+import {
+  hasPermission,
+  leagueScope,
+  readOnlyLeagueStatuses,
+  recordActivity,
+} from '../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { oldSitePlaysMax } from './old-site-plays.ts';
 import type { OldSitePlaysTx } from './ports.ts';
@@ -53,7 +58,13 @@ export const bringOldSitePlays = defineCommand({
     gameId: z.uuid(),
     plays: z.array(Play).min(1).max(oldSitePlaysMax),
   }),
-  allowed: (context, _input, tx: OldSitePlaysTx) => hasPermission(context, tx, 'schedule.import'),
+  // `schedule.import` over the whole league, and not while the league is archived or
+  // suspended (U-9): a read-only league takes no transfer.
+  allowed: async (context, _input, tx: OldSitePlaysTx) => {
+    if (!(await hasPermission(context, tx, 'schedule.import', leagueScope))) return false;
+    const status = await tx.access.leagueStatus();
+    return status !== undefined && !readOnlyLeagueStatuses.includes(status);
+  },
   run: async ({
     context,
     input,
