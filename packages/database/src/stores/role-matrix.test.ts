@@ -160,6 +160,7 @@ import {
   bringTransferredAwards,
   readAwards,
   renameAwardType,
+  clearAwardNote,
   type ContentTx,
   recordForfeit,
   recordImportedScores,
@@ -1404,6 +1405,34 @@ const gameCommandRows: readonly Row[] = [
       },
     }),
     run: (c, i) => renameAwardType(c, i, contentDeps),
+  },
+  // A kept note cleared (T-921): `content.edit` over the whole league, not in a read-only one.
+  {
+    command: 'content.clear_award_note',
+    name: 'remove a name kept on an award',
+    needs: 'content.edit',
+    prepare: async (league) => {
+      const type = await one<{ id: string }>(
+        pglite,
+        `insert into award_types (league_id, name) values ($1, 'Clear award') returning id`,
+        [league.leagueId],
+      );
+      const season = await one<{ id: string }>(
+        pglite,
+        `insert into seasons (league_id, program_id, slug, name)
+         values ($1, $2, 'cn-' || substr(md5(random()::text), 1, 10), 'Clear note season')
+         returning id`,
+        [league.leagueId, league.programId],
+      );
+      const award = await one<{ id: string }>(
+        pglite,
+        `insert into awards (league_id, season_id, award_type_id, note)
+         values ($1, $2, $3, 'Made-up kept name') returning id`,
+        [league.leagueId, season.id, type.id],
+      );
+      return { input: { awardId: award.id } };
+    },
+    run: (c, i) => clearAwardNote(c, i, contentDeps),
   },
   // What League settings → Awards draws (step 2.282): `content.edit` over the whole league; a
   // read, so it works in an archived or suspended league too.

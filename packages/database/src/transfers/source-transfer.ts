@@ -301,10 +301,9 @@ export async function transferSourceExport(
   const idOf = (kind: SourceTransferRowKind, key: string) => sourceTransferId(leagueId, kind, key);
   const awardKey = (a: SourceTransferPlan['awards'][number]) =>
     `${a.seasonSourceId}/${a.week}/${a.field}`;
-  const awardName = (a: SourceTransferPlan['awards'][number]): string =>
-    options.data.awards
-      .find((x) => x.seasonId === a.seasonSourceId && x.week === a.week && x.field === a.field)
-      ?.name.trim() ?? a.field;
+  // An award is named in the report by its season, week and award, never by the winner's name.
+  const typeNameOf = (key: string): string =>
+    plan.awardTypes.find((t) => t.key === key)?.name ?? key;
   const divisionKey = (seasonSourceId: string, name: string) =>
     `${seasonSourceId}/${name.trim().toLowerCase()}`;
   const seasonIdOf = new Map<string, string>();
@@ -1039,6 +1038,10 @@ export async function transferSourceExport(
               })),
           );
           const rows = [];
+          // An award whose winner or week this run did not make is skipped, counted and named
+          // in the report, never written with a stand-in a later run could not mend (fix 1,
+          // M3); the next run, once they are there, brings it. A week the source's schedule
+          // never had is the season's own award.
           for (const award of seasonAwards) {
             const roundId = roundIdOf.get(award.week);
             const personId =
@@ -1048,15 +1051,30 @@ export async function transferSourceExport(
             const personHere =
               personId !== undefined && peopleReady.has(award.personSourceId ?? '');
             const teamHere = teamId !== undefined && teamsReady.has(award.teamSourceId ?? '');
+            const winnerReady =
+              award.personSourceId !== null
+                ? personHere
+                : award.teamSourceId !== null
+                  ? teamHere
+                  : award.note !== null;
+            const roundReady = roundId === undefined || (await there('rounds', roundId));
+            if (!winnerReady || !roundReady) {
+              skipped.awards += 1;
+              refused.push({
+                what: 'award',
+                name: `${season.name}, week ${award.week}, ${typeNameOf(award.typeKey)}`,
+                code: winnerReady ? 'round-not-ready' : 'winner-not-ready',
+              });
+              continue;
+            }
             rows.push({
               id: await idOf('award', awardKey(award)),
               sourceKey: awardKey(award),
               awardTypeId: await idOf('award-type', award.typeKey),
-              roundId: roundId !== undefined && (await there('rounds', roundId)) ? roundId : null,
-              personId: personHere ? personId : null,
-              teamId: !personHere && teamHere ? teamId : null,
-              // A winner the run could not make keeps the old name, never nothing.
-              note: personHere || teamHere ? null : (award.note ?? awardName(award)),
+              roundId: roundId ?? null,
+              personId: personHere ? (personId ?? null) : null,
+              teamId: !personHere && teamHere ? (teamId ?? null) : null,
+              note: award.note,
               sortOrder: award.sortOrder,
             });
           }

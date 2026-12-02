@@ -60,8 +60,15 @@ export type ContentStore = {
   /** Adds it; false when a row of that id is already there (left as it is). Throws for an
    * id not worked out from this league and the source key. */
   insertAward(award: NewAward): Promise<boolean>;
+  /** Clears its kept note; false when it is not there or has none (T-921). */
+  clearAwardNote(awardId: string): Promise<boolean>;
   /** Whether the season is the league's and not in the bin. */
   seasonThere(seasonId: string): Promise<boolean>;
+  /** Whether every round and team given is that season's (a binned team still is). */
+  seasonHoldsAll(
+    seasonId: string,
+    parts: { readonly roundIds: readonly string[]; readonly teamIds: readonly string[] },
+  ): Promise<boolean>;
 };
 
 export type ContentTx = CommandTx & {

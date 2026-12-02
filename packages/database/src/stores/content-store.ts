@@ -3,11 +3,13 @@
 import type { ContentStore } from '@srleagues/core';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
+  clearAwardNote,
   findAwardType,
   insertAward,
   insertAwardType,
   listAwardTypes,
   listKeptAwardNotes,
+  seasonHoldsAll,
   seasonNotBinned,
   updateAwardTypeName,
 } from '../queries/index.ts';
@@ -21,6 +23,8 @@ export function contentStore(scope: LeagueScope): ContentStore {
     renameAwardType: (awardTypeId, name, version) =>
       updateAwardTypeName(scope, awardTypeId, name, version),
     insertAward: (award) => insertAward(scope, award),
+    clearAwardNote: (awardId) => clearAwardNote(scope, awardId),
     seasonThere: (seasonId) => seasonNotBinned(scope, seasonId),
+    seasonHoldsAll: (seasonId, parts) => seasonHoldsAll(scope, seasonId, parts),
   };
 }

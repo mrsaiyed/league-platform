@@ -157,6 +157,18 @@ export type PlannedAward = {
   readonly note: string | null;
 };
 
+/** The longest note an award keeps (the table's `awards_note_length`). */
+export const awardNoteMax = 120;
+
+/** A kept name cut to `awardNoteMax` UTF-16 units, never through a character's middle. */
+export function cutKeptName(name: string): string {
+  if (name.length <= awardNoteMax) return name;
+  let cut = name.slice(0, awardNoteMax);
+  const last = cut.charCodeAt(cut.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1);
+  return cut.trimEnd();
+}
+
 /** The source's award columns: the award each belongs to and its place in it. */
 export const sourceAwardTypes: readonly (PlannedAwardType & {
   readonly fields: readonly string[];
@@ -210,6 +222,13 @@ export type NotPlaced =
       readonly week: number;
       readonly award: string;
       readonly name: string;
+    }
+  | {
+      readonly kind: 'award-name-cut';
+      readonly season: string;
+      readonly week: number;
+      readonly award: string;
+      readonly limit: number;
     };
 
 /** A person whose seasons the founder confirms, with the name each season gave. */
@@ -774,7 +793,19 @@ export function planSourceTransfer(
           : null;
       const teamSourceId =
         personSourceId === null && teamIds.length === 1 ? (teamIds[0] ?? null) : null;
-      const note = personSourceId === null && teamSourceId === null ? a.name.trim() : null;
+      const typed = personSourceId === null && teamSourceId === null ? a.name.trim() : null;
+      // A kept name longer than an award's note takes is cut, and the report says so: one
+      // long name never costs the season its awards (fix 1, M4).
+      const note = typed === null ? null : cutKeptName(typed);
+      if (typed !== null && note !== typed) {
+        notPlaced.push({
+          kind: 'award-name-cut',
+          season: seasonNameOf.get(a.seasonId) ?? a.seasonId,
+          week: a.week,
+          award: type.name,
+          limit: awardNoteMax,
+        });
+      }
       if (note !== null) {
         notPlaced.push({
           kind: 'award-name-kept',

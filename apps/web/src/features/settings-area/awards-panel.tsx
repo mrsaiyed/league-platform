@@ -11,7 +11,7 @@ import type { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { ListForm } from '../list-forms/index.ts';
-import { renameAwardAction } from './awards-actions.ts';
+import { clearAwardNoteAction, renameAwardAction } from './awards-actions.ts';
 import { settingAddress } from './section-address.ts';
 
 type LeaguePageView = Awaited<ReturnType<typeof loadLeaguePage>>;
@@ -91,6 +91,20 @@ export function AwardsPanel({
                   award: note.typeName,
                   note: note.note,
                 })}
+                {mayChange ? (
+                  <ListForm
+                    action={clearAwardNoteAction}
+                    permalink={address}
+                    hidden={{
+                      league: league.slug,
+                      award: note.awardId,
+                      [requestTokenField]: randomUUID(),
+                    }}
+                    name={`award-note-${note.awardId}`}
+                    label={t('adminSettings.awards.clearNote')}
+                    button={t('adminSettings.awards.clearNote')}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>

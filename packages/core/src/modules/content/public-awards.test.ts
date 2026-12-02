@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { defaultNamePolicy, type NamePolicy, type PersonForDisplay } from '../people/index.ts';
+import {
+  defaultNamePolicy,
+  type NamePolicy,
+  type PersonForDisplay,
+  type TeamStatsSetting,
+} from '../people/index.ts';
 import { keptNoteShown, publicSeasonAwards, type SeasonAwardRow } from './public-awards.ts';
 
 const leagueId = 'league-1';
@@ -13,6 +18,14 @@ const adult: PersonForDisplay = {
   nameRequest: 'none',
 };
 
+const shownTeam: TeamStatsSetting = {
+  leagueId,
+  teamId: 'team-1',
+  statsVisibility: 'everyone',
+  rosterVisibility: 'shown',
+};
+const onTeam = { places: [shownTeam] };
+
 function row(overrides: Partial<SeasonAwardRow>): SeasonAwardRow {
   return {
     awardTypeId: 'type-mvp',
@@ -23,6 +36,7 @@ function row(overrides: Partial<SeasonAwardRow>): SeasonAwardRow {
     roundLabel: 'Week 1',
     sortOrder: 0,
     person: null,
+    places: [],
     teamName: null,
     note: null,
     ...overrides,
@@ -33,7 +47,7 @@ describe('publicSeasonAwards (step 2.282)', () => {
   it('lists weeks newest first, each award by its order, winners by theirs', () => {
     const weeks = publicSeasonAwards(
       [
-        row({ person: adult }),
+        row({ person: adult, ...onTeam }),
         row({ roundId: 'round-2', roundNumber: 2, roundLabel: 'Week 2', teamName: 'Hawks' }),
         row({ awardTypeId: 'type-akhlaq', typeName: 'Akhlaq', typeSort: 0, teamName: 'Owls' }),
         row({ sortOrder: 1, teamName: 'Lions' }),
@@ -82,12 +96,27 @@ describe('publicSeasonAwards (step 2.282)', () => {
 
   it('names a person by the league rules, and keeps off one the rules hide', () => {
     const where = { leagueId, audience: 'adult' as const, policy: initials };
-    expect(publicSeasonAwards([row({ person: adult })], where)[0]?.awards[0]?.winners).toEqual([
-      { kind: 'person', text: 'Amina Y.' },
-    ]);
+    expect(
+      publicSeasonAwards([row({ person: adult, ...onTeam })], where)[0]?.awards[0]?.winners,
+    ).toEqual([{ kind: 'person', text: 'Amina Y.' }]);
     const hidden = { ...where, policy: { ...defaultNamePolicy, names: 'hidden' as const } };
-    expect(publicSeasonAwards([row({ person: adult })], hidden)[0]?.awards[0]?.winners).toEqual([
-      { kind: 'not-shown' },
-    ]);
+    expect(
+      publicSeasonAwards([row({ person: adult, ...onTeam })], hidden)[0]?.awards[0]?.winners,
+    ).toEqual([{ kind: 'not-shown' }]);
+  });
+
+  it('keeps off a person whose roster or statistics the public is not sent (S-259, S-22)', () => {
+    const where = { leagueId, audience: 'youth' as const, policy: fullNames };
+    const child: PersonForDisplay = { ...adult, firstName: 'Sami', isMinor: true };
+    const staffOnly = { ...shownTeam, teamId: 'team-2', rosterVisibility: 'staff' };
+    const statsStaff = { ...shownTeam, teamId: 'team-3', statsVisibility: 'staff' as const };
+    expect(
+      publicSeasonAwards([row({ person: child, ...onTeam })], where)[0]?.awards[0]?.winners,
+    ).toEqual([{ kind: 'person', text: 'Sami Y.' }]);
+    for (const places of [[staffOnly], [shownTeam, staffOnly], [statsStaff], []]) {
+      const weeks = publicSeasonAwards([row({ person: child, places })], where);
+      expect(weeks[0]?.awards[0]?.winners, JSON.stringify(places)).toEqual([{ kind: 'not-shown' }]);
+      expect(JSON.stringify(weeks)).not.toMatch(/Sami|S\. ?Y\./);
+    }
   });
 });

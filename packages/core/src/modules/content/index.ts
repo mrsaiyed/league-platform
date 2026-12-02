@@ -22,6 +22,7 @@ export {
   type BringTransferredAwardsError,
   type BroughtAwards,
 } from './commands/bring-transferred-awards.ts';
+export { clearAwardNote } from './commands/clear-award-note.ts';
 export {
   awardTypeNameMax,
   renameAwardType,

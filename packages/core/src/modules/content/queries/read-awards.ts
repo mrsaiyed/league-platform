@@ -4,11 +4,14 @@
 import { z } from 'zod';
 import { hasPermission, leagueScope } from '../../access/index.ts';
 import { defineCommand, ok, type Result } from '../../../command/index.ts';
+import { mayEditContent } from '../policy.ts';
 import type { AwardTypeRecord, ContentTx, KeptAwardNote } from '../ports.ts';
 
 export type AwardsView = {
   readonly types: readonly AwardTypeRecord[];
   readonly notes: readonly KeptAwardNote[];
+  /** Whether the reader may rename and clear now (`content.edit`, the league not read-only). */
+  readonly mayEdit: boolean;
 };
 
 export const readAwards = defineCommand({
@@ -18,9 +21,10 @@ export const readAwards = defineCommand({
   // A read: it works in an archived or suspended league too (U-9), for whoever may edit.
   allowed: (context, _input, tx: ContentTx) =>
     hasPermission(context, tx, 'content.edit', leagueScope),
-  run: async ({ tx }): Promise<Result<AwardsView, never>> =>
+  run: async ({ context, tx }): Promise<Result<AwardsView, never>> =>
     ok({
       types: await tx.content.listAwardTypes(),
       notes: await tx.content.listKeptNotes(),
+      mayEdit: await mayEditContent(context, tx),
     }),
 });

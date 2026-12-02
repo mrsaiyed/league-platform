@@ -3,8 +3,16 @@
 // rules. A kept note is the old site's typed name that matched nobody: it may be a child's,
 // so it is shown only where nobody can be a child and the league shows full names; anywhere
 // else the page says the name was not matched, and the note is for admins alone (T-921).
+// A person is named only as a box score or a roster names them (fix 1): by every roster
+// place they hold in the award's season, each team's roster setting (S-259) and its
+// statistics level (S-22); one place withheld, or none at all, and the name is not shown.
 import type { Audience } from '../leagues/index.ts';
-import { showName, type NamePolicy, type PersonForDisplay } from '../people/index.ts';
+import {
+  showName,
+  type NamePolicy,
+  type PersonForDisplay,
+  type TeamStatsSetting,
+} from '../people/index.ts';
 import { publicViewer } from '../people/index.ts';
 
 /** One award given, as the database reads it for a season's page (no person id leaves it). */
@@ -18,6 +26,11 @@ export type SeasonAwardRow = {
   readonly sortOrder: number;
   /** The person given it, read for display only; null when none. */
   readonly person: PersonForDisplay | null;
+  /**
+   * The person's roster places in the award's season (their teams' roster and statistics
+   * settings, the bin and those who left included); empty when none or no person.
+   */
+  readonly places: readonly TeamStatsSetting[];
   readonly teamName: string | null;
   readonly note: string | null;
 };
@@ -55,13 +68,16 @@ function winnerOf(
   policy: NamePolicy,
 ): PublicAwardWinner {
   if (row.person !== null) {
-    const shown = showName(row.person, {
-      audience,
-      policy,
-      viewer: publicViewer(leagueId),
-      statsOf: null,
-    });
-    return shown.shown ? { kind: 'person', text: shown.text } : { kind: 'not-shown' };
+    const person = row.person;
+    // On no team of the season: nothing says the public may see them, so they are not shown.
+    if (row.places.length === 0) return { kind: 'not-shown' };
+    const named = row.places.map((place) =>
+      showName(person, { audience, policy, viewer: publicViewer(leagueId), statsOf: place }),
+    );
+    const first = named[0];
+    return first !== undefined && first.shown && named.every((n) => n.shown)
+      ? { kind: 'person', text: first.text }
+      : { kind: 'not-shown' };
   }
   if (row.teamName !== null) return { kind: 'team', text: row.teamName };
   if (row.note !== null && keptNoteShown(audience, policy)) return { kind: 'note', text: row.note };

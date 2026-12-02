@@ -17,6 +17,7 @@ export const enActivity = {
   'activity.access.revoke_grant': "Removed someone's access as {role}",
   'activity.access.withdraw_ownership_offer': 'Withdrew the offer to hand the league over',
   'activity.content.bring_transferred_awards': 'Brought a season’s awards from the old site',
+  'activity.content.clear_award_note': 'Removed a name kept on an award',
   'activity.content.rename_award_type': 'Renamed an award',
   'activity.exports.download': 'Downloaded an export',
   'activity.exports.request': 'Asked for an export',

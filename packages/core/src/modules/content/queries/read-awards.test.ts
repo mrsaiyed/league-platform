@@ -41,6 +41,8 @@ const content: ContentStore = {
   renameAwardType: async () => undefined,
   insertAward: async () => false,
   seasonThere: async () => false,
+  seasonHoldsAll: async () => false,
+  clearAwardNote: async () => false,
 };
 
 function world(grants: Grant[] = [grantOf(adminId, 'admin')]) {
@@ -68,7 +70,7 @@ describe('content.read_awards (step 2.282, T-921)', () => {
     const { deps, as } = world();
     expect(await readAwards(as(adminId), {}, deps)).toEqual({
       ok: true,
-      value: { types, notes },
+      value: { types, notes, mayEdit: true },
     });
   });
 

@@ -32,7 +32,8 @@ export type SourceTransferRefusal = {
     | 'schedule'
     | 'result'
     | 'line'
-    | 'lineage';
+    | 'lineage'
+    | 'award';
   /** What it was, named so the founder can find it in the export (a game by season, week and teams). */
   readonly name: string;
   readonly code: string;
@@ -69,6 +70,11 @@ export type SourceTransferDone = {
 /** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
 const refusalWords: Readonly<Record<string, string>> = {
   'season-slug-taken': 'another season already has this short name',
+  'winner-not-ready':
+    'the player or team it was given to was not added in this run: run the transfer again once they are',
+  'round-not-ready':
+    'its week was not added in this run: run the transfer again once the schedule is',
+  'not-in-season': 'a week or team it names is not of this season',
   'division-name-taken': 'another division of the season already has this name',
   'team-short-name-taken': 'another team of the season already has this short name',
   'team-name-taken': 'another team of the season already has this name',
@@ -103,6 +109,7 @@ const what: Readonly<Record<SourceTransferRefusal['what'], string>> = {
   result: 'Result of',
   line: 'Game line of',
   lineage: 'Team',
+  award: 'Award',
 };
 
 export const notPlacedInWords = (item: NotPlaced): string => {
@@ -135,6 +142,8 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `${item.values} season totals typed in by hand were not brought (the platform counts totals from the games).`;
     case 'award-name-kept':
       return `In ${echoValue(item.season)}, week ${item.week}, ${echoValue(item.award)}: "${echoValue(item.name)}" matches no one player or team of the season: the award is brought with the name kept as a note.`;
+    case 'award-name-cut':
+      return `In ${echoValue(item.season)}, week ${item.week}, ${echoValue(item.award)}: the name kept is longer than ${item.limit} characters: only its first ${item.limit} are kept.`;
     case 'waiting':
       return `${echoValue(item.table)} (${item.rows} rows) is not brought by this transfer: it waits for a later step.`;
   }

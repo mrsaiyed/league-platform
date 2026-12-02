@@ -2,7 +2,10 @@
 // transfer only, as keepForfeitOldScore is, so it is a caller-only command no form or
 // job reaches (T-746). Every row comes with an id the transfer worked out from the
 // source (T-608): one already there is left as it is (an admin's rename stands) and
-// counted as found, so a second run changes nothing.
+// counted as found, so a second run changes nothing. Every round and team given must be
+// the season's own (fix 1): an award never lands under another season's week. It writes
+// into a completed or archived season on purpose: bringing a finished season's awards is
+// what a transfer is for (T-921), so it names no archived-season check.
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -10,7 +13,9 @@ import { mayEditContent } from '../policy.ts';
 import type { ContentTx } from '../ports.ts';
 import { awardTypeNameMax } from './rename-award-type.ts';
 
-export type BringTransferredAwardsError = { readonly code: 'season-not-found' };
+export type BringTransferredAwardsError = {
+  readonly code: 'season-not-found' | 'not-in-season';
+};
 
 export type BroughtAwards = {
   readonly typesMade: number;
@@ -62,6 +67,13 @@ export const bringTransferredAwards = defineCommand({
     tx,
   }): Promise<Result<BroughtAwards, BringTransferredAwardsError>> => {
     if (!(await tx.content.seasonThere(input.seasonId))) return fail({ code: 'season-not-found' });
+    const parts = {
+      roundIds: input.awards.flatMap((a) => (a.roundId === null ? [] : [a.roundId])),
+      teamIds: input.awards.flatMap((a) => (a.teamId === null ? [] : [a.teamId])),
+    };
+    if (!(await tx.content.seasonHoldsAll(input.seasonId, parts))) {
+      return fail({ code: 'not-in-season' });
+    }
     let typesMade = 0;
     for (const type of input.types) {
       if (await tx.content.insertAwardType(type)) typesMade += 1;

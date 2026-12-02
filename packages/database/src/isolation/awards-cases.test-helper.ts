@@ -5,15 +5,18 @@ import {
   bringTransferredAwards,
   readAwards,
   renameAwardType,
+  clearAwardNote,
   sourceTransferId,
 } from '@srleagues/core';
 import {
+  clearAwardNote as clearAwardNoteQuery,
   findAwardType,
   insertAward,
   insertAwardType,
   listAwardTypes,
   listKeptAwardNotes,
   listSeasonAwards,
+  seasonHoldsAll,
   seasonNotBinned,
   updateAwardTypeName,
 } from '../queries/index.ts';
@@ -131,6 +134,39 @@ registerCommandCase(readAwards, harnessTx, {
 registerCommandCase(renameAwardType, harnessTx, {
   name: "rename the target's award type",
   input: (target) => ({ awardTypeId: target.awardTypeId, name: 'Renamed', version: 1 }),
+});
+
+registerIsolationCase({
+  subject: clearAwardNoteQuery,
+  name: "clear the target's award note",
+  run: (scope, target) => clearAwardNoteQuery(scope, target.noteAwardId),
+});
+
+registerIsolationCase({
+  subject: seasonHoldsAll,
+  name: "ask whether the target's round and team are the target's season's",
+  run: (scope, target) =>
+    seasonHoldsAll(scope, target.seasonId, {
+      roundIds: [target.roundId],
+      teamIds: [target.teamId],
+    }),
+});
+
+registerCommandCase(clearAwardNote, harnessTx, {
+  name: "clear the target's award's kept note",
+  input: (target) => ({ awardId: target.noteAwardId }),
+});
+
+registerIsolationCase({
+  subject: contentStore,
+  name: "clear the target's award note and check its season's parts through the store",
+  run: async (scope, target) => [
+    await contentStore(scope).clearAwardNote(target.noteAwardId),
+    await contentStore(scope).seasonHoldsAll(target.seasonId, {
+      roundIds: [target.roundId],
+      teamIds: [],
+    }),
+  ],
 });
 
 registerCommandCase(bringTransferredAwards, harnessTx, {

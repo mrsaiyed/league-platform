@@ -11,6 +11,7 @@ export const enAdminSettings = {
   'adminSettings.area.site': 'Public site',
   'adminSettings.area.statistics': 'Statistics',
   'adminSettings.area.teams': 'Team statistics',
+  'adminSettings.awards.clearNote': 'Remove this name',
   'adminSettings.awards.field': 'Name',
   'adminSettings.awards.intro':
     'The awards your league gives, as they show on the awards page. Rename one to your league’s own words.',
@@ -19,7 +20,7 @@ export const enAdminSettings = {
   'adminSettings.awards.noteLine': '{season}, {round}, {award}: {note}',
   'adminSettings.awards.notes': 'Names not matched',
   'adminSettings.awards.notesIntro':
-    'These names from the old site matched nobody in the season. They are kept here, for you only: the awards page says “Name not matched”, and shows the name itself only in an adults’ league that shows full names.',
+    'These names from the old site matched nobody in the season. They are kept here, for you only: the awards page says “Name not matched”, and shows the name itself only in an adults’ league that shows full names. Remove a name you do not want kept.',
   'adminSettings.awards.rename': 'Rename',
   'adminSettings.awards.saved': 'Saved',
   'adminSettings.awards.title': 'Awards',

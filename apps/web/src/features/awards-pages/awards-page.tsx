@@ -73,12 +73,13 @@ export async function AwardsPage({
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
   const { awards } = await webPorts();
+  // The league's switch is off: there is no awards page, whatever the season (fix 1, low 6).
+  if (!(await awards.awardsShown(addressee.id))) return notFound();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
   if (season === undefined && asked !== undefined && asked !== '') return notFound();
-  const weeks =
-    season === undefined ? [] : await awards.seasonAwardsOf(addressee.id, season.id);
+  const weeks = season === undefined ? [] : await awards.seasonAwardsOf(addressee.id, season.id);
   // The league's switch is off: there is no awards page.
   if (weeks === undefined) return notFound();
   return (

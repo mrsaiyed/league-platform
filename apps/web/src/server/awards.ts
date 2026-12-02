@@ -14,10 +14,13 @@ export type AwardsPorts = {
     leagueId: string,
     seasonId: string,
   ) => Promise<readonly PublicAwardWeek[] | undefined>;
+  /** Whether the league's `site.awards` switch is on (an unreadable stored value: off). */
+  readonly awardsShown: (leagueId: string) => Promise<boolean>;
 };
 
 /** Where no awards are kept (the made-up stand-in): none to show, none to change. */
 export const noAwards: AwardsPorts = {
   deps: null,
   seasonAwardsOf: async () => undefined,
+  awardsShown: async () => false,
 };

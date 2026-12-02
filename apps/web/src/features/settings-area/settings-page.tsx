@@ -259,8 +259,9 @@ export async function SettingsPage({
       : {
           set: (await logos.logosOf(view.context.league.id)).some((logo) => logo.teamId === null),
         };
-  // The league's awards (step 2.282): read only for whoever may edit them; no row otherwise.
-  const awardsShown = shown?.league === undefined ? undefined : await awardsViewOf(view);
+  // The league's awards (step 2.282): read only for whoever may edit them (an editor too,
+  // fix 1: `content.edit` alone reaches the rename); no row otherwise.
+  const awardsShown = await awardsViewOf(view);
   const awardsNotice = takeNotice(context, 'awards');
   const saved = profileSaved(notice?.said);
   const settingSaid = settingSaved(
@@ -622,7 +623,7 @@ export async function SettingsPage({
                 <AwardsPanel
                   league={view.context.league}
                   shown={awardsShown}
-                  mayChange={!locked && shown?.mayEdit === true}
+                  mayChange={!locked && awardsShown.mayEdit}
                 />
               )}
               {leagueRow !== 'publish' || shown?.league === undefined ? null : (

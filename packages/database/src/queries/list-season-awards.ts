@@ -3,13 +3,28 @@
 // (first and last name, whether a child worked out in SQL, their own request): never their
 // id, birth date or contact details (T-29, R-16, R-28). A person in the bin is read as no
 // person, so nobody's name comes back from the bin. Only a season the public may see.
-import { nameRequests, type NameRequest, type SeasonAwardRow } from '@srleagues/core';
+// Fix 1: with each person, every roster place they hold in that season (the bin and those
+// who left included) and its team's roster setting (S-259, as the public reads it) and
+// statistics level, so core names them only as a box score or a roster would.
+import {
+  nameRequests,
+  statsVisibilities,
+  type NameRequest,
+  type SeasonAwardRow,
+  type StatsVisibility,
+  type TeamStatsSetting,
+} from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 import { isMinorSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
+import { rosterVisibilitySql } from './roster-visibility-sql.ts';
 
 const knownRequest = (value: string | null): NameRequest =>
   nameRequests.find((request) => request === value) ?? 'removed';
+
+// A level not known reads as the narrowest one (S-22).
+const knownLevel = (value: string): StatsVisibility =>
+  statsVisibilities.find((level) => level === value) ?? 'staff';
 
 export async function listSeasonAwards(
   scope: LeagueScope,
@@ -69,6 +84,43 @@ export async function listSeasonAwards(
     .orderBy('awards.sort_order')
     .orderBy('awards.id')
     .execute();
+  const personIds = [
+    ...new Set(rows.flatMap((row) => (row.person_found === null ? [] : [row.person_found]))),
+  ];
+  // Bounded: the season's roster places of the people given its awards, a few each.
+  const places =
+    personIds.length === 0
+      ? []
+      : await transactionOf(scope)
+          .selectFrom('roster_entries')
+          .innerJoin('teams', (join) =>
+            join
+              .onRef('teams.league_id', '=', 'roster_entries.league_id')
+              .onRef('teams.id', '=', 'roster_entries.team_id'),
+          )
+          .select([
+            'roster_entries.person_id as person_id',
+            'teams.id as team_id',
+            'teams.stats_visibility as stats_visibility',
+            rosterVisibilitySql(scope.leagueId).as('roster_visibility'),
+          ])
+          .where('roster_entries.league_id', '=', scope.leagueId)
+          .where('teams.league_id', '=', scope.leagueId)
+          .where('teams.season_id', '=', seasonId)
+          .where('roster_entries.person_id', 'in', personIds)
+          .orderBy('teams.id')
+          .execute();
+  const placesOf = new Map<string, TeamStatsSetting[]>();
+  for (const place of places) {
+    const list = placesOf.get(place.person_id) ?? [];
+    list.push({
+      leagueId: scope.leagueId,
+      teamId: place.team_id,
+      statsVisibility: knownLevel(place.stats_visibility),
+      rosterVisibility: place.roster_visibility,
+    });
+    placesOf.set(place.person_id, list);
+  }
   return rows.map((row) => ({
     awardTypeId: row.award_type_id,
     typeName: row.type_name,
@@ -88,6 +140,7 @@ export async function listSeasonAwards(
             nameRequest: knownRequest(row.visibility),
             ...(row.walk_up === true ? { walkUp: true as const } : {}),
           },
+    places: row.person_found === null ? [] : (placesOf.get(row.person_found) ?? []),
     teamName: row.team_name,
     note: row.note,
   }));
