@@ -278,6 +278,7 @@ export type {
   StaffLeagueStore,
   StaffLeagueTx,
   StaffSecurityEntry,
+  StaffLeagueActivity,
   LeaguesStore,
   LeaguesTx,
   NameSearchFound,

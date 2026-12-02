@@ -26,6 +26,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'migration_log.applied', kind: 'r', owner: 'postgres', definition: null },
     { name: 'platform.activity_log', kind: 'r', owner: 'postgres', definition: null },
     { name: 'platform.security_log', kind: 'r', owner: 'postgres', definition: null },
+    { name: 'platform.withheld_short_names', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.accounts', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.activity_log', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.command_receipts', kind: 'r', owner: 'postgres', definition: null },
@@ -668,7 +669,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.check_league_slug_free()',
-      body: '64f45629c2e4da2dbcbcbd093a0da182822785e9df32877aeddc3e5e1c3b40d2',
+      body: '9e8521a9d88167d05f0b4f048aeb7cab6b95220d8fac6ff14edb6bc660c05df8',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

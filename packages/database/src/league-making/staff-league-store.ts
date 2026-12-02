@@ -26,9 +26,18 @@ export function staffLeagueStore(session: SqlSession): StaffLeagueStore {
          for update`,
       );
       const row = rows[0];
-      return row === undefined
-        ? undefined
-        : { slug: row.slug, status: statusOf(row.status), version: row.version };
+      if (row === undefined) return undefined;
+      const former = await session.query<{ old_slug: string }>(
+        `select old_slug from public.league_slug_history
+         where league_id = public.current_league_id() and expires_at > now()
+         order by old_slug`,
+      );
+      return {
+        slug: row.slug,
+        status: statusOf(row.status),
+        version: row.version,
+        formerSlugs: former.rows.map((r) => r.old_slug),
+      };
     },
     setStatus: async (status, version) => {
       const { rows } = await session.query<{ version: number }>(
@@ -39,7 +48,8 @@ export function staffLeagueStore(session: SqlSession): StaffLeagueStore {
       );
       return rows[0]?.version;
     },
-    // No forwarding row (S-269): the old name is free at once. A name another league
+    // No forwarding row (S-269): the old name is free at once for every other league
+    // (the command keeps it from this one with withholdShortName). A name another league
     // holds, or that still forwards to another league, is refused by the database
     // (0003) inside a savepoint of its own, so the transaction stays usable.
     takeBackShortName: async (slug, version) => {
@@ -58,6 +68,31 @@ export function staffLeagueStore(session: SqlSession): StaffLeagueStore {
         if (takenBy.has(constraintOf(error)?.constraint ?? '')) return 'taken';
         throw error;
       }
+    },
+    dropForward: async (slug) => {
+      await session.query(
+        `delete from public.league_slug_history
+         where league_id = public.current_league_id() and old_slug = $1`,
+        [slug],
+      );
+    },
+    withholdShortName: async (slug) => {
+      await session.query(
+        `insert into platform.withheld_short_names (withheld_from_league_id, slug)
+         values (public.current_league_id(), $1)
+         on conflict do nothing`,
+        [slug],
+      );
+    },
+    // No actor: the line is by SR Leagues, not by an account of the league (S-272).
+    recordLeagueActivity: async (entry) => {
+      await session.query(
+        `insert into public.activity_log
+           (league_id, actor_account_id, action, target_type, target_id, summary, details)
+         values (public.current_league_id(), null, $1, 'league', public.current_league_id(),
+                 'activity.' || $1, $2::jsonb)`,
+        [entry.action, JSON.stringify(entry.details)],
+      );
     },
     recordSecurity: async (entry) => {
       const { rows } = await session.query<{ id: string }>(

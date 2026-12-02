@@ -174,6 +174,26 @@ describe('createLeague on the database', () => {
   });
 });
 
+describe('a short name our staff took back (S-269, 0051)', () => {
+  it('refuses it to the league it was taken from, with its own reason, and lets another league take it', async () => {
+    const a = await create(unique('hoops'));
+    const b = await create(unique('hoops'));
+    const withheld = unique('taken-back');
+    // As the take-back writes it (staff-league.test.ts runs the command itself).
+    await pglite.query(
+      'insert into platform.withheld_short_names (withheld_from_league_id, slug) values ($1, $2)',
+      [a.leagueId, withheld],
+    );
+    expect(
+      await renameShortName(as(a.leagueId, a.ownerAccountId), { slug: withheld, version: 1 }, deps),
+    ).toMatchObject({ error: { code: 'short-name-withheld' } });
+    expect((await row(a.leagueId)).version).toBe(1);
+    expect(
+      await renameShortName(as(b.leagueId, b.ownerAccountId), { slug: withheld, version: 1 }, deps),
+    ).toMatchObject({ ok: true, value: { slug: withheld } });
+  });
+});
+
 describe('createLeague with its first season on the database (T-260)', () => {
   const firstSeason = {
     slug: 'fall-2026',

@@ -43,6 +43,7 @@ const boxesOf: Readonly<Record<ProfileFormName, Readonly<Record<string, TextKey>
 /** A refusal a command gives for one box, by its code. */
 const boxOfCode: Readonly<Record<string, string>> = {
   'short-name-taken': 'slug',
+  'short-name-withheld': 'slug',
   'short-name-blocked': 'slug',
   'confirmation-needed': 'confirmed',
 };

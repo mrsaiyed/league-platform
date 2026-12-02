@@ -210,13 +210,14 @@ export type LeaguesStore = {
   ) => Promise<LeagueRecord | 'short-name-taken' | 'league-exists' | 'owner-not-found'>;
   /**
    * Gives the league a new short name at `version` and keeps the old one forwarding
-   * for `forwardMonths`: the new version, 'taken', or undefined if the version moved.
+   * for `forwardMonths`: the new version, 'taken', 'withheld' (our staff took it back
+   * from this league, S-269), or undefined if the version moved.
    */
   readonly renameShortName: (
     slug: string,
     version: number,
     forwardMonths: number,
-  ) => Promise<number | 'taken' | undefined>;
+  ) => Promise<number | 'taken' | 'withheld' | undefined>;
   /** Sets the state at `version`: the new version, or undefined. */
   readonly setStatus: (status: LeagueStatus, version: number) => Promise<number | undefined>;
   /**
@@ -496,9 +497,18 @@ export type StaffSecurityEntry = {
  * league and the staff account are the transaction's own, never an argument.
  */
 export type StaffLeagueStore = {
-  /** The league, locked for the rest of the transaction; undefined if it is gone or in the bin. */
+  /**
+   * The league, locked for the rest of the transaction, with the former short names that
+   * still forward to it; undefined if it is gone or in the bin.
+   */
   readonly lockedLeague: () => Promise<
-    { readonly slug: string; readonly status: LeagueStatus; readonly version: number } | undefined
+    | {
+        readonly slug: string;
+        readonly status: LeagueStatus;
+        readonly version: number;
+        readonly formerSlugs: readonly string[];
+      }
+    | undefined
   >;
   /** The new version, or undefined if the league moved on. */
   readonly setStatus: (status: LeagueStatus, version: number) => Promise<number | undefined>;
@@ -507,8 +517,23 @@ export type StaffLeagueStore = {
     slug: string,
     version: number,
   ) => Promise<number | 'taken' | undefined>;
+  /** Drops a former short name's forward to the league (S-269), so the name is free. */
+  readonly dropForward: (slug: string) => Promise<void>;
+  /** Keeps a taken-back short name from this league only (S-269); every other league may take it. */
+  readonly withholdShortName: (slug: string) => Promise<void>;
   /** Writes the entry for the transaction's league and account; returns its id. */
   readonly recordSecurity: (entry: StaffSecurityEntry) => Promise<string>;
+  /**
+   * A line in the league's own activity log (S-272), by SR Leagues, not by the staff
+   * account, and without the reason: the action's name and its values.
+   */
+  readonly recordLeagueActivity: (entry: StaffLeagueActivity) => Promise<void>;
+};
+
+/** A staff action's line in the league's own activity log (S-272): ids and fixed words. */
+export type StaffLeagueActivity = {
+  readonly action: 'leagues.suspend' | 'leagues.lift_suspension' | 'leagues.take_back_short_name';
+  readonly details: Readonly<Record<string, string>>;
 };
 
 /** A staff action's transaction: who is our staff, and the actions themselves. */

@@ -24,6 +24,57 @@ describe('takeBackShortName (step 2.136, S-269)', () => {
         details: { from: 'made-up-hoops', to: 'made-up-hoops-2' },
       }),
     ]);
+    // Kept from this league only (S-269), and a line in its own log without the reason (S-272).
+    expect(state().withheld).toEqual(['made-up-hoops']);
+    expect(state().activity).toEqual([
+      {
+        action: 'leagues.take_back_short_name',
+        details: { name: 'made-up-hoops', slug: 'made-up-hoops-2' },
+      },
+    ]);
+  });
+
+  it('takes back a former name that still forwards: drops the forward, keeps the address', async () => {
+    const { deps, as, state } = memoryStaffLeague({}, ['made-up-old', 'made-up-older']);
+    const result = await takeBackShortName(
+      as(staffMemberId),
+      { typedSlug: 'made-up-old', reason: 'Impersonates another organization' },
+      deps,
+    );
+    expect(result).toMatchObject({ ok: true, value: { version: 4 } });
+    expect(state().league).toMatchObject({ slug: 'made-up-hoops', version: 4 });
+    expect(state().forwards).toEqual(['made-up-older']);
+    expect(state().withheld).toEqual(['made-up-old']);
+    expect(state().log).toEqual([
+      expect.objectContaining({
+        kind: 'league.short_name_taken_back',
+        details: { forward: 'made-up-old' },
+      }),
+    ]);
+    expect(state().activity).toEqual([
+      {
+        action: 'leagues.take_back_short_name',
+        details: { name: 'made-up-old', slug: 'made-up-hoops' },
+      },
+    ]);
+  });
+
+  it('asks a new name for the current one and none for a former one', async () => {
+    const cases = [
+      [{ typedSlug: 'made-up-hoops' }, 'new-short-name-needed'],
+      [{ typedSlug: 'made-up-old', newSlug: 'made-up-new' }, 'new-short-name-not-needed'],
+    ] as const;
+    for (const [change, code] of cases) {
+      const { deps, as, state } = memoryStaffLeague({}, ['made-up-old']);
+      expect(
+        await takeBackShortName(
+          as(staffMemberId),
+          { reason: 'Impersonates another organization', ...change },
+          deps,
+        ),
+      ).toMatchObject({ error: { code } });
+      expect(state()).toMatchObject({ forwards: ['made-up-old'], withheld: [], activity: [] });
+    }
   });
 
   it('refuses the owner and nobody signed in', async () => {
@@ -50,6 +101,7 @@ describe('takeBackShortName (step 2.136, S-269)', () => {
       ).toMatchObject({ error: { code } });
       expect(state().league.slug).toBe('made-up-hoops');
       expect(state().log).toEqual([]);
+      expect(state().withheld).toEqual([]);
     }
   });
 });

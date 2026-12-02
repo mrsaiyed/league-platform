@@ -2,7 +2,8 @@
 // Staff only, with a reason (S-270), and the short name typed as shown, compared
 // exactly, so the wrong league is never suspended. Under a lock on the league's row it
 // must be in a state the table lets us suspend (draft, live or archived); the security
-// log's entry, with the reason, is written in the same transaction. A suspended league
+// log's entry, with the reason, is written in the same transaction, and a line in the
+// league's own activity log by SR Leagues, without the reason (S-272). A suspended league
 // is "not found" to everyone but its owner and admins (S-126), who can still export it.
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { leagueStatusChanged } from '../events.ts';
@@ -43,6 +44,7 @@ export const suspendLeague = defineCommand({
       reason: input.reason,
       details: { from: league.status },
     });
+    await tx.staffLeague.recordLeagueActivity({ action: 'leagues.suspend', details: {} });
     emit({ type: leagueStatusChanged, leagueId: context.leagueId });
     return ok({ version, logEntryId });
   },

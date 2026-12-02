@@ -21,6 +21,7 @@ describe('liftSuspension (step 2.136, U-9)', () => {
         accountId: staffMemberId,
       }),
     ]);
+    expect(state().activity).toEqual([{ action: 'leagues.lift_suspension', details: {} }]);
   });
 
   it('refuses the owner and nobody signed in', async () => {

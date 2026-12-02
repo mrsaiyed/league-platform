@@ -15,6 +15,9 @@ export function staffTransaction(
 ): TransactionRunner<StaffLeagueTx> {
   return (context, work) =>
     login.transaction(async (session) => {
+      // The clear refusal first on a login that does not see past row-level security
+      // (0005), as the 0017 functions do, not a bare error at the log's insert.
+      await session.query('select public.require_view_of_every_league()');
       await session.query(
         "select set_config('app.league_id', $1, true), set_config('app.account_id', $2, true)",
         [context.leagueId, context.accountId ?? ''],

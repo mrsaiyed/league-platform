@@ -4,7 +4,7 @@
 // throw, as a rolled-back transaction would.
 import type { CommandContext, CommandDeps } from '../../command/index.ts';
 import type { LeagueStatus } from './league-values.ts';
-import type { StaffLeagueTx, StaffSecurityEntry } from './ports.ts';
+import type { StaffLeagueActivity, StaffLeagueTx, StaffSecurityEntry } from './ports.ts';
 
 export const staffLeagueId = '01900000-0000-7000-8000-000000000201';
 export const staffMemberId = '01900000-0000-7000-8000-0000000002b1';
@@ -15,15 +15,24 @@ type State = {
   otherSlugs: string[];
   forwards: string[];
   log: (StaffSecurityEntry & { leagueId: string; accountId: string | null })[];
+  /** Short names kept from this league (S-269). */
+  withheld: string[];
+  /** The league's own activity log (S-272). */
+  activity: StaffLeagueActivity[];
   jobs: unknown[];
 };
 
-export function memoryStaffLeague(start: Partial<State['league']> = {}) {
+export function memoryStaffLeague(
+  start: Partial<State['league']> = {},
+  forwards: readonly string[] = [],
+) {
   let state: State = {
     league: { slug: 'made-up-hoops', status: 'live', version: 4, deleted: false, ...start },
     otherSlugs: ['taken-name'],
-    forwards: [],
+    forwards: [...forwards],
     log: [],
+    withheld: [],
+    activity: [],
     jobs: [],
   };
   const staff = [staffMemberId];
@@ -44,6 +53,7 @@ export function memoryStaffLeague(start: Partial<State['league']> = {}) {
                   slug: copy.league.slug,
                   status: copy.league.status,
                   version: copy.league.version,
+                  formerSlugs: [...copy.forwards],
                 },
           setStatus: async (status, version) => {
             if (copy.league.version !== version) return undefined;
@@ -58,6 +68,13 @@ export function memoryStaffLeague(start: Partial<State['league']> = {}) {
             copy.league.version += 1;
             return copy.league.version;
           },
+          dropForward: async (slug) => {
+            copy.forwards = copy.forwards.filter((name) => name !== slug);
+          },
+          withholdShortName: async (slug) => {
+            if (!copy.withheld.includes(slug)) copy.withheld.push(slug);
+          },
+          recordLeagueActivity: async (entry) => void copy.activity.push(entry),
           recordSecurity: async (entry) => {
             copy.log.push({ ...entry, leagueId: context.leagueId, accountId: context.accountId });
             return `entry-${copy.log.length}`;

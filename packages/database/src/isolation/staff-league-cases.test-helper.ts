@@ -87,3 +87,21 @@ registerIsolationCase({
       }),
     ),
 });
+
+// Fix 1 (M1, H1): a former name that still forwards, taken back; its forward goes and the
+// name is kept from this league only.
+registerIsolationCase({
+  subject: takeBackShortName,
+  name: 'take back a former short name of a league just made in a fresh league id, as our staff',
+  run: (scope) =>
+    inStaffLeague(scope, 'live', async (fresh) => {
+      await sql`insert into league_slug_history (league_id, old_slug, expires_at)
+        values (${fresh.leagueId}, 'harness-staff-former', now() + interval '1 year')`.execute(
+        transactionOf(fresh),
+      );
+      return runInScope(takeBackShortName, staffTx(fresh), fresh, {
+        ...asked,
+        typedSlug: 'harness-staff-former',
+      });
+    }),
+});

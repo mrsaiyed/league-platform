@@ -14,6 +14,12 @@
 --    is ever changed, and a row may be deleted only once it is more than a year old.
 --    `platform.forget_old_security_log()` deletes those, and only those; nothing runs
 --    it on a timer yet (part 2 of the step or the retention job of T-86).
+-- 3. `platform.withheld_short_names`: a short name our staff took back from a league
+--    (S-269), kept from THAT league only, so its owner or admins cannot rename it back;
+--    every other league may take it at once. `public.check_league_slug_free()` (0003,
+--    0005) now also reads it, for the league being renamed only. The league is a plain
+--    id, no link, as the security log's: a link into leagues must come from a table the
+--    removal counts (0017), and a row left by a purged league names an id never reused.
 --
 -- Runs as the tables' owner only: EXECUTE revoked from everyone, the table revoked
 -- from everyone, row-level security on and forced, as platform.activity_log (0017).
@@ -40,8 +46,10 @@ create table if not exists platform.security_log (
   constraint security_log_reason_length check (
     reason is null or length(btrim(reason)) between 1 and 1000
   ),
+  -- The three staff kinds by name: a later kind about a league (an export, say) is free
+  -- to need no reason.
   constraint security_log_staff_action_has_reason_and_league check (
-    kind not like 'league.%'
+    kind not in ('league.suspended', 'league.suspension_lifted', 'league.short_name_taken_back')
     or (reason is not null and about_league_id is not null and actor_account_id is not null)
   ),
   constraint security_log_details_object check (jsonb_typeof(details) = 'object')
@@ -101,6 +109,54 @@ as $$
   )
   select count(*) from gone;
 $$;
+
+-- A short name taken back from a league (S-269): that league may not take it again.
+create table if not exists platform.withheld_short_names (
+  withheld_from_league_id uuid not null,
+  slug text not null,
+  at timestamptz not null default now(),
+  primary key (withheld_from_league_id, slug),
+  constraint withheld_short_names_slug_format check (slug ~ '^[a-z0-9-]{3,40}$')
+);
+
+comment on table platform.withheld_short_names is
+  'Short names our staff took back from a league (S-269, step 2.136): refused to that league only, free for every other.';
+
+revoke all on table platform.withheld_short_names from public;
+
+alter table platform.withheld_short_names enable row level security;
+alter table platform.withheld_short_names force row level security;
+
+-- The rules of 0005, and a name taken back from this league refused to it.
+create or replace function public.check_league_slug_free() returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, pg_temp
+as $$
+begin
+  perform public.require_view_of_every_league();
+  perform pg_advisory_xact_lock(hashtextextended('league_slug:' || new.slug, 0));
+  if exists (
+    select 1 from public.league_slug_history h
+    where h.old_slug = new.slug and h.league_id <> new.id and h.expires_at > now()
+  ) then
+    raise exception 'the short name "%" still forwards to another league', new.slug
+      using errcode = 'unique_violation', constraint = 'leagues_slug_not_forwarding',
+            hint = 'A former short name is held for its league until its forwarding expires (U-7).';
+  end if;
+  if exists (
+    select 1 from platform.withheld_short_names w
+    where w.withheld_from_league_id = new.id and w.slug = new.slug
+  ) then
+    raise exception 'the short name "%" was taken back from this league', new.slug
+      using errcode = 'unique_violation', constraint = 'leagues_slug_withheld',
+            hint = 'Our staff took this name back (S-269); another league may use it.';
+  end if;
+  return new;
+end
+$$;
+
+revoke all on function public.check_league_slug_free() from public;
 
 revoke all on function platform.security_log_dated_now() from public;
 revoke all on function platform.security_log_kept_a_year() from public;

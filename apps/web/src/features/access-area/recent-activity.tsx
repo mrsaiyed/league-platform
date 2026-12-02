@@ -45,6 +45,7 @@ export async function RecentActivity({ view }: { readonly view: LeagueView }) {
   const named = new Map(things.map((thing) => [thing.id, thing]));
   const times = { locale, timeZone: clock.timeZone };
   const whoOf = (line: LogLine) => {
+    if (line.byPlatform === true) return t('adminAccess.log.platform');
     if (line.actorAccountId === null) return t('adminAccess.log.system');
     const name = names.get(line.actorAccountId);
     if (name === undefined) return t('adminAccess.activity.someone');

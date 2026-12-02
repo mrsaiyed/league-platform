@@ -56,6 +56,7 @@ export const enActivity = {
   'activity.leagues.delete': 'Deleted the league',
   'activity.leagues.empty_bin': 'Removed old things from the bin for good',
   'activity.leagues.finish_setup': "Finished or skipped the league's set-up",
+  'activity.leagues.lift_suspension': 'Lifted the suspension: the league is a draft again',
   'activity.leagues.make_setup_divisions': 'Made the {word:divisions} in the set-up',
   'activity.leagues.publish_site_design':
     "Published a design for the league's site (version {number})",
@@ -79,6 +80,9 @@ export const enActivity = {
   'activity.leagues.set_status': "Changed the league's state to {status}",
   'activity.leagues.set_wording': "Changed the league's own words",
   'activity.leagues.start_season': 'Started a season',
+  'activity.leagues.suspend': 'Suspended the league',
+  'activity.leagues.take_back_short_name':
+    "Took back the short name {name}. The league's address is {slug}",
   'activity.leagues.update_division': 'Changed a {word:division}',
   'activity.leagues.update_season': 'Changed a season',
   'activity.people.create_person': 'Added a person',

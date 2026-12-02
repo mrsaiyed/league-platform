@@ -4101,12 +4101,10 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     case 'leagues.remove_draft':
       return 'league-in-use';
     // U-9: the owner or an admin un-archives ("publish" from archived goes back to
-    // live); only our staff lift a suspension, and that returns the league to draft,
-    // so publishing a suspended league is refused. Only we suspend, an archived league
-    // too; a league already suspended has nothing to suspend (T-502).
+    // live); only our staff lift a suspension (leagues.lift_suspension, below), and that
+    // returns the league to draft, so publishing a suspended league is refused.
     case 'leagues.set_status':
-      if (state === 'archived') return true;
-      return row.needs === 'platform-staff' ? false : 'illegal-transition';
+      return state === 'archived' ? true : 'illegal-transition';
     // Step 2.136: our staff suspend an archived league; a suspended one has nothing to
     // suspend, and only a suspended one has a suspension to lift. Taking back a short
     // name works in either: an impersonating name must go whatever the league's state.

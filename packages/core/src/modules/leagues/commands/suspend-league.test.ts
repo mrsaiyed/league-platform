@@ -26,6 +26,8 @@ describe('suspendLeague (step 2.136, U-9)', () => {
       },
     ]);
     expect(state().jobs).toHaveLength(0);
+    // The league's own log says it, without the reason (S-272).
+    expect(state().activity).toEqual([{ action: 'leagues.suspend', details: {} }]);
   });
 
   it('suspends a draft and an archived league too', async () => {
@@ -45,6 +47,7 @@ describe('suspendLeague (step 2.136, U-9)', () => {
       });
       expect(state().league.status).toBe('live');
       expect(state().log).toEqual([]);
+      expect(state().activity).toEqual([]);
     }
   });
 

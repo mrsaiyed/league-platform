@@ -34,6 +34,7 @@ export const liftSuspension = defineCommand({
       reason: input.reason,
       details: { to: 'draft' },
     });
+    await tx.staffLeague.recordLeagueActivity({ action: 'leagues.lift_suspension', details: {} });
     emit({ type: leagueStatusChanged, leagueId: context.leagueId });
     return ok({ version, logEntryId });
   },

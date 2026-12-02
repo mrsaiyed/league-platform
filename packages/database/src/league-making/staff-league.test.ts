@@ -171,6 +171,100 @@ describe("our staff's league actions (step 2.136)", () => {
   });
 });
 
+describe("a taken-back name and the league's own log (step 2.136 fix 1)", () => {
+  const activityOf = async (leagueId: string) =>
+    (
+      await pglite.query<{ action: string; actor: string | null; details: unknown }>(
+        `select action, actor_account_id::text as actor, details from activity_log
+         where league_id = $1 and action like 'leagues.%' order by at, id`,
+        [leagueId],
+      )
+    ).rows;
+
+  it('keeps the name from this league only, and says each action in its own log without the reason', async () => {
+    const a = await league();
+    const b = await league();
+    const newSlug = unique('given');
+    await takeBackShortName(
+      as(a.leagueId, staffId),
+      { typedSlug: a.slug, newSlug, reason: 'Impersonation' },
+      deps,
+    );
+    // The league's owner cannot rename it back (0051 keeps it from this league)...
+    await expect(
+      pglite.query('update leagues set slug = $1 where id = $2', [a.slug, a.leagueId]),
+    ).rejects.toMatchObject({ constraint: 'leagues_slug_withheld' });
+    // ...another league may take it, and that league's own names are not touched.
+    await pglite.query('update leagues set slug = $1 where id = $2', [a.slug, b.leagueId]);
+    expect((await row(b.leagueId)).slug).toBe(a.slug);
+    await suspendLeague(
+      as(a.leagueId, staffId),
+      { typedSlug: newSlug, reason: 'Secret why' },
+      deps,
+    );
+    await liftSuspension(
+      as(a.leagueId, staffId),
+      { typedSlug: newSlug, reason: 'Secret why' },
+      deps,
+    );
+    expect(await activityOf(a.leagueId)).toEqual([
+      {
+        action: 'leagues.take_back_short_name',
+        actor: null,
+        details: { name: a.slug, slug: newSlug },
+      },
+      { action: 'leagues.suspend', actor: null, details: {} },
+      { action: 'leagues.lift_suspension', actor: null, details: {} },
+    ]);
+    expect(JSON.stringify(await activityOf(a.leagueId))).not.toContain('Secret why');
+    expect(await activityOf(b.leagueId)).toEqual([]);
+  });
+
+  it('takes back a former name that still forwards: the forward goes and the name is free, but not to this league', async () => {
+    const a = await league();
+    const b = await league();
+    const former = unique('former');
+    const kept = unique('kept');
+    await pglite.query(
+      `insert into league_slug_history (league_id, old_slug, expires_at)
+       values ($1, $2, now() + interval '1 year'), ($1, $3, now() + interval '1 year')`,
+      [a.leagueId, former, kept],
+    );
+    expect(
+      await takeBackShortName(
+        as(a.leagueId, staffId),
+        { typedSlug: former, reason: 'Impersonation' },
+        deps,
+      ),
+    ).toMatchObject({ ok: true });
+    expect((await row(a.leagueId)).slug).toBe(a.slug);
+    const forwards = await pglite.query<{ old_slug: string }>(
+      'select old_slug from league_slug_history where league_id = $1',
+      [a.leagueId],
+    );
+    expect(forwards.rows).toEqual([{ old_slug: kept }]);
+    await expect(
+      pglite.query('update leagues set slug = $1 where id = $2', [former, a.leagueId]),
+    ).rejects.toMatchObject({ constraint: 'leagues_slug_withheld' });
+    await pglite.query('update leagues set slug = $1 where id = $2', [former, b.leagueId]);
+    expect((await row(b.leagueId)).slug).toBe(former);
+    expect(await logOf(a.leagueId)).toEqual([
+      expect.objectContaining({
+        kind: 'league.short_name_taken_back',
+        details: { forward: former },
+      }),
+    ]);
+    // A name that is neither the league's nor forwards to it is refused, as before.
+    expect(
+      await takeBackShortName(
+        as(a.leagueId, staffId),
+        { typedSlug: unique('never'), reason: 'Impersonation' },
+        deps,
+      ),
+    ).toMatchObject({ error: { code: 'short-name-differs' } });
+  });
+});
+
 describe('the security log (0051)', () => {
   it('is kept a year: never changed, not deleted while young, dated when written', async () => {
     const a = await league();

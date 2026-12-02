@@ -1,9 +1,12 @@
 // Our staff take back a short name (P2: "we can take back a name that impersonates
-// another organization", in the terms), step 2.136, S-269. The league is given a new
-// short name our staff choose; the old one does not forward (a forward would keep the
-// impersonation working) and is free at once for whoever it belongs to. Staff only, with
-// a reason, and the old short name typed as shown; the new name must pass the same rules
-// as any short name (U-7, the blocked list). The security log keeps both names.
+// another organization", in the terms), step 2.136, S-269. The name may be any the league
+// holds: its current one, typed as shown, with a new short name our staff choose; or a
+// former one that still forwards to it, whose forward is dropped (no new name then). The
+// taken-back name does not forward (a forward would keep the impersonation working), is
+// kept from THIS league so its owner cannot rename it back, and is free at once for every
+// other league. Staff only, with a reason; the new name must pass the same rules as any
+// short name (U-7, the blocked list). The security log keeps both names and the reason;
+// the league's own activity log gets a line by SR Leagues, without the reason (S-272).
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { leagueShortNameChanged } from '../events.ts';
@@ -19,6 +22,8 @@ export type TakeBackShortNameError = {
     | 'short-name-blocked'
     | 'short-name-taken'
     | 'same-short-name'
+    | 'new-short-name-needed'
+    | 'new-short-name-not-needed'
     | 'changed-since-read';
 };
 
@@ -27,7 +32,7 @@ export const takeBackShortName = defineCommand({
   permission: 'platform-staff',
   input: z.object({
     typedSlug: z.string().min(1).max(100),
-    newSlug: shortNameSchema,
+    newSlug: shortNameSchema.optional(),
     reason: staffReason,
   }),
   allowed: (context, _input, tx: StaffLeagueTx) => mayActAsPlatform(context, tx),
@@ -39,16 +44,38 @@ export const takeBackShortName = defineCommand({
   }): Promise<Result<{ version: number; logEntryId: string }, TakeBackShortNameError>> => {
     const league = await tx.staffLeague.lockedLeague();
     if (league === undefined) return fail({ code: 'league-not-found' });
-    if (league.slug !== input.typedSlug) return fail({ code: 'short-name-differs' });
+    const taken = input.typedSlug;
+    if (taken !== league.slug) {
+      if (!league.formerSlugs.includes(taken)) return fail({ code: 'short-name-differs' });
+      if (input.newSlug !== undefined) return fail({ code: 'new-short-name-not-needed' });
+      await tx.staffLeague.dropForward(taken);
+      await tx.staffLeague.withholdShortName(taken);
+      const logEntryId = await tx.staffLeague.recordSecurity({
+        kind: 'league.short_name_taken_back',
+        reason: input.reason,
+        details: { forward: taken },
+      });
+      await tx.staffLeague.recordLeagueActivity({
+        action: 'leagues.take_back_short_name',
+        details: { name: taken, slug: league.slug },
+      });
+      return ok({ version: league.version, logEntryId });
+    }
+    if (input.newSlug === undefined) return fail({ code: 'new-short-name-needed' });
     if (input.newSlug === league.slug) return fail({ code: 'same-short-name' });
     if (isBlockedShortName(input.newSlug)) return fail({ code: 'short-name-blocked' });
     const version = await tx.staffLeague.takeBackShortName(input.newSlug, league.version);
     if (version === undefined) return fail({ code: 'changed-since-read' });
     if (version === 'taken') return fail({ code: 'short-name-taken' });
+    await tx.staffLeague.withholdShortName(taken);
     const logEntryId = await tx.staffLeague.recordSecurity({
       kind: 'league.short_name_taken_back',
       reason: input.reason,
       details: { from: league.slug, to: input.newSlug },
+    });
+    await tx.staffLeague.recordLeagueActivity({
+      action: 'leagues.take_back_short_name',
+      details: { name: taken, slug: input.newSlug },
     });
     emit({ type: leagueShortNameChanged, leagueId: context.leagueId });
     return ok({ version, logEntryId });
