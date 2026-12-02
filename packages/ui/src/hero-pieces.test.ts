@@ -989,6 +989,11 @@ describe('the strip of big numbers', () => {
     expect(css).toMatch(
       /@media \(max-width: 22\.49rem\) \{\s*\.ui-stat-strip \{\s*grid-auto-flow: row;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/,
     );
+    // Three numbers there (a team's totals at 320): the third takes the whole second row,
+    // never one cell with a hole beside it (step 2.190).
+    expect(css).toMatch(
+      /\.ui-stat-strip:not\(\[data-wrap='true'\]\) > \.ui-stat:last-child:nth-child\(odd\) \{\s*grid-column: 1 \/ -1;/,
+    );
   });
 
   it('stands between two fine lines in the league’s color of decoration', () => {
@@ -1139,7 +1144,7 @@ describe('the second landing’s smaller rules', () => {
     // and Forfeit pills stood about 8 pixels off the middle where the Live pill did not.
     const place =
       /\.ui-scoreboard-side > \.ui-scoreboard-score \{([^}]*)\}/.exec(laptop)?.[1] ?? '';
-    expect(place).toMatch(/min-inline-size: calc\(3 \* 0\.65em\);\s*text-align: center;/);
+    expect(place).toMatch(/min-inline-size: calc\(3 \* 0\.72em\);\s*text-align: center;/);
     expect(place).not.toMatch(/\dch\b/);
   });
 

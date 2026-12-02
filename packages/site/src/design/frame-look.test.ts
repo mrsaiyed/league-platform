@@ -141,6 +141,36 @@ describe.each(['light', 'dark'] as const)('any league colors in a %s design', (b
     expect(checked).toBe(setsPerBase);
   });
 
+  // Step 2.190: on a phone a team's shield in a table stands alone for its name, so its
+  // letter (the page's text color) is words on the shield's fill: the team's color laid on
+  // at the design's --emblem-strength over the page, a panel, and either under the pointer.
+  it("gives a shield's letter 4.5 to 1 on the shield of any team color", () => {
+    const teams: string[] = [];
+    for (let h = 0; h < 360; h += 30)
+      for (const s of [0, 0.5, 1])
+        for (let l = 0; l <= 1.0001; l += 0.1) teams.push(hsl(h, s, Math.min(1, l)));
+    let checked = 0;
+    for (const [colors, vars] of workedOut(base)) {
+      const where = `${base} ${JSON.stringify(colors)}`;
+      const strength = Number(/^(\d+)%$/.exec(vars['--emblem-strength'] ?? '')?.[1]) / 100;
+      expect(strength, where).toBeGreaterThan(0);
+      const grounds = [colors.background, colors.panel].flatMap((surface) => [
+        surface,
+        mixColors(surface, colors.primary, Math.max(tintShares.dark, tintShares.light)),
+      ]);
+      for (const team of teams)
+        for (const ground of grounds) {
+          const shield = mixColors(ground, team, strength);
+          expect(
+            contrastRatio(colors.text, shield),
+            `${team} on ${ground}: ${where}`,
+          ).toBeGreaterThanOrEqual(4.5);
+          checked += 1;
+        }
+    }
+    expect(checked).toBeGreaterThan(1000);
+  });
+
   it('gives every pill words that read 4.5 to 1 on its ground', () => {
     let checked = 0;
     for (const [colors, vars] of workedOut(base)) {
