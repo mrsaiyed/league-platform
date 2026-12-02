@@ -1506,7 +1506,8 @@ export function ScoringScreen(props: ScoringScreenProps) {
     return () => window.removeEventListener('blur', onBlur);
   }, [pressed]);
   // After every drawing: the court changed by another table or a sync ends a drag with
-  // nothing recorded, and the tiles that moved take no tap for a moment (M1).
+  // nothing recorded, and says why (step 2.63 fix D), and the tiles that moved take no
+  // tap for a moment (M1).
   useLayoutEffect(() => {
     const before = placesDrawn.current;
     const after = tilePlaces(view);
@@ -1519,7 +1520,8 @@ export function ScoringScreen(props: ScoringScreenProps) {
     over.current?.removeAttribute('data-drop');
     over.current = null;
     setDragging(null);
-  }, [view, state, pressed, tilesMovedBy]);
+    say(t('tracker.say.playersMoved'));
+  }, [view, state, pressed, tilesMovedBy, say, t]);
   const dragHandlers = {
     ref: root,
     onPointerDown(event: PointerEvent<HTMLElement>) {

@@ -48,9 +48,9 @@ export function accessStore(scope: LeagueScope): AccessStore {
     createGrant: (grant) => insertRoleGrant(scope, grant),
     findGrant: (grantId) => findRoleGrant(scope, grantId),
     revokeGrant: (grantId, by) => revokeRoleGrant(scope, grantId, by),
-    endScoringOf: async (accountId) => ({
-      assignments: await deleteAccountGameAssignments(scope, accountId),
-      leases: await deleteAccountScoringSessions(scope, accountId),
+    endScoringOf: async (accountId, keepPrograms) => ({
+      assignments: await deleteAccountGameAssignments(scope, accountId, keepPrograms),
+      leases: await deleteAccountScoringSessions(scope, accountId, keepPrograms),
     }),
     endOwnershipOfferTo: (accountId) => endOwnershipOffer(scope, accountId),
     listGrants: () => listRoleGrants(scope),

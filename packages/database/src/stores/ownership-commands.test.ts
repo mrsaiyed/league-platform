@@ -375,6 +375,60 @@ describe('removing a scorer ends their scoring in that league only (step 2.63 fi
     expect(await count('game_assignments', b.leagueId)).toBe(1);
     expect(await count('scoring_sessions', b.leagueId)).toBe(1);
   });
+
+  it("a scorer of two programs removed from one: only that program's games end (fix D, S-271)", async () => {
+    const { a, aAdmin } = await twoLeagues();
+    const scorer = await newAccount(pglite);
+    const scoredIn = async (programId: string): Promise<string> => {
+      const { rows } = await pglite.query<{ id: string }>(
+        `insert into role_grants (league_id, account_id, role, scope_type, scope_id)
+         values ($1, $2, 'scorekeeper', 'program', $3) returning id`,
+        [a.leagueId, scorer, programId],
+      );
+      const seasonId = await newSeason(pglite, a.leagueId, programId);
+      const game = await newGame(pglite, {
+        leagueId: a.leagueId,
+        seasonId,
+        stageId: await newStage(pglite, a.leagueId, seasonId),
+        homeTeamId: await newTeam(pglite, a.leagueId, seasonId),
+        awayTeamId: await newTeam(pglite, a.leagueId, seasonId),
+        columns: { capture_mode: 'live' },
+      });
+      await pglite.query(
+        'insert into game_assignments (league_id, game_id, account_id) values ($1, $2, $3)',
+        [a.leagueId, game, scorer],
+      );
+      await pglite.query(
+        `insert into scoring_sessions (league_id, game_id, account_id, device_id, held_until)
+         values ($1, $2, $3, 'tablet', now() + interval '2 minutes')`,
+        [a.leagueId, game, scorer],
+      );
+      return rows[0]?.id ?? '';
+    };
+    await scoredIn(await newProgram(pglite, a.leagueId));
+    const lost = await scoredIn(await newProgram(pglite, a.leagueId));
+    expect(await revokeGrant(as(a.leagueId, aAdmin), { grantId: lost }, deps)).toMatchObject({
+      ok: true,
+      value: { grantId: lost, endedAssignments: 1, endedLeases: 1 },
+    });
+    const left = async (table: string): Promise<string[]> =>
+      (
+        await pglite.query<{ program_id: string }>(
+          `select s.program_id from ${table} t join games g on g.id = t.game_id
+           join seasons s on s.id = g.season_id where t.league_id = $1 and t.account_id = $2`,
+          [a.leagueId, scorer],
+        )
+      ).rows.map((row) => row.program_id);
+    const kept = (
+      await pglite.query<{ scope_id: string }>(
+        'select scope_id from role_grants where account_id = $1 and revoked_at is null',
+        [scorer],
+      )
+    ).rows.map((row) => row.scope_id);
+    expect(kept).toHaveLength(1);
+    expect(await left('game_assignments')).toEqual(kept);
+    expect(await left('scoring_sessions')).toEqual(kept);
+  });
 });
 
 describe('an offer ends with what should end it (T-715)', () => {
