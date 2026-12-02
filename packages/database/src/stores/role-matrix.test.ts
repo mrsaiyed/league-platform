@@ -161,7 +161,13 @@ import {
   markDayNotRecorded,
   keepForfeitOldScore,
   bringTransferredAwards,
+  bringTransferredSponsors,
+  addSponsor,
+  moveSponsor,
   readAwards,
+  readSponsors,
+  removeSponsor,
+  updateSponsor,
   renameAwardType,
   clearAwardNote,
   type ContentTx,
@@ -1337,6 +1343,41 @@ const scheduleDraftRows: readonly Row[] = [
 ];
 
 /** A game of a season of the default program, or of the league's other program. */
+/** The league's current season (step 2.283), made when it has none. */
+async function sponsorsSeason(league: League): Promise<string> {
+  const current = await pglite.query<{ id: string }>(
+    `select id from seasons where league_id = $1 and is_current and deleted_at is null
+     order by id limit 1`,
+    [league.leagueId],
+  );
+  const found = current.rows[0]?.id;
+  if (found !== undefined) return found;
+  return (
+    await one<{ id: string }>(
+      pglite,
+      `insert into seasons (league_id, program_id, slug, name, is_current)
+       values ($1, $2, 'sp-' || substr(md5(random()::text), 1, 10), 'Sponsors season', true)
+       returning id`,
+      [league.leagueId, league.programId],
+    )
+  ).id;
+}
+
+/** A sponsor of the league's current season (step 2.283), last in its order. */
+async function sponsorIn(league: League): Promise<string> {
+  const seasonId = await sponsorsSeason(league);
+  return (
+    await one<{ id: string }>(
+      pglite,
+      `insert into sponsors (league_id, season_id, tier, name, link, sort_order)
+       values ($1, $2, 'Title sponsor', 'Made-up Bank', 'https://example.invalid/bank',
+         (select count(*) from sponsors where league_id = $1 and season_id = $2))
+       returning id`,
+      [league.leagueId, seasonId],
+    )
+  ).id;
+}
+
 async function gameIn(league: League, program: boolean, columns: Record<string, unknown> = {}) {
   const seasonId = await seasonIn(league, program);
   return {
@@ -1504,6 +1545,75 @@ const gameCommandRows: readonly Row[] = [
       },
     }),
     run: (c, i) => bringTransferredAwards(c, i, contentDeps),
+  },
+  // A season's sponsors (step 2.283): `content.edit` over the whole league, written from P4 §3.
+  {
+    command: 'content.add_sponsor',
+    name: 'add a sponsor to a season',
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: {
+        seasonId: await sponsorsSeason(league),
+        tier: 'Gold',
+        name: 'Made-up Bakery',
+        link: 'https://example.invalid/bakery',
+      },
+    }),
+    run: (c, i) => addSponsor(c, i, contentDeps),
+  },
+  {
+    command: 'content.update_sponsor',
+    name: 'rename a sponsor',
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: {
+        sponsorId: await sponsorIn(league),
+        tier: 'Gold',
+        name: 'Made-up Renamed',
+        link: null,
+        version: 1,
+      },
+    }),
+    run: (c, i) => updateSponsor(c, i, contentDeps),
+  },
+  {
+    command: 'content.remove_sponsor',
+    name: 'remove a sponsor',
+    needs: 'content.edit',
+    prepare: async (league) => ({ input: { sponsorId: await sponsorIn(league), version: 1 } }),
+    run: (c, i) => removeSponsor(c, i, contentDeps),
+  },
+  {
+    command: 'content.move_sponsor',
+    name: 'move a sponsor in its season’s order',
+    needs: 'content.edit',
+    prepare: async (league) => {
+      await sponsorIn(league);
+      return { input: { sponsorId: await sponsorIn(league), direction: 'up' } };
+    },
+    run: (c, i) => moveSponsor(c, i, contentDeps),
+  },
+  // What League settings → Your site draws for sponsors: `content.edit`; a read, so it works
+  // in an archived or suspended league too. A sponsor of the current season, so its fields
+  // are compared, not an empty list.
+  {
+    command: 'content.read_sponsors',
+    name: "read the current season's sponsors",
+    needs: 'content.edit',
+    prepare: async (league) => {
+      await sponsorIn(league);
+      return { input: {} };
+    },
+    run: (c, i) => readSponsors(c, i, contentDeps),
+  },
+  {
+    command: 'content.bring_transferred_sponsors',
+    name: "bring a season's sponsors from the old site",
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: { seasonId: await sponsorsSeason(league), sponsors: [] },
+    }),
+    run: (c, i) => bringTransferredSponsors(c, i, contentDeps),
   },
   ...gameRows(
     'games.keep_forfeit_old_score',
@@ -4311,6 +4421,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'access.read_ownership_offer',
   'access.search_activity',
   'content.read_awards',
+  'content.read_sponsors',
   'games.list_earlier_games',
   'games.list_games_needing_result',
   'games.list_later_games',

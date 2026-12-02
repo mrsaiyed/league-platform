@@ -716,6 +716,22 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'types[].version',
     ],
   },
+  'content.read_sponsors': {
+    all: [
+      'mayEdit',
+      'season.id',
+      'season.name',
+      'sponsors[].divisionId',
+      'sponsors[].divisionName',
+      'sponsors[].id',
+      'sponsors[].link',
+      'sponsors[].name',
+      'sponsors[].seasonId',
+      'sponsors[].sortOrder',
+      'sponsors[].tier',
+      'sponsors[].version',
+    ],
+  },
   'leagues.list_divisions': {
     all: [
       '[].binned',

@@ -114,6 +114,8 @@ export type LeagueRecords = MadeLeague & {
   awardId: string;
   /** The award given to nobody matched, its kept note holding the league's marker. */
   noteAwardId: string;
+  /** A sponsor of the season, on its division (0056), its name holding the league's marker. */
+  sponsorId: string;
   /** The pending invitation's email as sent (0049): its job's id and the email service's id for it, holding the league's marker. */
   deliveryJobId: string;
   deliveryMessageId: string;
@@ -135,6 +137,9 @@ export type TwoLeagues = {
 
 /** The source key the seeded award given to the league's person is worked out from (T-921). */
 export const twoLeaguesAwardKey = 'two-leagues/1/mvp';
+
+/** The source key the seeded sponsor is worked out from (T-935). */
+export const twoLeaguesSponsorKey = 'two-leagues-sponsor';
 
 const id = async (db: Sql, text: string, params: unknown[]) =>
   (await one<{ id: string }>(db, `${text} returning id`, params)).id;
@@ -690,6 +695,21 @@ export async function seededLeague(
      values ($6, $1, $2, $3, $4, $5, 1)`,
     [leagueId, seasonId, roundId, awardTypeId, `${m}-award-note`, noteAwardId],
   );
+  // Its sponsor (0056): of the season, on its division, named with the league's marker.
+  const sponsorId = await id(
+    pglite,
+    `insert into sponsors (id, league_id, season_id, division_id, tier, name, link, source_key)
+     values ($1, $2, $3, $4, 'Title sponsor', $5, $6, $7)`,
+    [
+      await sourceTransferId(leagueId, 'sponsor', twoLeaguesSponsorKey),
+      leagueId,
+      seasonId,
+      divisionId,
+      `${m}-sponsor`,
+      `https://example.invalid/${m}`,
+      twoLeaguesSponsorKey,
+    ],
+  );
   // Its invitation's email as sent (0049): one delivery row, its address kept as a key
   // only, the email service's id for it holding the league's marker.
   const deliveryJobId = randomUUID();
@@ -809,6 +829,7 @@ export async function seededLeague(
     awardTypeId,
     awardId,
     noteAwardId,
+    sponsorId,
     deliveryJobId,
     deliveryMessageId,
     siteReleaseId,

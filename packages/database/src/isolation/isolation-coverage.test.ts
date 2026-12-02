@@ -36,6 +36,7 @@ import { statCounts } from '../queries/list-decided-game-lines.ts';
 import { personSummary, personSummaryWithSensitive } from '../queries/person-summary.ts';
 import { rosterEntrySummary } from '../queries/roster-entry-summary.ts';
 import { scoringSessionSummary } from '../queries/scoring-session-summary.ts';
+import { sponsorOf } from '../queries/sponsor-row.ts';
 import { teamSummary } from '../queries/team-summary.ts';
 import { programSummary } from '../queries/program-summary.ts';
 import { courtSummary, venueSummary } from '../queries/venue-summary.ts';
@@ -456,6 +457,11 @@ const reachNoLeagueData = new Map<unknown, string>([
     databasePackage.findCurrentSeasonId,
     "one id, its read filtered by scope.leagueId; reached only through leagues.start_season (own case); the harness's target season is not current, so a case of its own would reach nothing (step 2.130)",
   ],
+  [
+    databasePackage.currentContentSeason,
+    "one season, its read filtered by scope.leagueId; reached through content.read_sponsors and the content store (own cases); the harness's target season is not current, so a case of its own would reach nothing (step 2.283)",
+  ],
+  [sponsorOf, 'turns a sponsor row already read into the returned shape; runs no SQL (step 2.283)'],
   [
     databasePackage.findSeasonIdBySlug,
     'one id, its read filtered by scope.leagueId; reached only through leagues.choose_type (own case), when the league has no current season, to reuse the season an unfinished set-up made (step 2.269, fix 1)',
