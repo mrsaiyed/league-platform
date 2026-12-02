@@ -346,8 +346,9 @@ if (browser) {
         String(firstPage.length),
       );
       console.log(`300 past games, first page: ${size} characters`);
-      // Measured 192,249 characters (step 2.264, fix 1): the ceiling is kept just above it.
-      note('the page is small (under 210 KB)', size < 210_000, `${size} characters`);
+      // Measured 179,763 characters (step 2.297: the admin's frame carried once, not again
+      // in the refusal screen Next.js draws into every page): the ceiling is about 5% above.
+      note('the page is small (under 189 KB)', size < 189_000, `${size} characters`);
       const options = await part(page, 'Earlier games')
         .locator('select[name="round"]')
         .locator('option')
@@ -403,9 +404,9 @@ if (browser) {
       );
       console.log(`300 past games, one round shown: ${after} characters`);
       note(
-        // Measured 140,190 characters (step 2.264, fix 1).
-        'with a round shown the page is still small (under 155 KB)',
-        after < 155_000,
+        // Measured 127,548 characters (step 2.297); the ceiling is about 5% above.
+        'with a round shown the page is still small (under 134 KB)',
+        after < 134_000,
         `${after}`,
       );
       await accessible(page, '300 past games');

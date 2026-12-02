@@ -24,7 +24,7 @@
 import { leagueUrl, type LeagueStatus } from '@srleagues/core';
 import { staffCssText, type DesignDocument } from '@srleagues/site';
 import { Emblem } from '@srleagues/ui';
-import type { ReactNode } from 'react';
+import { cache, type ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
 import { crestAddress } from '../../server/logos.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
@@ -149,6 +149,52 @@ export async function StaffFrame({
   readonly view: LeagueView;
   readonly children: ReactNode;
 }) {
+  // The frame is drawn once per request and its parts shared: Next.js also draws the
+  // refusal screen (app/forbidden.tsx) into every admin page's data, inside this same
+  // frame, so the page's data carries the frame once, not twice (step 2.297).
+  const parts = await framePartsOf(view);
+  return (
+    <div className="staff ui-root">
+      {parts.around}
+      <div className="staff-main">
+        <div className="staff-body" id="content">
+          {parts.top}
+          {children}
+        </div>
+        {parts.footer}
+      </div>
+    </div>
+  );
+}
+
+/** The frame's parts around the page, as one drawing: what StaffFrame puts around it. */
+type FrameParts = {
+  /** The style, the skip link, the bar with the phone's menu, the status strip, the side. */
+  readonly around: ReactNode;
+  /** The locked notice and the season picker, at the top of the page's column. */
+  readonly top: ReactNode;
+  /** The product's small foot under the page. */
+  readonly footer: ReactNode;
+};
+
+/**
+ * The frame's parts drawn for this request, one drawing per admin as it is open to the
+ * person (the whole view is the key). Drawn twice for the same view, the page's data
+ * would carry every part twice; drawn once, it carries them once and points to them.
+ */
+const framesOfThisRequest = cache(() => new Map<string, Promise<FrameParts>>());
+
+function framePartsOf(view: LeagueView): Promise<FrameParts> {
+  const frames = framesOfThisRequest();
+  const key = JSON.stringify(view);
+  const kept = frames.get(key);
+  if (kept !== undefined) return kept;
+  const drawn = drawFrameParts(view);
+  frames.set(key, drawn);
+  return drawn;
+}
+
+async function drawFrameParts(view: LeagueView): Promise<FrameParts> {
   const league = view.context.league;
   const site = await siteOfThisRequest(league.id, league.slug);
   const path = await requestPath();
@@ -190,83 +236,84 @@ export async function StaffFrame({
   // side, has only the "All your leagues" link, so the admin's pages stay small.
   const nav = <StaffNav league={league} areas={areas} current={place} season={choice.season} />;
   const foot = <StaffFoot league={league} account={account} />;
-  return (
-    <div className="staff ui-root">
-      <StaffStyle design={site.design} />
-      <a className="staff-skip" href="#content">
-        {t('shell.skipToContent')}
-      </a>
-      <header className="staff-bar">
-        <a className="staff-bar-brand" href={home}>
-          <Emblem name={site.name} kind="league" logo={crest} />
-          <span className="staff-bar-words">
-            <span className="staff-bar-label">{t('admin.title')}</span>
-            {place === null ? null : (
-              <span className="staff-bar-place">
-                {t(place === 'home' ? 'admin.area.home' : `admin.area.${place}`)}
-              </span>
-            )}
-          </span>
+  return {
+    around: (
+      <>
+        <StaffStyle design={site.design} />
+        <a className="staff-skip" href="#content">
+          {t('shell.skipToContent')}
         </a>
-        <StaffStatus status={league.status} publishAt={publishAt} exportAt={exportAt} />
-        <details className="staff-menu">
-          <summary>
-            <span className="staff-menu-icon" aria-hidden="true" />
-            <span className="ui-visually-hidden">{t('nav.menu')}</span>
-          </summary>
-          <div className="staff-menu-panel">
-            {nav}
-            <AllYourLeaguesLink entries={yourLeagues} />
-            {foot}
-          </div>
-          <CloseWhenLeft />
-        </details>
-      </header>
-      {/* On a phone the pill's sentence, opened, is a strip in the page's flow under the
-          row, so it covers none of the page; a second copy for the eye (staff.css). */}
-      {notPublic === null ? null : (
-        <p className="staff-status-band" data-status={league.status} aria-hidden="true">
-          {t(notPublic.says)}
-          <StatusLink status={league.status} publishAt={publishAt} exportAt={exportAt} inStrip />
-        </p>
-      )}
-      {/* The side's dark ground runs the height of the page; what it holds stays on the
-          screen while the page scrolls. */}
-      <aside className="staff-side">
-        <div className="staff-side-held">
-          <a className="staff-side-brand" href={home}>
+        <header className="staff-bar">
+          <a className="staff-bar-brand" href={home}>
             <Emblem name={site.name} kind="league" logo={crest} />
-            <span className="staff-side-words">
-              <span className="staff-side-name" dir="auto">
-                {site.name}
-              </span>
-              <span className="staff-side-label">{t('admin.title')}</span>
+            <span className="staff-bar-words">
+              <span className="staff-bar-label">{t('admin.title')}</span>
+              {place === null ? null : (
+                <span className="staff-bar-place">
+                  {t(place === 'home' ? 'admin.area.home' : `admin.area.${place}`)}
+                </span>
+              )}
             </span>
           </a>
           <StaffStatus status={league.status} publishAt={publishAt} exportAt={exportAt} />
-          {nav}
-          <YourLeaguesList entries={yourLeagues} />
-          {foot}
-        </div>
-      </aside>
-      <div className="staff-main">
-        <div className="staff-body" id="content">
-          {/* The season picker, at the top of every screen of the admin (step 2.129). */}
-          {locked === null ? null : (
-            <div className="ui-notice" data-league-locked={league.status}>
-              <p>{t(locked)}</p>
+          <details className="staff-menu">
+            <summary>
+              <span className="staff-menu-icon" aria-hidden="true" />
+              <span className="ui-visually-hidden">{t('nav.menu')}</span>
+            </summary>
+            <div className="staff-menu-panel">
+              {nav}
+              <AllYourLeaguesLink entries={yourLeagues} />
+              {foot}
             </div>
-          )}
-          <SeasonPickerForm
-            seasons={choice.seasons}
-            path={choice.path}
-            season={choice.season}
-            seasonId={choice.seasonId}
-          />
-          {children}
-        </div>
-        <SiteFooter from={path} madeUp={ports.madeUpWorld} testCopy={ports.testCopy} />
-      </div>
-    </div>
-  );
+            <CloseWhenLeft />
+          </details>
+        </header>
+        {/* On a phone the pill's sentence, opened, is a strip in the page's flow under the
+          row, so it covers none of the page; a second copy for the eye (staff.css). */}
+        {notPublic === null ? null : (
+          <p className="staff-status-band" data-status={league.status} aria-hidden="true">
+            {t(notPublic.says)}
+            <StatusLink status={league.status} publishAt={publishAt} exportAt={exportAt} inStrip />
+          </p>
+        )}
+        {/* The side's dark ground runs the height of the page; what it holds stays on the
+          screen while the page scrolls. */}
+        <aside className="staff-side">
+          <div className="staff-side-held">
+            <a className="staff-side-brand" href={home}>
+              <Emblem name={site.name} kind="league" logo={crest} />
+              <span className="staff-side-words">
+                <span className="staff-side-name" dir="auto">
+                  {site.name}
+                </span>
+                <span className="staff-side-label">{t('admin.title')}</span>
+              </span>
+            </a>
+            <StaffStatus status={league.status} publishAt={publishAt} exportAt={exportAt} />
+            {nav}
+            <YourLeaguesList entries={yourLeagues} />
+            {foot}
+          </div>
+        </aside>
+      </>
+    ),
+    top: (
+      <>
+        {/* The season picker, at the top of every screen of the admin (step 2.129). */}
+        {locked === null ? null : (
+          <div className="ui-notice" data-league-locked={league.status}>
+            <p>{t(locked)}</p>
+          </div>
+        )}
+        <SeasonPickerForm
+          seasons={choice.seasons}
+          path={choice.path}
+          season={choice.season}
+          seasonId={choice.seasonId}
+        />
+      </>
+    ),
+    footer: <SiteFooter from={path} madeUp={ports.madeUpWorld} testCopy={ports.testCopy} />,
+  };
 }
