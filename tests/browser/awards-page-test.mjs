@@ -10,7 +10,11 @@
 // - League settings → Awards lists the awards, each with a Rename box, and the kept name;
 //   a rename with scripts on and one with scripts off are saved and show on the awards page;
 // - "Awards page" (site.awards) switched off: the home has no "Awards" and the page is not
-//   found; switched on again, both are back.
+//   found; switched on again, both are back;
+// - last (it changes the league for good): the current season's Lakeside Owls, whose matched
+//   player Cy Invented holds Week 1's award, kept to their staff, and the league made a youth
+//   one: the awards page says "Name not shown" in his place, and neither it, its page data,
+//   nor the season's home shows his name or his initials, even to the owner.
 // Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -349,6 +353,96 @@ if (browser && ownerState !== undefined) {
       await context.close();
     }
   });
+
+  await step(
+    'a youth league, a staff-only team: its player\'s award says "Name not shown"',
+    async () => {
+      const { context, page } = await owner();
+      try {
+        // The current season's Lakeside Owls (the admin's teams list is the current season's).
+        await page.goto(`${origin}/${slug}/admin/teams`);
+        const link = page.locator('[data-team-row] .staff-row-link', {
+          hasText: /^Lakeside Owls$/,
+        });
+        await Promise.all([page.waitForURL(/\/admin\/teams\/[0-9a-f-]{36}/), link.first().click()]);
+        const form = page.locator('form[data-form=team-roster-shown]');
+        await form.locator('select[name=rosterVisibility]').selectOption('staff');
+        await form.getByRole('button', { name: 'Save who sees the roster' }).click();
+        const saved = page.getByText('Saved: who sees the roster of Lakeside Owls.');
+        await saved.waitFor({ timeout: 15_000 });
+        note("youth case: the Owls' roster is kept to their staff", await saved.isVisible());
+        await page.goto(`${origin}/${slug}/admin/settings?section=league&setting=who-plays`);
+        const plays = page.locator('form[data-form="who-plays"]');
+        await plays.locator('input[type=radio][value="youth"]').check();
+        await Promise.all([page.waitForLoadState('load'), plays.getByRole('button').click()]);
+        await page
+          .locator('li[data-row="who-plays"] [data-said="saved"]')
+          .waitFor({ timeout: 15_000 });
+        await page.goto(`${origin}/${slug}/admin/settings?section=league&setting=who-plays`);
+        const chosen = await plays.locator('input[type=radio]:checked').inputValue();
+        note('youth case: the league is now a youth league', chosen === 'youth', chosen);
+
+        // His name in full, his first or last name alone, or his initials in any usual form.
+        const named = (text) =>
+          [/Cy Invented/, /\bCy\b/, /\bInvented\b/, /\bC\.\s?I\b/, /\bCI\b/].filter((r) =>
+            r.test(text),
+          );
+        // The page as served, scripts' page data included (Next.js's inline rows).
+        const served = async (address) => {
+          const answer = await context.request.get(address);
+          return { status: answer.status(), body: await answer.text() };
+        };
+        const pageData = (body) =>
+          [...body.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)]
+            .map((m) => JSON.parse(m[1]))
+            .join('');
+
+        const answer = await page.goto(awardsPage);
+        note('youth case: the awards page answers 200', answer?.status() === 200);
+        const weeks = await weeksOf(page);
+        const first = weeks[1] ?? '';
+        note('youth case: Week 1 says "Name not shown"', first.includes('Name not shown'), first);
+        note(
+          'youth case: the award is drawn as not shown',
+          (await page.locator('[data-award-week="1"] [data-winner="not-shown"]').count()) === 1,
+        );
+        const drawn = await page.locator('main').innerText();
+        note(
+          'youth case: the awards page never names him',
+          named(drawn).length === 0,
+          String(named(drawn)),
+        );
+        const awardsServed = await served(awardsPage);
+        const awardsData = pageData(awardsServed.body);
+        note('youth case: the awards page has page data', awardsData.includes('Name not shown'));
+        note(
+          "youth case: the awards page's markup and page data never name him",
+          named(awardsServed.body).length === 0 && named(awardsData).length === 0,
+          String([...named(awardsServed.body), ...named(awardsData)]),
+        );
+
+        await page.goto(home);
+        const homeDrawn = await page.locator('main').innerText();
+        note(
+          "youth case: the season's home never names him",
+          named(homeDrawn).length === 0,
+          String(named(homeDrawn)),
+        );
+        const homeServed = await served(home);
+        const homeData = pageData(homeServed.body);
+        note("youth case: the season's home has page data", homeData !== '');
+        note(
+          "youth case: the season's home markup and page data never name him",
+          named(homeServed.body).length === 0 && named(homeData).length === 0,
+          String([...named(homeServed.body), ...named(homeData)]),
+        );
+        await page.goto(awardsPage);
+        await page.screenshot({ path: picture('awards-youth-staff'), fullPage: true });
+      } finally {
+        await context.close();
+      }
+    },
+  );
 }
 
 await browser?.close();
