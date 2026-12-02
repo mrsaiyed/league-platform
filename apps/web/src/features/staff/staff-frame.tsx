@@ -39,7 +39,10 @@ import {
   legalContactAnchor,
   legalNoteHref,
   SiteFooter,
+  yourLeagueEntries,
+  YourLeaguesList,
 } from '../shell/index.ts';
+import { leaguesOfThisRequest } from '../../server/signed-in-leagues.ts';
 import { mayOpenExport } from '../../server/exports.ts';
 import { adminSeasonChoice, SeasonPickerForm } from './admin-season-picker.tsx';
 import { CloseWhenLeft } from './close-when-left.tsx';
@@ -173,9 +176,16 @@ export async function StaffFrame({
   const choice = await adminSeasonChoice(view, path);
   // The league's crest (step 2.274), as the site header draws it; its initials otherwise.
   const crest = crestAddress(league, await ports.logos.crestOf(league.id));
+  // The person's other leagues (step 2.292): the same area there, else that admin's home.
+  const yourLeagues = yourLeagueEntries(
+    await leaguesOfThisRequest(),
+    league.id,
+    place === null || place === 'home' ? null : place,
+  );
   const menu = (
     <>
       <StaffNav league={league} areas={areas} current={place} season={choice.season} />
+      <YourLeaguesList entries={yourLeagues} />
       <StaffFoot league={league} account={account} />
     </>
   );

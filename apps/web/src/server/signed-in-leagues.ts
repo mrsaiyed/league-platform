@@ -9,6 +9,7 @@
 // account: no function here takes an account id (signed-in-leagues.test.ts checks that
 // nothing else calls the port).
 import { myLeagues, type MyLeague } from '@srleagues/core';
+import { cache } from 'react';
 import type { AccountProblem, RequestFacts } from './context.ts';
 import { leagueSites, type LeagueSiteLookup } from './league-site.ts';
 import type { WebPorts } from './ports.ts';
@@ -80,7 +81,38 @@ export async function leaguesOfPerson(
   );
 }
 
-/** The leagues of the person signed in on this request (the front and account pages). */
-export async function leaguesOfThisRequest(): Promise<readonly MyLeague[]> {
+/**
+ * The leagues of the person signed in on this request (the front and account pages, and the
+ * admin's "Your leagues", step 2.292), read once however many parts of the page ask.
+ */
+export const leaguesOfThisRequest = cache(async (): Promise<readonly MyLeague[]> => {
   return leaguesOfPerson(await signedInPerson(), await webPorts(), await leagueSites());
+});
+
+/** One of the person's leagues with the sports of its programs (the account page). */
+export type MyLeagueWithSports = MyLeague & { readonly sports: readonly string[] };
+
+/**
+ * `leagues`, each with its sports (step 2.292), read in that league's own transaction as
+ * `person`'s account. `leagues` is what leaguesOfPerson gave for the same person: no league
+ * from anywhere else is ever asked about, and nothing is asked for anyone not signed in.
+ */
+export async function withSports(
+  person: SignedInPerson,
+  leagues: readonly MyLeague[],
+  ports: Pick<WebPorts, 'sportsOfLeague'>,
+): Promise<readonly MyLeagueWithSports[]> {
+  if (person.kind !== 'signed-in') return [];
+  const { accountId } = person;
+  return Promise.all(
+    leagues.map(async (league) => ({
+      ...league,
+      sports: await ports.sportsOfLeague(league.leagueId, accountId),
+    })),
+  );
+}
+
+/** The leagues of the person signed in on this request, with their sports (the account page). */
+export async function leaguesWithSportsOfThisRequest(): Promise<readonly MyLeagueWithSports[]> {
+  return withSports(await signedInPerson(), await leaguesOfThisRequest(), await webPorts());
 }

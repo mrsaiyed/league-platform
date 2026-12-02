@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { RequestFacts } from './context.ts';
-import { leaguesOfPerson, personOf } from './signed-in-leagues.ts';
+import { leaguesOfPerson, personOf, withSports } from './signed-in-leagues.ts';
 
 const signedIn = {
   accountId: '01900000-0000-7000-8000-0000000000A1',
@@ -103,6 +103,54 @@ describe('leaguesOfPerson', () => {
   });
 });
 
+describe('withSports (step 2.292): the isolation case of the read across leagues', () => {
+  const me = { kind: 'signed-in', accountId: 'a1', email: 'a@example.test' } as const;
+  // The reader knows three leagues; the person belongs to two of them, and a third league,
+  // "Elsewhere League", where they hold no role, is in the same reader's answer for others.
+  const everyRow = [
+    row(1, 'live', { isOwner: true }),
+    row(2, 'draft', { roles: ['admin'], leagueWideRoles: ['admin'] }),
+    row(3, 'live', {}),
+  ];
+  const elsewhere = everyRow[2]?.leagueId ?? '';
+  const sites = (id: string) =>
+    id === elsewhere
+      ? { name: 'Elsewhere League', design: startingDesign('clean-court') }
+      : undefined;
+
+  it('asks the sports of the listed leagues only, as the session’s account, never another', async () => {
+    const asked: string[] = [];
+    const listed = await leaguesOfPerson(me, { leaguesOfAccount: async () => everyRow }, sites);
+    const found = await withSports(me, listed, {
+      sportsOfLeague: async (leagueId, accountId) => (
+        asked.push(`${leagueId} as ${accountId}`),
+        leagueId.endsWith('2') ? ['soccer'] : ['basketball']
+      ),
+    });
+    expect(found.map((l) => [l.slug, l.sports])).toEqual([
+      ['league-1', ['basketball']],
+      ['league-2', ['soccer']],
+    ]);
+    expect(asked.sort()).toEqual([
+      `${everyRow[0]?.leagueId} as a1`,
+      `${everyRow[1]?.leagueId} as a1`,
+    ]);
+    // The league with no role of the person's is not named, nor asked about.
+    expect(JSON.stringify(found)).not.toContain('Elsewhere League');
+    expect(asked.join()).not.toContain(elsewhere);
+  });
+
+  it('asks nothing for a visitor, even when handed leagues', async () => {
+    const asked: string[] = [];
+    const listed = await leaguesOfPerson(me, { leaguesOfAccount: async () => everyRow }, sites);
+    const found = await withSports({ kind: 'visitor' }, listed, {
+      sportsOfLeague: async (leagueId) => (asked.push(leagueId), []),
+    });
+    expect(found).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+});
+
 describe('the leagues-of-an-account port has one caller (record 066)', () => {
   it('is called only here, with the session’s account, and defined only by the ports', () => {
     const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -127,5 +175,12 @@ describe('the leagues-of-an-account port has one caller (record 066)', () => {
       'server/stand-in-ports.ts',
     ]);
     expect(using('leaguesOfPerson')).toEqual(['server/signed-in-leagues.ts']);
+    // The sports of a league are asked only for a league listed for the session (step 2.292).
+    expect(using('sportsOfLeague')).toEqual([
+      'server/database-ports.ts',
+      'server/ports.ts',
+      'server/signed-in-leagues.ts',
+      'server/stand-in-ports.ts',
+    ]);
   });
 });

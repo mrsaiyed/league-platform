@@ -1562,7 +1562,14 @@ const cases = [
     `/harbor-city/admin/games/${liveGame}`,
     404,
     [notFound, 'That game is not there, or you may not score it.', 'Back to the games'],
-    ['Bears at Hawks', 'North Valley', noAccess],
+    // The owner owns North Valley too, so its name is in the admin's "Your leagues" (step
+    // 2.292): what must not be here is the game, by its names and its own addresses.
+    [
+      'Bears at Hawks',
+      `/north-valley/admin/games/${liveGame}`,
+      `/north-valley/score/${liveGame}`,
+      noAccess,
+    ],
   ],
   // Every box score a person cannot open is the same 404, never a page answered 200 (step
   // 2.157): a game not assigned to a scorekeeper in the draft league, which scores assigned
@@ -1589,7 +1596,13 @@ const cases = [
     `/harbor-city/admin/games/${liveGame}/edit`,
     404,
     [notFound, 'That game is not there, or you may not score it.'],
-    ['Bears at Hawks', 'North Valley', 'Edit box score'],
+    // North Valley's name is in "Your leagues" (step 2.292); the game's addresses are not.
+    [
+      'Bears at Hawks',
+      `/north-valley/admin/games/${liveGame}`,
+      `/north-valley/score/${liveGame}`,
+      'Edit box score',
+    ],
   ],
   [
     'owner',

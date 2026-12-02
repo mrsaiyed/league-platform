@@ -81,6 +81,13 @@ export const enAccount = {
   'account.leagueDeletedNotice':
     'The league was deleted. Write to us within 30 days if you want our staff to bring it back.',
   'account.leagues': 'Your leagues',
+  'account.leagues.group.member': 'Leagues you belong to',
+  'account.leagues.group.owner': 'Leagues you own',
+  'account.leagues.group.staff': 'Leagues you help run',
+  'account.leagues.state.archived': 'Archived',
+  'account.leagues.state.draft': 'Draft, not published yet',
+  'account.leagues.state.live': 'Published',
+  'account.leagues.state.suspended': 'Suspended',
   'account.leaguesEmpty':
     'The leagues you belong to will be listed here, with your role in each, once a league adds you.',
   'account.leave.body':
@@ -161,6 +168,7 @@ export const enAccount = {
   'account.signedInAt': 'Signed in {when}',
   'account.signedOutEverywhereNotice': 'You are signed out on every device that used your account.',
   'account.signedOutNotice': 'You are signed out.',
+  'account.sport.basketball': 'Basketball',
   'account.thisDevice': 'This device',
   'account.when.day': '{date} at {time}',
   'account.when.today': 'today at {time}',

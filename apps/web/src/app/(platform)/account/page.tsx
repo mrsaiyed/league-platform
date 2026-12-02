@@ -3,7 +3,7 @@ import type { SessionSummary } from '@srleagues/providers';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
-  MyLeaguesList,
+  AccountLeaguesList,
   StandalonePage,
   TestCopyLine,
   waitingQuestionWords,
@@ -41,7 +41,10 @@ import { deleteAccountAction } from '../../../server/sign-in/delete-account-acti
 import { changePasswordAction } from '../../../server/sign-in/password-actions.ts';
 import { safeReturnPath } from '../../../server/sign-in/device.ts';
 import { screenUrl } from '../../../server/sign-in/problems.ts';
-import { leaguesOfThisRequest, signedInPerson } from '../../../server/signed-in-leagues.ts';
+import {
+  leaguesWithSportsOfThisRequest,
+  signedInPerson,
+} from '../../../server/signed-in-leagues.ts';
 import { timeInWords } from '../../../server/sign-in/sign-in-mail.ts';
 import { thisRequestFacts } from '../../../server/this-request.ts';
 
@@ -83,7 +86,7 @@ export default async function Page({ searchParams }: SearchProps) {
   const sessions: readonly SessionSummary[] = listed.ok
     ? [...listed.value.filter((s) => s.current), ...listed.value.filter((s) => !s.current)]
     : [];
-  const leagues = await leaguesOfThisRequest();
+  const leagues = await leaguesWithSportsOfThisRequest();
   const name = await ports.ownName.read(who.accountId);
   const facts = await thisRequestFacts();
   const hasPassword = facts.session?.ok === true ? facts.session.value.hasPassword : true;
@@ -124,7 +127,9 @@ export default async function Page({ searchParams }: SearchProps) {
           words={changeEmailWords()}
         />
         <h2>{t('account.leagues')}</h2>
-        <MyLeaguesList leagues={leagues} />
+        {/* Grouped by role, owner first (step 2.292). The slot after the groups is step
+            2.289's "Start a league": empty until that step lands. */}
+        <AccountLeaguesList leagues={leagues} startALeague={null} />
         <h2>{t('account.devices')}</h2>
         {sessions.length === 0 ? (
           <p data-devices-unreadable="">{t('account.devicesUnreadable')}</p>

@@ -293,6 +293,63 @@ html:has(.staff) {
 .staff-nav a[aria-current='page'] .staff-nav-mark {
   color: inherit;
 }
+/* "Your leagues" (step 2.292): the person's other leagues under the areas, a quiet title,
+   each league one tap; the open one marked by weight and a word, not a link. A long name
+   breaks between its words, never past the menu's edge. */
+.your-leagues {
+  display: grid;
+  gap: var(--step-1);
+  margin-block-start: var(--step-4);
+  padding-block-start: var(--step-3);
+  border-block-start: 1px solid var(--staff-menu-line);
+}
+.your-leagues-title {
+  margin: 0;
+  padding-inline: var(--step-3);
+  color: var(--staff-menu-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+.your-leagues ul {
+  display: grid;
+  gap: var(--step-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff .your-leagues a,
+.your-leagues [aria-current='true'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--step-2);
+  min-block-size: var(--tap);
+  padding-block: var(--step-2);
+  padding-inline: var(--step-3);
+  border-radius: var(--radius-small);
+  color: var(--staff-menu-text);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.staff .your-leagues a:hover {
+  background: var(--staff-menu-hover);
+}
+.your-leagues [aria-current='true'] {
+  font-weight: 700;
+}
+.your-leagues-here {
+  color: var(--staff-menu-muted);
+  font-size: var(--text-12);
+  font-weight: 400;
+}
+.staff .your-leagues a.your-leagues-all {
+  color: var(--staff-menu-muted);
+  text-decoration: underline;
+}
+
 /* Apart at the foot: the way to the public site, who is signed in, and signing out. */
 .staff-foot {
   display: grid;
