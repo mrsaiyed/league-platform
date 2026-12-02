@@ -165,7 +165,7 @@ if (built) {
       await form.locator('input[name=label]').fill(week.label);
       await form.locator('input[name=date]').fill(week.date);
       await tap(submit, { said: /Saved to the draft: .+ was added/ });
-      await saidBeside(`${week.label} added`, `Round ${i + 1}: ${week.label} was added`);
+      await saidBeside(`${week.label} added`, `${week.label} was added`);
     }
     note('three rounds are in the grid', (await page.locator('section[data-round]').count()) === 3);
 
@@ -349,7 +349,7 @@ if (built) {
     }
 
     at = 'the owner removes the empty second round';
-    const removedWords = 'Saved to the draft: the round was removed.';
+    const removedWords = 'Removed: Week 2.';
     const gridAddress = page.url();
     /** How many "Removed a round" rows the activity log holds; back to the grid after. */
     const roundsRemoved = async () => {
@@ -374,7 +374,22 @@ if (built) {
       (removeFields['requestToken'] ?? '') !== '',
     );
     await tap(remove, { said: removedWords });
-    await saidBeside('the removal', 'the round was removed');
+    await saidBeside('the removal', 'Removed: Week 2.');
+    note(
+      'the removal offers "Put it back", named by the round',
+      (await page
+        .locator('#saved [data-put-back-round]')
+        .getByRole('button', { name: 'Put it back in the draft: Week 2' })
+        .count()) === 1,
+    );
+    // Its form as drawn, sent at the end of this part: the answer is said once (step 2.155),
+    // and the double-tap checks below need the round gone first.
+    const putBackFields = await page
+      .locator('#saved [data-put-back-round] form, #saved form[data-put-back-round]')
+      .first()
+      .evaluate((element) =>
+        Object.fromEntries([...new FormData(element).entries()].map(([k, v]) => [k, String(v)])),
+      );
     note('two rounds are left', (await page.locator('section[data-round]').count()) === 2);
     // A double tap that got through after the first finished: the same form sent again.
     const again = await page.request.post(gridAddress, {
@@ -436,6 +451,29 @@ if (built) {
       `${removedBefore} then ${removedAfter}`,
     );
 
+    at = 'the owner puts the removed round back in one tap (step 2.183)';
+    const putBack = await page.request.post(gridAddress, {
+      multipart: putBackFields,
+      headers: { origin },
+      maxRedirects: 0,
+      timeout: 30_000,
+    });
+    const backTo = putBack.headers()['location'] ?? '';
+    note('"Put it back" is sent back to the grid', putBack.status() === 303, backTo);
+    await page.goto('about:blank');
+    await page.goto(new URL(backTo, gridAddress).href);
+    await answered(page, 'Put back in the draft: Week 2, as it was.');
+    const headings = await page.locator('section[data-round] h2').allInnerTexts();
+    note(
+      'Week 2 is back between the others, in the order of their dates',
+      JSON.stringify(headings) === JSON.stringify(['Week 1', 'Week 2', 'Week 3']),
+      JSON.stringify(headings),
+    );
+    note(
+      'no heading puts "Round n:" before a name',
+      headings.every((h) => !/^Round \d+:/.test(h)),
+    );
+
     at = 'the owner moves the game again and keeps its date';
     await editGame('Week 1');
     await tap(
@@ -468,7 +506,7 @@ if (built) {
       .innerText();
     note(
       'the publish summary counts the rounds',
-      publishing.includes('Rounds added: 2. Rounds removed: 0.'),
+      publishing.includes('Rounds added: 3. Rounds removed: 0.'),
       publishing.slice(0, 300),
     );
     await tap(page.getByRole('button', { name: 'Publish this schedule' }), {
@@ -476,7 +514,7 @@ if (built) {
     });
     note(
       'the rounds stay after publishing',
-      (await page.locator('section[data-round]').count()) === 2 &&
+      (await page.locator('section[data-round]').count()) === 3 &&
         (await page.locator('main').innerText()).includes('This season is not public yet'),
     );
 
