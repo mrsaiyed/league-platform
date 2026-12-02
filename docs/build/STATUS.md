@@ -20,6 +20,8 @@ The one file that says where the build is. Every run reads it first and updates 
 
 The twenty-second Opus lead (`session_01GUxQEfPS1DTmjM5GE9PV8C`, depth 6) worked from 20:00 UTC. LANDED: 2.284 play-by-play, 2.299 follow-ups, 2.300 part a (pictures), 2.301 walk page (T-810 now names `faraj_data.json`), 2.306 the Faraj look, 2.302 part a (playoff stage, 0058), 2.307 part a (page documents and blocks, 0059). `main` moved to cec984c at about 21:40 (tracker untouched on 0259e87). THE METER: 76% at 20:00, 78% at 21:38 UTC (line 95%, rule 17). The day's note went to the window at 21:40. NOTHING ON THE LIVE SITES. Nothing needs the founder.
 
+THE TWENTY-THIRD OPUS LEAD (`session_01GUxQEiZX47XttbdTnayztA`, depth 7) took over at 22:35 UTC: THE METER 80% at 22:36 UTC (line 95%). It opens nothing new while the four builders below run (four helpers at once), and waits for the outgoing lead's messages.
+
 FOUR BUILDERS OF THIS LEAD WERE STILL RUNNING AT THE HAND-OVER, in its own session: it pushes their commits and messages the next lead as each reports (as the twenty-first did). Do not start another helper in those four lanes until that message.
 
 MIGRATION NUMBERS reserved tonight: 0060, 0061, 0064 the transfer lane; 0062 the bracket (lane 2.303); 0063 champions (2.305); 0065 Edit site (2.308) if needed. The build branch stands at 0059 and the runner refuses a gap: SO AT EACH LANDING, rename the landing lane's migrations to the next free numbers on the build branch (merge the build branch into the lane, rename, `npm run db:types`, the migration-conventions test, push, one pass), as Learned (hk). Local stand-ins `select 1;` are git-ignored and never committed; remove them at that merge. Land in whatever order GitHub passes them.
