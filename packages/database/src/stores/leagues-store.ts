@@ -29,6 +29,7 @@ import {
   insertLeague,
   insertSeason,
   insertSiteRelease,
+  findPublishedPages,
   findSitePagesDraft,
   updateSitePagesDraft,
   listSettingValues,
@@ -153,7 +154,9 @@ export function leaguesStore(
         pages: release.pages === undefined ? undefined : (toJson(release.pages) as JsonObject),
       }),
     latestSiteRelease: () => findPublishedDesign(scope),
+    latestSitePages: async () => (await findPublishedPages(scope))?.pages,
     sitePagesDraft: () => findSitePagesDraft(scope),
-    saveSitePagesDraft: (pages) => updateSitePagesDraft(scope, toJson(pages) as JsonObject),
+    saveSitePagesDraft: (pages, version) =>
+      updateSitePagesDraft(scope, toJson(pages) as JsonObject, version),
   };
 }

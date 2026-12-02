@@ -92,14 +92,16 @@ export async function EditSitePage({
       </main>
     );
   }
-  const { pages, sinceRelease, refused } = read.value;
+  const { pages, sinceRelease, refused, draftVersion } = read.value;
   const document = draftPage(pages, page);
   const editing = one(search['edit']);
   const addAt = one(search['add']);
+  // Every form names the draft's version it was drawn from (T-949): a press on a page
+  // someone changed since is refused and the page drawn afresh.
   const hidden = (fields: Readonly<Record<string, string>>) =>
-    Object.entries({ league, page, ...fields }).map(([name, value]) => (
-      <input key={name} type="hidden" name={name} value={value} />
-    ));
+    Object.entries({ league, page, draft: String(draftVersion), ...fields }).map(
+      ([name, value]) => <input key={name} type="hidden" name={name} value={value} />,
+    );
   const addLink = (at: number) => (
     <a
       className="edit-site-add"

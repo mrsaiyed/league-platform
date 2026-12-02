@@ -55,7 +55,7 @@ export const enSiteEditor = {
     'The saved draft could not be read, so each page is shown as it was first made.',
   'siteEditor.remove': 'Remove',
   'siteEditor.said.changed-since-read':
-    'Someone published the site since you opened this page. Look it over, then publish again.',
+    'Someone else changed this page. Your change was not saved: here is the page as it is now.',
   'siteEditor.said.draft-refused': 'The draft could not be published. Change it, then try again.',
   'siteEditor.said.invalid-input': 'That was not saved: a box holds something a block cannot take.',
   'siteEditor.said.no-site': 'This league has no site to edit yet.',

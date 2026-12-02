@@ -3449,7 +3449,9 @@ const rows: readonly Row[] = [
     needs: 'site.edit',
     prepare: async (league) => {
       await withSite(league);
-      return { input: { pages: { version: 1, pages: { awards: { sections: [] } } } } };
+      return {
+        input: { pages: { version: 1, pages: { awards: { sections: [] } } }, draftVersion: 1 },
+      };
     },
     run: (c, i) => saveSitePages(c, i, leaguesDeps),
   },
@@ -3459,7 +3461,7 @@ const rows: readonly Row[] = [
     needs: 'site.publish',
     prepare: async (league) => {
       await withSite(league);
-      return { input: { sinceRelease: 1 } };
+      return { input: { sinceRelease: 1, draftVersion: 1 } };
     },
     run: (c, i) => publishSitePages(c, i, leaguesDeps),
   },

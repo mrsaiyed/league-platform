@@ -5,7 +5,9 @@
 // refused, never published.
 //
 // The save names the release the admin started from (`sinceRelease`) and is refused if
-// another was published since (T-46, A-8).
+// another was published since (T-46, A-8); and the site's version its page was drawn from
+// (`draftVersion`), so what is published is the draft the publisher saw, refused if
+// anyone changed it since (T-949).
 //
 // Who: `site.publish` (P4 §4). Not in an archived or suspended league (U-9).
 import { designDocumentSchema, parsePagesDocument, startingDesignKeys } from '@srleagues/contracts';
@@ -24,7 +26,10 @@ const startingDesignSchema = z.enum(startingDesignKeys);
 export const publishSitePages = defineCommand({
   name: 'leagues.publish_site_pages',
   permission: 'site.publish',
-  input: z.object({ sinceRelease: z.number().int().min(0).max(1_000_000) }),
+  input: z.object({
+    sinceRelease: z.number().int().min(0).max(1_000_000),
+    draftVersion: z.number().int().min(1).max(2_147_483_647),
+  }),
   allowed: (context, _input, tx: LeaguesTx) => mayEditLeague(context, tx, 'site.publish'),
   run: async ({
     context,
@@ -38,7 +43,10 @@ export const publishSitePages = defineCommand({
     const design = designDocumentSchema.safeParse(latest.design);
     const starting = startingDesignSchema.safeParse(latest.startingDesign);
     if (!design.success || !starting.success) return fail({ code: 'no-site' });
-    const draft = parsePagesDocument((await tx.leagues.sitePagesDraft()) ?? { version: 1 });
+    const stored = await tx.leagues.sitePagesDraft();
+    if (stored === undefined) return fail({ code: 'no-site' });
+    if (stored.version !== input.draftVersion) return fail({ code: 'changed-since-read' });
+    const draft = parsePagesDocument(stored.pages);
     if (!draft.ok) return fail({ code: 'draft-refused' });
     const number = latest.number + 1;
     const released = await tx.leagues.publishSiteRelease({

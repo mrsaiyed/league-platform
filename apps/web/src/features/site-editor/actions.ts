@@ -3,7 +3,9 @@
 // leagues.save_site_pages command, and Publish, leagues.publish_site_pages. Who acts and
 // in which league come from the session (T-23); the commands check who may. Plain forms
 // sent back to the page, so it all works with no script in the page; the answer is a
-// code in the address, never anything typed.
+// code in the address, never anything typed. Each form names the draft's version it was
+// drawn from (T-949): if someone changed the draft since, the command refuses, nothing is
+// written, and the page is drawn afresh from the draft as it is now.
 import { publishSitePages, readSiteDraft, saveSitePages } from '@srleagues/core';
 import { notFound, redirect } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
@@ -66,7 +68,11 @@ export async function editSiteAction(form: FormData): Promise<never> {
     const next = edit === undefined ? undefined : applyDraftEdit(read.value.pages, page, edit);
     if (next === undefined) said = 'nothing';
     else {
-      const saved = await saveSitePages(context, { pages: next }, deps);
+      const saved = await saveSitePages(
+        context,
+        { pages: next, draftVersion: Number(fields['draft'] ?? '') },
+        deps,
+      );
       said = saved.ok ? 'saved' : saved.error.code;
     }
   }
@@ -80,7 +86,7 @@ export async function publishSiteAction(form: FormData): Promise<never> {
   const { fields, view, context, deps } = await editorOf(form);
   const published = await publishSitePages(
     context,
-    { sinceRelease: Number(fields['since'] ?? '') },
+    { sinceRelease: Number(fields['since'] ?? ''), draftVersion: Number(fields['draft'] ?? '') },
     deps,
   );
   const said = published.ok ? 'published' : published.error.code;

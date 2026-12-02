@@ -137,7 +137,8 @@ registerIsolationCase({
   name: "read the scope's league's draft pages just after saving them, with the target's draft beside it",
   arrange: targetDraft,
   run: async (scope) => {
-    await updateSitePagesDraft(scope, { version: 1, pages: { home: { sections: [] } } });
+    const version = (await findSitePagesDraft(scope))?.version ?? 1;
+    await updateSitePagesDraft(scope, { version: 1, pages: { home: { sections: [] } } }, version);
     return findSitePagesDraft(scope);
   },
 });
@@ -146,12 +147,19 @@ registerIsolationCase({
   subject: updateSitePagesDraft,
   name: "replace the scope's league's draft pages, with the target's draft beside it",
   arrange: targetDraft,
-  run: (scope) => updateSitePagesDraft(scope, { version: 1, pages: { awards: { sections: [] } } }),
+  // At the scope's own version, so the write is made, never refused before it reaches a row.
+  run: async (scope) =>
+    updateSitePagesDraft(
+      scope,
+      { version: 1, pages: { awards: { sections: [] } } },
+      (await findSitePagesDraft(scope))?.version ?? 1,
+    ),
 });
 
 registerCommandCase(saveSitePages, harnessTx, {
   name: "save the league's draft pages as its owner",
-  input: () => ({ pages: { version: 1, pages: { awards: { sections: [] } } } }),
+  // The scope's site is written once, so it stands at version 1 (0020's on_row_update).
+  input: () => ({ pages: { version: 1, pages: { awards: { sections: [] } } }, draftVersion: 1 }),
 });
 
 // The pair's releases carry a marker in their design, which no design schema passes, so the
@@ -163,7 +171,7 @@ registerCommandCase(publishSitePages, harnessTx, {
     laterTargetRelease(inTarget, target, {
       design: startingDesignWith('crest', { primary: '#123456' }) as unknown as JsonObject,
     }),
-  input: () => ({ sinceRelease: 99 }),
+  input: () => ({ sinceRelease: 99, draftVersion: 1 }),
 });
 
 registerCommandCase(readSiteDraft, harnessTx, {

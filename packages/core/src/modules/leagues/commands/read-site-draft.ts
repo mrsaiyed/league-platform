@@ -1,5 +1,6 @@
 // What Edit site draws from (step 2.308): the league's draft pages and the number of its
-// latest release, which "Publish" names (T-46). A stored draft that does not pass its
+// latest release, which "Publish" names (T-46), and the site's version, which a save and
+// a publish name (T-949). A stored draft that does not pass its
 // schema (written before a rule tightened) is shown as every page in its default and said
 // so, never drawn as it is (T-91). Not a change: it writes nothing.
 //
@@ -18,6 +19,8 @@ export type SiteDraftView =
       /** True when the stored draft did not pass and the defaults stand in for it. */
       readonly refused: boolean;
       readonly sinceRelease: number;
+      /** The site's version this draft was read at: a save or publish names it (T-949). */
+      readonly draftVersion: number;
     };
 
 export const readSiteDraft = defineCommand({
@@ -29,12 +32,13 @@ export const readSiteDraft = defineCommand({
     const latest = await tx.leagues.latestSiteRelease();
     const stored = await tx.leagues.sitePagesDraft();
     if (latest === undefined || stored === undefined) return ok({ kind: 'no-site' });
-    const parsed = parsePagesDocument(stored);
+    const parsed = parsePagesDocument(stored.pages);
     return ok({
       kind: 'draft',
       pages: parsed.ok ? parsed.pages : { version: 1 },
       refused: !parsed.ok,
       sinceRelease: latest.number,
+      draftVersion: stored.version,
     });
   },
 });

@@ -18,7 +18,12 @@
 //
 // Who: `site.publish`, which the owner, admins and editors hold (P4 §4). Not in an
 // archived or suspended league, which are read-only (U-9).
-import { designDocumentSchema, startingDesignKeys } from '@srleagues/contracts';
+import {
+  designDocumentSchema,
+  parsePagesDocument,
+  startingDesignKeys,
+  type PagesDocument,
+} from '@srleagues/contracts';
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -57,6 +62,10 @@ export const publishSiteDesign = defineCommand({
       startingDesign: input.startingDesign,
       design: input.design,
       publishedByAccountId: context.accountId,
+      // A design publish keeps the published pages (0059): the latest release's pages go
+      // forward unchanged; a stored document that no longer passes leaves them to their
+      // defaults, as the public site draws it (T-91).
+      ...pagesCarried(await tx.leagues.latestSitePages()),
     });
     if (released === 'number-taken') return fail(changedSinceRead);
     await recordActivity(tx, context, {
@@ -67,3 +76,9 @@ export const publishSiteDesign = defineCommand({
     return ok({ number });
   },
 });
+
+function pagesCarried(stored: unknown): { readonly pages?: PagesDocument } {
+  if (stored === undefined) return {};
+  const parsed = parsePagesDocument(stored);
+  return parsed.ok ? { pages: parsed.pages } : {};
+}

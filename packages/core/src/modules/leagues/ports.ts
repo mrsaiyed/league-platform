@@ -355,12 +355,23 @@ export type LeaguesStore = {
     | undefined
   >;
   /**
-   * The league's draft pages document as the database holds it (unchecked), or undefined
-   * when the league has no site yet (step 2.308). Never drawn for a visitor (A-9).
+   * The pages document of the league's latest site release as the database holds it
+   * (unchecked), or undefined for a league with none. A design publish carries it forward.
    */
-  readonly sitePagesDraft: () => Promise<unknown>;
-  /** Replaces the draft pages document (already checked); false when the league has no site. */
-  readonly saveSitePagesDraft: (pages: PagesDocument) => Promise<boolean>;
+  readonly latestSitePages: () => Promise<unknown>;
+  /**
+   * The league's draft pages document as the database holds it (unchecked) and the site's
+   * version (T-46, T-949), or undefined when the league has no site yet (step 2.308).
+   * Never drawn for a visitor (A-9).
+   */
+  readonly sitePagesDraft: () => Promise<
+    { readonly pages: unknown; readonly version: number } | undefined
+  >;
+  /**
+   * Replaces the draft pages document (already checked) if the site is still at `version`
+   * (T-949); false when the league has no site or its site moved on since.
+   */
+  readonly saveSitePagesDraft: (pages: PagesDocument, version: number) => Promise<boolean>;
 };
 
 /** A published version of a league's site: today its design only (T3 §10, record 073). */
