@@ -66,6 +66,7 @@ export const enAdminTeams = {
   'adminTeams.field.name': 'Name',
   // A team's color is a choice of two (step 2.170): none, the league's own colors, or this one.
   'adminTeams.field.noTeamColor': 'No team color',
+  'adminTeams.field.rosterVisibility': 'Who sees the people on this team',
   'adminTeams.field.shortName': "Short name, used in the team's address",
   'adminTeams.field.shortNameHint': 'Lower-case letters and numbers, with single hyphens.',
   'adminTeams.field.statsVisibility': "Who sees this team's players' numbers",
@@ -204,11 +205,18 @@ export const enAdminTeams = {
   'adminTeams.roster.title': 'Roster',
   'adminTeams.roster.toReview': '(added at the scorer’s table, to review)',
   // What a refused box of a team's page or its roster is for (step 2.170): each names its rule.
+  'adminTeams.rosterShown.about':
+    "Staff only: visitors and other teams see the team's results but none of its people: no names, numbers, player statistics or player pages. When the team was continued from season to season, saving it here sets every season of this team, before and after, in one go, and switching back to shown clears them all. A team added fresh each season is set season by season, here in each season, finished ones too. The team's staff and the league's admins still see its people here, and whoever keeps score of its games still gets its roster to score with.",
+  'adminTeams.rosterShown.shown': 'Shown on the public site',
+  'adminTeams.rosterShown.staff': "Only the team's staff and the league's admins",
+  'adminTeams.rosterShown.submit': 'Save who sees the roster',
+  'adminTeams.rosterShown.title': 'Roster on the public site',
   'adminTeams.rule.jerseyNumber':
     'A jersey number is a whole number from 0 to 99, or 00. Leave it empty for no number.',
   'adminTeams.rule.person': 'Choose a person from the list.',
   'adminTeams.rule.personName': 'A name is needed, at most 100 characters.',
   'adminTeams.rule.role': 'Choose one of the roles: player, {word:teamLeader} or coach.',
+  'adminTeams.rule.rosterVisibility': 'Choose one of the choices in the list.',
   'adminTeams.rule.statsVisibility': 'Choose one of the choices in the list.',
   // Said on the player's own line, naming them (step 2.161; R-32 for the number).
   'adminTeams.said.added': 'Saved: {name} was added to {team}.',
@@ -225,6 +233,7 @@ export const enAdminTeams = {
   'adminTeams.saved.logo': 'Saved: the logo of {name}.',
   'adminTeams.saved.logoRemoved':
     'Removed: the logo of {name}. Its initials and color show in its place.',
+  'adminTeams.saved.rosterShown': 'Saved: who sees the roster of {name}.',
   'adminTeams.saved.stats': 'Saved: who sees the numbers of {name}.',
   'adminTeams.savedNow': 'Saved now:',
   'adminTeams.savedNowNothing': '(nothing)',

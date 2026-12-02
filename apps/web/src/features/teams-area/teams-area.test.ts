@@ -43,6 +43,11 @@ describe('form input', () => {
     expect(shortNameFrom('فرج')).toBe('');
     expect(shortNameNeeded(newTeamInput({ name: 'فرج' }, 's'))).toBe(true);
     expect(shortNameNeeded(newTeamInput({ name: 'فرج', shortName: 'stars' }, 's'))).toBe(false);
+    // S-259: the roster choice is sent on only when the form had it (the league's admins').
+    expect(newTeamInput({ name: 'Kites', rosterVisibility: 'staff' }, 's')).toMatchObject({
+      rosterVisibility: 'staff',
+    });
+    expect(newTeamInput({ name: 'Kites' }, 's')).not.toHaveProperty('rosterVisibility');
     expect(shortNameNeeded(newTeamInput({ name: 'Blue Jays' }, 's'))).toBe(false);
     // No name at all is the command's to refuse, not a short-name question.
     expect(shortNameNeeded(changeTeamInput({ name: '' }))).toBe(false);

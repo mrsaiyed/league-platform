@@ -508,6 +508,7 @@ describe('statistics page', () => {
           color: null,
           divisionId: null,
           statsVisibility: 'everyone',
+          rosterVisibility: 'shown',
           removed: false,
         })),
       divisions: async () => [],

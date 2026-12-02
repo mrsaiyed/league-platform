@@ -39,8 +39,22 @@ function world(publisher: LivePublisher) {
     // A live game's message gives each line as the season keeps it (T-754).
     seasonStatistics: async () => ({ statKeys: [], rules: null }),
     teams: async () => [
-      { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
-      { id: away, name: 'Away', slug: 'a', color: null, statsVisibility: 'everyone' },
+      {
+        id: home,
+        name: 'Home',
+        slug: 'h',
+        color: null,
+        statsVisibility: 'everyone',
+        rosterVisibility: 'shown',
+      },
+      {
+        id: away,
+        name: 'Away',
+        slug: 'a',
+        color: null,
+        statsVisibility: 'everyone',
+        rosterVisibility: 'shown',
+      },
     ],
     state: async () => undefined,
     savedState: async (id) => ({ seq: seq.get(id) ?? 0, state: undefined }),

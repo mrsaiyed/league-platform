@@ -9,6 +9,8 @@ export type TeamSummary = {
   name: string;
   color: string | null;
   statsVisibility: string;
+  /** S-259: 'shown' or 'staff'. */
+  rosterVisibility: string;
   lineageId: string;
   /** In the bin (A-5). */
   binned: boolean;
@@ -26,6 +28,7 @@ export const teamSummaryColumns = [
   'name',
   'color',
   'stats_visibility',
+  'roster_visibility',
   'lineage_id',
   'deleted_at',
   'left_at',
@@ -40,6 +43,7 @@ type TeamRow = {
   name: string;
   color: string | null;
   stats_visibility: string;
+  roster_visibility: string;
   lineage_id: string;
   deleted_at: Date | null;
   left_at: Date | null;
@@ -55,6 +59,7 @@ export function teamSummary(row: TeamRow): TeamSummary {
     name: row.name,
     color: row.color,
     statsVisibility: row.stats_visibility,
+    rosterVisibility: row.roster_visibility,
     lineageId: row.lineage_id,
     binned: row.deleted_at !== null,
     left: row.left_at !== null,

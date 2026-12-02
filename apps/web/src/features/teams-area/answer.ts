@@ -10,6 +10,7 @@ import type { TextKey } from '../../server/messages.ts';
 export const doneNames = [
   'updated',
   'statsSaved',
+  'rosterShownSaved',
   'removed',
   'added',
   'entrySaved',
@@ -26,7 +27,7 @@ export type DoneName = (typeof doneNames)[number];
  * What a form that answers in the response to the post saved (step 2.155): said on the
  * page from the one-time notice, never in the address, so it has no `adminTeams.done.…`.
  */
-const saidOnThePageOnly: readonly DoneName[] = ['statsSaved', 'entrySaved'];
+const saidOnThePageOnly: readonly DoneName[] = ['statsSaved', 'rosterShownSaved', 'entrySaved'];
 
 /** The words an address's `done=` may carry. */
 export const addressDoneNames = doneNames.filter((name) => !saidOnThePageOnly.includes(name));
@@ -78,6 +79,8 @@ export const fromListAnchor = 'from-league-list';
 export const teamDetailsAnchor = 'team-details';
 /** Where "Who sees this team's numbers" is, so a save of it lands there (step 2.155). */
 export const teamStatsAnchor = 'team-stats';
+/** Where "Roster on the public site" is, so a save of it lands there (step 2.219). */
+export const teamRosterShownAnchor = 'team-roster-shown';
 /** A team's logo, on its own page (step 2.274). */
 export const teamLogoAnchor = 'team-logo';
 

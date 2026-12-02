@@ -35,6 +35,7 @@ const staffOnly = (teamId: string) => ({
   leagueId: league,
   teamId,
   statsVisibility: 'staff' as const,
+  rosterVisibility: 'shown',
 });
 
 describe('signedInViewer (S-22, T-87, T-287)', () => {
@@ -116,7 +117,15 @@ describe('signedInViewer (S-22, T-87, T-287)', () => {
     const viewer = signedInViewer(league, holding([], true));
     const otherLeague = '01900000-0000-7000-8000-000000000002';
     expect(
-      statsShown({ leagueId: otherLeague, teamId: teamA, statsVisibility: 'staff' }, viewer),
+      statsShown(
+        {
+          leagueId: otherLeague,
+          teamId: teamA,
+          statsVisibility: 'staff',
+          rosterVisibility: 'shown',
+        },
+        viewer,
+      ),
     ).toBe('team_totals');
   });
 

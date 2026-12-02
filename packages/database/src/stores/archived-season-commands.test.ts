@@ -9,6 +9,7 @@ import {
   applyFixtureImport,
   applyTrackerCommands,
   archiveSeason,
+  setTeamRosterVisibility,
   clearSetting,
   putSheetBack,
   readGameFormat,
@@ -34,6 +35,7 @@ import {
   type Job,
   type LeaguesTx,
   type RestoreGameTx,
+  type TeamsTx,
   type TrackerTx,
 } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -65,7 +67,7 @@ import { teamsStore } from './teams-store.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
-let deps: CommandDeps<LeaguesTx & TrackerTx & RestoreGameTx & ImportScoresTx>;
+let deps: CommandDeps<LeaguesTx & TrackerTx & RestoreGameTx & ImportScoresTx & TeamsTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -215,6 +217,23 @@ describe("an admin's open correction lets in only those who may correct games (O
 });
 
 describe('the rest of an archived season is read-only (O-12)', () => {
+  it("still lets the league's admins keep a team's roster to its staff, and back (S-259, fix 3)", async () => {
+    // The one change allowed in an archived season: it changes what the public sees, never
+    // a result. A read-only league still refuses it (role-matrix.test.ts, U-9).
+    const s = await aSeason();
+    await s.archive();
+    const set = (version: number, rosterVisibility: string) =>
+      setTeamRosterVisibility(s.owner, { teamId: s.home, version, rosterVisibility }, deps);
+    expect(await set(1, 'staff')).toEqual({ ok: true, value: { version: 2 } });
+    expect(
+      await one(pglite, 'select roster_visibility from teams where id = $1', [s.home]),
+    ).toEqual({ roster_visibility: 'staff' });
+    expect(await set(2, 'shown')).toEqual({ ok: true, value: { version: 3 } });
+    expect(
+      await one(pglite, 'select roster_visibility from teams where id = $1', [s.home]),
+    ).toEqual({ roster_visibility: 'shown' });
+  });
+
   it('refuses division edits, removal, order and restore', async () => {
     const s = await aSeason();
     const binned = await newDivision(pglite, s.league.leagueId, s.seasonId, { name: 'Gone' });

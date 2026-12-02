@@ -160,6 +160,36 @@ describe('starting a new season (step 2.130)', () => {
     ).toBe(0);
   });
 
+  it("carries each team's roster setting as its lineage holds it now, its newest team's (S-259, T-892)", async () => {
+    const { league, owner, seasonId, home, away } = await lastSeason();
+    const L = league.leagueId;
+    // The copied season started in September; a later season of the program has the home
+    // team, continued, kept to staff. The copy takes the lineage's value, not the row's.
+    await pglite.query(`update seasons set starts_on = '2026-09-01' where id = $1`, [seasonId]);
+    const later = await newSeason(pglite, L, league.defaultProgramId);
+    await pglite.query(`update seasons set starts_on = '2026-11-01' where id = $1`, [later]);
+    const { lineage_id: lineage } = await one<{ lineage_id: string }>(
+      pglite,
+      'select lineage_id from teams where id = $1',
+      [home],
+    );
+    const keptLater = await newTeam(pglite, L, later, { lineageId: lineage });
+    await pglite.query(`update teams set roster_visibility = 'staff' where id = $1`, [keptLater]);
+    const started = await start(owner, 'winter-2027', 'teams');
+    if (!started.ok) throw new Error(started.error.code);
+    const settingOf = async (team: string) =>
+      (
+        await one<{ roster_visibility: string }>(
+          pglite,
+          `select roster_visibility from teams where season_id = $1
+             and lineage_id = (select lineage_id from teams where id = $2)`,
+          [started.value.seasonId, team],
+        )
+      ).roster_visibility;
+    expect(await settingOf(home)).toBe('staff');
+    expect(await settingOf(away)).toBe('shown');
+  });
+
   it('carries the rosters too when asked, without the player who left', async () => {
     const { owner, stays } = await lastSeason();
     const started = await start(owner, 'winter-2027', 'teams-and-rosters');

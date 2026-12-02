@@ -101,6 +101,7 @@ export function liveGameLabels(
   status: string,
   state?: PublicGameState,
   counted: 'period' | 'half' | 'game' = 'period',
+  rosterShared: { readonly home: boolean; readonly away: boolean } = { home: true, away: true },
 ): LiveGameLabels {
   const labels = displayLabels(t);
   return {
@@ -118,7 +119,11 @@ export function liveGameLabels(
     ),
     bonus: { 1: t('game.bonus.1'), 2: t('game.bonus.2') },
     latestPlay: t('game.latestPlay'),
-    playersHidden: t('game.playersHidden'),
+    // The same true sentence as the box score's (S-259).
+    playersHidden: {
+      home: t(rosterShared.home ? 'game.playersHidden' : 'game.rosterNotShared'),
+      away: t(rosterShared.away ? 'game.playersHidden' : 'game.rosterNotShared'),
+    },
     nameNotShown: t('game.nameNotShown'),
     jerseyOnly: t('game.jerseyOnly'),
     playersTitle: t('game.liveStats'),
@@ -308,6 +313,11 @@ export type BoxScoreView = {
   readonly columns: readonly BoxScoreColumn[];
   /** Null: this team's players are hidden from visitors (S-22). */
   readonly players: readonly BoxScorePlayer[] | null;
+  /**
+   * Said in place of the players when they are hidden: that the roster is not shared
+   * (S-259), or that only the team's total is public (S-22). Null when they are shown.
+   */
+  readonly hiddenNotice: string | null;
   readonly totals: Readonly<Record<string, number>>;
   /** Sentences under the table saying why a Total is not its column added up. */
   readonly notes: readonly string[];
@@ -413,6 +423,9 @@ export function buildBoxScores(page: GamePage): BoxScoresView {
       notes: totalNotes(box, keys),
       nothingRecorded:
         Object.keys(box.totals).length === 0 ? t('game.nothingRecordedForTeam') : null,
+      hiddenNotice: box.playerLinesShown
+        ? null
+        : t(box.rosterShared ? 'game.playersHidden' : 'game.rosterNotShared'),
     })),
   };
 }

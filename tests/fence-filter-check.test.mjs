@@ -78,7 +78,7 @@ const reviewedExcused = 148;
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [
   ['list-public-roster.ts#1', ".where('id'"],
-  ['list-public-roster.ts#2', ".where('roster_entries.league_id'"],
+  ['list-public-roster.ts#3', ".where('roster_entries.league_id'"],
   ['find-public-team.ts#1', ".where('teams.league_id'"],
   ['list-public-games.ts#1', ".where('games.league_id'"],
   ['find-public-season.ts#1', ".where('seasons.league_id'"],

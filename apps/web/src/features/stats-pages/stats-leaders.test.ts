@@ -44,6 +44,7 @@ function season(
     color: null,
     divisionId: null,
     statsVisibility,
+    rosterVisibility: 'shown',
     removed: false,
   });
   return {

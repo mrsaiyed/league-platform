@@ -51,7 +51,11 @@ export type LiveGameLabels = {
   readonly bonus: { readonly 1: string; readonly 2: string };
   /** With {play}. */
   readonly latestPlay: string;
-  readonly playersHidden: string;
+  /**
+   * Each side's sentence where its players' numbers are not drawn: that its roster is not
+   * shared, for a team that keeps it to its staff (S-259), else that only its total is shown.
+   */
+  readonly playersHidden: { readonly home: string; readonly away: string };
   readonly nameNotShown: string;
   /** A player known by number only (S-34), with {jersey}: "#12". */
   readonly jerseyOnly: string;
@@ -281,7 +285,7 @@ function PlayersTable({
       columns={labels.columns.filter((c) => kept(c.key))}
       players={players}
       totals={{ points: game.score[side], fouls: team.statsVisible ? fouls : '' }}
-      hiddenNotice={labels.playersHidden}
+      hiddenNotice={labels.playersHidden[side]}
       labels={labels.boxScore}
       nameRoom={nameRoom}
     />

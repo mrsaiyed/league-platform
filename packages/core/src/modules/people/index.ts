@@ -39,6 +39,12 @@ export {
   type StatsVisibility,
   type TeamStatsSetting,
 } from './rules/stats-shown.ts';
+export {
+  rosterShown,
+  rosterVisibilities,
+  type RosterVisibility,
+  type TeamRosterSetting,
+} from './rules/roster-shown.ts';
 export { publicViewer, signedInViewer, type Viewer } from './rules/viewer.ts';
 export { createPerson, type CreatePersonError } from './commands/create-person.ts';
 export { getPerson, type GetPersonError } from './commands/get-person.ts';

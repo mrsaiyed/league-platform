@@ -11,8 +11,11 @@ import {
   createTeam,
   removeDivision,
   removeTeam,
+  restoreTeam,
+  setTeamRosterVisibility,
   setTeamStatsVisibility,
   updateTeam,
+  type BinTx,
   type CommandDeps,
   type Job,
   type LeaguesTx,
@@ -22,6 +25,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { listGameTeams } from '../queries/list-game-teams.ts';
 import {
   freshSchema,
   newAccount,
@@ -35,6 +40,7 @@ import {
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
+import { binStore } from './bin-store.ts';
 import { divisionsStore } from './divisions-store.ts';
 import { leaguesStore } from './leagues-store.ts';
 import { teamsStore } from './teams-store.ts';
@@ -43,6 +49,7 @@ let pglite: PGlite;
 let db: DatabaseHandle;
 let deps: CommandDeps<TeamsTx>;
 let leaguesDeps: CommandDeps<LeaguesTx>;
+let binDeps: CommandDeps<BinTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -51,12 +58,14 @@ beforeAll(async () => {
     leagues: leaguesStore(scope),
     divisions: divisionsStore(scope),
     teams: teamsStore(scope),
+    bin: binStore(scope),
     access: accessStore(scope),
     activity: activityLogStore(scope),
   }));
   const rest = { events: [], log: () => {}, now: () => 0 };
   deps = { transaction, ...rest };
   leaguesDeps = { transaction, ...rest };
+  binDeps = { transaction, ...rest };
 });
 afterAll(async () => {
   await db.close();
@@ -368,6 +377,283 @@ describe("the league's statistics-level settings on the database (S-22, S-23, S-
     });
     expect(await setTeamStatsVisibility(b.as, change(teamB.teamId), deps)).toMatchObject({
       ok: true,
+    });
+  });
+});
+
+describe("a team's roster setting on the database (S-259)", () => {
+  const rosterOf = async (teamId: string) =>
+    (
+      await pglite.query<{ roster_visibility: string; version: number }>(
+        'select roster_visibility, version from teams where id = $1',
+        [teamId],
+      )
+    ).rows[0];
+
+  it("keeps a team's roster to its staff: the league's admins only, its own league only (S-259)", async () => {
+    const a = await league();
+    const b = await league();
+    const teamA = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+    const teamB = value(await createTeam(b.as, { ...hawks, seasonId: b.seasonId }, deps));
+    // Every team starts shown: nothing changes for a league that does nothing.
+    expect(await rosterOf(teamA.teamId)).toMatchObject({ roster_visibility: 'shown' });
+    const adminId = await newAccount(pglite);
+    await pglite.query(
+      `insert into role_grants (league_id, account_id, role, scope_type, scope_id, granted_by_account_id)
+       values ($1, $2, 'admin', 'program', $3, $4)`,
+      [a.leagueId, adminId, a.defaultProgramId, a.ownerId],
+    );
+    const staffOnly = (teamId: string) => ({ teamId, version: 1, rosterVisibility: 'staff' });
+    // An admin limited to the team's own program is refused (T-889).
+    expect(
+      await setTeamRosterVisibility({ ...a.as, accountId: adminId }, staffOnly(teamA.teamId), deps),
+    ).toMatchObject({ error: { code: 'not-allowed' } });
+    // League B's owner cannot reach league A's team: it is not found in B.
+    expect(await setTeamRosterVisibility(b.as, staffOnly(teamA.teamId), deps)).toMatchObject({
+      ok: false,
+    });
+    expect(await rosterOf(teamA.teamId)).toMatchObject({ roster_visibility: 'shown', version: 1 });
+    expect(await setTeamRosterVisibility(a.as, staffOnly(teamA.teamId), deps)).toEqual({
+      ok: true,
+      value: { version: 2 },
+    });
+    expect(await rosterOf(teamA.teamId)).toMatchObject({ roster_visibility: 'staff' });
+    expect(await rosterOf(teamB.teamId)).toMatchObject({ roster_visibility: 'shown' });
+    const log = await pglite.query<{ action: string }>(
+      'select action from activity_log where league_id = $1 and action = $2',
+      [a.leagueId, 'teams.set_roster_visibility'],
+    );
+    expect(log.rows).toHaveLength(1);
+  });
+
+  it("gives a team added as continuing an earlier season's team that team's setting (T-892)", async () => {
+    const a = await league();
+    const earlier = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+    value(
+      await setTeamRosterVisibility(
+        a.as,
+        { teamId: earlier.teamId, version: 1, rosterVisibility: 'staff' },
+        deps,
+      ),
+    );
+    const nextSeasonId = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    const continued = value(
+      await createTeam(
+        a.as,
+        { ...hawks, seasonId: nextSeasonId, sameTeamAs: earlier.teamId },
+        deps,
+      ),
+    );
+    const fresh = value(
+      await createTeam(
+        a.as,
+        { ...hawks, name: 'Owls', shortName: 'owls', seasonId: nextSeasonId },
+        deps,
+      ),
+    );
+    expect(await rosterOf(continued.teamId)).toMatchObject({ roster_visibility: 'staff' });
+    expect(await rosterOf(fresh.teamId)).toMatchObject({ roster_visibility: 'shown' });
+  });
+
+  it("gives a team continued from an older row of the lineage the lineage's setting (T-892, fix 3)", async () => {
+    const a = await league();
+    await pglite.query(`update seasons set starts_on = '2025-09-01' where id = $1`, [a.seasonId]);
+    const first = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+    const secondSeasonId = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    await pglite.query(`update seasons set starts_on = '2026-09-01' where id = $1`, [
+      secondSeasonId,
+    ]);
+    const second = value(
+      await createTeam(
+        a.as,
+        { ...hawks, seasonId: secondSeasonId, sameTeamAs: first.teamId },
+        deps,
+      ),
+    );
+    value(
+      await setTeamRosterVisibility(
+        a.as,
+        { teamId: second.teamId, version: 1, rosterVisibility: 'staff' },
+        deps,
+      ),
+    );
+    // The first season's row says shown before fix 5; a team of the lineage says staff.
+    const thirdSeasonId = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+    await pglite.query(`update seasons set starts_on = '2027-09-01' where id = $1`, [
+      thirdSeasonId,
+    ]);
+    const third = value(
+      await createTeam(a.as, { ...hawks, seasonId: thirdSeasonId, sameTeamAs: first.teamId }, deps),
+    );
+    // Fix 5: the save set every row of the lineage, the first season's too.
+    expect(await rosterOf(first.teamId)).toMatchObject({ roster_visibility: 'staff' });
+    expect(await rosterOf(third.teamId)).toMatchObject({ roster_visibility: 'staff' });
+  });
+
+  describe('one value for the whole lineage (S-259, fix 5)', () => {
+    const seasonOn = async (
+      a: { leagueId: string; defaultProgramId: string },
+      startsOn: string,
+    ) => {
+      const id = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+      await pglite.query('update seasons set starts_on = $2 where id = $1', [id, startsOn]);
+      return id;
+    };
+    // What the public site follows for the team (the game page's team read).
+    const publicValue = async (leagueId: string, teamId: string) =>
+      (await withTransaction(db, { leagueId }, (scope) => listGameTeams(scope, [teamId])))[0]
+        ?.rosterVisibility;
+    const staffOnly = (teamId: string, version: number, rosterVisibility = 'staff' as const) =>
+      ({ teamId, version, rosterVisibility }) as const;
+    async function threeSeasons() {
+      const a = await league();
+      await pglite.query(`update seasons set starts_on = '2025-09-01' where id = $1`, [a.seasonId]);
+      const last = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+      const continuing = async (startsOn: string) =>
+        value(
+          await createTeam(
+            a.as,
+            { ...hawks, seasonId: await seasonOn(a, startsOn), sameTeamAs: last.teamId },
+            deps,
+          ),
+        );
+      // Made out of order on purpose: no order of seasons decides any more.
+      const next = await continuing('2027-09-01');
+      const current = await continuing('2026-09-01');
+      return { a, last, current, next };
+    }
+
+    it('saves the value on every team, earlier, later and binned; shown clears every season', async () => {
+      const { a, last, current, next } = await threeSeasons();
+      value(await removeTeam(a.as, { teamId: next.teamId }, deps));
+      expect(await setTeamRosterVisibility(a.as, staffOnly(current.teamId, 1), deps)).toEqual({
+        ok: true,
+        value: { version: 2 },
+      });
+      for (const team of [last, current, next]) {
+        expect(await rosterOf(team.teamId)).toMatchObject({ roster_visibility: 'staff' });
+      }
+      expect(await publicValue(a.leagueId, last.teamId)).toBe('staff');
+      // Switching back to shown on last season's team clears every season.
+      value(
+        await setTeamRosterVisibility(a.as, staffOnly(last.teamId, 2, 'shown' as 'staff'), deps),
+      );
+      for (const team of [last, current, next]) {
+        expect(await rosterOf(team.teamId)).toMatchObject({ roster_visibility: 'shown' });
+        expect(await publicValue(a.leagueId, team.teamId)).toBe('shown');
+      }
+      const log = await pglite.query<{ action: string }>(
+        'select action from activity_log where league_id = $1 and action = $2',
+        [a.leagueId, 'teams.set_roster_visibility'],
+      );
+      expect(log.rows).toHaveLength(6);
+    });
+
+    it('a later team restored from the bin stays staff only (look 3, Medium 1)', async () => {
+      const { a, last, current, next } = await threeSeasons();
+      value(await removeTeam(a.as, { teamId: next.teamId }, deps));
+      value(await setTeamRosterVisibility(a.as, staffOnly(current.teamId, 1), deps));
+      value(await restoreTeam(a.as, { teamId: next.teamId }, binDeps));
+      expect(await rosterOf(next.teamId)).toMatchObject({ roster_visibility: 'staff' });
+      for (const team of [last, current, next]) {
+        expect(await publicValue(a.leagueId, team.teamId)).toBe('staff');
+      }
+    });
+
+    it('a team restored with a "shown" row is made to agree with its lineage', async () => {
+      const { a, current, next } = await threeSeasons();
+      value(await removeTeam(a.as, { teamId: next.teamId }, deps));
+      value(await setTeamRosterVisibility(a.as, staffOnly(current.teamId, 1), deps));
+      // A row left "shown" from before (as data made before fix 5 can be).
+      await pglite.query(`update teams set roster_visibility = 'shown' where id = $1`, [
+        next.teamId,
+      ]);
+      value(await restoreTeam(a.as, { teamId: next.teamId }, binDeps));
+      expect(await rosterOf(next.teamId)).toMatchObject({ roster_visibility: 'staff' });
+    });
+
+    it("a season's start changed after the save changes nothing (look 3, Medium 2)", async () => {
+      const a = await league();
+      const fall = await seasonOn(a, '2026-09-15');
+      const spring = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+      const fallHawks = value(await createTeam(a.as, { ...hawks, seasonId: fall }, deps));
+      const springHawks = value(
+        await createTeam(a.as, { ...hawks, seasonId: spring, sameTeamAs: fallHawks.teamId }, deps),
+      );
+      value(await setTeamRosterVisibility(a.as, staffOnly(fallHawks.teamId, 1), deps));
+      await pglite.query(`update seasons set starts_on = '2027-02-01' where id = $1`, [spring]);
+      expect(await rosterOf(springHawks.teamId)).toMatchObject({ roster_visibility: 'staff' });
+      expect(await publicValue(a.leagueId, fallHawks.teamId)).toBe('staff');
+      expect(await publicValue(a.leagueId, springHawks.teamId)).toBe('staff');
+    });
+
+    it("a program's admin cannot clear it by bin and re-add (look 3, Medium 3)", async () => {
+      const a = await league();
+      await pglite.query(`update seasons set starts_on = '2025-09-01' where id = $1`, [a.seasonId]);
+      const last = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+      const thisSeason = await seasonOn(a, '2026-09-01');
+      const current = value(
+        await createTeam(a.as, { ...hawks, seasonId: thisSeason, sameTeamAs: last.teamId }, deps),
+      );
+      value(await setTeamRosterVisibility(a.as, staffOnly(current.teamId, 1), deps));
+      // Last season's row left "shown" (as an older save left it).
+      await pglite.query(`update teams set roster_visibility = 'shown' where id = $1`, [
+        last.teamId,
+      ]);
+      const adminId = await newAccount(pglite);
+      await pglite.query(
+        `insert into role_grants (league_id, account_id, role, scope_type, scope_id, granted_by_account_id)
+         values ($1, $2, 'admin', 'program', $3, $4)`,
+        [a.leagueId, adminId, a.defaultProgramId, a.ownerId],
+      );
+      const programAdmin = { ...a.as, accountId: adminId };
+      value(await removeTeam(programAdmin, { teamId: current.teamId }, deps));
+      const again = value(
+        await createTeam(
+          programAdmin,
+          { ...hawks, seasonId: thisSeason, sameTeamAs: last.teamId },
+          deps,
+        ),
+      );
+      expect(await rosterOf(again.teamId)).toMatchObject({ roster_visibility: 'staff' });
+      expect(await publicValue(a.leagueId, last.teamId)).toBe('staff');
+      expect(await publicValue(a.leagueId, again.teamId)).toBe('staff');
+    });
+
+    it('two seasons of one start made in one moment: no tie to break (look 3, Low 4)', async () => {
+      const a = await league();
+      // In one transaction, as a source transfer or a seed makes them: one created_at.
+      await pglite.exec('begin');
+      const one = await seasonOn(a, '2026-09-01');
+      const two = await seasonOn(a, '2026-09-01');
+      await pglite.exec('commit');
+      const made = await pglite.query<{ n: number }>(
+        'select count(distinct created_at)::int as n from seasons where id = any($1)',
+        [[one, two]],
+      );
+      expect(made.rows[0]?.n).toBe(1);
+      const first = value(await createTeam(a.as, { ...hawks, seasonId: one }, deps));
+      const second = value(
+        await createTeam(a.as, { ...hawks, seasonId: two, sameTeamAs: first.teamId }, deps),
+      );
+      for (const [team, other] of [
+        [first, second],
+        [second, first],
+      ] as const) {
+        const version = (await rosterOf(team.teamId))?.version ?? 0;
+        value(await setTeamRosterVisibility(a.as, staffOnly(team.teamId, version), deps));
+        expect(await rosterOf(other.teamId)).toMatchObject({ roster_visibility: 'staff' });
+        expect(await publicValue(a.leagueId, other.teamId)).toBe('staff');
+        const back = (await rosterOf(team.teamId))?.version ?? 0;
+        value(
+          await setTeamRosterVisibility(
+            a.as,
+            staffOnly(team.teamId, back, 'shown' as 'staff'),
+            deps,
+          ),
+        );
+        expect(await publicValue(a.leagueId, other.teamId)).toBe('shown');
+      }
     });
   });
 });

@@ -64,6 +64,7 @@ describe('readStandings', () => {
       color: null,
       divisionId,
       statsVisibility: 'everyone',
+      rosterVisibility: 'shown',
       removed: false,
     });
     const row = (
@@ -175,6 +176,7 @@ describe('readStandings', () => {
           color: null,
           divisionId: null,
           statsVisibility: 'everyone',
+          rosterVisibility: 'shown',
           removed: false,
         })),
       divisions: async () => [],

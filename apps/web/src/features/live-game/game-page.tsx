@@ -130,6 +130,10 @@ export async function GamePage({
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.gameId, 'snapshot']),
         selfAddress: leagueUrl(addressee, 'game', { game: snapshot.gameId }),
         boxScores: parts.boxScores ? buildBoxScores(page) : null,
+        rosterShared: {
+          home: page.boxScores.find((box) => box.side === 'home')?.rosterShared ?? true,
+          away: page.boxScores.find((box) => box.side === 'away')?.rosterShared ?? true,
+        },
         plays: parts.plays ? buildPlays(page, words) : [],
         // Back to the schedule the game is on: an earlier season's, when it is one of those.
         // Each side's name leads to its team's page (step 2.164), drawn here on the server:

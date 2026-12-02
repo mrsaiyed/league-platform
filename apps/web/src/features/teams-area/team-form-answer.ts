@@ -12,6 +12,7 @@ export type TeamFormName =
   | 'details'
   | 'newPlayer'
   | 'stats'
+  | 'rosterShown'
   | 'fromList'
   | 'entry'
   | 'logo'
@@ -32,6 +33,7 @@ const boxesOf: Readonly<Record<TeamFormName, Readonly<Record<string, TextKey>>>>
     role: 'adminTeams.roster.role',
   },
   stats: { statsVisibility: 'adminTeams.field.statsVisibility' },
+  rosterShown: { rosterVisibility: 'adminTeams.field.rosterVisibility' },
   fromList: {
     personId: 'adminTeams.add.person',
     jerseyNumber: 'adminTeams.add.number',
@@ -74,6 +76,7 @@ const ruleOf: Readonly<Record<string, TextKey>> = {
   role: 'adminTeams.rule.role',
   personId: 'adminTeams.rule.person',
   statsVisibility: 'adminTeams.rule.statsVisibility',
+  rosterVisibility: 'adminTeams.rule.rosterVisibility',
 };
 
 /** The jersey number core's roster-fields.ts accepts: 0 to 99, or 00. */

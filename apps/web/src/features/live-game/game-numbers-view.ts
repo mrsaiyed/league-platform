@@ -17,7 +17,6 @@ export type GameNumbersView = {
       | {
           readonly kind: 'tables';
           readonly tables: readonly BoxScoreView[];
-          readonly hiddenNotice: string;
           readonly labels: BoxScoreLabels;
           /** The longest name of either team: both tables give their names that room. */
           readonly nameRoom: number;
@@ -64,7 +63,6 @@ export function gameNumbersView(input: {
                 : {
                     kind: 'tables',
                     tables: box.tables,
-                    hiddenNotice: t('game.playersHidden'),
                     labels: labels.boxScore,
                     nameRoom: Math.max(
                       0,

@@ -15,6 +15,11 @@ import type {
 } from '@srleagues/core';
 import { tickedButGrownOn } from '@srleagues/core';
 import { dayIn, minorAt, recordedOnly, walkUpIn } from './stand-in-world-clock.ts';
+import {
+  worldLineageRosterVisibility,
+  worldLineageTeamIds,
+  worldSetLineageRosterVisibility,
+} from './stand-in-world-roster-visibility.ts';
 import { newId } from './stand-in-world-ids.ts';
 import { uniqueJerseysOf } from './stand-in-world-games.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
@@ -59,7 +64,15 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
       const id = newId();
       s.teams = [
         ...s.teams,
-        { id, ...t, lineageId: newId(), binned: false, left: false, version: 1 },
+        {
+          id,
+          ...t,
+          rosterVisibility: t.rosterVisibility ?? 'shown',
+          lineageId: t.lineageId ?? newId(),
+          binned: false,
+          left: false,
+          version: 1,
+        },
       ];
       return id;
     },
@@ -199,6 +212,21 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
     lockLeague: async () => {},
     seasonArchived: async (seasonId) =>
       s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
+    lineageRosterVisibility: async (teamId) => {
+      const team = s.teams.find((t) => t.id === teamId);
+      return team === undefined ? undefined : worldLineageRosterVisibility(s, team.lineageId);
+    },
+    lineageTeamIds: async (teamId) => {
+      const team = s.teams.find((t) => t.id === teamId);
+      return team === undefined ? [] : worldLineageTeamIds(s, team);
+    },
+    setLineageRosterVisibility: async (teamId, rosterVisibility) => {
+      const team = s.teams.find((t) => t.id === teamId);
+      if (team === undefined) return [];
+      const saved = worldSetLineageRosterVisibility(s.teams, team.lineageId, rosterVisibility);
+      s.teams = saved.teams;
+      return saved.changed;
+    },
     seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
     listTablePlayers: async (seasonId) =>
       s.roster

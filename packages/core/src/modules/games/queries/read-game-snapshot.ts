@@ -196,6 +196,7 @@ export async function readGameSnapshot(
     leagueId: viewing.leagueId,
     teamId: t.id,
     statsVisibility: t.statsVisibility as TeamStatsSetting['statsVisibility'],
+    rosterVisibility: t.rosterVisibility,
   });
   // The side kept as a team (T-771): a team whose numbers are not public, to everyone; its
   // stand-ins are never listed, and no play names one.

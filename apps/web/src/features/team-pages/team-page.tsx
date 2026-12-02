@@ -83,8 +83,8 @@ function RosterTable({
 
 /**
  * The one plain sentence of a team with no one to show (step 2.232): true of a roster not
- * entered yet and of one not shared, and never an empty box, which would read as something
- * missing. Whether a roster is public is not decided here (step 2.219).
+ * entered yet, and never an empty box, which would read as something missing. A roster the
+ * league keeps to the team's staff says so instead (step 2.219, S-259).
  */
 function NoRosterListed() {
   return <p data-roster-none="">{t('team.rosterNone')}</p>;
@@ -92,6 +92,9 @@ function NoRosterListed() {
 
 /** The roster: those on the team now, then those who left. Nothing here reads anything. */
 export function RosterSections({ roster }: { readonly roster: RosterView }) {
+  if (!roster.shared) {
+    return <p data-roster-not-shared="">{t('team.rosterNotShared')}</p>;
+  }
   if (roster.current.length === 0 && roster.former.length === 0) {
     return <NoRosterListed />;
   }

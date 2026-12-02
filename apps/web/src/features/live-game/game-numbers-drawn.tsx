@@ -23,7 +23,7 @@ function BoxScoreTables({ body }: { readonly body: Tables }) {
             columns={table.columns}
             players={table.players}
             totals={table.totals}
-            hiddenNotice={body.hiddenNotice}
+            {...(table.hiddenNotice === null ? {} : { hiddenNotice: table.hiddenNotice })}
             notes={table.notes}
             labels={body.labels}
             nameRoom={body.nameRoom}

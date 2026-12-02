@@ -15,6 +15,7 @@
 import type { JsonObject } from '../db/schema-types.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { lockRowsShared } from './lock-rows-shared.ts';
+import { lineageRosterVisibilitySql } from './roster-visibility-sql.ts';
 
 export type SeasonSetupCopyRow = {
   readonly fromSeasonId: string;
@@ -102,7 +103,19 @@ export async function copySeasonSetup(
   if (copy.teams) {
     const oldTeams = await trx
       .selectFrom('teams')
-      .select(['id', 'division_id', 'slug', 'name', 'color', 'stats_visibility', 'lineage_id'])
+      .select([
+        'id',
+        'division_id',
+        'slug',
+        'name',
+        'color',
+        'stats_visibility',
+        'roster_visibility',
+        'lineage_id',
+        // T-892 (fixes 3 and 5 of step 2.219): the lineage's setting, staff when any team of it
+        // says so, whichever season is copied from (S-259).
+        lineageRosterVisibilitySql(leagueId).as('lineage_roster_visibility'),
+      ])
       .where('league_id', '=', leagueId)
       .where('season_id', '=', copy.fromSeasonId)
       .where('deleted_at', 'is', null)
@@ -142,6 +155,7 @@ export async function copySeasonSetup(
           name: team.name,
           color: team.color,
           stats_visibility: team.stats_visibility,
+          roster_visibility: team.lineage_roster_visibility ?? team.roster_visibility,
           lineage_id: team.lineage_id,
         })
         .returning('id')

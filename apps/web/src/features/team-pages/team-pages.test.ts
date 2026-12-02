@@ -369,6 +369,7 @@ describe('a team page', () => {
         { viewer: publicViewer(adult), policy: defaultNamePolicy },
       );
     const roster = buildRoster({
+      shared: true,
       lines: [line('a', '12'), line('b', '7', 'Yusuf'), line('c', null)],
     });
     expect(roster.current.map((r) => [r.number, r.name])).toEqual([
@@ -385,6 +386,7 @@ describe('a team page', () => {
     const text = renderToStaticMarkup(
       createElement(RosterSections, {
         roster: {
+          shared: true,
           current: [
             { key: 'a', number: '12', name: 'Dana', role: 'Player', former: false },
             { key: 'b', number: '', name: 'Sam', role: 'Coach', former: false },
@@ -401,12 +403,13 @@ describe('a team page', () => {
 
   it('says one plain sentence for a team with no one to show, never an empty box (2.232)', () => {
     const none = renderToStaticMarkup(
-      createElement(RosterSections, { roster: { current: [], former: [] } }),
+      createElement(RosterSections, { roster: { shared: true, current: [], former: [] } }),
     );
     expect(none).toBe('<p data-roster-none="">No roster is listed for this team.</p>');
     const onlyFormer = renderToStaticMarkup(
       createElement(RosterSections, {
         roster: {
+          shared: true,
           current: [],
           former: [{ key: 'a', number: '4', name: 'Pat (left)', role: 'Player', former: true }],
         },
@@ -415,6 +418,18 @@ describe('a team page', () => {
     expect(onlyFormer).toContain('<p data-roster-none="">No roster is listed for this team.</p>');
     expect(onlyFormer).toContain('Pat (left)');
     expect(onlyFormer).not.toContain('ui-empty');
+  });
+
+  it('says truly that a roster kept to its staff is not shared, never that no one is on it (S-259)', () => {
+    const kept = renderToStaticMarkup(
+      createElement(RosterSections, {
+        roster: buildRoster({ shared: false, lines: [] }),
+      }),
+    );
+    expect(kept).toBe(
+      '<p data-roster-not-shared="">This team&#x27;s roster is not shared on the site.</p>',
+    );
+    expect(kept).not.toContain('No roster is listed');
   });
 
   it('is not there for a team of another season', async () => {

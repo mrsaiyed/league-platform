@@ -3,11 +3,11 @@
 // action ("Add a team") at the top right, which leads to the form; each team a row with
 // its shield, its division and one way in; an empty list a calm panel with the action.
 import { randomUUID } from 'node:crypto';
-import { leagueUrl, type CommandContext } from '@srleagues/core';
+import { leagueUrl, rosterVisibilities, type CommandContext } from '@srleagues/core';
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
-import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { holdsAcrossLeague, loadLeaguePage } from '../../server/load-league-page.ts';
 import { binLinkFor } from '../bin-area/index.ts';
 import { startSeasonAddress } from '../season-settings/index.ts';
 import { ArchivedSeasonNotice } from '../staff/index.ts';
@@ -69,6 +69,9 @@ export async function TeamsPage({
           seasonId: season.id,
           archived: season.archived,
           seasonName: season.name,
+          // S-259, T-889: only the whole league's admins may add a team kept to its staff;
+          // an admin limited to one program is not offered the choice: its team starts shown.
+          mayKeepRoster: await holdsAcrossLeague('teams.manage'),
         })
       )}
     </main>
@@ -81,6 +84,7 @@ async function Body({
   seasonId,
   archived,
   seasonName,
+  mayKeepRoster,
 }: {
   readonly league: { readonly id: string; readonly slug: string };
   /** The session's: the reads answer only someone who may manage the season's teams. */
@@ -89,6 +93,8 @@ async function Body({
   /** An archived season (O-12): its teams are listed, with no form that would be refused. */
   readonly archived: boolean;
   readonly seasonName: string;
+  /** Whether the add-team form offers "Roster on the public site" (S-259). */
+  readonly mayKeepRoster: boolean;
 }) {
   const ports = (await webPorts()).adminTeams;
   const [teams, divisions] = await Promise.all([
@@ -193,6 +199,21 @@ async function Body({
                     ...divisions.map((division) => ({ value: division.id, label: division.name })),
                   ],
                 },
+                ...(mayKeepRoster
+                  ? [
+                      {
+                        kind: 'select' as const,
+                        name: 'rosterVisibility',
+                        label: t('adminTeams.field.rosterVisibility'),
+                        value: 'shown',
+                        help: t('adminTeams.rosterShown.about'),
+                        options: rosterVisibilities.map((choice) => ({
+                          value: choice,
+                          label: t(`adminTeams.rosterShown.${choice}`),
+                        })),
+                      },
+                    ]
+                  : []),
               ]}
               button={t('adminTeams.create.submit')}
               kind="main"

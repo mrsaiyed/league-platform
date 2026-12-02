@@ -134,6 +134,15 @@ const guarded: Readonly<Record<string, Reads>> = {
   'teams.update_team': 'team',
 };
 
+/**
+ * Commands that change a team or a season yet are allowed in an archived season on
+ * purpose, each with its reason. `teams.set_roster_visibility` (S-259, fix 3 of step
+ * 2.219): whether a team's roster is public changes what the public site shows, never a
+ * result, and a completed season's team not tied by lineage is reached no other way; a
+ * read-only (archived or suspended) league still refuses it (U-9, role-matrix.test.ts).
+ */
+const allowedInArchivedSeason: readonly string[] = ['teams.set_roster_visibility'];
+
 type GuardedCommand = {
   readonly commandName: string;
   readonly archivedSeasonCheck: NonNullable<
@@ -160,6 +169,18 @@ describe('every guarded command is refused in an archived season (O-12)', () => 
   it('has a row for each command that names a check, and each check refuses it', async () => {
     const commands = guardedCommands();
     expect(commands.map((c) => c.commandName).sort()).toEqual(Object.keys(guarded).sort());
+    for (const name of allowedInArchivedSeason) {
+      expect(
+        Object.values(core).some(
+          (v) => typeof v === 'function' && 'commandName' in v && v.commandName === name,
+        ),
+        name,
+      ).toBe(true);
+      expect(
+        commands.map((c) => c.commandName),
+        name,
+      ).not.toContain(name);
+    }
 
     const league = await newLeague(pglite);
     const L = league.leagueId;
