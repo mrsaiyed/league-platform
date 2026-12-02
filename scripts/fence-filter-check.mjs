@@ -172,6 +172,14 @@ const excused = new Map([
     'insert-award.ts#1',
     "the clash check after the insert: its insert's id is checked first as worked out from the scope's league (T-921), so no other league's row can clash; and the fence hides one",
   ],
+  [
+    'insert-sponsor.ts#1',
+    "the sort over the sponsor's own season: its insert writes the scope's league id and sponsors_season refuses a season of another league (step 2.283)",
+  ],
+  [
+    'insert-transferred-sponsor.ts#1',
+    "the clash check after the insert: its insert's id is checked first as worked out from the scope's league (T-935), so no other league's row can clash; and the fence hides one",
+  ],
   ['insert-table-player.ts#1', "the sort over the entry's own team; roster_entries_team refuses"],
   [
     'list-season-awards.ts#2',
@@ -218,6 +226,7 @@ const excused = new Map([
     'scoring-session-summary.ts',
     'team-summary.ts',
     'venue-summary.ts',
+    'sponsor-row.ts',
   ),
   ...wholeFiles(
     'an SQL piece the people queries select, joined to their rows; their filters are checked',
@@ -374,7 +383,7 @@ const excused = new Map([
 // 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
 // T-923): 153.
-const mostExcused = 153;
+const mostExcused = 156;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -420,6 +429,8 @@ const reviewedFiles = new Map(
     ['insert-published-games.ts', 7, '#4:c7893d9a #5:57bc3665 #6:06f4d20d'],
     ['insert-award-type.ts', 1, '#1:7e157198'],
     ['insert-award.ts', 1, '#1:181a1de5'],
+    ['insert-sponsor.ts', 1, '#1:7195bd28'],
+    ['insert-transferred-sponsor.ts', 1, '#1:821b705e'],
     ['insert-roster-entry.ts', 1, '#1:d7152751'],
     ['insert-table-player.ts', 1, '#1:1e47bf4f'],
     ['is-person-on-roster.ts', 2, '#1:bd91ec9f #2:075519b6'],

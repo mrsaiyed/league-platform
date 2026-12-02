@@ -204,10 +204,16 @@ import {
   removeTeamLogo,
 } from './modules/teams/index.ts';
 import {
+  addSponsor,
   bringTransferredAwards,
+  bringTransferredSponsors,
   clearAwardNote,
+  moveSponsor,
   readAwards,
+  readSponsors,
+  removeSponsor,
   renameAwardType,
+  updateSponsor,
 } from './modules/content/index.ts';
 
 export const commands = commandRegistry([
@@ -265,6 +271,11 @@ export const commands = commandRegistry([
   renameAwardType,
   clearAwardNote,
   readAwards,
+  addSponsor,
+  updateSponsor,
+  removeSponsor,
+  moveSponsor,
+  readSponsors,
   searchByName,
   listDivisions,
   liftSuspension,
@@ -404,4 +415,5 @@ export const callerOnlyCommands = commandRegistry([
   markDayNotRecorded,
   keepForfeitOldScore,
   bringTransferredAwards,
+  bringTransferredSponsors,
 ]);

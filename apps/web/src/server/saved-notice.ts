@@ -33,6 +33,8 @@ export const noticeScreens = [
   // League settings → the league's crest, its own form (step 2.274).
   'crest',
   'awards',
+  // League settings → Your site → Sponsors (step 2.283).
+  'sponsors',
   'teams',
   // The fixture import, each step's answer (step 2.155 part 6).
   'import',

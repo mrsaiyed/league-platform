@@ -5,6 +5,9 @@ import type { SourceData } from '@srleagues/core';
 
 const D = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const ids = {
+  sponsorTitle: D(171),
+  sponsorNorth: D(172),
+  sponsorGold: D(173),
   s1: D(1),
   s2: D(2),
   teamA: D(11),
@@ -227,6 +230,34 @@ export function sampleExport(): SourceData {
       { seasonId: s1, week: 1, field: 'champ', name: 'Made-up Comets' },
       { seasonId: s1, week: 2, field: 'akhlaq', name: 'Cy Moss' },
       { seasonId: s1, week: 2, field: 'scoring', name: 'Old Name Nobody' },
+    ],
+    // Three sponsors of the current season (step 2.283): the title one with an old logo
+    // address, a conference's (on its division) and one with its own label.
+    sponsors: [
+      {
+        id: D(171),
+        seasonId: s2,
+        type: 'title',
+        name: 'Made-up Bank',
+        logoUrl: 'https://example.invalid/logo.png',
+        label: 'Title Sponsor',
+      },
+      {
+        id: D(172),
+        seasonId: s2,
+        type: 'conference_north',
+        name: 'Made-up Bakery',
+        logoUrl: null,
+        label: null,
+      },
+      {
+        id: D(173),
+        seasonId: s2,
+        type: 'gold',
+        name: 'Made-up Garage',
+        logoUrl: null,
+        label: 'Gold',
+      },
     ],
   };
 }

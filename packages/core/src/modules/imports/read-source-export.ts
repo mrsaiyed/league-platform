@@ -148,12 +148,25 @@ const SPECS: TableSpec[] = [
     why: '',
     columns: [id('season_id'), int('week'), ...sourceAwardFields.map(textOrNull)],
   },
+  {
+    table: 'sponsors',
+    required: false,
+    why: '',
+    columns: [
+      id('id'),
+      id('season_id'),
+      text('type'),
+      text('name'),
+      textOrNull('logo_url'),
+      textOrNull('label'),
+    ],
+  },
 ];
 
 const SPEC_BY_TABLE = new Map(SPECS.map((s) => [s.table, s]));
 
 /** Tables only counted: the platform has no place for them until stage 3. */
-const WAITING_TABLES = ['sponsors', 'media_items', 'media_slots', 'game_logs', 'content_blocks'];
+const WAITING_TABLES = ['media_items', 'media_slots', 'game_logs', 'content_blocks'];
 
 const GAME_STATUSES = new Set(['scheduled', 'live', 'halftime', 'final']);
 
@@ -837,6 +850,16 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
             : [];
         }),
       ),
+    // Each sponsor (step 2.283); the plan places it, and counts and lists one of a season
+    // the export does not hold (fix 1) rather than it being dropped unsaid here.
+    sponsors: rowsOf('sponsors').map((r) => ({
+      id: S(r, 'id'),
+      seasonId: S(r, 'season_id'),
+      type: S(r, 'type'),
+      name: S(r, 'name'),
+      logoUrl: r.v['logo_url'] as string | null,
+      label: r.v['label'] as string | null,
+    })),
   };
   const counts: Record<string, number> = {};
   for (const [key, list] of Object.entries(data)) counts[key] = list.length;

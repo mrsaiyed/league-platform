@@ -70,9 +70,10 @@ export const leaguePageReleases = {
   'news-post': 'not-built',
   // A season's awards by week (step 2.282).
   awards: 'released',
+  // A season's sponsors (step 2.283).
+  sponsors: 'released',
   draft: 'not-built',
   media: 'not-built',
-  sponsors: 'not-built',
   club: 'not-built',
   // The league's own About and Rules pages (step 2.285).
   about: 'released',

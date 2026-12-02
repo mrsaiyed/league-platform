@@ -91,6 +91,8 @@ const reads = new Set([
   'access.read_ownership_offer',
   // League settings → Awards, the awards and the names kept as notes (step 2.282): a read.
   'content.read_awards',
+  // League settings → Your site, the current season's sponsors (step 2.283): a read.
+  'content.read_sponsors',
 ]);
 // The tracker's taps (step 2.29) are not copied into the activity log: every one is
 // already kept as a game event with who sent it, and a game sends hundreds. The players

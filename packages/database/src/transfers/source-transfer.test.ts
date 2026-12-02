@@ -100,6 +100,7 @@ describe('transferSourceExport', () => {
       games: 4,
       results: 3,
       awards: 5,
+      sponsors: 3,
     });
     expect(await counts()).toEqual(before);
     expect(await setUp()).toEqual({ set_up: false });
@@ -117,6 +118,7 @@ describe('transferSourceExport', () => {
       games: 4,
       results: 3,
       awards: 5,
+      sponsors: 3,
     });
     const seasons = await pglite.query<{ slug: string; status: string; is_current: boolean }>(
       'select slug, status, is_current from seasons where league_id = $1 order by slug',
@@ -204,6 +206,7 @@ describe('transferSourceExport', () => {
       games: 0,
       results: 0,
       awards: 0,
+      sponsors: 0,
     });
     expect(outcome.done.refused).toEqual([]);
     expect(await counts()).toEqual(before);

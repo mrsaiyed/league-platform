@@ -109,6 +109,7 @@ export { sourceNameKey, readSourceExport } from './read-source-export.ts';
 export {
   sourceExportLimits,
   type SourceAward,
+  type SourceSponsor,
   type SourceClub,
   type SourceConference,
   type SourceData,
@@ -155,6 +156,7 @@ export {
   type PlannedResult,
   type PlannedAward,
   type PlannedAwardType,
+  type PlannedSponsor,
   type SameName,
   type SourceTransferOptions,
   type SourceTransferPlan,

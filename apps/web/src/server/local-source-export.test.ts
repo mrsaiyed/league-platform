@@ -194,7 +194,7 @@ describe('LOCAL_SOURCE_EXPORT (step 2.260)', () => {
     );
     // The transfer's own report, as the script prints it: every game placed.
     expect(said).toContain(
-      'Made: 2 seasons, 2 divisions, 4 teams, 4 people, 4 roster places, 3 games, 3 results and 0 awards.',
+      'Made: 2 seasons, 2 divisions, 4 teams, 4 people, 4 roster places, 3 games, 3 results, 0 awards and 0 sponsors.',
     );
     expect(said.at(-1)).toBe(
       'Transferred league ready (a draft only its owner sees): Practice Transfer at http://localhost:3000/practice-transfer. Sign in as its owner at http://localhost:3000/signin/made-up-people.',

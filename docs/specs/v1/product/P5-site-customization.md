@@ -92,6 +92,8 @@ Each section has a few clearly named options. There is no free-form positioning:
 
 **C-4 (agreed): content that changes weekly is edited in the dashboard, not by redesigning pages.** News posts, award winners, sponsors and media links are entries in lists. The sections that show them update by themselves.
 
+Removing a sponsor in League settings → Your site → Sponsors asks first (S-294, decided for you): its own tick, "Yes, remove (the sponsor's name)", beside "Remove"; without it nothing is removed and the panel says why.
+
 ## 6. Custom features: the trophy case
 
 Faraj's site has a 3D model of the league's real trophy. Its plates are engraved with each champion team: team and season, the captain, then the roster. Visitors scroll around it. Nothing like it comes with an ordinary league website.

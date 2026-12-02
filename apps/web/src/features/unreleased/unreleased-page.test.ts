@@ -59,6 +59,7 @@ describe('unreleasedPageAt', () => {
       // The player's page is built (step 2.131): its own route answers, never a placeholder.
       ['north-valley', 'players', 'p1'],
       ['north-valley', 'awards'],
+      ['north-valley', 'sponsors'],
       ['north-valley', 'invitation', 'token'],
       ['north-valley', 'no-such-page'],
       ['signin'],

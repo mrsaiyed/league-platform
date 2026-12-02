@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { addHistoryToRoster } from './modules/teams/index.ts';
 import { keepForfeitOldScore, markDayNotRecorded } from './modules/games/index.ts';
-import { bringTransferredAwards } from './modules/content/index.ts';
+import { bringTransferredAwards, bringTransferredSponsors } from './modules/content/index.ts';
 import { callerOnlyCommands, commands } from './commands.ts';
 import { commandsWithoutRequirement } from './modules/access/index.ts';
 
@@ -30,6 +30,13 @@ describe('the command registry', () => {
   it("refuses the transfers' kept forfeit score by name (S-218): only a transfer calls it", () => {
     expect(commands.get('games.keep_forfeit_old_score')).toBeUndefined();
     expect(callerOnlyCommands.get('games.keep_forfeit_old_score')).toBe(keepForfeitOldScore);
+  });
+
+  it("refuses the transfers' sponsors by name (step 2.283): only a transfer calls it", () => {
+    expect(commands.get('content.bring_transferred_sponsors')).toBeUndefined();
+    expect(callerOnlyCommands.get('content.bring_transferred_sponsors')).toBe(
+      bringTransferredSponsors,
+    );
   });
 
   it("refuses the transfers' awards by name (step 2.282): only a transfer calls it", () => {

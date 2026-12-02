@@ -141,6 +141,8 @@ describe('core’s event handlers on the database', () => {
       // The team and league logos' commands (step 2.274), their own transaction.
       'logos',
       'scheduleAdmin',
+      // A season's sponsors' content commands (step 2.283), their own transaction.
+      'sponsors',
       'tracker',
     ]);
     expect(notMoved).toEqual([]);
@@ -201,9 +203,9 @@ describe('core’s event handlers on the database', () => {
       }
       expect(text, file).not.toMatch(/\beventHandlers\b/);
     }
-    // The seven that build a command transaction: the access reads, settings, teams, the
-    // games (the tracker shares them), the logos (step 2.274), the awards (step 2.282) and
-    // the schedule.
+    // The ones that build a command transaction: the access reads, settings, teams, the
+    // games (the tracker shares them), the logos (step 2.274), the awards (step 2.282), the
+    // sponsors (step 2.283) and the schedule.
     expect(new Set(handed)).toEqual(
       new Set([
         'database-admin-settings.ts',
@@ -214,6 +216,7 @@ describe('core’s event handlers on the database', () => {
         'database-logos.ts',
         'database-ports.ts',
         'database-schedule-admin.ts',
+        'database-sponsors.ts',
       ]),
     );
   });

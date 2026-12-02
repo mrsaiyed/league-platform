@@ -122,6 +122,13 @@ const POSTED = 'posted by hand';
  * account page, the set-up, the admin and the list of leagues. Checked below by its text.
  */
 const START_TEST = 'typed in start-a-league-test';
+/**
+ * Typed in tests/browser/sponsors-page-test.mjs instead (step 2.283): League settings → Your
+ * site → Sponsors is drawn only where sponsors are kept (a database), which the stand-in this
+ * test runs on is not, so that test types the attack into the boxes on the made-up database
+ * and reads it back on the settings page, the home and the sponsors page. Checked by its text.
+ */
+const SPONSORS_TEST = 'typed in sponsors-page-test';
 /** "Change the format" (step 2.119): its ten typed boxes, drawn only once it is opened. */
 const FORMAT_BOXES = [
   'minutes',
@@ -235,6 +242,10 @@ const FIELDS = {
     timeZone: "Profile's boxes",
     // League settings → Awards (step 2.282): each award's rename box is also `name`; it is
     // drawn only where awards are kept (a database), so here the Profile box stands for it.
+    // League settings → Your site → Sponsors (step 2.283): the sponsor's `name` is the same
+    // (the Profile box stands for it here); its tier and link are typed in sponsors-page-test.
+    tier: SPONSORS_TEST,
+    link: SPONSORS_TEST,
     // League settings → Words (step 2.139): the league's own words, shown on its pages.
     ...Object.fromEntries(
       ['division', 'round', 'teamLeader', 'club'].flatMap((key) =>
@@ -312,6 +323,11 @@ const TYPED_KINDS = Object.keys(KINDS).filter((kind) => KINDS[kind] === 'typed (
 
 /** Every page route of the app, as its folders name it ('/[league]/teams/[team]'). */
 const appFolder = fileURLToPath(new URL('../../apps/web/src/app/', import.meta.url));
+/** sponsors-page-test.mjs, which types the attack into the SPONSORS_TEST boxes. */
+const sponsorsTestText = readFileSync(
+  fileURLToPath(new URL('./sponsors-page-test.mjs', import.meta.url)),
+  'utf8',
+);
 /** start-a-league-test.mjs, which types the attack into the START_TEST boxes. */
 const startTestText = readFileSync(
   fileURLToPath(new URL('./start-a-league-test.mjs', import.meta.url)),
@@ -1370,6 +1386,8 @@ const ROUTES = {
   '/[league]/stats': () => '/north-valley/stats',
   // A season's awards (step 2.282): no field.
   '/[league]/awards': () => '/north-valley/awards',
+  // A season's sponsors (step 2.283): no field.
+  '/[league]/sponsors': () => '/north-valley/sponsors',
   '/[league]/teams': () => '/north-valley/teams',
   '/[league]/teams/[team]': (at) => at.team,
 };
@@ -1917,6 +1935,13 @@ async function walkEveryRoute() {
           note(
             `FIELDS names ${route} ${name}, which start-a-league-test types the attack into`,
             startTestText.includes(`harmfulField('${name}')`),
+          );
+          continue;
+        }
+        if (fields[name] === SPONSORS_TEST) {
+          note(
+            `FIELDS names ${route} ${name}, which sponsors-page-test types the attack into`,
+            sponsorsTestText.includes(`harmfulField('${name}')`),
           );
           continue;
         }
