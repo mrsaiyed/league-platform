@@ -136,7 +136,6 @@ export const walkPages = {
     ],
   },
   'walk-an-association.md': {
-    2.292: ['Leagues you own', 'Draft, not published yet', 'Open now', 'All your leagues'],
     2.75: [
       'Import people and teams',
       'Download the people and teams template (CSV)',
