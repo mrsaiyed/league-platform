@@ -6,6 +6,7 @@ export {
 } from './commands/add-to-roster.ts';
 export { changeRosterEntry, type ChangeRosterEntryError } from './commands/change-roster-entry.ts';
 export { countTeamGames, type CountTeamGamesError } from './commands/count-team-games.ts';
+export { getTeam, type GetTeamError } from './commands/get-team.ts';
 export { listRoster, type ListRosterError } from './commands/list-roster.ts';
 export { markLeft, type MarkLeftError } from './commands/mark-left.ts';
 export {

@@ -4,12 +4,21 @@ import type { PublicSeason } from '../../server/public-stats.ts';
  * The season a page shows: the one `?season=` names (its short name in the address, P2 §4),
  * else the league's current season, else the newest. Undefined for a name that is not one of
  * the league's seasons (the page is then "not found") or when there are no seasons at all.
+ *
+ * A short name is unique per program only (0003): two programs' seasons made before step
+ * 2.293 fix 1 (T-929) may share one. The name then gives the first `prefer` says yes to (an
+ * admin screen's: a season of a program the person manages), else the first, which is the
+ * newest in the order the lists keep.
  */
-export function chooseSeason(
-  seasons: readonly PublicSeason[],
+export function chooseSeason<S extends PublicSeason>(
+  seasons: readonly S[],
   asked: string | undefined,
-): PublicSeason | undefined {
-  if (asked !== undefined && asked !== '') return seasons.find((s) => s.slug === asked);
+  prefer?: (season: S) => boolean,
+): S | undefined {
+  if (asked !== undefined && asked !== '') {
+    const named = seasons.filter((s) => s.slug === asked);
+    return (prefer === undefined ? undefined : named.find(prefer)) ?? named[0];
+  }
   return seasons.find((s) => s.isCurrent) ?? seasons[0];
 }
 

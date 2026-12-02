@@ -240,7 +240,12 @@ export async function StaffFrame({
               <p>{t(locked)}</p>
             </div>
           )}
-          <SeasonPickerForm seasons={choice.seasons} path={choice.path} season={choice.season} />
+          <SeasonPickerForm
+            seasons={choice.seasons}
+            path={choice.path}
+            season={choice.season}
+            seasonId={choice.seasonId}
+          />
           {children}
         </div>
         <SiteFooter from={path} madeUp={ports.madeUpWorld} testCopy={ports.testCopy} />
