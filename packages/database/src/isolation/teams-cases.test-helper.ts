@@ -22,6 +22,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
+  deleteScoringSession,
   findRosterEntry,
   findTableEntry,
   findTeam,
@@ -33,6 +34,8 @@ import {
   listRoster,
   listScheduleTeams,
   listTablePlayersToReview,
+  lockEntryJerseys,
+  lockTableEntry,
   lockTeamGames,
   listStaffSeasonTeams,
   reviewTablePlayer,
@@ -310,6 +313,16 @@ registerIsolationCase({
     }),
 });
 
+// A Confirm with no name (step 2.278): with a name, the name's update (league-filtered,
+// keyed by the entry's person) finds no person in the scope's league and undoes the whole
+// review, so only this case shows the entry's own update naming the league.
+registerIsolationCase({
+  subject: reviewTablePlayer,
+  name: "confirm the target's walk-up player without giving a name",
+  run: (scope, target) =>
+    reviewTablePlayer(scope, target.walkUpRosterEntryId, 1, { confirm: true }),
+});
+
 registerCommandCase(listTablePlayersCommand, harnessTx, {
   name: "list the target's season's players to review",
   input: (target) => ({ seasonId: target.seasonId }),
@@ -326,14 +339,33 @@ registerCommandCase(reviewTablePlayerCommand, harnessTx, {
   }),
 });
 
+// The target's upcoming game, of the walk-up's team, is held by a scoring session, which
+// keeps the walk-up out of the bin (S-261, step 2.278): its scorer has left it first.
 registerCommandCase(binTablePlayerCommand, harnessTx, {
-  name: "send the target's walk-up player to the bin",
+  name: "send the target's walk-up player to the bin, its team's scorer having left",
+  arrange: (inTarget, target) =>
+    deleteScoringSession(inTarget, target.upcomingGameId, target.scoringSessionId),
   input: (target) => ({ rosterEntryId: target.walkUpRosterEntryId, version: 1 }),
 });
 
 // "Send to the bin" locks the walk-up's team's games before reading lines (step 2.71, fix 1).
 registerIsolationCase({
   subject: lockTeamGames,
-  name: "lock the target team's games and read its final game's status",
+  name: "lock the target team's games and read whether one is being scored",
   run: (scope, target) => lockTeamGames(scope, target.teamId, target.gameId),
+});
+
+// Every write of a walk-up takes the season's jersey lock before the entry (step 2.278,
+// fix 1): it answers whether it found the entry, false in another league.
+registerIsolationCase({
+  subject: lockEntryJerseys,
+  name: "take the season's jersey lock for the target's walk-up entry",
+  run: (scope, target) => lockEntryJerseys(scope, target.walkUpRosterEntryId),
+});
+
+// And then the walk-up's entry, read again at the admin's version (step 2.278).
+registerIsolationCase({
+  subject: lockTableEntry,
+  name: "lock the target's walk-up entry and read whether it still waits for review",
+  run: (scope, target) => lockTableEntry(scope, target.walkUpRosterEntryId, 1),
 });

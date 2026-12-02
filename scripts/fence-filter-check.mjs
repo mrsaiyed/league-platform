@@ -122,7 +122,11 @@ const excused = new Map([
   ],
   ['list-season-teams.ts#1', "#3 keeps the season to the scope's league; teams_season the rest"],
   ['list-season-teams.ts#2', 'keyed by teams.id and season_id, which #1 and #3 hold'],
-  ['remove-table-player.ts#4', 'only narrows which entries keep a person #3 holds to the league'],
+  [
+    'remove-table-player.ts#1',
+    "locks, and reads the review of, the entry find-table-player chose with the league named; #3's delete names it again (step 2.278)",
+  ],
+  ['remove-table-player.ts#5', 'only narrows which entries keep a person #4 holds to the league'],
   ['list-season-teams.ts#3', "#1 keeps the teams to the scope's league; teams_season the rest"],
   // Step 2.224, part 3: one statement whose tables are joined on league_id (`on x.league_id
   // = y.league_id`): with any one table's filter taken out, another table's filter and the
@@ -137,13 +141,25 @@ const excused = new Map([
   // Step 2.71 (T-897): the review's name change is keyed by the person its league-filtered
   // update of the entry returned.
   ['review-table-player.ts#2', "keyed by the person id #1's league-filtered update returned"],
+  // Step 2.278, fix 1: the rename runs only when #1's league-filtered update found the entry
+  // of that person still waiting for review.
+  ['change-table-player.ts#2', "runs only once #1's league-filtered update found the entry"],
   // Step 2.224, part 3: a statement keyed by ids that another league-filtered statement of
   // the same query chose, or one whose write a composite foreign key refuses for another
   // league's row (courts_venue, games_court, games_home_team, games_away_team, games_round,
   // roster_entries_team, seasons_program: each names the league with the key).
-  ['delete-rounds.ts#1', "#2 and #3, the writes it feeds, each name the scope's league again"],
-  ['delete-rounds.ts#2', "keyed by the round ids #1 chose; games_round ties a game's round"],
-  ['delete-rounds.ts#3', "keyed by the round ids #1's league-filtered read chose"],
+  ['delete-rounds.ts#1', "#3 and #4, the writes it feeds, each name the scope's league again"],
+  [
+    'delete-rounds.ts#2',
+    'only locks, in id order, the games #3 then writes with the league named (step 2.278)',
+  ],
+  ['delete-rounds.ts#3', "keyed by the round ids #1 chose; games_round ties a game's round"],
+  ['delete-rounds.ts#4', "keyed by the round ids #1's league-filtered read chose"],
+  [
+    'bin-published-games.ts#1',
+    'only locks, in id order, the games #2 then writes with the league named (step 2.278)',
+  ],
+  ['lock-team-games.ts#2', "keyed by the game ids #1's league-filtered read chose (step 2.278)"],
   ['insert-published-games.ts#4', 'the home team read for its division; games_home_team refuses'],
   ['insert-published-games.ts#5', 'the away team read for its division; games_away_team refuses'],
   ['insert-published-games.ts#6', "a court found at the game's venue; games_court refuses"],
@@ -326,8 +342,12 @@ const excused = new Map([
 // the five ownership files (O-7).
 // Step 2.131 added list-player-games.ts's three (one statement joined on league_id).
 // Step 2.274 added put-logo.ts (a lock and an insert; its delete is remove-logo.ts's, checked).
-// Step 2.71 added review-table-player.ts#2 (keyed by the person #1 returned, T-897).
-const mostExcused = 143;
+// Step 2.71 added review-table-player.ts#2 (keyed by the person #1 returned, T-897); step
+// 2.278 moved it to #3 and added five lock-only statements (T-899): 143 to 148. Its fix 1
+// moved the review's jersey lock to lock-entry-jerseys.ts (its cases catch its filter, #2
+// again) and excused change-table-player's rename, keyed by its league-filtered entry
+// update: 148.
+const mostExcused = 148;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -365,7 +385,9 @@ function joinedOnLeague(file, count) {
  */
 const reviewedFiles = new Map(
   [
-    ['delete-rounds.ts', 3, '#1:e138b693 #2:0327236f #3:af2d161c'],
+    ['delete-rounds.ts', 4, '#1:e138b693 #2:1fc32e6e #3:0327236f #4:af2d161c'],
+    ['bin-published-games.ts', 2, '#1:4fe9f188'],
+    ['lock-team-games.ts', 2, '#2:9d7c6560'],
     ['find-table-player.ts', 3, '#1:25235fe9 #2:9f5402e5 #3:c6fdbf4f'],
     ['games-for-lists.ts', 5, '#2:737306aa #3:53141c2d #4:25c7777a #5:4ea42f7d'],
     ['insert-published-games.ts', 7, '#4:c7893d9a #5:57bc3665 #6:06f4d20d'],
@@ -390,8 +412,9 @@ const reviewedFiles = new Map(
     ['list-teams-of-account.ts', 3, '#1:5f91450f #2:70d90293 #3:5b693c32'],
     ['list-venues.ts', 2, '#2:d7b516be'],
     ['purge-binned.ts', 10, '#3:06901377 #5:0c9fbde6 #6:81e26238 #7:fe28f835 #10:b0a9594b'],
-    ['remove-table-player.ts', 4, '#4:6f98646a'],
+    ['remove-table-player.ts', 5, '#1:7d2a60f2 #5:6f98646a'],
     ['review-table-player.ts', 2, '#2:4a318b46'],
+    ['change-table-player.ts', 2, '#2:18dee5be'],
     ['restore-standings-adjustment.ts', 2, '#2:637e748a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],
     ['update-published-game.ts', 3, '#2:93321121'],

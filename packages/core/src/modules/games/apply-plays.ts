@@ -81,6 +81,11 @@ export type PlaysToApply = Pick<FinishArgs, 'context' | 'tx' | 'emit'> & {
   readonly accountId: string;
   readonly playedWithout: boolean;
   /**
+   * When the scoring session the batch came under was opened (the server's clock), which
+   * judges an add under "not allowed" (S-262); left out for plays under no session.
+   */
+  readonly sessionSince?: number;
+  /**
    * The side the transfer brings in as a team, not as people (T-770, S-202): a play of
    * that side may name a player who is no one on its roster (a stand-in), and the mark
    * is kept on the game's state, so no line is ever written for one. The transfer's
@@ -221,7 +226,7 @@ export async function applyPlays(p: PlaysToApply): Promise<PlaysApplied> {
         uniqueJerseys,
         linesKept: before === undefined,
         input: command.input,
-        tappedAt: at,
+        sessionSince: p.sessionSince,
       });
       if ('refused' in outcome) {
         // The player was never added: every later command naming them says so, in this

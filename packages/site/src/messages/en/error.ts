@@ -261,7 +261,7 @@ export const enError = {
   'error.teams.bin_table_player.changed-since-read':
     'Someone changed this player since you opened the list. Open it again.',
   'error.teams.bin_table_player.game-going':
-    'The game this player was added at is not over yet, and the table may still send their plays. Send them to the bin once it has ended.',
+    'A game of this player’s team is being scored, or a device still has its scoring open, so the table may still send their plays. Once the game has ended, ask its scorer to leave it, or take over its scoring and leave it yourself; then send them to the bin.',
   'error.teams.bin_table_player.has-lines':
     'This player has numbers in a game, so they stay. Give them a name or confirm them instead.',
   'error.teams.bin_table_player.not-to-review': 'This player is not waiting for review.',
