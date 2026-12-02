@@ -1,7 +1,7 @@
 // A league's pages as documents (T5 §2 and §3, T-91 to T-94, T-937, S-297, step 2.307): each
 // page a stack of sections ("blocks" on screen), each with a type and a few options. The one
 // written shape of it: the web app draws it (apps/web/src/features/site-blocks), and the
-// database keeps it in a release's `pages` (0020) and a site's `pages_draft` (0059).
+// database keeps it in a release's `pages` (0020) and a site's `pages_draft` (0058).
 //
 // A page with no document is drawn from its default document (`defaultPage`), which is equal
 // to the page as it was before documents existed, so no league changes until its admin
