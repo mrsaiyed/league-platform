@@ -255,6 +255,42 @@ if (built) {
       (await mover.locator('input[data-move-game]:checked').count()) === 0,
       'games are still ticked after the save',
     );
+    // A refusal with games ticked and a day (fix 1, review L5): the page is made stale by
+    // hand, so the save is refused; the games stay ticked and the day stays chosen.
+    const stale = (
+      await mover
+        .locator('input[data-move-game]')
+        .evaluateAll((boxes) => boxes.map((box) => box.getAttribute('value')))
+    ).slice(0, 2);
+    note(stale.length === 2, `the form offers ${stale.length} games to move, not 2`);
+    await openMover();
+    for (const id of stale) {
+      const box = mover.locator(`input[data-move-game="${id}"]`);
+      await box.evaluate((el) => el.closest('details')?.setAttribute('open', ''));
+      await box.check();
+    }
+    await mover.locator('input[name=moveDate]').fill('2026-12-24');
+    await mover
+      .locator('input[name=version]')
+      .evaluate((el) => el.setAttribute('value', String(Number(el.getAttribute('value')) + 50)));
+    await submitTo(
+      'Someone else changed the schedule draft since you opened it.',
+      mover.locator('button', { hasText: 'Move the games ticked' }),
+    );
+    for (const id of stale) {
+      note(
+        await mover.locator(`input[data-move-game="${id}"]`).isChecked(),
+        `game ${id} is not still ticked after a refusal`,
+      );
+    }
+    note(
+      (await mover.locator('input[data-move-game]:checked').count()) === 2,
+      'other games are ticked after a refusal',
+    );
+    note(
+      (await mover.locator('input[name=moveDate]').inputValue()) === '2026-12-24',
+      'the day chosen is not kept after a refusal',
+    );
     await page.setViewportSize({ width: 375, height: 812 });
 
     // Nothing is public yet.

@@ -341,6 +341,11 @@ export async function ScheduleBuilderPage({
       : { gameId: swapAt.gameId, otherGameId: swapAt.otherGameId, text: swapWhy };
   // A refused "Move several games" opens its form again as it was, the reason beside it.
   const moveWhy = refusedAt?.form === 'move-games' ? whyNotSaved(search) : undefined;
+  // The game a refused move is about, named beside the reason (step 2.237 fix 1).
+  const moveBlamed =
+    refusedAt?.form === 'move-games' && refusedAt.blamed !== undefined
+      ? grid.allGames.find((g) => g.id === refusedAt.blamed)
+      : undefined;
   const moveRefusal: MoveRefusal | undefined =
     refusedAt?.form !== 'move-games' || moveWhy === undefined
       ? undefined
@@ -348,7 +353,19 @@ export async function ScheduleBuilderPage({
           gameIds: refusedAt.gameIds,
           roundId: refusedAt.roundId,
           date: refusedAt.date,
-          text: moveWhy,
+          text:
+            moveBlamed === undefined
+              ? moveWhy
+              : t('schedule.admin.moveGamesBlamed', {
+                  reason: moveWhy,
+                  game: t('schedule.admin.moveGamesGame', {
+                    game: t('schedule.admin.gameVs', {
+                      away: moveBlamed.awayName,
+                      home: moveBlamed.homeName,
+                    }),
+                    when: detailsOf(moveBlamed),
+                  }),
+                }),
         };
   const basis: Basis = {
     ...seasonControls(holder, season),

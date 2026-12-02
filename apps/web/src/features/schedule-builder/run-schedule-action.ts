@@ -112,6 +112,8 @@ export type RefusedAt =
       readonly gameIds: readonly string[];
       readonly roundId: string;
       readonly date: string;
+      /** The game the refusal is about, named beside it (step 2.237 fix 1). */
+      readonly blamed?: string;
     }
   /** "Generate a schedule", with what its form held (step 2.74 part 3). */
   | { readonly form: 'generate'; readonly typed: GenerateTyped };
@@ -526,5 +528,8 @@ async function moveGames(
         kind: 'saved',
         detail: { what: 'games-moved', roundId: orNull(roundId), count: gameIds.length, gameIds },
       }
-    : { ...refusal(done), at };
+    : {
+        ...refusal(done),
+        at: 'gameId' in done.error ? { ...at, blamed: done.error.gameId } : at,
+      };
 }

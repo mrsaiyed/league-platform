@@ -258,10 +258,11 @@ registerCommandCase(moveDraftGame, harnessTx, {
 });
 
 registerCommandCase(moveDraftGames, harnessTx, {
-  name: "move the target's two games at once in its draft",
+  // Only a game still to play: a played one refuses the whole move (step 2.237 fix 1).
+  name: "move the target's game still to play with the many-games move in its draft",
   input: (target) => ({
     ...basis(target),
-    moves: [target.upcomingGameId, target.gameId].map((gameId) => ({
+    moves: [target.upcomingGameId].map((gameId) => ({
       gameId,
       roundId: target.roundId,
       date: '2026-12-20',

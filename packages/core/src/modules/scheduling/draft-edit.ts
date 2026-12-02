@@ -89,7 +89,11 @@ type DraftChanges = readonly [DraftChange, ...DraftChange[]];
 const isChangeList = (change: DraftChange | DraftChanges): change is DraftChanges =>
   Array.isArray(change);
 
-export async function editDraft(args: {
+/**
+ * `CheckError`: what a command's own `check` may refuse with besides (step 2.237 fix 1: a
+ * move naming its game); named at the call, never inferred.
+ */
+export async function editDraft<CheckError extends { readonly code: string } = never>(args: {
   context: CommandContext;
   tx: SchedulingTx;
   action: string;
@@ -109,8 +113,11 @@ export async function editDraft(args: {
    * Further checks on what the change names, run once the basis is known to be current,
    * on the schedule as the draft so far leaves it (and as it is published).
    */
-  check?: (sofar: ScheduleState, published: ScheduleState) => Promise<DraftEditError | undefined>;
-}): Promise<Result<DraftEditValue, DraftEditError>> {
+  check?: (
+    sofar: ScheduleState,
+    published: ScheduleState,
+  ) => Promise<DraftEditError | NoInfer<CheckError> | undefined>;
+}): Promise<Result<DraftEditValue, DraftEditError | CheckError>> {
   const { context, tx, input } = args;
   const store = tx.scheduling;
   if ((await store.findSeason(input.seasonId)) === undefined) {

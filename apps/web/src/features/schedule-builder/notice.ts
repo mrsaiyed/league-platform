@@ -48,6 +48,9 @@ const problems = {
   'nothing-to-put-back': () => t('schedule.admin.error.nothing-to-put-back'),
   // "Move several games" (step 2.237).
   'no-games-chosen': () => t('schedule.admin.error.no-games-chosen'),
+  'game-not-scheduled': () => t('schedule.admin.error.game-not-scheduled'),
+  'game-venue-gone': () => t('schedule.admin.error.game-venue-gone'),
+  'game-court-gone': () => t('schedule.admin.error.game-court-gone'),
   'too-many-games': () =>
     t('schedule.admin.error.too-many-games', { max: String(maxGamesMovedAtOnce) }),
 } as const;

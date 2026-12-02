@@ -215,6 +215,7 @@ export function answerParams(outcome: ScheduleActionOutcome): {
           in: at.roundId,
           date: at.date.slice(0, 10),
           games: at.gameIds.slice(0, keptGames).join(','),
+          ...(at.blamed === undefined ? {} : { game: at.blamed }),
         },
         hash: `#${moveGamesAnchor}`,
       };
@@ -408,6 +409,7 @@ export function refusedAtOf(search: Search): RefusedAt | undefined {
   }
   if (at === 'move-games') {
     const date = first(search['date']) ?? '';
+    const blamed = idOf(first(search['game']));
     const gameIds = (first(search['games']) ?? '')
       .split(',')
       .slice(0, keptGames)
@@ -417,6 +419,7 @@ export function refusedAtOf(search: Search): RefusedAt | undefined {
       gameIds,
       roundId: idOf(first(search['in'])) ?? '',
       date: dateShape.test(date) ? date : '',
+      ...(blamed === undefined ? {} : { blamed }),
     };
   }
   if (at === 'round') {

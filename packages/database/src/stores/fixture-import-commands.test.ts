@@ -29,6 +29,7 @@ import {
   freshSchema,
   newCourt,
   newLeague,
+  newRound,
   newSeason,
   newTeam,
   newVenue,
@@ -341,6 +342,40 @@ describe('a fixtures file’s rounds (step 2.237)', () => {
     expect(new Set(draft.value.result.games.map((g) => g.roundId))).toEqual(
       new Set([draft.value.result.rounds[0]?.id]),
     );
+  });
+
+  // Fix 1 (review M1): a round with no name of its own (every generated round, shown as
+  // "Round 3") is matched by its number; the preview lists the rounds the import adds.
+  it('puts "Round 3" and "3" in the season’s unnamed round 3, and the preview names the new ones', async () => {
+    const w = await season();
+    for (const n of [1, 2, 3]) await newRound(pglite, w.leagueId, w.seasonId, n);
+    const file = csvWithRounds(4, (n) => ['Round 3', '3', 'round 3', 'Playoffs'][n] ?? '');
+    const { importId, view } = await uploaded(w, file);
+    expect(view.roundsToAdd).toEqual(['Playoffs']);
+    expect(await applyFixtureImport(w.as, { importId, version: view.version }, deps)).toMatchObject(
+      { ok: true, value: { gamesAdded: 4 } },
+    );
+    const draft = await getScheduleDraft(w.as, { seasonId: w.seasonId }, deps);
+    if (!draft.ok) throw new Error('no draft');
+    const numberOf = new Map(draft.value.result.rounds.map((r) => [r.id, r.number]));
+    expect(draft.value.result.rounds.map((r) => [r.number, r.label])).toEqual([
+      [1, null],
+      [2, null],
+      [3, null],
+      [4, 'Playoffs'],
+    ]);
+    expect(
+      draft.value.result.games
+        .map((g) => [g.date, numberOf.get(g.roundId ?? '')])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    ).toEqual([
+      ['2027-01-02', 3],
+      ['2027-01-03', 3],
+      ['2027-01-04', 3],
+      ['2027-01-05', 4],
+    ]);
+    const after = await getFixtureImport(w.as, { importId }, deps);
+    expect(after).toMatchObject({ ok: true, value: { status: 'applied', roundsToAdd: [] } });
   });
 
   // The draft's size limit (maxDraftBytes) measured: a season's games brought in with their

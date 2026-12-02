@@ -16,7 +16,17 @@ import type { SchedulingTx } from '../ports.ts';
 import type { DraftChange } from '../rules/schedule-types.ts';
 import { seasonArchivedForSchedule } from '../archived-season.ts';
 
-export type MoveDraftGamesError = DraftEditError;
+export type MoveDraftGamesError = DraftEditError | GameRefused;
+
+/**
+ * A game ticked is no longer scheduled (postponed, cancelled or played since the page was
+ * read), or the place a move gives it is not there (step 2.237 fix 1): the whole move is
+ * refused, naming the game.
+ */
+type GameRefused = {
+  readonly code: 'game-not-scheduled' | 'game-venue-gone' | 'game-court-gone';
+  readonly gameId: string;
+};
 
 /** The most games one save moves: more than a season of 60 teams plays twice over. */
 export const maxGamesMovedAtOnce = 1000;
@@ -53,18 +63,43 @@ export const moveDraftGames = defineCommand({
         to: { roundId: m.roundId, date: m.date, time: m.time, venueId: m.venueId, court: m.court },
       }),
     );
-    return editDraft({
+    return editDraft<GameRefused>({
       context,
       tx,
       action: 'scheduling.move_draft_games',
       input,
       // min(1) above: there is always a first move.
       change: [head as DraftChange, ...rest],
-      // Each place named is checked once, however many games go to it.
-      check: async () => {
-        const places = new Map(input.moves.map((m) => [`${m.venueId ?? ''}~${m.court ?? ''}`, m]));
-        for (const place of places.values()) {
-          const refused = await checkSlotPlace(tx, place);
+      // A game no longer scheduled is not moved: moving it would make it scheduled again
+      // (step 2.237 fix 1). A move that keeps a game's venue and court does not check them
+      // again; any other place is checked once, however many games go to it.
+      // The published status counts too: a game postponed after the draft moved it reads as
+      // scheduled in the draft, which a move would carry to the next publish.
+      check: async (sofar, published) => {
+        const inDraft = new Map(sofar.games.map((g) => [g.id, g]));
+        const statusNow = new Map(published.games.map((g) => [g.id, g.status]));
+        const checked = new Set<string>();
+        for (const m of input.moves) {
+          const game = inDraft.get(m.gameId);
+          // A game the draft does not hold is refused by the change itself (unknown-game).
+          if (game === undefined) continue;
+          if (
+            game.status !== 'scheduled' ||
+            (statusNow.get(m.gameId) ?? 'scheduled') !== 'scheduled'
+          ) {
+            return { code: 'game-not-scheduled' as const, gameId: m.gameId };
+          }
+          if (game.venueId === m.venueId && game.court === m.court) continue;
+          const place = `${m.venueId ?? ''}~${m.court ?? ''}`;
+          if (checked.has(place)) continue;
+          checked.add(place);
+          const refused = await checkSlotPlace(tx, m);
+          if (refused?.code === 'unknown-venue') {
+            return { code: 'game-venue-gone' as const, gameId: m.gameId };
+          }
+          if (refused?.code === 'unknown-court') {
+            return { code: 'game-court-gone' as const, gameId: m.gameId };
+          }
           if (refused !== undefined) return refused;
         }
         return undefined;

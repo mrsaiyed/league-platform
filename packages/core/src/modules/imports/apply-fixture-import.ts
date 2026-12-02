@@ -4,7 +4,7 @@
 // scores the file carries wait in the import until their games are published
 // (record_imported_scores). A round the file names puts its games in that round (step
 // 2.237, S-265): one the draft already has by that name, or one the import adds, dated by
-// its first game. A game number or outside reference the file gave stays in the report only.
+// its first game; a round with no name matches "3" or "Round 3" by its number. A game number or outside reference the file gave stays in the report only.
 import { z } from 'zod';
 import { importInArchivedSeason } from './archived-season.ts';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
@@ -26,6 +26,7 @@ import {
   roundIdFor,
   type CreatedFixtures,
 } from './import-documents.ts';
+import { importRounds, roundKey, roundLabel } from './import-rounds.ts';
 import { mayImportInto } from './policy.ts';
 import type { ImportsTx } from './ports.ts';
 
@@ -123,36 +124,26 @@ export const applyFixtureImport = defineCommand({
     const gameIds: string[] = [];
     const scores: CreatedFixtures['scores'] = [];
     let clashCount = 0;
-    // The file's rounds, by name with case ignored, in the order the file first names them.
-    const roundIds = new Map<string, string>();
-    for (const f of report.fixtures) {
-      const label = roundLabel(f.round);
-      const key = label?.toLowerCase();
-      if (label === null || key === undefined || roundIds.has(key)) continue;
-      const had = state.rounds.find((r) => r.label?.trim().toLowerCase() === key);
-      if (had !== undefined) {
-        roundIds.set(key, had.id);
-        continue;
-      }
-      const dates = report.fixtures
-        .filter((g) => roundLabel(g.round)?.toLowerCase() === key)
-        .map((g) => g.date)
-        .sort();
+    // The file's rounds, by name with case ignored: the draft's own, or added in the order
+    // the file first names them.
+    const rounds = importRounds(state.rounds, report.fixtures);
+    const roundIds = new Map(rounds.matched);
+    for (const round of rounds.added) {
       const change: DraftChange = {
         kind: 'add-round',
-        round: { id: await roundIdFor(found.id, key), label, date: dates[0] ?? null },
+        round: { id: await roundIdFor(found.id, round.key), label: round.label, date: round.date },
       };
       const applied = applyDraftChange(state, change, [], false);
       if (!applied.ok) return fail({ code: 'change-refused', reason: applied.error });
       state = applied.state;
       added.push(change);
-      roundIds.set(key, change.round.id);
+      roundIds.set(round.key, change.round.id);
     }
     for (const f of report.fixtures) {
       const id = await gameIdFor(found.id, f.rowNumber);
       const game: ScheduleGame = {
         id,
-        roundId: roundIds.get(roundLabel(f.round)?.toLowerCase() ?? '') ?? null,
+        roundId: roundIdOf(roundIds, f.round),
         date: f.date,
         time: f.time,
         venueId: f.venueId,
@@ -218,8 +209,8 @@ export const applyFixtureImport = defineCommand({
   },
 });
 
-/** A round's name as a draft keeps it (at most 120 characters), or null when the cell is empty. */
-function roundLabel(cell: string | null): string | null {
-  const label = (cell ?? '').trim().slice(0, 120).trim();
-  return label === '' ? null : label;
+/** The round a game of the file goes in, or null when its round cell is empty. */
+function roundIdOf(roundIds: ReadonlyMap<string, string>, cell: string | null): string | null {
+  const label = roundLabel(cell);
+  return label === null ? null : (roundIds.get(roundKey(label)) ?? null);
 }

@@ -88,6 +88,7 @@ export const enAdminImport = {
   'admin.import.problemsTitle_one': '{count} row will be left out',
   'admin.import.problemsTitle_other': '{count} rows will be left out',
   'admin.import.reload': 'Reload',
+  'admin.import.roundsToAdd': 'Adding these games also adds these {word:rounds}: {rounds}.',
   'admin.import.rowsRead_one': '{count} row read.',
   'admin.import.rowsRead_other': '{count} rows read.',
   'admin.import.score': '{home}–{away}',

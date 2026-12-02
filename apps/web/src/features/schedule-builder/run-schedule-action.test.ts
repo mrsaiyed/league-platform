@@ -615,4 +615,33 @@ describe('"Move several games" (step 2.237)', () => {
     // Nothing of the refused save reached the draft.
     expect((await read()).result.games.find((g) => g.id === b)?.date).not.toBe('2026-12-21');
   });
+
+  // Fix 1 (review M3): a game no longer scheduled (here one already played) refuses the whole
+  // move, and the answer names it, keeping the ticks, the round and the day.
+  it('refuses a move with a game no longer scheduled ticked, naming that game', async () => {
+    const { ports, read } = setup();
+    const view = await read();
+    const to = view.result.rounds[1];
+    const played = view.result.games.find((g) => g.status !== 'scheduled');
+    const open = view.result.games.find((g) => g.status === 'scheduled');
+    if (to === undefined || played === undefined || open === undefined) {
+      throw new Error('the made-up season has a game played and one to play');
+    }
+    const refused = await runScheduleAction(
+      'move-games',
+      await moveForm(read, [open.id, played.id], to.id, '2026-12-22'),
+      context,
+      ports.deps,
+    );
+    const at = {
+      form: 'move-games',
+      gameIds: [open.id, played.id],
+      roundId: to.id,
+      date: '2026-12-22',
+      blamed: played.id,
+    };
+    expect(refused).toEqual({ kind: 'refused', code: 'game-not-scheduled', at });
+    expect(refusedAtOf(answerParams(refused).query)).toEqual(at);
+    expect((await read()).draft).toBeNull();
+  });
 });

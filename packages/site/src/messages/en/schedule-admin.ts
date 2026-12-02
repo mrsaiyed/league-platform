@@ -88,7 +88,13 @@ export const enScheduleAdmin = {
   'schedule.admin.error.game-already-started':
     'A game in the draft has already started or been decided.',
   'schedule.admin.error.game-cannot-be-removed': 'A game in the draft has already been scored.',
+  'schedule.admin.error.game-court-gone':
+    'A game ticked was given a court that is not at its venue, so no game was moved.',
   'schedule.admin.error.game-id-taken': 'A game in the draft already exists elsewhere.',
+  'schedule.admin.error.game-not-scheduled':
+    'A game ticked is no longer scheduled (it was postponed, cancelled or played since), so no game was moved. Untick it and save again.',
+  'schedule.admin.error.game-venue-gone':
+    'A game ticked was given a venue that is not there, so no game was moved.',
   'schedule.admin.error.game-without-time': 'A new game in the draft has no time.',
   'schedule.admin.error.invalid-input': 'Something in the form is missing or not valid.',
   'schedule.admin.error.no-account': 'You need to be signed in.',
@@ -206,6 +212,7 @@ export const enScheduleAdmin = {
     'Build the schedule here, {word:round} by {word:round}. Every change is saved to a draft that only you and the other schedulers see. Nothing reaches the public site until you publish it.',
   // "Move several games": many games into a round in one save (step 2.237).
   'schedule.admin.moveGames': 'Move several games',
+  'schedule.admin.moveGamesBlamed': '{reason} The game: {game}.',
   'schedule.admin.moveGamesDate': 'New day for all of them (optional)',
   'schedule.admin.moveGamesDateHelp': 'Leave it empty to keep each game on its own day.',
   'schedule.admin.moveGamesGame': '{game}, {when}',

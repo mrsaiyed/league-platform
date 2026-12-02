@@ -115,6 +115,12 @@ export const enErrorScheduling = {
     'The schedule draft has grown too large. Publish it or discard it before moving more games.',
   'error.scheduling.move_draft_games.draft-unreadable':
     'The saved schedule draft cannot be read. Discard it and start again.',
+  'error.scheduling.move_draft_games.game-court-gone':
+    'A game ticked was given a court that is not at its venue, so no game was moved.',
+  'error.scheduling.move_draft_games.game-not-scheduled':
+    'A game ticked is no longer scheduled (it was postponed, cancelled or played since), so no game was moved.',
+  'error.scheduling.move_draft_games.game-venue-gone':
+    'A game ticked was given a venue that is not there, so no game was moved.',
   'error.scheduling.move_draft_games.revision-out-of-date':
     'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
   'error.scheduling.move_draft_games.season-not-found': 'That season is not there.',
