@@ -390,3 +390,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.298: a people-upload page open from before 2.298 posts the old discard and gets 'not found' until reloaded; 2.296's L2 (old failed people imports show no reason) left.
 
 - 2.190: the picture run's admin-schedule-add-round-refused lands on #add-round, not at=add-round (seen outside the step).
+
+- 2.190: scripts/shots.mjs cannot score its games ('This season does not keep turnovers'), so box-score pictures are not taken.

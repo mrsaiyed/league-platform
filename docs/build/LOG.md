@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 19:10 UTC — Step 2.190 part 2 landed (lane/2.190-public-last at 92131b4): dark designs' tint surfaces, right-to-left figures read the right way, scoring buttons re-checked when a page is restored, the public roster keeps the admin's order (R-34 decided for you); GitHub passed.
+
 - 2026-12-02 18:18 UTC — Step 2.190 part 1 landed (lane/2.190-public-last at 3f5d82f): the public pages' shield letters meet contrast in every design, the six designs' colors are pinned by a test, five CSS fixes; GitHub passed (twin rerun as lane/2.190-again2 after a flaky bot-check-box run).
 
 - 2026-12-02 17:20 UTC — Step 2.298 landed (twentieth Opus lead): the preview's people count follows each same-name group's answer and gives a range while one is unanswered; giving up a fixtures import and a people import are separate actions.
