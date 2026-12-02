@@ -39,9 +39,15 @@ export type GameRecord = {
   readonly overturned?: boolean;
   /**
    * True while the old site's ruling sets this played game's result (S-300): reopening it
-   * takes the ruling's two standings adjustments off. Read by `find` and the games lists.
+   * takes the ruling's two standings adjustments off. Read by `find`. The games lists set
+   * it only while those adjustments are counted, as `ruledForfeitAdjusted` (C4).
    */
   readonly ruledForfeit?: boolean;
+  /**
+   * True while the ruling's two standings adjustments are counted (not in the bin), so a
+   * reopening has something to take off and says so (lane 2.286, C4). Read by `find` only.
+   */
+  readonly ruledForfeitAdjusted?: boolean;
 };
 
 /**

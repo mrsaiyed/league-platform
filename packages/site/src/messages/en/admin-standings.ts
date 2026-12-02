@@ -74,6 +74,8 @@ export const enAdminStandings = {
   'adminStandings.problem.game-already-overturned':
     'That result has already been overturned. Nothing more was saved.',
   'adminStandings.problem.game-has-no-winner': 'That game has no winner to overturn.',
+  'adminStandings.problem.game-has-ruling':
+    'The old site’s ruled forfeit already sets that game’s result, so it was not overturned. Reopen the game instead, then record its result.',
   'adminStandings.problem.game-not-found': 'Choose one of this season’s decided games.',
   'adminStandings.problem.invalid-number':
     'Type a whole number, such as 1 or -2, or leave it empty.',

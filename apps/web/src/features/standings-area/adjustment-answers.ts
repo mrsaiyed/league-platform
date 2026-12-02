@@ -60,6 +60,7 @@ const known = [
   'flip-not-found',
   'game-already-overturned',
   'game-has-no-winner',
+  'game-has-ruling',
   'game-not-found',
   'not-allowed',
   'not-confirmed',

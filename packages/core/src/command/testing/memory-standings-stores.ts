@@ -41,7 +41,7 @@ export type MemoryOptions = {
 
 type ReadGames = Pick<
   StandingsTx['games'],
-  'findSeason' | 'listDecided' | 'listDecidedLines' | 'seasonArchived'
+  'find' | 'findSeason' | 'listDecided' | 'listDecidedLines' | 'seasonArchived'
 >;
 
 const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
@@ -61,6 +61,7 @@ export function standingsStores(
   return {
     scoringSessions: { lockGame: async (id) => s.games.some((g) => g.id === id && !g.binned) },
     games: {
+      find: async (id) => s.games.find((g) => g.id === id),
       listDecided: async (season) => decidedOf(season),
       listDecidedLines: async (season) => {
         const ids = new Set(decidedOf(season).map((g) => g.id));
@@ -110,7 +111,11 @@ export function standingsStores(
         const found = s.adjustments.find((a) => a.id === id && a.binned === true);
         return found === undefined
           ? undefined
-          : { seasonId: found.seasonId, gameId: found.gameId ?? null };
+          : {
+              seasonId: found.seasonId,
+              gameId: found.gameId ?? null,
+              ruledForfeitGameId: found.ruledForfeitGameId ?? null,
+            };
       },
       restoreAdjustment: async (season, id) => {
         const found = s.adjustments.find(

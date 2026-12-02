@@ -89,6 +89,17 @@ describe('overturnResult', () => {
     expect((await overturnResult(as(ownerId), input, deps)).ok).toBe(true);
   });
 
+  it('refuses a game whose result the old site’s kept ruling sets (C3)', async () => {
+    const ruled = games.map((g) => ({ ...g, ruledForfeit: true }));
+    const { db, deps, as } = memoryStandings({ games: ruled });
+    expect(await overturnResult(as(ownerId), input, deps)).toEqual({
+      ok: false,
+      error: { code: 'game-has-ruling' },
+    });
+    expect(db.state.adjustments).toEqual([]);
+    expect(db.state.activity).toEqual([]);
+  });
+
   it('refuses a game that is not decided in the season, saving nothing', async () => {
     const { db, deps, as } = memoryStandings({ games });
     expect(await overturnResult(as(ownerId), { ...input, gameId: gameId(9) }, deps)).toEqual({

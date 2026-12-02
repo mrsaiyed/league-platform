@@ -164,7 +164,7 @@ export function worldStandingsStore(
       const found = s.adjustments.find((a) => a.id === adjustmentId && a.binned);
       return found === undefined
         ? undefined
-        : { seasonId: found.seasonId, gameId: found.gameId ?? null };
+        : { seasonId: found.seasonId, gameId: found.gameId ?? null, ruledForfeitGameId: null };
     },
     restoreAdjustment: async (seasonId, adjustmentId) => {
       const found = s.adjustments.find(

@@ -9,6 +9,8 @@ import {
   describeSourceTotalsCheck,
   describeSourceTransfer,
   reopenGame,
+  reopenOwnResult,
+  restoreAdjustment,
   ruledForfeitReason,
   sourceGameId,
   sourceTransferId,
@@ -23,6 +25,9 @@ import { activityLogStore } from '../stores/activity-log-store.ts';
 import { gamesStore } from '../stores/games-store.ts';
 import { liveGamesStore } from '../stores/live-games-store.ts';
 import { scoringSessionsStore } from '../stores/scoring-sessions-store.ts';
+import { standingsStore } from '../stores/standings-store.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { gameInList, gamesForLists } from '../queries/games-for-lists.ts';
 import { checkSourceTotals } from './source-totals.ts';
 import { transferSourceExport } from './source-transfer.ts';
 
@@ -266,5 +271,90 @@ describe("a ruled forfeit's numbers (step 2.287)", () => {
     expect(
       await one(pglite, 'select ruled_forfeit_team_id as ruled from games where id = $1', [game]),
     ).toEqual({ ruled: null });
+  });
+
+  it('the scorekeeper’s door bins them too, and the bin will not bring them back without the ruling (fix round 3, C1, C2 and C4)', async () => {
+    const at = await madeUpLeague();
+    const ran = await run(at);
+    if (!ran.ok) throw new Error(ran.problem);
+    const game = await sourceGameId(at.leagueId, ids.s1, gapIds.g6);
+    const { version, owner } = await one<{ version: number; owner: string }>(
+      pglite,
+      `select g.version, (select a.id from accounts a where a.email = $3) as owner
+       from games g where g.league_id = $1 and g.id = $2`,
+      [at.leagueId, game, at.email],
+    );
+    const db = createDatabase({ kind: 'pglite', pglite });
+    const as: CommandContext = { leagueId: at.leagueId, accountId: owner, requestId: 'own' };
+    const deps = {
+      transaction: commandTransaction(db, (scope) => ({
+        jobs: { enqueue: async () => {} },
+        games: gamesStore(scope),
+        standings: standingsStore(scope),
+        scoringSessions: scoringSessionsStore(scope),
+        liveGames: liveGamesStore(scope),
+        clock,
+        access: accessStore(scope),
+        activity: activityLogStore(scope),
+      })),
+      events: [],
+      log: () => {},
+      now: () => clock.now(),
+    };
+    const pair = async () =>
+      (
+        await pglite.query<{ id: string; binned: boolean }>(
+          `select id, deleted_at is not null as binned from standings_adjustments
+           where league_id = $1 and ruled_forfeit_game_id = $2 order by id`,
+          [at.leagueId, game],
+        )
+      ).rows;
+    const [first] = await pair();
+    if (first === undefined) throw new Error('no pair');
+    // What the reopen line and the box score read: the ruling, and its pair counted (C4).
+    const shown = () =>
+      withTransaction(db, { leagueId: at.leagueId }, async (scope) => {
+        const found = await gamesStore(scope).find(game);
+        const [listed] = await gamesForLists(scope, owner, {
+          time_zone: 'UTC',
+          today: '2026-12-02',
+        })
+          .where('g.id', '=', game)
+          .execute();
+        return {
+          ruled: found?.ruledForfeit === true,
+          adjusted: found?.ruledForfeitAdjusted === true,
+          listed: listed !== undefined && gameInList(listed).game.ruledForfeit === true,
+        };
+      });
+    expect(await shown()).toEqual({ ruled: true, adjusted: true, listed: true });
+    // Taken off by hand: the ruling stays, but a reopening has nothing to take off.
+    await pglite.query(`update standings_adjustments set deleted_at = now() where league_id = $1`, [
+      at.leagueId,
+    ]);
+    expect(await shown()).toEqual({ ruled: true, adjusted: false, listed: false });
+    // Brought back while the game keeps its ruling: allowed.
+    expect(await restoreAdjustment(as, { adjustmentId: first.id }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect((await pair()).map((a) => a.binned)).toEqual([false, false]);
+    expect(await shown()).toEqual({ ruled: true, adjusted: true, listed: true });
+
+    const reopened = await reopenOwnResult(
+      as,
+      { gameId: game, version, reason: 'Recording it another way' },
+      deps,
+    );
+    expect(reopened).toMatchObject({ ok: true });
+    expect((await pair()).map((a) => a.binned)).toEqual([true, true]);
+    expect(
+      await one(pglite, 'select ruled_forfeit_team_id as ruled from games where id = $1', [game]),
+    ).toEqual({ ruled: null });
+    // The ruling is gone with the reopening: the bin refuses the pair.
+    expect(await restoreAdjustment(as, { adjustmentId: first.id }, deps)).toEqual({
+      ok: false,
+      error: { code: 'adjustment-game-changed' },
+    });
+    expect((await pair()).map((a) => a.binned)).toEqual([true, true]);
   });
 });

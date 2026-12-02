@@ -5,7 +5,9 @@
 // together). The game itself keeps its score (A-12): an adjustment is one of the
 // things the calculation reads, and the public table shows the reason as a footnote
 // on both rows. Holds the game's lock, then the season's, as a reopen does (T-111).
-// Needs `standings.adjust`; logged (A-6) with the game it names.
+// Needs `standings.adjust`; logged (A-6) with the game it names. A game whose result the
+// old site's kept ruling sets (S-300) is not overturned: its two adjustments already move
+// the teams, so the admin reopens it instead (lane 2.286, C3).
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { recordActivity } from '../../access/index.ts';
@@ -19,7 +21,8 @@ export type OverturnResultError =
         | 'season-not-found'
         | 'game-not-found'
         | 'game-has-no-winner'
-        | 'game-already-overturned';
+        | 'game-already-overturned'
+        | 'game-has-ruling';
     }
   | { readonly code: 'not-allowed' }
   | { readonly code: 'adjustment-not-counted'; readonly reason: string };
@@ -53,6 +56,9 @@ export const overturnResult = defineCommand({
     await tx.standings.lockSeason(input.seasonId);
     const game = (await tx.games.listDecided(input.seasonId)).find((g) => g.id === input.gameId);
     if (game === undefined) return fail({ code: 'game-not-found' });
+    if ((await tx.games.find(input.gameId))?.ruledForfeit === true) {
+      return fail({ code: 'game-has-ruling' });
+    }
     const winner = winnerOf(game);
     if (winner === null) return fail({ code: 'game-has-no-winner' });
     const loser = winner === game.homeTeamId ? game.awayTeamId : game.homeTeamId;

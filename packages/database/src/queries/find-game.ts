@@ -24,6 +24,18 @@ export async function findGame(
         )
         .as('overturned'),
     )
+    .select((eb) =>
+      eb
+        .exists(
+          eb
+            .selectFrom('standings_adjustments as r')
+            .select('r.id')
+            .whereRef('r.league_id', '=', 'games.league_id')
+            .whereRef('r.ruled_forfeit_game_id', '=', 'games.id')
+            .where('r.deleted_at', 'is', null),
+        )
+        .as('ruling_adjusted'),
+    )
     .select('ruled_forfeit_team_id')
     .where('league_id', '=', scope.leagueId)
     .where('id', '=', gameId)
@@ -34,5 +46,6 @@ export async function findGame(
         ...gameSummary(row),
         overturned: row.overturned === true,
         ...(row.ruled_forfeit_team_id === null ? {} : { ruledForfeit: true }),
+        ...(row.ruling_adjusted === true ? { ruledForfeitAdjusted: true } : {}),
       };
 }
