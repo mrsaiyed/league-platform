@@ -169,7 +169,7 @@ describe('the source transfer on a hosted database (step 2.258)', () => {
     expect(again.status).toBe(0);
     expect(await count(leagueId)).toBe(made);
     const zero =
-      '0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results and 0 awards.';
+      '0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.';
     // Every kind, the games' lines with their results: nothing made, nothing refused.
     expect(again.out).toContain(`\nMade: ${zero}\n`);
     expect(again.out).toContain(`\n  Would make: ${zero}\n`);
@@ -194,6 +194,7 @@ describe('the source transfer on a hosted database (step 2.258)', () => {
       games: 0,
       results: 0,
       awards: 0,
+      sponsors: 0,
       game_lines: 0,
     });
   });

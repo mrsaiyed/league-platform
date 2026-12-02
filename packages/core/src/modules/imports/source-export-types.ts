@@ -131,6 +131,19 @@ export type SourceAward = {
   readonly name: string;
 };
 
+/**
+ * A sponsor of a season (step 2.283): its type (`title`, or `conference_<name>` for the
+ * sponsor of that conference), name, old logo address and its label in the old site's words.
+ */
+export type SourceSponsor = {
+  readonly id: string;
+  readonly seasonId: string;
+  readonly type: string;
+  readonly name: string;
+  readonly logoUrl: string | null;
+  readonly label: string | null;
+};
+
 export type SourceData = {
   readonly seasons: readonly SourceSeason[];
   readonly conferences: readonly SourceConference[];
@@ -145,6 +158,7 @@ export type SourceData = {
   readonly gameStats: readonly SourceGameStat[];
   readonly seasonStats: readonly SourceSeasonStat[];
   readonly awards: readonly SourceAward[];
+  readonly sponsors: readonly SourceSponsor[];
 };
 
 /**

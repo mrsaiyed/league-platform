@@ -37,6 +37,7 @@ import {
   addDraftRound,
   addHistoryToRoster,
   bringTransferredAwards,
+  bringTransferredSponsors,
   createDivision,
   createPerson,
   createSeason,
@@ -213,6 +214,7 @@ const zero = (): Counter => ({
   games: 0,
   results: 0,
   awards: 0,
+  sponsors: 0,
 });
 
 const decided = (status: string) => status === 'final' || status === 'forfeit';
@@ -1095,6 +1097,55 @@ export async function transferSourceExport(
             found.awards += r.value.awardsFound;
           } else {
             skipped.awards += rows.length;
+            refused.push({ what: 'season', name: season.name, code: r.error.code });
+          }
+        }
+      }
+      // Sponsors (step 2.283, T-935): the season's, in the old site's order, a conference's
+      // on its division. Every row by an id worked out from the source: one already there,
+      // even one an admin removed, is left as it is and counted as found. A sponsor whose
+      // division this run did not make is skipped and named, never put on the season in its
+      // place (a later run, once the division is there, brings it).
+      const seasonSponsors = plan.sponsors.filter((s) => s.seasonSourceId === season.sourceId);
+      if (seasonSponsors.length > 0) {
+        if (!seasonReady) skipped.sponsors += seasonSponsors.length;
+        else if (!write) {
+          for (const sponsor of seasonSponsors) {
+            if (await there('sponsors', await idOf('sponsor', sponsor.sourceId))) {
+              found.sponsors += 1;
+            } else made.sponsors += 1;
+          }
+        } else {
+          const rows = [];
+          for (const sponsor of seasonSponsors) {
+            const key =
+              sponsor.divisionName === null
+                ? null
+                : divisionKey(season.sourceId, sponsor.divisionName);
+            if (key !== null && !divisionsReady.has(key)) {
+              skipped.sponsors += 1;
+              refused.push({
+                what: 'sponsor',
+                name: `${season.name}, ${sponsor.name}`,
+                code: 'division-not-ready',
+              });
+              continue;
+            }
+            rows.push({
+              id: await idOf('sponsor', sponsor.sourceId),
+              sourceKey: sponsor.sourceId,
+              divisionId: key === null ? null : (divisionIdOf.get(key) ?? null),
+              tier: sponsor.tier,
+              name: sponsor.name,
+              sortOrder: sponsor.sortOrder,
+            });
+          }
+          const r = await bringTransferredSponsors(as, { seasonId, sponsors: rows }, deps);
+          if (r.ok) {
+            made.sponsors += r.value.sponsorsMade;
+            found.sponsors += r.value.sponsorsFound;
+          } else {
+            skipped.sponsors += rows.length;
             refused.push({ what: 'season', name: season.name, code: r.error.code });
           }
         }

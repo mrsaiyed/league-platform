@@ -157,6 +157,23 @@ export type PlannedAward = {
   readonly note: string | null;
 };
 
+/**
+ * A sponsor of a season (step 2.283, T-935): its tier in the old site's words (its label),
+ * on the division its `conference_…` type names when the season has one of that name.
+ */
+export type PlannedSponsor = {
+  readonly sourceId: string;
+  readonly seasonSourceId: string;
+  /** The season's conference (a division here) it sponsors, by its name, or null. */
+  readonly divisionName: string | null;
+  readonly tier: string;
+  readonly name: string;
+  readonly sortOrder: number;
+};
+
+/** A sponsor's tier when the old site gave it no label (T-935). */
+export const sponsorTierWords = { title: 'Title sponsor', division: 'Division sponsor' } as const;
+
 /** The longest note an award keeps (the table's `awards_note_length`). */
 export const awardNoteMax = 120;
 
@@ -223,6 +240,14 @@ export type NotPlaced =
       readonly award: string;
       readonly name: string;
     }
+  | { readonly kind: 'sponsor-logo-not-brought'; readonly season: string; readonly name: string }
+  | {
+      readonly kind: 'sponsor-division-not-found';
+      readonly season: string;
+      readonly name: string;
+      readonly division: string;
+    }
+  | { readonly kind: 'sponsor-without-name'; readonly season: string }
   | {
       readonly kind: 'award-name-cut';
       readonly season: string;
@@ -249,6 +274,7 @@ export type SourceTransferPlan = {
   readonly games: readonly PlannedGame[];
   readonly awardTypes: readonly PlannedAwardType[];
   readonly awards: readonly PlannedAward[];
+  readonly sponsors: readonly PlannedSponsor[];
   readonly notPlaced: readonly NotPlaced[];
   readonly acrossSeasons: readonly AcrossSeasons[];
   readonly sameName: readonly SameName[];
@@ -828,6 +854,56 @@ export function planSourceTransfer(
     }
   }
 
+  // Sponsors (step 2.283, T-935): in the old site's order; a `conference_…` one on the
+  // season's division of that name (matched as divisions are, by name), else the season's
+  // own and listed. Its label is its tier's words. An old logo address is never fetched
+  // (no outside call during a transfer): each sponsor with one is listed.
+  const sponsors: PlannedSponsor[] = [];
+  const sponsorsOfSeason = new Map<string, number>();
+  for (const sponsor of data.sponsors) {
+    const season = seasonNameOf.get(sponsor.seasonId) ?? sponsor.seasonId;
+    const name = sponsor.name.trim().slice(0, 80).trim();
+    if (name === '') {
+      notPlaced.push({ kind: 'sponsor-without-name', season });
+      continue;
+    }
+    const type = sponsor.type.trim().toLowerCase();
+    const wanted = type.startsWith('conference_')
+      ? type.slice('conference_'.length).replaceAll('_', ' ').trim()
+      : null;
+    const division =
+      wanted === null
+        ? null
+        : (divisions.find(
+            (d) => d.seasonSourceId === sponsor.seasonId && d.name.trim().toLowerCase() === wanted,
+          )?.name ?? null);
+    if (wanted !== null && division === null) {
+      notPlaced.push({ kind: 'sponsor-division-not-found', season, name, division: wanted });
+    }
+    const label = (sponsor.label ?? '').trim().slice(0, 60).trim();
+    const tier =
+      label !== ''
+        ? label
+        : wanted !== null
+          ? sponsorTierWords.division
+          : type === 'title'
+            ? sponsorTierWords.title
+            : type.replaceAll('_', ' ').slice(0, 60).trim() || sponsorTierWords.title;
+    if ((sponsor.logoUrl ?? '').trim() !== '') {
+      notPlaced.push({ kind: 'sponsor-logo-not-brought', season, name });
+    }
+    const sortOrder = Math.min(1000, sponsorsOfSeason.get(sponsor.seasonId) ?? 0);
+    sponsorsOfSeason.set(sponsor.seasonId, sortOrder + 1);
+    sponsors.push({
+      sourceId: sponsor.id,
+      seasonSourceId: sponsor.seasonId,
+      divisionName: division,
+      tier,
+      name,
+      sortOrder,
+    });
+  }
+
   return {
     seasons,
     divisions,
@@ -837,6 +913,7 @@ export function planSourceTransfer(
     games,
     awardTypes,
     awards,
+    sponsors,
     notPlaced,
     acrossSeasons,
     sameName,

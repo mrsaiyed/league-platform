@@ -15,6 +15,8 @@ export type SourceTransferCounts = {
   readonly results: number;
   /** Awards given (step 2.282). */
   readonly awards: number;
+  /** Sponsors (step 2.283). */
+  readonly sponsors: number;
 };
 
 /**
@@ -33,7 +35,8 @@ export type SourceTransferRefusal = {
     | 'result'
     | 'line'
     | 'lineage'
-    | 'award';
+    | 'award'
+    | 'sponsor';
   /** What it was, named so the founder can find it in the export (a game by season, week and teams). */
   readonly name: string;
   readonly code: string;
@@ -112,6 +115,7 @@ const what: Readonly<Record<SourceTransferRefusal['what'], string>> = {
   line: 'Game line of',
   lineage: 'Team',
   award: 'Award',
+  sponsor: 'Sponsor',
 };
 
 export const notPlacedInWords = (item: NotPlaced): string => {
@@ -146,13 +150,19 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `In ${echoValue(item.season)}, week ${item.week}, ${echoValue(item.award)}: "${echoValue(item.name)}" matches no one player or team of the season: the award is brought with the name kept as a note.`;
     case 'award-name-cut':
       return `In ${echoValue(item.season)}, week ${item.week}, ${echoValue(item.award)}: the name kept is longer than ${item.limit} characters: only its first ${item.limit} are kept.`;
+    case 'sponsor-logo-not-brought':
+      return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)}: logo not brought: add it in League settings when sponsors can carry a picture.`;
+    case 'sponsor-division-not-found':
+      return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)} is of the conference "${echoValue(item.division)}", which matches no division of the season: brought as a sponsor of the whole season.`;
+    case 'sponsor-without-name':
+      return `In ${echoValue(item.season)}, a sponsor has no name: not brought.`;
     case 'waiting':
       return `${echoValue(item.table)} (${item.rows} rows) is not brought by this transfer: it waits for a later step.`;
   }
 };
 
 const countsLine = (counts: SourceTransferCounts) =>
-  `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games, ${counts.results} results and ${counts.awards} awards`;
+  `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games, ${counts.results} results, ${counts.awards} awards and ${counts.sponsors} sponsors`;
 
 /** The one line on what publishing the league will show (S-226). */
 const shownLine = (
