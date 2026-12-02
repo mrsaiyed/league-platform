@@ -8,6 +8,7 @@ import {
   applyFixtureImport,
   applyPeopleImport,
   discardFixtureImport,
+  discardPeopleImport,
   getFixtureImport,
   getPeopleImport,
   recordImportedScores,
@@ -83,6 +84,7 @@ const made = {
   readyImport: '7a1e0000-0000-4000-8000-000000000006',
   appliedImport: '7a1e0000-0000-4000-8000-000000000007',
   oldPreview: '7a1e0000-0000-4000-8000-000000000008',
+  readingPeople: '7a1e0000-0000-4000-8000-000000000009',
 } as const;
 
 /** In the target's league, as an import makes them: a person on a new team, and one of each alone. */
@@ -218,7 +220,8 @@ async function peopleImportsInTarget(scope: LeagueScope, target: LeagueRecords) 
   await sql`insert into imports (id, league_id, season_id, kind, status, account_id, file_name, report, created, applied_at, created_at, updated_at)
     values (${made.readyImport}, ${scope.leagueId}, ${target.seasonId}, 'people', 'ready', ${target.ownerId}, 'people.csv', ${JSON.stringify(report)}::jsonb, '{"version": 1}'::jsonb, null, ${at}, ${at}),
       (${made.oldPreview}, ${scope.leagueId}, ${target.seasonId}, 'people', 'ready', ${target.ownerId}, 'people.csv', ${JSON.stringify(report)}::jsonb, '{"version": 1}'::jsonb, null, ${old}, ${old}),
-      (${made.appliedImport}, ${scope.leagueId}, ${target.seasonId}, 'people', 'applied', ${target.ownerId}, 'people.csv', ${JSON.stringify({ ...report, rows: [] })}::jsonb, ${JSON.stringify(created)}::jsonb, ${at}, ${at}, ${at})`.execute(
+      (${made.appliedImport}, ${scope.leagueId}, ${target.seasonId}, 'people', 'applied', ${target.ownerId}, 'people.csv', ${JSON.stringify({ ...report, rows: [] })}::jsonb, ${JSON.stringify(created)}::jsonb, ${at}, ${at}, ${at}),
+      (${made.readingPeople}, ${scope.leagueId}, ${target.seasonId}, 'people', 'reading', ${target.ownerId}, 'people.csv', '{"version": 1, "upload": "First name,Last name"}'::jsonb, '{"version": 1}'::jsonb, null, ${at}, ${at})`.execute(
     transactionOf(scope),
   );
 }
@@ -247,6 +250,12 @@ registerCommandCase(applyPeopleImport, peopleImportTx, {
     duplicates: [],
     agesConfirmed: true,
   }),
+});
+
+registerCommandCase(discardPeopleImport, peopleImportTx, {
+  name: "give up on the target's unread people import",
+  arrange: peopleImportsInTarget,
+  input: () => ({ importId: made.readingPeople }),
 });
 
 registerCommandCase(undoPeopleImport, peopleImportTx, {

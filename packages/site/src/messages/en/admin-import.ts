@@ -80,6 +80,10 @@ export const enAdminImport = {
     'The report of this import cannot be read. Upload the file again.',
   'admin.import.error.revision-out-of-date':
     'The schedule was published after the draft was started. Open the schedule, then try again.',
+  'admin.import.error.same-name-choices-differ':
+    'Rows with the same name that you said are one person need the same choice of who they are. Choose the same for each of them, or say they are different people. Nothing was added.',
+  'admin.import.error.same-name-unconfirmed':
+    'Some rows have the same name. Say for each group whether they are one person or different people. Nothing was added.',
   'admin.import.error.season-archived':
     'That season is archived, so it is read-only: nothing can be imported into it, and nothing was changed.',
   'admin.import.error.season-not-found': 'That season is not there any more.',
@@ -153,8 +157,10 @@ export const enAdminImport = {
   'admin.import.people.rosterCount_one': '{count} place on a team roster.',
   'admin.import.people.rosterCount_other': '{count} places on team rosters.',
   'admin.import.people.rowsTitle': 'Rows',
+  'admin.import.people.sameInFileApart': 'These are different people: add one for each row',
   'admin.import.people.sameInFileHelp':
-    'These rows have the same name and the same birth date, or none, so each is added as one person on every team its rows name. If they are different people, give each a birth date or tell them apart in the file, and upload it again. If they are also possible duplicates, choose the same for each of their rows.',
+    'These rows have the same name and the same birth date, or none. Say for each group whether they are one person, added once and put on every team its rows name, or different people, one for each row. If they are one person and also possible duplicates, choose the same for each of their rows.',
+  'admin.import.people.sameInFileOne': 'These rows are one person',
   'admin.import.people.sameInFileRow': 'Rows {rows}: {first} {last}',
   'admin.import.people.sameInFileTitle': 'One person or two?',
   'admin.import.people.teamsToCreate': 'Teams to create: {teams}',

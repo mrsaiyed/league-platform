@@ -116,6 +116,20 @@ export function peopleReportDocumentOf(report: PeopleReport): PeopleReportDocume
   return { version: 1, people: true, ...report };
 }
 
+/** A people import that failed before its file was read: no rows, the reason only (2.296). */
+export function failedPeopleReport(fileProblem: string): PeopleReportDocument {
+  return peopleReportDocumentOf({
+    fileProblem,
+    rows: [],
+    problems: [],
+    omittedProblems: 0,
+    problemsNote: null,
+    warnings: [],
+    rowsRead: 0,
+    columnsFound: [],
+  });
+}
+
 export function parsePeopleReport(stored: unknown): PeopleReportDocument | undefined {
   const parsed = reportDocument.safeParse(stored);
   return parsed.success ? (parsed.data as PeopleReportDocument) : undefined;
