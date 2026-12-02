@@ -18,7 +18,11 @@ The one file that says where the build is. Every run reads it first and updates 
 
 ## The nineteenth Opus lead, from 08:04 UTC on 2026-12-02 (session_01GUxQEfxUbnbYZq7WaXwaD9, depth 3)
 
-THE METER: 62% at 08:04 UTC. MIGRATION ORDER (technical, the lead): every open lane holds 0052 on its own branch, so no branch has a gap; the lane that lands later renames to the next free number in its merge with the build branch and runs `npm run db:types`. 2.285 renamed 0054 to 0052 (5136096, pushed twice, waiting for GitHub). Helpers started 08:15 UTC: 2.290 fix 1, 2.282 part 2 (last builder), 2.75 review with `npm test` whole, 2.289 review (writes to the lane's `.local/`), the strongest model's look at 2.285 (look 3 of the day).
+THE METER: 62% at 08:04, 66% at 09:30, 68% at 10:52, 70% at 12:26 UTC. LANDED: 2.293, 2.289 (migration 0052), 2.285 (0053), 2.290 (0054), 2.292. `main` moved to 1b59049 at 09:31; the build branch's run at 07df75f failed only on the flaky `game-states-test` (in polish). The 13:00 note was sent to the window at 12:28. Strongest-model looks today: 10 (2.285, 2.289, 2.293, 2.292, 2.282 twice, 2.75 twice; two over the cap after fixed Highs).
+
+MIGRATION ORDER (technical, the lead): every open lane holds the lowest free number on its own branch; the later lander renames at its merge and runs `npm run db:types`. 2.282 holds 0055.
+
+OPEN at 12:30 UTC (all pushed with twins; waits from each lane's folder): 2.75 (passed main copy at 5358684; twin `lane/2.75-again2` re-running after a lost GitHub runner: land with `--twin lane/2.75-again2` if the script takes it; then a short follow-up: the "One person or two?" confirm tick, second look's Medium in `.local/lanes/2.75/.local/2.75-look-2.md`); 2.282 (0228379, migration 0055; land after 2.75); 2.294 (8a8de1a; if a timed start passes 120 s on a busy shard, move the two timed files to a job of their own); 2.295 walk pages (816c79e; lands LAST: after each other landing, merge the build branch into it and take the landed step's words off `walkPages` in `tests/first-test-words.test.mjs`); 2.291 final score only (part 2 builder running; then review). Next free: STEP 2.296, migration 0056, T-935, S-294.
 
 ## Handover of 2026-12-02, about 07:45 UTC: the eighteenth Opus lead hands over (delete this part when everything in it is done)
 
