@@ -5,7 +5,7 @@ import type { YourLeagueEntry } from './your-leagues.ts';
 
 /**
  * The muted line under a league's name (review of step 2.292, L6): its sport, so "Youth
- * League" for basketball and for soccer can be told apart, and its state when it is not
+ * League" of one sport and of another can be told apart, and its state when it is not
  * published (a draft, archived, suspended). Nothing when there is neither.
  */
 function EntryFacts({ entry }: { readonly entry: YourLeagueEntry }) {
