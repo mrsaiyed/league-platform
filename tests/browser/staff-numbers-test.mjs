@@ -187,7 +187,7 @@ if (browser !== null) {
       page.locator('a.staff-row-link', { hasText: 'Lakeside Otters' }).click(),
     ]);
     await page
-      .getByLabel("Who sees this team's players' numbers")
+      .getByLabel("Who sees this team's players' statistics")
       .selectOption({ label: "Only the team's staff and the league's admins" });
     // Said beside the form (step 2.155), with scripts on or off.
     await Promise.all([
