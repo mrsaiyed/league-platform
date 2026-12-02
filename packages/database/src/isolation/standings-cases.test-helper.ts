@@ -13,6 +13,7 @@ import {
   overturnResult,
   gameFinalized,
   gameReopened,
+  keepRuledForfeitAdjustments,
   leagueSettingChanged,
   leagueStatusChanged,
   listAdjustments,
@@ -27,8 +28,10 @@ import {
 } from '@srleagues/core';
 import type { PlayerSeasonTotals, StandingsRow } from '@srleagues/sports';
 import {
+  binRuledForfeitAdjustments,
   binStandingsAdjustment,
   findBinnedStandingsAdjustment,
+  findRuledForfeitAdjustment,
   binStandingsCoinFlip,
   insertStandingsAdjustment,
   insertStandingsCoinFlip,
@@ -48,7 +51,8 @@ import {
   registerHandlerCase,
 } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
-import type { LeagueRecords } from './two-leagues.test-helper.ts';
+import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
+import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 // Queries -----------------------------------------------------------------------------
 
@@ -229,6 +233,51 @@ registerIsolationCase({
   run: (scope, target) => replaceSeasonPlayerTotals(scope, target.seasonId, []),
 });
 
+/**
+ * The target's ruled forfeit (S-300, fix round 1 of lane 2.286): its final game's two
+ * standings adjustments naming the game (0062), fixed ids and times, arranged in its own
+ * fence beside every run: a query that forgot its league would find or bin these.
+ */
+async function ruledForfeitPair(scope: LeagueScope, target: LeagueRecords) {
+  const at = new Date(harnessNow);
+  const row = (id: string, teamId: string, wins: number, pairedWith: string | null) => ({
+    id,
+    league_id: scope.leagueId,
+    season_id: target.seasonId,
+    team_id: teamId,
+    wins,
+    losses: -wins,
+    reason: 'Ruled a forfeit by the league',
+    account_id: target.ownerId,
+    paired_with: pairedWith,
+    ruled_forfeit_game_id: target.gameId,
+    created_at: at,
+    updated_at: at,
+  });
+  const first = '7a1e0000-0000-4000-8000-0000000002f9';
+  await transactionOf(scope)
+    .insertInto('standings_adjustments')
+    .values([
+      row(first, target.teamId, -1, null),
+      row('7a1e0000-0000-4000-8000-0000000002fa', target.opponentId, 1, first),
+    ])
+    .execute();
+}
+
+registerIsolationCase({
+  subject: findRuledForfeitAdjustment,
+  name: "find whether the target's game had its ruled forfeit's adjustments",
+  arrange: ruledForfeitPair,
+  run: (scope, target) => findRuledForfeitAdjustment(scope, target.gameId),
+});
+
+registerIsolationCase({
+  subject: binRuledForfeitAdjustments,
+  name: "bin the target's game's ruled forfeit adjustments",
+  arrange: ruledForfeitPair,
+  run: (scope, target) => binRuledForfeitAdjustments(scope, target.gameId),
+});
+
 // Commands ----------------------------------------------------------------------------
 
 registerCommandCase(rebuildStandings, harnessTx, {
@@ -268,6 +317,18 @@ registerCommandCase(awardGame, harnessTx, {
     winnerTeamId: target.teamId,
     loserTeamId: target.opponentId,
     reason: 'Not played: awarded',
+  }),
+});
+
+// The target's own game with no pair yet: the control run adds the two (the team at home
+// won 52-48, ruled against); every other run is refused before it reads a row.
+registerCommandCase(keepRuledForfeitAdjustments, harnessTx, {
+  name: "set the target's ruled forfeit by two adjustments as a transfer",
+  input: (target) => ({
+    seasonId: target.seasonId,
+    gameId: target.gameId,
+    forfeitingTeamId: target.teamId,
+    reason: 'Ruled a forfeit by the league',
   }),
 });
 

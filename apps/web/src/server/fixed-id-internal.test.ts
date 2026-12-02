@@ -75,6 +75,12 @@ describe('fixedId is internal (T-608)', () => {
               'mark_day_not_recorded',
               'keepForfeitOldScore',
               'keep_forfeit_old_score',
+              'keepRuledForfeit',
+              'keep_ruled_forfeit',
+              'keepRuledForfeitAdjustments',
+              'keep_ruled_forfeit_adjustments',
+              'keepSourceTransferRecord',
+              'keep_source_transfer_record',
             ].some((n) => text.includes(n))
           )
             naming.push(file);

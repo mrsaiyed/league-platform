@@ -107,10 +107,14 @@ const excused = new Map([
   // Every row names its league with the season or game it belongs to (the composite
   // foreign keys teams_season, games_season, rounds_season, game_assignments_game), so
   // with any one of these taken out the statement's other league filter still holds.
-  ['games-for-lists.ts#2', "keyed by g.id, the game #3 and #4 hold to the scope's league"],
-  ['games-for-lists.ts#3', "the join's s.league_id = g.league_id and #4 still hold the game"],
-  ['games-for-lists.ts#4', "the join's s.league_id = g.league_id and #3 still hold the season"],
-  ['games-for-lists.ts#5', "keyed by g.id, the game #3 and #4 hold to the scope's league"],
+  ['games-for-lists.ts#2', "keyed by g.id, the game #4 and #5 hold to the scope's league"],
+  ['games-for-lists.ts#3', "keyed by g.id, the game #4 and #5 hold to the scope's league"],
+  ['games-for-lists.ts#4', "the join's s.league_id = g.league_id and #5 still hold the game"],
+  ['games-for-lists.ts#5', "the join's s.league_id = g.league_id and #4 still hold the season"],
+  [
+    'games-for-lists.ts#6',
+    "keyed by g.id, the game the caller holds to the scope's league; the key (league_id, game_id) to games keeps the assignment in g's league",
+  ],
   ['list-earlier-rounds.ts#1', "keyed by g.id, the game #2 and #3 hold to the scope's league"],
   ['list-earlier-rounds.ts#2', "the join's s.league_id = g.league_id and #3 still hold the game"],
   ['list-earlier-rounds.ts#3', "the join's s.league_id = g.league_id and #2 still hold the season"],
@@ -288,6 +292,7 @@ const excused = new Map([
     'insert-scoring-session.ts',
     'insert-season.ts',
     'insert-site-release.ts',
+    'insert-source-transfer-record.ts',
     'insert-standings-adjustment.ts',
     'insert-standings-coin-flip.ts',
     'insert-team.ts',
@@ -413,8 +418,10 @@ const excused = new Map([
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
 // T-923): 153. Step 2.283 excused its sponsor inserts: 156. Step 2.284 added
 // insert-old-site-plays.ts (a plain insert; old_site_plays_game refuses another league's
-// game, T-936): 157. Step 2.302 excused seven (the playoff stage's reads and writes, T-938): 167.
-const mostExcused = 167;
+// game, T-936): 157. Step 2.288 added insert-source-transfer-record.ts (a plain insert of
+// the scope's own league id, T-941): 158. Step 2.302 excused seven (the playoff stage's reads
+// and writes, T-938): 168.
+const mostExcused = 169;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -456,7 +463,7 @@ const reviewedFiles = new Map(
     ['bin-published-games.ts', 2, '#1:4fe9f188'],
     ['lock-team-games.ts', 2, '#2:9d7c6560'],
     ['find-table-player.ts', 3, '#1:25235fe9 #2:9f5402e5 #3:c6fdbf4f'],
-    ['games-for-lists.ts', 5, '#2:737306aa #3:53141c2d #4:25c7777a #5:4ea42f7d'],
+    ['games-for-lists.ts', 6, '#2:737306aa #3:1636b106 #4:2d94aa12 #5:25c7777a #6:4ea42f7d'],
     ['insert-published-games.ts', 8, '#4:391ac14f #5:c7893d9a #6:57bc3665 #7:06f4d20d #8:1b50c18a'],
     ['list-round-games.ts', 2, '#2:18db62d0'],
     ['move-games-to-stage.ts', 3, '#2:8dccb6a3 #3:edf4eadd'],

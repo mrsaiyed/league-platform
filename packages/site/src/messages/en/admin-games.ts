@@ -116,6 +116,9 @@ export const enAdminGames = {
     'The players’ points come to {result}: a tie, and this season does not allow ties. Type each team’s score, or correct the players’ points.',
   'admin.boxScore.reopen': 'Reopen to correct',
   'admin.boxScore.reopenReason': 'Why it needs correcting (kept in the log, never shown publicly)',
+  // Before reopening a game the old site ruled a forfeit, counted as played (S-300, H1).
+  'admin.boxScore.reopenRuledForfeit':
+    'Its two standings adjustments for the ruled forfeit are taken off.',
   'admin.boxScore.save': 'Save box score and make it final',
   'admin.boxScore.saved': 'Saved: {result} is final, with its box score.',
   'admin.boxScore.scoreHelp':

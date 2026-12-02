@@ -1725,7 +1725,7 @@ export const migrationCatalog: MigrationCatalog = {
     {
       table: 'public.standings_adjustments',
       name: 'standings_adjustments_on_update',
-      definition: '721f962b1cfbc5ec3ab3aa408ec3b0f54eedf3e0d972168e6cf0b15024a91f35',
+      definition: '6bc670c6d340feae18b3ac59384090c6101265e418bf5fdc61d92a756c24f109',
       enabled: 'O',
     },
     {

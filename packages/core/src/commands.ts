@@ -47,6 +47,7 @@ import {
   listScoringOffers,
   markDayNotRecorded,
   keepForfeitOldScore,
+  keepRuledForfeit,
   markNotStarted,
   openScoringSession,
   postponeGame,
@@ -178,6 +179,7 @@ import {
   listAdjustments,
   markPlayoffRound,
   overturnResult,
+  keepRuledForfeitAdjustments,
   rebuildStandings,
   recordCoinFlip,
   removeAdjustment,
@@ -207,7 +209,7 @@ import {
   setTeamLogo,
   removeTeamLogo,
 } from './modules/teams/index.ts';
-import { bringOldSitePlays } from './modules/imports/index.ts';
+import { bringOldSitePlays, keepSourceTransferRecord } from './modules/imports/index.ts';
 import {
   addSponsor,
   bringTransferredAwards,
@@ -423,7 +425,10 @@ export const callerOnlyCommands = commandRegistry([
   addHistoryToRoster,
   markDayNotRecorded,
   keepForfeitOldScore,
+  keepRuledForfeit,
+  keepRuledForfeitAdjustments,
   bringTransferredAwards,
   bringTransferredSponsors,
   bringOldSitePlays,
+  keepSourceTransferRecord,
 ]);

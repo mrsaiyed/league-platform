@@ -1,9 +1,12 @@
 // Step 2.78: the source export reader, on a made-up export in the source's shapes (T-201).
 import { describe, expect, it } from 'vitest';
 import {
+  describeLeftBehind,
   describeSourceRead,
+  planSourceTransfer,
   sourceExportLimits,
   readSourceExport,
+  tableAddsUp,
   type SourceExportInput,
   type SourceFile,
 } from './index.ts';
@@ -274,7 +277,9 @@ describe('source export reader (step 2.78)', () => {
     ]);
     // Play-by-play logs are brought since step 2.284: read as documents, the plan reads them.
     expect(data?.playLogs).toEqual([{ gameId: G3, log: { version: 1, events: [] } }]);
-    expect(result.waiting.map((w) => [w.table, w.rows])).toEqual([['content_blocks', 1]]);
+    // The old site's text is read since step 2.286: every row, the plan places or lists it.
+    expect(data?.siteTexts).toEqual([{ id: D(81), key: 'about_text', value: 'hi', seasonId: S2 }]);
+    expect(result.waiting).toEqual([]);
     expect(result.problems.map((p) => p.level)).toEqual(['note', 'note']);
     expect(result.clean).toBe(true);
   });
@@ -605,5 +610,149 @@ describe('source export reader (step 2.78)', () => {
   it('writes nothing and keeps nothing: the same input reads the same twice', () => {
     const input = folder(madeUp());
     expect(readSourceExport(input)).toEqual(readSourceExport(input));
+  });
+
+  describe('its own count of every table it was given (step 2.288)', () => {
+    const withMedia = () => {
+      const tables = madeUp();
+      tables['media_items'] = [
+        {
+          id: D(95),
+          season_id: S2,
+          week: 3,
+          title: 'Week 3 highlights',
+          url: 'https://video.example.test/w3',
+          type: 'video',
+          sort_order: 0,
+        },
+      ];
+      tables['media_slots'] = [
+        { id: D(96), season_id: S2, week: 3, slot_key: 'baseline_ep1', title: null, url: null },
+      ];
+      return tables;
+    };
+
+    it('keeps the media rows, names and links only, and every table adds up', () => {
+      for (const input of [folder(withMedia()), single(withMedia())]) {
+        const result = readSourceExport(input);
+        expect(result.media).toEqual([
+          {
+            table: 'media_items',
+            seasonId: S2,
+            week: 3,
+            kind: 'video',
+            title: 'Week 3 highlights',
+            url: 'https://video.example.test/w3',
+          },
+          {
+            table: 'media_slots',
+            seasonId: S2,
+            week: 3,
+            kind: 'baseline_ep1',
+            title: null,
+            url: null,
+          },
+        ]);
+        const notAddingUp = result.tables.filter((t) => !tableAddsUp(t)).map((t) => t.table);
+        expect(notAddingUp).toEqual([]);
+        expect(result.tables.find((t) => t.table === 'login_attempts')).toEqual({
+          table: 'login_attempts',
+          how: 'sign-in',
+          read: 1,
+          accounted: 1,
+          leftOut: 0,
+        });
+        expect(result.tables.find((t) => t.table === 'media_items')?.how).toBe('kept');
+        expect(result.tables.find((t) => t.table === 'game_stat_values')).toMatchObject({
+          how: 'brought',
+          read: 4,
+          accounted: 4,
+        });
+        // The sign-in record's own cells are nowhere in what the reader gives.
+        expect(JSON.stringify(result)).not.toContain('203.0.113.5');
+      }
+    });
+
+    it('counts a row it left out as named, so the table still adds up', () => {
+      const tables = madeUp();
+      tables['teams']!.push({ ...tables['teams']![0]!, name: 'Copy' });
+      const teams = readSourceExport(folder(tables)).tables.find((t) => t.table === 'teams');
+      expect(teams).toEqual({ table: 'teams', how: 'brought', read: 5, accounted: 4, leftOut: 1 });
+      expect(tableAddsUp(teams!)).toBe(true);
+    });
+
+    it('names a table it does not know, which never adds up, and reads none of it', () => {
+      const tables: Tables = { ...madeUp(), old_polls: [{ id: D(97), question: 'Best team?' }] };
+      for (const input of [folder(tables), single(tables)]) {
+        const result = readSourceExport(input);
+        const polls = result.tables.find((t) => t.table === 'old_polls');
+        expect(polls).toEqual({
+          table: 'old_polls',
+          how: 'unknown',
+          read: 1,
+          accounted: 0,
+          leftOut: 0,
+        });
+        expect(tableAddsUp(polls!)).toBe(false);
+        expect(JSON.stringify(result.data)).not.toContain('Best team?');
+      }
+    });
+
+    it('takes a table whose name says passwords or tokens as a sign-in record', () => {
+      const tables: Tables = { ...madeUp(), admin_tokens: [{ id: D(98) }, { id: D(99) }] };
+      const tokens = readSourceExport(folder(tables)).tables.find(
+        (t) => t.table === 'admin_tokens',
+      );
+      expect(tokens).toMatchObject({ how: 'sign-in', read: 2, accounted: 2 });
+    });
+
+    it('reads whole words of a name: practice_sessions is not a sign-in record (fix round 1, L1)', () => {
+      const tables: Tables = { ...madeUp(), practice_sessions: [{ id: D(97) }] };
+      const read = readSourceExport(folder(tables)).tables.find(
+        (t) => t.table === 'practice_sessions',
+      );
+      expect(read?.how).not.toBe('sign-in');
+    });
+
+    it("keeps a media link without its query, where a signed link's token is (fix round 1, L3)", () => {
+      const tables = withMedia();
+      tables['media_items']![0]!['url'] = 'https://store.example.test/w3.mp4?token=made-up#t=1';
+      const [first] = readSourceExport(folder(tables)).media;
+      expect(first?.url).toBe('https://store.example.test/w3.mp4');
+    });
+
+    it('counts a person or a club nothing uses as not brought: no "nothing else" (review M3 of lane 2.286)', () => {
+      const whole = readSourceExport(folder(madeUp()));
+      for (const t of ['people', 'franchises']) {
+        expect(tableAddsUp(whole.tables.find((c) => c.table === t)!), t).toBe(true);
+      }
+      for (const [table, extra] of [
+        ['people', { id: 'person-nobody' }],
+        ['franchises', { id: D(96) }],
+      ] as const) {
+        const tables = madeUp();
+        tables[table]!.push(extra);
+        const result = readSourceExport(folder(tables));
+        const counted = result.tables.find((t) => t.table === table)!;
+        expect(counted, table).toMatchObject({ read: tables[table]!.length, leftOut: 0 });
+        expect(counted.accounted, table).toBe(tables[table]!.length - 1);
+        expect(tableAddsUp(counted), table).toBe(false);
+        const plan = planSourceTransfer(result.data!, { timeZone: 'UTC', statisticsShown: [] });
+        const words = describeLeftBehind(
+          plan,
+          { media: [], tables: result.tables, seasons: [] },
+          true,
+        );
+        expect(words, table).not.toContain('Nothing else was left behind.');
+        expect(words.at(-1), table).toContain(`${table} (`);
+      }
+    });
+
+    it('names an award row of a season the export does not hold: it does not add up', () => {
+      const tables = madeUp();
+      tables['awards']!.push({ id: D(62), season_id: D(9), week: 2, mvp: 'Someone' });
+      const awards = readSourceExport(folder(tables)).tables.find((t) => t.table === 'awards');
+      expect(tableAddsUp(awards!)).toBe(false);
+    });
   });
 });
