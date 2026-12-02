@@ -100,6 +100,25 @@ if (built) {
     const stage = page.locator('[data-stage="playoff"]');
     note('a game of the marked round says "Playoffs"', (await stage.count()) === 1, page.url());
 
+    at = 'the statistics page offers Regular season, Playoffs and All (step 2.303)';
+    await page.goto(`${origin}/north-valley/stats`);
+    const stagePick = page.locator('select[name="stage"]');
+    note('the statistics page offers the stage', (await stagePick.count()) === 1);
+    if ((await stagePick.count()) === 1) {
+      note('it starts on the regular season', (await stagePick.inputValue()) === 'regular');
+      const words = await stagePick.locator('option').allTextContents();
+      note('in words', words.join('|') === 'Regular season|Playoffs|All', words.join('|'));
+      await stagePick.selectOption('playoff');
+      await tap(page.locator('form:has(select[name="stage"]) button[type="submit"]'));
+      note('the choice is kept in the address', /[?&]stage=playoff\b/.test(page.url()), page.url());
+      note('and drawn chosen', (await stagePick.inputValue()) === 'playoff');
+      const kept = page.locator('form:has(select[name="by"]) input[name="stage"]');
+      note(
+        'the other picker keeps it',
+        (await kept.count()) === 1 && (await kept.getAttribute('value')) === 'playoff',
+      );
+    }
+
     at = 'taking the mark off with scripts on';
     const live = await browser.newContext({ viewport: screen });
     await live.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);

@@ -21,6 +21,7 @@ import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import {
+  findPublicGameFacts,
   insertPublishedGames,
   listPlayoffRounds,
   moveGamesToStage,
@@ -427,5 +428,25 @@ describe('a round marked "Playoffs" (step 2.302)', () => {
       [s.games[0], false],
       [s.games[2], true],
     ]);
+  });
+
+  it("a game's public facts say Playoffs for a game of a marked round only (step 2.303)", async () => {
+    const s = await season();
+    await pglite.query(`update seasons set status = 'active' where id = $1`, [s.seasonId]);
+    const playoffOf = (gameId: string | undefined) =>
+      withTransaction(
+        db,
+        s.ctx,
+        async (scope) => (await findPublicGameFacts(scope, s.seasonId, gameId ?? ''))?.playoff,
+      );
+    expect([await playoffOf(s.games[0]), await playoffOf(s.games[2])]).toEqual([false, false]);
+    const reason = 'Week 2 was the playoffs.';
+    const marked = await markPlayoffRound(
+      s.ctx,
+      { seasonId: s.seasonId, roundId: s.week2, playoff: true, reason },
+      deps,
+    );
+    expect(marked).toMatchObject({ ok: true });
+    expect([await playoffOf(s.games[0]), await playoffOf(s.games[2])]).toEqual([false, true]);
   });
 });
