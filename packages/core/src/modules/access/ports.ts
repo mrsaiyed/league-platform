@@ -120,11 +120,14 @@ export type AccessStore = AccessReader & {
   /**
    * Takes the account off every game of the league it was assigned to score and gives up
    * every scoring lease it holds here, so another scorer can take the game over (R-17,
-   * T-716): what was scored stays. Leaving runs it, and so does removing
-   * someone's access when they can no longer score anywhere in the league (step 2.63 fix B). How many of each ended.
+   * T-716): what was scored stays. Games of the programs in `keepPrograms` (a game's
+   * program is its season's) are left as they are. Leaving runs it keeping none; removing
+   * someone's access runs it keeping the programs they may still score (step 2.63 fixes B
+   * and D, S-271). How many of each ended.
    */
   readonly endScoringOf: (
     accountId: string,
+    keepPrograms?: readonly string[],
   ) => Promise<{ readonly assignments: number; readonly leases: number }>;
   /**
    * Ends the league's open offer to hand it over (O-7) while it names the account, taking

@@ -65,9 +65,11 @@ export type OwnChanges = { waiting: number; game: unknown };
  * The controller with every change this scorer makes on this screen marked as their own:
  * a tap, a players' change, Take back End game, Reopen and Mark not started (fix 2 of
  * 2.279: Mark not started put every tile back on the bench, and the starters tapped next
- * were taken for tiles moved by a sync). While one is handed over it is counted in
- * `waiting`; once answered, the game it answered with is `game`. What the device does by
- * itself (a sync, a refusal taken back, a play entered again) is not marked.
+ * were taken for tiles moved by a sync), and "Enter again" on a kept play (fix C of 2.63:
+ * a substitution entered again slid the tiles, and the scorer's next tap was dropped).
+ * While one is handed over it is counted in `waiting`; once answered, the game it answered
+ * with is `game`. What the device does by itself (a sync, a refusal taken back) is not
+ * marked.
  */
 export function markingOwnChanges(
   controller: TrackerController,
@@ -87,5 +89,6 @@ export function markingOwnChanges(
     takeBackEnd: () => mark(() => controller.takeBackEnd()),
     reopen: (reason) => mark(() => controller.reopen(reason)),
     markNotStarted: (reason) => mark(() => controller.markNotStarted(reason)),
+    enterAgain: (commandId) => mark(() => controller.enterAgain(commandId)),
   };
 }

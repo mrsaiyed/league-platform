@@ -37,6 +37,7 @@ import {
 } from './queue-banner.ts';
 import { SaveCopy, SaveCopySuggestion } from './save-copy-parts.tsx';
 import { suggestsCopy } from './game-copy-on-device.ts';
+import { markingOwnChanges, type OwnChanges } from './moved-tiles.ts';
 import { ScoringScreen } from './scoring-screen.tsx';
 import type { ReadOnlyReason, TrackerControllerStatus } from './tracker-controller.ts';
 import { LastHeard, SendNotSaved, takeOverQuestionText } from './take-over-parts.tsx';
@@ -140,6 +141,9 @@ export function TrackerOpening({
   // cannot run the same step twice.
   const working = useRef(false);
   const opened = useRef<OpenedTrackerGame | null>(null);
+  // This scorer's own changes (moved-tiles.ts), shared with the scoring screen, so that
+  // "Enter again" in the kept-plays panel counts as the scorer's own (fix C of 2.63).
+  const ownChanges = useRef<OwnChanges>({ waiting: 0, game: null });
   const leaving = useRef(false);
   // Settles once the opening under way has stopped writing to the device (opened, or let
   // go of): a sign-out waits for it before it clears the games kept here (step 2.38).
@@ -389,7 +393,8 @@ export function TrackerOpening({
     }),
     onEnterAgain: (id) =>
       void act(async (game) => {
-        const result = await game.controller.enterAgain(id);
+        // The scorer's own change: the tiles it slides are not "moved by themselves".
+        const result = await markingOwnChanges(game.controller, ownChanges.current).enterAgain(id);
         setAgainRefused(
           result.ok ? null : result.reason === 'not-taken-off' ? 'not-taken-off' : 'refused',
         );
@@ -451,6 +456,7 @@ export function TrackerOpening({
     return (
       <ScoringScreen
         game={phase.game}
+        ownChanges={ownChanges.current}
         slots={{ more: <SaveCopy {...copyProps} /> }}
         status={phase.status}
         state={phase.status.game}

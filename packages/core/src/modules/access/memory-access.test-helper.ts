@@ -43,10 +43,13 @@ export type MemoryAccess = {
   people: Record<string, { erased: boolean }>;
   /** The open ownership offer (O-7), or null. */
   offer: { toAccountId: string; ownerStaysAdmin: boolean } | null;
-  /** The accounts assigned to score a game here, one entry per game (T-716). */
-  assignments: string[];
-  /** The accounts holding a scoring lease here, one entry per lease (T-716). */
-  leases: string[];
+  /**
+   * The accounts assigned to score a game here, one entry per game (T-716): an account
+   * id for a game of `programId`, or [account id, program id].
+   */
+  assignments: ScoringEntry[];
+  /** The accounts holding a scoring lease here, one entry per lease, as `assignments`. */
+  leases: ScoringEntry[];
 };
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -55,6 +58,10 @@ export const adminId = '01900000-0000-7000-8000-0000000000a2';
 export const strangerId = '01900000-0000-7000-8000-0000000000a3';
 export const programId = '01900000-0000-7000-8000-0000000000c1';
 export const otherProgramId = '01900000-0000-7000-8000-0000000000c2';
+
+type ScoringEntry = string | readonly [account: string, program: string];
+const entryAccount = (e: ScoringEntry): string => (typeof e === 'string' ? e : e[0]);
+const entryProgram = (e: ScoringEntry): string => (typeof e === 'string' ? programId : e[1]);
 
 const statusOf = (i: StoredInvitation): Invitation['status'] =>
   i.acceptedBy !== null
@@ -242,11 +249,13 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
           s.offer = null;
           return true;
         },
-        endScoringOf: async (accountId) => {
-          const assignments = s.assignments.filter((a) => a === accountId).length;
-          const leases = s.leases.filter((a) => a === accountId).length;
-          s.assignments = s.assignments.filter((a) => a !== accountId);
-          s.leases = s.leases.filter((a) => a !== accountId);
+        endScoringOf: async (accountId, keepPrograms = []) => {
+          const ends = (e: ScoringEntry): boolean =>
+            entryAccount(e) === accountId && !keepPrograms.includes(entryProgram(e));
+          const assignments = s.assignments.filter(ends).length;
+          const leases = s.leases.filter(ends).length;
+          s.assignments = s.assignments.filter((e) => !ends(e));
+          s.leases = s.leases.filter((e) => !ends(e));
           return { assignments, leases };
         },
         revokeGrant: async (id) => {

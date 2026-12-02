@@ -79,4 +79,31 @@ describe("this scorer's own changes", () => {
     await controller.dismissNotApplied();
     expect(own).toEqual({ waiting: 0, game: cleared });
   });
+
+  // Fix C of 2.63 (the review's Low): "Enter again" on a kept substitution slides the
+  // tiles; the scorer's next tap on the tile that moved must still be taken.
+  it('counts Enter again as own while it is handed over, and the game it answers with', async () => {
+    let answer: (() => void) | null = null;
+    const entered = { entered: true };
+    let game: unknown = { entered: false };
+    const asked: string[] = [];
+    const base = {
+      status: () => ({ game }),
+      enterAgain: (commandId: string) =>
+        new Promise((resolve) => {
+          asked.push(commandId);
+          answer = () => {
+            game = entered;
+            resolve({ ok: true });
+          };
+        }),
+    } as unknown as TrackerController;
+    const own = { waiting: 0, game: null as unknown };
+    const again = markingOwnChanges(base, own).enterAgain('kept-1');
+    expect(asked).toEqual(['kept-1']);
+    expect(own.waiting).toBe(1);
+    answer!();
+    await expect(again).resolves.toEqual({ ok: true });
+    expect(own).toEqual({ waiting: 0, game: entered });
+  });
 });

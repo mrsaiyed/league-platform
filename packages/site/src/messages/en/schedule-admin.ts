@@ -238,7 +238,7 @@ export const enScheduleAdmin = {
   'schedule.admin.newDate.inDraft':
     'New date in the schedule draft: {when}. It counts once the schedule is published.',
   'schedule.admin.newDate.note':
-    'The new date goes into the schedule draft, checked for clashes like any change, and reaches everyone when the schedule is published.',
+    'The new date goes into the schedule draft, checked for clashes like any change, and shows on the league’s site when the schedule is published. Nobody is sent a message about it yet, so tell the teams yourself.',
   'schedule.admin.newDate.publish': 'Review and publish the schedule',
   'schedule.admin.newDate.save': 'Give it this date',
   'schedule.admin.newDate.takeBack': 'Take back the new date',
