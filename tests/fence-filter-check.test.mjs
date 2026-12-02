@@ -75,7 +75,7 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * insert-award-type's and insert-award's clash checks, unreachable once each id is checked
  * as worked out from the scope's league (T-921) (150).
  */
-const reviewedExcused = 150;
+const reviewedExcused = 152;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

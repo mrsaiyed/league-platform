@@ -152,6 +152,22 @@ registerIsolationCase({
     }),
 });
 
+// Each list alone, so each of its two league filters is the only thing that answers no
+// (fence-filter-check: with both lists given, the other filter answered no for it).
+registerIsolationCase({
+  subject: seasonHoldsAll,
+  name: "ask whether the target's round alone is the target's season's",
+  run: (scope, target) =>
+    seasonHoldsAll(scope, target.seasonId, { roundIds: [target.roundId], teamIds: [] }),
+});
+
+registerIsolationCase({
+  subject: seasonHoldsAll,
+  name: "ask whether the target's team alone is the target's season's",
+  run: (scope, target) =>
+    seasonHoldsAll(scope, target.seasonId, { roundIds: [], teamIds: [target.teamId] }),
+});
+
 registerCommandCase(clearAwardNote, harnessTx, {
   name: "clear the target's award's kept note",
   input: (target) => ({ awardId: target.noteAwardId }),

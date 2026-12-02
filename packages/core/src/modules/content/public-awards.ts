@@ -30,7 +30,9 @@ export type SeasonAwardRow = {
    * The person's roster places in the award's season (their teams' roster and statistics
    * settings, the bin and those who left included); empty when none or no person.
    */
-  readonly places: readonly TeamStatsSetting[];
+  // A place on a team now in the bin still vetoes a name, but cannot be the only one
+  // (fix 2): no public roster or box score of that team is left to show the name.
+  readonly places: readonly (TeamStatsSetting & { readonly teamInBin?: true })[];
   readonly teamName: string | null;
   readonly note: string | null;
 };
@@ -70,7 +72,7 @@ function winnerOf(
   if (row.person !== null) {
     const person = row.person;
     // On no team of the season: nothing says the public may see them, so they are not shown.
-    if (row.places.length === 0) return { kind: 'not-shown' };
+    if (!row.places.some((place) => place.teamInBin !== true)) return { kind: 'not-shown' };
     const named = row.places.map((place) =>
       showName(person, { audience, policy, viewer: publicViewer(leagueId), statsOf: place }),
     );

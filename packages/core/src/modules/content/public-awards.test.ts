@@ -119,4 +119,15 @@ describe('publicSeasonAwards (step 2.282)', () => {
       expect(JSON.stringify(weeks)).not.toMatch(/Sami|S\. ?Y\./);
     }
   });
+
+  it('names nobody whose only places are on teams in the bin, though such a place still vetoes (fix 2)', () => {
+    const where = { leagueId, audience: 'adult' as const, policy: fullNames };
+    const binned = { ...shownTeam, teamId: 'team-4', teamInBin: true as const };
+    const binnedStaff = { ...binned, rosterVisibility: 'staff' };
+    const winners = (places: SeasonAwardRow['places']) =>
+      publicSeasonAwards([row({ person: adult, places })], where)[0]?.awards[0]?.winners;
+    expect(winners([binned])).toEqual([{ kind: 'not-shown' }]);
+    expect(winners([shownTeam, binnedStaff])).toEqual([{ kind: 'not-shown' }]);
+    expect(winners([shownTeam, binned])).toEqual([{ kind: 'person', text: 'Amina Yusuf' }]);
+  });
 });

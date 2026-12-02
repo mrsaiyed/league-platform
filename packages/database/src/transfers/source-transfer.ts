@@ -619,6 +619,11 @@ export async function transferSourceExport(
       // made again. A game an earlier run made is given its week's round only when it has
       // none (fix 1, M3): a game the admin placed stays where they put it.
       const roundIdOf = new Map<number, string>();
+      // Weeks whose round this run did not make: one a published schedule removed, one the
+      // draft refused (a passing clash, say). Their awards wait, skipped as round-not-ready,
+      // so none is written with no week for good (fix 2); only a week the source's schedule
+      // never had is the season's own award.
+      const roundsNotMade = new Set<number>();
       const firstDayOf = new Map<number, string>();
       for (const game of games) {
         const first = firstDayOf.get(game.week);
@@ -640,6 +645,7 @@ export async function transferSourceExport(
           ).length > 0;
         if (removed) {
           roundIdOf.delete(week);
+          roundsNotMade.add(week);
           continue;
         }
         const inDraft =
@@ -670,6 +676,7 @@ export async function transferSourceExport(
         if (r.ok) toPublish += 1;
         else {
           roundIdOf.delete(week);
+          roundsNotMade.add(week);
           refused.push({
             what: 'schedule',
             name: gameName(sourceRoundLabel(week)),
@@ -1057,7 +1064,9 @@ export async function transferSourceExport(
                 : award.teamSourceId !== null
                   ? teamHere
                   : award.note !== null;
-            const roundReady = roundId === undefined || (await there('rounds', roundId));
+            const roundReady =
+              !roundsNotMade.has(award.week) &&
+              (roundId === undefined || (await there('rounds', roundId)));
             if (!winnerReady || !roundReady) {
               skipped.awards += 1;
               refused.push({

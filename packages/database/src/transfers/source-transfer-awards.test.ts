@@ -210,4 +210,23 @@ describe('a season’s awards come across (step 2.282)', () => {
     ).toBe('Good character');
     expect(ids.s1).toBeTruthy();
   });
+
+  it('skips the awards of a week whose round a published schedule removed, never writing them with no week (fix 2)', async () => {
+    const at = await madeUpLeague();
+    const seasonId = await sourceTransferId(at.leagueId, 'season', ids.s1);
+    const week2 = await sourceTransferId(at.leagueId, 'round', `${ids.s1}/2`);
+    await pglite.query(
+      `insert into activity_log (league_id, action, summary, target_type, target_id, details)
+       values ($1, 'scheduling.publish_schedule', 'Published', 'season', $2, $3)`,
+      [at.leagueId, seasonId, JSON.stringify({ roundsRemoved: week2 })],
+    );
+    const first = await run(at);
+    if (!first.ok) throw new Error(first.problem);
+    expect(first.done.made.awards).toBe(3);
+    const rows = await awardsOf(at.leagueId);
+    expect(rows.map((row) => row.round)).toEqual(['Week 1', 'Week 1', 'Week 1']);
+    const words = describeSourceTransfer(first.plan, first.done, false).join('\n');
+    expect(words).toMatch(/week 2, Akhlaq/);
+    expect(words).toMatch(/week 2, Top scorer/);
+  });
 });

@@ -5,7 +5,8 @@
 // person, so nobody's name comes back from the bin. Only a season the public may see.
 // Fix 1: with each person, every roster place they hold in that season (the bin and those
 // who left included) and its team's roster setting (S-259, as the public reads it) and
-// statistics level, so core names them only as a box score or a roster would.
+// statistics level, so core names them only as a box score or a roster would. Fix 2: and
+// whether that team is in the bin (such a place vetoes, but never names alone).
 import {
   nameRequests,
   statsVisibilities,
@@ -102,6 +103,7 @@ export async function listSeasonAwards(
             'roster_entries.person_id as person_id',
             'teams.id as team_id',
             'teams.stats_visibility as stats_visibility',
+            'teams.deleted_at as team_deleted_at',
             rosterVisibilitySql(scope.leagueId).as('roster_visibility'),
           ])
           .where('roster_entries.league_id', '=', scope.leagueId)
@@ -110,7 +112,7 @@ export async function listSeasonAwards(
           .where('roster_entries.person_id', 'in', personIds)
           .orderBy('teams.id')
           .execute();
-  const placesOf = new Map<string, TeamStatsSetting[]>();
+  const placesOf = new Map<string, (TeamStatsSetting & { readonly teamInBin?: true })[]>();
   for (const place of places) {
     const list = placesOf.get(place.person_id) ?? [];
     list.push({
@@ -118,6 +120,7 @@ export async function listSeasonAwards(
       teamId: place.team_id,
       statsVisibility: knownLevel(place.stats_visibility),
       rosterVisibility: place.roster_visibility,
+      ...(place.team_deleted_at === null ? {} : { teamInBin: true as const }),
     });
     placesOf.set(place.person_id, list);
   }

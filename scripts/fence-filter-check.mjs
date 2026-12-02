@@ -173,6 +173,14 @@ const excused = new Map([
     "the clash check after the insert: its insert's id is checked first as worked out from the scope's league (T-921), so no other league's row can clash; and the fence hides one",
   ],
   ['insert-table-player.ts#1', "the sort over the entry's own team; roster_entries_team refuses"],
+  [
+    'list-season-awards.ts#2',
+    "the roster places of people #1's league-filtered read chose; the teams join names the league and #3 does too",
+  ],
+  [
+    'list-season-awards.ts#3',
+    "the roster places of people #1's league-filtered read chose; the teams join names the league and #2 does too",
+  ],
   ['list-season-names.ts#3', "courts are kept only for the venues #2's league-filtered read found"],
   ['list-table-teams.ts#2', "a game of #1's teams and season; games_home_team, games_away_team"],
   ['list-venues.ts#2', "courts are kept only for the venues #1's league-filtered read found"],
@@ -355,8 +363,9 @@ const excused = new Map([
 // moved the review's jersey lock to lock-entry-jerseys.ts (its cases catch its filter, #2
 // again) and excused change-table-player's rename, keyed by its league-filtered entry
 // update: 148. Step 2.282 added insert-award-type's and insert-award's clash checks (T-921):
-// 150.
-const mostExcused = 150;
+// 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
+// other's twin through the join): 152.
+const mostExcused = 152;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -417,6 +426,7 @@ const reviewedFiles = new Map(
     ['list-player-games.ts', 3, '#1:8b0bea21 #2:6b49d834 #3:021c7eee'],
     ['list-public-schedule.ts', 1, '#1:4ccdd30a'],
     ['bin-standings-adjustment.ts', 2, '#2:59b952f5'],
+    ['list-season-awards.ts', 3, '#2:d6ddda34 #3:8c33082d'],
     ['list-season-names.ts', 3, '#3:01b68703'],
     ['list-season-teams.ts', 3, '#1:fd8ed90c #2:2983ac7d #3:97e33dc5'],
     ['list-table-teams.ts', 2, '#2:2983ac7d'],
