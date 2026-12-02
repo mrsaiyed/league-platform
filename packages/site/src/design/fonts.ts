@@ -24,6 +24,7 @@ export const fontFamilies = {
   'source-sans': 'Source Sans 3 Variable',
   oswald: 'Oswald Variable',
   'noto-naskh-arabic': 'Noto Naskh Arabic Variable',
+  lato: 'Lato',
 } as const satisfies Record<FontKey, string>;
 
 /** What a reader sees until the face has arrived, and where it has no letter for a script. */
@@ -37,6 +38,7 @@ const fallbacks = {
   'source-sans': "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   oswald: "'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif",
   'noto-naskh-arabic': "'Noto Sans Arabic', serif",
+  lato: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 } as const satisfies Record<FontKey, string>;
 
 export const fontKeys: readonly [FontKey, ...FontKey[]] = designFontKeys;
@@ -115,6 +117,7 @@ export const headingTraits: Readonly<Record<FontKey, HeadingTraits>> = {
   inter: { ...plain, letterWidth: '0.6' },
   'source-sans': { ...plain, letterWidth: '0.53' },
   'noto-naskh-arabic': plain,
+  lato: { ...plain, letterWidth: '0.56' },
 };
 
 /**
