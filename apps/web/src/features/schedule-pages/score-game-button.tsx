@@ -34,7 +34,22 @@ export function useScoringOffers(
   const asked = gameIds.join(',');
   useEffect(() => {
     if (address === undefined || asked === '') return undefined;
-    return shared.ask(address, asked.split(','), setKnown);
+    const stop = shared.ask(address, asked.split(','), setKnown);
+    // Restored whole from the back-forward memory, or back in view: whoever is signed in
+    // now may differ (a sign-out in another tab), so the page asks again (step 2.190).
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) shared.readAgain();
+    };
+    const shown = () => {
+      if (document.visibilityState === 'visible') shared.readAgain();
+    };
+    window.addEventListener('pageshow', restored);
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      window.removeEventListener('pageshow', restored);
+      document.removeEventListener('visibilitychange', shown);
+      stop();
+    };
   }, [address, asked, shared]);
   return known;
 }

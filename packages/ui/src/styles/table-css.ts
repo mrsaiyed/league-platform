@@ -247,6 +247,17 @@ export const tableCss = String.raw`
   text-align: end;
   white-space: nowrap;
 }
+/* A figure reads left to right in either direction: in a right-to-left page a sign, a
+   decimal point or a percent at its edge would otherwise move to its other side ("-1" read
+   "1-", ".667" read "667."). Its own paragraph, so with no letter in it, it is left to
+   right; the cell's own direction (its padding, its sticky edge) stays the page's. Its
+   column still lines up on the page's end, the left there (step 2.190). */
+.ui-table td.ui-num {
+  unicode-bidi: plaintext;
+}
+[dir='rtl'] .ui-table td.ui-num {
+  text-align: left;
+}
 /* A column of short words that should not take the spare width from the name column. */
 .ui-table .ui-fit {
   inline-size: 1%;

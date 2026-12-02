@@ -185,6 +185,8 @@ export const cardsCss = String.raw`
   font-weight: 600;
 }
 .ui-team-card-figure {
+  direction: ltr;
+  unicode-bidi: isolate;
   flex: none;
   color: var(--color-pop);
   font-family: var(--font-score);
@@ -377,6 +379,8 @@ export const cardsCss = String.raw`
   font-size: var(--text-12);
 }
 .ui-leader-value {
+  direction: ltr;
+  unicode-bidi: isolate;
   flex: none;
   font-family: var(--font-score);
   font-size: var(--text-18);
