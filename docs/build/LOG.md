@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 20:15 UTC — Step 2.300 part a landed (2026-12-02, twenty-second Opus lead): docs/design/faraj-ready.md pictures and block list (S-297); one GitHub pass.
+
 - 2026-12-02 20:13 UTC — Step 2.301 landed (2026-12-02, twenty-second Opus lead): the walk page and transfer pages name faraj_data.json and take a file's path; one GitHub pass (USAGE rule 17).
 
 - 2026-12-02 20:00 UTC — Step 2.284 landed (2026-12-02, twenty-second Opus lead): the transfer keeps each old game's play-by-play (migration 0057, T-936, S-296); strongest-model look 0 High, 3 Medium fixed; one GitHub pass (USAGE rule 17).
