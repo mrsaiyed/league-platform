@@ -114,6 +114,8 @@ The 3D trophy, the draft with its timer, media collections, weekly awards, and r
 
 **F-5 (agreed): prove the size before promising it.** Before we promise an association anything about size, we load a pretend league of that scale (as a starting estimate: 150 schools, 1,000 teams, 15,000 players, 6,000 games, 40 games live at once with 5,000 people watching) and measure. See [T8](../technical/T8-scale-reliability-operations.md). The demo conversation (F-4) can happen before that, because it claims only what Al-Hadi's season shows.
 
+**Practice (step 2.294, S-291).** The practice site can start with a made-up association (`LOCAL_SIMULATED_ASSOCIATION=on`): 6 school leagues, one a sport, owned by one practice person ("Association Owner" on the made-up people page), the same 28 schools in 4 districts of 7 in each, 3 rounds played, basketball with Boys and Girls programs and box scores, every player an under-18 with the school preset's privacy. It is a recognizable shape, not the F-5 proof size; the size can be given in words.
+
 ### 2.4 How TCSAAL would actually become a customer
 
 Not through the sign-up page. Through the demo (F-4): one of its own member schools, tracked live for a whole season by that school's people, shown as a league site. Then a pilot of one sport or one district. Then the rest.

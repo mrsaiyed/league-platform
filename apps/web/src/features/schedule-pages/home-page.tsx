@@ -35,6 +35,7 @@ import { buildHomeGames, seasonClock } from './build-schedule.ts';
 import { HomeLeaders } from './home-leaders.tsx';
 import { homeLeadersPlace, homeNextGames, homeNextTitle, homeResults } from './home-lists.ts';
 import { GameList } from './schedule-views.tsx';
+import { awardsLinkOf } from '../awards-pages/index.ts';
 
 /** The columns the home page's compact standings keep. */
 const compactColumns: readonly string[] = ['played', 'wins', 'losses', 'winPercentage'];
@@ -83,7 +84,7 @@ export async function HomePage({
   const { name, design, texts } = await siteOf(addressee, await leagueSites());
   // The league's own line under its name (step 2.285), else ours.
   const description = texts?.description ?? undefined;
-  const { publicStats, publicSchedule, logos } = await webPorts();
+  const { publicStats, publicSchedule, logos, awards } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
@@ -166,6 +167,13 @@ export async function HomePage({
   const shortened = tables.some((table) =>
     table.briefFootnotes.some((note, n) => note.text !== table.footnotes[n]?.text),
   );
+  // The season's "Awards" (step 2.282): only when the league's switch is on and the season
+  // has awards.
+  const awardsHref = awardsLinkOf(
+    addressee,
+    season,
+    await awards.seasonAwardsOf(addressee.id, season.id),
+  );
   return (
     <main className="site-wide">
       <Hero
@@ -176,6 +184,9 @@ export async function HomePage({
         actions={[
           { href: scheduleHref, label: t('home.hero.schedule'), kind: 'main' },
           { href: standingsHref, label: t('home.hero.standings'), kind: 'second' },
+          ...(awardsHref === undefined
+            ? []
+            : [{ href: awardsHref, label: t('home.hero.awards'), kind: 'second' as const }]),
         ]}
       >
         {live.length > 0 ? (

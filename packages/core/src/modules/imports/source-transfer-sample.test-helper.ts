@@ -219,6 +219,7 @@ export function sampleExport(): SourceData {
       ]),
     ],
     seasonStats: [],
+    awards: [],
   };
 }
 

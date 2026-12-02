@@ -4,6 +4,14 @@
 // A comment above a key is about that key or, from before the split, about the keys
 // that followed it in the one file there was.
 export const enSite = {
+  'awards.empty': 'No awards for this season yet.',
+  'awards.heading': 'Awards.',
+  'awards.lead': 'Each week’s awards, the newest first.',
+  'awards.noSeason': 'There is no season to show yet.',
+  'awards.notMatched': 'Name not matched',
+  'awards.notShown': 'Name not shown',
+  'awards.round': 'Week {number}',
+  'awards.season': 'The season',
   'common.goToStart': 'Go to the SR Leagues start page',
   // Step 2.133 (O-10): told only to the league's own people, signed in.
   'common.leagueDeleted':
@@ -82,6 +90,7 @@ export const enSite = {
   'home.call.title': 'Every team has a story.',
   'home.fullSchedule': 'See the full schedule',
   'home.fullStandings': 'See the full standings',
+  'home.hero.awards': 'Awards',
   'home.hero.schedule': 'See the schedule',
   'home.hero.standings': 'View the standings',
   // The first starting design's home page (step 2.147, C-16): a hero with one sentence and

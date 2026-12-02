@@ -167,6 +167,7 @@ export {
   siteNotice,
   siteDoNotIndex,
   playerPages,
+  siteAwards,
   playerPagesChoices,
 } from './settings/declarations.ts';
 export {

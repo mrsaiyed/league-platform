@@ -11,6 +11,19 @@ export const enAdminSettings = {
   'adminSettings.area.site': 'Public site',
   'adminSettings.area.statistics': 'Statistics',
   'adminSettings.area.teams': 'Team statistics',
+  'adminSettings.awards.clearNote': 'Remove this name',
+  'adminSettings.awards.field': 'Name',
+  'adminSettings.awards.intro':
+    'The awards your league gives, as they show on the awards page. Rename one to your league’s own words.',
+  'adminSettings.awards.none':
+    'Your league gives no awards yet. Awards brought from an old site show here.',
+  'adminSettings.awards.noteLine': '{season}, {round}, {award}: {note}',
+  'adminSettings.awards.notes': 'Names not matched',
+  'adminSettings.awards.notesIntro':
+    'These names from the old site matched nobody in the season. They are kept here, for you only: the awards page says “Name not matched”, and shows the name itself only in an adults’ league that shows full names. Remove a name you do not want kept.',
+  'adminSettings.awards.rename': 'Rename',
+  'adminSettings.awards.saved': 'Saved',
+  'adminSettings.awards.title': 'Awards',
   // A Profile form refused because the league changed meanwhile (step 2.155 part 3): the
   // screen keeps what was typed and shows "Saved now" beside it, and this says so.
   'adminSettings.changedMeanwhile':
@@ -171,6 +184,7 @@ export const enAdminSettings = {
   'adminSettings.row.audience.adult': 'Adults',
   'adminSettings.row.audience.mixed': 'Both',
   'adminSettings.row.audience.youth': 'Under-18s',
+  'adminSettings.row.awards.count': '{count} awards',
   // The league logo's row (step 2.274): whether a logo is kept.
   'adminSettings.row.logo.none': 'None',
   'adminSettings.row.logo.set': 'Set',
@@ -750,6 +764,9 @@ export const enAdminSettings = {
   'setting.privacy.scorekeepersSeeFullNames.label':
     "Scorekeepers see full names: the scorer's player lists, the score page and the box score sheet show everyone's full name. Off, they show each player the way the public pages do. Anyone shown as initials or with their name taken off always stays that way, whatever this says.",
   'setting.privacy.scorekeepersSeeFullNames.name': 'Scorekeepers see full names',
+  'setting.site.awards.label':
+    'Show the league’s awards: an awards page for each season with awards, and an “Awards” link on the season’s home. Off, there is no awards page.',
+  'setting.site.awards.name': 'Awards page',
   // The site's two settings (step 2.60, U-10, U-18).
   'setting.site.doNotIndex.label':
     'Ask search engines not to show this league. A league with children in it is never shown by search engines, whatever this says.',

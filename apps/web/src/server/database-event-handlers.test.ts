@@ -127,6 +127,8 @@ describe('core’s event handlers on the database', () => {
       // the events a standings change raises, so they take core's handlers too.
       'adminSettings.seasons',
       'adminTeams',
+      // The awards' content commands (step 2.282): the clear-note and the rename.
+      'awards',
       // League settings → Export's request and download (step 2.132).
       'exports',
       // Fixtures and people imports (step 2.75 fix 2): their own transaction.
@@ -199,12 +201,14 @@ describe('core’s event handlers on the database', () => {
       }
       expect(text, file).not.toMatch(/\beventHandlers\b/);
     }
-    // The six that build a command transaction: the access reads, settings, teams, the
-    // games (the tracker shares them), the logos (step 2.274) and the schedule.
+    // The seven that build a command transaction: the access reads, settings, teams, the
+    // games (the tracker shares them), the logos (step 2.274), the awards (step 2.282) and
+    // the schedule.
     expect(new Set(handed)).toEqual(
       new Set([
         'database-admin-settings.ts',
         'database-admin-teams.ts',
+        'database-awards.ts',
         'database-fixture-import.ts',
         'database-games.ts',
         'database-logos.ts',

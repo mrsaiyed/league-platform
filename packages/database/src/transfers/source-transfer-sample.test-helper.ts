@@ -220,6 +220,14 @@ export function sampleExport(): SourceData {
       ]),
     ],
     seasonStats: [],
+    // Two weeks of awards (step 2.282): a player, a team, and a name nobody has (kept).
+    awards: [
+      { seasonId: s1, week: 1, field: 'mvp', name: 'ada lane' },
+      { seasonId: s1, week: 1, field: 'motm1', name: 'Bo Reed' },
+      { seasonId: s1, week: 1, field: 'champ', name: 'Made-up Comets' },
+      { seasonId: s1, week: 2, field: 'akhlaq', name: 'Cy Moss' },
+      { seasonId: s1, week: 2, field: 'scoring', name: 'Old Name Nobody' },
+    ],
   };
 }
 

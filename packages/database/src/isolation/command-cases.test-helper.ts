@@ -27,6 +27,7 @@ import {
   type CommandDeps,
   type CommandError,
   type CommandTx,
+  type ContentTx,
   type DomainEvent,
   type EventHandler,
   type GamesTx,
@@ -52,6 +53,7 @@ import { sql } from 'kysely';
 import { openScope, transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   accessStore,
+  contentStore,
   ownershipStore,
   activityLogStore,
   binStore,
@@ -88,6 +90,7 @@ export type HarnessTx = BinTx &
   AccessTx &
   OwnershipTx &
   StandingsTx &
+  ContentTx &
   NameSearchTx;
 
 /** Every module's stores, bound to the run's scope. Grows with each module. */
@@ -110,6 +113,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     people: peopleStore(scope),
     teams: teamsStore(scope),
     logos: logosStore(scope),
+    content: contentStore(scope),
     bin: binStore(scope),
     standings: standingsStore(scope),
     access: accessStore(scope),

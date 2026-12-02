@@ -119,3 +119,41 @@ test('every text the association demo page quotes as a screen text is in the Eng
     `association-demo.md quotes these as a screen text, and no English message says so: ${missing.map((text) => `"${text}"`).join(' | ')}`,
   );
 });
+
+// Step 2.295: the two walk pages, one per owner, follow the same marker. A screen text of a
+// step still in its lane is excused, by that step, only while the step's lane note
+// (docs/build/handover/lanes/<step>.md, which lands with it) is not on this branch: once the
+// step has landed, its words must be found like any other. An excused text the page no
+// longer quotes, or one already found, fails too, so the list cannot go stale.
+export const walkPages = {
+  'walk-moving-faraj.md': {},
+  'walk-an-association.md': {},
+};
+
+const landed = (step) =>
+  fs.existsSync(new URL(`../docs/build/handover/lanes/${step}.md`, import.meta.url));
+
+for (const [name, waiting] of Object.entries(walkPages)) {
+  test(`every text ${name} quotes as a screen text is in the English message files`, async () => {
+    const page = new URL(`../docs/operations/${name}`, import.meta.url);
+    const quotes = quotedScreenTexts(fs.readFileSync(page, 'utf8'));
+    assert.ok(quotes.length >= 20, `the page quotes ${quotes.length} texts: the reading is broken`);
+    const missing = textsNotOnAnyScreen(quotes, await loadMessages());
+    const excused = Object.entries(waiting)
+      .filter(([step]) => !landed(step))
+      .flatMap(([, texts]) => texts);
+    const listed = Object.values(waiting).flat();
+    const stale = listed.filter((text) => !quotes.includes(text) || !missing.includes(text));
+    assert.deepEqual(
+      stale,
+      [],
+      `${name}: these waiting texts are no longer quoted, or are found now: take them off the list: ${stale.map((text) => `"${text}"`).join(' | ')}`,
+    );
+    const unexplained = missing.filter((text) => !excused.includes(text));
+    assert.deepEqual(
+      unexplained,
+      [],
+      `${name} quotes these as a screen text, and no English message says so: ${unexplained.map((text) => `"${text}"`).join(' | ')}`,
+    );
+  });
+}

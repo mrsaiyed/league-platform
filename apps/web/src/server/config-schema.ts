@@ -33,6 +33,13 @@ const simulatedLeagueWords =
 export const simulatedLeagueExample =
   'LOCAL_SIMULATED_LEAGUE="--teams 24 --divisions 4 --rounds 10 --tracked 6 --seed 7"';
 
+/** LOCAL_SIMULATED_ASSOCIATION's shape: `on`, `off`, or `--name <number>` pairs (step 2.294). */
+const simulatedAssociationWords =
+  /^(on|off|(--(schools|leagues|districts|rounds|tracked|seed)\s+\d+)(\s+--(schools|leagues|districts|rounds|tracked|seed)\s+\d+)*)$/;
+/** The right example every refusal of LOCAL_SIMULATED_ASSOCIATION shows. */
+export const simulatedAssociationExample =
+  'LOCAL_SIMULATED_ASSOCIATION="--schools 40 --leagues 6 --districts 4 --rounds 3 --tracked 2 --seed 1"';
+
 /** Every variable, with whether it is secret. `.env.example` lists the same names. */
 export const fields = {
   APP_ENV: { secret: false },
@@ -49,6 +56,7 @@ export const fields = {
   LOCAL_DEMO_LEAGUE: { secret: false },
   LOCAL_EXPORT_DELAY_MS: { secret: false },
   LOCAL_SIMULATED_LEAGUE: { secret: false },
+  LOCAL_SIMULATED_ASSOCIATION: { secret: false },
   LOCAL_SOURCE_EXPORT: { secret: false },
   LOCAL_DESIGN: { secret: false },
   LOCAL_NOW: { secret: false },
@@ -174,6 +182,19 @@ const schema = z.object({
     .regex(
       simulatedLeagueWords,
       `must be on, or the size in the simulate command's words, for example ${simulatedLeagueExample}`,
+    )
+    .optional(),
+  // A made-up association of school leagues (step 2.294), owned by one practice person
+  // ("Association Owner"), each league played and checked at start; 'on' for its own size
+  // or the size in words ("--schools 40 --leagues 6 --districts 4 --rounds 3 --tracked 2
+  // --seed 1"), the numbers checked at start. Only with LOCAL_DATA=made-up-database, and
+  // only local and test: a choice of the made-up data, no setting of the product.
+  LOCAL_SIMULATED_ASSOCIATION: z
+    .string()
+    .trim()
+    .regex(
+      simulatedAssociationWords,
+      `must be on, or the association's size in words, for example ${simulatedAssociationExample}`,
     )
     .optional(),
   // The path of a source export on this computer (step 2.260): at start a draft league is
@@ -303,6 +324,7 @@ const optional: readonly ConfigName[] = [
   'LOCAL_DEMO_LEAGUE',
   'LOCAL_EXPORT_DELAY_MS',
   'LOCAL_SIMULATED_LEAGUE',
+  'LOCAL_SIMULATED_ASSOCIATION',
   'LOCAL_SOURCE_EXPORT',
   'LOCAL_DESIGN',
   'LOCAL_NOW',
@@ -353,6 +375,7 @@ const onlyIn: Readonly<Partial<Record<ConfigName, readonly string[]>>> = {
   LOCAL_DEMO_LEAGUE: ['local', 'test'],
   LOCAL_EXPORT_DELAY_MS: ['local', 'test'],
   LOCAL_SIMULATED_LEAGUE: ['local', 'test'],
+  LOCAL_SIMULATED_ASSOCIATION: ['local', 'test'],
   LOCAL_SOURCE_EXPORT: ['local', 'test'],
   LOCAL_DESIGN: ['local', 'test'],
   LOCAL_NOW: ['local', 'test'],
@@ -589,6 +612,18 @@ export function loadConfig(
     invalid.set(
       'LOCAL_SIMULATED_LEAGUE',
       'LOCAL_SIMULATED_LEAGUE: invalid, the simulated league is played into the made-up database only, so it may be set only with LOCAL_DATA=made-up-database',
+    );
+  }
+  // The simulated association too is played into the made-up database only.
+  if (
+    given['LOCAL_SIMULATED_ASSOCIATION'] !== undefined &&
+    given['LOCAL_SIMULATED_ASSOCIATION'].trim() !== 'off' &&
+    given['LOCAL_DATA'] !== 'made-up-database' &&
+    !invalid.has('LOCAL_SIMULATED_ASSOCIATION')
+  ) {
+    invalid.set(
+      'LOCAL_SIMULATED_ASSOCIATION',
+      'LOCAL_SIMULATED_ASSOCIATION: invalid, the simulated association is played into the made-up database only, so it may be set only with LOCAL_DATA=made-up-database',
     );
   }
   // "Start a league" (step 2.289): never on the live site, never on the stand-in's memory.

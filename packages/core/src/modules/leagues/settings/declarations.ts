@@ -294,6 +294,23 @@ export const playerPages = defineSetting({
   protectiveOrder: ['on', 'byAudience', 'off'],
 });
 
+/**
+ * Whether the league shows its awards (step 2.282, T-921, decided for you): one of the
+ * league's feature switches (P4 §6, the `awards` feature). On to start, so awards brought
+ * from an old site show at once; the season's "Awards" link and page appear only when the
+ * season has awards. Off, the awards page is "not found". Switching it off shows less, so it
+ * works even in an archived or suspended league (R-26).
+ */
+export const siteAwards = defineSetting({
+  key: 'site.awards',
+  type: z.boolean(),
+  default: true,
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.site.awards.label',
+  protectiveOrder: [true, false],
+});
+
 export const declaredSettings = settingRegistry([
   membersStartPage,
   whoMayScore,
@@ -311,4 +328,5 @@ export const declaredSettings = settingRegistry([
   siteNotice,
   siteDoNotIndex,
   playerPages,
+  siteAwards,
 ]);

@@ -145,8 +145,15 @@ const guarded: Readonly<Record<string, Reads>> = {
  * 2.219): whether a team's roster is public changes what the public site shows, never a
  * result, and a completed season's team not tied by lineage is reached no other way; a
  * read-only (archived or suspended) league still refuses it (U-9, role-matrix.test.ts).
+ * `content.bring_transferred_awards` (T-921): bringing a finished season's awards from the
+ * old site is what a transfer is for. `content.clear_award_note` (T-921): taking a kept
+ * name away changes no result, and a finished season's notes are the ones kept.
  */
-const allowedInArchivedSeason: readonly string[] = ['teams.set_roster_visibility'];
+const allowedInArchivedSeason: readonly string[] = [
+  'content.bring_transferred_awards',
+  'content.clear_award_note',
+  'teams.set_roster_visibility',
+];
 
 type GuardedCommand = {
   readonly commandName: string;
