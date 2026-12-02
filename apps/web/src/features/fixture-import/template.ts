@@ -5,3 +5,6 @@
  * names no league, so it is one file for every league, outside the league addresses.
  */
 export const fixturesTemplatePath = '/fixtures-template.csv';
+
+/** Where the people-and-teams template is served (step 2.75): an empty CSV of its columns. */
+export const peopleTemplatePath = '/people-template.csv';

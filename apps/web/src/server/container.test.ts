@@ -168,8 +168,8 @@ describe('container.ts in staging, wired for real', () => {
     expect(await ports.databaseCheck?.()).toBe(true);
     // The service was asked whether it confirms addresses before anything else of it.
     expect(auth.callsTo('GET', '/settings')).toBe(1);
-    // The one area not on the database refuses rather than falling back.
-    expect(() => ports.fixtureImport.deps).toThrow(/not on the database yet|database/i);
+    // Every area is on the database (step 2.75 fix 2): no worker's turn is done by the app.
+    expect(ports.fixtureImport.readQueued).toBeNull();
     expect(standInsReached).toEqual([]);
   }, 120_000);
 

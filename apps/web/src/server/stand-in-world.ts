@@ -36,6 +36,7 @@ import {
   type CommandTx,
   type EventHandler,
   type ImportScoresTx,
+  type PeopleImportTx,
   type Job,
   type LeaguesTx,
   type NameSearchTx,
@@ -53,7 +54,11 @@ import { worldBinStore } from './stand-in-world-bin.ts';
 import { worldGamesStore, worldLiveGames, worldScoringSessions } from './stand-in-world-games.ts';
 import { deepFreeze } from './stand-in-world-rows.ts';
 import { worldNameSearchStore } from './stand-in-world-search.ts';
-import { worldImportsStore, worldSchedulingStore } from './stand-in-world-scheduling.ts';
+import {
+  worldImportsStore,
+  worldPeopleImportStore,
+  worldSchedulingStore,
+} from './stand-in-world-scheduling.ts';
 import type { LeagueWorld } from './stand-in-world-state.ts';
 import { worldLeaguesStores, worldStandingsStore } from './stand-in-world-standings.ts';
 import { worldPeopleStore, worldTeamsStore } from './stand-in-world-teams.ts';
@@ -66,6 +71,7 @@ export type WorldTx = TrackerTx &
   PeopleTx &
   SchedulingTx &
   ImportScoresTx &
+  PeopleImportTx &
   LeaguesTx &
   NameSearchTx &
   BinTx;
@@ -193,6 +199,7 @@ export function madeUpWorld(options: WorldOptions): World {
       bin: worldBinStore(s, now),
       scheduling: worldSchedulingStore(s),
       imports: worldImportsStore(s, now),
+      peopleImport: worldPeopleImportStore(s),
       search: worldNameSearchStore(s),
       ...worldLeaguesStores(s, access, now),
     };

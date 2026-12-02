@@ -50,6 +50,7 @@ import type { AccountRefusal } from './context.ts';
 import { databaseAdminAccess, type AdminAccessQueries } from './database-admin-access.ts';
 import { databaseAdminSettings, type AdminSettingsQueries } from './database-admin-settings.ts';
 import { databaseAdminTeams, type AdminTeamsQueries } from './database-admin-teams.ts';
+import { databaseFixtureImport, type FixtureImportQueries } from './database-fixture-import.ts';
 import { coreEventHandlers } from './database-event-handlers.ts';
 import {
   databaseGames,
@@ -71,7 +72,6 @@ import { databaseScheduleAdmin, type ScheduleAdminQueries } from './database-sch
 import { databaseTracker, type TrackerQueries } from './database-tracker.ts';
 import type { LocalTools } from './local-tools.ts';
 import type { SendQueuedInvitations } from './made-up-invitation-mail.ts';
-import { notMovedYet } from './not-on-the-database-yet.ts';
 import type { WebPorts } from './ports.ts';
 import { sharedRenewal } from './sign-in/renew-session.ts';
 import type { SignInMail } from './sign-in/sign-in-mail.ts';
@@ -118,6 +118,7 @@ export type DatabaseQueries = Pick<
   AdminAccessQueries &
   AdminSettingsQueries &
   AdminTeamsQueries &
+  FixtureImportQueries &
   LogosQueries &
   GamesQueries &
   PublicScheduleQueries &
@@ -180,6 +181,11 @@ export type DatabasePortsOptions = {
    * made-up database. Left out, the worker builds them.
    */
   readonly buildQueuedExports?: ((leagueId: string, exportId: string) => Promise<void>) | null;
+  /**
+   * The worker's turn for an uploaded import (step 2.75 fix 2, made-up-import-read.ts):
+   * given only on the made-up database. Left out, the worker reads it.
+   */
+  readonly readQueuedImports?: ((leagueId: string, importId: string) => Promise<void>) | null;
   /** The email service's signing secret for its callbacks (step 2.137); left out, none are taken. */
   readonly emailCallbackSecret?: string | null;
 };
@@ -451,7 +457,14 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
       databaseStandingsDeps(database, db, { log: options.log }),
       databaseScorekeepersDeps(database, db, { log: options.log }),
     ),
-    fixtureImport: notMovedYet('fixture import'),
+    // Fixtures and people imports (step 2.75 fix 2): their own transaction; on the made-up
+    // database the app reads an upload itself (readQueuedImports).
+    fixtureImport: databaseFixtureImport(
+      database,
+      db,
+      options.log,
+      options.readQueuedImports ?? null,
+    ),
     publicSchedule: databasePublicSchedule(database, db, now),
     // Its seasonsOf lists only what mayListSeason allows the holder, read again for the
     // league it lists (part 4).

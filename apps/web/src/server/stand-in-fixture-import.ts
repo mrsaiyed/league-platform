@@ -12,6 +12,8 @@ import type { World } from './stand-in-world.ts';
 export function standInFixtureImport(world: World): FixtureImportPorts {
   return {
     deps: world.deps,
+    // The world reads each upload right after its transaction is kept.
+    readQueued: null,
     // The season a league's fixtures are imported into: its current one.
     currentSeasonOf: async (leagueId) => {
       const s = await world.read(leagueId);

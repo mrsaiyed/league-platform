@@ -418,13 +418,10 @@ describe('databasePorts (record 055)', () => {
     }
   }, 120_000);
 
-  it('refuses each area not yet on the database when it is reached, not before', async () => {
-    // Admin → Teams moved in part 5 (database-admin-teams.test.ts).
-    const areas = [ports.fixtureImport];
-    for (const area of areas) {
-      expect(await Promise.resolve(area)).toBe(area);
-      expect(() => Reflect.get(area, 'deps')).toThrow(NotOnTheDatabaseYet);
-    }
+  it('has every area on the database: fixture import moved in step 2.75 fix 2', () => {
+    // database-fixture-import.test.ts runs it; here, only that nothing refuses any more.
+    expect(() => Reflect.get(ports.fixtureImport, 'deps')).not.toThrow(NotOnTheDatabaseYet);
+    expect(ports.fixtureImport.readQueued).toBeNull();
   });
 
   it('runs the tracker on the database, with no live service: nothing is published (part 6)', async () => {

@@ -11,7 +11,7 @@ export async function insertImport(
 ): Promise<{ id: string; version: number } | 'no-season'> {
   const inserted = await sql<{ id: string; version: number }>`
     insert into imports (league_id, season_id, kind, account_id, file_name, report)
-    select s.league_id, s.id, 'fixtures', ${value.accountId}::uuid, ${value.fileName}::text,
+    select s.league_id, s.id, ${value.kind ?? 'fixtures'}::text, ${value.accountId}::uuid, ${value.fileName}::text,
       ${JSON.stringify(value.report)}::jsonb
     from seasons s
     where s.league_id = ${scope.leagueId} and s.id = ${value.seasonId} and s.deleted_at is null
