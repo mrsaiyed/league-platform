@@ -255,8 +255,10 @@ export const tableCss = String.raw`
 .ui-table td.ui-num {
   unicode-bidi: plaintext;
 }
+/* Start and end follow the figure's own left-to-right line here, so its start is the
+   page's end: the left. */
 [dir='rtl'] .ui-table td.ui-num {
-  text-align: left;
+  text-align: start;
 }
 /* A column of short words that should not take the spare width from the name column. */
 .ui-table .ui-fit {

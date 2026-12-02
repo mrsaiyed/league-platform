@@ -559,7 +559,7 @@ describe('tables', () => {
     expect(displayCss).toMatch(/\.ui-table td\.ui-num \{\s*unicode-bidi: plaintext;\s*\}/);
     // The cell's own direction is never turned (its padding and its edges stay the page's).
     expect(displayCss).not.toMatch(/\.ui-num[^{]*\{[^}]*direction: ltr/);
-    expect(displayCss).toMatch(/\[dir='rtl'\] \.ui-table td\.ui-num \{\s*text-align: left;/);
+    expect(displayCss).toMatch(/\[dir='rtl'\] \.ui-table td\.ui-num \{\s*text-align: start;/);
     for (const figure of ['ui-team-card-figure', 'ui-leader-value']) {
       expect(displayCss, figure).toMatch(
         new RegExp(`\\.${figure} \\{\\s*direction: ltr;\\s*unicode-bidi: isolate;`),
