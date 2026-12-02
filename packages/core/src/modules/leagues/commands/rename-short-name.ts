@@ -12,7 +12,11 @@ import type { LeaguesTx } from '../ports.ts';
 import { isBlockedShortName, shortNameSchema } from '../short-names.ts';
 
 export type RenameShortNameError = {
-  readonly code: 'short-name-blocked' | 'short-name-taken' | 'changed-since-read';
+  readonly code:
+    | 'short-name-blocked'
+    | 'short-name-taken'
+    | 'short-name-withheld'
+    | 'changed-since-read';
 };
 
 export const renameShortName = defineCommand({
@@ -38,6 +42,8 @@ export const renameShortName = defineCommand({
     );
     if (version === undefined) return fail({ code: 'changed-since-read' });
     if (version === 'taken') return fail({ code: 'short-name-taken' });
+    // Our staff took this name back from the league (S-269): never its own again.
+    if (version === 'withheld') return fail({ code: 'short-name-withheld' });
     await recordActivity(tx, context, {
       action: 'leagues.rename_short_name',
       target: { type: 'league', id: context.leagueId },

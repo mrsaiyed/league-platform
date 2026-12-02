@@ -23,7 +23,7 @@ import { harnessTx, inFreshLeague, runAsApp, runInScope } from './command-cases.
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 
 /** The run's own transaction as the SqlSession the removal's store takes. */
-function sessionOf(scope: LeagueScope): SqlSession {
+export function sessionOf(scope: LeagueScope): SqlSession {
   const trx = transactionOf(scope);
   return {
     query: async <Row>(text: string, params: readonly unknown[] = []) => {

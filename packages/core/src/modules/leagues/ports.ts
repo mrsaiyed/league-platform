@@ -210,13 +210,14 @@ export type LeaguesStore = {
   ) => Promise<LeagueRecord | 'short-name-taken' | 'league-exists' | 'owner-not-found'>;
   /**
    * Gives the league a new short name at `version` and keeps the old one forwarding
-   * for `forwardMonths`: the new version, 'taken', or undefined if the version moved.
+   * for `forwardMonths`: the new version, 'taken', 'withheld' (our staff took it back
+   * from this league, S-269), or undefined if the version moved.
    */
   readonly renameShortName: (
     slug: string,
     version: number,
     forwardMonths: number,
-  ) => Promise<number | 'taken' | undefined>;
+  ) => Promise<number | 'taken' | 'withheld' | undefined>;
   /** Sets the state at `version`: the new version, or undefined. */
   readonly setStatus: (status: LeagueStatus, version: number) => Promise<number | undefined>;
   /**
@@ -479,6 +480,66 @@ export type DraftLeagueRemovalAsked = {
 export type LeagueRemovalTx = CommandTx & {
   readonly leagues: Pick<LeaguesStore, 'isPlatformStaff'>;
   readonly leagueRemoval: LeagueRemovalStore;
+};
+
+/** A staff action's entry in the security log (T4, T-86; step 2.136): kinds, ids and a reason. */
+export type StaffSecurityEntry = {
+  readonly kind: 'league.suspended' | 'league.suspension_lifted' | 'league.short_name_taken_back';
+  /** Our staff's own words (S-270, T-77): required. */
+  readonly reason: string;
+  /** Ids and fixed words only, never personal details (T-220). */
+  readonly details: Readonly<Record<string, string>>;
+};
+
+/**
+ * What our staff's league actions need (step 2.136): the league's row held under a lock,
+ * its state and short name changed only at the version read, and the security log. The
+ * league and the staff account are the transaction's own, never an argument.
+ */
+export type StaffLeagueStore = {
+  /**
+   * The league, locked for the rest of the transaction, with the former short names that
+   * still forward to it; undefined if it is gone or in the bin.
+   */
+  readonly lockedLeague: () => Promise<
+    | {
+        readonly slug: string;
+        readonly status: LeagueStatus;
+        readonly version: number;
+        readonly formerSlugs: readonly string[];
+      }
+    | undefined
+  >;
+  /** The new version, or undefined if the league moved on. */
+  readonly setStatus: (status: LeagueStatus, version: number) => Promise<number | undefined>;
+  /** A new short name with no forwarding from the old one (S-269); 'taken' if another league holds it. */
+  readonly takeBackShortName: (
+    slug: string,
+    version: number,
+  ) => Promise<number | 'taken' | undefined>;
+  /** Drops a former short name's forward to the league (S-269), so the name is free. */
+  readonly dropForward: (slug: string) => Promise<void>;
+  /** Keeps a taken-back short name from this league only (S-269); every other league may take it. */
+  readonly withholdShortName: (slug: string) => Promise<void>;
+  /** Writes the entry for the transaction's league and account; returns its id. */
+  readonly recordSecurity: (entry: StaffSecurityEntry) => Promise<string>;
+  /**
+   * A line in the league's own activity log (S-272), by SR Leagues, not by the staff
+   * account, and without the reason: the action's name and its values.
+   */
+  readonly recordLeagueActivity: (entry: StaffLeagueActivity) => Promise<void>;
+};
+
+/** A staff action's line in the league's own activity log (S-272): ids and fixed words. */
+export type StaffLeagueActivity = {
+  readonly action: 'leagues.suspend' | 'leagues.lift_suspension' | 'leagues.take_back_short_name';
+  readonly details: Readonly<Record<string, string>>;
+};
+
+/** A staff action's transaction: who is our staff, and the actions themselves. */
+export type StaffLeagueTx = CommandTx & {
+  readonly leagues: Pick<LeaguesStore, 'isPlatformStaff'>;
+  readonly staffLeague: StaffLeagueStore;
 };
 
 /**

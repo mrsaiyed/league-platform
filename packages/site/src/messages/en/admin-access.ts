@@ -105,6 +105,7 @@ export const enAdminAccess = {
   'adminAccess.log.noneAtAll': 'Nothing has been changed in the league yet.',
   'adminAccess.log.older': 'Older',
   'adminAccess.log.pages': 'More of the log',
+  'adminAccess.log.platform': 'SR Leagues',
   // {reason}: the words the person gave when they made the change.
   'adminAccess.log.reason': 'Why: {reason}',
   // A season's status entry says what visitors see now (from the reviews of step 2.93).

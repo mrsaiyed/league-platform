@@ -117,6 +117,8 @@ export const enError = {
     'That short name cannot be used. Choose another.',
   'error.leagues.rename_short_name.short-name-taken':
     'Another league already has that short name, or keeps it for forwarding. Choose another.',
+  'error.leagues.rename_short_name.short-name-withheld':
+    'SR Leagues took this short name back from your league, so it cannot be used again here. Choose another.',
   'error.leagues.restore_division.division-name-taken':
     'Another {word:division} of the season now has this name. Rename one of them in {Word:divisions}, then bring this one back.',
   'error.leagues.restore_division.division-parent-in-bin':

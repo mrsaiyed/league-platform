@@ -16,6 +16,7 @@ import {
 } from './actions.ts';
 import { first, importNotice, type SearchParams } from './import-notice.ts';
 import { maxUploadBytes } from './run-import-action.ts';
+import { fixturesTemplatePath } from './template.ts';
 
 /** The import's size limit in the page's words, from the limit itself so it cannot drift. */
 const sizeLimitText = new Intl.NumberFormat(locale, {
@@ -127,10 +128,15 @@ function GameTable({
                   <td>
                     {g.finalScore === null
                       ? none
-                      : t('admin.import.score', {
-                          home: g.finalScore.home,
-                          away: g.finalScore.away,
-                        })}
+                      : g.finalScore.overtimePeriods === undefined
+                        ? t('admin.import.score', {
+                            home: g.finalScore.home,
+                            away: g.finalScore.away,
+                          })
+                        : t.plural('admin.import.scoreOvertime', g.finalScore.overtimePeriods, {
+                            home: g.finalScore.home,
+                            away: g.finalScore.away,
+                          })}
                   </td>
                 </tr>
               );
@@ -188,6 +194,12 @@ function ImportReport({
             {t.plural('admin.import.rowsRead', view.rowsRead)}{' '}
             {t.plural('admin.import.gamesReady', view.gameCount)}
             {view.scoreCount > 0 ? <> {t.plural('admin.import.scores', view.scoreCount)}</> : null}
+            {view.overtimeCount > 0 ? (
+              <span data-overtime-scores="">
+                {' '}
+                {t.plural('admin.import.overtimeScores', view.overtimeCount)}
+              </span>
+            ) : null}
           </p>
           {view.columnsFound.length > 0 ? (
             <p>{t('admin.import.columns', { columns: columnList.format(view.columnsFound) })}</p>
@@ -333,6 +345,12 @@ export async function ImportPage({
               {shown === undefined ? t('admin.import.upload') : t('admin.import.uploadAnother')}
             </h2>
             <p className="staff-quiet">{t('admin.import.help')}</p>
+            <p>
+              {/* The same empty file the seed's import fills in (step 2.144, P3). */}
+              <a href={fixturesTemplatePath} download data-fixtures-template="">
+                {t('admin.import.template')}
+              </a>
+            </p>
             <form action={uploadFixturesAction} className="staff-form">
               <input type="hidden" name="league" value={league} />
               <label className="staff-field">

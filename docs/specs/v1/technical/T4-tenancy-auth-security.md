@@ -120,7 +120,7 @@ Product rules are in [P6](../product/P6-registration-and-accounts.md) section 7.
 ## 10. Records
 
 - The **activity log** (A-6) records admin actions per league.
-- A **security log** records sign-ins, failed attempts, role changes, exports, deletions and staff access.
+- A **security log** records sign-ins, failed attempts, role changes, exports, deletions and staff access. It is one table of the platform's own, which only the tables' owner reaches; no row is changed and a row leaves only once a year old (T-910). Our staff's league actions (suspending, lifting a suspension, taking back a short name) are commands of their own, each with a reason and its entry (T-911).
 - Logs never contain passwords, sign-in codes, session tokens, form answers or message bodies.
 - **T-86:** logs and error reports carry no personal content: names, email addresses and form answers are removed before an error report leaves our servers. Application logs are kept for 90 days and the security log for one year. An export of a league's data is delivered through a link that works for 24 hours and only for the signed-in person who asked for it, and every export appears in the activity log.
 

@@ -70,7 +70,7 @@ export const enAdminImport = {
   'admin.import.gamesReady_other': '{count} games can be added.',
   'admin.import.gamesTitle': 'Games in the file',
   'admin.import.help':
-    'Save the spreadsheet as CSV (UTF-8). Give it one row per game with columns for the date, home team and away team, and if you have them the time, venue, court, {word:round}, game number and final scores. Team and venue names must match the ones in this season.',
+    'Save the spreadsheet as CSV (UTF-8). Give it one row per game with columns for the date, home team and away team, and if you have them the time, venue, court, {word:round}, game number and final scores. Team and venue names must match the ones in this season. A score decided in overtime can carry the mark after it, such as “61-60 OT” or “61 2OT”.',
   'admin.import.intro':
     'Add many games at once from a spreadsheet. The games go into the schedule draft, so nothing reaches the public until you publish the schedule.',
   'admin.import.moreGames_one': 'And {count} more game not shown here.',
@@ -81,6 +81,9 @@ export const enAdminImport = {
   'admin.import.noSeason':
     'This league has no current season yet, so there is nowhere to import games. Set up a season first.',
   'admin.import.none': '–',
+  // A preview's count of the scores the file marked as overtime ("61-60 OT", step 2.144).
+  'admin.import.overtimeScores_one': '{count} of those scores is marked as decided in overtime.',
+  'admin.import.overtimeScores_other': '{count} of those scores are marked as decided in overtime.',
   'admin.import.place': '{venue}, {court}',
   'admin.import.problemRow': 'Row {row}: {message}',
   'admin.import.problemsHelp':
@@ -92,6 +95,10 @@ export const enAdminImport = {
   'admin.import.rowsRead_one': '{count} row read.',
   'admin.import.rowsRead_other': '{count} rows read.',
   'admin.import.score': '{home}–{away}',
+  // A score the file marked as overtime: "OT" as the public pill writes it (display.finalOvertime).
+  // For translators: "_one" has no {count}.
+  'admin.import.scoreOvertime_one': '{home}–{away} OT',
+  'admin.import.scoreOvertime_other': '{home}–{away} {count}OT',
   'admin.import.scoresRecorded_one': '{count} final score has been recorded.',
   'admin.import.scoresRecorded_other': '{count} final scores have been recorded.',
   'admin.import.scoresWaiting_one':
@@ -108,6 +115,8 @@ export const enAdminImport = {
   'admin.import.status.ready':
     'The file has been checked. Look over the report, then add the games.',
   'admin.import.status.undone': 'This import was undone: its games were taken out of the draft.',
+  // The link to the empty fixtures file with the columns named (step 2.144, P3).
+  'admin.import.template': 'Download the template (CSV)',
   // The fixture import screen (Admin → Schedule → Import fixtures, P7 §4 "Also", O-4).
   'admin.import.title': 'Import fixtures',
   'admin.import.undo': 'Undo this import',
