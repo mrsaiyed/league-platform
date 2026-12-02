@@ -178,10 +178,17 @@ function unlistedPlayer(personId: string): DevicePlayer {
   return player;
 }
 
-/** Jersey order: by number (00 before 0), players with no number last, then by name. */
+/** A jersey number as the roster form takes it: 0, 00 or 1 to 99. */
+const jerseyShape = /^(?:0|00|[1-9][0-9]?)$/;
+
+/**
+ * Jersey order: by number (00 before 0), players with no number last, then by name. A
+ * number not of the roster form's shape (none is today; a future import might bring one)
+ * counts as no number, so the order stays one order (the review of 2.279, L2).
+ */
 export function inJerseyOrder(players: readonly DevicePlayer[]): DevicePlayer[] {
   const key = (p: DevicePlayer): readonly [number, number, number] =>
-    p.jerseyNumber === null || p.jerseyNumber === ''
+    p.jerseyNumber === null || !jerseyShape.test(p.jerseyNumber)
       ? [1, 0, 0]
       : [0, Number(p.jerseyNumber), -p.jerseyNumber.length];
   const name = (p: DevicePlayer) => `${p.lastName} ${p.firstName}`;

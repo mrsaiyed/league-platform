@@ -91,6 +91,14 @@ import {
   type ClockReading,
   type StopReason,
 } from './game-clock.ts';
+import {
+  courtChanged,
+  createMovedTileGuard,
+  type MovedTileGuard,
+  movedTiles,
+  type TilePlaces,
+  tilePlaces,
+} from './moved-tiles.ts';
 import type { OpenedTrackerGame } from './open-tracker-game.ts';
 import type { DeviceRosters, LineupPicks } from './opened-game-storage.ts';
 import { endOffered, playLog, redoTarget, redoneText, undoTarget, undoneText } from './play-log.ts';
@@ -493,6 +501,15 @@ export function ScoringScreen(props: ScoringScreenProps) {
   // The view holds each player's minutes as of the game's latest tap; the clock's ticker
   // writes them on from there, so the view is not worked out again as the clock runs.
   const view = useMemo(() => scoringView(state, rosters, picks), [state, rosters, picks]);
+  // The court in jersey order slides along when the five change (step 2.279). A change
+  // that is not this scorer's own tap (another table, a sync) ends a drag and, for a
+  // moment, takes no tap on a tile that moved (the review of 2.279, M1; moved-tiles.ts).
+  const movedGuard = useRef<MovedTileGuard | null>(null);
+  movedGuard.current ??= createMovedTileGuard();
+  const tilesMovedBy = movedGuard.current;
+  const placesDrawn = useRef<TilePlaces | null>(null);
+  /** This scorer's own taps not yet answered, and the game the last one answered with. */
+  const ownTaps = useRef({ waiting: 0, game: null as basketball.GameState | null });
   // The Players panel (step 2.118): it reads the same rosters the tiles do.
   const players = usePlayersPanel({
     controller,
@@ -594,7 +611,13 @@ export function ScoringScreen(props: ScoringScreenProps) {
       | (Extract<TapResult, { ok: true }> & { readonly game: basketball.GameState | null })
       | { readonly ok: false }
     > => {
-      const result = await controller.tap(input);
+      // While it is handed over, and as the game it answers with, the court's change is
+      // this scorer's own: nothing is cancelled for it.
+      ownTaps.current.waiting += 1;
+      const result = await controller.tap(input).finally(() => {
+        ownTaps.current.waiting -= 1;
+      });
+      ownTaps.current.game = controller.status().game;
       if (result.ok) return { ...result, game: controller.status().game };
       // A final game the league has (the device no longer scores it, and this screen
       // stays with its final panel): nothing is recorded, and the screen says why (D12).
@@ -831,6 +854,9 @@ export function ScoringScreen(props: ScoringScreenProps) {
   const on: CourtHandlers = {
     tile(playerId, event) {
       if (finalSays()) return;
+      // A finger's tap on a tile that has just moved by itself was meant for whoever was
+      // there before (M1); the keyboard's stays on its player, and is taken.
+      if (!byKeyboard(event) && tilesMovedBy.ignores(playerId, performance.now())) return;
       const tapped = tapTile(view, picks, padFor(view, wanted.current), playerId);
       if (tapped === null) return;
       if (tapped.kind === 'pick') {
@@ -1467,6 +1493,21 @@ export function ScoringScreen(props: ScoringScreenProps) {
     window.addEventListener('blur', onBlur);
     return () => window.removeEventListener('blur', onBlur);
   }, [pressed]);
+  // After every drawing: the court changed by another table or a sync ends a drag with
+  // nothing recorded, and the tiles that moved take no tap for a moment (M1).
+  useLayoutEffect(() => {
+    const before = placesDrawn.current;
+    const after = tilePlaces(view);
+    placesDrawn.current = after;
+    if (before === null || !courtChanged(before, after)) return;
+    const own = ownTaps.current.waiting > 0 || ownTaps.current.game === state;
+    if (own) return;
+    tilesMovedBy.moved(movedTiles(before, after), performance.now());
+    if (!pressed.release()) return;
+    over.current?.removeAttribute('data-drop');
+    over.current = null;
+    setDragging(null);
+  }, [view, state, pressed, tilesMovedBy]);
   const dragHandlers = {
     ref: root,
     onPointerDown(event: PointerEvent<HTMLElement>) {
@@ -1520,7 +1561,10 @@ export function ScoringScreen(props: ScoringScreenProps) {
       if (!now.moved) return;
       swallowClick.current = true;
       window.setTimeout(() => (swallowClick.current = false), 0);
-      const dropped = dropOn(view, now.playerId, tileAt(now.x, now.y)?.dataset.player ?? null);
+      const target = tileAt(now.x, now.y)?.dataset.player ?? null;
+      // Let go on a tile that has just moved by itself: meant for whoever was there (M1).
+      if (target !== null && tilesMovedBy.ignores(target, performance.now())) return;
+      const dropped = dropOn(view, now.playerId, target);
       if (dropped === null) return;
       if (dropped.kind === 'say') {
         say(t(dropped.key));

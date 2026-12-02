@@ -404,4 +404,23 @@ describe('jersey order', () => {
     ]).map((player) => player.personId);
     expect(order).toEqual(['double-zero', 'zero', 'three', 'ten', 'none-a', 'none-b']);
   });
+
+  it('puts a number that is not 0, 00 or 1 to 99 with no number, in one order whatever came first (L2)', () => {
+    const p = (id: string, jersey: string | null, last: string) =>
+      madeUpPlayer(id, jersey, 'A', last);
+    const players = [
+      p('letters', 'A1', 'C'),
+      p('nine', '9', 'Z'),
+      p('hundred', '100', 'B'),
+      p('none', null, 'D'),
+      p('leading-zero', '07', 'A'),
+      p('two', '2', 'Z'),
+      p('spaces', ' 5', 'E'),
+    ];
+    const expected = ['two', 'nine', 'leading-zero', 'hundred', 'letters', 'none', 'spaces'];
+    expect(inJerseyOrder(players).map((player) => player.personId)).toEqual(expected);
+    expect(inJerseyOrder([...players].reverse()).map((player) => player.personId)).toEqual(
+      expected,
+    );
+  });
 });
