@@ -410,7 +410,7 @@ if (built) {
     await answered(page, removedWords);
     note(
       'the second "Remove this round" is answered as the first, not as someone else\'s change',
-      await saysNothingOf(page, 'That was not saved'),
+      await saysNothingOf(page, 'Not saved:'),
     );
     note('still two rounds', (await page.locator('section[data-round]').count()) === 2);
     // The same form from another tab drawn before the removal (a new token): refused, and its

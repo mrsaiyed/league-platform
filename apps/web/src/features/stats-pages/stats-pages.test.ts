@@ -627,7 +627,7 @@ describe('statistics page', () => {
         ),
     });
     expect(typed.at(-1)).toBe(
-      "A team's totals count what was charged to the team and the final scores as entered, so they can differ from what its players' numbers add up to.",
+      "A team's totals count what was charged to the team and the final scores as entered, so they can differ from what its players' statistics add up to.",
     );
     expect(typed.filter((note) => note.startsWith(teamsCountMore))).toHaveLength(1);
     expect(text).toContain('<span class="ui-visually-hidden">Games with statistics</span>');

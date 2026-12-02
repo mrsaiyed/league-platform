@@ -18,12 +18,14 @@ import { ListForm, takeNotice } from '../list-forms/index.ts';
 import { answerQueryOf, teamsListThing } from './answer-notice.ts';
 import { createTeamAction } from './actions.ts';
 import { Notice, Section, Swatch } from './parts.tsx';
+import { askedSeason, chooseTeamsSeason, namesPrograms } from './teams-season.ts';
 
 /** Where "Add a team" leads: the form's own place on the page. */
 const addTeamAnchor = 'add-team';
 
 export async function TeamsPage({
   league,
+  query: address,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
@@ -33,7 +35,11 @@ export async function TeamsPage({
   const here = view.context.league;
   const ports = (await webPorts()).adminTeams;
   const context = commandContextOf(view.context);
-  const season = await ports.currentSeason(context);
+  // The season the admin frame's `?season=` names, among those whose teams this person
+  // may manage (step 2.293, T-928): a league of several programs has one per program.
+  const seasons = await ports.seasons(context);
+  const choice = chooseTeamsSeason(seasons, askedSeason(address));
+  const season = choice.kind === 'season' ? choice.season : undefined;
   const binLink = await binLinkFor(here, context, 'teams');
   // A removed team's answer, taken once, never from the address (T-435).
   const query = answerQueryOf(takeNotice(context, 'teams', teamsListThing), teamsListThing);
@@ -61,7 +67,9 @@ export async function TeamsPage({
         query={query}
         binHref={leagueUrl(here, 'admin-area', { area: 'settings', subpath: ['bin'] })}
       />
-      {season === undefined && locked ? (
+      {choice.kind === 'not-yours' ? (
+        <EmptyPanel text={t('adminTeams.notYourSeason')} />
+      ) : season === undefined && locked ? (
         <EmptyPanel text={t('adminTeams.noSeason')} />
       ) : season === undefined ? (
         <EmptyPanel
@@ -73,6 +81,8 @@ export async function TeamsPage({
           league: here,
           context,
           seasonId: season.id,
+          seasonSlug: season.slug,
+          programName: namesPrograms(seasons) ? season.programName : undefined,
           archived: season.archived,
           locked,
           seasonName: season.name,
@@ -89,6 +99,8 @@ async function Body({
   league,
   context,
   seasonId,
+  seasonSlug,
+  programName,
   archived,
   locked,
   seasonName,
@@ -98,6 +110,10 @@ async function Body({
   /** The session's: the reads answer only someone who may manage the season's teams. */
   readonly context: CommandContext;
   readonly seasonId: string;
+  /** Its `?season=`, kept in the add-team form's own address (step 2.293). */
+  readonly seasonSlug: string;
+  /** The season's program, said when this person manages more than one (S-288). */
+  readonly programName: string | undefined;
   /** An archived season (O-12): its teams are listed, with no form that would be refused. */
   readonly archived: boolean;
   /** An archived or suspended league (step 2.167): no form either, said under the banner. */
@@ -115,6 +131,11 @@ async function Body({
   return (
     <>
       {archived ? <ArchivedSeasonNotice season={seasonName} /> : null}
+      {programName === undefined ? null : (
+        <p className="staff-quiet" data-teams-program="" dir="auto">
+          {t('adminTeams.programLine', { program: programName })}
+        </p>
+      )}
       {teams.length === 0 ? (
         archived || locked ? (
           <EmptyPanel text={t('adminTeams.none')} />
@@ -163,8 +184,10 @@ async function Body({
                 sentence beside it (step 2.155; ../list-forms). */}
             <ListForm
               action={createTeamAction}
-              permalink={`${leagueUrl(league, 'admin-area', { area: 'teams' })}#${addTeamAnchor}`}
-              hidden={{ league: league.slug, [requestTokenField]: randomUUID() }}
+              permalink={`${leagueUrl(league, 'admin-area', { area: 'teams' })}?${new URLSearchParams({ season: seasonSlug }).toString()}#${addTeamAnchor}`}
+              // The season the form was drawn for (step 2.293): the team is added to it, if
+              // the teams command finds this person may manage its program's teams.
+              hidden={{ league: league.slug, season: seasonId, [requestTokenField]: randomUUID() }}
               fields={[
                 {
                   kind: 'text',

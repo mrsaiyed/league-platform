@@ -337,7 +337,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 
 - 2.137 second look Lows (relayed by the fourteenth lead): L5 forget_former_email_key takes any address (0049:195-231), tighter inside change_own_email; L6 the invitation job reads without a lock, an erasure can leave a key (job reads `for share`, erase_account touches invitations first); L7 two keys of a former address outlive T-875 (a cancelled pending invitation's; a block after erasure); L8 0049:220 and 0049:524 update email_deliveries in different orders, change of email not behind onceMoreOnDeadlock; L9 startup.test.ts:988-991 swallows startWebApp failures, an alarm that throws stops start-up (startup.ts:273); L10 forget_former_email_key reads every account, no index.
 
-- From 2.129 part 2 (2026-12-01): Teams with several programs not built (Teams ignores ?season=; needs the add-team form and action, seasonIdOf, a team's own page); the home reads up to 100 full people rows to count walk-ups (only for roles that may see ages); Recent activity skips the bin read, so a line about something in the bin reads differently from the log page; a league name wrapping to two lines at 1280x800 not measured; touch tablets keep 44px menu rows but no test emulates one; the grid arrow '3›' was not found on today's schedule grid.
+- From 2.129 part 2 (2026-12-01): the home reads up to 100 full people rows to count walk-ups (only for roles that may see ages); Recent activity skips the bin read, so a line about something in the bin reads differently from the log page; a league name wrapping to two lines at 1280x800 not measured; touch tablets keep 44px menu rows but no test emulates one; the grid arrow '3›' was not found on today's schedule grid.
 
 - From 2.71's confirming look (2026-12-01, Lows): two possible deadlocks never run on real Postgres (a no-review batch's 0015 season advisory lock then walk-up E, against an admin's Confirm holding E and waiting for that lock; the bin's id-ordered game locks against one-statement updates of many games in delete-rounds.ts and bin-published-games.ts); the bin puts the person in the bin without lockRowToBin (T-780), as the table's take-off of 2.118 does; only the added-at game's status is checked, not the team's other live games; a name is silently not saved for a person already in the bin; L2 and L4 of the Opus review in the lane note's Fix 1.
 
@@ -374,3 +374,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.167: a test that Erase this person still works in a locked league (the browser test cannot pass the password step with the token sign-in; a unit case on erasePersonAction would do)
 
 - 2.172: resetPickers has no unit test; the menu's tap-to-close not tried on a real iPhone
+
+- 2.173: dragging tried in Chromium only (Safari, Firefox, a real trackpad not tried)
+
+- 2.171: Player pages shows two Now: lines; Home to Admin home left (many tests find the word)

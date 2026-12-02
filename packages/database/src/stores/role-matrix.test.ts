@@ -87,6 +87,7 @@ import {
   commands,
   countPlaceGames,
   countTeamGames,
+  getTeam,
   createCourt,
   correctTrackedBoxScore,
   createDivision,
@@ -770,6 +771,14 @@ const teamCommandRows: readonly Row[] = [
     "count a team's games before removing it",
     async (league, program) => ({ teamId: await teamIn(league, program) }),
     (c, i) => countTeamGames(c, i, teamsDeps),
+  ),
+  // Step 2.293 (T-928): one team with its own season, for a team's page and the admin
+  // frame's picker; an admin limited to the other program is refused the default one's.
+  ...teamRows(
+    'teams.get_team',
+    'see a team with its own season',
+    async (league, program) => ({ teamId: await teamIn(league, program) }),
+    (c, i) => getTeam(c, i, teamsDeps),
   ),
   ...teamRows(
     'teams.remove_team',
@@ -4011,6 +4020,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'scheduling.list_venues',
   'scheduling.preview_schedule_publish',
   'teams.count_team_games',
+  'teams.get_team',
   'teams.list_roster',
   'teams.list_table_players',
 ]);

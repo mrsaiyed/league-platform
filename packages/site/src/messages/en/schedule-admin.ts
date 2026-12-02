@@ -76,6 +76,15 @@ export const enScheduleAdmin = {
     'A new version of the schedule was published after this draft was started. Discard the draft and start again from the published schedule.',
   // The schedule's head and the draft's state, as drawn by step 2.103.
   'schedule.admin.draftPill': 'Draft',
+  // Said on a laptop only, where a game can be dragged with the mouse (step 2.173, S-280).
+  'schedule.admin.dragHeld': 'Save or undo your changes to this game first, then drag it.',
+  'schedule.admin.dragHint':
+    'With a mouse you can also drag a game by its name: onto another {word:round} to move it there, or onto another game to swap them.',
+  'schedule.admin.dragSaving': 'Saving…',
+  'schedule.admin.dragWanting':
+    'This game cannot go to another {word:round} yet: fill in "{field}" in its "Edit this game" first.',
+  'schedule.admin.dragWantingForm':
+    'This game cannot go to another {word:round} yet: its "Edit this game" asks for something first.',
   'schedule.admin.edit': 'Edit this game',
   'schedule.admin.error.change-no-longer-fits': 'A change in the draft no longer fits.',
   'schedule.admin.error.change-refused': 'That change cannot be made to the schedule as it stands.',
@@ -218,7 +227,7 @@ export const enScheduleAdmin = {
   'schedule.admin.generate.waitingStuck': 'If nothing changes after a minute, generate again.',
   'schedule.admin.hiddenPill': 'Not public yet',
   'schedule.admin.home': 'Home team',
-  'schedule.admin.importLink': 'Import fixtures from a spreadsheet',
+  'schedule.admin.importLink': 'Import games from a spreadsheet',
   'schedule.admin.intro':
     'Build the schedule here, {word:round} by {word:round}. Every change is saved to a draft that only you and the other schedulers see. Nothing reaches the public site until you publish it.',
   // "Move several games": many games into a round in one save (step 2.237).
@@ -263,7 +272,7 @@ export const enScheduleAdmin = {
   'schedule.admin.outside_one': '{count} game is outside its {word:round}',
   'schedule.admin.outside_other': '{count} games are outside their {word:rounds}',
   'schedule.admin.place': 'Venue and court',
-  'schedule.admin.problem': 'That was not saved: {reason}',
+  'schedule.admin.problem': 'Not saved: {reason}',
   'schedule.admin.problemPartial':
     'The new time and place were saved to the draft, but the recording change was not: {reason}',
   'schedule.admin.problemRoundGone': '{round}: that was not saved. {reason}',
@@ -316,7 +325,8 @@ export const enScheduleAdmin = {
   'schedule.admin.putBackInDraft': 'Put it back in the draft',
   'schedule.admin.putBackNamed': 'Put it back in the draft: {game}',
   'schedule.admin.putBackRoundNamed': 'Put it back in the draft: {round}',
-  'schedule.admin.recording': 'How it is recorded',
+  'schedule.admin.recording':
+    'How it is recorded: the final score only, a box score typed afterwards, or scored live',
   'schedule.admin.recording.box-score': 'Box score',
   'schedule.admin.recording.final-score': 'Final score only',
   'schedule.admin.recording.live': 'Live scoring',

@@ -105,7 +105,7 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
 3. **Add three teams, and players for two of them.** Tap "Teams". Scroll down to "Add a
    team" (the "Add a team" button at the top only takes you down to it), type `Ravens` in
    Name and tap "Add team". You see "Saved: Ravens was added to the season." and the Ravens' own page, which
-   opens with "Team details": leave those as they are. The "Add a player" button at the top
+   opens with "Team details": leave those as they are. The "Add someone to this team" button at the top
    only takes you down the page. Under "A new player, not in the league yet" type First name
    `Ann`, Last name `Ravens`, Jersey number `1`, and tap "Add the person and put them on the
    roster". Do the same for `Ben` 2, `Cal` 3, `Dee` 4 and `Eli` 5, all with the last name
@@ -115,7 +115,11 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
    Tap "Teams" again and add `Wolves` the same way, with Ann, Ben, Cal, Dee and Eli
    `Wolves`, numbers 11 to 15, each typed under "A new player, not in the league yet". Tap
    "Teams" again and add `Owls`, with no players: the Owls play no game, so the table will
-   show a team with no games.
+   show a team with no games. In a league with several programs (a school's boys' and
+   girls' teams, say), first choose that program's season in the season box at the top:
+   Teams then lists that season's teams and adds the new team to it, and a team's own page
+   names its program. A program itself cannot be added from the screens yet (stage 6); the
+   practice association of step 2.294 comes with its programs made.
 4. **Add a round and two games with no place.** Tap "Schedule". It says "This season has
    no rounds yet." Under "Round name" type `Week 1`, set the date to today, and tap "Add
    round". Inside Week 1 tap its "Add a game" (not the one under "Games with no round").
@@ -185,7 +189,7 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
     and stats", then "Games needed to be ranked". It says "Games in which a statistic must
     be recorded for a player to be ranked on its leaders board. 0 sets no minimum. A player
     with fewer still shows in the full table." and "0: ranked from the first game", with
-    "Now: the default." and "Default: 0". Leave it as it is. Why: a new league ranks a player
+    the line under it saying it is now 0, as every league starts. Leave it as it is. Why: a new league ranks a player
     from their first game, and the leaders are up to date as soon as a game is final. The
     number is your league's to choose: type a higher one and tap "Save" if you want players
     to need more games before they lead a board.
