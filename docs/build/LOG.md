@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 12:23 UTC — Step 2.292 landed (nineteenth Opus lead): Your leagues in the admin's side menu (folded; the phone's menu links to the account page), each opening the same area in that league when the person may use it there; the account page groups leagues owned, helped run, then the rest, with each one's sport and state, and Start a league at the end when it is on; the cross-league read fenced in the database (listProgramsSeenByAccount); S-286, T-925; Opus review (3 Medium), the strongest model's look (0 High, 1 Medium, fixed), five fix rounds (page size kept under 210 KB).
+
 - 2026-12-02 11:40 UTC — Step 2.290 landed (nineteenth Opus lead): the sports are one list in contracts, each final score only unless it has a tracker; the set-up asks the league's sport ("Another sport" takes a typed name, migration 0054); Start a league offers the same list; the export carries each program's sport; the sports-named-once guard catches names inside identifiers; S-285, T-924; Opus review (2 High), two fix rounds and a merge round.
 
 - 2026-12-02 11:06 UTC — Step 2.285 landed (nineteenth Opus lead): description, About, Rules, contact link and an optional public contact email, written by the admin and shown on the league's public pages (migration 0053); the tick turns off at a hand-over (S-290); S-283, T-922; Opus review, two fix rounds, the strongest model's look (0 High, 1 Medium, fixed).
