@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 03:53 UTC — Step 2.279 landed (17th Opus lead, 2026-12-02): players in jersey-number order on the scoring screen; a sync cancels a drag and quiets moved tiles; the scorer's own owner actions (mark not started, reopen, take back end, change players) count as their own (fix 2). Touch drag cancel untried on a phone.
+
 - 2026-12-02 03:14 UTC — Step 2.216 landed (17th Opus lead, 2026-12-02): long lists page and stay fast; T-907 check reads typed and variable queries; pickers name every team and season; list-public-games reads a whole season (paging for an association in polish).
 
 - 2026-12-02 02:53 UTC — Step 2.63 fix B landed (17th Opus lead, 2026-12-02): people/sign-in/privacy review; staff-only roster wording; revoke_grant ends scoring when no scoring right is left (S-271).
