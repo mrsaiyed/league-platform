@@ -3,7 +3,8 @@
 // the platform person's id, never by the log's names snapshot; the game's page shows them
 // as the league's name rules show each person now (one shown by initials shows initials);
 // a log with one unreadable play brings 9 and the report lists 1; a second run changes
-// nothing; league B cannot read league A's plays (the league fence).
+// nothing; a game of an archived (completed) season takes its plays; league B cannot read
+// league A's plays (the league fence).
 import type { PGlite } from '@electric-sql/pglite';
 import {
   defaultNamePolicy,
@@ -165,6 +166,28 @@ describe('the old site’s play-by-play comes across (step 2.284)', () => {
     expect((await keptRows(b.leagueId))[0]?.plays).toHaveLength(9);
     const words = describeSourceTransfer(r.plan, r.done, false).join('\n');
     expect(words).toContain('1 play of its play-by-play could not be read (play 5 of its log)');
+  });
+
+  it('brings a game’s plays into an archived (completed) season, as a transfer should (O-12, T-936)', async () => {
+    const c = await madeUpLeague();
+    const games = await run(c, sampleExport());
+    expect(games.ok && games.done.made.plays).toBe(0);
+    const game = await sourceGameId(c.leagueId, ids.s1, ids.g1);
+    await pglite.query(
+      `update seasons set status = 'completed' where id = (select season_id from games where id = $1)`,
+      [game],
+    );
+    const plays = await run(c, withLog(tenPlays()));
+    expect(plays.ok && plays.done.made.plays).toBe(1);
+    expect((await keptRows(c.leagueId)).map((r) => [r.game_id, r.plays.length])).toEqual([
+      [game, 10],
+    ]);
+    const { status } = await one<{ status: string }>(
+      pglite,
+      'select s.status from seasons s join games g on g.season_id = s.id where g.id = $1',
+      [game],
+    );
+    expect(status).toBe('completed');
   });
 
   it('keeps league A’s plays from league B (the league fence)', async () => {
