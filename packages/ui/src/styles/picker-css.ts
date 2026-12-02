@@ -170,7 +170,13 @@ export const pickerCss = String.raw`
     pointer-events: none;
     animation: none;
   }
+  /* With the keyboard in its picker it takes its place beside the field, in the row,
+     rather than over what is under the toolbar: laid over the page it covered the first
+     round's state pill on the schedule (step 2.190). */
   .ui-toolbar .ui-picker:has(:focus-visible) button {
+    position: static;
+    margin-block-start: 0;
+    box-shadow: none;
     opacity: 1;
     pointer-events: auto;
     animation: none;

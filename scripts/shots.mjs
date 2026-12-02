@@ -9,6 +9,7 @@
 //   node scripts/shots.mjs --design=pine        the first made-up league under a named design
 //   node scripts/shots.mjs --binned-team=badgers  with that team of the first league in the bin
 //   node scripts/shots.mjs --measure            also measures the contrast of every public page
+//   node scripts/shots.mjs --rtl                each page right to left, tables scrolled to the end
 //   LOCAL_NOW=<UTC time> node scripts/shots.mjs  the made-up world's clock starts there, as in
 //                                                the browser tests (a game day at noon: worldAtNoon)
 //
@@ -1044,8 +1045,75 @@ function measureContrast() {
     [...text.matchAll(/rgba?\([^)]+\)|color\(srgb [^)]+\)/g)]
       .map((m) => parse(m[0]))
       .filter(Boolean);
-  /** Every color a box may show behind what is in it, from the page up to the box. */
+  /**
+   * The grounds a box takes under the pointer (step 2.190): every rule of the page's own
+   * stylesheets that gives a box a background when the pointer is over it, worked out on
+   * the boxes it applies to. Its value names the design's variables, so it is resolved
+   * where the box is: a probe inside the box takes it, and its color is read back.
+   */
+  const hoverFills = new Map();
+  const rulesOf = (list) =>
+    [...list].flatMap((rule) => [rule, ...(rule.cssRules ? rulesOf(rule.cssRules) : [])]);
+  for (const sheet of document.styleSheets) {
+    let rules = [];
+    try {
+      rules = rulesOf(sheet.cssRules);
+    } catch {
+      continue;
+    }
+    for (const rule of rules) {
+      if (!rule.selectorText || !rule.selectorText.includes(':hover')) continue;
+      const value =
+        rule.style.getPropertyValue('background-color') ||
+        rule.style.getPropertyValue('background');
+      if (!value) continue;
+      for (const part of rule.selectorText.split(',')) {
+        if (!part.includes(':hover')) continue;
+        let boxes = [];
+        try {
+          boxes = [...document.querySelectorAll(part.replaceAll(':hover', '') || '*')];
+        } catch {
+          continue;
+        }
+        for (const box of boxes) {
+          // The words' own color under the pointer too, where the same rule changes it.
+          const probe = document.createElement('span');
+          probe.style.background = value;
+          const color = rule.style.getPropertyValue('color');
+          if (color) probe.style.color = color;
+          box.append(probe);
+          const fill = parse(getComputedStyle(probe).backgroundColor);
+          const ink = color ? parse(getComputedStyle(probe).color) : null;
+          probe.remove();
+          const at = { fill, ink, rest: getComputedStyle(box).color };
+          if (fill && fill[3] > 0) hoverFills.set(box, [...(hoverFills.get(box) ?? []), at]);
+        }
+      }
+    }
+  }
+  /**
+   * Every color a box may show behind what is in it, from the page up to the box: as it is
+   * at rest, and with the pointer over each box under it that lights up (hoverFills).
+   */
   const groundsOf = (element) => {
+    const swaps = [null];
+    for (let node = element; node; node = node.parentElement) {
+      for (const at of hoverFills.get(node) ?? []) swaps.push({ node, ...at });
+    }
+    // A ground under the pointer carries the words' color there (`ink`), where the rule
+    // changes it for the box and the words take the box's color.
+    const own = getComputedStyle(element).color;
+    return swaps.flatMap((swap) =>
+      groundsAt(element, swap).map((ground) =>
+        swap?.ink && (swap.node === element || own === swap.rest)
+          ? Object.assign(ground, { ink: swap.ink })
+          : ground,
+      ),
+    );
+  };
+  /** The words' color on a ground: their own, or theirs under the pointer there. */
+  const inkOn = (ink, ground) => ground.ink ?? ink;
+  const groundsAt = (element, swap) => {
     const layers = [];
     for (let node = element; node; node = node.parentElement) {
       const style = getComputedStyle(node);
@@ -1055,7 +1123,7 @@ function measureContrast() {
         style.backgroundImage === 'none' || node.classList.contains('ui-table-wrap')
           ? []
           : colorsIn(style.backgroundImage);
-      const fill = parse(style.backgroundColor);
+      const fill = swap && swap.node === node ? swap.fill : parse(style.backgroundColor);
       layers.push({ fill, image });
       if (fill && fill[3] === 1 && image.every((c) => c[3] === 1)) break;
     }
@@ -1104,7 +1172,7 @@ function measureContrast() {
     const ink = parse(element instanceof SVGElement ? style.fill : style.color);
     if (!ink) continue;
     const grounds = groundsOf(element);
-    const worst = Math.min(...grounds.map((g) => ratio(over(ink, g), g)));
+    const worst = Math.min(...grounds.map((g) => ratio(over(inkOn(ink, g), g), g)));
     const size = parseFloat(style.fontSize);
     const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
     const needs = large ? 3 : 4.5;
@@ -1113,10 +1181,80 @@ function measureContrast() {
       lowest = { ratio: worst, what: `${nameOf(element)} "${words.slice(0, 24)}"` };
     if (worst < needs) {
       const ground = grounds.reduce((a, b) =>
-        ratio(over(ink, a), a) < ratio(over(ink, b), b) ? a : b,
+        ratio(over(inkOn(ink, a), a), a) < ratio(over(inkOn(ink, b), b), b) ? a : b,
       );
       short.push(
-        `text ${worst.toFixed(2)} (needs ${needs}): ${nameOf(element)} "${words.slice(0, 30)}" ${hex(over(ink, ground))} on ${hex(ground)}, ${size}px`,
+        `text ${worst.toFixed(2)} (needs ${needs}): ${nameOf(element)} "${words.slice(0, 30)}" ${hex(over(inkOn(ink, ground), ground))} on ${hex(ground)}, ${size}px`,
+      );
+    }
+  }
+  // What a box draws before or after its words (a note's mark, a pill's dot) with words of
+  // its own: measured as the box's own words are (step 2.190).
+  const measureText = (element, ink, size, weight, words) => {
+    const grounds = groundsOf(element);
+    const worst = Math.min(...grounds.map((g) => ratio(over(inkOn(ink, g), g), g)));
+    const large = size >= 24 || (size >= 18.66 && weight >= 700);
+    const needs = large ? 3 : 4.5;
+    texts += 1;
+    if (worst < lowest.ratio)
+      lowest = { ratio: worst, what: `${nameOf(element)} "${words.slice(0, 24)}"` };
+    if (worst < needs) {
+      const ground = grounds.reduce((a, b) =>
+        ratio(over(inkOn(ink, a), a), a) < ratio(over(inkOn(ink, b), b), b) ? a : b,
+      );
+      short.push(
+        `text ${worst.toFixed(2)} (needs ${needs}): ${nameOf(element)} "${words.slice(0, 30)}" ${hex(over(inkOn(ink, ground), ground))} on ${hex(ground)}, ${size}px`,
+      );
+    }
+  };
+  for (const element of document.querySelectorAll('body *')) {
+    if (!drawn(element)) continue;
+    for (const pseudo of ['::before', '::after']) {
+      const style = getComputedStyle(element, pseudo);
+      const words = /^"(.*)"$/.exec(style.content)?.[1]?.trim() ?? '';
+      if (words === '' || style.display === 'none' || style.visibility === 'hidden') continue;
+      const ink = parse(style.color);
+      if (!ink) continue;
+      const own = parse(style.backgroundColor);
+      const size = parseFloat(style.fontSize);
+      if (own && own[3] > 0) {
+        // On a ground of its own: that ground over what is behind the box.
+        const grounds = groundsOf(element).map((g) => over(own, g));
+        const worst = Math.min(...grounds.map((g) => ratio(over(ink, g), g)));
+        texts += 1;
+        if (worst < 4.5)
+          short.push(
+            `text ${worst.toFixed(2)} (needs 4.5): ${nameOf(element)}${pseudo} "${words.slice(0, 30)}"`,
+          );
+        continue;
+      }
+      measureText(element, ink, size, Number(style.fontWeight), `${pseudo} ${words}`);
+    }
+  }
+  // A team's shield: on a phone its letter alone names the team, so it is words on the
+  // shield's own fill (the team's color laid over what is behind it), though the shield
+  // is hidden from screen readers beside the written name (step 2.190).
+  for (const letter of document.querySelectorAll('svg.ui-emblem .ui-emblem-letter')) {
+    const shield = letter.parentElement?.querySelector('.ui-emblem-shield');
+    const svg = letter.closest('svg');
+    if (!shield || !svg?.parentElement || !drawn(svg.parentElement)) continue;
+    const box = svg.getBoundingClientRect();
+    if (box.width <= 1 || box.height <= 1 || getComputedStyle(svg).display === 'none') continue;
+    const style = getComputedStyle(letter);
+    const ink = parse(style.fill);
+    const fill = parse(getComputedStyle(shield).fill);
+    if (!ink || !fill) continue;
+    const grounds = groundsOf(svg.parentElement).map((g) => over(fill, g));
+    const worst = Math.min(...grounds.map((g) => ratio(over(ink, g), g)));
+    texts += 1;
+    const what = `${nameOf(svg)} letter "${letter.textContent}"`;
+    if (worst < lowest.ratio) lowest = { ratio: worst, what };
+    if (worst < 4.5) {
+      const ground = grounds.reduce((a, b) =>
+        ratio(over(inkOn(ink, a), a), a) < ratio(over(inkOn(ink, b), b), b) ? a : b,
+      );
+      short.push(
+        `text ${worst.toFixed(2)} (needs 4.5): ${what} ${hex(over(ink, ground))} on ${hex(ground)}`,
       );
     }
   }
@@ -1170,9 +1308,12 @@ if (binnedTeam !== '' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(binnedTeam)) {
   console.error('--binned-team takes a team’s short name, such as badgers.');
   process.exit(1);
 }
-/** A picture's file name: marked with the design and the team in the bin, when named. */
+// `--rtl` turns each page right to left before it is taken (`…-rtl.jpg`), every table
+// scrolled sideways to its far end: the mirror is checked by eye (T-188, step 2.190).
+const rightToLeft = process.argv.includes('--rtl');
+/** A picture's file name: marked with the design, the team in the bin and the direction. */
 const fileName = (name) =>
-  `${design === '' ? name : `${name}-in-${design}`}${binnedTeam === '' ? '' : `-with-${binnedTeam}-binned`}`;
+  `${design === '' ? name : `${name}-in-${design}`}${binnedTeam === '' ? '' : `-with-${binnedTeam}-binned`}${rightToLeft ? '-rtl' : ''}`;
 // Under a named design only the first league's public pages change, so only they are taken.
 const picturedLeagues = design === '' ? leagues : [leagues[0]];
 
@@ -2013,6 +2154,18 @@ try {
           document.head.append(style);
         });
         await page.mouse.move(0, 0);
+        if (rightToLeft) {
+          // The page turned right to left, as a league in Arabic or Hebrew is drawn (T-188),
+          // and every table scrolled sideways to its far end: the mirror is looked at where
+          // a fixed column and the last numbers meet (step 2.190).
+          await page.evaluate(() => {
+            document.documentElement.dir = 'rtl';
+            for (const wrap of document.querySelectorAll('.ui-table-wrap')) {
+              wrap.scrollLeft = -wrap.scrollWidth;
+            }
+          });
+          await page.waitForTimeout(300);
+        }
         const file = path.join(out, width.name, `${fileName(job.name)}.jpg`);
         const whole = !job.opens && opened === null;
         // A whole page is taken from its top: a page a tap has scrolled (to a box that took
