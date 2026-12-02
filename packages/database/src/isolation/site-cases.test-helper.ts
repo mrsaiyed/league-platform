@@ -129,6 +129,19 @@ registerIsolationCase({
   run: (scope) => findSitePagesDraft(scope),
 });
 
+// The read again after the scope's league saved its own draft (fence check of 2.308's
+// finish): its own row is then the newest, so a read that lost its `where league_id` and
+// takes the first row meets the target's draft whatever order the rows were written in.
+registerIsolationCase({
+  subject: findSitePagesDraft,
+  name: "read the scope's league's draft pages just after saving them, with the target's draft beside it",
+  arrange: targetDraft,
+  run: async (scope) => {
+    await updateSitePagesDraft(scope, { version: 1, pages: { home: { sections: [] } } });
+    return findSitePagesDraft(scope);
+  },
+});
+
 registerIsolationCase({
   subject: updateSitePagesDraft,
   name: "replace the scope's league's draft pages, with the target's draft beside it",

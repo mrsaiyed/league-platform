@@ -171,14 +171,16 @@ export function FramedBlocks(
         readonly frame: BlockFrame;
       },
 ) {
+  // Inside the editor's page, under its own title: no second level-one heading.
+  const place = { beside: false, paired: false, mirrored: true };
   const drawOne = (block: Block): ReactNode => {
     switch (props.page) {
       case 'home':
-        return drawBlock(homeViews, block, props.data);
+        return drawBlock(homeViews, block, props.data, place);
       case 'awards':
-        return drawBlock(awardsViews, block, props.data);
+        return drawBlock(awardsViews, block, props.data, place);
       case 'standings':
-        return drawBlock(standingsViews, block, props.data);
+        return drawBlock(standingsViews, block, props.data, place);
     }
   };
   return (

@@ -57,6 +57,11 @@ export type HeroProps = {
   readonly columnClass?: string | undefined;
   /** What stands beside the words on a laptop and under them on a phone: a live game. */
   readonly children?: ReactNode;
+  /**
+   * The title's heading level: 1 on the page itself, 2 where the band is drawn inside another
+   * page that has its own title (Edit site's mirror, step 2.308).
+   */
+  readonly titleLevel?: 1 | 2;
 };
 
 /**
@@ -74,7 +79,9 @@ export function Hero({
   picture,
   columnClass,
   children,
+  titleLevel = 1,
 }: HeroProps) {
+  const Title = titleLevel === 1 ? 'h1' : 'h2';
   const [first, second] = titleLines(title);
   const letters = longestLine([first, second]);
   return (
@@ -101,7 +108,7 @@ export function Hero({
             </p>
           ) : null}
           {kicker ? <p className="ui-kicker">{kicker}</p> : null}
-          <h1 className="ui-hero-title" dir="auto">
+          <Title className="ui-hero-title" dir="auto">
             <span>{first}</span>
             {second === undefined ? null : (
               <>
@@ -109,7 +116,7 @@ export function Hero({
                 <span className="ui-hero-title-pop">{second}</span>
               </>
             )}
-          </h1>
+          </Title>
           {text ? (
             <p className="ui-hero-text" dir="auto">
               {text}

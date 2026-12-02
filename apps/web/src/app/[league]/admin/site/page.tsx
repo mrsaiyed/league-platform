@@ -61,6 +61,7 @@ export default async function Page({
           AwardsPage({
             league,
             search: {},
+            mirrored: true,
             draw: (_published, data) => {
               drew();
               return <FramedBlocks page="awards" document={document} data={data} frame={frame} />;

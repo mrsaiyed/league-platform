@@ -297,6 +297,18 @@ if (browser && ownerState !== undefined) {
           (await press(page, page.getByRole('button', { name: 'Save' }))) === 'saved',
         );
         note('the side panel fits 390 wide', (await wideness(page)) <= 390);
+        // The Awards mirror is the real page drawn inside the editor's: its head is there, as
+        // a level-two heading, and the whole still has one main area and one level-one heading.
+        note(
+          'the Awards mirror draws the page head under the editor',
+          (await page.locator('.edit-site-page .ui-page-head h2').count()) === 1,
+        );
+        const awardsProblems = await accessibilityProblems(page);
+        note(
+          'scripts off: accessibility of the Awards mirror',
+          awardsProblems.length === 0,
+          awardsProblems.join('; '),
+        );
         await page.goto(awardsPage);
         note(
           'the draft is not on the public awards page',

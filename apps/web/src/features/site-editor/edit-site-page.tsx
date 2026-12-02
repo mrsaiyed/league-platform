@@ -86,10 +86,10 @@ export async function EditSitePage({
   );
   if (read.value.kind === 'no-site') {
     return (
-      <div className="edit-site">
+      <main className="edit-site">
         {heading}
         <p>{t('siteEditor.noSite')}</p>
-      </div>
+      </main>
     );
   }
   const { pages, sinceRelease, refused } = read.value;
@@ -255,7 +255,7 @@ export async function EditSitePage({
   }
   const drawn = await mirror(page, document, frame);
   return (
-    <div className="edit-site">
+    <main className="edit-site">
       {heading}
       {refused ? <p className="edit-site-said">{t('siteEditor.refused')}</p> : null}
       <nav className="edit-site-pages" aria-label={t('siteEditor.pages')}>
@@ -284,6 +284,6 @@ export async function EditSitePage({
         </div>
         {panel}
       </div>
-    </div>
+    </main>
   );
 }

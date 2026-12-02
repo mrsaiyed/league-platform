@@ -5,7 +5,6 @@
 // sent back to the page, so it all works with no script in the page; the answer is a
 // code in the address, never anything typed.
 import { publishSitePages, readSiteDraft, saveSitePages } from '@srleagues/core';
-import { refresh } from 'next/cache';
 import { notFound, redirect } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
@@ -71,9 +70,8 @@ export async function editSiteAction(form: FormData): Promise<never> {
       said = saved.ok ? 'saved' : saved.error.code;
     }
   }
-  // With scripts on, the page this sends back to may be the same address (no `#` part, which
-  // Next.js would take for a mere scroll): drawn afresh.
-  refresh();
+  // No `#` part in the address sent back to: with scripts on, Next.js would take it for a
+  // mere scroll and not draw the page afresh. The redirect alone redraws it.
   return redirect(editSiteAddress(view.context.league, { page, said }));
 }
 
@@ -86,6 +84,5 @@ export async function publishSiteAction(form: FormData): Promise<never> {
     deps,
   );
   const said = published.ok ? 'published' : published.error.code;
-  refresh();
   return redirect(editSiteAddress(view.context.league, { page: pageKeyOf(fields['page']), said }));
 }

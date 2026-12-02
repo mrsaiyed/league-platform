@@ -82,12 +82,18 @@ export async function AwardsPage({
   league,
   search,
   draw,
+  mirrored = false,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
   readonly search: SearchParams;
   /** Draws the page's blocks: the route hands them in, so this page never imports them. */
   readonly draw: DrawPage<AwardsBlockData>;
+  /**
+   * Drawn inside Edit site's page (step 2.308), which has its own main area and title: the
+   * page then opens no second main area and its title is a level-two heading.
+   */
+  readonly mirrored?: boolean;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -105,9 +111,15 @@ export async function AwardsPage({
   // it was before documents existed (step 2.307, T-937).
   const { pages } = await siteOf(addressee, await leagueSites());
   const page = pageOf(pages, 'awards');
+  const Area = mirrored ? 'div' : 'main';
   return (
-    <main>
-      <PageHead title={t('awards.heading')} kicker={season?.name} sub={t('awards.lead')} />
+    <Area>
+      <PageHead
+        title={t('awards.heading')}
+        kicker={season?.name}
+        sub={t('awards.lead')}
+        level={mirrored ? 2 : 1}
+      />
       {season === undefined ? (
         <EmptyPanel text={t('awards.noSeason')} />
       ) : weeks.length === 0 ? (
@@ -122,6 +134,6 @@ export async function AwardsPage({
           <EmptyPanel text={t('awards.empty')} />
         </>
       )}
-    </main>
+    </Area>
   );
 }
