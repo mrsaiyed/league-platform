@@ -62,6 +62,13 @@ describe('openAdminAreas (P4 §3–4)', () => {
     expect(openAdminAreas(holding(grant('registrar')))).toContain('people');
   });
 
+  it('does not open League settings to an editor for one program: awards and sponsors are league-wide', () => {
+    // Each read and the clear behind the settings panels needs `content.edit` over the whole
+    // league (2.299 review, Low 1): a program's editor would find a page with nothing in it.
+    expect(openAdminAreas(holding(grant('editor', program)))).toEqual(['site']);
+    expect(openAdminAreas(holding(grant('editor')))).toContain('settings');
+  });
+
   it('ignores ended grants and grants of another account', () => {
     const ended = { ...grant('admin'), revokedAt: '2026-11-13T00:00:00Z' };
     const someoneElse = { ...grant('admin'), accountId: '01900000-0000-7000-8000-0000000000a2' };

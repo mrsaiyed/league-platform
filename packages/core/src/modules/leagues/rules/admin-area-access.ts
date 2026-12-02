@@ -49,11 +49,20 @@ export function holdsAnywhere(holder: AccessHolder | undefined, permission: Perm
 /** The areas whose commands check the whole league's scope, so a program's grant cannot use them. */
 const leagueWideAreas: ReadonlySet<AdminArea> = new Set(['people']);
 
+/**
+ * Whether `permission` opens `area` only when held over the whole league: every permission of
+ * a league-wide area, and `content.edit` on League settings, whose awards and sponsors reads
+ * and the clear all need it league-wide (2.299), so an editor for one program gets no tile.
+ */
+function needsLeagueScope(area: AdminArea, permission: Permission): boolean {
+  return leagueWideAreas.has(area) || (area === 'settings' && permission === 'content.edit');
+}
+
 /** The areas of the admin open to `holder`, in the admin's order; none for a visitor. */
 export function openAdminAreas(holder: AccessHolder | undefined): readonly AdminArea[] {
   return adminAreas.filter((area) =>
     adminAreaPermissions[area].some((permission) =>
-      leagueWideAreas.has(area)
+      needsLeagueScope(area, permission)
         ? holder !== undefined && allows(holder, permission, leagueScope)
         : holdsAnywhere(holder, permission),
     ),

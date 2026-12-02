@@ -1051,14 +1051,21 @@ export async function transferSourceExport(
           const rows = [];
           // The people holding a roster place on a team of the season, the bin included: the
           // command refuses an award to anyone else (2.299). A winner the plan gives no place
-          // in the season keeps their name as the award's note and the report names the
-          // award, and the season's other awards still come (T-921, the lead's decision after
-          // part 1); one whose planned place this run did not make waits, as any winner does.
-          const plannedHere = new Set(
-            plan.rosters
-              .filter((r) => teamOfSource.get(r.teamSourceId)?.seasonSourceId === season.sourceId)
-              .map((r) => r.personSourceId),
-          );
+          // in the season lands as an award with no winner and no note, since the typed name
+          // is a known person's that the person rule would hide (fix 1, Medium 1); the report
+          // names the award by season, week and award, and the season's other awards still
+          // come (T-921). One whose planned place this run did not make waits, as any winner
+          // does; one whose planned place this run tried and is not there (removed after an
+          // earlier run, or refused) is named with a code of its own (fix 1, Low 3).
+          const plannedTeams = new Map<string, string[]>();
+          for (const r of plan.rosters) {
+            if (teamOfSource.get(r.teamSourceId)?.seasonSourceId !== season.sourceId) continue;
+            plannedTeams.set(r.personSourceId, [
+              ...(plannedTeams.get(r.personSourceId) ?? []),
+              r.teamSourceId,
+            ]);
+          }
+          const plannedHere = new Set(plannedTeams.keys());
           const placed = new Set(
             (
               await q<{ person_id: string }>(
@@ -1085,6 +1092,14 @@ export async function transferSourceExport(
               personId !== undefined &&
               peopleReady.has(award.personSourceId ?? '') &&
               placed.has(personId);
+            const placeGone =
+              !noPlace &&
+              personId !== undefined &&
+              peopleReady.has(award.personSourceId ?? '') &&
+              !placed.has(personId) &&
+              (plannedTeams.get(award.personSourceId ?? '') ?? []).every((team) =>
+                teamsReady.has(team),
+              );
             const teamHere = teamId !== undefined && teamsReady.has(award.teamSourceId ?? '');
             const winnerReady = noPlace
               ? true
@@ -1101,7 +1116,11 @@ export async function transferSourceExport(
               refused.push({
                 what: 'award',
                 name: `${season.name}, week ${award.week}, ${typeNameOf(award.typeKey)}`,
-                code: winnerReady ? 'round-not-ready' : 'winner-not-ready',
+                code: winnerReady
+                  ? 'round-not-ready'
+                  : placeGone
+                    ? 'winner-place-gone'
+                    : 'winner-not-ready',
               });
               continue;
             }
@@ -1119,7 +1138,7 @@ export async function transferSourceExport(
               roundId: roundId ?? null,
               personId: personHere ? (personId ?? null) : null,
               teamId: !personHere && teamHere ? (teamId ?? null) : null,
-              note: noPlace ? award.typedName : award.note,
+              note: noPlace ? null : award.note,
               sortOrder: award.sortOrder,
             });
           }

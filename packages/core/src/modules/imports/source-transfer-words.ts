@@ -86,7 +86,9 @@ const refusalWords: Readonly<Record<string, string>> = {
     'its week was not added in this run: run the transfer again once the schedule is',
   'not-in-season': 'a week or team it names is not of this season',
   'winner-not-in-season':
-    'the player it was given to holds no roster place in this season: brought with the name kept as a note',
+    'the player it was given to holds no roster place in this season: brought with no winner',
+  'winner-place-gone':
+    'the player it was given to no longer holds the roster place this season gave them: put them back on the team, then run the transfer again',
   'season-slug-in-other-program':
     'another program of the league already has a season with this short name',
   'division-name-taken': 'another division of the season already has this name',

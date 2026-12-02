@@ -5,7 +5,9 @@
 // nor rename league A's awards (the league fence, row-level security).
 import type { PGlite } from '@electric-sql/pglite';
 import {
+  defaultNamePolicy,
   describeSourceTransfer,
+  publicSeasonAwards,
   eventHandlers,
   renameAwardType,
   sourceTransferId,
@@ -19,6 +21,7 @@ import { withTransaction } from '../db/with-transaction.ts';
 import { transactionOf } from '../db/transaction-scope.ts';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
 import { accessStore, activityLogStore, contentStore, jobsStore } from '../stores/index.ts';
+import { listSeasonAwards } from '../queries/index.ts';
 import { ids, sampleExport } from './source-transfer-sample.test-helper.ts';
 import { transferSourceExport } from './source-transfer.ts';
 
@@ -211,7 +214,7 @@ describe('a season’s awards come across (step 2.282)', () => {
     expect(ids.s1).toBeTruthy();
   });
 
-  it('keeps the name of a winner with no roster place in the season as a note and brings the rest (2.299, T-921)', async () => {
+  it('brings the award of a matched winner with no roster place in the season with no winner and no note, and the rest (2.299 fix 1, T-921)', async () => {
     const at = await madeUpLeague();
     const data = sampleExport();
     // Eve Hart comes over (a roster place in the second season) and is registered in the
@@ -248,15 +251,39 @@ describe('a season’s awards come across (step 2.282)', () => {
       team: null,
       note: null,
     });
-    // Eve Hart's award: the name kept as a note, linked to no one.
+    // Eve Hart's award: linked to no one and no note, since the typed name is a known
+    // person's that the person rule would hide (fix 1, Medium 1).
     expect(rows).toContainEqual({
       type: 'Player of the match',
       source_key: 'motm',
       round: 'Week 2',
       person: null,
       team: null,
-      note: 'Eve Hart',
+      note: null,
     });
+    expect(JSON.stringify(rows)).not.toContain('Eve Hart');
+    // The public awards page of an adults' league showing full names, where a kept note is
+    // shown: Eve's award reads "not matched", and her name is nowhere on it.
+    await pglite.query(`update leagues set audience = 'adult' where id = $1`, [at.leagueId]);
+    const seasonId = await sourceTransferId(at.leagueId, 'season', ids.s1);
+    await pglite.query(`update seasons set status = 'active' where league_id = $1 and id = $2`, [
+      at.leagueId,
+      seasonId,
+    ]);
+    const db = createDatabase({ kind: 'pglite', pglite });
+    const seasonRows = await withTransaction(db, { leagueId: at.leagueId }, (scope) =>
+      listSeasonAwards(scope, seasonId),
+    );
+    const weeks = publicSeasonAwards(seasonRows, {
+      leagueId: at.leagueId,
+      audience: 'adult',
+      policy: { ...defaultNamePolicy, names: 'full_name' },
+    });
+    const week2 = weeks.find((week) => week.roundNumber === 2);
+    expect(week2?.awards.find((a) => a.typeName === 'Player of the match')?.winners).toContainEqual(
+      { kind: 'not-matched' },
+    );
+    expect(JSON.stringify(weeks)).not.toContain('Eve Hart');
     expect(first.done.refused.filter((r) => r.what === 'award')).toEqual([
       {
         what: 'award',
@@ -266,13 +293,15 @@ describe('a season’s awards come across (step 2.282)', () => {
     ]);
     const words = describeSourceTransfer(first.plan, first.done, false).join('\n');
     expect(words).toContain('week 2, Player of the match');
-    expect(words).toContain(
-      'holds no roster place in this season: brought with the name kept as a note',
-    );
+    expect(words).toContain('holds no roster place in this season: brought with no winner');
+    // The award's line names it by season, week and award, never by the person's name.
+    const awardLines = words.split('\n').filter((line) => line.includes('Player of the match'));
+    expect(awardLines.length).toBeGreaterThan(0);
+    expect(awardLines.join('\n')).not.toContain('Eve Hart');
     expect(words).not.toMatch(/Season .*: a week or team it names is not of this season/);
   });
 
-  it('keeps the name of a winner placed only in an earlier season, and the later season’s other awards come (2.299)', async () => {
+  it('brings with no winner the award of one placed only in an earlier season, and the later season’s other awards come (2.299)', async () => {
     const at = await madeUpLeague();
     const data = sampleExport();
     // Eve Hart has a place in the first season and is registered in the second on no team;
@@ -305,7 +334,7 @@ describe('a season’s awards come across (step 2.282)', () => {
     expect(first.done.skipped.awards).toBe(0);
     const rows = await awardsOf(at.leagueId);
     expect(rows.filter((row) => row.team === 'Made-up Rockets')).toHaveLength(1);
-    expect(rows.filter((row) => row.note === 'Eve Hart')).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain('Eve Hart');
     expect(first.done.refused.filter((r) => r.what === 'season' || r.what === 'award')).toEqual([
       {
         what: 'award',
@@ -313,6 +342,57 @@ describe('a season’s awards come across (step 2.282)', () => {
         code: 'winner-not-in-season',
       },
     ]);
+  });
+
+  it('names an award whose winner’s planned place is gone with a code of its own, never "not ready" (2.299 fix 1, Low 3)', async () => {
+    const at = await madeUpLeague();
+    const data = sampleExport();
+    // Eve Hart holds a place on a first-season team; a first run brings her and her place.
+    const eve = '00000000-0000-4000-8000-000000000038';
+    const withEve = {
+      ...data,
+      people: [...data.people, { id: eve }],
+      players: [
+        ...data.players,
+        {
+          id: '00000000-0000-4000-8000-000000000070',
+          seasonId: ids.s1,
+          personId: eve,
+          name: 'Eve Hart',
+          jerseyNumber: null,
+        },
+      ],
+      rosters: [
+        ...data.rosters,
+        { playerId: '00000000-0000-4000-8000-000000000070', teamId: ids.teamA, sortOrder: 3 },
+      ],
+    };
+    const first = await run(at, false, withEve);
+    if (!first.ok) throw new Error(first.problem);
+    // Then her place is removed and she is put in the bin, so the place cannot come back.
+    const person = await sourceTransferId(at.leagueId, 'person', eve);
+    await pglite.query(`delete from roster_entries where league_id = $1 and person_id = $2`, [
+      at.leagueId,
+      person,
+    ]);
+    await pglite.query(`update people set deleted_at = now() where league_id = $1 and id = $2`, [
+      at.leagueId,
+      person,
+    ]);
+    const second = await run(at, false, {
+      ...withEve,
+      awards: [...withEve.awards, { seasonId: ids.s1, week: 2, field: 'motm1', name: 'Eve Hart' }],
+    });
+    if (!second.ok) throw new Error(second.problem);
+    expect(second.done.refused.filter((r) => r.what === 'award')).toEqual([
+      {
+        what: 'award',
+        name: expect.stringContaining('week 2, Player of the match'),
+        code: 'winner-place-gone',
+      },
+    ]);
+    const words = describeSourceTransfer(second.plan, second.done, false).join('\n');
+    expect(words).toContain('no longer holds the roster place this season gave them');
   });
 
   it('gives the awards of a week whose round a published schedule removed to the season, as removing it later would (merge, T-921)', async () => {

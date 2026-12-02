@@ -5,6 +5,8 @@
 // no script in the page, and a refused save keeps what was typed (ListForm).
 import { randomUUID } from 'node:crypto';
 import {
+  allows,
+  leagueScope,
   readSponsors,
   sponsorLinkMax,
   sponsorNameMax,
@@ -27,6 +29,7 @@ import {
 } from './sponsors-actions.ts';
 import { settingAddress } from './section-address.ts';
 import { sponsorsPlace } from './sponsors-place.ts';
+import { sponsorsShown } from './sponsors-shown.ts';
 
 type LeaguePageView = Awaited<ReturnType<typeof loadLeaguePage>>;
 
@@ -35,11 +38,16 @@ type League = Parameters<typeof leagueUrl>[0] & { readonly slug: string };
 /** One season and its sponsors, as the session's person may read them. */
 export type SponsorsBlock = { readonly season: SponsorSeason; readonly view: SponsorsView };
 
-/** What the panel shows: undefined when the person may not read sponsors (no block read). */
+/**
+ * What the panel shows: undefined when the person may not read sponsors (no block read). A
+ * league with no season has no read to refuse, so there the person's own right decides: the
+ * reads need `content.edit` over the whole league (2.299 review, Low 2).
+ */
 export async function sponsorsBlocksOf(
   view: LeaguePageView,
 ): Promise<readonly SponsorsBlock[] | undefined> {
-  const { sponsors } = await webPorts();
+  const ports = await webPorts();
+  const { sponsors } = ports;
   if (sponsors.deps === null) return undefined;
   const context = commandContextOf(view.context);
   const seasons = await sponsors.sponsorSeasonsOf(view.context.league.id);
@@ -50,7 +58,13 @@ export async function sponsorsBlocksOf(
     if (read.ok) blocks.push({ season, view: read.value });
     else refused = true;
   }
-  return refused && blocks.length === 0 ? undefined : blocks;
+  const holder = seasons.length === 0 ? await ports.accessOf(context) : undefined;
+  return sponsorsShown({
+    seasons: seasons.length,
+    mayEditLeagueWide: holder !== undefined && allows(holder, 'content.edit', leagueScope),
+    blocks,
+    refused,
+  });
 }
 
 type Divisions = SponsorSeason['divisions'];

@@ -405,7 +405,12 @@ export async function SettingsPage({
         : {
             key: 'awards',
             name: t('adminSettings.awards.title'),
-            value: t('adminSettings.row.awards.count', { count: String(awardsShown.types.length) }),
+            value:
+              awardsShown.types.length === 1
+                ? t('adminSettings.row.awards.one')
+                : t('adminSettings.row.awards.count', {
+                    count: String(awardsShown.types.length),
+                  }),
             href: settingAddress(view.context.league, 'league', 'awards'),
             id: awardsPlace,
             said: awardsNotice === undefined ? undefined : t('adminSettings.awards.saved'),

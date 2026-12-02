@@ -186,6 +186,7 @@ export const enAdminSettings = {
   'adminSettings.row.audience.mixed': 'Both',
   'adminSettings.row.audience.youth': 'Under-18s',
   'adminSettings.row.awards.count': '{count} awards',
+  'adminSettings.row.awards.one': '1 award',
   // The league logo's row (step 2.274): whether a logo is kept.
   'adminSettings.row.logo.none': 'None',
   'adminSettings.row.logo.set': 'Set',
