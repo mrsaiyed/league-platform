@@ -1,4 +1,4 @@
-// `node scripts/read-source-export.mjs --from <folder or hand_over.json>`: reads Faraj
+// `node scripts/read-source-export.mjs --from <folder, or a file such as faraj_data.json>`: reads Faraj
 // League's export and prints what is in it and what is wrong with it (step 2.78). A thin
 // script: it only lists and reads files, packages/core does the reading. It writes
 // nothing at all unless --report <name> is given, and then only that one file, inside
