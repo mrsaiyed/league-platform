@@ -236,7 +236,7 @@ export async function PersonPage({
             ))}
           </ul>
         )}
-        {addable.length === 0 ? null : (
+        {addable.length === 0 || locked ? null : (
           // Past the team page's picker (it holds the first names only), someone is put on a
           // team from here: the roster's own command, answered on the team's page.
           <form action={addToRosterAction} className="staff-form" data-add-to-team="true">

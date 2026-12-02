@@ -77,8 +77,31 @@ export function drawnAsTick(row: LeagueSettingRow): boolean {
  * A setting's boxes, as ListForm draws them (step 2.155 part 4): its value, then, for a
  * value that asks to be confirmed (R-14), the words and the box to tick.
  */
-function fieldsOf(row: LeagueSettingRow, say: Say, short?: ShortWords): ListField[] {
+/**
+ * The choices a setting may be moved to. Locked (archived or suspended), a protective-order
+ * setting may only show less (R-26): its current choice and those after it in the order, so
+ * no choice is offered that would then be refused.
+ */
+function offeredWhenLocked(row: LeagueSettingRow, locked: boolean) {
+  const order = (declaredSettings.get(row.key)?.protectiveOrder ?? []).map((choice) =>
+    JSON.stringify(choice),
+  );
+  const at = order.indexOf(JSON.stringify(row.value));
+  return (choice: unknown): boolean => {
+    if (!locked || order.length === 0) return true;
+    const place = order.indexOf(JSON.stringify(choice));
+    return place >= 0 && at >= 0 && place >= at;
+  };
+}
+
+function fieldsOf(
+  row: LeagueSettingRow,
+  say: Say,
+  short: ShortWords | undefined,
+  locked: boolean,
+): ListField[] {
   const value = String(row.value);
+  const offered = offeredWhenLocked(row, locked);
   if (drawnAsTick(row)) {
     return [
       // The box keeps its confirmation's own words (safety text); its few words name it.
@@ -112,7 +135,7 @@ function fieldsOf(row: LeagueSettingRow, say: Say, short?: ShortWords): ListFiel
           name: 'value',
           label,
           value,
-          options: field.choices.map((choice) => ({
+          options: field.choices.filter(offered).map((choice) => ({
             value: choice,
             label:
               choice === row.default
@@ -127,8 +150,8 @@ function fieldsOf(row: LeagueSettingRow, say: Say, short?: ShortWords): ListFiel
           label,
           value,
           options: [
-            { value: 'true', label: say('adminSettings.yes') },
-            { value: 'false', label: say('adminSettings.no') },
+            ...(offered(true) ? [{ value: 'true', label: say('adminSettings.yes') }] : []),
+            ...(offered(false) ? [{ value: 'false', label: say('adminSettings.no') }] : []),
           ],
         };
       case 'number':
@@ -325,7 +348,7 @@ export function SettingForms({
                     [requestTokenField]: randomUUID(),
                   }}
                   fields={[
-                    ...fieldsOf(row, say, short?.(row)),
+                    ...fieldsOf(row, say, short?.(row), locked),
                     ...(short?.(row) === undefined
                       ? [
                           {

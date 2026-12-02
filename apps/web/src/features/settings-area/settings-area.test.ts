@@ -167,6 +167,38 @@ describe('the settings form', () => {
     }
   });
 
+  it('offers, locked, only the choices of a protective-order setting that show less (R-26)', async () => {
+    const { deps } = settingsStandIn();
+    const all = await deps.transaction(as(ownerId), (tx) => listLeagueSettings(tx));
+    const names = all.find((row) => row.key === 'privacy.publicNames');
+    if (names === undefined) throw new Error('privacy.publicNames is not declared.');
+    const options = (value: string, locked: boolean) => {
+      const html = renderToStaticMarkup(
+        createElement(SettingForms, {
+          rows: [{ ...names, value }],
+          league: 'x',
+          address: '/x/admin/settings',
+          say,
+          locked,
+        }),
+      );
+      // Each choice as it is sent: a radio named "value" (the current one is also checked).
+      return [...html.matchAll(/<input type="radio" name="value"[^>]*>/g)].map(
+        (m) => / value="([^"]+)"/.exec(m[0])?.[1],
+      );
+    };
+    // Not locked: every choice, whichever is current.
+    expect(options('firstNameLastInitial', false)).toEqual([
+      'fullName',
+      'firstNameLastInitial',
+      'hidden',
+    ]);
+    // Locked: the current choice and those after it, never one that shows more.
+    expect(options('firstNameLastInitial', true)).toEqual(['firstNameLastInitial', 'hidden']);
+    expect(options('fullName', true)).toEqual(['fullName', 'firstNameLastInitial', 'hidden']);
+    expect(options('hidden', true)).toEqual(['hidden']);
+  });
+
   it('shows under Scoring how long a scorekeeper may reopen a game they ended (S-36)', async () => {
     const { deps } = settingsStandIn();
     const rows = await deps.transaction(as(ownerId), (tx) => listLeagueSettings(tx));

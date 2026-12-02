@@ -17,6 +17,7 @@
 // - A refused change posted directly (names shown in full again, by the form that saved
 //   Hidden) answers in the league's state's words, never "You are not allowed to do that.".
 // - Names switched to Hidden are saved with scripts off too.
+// - Locked, People offers no "Add a person", and a person's page no "Put on a team".
 // - No page the owner opened answers "You are not allowed to do that.".
 // - Accessibility checks (T-186) and no sideways scrolling at phone width (A-2).
 // Pictures go to the lane's .local/ (never committed) when LOCKED_PICTURES names a folder.
@@ -127,6 +128,14 @@ async function lockedPage(page, path, name, line = lockedLine, kept = '') {
   }
 }
 
+/** The address of the first person's page on the People list now open, if any. */
+async function firstPerson(page) {
+  const links = await page
+    .locator('#content main a')
+    .evaluateAll((all) => all.map((link) => link.getAttribute('href') ?? ''));
+  return links.find((href) => /\/admin\/people\/[^/?#]+$/.test(href));
+}
+
 if (browser) {
   await step('the owner of the archived league, page by page', async () => {
     const context = await browser.newContext({ viewport: phone });
@@ -184,6 +193,21 @@ if (browser) {
     await lockedPage(page, `${at}/games`, `${label} Games`, line);
     // A search only reads; it is never refused.
     await lockedPage(page, `${at}/people`, `${label} People`, line, ':not([role="search"])');
+    note(
+      `${label} People: no "Add a person" (its form is not drawn)`,
+      (await page.getByText('Add a person', { exact: true }).count()) === 0,
+    );
+    // One person's page: the season has teams, but no "Put on a team" (teams refuse it).
+    const person = await firstPerson(page);
+    note(`${label} People: a person is listed`, person !== undefined);
+    if (person !== undefined) {
+      const answer = await page.goto(`${origin}${person}`);
+      note(`${label} a person: the page opens`, answer?.status() === 200, String(answer?.status()));
+      note(
+        `${label} a person: no "Put on a team"`,
+        (await page.locator('form[data-add-to-team]').count()) === 0,
+      );
+    }
     // Settings keeps only the forms that show less (R-26) and Export, nothing else.
     await lockedPage(
       page,

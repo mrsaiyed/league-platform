@@ -94,9 +94,12 @@ export async function PeoplePage({
   return (
     <main className="admin-teams">
       <PageHead title={t('admin.area.people')} sub={t('adminPeople.sub')}>
-        <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addPersonAnchor}`}>
-          {t('adminPeople.add.title')}
-        </a>
+        {locked ? null : (
+          // Locked, the add form is not drawn, so no button points at it.
+          <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addPersonAnchor}`}>
+            {t('adminPeople.add.title')}
+          </a>
+        )}
       </PageHead>
       {notice?.said === 'removed' ? (
         // The way back from one wrong tap, right where it is said (A-5).
@@ -106,16 +109,18 @@ export async function PeoplePage({
               ? t('adminPeople.removed.unnamed')
               : t('adminPeople.removed', { name: notice.name })}
           </p>
-          <form action={putBackPersonAction}>
-            <input type="hidden" name="league" value={here.slug} />
-            <input type="hidden" name="personId" value={notice.thing} />
-            <input type="hidden" name={requestTokenField} value={crypto.randomUUID()} />
-            <button type="submit" className="ui-button">
-              {notice.name === undefined
-                ? t('adminPeople.putBack.submit')
-                : t('adminPeople.putBack.submitNamed', { name: notice.name })}
-            </button>
-          </form>
+          {locked ? null : (
+            <form action={putBackPersonAction}>
+              <input type="hidden" name="league" value={here.slug} />
+              <input type="hidden" name="personId" value={notice.thing} />
+              <input type="hidden" name={requestTokenField} value={crypto.randomUUID()} />
+              <button type="submit" className="ui-button">
+                {notice.name === undefined
+                  ? t('adminPeople.putBack.submit')
+                  : t('adminPeople.putBack.submitNamed', { name: notice.name })}
+              </button>
+            </form>
+          )}
         </StaffNotice>
       ) : null}
       {notice === undefined ? null : (
@@ -205,6 +210,7 @@ export async function PeoplePage({
         league={here}
         pageUrl={pageUrl}
         addUrl={(name) => leagueUrl(here, 'admin-area', { area, query: { add: name } })}
+        locked={locked}
         teamsByPerson={teamsByPerson}
       />
 
@@ -236,12 +242,15 @@ function List({
   league,
   pageUrl,
   addUrl,
+  locked,
   teamsByPerson,
 }: {
   /** The list with the add form holding this name ("or add them" under a search). */
   readonly addUrl: (name: string) => string;
   readonly ask: PeopleAsk;
   readonly list: Awaited<ReturnType<typeof readPeopleList>>;
+  /** Locked (archived or suspended): no way to the add form, which is not drawn. */
+  readonly locked: boolean;
   readonly league: { readonly id: string; readonly slug: string };
   readonly pageUrl: (page: number) => string;
   /** Each person's teams this season, written beside the name: two Jon Smiths told apart. */
@@ -259,7 +268,9 @@ function List({
     return ask.search === undefined && ask.page === 1 ? (
       <EmptyPanel
         text={t('adminPeople.empty')}
-        action={{ href: `#${addPersonAnchor}`, label: t('adminPeople.add.title') }}
+        action={
+          locked ? undefined : { href: `#${addPersonAnchor}`, label: t('adminPeople.add.title') }
+        }
       />
     ) : ask.page > 1 ? (
       // Past the end (an old link, ?page=999): the way back to the first page.
@@ -271,10 +282,14 @@ function List({
       // Nobody of that name: "Add …" carries what was typed into the add form.
       <EmptyPanel
         text={t('adminPeople.noMatch')}
-        action={{
-          href: `${addUrl(ask.search ?? '')}#${addPersonAnchor}`,
-          label: t('adminPeople.noMatch.add', { name: ask.search ?? '' }),
-        }}
+        action={
+          locked
+            ? undefined
+            : {
+                href: `${addUrl(ask.search ?? '')}#${addPersonAnchor}`,
+                label: t('adminPeople.noMatch.add', { name: ask.search ?? '' }),
+              }
+        }
       />
     );
   }
