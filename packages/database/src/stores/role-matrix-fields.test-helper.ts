@@ -680,7 +680,15 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
     all: ['gamesDecided', 'moves[]'],
   },
   'leagues.read_setup': {
-    all: ['currentSeasonId', 'offered', 'plannedTeamCount', 'setUpAt', 'sport.key', 'sport.name', 'type'],
+    all: [
+      'currentSeasonId',
+      'offered',
+      'plannedTeamCount',
+      'setUpAt',
+      'sport.key',
+      'sport.name',
+      'type',
+    ],
   },
   'leagues.read_league_settings': {
     all: [

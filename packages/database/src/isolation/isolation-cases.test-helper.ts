@@ -54,6 +54,7 @@ import {
   findInvitationByTokenHash,
   findProgramBySlug,
   findProgramId,
+  findProgramSport,
   findRoleGrant,
   findSeasonProgramId,
   hasPendingInvitation,
@@ -84,6 +85,7 @@ import {
   updateLeagueWording,
   updateLeagueSetup,
   updateLeagueStatus,
+  updateProgramSport,
   markLeagueDeleted,
   writeSettingValue,
 } from '../queries/index.ts';
@@ -134,6 +136,19 @@ registerIsolationCase({
   subject: findProgramBySlug,
   name: 'find by a short name both leagues use (the default program)',
   run: (scope) => findProgramBySlug(scope, 'main'),
+});
+
+registerIsolationCase({
+  subject: findProgramSport,
+  name: "read the sport of the target's program (step 2.290)",
+  run: (scope, target) => findProgramSport(scope, target.programId),
+});
+
+registerIsolationCase({
+  subject: updateProgramSport,
+  name: "change the sport of the target's program (step 2.290)",
+  run: (scope, target) =>
+    updateProgramSport(scope, target.programId, { key: 'other', name: 'Harness sport' }),
 });
 
 registerIsolationCase({
