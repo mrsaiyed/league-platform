@@ -253,6 +253,12 @@ export type TeamsStore = {
    * undefined if there is none (T-892).
    */
   readonly lineageRosterVisibility: (teamId: string) => Promise<string | undefined>;
+  /**
+   * The teams of this team's lineage whose season comes after its own (not in the bin, of a
+   * season not in the bin, ordered as lineageRosterVisibility orders them), oldest first;
+   * none for a team not in this league (S-259, fix 4 of step 2.219).
+   */
+  readonly laterLineageTeamIds: (teamId: string) => Promise<readonly string[]>;
   /** The program a season belongs to (where a team's permission is checked), or undefined. */
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
   /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */

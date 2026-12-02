@@ -13,6 +13,7 @@ import {
   reviewTablePlayer,
   findScheduleDraft,
   findLineageRosterVisibility,
+  findLaterLineageTeamIds,
   findSeasonProgramId,
   findSeasonRules,
   lockLeagueRow,
@@ -78,6 +79,7 @@ export function teamsStore(scope: LeagueScope): TeamsStore {
       }
     },
     lineageRosterVisibility: (teamId) => findLineageRosterVisibility(scope, teamId),
+    laterLineageTeamIds: (teamId) => findLaterLineageTeamIds(scope, teamId),
     seasonProgramId: (seasonId) => findSeasonProgramId(scope, seasonId),
     seasonArchived: (seasonId) => seasonIsArchived(scope, seasonId),
     listTablePlayers: (seasonId) => listTablePlayersToReview(scope, seasonId),

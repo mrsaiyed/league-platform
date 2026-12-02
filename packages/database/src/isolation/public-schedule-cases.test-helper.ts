@@ -22,6 +22,7 @@ import {
 } from '../queries/index.ts';
 import { listGameTeams } from '../queries/list-game-teams.ts';
 import { findLineageRosterVisibility } from '../queries/find-lineage-roster-visibility.ts';
+import { findLaterLineageTeamIds } from '../queries/find-later-lineage-team-ids.ts';
 import {
   lineageRosterVisibilitySql,
   rosterVisibilitySql,
@@ -420,5 +421,50 @@ registerIsolationCase({
     const read = await findLineageRosterVisibility(scope, target.teamId);
     await keep('shown');
     return read ?? 'nothing';
+  },
+});
+
+/**
+ * Fix 4 of step 2.219: the later teams of a lineage, which the roster setting also sets.
+ * The target's team shares a lineage with one of the scope's and its season starts last,
+ * so a read that crossed leagues would list the target's team as later than the scope's.
+ */
+const sharedLineageLater = async (inTarget: LeagueScope, target: LeagueRecords): Promise<void> => {
+  await sharedLineageKeptToStaff(inTarget, target);
+  await transactionOf(inTarget)
+    .updateTable('seasons')
+    .set({ starts_on: '2999-09-01' })
+    .where('league_id', '=', inTarget.leagueId)
+    .where('id', '=', target.seasonId)
+    .execute();
+};
+
+registerIsolationCase({
+  subject: findLaterLineageTeamIds,
+  name: "list the later teams of the scope's own team's lineage, the target's team of the same lineage starting last",
+  arrange: sharedLineageLater,
+  run: async (scope) => findLaterLineageTeamIds(scope, await ownTeamOfSharedLineage(scope)),
+});
+
+registerIsolationCase({
+  subject: findLaterLineageTeamIds,
+  name: "list the later teams of the target's team, the scope's own team of the same lineage starting after it",
+  arrange: sharedLineageLater,
+  run: async (scope, target) => {
+    const own = await ownTeamOfSharedLineage(scope);
+    const trx = transactionOf(scope);
+    const { season_id: seasonId } = await trx
+      .selectFrom('teams')
+      .select('season_id')
+      .where('league_id', '=', scope.leagueId)
+      .where('id', '=', own)
+      .executeTakeFirstOrThrow();
+    await trx
+      .updateTable('seasons')
+      .set({ starts_on: '3000-09-01' })
+      .where('league_id', '=', scope.leagueId)
+      .where('id', '=', seasonId)
+      .execute();
+    return findLaterLineageTeamIds(scope, target.teamId);
   },
 });

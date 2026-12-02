@@ -110,6 +110,7 @@ export { findProgramId } from './find-program-id.ts';
 export { findRoleGrant } from './find-role-grant.ts';
 export { findSeason, type SeasonRow } from './find-season.ts';
 export { findLineageRosterVisibility } from './find-lineage-roster-visibility.ts';
+export { findLaterLineageTeamIds } from './find-later-lineage-team-ids.ts';
 export { findSeasonProgramId } from './find-season-program-id.ts';
 export { findPublicSeason, type FoundPublicSeason } from './find-public-season.ts';
 export { findPublicGameFacts, type PublicGameFactsRow } from './find-public-game-facts.ts';

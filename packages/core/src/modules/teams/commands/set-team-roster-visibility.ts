@@ -7,12 +7,18 @@
 // It may be set on a team of a completed (archived) season, an exception to O-12 for this
 // command alone (fix 3 of step 2.219): it changes what the public site shows, never a
 // result, and a team not tied to the next season by lineage can be reached no other way.
-// The save names the version it started from (T-46).
+// It sets the value on the team and on every LATER team of its lineage (by its season's
+// start, not in the bin), in the one transaction, so the newest team, which the public
+// site follows (roster-visibility-sql.ts), always carries the admin's latest choice; an
+// earlier team's own row is left as it is (fix 4 of step 2.219). Each team touched is
+// checked at its own program, and one the admin may not change refuses the whole change.
+// The save names the version it started from (T-46); a later team is saved at the
+// version read in the same transaction.
 import { z } from 'zod';
 import { leagueScope, recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
-import { mayChangeTeams } from '../policy.ts';
-import type { TeamsTx } from '../ports.ts';
+import { mayChangeTeams, teamScope } from '../policy.ts';
+import type { TeamRecord, TeamsTx } from '../ports.ts';
 import { teamRosterVisibility } from '../team-fields.ts';
 
 export type SetTeamRosterVisibilityError = {
@@ -27,7 +33,14 @@ export const setTeamRosterVisibility = defineCommand({
     version: z.number().int().positive(),
     rosterVisibility: teamRosterVisibility,
   }),
-  allowed: async (context, _input, tx: TeamsTx) => mayChangeTeams(context, tx, leagueScope),
+  allowed: async (context, input, tx: TeamsTx) => {
+    if (!(await mayChangeTeams(context, tx, leagueScope))) return false;
+    const touched = [input.teamId, ...(await tx.teams.laterLineageTeamIds(input.teamId))];
+    for (const teamId of touched) {
+      if (!(await mayChangeTeams(context, tx, await teamScope(tx, teamId)))) return false;
+    }
+    return true;
+  },
   run: async ({
     context,
     input,
@@ -36,18 +49,27 @@ export const setTeamRosterVisibility = defineCommand({
     const team = await tx.teams.find(input.teamId);
     if (team === undefined || team.binned) return fail({ code: 'team-not-found' });
     if (team.version !== input.version) return fail({ code: 'changed-since-read' });
-    if (team.rosterVisibility === input.rosterVisibility) return ok({ version: team.version });
-    const updated = await tx.teams.update(
-      team.id,
-      { rosterVisibility: input.rosterVisibility },
-      input.version,
-    );
-    if (typeof updated !== 'number') return fail({ code: 'changed-since-read' });
-    await recordActivity(tx, context, {
-      action: 'teams.set_roster_visibility',
-      target: { type: 'team', id: team.id },
-      details: { rosterVisibility: input.rosterVisibility },
-    });
-    return ok({ version: updated });
+    const later: TeamRecord[] = [];
+    for (const id of await tx.teams.laterLineageTeamIds(team.id)) {
+      const found = await tx.teams.find(id);
+      if (found !== undefined && !found.binned) later.push(found);
+    }
+    let version = team.version;
+    for (const each of [team, ...later]) {
+      if (each.rosterVisibility === input.rosterVisibility) continue;
+      const updated = await tx.teams.update(
+        each.id,
+        { rosterVisibility: input.rosterVisibility },
+        each.version,
+      );
+      if (typeof updated !== 'number') return fail({ code: 'changed-since-read' });
+      if (each.id === team.id) version = updated;
+      await recordActivity(tx, context, {
+        action: 'teams.set_roster_visibility',
+        target: { type: 'team', id: each.id },
+        details: { rosterVisibility: input.rosterVisibility },
+      });
+    }
+    return ok({ version });
   },
 });

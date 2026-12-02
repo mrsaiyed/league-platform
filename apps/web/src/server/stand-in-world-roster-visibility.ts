@@ -15,6 +15,7 @@ type Season = {
 
 const statusOrder = { completed: 0, active: 1, draft: 2 } as const;
 type Team = {
+  readonly id?: string;
   readonly seasonId: string;
   readonly lineageId: string;
   readonly binned: boolean;
@@ -22,14 +23,30 @@ type Team = {
 };
 type World = { readonly seasons: readonly Season[]; readonly teams: readonly Team[] };
 
+/** Where a team's season stands in its lineage's order: later seasons sort after. */
+function seasonOrder(s: World, team: Team): string {
+  const at = s.seasons.findIndex((x) => x.id === team.seasonId);
+  const season = s.seasons[at];
+  const rank = season === undefined ? 0 : statusOrder[season.status];
+  return `${season?.startsOn ?? '9999-12-31'}/${rank}/${String(at).padStart(6, '0')}`;
+}
+
+/**
+ * The ids of the lineage's teams whose season comes after this team's (not in the bin),
+ * oldest first: setting the team's roster setting sets them too (fix 4 of step 2.219).
+ */
+export function worldLaterLineageTeamIds(s: World, team: Team): readonly string[] {
+  const own = seasonOrder(s, team);
+  return s.teams
+    .filter((t) => !t.binned && t.lineageId === team.lineageId)
+    .filter((t) => s.seasons.some((x) => x.id === t.seasonId) && seasonOrder(s, t) > own)
+    .sort((a, b) => seasonOrder(s, a).localeCompare(seasonOrder(s, b)))
+    .flatMap((t) => (t.id === undefined ? [] : [t.id]));
+}
+
 /** The roster setting of the newest team of the lineage not in the bin, or undefined. */
 export function worldLineageRosterVisibility(s: World, lineageId: string): string | undefined {
-  const when = (team: Team): string => {
-    const at = s.seasons.findIndex((x) => x.id === team.seasonId);
-    const season = s.seasons[at];
-    const rank = season === undefined ? 0 : statusOrder[season.status];
-    return `${season?.startsOn ?? '9999-12-31'}/${rank}/${String(at).padStart(6, '0')}`;
-  };
+  const when = (team: Team): string => seasonOrder(s, team);
   let newest: Team | undefined;
   for (const team of s.teams) {
     if (team.binned || team.lineageId !== lineageId) continue;

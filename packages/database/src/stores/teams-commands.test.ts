@@ -480,4 +480,58 @@ describe("a team's roster setting on the database (S-259)", () => {
     expect(await rosterOf(first.teamId)).toMatchObject({ roster_visibility: 'shown' });
     expect(await rosterOf(third.teamId)).toMatchObject({ roster_visibility: 'staff' });
   });
+
+  it('sets the team and every later team of its lineage, never an earlier one (S-259, fix 4)', async () => {
+    const a = await league();
+    const seasonOn = async (startsOn: string) => {
+      const id = await newSeason(pglite, a.leagueId, a.defaultProgramId);
+      await pglite.query('update seasons set starts_on = $2 where id = $1', [id, startsOn]);
+      return id;
+    };
+    await pglite.query(`update seasons set starts_on = '2025-09-01' where id = $1`, [a.seasonId]);
+    const last = value(await createTeam(a.as, { ...hawks, seasonId: a.seasonId }, deps));
+    const continuing = (seasonId: string) =>
+      createTeam(a.as, { ...hawks, seasonId, sameTeamAs: last.teamId }, deps);
+    // Made out of order: the season's start, not the order made, says which is later.
+    const next = value(await continuing(await seasonOn('2027-09-01')));
+    const binnedLater = value(await continuing(await seasonOn('2028-09-01')));
+    const current = value(await continuing(await seasonOn('2026-09-01')));
+    value(await removeTeam(a.as, { teamId: binnedLater.teamId }, deps));
+    // The gap: this season's team kept to staff while next season's draft team says shown
+    // left last season public, since the newest team decides.
+    expect(
+      await setTeamRosterVisibility(
+        a.as,
+        { teamId: current.teamId, version: 1, rosterVisibility: 'staff' },
+        deps,
+      ),
+    ).toEqual({ ok: true, value: { version: 2 } });
+    expect(await rosterOf(current.teamId)).toMatchObject({ roster_visibility: 'staff' });
+    expect(await rosterOf(next.teamId)).toMatchObject({ roster_visibility: 'staff', version: 2 });
+    // An earlier team's own row is left as it is; the public site withholds it through the
+    // newest team. A team in the bin is not touched.
+    expect(await rosterOf(last.teamId)).toMatchObject({ roster_visibility: 'shown', version: 1 });
+    expect(await rosterOf(binnedLater.teamId)).toMatchObject({ roster_visibility: 'shown' });
+    const newest = await one<{ roster_visibility: string }>(
+      pglite,
+      `select roster_visibility from teams where lineage_id = (select lineage_id from teams where id = $1)
+          and deleted_at is null order by (select starts_on from seasons where id = season_id) desc limit 1`,
+      [last.teamId],
+    );
+    expect(newest).toEqual({ roster_visibility: 'staff' });
+    // Switching this season back shows the lineage again: the later team follows.
+    value(
+      await setTeamRosterVisibility(
+        a.as,
+        { teamId: current.teamId, version: 2, rosterVisibility: 'shown' },
+        deps,
+      ),
+    );
+    expect(await rosterOf(next.teamId)).toMatchObject({ roster_visibility: 'shown', version: 3 });
+    const log = await pglite.query<{ action: string }>(
+      'select action from activity_log where league_id = $1 and action = $2',
+      [a.leagueId, 'teams.set_roster_visibility'],
+    );
+    expect(log.rows).toHaveLength(4);
+  });
 });
