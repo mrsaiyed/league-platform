@@ -136,9 +136,6 @@ export const walkPages = {
     ],
   },
   'walk-an-association.md': {
-    '2.290': [
-      'Only basketball has live scoring. Other sports keep final scores, with draws and points as the sport usually has them. You can change any of it later.',
-    ],
     2.292: ['Leagues you own', 'Draft, not published yet', 'Open now', 'All your leagues'],
     2.75: [
       'Import people and teams',
