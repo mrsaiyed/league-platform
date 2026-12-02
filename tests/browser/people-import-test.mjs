@@ -318,6 +318,14 @@ if (browser) {
         (await page.locator('[data-same-group]').count()) === 2 &&
           (await page.locator('input[name^="same-"]:checked').count()) === 0,
       );
+      // Step 2.298: before any answer the count is a range (each group one person, or two).
+      const before = await reportOf(page).locator('[data-people-count]').innerText();
+      note(
+        'unanswered, the preview counts 2 people, or up to 4',
+        before ===
+          'The file names 2 people, or up to 4 if the same-named rows are different people.',
+        before,
+      );
       await checkPage(page, 'a preview with rows of one name');
       await page.locator('input[name="same-2"][value="apart"]').check();
       await press(page, 'Add the people and teams', 'Some rows have the same name.');
@@ -329,6 +337,12 @@ if (browser) {
       note(
         'and leaves the other unanswered',
         (await page.locator('input[name="same-4"]:checked').count()) === 0,
+      );
+      const kept = await reportOf(page).locator('[data-people-count]').innerText();
+      note(
+        'the refused page counts the answered group as two: 3 people, or up to 4',
+        kept === 'The file names 3 people, or up to 4 if the same-named rows are different people.',
+        kept,
       );
       await page.locator('input[name="same-4"][value="one"]').check();
       await press(page, 'Add the people and teams', 'The people and teams were added.');

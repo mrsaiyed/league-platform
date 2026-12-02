@@ -177,3 +177,49 @@ describe('the fixture import screen actions', () => {
     ).toEqual({ ok: false, code: 'not-reading', importId });
   });
 });
+
+// Step 2.298 (2.296 review L3): each kind's discard is its own action and reads only its
+// own kind, so a fixtures discard never reaches a people import, nor the other way round.
+describe('the two discards', () => {
+  const peopleFile = { name: 'people.csv', text: 'First name,Last name\nMadeup,Person' };
+
+  it('forgets a people upload only by its own action, and a fixtures one only by its own', async () => {
+    const { as, ports, seasonOf, upload } = setup();
+    const season = await seasonOf();
+    const people = await runImportAction(
+      'upload-people',
+      { text: {}, file: peopleFile },
+      as(owner),
+      ports.deps,
+      season,
+    );
+    expect(people.ok).toBe(true);
+    const peopleId = people.ok ? people.importId : '';
+    const fixtures = await upload(owner);
+    const fixturesId = fixtures.ok ? fixtures.importId : '';
+    const discard = (action: 'discard' | 'discard-people', importId: string) =>
+      runImportAction(action, { text: { importId } }, as(owner), ports.deps, season);
+    // Each reached its own command: the stand-in read both at once, so neither is reading.
+    expect(await discard('discard-people', peopleId)).toEqual({
+      ok: false,
+      code: 'not-reading',
+      importId: peopleId,
+    });
+    expect(await discard('discard', fixturesId)).toEqual({
+      ok: false,
+      code: 'not-reading',
+      importId: fixturesId,
+    });
+    // The wrong kind is not found, never tried as the other kind.
+    expect(await discard('discard', peopleId)).toEqual({
+      ok: false,
+      code: 'import-not-found',
+      importId: peopleId,
+    });
+    expect(await discard('discard-people', fixturesId)).toEqual({
+      ok: false,
+      code: 'import-not-found',
+      importId: fixturesId,
+    });
+  });
+});

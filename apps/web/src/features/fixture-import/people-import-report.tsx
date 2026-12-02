@@ -1,9 +1,9 @@
 // A people-and-teams import's preview and result on the import screen (step 2.75): what
 // applying creates, the rows that may be people already in the league (shown, never merged
 // without the admin's choice, S-281), the birth dates to check before adding, and undo.
-import type { PeopleImportView } from '@srleagues/core';
+import { peopleCountOf, type PeopleImportView } from '@srleagues/core';
 import { locale, t } from '../../server/messages.ts';
-import { applyPeopleAction, discardImportAction, undoPeopleAction } from './actions.ts';
+import { applyPeopleAction, discardPeopleAction, undoPeopleAction } from './actions.ts';
 import type { PeopleChoices } from './run-import-action.ts';
 
 const nameList = new Intl.ListFormat(locale, { style: 'short', type: 'conjunction' });
@@ -51,6 +51,8 @@ export function PeopleImportReport({
   const none = t('admin.import.none');
   const chosen = new Map(kept?.duplicates.map((d) => [d.rowNumber, d.personId]));
   const answered = new Map(kept?.sameInFile.map((g) => [g.rowNumber, g.onePerson]));
+  // Step 2.298: each group of one name counted by its answer; while one has none, a range.
+  const people = peopleCountOf(view, answered);
   return (
     <section
       aria-labelledby="people-import-report"
@@ -68,7 +70,7 @@ export function PeopleImportReport({
           <a className="ui-button" href={reloadHref}>
             {t('admin.import.reload')}
           </a>
-          <form action={discardImportAction}>
+          <form action={discardPeopleAction}>
             <Fields league={league} view={view} />
             <button type="submit" className="ui-button" data-kind="danger">
               {t('admin.import.discard')}
@@ -90,7 +92,11 @@ export function PeopleImportReport({
         <>
           <p>
             {t.plural('admin.import.rowsRead', view.rowsRead)}{' '}
-            {t.plural('admin.import.people.count', view.peopleCount)}{' '}
+            <span data-people-count={`${people.fewest}-${people.most}`}>
+              {people.fewest === people.most
+                ? t.plural('admin.import.people.count', people.fewest)
+                : t.plural('admin.import.people.countUpTo', people.fewest, { most: people.most })}
+            </span>{' '}
             {t.plural('admin.import.people.rosterCount', view.rosterCount)}
           </p>
           {view.teamsToCreate.length > 0 ? (

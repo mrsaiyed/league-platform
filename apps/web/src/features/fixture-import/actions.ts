@@ -92,6 +92,9 @@ export async function undoImportAction(form: FormData): Promise<never> {
 export async function discardImportAction(form: FormData): Promise<never> {
   return act('discard', form);
 }
+export async function discardPeopleAction(form: FormData): Promise<never> {
+  return act('discard-people', form);
+}
 export async function uploadPeopleAction(form: FormData): Promise<never> {
   return act('upload-people', form);
 }
