@@ -726,6 +726,9 @@ export const enTracker = {
   'tracker.say.outRecorded': '{player} is out. The foul was recorded anyway.',
   'tracker.say.periodEnd': 'End of {period}.',
   'tracker.say.periodStart': 'Start of {period}. Clock set to {clock}.',
+  // A finger's tap or drop on a tile that had just moved by itself (another table, a sync) is not
+  // taken: it may have been meant for whoever was there before (the review of 2.63, part 3).
+  'tracker.say.playersMoved': 'The players just moved. Tap again.',
   'tracker.say.storage':
     'This device could not keep that tap, so it was not recorded. Tap it again.',
   'tracker.say.subAcrossTeams': 'Substitutions have to stay within one team.',
