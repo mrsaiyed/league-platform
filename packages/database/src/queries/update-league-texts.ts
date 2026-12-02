@@ -1,4 +1,4 @@
-// Keeps the league's own site texts (step 2.285, T-922; 0052), only if the league is still
+// Keeps the league's own site texts (step 2.285, T-922; 0053), only if the league is still
 // at `version` (T-46; the database adds one to the version itself, 0002).
 import type { LeagueTexts } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';

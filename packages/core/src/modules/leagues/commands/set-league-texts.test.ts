@@ -113,7 +113,7 @@ describe('setLeagueTexts', () => {
     ['an About too long', { about: 'A'.repeat(8001) }],
     ['Rules too long', { rules: 'R'.repeat(8001) }],
     ['a control character in About', { about: 'Bell \u0007' }],
-    // Each class the table's checks refuse (0052), refused here in words first (review M1).
+    // Each class the table's checks refuse (0053), refused here in words first (review M1).
     ['a vertical tab in About', { about: 'One\u000bTwo' }],
     ['a C1 control character in About', { about: 'Next\u0085line' }],
     ['a C1 control character in Rules', { rules: 'Escape \u009b' }],

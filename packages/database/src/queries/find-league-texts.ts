@@ -1,5 +1,5 @@
 // The league's own site texts (step 2.285, T-922): its description, About, Rules and
-// contact link, whether the contact email is shown (0052, S-283), and that email. Undefined if
+// contact link, whether the contact email is shown (0053, S-283), and that email. Undefined if
 // the league is in the bin or out of sight.
 import type { LeagueTexts } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
