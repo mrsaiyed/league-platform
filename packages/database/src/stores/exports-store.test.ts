@@ -123,6 +123,19 @@ describe("a league's export (step 2.132)", () => {
     expect(files['teams.csv']).toContain('Otherleague Leak');
   });
 
+  it('carries each program\'s sport, and the name typed for "Another sport" (step 2.290)', async () => {
+    await pglite.query(
+      `update programs set sport_key = 'other', sport_name = 'Cricket' where league_id = $1`,
+      [other.leagueId],
+    );
+    const { files } = await exported(other, 'other-sport');
+    const sport = (files['settings.csv'] ?? '').split('\r\n').filter((l) => l.includes(',sport,'));
+    expect(sport).toHaveLength(1);
+    expect(sport[0]).toMatch(/^program,.*,,sport,"\{""key"":""other"",""name"":""Cricket""\}"$/);
+    const { files: demoFiles } = await exported(demo, 'demo-sport');
+    expect(demoFiles['settings.csv']).toContain(',sport,"{""key"":""basketball"",""name"":null}"');
+  });
+
   it('run twice for one request makes one export, and asking twice makes one request', async () => {
     const first = await exported(other, 'other-2');
     const again = await run(as(other.leagueId), (tx) =>

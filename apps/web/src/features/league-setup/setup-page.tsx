@@ -232,7 +232,11 @@ function SportChoice({
           name="sportName"
           maxLength={sportNameMax}
           defaultValue={sport.name ?? ''}
+          aria-describedby="league-setup-sport-name-hint"
         />
+        <small id="league-setup-sport-name-hint" className="ui-field-help">
+          {t('leagueSetup.sport.otherNameHint')}
+        </small>
       </p>
       <p>{t('leagueSetup.sport.sub')}</p>
     </fieldset>

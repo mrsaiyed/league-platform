@@ -20,6 +20,7 @@
 import {
   defaultSeasonRules,
   sportNameMax,
+  sportKeys,
   sportOf,
   startingColors,
   startingDesignKeys,
@@ -116,7 +117,7 @@ export const createLeague = defineCommand({
       contactEmail: z.email().max(320).optional(),
       /** Where the league plays (P3 §1 step 2); the same limits as the leagues table (0014). */
       city: z.string().trim().min(1).max(100).optional(),
-      sportKey: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+      sportKey: z.enum(sportKeys),
       /** "Another sport" (step 2.290): the name the owner typed; left out for a sport of the list. */
       sportName: z.string().trim().min(1).max(sportNameMax).optional(),
       /** Made in the default program, in draft, as the current season. */

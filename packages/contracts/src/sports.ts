@@ -71,7 +71,7 @@ export const sportKeys: readonly SportKey[] = sports.map((sport) => sport.key);
 /** The sport a league is made for when none is chosen. */
 export const defaultSportKey: SportKey = sports[0].key;
 
-/** The longest typed name of "Another sport" (the column's own limit, migration 0055). */
+/** The longest typed name of "Another sport" (the column's own limit, migration 0052). */
 export const sportNameMax = 60;
 
 /** Whether a stored or sent value is one of the sports' keys. */

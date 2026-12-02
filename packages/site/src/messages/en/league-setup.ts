@@ -88,9 +88,11 @@ export const enLeagueSetup = {
   'leagueSetup.sport.baseball': 'Baseball',
   'leagueSetup.sport.basketball': 'Basketball',
   'leagueSetup.sport.flag_football': 'Flag football',
-  'leagueSetup.sport.football': 'Football',
+  'leagueSetup.sport.football': 'American football',
   'leagueSetup.sport.other': 'Another sport',
   'leagueSetup.sport.otherName': 'Another sport: its name',
+  'leagueSetup.sport.otherNameHint':
+    'Only for "Another sport": with a sport of the list it is not kept.',
   'leagueSetup.sport.soccer': 'Soccer',
   'leagueSetup.sport.softball': 'Softball',
   'leagueSetup.sport.sub':

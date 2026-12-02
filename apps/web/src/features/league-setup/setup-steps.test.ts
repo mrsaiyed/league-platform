@@ -1,3 +1,5 @@
+import { sports } from '@srleagues/contracts';
+import { en } from '@srleagues/site';
 import { describe, expect, it } from 'vitest';
 import { countOf, nextSetupStep, setupStepNumber, setupStepOf } from './setup-steps.ts';
 
@@ -20,5 +22,12 @@ describe('the set-up screens', () => {
     expect(countOf('', 0, 12)).toBeUndefined();
     expect(countOf('-1', 0, 12)).toBeUndefined();
     expect(countOf('2.5', 0, 12)).toBeUndefined();
+  });
+
+  it('has a name in the message files for every sport of the list (step 2.290 review L5)', () => {
+    const missing = sports
+      .map((sport) => `leagueSetup.sport.${sport.key}`)
+      .filter((key) => !Object.hasOwn(en, key));
+    expect(missing).toEqual([]);
   });
 });

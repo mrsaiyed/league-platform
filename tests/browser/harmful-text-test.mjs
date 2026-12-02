@@ -141,6 +141,8 @@ const FIELDS = {
   '/[league]/admin/settings/setup': {
     name: "the set-up's name and place screen",
     city: "the set-up's name and place screen",
+    // Step 2.290: the set-up's type screen, "Another sport: its name" (opened by SETUP_PAGES).
+    sportName: "the set-up's sport",
   },
   '/[league]/admin/teams': { name: 'a team is added', shortName: 'a team is added' },
   '/[league]/admin/teams/[team]': {
@@ -1515,6 +1517,14 @@ function questionsOf(source) {
 }
 
 /**
+ * The set-up draws each screen at an address of its own (step 2.269): ROUTES opens Name and
+ * place; the type screen holds the sport's name box (step 2.290).
+ */
+const SETUP_PAGES = [
+  ['/[league]/admin/settings/setup', '/north-valley/admin/settings/setup?step=type'],
+];
+
+/**
  * League settings and Season settings draw each section, and each setting, on a page of its
  * own (step 2.267, T-820, T-822): one route, many addresses. Each is read as every role, its
  * fields written down under the route and posted the attack by hand like any other page's.
@@ -1586,6 +1596,7 @@ async function walkEveryRoute() {
         .filter(({ route }) => Object.hasOwn(ROUTES, route))
         .map(({ route }) => [route, ROUTES[route]?.(at) ?? '']),
       ...SETTING_PAGES,
+      ...SETUP_PAGES,
     ];
     for (const [route, address] of visits) {
       note(`${route}: an address to open was found`, address !== '');

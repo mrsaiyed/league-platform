@@ -1,4 +1,4 @@
--- 0055: the name an owner types for "Another sport" (step 2.290, S-285, T-924).
+-- 0052: the name an owner types for "Another sport" (step 2.290, S-285, T-924).
 --
 -- The sports are a data list in packages/contracts (`sports.ts`); a program keeps the
 -- key of its sport in `sport_key` (0003). "Another sport" has no name of ours, so the

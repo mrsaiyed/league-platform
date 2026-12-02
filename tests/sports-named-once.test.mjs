@@ -30,7 +30,16 @@ const names = [
   'lacrosse',
   'rugby',
 ];
-const named = new RegExp(`\\b(${names.map((n) => n.replace(/_/g, '[ _-]')).join('|')})\\b`, 'i');
+const namedWords = new RegExp(`\\b(${names.map((n) => n.replace(/_/g, ' ')).join('|')})\\b`);
+
+/** A line's words: identifiers split at a capital (`isSoccer`), `_` and `-`, all lower case. */
+function words(text) {
+  return text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .toLowerCase();
+}
+const named = { test: (text) => namedWords.test(words(text)) };
 
 /** Every code file git knows of that the rule covers. */
 function codeFiles() {
@@ -60,10 +69,25 @@ test('the check knows every sport of the list but basketball', () => {
 });
 
 test('it fails on a file outside the list that names a sport', () => {
-  const planted = { 'packages/core/src/x.ts': "if (sport === 'soccer') draws = true;" };
+  const planted = {
+    'packages/core/src/a.ts': "if (sport === 'soccer') draws = true;",
+    'packages/core/src/b.ts': 'const draws = isSoccer(league);',
+    'packages/core/src/c.ts': 'export const soccerRules = {};',
+    'packages/core/src/d.ts': 'const SOCCER_POINTS = 3;',
+    'packages/core/src/e.sql': 'select sport_soccer from programs;',
+    'packages/core/src/f.ts': 'const flagFootball = true;',
+    'packages/core/src/g.ts': 'const sportKey = basketballKey;',
+  };
   assert.deepEqual(
     filesNamingASport(Object.keys(planted), (file) => planted[file]),
-    ['packages/core/src/x.ts:1'],
+    [
+      'packages/core/src/a.ts:1',
+      'packages/core/src/b.ts:1',
+      'packages/core/src/c.ts:1',
+      'packages/core/src/d.ts:1',
+      'packages/core/src/e.sql:1',
+      'packages/core/src/f.ts:1',
+    ],
   );
 });
 
