@@ -62,6 +62,7 @@ export async function listSeasonAwards(
         .on('teams.deleted_at', 'is', null),
     )
     .select([
+      'awards.id as award_id',
       'awards.award_type_id as award_type_id',
       'award_types.name as type_name',
       'award_types.sort_order as type_sort',
@@ -130,6 +131,7 @@ export async function listSeasonAwards(
     placesOf.set(place.person_id, list);
   }
   return rows.map((row) => ({
+    awardId: row.award_id,
     awardTypeId: row.award_type_id,
     typeName: row.type_name,
     typeSort: row.type_sort,

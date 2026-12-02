@@ -1661,7 +1661,24 @@ const gameCommandRows: readonly Row[] = [
     command: 'content.read_season_awards',
     name: "read a season's awards given and whom they may go to",
     needs: 'content.edit',
-    prepare: async (league) => ({ input: { seasonId: (await handAward(league)).seasonId } }),
+    // A player of the team given an award of their own too (fix round 1 of 2.305): who may
+    // see people is given them by name and to choose; an editor, who may not, neither.
+    prepare: async (league) => {
+      const award = await handAward(league);
+      const person = await one<{ id: string }>(
+        pglite,
+        `insert into people (league_id, first_name, last_name, is_minor)
+         values ($1, 'Made-up', 'Awarded', true) returning id`,
+        [league.leagueId],
+      );
+      await newRosterEntry(pglite, league.leagueId, award.teamId, person.id);
+      await pglite.query(
+        `insert into awards (league_id, season_id, award_type_id, person_id)
+         values ($1, $2, $3, $4)`,
+        [league.leagueId, award.seasonId, award.typeId, person.id],
+      );
+      return { input: { seasonId: award.seasonId } };
+    },
     run: (c, i) => readSeasonAwards(c, i, contentDeps),
   },
   // A season's sponsors (step 2.283): `content.edit` over the whole league, written from P4 §3.

@@ -26,7 +26,7 @@ export const giveAward = defineCommand({
     if (!(await tx.content.seasonThere(input.seasonId))) return fail({ code: 'season-not-found' });
     const type = await tx.content.findAwardType(input.awardTypeId);
     if (type === undefined) return fail({ code: 'award-type-not-found' });
-    const problem = await winnerProblem(tx, input.seasonId, type.cadence, input);
+    const problem = await winnerProblem(context, tx, input.seasonId, type.cadence, input);
     if (problem !== undefined) return fail(problem);
     const awardId = await tx.content.giveAward(input);
     await recordActivity(tx, context, {

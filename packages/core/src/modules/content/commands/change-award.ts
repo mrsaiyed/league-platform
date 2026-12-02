@@ -30,7 +30,7 @@ export const changeAward = defineCommand({
     if (award === undefined) return fail({ code: 'award-not-found' });
     if (award.version !== input.version) return fail({ code: 'changed-since-read' });
     if (!(await tx.content.seasonThere(award.seasonId))) return fail({ code: 'season-not-found' });
-    const problem = await winnerProblem(tx, award.seasonId, award.cadence, input);
+    const problem = await winnerProblem(context, tx, award.seasonId, award.cadence, input);
     if (problem !== undefined) return fail(problem);
     const version = await tx.content.changeAward(input.awardId, input, input.version);
     if (version === undefined) return fail({ code: 'changed-since-read' });

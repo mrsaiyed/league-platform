@@ -22,6 +22,8 @@ export const enError = {
     'A season award is given on no week: choose “No week”.',
   'error.content.change_award.not-in-season': 'Choose a week, a team or a player of this season.',
   'error.content.change_award.one-winner': 'Choose one team or one player.',
+  'error.content.change_award.people-not-allowed':
+    'An award to a player needs someone in the league who may see its people, such as an admin. You can give it to a team.',
   'error.content.change_award.round-needed': 'A weekly award needs its week.',
   'error.content.change_award.season-not-found':
     'This award’s season is in the bin. Bring the season back first.',
@@ -30,6 +32,8 @@ export const enError = {
     'A season award is given on no week: choose “No week”.',
   'error.content.give_award.not-in-season': 'Choose a week, a team or a player of this season.',
   'error.content.give_award.one-winner': 'Choose one team or one player.',
+  'error.content.give_award.people-not-allowed':
+    'An award to a player needs someone in the league who may see its people, such as an admin. You can give it to a team.',
   'error.content.give_award.round-needed': 'A weekly award needs its week.',
   'error.content.give_award.season-not-found': 'That season is in the bin or no longer there.',
   'error.content.move_sponsor.sponsor-not-found':

@@ -43,6 +43,8 @@ export const enAdminSettings = {
   'adminSettings.awards.saved': 'Saved',
   'adminSettings.awards.season': 'Season',
   'adminSettings.awards.show': 'Show',
+  'adminSettings.awards.teamsOnly':
+    'You can give an award to a team. An award to a player needs someone in the league who may see its people, such as an admin.',
   'adminSettings.awards.title': 'Awards',
   'adminSettings.awards.typeRound': '{award} (each week)',
   'adminSettings.awards.typeSeason': '{award} (season)',

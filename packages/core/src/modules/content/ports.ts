@@ -4,6 +4,8 @@
 // these take a league id (T-28).
 import type { CommandTx } from '../../command/index.ts';
 import type { AccessReader, ActivityLog } from '../access/index.ts';
+import type { Audience, StoredSettingRow } from '../leagues/index.ts';
+import type { SeasonAwardRow } from './public-awards.ts';
 
 /** An award the league gives (T3 §awards): its name in the league's words. */
 export type AwardTypeRecord = {
@@ -164,6 +166,15 @@ export type ContentStore = {
   listGivenAwards(seasonId: string): Promise<readonly GivenAwardRecord[]>;
   /** The season's rounds, teams (not in the bin) and the people on them, for the pickers. */
   awardChoices(seasonId: string): Promise<AwardChoices>;
+  /**
+   * The season's awards as its public page reads them (listSeasonAwards): what an admin
+   * screen shows to one who may not see people (fix round 1 of 2.305).
+   */
+  seasonAwardRows(seasonId: string): Promise<readonly SeasonAwardRow[]>;
+  /** The league's audience; undefined when it cannot be read (read as youth). */
+  leagueAudience(): Promise<Audience | undefined>;
+  /** The league's own stored values of one setting (the league level), for its name rules. */
+  leagueSettingRows(key: string): Promise<readonly StoredSettingRow[]>;
   findAward(awardId: string): Promise<GivenAwardRecord | undefined>;
   /** Gives it by hand; its new id. */
   giveAward(
@@ -206,6 +217,8 @@ export type ContentStore = {
       readonly teamIds: readonly string[];
       /** Each must hold a roster place on a team of the season, the bin included (2.299). */
       readonly personIds: readonly string[];
+      /** Refuse a team, or a person or a place on a team, in the bin (by hand, 2.305). */
+      readonly notBinned?: boolean;
     },
   ): Promise<boolean>;
 };

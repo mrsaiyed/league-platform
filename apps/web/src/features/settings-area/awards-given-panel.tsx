@@ -1,7 +1,8 @@
 // League settings → League → Awards, the awards given (step 2.305): for one season, the
 // season's own awards and each week's, each with its winner to change and a Remove button;
-// a form to give any award by hand; and a form to add an award the league gives. Staff see
-// names in full, as on the people screens. It works with no script in the page: the season
+// a form to give any award by hand; and a form to add an award the league gives. Staff who
+// may see people see names in full, as on the people screens; an editor sees each winner as
+// a visitor would, and may choose a team only (fix round 1). It works with no script in the page: the season
 // is chosen by a plain form that reloads the page.
 import { randomUUID } from 'node:crypto';
 import { readSeasonAwards, type SeasonAwardsView } from '@srleagues/core';
@@ -115,7 +116,7 @@ export function GivenAwardsPanel({
             award.teamId !== null
               ? (award.teamName ?? '')
               : award.personId !== null
-                ? (award.personName ?? '')
+                ? (award.personName ?? t('awards.notShown'))
                 : (award.note ?? t('awards.notMatched'));
           const where =
             award.cadence === 'season'
@@ -156,7 +157,7 @@ export function GivenAwardsPanel({
                         value:
                           award.teamId !== null
                             ? `team:${award.teamId}`
-                            : award.personId !== null
+                            : award.personId !== null && shown.view.seesPeople
                               ? `person:${award.personId}`
                               : '',
                         options: winners,
@@ -216,6 +217,7 @@ export function GivenAwardsPanel({
               label: t('adminSettings.awards.winner'),
               value: '',
               options: winners,
+              ...(shown.view.seesPeople ? {} : { help: t('adminSettings.awards.teamsOnly') }),
             },
           ]}
         />

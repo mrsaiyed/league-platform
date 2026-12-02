@@ -34,6 +34,7 @@ const onTeam = { places: [shownTeam] };
 
 function row(overrides: Partial<SeasonAwardRow>): SeasonAwardRow {
   return {
+    awardId: 'award-1',
     awardTypeId: 'type-mvp',
     typeName: 'MVP',
     typeSort: 1,

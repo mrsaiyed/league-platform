@@ -20,6 +20,7 @@ const otherSeasonId = '01900000-0000-7000-8000-000000000052';
 const ownerId = '01900000-0000-7000-8000-0000000000a1';
 const adminId = '01900000-0000-7000-8000-0000000000a2';
 const scorerId = '01900000-0000-7000-8000-0000000000a3';
+const editorId = '01900000-0000-7000-8000-0000000000a4';
 const roundId = '01900000-0000-7000-8000-000000000071';
 const teamId = '01900000-0000-7000-8000-000000000081';
 const otherTeamId = '01900000-0000-7000-8000-000000000082';
@@ -217,6 +218,43 @@ describe('content.give_award (step 2.305)', () => {
       error: { code: 'not-allowed' },
     });
     expect([...scorer.awards, ...archived.awards]).toEqual([]);
+  });
+});
+
+describe('an editor and people (step 2.305, fix round 1)', () => {
+  const grants = [grantOf(adminId, 'admin'), grantOf(editorId, 'editor')];
+
+  it('refuses an editor giving a person, and gives a team', async () => {
+    const w = world({ grants });
+    const input = { seasonId, awardTypeId: playoffsMvp, roundId: null };
+    expect(
+      await giveAward(w.as(editorId), { ...input, personId, teamId: null }, w.deps),
+    ).toMatchObject({ ok: false, error: { code: 'people-not-allowed' } });
+    expect(w.awards).toEqual([]);
+    expect(
+      await giveAward(w.as(editorId), { ...input, personId: null, teamId }, w.deps),
+    ).toMatchObject({ ok: true });
+    expect(w.awards).toMatchObject([{ teamId, personId: null }]);
+  });
+
+  it('refuses an editor changing an award to a person; an admin may', async () => {
+    const w = world({ grants });
+    const given = await giveAward(
+      w.as(adminId),
+      { seasonId, awardTypeId: playoffsMvp, roundId: null, personId: null, teamId },
+      w.deps,
+    );
+    if (!given.ok) throw new Error('not given');
+    const toPerson = { awardId: given.value.awardId, roundId: null, personId, teamId: null };
+    expect(await changeAward(w.as(editorId), { ...toPerson, version: 1 }, w.deps)).toMatchObject({
+      ok: false,
+      error: { code: 'people-not-allowed' },
+    });
+    expect(w.awards[0]).toMatchObject({ personId: null, teamId, version: 1 });
+    expect(await changeAward(w.as(adminId), { ...toPerson, version: 1 }, w.deps)).toMatchObject({
+      ok: true,
+    });
+    expect(w.awards[0]).toMatchObject({ personId, teamId: null });
   });
 });
 

@@ -18,6 +18,8 @@ import type { AwardCadence } from './ports.ts';
 
 /** One award given, as the database reads it for a season's page (no person id leaves it). */
 export type SeasonAwardRow = {
+  /** The award given: the admin's screen matches a winner's public name to it (2.305). */
+  readonly awardId: string;
   readonly awardTypeId: string;
   readonly typeName: string;
   readonly typeSort: number;
@@ -68,7 +70,8 @@ export function keptNoteShown(audience: Audience, policy: NamePolicy): boolean {
   return audience === 'adult' && policy.names === 'full_name';
 }
 
-function winnerOf(
+/** One award's winner as a visitor sees it: the one name function under the league's rules. */
+export function winnerOf(
   row: SeasonAwardRow,
   leagueId: string,
   audience: Audience,
