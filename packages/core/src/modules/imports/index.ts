@@ -124,6 +124,7 @@ export { sourceNameKey, readSourceExport } from './read-source-export.ts';
 export {
   sourceExportLimits,
   type SourceAward,
+  type SourceSiteText,
   type SourceSponsor,
   type SourceClub,
   type SourceConference,
@@ -183,6 +184,8 @@ export {
   type SourceTransferCounts,
   type SourceTransferDone,
   type SourceTransferRefusal,
+  type SiteTextOutcome,
+  siteTextGroupWords,
 } from './source-transfer-words.ts';
 export {
   compareSourceTotals,
@@ -195,3 +198,16 @@ export {
   type ForfeitLinesNotCounted,
 } from './compare-source-totals.ts';
 export { describeSourceTotalsCheck } from './source-totals-words.ts';
+export {
+  isJsonText,
+  planSiteTexts,
+  siteTextGroupOf,
+  siteTextGroups,
+  siteTextPlaces,
+  type PlannedSiteText,
+  type SiteTextField,
+  type SiteTextGroup,
+  type SiteTextLeft,
+  type SiteTextPlan,
+  type SiteTextUnusable,
+} from './plan-site-texts.ts';

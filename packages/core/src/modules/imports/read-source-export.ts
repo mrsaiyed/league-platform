@@ -161,12 +161,20 @@ const SPECS: TableSpec[] = [
       textOrNull('label'),
     ],
   },
+  {
+    // The old site's text and settings (step 2.286): one row per key per season, or per
+    // key league-wide (season empty); the value is text, sometimes JSON inside text.
+    table: 'content_blocks',
+    required: false,
+    why: '',
+    columns: [id('id'), text('key'), textOrNull('value'), idOrNull('season_id')],
+  },
 ];
 
 const SPEC_BY_TABLE = new Map(SPECS.map((s) => [s.table, s]));
 
 /** Tables only counted: the platform has no place for them until stage 3. */
-const WAITING_TABLES = ['media_items', 'media_slots', 'content_blocks'];
+const WAITING_TABLES = ['media_items', 'media_slots'];
 
 /** The play-by-play logs (step 2.284): a log is a document, read as it is, not as cells. */
 const LOG_TABLE = 'game_logs';
@@ -882,6 +890,14 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     // Each game's log (step 2.284): a row with no game id or no log is left out and said;
     // one of a game the export does not hold is counted by the plan.
     playLogs: logRows,
+    // The old site's text (step 2.286): every row, its season as given (the plan lists a
+    // row of a season the export does not hold); the plan places or lists each key.
+    siteTexts: rowsOf('content_blocks').map((r) => ({
+      id: S(r, 'id'),
+      key: S(r, 'key'),
+      value: r.v['value'] as string | null,
+      seasonId: r.v['season_id'] as string | null,
+    })),
   };
   const counts: Record<string, number> = {};
   for (const [key, list] of Object.entries(data)) counts[key] = list.length;

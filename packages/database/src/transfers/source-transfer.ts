@@ -53,6 +53,8 @@ import {
   publishSchedule,
   readSeasonRules,
   recordForfeit,
+  setLeagueTexts,
+  type SiteTextOutcome,
   setBoxScore,
   setSeasonRules,
   sourceGameId,
@@ -395,7 +397,9 @@ export async function transferSourceExport(
   // past ones among them, left running: the transfer never finishes a season.
   const seasonsShown: string[] = [];
   const seasonsLeftRunning: string[] = [];
+  const siteTexts: SiteTextOutcome[] = [];
   const done = () => ({
+    siteTexts,
     made,
     found,
     skipped,
@@ -1220,6 +1224,61 @@ export async function transferSourceExport(
     }
     for (const person of plan.people) {
       if (!peopleTried.has(person.sourceId)) skipped.people += 1;
+    }
+    // The old site's text (step 2.286, T-939, S-299): Description, About and Contact link
+    // from the newest season's about_intro, about_text and instagram_url, only where the
+    // league's field is still empty: what the owner typed is never overwritten. One save
+    // through the owner's own command (setLeagueTexts), naming the version it read (T-46).
+    if (plan.siteTexts.fill.length > 0) {
+      const row = (
+        await q<{
+          site_description: string | null;
+          site_about: string | null;
+          site_rules: string | null;
+          site_contact_link: string | null;
+          site_show_contact_email: boolean;
+          version: number;
+        }>(
+          `select site_description, site_about, site_rules, site_contact_link,
+                  site_show_contact_email, version
+           from leagues where id = $1`,
+          [],
+        )
+      )[0];
+      const now = {
+        description: row?.site_description ?? null,
+        about: row?.site_about ?? null,
+        contactLink: row?.site_contact_link ?? null,
+      };
+      const next = { ...now };
+      const filling: SiteTextOutcome[] = [];
+      for (const t of plan.siteTexts.fill) {
+        const base = { field: t.field, key: t.key, season: t.season };
+        const there = now[t.field];
+        if (there === t.value) siteTexts.push({ ...base, outcome: 'already' });
+        else if (there !== null) siteTexts.push({ ...base, outcome: 'kept-yours' });
+        else {
+          next[t.field] = t.value;
+          filling.push({ ...base, outcome: 'filled' });
+        }
+      }
+      if (filling.length > 0 && write && row !== undefined) {
+        const r = await setLeagueTexts(
+          as,
+          {
+            description: next.description ?? '',
+            about: next.about ?? '',
+            contactLink: next.contactLink ?? '',
+            rules: row.site_rules ?? '',
+            showContactEmail: row.site_show_contact_email,
+            version: row.version,
+          },
+          deps,
+        );
+        for (const f of filling) {
+          siteTexts.push(r.ok ? f : { ...f, outcome: 'refused', code: r.error.code });
+        }
+      } else siteTexts.push(...filling);
     }
     return { ok: true, league: { name: league.name, status: league.status }, plan, done: done() };
   } catch (error) {

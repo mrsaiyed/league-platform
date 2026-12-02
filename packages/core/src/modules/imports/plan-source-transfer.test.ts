@@ -171,6 +171,7 @@ describe('planSourceTransfer', () => {
         ageNotKnown: ['Made-up Walk-up (Fall 2025)'],
         seasonsShown: ['Fall 2025', 'Spring 2026'],
         seasonsLeftRunning: ['Fall 2025'],
+        siteTexts: [],
       },
       true,
     );
@@ -256,6 +257,7 @@ describe('a play-by-play player of the wrong team or season (S-296)', () => {
     ageNotKnown: [],
     seasonsShown: [],
     seasonsLeftRunning: [],
+    siteTexts: [],
   };
   const D = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const [ADA, BO, ADA_LATER] = [D(61), D(62), D(65)];

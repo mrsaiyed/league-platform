@@ -18,6 +18,12 @@
 //   entered afterwards (step 2.64), with its did-not-play marks. A statistic column is
 //   mapped by its slug to the platform's key; one with no key, or one the league's seasons
 //   do not show, is listed (T-606), never dropped silently.
+import {
+  planSiteTexts,
+  type SiteTextGroup,
+  type SiteTextPlan,
+  type SiteTextUnusable,
+} from './plan-site-texts.ts';
 import type {
   SourceData,
   SourceGame,
@@ -307,6 +313,18 @@ export type NotPlaced =
   | { readonly kind: 'play-logs-of-unknown-game'; readonly rows: number }
   | { readonly kind: 'play-logs-of-a-game-again'; readonly rows: number }
   | {
+      readonly kind: 'site-text-left';
+      readonly group: SiteTextGroup;
+      readonly key: string;
+      readonly seasons: number;
+    }
+  | {
+      readonly kind: 'site-text-unusable';
+      readonly key: string;
+      readonly season: string | null;
+      readonly why: SiteTextUnusable['why'];
+    }
+  | {
       readonly kind: 'award-name-cut';
       readonly season: string;
       readonly week: number;
@@ -334,6 +352,8 @@ export type SourceTransferPlan = {
   readonly awards: readonly PlannedAward[];
   readonly sponsors: readonly PlannedSponsor[];
   readonly playLogs: readonly PlannedPlayLog[];
+  /** The old site's text (step 2.286): what fills the league's own words, what is left. */
+  readonly siteTexts: SiteTextPlan;
   readonly notPlaced: readonly NotPlaced[];
   readonly acrossSeasons: readonly AcrossSeasons[];
   readonly sameName: readonly SameName[];
@@ -1073,6 +1093,19 @@ export function planSourceTransfer(
     notPlaced.push({ kind: 'play-logs-of-a-game-again', rows: logsOfAGameAgain });
   }
 
+  // The old site's text (step 2.286): three keys fill the league's own words, the rest
+  // are listed once each, grouped by what they were for.
+  const siteTexts = planSiteTexts(
+    data.siteTexts,
+    seasons.map((s) => ({ id: s.sourceId, name: s.name, current: s.current })),
+  );
+  for (const u of siteTexts.unusable) {
+    notPlaced.push({ kind: 'site-text-unusable', key: u.key, season: u.season, why: u.why });
+  }
+  for (const l of siteTexts.left) {
+    notPlaced.push({ kind: 'site-text-left', group: l.group, key: l.key, seasons: l.seasons });
+  }
+
   return {
     seasons,
     divisions,
@@ -1084,6 +1117,7 @@ export function planSourceTransfer(
     awards,
     sponsors,
     playLogs,
+    siteTexts,
     notPlaced,
     acrossSeasons,
     sameName,

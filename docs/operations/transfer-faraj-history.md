@@ -169,7 +169,7 @@ Each line says what happened; most need nothing from you. What to do:
 - **is a forfeit with … statistic values**: the old site gave this forfeit numbers but no score; nothing to do, a forfeit counts no numbers here.
 - A forfeit the old site had scored (played, then ruled a forfeit) is not listed here: the report lists it under "Brought as the forfeit the source says", with the old score. Its page says the old site kept that score and that its numbers are not counted. The totals check names that game for each player whose totals differ because of it. If the game should count as played, open it, reopen it and enter the score (S-218).
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.
-- **is not brought by this transfer: it waits for a later step**: photos and the league's own text (they come later). A season's awards now come across: a name that matches nobody of the season is kept on its award as a note and listed, never dropped. Sponsors come across too: each on its season, a conference's on the division of that name, its old label as its tier. A game's play-by-play comes across too: its page shows it under "Play by play" with the line "Plays from the old site", each player by their name here, never by the names the old log kept (T-936).
+- **is not brought by this transfer: it waits for a later step**: photos and videos (they come later). The old site's text comes across where it has a place (step 2.286; see "The old site's text" below). A season's awards now come across: a name that matches nobody of the season is kept on its award as a note and listed, never dropped. Sponsors come across too: each on its season, a conference's on the division of that name, its old label as its tier. A game's play-by-play comes across too: its page shows it under "Play by play" with the line "Plays from the old site", each player by their name here, never by the names the old log kept (T-936).
 - **logo not brought: add it in League settings when sponsors can carry a picture**: the old site's logo address is not fetched during a transfer. Nothing to do now; the sponsor shows by its name.
 - **matches no division of the season: brought as a sponsor of the whole season**: the old conference name matches no division here. Rename the division or leave the sponsor on the whole season.
 - **… plays of its play-by-play could not be read (plays …)**: the old log has a play its tracker would have refused (a foul taken back that was never given, a player swapped who was not in). Those plays are left out; the rest are brought. Nothing to do.
@@ -186,6 +186,18 @@ Each line says what happened; most need nothing from you. What to do:
 **"Skipped"** in the report counts what it did not even try, because something it needs was not made: a team's roster when the team was refused, a game when one of its teams was refused, a result when its game was not made. Fix the refusal listed above it and run `--apply` again: the skipped ones then come in too.
 
 If the totals check lists "Differences nothing explains": stop there, do not publish, and ask for help with that report (copy the lines; they hold names, so send them only to someone you trust).
+
+## The old site's text
+
+The old site kept its page text and settings as named pieces of text (about 30 kinds, one per season). Three have a place here, your league's own words (League settings → **Your site**):
+
+- `about_intro` becomes the **Description** (one line under the league's name; its line breaks become spaces),
+- `about_text` becomes the **About** page,
+- `instagram_url` becomes the **Contact link** (a bare Instagram name such as `@myleague` becomes its address).
+
+Each is taken from the newest season that has one (the export's current season first). It fills a field only while that field is still empty: what you typed yourself is never overwritten, and the report says "kept your own words". A value written as code (settings the old site kept as JSON) is never put on a page: the report lists it, and you type the words yourself. The report's part "The old site's text, in your league's own words" says what became of each of the three.
+
+Every other key is listed once under "Could not place", with how many seasons gave it, grouped by what it was for: draft, media, playoffs, schedule, rankings, other. For example, "Draft: draft_rounds (2 seasons): the draft is not on the platform yet." Only the key's name is printed, never its value.
 
 ## If it stops halfway
 

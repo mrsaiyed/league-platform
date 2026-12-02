@@ -274,7 +274,9 @@ describe('source export reader (step 2.78)', () => {
     ]);
     // Play-by-play logs are brought since step 2.284: read as documents, the plan reads them.
     expect(data?.playLogs).toEqual([{ gameId: G3, log: { version: 1, events: [] } }]);
-    expect(result.waiting.map((w) => [w.table, w.rows])).toEqual([['content_blocks', 1]]);
+    // The old site's text is read since step 2.286: every row, the plan places or lists it.
+    expect(data?.siteTexts).toEqual([{ id: D(81), key: 'about_text', value: 'hi', seasonId: S2 }]);
+    expect(result.waiting).toEqual([]);
     expect(result.problems.map((p) => p.level)).toEqual(['note', 'note']);
     expect(result.clean).toBe(true);
   });

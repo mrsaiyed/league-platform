@@ -154,6 +154,17 @@ export type SourcePlayLog = {
   readonly log: unknown;
 };
 
+/**
+ * One row of the old site's text and settings (step 2.286): its key, its value as typed
+ * (text, sometimes JSON inside text) and its season, or null for the whole league.
+ */
+export type SourceSiteText = {
+  readonly id: string;
+  readonly key: string;
+  readonly value: string | null;
+  readonly seasonId: string | null;
+};
+
 export type SourceData = {
   readonly seasons: readonly SourceSeason[];
   readonly conferences: readonly SourceConference[];
@@ -170,6 +181,7 @@ export type SourceData = {
   readonly awards: readonly SourceAward[];
   readonly sponsors: readonly SourceSponsor[];
   readonly playLogs: readonly SourcePlayLog[];
+  readonly siteTexts: readonly SourceSiteText[];
 };
 
 /**
