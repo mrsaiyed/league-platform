@@ -347,3 +347,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.278 L6: two clocks: a session's `since` is the web server's (insert-scoring-session.ts), the setting's last save is the database's `updated_at`; seconds of difference can move a session across the S-262 switch. Note only.
 - 2.278 L7: the bin's `lockRowToBin` (remove-table-player.ts) now holds a person with a profile too; `erase_account` holds its leagues then clears profiles: a cycle only if a waiting walk-up is linked to the owner's profile as the owner erases, which no screen does today. Note only.
 - 2.278 L8: a phone that loaded rosters before a bin and opens its session after it names a player who is gone; those taps are refused (the bin's session read is not locked against a new session). Note only.
+
+- 2.219 (look 4 Lows): a program admin re-adding a staff team uncontinued starts shown (T-889 accepts); the switch shows the row's value, not the lineage's; no activity line for lineage rows changed by a continued add or a restore; create-team's lineage write has no per-team check.
