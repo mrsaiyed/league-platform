@@ -538,6 +538,9 @@ export const enAdminSettings = {
     'Name: give the season a name of up to 120 letters. Nothing was changed.',
   'seasonSettings.start.refused.slug':
     'Short name: use lowercase letters, numbers and single dashes, up to 60, for example winter-2027. Nothing was changed.',
+  // Step 2.293 fix 1 (T-929): a season's address names it by its short name alone.
+  'seasonSettings.start.refused.slug-in-other-program':
+    'Short name: another program of this league already has a season with this short name, and both would have the same address. Choose another; nothing was changed.',
   'seasonSettings.start.refused.slug-taken':
     'Short name: another season already uses it. Choose another; nothing was changed.',
   'seasonSettings.start.refused.startsOn':

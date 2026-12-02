@@ -67,6 +67,8 @@ export type SourceTransferDone = {
 /** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
 const refusalWords: Readonly<Record<string, string>> = {
   'season-slug-taken': 'another season already has this short name',
+  'season-slug-in-other-program':
+    'another program of the league already has a season with this short name',
   'division-name-taken': 'another division of the season already has this name',
   'team-short-name-taken': 'another team of the season already has this short name',
   'team-name-taken': 'another team of the season already has this name',

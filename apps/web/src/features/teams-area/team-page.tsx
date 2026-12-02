@@ -67,6 +67,7 @@ import {
 import { LeagueField, Notice, Section, Swatch } from './parts.tsx';
 import { answerQueryOf } from './answer-notice.ts';
 import { RosterLineName } from './roster-line-name.tsx';
+import { namesPrograms, teamsOfSeasonUrl, teamWithSeason } from './teams-season.ts';
 
 import { IntoView, ListForm, SaidLine, takeNotice } from '../list-forms/index.ts';
 import { requestTokenField } from '../../server/same-request.ts';
@@ -101,15 +102,14 @@ export async function TeamPage({
   if (!uuidShape.test(teamId)) return notFound();
   const ports = (await webPorts()).adminTeams;
   const context = commandContextOf(view.context);
-  const season = await ports.currentSeason(context);
-  if (season === undefined) return notFound();
-  const [teams, divisions] = await Promise.all([
-    ports.teams(context, season.id),
-    ports.divisions(context, season.id),
-  ]);
-  const team = teams.find((candidate) => candidate.id === teamId.toLowerCase());
+  // The team and its own season, whichever program it is of (step 2.293, T-928): read by
+  // the teams module, so an admin limited to one program is refused another's team.
+  const found = await teamWithSeason(context, ports, teamId.toLowerCase());
+  const season = found?.season;
+  const divisions = season === undefined ? [] : await ports.divisions(context, season.id);
+  const team = found?.team.binned === false ? found.team : undefined;
   // A team in the bin: its way back, for staff who may see the bin (step 2.77).
-  if (team === undefined) {
+  if (team === undefined || season === undefined) {
     return (await binnedTeamPage(here, context, teamId.toLowerCase())) ?? notFound();
   }
 
@@ -140,7 +140,15 @@ export async function TeamPage({
     : undefined;
   const ruleNotes =
     seasonRead?.ok === true ? rosterRuleNotes(lines, seasonRead.value.rules.rosters) : [];
-  const listUrl = leagueUrl(here, 'admin-area', { area: 'teams' });
+  // Back to the list of the team's own season (step 2.293), its program's.
+  const listUrl = teamsOfSeasonUrl(here, season.slug);
+  // Its program, said to someone who manages more than one (S-288).
+  const programLine =
+    found !== undefined && namesPrograms(found.seasons) ? (
+      <p className="staff-quiet" data-team-program={team.id} dir="auto">
+        {t('adminTeams.programLine', { program: season.programName })}
+      </p>
+    ) : null;
   // Whether the roster is on the public site is the whole league's admins' (S-259, T-889):
   // an admin limited to one program is not offered a form it could only be refused. It is
   // offered in an archived season too (fix 3 of step 2.219): it changes what the public
@@ -189,6 +197,7 @@ export async function TeamPage({
       <main className="admin-teams admin-team">
         <StaffTrail steps={[{ href: listUrl, label: t('admin.area.teams') }]} here={team.name} />
         <PageHead title={team.name} sub={t('adminTeams.team.sub')} lead={<Swatch team={team} />} />
+        {programLine}
         {season.archived ? <ArchivedSeasonNotice season={season.name} /> : null}
         {rosterShownSection}
         <Section title={t('adminTeams.roster.title')}>
@@ -293,6 +302,7 @@ export async function TeamPage({
           </a>
         ) : null}
       </PageHead>
+      {programLine}
       {justAdded ? (
         <SaidLine kind="saved">{t('adminTeams.create.saved', { name: team.name })}</SaidLine>
       ) : null}
