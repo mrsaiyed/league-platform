@@ -668,19 +668,37 @@ export function simulatedAssociationSize(
   return database.associationOptionsFrom(value.split(/\s+/), database.associationOn);
 }
 
-/** Seconds a start with the association takes, said before it starts: about 2 per 100 games. */
+/**
+ * A start with the association's length, said before it starts (step 2.294 fix 1): the rest
+ * of the made-up database, then a cost per game (put on the schedule and scored), per
+ * tracked game (scored play by play, two programs) and per person (a team's players are
+ * written in one go). Measured on a loaded 4-core machine, where a start took from 1 to
+ * 3 times its quiet length, so the words give a range.
+ */
+const startCostMs = { base: 10_000, perGame: 60, perTrackedGame: 400, perPerson: 6 } as const;
+
 export function associationStartGuess(size: {
   readonly schools: number;
   readonly leagues: number;
   readonly districts: number;
   readonly rounds: number;
+  readonly tracked: number;
 }): string {
   const perDistrict = Math.floor(size.schools / size.districts);
-  const games = (size.leagues + 1) * size.districts * Math.floor(perDistrict / 2) * size.rounds;
-  const people = (size.leagues + 1) * size.schools * 5;
-  const seconds = Math.round((games * 40 + people * 25) / 1000);
+  // The first league plays two programs: one season more than leagues.
+  const seasons = size.leagues + 1;
+  const games = seasons * size.districts * Math.floor(perDistrict / 2) * size.rounds;
+  const tracked = 2 * size.tracked;
+  const people = seasons * size.schools * 5;
+  const seconds =
+    (startCostMs.base +
+      games * startCostMs.perGame +
+      tracked * startCostMs.perTrackedGame +
+      people * startCostMs.perPerson) /
+    1000;
   if (seconds < 30) return 'some seconds';
-  return seconds < 90 ? 'about a minute' : `about ${Math.round(seconds / 60)} minutes`;
+  const low = Math.max(1, Math.round(seconds / 60));
+  return `about ${low} to ${low + 1} minutes`;
 }
 
 type MadeUpChoices = {
@@ -729,7 +747,7 @@ async function onMadeUpDatabase(
   }
   if (association !== undefined) {
     deps.say?.(
-      `Playing a simulated association at start: ${association.leagues} school leagues of ${association.schools} schools in ${association.districts} districts, ${association.rounds} rounds played, seed ${association.seed}. This takes ${associationStartGuess(association)}.`,
+      `Playing a simulated association at start: ${association.leagues} school leagues of ${association.schools} schools in ${association.districts} districts, ${association.rounds} ${association.rounds === 1 ? 'round' : 'rounds'} played, seed ${association.seed}. This takes ${associationStartGuess(association)}.`,
     );
   }
   // The export is read before anything is made, so a wrong path stops the start at once.

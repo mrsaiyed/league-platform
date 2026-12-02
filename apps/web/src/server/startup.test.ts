@@ -273,7 +273,7 @@ describe('startWebApp', () => {
     // One line before the play (how long it will take), one after (how long it took).
     expect(said).toHaveLength(2);
     expect(said[0]).toBe(
-      'Playing a simulated association at start: 2 school leagues of 8 schools in 2 districts, 1 rounds played, seed 1. This takes some seconds.',
+      'Playing a simulated association at start: 2 school leagues of 8 schools in 2 districts, 1 round played, seed 1. This takes some seconds.',
     );
     expect(said[1]).toMatch(
       /^Simulated association ready: 2 leagues, \d+ games, every league's checks hold \(start took \d+\.\d s\)\. Sign in as "Association Owner" at http:\/\/localhost:3000\/signin\/made-up-people; your leagues are on http:\/\/localhost:3000\/account\.$/,
@@ -310,10 +310,13 @@ describe('startWebApp', () => {
       leagues: 3,
     });
     expect(simulatedAssociationSize(database, '--leagues 9')).toMatch(/^Between 1 and \d+ leagues/);
-    expect(associationStartGuess(database.associationOn)).toBe('about a minute');
-    expect(associationStartGuess({ schools: 150, leagues: 7, districts: 8, rounds: 6 })).toMatch(
-      /^about \d+ minutes$/,
-    );
+    expect(associationStartGuess(database.associationOn)).toBe('about 1 to 2 minutes');
+    expect(
+      associationStartGuess({ schools: 150, leagues: 7, districts: 8, rounds: 6, tracked: 4 }),
+    ).toMatch(/^about \d+ to \d+ minutes$/);
+    // A small size starts in seconds.
+    const small = { schools: 8, leagues: 2, districts: 2, rounds: 1, tracked: 1 };
+    expect(associationStartGuess(small)).toBe('some seconds');
   });
 
   it('reads LOCAL_SIMULATED_LEAGUE with the simulate command’s own reader (step 2.236)', async () => {

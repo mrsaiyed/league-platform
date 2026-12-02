@@ -36,14 +36,12 @@ import {
   type SeasonRules,
 } from '@srleagues/contracts';
 import {
-  addToRoster,
   applyFixtureImport,
   applyLeagueType,
   applyTrackerCommands,
   cancelGame,
   createDivision,
   createLeague,
-  createPerson,
   createTeam,
   createVenue,
   eventHandlers,
@@ -106,6 +104,7 @@ import {
   type CallOff,
   type PlannedGame,
   type PlannedPlay,
+  type PlannedPlayer,
   type SimulationOptions,
   type SimulationPlan,
 } from './simulate-league-plan.ts';
@@ -436,6 +435,43 @@ async function furtherProgram(
   return season.rows[0]!.id;
 }
 
+/**
+ * A team's players and their roster places in one statement (step 2.294 fix 1, T-931): the
+ * start's main cost was a command per person and per place. Written directly, as the further
+ * program is, with no activity entries: the rows are what `createPerson` and `addToRoster`
+ * would make (the league's id on every row, the roster in the plan's order), and the check
+ * reads them back (privacy, league-shape).
+ */
+async function rosterInOneGo(
+  pglite: PGlite,
+  leagueId: string,
+  teamId: string,
+  players: readonly PlannedPlayer[],
+  minors: boolean,
+): Promise<void> {
+  await pglite.query(
+    `with planned as (
+       select uuid_v7() as id, first_name, last_name, jersey, place
+       from unnest($3::text[], $4::text[], $5::text[]) with ordinality
+         as u(first_name, last_name, jersey, place)
+     ), people_made as (
+       insert into people (id, league_id, first_name, last_name, is_minor)
+       select id, $1, first_name, last_name, $6 from planned returning id
+     )
+     insert into roster_entries (league_id, team_id, person_id, jersey_number, role, sort)
+     select $1, $2, p.id, p.jersey, 'player', p.place - 1
+     from planned p join people_made m on m.id = p.id`,
+    [
+      leagueId,
+      teamId,
+      players.map((p) => p.firstName),
+      players.map((p) => p.lastName),
+      players.map((p) => p.jersey),
+      minors ? true : null,
+    ],
+  );
+}
+
 /** Step 1: the league and its season, with its owner, sport, kind and audience. The season's id. */
 async function setUpLeague(
   pglite: PGlite,
@@ -579,29 +615,8 @@ async function setUpSeason(
           await createVenue(owner, { name: team.venue.name, address: team.venue.address }, setUp),
         );
       }
-      for (const player of team.players) {
-        const { personId } = must(
-          'a person',
-          await createPerson(
-            owner,
-            {
-              firstName: player.firstName,
-              lastName: player.lastName,
-              // Under-18s (step 2.294): marked minors, so the league's rule for them holds.
-              ...(plan.audience === 'youth' ? { isMinor: true } : {}),
-            },
-            setUp,
-          ),
-        );
-        must(
-          'a roster place',
-          await addToRoster(
-            owner,
-            { teamId, personId, jerseyNumber: player.jersey, role: 'player' },
-            setUp,
-          ),
-        );
-      }
+      // Under-18s (step 2.294): marked minors, so the league's rule for them holds.
+      await rosterInOneGo(pglite, owner.leagueId, teamId, team.players, plan.audience === 'youth');
     }
   }
 }

@@ -334,6 +334,22 @@ function fewPoints(own: number, other: number, home: boolean, random: () => numb
   return Math.max(0, Math.round(2 + 1.1 * (own - other) + (home ? 0.3 : -0.3) + luck));
 }
 
+/**
+ * A small score as the sport counts it (step 2.294 fix 1), the winner kept: volleyball in
+ * sets (the winner 3, the loser at most 2); American football in touchdowns and field goals
+ * (7s and 3s); the rest as goals or runs. Soccer's draws are not played (S-291).
+ */
+function scoredAs(sportKey: string, home: number, away: number): [number, number] {
+  if (sportKey === 'volleyball') {
+    return home > away ? [3, Math.min(away, 2)] : [Math.min(home, 2), 3];
+  }
+  if (sportKey === 'football') {
+    const counted = (n: number) => 7 * n + 3 * (n % 2);
+    return [counted(home), counted(away)];
+  }
+  return [home, away];
+}
+
 /** Points made as baskets (some 3s, some free throws, the rest 2s), each by a player. */
 function baskets(total: number, side: Side, random: () => number): PlannedPlay[] {
   const threes = Math.floor(total / 10);
@@ -463,6 +479,9 @@ export function planSimulation(
         if (homeScore === awayScore) {
           if (random() < 0.5) homeScore += edge;
           else awayScore += edge;
+        }
+        if (shape.scores === 'small') {
+          [homeScore, awayScore] = scoredAs(shape.sportKey, homeScore, awayScore);
         }
         planned.push({
           round: r + 1,

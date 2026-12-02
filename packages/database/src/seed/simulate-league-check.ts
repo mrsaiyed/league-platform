@@ -27,12 +27,20 @@
 //   its season's program is of the plan's sport (and named as planned), the league's word
 //   for a group of teams is the kind's, and the season holds the planned divisions by name;
 // - privacy (step 2.294): in an under-18s league every rostered player is a minor, and no
-//   team's public roster, read as a visitor with the league's own name rule, shows a
-//   player's full name.
+//   text a visitor is given (rosters, game pages with their box scores, statistics,
+//   leaders), read with the league's own name rule, holds a player's last name as a whole
+//   word; and the league has not confirmed showing children in full.
 // Each failing check is named, and its detail names the games, players or teams it found wrong.
 import type { PGlite } from '@electric-sql/pglite';
 import { leagueTypePreset, SeasonRules } from '@srleagues/contracts';
-import { publicViewer, readNamePolicy, readStandings, readStatisticsTable } from '@srleagues/core';
+import {
+  publicViewer,
+  readGamePage,
+  readNamePolicy,
+  readStandings,
+  readStatisticsTable,
+  readStatLeaders,
+} from '@srleagues/core';
 import { createDatabase } from '../db/create-database.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import { withTransaction } from '../db/with-transaction.ts';
@@ -40,7 +48,7 @@ import { findLeagueAudience } from '../queries/find-league-audience.ts';
 import { listPublicRoster } from '../queries/list-public-roster.ts';
 import { listPublicSchedule } from '../queries/list-public-schedule.ts';
 import { listSettingValues } from '../queries/list-setting-values.ts';
-import { gamesStore, liveGamesStore, standingsReadStore } from '../stores/index.ts';
+import { gamesReadStore, gamesStore, liveGamesStore, standingsReadStore } from '../stores/index.ts';
 import {
   expectedBoxScore,
   expectedGame,
@@ -621,31 +629,86 @@ export async function checkSimulatedLeague(
       );
       const notMinors = adults.rows[0]?.n ?? 0;
       if (notMinors > 0) privacyWrong.push(`${notMinors} rostered player(s) not marked minors`);
+      // Everything a visitor is given that can carry a player's name: each team's public
+      // roster, every game's page (its box score and plays), the statistics table and the
+      // leaders, each read with the league's own name rule. A line fails when it holds a
+      // minor's planned last name as a whole word, however the name is drawn.
+      const viewing = await read(async (scope) => ({
+        leagueId,
+        viewer: publicViewer(leagueId),
+        audience: await findLeagueAudience(scope),
+        policy: await readNamePolicy({
+          settingRows: (key, places) => listSettingValues(scope, key, places),
+        }),
+      }));
+      if (viewing.policy.childrenInFull) {
+        privacyWrong.push('the league has confirmed showing children in full');
+      }
       const teamIds = await pglite.query<{ id: string }>(
         'select id from teams where league_id = $1 and season_id = $2 and deleted_at is null',
         [leagueId, seasonId],
       );
-      const fullNames = new Set(
-        plan.divisions.flatMap((d) =>
-          d.teams.flatMap((t) => t.players.map((p) => `${p.firstName} ${p.lastName}`)),
-        ),
-      );
+      const shown: { where: string; text: string }[] = [];
       for (const { id } of teamIds.rows) {
-        const roster = await read(async (scope) =>
-          listPublicRoster(scope, id, {
-            viewer: publicViewer(leagueId),
-            policy: await readNamePolicy({
-              settingRows: (key, places) => listSettingValues(scope, key, places),
-            }),
-          }),
+        const roster = await read((scope) =>
+          listPublicRoster(scope, id, { viewer: viewing.viewer, policy: viewing.policy }),
         );
         for (const line of roster.lines) {
           linesRead += 1;
-          if (line.name.shown && fullNames.has(line.name.text))
-            privacyWrong.push(`${line.name.text} is shown in full`);
+          if (line.name.shown) shown.push({ where: 'a roster', text: line.name.text });
         }
       }
-      if (linesRead === 0) privacyWrong.push('no public roster line was read');
+      for (const row of stored) {
+        const page = await read((scope) =>
+          readGamePage(gamesReadStore(scope), { gameId: row.id }, viewing),
+        );
+        if (!page.ok) {
+          privacyWrong.push(`game page ${row.id} could not be read: ${page.error.code}`);
+          continue;
+        }
+        for (const text of stringsOf(page.value)) shown.push({ where: 'a game page', text });
+      }
+      for (const player of statistics.value.players) {
+        for (const text of stringsOf(player.name)) shown.push({ where: 'statistics', text });
+      }
+      for (const measure of statistics.value.statKeys) {
+        const leaders = await read((scope) =>
+          readStatLeaders(standingsReadStore(scope), { seasonId, measure }, viewing),
+        );
+        if (!leaders.ok) throw new Error(`The check found no leaders: ${leaders.error.code}`);
+        for (const text of stringsOf(leaders.value)) shown.push({ where: 'leaders', text });
+      }
+      // Texts that are not people's (a school, its gym, a district) are left out, so a school
+      // named like a surname is not taken for a name.
+      const notPeople = new Set(
+        plan.divisions.flatMap((d) => [
+          d.name,
+          ...d.teams.flatMap((t) => [t.name, t.shortName, t.venue.name, t.venue.address]),
+        ]),
+      );
+      const lastNames = [
+        ...new Set(
+          plan.divisions.flatMap((d) => d.teams.flatMap((t) => t.players.map((p) => p.lastName))),
+        ),
+      ].map((name) => ({
+        name,
+        word: new RegExp(`(^|[^\\p{L}])${escaped(name)}([^\\p{L}]|$)`, 'u'),
+      }));
+      // One fault per kind of page, with its first example and how many there are.
+      const wrongBy = new Map<string, string[]>();
+      for (const { where, text } of shown) {
+        if (notPeople.has(text)) continue;
+        if (lastNames.some((l) => l.word.test(text))) {
+          wrongBy.set(where, [...(wrongBy.get(where) ?? []), text]);
+        }
+      }
+      for (const [where, texts] of wrongBy) {
+        privacyWrong.push(
+          `${where} shows "${texts[0]}", a last name in full (${texts.length} text(s) there)`,
+        );
+      }
+      linesRead = shown.length;
+      if (linesRead === 0) privacyWrong.push('nothing a visitor is shown was read');
     }
     checks.push({
       name: 'privacy',
@@ -654,7 +717,7 @@ export async function checkSimulatedLeague(
         plan.audience !== 'youth'
           ? 'an adult league: names follow the league’s rule for adults'
           : privacyWrong.length === 0
-            ? `every player a minor; ${linesRead} public roster lines, none with a full name`
+            ? `every player a minor, children in full not confirmed; ${linesRead} names and texts a visitor is shown (rosters, game pages, statistics, leaders), none with a last name in full`
             : listed(privacyWrong),
     });
 
@@ -719,4 +782,17 @@ export function reportLines(played: PlayedLeague, report: SimulationReport): str
       )} s. Putting games in rounds took ${moves.count} schedule-draft commands: ${moves.firstMs} ms each in the first tenth, ${moves.lastMs} ms each in the last. ${finals.count} final scores: ${finals.firstMs} ms each in the first tenth, ${finals.lastMs} ms each in the last.`,
   );
   return out;
+}
+
+/** Every string in a read's answer, however deep. */
+function stringsOf(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsOf);
+  if (value !== null && typeof value === 'object') return Object.values(value).flatMap(stringsOf);
+  return [];
+}
+
+/** A text as a regular expression matches it, letter for letter. */
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

@@ -19,6 +19,27 @@ const inLane = process.cwd().split('\\').join('/').includes('/.local/lanes/');
 const isolationDoor = process.env.ISOLATION_ON_REAL_POSTGRES === '1';
 const realPostgresFolder = process.env.REAL_POSTGRES_FOLDER ?? '';
 
+// Step 2.294 fix 1 (T-931): the two files that time the practice site's start with the
+// simulated association (the made-up database, then the whole web start) each run in a group
+// of its own, after every other file has finished and one after the other, so their 120 s
+// limit measures the start and not other files fighting it for the machine.
+const timedStartFiles = [
+  'packages/database/src/seed/simulate-association.test.ts',
+  'apps/web/src/server/startup-timed.test.ts',
+];
+
+/** Every vitest file (the `units` group) apart from the timed start's. */
+const include = [
+  'vitest.reporter.test.ts',
+  'apps/web/**/*.test.ts',
+  'apps/worker/**/*.test.ts',
+  'packages/{core,site,ui,emails,providers,observability}/**/*.test.ts',
+  'packages/contracts/**/*.test.ts',
+  'packages/sports/src/{stats,standings}/**/*.test.ts',
+  'packages/sports/src/*.test.ts',
+  'packages/database/src/{migrations,schema,db,queries,stores,isolation,queue,seed,transfers,sign-in,league-making,kept-emails,live-stats}/**/*.test.ts',
+];
+
 try {
   setPriority(0, constants.priority.PRIORITY_ABOVE_NORMAL);
 } catch {
@@ -30,16 +51,6 @@ export default defineConfig({
     ...(inLane ? { maxWorkers: 2, minWorkers: 1 } : {}),
     ...(isolationDoor ? { fileParallelism: false } : {}),
     provide: { isolationDoor, realPostgresFolder },
-    include: [
-      'vitest.reporter.test.ts',
-      'apps/web/**/*.test.ts',
-      'apps/worker/**/*.test.ts',
-      'packages/{core,site,ui,emails,providers,observability}/**/*.test.ts',
-      'packages/contracts/**/*.test.ts',
-      'packages/sports/src/{stats,standings}/**/*.test.ts',
-      'packages/sports/src/*.test.ts',
-      'packages/database/src/{migrations,schema,db,queries,stores,isolation,queue,seed,transfers,sign-in,league-making,kept-emails,live-stats}/**/*.test.ts',
-    ],
     exclude: ['**/node_modules/**'],
     setupFiles: ['./vitest.setup.ts'],
     reporters: ['default', './vitest.reporter.ts'],
@@ -49,5 +60,15 @@ export default defineConfig({
     // is working passes however long it takes; the limit only stops one that is stuck.
     testTimeout: 180_000,
     hookTimeout: 180_000,
+    projects: [
+      {
+        extends: true,
+        test: { name: 'units', include, exclude: ['**/node_modules/**', ...timedStartFiles] },
+      },
+      ...timedStartFiles.map((file, k) => ({
+        extends: true as const,
+        test: { name: `timed-start-${k + 1}`, include: [file], sequence: { groupOrder: k + 1 } },
+      })),
+    ],
   },
 });

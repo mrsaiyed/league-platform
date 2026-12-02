@@ -60,6 +60,24 @@ describe('the simulated association plan', () => {
     }
     expect(new Set(plans.map((p) => p.slug)).size).toBe(6);
   });
+
+  it('scores each sport as it counts: volleyball in sets, American football in 7s and 3s', () => {
+    const plans = planAssociation(associationOn);
+    const gamesOf = (key: string) => plans.find((p) => p.sportKey === key)!.games;
+    for (const g of gamesOf('volleyball')) {
+      expect([g.homeScore, g.awayScore].sort()).toEqual([Math.min(g.homeScore, g.awayScore), 3]);
+      expect(Math.min(g.homeScore, g.awayScore)).toBeLessThanOrEqual(2);
+    }
+    const madeOfSevensAndThrees = (n: number) =>
+      Array.from({ length: n + 1 }, (_, t) => t).some((t) => 7 * t <= n && (n - 7 * t) % 3 === 0);
+    const football = gamesOf('football');
+    for (const g of football) {
+      expect(madeOfSevensAndThrees(g.homeScore) && madeOfSevensAndThrees(g.awayScore)).toBe(true);
+    }
+    expect(football.some((g) => g.homeScore + g.awayScore >= 14)).toBe(true);
+    // No game is drawn (S-291), soccer's included.
+    for (const plan of plans) for (const g of plan.games) expect(g.homeScore).not.toBe(g.awayScore);
+  });
 });
 
 describe('the practice site started with a simulated association', () => {
@@ -124,6 +142,8 @@ describe('the extended check', () => {
     expect(programs.rows[0]!.n).toBe(2);
     const girls = played[1]!;
     expect((await checkSimulatedLeague(pglite, girls)).passed).toBe(true);
+    const boys = played[0]!;
+    expect((await checkSimulatedLeague(pglite, boys)).passed).toBe(true);
     await pglite.query(
       `update people set is_minor = false where id = (select r.person_id from roster_entries r
          join teams t on t.id = r.team_id where t.season_id = $1 limit 1)`,
@@ -138,6 +158,29 @@ describe('the extended check', () => {
       'league-shape',
       'privacy',
     ]);
+    // The league confirms showing children in full: privacy fails, naming the setting and
+    // every kind of page a visitor reads a last name on (roster, game page, statistics).
+    await pglite.query(
+      `delete from setting_values where league_id = $1 and key = 'privacy.childrenInFullConfirmed'`,
+      [boys.leagueId],
+    );
+    await pglite.query(
+      `insert into setting_values (league_id, level, key, value)
+       values ($1, 'league', 'privacy.childrenInFullConfirmed', '{"version": 1, "value": true}')`,
+      [boys.leagueId],
+    );
+    const shown = await checkSimulatedLeague(pglite, boys);
+    const privacy = shown.checks.find((c) => c.name === 'privacy');
+    expect(privacy?.ok).toBe(false);
+    for (const said of [
+      'the league has confirmed showing children in full',
+      'a roster shows',
+      'a game page shows',
+      'statistics shows',
+      'leaders shows',
+    ]) {
+      expect(privacy?.detail).toContain(said);
+    }
     await pglite.close();
   }, 200_000);
 });
