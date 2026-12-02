@@ -18,7 +18,7 @@ import {
 } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import type { JobQueue } from '../jobs/index.ts';
+import type { JobQueue } from '@srleagues/core';
 import {
   findImport,
   insertImport,

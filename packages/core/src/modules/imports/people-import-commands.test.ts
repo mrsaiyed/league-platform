@@ -1,0 +1,286 @@
+// The people-and-teams import's commands (step 2.75) on plain objects: the preview, apply and
+// undo, the duplicates the admin chooses about (S-281), and an archived season (O-12). The
+// database's own delete is tested in packages/database (remove-imported-people.test.ts).
+import { describe, expect, it } from 'vitest';
+import {
+  memoryDatabase,
+  memoryTransaction,
+  testDeps,
+} from '../../command/testing/memory-transaction.ts';
+import type { ActivityEntry, Grant } from '../access/index.ts';
+import { applyPeopleImport } from './apply-people-import.ts';
+import { getPeopleImport } from './get-people-import.ts';
+import {
+  importUuid,
+  leagueId,
+  ownerId,
+  programId,
+  scorekeeperGrant,
+  scorekeeperId,
+  seasonId,
+} from './memory-imports.test-helper.ts';
+import type { CreatedPeople, PeopleImportTx } from './people-import-documents.ts';
+import type { ImportRecord } from './ports.ts';
+import { undoPeopleImport } from './undo-people-import.ts';
+
+type Person = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  birthDate: string | null;
+  version: number;
+};
+type State = {
+  grants: Grant[];
+  activity: ActivityEntry[];
+  imports: ImportRecord[];
+  people: Person[];
+  teams: { id: string; name: string }[];
+  entries: { id: string; teamId: string; personId: string }[];
+  archived: boolean;
+};
+
+const zoe: Person = {
+  id: '01900000-0000-7000-8000-0000000b0001',
+  firstName: 'Zoe',
+  lastName: 'Smith',
+  birthDate: '2000-01-01',
+  version: 1,
+};
+
+const row = (
+  rowNumber: number,
+  firstName: string,
+  lastName: string,
+  birthDate: string | null,
+  teamName: string | null,
+) => ({
+  rowNumber,
+  firstName,
+  lastName,
+  birthDate,
+  teamName,
+  teamId: null,
+  jerseyNumber: null,
+  role: 'player' as const,
+});
+
+/** A ready import of three rows: someone who may be Zoe, a child of two, and a new adult. */
+const ready: ImportRecord = {
+  id: importUuid(1),
+  seasonId,
+  kind: 'people',
+  status: 'ready',
+  accountId: ownerId,
+  fileName: 'people.csv',
+  report: {
+    version: 1,
+    people: true,
+    fileProblem: null,
+    rows: [
+      row(2, 'Zoë', 'Smith', '2000-01-01', 'Hawks'),
+      row(3, 'Ann', 'Lee', '2024-06-01', 'Hawks'),
+      row(4, 'Bo', 'Diaz', null, null),
+    ],
+    problems: [],
+    omittedProblems: 0,
+    problemsNote: null,
+    warnings: [],
+    rowsRead: 3,
+    columnsFound: ['First name', 'Last name', 'Birth date', 'Team'],
+  },
+  created: { version: 1 },
+  appliedAt: null,
+  undoneAt: null,
+  version: 1,
+};
+
+function world(state: Partial<State> = {}) {
+  const db = memoryDatabase<State>({
+    grants: [scorekeeperGrant],
+    activity: [],
+    imports: [ready],
+    people: [zoe],
+    teams: [],
+    entries: [],
+    archived: false,
+    ...state,
+  });
+  let n = 0;
+  const next = () => `01900000-0000-7000-8000-0000000c${String(++n).padStart(4, '0')}`;
+  const transaction = memoryTransaction(db, (s, jobs) => {
+    const tx = {
+      jobs,
+      access: {
+        ownerAccountId: async () => ownerId,
+        leagueStatus: async () => 'active',
+        activeGrantsOf: async (account: string) =>
+          s.grants.filter((g) => g.accountId === account && g.revokedAt === null),
+      },
+      activity: {
+        record: async (entry: ActivityEntry) => void s.activity.push(entry),
+        list: async () => [],
+      },
+      imports: {
+        findSeason: async (id: string) => (id === seasonId ? { id, programId } : undefined),
+        seasonArchived: async () => s.archived,
+        seasonNames: async () => ({ teams: s.teams, venues: [] }),
+        find: async (id: string) => s.imports.find((x) => x.id === id),
+        save: async (
+          id: string,
+          change: { status: ImportRecord['status']; created?: unknown },
+          version: number,
+        ) => {
+          const at = s.imports.findIndex((x) => x.id === id);
+          const found = s.imports[at];
+          if (found === undefined || found.version !== version) return undefined;
+          s.imports[at] = {
+            ...found,
+            status: change.status,
+            created: change.created ?? found.created,
+            version: version + 1,
+          };
+          return version + 1;
+        },
+      },
+      people: {
+        lockLeague: async () => {},
+        leagueToday: async () => '2026-12-02',
+        leagueAudience: async () => 'youth',
+        hasRecordedChild: async () => true,
+        list: async ({ offset }: { offset: number }) =>
+          offset > 0
+            ? []
+            : s.people.map((p) => ({ ...p, binned: false, sensitive: { birthDate: p.birthDate } })),
+        create: async (p: { firstName: string; lastName: string; birthDate: string | null }) => {
+          const id = next();
+          s.people.push({
+            id,
+            firstName: p.firstName,
+            lastName: p.lastName,
+            birthDate: p.birthDate,
+            version: 1,
+          });
+          return id;
+        },
+      },
+      teams: {
+        leagueSettingRows: async () => [],
+        create: async (t: { name: string }) => {
+          const id = next();
+          s.teams.push({ id, name: t.name });
+          return id;
+        },
+        addRosterEntry: async (e: { teamId: string; personId: string }) => {
+          const id = next();
+          s.entries.push({ id, teamId: e.teamId, personId: e.personId });
+          return id;
+        },
+      },
+      peopleImport: {
+        removeImported: async (created: CreatedPeople) => {
+          const mine = s.people.filter((p) => created.personIds.includes(p.id));
+          if (mine.some((p) => p.version !== 1)) return 'changed' as const;
+          s.people = s.people.filter((p) => !created.personIds.includes(p.id));
+          s.teams = s.teams.filter((t) => !created.teamIds.includes(t.id));
+          s.entries = s.entries.filter((e) => !created.entryIds.includes(e.id));
+          return 'removed' as const;
+        },
+      },
+    };
+    // Only what these commands call is here; the rest of each store is never reached.
+    return tx as unknown as PeopleImportTx;
+  });
+  return { db, deps: testDeps(transaction) };
+}
+
+const owner = { leagueId, accountId: ownerId, requestId: 'r-1' };
+const apply = (
+  deps: ReturnType<typeof world>['deps'],
+  duplicates: 'use-existing' | 'add-new',
+  agesConfirmed = true,
+) => applyPeopleImport(owner, { importId: ready.id, version: 1, duplicates, agesConfirmed }, deps);
+
+describe('the people import preview', () => {
+  it('shows the possible duplicate (Zoë is Zoe), the unlikely age and the team to make', async () => {
+    const { deps } = world();
+    const seen = await getPeopleImport(owner, { importId: ready.id }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value.duplicates).toEqual([
+      { rowNumber: 2, matches: [{ id: zoe.id, name: 'Zoe Smith' }] },
+    ]);
+    expect(seen.value.unlikelyAges).toEqual([{ rowNumber: 3, years: 2 }]);
+    expect(seen.value.teamsToCreate).toEqual(['Hawks']);
+    expect(seen.value.peopleCount).toBe(3);
+    expect(seen.value.rosterCount).toBe(2);
+  });
+
+  it('is refused to a scorekeeper', async () => {
+    const { deps } = world();
+    const seen = await getPeopleImport(
+      { ...owner, accountId: scorekeeperId },
+      { importId: ready.id },
+      deps,
+    );
+    expect(seen.ok ? 'ok' : seen.error.code).toBe('not-allowed');
+  });
+});
+
+describe('applying a people import', () => {
+  it('asks about the unlikely age first and changes nothing', async () => {
+    const { db, deps } = world();
+    const applied = await apply(deps, 'use-existing', false);
+    expect(applied.ok ? 'ok' : applied.error.code).toBe('ages-unconfirmed');
+    expect(db.state.people).toEqual([zoe]);
+  });
+
+  it('never merges a possible duplicate unseen: "add as new" makes a second Zoe', async () => {
+    const { db, deps } = world();
+    const applied = await apply(deps, 'add-new');
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(applied.value).toMatchObject({ peopleAdded: 3, teamsAdded: 1, entriesAdded: 2 });
+    expect(db.state.people.filter((p) => p.lastName === 'Smith')).toHaveLength(2);
+  });
+
+  it('puts the person already there on the roster when the admin says so', async () => {
+    const { db, deps } = world();
+    const applied = await apply(deps, 'use-existing');
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(applied.value).toMatchObject({ peopleAdded: 2, teamsAdded: 1, entriesAdded: 2 });
+    expect(db.state.entries.some((e) => e.personId === zoe.id)).toBe(true);
+    expect(db.state.activity.map((a) => a.action)).toEqual(['imports.apply_people_import']);
+  });
+
+  it('is refused in an archived season, and so is its undo (O-12)', async () => {
+    const { deps } = world({ archived: true });
+    const applied = await apply(deps, 'add-new');
+    expect(applied.ok ? 'ok' : applied.error.code).toBe('season-archived');
+    const undone = await undoPeopleImport(owner, { importId: ready.id, version: 1 }, deps);
+    expect(undone.ok ? 'ok' : undone.error.code).toBe('season-archived');
+  });
+});
+
+describe('undoing a people import', () => {
+  it('removes what it made, and the person who was already there stays', async () => {
+    const { db, deps } = world();
+    expect((await apply(deps, 'use-existing')).ok).toBe(true);
+    const undone = await undoPeopleImport(owner, { importId: ready.id, version: 2 }, deps);
+    if (!undone.ok) throw new Error(undone.error.code);
+    expect(undone.value).toEqual({ peopleRemoved: 2, teamsRemoved: 1 });
+    expect(db.state.people).toEqual([zoe]);
+    expect(db.state.teams).toEqual([]);
+    expect(db.state.entries).toEqual([]);
+  });
+
+  it('refuses once someone it made was changed since, and removes nothing', async () => {
+    const { db, deps } = world();
+    expect((await apply(deps, 'add-new')).ok).toBe(true);
+    const fixed = db.state.people.find((p) => p.firstName === 'Bo');
+    if (fixed === undefined) throw new Error('Bo was not made');
+    fixed.version = 2;
+    const undone = await undoPeopleImport(owner, { importId: ready.id, version: 2 }, deps);
+    expect(undone.ok ? 'ok' : undone.error.code).toBe('people-changed');
+    expect(db.state.people).toHaveLength(4);
+    expect(db.state.imports[0]?.status).toBe('applied');
+  });
+});
