@@ -349,7 +349,7 @@ if (built) {
     }
 
     at = 'the owner removes the empty second round';
-    const removedWords = 'Removed: Week 2.';
+    const removedWords = 'Removed: Week 2. It is not public until you publish.';
     const gridAddress = page.url();
     /** How many "Removed a round" rows the activity log holds; back to the grid after. */
     const roundsRemoved = async () => {
@@ -374,7 +374,7 @@ if (built) {
       (removeFields['requestToken'] ?? '') !== '',
     );
     await tap(remove, { said: removedWords });
-    await saidBeside('the removal', 'Removed: Week 2.');
+    await saidBeside('the removal', removedWords);
     note(
       'the removal offers "Put it back", named by the round',
       (await page
@@ -382,8 +382,8 @@ if (built) {
         .getByRole('button', { name: 'Put it back in the draft: Week 2' })
         .count()) === 1,
     );
-    // Its form as drawn, sent at the end of this part: the answer is said once (step 2.155),
-    // and the double-tap checks below need the round gone first.
+    // Its form as drawn, sent again at the end of this part as a double tap that got through
+    // after the round was put back (step 2.183 fix 1).
     const putBackFields = await page
       .locator('#saved [data-put-back-round] form, #saved form[data-put-back-round]')
       .first()
@@ -451,18 +451,25 @@ if (built) {
       `${removedBefore} then ${removedAfter}`,
     );
 
-    at = 'the owner puts the removed round back in one tap (step 2.183)';
-    const putBack = await page.request.post(gridAddress, {
-      multipart: putBackFields,
-      headers: { origin },
-      maxRedirects: 0,
-      timeout: 30_000,
-    });
-    const backTo = putBack.headers()['location'] ?? '';
-    note('"Put it back" is sent back to the grid', putBack.status() === 303, backTo);
+    at = 'the owner puts the removed round back in one tap after a reload (step 2.183 fix 1)';
+    // A plain visit, no answer in the address: the draft's removed round is still listed with
+    // its way back until the draft is published or discarded (P7 §4.3).
     await page.goto('about:blank');
-    await page.goto(new URL(backTo, gridAddress).href);
-    await answered(page, 'Put back in the draft: Week 2, as it was.');
+    await page.goto(plainGrid);
+    const listed = page.locator('[data-removed-rounds] [data-removed-round]');
+    note(
+      'after a reload the removed round is still listed, by its name',
+      (await listed.count()) === 1 &&
+        (await listed.innerText()).includes('Removed in this draft: Week 2.'),
+      (await listed.count()) === 0 ? 'not listed' : await listed.innerText(),
+    );
+    await tap(listed.getByRole('button', { name: 'Put it back in the draft: Week 2' }), {
+      said: 'Put back in the draft: Week 2, as it was.',
+    });
+    note(
+      'once back it is no longer listed to put back',
+      (await page.locator('[data-removed-rounds]').count()) === 0,
+    );
     const headings = await page.locator('section[data-round] h2').allInnerTexts();
     note(
       'Week 2 is back between the others, in the order of their dates',
@@ -472,6 +479,24 @@ if (built) {
     note(
       'no heading puts "Round n:" before a name',
       headings.every((h) => !/^Round \d+:/.test(h)),
+    );
+    // The removal's own "Put it back", drawn before, sent once the round is back: answered as
+    // the first, nothing added twice.
+    const putBackAgain = await page.request.post(gridAddress, {
+      multipart: putBackFields,
+      headers: { origin },
+      maxRedirects: 0,
+      timeout: 30_000,
+    });
+    const againBackTo = putBackAgain.headers()['location'] ?? '';
+    note('a second "Put it back" is sent back to the grid', putBackAgain.status() === 303);
+    await page.goto('about:blank');
+    await page.goto(new URL(againBackTo, gridAddress).href);
+    await answered(page, 'Put back in the draft: Week 2, as it was.');
+    note(
+      'the second "Put it back" adds nothing',
+      JSON.stringify(await page.locator('section[data-round] h2').allInnerTexts()) ===
+        JSON.stringify(['Week 1', 'Week 2', 'Week 3']),
     );
 
     at = 'the owner adds "Extra week" between Week 2 and Week 3 (step 2.183)';

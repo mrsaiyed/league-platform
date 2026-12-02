@@ -43,6 +43,20 @@ export const pickableTeams = (teams: readonly GridTeam[]): readonly GridTeam[] =
   teams.filter((team) => team.removed !== true && team.left !== true);
 
 /**
+ * The rounds the draft removes, each listed with "Put it back" until the draft is published
+ * or discarded (P7 §4.3, step 2.183 fix 1); not one the grid still draws, and not the one
+ * whose removal is answered on the page right now with its own way back.
+ */
+export function roundsToPutBack(
+  result: ScheduleDraftView['result'],
+  answeredRoundId: string | null,
+): ScheduleDraftView['result']['rounds'] {
+  return (result.removedRounds ?? []).filter(
+    (r) => r.id !== answeredRoundId && !result.rounds.some((d) => d.id === r.id),
+  );
+}
+
+/**
  * What Admin → Schedule draws from the season's teams (the page's one wiring of them): the
  * grid, which names every team of the season, those in the bin as "Badgers (removed)", and
  * the teams its forms offer for a game, those not in the bin. It takes all of the draft

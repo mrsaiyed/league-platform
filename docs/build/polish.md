@@ -357,3 +357,4 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.63 review 2 (L3): erasing a person (`people.erase_person`, `empty_person_in_place`) rewrites their invitations to `@erased.invalid` but keeps `email_deliveries.address_key` beside them (only `erase_account` clears it); clear it for the rewritten invitations in a new migration, tested beside the erasure tests.
 
 - 2.216: find-activity-targets' d. and v. league filters have no failing isolation case; add the two cases.
+- 2.183 fix 1 (review L6): on the public schedule a round with no date of its own is never "current", even when its games are this week (`placeRounds` puts undated rounds last, S-61); place such a round by its first game day and say so in S-61.

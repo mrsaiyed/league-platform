@@ -334,12 +334,13 @@ export async function runScheduleAction(
       const read = await getScheduleDraft(context, { seasonId: basis.seasonId }, deps);
       if (!read.ok) return refusal(read);
       const view = read.value;
-      if (view.draft === null) return { kind: 'refused', code: 'nothing-to-put-back' };
+      // A round, never a game: told in a round's words (step 2.183 fix 1).
+      if (view.draft === null) return { kind: 'refused', code: 'nothing-to-put-back-round' };
       if (view.result.rounds.some((r) => r.id === roundId)) {
         return { kind: 'saved', detail: { what: 'round-put-back', roundId } };
       }
       if (!(view.result.removedRounds ?? []).some((r) => r.id === roundId)) {
-        return { kind: 'refused', code: 'nothing-to-put-back' };
+        return { kind: 'refused', code: 'nothing-to-put-back-round' };
       }
       const done = await putBackDraftRound(
         context,

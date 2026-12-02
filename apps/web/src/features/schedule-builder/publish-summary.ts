@@ -155,29 +155,28 @@ export type OutsideLine = { readonly gameId: string; readonly text: string };
 /**
  * The games outside their round, for the top of the page beside "Clashes to fix" (S-62,
  * step 2.183): "Owls at Bears, Sun, Jan 31, in Week 3. Move it to Sun, Jan 24." Each is a
- * flag, never a clash (S-53); the page links each line to its game.
+ * flag, never a clash (S-53); the page links each line to its game. Only a game that can
+ * still be edited is listed (a played or called-off game cannot be moved), and "Move it
+ * to" is said only to whoever may edit the schedule (step 2.183 fix 1). `outsideRound`
+ * is true only for a game in a round of the draft, which `roundOf` always names.
  */
 export function outsideRoundLines(
   games: readonly GridGame[],
   roundOf: PublishPlaces['roundOf'],
+  canEdit: boolean,
 ): OutsideLine[] {
   return games.flatMap((g) => {
-    if (!g.outsideRound || g.offRoundDate === null) return [];
-    const game = t('schedule.admin.gameVs', { away: g.awayName, home: g.homeName });
+    if (!g.editable || !g.outsideRound || g.offRoundDate === null) return [];
     const round = roundOf(g.roundId);
-    const text =
-      round === null
-        ? t('schedule.admin.outsideLineNoRound', {
-            game,
-            date: dayText(g.date),
-            roundDate: dayText(g.offRoundDate),
-          })
-        : t('schedule.admin.outsideLine', {
-            game,
-            date: dayText(g.date),
-            round,
-            roundDate: dayText(g.offRoundDate),
-          });
+    if (round === null) return [];
+    const words = {
+      game: t('schedule.admin.gameVs', { away: g.awayName, home: g.homeName }),
+      date: dayText(g.date),
+      round,
+    };
+    const text = canEdit
+      ? t('schedule.admin.outsideLine', { ...words, roundDate: dayText(g.offRoundDate) })
+      : t('schedule.admin.outsideLineNoMove', words);
     return [{ gameId: g.id, text }];
   });
 }

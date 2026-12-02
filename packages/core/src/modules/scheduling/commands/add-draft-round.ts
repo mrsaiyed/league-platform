@@ -1,5 +1,5 @@
-// Adds a round, its name and its date, to the season's schedule draft after the season's
-// other rounds (P7 §4.3, step 2.160). The round's id is the caller's, so a retried request
+// Adds a round, its name and its date, to the season's schedule draft: numbered after the
+// others, listed by its date (S-61; P7 §4.3, step 2.160). The round's id is the caller's, so a retried request
 // cannot add it twice. It is numbered in the draft, one more than the highest number the
 // season's rounds hold (ScheduleRound.number); it is created when the draft is published,
 // and until then nobody outside the admin sees it (A-9).

@@ -60,6 +60,7 @@ import {
   type GridRound,
   type GridTeam,
   type RemovedGridGame,
+  roundsToPutBack,
 } from './build-grid.ts';
 import {
   addGameAnchor,
@@ -487,7 +488,13 @@ export async function ScheduleBuilderPage({
     return round === undefined ? null : roundTitle(round);
   };
   // Games outside their round, listed at the top beside the clashes (S-62, step 2.183).
-  const outside = outsideRoundLines(grid.allGames, roundNameOf);
+  const outside = outsideRoundLines(grid.allGames, roundNameOf, basis.canEdit);
+  // The rounds the draft removes and does not draw, but for one whose removal is answered
+  // right here with its own "Put it back" (step 2.183 fix 1).
+  const removedRounds = roundsToPutBack(
+    draft.result,
+    saved?.what === 'round-removed' && basis.canEdit ? (saved.roundId ?? null) : null,
+  );
   const lines = publishLines(changes, teams, {
     placeOf: (venueId, court) => {
       const venue = venues.find((v) => v.id === venueId);
@@ -664,6 +671,25 @@ export async function ScheduleBuilderPage({
             {outside.map((line) => (
               <li key={line.gameId} data-outside-game={line.gameId}>
                 <a href={`#${gameAnchor(line.gameId)}`}>{line.text}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {removedRounds.length === 0 ? null : (
+        // The draft's removed rounds stay listed, each with its way back, until the draft is
+        // published or discarded (P7 §4.3, step 2.183 fix 1), as a removed game does.
+        <section className="ui-notice" data-kind="removed" data-removed-rounds="">
+          <p>{t('schedule.admin.removedRoundsNote')}</p>
+          <ul>
+            {removedRounds.map((round) => (
+              <li key={round.id} data-removed-round={round.id}>
+                <div className="staff-buttons">
+                  <span>{t('schedule.admin.removedRound', { round: roundLabel(round) })}</span>
+                  {basis.canEdit ? (
+                    <PutBackRound roundId={round.id} name={roundLabel(round)} basis={basis} />
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
@@ -1595,6 +1621,38 @@ function PutBack({
 }
 
 /**
+ * "Put it back" for a round the draft removes (step 2.183): it comes back with its own
+ * number, name and date. The form names only the round; the server reads the rest.
+ */
+function PutBackRound({
+  roundId,
+  name,
+  basis,
+  main = false,
+}: {
+  readonly roundId: string;
+  readonly name: string;
+  readonly basis: Basis;
+  /** Filled only in the answer to the removal. */
+  readonly main?: boolean;
+}) {
+  return (
+    <form action={putBackRoundAction} data-put-back-round={roundId}>
+      <BasisFields basis={basis} />
+      <input type="hidden" name="roundId" value={roundId} />
+      <button
+        type="submit"
+        className="ui-button"
+        data-kind={main ? 'main' : undefined}
+        aria-label={t('schedule.admin.putBackRoundNamed', { round: name })}
+      >
+        {t('schedule.admin.putBack')}
+      </button>
+    </form>
+  );
+}
+
+/**
  * "Discard the draft" in one tap, for a draft that changes nothing (step 2.185): nothing
  * is lost. The same words do the same thing wherever they stand on the page.
  */
@@ -1791,18 +1849,7 @@ function savedHere(
         place: { afterRound: after },
         node: said(
           t('schedule.admin.savedRoundRemovedNamed', { round: name }),
-          <form action={putBackRoundAction} data-put-back-round={gone.id}>
-            <BasisFields basis={basis} />
-            <input type="hidden" name="roundId" value={gone.id} />
-            <button
-              type="submit"
-              className="ui-button"
-              data-kind="main"
-              aria-label={t('schedule.admin.putBackRoundNamed', { round: name })}
-            >
-              {t('schedule.admin.putBack')}
-            </button>
-          </form>,
+          <PutBackRound roundId={gone.id} name={name} basis={basis} main />,
           'removed',
         ),
       };

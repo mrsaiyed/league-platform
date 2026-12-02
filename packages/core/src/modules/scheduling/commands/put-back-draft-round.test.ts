@@ -110,4 +110,18 @@ describe('putting a removed round back in the schedule draft (step 2.183)', () =
     });
     expect(db.state.draft?.version).toBe(1);
   });
+
+  // Brief rule 17 (step 2.183 fix 1): an archived season is read-only (O-12).
+  it('puts nothing back in an archived season', async () => {
+    const { db, deps, as } = world([{ kind: 'remove-round', roundId: roundUuid(2) }]);
+    db.state.seasons = db.state.seasons.map((x) => ({ ...x, status: 'completed' }));
+    expect(await putBackDraftRound(as(ownerId), { ...basis, roundId: roundUuid(2) }, deps)).toEqual(
+      { ok: false, error: { code: 'season-archived' } },
+    );
+    expect(db.state.draft?.version).toBe(1);
+    expect(db.state.draft?.changes).toEqual({
+      version: 1,
+      changes: [{ kind: 'remove-round', roundId: roundUuid(2) }],
+    });
+  });
 });

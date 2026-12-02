@@ -7,7 +7,8 @@ import { standInLeagues, standInPeople } from '../../server/stand-in-cast.ts';
 import { standInSchedule } from '../../server/stand-in-schedule.ts';
 import { standInSeasonIds } from '../../server/stand-in-world-seed.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
-import { buildGrid } from './build-grid.ts';
+import { buildGrid, roundsToPutBack } from './build-grid.ts';
+import { whyNotSaved } from './notice.ts';
 import { answerParams, savedDetailOf } from './grid-answer.ts';
 import { runScheduleAction, type ScheduleActionKind } from './run-schedule-action.ts';
 
@@ -111,8 +112,49 @@ describe('rounds in the order of their dates (step 2.183)', () => {
     const version = (await read()).draft?.version;
     expect(await press('put-back-round', { roundId: roundId(9) })).toEqual({
       kind: 'refused',
-      code: 'nothing-to-put-back',
+      code: 'nothing-to-put-back-round',
     });
     expect((await read()).draft?.version).toBe(version);
+  });
+
+  // Step 2.183 fix 1: the removed round stays listed with its way back after another save,
+  // until the draft is published or discarded (P7 §4.3), and comes back with its number.
+  it('keeps a removed round listed to put back after another change, then puts it back', async () => {
+    const { read, press } = await threeWeeks();
+    await press('remove-round', { roundId: roundId(2), afterRoundId: roundId(1) });
+    // The answer to the removal offers its own "Put it back": not listed twice.
+    expect(roundsToPutBack((await read()).result, roundId(2))).toEqual([]);
+    expect(
+      await press('rename-round', { roundId: roundId(1), label: 'Opening week' }),
+    ).toMatchObject({ kind: 'saved' });
+    const listed = roundsToPutBack((await read()).result, null);
+    expect(listed.map((r) => [r.id, r.number, r.label, r.date])).toEqual([
+      [roundId(2), 2, 'Week 2', '2026-11-22'],
+    ]);
+    expect(await press('put-back-round', { roundId: roundId(2) })).toMatchObject({
+      kind: 'saved',
+    });
+    expect(roundsToPutBack((await read()).result, null)).toEqual([]);
+    expect(order(await read())).toEqual([
+      '1 Opening week 2026-11-15',
+      '2 Week 2 2026-11-22',
+      '3 Week 3 2026-11-29',
+    ]);
+  });
+
+  // Step 2.183 fix 1: a page drawn before the draft was discarded is answered in a round's
+  // words, never a game's, and nothing is saved.
+  it("refuses a round put back after the draft was discarded, in a round's words", async () => {
+    const { read, press } = await threeWeeks();
+    await press('remove-round', { roundId: roundId(2), afterRoundId: roundId(1) });
+    expect(await press('discard', {})).toMatchObject({ kind: 'discarded' });
+    expect(await press('put-back-round', { roundId: roundId(2) })).toEqual({
+      kind: 'refused',
+      code: 'nothing-to-put-back-round',
+    });
+    expect((await read()).draft).toBeNull();
+    expect(whyNotSaved({ problem: 'nothing-to-put-back-round' })).toBe(
+      'That round is no longer waiting to be put back: the draft was published or discarded since, so nothing was added.',
+    );
   });
 });

@@ -100,7 +100,7 @@ export type DraftChange =
   | { kind: 'set-recording'; gameId: string; recording: GameRecording }
   | { kind: 'rename-round'; roundId: string; label: string }
   | { kind: 'change-round-date'; roundId: string; date: string }
-  /** A new round, placed after the season's others; its id is the caller's (step 2.160). */
+  /** A new round, numbered after the others, listed by its date (S-61); its id is the caller's. */
   | { kind: 'add-round'; round: NewScheduleRound }
   /** Removes a round no game of the schedule is in. */
   | { kind: 'remove-round'; roundId: string }

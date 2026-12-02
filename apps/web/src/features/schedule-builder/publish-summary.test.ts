@@ -163,6 +163,7 @@ describe('outsideRoundLines (S-62, step 2.183)', () => {
         gridGame({ id: 'off', roundId: 'w3', offRoundDate: '2027-01-24', outsideRound: true }),
       ],
       roundOf,
+      true,
     );
     expect(lines).toEqual([
       { gameId: 'off', text: 'Owls at Bears, Sun, Jan 31, in Week 3. Move it to Sun, Jan 24.' },
@@ -171,7 +172,31 @@ describe('outsideRoundLines (S-62, step 2.183)', () => {
 
   it('leaves out a game on another day of its round', () => {
     const later = gridGame({ roundId: 'w3', date: '2027-01-25', offRoundDate: '2027-01-24' });
-    expect(outsideRoundLines([later], roundOf)).toEqual([]);
+    expect(outsideRoundLines([later], roundOf, true)).toEqual([]);
+  });
+
+  // Step 2.183 fix 1: a played or called-off game cannot be moved, so it is not listed.
+  it('leaves out a game that can no longer be edited (a final game)', () => {
+    const played = gridGame({
+      id: 'final',
+      roundId: 'w3',
+      offRoundDate: '2027-01-24',
+      outsideRound: true,
+      editable: false,
+    });
+    expect(outsideRoundLines([played], roundOf, true)).toEqual([]);
+  });
+
+  it('says "Move it to" only to whoever may edit the schedule', () => {
+    const off = gridGame({
+      id: 'off',
+      roundId: 'w3',
+      offRoundDate: '2027-01-24',
+      outsideRound: true,
+    });
+    expect(outsideRoundLines([off], roundOf, false)).toEqual([
+      { gameId: 'off', text: 'Owls at Bears, Sun, Jan 31, in Week 3.' },
+    ]);
   });
 });
 
