@@ -235,7 +235,7 @@ registerIsolationCase({
 
 /**
  * The target's ruled forfeit (S-300, fix round 1 of lane 2.286): its final game's two
- * standings adjustments naming the game (0064), fixed ids and times, arranged in its own
+ * standings adjustments naming the game (0062), fixed ids and times, arranged in its own
  * fence beside every run: a query that forgot its league would find or bin these.
  */
 async function ruledForfeitPair(scope: LeagueScope, target: LeagueRecords) {

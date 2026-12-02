@@ -708,7 +708,7 @@ export async function transferSourceExport(
        * A ruled forfeit counted as played (S-300): if the score does not already give the
        * ruled result, two standings adjustments setting it (the team ruled against loses,
        * the other wins), then the ruling kept on the game. Both only while the game has no
-       * kept ruling (fix round 1, M1): the adjustments name the game (0064), so a run cut
+       * kept ruling (fix round 1, M1): the adjustments name the game (0062), so a run cut
        * off between the two never makes them twice, and once the ruling is kept no run
        * adds them again, even after the owner took one off or emptied it from the bin.
        */

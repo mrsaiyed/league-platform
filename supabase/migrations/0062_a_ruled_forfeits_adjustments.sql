@@ -1,4 +1,4 @@
--- 0064: the two standings adjustments of a ruled forfeit know their game (S-300, fix round 1
+-- 0062: the two standings adjustments of a ruled forfeit know their game (S-300, fix round 1
 -- of lane 2.286, H1 and M1 of its review).
 --
 -- A game the old site scored and then ruled a forfeit comes across as played; its result

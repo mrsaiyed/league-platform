@@ -1,6 +1,6 @@
 // A standings adjustment of the scope's league that is in the bin (`deleted_at` set),
 // either half of a pair: its season, the game an overturn rules on and the game whose
-// ruled forfeit it sets (S-300, 0064). Undefined if it is not there or not in the bin
+// ruled forfeit it sets (S-300, 0062). Undefined if it is not there or not in the bin
 // (step 2.91).
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 

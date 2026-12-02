@@ -3,7 +3,7 @@
 // games.keep_ruled_forfeit is. A game the old site scored and then ruled a forfeit comes
 // across as played; when its score does not already give the ruled result, the team ruled
 // against takes a loss for its win (or tie) and the other team the other way round, saved
-// as a pair (T-307) that names the game in a column of its own (0064), never by its reason
+// as a pair (T-307) that names the game in a column of its own (0062), never by its reason
 // text. Made once per game: if the game has ever had them, binned or not, nothing is
 // added, so one the owner took off is never brought back. Reopening the game bins the
 // two (games.reopen_game). Holds the game's lock, then the season's, as an overturn does
