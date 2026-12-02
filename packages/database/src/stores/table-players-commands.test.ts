@@ -385,16 +385,44 @@ describe('players at the scorer’s table on the database (record 058)', () => {
       [l.gameId],
     );
     expect(game.rows[0]).toEqual({ away_score: 2 });
-    // An add tapped after the switch is refused as before.
+    // An add tapped after the switch, by a phone that never learned of it: the session
+    // was opened before the switch, so it is taken to review too (S-262, step 2.278).
+    const lateId = randomUUID();
     const late = {
       commandId: randomUUID(),
       at: startOfTest + 90_000,
-      input: { type: 'add-player', side: 'away', playerId: randomUUID(), jersey: '40', name: '' },
+      input: { type: 'add-player', side: 'away', playerId: lateId, jersey: '40', name: '' },
     } as BatchCommand;
-    expect(resultsOf(await l.send([late]))[0]).toMatchObject({
-      status: 'refused',
-      reason: { problem: 'not-allowed' },
+    expect(statusesOf(resultsOf(await l.send([late])))).toEqual(['accepted']);
+    expect((await visitorsOf(l.awayTeamId)).find((v) => v.person_id === lateId)).toMatchObject({
+      needs_review: true,
     });
+  });
+
+  it('refuses an add under a session opened after the switch to not allowed, whatever tap time it states (S-262, step 2.278)', async () => {
+    const l = await leagueWithGame();
+    // Saved an hour before the session (opened at startOfTest) began.
+    await pglite.query(
+      `insert into setting_values (league_id, level, key, value, updated_at)
+       values ($1, 'league', 'games.tablePlayers', $2::jsonb, $3)`,
+      [
+        l.leagueId,
+        JSON.stringify({ version: 1, value: 'notAllowed' }),
+        new Date(startOfTest - 3_600_000),
+      ],
+    );
+    for (const at of [0, startOfTest - 7_200_000]) {
+      const sent = {
+        commandId: randomUUID(),
+        at,
+        input: { type: 'add-player', side: 'away', playerId: randomUUID(), jersey: '7', name: '' },
+      } as BatchCommand;
+      expect(resultsOf(await l.send([sent]))[0]).toMatchObject({
+        status: 'refused',
+        reason: { problem: 'not-allowed' },
+      });
+    }
+    expect(await visitorsOf(l.awayTeamId)).toEqual([]);
   });
 
   it('allowed with no review, unique numbers: a worn number is taken, and that player waits for review (S-44, S-260)', async () => {

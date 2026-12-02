@@ -771,18 +771,24 @@ describe('two admins at the same moment (T-780)', () => {
  * batch is on the game, which the copy never asks for, so it is left out.
  */
 describe('a season copy and a tracker batch renaming two of its people (T-782)', () => {
-  /** A league with two people on its team's roster, the lower id first. */
+  /**
+   * A league with two people its team's scorer added at the table, waiting for review, the
+   * lower id first: the table renames only those (S-45; change-table-player.ts refuses the
+   * rename of any other, step 2.278, fix 1). The season copy carries them too.
+   */
   async function twoRostered() {
     const l = await league();
+    const game = await gameOf(l, l.team, await newTeamIn(l.id, l.season), undefined, 'cancelled');
     const people = [await newPerson(l), await newPerson(l)].sort();
     const entries: string[] = [];
     for (const personId of people) {
       entries.push(
         (
           await owner.query<{ id: string }>(
-            `insert into public.roster_entries (league_id, team_id, person_id)
-             values ($1, $2, $3) returning id`,
-            [l.id, l.team, personId],
+            `insert into public.roster_entries
+               (league_id, team_id, person_id, added_at_game_id, needs_review)
+             values ($1, $2, $3, $4, true) returning id`,
+            [l.id, l.team, personId, game.id],
           )
         ).rows[0]!.id,
       );

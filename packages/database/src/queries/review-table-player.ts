@@ -5,10 +5,20 @@
 // Ending the review brings the season's unique-numbers rule to bear (0015): a number
 // someone on the team wears comes back `jersey-taken`. Every table is filtered to the
 // league (T-28).
+//
+// Locks (step 2.278): a Confirm takes the season's jersey lock (0015's advisory lock)
+// before the entry, the order every write of a tracker batch takes them in
+// (lock-entry-jerseys.ts: an add that counts as confirmed, a rename, a take-off), so the
+// two never wait on each other in turn. A name for a person already in the bin is not saved, and
+// nothing is: undefined, as for an entry that moved on.
 import type { TableReview } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
 import { inSavepoint } from './in-savepoint.ts';
+import { lockEntryJerseys } from './lock-entry-jerseys.ts';
+
+/** Thrown inside the savepoint so the review is undone with it. */
+const personInBin = new Error('review-table-player: the person is in the bin.');
 
 export async function reviewTablePlayer(
   scope: LeagueScope,
@@ -19,6 +29,9 @@ export async function reviewTablePlayer(
   try {
     return await inSavepoint(scope, async () => {
       const tx = transactionOf(scope);
+      if (review.confirm) {
+        await lockEntryJerseys(scope, entryId);
+      }
       const entry = await tx
         .updateTable('roster_entries')
         .set(review.confirm ? { needs_review: false } : { version })
@@ -34,17 +47,19 @@ export async function reviewTablePlayer(
         ...(review.lastName === undefined ? {} : { last_name: review.lastName }),
       };
       if (Object.keys(name).length > 0) {
-        await tx
+        const named = await tx
           .updateTable('people')
           .set(name)
           .where('league_id', '=', scope.leagueId)
           .where('id', '=', entry.person_id)
           .where('deleted_at', 'is', null)
-          .execute();
+          .executeTakeFirst();
+        if (named.numUpdatedRows === 0n) throw personInBin;
       }
       return entry.version;
     });
   } catch (error) {
+    if (error === personInBin) return undefined;
     if (constraintOf(error)?.constraint === 'roster_entries_unique_jersey') return 'jersey-taken';
     throw error;
   }

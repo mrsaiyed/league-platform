@@ -12,7 +12,20 @@ export async function binPublishedGames(
   gameIds: readonly string[],
 ): Promise<number> {
   if (gameIds.length === 0) return 0;
-  const rows = await transactionOf(scope)
+  const tx = transactionOf(scope);
+  // In id order first, as the admin's bin of a walk-up locks a team's games
+  // (lock-team-games.ts, step 2.278): one statement locks in no set order, so the two
+  // could each hold a game the other waits for.
+  await tx
+    .selectFrom('games')
+    .select('id')
+    .where('league_id', '=', scope.leagueId)
+    .where('season_id', '=', seasonId)
+    .where('id', 'in', [...gameIds])
+    .orderBy('id')
+    .forNoKeyUpdate()
+    .execute();
+  const rows = await tx
     .updateTable('games')
     .set({ deleted_at: sql<Date>`now()` })
     .where('league_id', '=', scope.leagueId)

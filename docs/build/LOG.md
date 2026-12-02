@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 01:01 UTC — Step 2.278 landed (2026-12-02, the sixteenth Opus lead): a 'not allowed' league refuses a table add unless the game's scoring session was opened before the setting was saved (S-262 amended); the bin re-reads the entry under lock and is refused only while a game is live or holds a session on an unfinished game (S-261); jersey lock before entry everywhere, two deadlocks proved on real Postgres; a reviewed entry cannot be taken off or renamed by the table. Strongest-model look done, its Medium fixed.
+
 - 2026-12-01 23:08 UTC — Step 2.63 part 1 landed (2026-12-02, the sixteenth Opus lead): three area reviews (admin 1 and 1b, public and operations: 1 High, 6 Medium) and fix A; S-264 decided for you (generate with no teams, 12-hour times, the publish summary, divisions numbered after the highest).
 
 - 2026-12-01 22:13 UTC — Step 2.71 landed (2026-12-01, the fifteenth Opus lead): a league setting for players added at the scorer's table (allowed and flagged, allowed with no review, not allowed; server refuses, tracker hides Add), the admin's review list on People (name, confirm, bin), '#12 to review' on Teams; adds tapped before a switch to 'not allowed' are kept for review (S-262). Decisions S-260 to S-262, T-895 to T-897. The confirming look's four Mediums are step 2.278.

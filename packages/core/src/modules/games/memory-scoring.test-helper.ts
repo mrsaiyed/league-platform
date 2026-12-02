@@ -112,7 +112,13 @@ export function sessionsOf(
       if (lapsedBy !== undefined && found.heldUntil > lapsedBy) return false;
       s.sessions = s.sessions.filter((x) => x !== found);
       const heardSeq = s.heard[found.id] ?? 0;
-      s.lost.push({ id: found.id, gameId, accountId: found.accountId, heardSeq });
+      s.lost.push({
+        id: found.id,
+        gameId,
+        accountId: found.accountId,
+        since: found.since,
+        heardSeq,
+      });
       return true;
     },
     heard: async (gameId, sessionId, seq) => {
@@ -123,8 +129,8 @@ export function sessionsOf(
     findLost: async (gameId, sessionId) => {
       const found = s.lost.find((x) => x.gameId === gameId && x.id === sessionId);
       if (found === undefined) return undefined;
-      const { id, accountId, heardSeq, sentSeq } = found;
-      return { id, accountId, heardSeq, ...(sentSeq === undefined ? {} : { sentSeq }) };
+      const { id, accountId, since, heardSeq, sentSeq } = found;
+      return { id, accountId, since, heardSeq, ...(sentSeq === undefined ? {} : { sentSeq }) };
     },
     sent: async (gameId, sessionId, seq) => {
       s.lost = s.lost.map((x) =>
