@@ -263,6 +263,41 @@ describe("a taken-back name and the league's own log (step 2.136 fix 1)", () => 
       ),
     ).toMatchObject({ error: { code: 'short-name-differs' } });
   });
+  it('takes back the current name of a league that renamed x → w → x: its own forward from x goes too', async () => {
+    const a = await league();
+    const b = await league();
+    const x = a.slug;
+    const w = unique('away');
+    const newSlug = unique('given');
+    // Each owner's rename leaves a forward from the name it left (rename-league-slug).
+    await pglite.query('update leagues set slug = $1 where id = $2', [w, a.leagueId]);
+    await pglite.query(
+      `insert into league_slug_history (league_id, old_slug, expires_at)
+       values ($1, $2, now() + interval '1 year')`,
+      [a.leagueId, x],
+    );
+    await pglite.query('update leagues set slug = $1 where id = $2', [x, a.leagueId]);
+    await pglite.query(
+      `insert into league_slug_history (league_id, old_slug, expires_at)
+       values ($1, $2, now() + interval '1 year')`,
+      [a.leagueId, w],
+    );
+    expect(
+      await takeBackShortName(
+        as(a.leagueId, staffId),
+        { typedSlug: x, newSlug, reason: 'Impersonation' },
+        deps,
+      ),
+    ).toMatchObject({ ok: true });
+    expect((await row(a.leagueId)).slug).toBe(newSlug);
+    const forwards = await pglite.query<{ old_slug: string }>(
+      'select old_slug from league_slug_history where old_slug = $1',
+      [x],
+    );
+    expect(forwards.rows).toEqual([]);
+    await pglite.query('update leagues set slug = $1 where id = $2', [x, b.leagueId]);
+    expect((await row(b.leagueId)).slug).toBe(x);
+  });
 });
 
 describe('the security log (0051)', () => {

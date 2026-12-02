@@ -67,6 +67,9 @@ export const takeBackShortName = defineCommand({
     const version = await tx.staffLeague.takeBackShortName(input.newSlug, league.version);
     if (version === undefined) return fail({ code: 'changed-since-read' });
     if (version === 'taken') return fail({ code: 'short-name-taken' });
+    // A league that renamed away from this name and back still forwards from it to
+    // itself; drop that forward too, or the name keeps opening this league (S-269).
+    await tx.staffLeague.dropForward(taken);
     await tx.staffLeague.withholdShortName(taken);
     const logEntryId = await tx.staffLeague.recordSecurity({
       kind: 'league.short_name_taken_back',
