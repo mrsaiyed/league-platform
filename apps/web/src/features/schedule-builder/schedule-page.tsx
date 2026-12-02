@@ -45,6 +45,7 @@ import {
   swapGamesAction,
 } from './actions.ts';
 import { backToTeamOf, backToTeamParam, removeTeamPanelAnchor } from './back-to-team.ts';
+import { DragGames } from './drag-games.tsx';
 import { GeneratePanel } from './generate-panel.tsx';
 import { MoveGamesPanel, type MoveRefusal } from './move-games-panel.tsx';
 import { PlaceSelect } from './place-select.tsx';
@@ -638,6 +639,10 @@ export async function ScheduleBuilderPage({
           saved={savedAt({ moveGames: true })}
         />
       ) : null}
+      {/* A game dragged with a mouse on a laptop is sent by its own forms (step 2.173). */}
+      {basis.canEdit && grid.allGames.some((game) => game.editable) ? (
+        <DragGames hint={t('schedule.admin.dragHint')} />
+      ) : null}
       {noRounds && grid.clashes.length === 0 ? null : grid.clashes.length === 0 ? (
         // No clash: one quiet line, not a panel of its own.
         <section className="admin-clashes" aria-labelledby="clashes-heading" data-clear="">
@@ -922,6 +927,11 @@ function TeamSelect({
   );
 }
 
+/** Where a game dragged with a mouse can be dropped (step 2.173): only for whoever may edit. */
+function dropRound(basis: Basis, roundId: string): { readonly 'data-drop-round'?: string } {
+  return basis.canEdit ? { 'data-drop-round': roundId } : {};
+}
+
 function RoundSection({
   round,
   grid,
@@ -968,7 +978,12 @@ function RoundSection({
   const marked = (box: 'label' | 'date') =>
     boxWrong === box ? { 'aria-invalid': true as const, autoFocus: true as const } : {};
   return (
-    <section aria-labelledby={headingId} data-round={round.id} className="staff-panel admin-round">
+    <section
+      aria-labelledby={headingId}
+      data-round={round.id}
+      className="staff-panel admin-round"
+      {...dropRound(basis, round.id)}
+    >
       {/* The round's head: its name, then its day (as the public pages write a day) and
           how many games it holds, as a pill. */}
       <div className="staff-panel-head">
@@ -1085,7 +1100,11 @@ function LooseGames({
   readonly savedGame: (gameId: string) => SavedGame;
 }) {
   return (
-    <section aria-labelledby="loose-heading" className="staff-panel admin-round">
+    <section
+      aria-labelledby="loose-heading"
+      className="staff-panel admin-round"
+      {...dropRound(basis, '')}
+    >
       <h2 id="loose-heading">{t('schedule.admin.otherGames')}</h2>
       {saved}
       <GameList

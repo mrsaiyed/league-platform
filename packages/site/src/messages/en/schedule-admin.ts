@@ -76,6 +76,9 @@ export const enScheduleAdmin = {
     'A new version of the schedule was published after this draft was started. Discard the draft and start again from the published schedule.',
   // The schedule's head and the draft's state, as drawn by step 2.103.
   'schedule.admin.draftPill': 'Draft',
+  // Said on a laptop only, where a game can be dragged with the mouse (step 2.173).
+  'schedule.admin.dragHint':
+    'With a mouse you can also drag a game by its name: onto another {word:round} to move it there, or onto another game to swap them.',
   'schedule.admin.edit': 'Edit this game',
   'schedule.admin.error.change-no-longer-fits': 'A change in the draft no longer fits.',
   'schedule.admin.error.change-refused': 'That change cannot be made to the schedule as it stands.',

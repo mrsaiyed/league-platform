@@ -1389,3 +1389,15 @@ fieldset:disabled .league-setup-choice {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+/* Dragging a game with a mouse on a laptop (step 2.173): a game is taken by its name line;
+   the game or the round it would land on is outlined. */
+[data-drag-games='on'] .admin-slots > li[data-game] > .admin-slot-line {
+  cursor: grab;
+}
+[data-drag-games='on'] .admin-slots > li[data-dragging] {
+  opacity: 0.5;
+}
+[data-drag-games='on'] [data-drop-over] {
+  outline: 2px dashed var(--color-primary);
+  outline-offset: 2px;
+}
