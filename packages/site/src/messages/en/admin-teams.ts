@@ -123,10 +123,18 @@ export const enAdminTeams = {
   // The admin's Teams screens (step 2.51, P4 §3, P7 §2).
   'adminTeams.noSeason': 'This league has no current season yet. Add one in Season settings first.',
   'adminTeams.none': 'No teams yet.',
+  // Step 2.293: a season asked for on Teams that is not one this person may manage the
+  // teams of (another program's, for an admin limited to one): said, nothing of it shown.
+  'adminTeams.notYourSeason': 'This is not a season whose teams you manage.',
+  // Fix 1: the way out of that panel, to Teams with no season asked (their current one).
+  'adminTeams.notYourSeason.back': 'Show your teams',
   'adminTeams.openRoster': 'Roster',
   'adminTeams.ownColors': "The league's own colors",
   // A person's name as the Teams screens show it; a language may put the parts the other way.
   'adminTeams.personName': '{firstName} {lastName}',
+  // Step 2.293 (S-288): the program a season or team is of, said to someone who manages
+  // more than one (a school's boys' and girls' teams, say).
+  'adminTeams.programLine': 'Program: {program}',
   // The bin has its screen (step 2.77): the notice after a removal leads to it.
   // A-17: only a team with no games, played or without a result, goes to the bin. The team
   // is "it" throughout the panel, as in step 2.161's "its roster".

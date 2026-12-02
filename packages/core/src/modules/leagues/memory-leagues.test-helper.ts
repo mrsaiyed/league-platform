@@ -31,6 +31,8 @@ export type MemoryLeagues = {
   league: LeagueRecord | undefined;
   /** What createLeague was asked to store, once it ran. */
   made?: NewLeague;
+  /** The acting account's own starts of the last 24 hours (leaguesStartedToday). */
+  startedToday?: number;
   staff: string[];
   /** Short names held by other leagues or their forwarding. */
   otherLeaguesSlugs: string[];
@@ -317,6 +319,7 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           return next;
         },
         isPlatformStaff: async () => accountId !== null && s.staff.includes(accountId),
+        leaguesStartedToday: async () => s.startedToday ?? 0,
         createLeague: async (league) => {
           if (s.league !== undefined) return 'league-exists';
           if (s.otherLeaguesSlugs.includes(league.slug)) return 'short-name-taken';
@@ -422,6 +425,8 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
         seasonProgramId: async (seasonId) => s.seasons.find((x) => x.id === seasonId)?.programId,
         seasonWithSlug: async (programId, slug) =>
           s.seasons.find((x) => x.programId === programId && x.slug === slug)?.id,
+        seasonSlugInOtherProgram: async (programId, slug) =>
+          s.seasons.some((x) => x.programId !== programId && x.slug === slug),
         currentSeasonOf: async (programId) =>
           s.seasons.find((x) => x.programId === programId && x.isCurrent)?.id,
         copySeasonSetup: async () => ({ divisions: 0, teams: 0, rosterEntries: 0 }),

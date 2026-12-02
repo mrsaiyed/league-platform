@@ -26,7 +26,7 @@ import {
 import { readSeasonRules } from './season-view.ts';
 
 export type StartSeasonError =
-  | { readonly code: 'program-not-found' | 'season-slug-taken' }
+  | { readonly code: 'program-not-found' | 'season-slug-taken' | 'season-slug-in-other-program' }
   | GameRuleRefusal;
 
 export type StartSeasonValue = {
@@ -69,6 +69,10 @@ export const startSeason = defineCommand({
   run: async ({ context, input, tx }): Promise<Result<StartSeasonValue, StartSeasonError>> => {
     const program = await tx.leagues.findProgram(input.programId);
     if (program === undefined) return fail({ code: 'program-not-found' });
+    // As leagues.create_season: no short name another program's season has (T-929).
+    if (await tx.leagues.seasonSlugInOtherProgram(program.id, input.slug)) {
+      return fail({ code: 'season-slug-in-other-program' });
+    }
     const fromSeasonId = (await tx.leagues.currentSeasonOf(program.id)) ?? null;
     let rules: SeasonRules | undefined;
     if (input.gameRules !== undefined) {

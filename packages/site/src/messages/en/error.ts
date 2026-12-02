@@ -192,6 +192,8 @@ export const enError = {
     'The mercy rule needs a stop clock and a lead from 1 to 100 points. Choose a stop clock or leave the mercy rule empty; nothing was changed.',
   'error.leagues.start_season.program-not-found':
     'There is nowhere to start this season in this league. Nothing was changed.',
+  'error.leagues.start_season.season-slug-in-other-program':
+    'Another program of this league already has a season with that short name, and both would have the same address. Choose another; nothing was changed.',
   'error.leagues.start_season.season-slug-taken':
     'Another season already uses that short name. Choose another; nothing was changed.',
   'error.leagues.update_season.season-not-found': 'That season is not there.',

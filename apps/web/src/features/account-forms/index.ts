@@ -8,3 +8,5 @@ export { ChangeEmailForm, type ChangeEmailWords } from './change-email-form.tsx'
 export { changeEmailStart, type ChangeEmailFormState } from './change-email-state.ts';
 export { DeleteAccountForm, type DeleteAccountWords } from './delete-account-form.tsx';
 export { deleteAccountStart, type DeleteAccountFormState } from './delete-account-state.ts';
+// "Start a league" (step 2.289): a server-drawn form, posting to server/start-league-action.ts.
+export { StartLeagueForm, type StartLeagueWords } from './start-league-form.tsx';

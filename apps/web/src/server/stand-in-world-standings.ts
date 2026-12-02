@@ -584,6 +584,7 @@ export function worldLeaguesStores(
     // lookups read, so the old short name forwards as a former one does.
     setName: async (name, version) => changeStandInLeague(s.leagueId, version, { name }),
     createLeague: notYet('leagues.createLeague'),
+    leaguesStartedToday: notYet('leagues.leaguesStartedToday'),
     renameShortName: async (slug, version) =>
       cast === undefined ? undefined : renameStandInLeague(cast, everyLeague, slug, version),
     // Publishing a made-up draft (step 2.240): the state is kept beside the cast's
@@ -710,6 +711,8 @@ export function worldLeaguesStores(
     currentSeasonOf: async (programId) => currentWorldSeasonOf(s, programId),
     seasonWithSlug: async (programId, slug) =>
       s.seasons.find((x) => x.programId === programId && x.slug === slug)?.id,
+    seasonSlugInOtherProgram: async (programId, slug) =>
+      s.seasons.some((x) => x.programId !== programId && x.slug === slug),
     copySeasonSetup: async (copy) => copyWorldSeasonSetup(s, copy),
     setCurrentSeason: notYet('leagues.setCurrentSeason'),
     latestSiteReleaseNumber: notYet('leagues.latestSiteReleaseNumber'),

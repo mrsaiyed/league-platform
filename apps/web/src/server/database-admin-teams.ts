@@ -47,6 +47,7 @@ export type AdminTeamsQueries = Pick<
   | 'standingsStore'
   | 'gamesStore'
   | 'listLeagueSeasons'
+  | 'listPrograms'
   | 'seasonIsArchived'
   | 'listDivisions'
   | 'listStaffSeasonTeams'
@@ -86,6 +87,28 @@ export function databaseAdminTeams(
         database.seasonIsArchived(scope, current.id),
       );
       return { id: current.id, name: current.name, archived };
+    },
+    // Every season whose teams this person may manage, with its program's name and
+    // whether it is archived (step 2.293): read in one transaction, a few rows a year.
+    seasons: async (context) => {
+      const mine = await seasonsOf(context);
+      if (mine.length === 0) return [];
+      return database.withTransaction(db, { leagueId: context.leagueId }, async (scope) => {
+        const programs = await database.listPrograms(scope);
+        const seasons = [];
+        for (const season of mine) {
+          seasons.push({
+            id: season.id,
+            name: season.name,
+            slug: season.slug,
+            isCurrent: season.isCurrent,
+            programId: season.programId,
+            programName: programs.find((p) => p.id === season.programId)?.name ?? '',
+            archived: await database.seasonIsArchived(scope, season.id),
+          });
+        }
+        return seasons;
+      });
     },
     // Not in the bin, in order: by their place, then name (list-divisions.ts).
     divisions: async (context, seasonId) =>
