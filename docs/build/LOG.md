@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 11:40 UTC — Step 2.290 landed (nineteenth Opus lead): the sports are one list in contracts, each final score only unless it has a tracker; the set-up asks the league's sport ("Another sport" takes a typed name, migration 0054); Start a league offers the same list; the export carries each program's sport; the sports-named-once guard catches names inside identifiers; S-285, T-924; Opus review (2 High), two fix rounds and a merge round.
+
 - 2026-12-02 11:06 UTC — Step 2.285 landed (nineteenth Opus lead): description, About, Rules, contact link and an optional public contact email, written by the admin and shown on the league's public pages (migration 0053); the tick turns off at a hand-over (S-290); S-283, T-922; Opus review, two fix rounds, the strongest model's look (0 High, 1 Medium, fixed).
 
 - 2026-12-02 10:34 UTC — Step 2.289 landed (nineteenth Opus lead): a signed-in person can start a league of their own from the account page when START_A_LEAGUE is on (practice site and test copy only; off in production), with a daily limit counted under a per-person lock inside one transaction (migration 0052, leagues_started_today); a fixed list of current time zones; S-284, T-923; Opus review (1 High), two fix rounds, the strongest model's look (0 High, 2 Medium, fixed).
