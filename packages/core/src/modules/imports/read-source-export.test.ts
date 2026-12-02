@@ -704,6 +704,21 @@ describe('source export reader (step 2.78)', () => {
       expect(tokens).toMatchObject({ how: 'sign-in', read: 2, accounted: 2 });
     });
 
+    it('reads whole words of a name: practice_sessions is not a sign-in record (fix round 1, L1)', () => {
+      const tables: Tables = { ...madeUp(), practice_sessions: [{ id: D(97) }] };
+      const read = readSourceExport(folder(tables)).tables.find(
+        (t) => t.table === 'practice_sessions',
+      );
+      expect(read?.how).not.toBe('sign-in');
+    });
+
+    it("keeps a media link without its query, where a signed link's token is (fix round 1, L3)", () => {
+      const tables = withMedia();
+      tables['media_items']![0]!['url'] = 'https://store.example.test/w3.mp4?token=made-up#t=1';
+      const [first] = readSourceExport(folder(tables)).media;
+      expect(first?.url).toBe('https://store.example.test/w3.mp4');
+    });
+
     it('names an award row of a season the export does not hold: it does not add up', () => {
       const tables = madeUp();
       tables['awards']!.push({ id: D(62), season_id: D(9), week: 2, mvp: 'Someone' });

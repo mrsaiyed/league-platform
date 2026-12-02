@@ -5,8 +5,10 @@
 // check finds no difference; a re-run with the other answer is refused and changes nothing.
 import type { PGlite } from '@electric-sql/pglite';
 import {
+  type CommandContext,
   describeSourceTotalsCheck,
   describeSourceTransfer,
+  reopenGame,
   ruledForfeitReason,
   sourceGameId,
   sourceTransferId,
@@ -14,6 +16,13 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
 import { gapIds, ids, sampleExportWithGaps } from './source-transfer-sample.test-helper.ts';
+import { commandTransaction } from '../db/command-transaction.ts';
+import { createDatabase } from '../db/create-database.ts';
+import { accessStore } from '../stores/access-store.ts';
+import { activityLogStore } from '../stores/activity-log-store.ts';
+import { gamesStore } from '../stores/games-store.ts';
+import { liveGamesStore } from '../stores/live-games-store.ts';
+import { scoringSessionsStore } from '../stores/scoring-sessions-store.ts';
 import { checkSourceTotals } from './source-totals.ts';
 import { transferSourceExport } from './source-transfer.ts';
 
@@ -163,5 +172,99 @@ describe("a ruled forfeit's numbers (step 2.287)", () => {
     const other = await run(at);
     expect(other.ok ? 'ran' : other.problem).toBe('forfeit-numbers-differ');
     expect(await everything(at.leagueId)).toEqual(before);
+  });
+
+  it('finds its two adjustments by the game, never adds one back, and a reopening takes them off (fix round 1, M1 and H1)', async () => {
+    const at = await madeUpLeague();
+    const first = await run(at);
+    if (!first.ok) throw new Error(first.problem);
+    const g6 = await sourceGameId(at.leagueId, ids.s1, gapIds.g6);
+    const adjustments = async () =>
+      (
+        await pglite.query<{ id: string; game: string | null; binned: boolean }>(
+          `select id, ruled_forfeit_game_id as game, deleted_at is not null as binned
+           from standings_adjustments where league_id = $1 order by id`,
+          [at.leagueId],
+        )
+      ).rows;
+    const made = await adjustments();
+    expect(made.map((a) => [a.game, a.binned])).toEqual([
+      [g6, false],
+      [g6, false],
+    ]);
+    // Their reason text changed by hand: a re-run still finds them by the game.
+    await pglite.query(
+      `update standings_adjustments set reason = 'Changed by the owner' where league_id = $1`,
+      [at.leagueId],
+    );
+    const renamed = await run(at);
+    if (!renamed.ok) throw new Error(renamed.problem);
+    expect(await adjustments()).toEqual(made);
+    // One the owner binned stays binned; emptied from the bin, none comes back.
+    await pglite.query(`update standings_adjustments set deleted_at = now() where league_id = $1`, [
+      at.leagueId,
+    ]);
+    const binned = await run(at);
+    if (!binned.ok) throw new Error(binned.problem);
+    expect((await adjustments()).map((a) => a.binned)).toEqual([true, true]);
+    await pglite.query(`delete from standings_adjustments where league_id = $1`, [at.leagueId]);
+    const emptied = await run(at);
+    if (!emptied.ok) throw new Error(emptied.problem);
+    expect(emptied.done.refused).toEqual([]);
+    expect(await adjustments()).toEqual([]);
+
+    // Another league: the admin reopens the ruled game; its two adjustments go to the bin
+    // in the same transaction, each logged, and the ruling is cleared.
+    const other = await madeUpLeague();
+    const ran = await run(other);
+    if (!ran.ok) throw new Error(ran.problem);
+    const game = await sourceGameId(other.leagueId, ids.s1, gapIds.g6);
+    const { version, owner } = await one<{ version: number; owner: string }>(
+      pglite,
+      `select g.version, (select a.id from accounts a where a.email = $3) as owner
+       from games g where g.league_id = $1 and g.id = $2`,
+      [other.leagueId, game, other.email],
+    );
+    const db = createDatabase({ kind: 'pglite', pglite });
+    const as: CommandContext = { leagueId: other.leagueId, accountId: owner, requestId: 'reopen' };
+    const reopened = await reopenGame(
+      as,
+      { gameId: game, version, reason: 'Recording it another way' },
+      {
+        transaction: commandTransaction(db, (scope) => ({
+          jobs: { enqueue: async () => {} },
+          games: gamesStore(scope),
+          scoringSessions: scoringSessionsStore(scope),
+          liveGames: liveGamesStore(scope),
+          clock,
+          access: accessStore(scope),
+          activity: activityLogStore(scope),
+        })),
+        events: [],
+        log: () => {},
+        now: () => clock.now(),
+      },
+    );
+    expect(reopened).toMatchObject({ ok: true });
+    const after = await pglite.query<{ binned: boolean }>(
+      `select deleted_at is not null as binned from standings_adjustments
+       where league_id = $1 and ruled_forfeit_game_id = $2`,
+      [other.leagueId, game],
+    );
+    expect(after.rows).toEqual([{ binned: true }, { binned: true }]);
+    const logged = await pglite.query<{ action: string; game: string | null }>(
+      `select action, details ->> 'game' as game from activity_log
+       where league_id = $1 and action in ('standings.remove_adjustment', 'games.reopen_game')
+       order by action`,
+      [other.leagueId],
+    );
+    expect(logged.rows).toEqual([
+      { action: 'games.reopen_game', game: null },
+      { action: 'standings.remove_adjustment', game },
+      { action: 'standings.remove_adjustment', game },
+    ]);
+    expect(
+      await one(pglite, 'select ruled_forfeit_team_id as ruled from games where id = $1', [game]),
+    ).toEqual({ ruled: null });
   });
 });

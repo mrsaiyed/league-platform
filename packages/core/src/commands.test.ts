@@ -11,6 +11,7 @@ import {
 } from './modules/games/index.ts';
 import { bringTransferredAwards, bringTransferredSponsors } from './modules/content/index.ts';
 import { bringOldSitePlays, keepSourceTransferRecord } from './modules/imports/index.ts';
+import { keepRuledForfeitAdjustments } from './modules/standings/index.ts';
 import { callerOnlyCommands, commands } from './commands.ts';
 import { commandsWithoutRequirement } from './modules/access/index.ts';
 
@@ -40,6 +41,13 @@ describe('the command registry', () => {
   it("refuses the transfers' kept ruling by name (S-300): only a transfer calls it", () => {
     expect(commands.get('games.keep_ruled_forfeit')).toBeUndefined();
     expect(callerOnlyCommands.get('games.keep_ruled_forfeit')).toBe(keepRuledForfeit);
+  });
+
+  it("refuses the transfers' ruled forfeit adjustments by name (S-300): only a transfer calls it", () => {
+    expect(commands.get('standings.keep_ruled_forfeit_adjustments')).toBeUndefined();
+    expect(callerOnlyCommands.get('standings.keep_ruled_forfeit_adjustments')).toBe(
+      keepRuledForfeitAdjustments,
+    );
   });
 
   it("refuses the transfers' sponsors by name (step 2.283): only a transfer calls it", () => {

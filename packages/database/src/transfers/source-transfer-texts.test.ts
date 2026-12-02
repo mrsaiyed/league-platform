@@ -141,6 +141,27 @@ describe("the old site's text comes across (step 2.286)", () => {
     ]);
   });
 
+  it('never fills again a field the owner emptied after a run filled it (fix round 1, M2)', async () => {
+    const at = await madeUpLeague();
+    const first = await run(at);
+    if (!first.ok) throw new Error(first.problem);
+    await pglite.query(
+      `update leagues set site_description = null, version = version + 1 where id = $1`,
+      [at.leagueId],
+    );
+    const again = await run(at);
+    if (!again.ok) throw new Error(again.problem);
+    expect((await textsOf(at.leagueId)).description).toBeNull();
+    expect(again.done.siteTexts.map((t) => [t.field, t.outcome])).toEqual([
+      ['description', 'emptied-by-you'],
+      ['about', 'already'],
+      ['contactLink', 'already'],
+    ]);
+    expect(describeSourceTransfer(again.plan, again.done, false)).toContain(
+      "- Description: left empty, as it was emptied after it was filled or edited; the old site's about_intro (Spring 2026) was not brought again.",
+    );
+  });
+
   it('never places JSON inside text: the field stays empty and the key is listed', async () => {
     const at = await madeUpLeague();
     const outcome = await transferSourceExport({

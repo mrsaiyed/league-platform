@@ -276,6 +276,8 @@ export { listTableTeams } from './list-table-teams.ts';
 export { listStandingsAdjustments } from './list-standings-adjustments.ts';
 export { insertStandingsAdjustment } from './insert-standings-adjustment.ts';
 export { binStandingsAdjustment } from './bin-standings-adjustment.ts';
+export { binRuledForfeitAdjustments } from './bin-ruled-forfeit-adjustments.ts';
+export { findRuledForfeitAdjustment } from './find-ruled-forfeit-adjustment.ts';
 export { findBinnedStandingsAdjustment } from './find-binned-standings-adjustment.ts';
 export { restoreStandingsAdjustment } from './restore-standings-adjustment.ts';
 export { listStandingsCoinFlips } from './list-standings-coin-flips.ts';

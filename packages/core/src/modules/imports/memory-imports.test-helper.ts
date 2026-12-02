@@ -248,6 +248,7 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         flagDayNotRecorded: async () => false,
         storeForfeitOldScore: async () => false,
         storeRuledForfeit: async () => false,
+        binRuledForfeitAdjustments: async () => [],
         listSeasonAssignments: async () => ({ games: [], assignments: [] }),
         isAssigned: async () => false,
         assign: async () => false,

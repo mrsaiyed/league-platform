@@ -392,3 +392,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.190: the picture run's admin-schedule-add-round-refused lands on #add-round, not at=add-round (seen outside the step).
 
 - 2.190: scripts/shots.mjs cannot score its games ('This season does not keep turnovers'), so box-score pictures are not taken.
+- Lane 2.286 review L2: a source export folder file not ending in `.json` is neither counted nor named; name it as an unknown file and stop "Nothing else was left behind."
+- Lane 2.286 review L4: the forfeit-numbers refusal names games "home v away" with no season; add the season's name.
+- Lane 2.286 review L5: the terminal question lists "0 to 0" ruled forfeits with no lines; use the plan's `ruledForfeit` games.

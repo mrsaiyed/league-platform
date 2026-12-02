@@ -3,6 +3,7 @@ import type { StandingsStore } from '@srleagues/core';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   binStandingsAdjustment,
+  findRuledForfeitAdjustment,
   binStandingsCoinFlip,
   findBinnedStandingsAdjustment,
   insertStandingsAdjustment,
@@ -22,6 +23,7 @@ export function standingsStore(scope: LeagueScope): StandingsStore {
     listTeams: (seasonId) => listTableTeams(scope, seasonId),
     listAdjustments: (seasonId) => listStandingsAdjustments(scope, seasonId),
     addAdjustment: (seasonId, adjustment) => insertStandingsAdjustment(scope, seasonId, adjustment),
+    hadRuledForfeitAdjustments: (gameId) => findRuledForfeitAdjustment(scope, gameId),
     binAdjustment: (seasonId, adjustmentId) =>
       binStandingsAdjustment(scope, seasonId, adjustmentId),
     findBinnedAdjustment: (adjustmentId) => findBinnedStandingsAdjustment(scope, adjustmentId),

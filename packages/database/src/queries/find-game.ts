@@ -24,10 +24,15 @@ export async function findGame(
         )
         .as('overturned'),
     )
+    .select('ruled_forfeit_team_id')
     .where('league_id', '=', scope.leagueId)
     .where('id', '=', gameId)
     .executeTakeFirst();
   return row === undefined
     ? undefined
-    : { ...gameSummary(row), overturned: row.overturned === true };
+    : {
+        ...gameSummary(row),
+        overturned: row.overturned === true,
+        ...(row.ruled_forfeit_team_id === null ? {} : { ruledForfeit: true }),
+      };
 }

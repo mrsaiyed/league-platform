@@ -47,12 +47,12 @@ import {
   eventHandlers,
   getScheduleDraft,
   moveDraftGame,
-  addAdjustment,
   keepForfeitOldScore,
   keepSourceTransferRecord,
   leftBehindRecord,
   type LeftBehind,
   keepRuledForfeit,
+  keepRuledForfeitAdjustments,
   ruledForfeitReason,
   type ForfeitNumbers,
   markDayNotRecorded,
@@ -705,58 +705,43 @@ export async function transferSourceExport(
       let toPublish = 0;
       const gameName = (label: string) => `${season.name}, ${label}`;
       /**
-       * A ruled forfeit counted as played (S-300): the ruling kept on the game, then, if the
-       * score did not already give the ruled result, one adjustment per team setting it (the
-       * team ruled against loses, the other wins). Each step only once: the ruling is not
-       * kept again, and an adjustment of this reason and team is not added again.
+       * A ruled forfeit counted as played (S-300): if the score does not already give the
+       * ruled result, two standings adjustments setting it (the team ruled against loses,
+       * the other wins), then the ruling kept on the game. Both only while the game has no
+       * kept ruling (fix round 1, M1): the adjustments name the game (0062), so a run cut
+       * off between the two never makes them twice, and once the ruling is kept no run
+       * adds them again, even after the owner took one off or emptied it from the bin.
        */
       const keepRuling = async (
         gameId: string,
         inSeason: string,
         label: string,
-        score: { readonly home: number; readonly away: number },
         ruled: { readonly forfeitingTeamSourceId: string },
       ) => {
         const loser = teamIdOf.get(ruled.forfeitingTeamSourceId) ?? '';
-        const marked = await q<{ ruled: string | null; home: string; away: string }>(
-          `select ruled_forfeit_team_id as ruled, home_team_id as home, away_team_id as away
-           from games where league_id = $1 and id = $2`,
+        const marked = await q<{ ruled: string | null }>(
+          `select ruled_forfeit_team_id as ruled from games where league_id = $1 and id = $2`,
           [gameId],
         );
         const g = marked[0];
-        if (g === undefined) return;
-        if (g.ruled === null) {
-          const kept = await keepRuledForfeit(as, { gameId, forfeitingTeamId: loser }, deps);
-          if (!kept.ok) {
-            refused.push({ what: 'result', name: gameName(label), code: kept.error.code });
-            return;
-          }
+        if (g === undefined || g.ruled !== null) return;
+        const added = await keepRuledForfeitAdjustments(
+          as,
+          {
+            seasonId: inSeason,
+            gameId,
+            forfeitingTeamId: loser,
+            reason: ruledForfeitReason(gameName(label)),
+          },
+          deps,
+        );
+        if (!added.ok) {
+          refused.push({ what: 'result', name: gameName(label), code: added.error.code });
+          return;
         }
-        const winner = g.home === loser ? g.away : g.home;
-        const loserScore = g.home === loser ? score.home : score.away;
-        const winnerScore = g.home === loser ? score.away : score.home;
-        if (loserScore < winnerScore) return;
-        const tie = loserScore === winnerScore;
-        const reason = ruledForfeitReason(gameName(label));
-        for (const [teamId, change] of [
-          [loser, tie ? { ties: -1, losses: 1 } : { wins: -1, losses: 1 }],
-          [winner, tie ? { ties: -1, wins: 1 } : { losses: -1, wins: 1 }],
-        ] as const) {
-          const there = await q<{ one: number }>(
-            `select 1 as one from standings_adjustments
-             where league_id = $1 and season_id = $2 and team_id = $3 and reason = $4`,
-            [inSeason, teamId, reason],
-          );
-          if (there.length > 0) continue;
-          const added = await addAdjustment(
-            as,
-            { seasonId: inSeason, teamId, ...change, reason },
-            deps,
-          );
-          if (!added.ok) {
-            refused.push({ what: 'result', name: gameName(label), code: added.error.code });
-          }
-        }
+        const kept = await keepRuledForfeit(as, { gameId, forfeitingTeamId: loser }, deps);
+        if (!kept.ok)
+          refused.push({ what: 'result', name: gameName(label), code: kept.error.code });
       };
       // Rounds (step 2.273): each source week a round of the season, "Week N", dated its
       // first game's day, added to the draft once (by an id of its own, T-608) and published
@@ -1036,7 +1021,7 @@ export async function transferSourceExport(
             row.status === 'final' &&
             !row.corrected
           ) {
-            await keepRuling(gameId, seasonId, game.label, result, result.ruledForfeit);
+            await keepRuling(gameId, seasonId, game.label, result.ruledForfeit);
           }
           continue;
         }
@@ -1109,7 +1094,7 @@ export async function transferSourceExport(
           // Played, then ruled a forfeit, counted as the old site counted (S-300): the game
           // keeps the ruling and its result is set to it by a standings adjustment.
           if (r.ok && result.ruledForfeit !== undefined) {
-            await keepRuling(gameId, seasonId, game.label, result, result.ruledForfeit);
+            await keepRuling(gameId, seasonId, game.label, result.ruledForfeit);
           }
         }
         if (r.ok) made.results += 1;
@@ -1379,6 +1364,18 @@ export async function transferSourceExport(
         about: row?.site_about ?? null,
         contactLink: row?.site_contact_link ?? null,
       };
+      // A field ever filled or edited (by an earlier run or by the owner) is the owner's
+      // from then on: emptied, it stays empty (fix round 1, M2; T-939). The league's own
+      // log says which: every save of its words names the fields it changed.
+      const touched = new Set(
+        (
+          await q<{ changed: string | null }>(
+            `select details ->> 'changed' as changed from activity_log
+             where league_id = $1 and action = 'leagues.set_texts'`,
+            [],
+          )
+        ).flatMap((r) => (r.changed ?? '').split(',')),
+      );
       const next = { ...now };
       const filling: SiteTextOutcome[] = [];
       for (const t of plan.siteTexts.fill) {
@@ -1386,6 +1383,7 @@ export async function transferSourceExport(
         const there = now[t.field];
         if (there === t.value) siteTexts.push({ ...base, outcome: 'already' });
         else if (there !== null) siteTexts.push({ ...base, outcome: 'kept-yours' });
+        else if (touched.has(t.field)) siteTexts.push({ ...base, outcome: 'emptied-by-you' });
         else {
           next[t.field] = t.value;
           filling.push({ ...base, outcome: 'filled' });

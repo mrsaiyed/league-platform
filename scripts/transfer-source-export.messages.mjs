@@ -36,7 +36,7 @@ export const problems = {
   'league-published':
     'That league is published (or was published while the transfer ran: it stopped there). The transfer goes only into a league nobody can see yet.',
   'forfeit-numbers-differ':
-    'An earlier run answered "Count the old site\'s numbers?" the other way for these games, so nothing was changed. Run it again with the earlier answer. To change one game by hand: open it in Admin, reopen it, and record it as played or as a forfeit.',
+    'An earlier run answered "Count the old site\'s numbers?" the other way for these games, so nothing was changed. Run it again with the earlier answer. To change one game by hand: open it in Admin and reopen it (reopening takes off its two standings adjustments for the ruled forfeit and the ruling with them), then record it as played or as a forfeit.',
   'league-has-own-rows':
     'That league already has teams, divisions, people or a season in use that this transfer did not make. The transfer goes only into an empty league (as npm run league:make leaves it) or one only it has filled, so nothing of the league is mixed up with the export. Make a new league for it.',
 };

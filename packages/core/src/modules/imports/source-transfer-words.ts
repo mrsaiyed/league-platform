@@ -55,7 +55,7 @@ export type SiteTextOutcome = {
   readonly key: string;
   readonly season: string | null;
   /** Filled now (or would be); already the same; the owner's own words kept; refused. */
-  readonly outcome: 'filled' | 'already' | 'kept-yours' | 'refused';
+  readonly outcome: 'filled' | 'already' | 'kept-yours' | 'emptied-by-you' | 'refused';
   readonly code?: string;
 };
 
@@ -239,6 +239,8 @@ export const siteTextOutcomeWords = (t: SiteTextOutcome, dryRun: boolean): strin
       return `${fieldWords[t.field]}: already holds ${from}, left as it is.`;
     case 'kept-yours':
       return `${fieldWords[t.field]}: kept your own words; ${from} was not brought.`;
+    case 'emptied-by-you':
+      return `${fieldWords[t.field]}: left empty, as it was emptied after it was filled or edited; ${from} was not brought again.`;
     case 'refused':
       return `${fieldWords[t.field]}: ${from} was refused by the platform (${refusalInWords(t.code ?? 'invalid-input')}); type it in League settings → Your site.`;
   }

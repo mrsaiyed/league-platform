@@ -295,6 +295,7 @@ export function gamesTxOf(s: MemoryGames, jobs: JobQueue): ScorekeepersTx {
             g.status === 'final' &&
             (g.homeTeamId === teamId || g.awayTeamId === teamId),
         ),
+      binRuledForfeitAdjustments: async () => [],
       addCorrection: async (correction) => void s.corrections.push(correction),
       correctionsNewestFirst: async (gameId) =>
         s.corrections.filter((c) => c.gameId === gameId).reverse(),

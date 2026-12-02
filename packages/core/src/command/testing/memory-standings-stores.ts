@@ -20,7 +20,11 @@ export type StandingsData = {
   teams: (TableTeam & { seasonId: string })[];
   games: GameRecord[];
   lines: GameLine[];
-  adjustments: (SeasonAdjustment & { seasonId: string; binned?: boolean })[];
+  adjustments: (SeasonAdjustment & {
+    seasonId: string;
+    binned?: boolean;
+    ruledForfeitGameId?: string;
+  })[];
   /** Coin flips recorded (S-89); none when left out. */
   coinFlips?: (SeasonCoinFlip & { seasonId: string; binned?: boolean })[];
   /** Saved standings rows and player totals, by season. */
@@ -87,6 +91,8 @@ export function standingsStores(
         s.adjustments.push({ id, seasonId: season, ...fields });
         return id;
       },
+      hadRuledForfeitAdjustments: async (gameId) =>
+        s.adjustments.some((a) => a.ruledForfeitGameId === gameId),
       binAdjustment: async (season, id) => {
         const found = s.adjustments.find(
           (a) => a.id === id && a.seasonId === season && a.binned !== true,

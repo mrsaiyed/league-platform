@@ -187,8 +187,28 @@ const WAITING_TABLES = ['media_items', 'media_slots'] as const;
  * counted and named, never read further.
  */
 const SIGN_IN_TABLES = new Set(['login_attempts', 'sessions', 'admin_sessions', 'password_resets']);
+/** A link without its query (and what follows), where a signed link carries its token. */
+const withoutQuery = (url: string | null): string | null =>
+  url === null ? null : (url.split(/[?#]/)[0] ?? '');
+const SIGN_IN_WORDS = new Set([
+  'password',
+  'passwords',
+  'token',
+  'tokens',
+  'login',
+  'logins',
+  'secret',
+  'secrets',
+]);
 export function isSignInTable(table: string): boolean {
-  return SIGN_IN_TABLES.has(table) || /password|token|session|login|secret/i.test(table);
+  // Whole words of the name (fix round 1, L1): `practice_sessions` is a league's data.
+  const words = table.toLowerCase().split('_');
+  return (
+    SIGN_IN_TABLES.has(table) ||
+    words.some((w) => SIGN_IN_WORDS.has(w)) ||
+    words[0] === 'session' ||
+    words[0] === 'sessions'
+  );
 }
 
 /** The known tables whose rows each become one row of the data, by the data's own name. */
@@ -481,7 +501,8 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
         week: week !== null && Number.isInteger(week) ? week : null,
         kind: textOf(table === 'media_items' ? r['type'] : r['slot_key']),
         title: textOf(r['title']),
-        url: textOf(r['url']),
+        // Kept without its query, where a signed link's token would be (fix round 1, L3).
+        url: withoutQuery(textOf(r['url'])),
       });
     }
   }

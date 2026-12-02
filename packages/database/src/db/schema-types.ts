@@ -611,6 +611,7 @@ export interface StandingsAdjustmentsTable {
   games_played: Generated<number>;
   paired_with: string | null;
   game_id: string | null;
+  ruled_forfeit_game_id: string | null;
 }
 
 export interface StandingsCoinFlipsTable {

@@ -135,6 +135,8 @@ export function worldStandingsStore(
         .filter((a) => a.seasonId === seasonId && !a.binned)
         .sort(byId)
         .map(({ seasonId: _season, binned: _binned, ...adjustment }) => adjustment),
+    // The stand-in world makes no ruled forfeit (S-300).
+    hadRuledForfeitAdjustments: async () => false,
     addAdjustment: async (seasonId, adjustment) => {
       if (!s.teams.some((t) => t.seasonId === seasonId && t.id === adjustment.teamId)) {
         throw new Error('The database refuses an adjustment for a team of another season.');

@@ -37,6 +37,11 @@ export type GameRecord = {
    * corrected or moved to the bin until the overturn is taken off. Read by `find` only.
    */
   readonly overturned?: boolean;
+  /**
+   * True while the old site's ruling sets this played game's result (S-300): reopening it
+   * takes the ruling's two standings adjustments off. Read by `find` only.
+   */
+  readonly ruledForfeit?: boolean;
 };
 
 /**
@@ -301,6 +306,13 @@ export type GamesStore = {
    * game is not there, not final, corrected, or the team is not one of its two.
    */
   readonly storeRuledForfeit: (gameId: string, forfeitingTeamId: string) => Promise<boolean>;
+  /**
+   * Moves the two standings adjustments that set the game's ruled forfeit (S-300, 0062) to
+   * the bin, for a reopening of it: the ones moved, with their season (none if none).
+   */
+  readonly binRuledForfeitAdjustments: (
+    gameId: string,
+  ) => Promise<readonly { readonly id: string; readonly seasonId: string }[]>;
   /** Writes the correction row (S-7) in this transaction; the database needs it to change a decided game. */
   readonly addCorrection: (correction: NewGameCorrection) => Promise<void>;
   /** The game's corrections, newest first (by when written, then id; step 2.229, T-368). */

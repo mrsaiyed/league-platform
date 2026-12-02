@@ -41,6 +41,8 @@ export type NewAdjustment = {
   readonly pairedWith?: string;
   /** The game overturned, on both halves of an overturned result (S-85). */
   readonly gameId?: string;
+  /** The game whose ruled forfeit this sets, on both halves (S-300, 0062): a transfer's only. */
+  readonly ruledForfeitGameId?: string;
 };
 
 /** How a coin flip was made (S-89): flipped at the table and typed in, or drawn by the server. */
@@ -81,6 +83,8 @@ export type StandingsStore = {
   readonly listAdjustments: (seasonId: string) => Promise<readonly SeasonAdjustment[]>;
   /** Adds an adjustment to the season's: its id. The team must be one of the season's. */
   readonly addAdjustment: (seasonId: string, adjustment: NewAdjustment) => Promise<string>;
+  /** Whether the game has ever had a ruled forfeit's adjustments, binned or not (S-300, M1). */
+  readonly hadRuledForfeitAdjustments: (gameId: string) => Promise<boolean>;
   /**
    * Moves the season's adjustment to the bin (T-45), and the other half of its pair with
    * it (T-307): false if it is not there or already in it.

@@ -367,6 +367,10 @@ export async function BoxScorePage({
                       },
                     ),
                   }),
+              // A ruled forfeit (S-300): what the reopening also does, said before it (H1).
+              ...(game.ruledForfeit === true
+                ? { help: t('admin.boxScore.reopenRuledForfeit') }
+                : {}),
               reason: t('admin.boxScore.reopenReason'),
               reopen: t('admin.boxScore.reopen'),
             }}
