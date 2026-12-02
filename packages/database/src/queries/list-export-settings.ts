@@ -4,6 +4,7 @@ import type { ExportRowOf } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function listExportSettings(scope: LeagueScope): Promise<ExportRowOf<'settings'>[]> {
+  // Bounded: an export is the whole league by design (the admin's own copy), built in the worker, never while a person waits.
   const rows = await transactionOf(scope)
     .selectFrom('setting_values as v')
     .leftJoin('programs as p', (j) =>

@@ -11,6 +11,7 @@ export async function listGameCorrectionsNewestFirst(
   scope: LeagueScope,
   gameId: string,
 ): Promise<readonly StoredGameCorrection[]> {
+  // Bounded: one game's corrections, a few at most.
   const rows = await transactionOf(scope)
     .selectFrom('game_corrections')
     .select(['before', 'after'])

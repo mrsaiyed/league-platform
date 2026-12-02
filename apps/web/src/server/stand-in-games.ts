@@ -57,7 +57,7 @@ export function standInGames(world: World, options: StandInGamesOptions): StandI
         (await world.read(leagueId)) === undefined ? '' : (options.people[accountId] ?? ''),
       clock: world.clock,
     },
-    namesOf: async (leagueId): Promise<GameNames> => {
+    namesOf: async (leagueId, gameIds): Promise<GameNames> => {
       const s = await world.read(leagueId);
       if (s === undefined)
         return {
@@ -68,18 +68,27 @@ export function standInGames(world: World, options: StandInGamesOptions): StandI
           seasons: {},
           people: {},
         };
+      // As the database reads it (step 2.216): the teams, seasons and scorekeepers of the
+      // games named only.
+      const named = new Set(gameIds);
+      const shown = s.games.filter((g) => named.has(g.id));
+      const teamIds = new Set(shown.flatMap((g) => [g.homeTeamId, g.awayTeamId]));
+      const seasonIds = new Set(shown.map((g) => g.seasonId));
+      const teams = s.teams.filter((t) => teamIds.has(t.id));
       const scorekeepers: Record<string, string[]> = {};
-      for (const a of s.assignments) {
+      for (const a of s.assignments.filter((x) => named.has(x.gameId))) {
         (scorekeepers[a.gameId] ??= []).push(options.people[a.accountId] ?? '');
       }
       return {
-        teams: Object.fromEntries(s.teams.map((t) => [t.id, t.name])),
+        teams: Object.fromEntries(teams.map((t) => [t.id, t.name])),
         teamColors: Object.fromEntries(
-          s.teams.flatMap((t) => (t.color === null ? [] : [[t.id, t.color]])),
+          teams.flatMap((t) => (t.color === null ? [] : [[t.id, t.color]])),
         ),
-        removedTeams: s.teams.filter((t) => t.binned).map((t) => t.id),
+        removedTeams: teams.filter((t) => t.binned).map((t) => t.id),
         scorekeepers,
-        seasons: Object.fromEntries(s.seasons.map((x) => [x.id, x.name])),
+        seasons: Object.fromEntries(
+          s.seasons.filter((x) => seasonIds.has(x.id)).map((x) => [x.id, x.name]),
+        ),
         people: options.people,
       };
     },

@@ -69,11 +69,15 @@ export async function ScorekeepersPage({
   const seasonId = seasons.find((s) => s.slug === season.slug)?.id ?? '';
   const asked = firstValue(search['season']);
   const page = scorekeepersAddress(addressee, asked);
-  const [listed, names, clock] = await Promise.all([
+  const [listed, clock] = await Promise.all([
     listScorekeepers(context, { seasonId }, ports.games.scorekeepersDeps),
-    ports.games.namesOf(addressee.id),
     ports.publicSchedule.clockOf(addressee.id),
   ]);
+  // The names of the season's games listed only (step 2.216, T-908).
+  const names = await ports.games.namesOf(
+    addressee.id,
+    listed.ok ? listed.value.games.map((g) => g.gameId) : [],
+  );
   const times: LeagueTimes = { locale, timeZone: clock.timeZone };
   const notice = takeNotice(context, 'scorekeepers');
   const hidden = (more: Readonly<Record<string, string>>) => ({

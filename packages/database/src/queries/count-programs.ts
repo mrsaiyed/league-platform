@@ -3,6 +3,7 @@
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function countPrograms(scope: LeagueScope): Promise<number> {
+  // Bounded: the league's programs, a handful; read to count them.
   const rows = await transactionOf(scope)
     .selectFrom('programs')
     .select('id')

@@ -5,6 +5,7 @@ import { programSummary, programSummaryColumns, type ProgramSummary } from './pr
 
 /** The league's programs, the default first, then by name. */
 export async function listPrograms(scope: LeagueScope): Promise<ProgramSummary[]> {
+  // Bounded: the league's programs, a handful.
   const rows = await transactionOf(scope)
     .selectFrom('programs')
     .select(programSummaryColumns)

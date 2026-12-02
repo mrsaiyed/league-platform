@@ -7,6 +7,7 @@ export async function listStandingsRows(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<StandingsRowRecord[]> {
+  // Bounded: one season's standings rows, one a team.
   const rows = await transactionOf(scope)
     .selectFrom('standings_rows')
     .select([

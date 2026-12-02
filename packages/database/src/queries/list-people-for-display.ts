@@ -26,6 +26,7 @@ export async function listPeopleForDisplay(
   personIds: readonly string[],
 ): Promise<PersonForDisplayRow[]> {
   if (personIds.length === 0) return [];
+  // Bounded: the people named by id, which the caller already holds.
   const rows = await transactionOf(scope)
     .selectFrom('people')
     .select([

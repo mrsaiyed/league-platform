@@ -8,6 +8,7 @@ export async function listTeamDivisionsOfSeason(
   teamIds: readonly string[],
 ): Promise<readonly { readonly id: string; readonly divisionId: string | null }[]> {
   if (teamIds.length === 0) return [];
+  // Bounded: one season's teams.
   const rows = await transactionOf(scope)
     .selectFrom('teams')
     .select(['id', 'division_id'])

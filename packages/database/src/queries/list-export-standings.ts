@@ -4,6 +4,7 @@ import type { ExportRowOf } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function listExportStandings(scope: LeagueScope): Promise<ExportRowOf<'standings'>[]> {
+  // Bounded: an export is the whole league by design (the admin's own copy), built in the worker, never while a person waits.
   const rows = await transactionOf(scope)
     .selectFrom('standings_rows as r')
     .innerJoin('seasons as s', (j) =>

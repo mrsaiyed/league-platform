@@ -10,6 +10,7 @@ export async function listGamesInRounds(
   roundIds: readonly string[],
 ): Promise<readonly GameInRound[]> {
   if (roundIds.length === 0) return [];
+  // Bounded: the games of the rounds named, one season's at most.
   const rows = await transactionOf(scope)
     .selectFrom('games')
     .select(['id', 'round_id'])

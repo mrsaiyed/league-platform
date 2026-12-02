@@ -132,9 +132,9 @@ export function databaseGames(
     // The words beside the games, read in one transaction set to the league: its teams and
     // seasons by id, and each game's scorekeepers by the name their account gives (an
     // account that has given none, or holds nothing in the league any more, is '').
-    namesOf: (leagueId) =>
+    namesOf: (leagueId, gameIds) =>
       database.withTransaction(db, { leagueId }, async (scope): Promise<GameNames> => {
-        const rows = await database.listGameNames(scope);
+        const rows = await database.listGameNames(scope, gameIds);
         const named = new Map(
           (await database.listAccessNames(scope)).map((row) => [row.accountId, row.displayName]),
         );

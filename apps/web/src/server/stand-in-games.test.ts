@@ -57,8 +57,8 @@ describe('the games stand-in’s other leagues', () => {
       error: { code: 'not-allowed' },
     });
     // Its teams are its own copies of the first league's tracked ones.
-    const own = (await ports.namesOf(second)).teams;
-    const firsts = (await ports.namesOf(first)).teams;
+    const own = (await ports.namesOf(second, await gameIds(second))).teams;
+    const firsts = (await ports.namesOf(first, await gameIds(first))).teams;
     expect(Object.keys(own).length).toBeGreaterThan(0);
     for (const [id, name] of Object.entries(own)) expect(firsts[id]).toBe(name);
   });

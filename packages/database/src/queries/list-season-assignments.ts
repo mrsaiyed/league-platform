@@ -11,6 +11,7 @@ export async function listSeasonAssignments(
   seasonId: string,
 ): Promise<SeasonAssignments> {
   const tx = transactionOf(scope);
+  // Bounded: one season's upcoming games, for the scorekeepers page.
   const rows = await tx
     .selectFrom('games')
     .select(gameSummaryColumns)
@@ -23,6 +24,7 @@ export async function listSeasonAssignments(
     .execute();
   const ids = rows.map((row) => row.id);
   const assignments =
+    // Bounded: the scorekeepers of the games named, a few each.
     ids.length === 0
       ? []
       : await tx

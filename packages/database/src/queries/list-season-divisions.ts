@@ -6,6 +6,7 @@ export async function listSeasonDivisions(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<SeasonDivisionRow[]> {
+  // Bounded: one season's divisions, a handful.
   const rows = await transactionOf(scope)
     .selectFrom('divisions')
     .select(['id', 'name', 'color', 'sort'])

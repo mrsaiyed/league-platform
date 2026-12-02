@@ -21,6 +21,7 @@ export async function listGamePlayers(scope: LeagueScope, gameId: string): Promi
     (roster_entries.joined_on is null or roster_entries.joined_on <= ${day})
     and (roster_entries.left_on is null or ${day} < roster_entries.left_on)
   )`;
+  // Bounded: the players of one game's two teams.
   const rows = await transactionOf(scope)
     .selectFrom('roster_entries')
     .innerJoin('games', (join) =>

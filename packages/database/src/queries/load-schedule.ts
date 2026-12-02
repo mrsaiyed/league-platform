@@ -22,6 +22,7 @@ export async function loadSchedule(scope: LeagueScope, seasonId: string): Promis
     .where('id', '=', scope.leagueId)
     .executeTakeFirst();
   const zone = league?.time_zone ?? 'UTC';
+  // Bounded: one season's rounds.
   const rounds = await trx
     .selectFrom('rounds')
     .select(['id', 'number', 'label', sql<string | null>`to_char(date, 'YYYY-MM-DD')`.as('day')])
@@ -29,6 +30,7 @@ export async function loadSchedule(scope: LeagueScope, seasonId: string): Promis
     .where('season_id', '=', seasonId)
     .orderBy('number')
     .execute();
+  // Bounded: one season's games, what the scheduling rules check together; every game is needed.
   const games = await trx
     .selectFrom('games as g')
     .leftJoin('courts as c', (join) =>

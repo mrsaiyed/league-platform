@@ -128,6 +128,7 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
     returning p.id
   `.execute(trx);
 
+  // Bounded: a write in a select: it empties each person binned before the cut-off and returns nothing the code reads.
   // A person kept for their history is erased in place instead of kept whole (step
   // 2.114, T-527): name, birth date, contact email and profile link emptied by
   // empty_binned_person (0035), the lines kept nameless. One already emptied is left alone.

@@ -71,7 +71,7 @@ export async function TrackedGridPage({
   const sheet = sheetRead.value;
   const grid = read.value;
   const { game } = sheet;
-  const names = (await ports.games.namesOf(here.id)).teams;
+  const names = (await ports.games.namesOf(here.id, [game.id])).teams;
   const homeName = names[game.homeTeamId] ?? '';
   const awayName = names[game.awayTeamId] ?? '';
   const gameHref = leagueUrl(here, 'admin-area', { area: 'games', subpath: [game.id] });

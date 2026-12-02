@@ -9,6 +9,7 @@ export async function listStandingsCoinFlips(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<readonly SeasonCoinFlip[]> {
+  // Bounded: one season's coin flips, a handful entered by hand.
   const rows = await transactionOf(scope)
     .selectFrom('standings_coin_flips')
     .select(['id', 'team_ids', 'method', 'note', 'account_id', 'created_at'])

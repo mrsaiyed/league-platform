@@ -8,6 +8,7 @@ import type { FoundPublicSeason } from './find-public-season.ts';
 import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
 export async function listPublicSeasons(scope: LeagueScope): Promise<FoundPublicSeason[]> {
+  // Bounded: the league's running and finished seasons, a few a year.
   const rows = await transactionOf(scope)
     .selectFrom('seasons')
     .innerJoin('programs', (join) =>

@@ -11,6 +11,7 @@ export async function listDivisions(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<DivisionSummary[]> {
+  // Bounded: one season's divisions, a handful.
   const rows = await transactionOf(scope)
     .selectFrom('divisions')
     .select(divisionSummaryColumns)

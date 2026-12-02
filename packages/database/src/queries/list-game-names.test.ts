@@ -1,5 +1,5 @@
-// listGameNames gives the scope's league's teams (in the bin too), its seasons and who is
-// assigned to score each game, and only that league's (T-28).
+// listGameNames gives the teams (in the bin too), seasons and scorekeepers of the games it is
+// asked for, those games' rows only (step 2.216, T-908), and only the scope's league's (T-28).
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, expectTypeOf, it } from 'vitest';
 import { createDatabase } from '../db/create-database.ts';
@@ -80,11 +80,15 @@ afterAll(async () => {
   await pglite.close();
 });
 
+/** Both of league A's games, as a page that shows them both names them. */
+const bothOfA = () => [ids['Winter game'] ?? '', ids['Fall game'] ?? ''];
+const namesOfA = (scope: LeagueScope) => listGameNames(scope, bothOfA());
+
 const sorted = (rows: readonly { name: string }[]) => rows.map((r) => r.name).sort();
 
 describe('listGameNames', () => {
   it("gives the league's teams, seasons and each game's scorekeepers", async () => {
-    const names = await withTransaction(db, { leagueId: a.leagueId }, listGameNames);
+    const names = await withTransaction(db, { leagueId: a.leagueId }, namesOfA);
     expect(sorted(names.teams)).toEqual(['Gulls', 'Herons', 'Otters', 'Pines']);
     expect(names.teams.find((t) => t.name === 'Herons')?.id).toBe(ids['Herons']);
     expect(sorted(names.seasons)).toEqual(['Fall', 'Winter']);
@@ -96,8 +100,33 @@ describe('listGameNames', () => {
     ]);
   });
 
+  it('with two seasons, reads the rows of the games shown only (step 2.216, T-908)', async () => {
+    const names = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+      listGameNames(scope, [ids['Winter game'] ?? '']),
+    );
+    expect(sorted(names.teams)).toEqual(['Herons', 'Otters']);
+    expect(sorted(names.seasons)).toEqual(['Winter']);
+    expect(names.assignments.map((x) => x.gameId)).toEqual([
+      ids['Winter game'],
+      ids['Winter game'],
+    ]);
+    const fall = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+      listGameNames(scope, [ids['Fall game'] ?? '']),
+    );
+    expect(sorted(fall.teams)).toEqual(['Gulls', 'Pines']);
+    expect(sorted(fall.seasons)).toEqual(['Fall']);
+    expect(fall.assignments).toEqual([]);
+  });
+
+  it('reads nothing for no games', async () => {
+    const names = await withTransaction(db, { leagueId: a.leagueId }, (scope) =>
+      listGameNames(scope, []),
+    );
+    expect(names).toEqual({ teams: [], seasons: [], assignments: [] });
+  });
+
   it('keeps the name of a team in the bin, and says it is there (step 2.56)', async () => {
-    const names = await withTransaction(db, { leagueId: a.leagueId }, listGameNames);
+    const names = await withTransaction(db, { leagueId: a.leagueId }, namesOfA);
     expect(names.teams).toContainEqual({
       id: ids['Gulls'],
       name: 'Gulls',
@@ -113,13 +142,15 @@ describe('listGameNames', () => {
   });
 
   it("gives each team's own color for its shield, null for none (step 2.129 part 2)", async () => {
-    const names = await withTransaction(db, { leagueId: a.leagueId }, listGameNames);
+    const names = await withTransaction(db, { leagueId: a.leagueId }, namesOfA);
     const colors = Object.fromEntries(names.teams.map((t) => [t.name, t.color]));
     expect(colors).toMatchObject({ Herons: '#1f6feb', Gulls: null, Otters: null });
   });
 
   it("never returns another league's teams, seasons or assignments", async () => {
-    const names = await withTransaction(db, { leagueId: b.leagueId }, listGameNames);
+    const names = await withTransaction(db, { leagueId: b.leagueId }, (scope) =>
+      listGameNames(scope, [ids['Other Winter game'] ?? '', ...bothOfA()]),
+    );
     expect(sorted(names.teams)).toEqual(['Comets', 'Rockets']);
     expect(sorted(names.seasons)).toEqual(['Other Winter']);
     expect(names.assignments).toEqual([
@@ -135,7 +166,7 @@ describe('listGameNames', () => {
         .selectFrom('game_assignments')
         .select('league_id')
         .execute(),
-      listed: await listGameNames(scope),
+      listed: await namesOfA(scope),
     }));
     // The unfenced transaction does see league B, so only the query's filters keep it out.
     for (const rows of [result.teams, result.seasons, result.assignments]) {
@@ -153,9 +184,9 @@ describe('listGameNames', () => {
       // @ts-expect-error no scope at all
       () => listGameNames(),
       // @ts-expect-error a plain object with a league ID is not a scope
-      () => listGameNames({ leagueId: a.leagueId, accountId: null }),
+      () => listGameNames({ leagueId: a.leagueId, accountId: null }, []),
       // @ts-expect-error a transaction opened with no league is not a LeagueScope
-      (scope: AppScope) => listGameNames(scope),
+      (scope: AppScope) => listGameNames(scope, []),
     ];
     expect(refused).toHaveLength(3);
   });

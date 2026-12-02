@@ -154,7 +154,7 @@ export async function BoxScorePage({
   // The game's own format (step 2.119): shown to whoever may reach it, the admin's
   // "games.manage" or the game's scorekeeper; left out for anyone else.
   const format = await readGameFormat(context, { gameId: game.id }, ports.tracker.deps);
-  const names = (await ports.games.namesOf(here.id)).teams;
+  const names = (await ports.games.namesOf(here.id, [game.id])).teams;
   const homeName = names[game.homeTeamId] ?? '';
   const awayName = names[game.awayTeamId] ?? '';
   const editable = sheet.locked === null;

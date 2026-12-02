@@ -16,6 +16,7 @@ export async function listPublicSchedule(
   const found = await findPublicSeason(scope, { seasonId });
   if (found === undefined) return undefined;
   const games = await listPublicGames(scope, seasonId);
+  // Bounded: one season's rounds and games, its whole schedule page.
   const rounds = await transactionOf(scope)
     .selectFrom('rounds')
     .innerJoin('seasons', (join) =>

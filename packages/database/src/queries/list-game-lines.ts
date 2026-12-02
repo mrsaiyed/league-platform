@@ -5,6 +5,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { statCounts } from './list-decided-game-lines.ts';
 
 export async function listGameLines(scope: LeagueScope, gameId: string): Promise<GameLine[]> {
+  // Bounded: one game's box score lines, two rosters' worth.
   const rows = await transactionOf(scope)
     .selectFrom('player_game_stats')
     .select(['game_id', 'team_id', 'person_id', 'played', 'seconds_played', 'stats'])

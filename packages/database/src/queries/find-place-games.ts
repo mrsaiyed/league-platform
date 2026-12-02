@@ -11,6 +11,7 @@ import { decidedGameList } from '../db/shown-statuses.ts';
 
 export async function findPlaceGames(scope: LeagueScope): Promise<PlaceGamesRecord> {
   const trx = transactionOf(scope);
+  // Bounded: the league's games that have a place, read to tell which venues and courts are in use; it grows with the league's years, to be paged when a venue page lists them.
   const rows = await trx
     .selectFrom('games as g')
     .select([
@@ -28,6 +29,7 @@ export async function findPlaceGames(scope: LeagueScope): Promise<PlaceGamesReco
     .orderBy('g.venue_id')
     .orderBy('g.court_id')
     .execute();
+  // Bounded: the league's schedule drafts, at most one a season.
   const drafts = await trx
     .selectFrom('schedule_drafts')
     .select(['season_id', 'changes'])

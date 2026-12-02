@@ -21,6 +21,7 @@ export type LeagueSeasonRow = {
 };
 
 export async function listLeagueSeasons(scope: LeagueScope): Promise<LeagueSeasonRow[]> {
+  // Bounded: the league's seasons, a few a year.
   const rows = await transactionOf(scope)
     .selectFrom('seasons')
     .innerJoin('programs', (join) =>

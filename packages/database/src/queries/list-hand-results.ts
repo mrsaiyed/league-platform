@@ -14,6 +14,7 @@ export async function listHandResults(
   gameIds: readonly string[],
 ): Promise<readonly HandResultFacts[]> {
   if (gameIds.length === 0) return [];
+  // Bounded: the games named by id, which the caller already holds.
   const rows = await transactionOf(scope)
     .selectFrom('games')
     .select(['id', 'status', 'finalized_by'])

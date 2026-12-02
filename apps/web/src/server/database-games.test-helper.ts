@@ -153,9 +153,11 @@ export async function gamesWorld(counts: GamesWorldOptions) {
   };
   const seasonId = await seasonOf(leagueId);
   const otherSeasonId = await seasonOf(otherLeagueId);
-  const names = await ports.games.namesOf(leagueId);
+  const seasonTeams = await database.withTransaction(db, { leagueId }, (scope) =>
+    database.listScheduleTeams(scope, seasonId),
+  );
   const teamId = (name: string) => {
-    const found = Object.entries(names.teams).find(([, n]) => n === name)?.[0];
+    const found = seasonTeams.find((t) => t.name === name)?.id;
     if (found === undefined) throw new Error(`no team ${name}`);
     return found;
   };
@@ -351,8 +353,10 @@ export async function gamesWorld(counts: GamesWorldOptions) {
     const as = leagueOf === leagueId ? asOwner : asOtherOwner;
     const season = leagueOf === leagueId ? seasonId : otherSeasonId;
     const rows = await database.withTransaction(db, as, async (scope) => {
-      const assignments = (await database.listGameNames(scope)).assignments;
       const games = await database.gamesStore(scope).listDecided(season);
+      const assignments = (
+        await database.listGameNames(scope, [...gameIds, ...games.map((g) => g.id)])
+      ).assignments;
       const sessionsAndStates = [];
       for (const gameId of [...gameIds, ...games.map((g) => g.id)]) {
         sessionsAndStates.push({

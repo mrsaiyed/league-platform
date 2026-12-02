@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkStructure, report } from '../scripts/structure/index.mjs';
-import { legacyFiles } from '../scripts/structure/config.mjs';
+import { boundedListReasons, legacyFiles } from '../scripts/structure/config.mjs';
 import { lex } from '../scripts/structure/source.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1071,4 +1071,78 @@ test('T-32 catches an explicit any and an unexplained ts-ignore, not words or ex
       ['packages/core/src/zz-planted-review.ts:6 [T-32]', 'has @ts-ignore with no reason'],
     ],
   );
+});
+
+// Step 2.216 (T-907, T8 §2): a list query says how many rows it reads.
+const plantedQueries = {
+  // Planted: a whole table, no limit, no reason.
+  'packages/database/src/queries/list-everything.ts': [
+    'export async function listEverything(tx) {',
+    "  return tx.selectFrom('games').selectAll().where('league_id', '=', 1).execute();",
+    '}',
+  ].join('\n'),
+  'packages/database/src/queries/kinds.ts': [
+    'export async function kinds(tx, sql) {',
+    "  const paged = await tx.selectFrom('games').selectAll().limit(50).offset(50).execute();",
+    "  const one = await tx.selectFrom('games').selectAll().executeTakeFirst();",
+    "  // Bounded: one game's plays, a few hundred at most.",
+    "  const plays = await tx.selectFrom('plays').selectAll().execute();",
+    '  // Bounded: x',
+    "  const vague = await tx.selectFrom('plays').selectAll().execute();",
+    "  await tx.insertInto('games').values({}).returning('id').execute();",
+    "  await tx.updateTable('games').set({ a: 1 }).returning('id').execute();",
+    '  await sql`select pg_advisory_xact_lock(1)`.execute(tx);',
+    '  const raw = await sql`select * from people where league_id = 1`.execute(tx);',
+    '  const rawPage = await sql`select * from people limit 20`.execute(tx);',
+    '  return [paged, one, plays, vague, raw, rawPage];',
+    '}',
+  ].join('\n'),
+  // Not a query folder, and a test: not judged.
+  'packages/database/src/db/helper.ts':
+    "export const all = (tx) => tx.selectFrom('games').selectAll().execute();\n",
+  'packages/database/src/queries/kinds.test.ts':
+    "export const all = (tx) => tx.selectFrom('games').selectAll().execute();\n",
+};
+
+test('T-907 fails a list query with no limit, page or written reason, in plain words', (t) => {
+  assertExactly(found(t, plantedQueries), [
+    ['packages/database/src/queries/list-everything.ts:2 [T-907]', 'reads a list with no limit'],
+    ['packages/database/src/queries/kinds.ts:7 [T-907]', '"// Bounded: ..."'],
+    ['packages/database/src/queries/kinds.ts:11 [T-907]', 'or a page'],
+  ]);
+  // npm run check runs the same command and says it in plain words.
+  const cli = path.join(repoRoot, 'scripts/structure/index.mjs');
+  const failed = spawnSync(process.execPath, [cli, fixture(t, plantedQueries)], {
+    encoding: 'utf8',
+  });
+  assert.equal(failed.status, 1);
+  assert.match(
+    failed.stderr,
+    /list-everything\.ts:2 \[T-907\] reads a list with no limit\. Add \.limit\(\.\.\.\) or a page, or write why it stays small/,
+  );
+});
+
+test("T-907's list of files with a written reason passes them, and fails one no longer needed", (t) => {
+  const listed = 'packages/database/src/queries/list-everything.ts';
+  const done = 'packages/database/src/queries/done.ts';
+  const repo = fixture(t, {
+    [listed]: plantedQueries[listed],
+    [done]: "export const one = (tx) => tx.selectFrom('games').selectAll().limit(1).execute();\n",
+  });
+  const run = (reasons) =>
+    checkStructure(repo, { config: { boundedListReasons: reasons }, only: ['T-907'] }).violations;
+  assert.deepEqual(run({ [listed]: 'one league of made-up games.' }), []);
+  const stale = run({ [listed]: 'one league of made-up games.', [done]: 'it had none.' });
+  assert.deepEqual(
+    stale.map((v) => `${v.file}:${v.line}`),
+    [`${done}:1`],
+  );
+  assert.match(stale[0].message, /no list without a limit any more\. Take its line out/);
+});
+
+test("every file in T-907's list exists and has its reason", () => {
+  for (const [rel, why] of Object.entries(boundedListReasons)) {
+    assert.ok(fs.existsSync(path.join(repoRoot, rel)), rel);
+    assert.ok(why.split(' ').length >= 4, rel);
+  }
 });

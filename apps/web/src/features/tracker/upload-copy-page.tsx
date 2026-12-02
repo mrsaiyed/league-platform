@@ -60,7 +60,7 @@ export async function UploadCopyPage({
     return refusal('tracker.notAssigned');
   }
   if (context.accountId === null) return forbidden();
-  const names = await ports.games.namesOf(here.id);
+  const names = await ports.games.namesOf(here.id, [read.value.gameId]);
   const matchup = t('admin.games.game', {
     away: names.teams[read.value.awayTeamId] ?? '',
     home: names.teams[read.value.homeTeamId] ?? '',

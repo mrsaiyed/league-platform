@@ -3,6 +3,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { courtSummary, courtSummaryColumns, type CourtSummary } from './venue-summary.ts';
 
 export async function listCourts(scope: LeagueScope, venueId: string): Promise<CourtSummary[]> {
+  // Bounded: one venue's courts, a few.
   const rows = await transactionOf(scope)
     .selectFrom('courts')
     .select(courtSummaryColumns)

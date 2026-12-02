@@ -6,6 +6,7 @@ export async function listGamePlayerLines(
   scope: LeagueScope,
   gameId: string,
 ): Promise<GamePlayerLine[]> {
+  // Bounded: one game's box score lines, two rosters' worth.
   const rows = await transactionOf(scope)
     .selectFrom('player_game_stats')
     .select(['team_id', 'person_id', 'jersey_number', 'played', 'seconds_played', 'stats'])

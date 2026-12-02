@@ -5,6 +5,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { invitationColumns, invitationFromRow, invitationStatus } from './access-rows.ts';
 
 export async function listOpenInvitations(scope: LeagueScope): Promise<Invitation[]> {
+  // Bounded: the league's open invitations; an accepted or cancelled one leaves the list.
   const rows = await transactionOf(scope)
     .selectFrom('invitations')
     .select([...invitationColumns, invitationStatus()])

@@ -19,6 +19,7 @@ export async function listDecidedGameLines(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<readonly GameLine[]> {
+  // Bounded: one season's box score lines, what its statistics are built from in the worker; every line is needed.
   const rows = await transactionOf(scope)
     .selectFrom('player_game_stats as l')
     .innerJoin('games as g', (join) =>

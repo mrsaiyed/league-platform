@@ -22,6 +22,7 @@ export async function listGameRoster(
   gameId: string,
   names: ScoringNameView,
 ): Promise<GameRosterPlayer[]> {
+  // Bounded: the players of one game's two teams.
   const rows = await transactionOf(scope)
     .selectFrom('games as g')
     .innerJoin('roster_entries as r', (join) =>

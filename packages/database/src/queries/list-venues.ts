@@ -14,6 +14,7 @@ export async function listVenues(
   scope: LeagueScope,
 ): Promise<(VenueSummary & { courts: CourtSummary[] })[]> {
   const trx = transactionOf(scope);
+  // Bounded: the league's venues, a handful.
   const venues = await trx
     .selectFrom('venues')
     .select(venueSummaryColumns)
@@ -22,6 +23,7 @@ export async function listVenues(
     .orderBy('name')
     .orderBy('id')
     .execute();
+  // Bounded: the league's courts, a few per venue.
   const courts = await trx
     .selectFrom('courts')
     .select(courtSummaryColumns)

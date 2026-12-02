@@ -36,7 +36,12 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
   const listed = await listMyGames(commandContextOf(view.context), {}, ports.games.deps);
   const games = gameNightOrder(listed.ok ? listed.value.games : []);
   const stopped = notScoredBecause(here.status);
-  const names = (await ports.games.namesOf(here.id)).teams;
+  const names = (
+    await ports.games.namesOf(
+      here.id,
+      games.map((g) => g.id),
+    )
+  ).teams;
   // A finished game says how it is put right, or who can (step 2.154).
   const context = commandContextOf(view.context);
   const reopens =

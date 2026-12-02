@@ -8,6 +8,7 @@ export async function listTakenCommands(
   commandIds: readonly string[],
 ): Promise<string[]> {
   if (commandIds.length === 0) return [];
+  // Bounded: the game's events of the commands named, which the caller already holds.
   const rows = await transactionOf(scope)
     .selectFrom('game_events')
     .select('command_id')

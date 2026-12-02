@@ -27,6 +27,7 @@ export async function findGameCorrectedDate(
 ): Promise<string | undefined> {
   // One read: the game's corrections joined to the game itself (the pair names one league's
   // game) and its league's time zone, under one league filter. No rows: no mark.
+  // Bounded: one game's corrections, a few at most.
   const rows = await transactionOf(scope)
     .selectFrom('game_corrections')
     .innerJoin('games', (join) =>

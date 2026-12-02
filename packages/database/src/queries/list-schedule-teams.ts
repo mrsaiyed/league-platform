@@ -19,6 +19,7 @@ export async function listScheduleTeams(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<readonly ScheduleTeamRow[]> {
+  // Bounded: one season's teams.
   const rows = await transactionOf(scope)
     .selectFrom('teams')
     .select(['id', 'name', 'deleted_at', 'left_at', 'color'])

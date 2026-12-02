@@ -582,10 +582,23 @@ export async function GamesPage({
   ];
   const holder = await ports.accessOf(context);
   const reopens = await readReopenViews(games, context, holder, ports.games.deps);
-  // Every name the league holds, for naming a game a command returned by its id
-  // (gameNamedOff); what the page draws and sends holds only names of the games the
-  // commands returned (step 2.227, T-475).
-  const allNames = shownTeamNames(await ports.games.namesOf(addressee.id));
+  // The names of the games the commands returned, the later ones' teams among them for the
+  // team picker; a game a notice names off the page is named by its own read (gameNamedOff).
+  // Never the whole league's names (step 2.216, T-908); what the page draws and sends holds
+  // only names of the games it shows (step 2.227, T-475).
+  const shownGames = [
+    ...games,
+    ...(postponed.ok ? postponed.value : []),
+    ...(laterAll.ok ? laterAll.value.games : []),
+  ];
+  const allNames = shownTeamNames(
+    await ports.games.namesOf(
+      addressee.id,
+      shownGames.map((g) => g.id),
+    ),
+  );
+  const namesOff = async (gameIds: readonly string[]) =>
+    shownTeamNames(await ports.games.namesOf(addressee.id, gameIds));
   const names = keptNames(allNames, [...games, ...(postponed.ok ? postponed.value : [])], {
     teamIds: laterTeams,
     seasonIds: (earlier.ok ? earlier.value.rounds : []).map((r) => r.seasonId),
@@ -605,11 +618,11 @@ export async function GamesPage({
   const offPage =
     notice === undefined || aboutRow !== undefined
       ? undefined
-      : await gameNamedOff(notice.thing, context, allNames, ports.games.deps);
+      : await gameNamedOff(notice.thing, context, namesOff, ports.games.deps);
   // The games a game put back now shares its place with, named from their records.
   const others: string[] = [];
   for (const other of notice?.about ?? []) {
-    const named = await gameNamedOff(other, context, allNames, ports.games.deps);
+    const named = await gameNamedOff(other, context, namesOff, ports.games.deps);
     if (named !== undefined) others.push(gameText(named));
   }
   const saved = notice === undefined ? undefined : noticeText(notice, aboutRow ?? offPage, others);
@@ -956,12 +969,13 @@ function LaterPart({
 async function gameNamedOff(
   gameId: string,
   context: CommandContext,
-  names: GameNames,
+  namesOf: (gameIds: readonly string[]) => Promise<GameNames>,
   deps: CommandDeps<TrackerTx>,
 ): Promise<NamedGame | undefined> {
   const sheet = await getBoxScoreSheet(context, { gameId }, deps);
   if (!sheet.ok) return undefined;
   const game = sheet.value.game;
+  const names = await namesOf([game.id]);
   return {
     homeName: names.teams[game.homeTeamId] ?? '',
     awayName: names.teams[game.awayTeamId] ?? '',

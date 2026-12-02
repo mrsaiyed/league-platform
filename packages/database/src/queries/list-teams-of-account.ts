@@ -10,6 +10,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 export async function listTeamsOfAccount(scope: LeagueScope, seasonId: string): Promise<string[]> {
   const accountId = scope.accountId;
   if (accountId === null) return [];
+  // Bounded: the teams of one season one account is on, a few.
   const rows = await transactionOf(scope)
     .selectFrom('roster_entries')
     .innerJoin('teams', (join) =>

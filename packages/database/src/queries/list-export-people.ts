@@ -9,6 +9,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { isMinorSql } from './minor-by-age-sql.ts';
 
 export async function listExportPeople(scope: LeagueScope): Promise<ExportRowOf<'people'>[]> {
+  // Bounded: an export is the whole league by design (the admin's own copy), built in the worker, never while a person waits.
   const rows = await transactionOf(scope)
     .selectFrom('people')
     .select([

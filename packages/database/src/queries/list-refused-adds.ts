@@ -7,6 +7,7 @@ import type { RefusedAdd } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function listRefusedAdds(scope: LeagueScope, gameId: string): Promise<RefusedAdd[]> {
+  // Bounded: one game's refused adds, a few.
   const rows = await transactionOf(scope)
     .selectFrom('game_events')
     .select(['command_id', 'payload'])
