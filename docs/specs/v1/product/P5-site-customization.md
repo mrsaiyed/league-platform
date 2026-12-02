@@ -43,7 +43,7 @@ The admin sees the menu as a list they can drag to reorder. They can rename any 
 
 ## 4. Pages and sections
 
-Every page is a stack of **sections**. A league starts with the standard pages already built: Home, Schedule, Standings, Teams, Stats, and whichever optional ones are switched on (Awards, Draft, Media, Sponsors, News, About, Register). The admin can change the sections on any of them and create new pages from scratch.
+Every page is a stack of **sections** (on screen: **blocks**, S-297). A league starts with the standard pages already built: Home, Schedule, Standings, Teams, Stats, and whichever optional ones are switched on (Awards, Draft, Media, Sponsors, News, About, Register). The admin can change the sections on any of them and create new pages from scratch.
 
 As built in step 2.285 (T-922, S-283, before the page builder): League settings → League → "Your site" holds four optional plain texts of the league's own. The description is the line under the league's name on its home; About and Rules are pages of their own (`/{league}/about`, `/{league}/rules`, from the address helper), in the menu only when written, and "not found" when empty; the contact link is shown at the foot of every page once given, and the contact email beside it only when the admin ticks "Show our contact email on the site" (off until ticked). The words `about` and `rules` are site names under a league: no program or custom page takes them. Text is shown escaped, never as HTML; a blank line starts a paragraph.
 
@@ -75,18 +75,19 @@ As built in step 2.285 (T-922, S-283, before the page builder): League settings 
 
 Large banner (image, badge, headline, buttons) · Text · Image · Photo gallery · Video · Button row · Questions and answers (collapsible) · Notice bar · Countdown to a date · Contact details · Social links and "follow us" button · Spacer or divider · Embed from an approved service.
 
-Each section has a few clearly named options. There is no free-form positioning: sections stack, and inside a section the layout comes from the options. This is what keeps every league's site working on every phone.
+Each block has a few clearly named options. A page is a stack of blocks: the admin adds a block anywhere in the stack, removes it, and moves it to another place in the stack, by dragging on a laptop or with Move up and Move down on a phone or keyboard (S-297). The same block may stand on several pages, and more than once on one. There is no free-form positioning: blocks never overlap or sit side by side by hand, and inside a block the layout comes from its options. This is what keeps every league's site working on every phone.
 
 ## 5. How editing works
 
-1. The admin opens **Edit site**. They see their real page.
-2. Pointing at (or tapping) a section shows its toolbar: **Edit · Move up · Move down · Duplicate · Hide · Remove**.
+1. The admin opens **Edit site** from the admin menu. They see their real page, drawn from the draft (a mirror of the site), and a page picker for every page of the site.
+2. Pointing at (or tapping) a section shows its toolbar: **Edit · Move up · Move down · Duplicate · Hide · Remove**. On a laptop a block is dragged by its handle to any place in the page's stack; a line shows where it will land.
 3. Text is edited by clicking on it and typing. Other options open in a side panel.
 4. A **+** between sections opens the section list.
 5. A switch at the top previews the page as a phone, tablet or laptop.
-6. All changes are a **draft**. The public site does not change. A badge shows "unpublished changes".
-7. **Preview** opens the draft as visitors would see it. **Publish** makes it live at once.
-8. **History** lists every published version with who and when. Any version can be restored.
+6. **Design** opens a side panel: starting design, light or dark theme, every color including the background, fonts, corners and cards. The page beside it changes as they choose.
+7. All changes are a **draft**. The public site does not change. A badge shows "unpublished changes".
+8. **Preview** opens the draft as visitors would see it. **Publish** makes it live at once.
+9. **History** lists every published version with who and when. Any version can be restored.
 
 **C-3 (agreed): site edits are always draft-then-publish, and restoring an old version never touches league data.** Restoring last month's home page does not undo last month's scores; pages hold arrangement and wording, not results.
 
@@ -99,6 +100,8 @@ Removing a sponsor in League settings → Your site → Sponsors asks first (S-2
 Faraj's site has a 3D model of the league's real trophy. Its plates are engraved with each champion team: team and season, the captain, then the roster. Visitors scroll around it. Nothing like it comes with an ordinary league website.
 
 **C-5 (agreed, changed November 12): the trophy is a "Trophy display" section, part of the Awards feature. Faraj's trophy is built first; a league bringing its own trophy comes later.**
+
+The trophy is a block like any other: the admin places it on any page, Faraj's on Home and on Awards (S-297). The champion card (the champion's engraved plate: team, season, captain, roster) is its own block for the same data.
 
 - It fills itself from data the league already has: each season's champion team, its captain and its roster. Marking a champion at the end of a season adds the next plate.
 - Options: the plaque title ("Faraj League Champions"), metal color, how names are laid out on a plate, and the display style.
