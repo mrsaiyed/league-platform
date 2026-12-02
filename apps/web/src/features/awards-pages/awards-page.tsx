@@ -2,13 +2,17 @@
 // from the one name function under the league's rules (T-81); an old site's name that
 // matched nobody is shown only in an adults' league showing full names, and otherwise says
 // "Name not matched" (T-921). Off by the league's `site.awards` switch, the page is not found.
+import { pageOf } from '@srleagues/contracts';
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import type { PublicAwardWeek, PublicAwardWinner } from '@srleagues/core';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
+import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
+import type { DrawPage } from '../schedule-pages/index.ts';
+import { pageShowsAwards } from './award-weeks-shown.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 
 function winnerText(winner: PublicAwardWinner): string {
@@ -31,17 +35,24 @@ function weekName(week: PublicAwardWeek): string {
 }
 
 /** The weeks as the page lists them: each a heading, then its awards and their winners. */
-export function AwardWeeks({ weeks }: { readonly weeks: readonly PublicAwardWeek[] }) {
+export function AwardWeeks({
+  weeks,
+  idPrefix = 'awards-week',
+}: {
+  readonly weeks: readonly PublicAwardWeek[];
+  /** The start of each week's heading id: another list on the same page keeps its own. */
+  readonly idPrefix?: string | undefined;
+}) {
   return (
     <div className="awards-weeks" data-awards="weeks">
       {weeks.map((week, index) => (
         <section
           key={`${week.roundNumber ?? 'season'}-${index}`}
           className="staff-panel awards-week"
-          aria-labelledby={`awards-week-${index + 1}`}
+          aria-labelledby={`${idPrefix}-${index + 1}`}
           data-award-week={week.roundNumber ?? 'season'}
         >
-          <h2 id={`awards-week-${index + 1}`} dir="auto">
+          <h2 id={`${idPrefix}-${index + 1}`} dir="auto">
             {weekName(week)}
           </h2>
           <dl className="awards-list">
@@ -62,13 +73,21 @@ export function AwardWeeks({ weeks }: { readonly weeks: readonly PublicAwardWeek
   );
 }
 
+/** The awards page's data, read once for every block on it (step 2.307). */
+export type AwardsBlockData = {
+  readonly awardWeeks: readonly PublicAwardWeek[];
+};
+
 export async function AwardsPage({
   league,
   search,
+  draw,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
   readonly search: SearchParams;
+  /** Draws the page's blocks: the route hands them in, so this page never imports them. */
+  readonly draw: DrawPage<AwardsBlockData>;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -82,6 +101,10 @@ export async function AwardsPage({
   const weeks = season === undefined ? [] : await awards.seasonAwardsOf(addressee.id, season.id);
   // The league's switch is off: there is no awards page.
   if (weeks === undefined) return notFound();
+  // Drawn from the league's published awards document, or the default equal to the page as
+  // it was before documents existed (step 2.307, T-937).
+  const { pages } = await siteOf(addressee, await leagueSites());
+  const page = pageOf(pages, 'awards');
   return (
     <main>
       <PageHead title={t('awards.heading')} kicker={season?.name} sub={t('awards.lead')} />
@@ -89,8 +112,15 @@ export async function AwardsPage({
         <EmptyPanel text={t('awards.noSeason')} />
       ) : weeks.length === 0 ? (
         <EmptyPanel text={t('awards.empty')} />
+      ) : pageShowsAwards(page, weeks) ? (
+        draw(page, { awardWeeks: weeks })
       ) : (
-        <AwardWeeks weeks={weeks} />
+        // No awards block of the league's document keeps a week (fix round 1 of 2.307):
+        // its other blocks (a text) are still drawn, then the empty panel.
+        <>
+          {draw(page, { awardWeeks: weeks })}
+          <EmptyPanel text={t('awards.empty')} />
+        </>
       )}
     </main>
   );

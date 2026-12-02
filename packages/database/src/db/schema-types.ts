@@ -562,6 +562,7 @@ export interface SitesTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  pages_draft: ColumnType<JsonValue, JsonObject | undefined, JsonObject>;
 }
 
 export interface SponsorsTable {

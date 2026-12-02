@@ -6,7 +6,7 @@
 // A league with no release, or whose stored design does not pass the schema, gets the
 // neutral starting design; so does a league the source does not know, which also takes
 // its short name.
-import type { LeagueWording } from '@srleagues/contracts';
+import type { LeagueWording, PagesDocument } from '@srleagues/contracts';
 import type { LeagueTexts } from '@srleagues/core';
 import type { DesignDocument } from '@srleagues/site';
 import { neutralStartingDesign, startingDesign } from '@srleagues/site';
@@ -22,6 +22,8 @@ export type LeagueSite = {
   readonly wording?: LeagueWording | undefined;
   /** The league's own site texts (step 2.285), with the contact email they are shown with. */
   readonly texts?: LeagueSiteTexts | undefined;
+  /** The league's published pages (step 2.307): absent, every page in its default (T-937). */
+  readonly pages?: PagesDocument | undefined;
 };
 
 /** The league's own site texts (step 2.285), and its contact email, for its public pages. */
@@ -33,6 +35,7 @@ export type FoundSite = {
   readonly design?: DesignDocument | undefined;
   readonly wording?: LeagueWording | undefined;
   readonly texts?: LeagueSiteTexts | undefined;
+  readonly pages?: PagesDocument | undefined;
 };
 
 /** Where a league's name and design are read from, by league id. */
@@ -76,5 +79,6 @@ function siteFrom(league: { readonly slug: string }, found: FoundSite | undefine
     design: found?.design ?? startingDesign(neutralStartingDesign),
     ...(found?.wording === undefined ? {} : { wording: found.wording }),
     ...(found?.texts === undefined ? {} : { texts: found.texts }),
+    ...(found?.pages === undefined ? {} : { pages: found.pages }),
   };
 }

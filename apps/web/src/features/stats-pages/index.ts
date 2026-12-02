@@ -3,6 +3,7 @@ export {
   StandingsPage,
   StandingsTables,
   type SearchParams,
+  type StandingsBlockData,
   type StandingsFoot,
 } from './standings-page.tsx';
 export { StatsPage, StatsTables } from './stats-page.tsx';
