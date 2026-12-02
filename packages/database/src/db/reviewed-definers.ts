@@ -74,7 +74,7 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   ],
   [
     'public.purge_deleted_league(cutoff timestamp with time zone)',
-    'the purge of a deleted league (O-10, T-615), which acts for nobody: only the league the transaction set, and only once its owner deleted it at or before the cutoff and more than 30 days ago by the database’s clock, the league row locked first; writes the platform log’s entry, removes its history through purge_league_history and then every row it holds, each statement naming it, and the league; accounts and profiles stay; answers whether it purged (0039; its logos before its teams since 0046)',
+    'the purge of a deleted league (O-10, T-615), which acts for nobody: only the league the transaction set, and only once its owner deleted it at or before the cutoff and more than 30 days ago by the database’s clock, the league row locked first; writes the platform log’s entry, removes its history through purge_league_history and then every row it holds, each statement naming it, and the league; accounts and profiles stay; answers whether it purged (0039; its logos before its teams since 0046; its awards, then their types, before its rounds, teams, people and seasons since 0052)',
   ],
   [
     'public.claim_sign_in_removals(how_many integer, lease_seconds integer)',

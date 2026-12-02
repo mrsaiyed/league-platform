@@ -1098,7 +1098,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
-      body: '3cbac282b14afcad39129ef58001162c0484b6ab86b7c126cffd8caa2e2fad38',
+      body: '319530303a252e47e48a5437feacd664b029fd6785493f1aaa0418f45999baaa',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
