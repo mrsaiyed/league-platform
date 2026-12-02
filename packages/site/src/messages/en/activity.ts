@@ -94,6 +94,7 @@ export const enActivity = {
   'activity.scheduling.create_venue': 'Added a venue',
   'activity.scheduling.discard_schedule_draft': 'Discarded the schedule draft',
   'activity.scheduling.move_draft_game': 'Moved a game in the schedule draft',
+  'activity.scheduling.move_draft_games': 'Moved several games in the schedule draft at once',
   'activity.scheduling.publish_schedule': 'Published the schedule',
   'activity.scheduling.put_back_draft_game': 'Put a game back in the schedule draft',
   'activity.scheduling.remove_court': 'Moved a court to the bin',

@@ -194,6 +194,12 @@ function ImportReport({
           ) : null}
         </>
       )}
+      {view.status === 'ready' && view.roundsToAdd.length > 0 ? (
+        // The rounds the file names that the draft has not got (step 2.237, S-265).
+        <p data-rounds-to-add="">
+          {t('admin.import.roundsToAdd', { rounds: columnList.format(view.roundsToAdd) })}
+        </p>
+      ) : null}
       {view.status === 'ready' ? (
         <form action={applyImportAction} className="staff-form">
           <ImportFields league={league} view={view} />

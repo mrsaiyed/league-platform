@@ -133,6 +133,7 @@ import {
   markLeft,
   markNotStarted,
   moveDraftGame,
+  moveDraftGames,
   myAccess,
   readOwnershipOffer,
   openScoringSession,
@@ -1084,6 +1085,33 @@ const scheduleDraftRows: readonly Row[] = [
       court: null,
     }),
     (c, i) => moveDraftGame(c, i, schedulingDeps),
+  ),
+  ...scheduleRows(
+    'scheduling.move_draft_games',
+    'move several games in the draft at once',
+    'schedule.edit',
+    (s) => ({
+      ...firstEdit(s),
+      moves: [
+        {
+          gameId: s.first,
+          roundId: s.roundId,
+          date: '2026-12-20',
+          time: '20:00',
+          venueId: s.venueId,
+          court: null,
+        },
+        {
+          gameId: s.second,
+          roundId: s.roundId,
+          date: '2026-12-20',
+          time: '21:00',
+          venueId: s.venueId,
+          court: null,
+        },
+      ],
+    }),
+    (c, i) => moveDraftGames(c, i, schedulingDeps),
   ),
   ...scheduleRows(
     'scheduling.swap_draft_games',

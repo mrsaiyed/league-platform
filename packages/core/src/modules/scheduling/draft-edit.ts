@@ -14,6 +14,7 @@ import {
 import type { SchedulingTx } from './ports.ts';
 import { applyDraft } from './rules/apply-draft.ts';
 import { applyDraftChange } from './rules/apply-change.ts';
+import { findClashes } from './rules/find-clashes.ts';
 import type {
   ChangeError,
   Clash,
@@ -82,7 +83,17 @@ export async function checkSlotPlace(
   return courts.some((c) => c.name === slot.court) ? undefined : { code: 'unknown-court' };
 }
 
-export async function editDraft(args: {
+/** One change or more, saved as one edit. */
+type DraftChanges = readonly [DraftChange, ...DraftChange[]];
+
+const isChangeList = (change: DraftChange | DraftChanges): change is DraftChanges =>
+  Array.isArray(change);
+
+/**
+ * `CheckError`: what a command's own `check` may refuse with besides (step 2.237 fix 1: a
+ * move naming its game); named at the call, never inferred.
+ */
+export async function editDraft<CheckError extends { readonly code: string } = never>(args: {
   context: CommandContext;
   tx: SchedulingTx;
   action: string;
@@ -92,14 +103,21 @@ export async function editDraft(args: {
     version: number | null;
     draftId: string | null;
   };
-  /** The change, or how to make it from the published schedule (a take-back copies it). */
-  change: DraftChange | ((published: ScheduleState) => DraftChange | DraftEditError);
+  /**
+   * The change, or how to make it from the published schedule (a take-back copies it), or
+   * several changes saved as one edit (step 2.237: many games put in rounds at once). All
+   * of them fit, or none is saved.
+   */
+  change: DraftChange | DraftChanges | ((published: ScheduleState) => DraftChange | DraftEditError);
   /**
    * Further checks on what the change names, run once the basis is known to be current,
    * on the schedule as the draft so far leaves it (and as it is published).
    */
-  check?: (sofar: ScheduleState, published: ScheduleState) => Promise<DraftEditError | undefined>;
-}): Promise<Result<DraftEditValue, DraftEditError>> {
+  check?: (
+    sofar: ScheduleState,
+    published: ScheduleState,
+  ) => Promise<DraftEditError | NoInfer<CheckError> | undefined>;
+}): Promise<Result<DraftEditValue, DraftEditError | CheckError>> {
   const { context, tx, input } = args;
   const store = tx.scheduling;
   if ((await store.findSeason(input.seasonId)) === undefined) {
@@ -130,11 +148,33 @@ export async function editDraft(args: {
   const refused = await args.check?.(sofar, published);
   if (refused !== undefined) return fail(refused);
 
-  const made = typeof args.change === 'function' ? args.change(published) : args.change;
-  if ('code' in made) return fail(made);
-  const change: DraftChange = made;
-  const applied = applyDraftChange(sofar, change, []);
-  if (!applied.ok) return fail({ code: 'change-refused', reason: applied.error });
+  let changes: DraftChanges;
+  if (typeof args.change === 'function') {
+    const made = args.change(published);
+    if ('code' in made) return fail(made);
+    changes = [made];
+  } else {
+    changes = isChangeList(args.change) ? args.change : [args.change];
+  }
+  const [first] = changes;
+  let clashes: readonly Clash[];
+  if (changes.length === 1) {
+    const applied = applyDraftChange(sofar, first, []);
+    if (!applied.ok) return fail({ code: 'change-refused', reason: applied.error });
+    clashes = applied.clashes;
+  } else {
+    // Many changes: each must fit on the ones before it; the clashes are found once, among
+    // the games they touched.
+    let state = sofar;
+    const touched = new Set<string>();
+    for (const change of changes) {
+      const applied = applyDraftChange(state, change, [], false);
+      if (!applied.ok) return fail({ code: 'change-refused', reason: applied.error });
+      state = applied.state;
+      if ('gameId' in change) touched.add(change.gameId);
+    }
+    clashes = findClashes(state.games, [], touched);
+  }
 
   // The generator's request and its report stay with the draft (T-847). A request still
   // waiting is kept but marked: its job then answers that the draft changed meanwhile.
@@ -144,7 +184,7 @@ export async function editDraft(args: {
       : document.generation;
   const next: DraftDocument = {
     ...document,
-    changes: [...document.changes, change],
+    changes: [...document.changes, ...changes],
     ...(generation === undefined ? {} : { generation }),
   };
   if (new TextEncoder().encode(JSON.stringify(next)).length > maxDraftBytes) {
@@ -168,7 +208,8 @@ export async function editDraft(args: {
   await recordActivity(tx, context, {
     action: args.action,
     target: { type: 'season', id: input.seasonId },
-    details: { change: change.kind },
+    details:
+      changes.length === 1 ? { change: first.kind } : { change: first.kind, count: changes.length },
   });
-  return ok({ draftId, version, basedOnRevision: latest, clashes: applied.clashes });
+  return ok({ draftId, version, basedOnRevision: latest, clashes });
 }

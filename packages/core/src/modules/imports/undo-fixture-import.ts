@@ -77,8 +77,8 @@ export const undoFixtureImport = defineCommand({
     await recordActivity(tx, context, {
       action: 'imports.undo_fixture_import',
       target: { type: 'import', id: found.id },
-      details: { games: created.changesAdded },
+      details: { games: created.gameIds.length },
     });
-    return ok({ gamesRemoved: created.changesAdded });
+    return ok({ gamesRemoved: created.gameIds.length });
   },
 });

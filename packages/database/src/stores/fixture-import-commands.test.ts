@@ -7,7 +7,10 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   applyFixtureImport,
   getFixtureImport,
+  getScheduleDraft,
+  maxDraftBytes,
   maxReportBytes,
+  moveDraftGames,
   parseDraftDocument,
   readFixtureImport,
   recordImportedScores,
@@ -15,6 +18,7 @@ import {
   undoFixtureImport,
   type CommandDeps,
   type ImportScoresTx,
+  type SchedulingTx,
   type Job,
 } from '@srleagues/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,6 +29,7 @@ import {
   freshSchema,
   newCourt,
   newLeague,
+  newRound,
   newSeason,
   newTeam,
   newVenue,
@@ -38,13 +43,13 @@ import { schedulingStore } from './scheduling-store.ts';
 
 let pglite: PGlite;
 let db: DatabaseHandle;
-let deps: CommandDeps<ImportScoresTx>;
+let deps: CommandDeps<ImportScoresTx & SchedulingTx>;
 let jobs: Job[];
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
   jobs = [];
-  const transaction = commandTransaction<ImportScoresTx>(db, (scope) => ({
+  const transaction = commandTransaction<ImportScoresTx & SchedulingTx>(db, (scope) => ({
     jobs: { enqueue: async (job: Job) => void jobs.push(job) },
     imports: importsStore(scope),
     scheduling: schedulingStore(scope),
@@ -279,4 +284,139 @@ describe('the size limits against the database’s own', () => {
     expect(JSON.stringify(upload).length).toBeLessThanOrEqual(maxReportBytes);
     expect(await fits(upload)).toBeLessThanOrEqual(1_048_576);
   });
+});
+
+/** A made-up file of `count` games with a round for every ten (step 2.237). */
+function csvWithRounds(count: number, roundName = (n: number) => `Week ${Math.floor(n / 10) + 1}`) {
+  const [head, ...rows] = csv(count).split('\n');
+  return [`${head},Round`, ...rows.map((row, n) => `${row},${roundName(n)}`)].join('\n');
+}
+
+describe('a fixtures file’s rounds (step 2.237)', () => {
+  it('puts each game in the round its file names, adding the rounds, and undo takes them out', async () => {
+    const w = await season();
+    // "week 1" and "Week 1" are one round; it is dated by its first game.
+    const file = csvWithRounds(4, (n) => (n === 0 ? 'week 1' : n < 2 ? 'Week 1' : 'Week 2'));
+    const { importId, view } = await uploaded(w, file);
+    const applied = await applyFixtureImport(w.as, { importId, version: view.version }, deps);
+    expect(applied).toMatchObject({ ok: true, value: { gamesAdded: 4 } });
+    const draft = await getScheduleDraft(w.as, { seasonId: w.seasonId }, deps);
+    if (!draft.ok) throw new Error('no draft');
+    const rounds = draft.value.result.rounds.map((r) => [r.label, r.date]);
+    expect(rounds).toEqual([
+      ['week 1', '2027-01-02'],
+      ['Week 2', '2027-01-04'],
+    ]);
+    const roundOf = new Map(draft.value.result.rounds.map((r) => [r.id, r.label]));
+    expect(
+      draft.value.result.games
+        .map((g) => [g.date, roundOf.get(g.roundId ?? '')])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    ).toEqual([
+      ['2027-01-02', 'week 1'],
+      ['2027-01-03', 'week 1'],
+      ['2027-01-04', 'Week 2'],
+      ['2027-01-05', 'Week 2'],
+    ]);
+    const now = await getFixtureImport(w.as, { importId }, deps);
+    if (!now.ok) throw new Error('no view');
+    expect(await undoFixtureImport(w.as, { importId, version: now.value.version }, deps)).toEqual({
+      ok: true,
+      value: { gamesRemoved: 4 },
+    });
+    const after = await getScheduleDraft(w.as, { seasonId: w.seasonId }, deps);
+    expect(after).toMatchObject({ ok: true, value: { draft: null } });
+  });
+
+  it('joins a round the draft already has by that name, and a second file adds no second one', async () => {
+    const w = await season();
+    for (const file of [csvWithRounds(2, () => 'Week 1'), csvWithRounds(2, () => 'WEEK 1')]) {
+      const { importId, view } = await uploaded(w, file);
+      expect(
+        await applyFixtureImport(w.as, { importId, version: view.version }, deps),
+      ).toMatchObject({ ok: true });
+    }
+    const draft = await getScheduleDraft(w.as, { seasonId: w.seasonId }, deps);
+    if (!draft.ok) throw new Error('no draft');
+    expect(draft.value.result.rounds.map((r) => r.label)).toEqual(['Week 1']);
+    expect(new Set(draft.value.result.games.map((g) => g.roundId))).toEqual(
+      new Set([draft.value.result.rounds[0]?.id]),
+    );
+  });
+
+  // Fix 1 (review M1): a round with no name of its own (every generated round, shown as
+  // "Round 3") is matched by its number; the preview lists the rounds the import adds.
+  it('puts "Round 3" and "3" in the season’s unnamed round 3, and the preview names the new ones', async () => {
+    const w = await season();
+    for (const n of [1, 2, 3]) await newRound(pglite, w.leagueId, w.seasonId, n);
+    const file = csvWithRounds(4, (n) => ['Round 3', '3', 'round 3', 'Playoffs'][n] ?? '');
+    const { importId, view } = await uploaded(w, file);
+    expect(view.roundsToAdd).toEqual(['Playoffs']);
+    expect(await applyFixtureImport(w.as, { importId, version: view.version }, deps)).toMatchObject(
+      { ok: true, value: { gamesAdded: 4 } },
+    );
+    const draft = await getScheduleDraft(w.as, { seasonId: w.seasonId }, deps);
+    if (!draft.ok) throw new Error('no draft');
+    const numberOf = new Map(draft.value.result.rounds.map((r) => [r.id, r.number]));
+    expect(draft.value.result.rounds.map((r) => [r.number, r.label])).toEqual([
+      [1, null],
+      [2, null],
+      [3, null],
+      [4, 'Playoffs'],
+    ]);
+    expect(
+      draft.value.result.games
+        .map((g) => [g.date, numberOf.get(g.roundId ?? '')])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    ).toEqual([
+      ['2027-01-02', 3],
+      ['2027-01-03', 3],
+      ['2027-01-04', 3],
+      ['2027-01-05', 4],
+    ]);
+    const after = await getFixtureImport(w.as, { importId }, deps);
+    expect(after).toMatchObject({ ok: true, value: { status: 'applied', roundsToAdd: [] } });
+  });
+
+  // The draft's size limit (maxDraftBytes) measured: a season's games brought in with their
+  // rounds, then every game moved once more, holds with room to spare at 300 and 600 games.
+  for (const count of [300, 600]) {
+    it(`holds ${count} games brought in with rounds and each moved once, well under the limit`, async () => {
+      const w = await season();
+      const { importId, view } = await uploaded(w, csvWithRounds(count));
+      expect(
+        await applyFixtureImport(w.as, { importId, version: view.version }, deps),
+      ).toMatchObject({ ok: true, value: { gamesAdded: count } });
+      const draft = await getScheduleDraft(w.as, { seasonId: w.seasonId }, deps);
+      if (!draft.ok || draft.value.draft === null) throw new Error('no draft');
+      const moved = await moveDraftGames(
+        w.as,
+        {
+          seasonId: w.seasonId,
+          basedOnRevision: null,
+          draftId: draft.value.draft.id,
+          version: draft.value.draft.version,
+          moves: draft.value.result.games
+            .map((g) => ({ ...g, time: '19:30' }))
+            .map((g) => ({
+              gameId: g.id,
+              roundId: g.roundId,
+              date: g.date,
+              time: g.time,
+              venueId: g.venueId,
+              court: g.court,
+            })),
+        },
+        deps,
+      );
+      expect(moved).toMatchObject({ ok: true });
+      const row = await one<{ bytes: number }>(
+        pglite,
+        'select octet_length(changes::text) as bytes from schedule_drafts where season_id = $1',
+        [w.seasonId],
+      );
+      // Measured on 2026-12-01: 300 games 194 kB, 600 games 388 kB, of 700 kB.
+      expect(row.bytes).toBeLessThan(maxDraftBytes * (count === 300 ? 0.35 : 0.65));
+    });
+  }
 });

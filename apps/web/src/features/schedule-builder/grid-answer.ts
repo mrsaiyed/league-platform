@@ -40,6 +40,8 @@ export const addRoundAnchor = 'add-round';
 export const savedAnchor = 'saved';
 /** A game's "Swap with" form. */
 export const swapAnchor = (gameId: string): string => `swap-${gameId}`;
+/** "Move several games" (step 2.237). */
+export const moveGamesAnchor = 'move-games';
 /** A round's "Add a game" ('': the one under "Games with no round"). */
 export const addGameAnchor = (roundId: string): string =>
   `add-game-${roundId === '' ? 'none' : roundId}`;
@@ -69,7 +71,12 @@ const answerWords = [
   'place',
   'recording',
   'typed',
+  'games',
+  'moved',
 ];
+
+/** The most games a refused "Move several games" keeps ticked: the command's own limit. */
+const keptGames = 1000;
 
 /** What an answer that is not a game's own notice leaves as `said`: its words, `?`-led. */
 export function answerSaid(outcome: ScheduleActionOutcome): string {
@@ -124,6 +131,14 @@ export function gridAnswerHolds(
     case 'round-removed':
       return (
         detail.roundId !== undefined && !now.result.rounds.some((r) => r.id === detail.roundId)
+      );
+    // While every game moved is still in the round it was moved to.
+    case 'games-moved':
+      return (
+        detail.gameIds !== undefined &&
+        detail.gameIds.every((id) =>
+          now.result.games.some((g) => g.id === id && g.roundId === detail.roundId),
+        )
       );
   }
 }
@@ -190,6 +205,19 @@ export function answerParams(outcome: ScheduleActionOutcome): {
       return {
         query: { ...query, at: 'swap', game: at.gameId, other: at.otherGameId },
         hash: `#${swapAnchor(at.gameId)}`,
+      };
+    }
+    if (at.form === 'move-games') {
+      return {
+        query: {
+          ...query,
+          at: 'move-games',
+          in: at.roundId,
+          date: at.date.slice(0, 10),
+          games: at.gameIds.slice(0, keptGames).join(','),
+          ...(at.blamed === undefined ? {} : { game: at.blamed }),
+        },
+        hash: `#${moveGamesAnchor}`,
       };
     }
     if (at.form === 'add-game') {
@@ -265,6 +293,16 @@ export function answerParams(outcome: ScheduleActionOutcome): {
     case 'game-put-back':
     case 'game-already-back':
       return { query: {}, hash: `#${gameAnchor(detail.gameId)}` };
+    case 'games-moved':
+      return {
+        query: {
+          ...query,
+          saved: detail.what,
+          moved: String(detail.count),
+          ...(detail.roundId === null ? {} : { round: detail.roundId }),
+        },
+        hash: `#${moveGamesAnchor}`,
+      };
   }
 }
 
@@ -338,6 +376,11 @@ export function savedDetailOf(search: Search): SavedDetail | undefined {
       const gameId = idOf(first(search['game']));
       return gameId === undefined ? undefined : { what, gameId };
     }
+    case 'games-moved': {
+      const count = Number(first(search['moved']));
+      if (!Number.isInteger(count) || count < 1 || count > keptGames) return undefined;
+      return { what, roundId: idOf(round) ?? null, count };
+    }
     // A removal or a put back is read only from its own notice (step 2.185).
     default:
       return undefined;
@@ -363,6 +406,21 @@ export function refusedAtOf(search: Search): RefusedAt | undefined {
     const gameId = idOf(first(search['game']));
     if (gameId === undefined) return undefined;
     return { form: 'swap', gameId, otherGameId: idOf(first(search['other'])) ?? '' };
+  }
+  if (at === 'move-games') {
+    const date = first(search['date']) ?? '';
+    const blamed = idOf(first(search['game']));
+    const gameIds = (first(search['games']) ?? '')
+      .split(',')
+      .slice(0, keptGames)
+      .flatMap((id) => idOf(id) ?? []);
+    return {
+      form: 'move-games',
+      gameIds,
+      roundId: idOf(first(search['in'])) ?? '',
+      date: dateShape.test(date) ? date : '',
+      ...(blamed === undefined ? {} : { blamed }),
+    };
   }
   if (at === 'round') {
     const roundId = idOf(first(search['round']));

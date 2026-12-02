@@ -14,8 +14,20 @@ import { standInSchedule } from '../../server/stand-in-schedule.ts';
 import { adultTeams } from '../../server/stand-in-world-seed.ts';
 import { testWorld } from '../../server/stand-in-world.test-helper.ts';
 import { buildGrid, pageGrid, parsePlace, placeValue } from './build-grid.ts';
-import { answerParams, noticeOfAnswer, savedDetailOf, savedDetailOfNotice } from './grid-answer.ts';
-import { runScheduleAction, type ScheduleActionKind } from './run-schedule-action.ts';
+import {
+  answerParams,
+  gridAnswerHolds,
+  moveGamesAnchor,
+  noticeOfAnswer,
+  refusedAtOf,
+  savedDetailOf,
+  savedDetailOfNotice,
+} from './grid-answer.ts';
+import {
+  moveGameField,
+  runScheduleAction,
+  type ScheduleActionKind,
+} from './run-schedule-action.ts';
 
 const leagueId = '01900000-0000-7000-8000-000000000001';
 const owner = '01900000-0000-7000-8000-0000000000a1';
@@ -480,6 +492,156 @@ describe('schedule grid', () => {
       label: 'Opening night',
     });
     expect(await press('discard', {})).toEqual({ kind: 'discarded' });
+    expect((await read()).draft).toBeNull();
+  });
+});
+
+describe('"Move several games" (step 2.237)', () => {
+  /** The grid's form: the games ticked, the round, the day, on the draft as it is now. */
+  async function moveForm(
+    read: () => Promise<ScheduleDraftView>,
+    gameIds: readonly string[],
+    moveTo: string,
+    moveDate = '',
+    stale = false,
+  ): Promise<FormData> {
+    const view = await read();
+    const form = new FormData();
+    form.set('seasonId', seasonId);
+    form.set('basedOnRevision', view.latestRevision === null ? '' : String(view.latestRevision));
+    form.set('version', stale ? '1' : view.draft === null ? '' : String(view.draft.version));
+    form.set('draftId', stale ? gameId(99) : (view.draft?.id ?? ''));
+    for (const id of gameIds) form.append(moveGameField, id);
+    form.set('moveTo', moveTo);
+    form.set('moveDate', moveDate);
+    return form;
+  }
+
+  it('moves the games ticked into another round in one save, each keeping its own slot', async () => {
+    const { ports, read } = setup();
+    const before = await read();
+    // A round with games still to play, and another round to move them to.
+    const open = (roundId: string) =>
+      before.result.games.filter((g) => g.roundId === roundId && g.status === 'scheduled');
+    const from = before.result.rounds.find((r) => open(r.id).length > 1);
+    const to = before.result.rounds.find((r) => r.id !== from?.id);
+    if (from === undefined || to === undefined) throw new Error('the made-up season has rounds');
+    const chosen = open(from.id).slice(0, 3);
+    expect(chosen.length).toBeGreaterThan(1);
+    const ids = chosen.map((g) => g.id);
+    const done = await runScheduleAction(
+      'move-games',
+      await moveForm(read, ids, to.id),
+      context,
+      ports.deps,
+    );
+    expect(done).toEqual({
+      kind: 'saved',
+      detail: { what: 'games-moved', roundId: to.id, count: ids.length, gameIds: ids },
+    });
+    const after = await read();
+    // Each game's move is a change of the draft, saved together.
+    expect(after.draft?.savedEdits).toBe(ids.length);
+    const savedOnce = after.draft?.version ?? Number.NaN;
+    for (const was of chosen) {
+      const now = after.result.games.find((g) => g.id === was.id);
+      expect(now).toEqual({ ...was, roundId: to.id });
+    }
+    // The answer as it travels: its words name the count and the round, and it still holds.
+    const words = answerParams(done);
+    expect(words).toEqual({
+      query: { done: 'saved', saved: 'games-moved', moved: String(ids.length), round: to.id },
+      hash: `#${moveGamesAnchor}`,
+    });
+    expect(savedDetailOf(words.query)).toEqual({
+      what: 'games-moved',
+      roundId: to.id,
+      count: ids.length,
+    });
+    expect(gridAnswerHolds(done, after)).toBe(true);
+
+    // A day for all of them, to no round: every game takes it, time and place kept.
+    const again = await runScheduleAction(
+      'move-games',
+      await moveForm(read, ids, '', '2026-12-20'),
+      context,
+      ports.deps,
+    );
+    expect(again).toMatchObject({ kind: 'saved', detail: { roundId: null, count: ids.length } });
+    const last = await read();
+    // One save: the draft moved on by one version, however many games.
+    expect(last.draft?.version).toBe(savedOnce + 1);
+    for (const was of chosen) {
+      expect(last.result.games.find((g) => g.id === was.id)).toEqual({
+        ...was,
+        roundId: null,
+        date: '2026-12-20',
+      });
+    }
+    // The first answer no longer holds: its games are not in its round now.
+    expect(gridAnswerHolds(done, last)).toBe(false);
+  });
+
+  it('refuses with nothing ticked, or on a draft changed since, keeping what was chosen', async () => {
+    const { ports, read } = setup();
+    const view = await read();
+    const to = view.result.rounds[1];
+    if (to === undefined) throw new Error('the made-up season has two rounds');
+    const none = await runScheduleAction(
+      'move-games',
+      await moveForm(read, [], to.id),
+      context,
+      ports.deps,
+    );
+    expect(none).toEqual({
+      kind: 'refused',
+      code: 'no-games-chosen',
+      at: { form: 'move-games', gameIds: [], roundId: to.id, date: '' },
+    });
+    const ids = view.result.games.filter((g) => g.status === 'scheduled').map((g) => g.id);
+    const [a, b] = ids;
+    if (a === undefined || b === undefined) throw new Error('two games');
+    await runScheduleAction('move-games', await moveForm(read, [a], to.id), context, ports.deps);
+    const stale = await runScheduleAction(
+      'move-games',
+      await moveForm(read, [a, b], to.id, '2026-12-21', true),
+      context,
+      ports.deps,
+    );
+    const at = { form: 'move-games', gameIds: [a, b], roundId: to.id, date: '2026-12-21' };
+    expect(stale).toEqual({ kind: 'refused', code: 'changed-since-read', at });
+    // The form opens again with both games ticked, the round and the day as chosen.
+    expect(refusedAtOf(answerParams(stale).query)).toEqual(at);
+    // Nothing of the refused save reached the draft.
+    expect((await read()).result.games.find((g) => g.id === b)?.date).not.toBe('2026-12-21');
+  });
+
+  // Fix 1 (review M3): a game no longer scheduled (here one already played) refuses the whole
+  // move, and the answer names it, keeping the ticks, the round and the day.
+  it('refuses a move with a game no longer scheduled ticked, naming that game', async () => {
+    const { ports, read } = setup();
+    const view = await read();
+    const to = view.result.rounds[1];
+    const played = view.result.games.find((g) => g.status !== 'scheduled');
+    const open = view.result.games.find((g) => g.status === 'scheduled');
+    if (to === undefined || played === undefined || open === undefined) {
+      throw new Error('the made-up season has a game played and one to play');
+    }
+    const refused = await runScheduleAction(
+      'move-games',
+      await moveForm(read, [open.id, played.id], to.id, '2026-12-22'),
+      context,
+      ports.deps,
+    );
+    const at = {
+      form: 'move-games',
+      gameIds: [open.id, played.id],
+      roundId: to.id,
+      date: '2026-12-22',
+      blamed: played.id,
+    };
+    expect(refused).toEqual({ kind: 'refused', code: 'game-not-scheduled', at });
+    expect(refusedAtOf(answerParams(refused).query)).toEqual(at);
     expect((await read()).draft).toBeNull();
   });
 });

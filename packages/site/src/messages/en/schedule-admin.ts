@@ -88,10 +88,17 @@ export const enScheduleAdmin = {
   'schedule.admin.error.game-already-started':
     'A game in the draft has already started or been decided.',
   'schedule.admin.error.game-cannot-be-removed': 'A game in the draft has already been scored.',
+  'schedule.admin.error.game-court-gone':
+    'A game ticked was given a court that is not at its venue, so no game was moved.',
   'schedule.admin.error.game-id-taken': 'A game in the draft already exists elsewhere.',
+  'schedule.admin.error.game-not-scheduled':
+    'A game ticked is no longer scheduled (it was postponed, cancelled or played since), so no game was moved. Untick it and save again.',
+  'schedule.admin.error.game-venue-gone':
+    'A game ticked was given a venue that is not there, so no game was moved.',
   'schedule.admin.error.game-without-time': 'A new game in the draft has no time.',
   'schedule.admin.error.invalid-input': 'Something in the form is missing or not valid.',
   'schedule.admin.error.no-account': 'You need to be signed in.',
+  'schedule.admin.error.no-games-chosen': 'Tick at least one game to move.',
   'schedule.admin.error.not-allowed': 'You do not have permission to do that.',
   'schedule.admin.error.nothing-to-publish': 'The draft changes nothing.',
   'schedule.admin.error.nothing-to-put-back':
@@ -107,6 +114,7 @@ export const enScheduleAdmin = {
   'schedule.admin.error.season-not-found': 'That season is not there.',
   'schedule.admin.error.team-left':
     'One of those teams has left the league, so no new game is made for it. Its games already in the schedule stay, to forfeit or cancel from Games.',
+  'schedule.admin.error.too-many-games': 'Move at most {max} games at once.',
   'schedule.admin.error.unknown-court': 'That court is not at the chosen venue.',
   'schedule.admin.error.unknown-team': 'One of those teams is not in this season.',
   'schedule.admin.error.unknown-venue': 'That venue is not there.',
@@ -210,6 +218,18 @@ export const enScheduleAdmin = {
   'schedule.admin.importLink': 'Import fixtures from a spreadsheet',
   'schedule.admin.intro':
     'Build the schedule here, {word:round} by {word:round}. Every change is saved to a draft that only you and the other schedulers see. Nothing reaches the public site until you publish it.',
+  // "Move several games": many games into a round in one save (step 2.237).
+  'schedule.admin.moveGames': 'Move several games',
+  'schedule.admin.moveGamesBlamed': '{reason} The game: {game}.',
+  'schedule.admin.moveGamesDate': 'New day for all of them (optional)',
+  'schedule.admin.moveGamesDateHelp': 'Leave it empty to keep each game on its own day.',
+  'schedule.admin.moveGamesGame': '{game}, {when}',
+  'schedule.admin.moveGamesHelp':
+    'Tick the games, choose where they go, and save once. Each game keeps its own time and place.',
+  'schedule.admin.moveGamesOpen': 'Choose the games',
+  'schedule.admin.moveGamesRound': '{round} ({count})',
+  'schedule.admin.moveGamesSubmit': 'Move the games ticked',
+  'schedule.admin.moveGamesTo': 'Move them to',
   'schedule.admin.moveToRoundDate': 'Move it to {date}',
   // "Give it a new date" on Games' "Waiting for a new date" (step 2.53, S-49, T-326).
   'schedule.admin.newDate.inDraft':
@@ -382,6 +402,12 @@ export const enScheduleAdmin = {
   'schedule.admin.savedGameRemovedRoundGone':
     'Removed: {game}, {round}. {round} has since been removed from the draft.',
   'schedule.admin.savedGameRound': 'Saved to the draft: {game} is now in {round}.',
+  'schedule.admin.savedGamesMovedNoRound_one':
+    'Saved to the draft: {count} game moved to the games with no {word:round}.',
+  'schedule.admin.savedGamesMovedNoRound_other':
+    'Saved to the draft: {count} games moved to the games with no {word:round}.',
+  'schedule.admin.savedGamesMoved_one': 'Saved to the draft: {count} game moved to {round}.',
+  'schedule.admin.savedGamesMoved_other': 'Saved to the draft: {count} games moved to {round}.',
   'schedule.admin.savedNow': 'Saved now:',
   'schedule.admin.savedNowNothing': '(nothing)',
   'schedule.admin.savedRound': 'Saved to the draft: {round}.',
