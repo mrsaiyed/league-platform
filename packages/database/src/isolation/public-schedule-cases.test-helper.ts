@@ -22,7 +22,8 @@ import {
 } from '../queries/index.ts';
 import { listGameTeams } from '../queries/list-game-teams.ts';
 import { findLineageRosterVisibility } from '../queries/find-lineage-roster-visibility.ts';
-import { findLaterLineageTeamIds } from '../queries/find-later-lineage-team-ids.ts';
+import { findLineageTeamIds } from '../queries/find-lineage-team-ids.ts';
+import { setLineageRosterVisibility } from '../queries/set-lineage-roster-visibility.ts';
 import {
   lineageRosterVisibilitySql,
   rosterVisibilitySql,
@@ -393,7 +394,7 @@ registerIsolationCase({
 
 registerIsolationCase({
   subject: lineageRosterVisibilitySql,
-  name: "read the newest team of the scope's own team's lineage, the target's team of the same lineage kept to its staff",
+  name: "read the roster setting of the scope's own team's lineage, the target's team of the same lineage kept to its staff",
   arrange: sharedLineageKeptToStaff,
   run: async (scope) => findLineageRosterVisibility(scope, await ownTeamOfSharedLineage(scope)),
 });
@@ -406,7 +407,7 @@ registerIsolationCase({
  */
 registerIsolationCase({
   subject: findLineageRosterVisibility,
-  name: "read the roster setting of the newest team of the target team's lineage",
+  name: "read the roster setting of the target team's lineage",
   arrange: sharedLineageKeptToStaff,
   run: async (scope, target) => {
     const own = await ownTeamOfSharedLineage(scope);
@@ -425,46 +426,53 @@ registerIsolationCase({
 });
 
 /**
- * Fix 4 of step 2.219: the later teams of a lineage, which the roster setting also sets.
- * The target's team shares a lineage with one of the scope's and its season starts last,
- * so a read that crossed leagues would list the target's team as later than the scope's.
+ * Fix 5 of step 2.219: the teams of a lineage, which the roster setting is saved on. The
+ * target's team shares a lineage with one of the scope's, so a read or a save that crossed
+ * leagues would list or change the target's team.
  */
-const sharedLineageLater = async (inTarget: LeagueScope, target: LeagueRecords): Promise<void> => {
-  await sharedLineageKeptToStaff(inTarget, target);
-  await transactionOf(inTarget)
-    .updateTable('seasons')
-    .set({ starts_on: '2999-09-01' })
-    .where('league_id', '=', inTarget.leagueId)
-    .where('id', '=', target.seasonId)
-    .execute();
-};
-
 registerIsolationCase({
-  subject: findLaterLineageTeamIds,
-  name: "list the later teams of the scope's own team's lineage, the target's team of the same lineage starting last",
-  arrange: sharedLineageLater,
-  run: async (scope) => findLaterLineageTeamIds(scope, await ownTeamOfSharedLineage(scope)),
+  subject: findLineageTeamIds,
+  name: "list the teams of the scope's own team's lineage, the target's team of the same lineage",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope) => findLineageTeamIds(scope, await ownTeamOfSharedLineage(scope)),
 });
 
 registerIsolationCase({
-  subject: findLaterLineageTeamIds,
-  name: "list the later teams of the target's team, the scope's own team of the same lineage starting after it",
-  arrange: sharedLineageLater,
+  subject: findLineageTeamIds,
+  name: "list the teams of the target's team's lineage, the scope's own team of the same lineage",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope, target) => {
+    await ownTeamOfSharedLineage(scope);
+    return findLineageTeamIds(scope, target.teamId);
+  },
+});
+
+registerIsolationCase({
+  subject: setLineageRosterVisibility,
+  name: "save shown on the scope's own team's lineage, the target's team of the same lineage kept to its staff",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope) =>
+    setLineageRosterVisibility(scope, await ownTeamOfSharedLineage(scope), 'shown'),
+});
+
+/**
+ * The save's own team filter: the scope's team of the target's lineage is kept to staff
+ * first, so a save that found the target's lineage through the target's team would change
+ * the scope's own row (compared with the run where the target's rows are gone).
+ */
+registerIsolationCase({
+  subject: setLineageRosterVisibility,
+  name: "save shown on the target's team's lineage, the scope's own team of the same lineage kept to its staff",
+  arrange: sharedLineageKeptToStaff,
+  compareWrites: true,
   run: async (scope, target) => {
     const own = await ownTeamOfSharedLineage(scope);
-    const trx = transactionOf(scope);
-    const { season_id: seasonId } = await trx
-      .selectFrom('teams')
-      .select('season_id')
+    await transactionOf(scope)
+      .updateTable('teams')
+      .set({ roster_visibility: 'staff' })
       .where('league_id', '=', scope.leagueId)
       .where('id', '=', own)
-      .executeTakeFirstOrThrow();
-    await trx
-      .updateTable('seasons')
-      .set({ starts_on: '3000-09-01' })
-      .where('league_id', '=', scope.leagueId)
-      .where('id', '=', seasonId)
       .execute();
-    return findLaterLineageTeamIds(scope, target.teamId);
+    return setLineageRosterVisibility(scope, target.teamId, 'shown');
   },
 });

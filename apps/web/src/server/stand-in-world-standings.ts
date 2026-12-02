@@ -276,7 +276,7 @@ function standingsReadOver(s: ReadWorld | undefined, moment: Date): StandingsRea
           color: t.color,
           divisionId: t.divisionId,
           statsVisibility: t.statsVisibility,
-          // S-259 as list-season-teams.ts: the lineage's setting, through its newest team.
+          // S-259 as list-season-teams.ts: the lineage's setting (any team of it says staff).
           rosterVisibility: worldRosterVisibility(world, t),
           removed: t.binned,
           left: t.left,

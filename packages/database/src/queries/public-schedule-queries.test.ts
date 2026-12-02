@@ -490,7 +490,7 @@ describe("a roster kept to the team's staff (S-259)", () => {
     expect(await inLeague((scope) => listPublicRoster(scope, hawks, display))).toEqual(before);
   });
 
-  it('withholds the same team in every season when its newest team is kept to staff (fixes 2 and 3)', async () => {
+  it('withholds the same team in every season when any team of its lineage is kept to staff (fixes 2 to 5)', async () => {
     const L = league.leagueId;
     const { lineage_id: lineage } = await one<{ lineage_id: string }>(
       pglite,
@@ -555,8 +555,8 @@ describe("a roster kept to the team's staff (S-259)", () => {
         for (const secret of secrets) expect(out).not.toContain(secret);
       };
 
-      // The newest team (next season's, being set up) decides: kept to staff, every season
-      // of the Hawks is withheld, this season's and last season's (a completed one) too.
+      // Next season's team (being set up) kept to staff: every season of the Hawks is
+      // withheld, this season's and last season's (a completed one) too.
       await set(nextYear, 'staff');
       await withheld();
       expect(await hawksPage()).toBe(false);
@@ -571,20 +571,29 @@ describe("a roster kept to the team's staff (S-259)", () => {
       await set(nextYear, 'shown');
       expect(await lastYearSent(display)).toEqual(before);
 
-      // An older team kept to staff is withheld in its own season only: the newest decides.
+      // Fix 5: any team of the lineage decides, whatever the order of the seasons. This
+      // season's team kept to staff withholds last season too, next season's saying shown.
       await set(hawks, 'staff');
       expect(await hawksPage()).toBe(false);
-      expect(await lastYearSent(display)).toEqual(before);
-
-      // The staff newest team in the bin: the one before decides (this season's, staff).
-      await set(nextYear, 'staff');
-      await pglite.query('update teams set deleted_at = now() where id = $1', [nextYear]);
       await withheld();
       await set(hawks, 'shown');
       expect(await lastYearSent(display)).toEqual(before);
-      await set(hawks, 'staff');
+
+      // A staff team in the bin still withholds the lineage (look 3, Medium 3).
+      await set(nextYear, 'staff');
+      await pglite.query('update teams set deleted_at = now() where id = $1', [nextYear]);
+      await withheld();
+      expect(await hawksPage()).toBe(false);
+      // A season's start moved after the save: nothing changes (look 3, Medium 2).
+      await pglite.query("update seasons set starts_on = '2020-01-01' where id = $1", [
+        draftSeasonId,
+      ]);
+      await withheld();
+      await set(nextYear, 'shown');
+      expect(await lastYearSent(display)).toEqual(before);
 
       // The staff season completed: nothing changes, the season before is still withheld.
+      await set(hawks, 'staff');
       await pglite.query("update seasons set status = 'completed' where id = $1", [seasonId]);
       try {
         await withheld();
@@ -594,13 +603,13 @@ describe("a roster kept to the team's staff (S-259)", () => {
       }
       await set(hawks, 'shown');
 
-      // A completed season's own staff row is withheld in its own season, and does not
-      // reach forward: the newest team decides the others.
+      // A completed season's own staff row reaches forward too: every season is withheld.
       await set(lastYear, 'staff');
-      expect((await lastYearSent(display)).roster).toEqual({ shared: false, lines: [] });
-      expect(await hawksPage()).toBe(true);
+      await withheld();
+      expect(await hawksPage()).toBe(false);
       await set(lastYear, 'shown');
       expect(await lastYearSent(display)).toEqual(before);
+      expect(await hawksPage()).toBe(true);
     } finally {
       await pglite.query('update teams set deleted_at = now() where id = any($1)', [
         [lastYear, nextYear, stranger],

@@ -16,8 +16,9 @@ import type {
 import { tickedButGrownOn } from '@srleagues/core';
 import { dayIn, minorAt, recordedOnly, walkUpIn } from './stand-in-world-clock.ts';
 import {
-  worldLaterLineageTeamIds,
   worldLineageRosterVisibility,
+  worldLineageTeamIds,
+  worldSetLineageRosterVisibility,
 } from './stand-in-world-roster-visibility.ts';
 import { newId } from './stand-in-world-ids.ts';
 import { uniqueJerseysOf } from './stand-in-world-games.ts';
@@ -215,9 +216,16 @@ export function worldTeamsStore(s: LeagueWorld, now: () => Date): TeamsStore {
       const team = s.teams.find((t) => t.id === teamId);
       return team === undefined ? undefined : worldLineageRosterVisibility(s, team.lineageId);
     },
-    laterLineageTeamIds: async (teamId) => {
+    lineageTeamIds: async (teamId) => {
       const team = s.teams.find((t) => t.id === teamId);
-      return team === undefined ? [] : worldLaterLineageTeamIds(s, team);
+      return team === undefined ? [] : worldLineageTeamIds(s, team);
+    },
+    setLineageRosterVisibility: async (teamId, rosterVisibility) => {
+      const team = s.teams.find((t) => t.id === teamId);
+      if (team === undefined) return [];
+      const saved = worldSetLineageRosterVisibility(s.teams, team.lineageId, rosterVisibility);
+      s.teams = saved.teams;
+      return saved.changed;
     },
     seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
     listTablePlayers: async (seasonId) =>

@@ -112,8 +112,8 @@ export async function copySeasonSetup(
         'stats_visibility',
         'roster_visibility',
         'lineage_id',
-        // T-892 (fix 3 of step 2.219): the lineage's current setting, its newest team's,
-        // whichever season is copied from (S-259).
+        // T-892 (fixes 3 and 5 of step 2.219): the lineage's setting, staff when any team of it
+        // says so, whichever season is copied from (S-259).
         lineageRosterVisibilitySql(leagueId).as('lineage_roster_visibility'),
       ])
       .where('league_id', '=', leagueId)

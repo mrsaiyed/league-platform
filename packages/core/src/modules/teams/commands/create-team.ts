@@ -91,8 +91,8 @@ export const createTeam = defineCommand({
         return fail({ code: 'same-team-not-found' });
       }
       lineageId = earlier.lineageId;
-      // T-892: the team it continues keeps its lineage's current roster setting (S-259), its
-      // newest team's, whichever row of the lineage is named, as a copied one does.
+      // T-892: the team it continues takes its lineage's roster setting (S-259): "staff
+      // only" when any team of the lineage, the bin included, says so, as a copied one does.
       if (input.rosterVisibility !== 'staff') {
         rosterVisibility =
           (await tx.teams.lineageRosterVisibility(earlier.id)) ?? earlier.rosterVisibility;
@@ -113,6 +113,11 @@ export const createTeam = defineCommand({
     if (created === 'name-taken') return fail({ code: 'team-name-taken' });
     // The season already holds a team of that lineage (teams_one_per_lineage, 0008).
     if (created === 'lineage-taken') return fail({ code: 'same-team-in-season' });
+    // S-259 (fix 5 of step 2.219): one value for the whole lineage, so "staff only" said
+    // for a continued team is saved on every team of it.
+    if (lineageId !== undefined && rosterVisibility === 'staff') {
+      await tx.teams.setLineageRosterVisibility(created, 'staff');
+    }
     await recordActivity(tx, context, {
       action: 'teams.create_team',
       target: { type: 'team', id: created },

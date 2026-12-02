@@ -248,17 +248,24 @@ export type TeamsStore = {
    */
   readonly lockLeague: () => Promise<void>;
   /**
-   * The roster setting (S-259) of the newest team of this team's lineage (not in the bin,
-   * of a season not in the bin, by its season's start), as the public site follows it;
-   * undefined if there is none (T-892).
+   * The roster setting (S-259) of this team's lineage: 'staff' when any team of it, in any
+   * season, the bin included, says so, else 'shown', as the public site follows it;
+   * undefined for a team not in this league (T-892, fix 5 of step 2.219).
    */
   readonly lineageRosterVisibility: (teamId: string) => Promise<string | undefined>;
   /**
-   * The teams of this team's lineage whose season comes after its own (not in the bin, of a
-   * season not in the bin, ordered as lineageRosterVisibility orders them), oldest first;
-   * none for a team not in this league (S-259, fix 4 of step 2.219).
+   * The other teams of this team's lineage, in every season, the bin included; none for a
+   * team not in this league (S-259: the setting is the lineage's, fix 5 of step 2.219).
    */
-  readonly laterLineageTeamIds: (teamId: string) => Promise<readonly string[]>;
+  readonly lineageTeamIds: (teamId: string) => Promise<readonly string[]>;
+  /**
+   * Saves the roster setting on every team of this team's lineage, itself included, in
+   * every season, the bin included; answers the ids of the rows it changed.
+   */
+  readonly setLineageRosterVisibility: (
+    teamId: string,
+    rosterVisibility: string,
+  ) => Promise<readonly string[]>;
   /** The program a season belongs to (where a team's permission is checked), or undefined. */
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
   /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */

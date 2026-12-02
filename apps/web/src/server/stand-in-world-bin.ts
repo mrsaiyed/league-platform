@@ -9,6 +9,10 @@
 //
 // The stand-in keeps no moment of removal, so a thing's moment is the first time the bin
 // is read with it there: enough for "newest first" and the 30 days, never shown as a fact.
+import {
+  worldLineageRosterVisibility,
+  worldSetLineageRosterVisibility,
+} from './stand-in-world-roster-visibility.ts';
 import type { BinnedItem, BinStore } from '@srleagues/core';
 import { replacedAt } from './stand-in-world-rows.ts';
 import type { LeagueWorld } from './stand-in-world-state.ts';
@@ -210,6 +214,10 @@ export function worldBinStore(s: LeagueWorld, now: () => Date = () => new Date()
       if (others.some((t) => same(t.name, team.name))) return 'name-taken';
       if (others.some((t) => t.lineageId === team.lineageId)) return 'lineage-taken';
       s.teams = replacedAt(s.teams, at, { ...team, binned: false, version: team.version + 1 });
+      // S-259 (fix 5 of step 2.219): a team back from the bin agrees with its lineage.
+      if (worldLineageRosterVisibility(s, team.lineageId) === 'staff') {
+        s.teams = worldSetLineageRosterVisibility(s.teams, team.lineageId, 'staff').teams;
+      }
       return true;
     },
     // S-109: read and cleared as the people store does (one writer, record 065).

@@ -219,7 +219,7 @@ export function worldGameSnapshot(
     },
     teams: async (teamIds) => {
       const s = await read();
-      // S-259 as list-game-teams.ts: the lineage's setting, through its newest team.
+      // S-259 as list-game-teams.ts: the lineage's setting (any team of it says staff).
       return (s?.teams ?? [])
         .filter((t) => teamIds.includes(t.id))
         .map((t) => ({
@@ -302,7 +302,7 @@ export function worldPublicRoster(
     return { shared: true, lines: [] };
   }
   // S-259, as list-public-roster.ts: a roster kept to its staff (its own row, or its
-  // lineage's newest team) is sent to no one else.
+  // lineage, any team of it) is sent to no one else.
   if (
     !rosterShared(
       { leagueId: s.leagueId, teamId, rosterVisibility: worldRosterVisibility(s, team) },

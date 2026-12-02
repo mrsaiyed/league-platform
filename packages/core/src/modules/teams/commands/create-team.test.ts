@@ -216,7 +216,7 @@ describe('createTeam', () => {
       expect(db.state.teams.at(-1)?.rosterVisibility).toBe('shown');
     });
 
-    it("takes the lineage's current setting, its newest team's, from whichever row is named (fix 3)", async () => {
+    it("takes the lineage's setting, staff when any team of it says so, the bin too (fix 5)", async () => {
       const laterSeasonId = '01900000-0000-7000-8000-0000000000c4';
       const { db, deps, as } = memoryTeams({
         seasons: [
@@ -235,7 +235,8 @@ describe('createTeam', () => {
       });
       await createTeam(as(ownerId), { ...input, sameTeamAs: earlier.id }, deps);
       expect(db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
-      // The newest team in the bin: the one before decides.
+      // A program admin removes the staff-only team and adds one continuing last season's
+      // (look 3, Medium 3): the team in the bin still says staff, so the new one is staff.
       const binned = memoryTeams({
         seasons: [
           ...seasons,
@@ -251,9 +252,14 @@ describe('createTeam', () => {
             binned: true,
           }),
         ],
+        grants: [programAdminGrant],
       });
-      await createTeam(binned.as(ownerId), { ...input, sameTeamAs: earlier.id }, binned.deps);
-      expect(binned.db.state.teams.at(-1)?.rosterVisibility).toBe('shown');
+      await createTeam(
+        binned.as(programAdminId),
+        { ...input, sameTeamAs: earlier.id },
+        binned.deps,
+      );
+      expect(binned.db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
     });
 
     it('keeps a continued team kept to staff so when shown is said; staff said wins over shown', async () => {
@@ -266,6 +272,8 @@ describe('createTeam', () => {
       const staff = { ...input, sameTeamAs: earlier.id, rosterVisibility: 'staff' as const };
       expect(await createTeam(shown.as(ownerId), staff, shown.deps)).toMatchObject({ ok: true });
       expect(shown.db.state.teams.at(-1)?.rosterVisibility).toBe('staff');
+      // One value for the lineage (fix 5): the team it continues is saved as staff too.
+      expect(shown.db.state.teams[0]?.rosterVisibility).toBe('staff');
     });
 
     it('refuses a team that is not there, in the bin, of this season or of another program', async () => {

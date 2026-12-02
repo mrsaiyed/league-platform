@@ -1,63 +1,29 @@
 // S-259 in the made-up world, as packages/database/src/queries/roster-visibility-sql.ts
-// answers it (fix 3 of step 2.219): a lineage (the same team in other seasons, T-605)
-// follows its newest team not in the bin, by its season's start, whatever that season's
-// status; when that team is staff only, every season of the lineage is withheld, and a
-// team's own "staff only" row is always withheld in its own season. The world keeps no
-// day a season was made, so a season with no start date counts after every dated one,
-// and seasons of one start (the world's are undated) count completed, then running, then
-// being set up, then by the order the world holds them.
+// answers it (fix 5 of step 2.219): the roster setting belongs to the lineage (the same
+// team in other seasons, T-605). A team's roster is withheld when its own row or ANY team
+// of its lineage, in any season, the bin included, says "staff only"; no order of seasons
+// decides. The save writes the one value on every team of the lineage.
 
-type Season = {
-  readonly id: string;
-  readonly startsOn: string | null;
-  readonly status: 'draft' | 'active' | 'completed';
-};
-
-const statusOrder = { completed: 0, active: 1, draft: 2 } as const;
 type Team = {
   readonly id?: string;
-  readonly seasonId: string;
   readonly lineageId: string;
-  readonly binned: boolean;
   readonly rosterVisibility: string;
 };
-type World = { readonly seasons: readonly Season[]; readonly teams: readonly Team[] };
+type World = { readonly teams: readonly Team[] };
 
-/** Where a team's season stands in its lineage's order: later seasons sort after. */
-function seasonOrder(s: World, team: Team): string {
-  const at = s.seasons.findIndex((x) => x.id === team.seasonId);
-  const season = s.seasons[at];
-  const rank = season === undefined ? 0 : statusOrder[season.status];
-  return `${season?.startsOn ?? '9999-12-31'}/${rank}/${String(at).padStart(6, '0')}`;
-}
-
-/**
- * The ids of the lineage's teams whose season comes after this team's (not in the bin),
- * oldest first: setting the team's roster setting sets them too (fix 4 of step 2.219).
- */
-export function worldLaterLineageTeamIds(s: World, team: Team): readonly string[] {
-  const own = seasonOrder(s, team);
+/** The other teams of the lineage, every season, the bin included, by id. */
+export function worldLineageTeamIds(s: World, team: Team): readonly string[] {
   return s.teams
-    .filter((t) => !t.binned && t.lineageId === team.lineageId)
-    .filter((t) => s.seasons.some((x) => x.id === t.seasonId) && seasonOrder(s, t) > own)
-    .sort((a, b) => seasonOrder(s, a).localeCompare(seasonOrder(s, b)))
-    .flatMap((t) => (t.id === undefined ? [] : [t.id]));
+    .filter((t) => t.lineageId === team.lineageId && t.id !== team.id)
+    .flatMap((t) => (t.id === undefined ? [] : [t.id]))
+    .sort();
 }
 
-/** The roster setting of the newest team of the lineage not in the bin, or undefined. */
-export function worldLineageRosterVisibility(s: World, lineageId: string): string | undefined {
-  const when = (team: Team): string => seasonOrder(s, team);
-  let newest: Team | undefined;
-  for (const team of s.teams) {
-    if (team.binned || team.lineageId !== lineageId) continue;
-    if (!s.seasons.some((x) => x.id === team.seasonId)) continue;
-    if (newest === undefined) {
-      newest = team;
-      continue;
-    }
-    if (when(team) > when(newest)) newest = team;
-  }
-  return newest?.rosterVisibility;
+/** 'staff' when any team of the lineage (the bin included) says so, else 'shown'. */
+export function worldLineageRosterVisibility(s: World, lineageId: string): 'staff' | 'shown' {
+  return s.teams.some((t) => t.lineageId === lineageId && t.rosterVisibility === 'staff')
+    ? 'staff'
+    : 'shown';
 }
 
 /** 'staff' or 'shown': the roster setting the public site follows for this team. */
@@ -66,4 +32,22 @@ export function worldRosterVisibility(s: World, team: Team): 'staff' | 'shown' {
     worldLineageRosterVisibility(s, team.lineageId) === 'staff'
     ? 'staff'
     : 'shown';
+}
+
+/**
+ * The world's teams with the value saved on every team of the lineage (each changed one a
+ * version on), and the ids changed.
+ */
+export function worldSetLineageRosterVisibility<T extends Team & { readonly version: number }>(
+  teams: readonly T[],
+  lineageId: string,
+  rosterVisibility: string,
+): { readonly teams: T[]; readonly changed: readonly string[] } {
+  const changed: string[] = [];
+  const next = teams.map((t) => {
+    if (t.lineageId !== lineageId || t.rosterVisibility === rosterVisibility) return t;
+    if (t.id !== undefined) changed.push(t.id);
+    return { ...t, rosterVisibility, version: t.version + 1 };
+  });
+  return { teams: next, changed: changed.sort() };
 }

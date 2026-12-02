@@ -21,7 +21,7 @@ afterAll(async () => {
 });
 
 describe('findLineageRosterVisibility', () => {
-  it("answers the newest team's setting, whatever its season's status, the bin left out", async () => {
+  it('answers staff when any team of the lineage says so, any season, the bin included (fix 5)', async () => {
     const league = await newLeague(pglite);
     const other = await newLeague(pglite);
     const L = league.leagueId;
@@ -52,18 +52,27 @@ describe('findLineageRosterVisibility', () => {
       withTransaction(db, { leagueId }, (scope) => findLineageRosterVisibility(scope, team));
 
     expect(await find(L, first)).toBe('shown');
+    // A middle season's team says staff: every row of the lineage answers staff, whatever
+    // the order of the seasons (no newest team decides).
     await set(second, 'staff');
-    // The newest (a draft season) says shown: it decides, whichever row is asked.
-    expect(await find(L, first)).toBe('shown');
-    await set(third, 'staff');
+    expect(await find(L, first)).toBe('staff');
+    expect(await find(L, third)).toBe('staff');
+    // Its season's start moved after the others': no change.
+    await pglite.query(
+      "update seasons set starts_on = '2099-01-01' where id = (select season_id from teams where id = $1)",
+      [second],
+    );
+    expect(await find(L, first)).toBe('staff');
+    // In the bin, it still says staff.
+    await pglite.query('update teams set deleted_at = now() where id = $1', [second]);
+    expect(await find(L, first)).toBe('staff');
     await set(second, 'shown');
-    expect(await find(L, first)).toBe('staff');
-    expect(await find(L, second)).toBe('staff');
-    // The newest in the bin: the one before decides.
-    await pglite.query('update teams set deleted_at = now() where id = $1', [third]);
     expect(await find(L, first)).toBe('shown');
-    await set(second, 'staff');
-    expect(await find(L, first)).toBe('staff');
+    // A team of another lineage is its own lineage.
+    const alone = await newTeam(pglite, L, await season('2026-09-01', 'active'));
+    await set(alone, 'staff');
+    expect(await find(L, first)).toBe('shown');
+    expect(await find(L, alone)).toBe('staff');
     // Another league reads nothing of this one.
     expect(await find(other.leagueId, first)).toBeUndefined();
   });

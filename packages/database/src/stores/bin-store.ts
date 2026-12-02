@@ -17,6 +17,8 @@ import {
   restoreBinnedGame,
   restoreBinnedPerson,
   setTeamBinned,
+  findLineageRosterVisibility,
+  setLineageRosterVisibility,
   seasonIsArchived,
 } from '../queries/index.ts';
 
@@ -60,6 +62,11 @@ export function binStore(scope: LeagueScope): BinStore {
     restoreTeam: async (teamId) => {
       const restored = await setTeamBinned(scope, teamId, false);
       if (restored === 'slug-taken') return 'short-name-taken';
+      // S-259 (fix 5 of step 2.219): the roster setting is the lineage's, so a team back
+      // from the bin is made to agree with it ("staff only" when any team of it says so).
+      if (restored === true && (await findLineageRosterVisibility(scope, teamId)) === 'staff') {
+        await setLineageRosterVisibility(scope, teamId, 'staff');
+      }
       return restored;
     },
     restorePerson: (personId) => restoreBinnedPerson(scope, personId),

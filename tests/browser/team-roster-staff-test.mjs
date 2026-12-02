@@ -39,8 +39,8 @@ if (!process.argv.includes('--no-build')) {
 const phone = { width: 390, height: 844 };
 const pictures = new URL('../../.local/pictures-2.219/', import.meta.url);
 const teamPath = '/north-valley/teams/falcons';
-// The same Falcons last season (a completed one, tied by lineage): the newest team decides
-// for every season of it (S-259, fix 3 of step 2.219).
+// The same Falcons last season (a completed one, tied by lineage): the setting is the
+// lineage's, saved on every season of it (S-259, fix 5 of step 2.219).
 const earlierPath = `${teamPath}?season=spring-2026`;
 const notShared = "This team's roster is not shared on the site.";
 const staffOnly = "Only the team's staff and the league's admins";

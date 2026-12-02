@@ -106,40 +106,46 @@ describe('setTeamRosterVisibility (S-259)', () => {
     }
   });
 
-  it('sets every later team of the lineage too, never an earlier one (fix 4)', async () => {
-    const { db, deps, as } = memoryTeams(threeSeasons('p1'));
+  it('saves one value on every team of the lineage, earlier, later and binned (fix 5)', async () => {
+    const world = threeSeasons('p1');
+    // Next season's team is in the bin (removed by mistake): it takes the value too, so
+    // bringing it back cannot bring a "shown" row back (look 3, Medium 1).
+    world.teams[2] = { ...world.teams[2]!, binned: true };
+    const { db, deps, as } = memoryTeams(world);
     const visibility = () => db.state.teams.map((t) => [t.id, t.rosterVisibility, t.version]);
-    // The gap: this season kept to staff while next season's team said shown left last
-    // season public, since the newest team decides. Now next season's team follows.
     expect(await setTeamRosterVisibility(as(ownerId), staffOnly, deps)).toEqual({
       ok: true,
       value: { version: 2 },
     });
     expect(visibility()).toEqual([
-      [teamUuid(2), 'shown', 1],
+      [teamUuid(2), 'staff', 2],
       [teamUuid(1), 'staff', 2],
       [teamUuid(3), 'staff', 2],
     ]);
-    expect(db.state.activity.map((a) => a.targetId)).toEqual([teamUuid(1), teamUuid(3)]);
-    // Already so on this team: a later team that drifted still takes the choice.
-    db.state.teams[2] = { ...db.state.teams[2]!, rosterVisibility: 'shown' };
+    expect(db.state.activity.map((a) => a.targetId)).toEqual([
+      teamUuid(1),
+      teamUuid(2),
+      teamUuid(3),
+    ]);
+    // Already so on this team: a team of the lineage that drifted still takes the choice.
+    db.state.teams[0] = { ...db.state.teams[0]!, rosterVisibility: 'shown' };
     expect(await setTeamRosterVisibility(as(ownerId), { ...staffOnly, version: 2 }, deps)).toEqual({
       ok: true,
       value: { version: 2 },
     });
-    expect(db.state.teams[2]?.rosterVisibility).toBe('staff');
-    // Set from last season's team, all three follow.
+    expect(db.state.teams[0]?.rosterVisibility).toBe('staff');
+    // Switching back to shown on any one team clears every season.
     expect(
       await setTeamRosterVisibility(
         as(ownerId),
-        { teamId: teamUuid(2), version: 1, rosterVisibility: 'shown' },
+        { teamId: teamUuid(2), version: 3, rosterVisibility: 'shown' },
         deps,
       ),
     ).toMatchObject({ ok: true });
     expect(visibility().map(([, v]) => v)).toEqual(['shown', 'shown', 'shown']);
   });
 
-  it('refuses the whole change when a later team is outside what the admin may change', async () => {
+  it('refuses the whole change when a team of the lineage is outside what the admin may change', async () => {
     const { db, deps, as } = memoryTeams({ ...threeSeasons('p2'), grants: [programAdminGrant] });
     expect(await setTeamRosterVisibility(as(programAdminId), staffOnly, deps)).toMatchObject({
       error: { code: 'not-allowed' },
