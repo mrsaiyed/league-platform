@@ -13,7 +13,7 @@
 //   are (the whole page and its data, but for a team page's roster, which names everyone);
 // - after the page, its script asks once (`private, no-store`); the visitor and the Herons'
 //   coach are answered `{"more":null}` and see no Otters player; the Otters' coach and the
-//   admin see the Otters' players, with the note that these numbers are not public;
+//   admin see the Otters' players, with the note that these statistics are not public;
 // - the address it asks names no player and no number;
 // - signed out, the Back button brings back no Otters player, and the next person on the
 //   same device sees none; a session ended in another tab shows none once the tab is seen

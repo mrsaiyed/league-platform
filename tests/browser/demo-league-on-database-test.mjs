@@ -20,7 +20,7 @@
 // 3. Every other school's players' numbers hidden (S-22): the statistics page, its leaders
 //    and its data name no other school's player and say the schools it played show team
 //    totals only; each of the 23 other schools' pages shows no player's statistics, the
-//    five it played saying their players' numbers are not public, the eighteen others
+//    five it played saying their players' statistics are not public, the eighteen others
 //    listing no one.
 // 4. "Be this made-up person" lists the league's owner and one scorekeeper.
 // And on every page: no real name, whole or word by word (the live tracker's own fixtures are
