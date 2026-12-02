@@ -54,18 +54,21 @@ async function madeUpLeague(): Promise<Made> {
 // The sample's first game: Ada (registration 61) and Cy (63) for the home team, Bo (62) away.
 const reg = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [ADA, CY, BO] = [reg(61), reg(63), reg(62)];
+const [HOME, AWAY] = [ids.teamA, ids.teamB];
+const at = (n: number) => ({ period: 1, clock: 1200 - n * 10, elapsed: n * 10, at: n * 1000 });
+// Ten events in the shape the old site's tracker saves them (its own types, team ids and
+// registration ids, each stamped with period, clock, elapsed and the moment).
 const tenPlays = (): unknown[] => [
-  { at: 1000, input: { type: 'start' } },
-  { at: 2000, input: { type: 'score', side: 'home', playerId: ADA, points: 2 } },
-  { at: 3000, input: { type: 'score', side: 'away', playerId: BO, points: 3 } },
-  { at: 4000, input: { type: 'foul', side: 'home', playerId: CY } },
-  { at: 5000, input: { type: 'turnover', side: 'away', playerId: BO } },
-  { at: 6000, input: { type: 'score', side: 'home', playerId: CY, points: 1 } },
-  { at: 8000, input: { type: 'lineup', side: 'home', playerIds: [ADA] } },
-  { at: 9000, input: { type: 'timeout', side: 'away', seconds: 60 } },
-  { at: 11000, input: { type: 'foul', side: 'away', playerId: BO } },
-  { at: 12000, input: { type: 'score', side: 'home', playerId: ADA, points: 3 } },
-  { at: 13000, input: { type: 'sub', side: 'home', inId: CY, outId: ADA } },
+  { type: 'score', teamId: HOME, playerId: ADA, points: 2, ...at(1) },
+  { type: 'score', teamId: AWAY, playerId: BO, points: 3, ...at(2) },
+  { type: 'foul', teamId: HOME, playerId: CY, ...at(3) },
+  { type: 'lineup', teamId: HOME, playerIds: [ADA], ...at(4) },
+  { type: 'score', teamId: HOME, playerId: CY, points: 1, ...at(5) },
+  { type: 'timeout', teamId: AWAY, ...at(6) },
+  { type: 'foul', teamId: AWAY, playerId: BO, ...at(7) },
+  { type: 'score', teamId: HOME, playerId: ADA, points: 3, ...at(8) },
+  { type: 'sub', teamId: HOME, playerInId: CY, playerOutId: ADA, ...at(9) },
+  { ...at(10), type: 'period', period: 2 },
 ];
 const snapshot = { [ADA]: 'Snapshotname Full', [CY]: 'Cysnap Shot', [BO]: 'Bosnap Shot' };
 
@@ -154,7 +157,8 @@ describe('the old site’s play-by-play comes across (step 2.284)', () => {
   it('brings 9 of a log with one unreadable play and lists the 1', async () => {
     const b = await madeUpLeague();
     const events = tenPlays();
-    events[4] = { at: 5000, input: { type: 'turnover', side: 'away', playerId: 'not-an-id' } };
+    // A foul taken back before Bo had one: the old tracker refused it, so it is left out.
+    events[4] = { type: 'unfoul', teamId: AWAY, playerId: BO, ...at(5) };
     const r = await run(b, withLog(events));
     expect(r.ok).toBe(true);
     if (!r.ok) return;

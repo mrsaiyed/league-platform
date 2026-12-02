@@ -1,7 +1,7 @@
 // Keeps one game's play-by-play from the old site (step 2.284, T-936): for the source
 // transfer only, as bringTransferredSponsors is, so it is a caller-only command no form or
-// job reaches (T-746). The plays are the engine's, read from the old site's log through
-// the tracker transfer's reader (readOldSitePlays); each names a player by a person id of
+// job reaches (T-746). The plays are the platform's play words, read from the old site's
+// log in its own shape (readOldSitePlays); each names a player by a person id of
 // this league or by no one, never by a name. A game that has them already keeps them as
 // they are, so a second run changes nothing. It never touches the game's events, lines or
 // score (T-806). It writes into a completed or archived season on purpose: bringing a

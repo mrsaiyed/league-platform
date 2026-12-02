@@ -146,7 +146,7 @@ export type SourceSponsor = {
 
 /**
  * A game's play-by-play log (step 2.284): its game and the log as the export holds it,
- * read later through the tracker transfer's reader (readOldSitePlays). Its `names` snapshot
+ * read later in the old site's own shape (readOldSitePlays). Its `names` snapshot
  * is never read.
  */
 export type SourcePlayLog = {

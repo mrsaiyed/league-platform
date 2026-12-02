@@ -1,11 +1,16 @@
 // Step 2.284: the old site's log of a game read into the platform's plays, by person id.
+// The events are in the shape the old site's tracker writes (`{ version: 1, events, names }`,
+// each event its own `{ type, teamId, playerId…, period, clock, elapsed, at }`).
 import { describe, expect, it } from 'vitest';
 import { readOldSitePlays } from './old-site-plays.ts';
 
 const H1 = '00000000-0000-4000-8000-0000000000a1';
 const H2 = '00000000-0000-4000-8000-0000000000a2';
 const A1 = '00000000-0000-4000-8000-0000000000b1';
+const HOME = '00000000-0000-4000-8000-0000000000d1';
+const AWAY = '00000000-0000-4000-8000-0000000000d2';
 const STRANGER = '00000000-0000-4000-8000-0000000000c9';
+const teams = { homeTeamId: HOME, awayTeamId: AWAY };
 const PERSON: Record<string, string> = {
   [H1]: 'person-h1',
   [H2]: 'person-h2',
@@ -13,69 +18,86 @@ const PERSON: Record<string, string> = {
 };
 const personOf = (id: string) => PERSON[id] ?? null;
 
-/** Ten plays, a start before them and a line-up among them, as the old tracker kept them. */
-const tenPlays = (): unknown[] => [
-  { at: 1000, input: { type: 'start' } },
-  { at: 2000, input: { type: 'score', side: 'home', playerId: H1, points: 2 } },
-  { at: 3000, input: { type: 'score', side: 'away', playerId: A1, points: 3 } },
-  { at: 4000, input: { type: 'foul', side: 'home', playerId: H2 } },
-  { at: 5000, input: { type: 'turnover', side: 'away', playerId: A1 } },
-  { at: 6000, input: { type: 'score', side: 'home', playerId: H2, points: 1 } },
-  { at: 8000, input: { type: 'lineup', side: 'home', playerIds: [H1] } },
-  { at: 9000, input: { type: 'timeout', side: 'away', seconds: 60 } },
-  { at: 11000, input: { type: 'foul', side: 'away', playerId: A1 } },
-  { at: 12000, input: { type: 'score', side: 'home', playerId: H1, points: 3 } },
-  { at: 13000, input: { type: 'sub', side: 'home', inId: H2, outId: H1 } },
+const stamp = (n: number) => ({ period: 1, clock: 1200 - n * 10, elapsed: n * 10, at: n * 1000 });
+/** Ten plays, an arrow among them, as the old tracker saves them. */
+const tenPlays = (): Record<string, unknown>[] => [
+  { type: 'lineup', teamId: HOME, playerIds: [H1], ...stamp(1) },
+  { type: 'arrow', teamId: AWAY, ...stamp(2) },
+  { type: 'score', teamId: HOME, playerId: H1, points: 2, ...stamp(3) },
+  { type: 'score', teamId: AWAY, playerId: A1, points: 3, ...stamp(4) },
+  { type: 'foul', teamId: HOME, playerId: H2, ...stamp(5) },
+  { type: 'unfoul', teamId: HOME, playerId: H2, ...stamp(6) },
+  { type: 'score', teamId: HOME, playerId: H2, points: 1, ...stamp(7) },
+  { type: 'timeout', teamId: AWAY, ...stamp(8) },
+  { ...stamp(9), type: 'period', period: 2 },
+  { type: 'score', teamId: HOME, playerId: H1, points: 3, ...stamp(10) },
+  { type: 'sub', teamId: HOME, playerInId: H2, playerOutId: H1, ...stamp(11) },
 ];
 
 const names = { [H1]: 'Snapshot Fullname', [H2]: 'Other Snapshot', [A1]: 'Away Snapshot' };
 
 describe('the old site’s play-by-play of a game', () => {
   it('reads a log of 10 plays into 10 plays naming platform people, never the snapshot', () => {
-    const read = readOldSitePlays({ version: 1, events: tenPlays(), names }, personOf);
+    const read = readOldSitePlays({ version: 1, events: tenPlays(), names }, teams, personOf);
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.unreadable).toEqual([]);
-    expect(read.plays).toHaveLength(10);
-    expect(read.unreadable).toEqual([]);
     expect(read.unmatched).toBe(0);
-    expect(read.plays[0]).toMatchObject({ type: 'score', playerId: 'person-h1', points: 2 });
+    expect(read.plays).toHaveLength(10);
+    expect(read.plays[0]).toMatchObject({ type: 'lineup', side: 'home', playerIds: ['person-h1'] });
+    expect(read.plays[1]).toMatchObject({
+      type: 'score',
+      side: 'home',
+      playerId: 'person-h1',
+      points: 2,
+      period: 1,
+      clockMs: 1170000,
+      at: 3000,
+      id: 'old-3',
+    });
+    expect(read.plays[2]).toMatchObject({ type: 'score', side: 'away', playerId: 'person-a1' });
+    expect(read.plays[7]).toMatchObject({ type: 'period', period: 2 });
+    expect(read.plays[8]).toMatchObject({ type: 'score', points: 3, period: 2 });
     expect(read.plays[9]).toMatchObject({ type: 'sub', inId: 'person-h2', outId: 'person-h1' });
     const kept = JSON.stringify(read.plays);
-    for (const id of [H1, H2, A1]) expect(kept).not.toContain(id);
+    for (const id of [H1, H2, A1, HOME, AWAY]) expect(kept).not.toContain(id);
     expect(kept).not.toContain('Snapshot');
+    expect(kept).not.toContain('arrow');
   });
 
-  it('leaves out an unreadable play, names its place, and brings the other 9', () => {
+  it('leaves out what the old tracker refused, names its place, and brings the rest', () => {
     const events = tenPlays();
-    events[4] = { at: 5000, input: { type: 'turnover', side: 'away', playerId: 'not-an-id' } };
-    const read = readOldSitePlays({ version: 1, events, names }, personOf);
+    // A foul taken back with none to take, as the old tracker refused it.
+    events[5] = { type: 'unfoul', teamId: HOME, playerId: H1, ...stamp(6) };
+    const read = readOldSitePlays({ version: 1, events, names }, teams, personOf);
     expect(read.ok && read.plays.length).toBe(9);
-    expect(read.ok && read.unreadable).toEqual([5]);
+    expect(read.ok && read.unreadable).toEqual([6]);
+  });
+
+  it('refuses a sub for someone not on the floor, a team not the game’s, and an unknown type', () => {
+    const events = tenPlays();
+    events[10] = { type: 'sub', teamId: HOME, playerInId: H1, playerOutId: H2, ...stamp(11) };
+    events[3] = { type: 'score', teamId: STRANGER, playerId: A1, points: 3, ...stamp(4) };
+    events[7] = { type: 'rebound', teamId: AWAY, playerId: A1, ...stamp(8) };
+    const read = readOldSitePlays({ version: 1, events, names }, teams, personOf);
+    expect(read.ok && read.unreadable).toEqual([4, 8, 11]);
+    expect(read.ok && read.plays.length).toBe(7);
   });
 
   it('keeps a player it cannot match as no one, and counts them', () => {
     const events = tenPlays();
-    events[1] = { at: 2000, input: { type: 'score', side: 'home', playerId: STRANGER, points: 2 } };
-    const read = readOldSitePlays({ version: 1, events, names }, personOf);
-    expect(read.ok && read.plays[0]).toMatchObject({ type: 'score', playerId: null });
+    events[2] = { type: 'score', teamId: HOME, playerId: STRANGER, points: 2, ...stamp(3) };
+    const read = readOldSitePlays({ version: 1, events, names }, teams, personOf);
+    expect(read.ok && read.plays[1]).toMatchObject({ type: 'score', playerId: null });
     expect(read.ok && read.unmatched).toBe(1);
   });
 
-  it('follows the old tracker’s undo, and reads a stored row’s shape too', () => {
-    const events: unknown[] = [
-      ...tenPlays(),
-      { seq: 99, commandId: H1, command: { input: { type: 'undo' } }, acceptedAt: '2026-01-01' },
-    ];
-    const read = readOldSitePlays({ version: 1, events }, personOf);
-    expect(read.ok && read.plays.length).toBe(9);
-  });
-
-  it('refuses a log that is not one', () => {
-    expect(readOldSitePlays({ version: 2, events: [] }, personOf)).toEqual({
+  it('refuses a log that is not the shape its writer saves', () => {
+    expect(readOldSitePlays({ version: 2, events: [] }, teams, personOf)).toEqual({
       ok: false,
       problem: 'log-unreadable',
     });
-    expect(readOldSitePlays('x', personOf).ok).toBe(false);
+    expect(readOldSitePlays({ version: 1 }, teams, personOf).ok).toBe(false);
+    expect(readOldSitePlays('x', teams, personOf).ok).toBe(false);
   });
 });

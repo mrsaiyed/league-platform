@@ -174,8 +174,8 @@ export type PlannedSponsor = {
 };
 
 /**
- * A game's plays from the old site (step 2.284, T-936): its log read through the tracker
- * transfer's reader, each player named by the source person's id (null: matched to no
+ * A game's plays from the old site (step 2.284, T-936): its log read in the old site's own
+ * shape (readOldSitePlays), each player named by the source person's id (null: matched to no
  * one), never by the log's names. The transfer turns those into the platform's person ids.
  */
 export type PlannedPlayLog = {
@@ -983,15 +983,16 @@ export function planSourceTransfer(
   }
 
   // Play-by-play (step 2.284, T-936): each log of a game the plan brings, read through the
-  // tracker transfer's reader. A player of the log is a source registration (or a person);
-  // one whose person comes over is named by that person's source id, any other by no one.
+  // old site's own shape (readOldSitePlays). A player of the log is a source registration
+  // (the old site's `players.id`, which its tracker keys every play by); one whose person
+  // comes over is named by that person's source id, any other by no one.
   // A log of a game the plan does not bring is counted and listed, not dropped unsaid.
   const personOfRegistration = new Map(
     data.players.map((p) => [p.id.toLowerCase(), p.personId] as const),
   );
   const peopleBrought = new Map(people.map((p) => [p.sourceId.toLowerCase(), p.sourceId] as const));
   const personOfLog = (id: string): string | null =>
-    peopleBrought.get((personOfRegistration.get(id) ?? id).toLowerCase()) ?? null;
+    peopleBrought.get(personOfRegistration.get(id)?.toLowerCase() ?? '') ?? null;
   const gameOf = new Map(games.map((g) => [g.sourceId, g]));
   const playLogs: PlannedPlayLog[] = [];
   let logsOfUnknownGame = 0;
@@ -1002,7 +1003,11 @@ export function planSourceTransfer(
       continue;
     }
     const season = seasonNameOf.get(game.seasonSourceId) ?? '';
-    const read = readOldSitePlays(kept.log, personOfLog);
+    const read = readOldSitePlays(
+      kept.log,
+      { homeTeamId: game.homeTeamSourceId, awayTeamId: game.awayTeamSourceId },
+      personOfLog,
+    );
     if (!read.ok) {
       notPlaced.push({ kind: 'play-log-unreadable', season, game: game.label });
       continue;
