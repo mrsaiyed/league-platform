@@ -160,6 +160,11 @@ import {
   recordFinalScore,
   markDayNotRecorded,
   keepForfeitOldScore,
+  bringTransferredAwards,
+  readAwards,
+  renameAwardType,
+  clearAwardNote,
+  type ContentTx,
   recordForfeit,
   recordImportedScores,
   releaseScoringSession,
@@ -279,6 +284,7 @@ import {
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
 import { nameSearchStore } from './name-search-store.ts';
+import { contentStore } from './content-store.ts';
 import { ownershipStore } from './ownership-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
@@ -363,6 +369,7 @@ let removalDeps: CommandDeps<LeagueRemovalTx>;
 let staffDeps: CommandDeps<StaffLeagueTx>;
 let exportsDeps: CommandDeps<ExportCommandsTx>;
 let logosDeps: CommandDeps<TeamsTx & LeaguesTx & LogosTx>;
+let contentDeps: CommandDeps<ContentTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -388,6 +395,7 @@ beforeAll(async () => {
     activity: activityLogStore(scope),
     ownership: ownershipStore(scope),
     search: nameSearchStore(scope),
+    content: contentStore(scope),
   }));
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
@@ -404,6 +412,7 @@ beforeAll(async () => {
   binDeps = { transaction, events: [], ...rest };
   searchDeps = { transaction, events: [], ...rest };
   importsDeps = { transaction, events: [], ...rest };
+  contentDeps = { transaction, events: [], ...rest };
   peopleImportDeps = { transaction, events: [], ...rest };
   removalDeps = {
     transaction: removalTransaction(pgliteDriver(pglite), [staffId]),
@@ -1397,6 +1406,105 @@ const gameCommandRows: readonly Row[] = [
     async (league, program) => ({ gameId: (await gameIn(league, program)).gameId }),
     (c, i) => markDayNotRecorded(c, i, gamesDeps),
   ),
+  // A league's awards (step 2.282): `content.edit` over the whole league, written from P4 §3.
+  {
+    command: 'content.rename_award_type',
+    name: 'rename an award the league gives',
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: {
+        awardTypeId: (
+          await one<{ id: string }>(
+            pglite,
+            `insert into award_types (league_id, name) values ($1, 'Made-up award') returning id`,
+            [league.leagueId],
+          )
+        ).id,
+        name: 'Renamed award',
+        version: 1,
+      },
+    }),
+    run: (c, i) => renameAwardType(c, i, contentDeps),
+  },
+  // A kept note cleared (T-921): `content.edit` over the whole league, not in a read-only one.
+  {
+    command: 'content.clear_award_note',
+    name: 'remove a name kept on an award',
+    needs: 'content.edit',
+    prepare: async (league) => {
+      const type = await one<{ id: string }>(
+        pglite,
+        `insert into award_types (league_id, name) values ($1, 'Clear award') returning id`,
+        [league.leagueId],
+      );
+      const season = await one<{ id: string }>(
+        pglite,
+        `insert into seasons (league_id, program_id, slug, name)
+         values ($1, $2, 'cn-' || substr(md5(random()::text), 1, 10), 'Clear note season')
+         returning id`,
+        [league.leagueId, league.programId],
+      );
+      const award = await one<{ id: string }>(
+        pglite,
+        `insert into awards (league_id, season_id, award_type_id, note)
+         values ($1, $2, $3, 'Made-up kept name') returning id`,
+        [league.leagueId, season.id, type.id],
+      );
+      return { input: { awardId: award.id } };
+    },
+    run: (c, i) => clearAwardNote(c, i, contentDeps),
+  },
+  // What League settings → Awards draws (step 2.282): `content.edit` over the whole league; a
+  // read, so it works in an archived or suspended league too.
+  {
+    command: 'content.read_awards',
+    name: "read the league's awards and the names kept as notes",
+    needs: 'content.edit',
+    // A kept note too, so the notes' fields are compared, not an empty list.
+    prepare: async (league) => {
+      const type = await one<{ id: string }>(
+        pglite,
+        `insert into award_types (league_id, name) values ($1, 'Read award') returning id`,
+        [league.leagueId],
+      );
+      const season = await one<{ id: string }>(
+        pglite,
+        `insert into seasons (league_id, program_id, slug, name)
+         values ($1, $2, 'ra-' || substr(md5(random()::text), 1, 10), 'Read awards season')
+         returning id`,
+        [league.leagueId, league.programId],
+      );
+      await one<{ id: string }>(
+        pglite,
+        `insert into awards (league_id, season_id, award_type_id, note)
+         values ($1, $2, $3, 'Made-up kept name') returning id`,
+        [league.leagueId, season.id, type.id],
+      );
+      return { input: {} };
+    },
+    run: (c, i) => readAwards(c, i, contentDeps),
+  },
+  {
+    command: 'content.bring_transferred_awards',
+    name: "bring a season's awards from the old site",
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: {
+        seasonId: (
+          await one<{ id: string }>(
+            pglite,
+            `insert into seasons (league_id, program_id, slug, name)
+             values ($1, $2, 'aw-' || substr(md5(random()::text), 1, 10), 'Awards season')
+             returning id`,
+            [league.leagueId, league.programId],
+          )
+        ).id,
+        types: [],
+        awards: [],
+      },
+    }),
+    run: (c, i) => bringTransferredAwards(c, i, contentDeps),
+  },
   ...gameRows(
     'games.keep_forfeit_old_score',
     "keep a transferred forfeit's old score",
@@ -2363,6 +2471,7 @@ const settingNeeds: Readonly<Record<string, Permission>> = {
   'site.doNotIndex': 'league.settings',
   'site.notice': 'league.settings',
   'site.playerPages': 'league.settings',
+  'site.awards': 'league.settings',
   'statistics.leadersForFoulsAndTurnovers': 'league.settings',
   'statistics.minimumGamesToRank': 'league.settings',
   'teams.mayChooseStatsLevel': 'league.settings',
@@ -4201,6 +4310,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'access.my_access',
   'access.read_ownership_offer',
   'access.search_activity',
+  'content.read_awards',
   'games.list_earlier_games',
   'games.list_games_needing_result',
   'games.list_later_games',

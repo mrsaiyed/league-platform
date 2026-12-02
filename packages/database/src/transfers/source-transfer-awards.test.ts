@@ -1,0 +1,235 @@
+// Step 2.282, against the made-up database (T-201): a season's awards come across. The
+// sample's two weeks of awards land, each name a person, a team or a kept note (never
+// dropped), on its week's round; a second run finds them all ("Already there"); an admin
+// renames an award type and a later run leaves the new name; league B can neither read
+// nor rename league A's awards (the league fence, row-level security).
+import type { PGlite } from '@electric-sql/pglite';
+import {
+  describeSourceTransfer,
+  eventHandlers,
+  renameAwardType,
+  sourceTransferId,
+  type CommandDeps,
+  type ContentTx,
+} from '@srleagues/core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { commandTransaction } from '../db/command-transaction.ts';
+import { createDatabase } from '../db/create-database.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { transactionOf } from '../db/transaction-scope.ts';
+import { freshSchema, newLeague, newSeason, one } from '../schema/schema.test-helper.ts';
+import { accessStore, activityLogStore, contentStore, jobsStore } from '../stores/index.ts';
+import { ids, sampleExport } from './source-transfer-sample.test-helper.ts';
+import { transferSourceExport } from './source-transfer.ts';
+
+let pglite: PGlite;
+const clock = { now: () => Date.UTC(2026, 11, 2, 12, 0, 0) };
+
+beforeAll(async () => {
+  pglite = await freshSchema();
+});
+afterAll(async () => {
+  await pglite.close();
+});
+
+type Made = { leagueId: string; ownerId: string; slug: string; email: string };
+async function madeUpLeague(): Promise<Made> {
+  const league = await newLeague(pglite);
+  await newSeason(pglite, league.leagueId, league.defaultProgramId, {
+    slug: 'first',
+    isCurrent: true,
+  });
+  const { slug } = await one<{ slug: string }>(pglite, 'select slug from leagues where id = $1', [
+    league.leagueId,
+  ]);
+  const { email } = await one<{ email: string }>(
+    pglite,
+    'select email from accounts where id = $1',
+    [league.ownerId],
+  );
+  return { leagueId: league.leagueId, ownerId: league.ownerId, slug, email };
+}
+
+const run = (at: Made, dryRun = false) =>
+  transferSourceExport({
+    pglite,
+    league: at.slug,
+    actorEmail: at.email,
+    data: sampleExport(),
+    dryRun,
+    clock,
+  });
+
+type AwardRow = {
+  type: string;
+  source_key: string;
+  round: string | null;
+  person: string | null;
+  team: string | null;
+  note: string | null;
+};
+const awardsOf = async (leagueId: string): Promise<AwardRow[]> =>
+  (
+    await pglite.query<AwardRow>(
+      `select t.name as type, t.source_key, r.label as round,
+         p.first_name || ' ' || p.last_name as person, tm.name as team, a.note
+       from awards a
+       join award_types t on t.league_id = a.league_id and t.id = a.award_type_id
+       left join rounds r on r.league_id = a.league_id and r.id = a.round_id
+       left join people p on p.league_id = a.league_id and p.id = a.person_id
+       left join teams tm on tm.league_id = a.league_id and tm.id = a.team_id
+       where a.league_id = $1
+       order by r.label, t.sort_order, a.sort_order`,
+      [leagueId],
+    )
+  ).rows;
+
+describe('a season’s awards come across (step 2.282)', () => {
+  it('brings two weeks of awards, each a person, a team or a kept note, then finds them again', async () => {
+    const at = await madeUpLeague();
+    const dry = await run(at, true);
+    if (!dry.ok) throw new Error(dry.problem);
+    expect(dry.done.made.awards).toBe(5);
+
+    const first = await run(at);
+    if (!first.ok) throw new Error(first.problem);
+    expect(first.done.made.awards).toBe(5);
+    expect(first.done.found.awards).toBe(0);
+    expect(await awardsOf(at.leagueId)).toEqual([
+      {
+        type: 'Player of the match',
+        source_key: 'motm',
+        round: 'Week 1',
+        person: 'Bo Reed',
+        team: null,
+        note: null,
+      },
+      {
+        type: 'Champion',
+        source_key: 'champ',
+        round: 'Week 1',
+        person: null,
+        team: 'Made-up Comets',
+        note: null,
+      },
+      {
+        type: 'MVP',
+        source_key: 'mvp',
+        round: 'Week 1',
+        person: 'Ada Lane',
+        team: null,
+        note: null,
+      },
+      {
+        type: 'Akhlaq',
+        source_key: 'akhlaq',
+        round: 'Week 2',
+        person: 'Cy Moss',
+        team: null,
+        note: null,
+      },
+      {
+        type: 'Top scorer',
+        source_key: 'scoring',
+        round: 'Week 2',
+        person: null,
+        team: null,
+        note: 'Old Name Nobody',
+      },
+    ]);
+    // The kept name is listed in the report, never dropped.
+    const words = describeSourceTransfer(first.plan, first.done, false).join('\n');
+    expect(words).toContain('"Old Name Nobody" matches no one player or team of the season');
+    expect(words).toContain('5 awards');
+
+    const again = await run(at);
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.made.awards).toBe(0);
+    expect(again.done.found.awards).toBe(5);
+    expect(describeSourceTransfer(again.plan, again.done, false).join('\n')).toMatch(
+      /Already there from an earlier run, left as they are: .* and 5 awards\./,
+    );
+    expect(await awardsOf(at.leagueId)).toHaveLength(5);
+  });
+
+  it('lets an admin rename an award type, which a later run leaves; league B can neither read nor rename it', async () => {
+    const a = await madeUpLeague();
+    const b = await madeUpLeague();
+    const ran = await run(a);
+    if (!ran.ok) throw new Error(ran.problem);
+    const typeId = await sourceTransferId(a.leagueId, 'award-type', 'akhlaq');
+    const db = createDatabase({ kind: 'pglite', pglite });
+    const deps: CommandDeps<ContentTx> = {
+      transaction: commandTransaction(db, (scope) => ({
+        jobs: jobsStore(scope),
+        access: accessStore(scope),
+        activity: activityLogStore(scope),
+        content: contentStore(scope),
+      })),
+      events: [],
+      log: () => {},
+      now: () => clock.now(),
+    };
+    // League B's owner, in league B: the row is not there for them (the fence).
+    const fromB = await renameAwardType(
+      { leagueId: b.leagueId, accountId: b.ownerId, requestId: 'test' },
+      { awardTypeId: typeId, name: 'Taken', version: 1 },
+      deps,
+    );
+    expect(fromB).toEqual({ ok: false, error: { code: 'award-type-not-found' } });
+    // League B's owner naming league A: refused before anything is read.
+    const crossed = await renameAwardType(
+      { leagueId: a.leagueId, accountId: b.ownerId, requestId: 'test' },
+      { awardTypeId: typeId, name: 'Taken', version: 1 },
+      deps,
+    );
+    expect(crossed.ok).toBe(false);
+    const seenByB = await withTransaction(db, { leagueId: b.leagueId }, async (scope) => ({
+      types: await transactionOf(scope).selectFrom('award_types').select('id').execute(),
+      awards: await transactionOf(scope).selectFrom('awards').select('id').execute(),
+    }));
+    expect(seenByB).toEqual({ types: [], awards: [] });
+
+    const renamed = await renameAwardType(
+      { leagueId: a.leagueId, accountId: a.ownerId, requestId: 'test' },
+      { awardTypeId: typeId, name: '  Good character ', version: 1 },
+      deps,
+    );
+    expect(renamed).toEqual({ ok: true, value: { version: 2 } });
+    const stale = await renameAwardType(
+      { leagueId: a.leagueId, accountId: a.ownerId, requestId: 'test' },
+      { awardTypeId: typeId, name: 'Again', version: 1 },
+      deps,
+    );
+    expect(stale).toEqual({ ok: false, error: { code: 'changed-since-read' } });
+    const again = await run(a);
+    if (!again.ok) throw new Error(again.problem);
+    expect(
+      (await one<{ name: string }>(pglite, 'select name from award_types where id = $1', [typeId]))
+        .name,
+    ).toBe('Good character');
+    expect(ids.s1).toBeTruthy();
+  });
+
+  it('gives the awards of a week whose round a published schedule removed to the season, as removing it later would (merge, T-921)', async () => {
+    const at = await madeUpLeague();
+    const seasonId = await sourceTransferId(at.leagueId, 'season', ids.s1);
+    const week2 = await sourceTransferId(at.leagueId, 'round', `${ids.s1}/2`);
+    await pglite.query(
+      `insert into activity_log (league_id, action, summary, target_type, target_id, details)
+       values ($1, 'scheduling.publish_schedule', 'Published', 'season', $2, $3)`,
+      [at.leagueId, seasonId, JSON.stringify({ roundsRemoved: week2 })],
+    );
+    const first = await run(at);
+    if (!first.ok) throw new Error(first.problem);
+    expect(first.done.made.awards).toBe(5);
+    expect(first.done.refused.filter((r) => r.what === 'award')).toEqual([]);
+    const rows = await awardsOf(at.leagueId);
+    expect(rows.map((row) => row.round).sort()).toEqual(['Week 1', 'Week 1', 'Week 1', null, null]);
+    // A run after it finds them and writes nothing new; the week is never made again.
+    const again = await run(at);
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.made.awards).toBe(0);
+    expect(again.done.refused.filter((r) => r.what === 'award')).toEqual([]);
+  });
+});

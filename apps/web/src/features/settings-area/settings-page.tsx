@@ -38,6 +38,8 @@ import { SitePanel } from './site-panel.tsx';
 import { WordsPanel } from './words-panel.tsx';
 import { CrestPanel } from './crest-panel.tsx';
 import { crestPlace } from './crest-place.ts';
+import { AwardsPanel, awardsViewOf } from './awards-panel.tsx';
+import { awardsPlace } from './awards-place.ts';
 import { archiveAsk, publishAsk, PublishPanel, publishPlace } from './publish-panel.tsx';
 import {
   areaOf,
@@ -110,6 +112,7 @@ const profileFormOf: Readonly<
   words: undefined,
   site: undefined,
   logo: undefined,
+  awards: undefined,
   publish: undefined,
 };
 
@@ -264,6 +267,10 @@ export async function SettingsPage({
       : {
           set: (await logos.logosOf(view.context.league.id)).some((logo) => logo.teamId === null),
         };
+  // The league's awards (step 2.282): read only for whoever may edit them (an editor too,
+  // fix 1: `content.edit` alone reaches the rename); no row otherwise.
+  const awardsShown = await awardsViewOf(view);
+  const awardsNotice = takeNotice(context, 'awards');
   const saved = profileSaved(notice?.said);
   const settingSaid = settingSaved(
     notice,
@@ -378,6 +385,17 @@ export async function SettingsPage({
                       : 'adminSettings.crest.removed',
                   )
                 : undefined,
+          },
+    awards:
+      awardsShown === undefined
+        ? undefined
+        : {
+            key: 'awards',
+            name: t('adminSettings.awards.title'),
+            value: t('adminSettings.row.awards.count', { count: String(awardsShown.types.length) }),
+            href: settingAddress(view.context.league, 'league', 'awards'),
+            id: awardsPlace,
+            said: awardsNotice === undefined ? undefined : t('adminSettings.awards.saved'),
           },
     publish:
       shown?.league === undefined
@@ -633,6 +651,13 @@ export async function SettingsPage({
                   league={view.context.league}
                   name={shown.league.name}
                   mayChange={shown.mayEdit}
+                />
+              )}
+              {leagueRow !== 'awards' || awardsShown === undefined ? null : (
+                <AwardsPanel
+                  league={view.context.league}
+                  shown={awardsShown}
+                  mayChange={!locked && awardsShown.mayEdit}
                 />
               )}
               {leagueRow !== 'publish' || shown?.league === undefined ? null : (

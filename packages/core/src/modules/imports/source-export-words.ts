@@ -63,7 +63,7 @@ export const sourceWords = {
   noTeam: (name: string, season: string) =>
     `${echoValue(name)} (season ${echoValue(season)}) is registered but is on no team. Listed, not dropped.`,
   awardNoPlayer: (season: string, week: number, field: string, name: string) =>
-    `Awards, season ${echoValue(season)}, week ${week}, ${field}: "${echoValue(name)}" matches no player or team of that season. Left for stage 3, where awards are placed by hand.`,
+    `Awards, season ${echoValue(season)}, week ${week}, ${field}: "${echoValue(name)}" matches no player or team of that season. The award is brought with the name kept as a note.`,
   boxTeamNotInGame: (where: string) =>
     `${where}: the team is neither the home nor the away team of its game. The row was left out.`,
   boxPlayerOtherSeason: (where: string) =>

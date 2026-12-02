@@ -127,6 +127,7 @@ export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
     values: { on: 'on', off: 'off', byAudience: { adults: 'on', others: 'off' } },
   },
   'site.doNotIndex': { section: 'privacy', row: 'do-not-index', line: true },
+  'site.awards': { section: 'privacy', row: 'awards-page' },
   'site.notice': { section: 'privacy', row: 'site-notice' },
   'members.startPage': {
     section: 'privacy',
@@ -241,6 +242,8 @@ export const leagueRowPlaces = {
   // The league's own words on its site (step 2.285): description, About, Rules, contact link.
   site: 'league',
   logo: 'league',
+  // The awards the league gives, to rename, and the names kept as notes (step 2.282).
+  awards: 'league',
   publish: 'privacy',
 } as const satisfies Readonly<Record<string, SettingsSection>>;
 export type LeagueRow = keyof typeof leagueRowPlaces;

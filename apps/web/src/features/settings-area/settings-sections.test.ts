@@ -103,6 +103,7 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
     'Until the team chooses',
   ],
   ['site.playerPages', 'privacy', 'Player pages'],
+  ['site.awards', 'privacy', 'Awards page'],
   ['site.doNotIndex', 'privacy', 'Hide from search engines', 'Never shown if children play'],
   ['site.notice', 'privacy', 'The notice on public pages'],
   ['members.startPage', 'privacy', 'Where members land first'],
@@ -123,6 +124,7 @@ const rowKeys: Readonly<Record<string, string>> = {
   'teams.mayChooseStatsLevel': 'teams-choose-stats',
   'teams.startingStatsLevel': 'starting-stats',
   'site.playerPages': 'player-pages',
+  'site.awards': 'awards-page',
   'site.doNotIndex': 'do-not-index',
   'site.notice': 'site-notice',
   'members.startPage': 'start-page',
@@ -155,6 +157,7 @@ describe('each setting a row with its own page (step 2.267 part 3, T-822)', () =
       words: 'league',
       site: 'league',
       logo: 'league',
+      awards: 'league',
       publish: 'privacy',
     });
     expect(seasonRowPlaces).toEqual({ start: 'season' });

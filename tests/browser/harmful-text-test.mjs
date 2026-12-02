@@ -233,6 +233,8 @@ const FIELDS = {
     contactEmail: "Profile's boxes",
     city: "Profile's boxes",
     timeZone: "Profile's boxes",
+    // League settings → Awards (step 2.282): each award's rename box is also `name`; it is
+    // drawn only where awards are kept (a database), so here the Profile box stands for it.
     // League settings → Words (step 2.139): the league's own words, shown on its pages.
     ...Object.fromEntries(
       ['division', 'round', 'teamLeader', 'club'].flatMap((key) =>
@@ -1366,6 +1368,8 @@ const ROUTES = {
   '/[league]/score/[game]/upload': () => `/north-valley/score/${liveGame}/upload`,
   '/[league]/standings': () => '/north-valley/standings',
   '/[league]/stats': () => '/north-valley/stats',
+  // A season's awards (step 2.282): no field.
+  '/[league]/awards': () => '/north-valley/awards',
   '/[league]/teams': () => '/north-valley/teams',
   '/[league]/teams/[team]': (at) => at.team,
 };

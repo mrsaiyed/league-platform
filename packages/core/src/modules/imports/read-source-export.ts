@@ -32,6 +32,17 @@ const intOrNull = (name: string, min?: number): Column => ({
   min,
 });
 
+/** The name columns of the source's weekly awards row, in the order they are shown. */
+export const sourceAwardFields = [
+  'akhlaq',
+  'motm1',
+  'motm2',
+  'motm3',
+  'champ',
+  'mvp',
+  'scoring',
+] as const;
+
 const SPECS: TableSpec[] = [
   {
     table: 'seasons',
@@ -135,11 +146,7 @@ const SPECS: TableSpec[] = [
     table: 'awards',
     required: false,
     why: '',
-    columns: [
-      id('season_id'),
-      int('week'),
-      ...['akhlaq', 'motm1', 'motm2', 'motm3', 'champ', 'mvp', 'scoring'].map(textOrNull),
-    ],
+    columns: [id('season_id'), int('week'), ...sourceAwardFields.map(textOrNull)],
   },
 ];
 
@@ -378,14 +385,6 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
         rows: found.rows.length,
       });
     }
-  }
-  const awardsFound = lists.get('awards');
-  if (awardsFound !== undefined && awardsFound.rows.length > 0) {
-    waiting.unshift({
-      table: 'awards',
-      label: sourceWords.waitingLabel['awards'] ?? 'awards',
-      rows: awardsFound.rows.length,
-    });
   }
 
   if (SPECS.some((s) => s.required && failed.has(s.table))) {
@@ -706,7 +705,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       if (S(p, 'season_id') === season) names.add(sourceNameKey(S(p, 'name')));
     for (const t of teamRows)
       if (S(t, 'season_id') === season) names.add(sourceNameKey(S(t, 'name')));
-    for (const field of ['akhlaq', 'motm1', 'motm2', 'motm3', 'champ', 'mvp', 'scoring']) {
+    for (const field of sourceAwardFields) {
       const given = a.v[field];
       if (typeof given === 'string' && !names.has(sourceNameKey(given))) {
         note(
@@ -827,6 +826,17 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       statDefinitionId: S(r, 'stat_definition_id'),
       value: N(r, 'value'),
     })),
+    // Each filled name of a known season's row (step 2.282); the plan matches it.
+    awards: rowsOf('awards')
+      .filter((a) => seasonLabel.has(S(a, 'season_id')))
+      .flatMap((a) =>
+        sourceAwardFields.flatMap((field) => {
+          const given = a.v[field];
+          return typeof given === 'string'
+            ? [{ seasonId: S(a, 'season_id'), week: N(a, 'week'), field, name: given }]
+            : [];
+        }),
+      ),
   };
   const counts: Record<string, number> = {};
   for (const [key, list] of Object.entries(data)) counts[key] = list.length;

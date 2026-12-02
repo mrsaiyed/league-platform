@@ -701,6 +701,21 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       ],
     },
   },
+  'content.read_awards': {
+    all: [
+      'mayEdit',
+      'notes[].awardId',
+      'notes[].note',
+      'notes[].roundNumber',
+      'notes[].seasonName',
+      'notes[].typeName',
+      'types[].id',
+      'types[].name',
+      'types[].sortOrder',
+      'types[].sourceKey',
+      'types[].version',
+    ],
+  },
   'leagues.list_divisions': {
     all: [
       '[].binned',

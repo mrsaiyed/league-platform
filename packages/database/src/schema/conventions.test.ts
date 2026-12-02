@@ -75,6 +75,8 @@ describe('every table', () => {
       [
         'accounts',
         'activity_log',
+        'award_types',
+        'awards',
         'command_receipts',
         'courts',
         'divisions',
