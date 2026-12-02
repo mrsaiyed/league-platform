@@ -3,8 +3,8 @@
   "source": "TCSAAL",
   "division": "ETXBBVB5",
   "copiedFrom": "https://texascharter.org/tc_team/26-27-al-hadi-school-varsity-boys-basketball/",
-  "copiedOn": "2026-11-02",
-  "note": "Copied by hand from the TCSAAL team page. TCSAAL remains the official schedule; times are Central (Houston). Game 533 is listed as an Al-Hadi away game at the Al-Hadi Gym, kept exactly as published.",
+  "copiedOn": "2026-12-01",
+  "note": "Copied by hand from the TCSAAL team page (first on 2026-11-02, checked again on 2026-12-01). TCSAAL remains the official schedule; times are Central (Houston). Games 126 and 533 are listed as Al-Hadi away games at the Al-Hadi gym, and game 658 as an Al-Hadi home game at the KIPP Academy West gym, kept as published.",
   "team": {
     "slug": "al-hadi-school",
     "name": "Al-Hadi",
@@ -71,7 +71,7 @@
     },
     {
       "number": 229,
-      "startsAt": "2026-11-18T17:30:00-06:00",
+      "startsAt": "2026-11-19T17:30:00-06:00",
       "home": "al-hadi-school",
       "away": "houston-heights-high-school",
       "type": "regular_season",
@@ -95,8 +95,8 @@
       "home": "180-degrees-academy",
       "away": "al-hadi-school",
       "type": "regular_season",
-      "venue": "East TX TBD Gym",
-      "address": "Houston, TX",
+      "venue": "Al-Hadi School Gym",
+      "address": "14855 Richmond Ave. Houston, TX 77082",
       "sourceUrl": "https://texascharter.org/tc_event/26-27-al-hadi-school-varsity-boys-basketball-26-27-180-degrees-academy-varsity-boys-basketball-2/"
     },
     {
@@ -105,8 +105,8 @@
       "home": "al-hadi-school",
       "away": "kipp-academy-west",
       "type": "exhibition",
-      "venue": "Al-Hadi Gym",
-      "address": "14855 Richmond Ave. Houston, TX 77082",
+      "venue": "KIPP Academy West Gym",
+      "address": "15022 Old Richmond Dr, Sugar Land, TX 77498",
       "sourceUrl": "https://texascharter.org/tc_event/26-27-kipp-academy-west-varsity-boys-basketball-26-27-al-hadi-school-varsity-boys-basketball/"
     },
     {
