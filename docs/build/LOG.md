@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 07:50 UTC — Step 2.171 landed (eighteenth Opus lead): the 2.106 audit's section 4 rows needing no new behavior: settings say what is set now, web address name, statistics, score boxes name the team, Import games; S-278; Opus review (2 High) and two fix rounds.
+
 - 2026-12-02 07:14 UTC — Step 2.281 landed (eighteenth Opus lead): the founder's tracker branch tracker/floor-number-order (9a574d0), merged as a lane; tracker and varsity browser checks passed here and GitHub passed the whole gate. The live tracker changes only by the window's release.
 
 - 2026-12-02 07:04 UTC — Step 2.173 landed (eighteenth Opus lead): at 1280 wide a game is dragged onto a round to move it or onto a game to swap, through the forms' own actions; no drag while saving or with unsaved typing; S-280, T-919.
