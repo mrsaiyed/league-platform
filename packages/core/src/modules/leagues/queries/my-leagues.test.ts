@@ -91,6 +91,53 @@ describe('myLeagues (record 066)', () => {
     expect(only?.memberships).toEqual(['owner', 'scheduler', 'coach', 'on-a-team']);
   });
 
+  it("gives each league's admin areas by the admin's own rule (step 2.292)", async () => {
+    const found = await myLeagues(
+      me,
+      reading(
+        row('live', { isOwner: true }, 1),
+        row('live', { grants: [{ role: 'scorekeeper', scope: { type: 'league' } }] }, 2),
+        row('live', { onRoster: true, grants: [{ role: 'coach', scope: program }] }, 3),
+        // People is the one area held for the whole league only: a program's admin has none.
+        row('live', { grants: [{ role: 'admin', scope: program }] }, 4),
+      ),
+    );
+    // Written by hand from P4 §4, never from the access module's own table.
+    expect(found.map((l) => [l.slug, l.adminAreas])).toEqual([
+      [
+        'league-1',
+        [
+          'registration',
+          'people',
+          'teams',
+          'schedule',
+          'games',
+          'standings',
+          'site',
+          'messages',
+          'season',
+          'settings',
+        ],
+      ],
+      ['league-2', ['games']],
+      ['league-3', []],
+      [
+        'league-4',
+        [
+          'registration',
+          'teams',
+          'schedule',
+          'games',
+          'standings',
+          'site',
+          'messages',
+          'season',
+          'settings',
+        ],
+      ],
+    ]);
+  });
+
   it('shows live and archived leagues to everyone who belongs', async () => {
     for (const status of ['live', 'archived'] as const) {
       expect(await seen(row(status, { onRoster: true })), status).toBe(true);

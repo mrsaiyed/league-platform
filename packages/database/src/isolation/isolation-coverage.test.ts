@@ -496,6 +496,10 @@ const narrowLookups = new Map<unknown, string>([
     "how many leagues the account set started itself in the last 24 hours (leagues_started_today), after taking that account's starting lock: one number, no league row returned",
   ],
   [
+    databasePackage.listProgramsSeenByAccount,
+    "the league's programs only for the account set when it belongs there (my_leagues) or the league is published or archived; a stranger to a draft league gets nothing; tested in list-programs-seen-by-account.test.ts",
+  ],
+  [
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",
   ],
