@@ -91,3 +91,27 @@ export type ImportsTx = CommandTx & {
 
 /** The transaction that records waiting scores: the games store too. */
 export type ImportScoresTx = ImportsTx & { readonly games: GamesStore };
+
+/** A game's plays from the old site as a transfer keeps them (step 2.284, T-936). */
+export type NewOldSitePlays = {
+  readonly gameId: string;
+  /** The engine's plays, each player by a person id of this league, or null. */
+  readonly plays: readonly Readonly<Record<string, unknown>>[];
+};
+
+/** What the transfer of the old site's play-by-play needs from storage (step 2.284). */
+export type OldSitePlaysStore = {
+  /** Whether the game is this league's and not in the bin. */
+  readonly gameThere: (gameId: string) => Promise<boolean>;
+  /** Whether every one of these ids is a person of this league. */
+  readonly peopleThere: (personIds: readonly string[]) => Promise<boolean>;
+  /** Keeps a game's plays: false when the game has them already (left as they are). */
+  readonly insert: (value: NewOldSitePlays) => Promise<boolean>;
+};
+
+/** The transaction that keeps a game's plays from the old site. */
+export type OldSitePlaysTx = CommandTx & {
+  readonly oldSitePlays: OldSitePlaysStore;
+  readonly access: AccessReader;
+  readonly activity: ActivityLog;
+};

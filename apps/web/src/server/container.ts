@@ -8,6 +8,7 @@
 // The database package is loaded by Node.js itself when the app starts on a
 // database (staging and production), not bundled by Next.js: it runs TypeScript
 // directly as the tracker does, and its migration runner finds its folder on disk.
+import { writeFileSync } from 'node:fs';
 import { consoleSink, createLogger, errorReporterFor, type Logger } from '@srleagues/observability';
 import { createSupabaseSignIn } from '@srleagues/providers';
 import { getConfig } from './config.ts';
@@ -64,5 +65,7 @@ function start(): Promise<WebPorts> {
     keptEmailsFolder: runsOnMadeUpData(config.APP_ENV) ? keptEmailsFolderFrom(process.cwd()) : null,
     // A line for the person at the terminal (the simulated league's, local and tests only).
     say: (line) => console.log(line),
+    // Read only on made-up data: the transfer's report beside the export (step 2.301).
+    writeTextFile: (file, text) => writeFileSync(file, text, 'utf8'),
   });
 }

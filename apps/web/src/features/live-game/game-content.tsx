@@ -55,6 +55,8 @@ export type GameView = {
   readonly finalScoreOnly?: true;
   /** The play-by-play, newest first, a period at a time. */
   readonly plays: readonly PlayPeriodView[];
+  /** The plays were brought from the old site (step 2.284): the section says so. */
+  readonly playsFromOldSite?: true;
   /**
    * The two teams, away team first as on the board, each with the address of its page:
    * the way back to a team whose page the game was reached from (step 2.164). A team in
@@ -119,6 +121,7 @@ export function GameContent({ view }: { readonly view: GameView }) {
         live: initial.status === 'live',
         selfAddress: view.selfAddress,
         liveGameId: view.snapshot.gameId,
+        fromOldSite: view.playsFromOldSite === true,
       })}
     />
   );

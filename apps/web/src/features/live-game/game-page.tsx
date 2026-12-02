@@ -147,6 +147,7 @@ export async function GamePage({
         },
         // A sport with no tracker shows no plays (step 2.291), whatever it was given before.
         plays: parts.plays && page.game.finalScoreOnly !== true ? buildPlays(page, words) : [],
+        ...(page.playsFromOldSite === true ? { playsFromOldSite: true as const } : {}),
         // Back to the schedule the game is on: an earlier season's, when it is one of those.
         // Each side's name leads to its team's page (step 2.164), drawn here on the server:
         // the board itself is drawn on the device, and the page has no room to grow there.

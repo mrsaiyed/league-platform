@@ -221,6 +221,7 @@ export function sampleExport(): SourceData {
     seasonStats: [],
     awards: [],
     sponsors: [],
+    playLogs: [],
   };
 }
 
