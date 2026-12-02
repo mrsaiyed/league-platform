@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GridGame } from './build-grid.ts';
 import { en } from '@srleagues/site';
-import { publishLines, publishWarnings } from './publish-summary.ts';
+import { outsideRoundLines, publishLines, publishWarnings } from './publish-summary.ts';
 
 const teams = [
   { id: 'owls', name: 'Owls' },
@@ -142,6 +142,36 @@ describe('publishWarnings (S-53, S-62)', () => {
 
   it('says nothing when nothing is odd', () => {
     expect(publishWarnings([], [gridGame({})], teams)).toEqual([]);
+  });
+
+  it('names the round a game is outside of, when the page knows it (step 2.183)', () => {
+    const off = gridGame({ roundId: 'w3', offRoundDate: '2027-01-24', outsideRound: true });
+    const roundOf = (id: string | null) => (id === 'w3' ? 'Week 3' : null);
+    expect(publishWarnings([], [off], teams, roundOf)).toEqual([
+      '1 game is outside its round: Owls at Bears, Sun, Jan 31, in Week 3.',
+    ]);
+  });
+});
+
+describe('outsideRoundLines (S-62, step 2.183)', () => {
+  const roundOf = (id: string | null) => (id === 'w3' ? 'Week 3' : null);
+
+  it('says each game outside its round, its round, and the date to move it to', () => {
+    const lines = outsideRoundLines(
+      [
+        gridGame({ id: 'in', roundId: 'w3', date: '2027-01-24', offRoundDate: null }),
+        gridGame({ id: 'off', roundId: 'w3', offRoundDate: '2027-01-24', outsideRound: true }),
+      ],
+      roundOf,
+    );
+    expect(lines).toEqual([
+      { gameId: 'off', text: 'Owls at Bears, Sun, Jan 31, in Week 3. Move it to Sun, Jan 24.' },
+    ]);
+  });
+
+  it('leaves out a game on another day of its round', () => {
+    const later = gridGame({ roundId: 'w3', date: '2027-01-25', offRoundDate: '2027-01-24' });
+    expect(outsideRoundLines([later], roundOf)).toEqual([]);
   });
 });
 

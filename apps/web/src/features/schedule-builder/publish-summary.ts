@@ -97,6 +97,7 @@ export function publishWarnings(
   clashes: readonly Clash[],
   games: readonly GridGame[],
   teams: readonly GridTeam[],
+  roundOf: PublishPlaces['roundOf'] = noPlaces.roundOf,
 ): string[] {
   const name = nameIn(teams);
   const gameOf = (id: string) => games.find((g) => g.id === id);
@@ -132,12 +133,51 @@ export function publishWarnings(
     said.push(
       t.plural('schedule.admin.ask.outside', outside.length, {
         games: outside
-          .map((g) =>
-            t('schedule.admin.ask.outsideGame', { game: gameText(g), date: dayText(g.date) }),
-          )
+          .map((g) => {
+            const round = roundOf(g.roundId);
+            return round === null
+              ? t('schedule.admin.ask.outsideGame', { game: gameText(g), date: dayText(g.date) })
+              : t('schedule.admin.ask.outsideGameIn', {
+                  game: gameText(g),
+                  date: dayText(g.date),
+                  round,
+                });
+          })
           .join('; '),
       }),
     );
   }
   return said;
+}
+
+export type OutsideLine = { readonly gameId: string; readonly text: string };
+
+/**
+ * The games outside their round, for the top of the page beside "Clashes to fix" (S-62,
+ * step 2.183): "Owls at Bears, Sun, Jan 31, in Week 3. Move it to Sun, Jan 24." Each is a
+ * flag, never a clash (S-53); the page links each line to its game.
+ */
+export function outsideRoundLines(
+  games: readonly GridGame[],
+  roundOf: PublishPlaces['roundOf'],
+): OutsideLine[] {
+  return games.flatMap((g) => {
+    if (!g.outsideRound || g.offRoundDate === null) return [];
+    const game = t('schedule.admin.gameVs', { away: g.awayName, home: g.homeName });
+    const round = roundOf(g.roundId);
+    const text =
+      round === null
+        ? t('schedule.admin.outsideLineNoRound', {
+            game,
+            date: dayText(g.date),
+            roundDate: dayText(g.offRoundDate),
+          })
+        : t('schedule.admin.outsideLine', {
+            game,
+            date: dayText(g.date),
+            round,
+            roundDate: dayText(g.offRoundDate),
+          });
+    return [{ gameId: g.id, text }];
+  });
 }

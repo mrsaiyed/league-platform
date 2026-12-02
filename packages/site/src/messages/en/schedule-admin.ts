@@ -13,10 +13,11 @@ export const enScheduleAdmin = {
   'schedule.admin.addRoundName': '{Word:round} name',
   'schedule.admin.addRoundNameHelp': 'For example "Week 1" or "Opening night".',
   'schedule.admin.addRoundNote':
-    'The {word:round} goes after the others. Its games default to this date. Nobody else sees it until you publish.',
+    'The {word:round} is listed where its date puts it. Its games default to this date. Nobody else sees it until you publish.',
   'schedule.admin.addRoundSubmit': 'Add {word:round}',
   'schedule.admin.ask.court': '{place} is booked twice on {date} at {time}.',
   'schedule.admin.ask.outsideGame': '{game}, {date}',
+  'schedule.admin.ask.outsideGameIn': '{game}, {date}, in {round}',
   'schedule.admin.ask.outside_one': '{count} game is outside its {word:round}: {games}.',
   'schedule.admin.ask.outside_other': '{count} games are outside their {word:rounds}: {games}.',
   'schedule.admin.ask.skipped': '{game} is on {date}, a date the league skips.',
@@ -254,6 +255,11 @@ export const enScheduleAdmin = {
   'schedule.admin.noTime': 'time to be set',
   'schedule.admin.offRoundDate': 'This game falls outside {round}, which is on {date}.',
   'schedule.admin.otherGames': 'Games with no {word:round}',
+  // The top of the page, beside "Clashes to fix": a flag, not a clash (S-53, S-62, step 2.183).
+  'schedule.admin.outsideLine': '{game}, {date}, in {round}. Move it to {roundDate}.',
+  'schedule.admin.outsideLineNoRound': '{game}, {date}. Move it to {roundDate}.',
+  'schedule.admin.outside_one': '{count} game is outside its {word:round}',
+  'schedule.admin.outside_other': '{count} games are outside their {word:rounds}',
   'schedule.admin.place': 'Venue and court',
   'schedule.admin.problem': 'That was not saved: {reason}',
   'schedule.admin.problemPartial':

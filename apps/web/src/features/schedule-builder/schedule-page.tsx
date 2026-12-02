@@ -84,7 +84,12 @@ import {
 } from './notice.ts';
 import { publishedNotice } from './published-notice.ts';
 import { SaidInView } from './said-in-view.tsx';
-import { publishLines, publishWarnings, type PublishLine } from './publish-summary.ts';
+import {
+  outsideRoundLines,
+  publishLines,
+  publishWarnings,
+  type PublishLine,
+} from './publish-summary.ts';
 import { RoundFacts, RoundRemoval, roundIsEmpty } from './round-parts.tsx';
 import { ScheduleHeading } from './schedule-heading.tsx';
 import { seasonControls } from './season-controls.ts';
@@ -477,6 +482,12 @@ export async function ScheduleBuilderPage({
       : null;
   const changes = preview !== undefined && preview.ok ? preview.value.games : [];
   // A move of court, venue or round only is named so (step 2.53 fix round).
+  const roundNameOf = (roundId: string | null): string | null => {
+    const round = draft.result.rounds.find((r) => r.id === roundId);
+    return round === undefined ? null : roundTitle(round);
+  };
+  // Games outside their round, listed at the top beside the clashes (S-62, step 2.183).
+  const outside = outsideRoundLines(grid.allGames, roundNameOf);
   const lines = publishLines(changes, teams, {
     placeOf: (venueId, court) => {
       const venue = venues.find((v) => v.id === venueId);
@@ -485,14 +496,11 @@ export async function ScheduleBuilderPage({
         ? venue.name
         : t('schedule.admin.gameWhere', { venue: venue.name, court });
     },
-    roundOf: (roundId) => {
-      const round = draft.result.rounds.find((r) => r.id === roundId);
-      return round === undefined ? null : roundTitle(round);
-    },
+    roundOf: roundNameOf,
   });
   const warnings =
     preview !== undefined && preview.ok
-      ? publishWarnings(preview.value.clashes, grid.allGames, teams)
+      ? publishWarnings(preview.value.clashes, grid.allGames, teams, roundNameOf)
       : [];
 
   // The round a game to keep is listed under (its title), or "No round".
@@ -641,6 +649,22 @@ export async function ScheduleBuilderPage({
           <ul data-clashes="">
             {grid.clashes.map((c) => (
               <li key={c.key}>{c.text}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {outside.length === 0 ? null : (
+        <section
+          className="ui-notice admin-clashes"
+          aria-labelledby="outside-heading"
+          data-outside-round=""
+        >
+          <h2 id="outside-heading">{t.plural('schedule.admin.outside', outside.length)}</h2>
+          <ul>
+            {outside.map((line) => (
+              <li key={line.gameId} data-outside-game={line.gameId}>
+                <a href={`#${gameAnchor(line.gameId)}`}>{line.text}</a>
+              </li>
             ))}
           </ul>
         </section>
