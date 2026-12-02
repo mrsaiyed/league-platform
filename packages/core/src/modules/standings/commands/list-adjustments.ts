@@ -17,8 +17,9 @@ export type SeasonAdjustments = {
   readonly adjustments: readonly SeasonAdjustment[];
   readonly teams: readonly TableTeam[];
   /**
-   * The season's decided games with a winner and no overturn on them, latest first: the
-   * ones a ruling may overturn (one overturn per game at a time, S-85).
+   * The season's decided regular-season games with a winner and no overturn on them,
+   * latest first: the ones a ruling may overturn (one overturn per game at a time, S-85;
+   * a playoff game is refused, S-298, so it is not offered).
    */
   readonly games: readonly OverturnableGame[];
   /**
@@ -74,6 +75,7 @@ export const listAdjustments = defineCommand({
     const games = decided
       .flatMap((g) =>
         overturned.has(g.id) ||
+        g.playoff === true ||
         g.homeScore === null ||
         g.awayScore === null ||
         g.homeScore === g.awayScore

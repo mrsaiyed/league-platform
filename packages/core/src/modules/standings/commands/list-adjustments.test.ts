@@ -47,4 +47,17 @@ describe('listAdjustments', () => {
       error: { code: 'not-allowed' },
     });
   });
+
+  it('does not offer a playoff game to overturn (S-298: its overturn is refused)', async () => {
+    const playoff = game(2, 3, 4, {
+      status: 'final',
+      homeScore: 70,
+      awayScore: 40,
+      finalizedAt: '2026-12-21T20:00:00.000Z',
+      playoff: true,
+    });
+    const { deps, as } = memoryStandings({ games: [decided, playoff] });
+    const listed = await listAdjustments(as(ownerId), { seasonId }, deps);
+    expect(listed.ok && listed.value.games.map((g) => g.gameId)).toEqual([decided.id]);
+  });
 });
