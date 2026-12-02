@@ -105,7 +105,7 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
 3. **Add three teams, and players for two of them.** Tap "Teams". Scroll down to "Add a
    team" (the "Add a team" button at the top only takes you down to it), type `Ravens` in
    Name and tap "Add team". You see "Saved: Ravens was added to the season." and the Ravens' own page, which
-   opens with "Team details": leave those as they are. The "Add a player" button at the top
+   opens with "Team details": leave those as they are. The "Add someone to this team" button at the top
    only takes you down the page. Under "A new player, not in the league yet" type First name
    `Ann`, Last name `Ravens`, Jersey number `1`, and tap "Add the person and put them on the
    roster". Do the same for `Ben` 2, `Cal` 3, `Dee` 4 and `Eli` 5, all with the last name

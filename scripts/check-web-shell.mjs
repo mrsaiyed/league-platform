@@ -996,7 +996,7 @@ const cases = [
       'Lions',
       'Owls',
       'Add a team',
-      'Short name',
+      'Web address name',
       staffFrameAt('/north-valley/admin/teams'),
       oneHeading,
     ],
@@ -1092,7 +1092,7 @@ const cases = [
     'owner',
     '/north-valley/admin/settings?section=scoring&setting=change-format',
     200,
-    ['We start every league on: ', oneHeading],
+    ['We start every league on: Yes.', 'Now: Yes', oneHeading],
   ],
   ['scheduler', '/north-valley/admin/settings', 403, [noAccess]],
   ['coach', '/north-valley/admin/settings', 403, [noAccess]],
@@ -3099,7 +3099,10 @@ async function checkSettings(origin) {
     problems.push("the setting's row does not say the setting was saved, by its name");
   }
   const form = await pageOf('owner');
-  if (!form.includes('You have changed this.') || !form.includes('Go back to the default')) {
+  if (
+    !form.includes('You have changed this.') ||
+    !form.includes('Go back to how every league starts')
+  ) {
     problems.push("the setting's page does not show the saved value");
   }
   if ((await pageOf('owner', section)).includes('data-said="saved"')) {
@@ -3153,7 +3156,7 @@ async function checkSettings(origin) {
   if (cleared?.to !== place) {
     problems.push(`going back to the default answers ${cleared?.to}`);
   }
-  if ((await pageOf('owner')).includes('Go back to the default')) {
+  if ((await pageOf('owner')).includes('Go back to how every league starts')) {
     problems.push('the settings page still shows a value after going back to the default');
   }
   // A scheduler may not open the area, so the post is refused and nothing is saved.

@@ -305,7 +305,7 @@ if (browser !== null) {
             noteShown &&
               // Its title is drawn in capitals by the page's styles.
               noteText.toLowerCase().includes('not public: shown to you as staff') &&
-              noteText.includes("The players' numbers of Lakeside Otters are shown only"),
+              noteText.includes("The players' statistics of Lakeside Otters are shown only"),
             noteText,
           );
         } else {

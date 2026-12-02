@@ -16,6 +16,7 @@ import {
 } from './actions.ts';
 import { first, importNotice, type SearchParams } from './import-notice.ts';
 import { maxUploadBytes } from './run-import-action.ts';
+import { rowLine } from './row-line.ts';
 import { fixturesTemplatePath } from './template.ts';
 
 /** The import's size limit in the page's words, from the limit itself so it cannot drift. */
@@ -62,16 +63,6 @@ function ProblemList({ view }: { readonly view: FixtureImportView }) {
       {view.problemsNote === null ? null : <p>{view.problemsNote}</p>}
     </section>
   );
-}
-
-/**
- * A problem or a warning with its row (step 2.171): a sentence that already begins with
- * its own "Row 2:" is shown as it is, so the row is not said twice.
- */
-function rowLine(row: number, message: string): string {
-  const said = t('admin.import.problemRow', { row, message });
-  const prefix = t('admin.import.problemRow', { row, message: '' }).trim();
-  return message.startsWith(prefix) ? message : said;
 }
 
 function WarningList({ view }: { readonly view: FixtureImportView }) {

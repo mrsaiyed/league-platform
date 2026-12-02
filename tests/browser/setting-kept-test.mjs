@@ -167,7 +167,7 @@ async function journey(browser, origin, scripts) {
     );
 
     // Going back to the default, said beside it.
-    await form.getByRole('button', { name: 'Go back to the default' }).click(limit);
+    await form.getByRole('button', { name: 'Go back to how every league starts' }).click(limit);
     await said.waitFor(limit);
     note(
       `${how}: going back to the default is said on its row`,

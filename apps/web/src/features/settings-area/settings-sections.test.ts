@@ -94,7 +94,7 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
     'teams.mayChooseStatsLevel',
     'privacy',
     'Teams choose who sees their statistics',
-    'Changes nothing yet: you set each team',
+    'On: admins for one program set its teams too',
   ],
   [
     'teams.startingStatsLevel',

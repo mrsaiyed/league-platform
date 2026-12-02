@@ -15,7 +15,7 @@ export const enAdminSettings = {
   // screen keeps what was typed and shows "Saved now" beside it, and this says so.
   'adminSettings.changedMeanwhile':
     'Someone else changed the league since you opened this page, so it was not saved. What you typed is kept, and beside each box that differs is what is saved now. Save again to replace it with yours.',
-  'adminSettings.clear': 'Go back to the default',
+  'adminSettings.clear': 'Go back to how every league starts',
   // Beside a setting whose value asks to be confirmed (its `setting.<key>.confirm`).
   'adminSettings.confirmNote': 'To choose {choice}, tick this box first:',
   'adminSettings.crest.current': 'The logo of {name}',
@@ -36,7 +36,7 @@ export const enAdminSettings = {
   'adminSettings.crest.unreadable':
     'This browser cannot show that file as a picture. Choose another.',
   'adminSettings.default': 'We start every league on: {value}.',
-  'adminSettings.defaultMark': '{choice} (the default)',
+  'adminSettings.defaultMark': '{choice} (where every league starts)',
   'adminSettings.done.archived':
     'The league is archived. Everything in it is kept as it was, and nothing can be changed until it is brought back.',
   'adminSettings.done.published': 'The league is published. Visitors can see it now.',
@@ -48,12 +48,10 @@ export const enAdminSettings = {
   // The admin's League settings screen (step 2.48). The words for each setting itself are
   // `setting.<key>.label` and `setting.<key>.option.<choice>`, declared with the setting.
   'adminSettings.intro':
-    'Choices for your whole league. Tap a part to see and change them. Each choice saves on its own.',
-  'adminSettings.limits.choice': 'Accepts one of the choices shown.',
+    'Choices for your whole league. Tap a part to see and change them. Each setting saves on its own.',
   'adminSettings.limits.number': 'Accepts a number from {min} to {max}.',
   'adminSettings.limits.other': 'This setting cannot be changed on this screen.',
   'adminSettings.limits.text': 'Accepts up to {max} characters.',
-  'adminSettings.limits.toggle': 'Accepts yes or no.',
   'adminSettings.limits.whole': 'Accepts a whole number from {min} to {max}.',
   // Under a setting named in a few words (step 2.267): its full sentence, folded away.
   'adminSettings.more': 'More about this',
@@ -756,8 +754,8 @@ export const enAdminSettings = {
   'setting.statistics.minimumGamesToRank.line': '0: ranked from the first game',
   'setting.statistics.minimumGamesToRank.name': 'Games needed to be ranked',
   'setting.teams.mayChooseStatsLevel.label':
-    "Let each team's own staff change who sees their team's players' statistics. Today this changes nothing a visitor sees: teams' own staff get their tools later, and you still set each team's level in Teams.",
-  'setting.teams.mayChooseStatsLevel.line': 'Changes nothing yet: you set each team',
+    "Let each team's own staff change who sees their team's players' statistics. Today it changes one thing: an admin for one program may set its teams' level only while this is on. Teams' own staff get their tools later, and an admin of the whole league can always set each team's level in Teams.",
+  'setting.teams.mayChooseStatsLevel.line': 'On: admins for one program set its teams too',
   'setting.teams.mayChooseStatsLevel.name': 'Teams choose who sees their statistics',
   'setting.teams.startingStatsLevel.label':
     "When you add a team, who can see its players' statistics to begin with?",

@@ -166,7 +166,7 @@ export const enError = {
   'error.leagues.set_setting.changed-since-read':
     'Someone else changed this setting while you were looking, so yours was not saved. The page now shows the latest value; change it again if you still want to.',
   'error.leagues.set_setting.confirmation-needed':
-    'This choice needs you to tick the box to confirm before it is saved. Nothing was changed.',
+    'To choose this, tick the box first. Nothing was changed.',
   'error.leagues.set_setting.invalid-value':
     'That value is not allowed for this setting. Check what it accepts and try again.',
   'error.leagues.set_setting.no-child-recorded':
@@ -226,7 +226,7 @@ export const enError = {
   'error.season-hidden':
     'That season is hidden from visitors, so it was not archived: an archived season is shown to visitors and cannot be hidden again. Show it to visitors first, or leave it hidden.',
   'error.short-name-needed':
-    'A short name could not be made from this name. Type a short name: lower-case letters and numbers, with single hyphens.',
+    'A web address name could not be made from this name. Type a web address name: lower-case letters and numbers, with single hyphens.',
   'error.standings.restore_adjustment.adjustment-game-changed':
     'The game it overturned has changed since, so it no longer fits. Overturn the result again from Standings if it still should be.',
   'error.standings.restore_adjustment.adjustment-not-counted':
@@ -239,7 +239,7 @@ export const enError = {
   'error.teams.add_new_person.already-on-team':
     'That person is already on this team, so the new person was not kept in the league list.',
   'error.teams.add_new_person.invalid-input':
-    'Choose a role, and give a jersey number from 0 to 99, or 00. Nobody was added.',
+    'Choose a role and, if you give a jersey number, make it 0 to 99 or 00. Nobody was added.',
   'error.teams.add_new_person.jersey-taken':
     'Another player on this team already wears that number, so the new person was not kept in the league list.',
   'error.teams.add_new_person.not-allowed': 'You are not allowed to do that.',
@@ -285,7 +285,7 @@ export const enError = {
   'error.teams.create_team.season-not-found': 'That season is not there.',
   'error.teams.create_team.team-name-taken': 'Another team of this season already has that name.',
   'error.teams.create_team.team-short-name-taken':
-    'Another team of this season already has that short name.',
+    'Another team of this season already has that web address name.',
   'error.teams.list_roster.team-not-found': 'That team is not there.',
   'error.teams.mark_left.already-left': 'This person is already marked as having left.',
   'error.teams.mark_left.left-after-today':
@@ -346,6 +346,6 @@ export const enError = {
   'error.teams.update_team.team-name-taken': 'Another team of this season already has that name.',
   'error.teams.update_team.team-not-found': 'That team is not there.',
   'error.teams.update_team.team-short-name-taken':
-    'Another team of this season already has that short name.',
+    'Another team of this season already has that web address name.',
   'error.unknown': 'That could not be done.',
 } as const;

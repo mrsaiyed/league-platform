@@ -342,7 +342,7 @@ if (browser) {
           ),
         );
         note(
-          `${school.name}'s page says its players' numbers are not public`,
+          `${school.name}'s page says its players' statistics are not public`,
           has(team.text, "players' statistics are not public") ||
             has(team.text, 'players’ statistics are not public'),
           team.text.slice(-400),
