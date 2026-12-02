@@ -129,6 +129,10 @@ const reachNoLeagueData = new Map<unknown, string>([
   ],
   [databasePackage.peopleStore, 'binds the people queries (own cases) to a scope'],
   [databasePackage.importsStore, 'binds the import queries (own cases) to a scope'],
+  [
+    databasePackage.peopleImportStore,
+    'binds the undo query of a people import (own cases) to a scope',
+  ],
   [databasePackage.exportsStore, 'binds the export queries (own cases) to a scope'],
   [databasePackage.schedulingStore, 'binds the venue and court queries (own cases) to a scope'],
   [currentLeague, 'turns a row already read into the returned shape; runs no SQL'],
