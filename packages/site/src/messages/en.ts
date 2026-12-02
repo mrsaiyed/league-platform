@@ -27,6 +27,7 @@
 //   player.ts: player
 //   schedule.ts: schedule
 //   schedule-admin.ts: schedule.admin
+//   site-editor.ts: siteEditor
 //   site.ts: common, display, footer, front, home, nav, page, shell, site, standIn, standings,
 //     stats, team, teams
 //   tracker.ts: tracker
@@ -57,6 +58,7 @@ import { enPlayer } from './en/player.ts';
 import { enSchedule } from './en/schedule.ts';
 import { enScheduleAdmin } from './en/schedule-admin.ts';
 import { enSite } from './en/site.ts';
+import { enSiteEditor } from './en/site-editor.ts';
 import { enTracker } from './en/tracker.ts';
 import { enTrackerStates } from './en/tracker-states.ts';
 import { enWord } from './en/word.ts';
@@ -86,6 +88,7 @@ export const en = {
   ...enSchedule,
   ...enScheduleAdmin,
   ...enSite,
+  ...enSiteEditor,
   ...enTracker,
   ...enTrackerStates,
   ...enWord,

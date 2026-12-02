@@ -925,6 +925,16 @@ const cases = [
     ['Admin areas', noAccess],
     '/signin?next=%2Fnorth-valley%2Fadmin%2Fschedule%2Fvenues',
   ],
+  // Step 2.308: Edit site is `site.edit`'s; the stand-in keeps no site, so it says so. A
+  // scorekeeper is refused it.
+  [
+    'owner',
+    '/north-valley/admin/site',
+    200,
+    ['Edit site', 'no site to edit yet', staffFrameAt('/north-valley/admin/site'), oneHeading],
+    [adminPlaceholder],
+  ],
+  ['scorekeeper', '/north-valley/admin/site', 403, [noAccess], ['no site to edit yet']],
   // Step 2.56: Standings and stats, the season's adjustments, is the owner's and the
   // admins' (standings.adjust); every other kind of person is refused it or sent to sign in.
   [

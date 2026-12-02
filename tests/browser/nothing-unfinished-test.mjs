@@ -109,7 +109,8 @@ const placeholders = [
   ]),
 ];
 // Standings has its screen since step 2.56, and a player's page since step 2.131, so neither is a placeholder now.
-const adminPlaceholders = ['registration', 'site', 'messages'];
+// Edit site has its screen since step 2.308.
+const adminPlaceholders = ['registration', 'messages'];
 const stranger = 'zqxunknownzqx';
 
 /** Every public address: our own pages, and each page of two live leagues. */

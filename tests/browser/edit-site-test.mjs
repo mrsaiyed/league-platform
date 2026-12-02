@@ -1,0 +1,395 @@
+// Step 2.308: Admin → Edit site, the first cut, in a real browser at 390 wide, on the made-up
+// database with a made-up export brought in at start (LOCAL_SOURCE_EXPORT; every name
+// invented, T-201). Its owner (the league is a draft only they see; a visitor is a second,
+// signed-out browser, which is refused the draft league, so "a visitor" here is the owner's
+// public page read before and after Publish):
+// - Edit site draws Home from the draft, every block with Edit, Move up, Move down, Hide and
+//   Remove, a page picker and "Add a block here"; it fits 390 wide and passes the
+//   accessibility checks, scripts on and off;
+// - scripts off: on Awards a text block is added, its options typed (an attacker's text in
+//   every text box of the side panel) and saved; the public awards page does not show it
+//   until Publish, then shows it, drawn as text, nothing of it run;
+// - scripts on: on Home a text block is added, moved up, and the banner hidden; after
+//   Publish the public home has the text and no banner, and Edit site still shows the hidden
+//   banner, marked.
+// Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
+// Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  accessibilityProblems,
+  answerNameScreen,
+  buildNext,
+  freePort,
+  launch,
+  startNext,
+  waitFor,
+} from './web-browser-kit.mjs';
+
+const failures = [];
+const checked = [];
+const note = (label, ok, detail = '') => {
+  checked.push(label);
+  if (!ok) failures.push(`${label}${detail ? `: ${detail}` : ''}`);
+};
+const step = async (name, run) => {
+  try {
+    await run();
+  } catch (error) {
+    failures.push(
+      `${name}: ${String(error?.message ?? error)
+        .split('\n')
+        .slice(0, 4)
+        .join(' | ')}`,
+    );
+  }
+};
+
+const phone = { width: 390, height: 844 };
+const picture = (name) => `.local/2.308-${name}.png`;
+const slug = 'practice-transfer';
+const awardsSwitch = 'section[data-setting="site.awards"]';
+
+// The made-up export, in the source's single-file shape (`{ tables: {...} }`).
+const D = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const [S1, S2] = [D(1), D(2)];
+const [T1, T2, T3, T4] = [D(11), D(12), D(13), D(14)];
+const [P1, P2, P3, P4] = [D(31), D(32), D(33), D(34)];
+const team = (id, franchise, season, name, order) => ({
+  id,
+  franchise_id: franchise,
+  captain: null,
+  season_id: season,
+  name,
+  conference: 'North',
+  sort_order: order,
+});
+const game = (id, season, week, home, away, day, scores) => ({
+  id,
+  season_id: season,
+  week,
+  game_index: 1,
+  home_team_id: home,
+  away_team_id: away,
+  scheduled_at: `${day}T18:00:00+00:00`,
+  forfeit_team_id: null,
+  status: 'final',
+  clock_running: false,
+  home_score: scores[0],
+  away_score: scores[1],
+});
+const madeUpExport = {
+  tables: {
+    seasons: [
+      { id: S1, slug: 'fall2025', label: 'Fall 2025', is_current: false, created_at: 'x' },
+      { id: S2, slug: 'fall2026', label: 'Fall 2026', is_current: true, created_at: 'x' },
+    ],
+    people: [P1, P2, P3, P4].map((id) => ({ id: `person-${id}` })),
+    franchises: [{ id: D(21) }, { id: D(22) }],
+    teams: [
+      team(T1, D(21), S1, 'Lakeside Owls', 1),
+      team(T2, D(22), S1, 'Hilltop Foxes', 2),
+      team(T3, D(21), S2, 'Lakeside Owls', 1),
+      team(T4, D(22), S2, 'Hilltop Foxes', 2),
+    ],
+    players: [
+      { id: P1, season_id: S1, name: 'Ada Test', jersey_number: 4, person_id: `person-${P1}` },
+      { id: P2, season_id: S1, name: 'Bo Sample', jersey_number: 7, person_id: `person-${P2}` },
+      { id: P3, season_id: S2, name: 'Cy Invented', jersey_number: 9, person_id: `person-${P3}` },
+      { id: P4, season_id: S2, name: 'Di Madeup', jersey_number: 2, person_id: `person-${P4}` },
+    ],
+    rosters: [
+      { player_id: P1, team_id: T1, sort_order: 1 },
+      { player_id: P2, team_id: T2, sort_order: 1 },
+      { player_id: P3, team_id: T3, sort_order: 1 },
+      { player_id: P4, team_id: T4, sort_order: 1 },
+    ],
+    games: [
+      game(D(41), S1, 1, T1, T2, '2025-10-04', [40, 31]),
+      game(D(42), S2, 1, T3, T4, '2026-10-03', [55, 52]),
+      game(D(43), S2, 2, T4, T3, '2026-10-10', [44, 47]),
+    ],
+    stat_definitions: [
+      { id: D(51), name: 'Points', slug: 'points', unit: null, sort_order: 1, scope: 'player' },
+    ],
+    game_stat_values: [
+      { game_id: D(42), player_id: P3, stat_definition_id: D(51), value: 30, team_id: T3 },
+    ],
+    // The current season's two weeks: a player, a team, a name nobody has; then a player.
+    awards: [
+      {
+        id: D(61),
+        season_id: S2,
+        week: 1,
+        mvp: 'Cy Invented',
+        champ: 'Lakeside Owls',
+        scoring: 'Nobody Known',
+      },
+      { id: D(62), season_id: S2, week: 2, akhlaq: 'Di Madeup' },
+    ],
+  },
+};
+fs.mkdirSync('.local', { recursive: true });
+const exportFile = path.resolve('.local/2.282-made-up-export.json');
+fs.writeFileSync(exportFile, JSON.stringify(madeUpExport));
+
+let built = true;
+if (!process.argv.includes('--no-build')) {
+  await step('building the web app', async () => {
+    built = await buildNext();
+    if (!built) throw new Error('next build failed or took over 10 minutes');
+  });
+}
+
+let server;
+let browser;
+const origin = `http://localhost:${await freePort()}`;
+if (built) {
+  server = startNext(['start', '--port', new URL(origin).port], {
+    APP_ENV: 'test',
+    LOCAL_DATA: 'made-up-database',
+    LOCAL_SOURCE_EXPORT: exportFile,
+    PUBLIC_BASE_URL: origin,
+  });
+  await step('starting the server and the browser', async () => {
+    await waitFor(`${origin}/`, server);
+    browser = await launch();
+  });
+}
+
+const home = `${origin}/${slug}`;
+const awardsPage = `${origin}/${slug}/awards`;
+const editor = (page = 'home', more = '') => `${origin}/${slug}/admin/site?page=${page}${more}`;
+const wideness = (page) => page.evaluate(() => document.documentElement.scrollWidth);
+const attack = '<img src=x onerror="window.__edited=1"><script>window.__edited=1</script>';
+const words = 'Made-up welcome words';
+
+/** The owner's context, signed in through "Be a made-up person", at phone width. */
+let ownerState;
+async function owner(javaScriptEnabled = true) {
+  const context = await browser.newContext({
+    viewport: phone,
+    javaScriptEnabled,
+    ...(ownerState === undefined ? {} : { storageState: ownerState }),
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  return { context, page };
+}
+
+/**
+ * Presses a button and waits for its form's answer: the POST, then the page it is sent back
+ * to. The address can be the same as before (a second "saved"), so what changed is waited
+ * for by each check (`shows`), never assumed.
+ */
+async function press(page, button) {
+  await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'),
+    button.click(),
+  ]);
+  await page.waitForLoadState('load');
+  return page.locator('[data-said]').getAttribute('data-said');
+}
+/** Whether the page comes to hold `test` within ten seconds (false, never a pass, if not). */
+async function shows(page, test, arg) {
+  try {
+    await page.waitForFunction(test, arg, { timeout: 10_000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+const bar = (page, id) => page.locator(`section[data-block="${id}"] form.edit-block-bar`);
+
+if (browser) {
+  await step('the owner signs in', async () => {
+    const { context, page } = await owner();
+    await page.goto(`${origin}/signin/made-up-people`);
+    await Promise.all([
+      page.waitForURL((url) => url.pathname !== '/signin/made-up-people'),
+      page.getByRole('button', { name: 'Open Practice Transfer as Practice Owner' }).click(),
+    ]);
+    if (new URL(page.url()).pathname === '/signup/password') {
+      await page.getByLabel('Password').fill('a made-up chosen password');
+      await Promise.all([
+        page.waitForURL((url) => url.pathname !== '/signup/password'),
+        page.getByRole('button', { name: 'Save and sign in' }).click(),
+      ]);
+      await answerNameScreen(page, 'Made-up', 'Owner');
+    }
+    ownerState = await context.storageState();
+    await context.close();
+  });
+}
+
+if (browser && ownerState !== undefined) {
+  for (const scripts of [true, false]) {
+    const label = scripts ? 'scripts on' : 'scripts off';
+    await step(`Edit site draws the home from the draft, ${label}`, async () => {
+      const { context, page } = await owner(scripts);
+      try {
+        await page.goto(editor());
+        note(
+          `${label}: the heading`,
+          (await page.locator('.edit-site-head h1').innerText()) === 'Edit site',
+        );
+        const ids = await page
+          .locator('section[data-block]')
+          .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
+        note(
+          `${label}: every block of the default home`,
+          ids.join() === 'banner,numbers,upcoming,results,standings,leaders,sponsors,call',
+          ids.join(),
+        );
+        for (const name of ['Edit', 'Move up', 'Move down', 'Hide', 'Remove']) {
+          note(
+            `${label}: the banner's bar has ${name}`,
+            (await bar(page, 'banner').getByText(name, { exact: true }).count()) === 1,
+          );
+        }
+        note(
+          `${label}: the banner is drawn from real data`,
+          (
+            await page.locator('section[data-block="banner"] .edit-block-drawn').innerText()
+          ).trim() !== '',
+        );
+        note(
+          `${label}: the page picker`,
+          (await page.locator('nav.edit-site-pages a').count()) === 4,
+        );
+        note(
+          `${label}: fits 390 wide`,
+          (await wideness(page)) <= 390,
+          String(await wideness(page)),
+        );
+        const problems = await accessibilityProblems(page);
+        note(`${label}: accessibility`, problems.length === 0, problems.join('; '));
+        await page.screenshot({ path: picture(`home-${scripts ? 'on' : 'off'}`), fullPage: true });
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  await step(
+    'scripts off: a text block on Awards, typed, saved, unseen until Publish',
+    async () => {
+      const { context, page } = await owner(false);
+      try {
+        await page.goto(editor('awards', '&add=1'));
+        note(
+          'the block list offers Text',
+          (await page.locator('.edit-site-types button[value="text"]').count()) === 1,
+        );
+        note(
+          'the block list offers no banner on Awards',
+          (await page.locator('.edit-site-types button[value="banner"]').count()) === 0,
+        );
+        note(
+          'adding is saved',
+          (await press(page, page.locator('.edit-site-types button[value="text"]'))) === 'saved',
+        );
+        await page.goto(editor('awards', '&edit=text-1'));
+        await page.locator('[name="option-title"]').fill(attack.slice(0, 80));
+        await page.locator('[name="option-body"]').fill(`${words} ${attack}`);
+        note(
+          'the options are saved',
+          (await press(page, page.getByRole('button', { name: 'Save' }))) === 'saved',
+        );
+        note('the side panel fits 390 wide', (await wideness(page)) <= 390);
+        await page.goto(awardsPage);
+        note(
+          'the draft is not on the public awards page',
+          !(await page.locator('body').innerText()).includes(words),
+        );
+        await page.goto(editor('awards'));
+        note(
+          'Publish',
+          (await press(page, page.getByRole('button', { name: 'Publish' }))) === 'published',
+        );
+        await page.goto(awardsPage);
+        const text = await page.locator('main').innerText();
+        note(
+          'published: the awards page shows the words',
+          text.includes(words),
+          text.slice(0, 200),
+        );
+        note('the attack is drawn as text', text.includes('<script>'));
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  await step(
+    'scripts on: a text block moved up and the banner hidden on Home, then published',
+    async () => {
+      const { context, page } = await owner(true);
+      try {
+        await page.goto(editor('home', '&add=8'));
+        note(
+          'a text block at the end',
+          (await press(page, page.locator('.edit-site-types button[value="text"]'))) === 'saved',
+        );
+        note(
+          'moved up once',
+          (await press(page, bar(page, 'text-1').getByRole('button', { name: 'Move up' }))) ===
+            'saved',
+        );
+        const ids = await page
+          .locator('section[data-block]')
+          .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
+        note(
+          'the text stands before the call to join',
+          await shows(page, () =>
+            [...document.querySelectorAll('section[data-block]')]
+              .map((s) => s.dataset.block)
+              .join()
+              .endsWith('text-1,call'),
+          ),
+          ids.join(),
+        );
+        note(
+          'the banner hidden',
+          (await press(page, bar(page, 'banner').getByRole('button', { name: 'Hide' }))) ===
+            'saved',
+        );
+        note(
+          'marked hidden',
+          await shows(page, () =>
+            document.querySelector('section[data-block="banner"][data-hidden="true"]'),
+          ),
+        );
+        await page.goto(home);
+        note(
+          'the public home still has its banner before Publish',
+          (await page.locator('.ui-hero').count()) > 0,
+        );
+        await page.goto(editor('home'));
+        note(
+          'Publish',
+          (await press(page, page.getByRole('button', { name: 'Publish' }))) === 'published',
+        );
+        await page.goto(home);
+        note('published: no banner on the home', (await page.locator('.ui-hero').count()) === 0);
+        note(
+          'published: the text on the home',
+          (await page.locator('main').innerText()).includes('Write your text here.'),
+        );
+        note('nothing typed was run', (await page.evaluate(() => window.__edited)) === undefined);
+        await page.screenshot({ path: picture('home-published'), fullPage: true });
+      } finally {
+        await context.close();
+      }
+    },
+  );
+}
+
+await browser?.close();
+server?.child.kill();
+
+if (failures.length > 0) {
+  console.error(`Edit site browser check failed:\n  ${failures.join('\n  ')}`);
+  process.exit(1);
+}
+console.log(`Edit site browser check passed: ${checked.length} checks in a real browser.`);

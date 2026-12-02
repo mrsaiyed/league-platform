@@ -1405,3 +1405,103 @@ fieldset:disabled .league-setup-choice {
   outline: 2px dashed var(--color-primary);
   outline-offset: 2px;
 }
+
+/* Admin → Edit site (step 2.308): the page from its draft, a bar on each block, the side
+   panel under the page on a phone and beside it on a laptop. */
+.edit-site-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.edit-site-pages a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: none;
+}
+.edit-site-publish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+.edit-site-publish p {
+  margin: 0;
+}
+.edit-site-said {
+  font-weight: 600;
+}
+.edit-site-body {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.edit-site-page {
+  min-width: 0;
+}
+.edit-site-mirror {
+  padding: 0;
+}
+.edit-block {
+  border: 2px dashed currentColor;
+  border-radius: 8px;
+  margin: 0.25rem 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.edit-block[data-hidden='true'] .edit-block-drawn {
+  opacity: 0.45;
+}
+.edit-block-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+.edit-block-bar strong {
+  margin-right: auto;
+}
+.edit-block-bar button,
+.edit-block-bar a,
+.edit-site-add,
+.edit-site-types button {
+  min-height: 44px;
+}
+.edit-block-drawn {
+  min-width: 0;
+  overflow-x: auto;
+}
+.edit-site-add {
+  display: inline-flex;
+  align-items: center;
+}
+.edit-site-panel,
+.edit-site-options {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+.edit-site-options label {
+  display: grid;
+  gap: 0.25rem;
+}
+.edit-site-options label.edit-site-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.edit-site-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+@media (min-width: 900px) {
+  .edit-site-body:has(.edit-site-panel) {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+  .edit-site-panel {
+    position: sticky;
+    top: 1rem;
+  }
+}
