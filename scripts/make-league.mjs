@@ -20,7 +20,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { defaultSportKey, sportOf } from '@srleagues/contracts';
+import { defaultSportKey, sportOf, transferStartingDesign } from '@srleagues/contracts';
 import { leagueUrl, namedTimeZone, planNewLeague, suggestedSeason } from '@srleagues/core';
 import { makeLeague, openLeagueMakingTarget, previewNewLeague } from '@srleagues/database';
 import { trackerProjectFor } from '@srleagues/providers';
@@ -53,6 +53,7 @@ try {
       'season-starts': { type: 'string' },
       'season-ends': { type: 'string' },
       design: { type: 'string' },
+      'for-transfer': { type: 'boolean', default: false },
       'main-color': { type: 'string' },
       'accent-color': { type: 'string' },
       'highlight-color': { type: 'string' },
@@ -94,7 +95,8 @@ const answers = {
   seasonStartsOn: values['season-starts'],
   seasonEndsOn: values['season-ends'],
   staffEmail: values.as,
-  design: values.design,
+  // A league that an older site's history is moved into starts from the look made for it.
+  design: values.design ?? (values['for-transfer'] ? transferStartingDesign : undefined),
   mainColor: values['main-color'],
   accentColor: values['accent-color'],
   highlightColor: values['highlight-color'],

@@ -31,6 +31,7 @@ const notes: KeptAwardNote[] = [
     roundNumber: 2,
     typeName: 'Akhlaq',
     note: 'Yusuf A',
+    seasonInBin: false,
   },
 ];
 const content: ContentStore = {

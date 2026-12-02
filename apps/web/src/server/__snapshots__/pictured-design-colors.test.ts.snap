@@ -183,6 +183,50 @@ exports[`the worked-out colors of the pictured designs > keeps every worked-out 
 }
 `;
 
+exports[`the worked-out colors of the pictured designs > keeps every worked-out color of heritage-navy 1`] = `
+{
+  "--band-edge": "color-mix(in srgb, var(--color-on-band) 40%, transparent)",
+  "--card-wash": "color-mix(in srgb, var(--color-primary) 9%, var(--color-panel))",
+  "--color-accent": "#2fa89a",
+  "--color-accent-text": "#2fa89a",
+  "--color-background": "#060f1a",
+  "--color-band": "#192d36",
+  "--color-band-deep": "#060f1a",
+  "--color-band-glow": "#2b3938",
+  "--color-band-muted": "#b3b6b3",
+  "--color-band-pop": "#c8a84b",
+  "--color-band-pop-hover": "#decb93",
+  "--color-danger": "#db7a81",
+  "--color-highlight": "#e2c97e",
+  "--color-line": "color-mix(in srgb, var(--color-primary) 22%, transparent)",
+  "--color-line-strong": "color-mix(in srgb, var(--color-text) 45%, transparent)",
+  "--color-muted": "#a1a1a0",
+  "--color-on-band": "#f5f0e8",
+  "--color-on-band-pop": "#060f1a",
+  "--color-on-danger": "#060f1a",
+  "--color-on-highlight": "#060f1a",
+  "--color-on-pop": "#060f1a",
+  "--color-on-primary": "#060f1a",
+  "--color-ornament": "#c8a84b",
+  "--color-ornament-line": "#544c2e",
+  "--color-panel": "#0e2535",
+  "--color-pop": "#c8a84b",
+  "--color-primary": "#c8a84b",
+  "--color-primary-hover": "#d2b86b",
+  "--color-primary-text": "#c8a84b",
+  "--color-text": "#f5f0e8",
+  "--color-tint": "color-mix(in srgb, var(--color-primary) 9%, transparent)",
+  "--color-tint-panel": "color-mix(in srgb, var(--color-primary) 9%, var(--color-panel))",
+  "--emblem-strength": "30%",
+  "--header-edge": "color-mix(in srgb, var(--header-text) 40%, transparent)",
+  "--header-muted": "#adadaa",
+  "--header-pop": "#c8a84b",
+  "--overlay-shadow": "0 16px 32px rgba(0, 0, 0, 0.45)",
+  "--page-pattern": "repeating-linear-gradient(60deg, color-mix(in srgb, var(--color-primary) 3%, transparent) 0, color-mix(in srgb, var(--color-primary) 3%, transparent) 1px, transparent 0, transparent 50%), repeating-linear-gradient(-60deg, color-mix(in srgb, var(--color-primary) 3%, transparent) 0, color-mix(in srgb, var(--color-primary) 3%, transparent) 1px, transparent 0, transparent 50%)",
+  "--scroll-shadow": "rgba(0, 0, 0, 0.5)",
+}
+`;
+
 exports[`the worked-out colors of the pictured designs > keeps every worked-out color of midnight-gold 1`] = `
 {
   "--band-edge": "color-mix(in srgb, var(--color-on-band) 45%, transparent)",

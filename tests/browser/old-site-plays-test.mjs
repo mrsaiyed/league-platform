@@ -200,7 +200,7 @@ if (browser && ownerState !== undefined) {
           seen.push({
             address,
             title: (await page.locator('#game-plays').count())
-              ? await page.locator('#game-plays').innerText()
+              ? ((await page.locator('#game-plays').textContent()) ?? '').trim()
               : null,
             rows: await plays.locator('table.ui-plays tbody tr').count(),
             source: (await source.count()) ? await source.innerText() : null,

@@ -136,7 +136,7 @@ describe('a draft league (U-9, step 2.87)', () => {
     registrar: ['registration', 'people'],
     scheduler: ['schedule', 'games'],
     programScheduler: ['schedule', 'games'],
-    editor: ['site'],
+    editor: ['site', 'settings'],
     scorekeeper: ['games'],
     clubAdmin: ['registration', 'teams'],
   } as const satisfies Partial<Record<Who, readonly string[]>>;

@@ -273,8 +273,14 @@ export async function SettingsPage({
   const awardsShown = await awardsViewOf(view);
   const awardsNotice = takeNotice(context, 'awards');
   // The current seasons' sponsors (step 2.283), drawn in Your site: read only for whoever
-  // may edit them, as the awards are; none otherwise.
-  const sponsorsBlocks = leagueRow === 'site' ? await sponsorsBlocksOf(view) : undefined;
+  // may edit them, as the awards are; none otherwise. Read for the list too when the
+  // league's settings are not the reader's (2.299, T-935), so an editor finds the row.
+  const sponsorsBlocks =
+    leagueRow === 'site' || shown === undefined ? await sponsorsBlocksOf(view) : undefined;
+  // An editor (`content.edit` without `league.settings`, T-921, T-935): only the Awards and
+  // Your site rows and their panels, never the league's settings.
+  const contentOnly =
+    shown === undefined && (awardsShown !== undefined || sponsorsBlocks !== undefined);
   const sponsorsNotice = takeNotice(context, 'sponsors');
   const saved = profileSaved(notice?.said);
   const settingSaid = settingSaved(
@@ -364,7 +370,9 @@ export async function SettingsPage({
       'site',
       t('adminSettings.site.title'),
       shown?.texts === undefined
-        ? undefined
+        ? sponsorsBlocks === undefined
+          ? undefined
+          : t('adminSettings.row.site.sponsors')
         : t(
             anyTextWritten(shown.texts)
               ? 'adminSettings.row.site.written'
@@ -397,7 +405,12 @@ export async function SettingsPage({
         : {
             key: 'awards',
             name: t('adminSettings.awards.title'),
-            value: t('adminSettings.row.awards.count', { count: String(awardsShown.types.length) }),
+            value:
+              awardsShown.types.length === 1
+                ? t('adminSettings.row.awards.one')
+                : t('adminSettings.row.awards.count', {
+                    count: String(awardsShown.types.length),
+                  }),
             href: settingAddress(view.context.league, 'league', 'awards'),
             id: awardsPlace,
             said: awardsNotice === undefined ? undefined : t('adminSettings.awards.saved'),
@@ -495,7 +508,8 @@ export async function SettingsPage({
           </a>
         </p>
       )}
-      {shown === undefined || open === undefined ? null : (
+      {contentOnly && open === undefined ? <SettingRows rows={rowsIn('league')} /> : null}
+      {(shown === undefined && !contentOnly) || open === undefined ? null : (
         <div className="settings-section-page" data-section={open} data-setting={pageRow}>
           {pageRow === undefined ? null : (
             <BackToSection
