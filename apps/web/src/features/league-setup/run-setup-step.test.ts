@@ -3,7 +3,12 @@
 // with no current season gets one before its divisions; the type screen asks first instead
 // of overwriting rules (S-227); a league already set up is never walked through again.
 import { createSeason, getSeason, listDivisions, readLeagueSetup } from '@srleagues/core';
-import { defaultSeasonRules, leagueTypePreset } from '@srleagues/contracts';
+import {
+  defaultSeasonRules,
+  leagueTypePreset,
+  sportOf,
+  withSportRules,
+} from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import { standInLeagues, standInPeople } from '../../server/stand-in-cast.ts';
 import { startNotSetUp } from '../../server/stand-in-world-standings.ts';
@@ -256,5 +261,51 @@ describe('the set-up saves (step 2.269)', () => {
       query: { problem: expect.any(String) },
     });
     expect((await read()).offered).toBe(true);
+  });
+});
+
+describe('the sport on the first screen (step 2.290)', () => {
+  it('sets up a soccer league with draws on, 3-1-0 points and final score only', async () => {
+    const { run, read, rules } = setup('still-waters', { notSetUp: true });
+    expect((await read()).sport).toEqual({ key: 'basketball', name: null });
+    expect(
+      await run({ step: 'type', intent: 'save', type: 'recreational', sport: 'soccer' }),
+    ).toEqual({ home: false, step: 'place', query: {} });
+    expect((await read()).sport).toEqual({ key: 'soccer', name: null });
+    const saved = await rules();
+    expect(saved).toEqual(
+      withSportRules(leagueTypePreset('recreational').seasonRules, sportOf('soccer')),
+    );
+    expect(saved?.recording).toBe('final-score');
+    expect(saved?.allowTies).toBe(true);
+    expect(saved?.standings).toMatchObject({ pointsPerWin: 3, pointsPerTie: 1, pointsPerLoss: 0 });
+  });
+
+  it('keeps the name typed for "Another sport", and refuses it with none, keeping what was typed', async () => {
+    const { run, read } = setup('still-waters', { notSetUp: true });
+    expect(await run({ step: 'type', intent: 'save', type: 'own', sport: 'other' })).toEqual({
+      home: false,
+      step: 'type',
+      query: { problem: 'invalid-input', sport: 'other', sportName: '' },
+    });
+    expect((await read()).sport).toEqual({ key: 'basketball', name: null });
+    await run({
+      step: 'type',
+      intent: 'save',
+      type: 'own',
+      sport: 'other',
+      sportName: ' Cricket ',
+    });
+    expect((await read()).sport).toEqual({ key: 'other', name: 'Cricket' });
+  });
+
+  it('carries the sport through "what would change", and keeps basketball as it was', async () => {
+    const { run, read, rules } = setup('still-waters', { notSetUp: true });
+    await run({ step: 'type', intent: 'save', type: 'school', sport: 'basketball' });
+    expect(await rules()).toEqual(leagueTypePreset('school').seasonRules);
+    expect(
+      await run({ step: 'type', intent: 'save', type: 'school', sport: 'volleyball' }),
+    ).toEqual({ home: false, step: 'type', query: { ask: 'school', sport: 'volleyball' } });
+    expect((await read()).sport).toEqual({ key: 'basketball', name: null });
   });
 });

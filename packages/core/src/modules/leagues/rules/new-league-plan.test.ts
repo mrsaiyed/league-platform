@@ -35,6 +35,7 @@ describe('planNewLeague', () => {
         name: 'Made-up Hoops',
         slug: 'made-up-hoops',
         sportKey: 'basketball',
+        sportName: null,
         audience: 'adult',
         listed: true,
         listedChosen: false,
@@ -284,5 +285,37 @@ describe('seasonSlugOf', () => {
   it('writes the accents it drops as escapes, not as invisible characters', () => {
     const source = readFileSync(new URL('./new-league-plan.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/[\u0300-\u036f]/);
+  });
+});
+
+describe('the sport (step 2.290)', () => {
+  const base = {
+    name: 'Made-up League',
+    shortName: 'made-up-league',
+    whoPlays: 'adults',
+    city: 'Springfield',
+    timeZone: 'America/Chicago',
+    contactEmail: 'contact@example.org',
+    ownerEmail: 'owner@example.org',
+    seasonName: 'Fall 2026',
+    staffEmail: 'staff@example.org',
+  };
+  it('takes a sport of the list, with spaces for its underscores', () => {
+    const plan = planNewLeague({ ...base, sport: 'Flag Football' });
+    expect(plan).toMatchObject({ ok: true, plan: { sportKey: 'flag_football', sportName: null } });
+  });
+  it('keeps the name typed for "Another sport", and asks for it when missing', () => {
+    expect(planNewLeague({ ...base, sport: 'other', sportName: ' Cricket ' })).toMatchObject({
+      ok: true,
+      plan: { sportKey: 'other', sportName: 'Cricket' },
+    });
+    expect(planNewLeague({ ...base, sport: 'other' })).toMatchObject({
+      ok: false,
+      problems: [{ field: 'sportName', problem: 'missing' }],
+    });
+    expect(planNewLeague({ ...base, sport: 'quidditch' })).toMatchObject({
+      ok: false,
+      problems: [{ field: 'sport', problem: 'invalid' }],
+    });
   });
 });

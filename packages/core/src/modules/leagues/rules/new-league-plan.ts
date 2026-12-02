@@ -11,6 +11,10 @@ import {
   defaultSeasonRules,
   designColorPattern,
   firstStartingDesign,
+  sportNameMax,
+  sportOf,
+  sports,
+  type SportKey,
   isStartingDesignKey,
   type StartingColors,
   type StartingDesignKey,
@@ -25,12 +29,7 @@ import {
 } from './game-rule-answers.ts';
 import { isBlockedShortName, isSystemShortName, shortNameSchema } from '../short-names.ts';
 import { namedTimeZone } from '../time-zone.ts';
-import {
-  listedByDefault,
-  offeredSports,
-  type Audience,
-  type OfferedSport,
-} from '../league-values.ts';
+import { listedByDefault, type Audience } from '../league-values.ts';
 
 /** "Who plays?" (P3 §1 step 2): adults, under-18s, or both. */
 export const whoPlaysChoices = {
@@ -54,7 +53,10 @@ export type NewLeagueAnswers = {
   readonly empty?: boolean | undefined;
   readonly name?: string | undefined;
   readonly shortName?: string | undefined;
+  /** A key of the sports list, or that key with spaces for underscores; "other" takes `sportName`. */
   readonly sport?: string | undefined;
+  /** "Another sport" (step 2.290): the name the owner typed. */
+  readonly sportName?: string | undefined;
   readonly whoPlays?: string | undefined;
   /** "yes" or "no"; when left out, U-10's rule by who plays decides. */
   readonly listed?: string | undefined;
@@ -87,6 +89,7 @@ export const newLeagueFields = [
   'name',
   'shortName',
   'sport',
+  'sportName',
   'whoPlays',
   'listed',
   'city',
@@ -118,7 +121,9 @@ export type NewLeagueProblem = {
 export type NewLeaguePlan = {
   readonly name: string;
   readonly slug: string;
-  readonly sportKey: OfferedSport;
+  readonly sportKey: SportKey;
+  /** "Another sport": the name the owner typed; null for a sport of the list. */
+  readonly sportName: string | null;
   readonly audience: Audience;
   /** Listed in the league finder, /find. */
   readonly listed: boolean;
@@ -284,8 +289,15 @@ export function planNewLeague(answers: NewLeagueAnswers): NewLeaguePlanResult {
   const sportKey = need(
     'sport',
     text(answers.sport)?.toLowerCase(),
-    (value) => offeredSports.find((sport) => sport === value) ?? invalid,
+    (value) => sports.find((sport) => sport.key === value.replace(/[\s-]+/g, '_'))?.key ?? invalid,
   );
+  // "Another sport" needs its name; a sport of the list takes none.
+  const typedName = sportKey !== undefined && sportOf(sportKey)?.typedName === true;
+  const sportName = typedName
+    ? need('sportName', text(answers.sportName), (value) =>
+        value.length <= sportNameMax ? value : invalid,
+      )
+    : null;
   const empty = answers.empty === true;
   const whoPlaysAnswer = text(answers.whoPlays) ?? (empty ? 'under-18s' : undefined);
   const audience = need('whoPlays', whoPlaysAnswer?.toLowerCase(), (value) =>
@@ -352,6 +364,7 @@ export function planNewLeague(answers: NewLeagueAnswers): NewLeaguePlanResult {
     name === undefined ||
     slug === undefined ||
     sportKey === undefined ||
+    sportName === undefined ||
     audience === undefined ||
     city === undefined ||
     timeZone === undefined ||
@@ -369,6 +382,7 @@ export function planNewLeague(answers: NewLeagueAnswers): NewLeaguePlanResult {
       name,
       slug,
       sportKey,
+      sportName,
       audience,
       listed: listedChoice ?? listedByDefault[audience],
       listedChosen: listedChoice !== undefined,

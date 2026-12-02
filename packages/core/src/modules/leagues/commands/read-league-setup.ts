@@ -8,11 +8,13 @@ import { z } from 'zod';
 import { defineCommand, ok, type Result } from '../../../command/index.ts';
 import { readOnlyStatuses } from '../league-states.ts';
 import { mayChangeLeagueSettings } from '../policy.ts';
-import type { LeagueSetup, LeaguesTx } from '../ports.ts';
+import type { LeagueSetup, LeaguesTx, ProgramSport } from '../ports.ts';
 
 export type LeagueSetupView = LeagueSetup & {
   readonly offered: boolean;
   readonly currentSeasonId: string | null;
+  /** The default program's sport (step 2.290): the set-up's first screen starts from it. */
+  readonly sport: ProgramSport | null;
 };
 
 export const readLeagueSetup = defineCommand({
@@ -30,10 +32,12 @@ export const readLeagueSetup = defineCommand({
     const program = await tx.leagues.findProgram(undefined);
     const currentSeasonId =
       program === undefined ? undefined : await tx.leagues.currentSeasonOf(program.id);
+    const sport = program === undefined ? undefined : await tx.leagues.programSport(program.id);
     return ok({
       ...setup,
       offered: setup.setUpAt === null && !readOnlyStatuses.includes(league.status),
       currentSeasonId: currentSeasonId ?? null,
+      sport: sport ?? null,
     });
   },
 });

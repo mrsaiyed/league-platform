@@ -110,6 +110,8 @@ export type NewLeague = {
     readonly slug: string;
     readonly name: string;
     readonly sportKey: string;
+    /** "Another sport" (step 2.290): the typed name; null for a sport of the list. */
+    readonly sportName: string | null;
   };
 };
 
@@ -280,6 +282,9 @@ export type LeaguesStore = {
   readonly findProgram: (
     programId: string | undefined,
   ) => Promise<{ readonly id: string } | undefined>;
+  /** A program's sport (step 2.290): its key and, for "Another sport", the typed name. */
+  readonly programSport: (programId: string) => Promise<ProgramSport | undefined>;
+  readonly setProgramSport: (programId: string, sport: ProgramSport) => Promise<void>;
   readonly createSeason: (season: NewSeason) => Promise<string | 'slug-taken'>;
   /** The program the season belongs to, or undefined if it is not found. */
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
@@ -647,3 +652,6 @@ export type NameSearchTx = CommandTx & {
   readonly access: AccessReader;
   readonly activity: ActivityLog;
 };
+
+/** A program's sport (step 2.290): a key of the sports list, and the name typed for "Another sport". */
+export type ProgramSport = { readonly key: string; readonly name: string | null };

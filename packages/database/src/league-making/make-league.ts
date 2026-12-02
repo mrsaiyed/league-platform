@@ -250,6 +250,7 @@ export async function makeLeague(
         listed: plan.listed,
         ownerAccountId: owner.accountId,
         sportKey: plan.sportKey,
+        ...(plan.sportName === null ? {} : { sportName: plan.sportName }),
         contactEmail: plan.contactEmail,
         city: plan.city,
         // An empty league (step 2.269) has no first season: the owner's set-up makes one.

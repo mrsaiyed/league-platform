@@ -371,6 +371,7 @@ export interface ProgramsTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  sport_name: string | null;
 }
 
 export interface RoleGrantsTable {
