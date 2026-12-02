@@ -34,6 +34,7 @@ import {
   listRoster,
   listScheduleTeams,
   listTablePlayersToReview,
+  lockEntryJerseys,
   lockTableEntry,
   lockTeamGames,
   listStaffSeasonTeams,
@@ -352,6 +353,14 @@ registerIsolationCase({
   subject: lockTeamGames,
   name: "lock the target team's games and read whether one is being scored",
   run: (scope, target) => lockTeamGames(scope, target.teamId, target.gameId),
+});
+
+// Every write of a walk-up takes the season's jersey lock before the entry (step 2.278,
+// fix 1): it answers whether it found the entry, false in another league.
+registerIsolationCase({
+  subject: lockEntryJerseys,
+  name: "take the season's jersey lock for the target's walk-up entry",
+  run: (scope, target) => lockEntryJerseys(scope, target.walkUpRosterEntryId),
 });
 
 // And then the walk-up's entry, read again at the admin's version (step 2.278).

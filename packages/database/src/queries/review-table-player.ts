@@ -7,15 +7,15 @@
 // league (T-28).
 //
 // Locks (step 2.278): a Confirm takes the season's jersey lock (0015's advisory lock)
-// before the entry, the order a tracker batch takes them in (an add that counts as
-// confirmed takes the jersey lock, then a rename takes the entry), so the two never
-// wait on each other in turn. A name for a person already in the bin is not saved, and
+// before the entry, the order every write of a tracker batch takes them in
+// (lock-entry-jerseys.ts: an add that counts as confirmed, a rename, a take-off), so the
+// two never wait on each other in turn. A name for a person already in the bin is not saved, and
 // nothing is: undefined, as for an entry that moved on.
 import type { TableReview } from '@srleagues/core';
-import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
 import { inSavepoint } from './in-savepoint.ts';
+import { lockEntryJerseys } from './lock-entry-jerseys.ts';
 
 /** Thrown inside the savepoint so the review is undone with it. */
 const personInBin = new Error('review-table-player: the person is in the bin.');
@@ -30,10 +30,7 @@ export async function reviewTablePlayer(
     return await inSavepoint(scope, async () => {
       const tx = transactionOf(scope);
       if (review.confirm) {
-        await sql`select pg_advisory_xact_lock(hashtextextended('roster_jerseys:' || t.season_id::text, 0))
-          from public.roster_entries r
-          join public.teams t on t.league_id = r.league_id and t.id = r.team_id
-          where r.league_id = ${scope.leagueId} and r.id = ${entryId}`.execute(tx);
+        await lockEntryJerseys(scope, entryId);
       }
       const entry = await tx
         .updateTable('roster_entries')

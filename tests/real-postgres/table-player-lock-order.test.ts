@@ -6,6 +6,9 @@
 // takes the season's jersey lock) and then renumbers walk-up E; an admin's Confirm of E
 // at the same moment. The Confirm now takes the jersey lock before E's row, the order
 // the batch takes them in, so it waits for the batch, which then finishes.
+// (a2) The other tap order: the batch renames walk-up E first, then adds a confirmed
+// player. A rename takes the jersey lock before E too (lock-entry-jerseys.ts, fix 1), so
+// the Confirm again waits for the jersey lock and holds nothing the batch wants.
 // (b) The admin's bin of a walk-up locks the team's games in id order; a publication
 // that bins many games now locks them in id order too, so while it waits for one game
 // it holds none after it.
@@ -152,6 +155,64 @@ describe('the locks of players added at the scorer’s table, on real Postgres',
       [entry.id],
     );
     expect(after).toEqual({ jersey_number: '13', needs_review: true });
+  }, 60_000);
+
+  it('(a2) a batch renaming a walk-up then adding a confirmed player, and an admin confirming that walk-up: both finish', async () => {
+    const s = await madeUpSeason();
+    const home = await s.team();
+    const gameId = await s.game(home, await s.team());
+    const walkUp = await one<{ id: string }>(
+      `insert into public.people (league_id, first_name, last_name) values ($1, '', '') returning id`,
+      [s.leagueId],
+    );
+    const entry = await one<{ id: string }>(
+      `insert into public.roster_entries
+         (league_id, team_id, person_id, role, sort, jersey_number, added_at_game_id, needs_review)
+       values ($1, $2, $3, 'player', 0, '12', $4, true) returning id`,
+      [s.leagueId, home, walkUp.id, gameId],
+    );
+    const held = gate();
+    const batch = withTransaction(db, s.context, async (scope) => {
+      const changed = await changeTablePlayer(scope, entry.id, walkUp.id, {
+        firstName: 'Made-up',
+        lastName: 'Renamed',
+      });
+      held.reached();
+      await held.opened;
+      return {
+        changed,
+        added: await insertTablePlayer(scope, {
+          personId: randomUUID(),
+          teamId: home,
+          gameId,
+          jerseyNumber: '7',
+          firstName: 'Made-up',
+          lastName: 'Walker',
+          needsReview: false,
+        }),
+      };
+    });
+    await held.locked;
+    const confirm = withTransaction(db, s.context, (scope) =>
+      reviewTablePlayer(scope, entry.id, 1, { confirm: true }),
+    );
+    const met = await theTwoMet();
+    held.open();
+    const [batchDone, confirmDone] = await Promise.allSettled([batch, confirm]);
+    expect(met, 'did not race').toBe(true);
+    expect(batchDone).toEqual({
+      status: 'fulfilled',
+      value: { changed: 'changed', added: 'added' },
+    });
+    // The Confirm waited for the batch, then found the entry moved on (the rename moved
+    // its version): the admin opens the list again and sees the new name.
+    expect(confirmDone).toEqual({ status: 'fulfilled', value: undefined });
+    const after = await one<{ first_name: string; needs_review: boolean }>(
+      `select p.first_name, r.needs_review from public.roster_entries r
+       join public.people p on p.id = r.person_id where r.id = $1`,
+      [entry.id],
+    );
+    expect(after).toEqual({ first_name: 'Made-up', needs_review: true });
   }, 60_000);
 
   it('(b) a publication binning games waits for the first game held, holding none after it', async () => {

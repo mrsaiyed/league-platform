@@ -333,7 +333,9 @@ export async function applyTablePlayer(args: {
       game.id,
       linesKept,
     );
-    if (removed === 'has-lines' || removed === 'in-box-score') return refuse(removed);
+    if (removed === 'has-lines' || removed === 'in-box-score' || removed === 'reviewed') {
+      return refuse(removed);
+    }
     if (removed !== 'removed') return refuse('not-saved');
     roster.delete(playerKey(teamId, personId));
     await recordActivity(tx, context, {
@@ -375,6 +377,8 @@ export async function applyTablePlayer(args: {
       const wornBy = await wearerOf(tx, game, teamId, jerseyNumber, personId);
       return refuse('jersey-taken', wornBy);
     }
+    // Reviewed by an admin after the read above (step 2.278, fix 1).
+    if (done === 'reviewed') return refuse('reviewed');
     if (done !== 'changed') return refuse('not-saved');
   }
   const key = playerKey(teamId, personId);

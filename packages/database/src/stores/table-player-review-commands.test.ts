@@ -370,6 +370,40 @@ describe('the review of players added at a scorer table, on the database', () =>
     expect(await personRow(l.personId)).toMatchObject({ first_name: 'Sam', last_name: 'Lee' });
   });
 
+  it('the table neither takes off nor renames a walk-up an admin confirmed after its read: reviewed (step 2.278, fix 1)', async () => {
+    const l = await leagueWithWalkUp();
+    // The batch read #12 waiting for review (findTablePlayer); the admin's Confirm
+    // commits before the take-off locks the entry.
+    const confirmed = await reviewTablePlayer(
+      l.as,
+      { rosterEntryId: l.entryId, version: 1, confirm: true },
+      deps,
+    );
+    expect(confirmed.ok).toBe(true);
+    const table = commandTransaction(db, (scope) => ({
+      jobs: { enqueue: async (_job: Job) => {} },
+      access: accessStore(scope),
+      activity: activityLogStore(scope),
+      liveGames: liveGamesStore(scope),
+    }));
+    const removed = await table(l.as, (tx) =>
+      tx.liveGames.removeTablePlayer(l.entryId, l.personId, l.gameId, false),
+    );
+    expect(removed).toBe('reviewed');
+    const renamed = await table(l.as, (tx) =>
+      tx.liveGames.changeTablePlayer(l.entryId, l.personId, { firstName: 'Sam', lastName: 'Lee' }),
+    );
+    expect(renamed).toBe('reviewed');
+    // The player the admin was told is confirmed is still there, under their name.
+    expect(await entryRow(l.entryId)).toMatchObject({ needs_review: false });
+    expect(await personRow(l.personId)).toMatchObject({ first_name: '', deleted_at: null });
+    // A renumber of a confirmed player is still the table's (S-45 limits the name only).
+    const renumbered = await table(l.as, (tx) =>
+      tx.liveGames.changeTablePlayer(l.entryId, l.personId, { jerseyNumber: '14' }),
+    );
+    expect(renumbered).toBe('changed');
+  });
+
   it("never lists, names or bins another league's walk-up", async () => {
     const a = await leagueWithWalkUp();
     const b = await leagueWithWalkUp();

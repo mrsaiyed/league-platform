@@ -69,7 +69,9 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * statements that only lock, in one order, rows a league-filtered write of the same query
  * then takes (a lock of another league's row changes nothing a case can see), and
  * lock-team-games.ts's sessions read, keyed by the game ids its league-filtered lock chose
- * (148).
+ * (148). Its fix 1: the review's jersey lock moved to lock-entry-jerseys.ts, whose own
+ * cases catch its filter, and change-table-player's rename, which runs only once its
+ * league-filtered entry update found the entry, took its excuse (148).
  */
 const reviewedExcused = 148;
 

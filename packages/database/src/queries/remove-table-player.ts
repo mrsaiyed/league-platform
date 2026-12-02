@@ -12,11 +12,14 @@
 // does (lock-row-to-bin.ts, T-780; step 2.278): the order of the table's rename and the
 // admin's review (entry, then person), and a save putting the person on another team
 // (which holds them FOR SHARE first) either committed before (the person then has
-// another entry and stays) or waits until the bin is done.
+// another entry and stays) or waits until the bin is done. The season's jersey lock comes
+// first (lock-entry-jerseys.ts, step 2.278, fix 1), and the entry is read again under its
+// lock: one an admin reviewed after the command read it is refused, `reviewed`.
 import type { TablePlayerRefusal } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { inSavepoint } from './in-savepoint.ts';
+import { lockEntryJerseys } from './lock-entry-jerseys.ts';
 import { lockRowToBin } from './lock-row-to-bin.ts';
 
 export async function removeTablePlayer(
@@ -27,13 +30,15 @@ export async function removeTablePlayer(
   thisGameToo: boolean,
 ): Promise<'removed' | TablePlayerRefusal> {
   const tx = transactionOf(scope);
-  await tx
+  await lockEntryJerseys(scope, entryId);
+  const entry = await tx
     .selectFrom('roster_entries')
-    .select('id')
+    .select('needs_review')
     .where('league_id', '=', scope.leagueId)
     .where('id', '=', entryId)
     .forUpdate()
-    .execute();
+    .executeTakeFirst();
+  if (entry?.needs_review === false) return 'reviewed';
   await lockRowToBin(scope, 'people', personId);
   const lines = await tx
     .selectFrom('player_game_stats')

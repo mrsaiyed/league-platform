@@ -124,7 +124,7 @@ const excused = new Map([
   ['list-season-teams.ts#2', 'keyed by teams.id and season_id, which #1 and #3 hold'],
   [
     'remove-table-player.ts#1',
-    "only locks the entry #3's league-filtered delete then takes (step 2.278)",
+    "locks, and reads the review of, the entry find-table-player chose with the league named; #3's delete names it again (step 2.278)",
   ],
   ['remove-table-player.ts#5', 'only narrows which entries keep a person #4 holds to the league'],
   ['list-season-teams.ts#3', "#1 keeps the teams to the scope's league; teams_season the rest"],
@@ -140,11 +140,10 @@ const excused = new Map([
   ...joinedOnLeague('list-teams-of-account.ts', 3),
   // Step 2.71 (T-897): the review's name change is keyed by the person its league-filtered
   // update of the entry returned.
-  [
-    'review-table-player.ts#1',
-    "only takes the season's jersey lock for the entry #2 writes with the league named (step 2.278)",
-  ],
-  ['review-table-player.ts#3', "keyed by the person id #2's league-filtered update returned"],
+  ['review-table-player.ts#2', "keyed by the person id #1's league-filtered update returned"],
+  // Step 2.278, fix 1: the rename runs only when #1's league-filtered update found the entry
+  // of that person still waiting for review.
+  ['change-table-player.ts#2', "runs only once #1's league-filtered update found the entry"],
   // Step 2.224, part 3: a statement keyed by ids that another league-filtered statement of
   // the same query chose, or one whose write a composite foreign key refuses for another
   // league's row (courts_venue, games_court, games_home_team, games_away_team, games_round,
@@ -344,7 +343,10 @@ const excused = new Map([
 // Step 2.131 added list-player-games.ts's three (one statement joined on league_id).
 // Step 2.274 added put-logo.ts (a lock and an insert; its delete is remove-logo.ts's, checked).
 // Step 2.71 added review-table-player.ts#2 (keyed by the person #1 returned, T-897); step
-// 2.278 moved it to #3 and added five lock-only statements (T-899): 143 to 148.
+// 2.278 moved it to #3 and added five lock-only statements (T-899): 143 to 148. Its fix 1
+// moved the review's jersey lock to lock-entry-jerseys.ts (its cases catch its filter, #2
+// again) and excused change-table-player's rename, keyed by its league-filtered entry
+// update: 148.
 const mostExcused = 148;
 
 /** Whole-file excuses: each file name with the one reason. */
@@ -385,7 +387,7 @@ const reviewedFiles = new Map(
   [
     ['delete-rounds.ts', 4, '#1:e138b693 #2:1fc32e6e #3:0327236f #4:af2d161c'],
     ['bin-published-games.ts', 2, '#1:4fe9f188'],
-    ['lock-team-games.ts', 2, '#2:e57ec406'],
+    ['lock-team-games.ts', 2, '#2:9d7c6560'],
     ['find-table-player.ts', 3, '#1:25235fe9 #2:9f5402e5 #3:c6fdbf4f'],
     ['games-for-lists.ts', 5, '#2:737306aa #3:53141c2d #4:25c7777a #5:4ea42f7d'],
     ['insert-published-games.ts', 7, '#4:c7893d9a #5:57bc3665 #6:06f4d20d'],
@@ -410,8 +412,9 @@ const reviewedFiles = new Map(
     ['list-teams-of-account.ts', 3, '#1:5f91450f #2:70d90293 #3:5b693c32'],
     ['list-venues.ts', 2, '#2:d7b516be'],
     ['purge-binned.ts', 10, '#3:06901377 #5:0c9fbde6 #6:81e26238 #7:fe28f835 #10:b0a9594b'],
-    ['remove-table-player.ts', 5, '#1:e9a4a86e #5:6f98646a'],
-    ['review-table-player.ts', 3, '#1:bfaa540a #3:4a318b46'],
+    ['remove-table-player.ts', 5, '#1:7d2a60f2 #5:6f98646a'],
+    ['review-table-player.ts', 2, '#2:4a318b46'],
+    ['change-table-player.ts', 2, '#2:18dee5be'],
     ['restore-standings-adjustment.ts', 2, '#2:637e748a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],
     ['update-published-game.ts', 3, '#2:93321121'],

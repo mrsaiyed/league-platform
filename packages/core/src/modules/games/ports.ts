@@ -660,6 +660,8 @@ export type TablePlayerRefusal =
   | 'has-lines'
   /** The player has a line in this game's box score, entered by hand. */
   | 'in-box-score'
+  /** An admin reviewed the player after the command read them: theirs to change now (S-45). */
+  | 'reviewed'
   /** Refused for a reason the database gave no known name to. */
   | 'failed';
 

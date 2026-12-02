@@ -6,12 +6,15 @@
 // keeps the name the player was first given (`previous_*`, 0015) the first time only, so
 // a second rename never loses it; an admin's review shows it and can put it back. It
 // never goes into the activity log or the game's events. The command allows a rename
-// only for a player added at a scorer's table who still waits for review.
+// only for a player added at a scorer's table who still waits for review: a rename of an
+// entry an admin reviewed after the command read it is refused, `reviewed`. It takes the
+// season's jersey lock before the entry (lock-entry-jerseys.ts, step 2.278, fix 1).
 import type { TablePlayerChange, TablePlayerRefusal } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
 import { inSavepoint } from './in-savepoint.ts';
+import { lockEntryJerseys } from './lock-entry-jerseys.ts';
 
 export async function changeTablePlayer(
   scope: LeagueScope,
@@ -22,9 +25,11 @@ export async function changeTablePlayer(
   try {
     return await inSavepoint(scope, async () => {
       const tx = transactionOf(scope);
+      await lockEntryJerseys(scope, entryId);
+      const renamed = change.firstName !== undefined || change.lastName !== undefined;
       // The entry is written on a rename too, so its version moves (0002) and an admin's
       // save from a list read before the rename is refused as changed (step 2.71, fix 1).
-      await tx
+      const entry = await tx
         .updateTable('roster_entries')
         .set(
           change.jerseyNumber === undefined
@@ -34,8 +39,10 @@ export async function changeTablePlayer(
         .where('league_id', '=', scope.leagueId)
         .where('id', '=', entryId)
         .where('person_id', '=', personId)
-        .execute();
-      if (change.firstName !== undefined || change.lastName !== undefined) {
+        .$if(renamed, (q) => q.where('needs_review', '=', true))
+        .executeTakeFirst();
+      if (renamed && entry.numUpdatedRows === 0n) return 'reviewed' as const;
+      if (renamed) {
         // The first name given is kept: written only while nothing is kept yet.
         const untouched = sql<boolean>`previous_first_name is null and previous_last_name is null`;
         await tx
