@@ -33,6 +33,8 @@ export type MyGame = {
   readonly awayScore: number | null;
   /** A final game's overtime periods (P7 §5.6); null when not known or not final. */
   readonly overtimePeriods: number | null;
+  /** True while the old site's ruling sets its result (S-300): reopening takes it off. */
+  readonly ruledForfeit?: true;
   readonly recording: ReturnType<typeof recordingOf>;
   /** Whether the person is assigned to score it. */
   readonly assignedToMe: boolean;
@@ -108,6 +110,7 @@ const view = (
   homeScore: game.homeScore,
   awayScore: game.awayScore,
   overtimePeriods: game.status === 'final' ? game.overtimePeriods : null,
+  ...(game.ruledForfeit === true ? { ruledForfeit: true as const } : {}),
   recording: recordingOf(game.captureMode),
   assignedToMe: assigned,
   scorable,

@@ -56,6 +56,8 @@ export const enActivity = {
   'activity.imports.bring_old_site_plays': 'Brought a game’s play-by-play from the old site',
   'activity.imports.discard_fixture_import': 'Gave up on a fixtures file that was not read',
   'activity.imports.discard_people_import': 'Gave up on a people file that was not read',
+  'activity.imports.keep_source_transfer_record':
+    'Kept a record of what did not come across from the old site',
   'activity.imports.record_imported_scores': 'Recorded final scores from a fixtures import',
   'activity.imports.start_fixture_import': 'Uploaded a fixtures file to import',
   'activity.imports.start_people_import': 'Uploaded a people and teams file to import',
@@ -132,6 +134,9 @@ export const enActivity = {
   'activity.scheduling.update_venue': 'Changed a venue',
   'activity.standings.add_adjustment': 'Added a standings adjustment',
   'activity.standings.award_game': 'Awarded a game not played',
+  // A transfer's command, logged as two adjustments added; its own words for completeness.
+  'activity.standings.keep_ruled_forfeit_adjustments':
+    "Set a transferred game's ruled forfeit by two standings adjustments",
   'activity.standings.overturn_result': 'Overturned a result',
   'activity.standings.rebuild_season': "Worked out a season's standings and totals again",
   'activity.standings.record_coin_flip': 'Recorded a coin flip for teams level in the standings',

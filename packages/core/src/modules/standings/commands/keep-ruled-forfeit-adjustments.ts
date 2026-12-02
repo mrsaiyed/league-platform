@@ -8,7 +8,8 @@
 // added, so one the owner took off is never brought back. Reopening the game bins the
 // two (games.reopen_game). Holds the game's lock, then the season's, as an overturn does
 // (T-111). Logged as two adjustments added (A-6). No website file names it
-// (fixed-id-internal.test.ts).
+// (fixed-id-internal.test.ts). Refused in an archived season (O-12), as
+// games.keep_ruled_forfeit is: the pair and the ruling are kept together or not at all.
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { recordActivity } from '../../access/index.ts';
@@ -30,6 +31,7 @@ export const keepRuledForfeitAdjustments = defineCommand({
     reason: z.string().trim().min(1).max(500),
   }),
   allowed: (context, input, tx: StandingsTx) => mayAdjustStandings(context, tx, input.seasonId),
+  refusedInArchivedSeason: (input, tx) => tx.games.seasonArchived(input.seasonId),
   run: async ({
     context,
     input,

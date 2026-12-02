@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { planSourceTransfer, shortNameOf, splitName } from './plan-source-transfer.ts';
 import { ids, sampleExport } from './source-transfer-sample.test-helper.ts';
-import { describeSourceTransfer } from './source-transfer-words.ts';
+import { describeSourceTransfer, notPlacedInWords } from './source-transfer-words.ts';
 
 const options = { timeZone: 'America/Chicago', statisticsShown: ['points', 'fg3', 'fg1', 'fouls'] };
 const plan = planSourceTransfer(sampleExport(), options);
@@ -217,6 +217,49 @@ const zero = {
   sponsors: 0,
   plays: 0,
 };
+
+describe('a did-not-play mark that cannot be placed (review M3 of lane 2.286)', () => {
+  it('is named, never dropped: a player of no team of the game, and one the export does not hold', () => {
+    const data = sampleExport();
+    const playerOf = new Map(data.players.map((p) => [p.id, p]));
+    const onGame = new Set(
+      data.rosters
+        .filter((r) => r.teamId === ids.teamA || r.teamId === ids.teamB)
+        .map((r) => playerOf.get(r.playerId)?.personId),
+    );
+    const g1 = data.games.find((g) => g.id === ids.g1)!;
+    const elsewhere = data.players.find(
+      (p) => p.seasonId === g1.seasonId && !onGame.has(p.personId),
+    );
+    expect(elsewhere, 'a player of the season on neither team of the game').toBeDefined();
+    const marked = planSourceTransfer(
+      {
+        ...data,
+        didNotPlay: [
+          ...data.didNotPlay,
+          { gameId: ids.g1, playerId: elsewhere!.id },
+          { gameId: ids.g1, playerId: '00000000-0000-4000-8000-0000000000ff' },
+        ],
+      },
+      options,
+    );
+    const named = marked.notPlaced.filter((n) => n.kind === 'did-not-play-not-placed');
+    expect(named).toEqual([
+      expect.objectContaining({ name: elsewhere!.name }),
+      expect.objectContaining({ name: null }),
+    ]);
+    const words = marked.notPlaced.map(notPlacedInWords);
+    expect(
+      words.some((l) =>
+        l.includes(`"did not play" mark of ${elsewhere!.name}, who is on neither team`),
+      ),
+    ).toBe(true);
+    expect(
+      words.some((l) => l.includes('"did not play" mark of a player the export does not hold')),
+    ).toBe(true);
+    expect(plan.notPlaced.some((n) => n.kind === 'did-not-play-not-placed')).toBe(false);
+  });
+});
 
 describe('a walk-up’s game (L3 of the 2.259 review)', () => {
   it('is the first BY DAY of their team’s own games, whatever the export’s order', () => {

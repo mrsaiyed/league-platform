@@ -257,6 +257,13 @@ export type NotPlaced =
       readonly name: string;
     }
   | {
+      /** A did-not-play mark of a player on neither team of the game, or of no player. */
+      readonly kind: 'did-not-play-not-placed';
+      readonly season: string;
+      readonly game: string;
+      readonly name: string | null;
+    }
+  | {
       readonly kind: 'forfeit-lines-left-out';
       readonly season: string;
       readonly game: string;
@@ -848,11 +855,20 @@ export function planSourceTransfer(
     // Did-not-play marks: a line with no stats; a mark beside stats is listed, stats kept.
     for (const mark of data.didNotPlay.filter((d) => d.gameId === game.id)) {
       const player = playerOf.get(mark.playerId);
-      if (player === undefined) continue;
-      const team = [game.homeTeamId, game.awayTeamId].find((t) =>
-        onTeam.has(`${t}/${player.personId}`),
-      );
-      if (team === undefined) continue;
+      const team =
+        player === undefined
+          ? undefined
+          : [game.homeTeamId, game.awayTeamId].find((t) => onTeam.has(`${t}/${player.personId}`));
+      // A mark that cannot be placed is named, never dropped (review M3 of lane 2.286).
+      if (player === undefined || team === undefined) {
+        notPlaced.push({
+          kind: 'did-not-play-not-placed',
+          season: labelOf(game.seasonId),
+          game: gameLabel(game),
+          name: player?.name ?? null,
+        });
+        continue;
+      }
       if (lines.has(`${team}/${player.personId}`)) {
         notPlaced.push({
           kind: 'did-not-play-with-stats',

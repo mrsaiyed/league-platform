@@ -39,7 +39,7 @@ export type GameRecord = {
   readonly overturned?: boolean;
   /**
    * True while the old site's ruling sets this played game's result (S-300): reopening it
-   * takes the ruling's two standings adjustments off. Read by `find` only.
+   * takes the ruling's two standings adjustments off. Read by `find` and the games lists.
    */
   readonly ruledForfeit?: boolean;
 };

@@ -77,6 +77,8 @@ describe('fixedId is internal (T-608)', () => {
               'keep_forfeit_old_score',
               'keepRuledForfeit',
               'keep_ruled_forfeit',
+              'keepRuledForfeitAdjustments',
+              'keep_ruled_forfeit_adjustments',
               'keepSourceTransferRecord',
               'keep_source_transfer_record',
             ].some((n) => text.includes(n))

@@ -58,6 +58,7 @@ export function gamesForLists(
       'g.finalized_at',
       'g.deleted_at',
       'g.version',
+      'g.ruled_forfeit_team_id',
       's.program_id',
       sql<string>`coalesce(to_char(g.starts_at at time zone ${league.time_zone}, 'YYYY-MM-DD'), ${league.today})`.as(
         'day',
@@ -105,11 +106,16 @@ type ListRow = Parameters<typeof gameSummary>[0] & {
   readonly program_id: string;
   readonly day: string;
   readonly assigned: unknown;
+  /** The old site's ruling on a played game (S-300): its reopening says what it takes off. */
+  readonly ruled_forfeit_team_id?: string | null;
 };
 
 /** A row the lists read, as core's games commands take it. */
 export const gameInList = (row: ListRow): GameInWindow => ({
-  game: gameSummary(row),
+  game: {
+    ...gameSummary(row),
+    ...(row.ruled_forfeit_team_id == null ? {} : { ruledForfeit: true }),
+  },
   programId: row.program_id,
   day: row.day,
   assigned: row.assigned === true,

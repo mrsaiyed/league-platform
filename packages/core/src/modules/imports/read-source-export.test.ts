@@ -1,7 +1,9 @@
 // Step 2.78: the source export reader, on a made-up export in the source's shapes (T-201).
 import { describe, expect, it } from 'vitest';
 import {
+  describeLeftBehind,
   describeSourceRead,
+  planSourceTransfer,
   sourceExportLimits,
   readSourceExport,
   tableAddsUp,
@@ -717,6 +719,33 @@ describe('source export reader (step 2.78)', () => {
       tables['media_items']![0]!['url'] = 'https://store.example.test/w3.mp4?token=made-up#t=1';
       const [first] = readSourceExport(folder(tables)).media;
       expect(first?.url).toBe('https://store.example.test/w3.mp4');
+    });
+
+    it('counts a person or a club nothing uses as not brought: no "nothing else" (review M3 of lane 2.286)', () => {
+      const whole = readSourceExport(folder(madeUp()));
+      for (const t of ['people', 'franchises']) {
+        expect(tableAddsUp(whole.tables.find((c) => c.table === t)!), t).toBe(true);
+      }
+      for (const [table, extra] of [
+        ['people', { id: 'person-nobody' }],
+        ['franchises', { id: D(96) }],
+      ] as const) {
+        const tables = madeUp();
+        tables[table]!.push(extra);
+        const result = readSourceExport(folder(tables));
+        const counted = result.tables.find((t) => t.table === table)!;
+        expect(counted, table).toMatchObject({ read: tables[table]!.length, leftOut: 0 });
+        expect(counted.accounted, table).toBe(tables[table]!.length - 1);
+        expect(tableAddsUp(counted), table).toBe(false);
+        const plan = planSourceTransfer(result.data!, { timeZone: 'UTC', statisticsShown: [] });
+        const words = describeLeftBehind(
+          plan,
+          { media: [], tables: result.tables, seasons: [] },
+          true,
+        );
+        expect(words, table).not.toContain('Nothing else was left behind.');
+        expect(words.at(-1), table).toContain(`${table} (`);
+      }
     });
 
     it('names an award row of a season the export does not hold: it does not add up', () => {

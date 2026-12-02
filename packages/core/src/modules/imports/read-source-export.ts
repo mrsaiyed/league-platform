@@ -1027,9 +1027,15 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       // or listed by the plan.
       accounted = rowsOf('awards').filter((a) => seasonLabel.has(S(a, 'season_id'))).length;
     } else {
-      // `people` and `franchises` hold ids only: each row is a check the players and teams
-      // are read against, taken whole.
-      accounted = (tableRows.get(table) ?? []).length - leftOut;
+      // `people` and `franchises` hold ids only: a row is taken when a player or a team
+      // brought uses its id; one nothing uses is not brought, so the table does not add up
+      // and is named (review M3 of lane 2.286).
+      const used = new Set(
+        table === 'people' ? data.players.map((p) => p.personId) : data.teams.map((t) => t.clubId),
+      );
+      const rowsOfTable = tableRows.get(table) ?? [];
+      const unused = rowsOfTable.filter((r) => !used.has(S(r, 'id'))).length;
+      accounted = Math.max(0, rowsOfTable.length - leftOut - unused);
     }
     tables.push({ table, how: waitingTable ? 'kept' : 'brought', read, accounted, leftOut });
   }

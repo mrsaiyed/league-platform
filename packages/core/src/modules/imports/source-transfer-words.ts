@@ -162,6 +162,8 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${echoValue(item.name)} has a game line for a team they are not on: that line is left out.`;
     case 'did-not-play-with-stats':
       return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${echoValue(item.name)} is marked as not playing but has numbers: kept as playing.`;
+    case 'did-not-play-not-placed':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: a "did not play" mark of ${item.name === null ? 'a player the export does not hold' : `${echoValue(item.name)}, who is on neither team`}: not brought.`;
     case 'forfeit-lines-left-out':
       return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with ${item.lines} statistic values: recorded as a forfeit, the values left out.`;
     case 'season-totals-left-out':

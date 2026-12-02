@@ -162,6 +162,7 @@ import {
   markDayNotRecorded,
   keepForfeitOldScore,
   keepRuledForfeit,
+  keepRuledForfeitAdjustments,
   bringTransferredAwards,
   bringOldSitePlays,
   keepSourceTransferRecord,
@@ -2927,6 +2928,28 @@ const adjustmentRows: readonly Row[] = [
       };
     },
     (c, i) => awardGame(c, i, standingsDeps),
+  ),
+  // A ruled forfeit's two adjustments (fix round 1 of lane 2.286, S-300): a source
+  // transfer's, at the game's season, as any adjustment is (S-10); written by hand.
+  ...gameRows(
+    'standings.keep_ruled_forfeit_adjustments',
+    "set a ruled forfeit's result by two adjustments",
+    'standings.adjust',
+    async (league, program) => {
+      const game = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 48,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      return {
+        seasonId: game.seasonId,
+        gameId: game.gameId,
+        forfeitingTeamId: game.homeTeamId,
+        reason: 'Ruled a forfeit by the league',
+      };
+    },
+    (c, i) => keepRuledForfeitAdjustments(c, i, standingsDeps),
   ),
 ];
 
