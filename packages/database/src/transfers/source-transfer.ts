@@ -722,6 +722,7 @@ export async function transferSourceExport(
         inSeason: string,
         label: string,
         ruled: { readonly forfeitingTeamSourceId: string },
+        week: number,
       ) => {
         const loser = teamIdOf.get(ruled.forfeitingTeamSourceId) ?? '';
         const marked = await q<{ ruled: string | null }>(
@@ -730,16 +731,21 @@ export async function transferSourceExport(
         );
         const g = marked[0];
         if (g === undefined || g.ruled !== null) return;
-        const added = await keepRuledForfeitAdjustments(
-          as,
-          {
-            seasonId: inSeason,
-            gameId,
-            forfeitingTeamId: loser,
-            reason: ruledForfeitReason(gameName(label)),
-          },
-          deps,
-        );
+        // A playoff week's game (step 2.302 part b, S-298) is not in the standings, which
+        // count the regular season only: its ruling is kept on the game, with no standings
+        // adjustment, which would change the regular season's records (lane 2.303's merge).
+        const added = season.playoffWeeks.includes(week)
+          ? ({ ok: true } as const)
+          : await keepRuledForfeitAdjustments(
+              as,
+              {
+                seasonId: inSeason,
+                gameId,
+                forfeitingTeamId: loser,
+                reason: ruledForfeitReason(gameName(label)),
+              },
+              deps,
+            );
         if (!added.ok) {
           refused.push({ what: 'result', name: gameName(label), code: added.error.code });
           return;
@@ -1026,7 +1032,7 @@ export async function transferSourceExport(
             row.status === 'final' &&
             !row.corrected
           ) {
-            await keepRuling(gameId, seasonId, game.label, result.ruledForfeit);
+            await keepRuling(gameId, seasonId, game.label, result.ruledForfeit, game.week);
           }
           continue;
         }
@@ -1099,7 +1105,7 @@ export async function transferSourceExport(
           // Played, then ruled a forfeit, counted as the old site counted (S-300): the game
           // keeps the ruling and its result is set to it by a standings adjustment.
           if (r.ok && result.ruledForfeit !== undefined) {
-            await keepRuling(gameId, seasonId, game.label, result.ruledForfeit);
+            await keepRuling(gameId, seasonId, game.label, result.ruledForfeit, game.week);
           }
         }
         if (r.ok) made.results += 1;

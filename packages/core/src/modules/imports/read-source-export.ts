@@ -227,7 +227,7 @@ const DATA_OF_TABLE: Readonly<Record<string, keyof SourceData>> = {
   content_blocks: 'siteTexts',
 };
 
-/** The waiting table that holds the old site's settings, and its playoff weeks' key. */
+/** The table that holds the old site's settings (brought since step 2.286), and its playoff weeks' key. */
 const CONTENT_TABLE = 'content_blocks';
 const PLAYOFF_WEEKS_KEY = 'playoffs_by_week';
 
@@ -909,8 +909,8 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       logRows.push({ gameId: gameId.trim(), log: raw['log'] });
     });
   }
-  // The old site's playoff weeks (step 2.302 part b): `content_blocks` stays counted as
-  // waiting, but its `playoffs_by_week` row of a season is read here, `{ "<week>": true }`.
+  // The old site's playoff weeks (step 2.302 part b): `content_blocks` is the old site's
+  // text (step 2.286), and its `playoffs_by_week` row of a season is read here, `{ "<week>": true }`.
   const playoffWeeksOf = new Map<string, number[]>();
   {
     const found = lists.get(CONTENT_TABLE);

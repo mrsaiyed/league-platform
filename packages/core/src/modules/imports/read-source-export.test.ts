@@ -625,7 +625,12 @@ describe('source export reader (step 2.78)', () => {
       [S1, [6, 7]],
       [S2, [2]],
     ]);
-    expect(result.waiting.map((w) => [w.table, w.rows])).toEqual([['content_blocks', 4]]);
+    // Since step 2.286 content_blocks is brought (the old site's text), not waiting.
+    expect(result.waiting).toEqual([]);
+    expect(result.tables.find((t) => t.table === 'content_blocks')).toMatchObject({
+      how: 'brought',
+      read: tables['content_blocks'].length,
+    });
     expect(messages(folder(tables))).toContain(
       'note: content_blocks.json, row 4 marks playoff weeks for no season of the export, so no week of it was marked Playoffs.',
     );
