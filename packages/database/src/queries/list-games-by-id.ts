@@ -12,6 +12,7 @@ export async function listGamesById(
   gameIds: readonly string[],
 ): Promise<readonly GameFacts[]> {
   if (gameIds.length === 0) return [];
+  // Bounded: the games named by id, which the caller already holds.
   const rows = await transactionOf(scope)
     .selectFrom('games')
     .select([

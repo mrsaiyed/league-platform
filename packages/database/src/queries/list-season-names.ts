@@ -6,6 +6,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function listSeasonNames(scope: LeagueScope, seasonId: string): Promise<SeasonNames> {
   const trx = transactionOf(scope);
+  // Bounded: one season's teams.
   const teams = await trx
     .selectFrom('teams')
     .select(['id', 'name'])
@@ -15,6 +16,7 @@ export async function listSeasonNames(scope: LeagueScope, seasonId: string): Pro
     .orderBy('name')
     .orderBy('id')
     .execute();
+  // Bounded: the league's venues, a handful.
   const venues = await trx
     .selectFrom('venues')
     .select(['id', 'name'])
@@ -23,6 +25,7 @@ export async function listSeasonNames(scope: LeagueScope, seasonId: string): Pro
     .orderBy('name')
     .orderBy('id')
     .execute();
+  // Bounded: the league's courts, a few per venue.
   const courts = await trx
     .selectFrom('courts')
     .select(['venue_id', 'name'])

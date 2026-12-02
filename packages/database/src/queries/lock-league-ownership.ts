@@ -21,6 +21,7 @@ export type OwnershipRow = {
 };
 
 export async function lockLeagueOwnership(scope: LeagueScope): Promise<OwnershipNow | undefined> {
+  // Bounded: lock of the named rows, the league of the scope (one row).
   const { rows } = await sql<OwnershipRow>`
     select l.owner_account_id, l.ownership_offered_to_account_id, l.ownership_offered_at,
            l.ownership_offer_owner_stays_admin,

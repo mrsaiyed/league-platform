@@ -33,6 +33,11 @@ export type LogosPorts = {
   readonly logoFile: (leagueId: string, logoId: string) => Promise<Uint8Array | undefined>;
   /** Every logo the league keeps (its own has team null), without the files. */
   readonly logosOf: (leagueId: string) => Promise<readonly LogoRecord[]>;
+  /**
+   * The league's own logo alone, or undefined: what every page's header draws, so a page
+   * view reads one row, not every team logo of every season (step 2.216 fix, M4).
+   */
+  readonly crestOf: (leagueId: string) => Promise<LogoRecord | undefined>;
 };
 
 /** Whom the league's pages are shown to for this request, or null when they are not. */
@@ -89,6 +94,14 @@ export type LogoAddresses = {
 };
 
 /** The addresses of the league's kept logos, each built by the address helper (T-34). */
+/** The address of the league's own logo, the crest read alone (`crestOf`), or null. */
+export function crestAddress(
+  league: Parameters<typeof leagueUrl>[0],
+  crest: LogoRecord | undefined,
+): string | null {
+  return crest === undefined ? null : logoAddresses(league, [crest]).crest;
+}
+
 export function logoAddresses(
   league: Parameters<typeof leagueUrl>[0],
   logos: readonly LogoRecord[],

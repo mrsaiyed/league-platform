@@ -194,14 +194,15 @@ describe('the games area on the database ports', () => {
   });
 
   it("names each game's teams, season and scorekeepers from the league's own rows", async () => {
-    const names = await w.ports.games.namesOf(w.leagueId);
+    const names = await w.ports.games.namesOf(w.leagueId, w.byHand);
     expect(Object.values(names.teams)).toContain('Lakeside Herons');
     expect(Object.keys(names.seasons)).toContain(w.seasonId);
     // The name the seed scorekeeper gave on the one name screen (step 2.128), on every game
     // assigned to them.
     expect(names.scorekeepers[w.byHand[0] ?? '']).toEqual(['Made-up scorer']);
     // Nothing of the other league's.
-    const other = await w.ports.games.namesOf(w.otherLeagueId);
+    // Asked for this league's games in the other league, it names nothing of them.
+    const other = await w.ports.games.namesOf(w.otherLeagueId, w.byHand);
     expect(Object.values(other.teams)).not.toContain('Lakeside Herons');
     expect(Object.values(names.teams)).not.toContain('Maple Comets');
     expect(Object.keys(other.scorekeepers)).not.toContain(w.byHand[0]);
@@ -413,7 +414,9 @@ describe('a scorekeeper assigned to a game who no longer holds a role in the lea
     expect(
       await assignScorekeeper(w.asOwner, { gameId, accountId }, w.ports.games.deps),
     ).toMatchObject({ ok: true });
-    expect((await w.ports.games.namesOf(w.leagueId)).scorekeepers[gameId]).toHaveLength(2);
+    expect((await w.ports.games.namesOf(w.leagueId, [gameId])).scorekeepers[gameId]).toHaveLength(
+      2,
+    );
     await database.withTransaction(w.db, w.asOwner, async (scope) => {
       const access = database.accessStore(scope);
       const held = (await access.listGrants()).filter((g) => g.accountId === accountId);
@@ -421,7 +424,7 @@ describe('a scorekeeper assigned to a game who no longer holds a role in the lea
       for (const grant of held) await access.revokeGrant(grant.id, w.asOwner.accountId);
     });
     // Still assigned, as the row says, and named by nothing: they are not the league's staff.
-    expect((await w.ports.games.namesOf(w.leagueId)).scorekeepers[gameId]).toEqual([
+    expect((await w.ports.games.namesOf(w.leagueId, [gameId])).scorekeepers[gameId]).toEqual([
       'Made-up scorer',
       '',
     ]);

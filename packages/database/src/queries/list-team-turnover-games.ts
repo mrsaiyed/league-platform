@@ -21,6 +21,7 @@ export async function listTeamTurnoverGames(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<TeamOwnTurnoversRecord[]> {
+  // Bounded: one row a team of a game of one season.
   const result = await sql<{
     game_id: string;
     team_id: string;

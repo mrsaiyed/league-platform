@@ -195,7 +195,7 @@ export { updateGameForfeitOldScore } from './update-game-forfeit-old-score.ts';
 export { findGameCorrectedDate } from './find-game-corrected-date.ts';
 export { listResultsBeingCorrected } from './list-results-being-corrected.ts';
 export { findGameState } from './find-game-state.ts';
-export { listGameNames, type GameNamesRows } from './list-game-names.ts';
+export { listGameNames, type AlsoNamedIds, type GameNamesRows } from './list-game-names.ts';
 export { listGamePlayerLines } from './list-game-player-lines.ts';
 export { listGameTeams } from './list-game-teams.ts';
 export { listPeopleForDisplay, type PersonForDisplayRow } from './list-people-for-display.ts';

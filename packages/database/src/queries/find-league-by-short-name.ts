@@ -31,6 +31,7 @@ export async function findLeagueByShortName(
   scope: AppScope,
   shortName: string,
 ): Promise<LeagueByShortName | undefined> {
+  // Bounded: one row, the league that short name belongs to.
   const { rows } = await sql<Row>`
     select league_id, slug, status, in_bin, forwarded
     from public.find_league_by_slug(${shortName})

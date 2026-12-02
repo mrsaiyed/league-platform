@@ -14,6 +14,7 @@ export async function listPlayerTeamLinks(
 ): Promise<PlayerTeamLink[]> {
   // The number is the roster place's: a current place's before a former one's, the
   // greatest when several are alike (a player who left and came back with a new number).
+  // Bounded: one row a player and team of one season.
   const result = await sql<{ person_id: string; team_id: string; jersey_number: string | null }>`
     select person_id, team_id,
            coalesce(max(jersey_number) filter (where current_place),

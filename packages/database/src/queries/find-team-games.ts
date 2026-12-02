@@ -12,6 +12,7 @@ export async function findTeamGames(
   scope: LeagueScope,
   teamId: string,
 ): Promise<{ readonly played: number; readonly toPlay: readonly TeamGameToPlay[] }> {
+  // Bounded: one team's games, a season's worth.
   const rows = await transactionOf(scope)
     .selectFrom('games as g')
     .innerJoin('leagues as l', 'l.id', 'g.league_id')

@@ -109,6 +109,47 @@ export const knownLeagueNames = ['faraj', 'al-hadi', 'tcsaal'];
 /** T-27: where made-up or reference data may name a league (T2 §1, T9 §11). */
 export const leagueNamesAllowedIn = ['supabase/seed/', '/seed/', '/fixtures/', '/__fixtures__/'];
 
+/**
+ * T-907 (step 2.216, T8 §2): folders whose reads must each have a limit, a page or a
+ * comment "// Bounded: <why>" (scripts/structure/bounded-lists.mjs).
+ */
+export const boundedListFolders = ['packages/database/src/queries/'];
+
+/**
+ * T-907: query files with a list read that has no limit and no comment, each with
+ * the reason it stays small. For files another lane holds open, which take a comment
+ * when they are next changed. The list only shrinks: a file whose reads are all
+ * bounded or commented fails the check while it is still listed.
+ */
+export const boundedListReasons = {
+  'packages/database/src/queries/copy-season-setup.ts':
+    "one season's divisions, teams and rosters, copied once into a new season (lane 2.219 holds it).",
+  'packages/database/src/queries/delete-rounds.ts':
+    'the rounds named by id in one season (lane 2.278 holds it).',
+  'packages/database/src/queries/list-game-teams.ts':
+    'the teams named by id, the two of a game (lane 2.219 holds it).',
+  'packages/database/src/queries/list-public-roster.ts': "one team's roster (lane 2.219 holds it).",
+  'packages/database/src/queries/list-public-rosters.ts':
+    "the rosters of the teams named, one season's teams at most (lane 2.219 holds it).",
+  'packages/database/src/queries/list-public-teams.ts': "one season's teams (lane 2.219 holds it).",
+  'packages/database/src/queries/list-season-teams.ts':
+    "the league's running and finished seasons, a few a year (lane 2.219 holds it).",
+  'packages/database/src/queries/list-table-players-to-review.ts':
+    'the players added at the table in one season still to review, a few (lane 2.278 holds it).',
+  'packages/database/src/queries/list-table-teams.ts':
+    "the teams of one game's table, two (lane 2.278 holds it).",
+  'packages/database/src/queries/lock-courts-shared.ts':
+    'locks the courts named, a few, so they are not binned under a save (lane 2.278 holds the lock queries).',
+  'packages/database/src/queries/lock-game-parts-shared.ts':
+    "locks one game's division, two teams, venue and court (lane 2.278 holds the lock queries).",
+  'packages/database/src/queries/lock-rows-shared.ts':
+    'locks the rows named by id, which the caller already holds (lane 2.278 holds the lock queries).',
+  'packages/database/src/queries/lock-team-games.ts':
+    "locks one team's games, a season's worth (lane 2.278 holds it).",
+  'packages/database/src/queries/remove-table-player.ts':
+    "one person's box score lines, read before taking them off a table (lane 2.278 holds it).",
+};
+
 /** SQL may be written only here (T2 §1–2). */
 export const sqlAllowedIn = ['packages/database/', 'supabase/'];
 

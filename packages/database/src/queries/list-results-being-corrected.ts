@@ -26,6 +26,7 @@ export async function listResultsBeingCorrected(
   const found = new Map<string, MarkResult>();
   if (gameIds.length === 0) return found;
   // The games' corrections joined to the games themselves, under one league filter.
+  // Bounded: the corrections of the games named by id, which the caller already holds.
   const rows = await transactionOf(scope)
     .selectFrom('game_corrections')
     .innerJoin('games', (join) =>

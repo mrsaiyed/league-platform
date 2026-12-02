@@ -13,7 +13,7 @@ export async function findLogo(
     .where('league_id', '=', scope.leagueId);
   query =
     teamId === null ? query.where('team_id', 'is', null) : query.where('team_id', '=', teamId);
-  const row = await query.executeTakeFirst();
+  const row = await query.limit(1).executeTakeFirst();
   return row === undefined
     ? undefined
     : { id: row.id, teamId: row.team_id, width: row.width, height: row.height };

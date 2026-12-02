@@ -16,6 +16,7 @@ export async function listSettingValues(
   key: string,
   places: { programId?: string; seasonId?: string },
 ): Promise<SettingValueRow[]> {
+  // Bounded: one setting's stored values, the league's and its programs' and seasons', a few.
   const rows = await transactionOf(scope)
     .selectFrom('setting_values')
     .select(['level', 'value', 'version', 'updated_at'])

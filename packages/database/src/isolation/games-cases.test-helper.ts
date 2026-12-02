@@ -596,9 +596,10 @@ registerIsolationCase({
 
 registerIsolationCase({
   subject: listGameNames,
-  name: "list the scope's teams, seasons and game assignments, the target's assigned game among them",
-  // The target's member is assigned to its upcoming game (two-leagues.test-helper.ts).
-  run: (scope) => listGameNames(scope),
+  name: "name the teams, season and scorekeepers of the target's assigned game, asked by its id",
+  // The target's member is assigned to its upcoming game (two-leagues.test-helper.ts). Since
+  // step 2.216 the read takes the games shown: asked for the target's own game, it finds none.
+  run: (scope, target) => listGameNames(scope, [target.upcomingGameId]),
 });
 
 registerIsolationCase({

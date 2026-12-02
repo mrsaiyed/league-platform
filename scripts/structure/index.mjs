@@ -16,6 +16,7 @@ import * as interfaceText from './interface-text.mjs';
 import * as nodeStrip from './node-strip.mjs';
 import * as leagueGate from './league-gate.mjs';
 import * as noAny from './no-any.mjs';
+import * as boundedLists from './bounded-lists.mjs';
 
 export const checks = [
   importDirections,
@@ -30,6 +31,7 @@ export const checks = [
   nodeStrip,
   leagueGate,
   noAny,
+  boundedLists,
 ];
 
 /** Runs every check (or those whose rule is in `only`) over the repository at `root`. */

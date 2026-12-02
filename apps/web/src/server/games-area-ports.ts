@@ -36,5 +36,17 @@ export type GamesAreaPorts = {
    * the same stores, whose access also lists the league's grants in force.
    */
   readonly scorekeepersDeps: CommandDeps<ScorekeepersTx>;
-  readonly namesOf: (leagueId: string) => Promise<GameNames>;
+  /**
+   * The names beside the games `gameIds` (the games a page shows): their teams, seasons and
+   * scorekeepers only, never the whole league's (step 2.216, T-908); and the teams and
+   * seasons `also` names beside them (the later games' team picker, the earlier rounds').
+   */
+  readonly namesOf: (
+    leagueId: string,
+    gameIds: readonly string[],
+    also?: {
+      readonly teamIds?: readonly string[];
+      readonly seasonIds?: readonly string[];
+    },
+  ) => Promise<GameNames>;
 };

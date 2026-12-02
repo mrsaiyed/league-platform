@@ -8,6 +8,7 @@ export async function findLineageTeamIds(
   scope: LeagueScope,
   teamId: string,
 ): Promise<readonly string[]> {
+  // Bounded: one team's lineage, a team per season of one league.
   const rows = await transactionOf(scope)
     .selectFrom('teams as lineage_team')
     // Each side keeps its own league filter below (each is caught by its own case).

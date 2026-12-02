@@ -130,7 +130,7 @@ export async function TrackerPage({
     const step = liveOfferStep(offers, read.value.gameId, trackerHref, fillHref);
     if (!step.open) return refusal(step.key, step.way);
   }
-  const names = await ports.games.namesOf(here.id);
+  const names = await ports.games.namesOf(here.id, [read.value.gameId]);
   // The title says the game's day and time (checklist A3), in the league's time zone. The
   // scorekeeper's own list of games holds it; a game no longer on that list has none here.
   const listed = await listMyGames(context, {}, ports.games.deps);

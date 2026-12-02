@@ -11,6 +11,7 @@ export async function listGameClashes(
   scope: LeagueScope,
   gameId: string,
 ): Promise<GameAtSameTime[]> {
+  // Bounded: the other games at one game's start time that share its teams or court, a few.
   const { rows } = await sql<{ id: string; home_team_id: string; away_team_id: string }>`
     select o.id, o.home_team_id, o.away_team_id
     from games g

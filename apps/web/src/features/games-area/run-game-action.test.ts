@@ -166,7 +166,10 @@ describe('the games area actions', () => {
     // a game the tracker has recorded plays of offers no form at all (S-46, step 2.154).
     const rows = buildGameRows(
       mine,
-      await ports.namesOf(assignedOnlyLeagueId),
+      await ports.namesOf(
+        assignedOnlyLeagueId,
+        mine.map((g) => g.id),
+      ),
       {
         accountId: keeper,
         isOwner: false,
@@ -206,7 +209,10 @@ describe('the games area actions', () => {
   it('offers forfeit and call-off only at programs where the person may change results', async () => {
     const { ports, games } = setup();
     const list = await games(owner);
-    const names = await ports.namesOf(leagueId);
+    const names = await ports.namesOf(
+      leagueId,
+      list.map((g) => g.id),
+    );
     const limited = {
       accountId: other,
       isOwner: false,
@@ -264,7 +270,10 @@ describe('the games area actions', () => {
     }));
     const rows = buildGameRows(
       list,
-      await ports.namesOf(leagueId),
+      await ports.namesOf(
+        leagueId,
+        list.map((g) => g.id),
+      ),
       {
         accountId: owner,
         isOwner: true,

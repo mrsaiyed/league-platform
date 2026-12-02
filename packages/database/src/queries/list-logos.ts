@@ -4,6 +4,8 @@ import type { LogoRecord } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function listLogos(scope: LeagueScope): Promise<LogoRecord[]> {
+  // Bounded: the league's crest and one logo a team kept, read only by the pages that draw
+  // team logos (every page's header reads the crest alone, findLogo with no team).
   const rows = await transactionOf(scope)
     .selectFrom('logos')
     .select(['id', 'team_id', 'width', 'height'])

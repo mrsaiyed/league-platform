@@ -7,6 +7,7 @@ export async function listStandingsAdjustments(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<readonly SeasonAdjustment[]> {
+  // Bounded: one season's standings adjustments, a handful entered by hand.
   const rows = await transactionOf(scope)
     .selectFrom('standings_adjustments')
     .select([

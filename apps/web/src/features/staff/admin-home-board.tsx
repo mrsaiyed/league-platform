@@ -80,28 +80,25 @@ export async function AdminHomeBoard({
   const seasons = await ports.scheduleAdmin.seasonsOf(league.id, holder);
   const chosen = chooseSeason(seasons, asked);
   const season = seasons.find((s) => s.id === chosen?.id);
-  const [drafted, seasonTeams, needs, postponed, listed, names, clock, walkUps] = await Promise.all(
-    [
-      season === undefined
-        ? undefined
-        : getScheduleDraft(context, { seasonId: season.id }, ports.scheduleAdmin.deps),
-      season === undefined ? [] : ports.scheduleAdmin.teamsOf(league.id, season.id),
-      listGamesNeedingResult(context, {}, ports.games.deps),
-      listPostponedGames(context, {}, ports.games.deps),
-      listMyGames(context, {}, ports.games.deps),
-      ports.games.namesOf(league.id),
-      ports.publicSchedule.clockOf(league.id),
-      // People's own list of walk-ups (step 2.129 part 2): empty for a role that may not see
-      // ages (people.read_sensitive), refused to one without people.read.
-      areas.includes('people')
-        ? listPeople(
-            context,
-            { walkUps: true, limit: walkUpsAsked, privateFields: true },
-            ports.adminPeople.deps,
-          )
-        : undefined,
-    ],
-  );
+  const [drafted, seasonTeams, needs, postponed, listed, clock, walkUps] = await Promise.all([
+    season === undefined
+      ? undefined
+      : getScheduleDraft(context, { seasonId: season.id }, ports.scheduleAdmin.deps),
+    season === undefined ? [] : ports.scheduleAdmin.teamsOf(league.id, season.id),
+    listGamesNeedingResult(context, {}, ports.games.deps),
+    listPostponedGames(context, {}, ports.games.deps),
+    listMyGames(context, {}, ports.games.deps),
+    ports.publicSchedule.clockOf(league.id),
+    // People's own list of walk-ups (step 2.129 part 2): empty for a role that may not see
+    // ages (people.read_sensitive), refused to one without people.read.
+    areas.includes('people')
+      ? listPeople(
+          context,
+          { walkUps: true, limit: walkUpsAsked, privateFields: true },
+          ports.adminPeople.deps,
+        )
+      : undefined,
+  ]);
   const draft = drafted?.ok === true ? drafted.value : undefined;
   // The game lines count the chosen season, as the picker says (step 2.129 fix 1, T-871).
   // The walk-up line does not: it counts the league's walk-ups, as People's own list of
@@ -157,6 +154,11 @@ export async function AdminHomeBoard({
   const today = games.filter((g) => g.isToday);
   const nextDay = today.length > 0 ? undefined : games[0]?.day;
   const shownGames = today.length > 0 ? today : games.filter((g) => g.day === nextDay);
+  // The names of the games shown only, never the whole league's (step 2.216, T-908).
+  const names = await ports.games.namesOf(
+    league.id,
+    shownGames.map((g) => g.id),
+  );
   const times: LeagueTimes = { locale, timeZone: clock.timeZone };
   const home = leagueUrl(league, 'admin');
   return (

@@ -104,6 +104,7 @@ export async function listPublicGames(
       eb.or([eb('games.home_team_id', '=', teamId), eb('games.away_team_id', '=', teamId)]),
     );
   }
+  // Bounded: one season's games, or one team's; the schedule page draws every one (an association's season is paged when it arrives, polish.md).
   const rows = await query
     .orderBy(sql`games.starts_at asc nulls last`)
     .orderBy(sql`games.game_number asc nulls last`)

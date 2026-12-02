@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLogoAddress, logoAnswer, type LogosPorts } from './logos.ts';
+import { crestAddress, isLogoAddress, logoAnswer, type LogosPorts } from './logos.ts';
 
 const leagueId = '01900000-0000-7000-8000-000000000001';
 const logoId = '01900000-0000-7000-8000-0000000000aa';
@@ -43,6 +43,15 @@ describe('logoAnswer', () => {
     }
     // Only the first was asked of the database, and for its own league.
     expect(asked).toEqual([[otherLeague, logoId]]);
+  });
+});
+
+describe('crestAddress', () => {
+  it("gives the crest's address from the crest read alone, null for none (step 2.216 fix)", () => {
+    const league = { slug: 'north-valley' };
+    const crest = { id: logoId, teamId: null, width: 8, height: 8 };
+    expect(crestAddress(league, crest)).toContain(`/logos/${logoId}`);
+    expect(crestAddress(league, undefined)).toBeNull();
   });
 });
 

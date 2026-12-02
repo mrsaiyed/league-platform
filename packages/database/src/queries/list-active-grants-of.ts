@@ -5,6 +5,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { grantColumns, grantFromRow } from './access-rows.ts';
 
 export async function listActiveGrantsOf(scope: LeagueScope, accountId: string): Promise<Grant[]> {
+  // Bounded: one account's roles in one league, a few.
   const rows = await transactionOf(scope)
     .selectFrom('role_grants')
     .select(grantColumns)

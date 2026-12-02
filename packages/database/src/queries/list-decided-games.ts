@@ -9,6 +9,7 @@ export async function listDecidedGames(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<readonly GameRecord[]> {
+  // Bounded: one season's decided games, what its standings are built from; every game is needed.
   const rows = await transactionOf(scope)
     .selectFrom('games')
     .select(gameSummaryColumns)

@@ -19,6 +19,7 @@ export type RosterLineSummary = RosterEntrySummary & {
 };
 
 export async function listRoster(scope: LeagueScope, teamId: string): Promise<RosterLineSummary[]> {
+  // Bounded: one team's roster, everyone who was ever on it.
   const rows = await transactionOf(scope)
     .selectFrom('roster_entries')
     .innerJoin('people', (join) =>

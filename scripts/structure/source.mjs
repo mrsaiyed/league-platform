@@ -255,6 +255,32 @@ const regexAfterPunct = '(,=:[!&|?{};~+-*%>^';
  * - `imports`: every module specifier with its offset, and `typeOnly` when the
  *   import is erased at build time (`import type`, `{ type A }`, `typeof import()`).
  */
+
+/**
+ * The tag of a template literal starting at `start`, and where the tag starts: the
+ * identifier right before the backtick, read past a type argument, so `sql<Row>\`...\``
+ * has the tag `sql` (T-907). Untagged, `at` is the backtick.
+ */
+export function templateTagAt(src, start) {
+  let k = start - 1;
+  while (k >= 0 && /\s/.test(src[k])) k--;
+  // `=> \`...\`` is an arrow's body, not a type argument: no tag.
+  if (src[k] === '>' && src[k - 1] === '=') return { tag: undefined, at: start };
+  if (src[k] === '>') {
+    let depth = 0;
+    for (; k >= 0 && start - k < 400; k--) {
+      if (src[k] === '>' && src[k - 1] !== '=') depth++;
+      else if (src[k] === '<' && --depth === 0) break;
+    }
+    if (depth !== 0) return { tag: undefined, at: start };
+    k--;
+    while (k >= 0 && /\s/.test(src[k])) k--;
+  }
+  const found = /([A-Za-z_$][\w$]*)$/.exec(src.slice(Math.max(0, k - 40), k + 1));
+  if (!found) return { tag: undefined, at: start };
+  return { tag: found[1], at: k + 1 - found[1].length };
+}
+
 export function lex(src) {
   const code = src.split('');
   const bare = src.split('');
@@ -276,7 +302,7 @@ export function lex(src) {
 
   const readTemplate = () => {
     const start = i;
-    const tag = /([A-Za-z_$][\w$]*)\s*$/.exec(src.slice(Math.max(0, start - 40), start))?.[1];
+    const { tag, at: tagStart } = templateTagAt(src, start);
     i++;
     let textFrom = i;
     while (i < src.length && src[i] !== '`') {
@@ -290,7 +316,14 @@ export function lex(src) {
     }
     blank(bare, textFrom, i);
     i = Math.min(src.length, i + 1);
-    literals.push({ kind: 'template', start, end: i, value: src.slice(start + 1, i - 1), tag });
+    literals.push({
+      kind: 'template',
+      start,
+      end: i,
+      value: src.slice(start + 1, i - 1),
+      tag,
+      tagStart,
+    });
   };
 
   const readRegex = () => {

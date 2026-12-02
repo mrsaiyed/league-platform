@@ -32,6 +32,8 @@ For a sense of proportion: size C produces perhaps 30 million tap records a year
 
 **T-150:** each of these is in place from the first stage. They are cheap to build in and expensive to add later.
 
+**T-907:** "every list is paged" is a check. Each query in `packages/database/src/queries` that reads many rows has a limit, a page, or a written reason beside it (`// Bounded: ...`, saying what keeps it small, such as "one game's box score lines"); `npm run check` fails one with none. **T-908:** a page asks for the names of the games it shows (and of the teams and seasons its pickers offer), never every team and season its league ever had; every page's header reads the crest alone.
+
 ## 3. What we do as load grows
 
 | When we see                                     | We do                                                                                                                          |

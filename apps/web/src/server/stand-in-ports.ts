@@ -730,7 +730,12 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     scheduleAdmin: standInSchedule(world),
     publicTeams: standInPublicTeams(world),
     // The made-up stand-in keeps no logos (step 2.274): the pages draw initials and color.
-    logos: { deps: null, logoFile: async () => undefined, logosOf: async () => [] },
+    logos: {
+      deps: null,
+      logoFile: async () => undefined,
+      logosOf: async () => [],
+      crestOf: async () => undefined,
+    },
     signUpMadeUpMember,
     startKeeping: made.startKeeping,
     signUpMadeUpStaff: async () => {

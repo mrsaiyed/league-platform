@@ -8,6 +8,7 @@ export async function listLeftTeamsOfSeason(
   teamIds: readonly string[],
 ): Promise<readonly string[]> {
   if (teamIds.length === 0) return [];
+  // Bounded: one season's teams that left it, a few.
   const rows = await transactionOf(scope)
     .selectFrom('teams')
     .select('id')

@@ -11,6 +11,7 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function lockEntryJerseys(scope: LeagueScope, entryId: string): Promise<boolean> {
   const locked =
+    // Bounded: lock of the named rows, one roster entry's season (one row).
     await sql`select pg_advisory_xact_lock(hashtextextended('roster_jerseys:' || t.season_id::text, 0))
     from public.roster_entries r
     join public.teams t on t.league_id = r.league_id and t.id = r.team_id

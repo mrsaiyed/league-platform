@@ -13,6 +13,7 @@ export type LogosQueries = Pick<
   typeof DatabaseModule,
   | 'withTransaction'
   | 'findLogoFile'
+  | 'findLogo'
   | 'listLogos'
   | 'commandTransaction'
   | 'jobsStore'
@@ -63,5 +64,7 @@ export function databaseLogos(
         : undefined,
     logosOf: (leagueId) =>
       database.withTransaction(db, { leagueId }, (scope) => database.listLogos(scope), page),
+    crestOf: (leagueId) =>
+      database.withTransaction(db, { leagueId }, (scope) => database.findLogo(scope, null), page),
   };
 }

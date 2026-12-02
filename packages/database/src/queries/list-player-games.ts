@@ -12,6 +12,7 @@ export async function listPlayerGames(
   scope: LeagueScope,
   personId: string,
 ): Promise<PlayerGameRecord[]> {
+  // Bounded: one person's box score lines, a game each.
   const rows = await transactionOf(scope)
     .selectFrom('player_game_stats as l')
     .innerJoin('games as g', (join) =>

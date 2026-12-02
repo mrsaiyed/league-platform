@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function hasBinnedGamePart(scope: LeagueScope, gameId: string): Promise<boolean> {
+  // Bounded: one row, the game named by id.
   const result = await sql<{ binned: boolean }>`
     select (
       exists (select 1 from teams t where t.league_id = g.league_id and t.deleted_at is not null

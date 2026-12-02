@@ -48,8 +48,8 @@ async function answer(
   }
   const ports = await webPorts();
   // The name as stored, read now, never from the form.
-  const names = await ports.games.namesOf(view.context.league.id);
   const gameId = text(fields, 'game');
+  const names = await ports.games.namesOf(view.context.league.id, [gameId]);
   return answerSaved(
     context,
     {

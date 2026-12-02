@@ -9,6 +9,7 @@ export async function listExpiredExports(
   scope: LeagueScope,
   now: Date,
 ): Promise<{ id: string; version: number }[]> {
+  // Bounded: the league's expired exports, a few a season, cleared as they are found.
   return transactionOf(scope)
     .selectFrom('exports')
     .select(['id', 'version'])

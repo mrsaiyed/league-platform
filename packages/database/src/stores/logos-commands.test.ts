@@ -19,7 +19,7 @@ import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/index.ts';
-import { findLogoFile, listLogos } from '../queries/index.ts';
+import { findLogo, findLogoFile, listLogos } from '../queries/index.ts';
 import { freshSchema, newLeague, newSeason, newTeam } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
@@ -83,6 +83,10 @@ describe('a logo kept beside its team and its league (0046)', () => {
       ]),
     );
     expect(await read(a.leagueId)).toHaveLength(2);
+    // The crest read alone, what every page's header draws (step 2.216 fix, M4).
+    expect(
+      await withTransaction(db, { leagueId: a.leagueId }, (scope) => findLogo(scope, null)),
+    ).toEqual({ id: crest.value.logoId, teamId: null, width: 16, height: 16 });
     expect(await file(a.leagueId, second.value.logoId)).toEqual(png);
     expect(await file(a.leagueId, first.value.logoId)).toBeUndefined();
     expect(await removeTeamLogo(a.as, { teamId: a.teamId }, deps)).toEqual({

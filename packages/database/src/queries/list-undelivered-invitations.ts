@@ -14,6 +14,7 @@ function reasonOf(status: string, blockedFor: string | null): EmailBlock | null 
 export async function listUndeliveredInvitations(
   scope: LeagueScope,
 ): Promise<UndeliveredInvitation[]> {
+  // Bounded: one invitation's emails, a few tries.
   const rows = await transactionOf(scope)
     .selectFrom('email_deliveries')
     .select(['invitation_id', 'status', 'blocked_for'])

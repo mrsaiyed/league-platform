@@ -6,6 +6,7 @@ export async function listPlayerSeasonTotals(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<PlayerTotalsRecord[]> {
+  // Bounded: one season's player totals, one row a player, for its statistics page.
   const rows = await transactionOf(scope)
     .selectFrom('season_player_totals')
     .select(['person_id', 'games_played', 'seconds_played', 'seconds_games', 'stats'])

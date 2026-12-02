@@ -12,6 +12,7 @@ export async function listStaffSeasonTeams(
   scope: LeagueScope,
   seasonId: string,
 ): Promise<TeamSummary[]> {
+  // Bounded: one season's teams.
   const rows = await transactionOf(scope)
     .selectFrom('teams')
     .select(teamSummaryColumns)

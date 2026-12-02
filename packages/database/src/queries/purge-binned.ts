@@ -22,6 +22,7 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
 
   // First, so what only a binned game or adjustment kept can go below. The function
   // names the league set for the transaction itself; never sooner than 30 days.
+  // Bounded: one row, the counts the purge function returns.
   const gamesGone = await sql<{ adjustments: number; games: number }>`
     select adjustments, games from public.purge_binned_games(${at}::timestamptz)
   `.execute(trx);
@@ -43,6 +44,7 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
     returning v.id
   `.execute(trx);
 
+  // Bounded: the teams binned in one league over 30 days ago, few, and each one deleted below.
   const eligibleTeams = await sql<{ id: string }>`
     select t.id from teams t
     where t.league_id = ${league} and t.deleted_at <= ${at}::timestamptz
@@ -128,6 +130,7 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
     returning p.id
   `.execute(trx);
 
+  // Bounded: a write in a select: it empties each person binned before the cut-off and returns nothing the code reads.
   // A person kept for their history is erased in place instead of kept whole (step
   // 2.114, T-527): name, birth date, contact email and profile link emptied by
   // empty_binned_person (0035), the lines kept nameless. One already emptied is left alone.

@@ -11,6 +11,7 @@ const cellOf = (value: unknown): ExportCell =>
       : JSON.stringify(value);
 
 export async function listExportStatistics(scope: LeagueScope): Promise<ExportStatisticRow[]> {
+  // Bounded: an export is the whole league by design (the admin's own copy), built in the worker, never while a person waits.
   const rows = await transactionOf(scope)
     .selectFrom('player_game_stats as x')
     .innerJoin('games as g', (j) =>
