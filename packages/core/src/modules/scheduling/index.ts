@@ -2,6 +2,16 @@
 export { applyDraftChange, type ApplyChangeResult } from './rules/apply-change.ts';
 export { applyDraft, type ApplyDraftResult } from './rules/apply-draft.ts';
 export { findClashes } from './rules/find-clashes.ts';
+export {
+  bracketProblems,
+  bracketWinner,
+  fillBracket,
+  type BracketGame,
+  type BracketProblem,
+  type BracketSide,
+  type BracketSlot,
+  type FilledSlot,
+} from './bracket.ts';
 export type {
   ChangeError,
   Clash,
