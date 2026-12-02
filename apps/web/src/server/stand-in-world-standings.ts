@@ -6,6 +6,8 @@
 // rebuildSeason saved from the results, never written by hand. And the leagues module's
 // settings rows, the one place every area reads what League settings saved.
 import type { LeagueWording } from '@srleagues/contracts';
+import type { LeagueTexts } from '@srleagues/core';
+import type { LeagueSiteTexts } from './league-site.ts';
 import {
   leagueStatuses,
   rulesOfGame,
@@ -101,6 +103,18 @@ const standInWording = new Map<string, LeagueWording>();
 /** A made-up league's words, for its pages (league-site.ts); undefined if it set none. */
 export const standInWordingOf = (leagueId: string): LeagueWording | undefined =>
   standInWording.get(leagueId);
+/** Each made-up league's own site texts (step 2.285), set through League settings → Your site. */
+// The contact email is read from the world when a page is drawn, not kept at the save, so a
+// later change of the league's email shows at once (2.285 review, finding 9).
+const standInTexts = new Map<
+  string,
+  { readonly texts: LeagueTexts; readonly contactEmail: () => string | null }
+>();
+/** A made-up league's site texts, for its pages (league-site.ts); undefined if it set none. */
+export const standInTextsOf = (leagueId: string): LeagueSiteTexts | undefined => {
+  const kept = standInTexts.get(leagueId);
+  return kept === undefined ? undefined : { ...kept.texts, contactEmail: kept.contactEmail() };
+};
 export function worldStandingsStore(
   s: LeagueWorld,
   /** The world's clock: when a coin flip is recorded. */
@@ -570,6 +584,7 @@ export function worldLeaguesStores(
     // lookups read, so the old short name forwards as a former one does.
     setName: async (name, version) => changeStandInLeague(s.leagueId, version, { name }),
     createLeague: notYet('leagues.createLeague'),
+    leaguesStartedToday: notYet('leagues.leaguesStartedToday'),
     renameShortName: async (slug, version) =>
       cast === undefined ? undefined : renameStandInLeague(cast, everyLeague, slug, version),
     // Publishing a made-up draft (step 2.240): the state is kept beside the cast's
@@ -613,6 +628,23 @@ export function worldLeaguesStores(
     setWording: async (wording, version) => {
       const next = changeStandInLeague(s.leagueId, version);
       if (next !== undefined) standInWording.set(s.leagueId, wording);
+      return next;
+    },
+    leagueTexts: async () => {
+      const kept = standInTexts.get(s.leagueId);
+      if (kept !== undefined) return kept.texts;
+      return {
+        description: null,
+        about: null,
+        rules: null,
+        contactLink: null,
+        showContactEmail: false,
+      };
+    },
+    setTexts: async (texts, version) => {
+      const next = changeStandInLeague(s.leagueId, version);
+      if (next !== undefined)
+        standInTexts.set(s.leagueId, { texts, contactEmail: () => s.contactEmail });
       return next;
     },
     setAudience: async (audience, version, unlist) => {

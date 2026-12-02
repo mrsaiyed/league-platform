@@ -11,7 +11,13 @@ export {
   waitingQuestionWords,
   type AccountMenu,
 } from './account-menu.ts';
-export { currentMenuPage, type MenuPage } from './current-menu-page.ts';
+export {
+  currentMenuPage,
+  isOwnTextPage,
+  ownTextPages,
+  type MenuPage,
+  type OwnTextPage,
+} from './current-menu-page.ts';
 export { DesignStyle, displayStylesheet, displayStylesheetMark } from './design-style.tsx';
 export { headerSeason, type HeaderSeason } from './header-season.ts';
 export { LeagueNotice } from './league-notice.tsx';

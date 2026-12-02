@@ -14,6 +14,7 @@ import {
   clearSetting,
   clearSettingFor,
   createLeague,
+  startLeague,
   createSeason,
   defineSetting,
   invite,
@@ -31,6 +32,7 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
+  setLeagueTexts,
   setLeagueWording,
   applyLeagueType,
   chooseLeagueType,
@@ -82,6 +84,7 @@ import {
   updateLeagueAudience,
   updateLeagueName,
   updateLeagueProfile,
+  updateLeagueTexts,
   updateLeagueWording,
   updateLeagueSetup,
   updateLeagueStatus,
@@ -201,6 +204,23 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: updateLeagueTexts,
+  name: "keep the scope's league's own site texts (step 2.285)",
+  run: (scope) =>
+    updateLeagueTexts(
+      scope,
+      {
+        description: 'Harness nights',
+        about: 'About the harness.',
+        rules: null,
+        contactLink: 'https://social.example.org/harness',
+        showContactEmail: true,
+      },
+      1,
+    ),
+});
+
+registerIsolationCase({
   subject: updateLeagueWording,
   name: "keep the scope's league's own words (step 2.139)",
   run: (scope) => updateLeagueWording(scope, { division: { one: 'Harness group' } }, 1),
@@ -245,6 +265,18 @@ registerCommandCase(setLeagueWording, harnessTx, {
       teamLeader: { one: '', many: '' },
       club: { one: '', many: '' },
     },
+    version: 1,
+  }),
+});
+
+registerCommandCase(setLeagueTexts, harnessTx, {
+  name: "change the league's own words on its site as its owner (step 2.285)",
+  input: () => ({
+    description: 'Harness league',
+    about: 'About the harness league.',
+    rules: '',
+    contactLink: 'https://social.example.org/harness',
+    showContactEmail: true,
     version: 1,
   }),
 });
@@ -429,6 +461,26 @@ registerIsolationCase({
       runAsApp(createLeague, harnessTx, fresh, {
         ...newLeagueInput(scope.accountId),
         firstSeason: { slug: 'harness-first', name: 'Harness first season' },
+      }),
+    ),
+});
+
+// Step 2.289: a signed-in person starts a league of their own, in a fresh league id, as
+// the run's own account (the owner is the context's, never the input's). It first takes the
+// person's starting lock and counts their own starts across every league (0052): one number
+// about that account, never another league's row. The refusals (an existing league's id, a
+// start not the person's) are on the real database in tests/real-postgres/start-league-race.test.ts.
+registerIsolationCase({
+  subject: startLeague,
+  name: 'start a league owned by the run account, in a fresh league id',
+  run: (scope) =>
+    inFreshLeague(scope, (fresh) =>
+      runAsApp(startLeague, harnessTx, fresh, {
+        slug: 'harness-started-league',
+        name: 'Harness started league',
+        timeZone: 'America/Chicago',
+        sportKey: 'basketball',
+        perDay: 50,
       }),
     ),
 });

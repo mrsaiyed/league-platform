@@ -4,6 +4,7 @@ import type { JsonObject, JsonValue } from '../db/schema-types.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   copySeasonSetup,
+  countLeaguesStartedToday,
   countPrograms,
   deleteSettingValue,
   findCurrentLeague,
@@ -14,6 +15,7 @@ import {
   findLeagueContactEmail,
   findLeagueProfile,
   findLeagueSetup,
+  findLeagueTexts,
   findLeagueWording,
   findProgramId,
   findPublishedDesign,
@@ -35,6 +37,7 @@ import {
   updateLeagueName,
   updateLeagueProfile,
   updateLeagueSetup,
+  updateLeagueTexts,
   updateLeagueWording,
   updateLeagueStatus,
   updateSeason,
@@ -70,6 +73,7 @@ export function leaguesStore(
     isPlatformStaff: async () =>
       scope.accountId !== null && platformStaff.includes(scope.accountId),
     createLeague: (league) => insertLeague(scope, league),
+    leaguesStartedToday: () => countLeaguesStartedToday(scope),
     renameShortName: (slug, version, forwardMonths) =>
       renameLeagueSlug(scope, slug, version, forwardMonths),
     setStatus: (status: LeagueStatus, version) => updateLeagueStatus(scope, status, version),
@@ -80,6 +84,14 @@ export function leaguesStore(
     changeSetup: (change) => updateLeagueSetup(scope, change),
     leagueWording: () => findLeagueWording(scope),
     setWording: (wording, version) => updateLeagueWording(scope, wording, version),
+    // The league's own site texts (step 2.285), without the contact email itself.
+    leagueTexts: async () => {
+      const found = await findLeagueTexts(scope);
+      if (found === undefined) return undefined;
+      const { description, about, rules, contactLink, showContactEmail } = found;
+      return { description, about, rules, contactLink, showContactEmail };
+    },
+    setTexts: (texts, version) => updateLeagueTexts(scope, texts, version),
     setAudience: (audience, version, unlist) =>
       updateLeagueAudience(scope, audience, version, unlist),
     findProgram: async (programId) => {

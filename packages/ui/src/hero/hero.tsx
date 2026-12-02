@@ -99,7 +99,11 @@ export function Hero({
               </>
             )}
           </h1>
-          {text ? <p className="ui-hero-text">{text}</p> : null}
+          {text ? (
+            <p className="ui-hero-text" dir="auto">
+              {text}
+            </p>
+          ) : null}
           {actions.length > 0 ? (
             <div className="ui-hero-actions">
               {actions.map((action) => (

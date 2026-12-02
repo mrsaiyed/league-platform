@@ -71,9 +71,11 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * lock-team-games.ts's sessions read, keyed by the game ids its league-filtered lock chose
  * (148). Its fix 1: the review's jersey lock moved to lock-entry-jerseys.ts, whose own
  * cases catch its filter, and change-table-player's rename, which runs only once its
- * league-filtered entry update found the entry, took its excuse (148).
+ * league-filtered entry update found the entry, took its excuse (148). Step 2.289 added
+ * count-leagues-started-today.ts, only calling an owner-run function of 0052 that counts the
+ * transaction's own account's starts in every league, by design (T-923, 149).
  */
-const reviewedExcused = 148;
+const reviewedExcused = 149;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

@@ -126,8 +126,8 @@ const groupWords: Readonly<Record<LeagueGroup, TextKey>> = {
 /**
  * The account page's list of the person's leagues (step 2.292, P6): grouped by role, the
  * leagues they own first, each with its sport and whether it is a draft or published, and
- * then `startALeague`, the slot step 2.289's "Start a league" is drawn in when it is on
- * (nothing until that step lands). With none, it says what will appear here.
+ * then `startALeague`, the slot step 2.289's "Start a league" is drawn in when its switch is on
+ * (the account page passes null when it is off). With none, it says what will appear here.
  */
 export function AccountLeaguesList({
   leagues,

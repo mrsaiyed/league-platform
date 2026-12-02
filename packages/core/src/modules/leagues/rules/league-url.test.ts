@@ -21,6 +21,8 @@ describe('leagueUrl (T-34)', () => {
     expect(leagueUrl(north, 'standings')).toBe('/north-league/standings');
     expect(leagueUrl(north, 'stats')).toBe('/north-league/stats');
     expect(leagueUrl(north, 'teams')).toBe('/north-league/teams');
+    expect(leagueUrl(north, 'about')).toBe('/north-league/about');
+    expect(leagueUrl(north, 'rules')).toBe('/north-league/rules');
     expect(leagueUrl(north, 'team', { team: 'lions' })).toBe('/north-league/teams/lions');
     expect(leagueUrl(north, 'player', { player: 'p-7' })).toBe('/north-league/players/p-7');
     expect(leagueUrl(north, 'game', { game: 'g1' })).toBe('/north-league/games/g1');
@@ -35,7 +37,7 @@ describe('leagueUrl (T-34)', () => {
       expect(leagueUrl(north, page)).toBe(`/north-league/${page}`);
     }
     expect(leagueUrl(north, 'club', { club: 'east-high' })).toBe('/north-league/clubs/east-high');
-    expect(leagueUrl(north, 'page', { page: 'about' })).toBe('/north-league/about');
+    expect(leagueUrl(north, 'page', { page: 'history' })).toBe('/north-league/history');
   });
 
   it('builds the admin, its areas and the tracker', () => {
@@ -186,6 +188,7 @@ describe('the names the site uses under a league', () => {
   it('are the first fixed part of every page address', () => {
     expect([...leagueSiteNames].sort()).toEqual(
       [
+        'about',
         'admin',
         'awards',
         'clubs',
@@ -198,6 +201,7 @@ describe('the names the site uses under a league', () => {
         'news',
         'players',
         'register',
+        'rules',
         'schedule',
         'score',
         'sponsors',
@@ -207,7 +211,9 @@ describe('the names the site uses under a league', () => {
       ].sort(),
     );
     expect(isLeagueSiteName('Schedule')).toBe(true);
-    expect(isLeagueSiteName('about')).toBe(false);
+    // About and Rules are the league's own texts (step 2.285); a page the admin makes is not.
+    expect(isLeagueSiteName('about')).toBe(true);
+    expect(isLeagueSiteName('history')).toBe(false);
   });
 
   it('cover every page in the table', () => {

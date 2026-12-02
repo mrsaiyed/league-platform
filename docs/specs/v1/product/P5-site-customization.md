@@ -45,6 +45,8 @@ The admin sees the menu as a list they can drag to reorder. They can rename any 
 
 Every page is a stack of **sections**. A league starts with the standard pages already built: Home, Schedule, Standings, Teams, Stats, and whichever optional ones are switched on (Awards, Draft, Media, Sponsors, News, About, Register). The admin can change the sections on any of them and create new pages from scratch.
 
+As built in step 2.285 (T-922, S-283, before the page builder): League settings → League → "Your site" holds four optional plain texts of the league's own. The description is the line under the league's name on its home; About and Rules are pages of their own (`/{league}/about`, `/{league}/rules`, from the address helper), in the menu only when written, and "not found" when empty; the contact link is shown at the foot of every page once given, and the contact email beside it only when the admin ticks "Show our contact email on the site" (off until ticked). The words `about` and `rules` are site names under a league: no program or custom page takes them. Text is shown escaped, never as HTML; a blank line starts a paragraph.
+
 **Sections that show the league's own data**
 
 | Section              | Options                                                                            |

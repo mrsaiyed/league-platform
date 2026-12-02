@@ -76,7 +76,7 @@ export function ProfilePanel({
   /** The form just saved and its "Saved" words, from the one-time notice. */
   readonly saved?: { readonly form: ProfileFormName; readonly text: string } | undefined;
   /** Only this form, on its own page (step 2.267 part 3, T-822); else all four. */
-  readonly only?: Exclude<ProfileFormName, 'words'> | undefined;
+  readonly only?: Exclude<ProfileFormName, 'words' | 'site'> | undefined;
 }) {
   const shows = (form: ProfileFormName) => only === undefined || only === form;
   const disabled = !mayChange;

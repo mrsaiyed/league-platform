@@ -10,6 +10,8 @@ export const leagueProfileChanged = 'leagues.profile_changed';
 export const leagueAudienceChanged = 'leagues.audience_changed';
 /** The league's own words changed (step 2.139, U-4). */
 export const leagueWordingChanged = 'leagues.wording_changed';
+/** The league's own site texts changed (step 2.285): description, About, Rules, contact link. */
+export const leagueTextsChanged = 'leagues.texts_changed';
 export {
   leagueSettingChanged,
   leagueStatusChanged,

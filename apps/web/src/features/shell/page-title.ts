@@ -6,7 +6,7 @@
 import { adminAreas, leagueUrl, type AdminArea, type LeagueAddressee } from '@srleagues/core';
 import type { Metadata } from 'next';
 import { t } from '../../server/messages.ts';
-import { menuPageAt } from './current-menu-page.ts';
+import { isOwnTextPage, menuPageAt, type OwnTextPage } from './current-menu-page.ts';
 
 /** What a page is called before the league's name, and the sentence its preview gives. */
 export type PageWords = { readonly name: string | null; readonly sentence: string };
@@ -39,10 +39,14 @@ export function pageWordsAt(
   path: string,
   viewer: PageViewer,
   shownArea: (area: AdminArea) => boolean,
+  /** The league's own pages it has written (step 2.285); an unwritten one is "not found". */
+  written: readonly OwnTextPage[] = [],
 ): PageWords | null {
   const at = plain(path);
   const named = { league: leagueName };
   const menu = menuPageAt(league, path);
+  // An About or Rules page not written answers "not found": no tab title or preview of its own.
+  if (menu !== null && isOwnTextPage(menu.page) && !written.includes(menu.page)) return null;
   if (menu !== null && menu.page === 'home') {
     return { name: null, sentence: t('page.preview.home', named) };
   }
