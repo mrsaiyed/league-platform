@@ -99,7 +99,7 @@ export const enGame = {
   'game.playedOn': 'Played {when}',
   'game.player': '{name}',
   'game.playerJersey': '#{jersey} {name}',
-  'game.playersHidden': "Only this team's total is shown. Its players' numbers are not public.",
+  'game.playersHidden': "This team shows its total only. Its players' statistics are not public.",
   // Under a box score whose Total's points are a final score its players' points do not
   // add up to, more or fewer (S-26 as changed by step 2.196): the score stands, no row is
   // made up.

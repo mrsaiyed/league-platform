@@ -337,7 +337,7 @@ if (browser !== null) {
       ]);
       const stats = owner.page.locator('form[data-form=team-stats]');
       await stats.locator('select[name=statsVisibility]').selectOption('staff');
-      await stats.getByRole('button', { name: 'Save who sees the numbers' }).click();
+      await stats.getByRole('button', { name: 'Save who sees the statistics' }).click();
       await answered(owner.page, /Saved/, 15_000);
       await owner.page.reload();
       note(

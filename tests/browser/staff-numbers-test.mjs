@@ -13,7 +13,7 @@
 //   are (the whole page and its data, but for a team page's roster, which names everyone);
 // - after the page, its script asks once (`private, no-store`); the visitor and the Herons'
 //   coach are answered `{"more":null}` and see no Otters player; the Otters' coach and the
-//   admin see the Otters' players, with the note that these numbers are not public;
+//   admin see the Otters' players, with the note that these statistics are not public;
 // - the address it asks names no player and no number;
 // - signed out, the Back button brings back no Otters player, and the next person on the
 //   same device sees none; a session ended in another tab shows none once the tab is seen
@@ -187,14 +187,14 @@ if (browser !== null) {
       page.locator('a.staff-row-link', { hasText: 'Lakeside Otters' }).click(),
     ]);
     await page
-      .getByLabel("Who sees this team's players' numbers")
+      .getByLabel("Who sees this team's players' statistics")
       .selectOption({ label: "Only the team's staff and the league's admins" });
     // Said beside the form (step 2.155), with scripts on or off.
     await Promise.all([
       page
-        .locator('[role=status]', { hasText: 'Saved: who sees the numbers of' })
+        .locator('[role=status]', { hasText: 'Saved: who sees the statistics of' })
         .waitFor({ timeout: 10_000 }),
-      page.getByRole('button', { name: 'Save who sees the numbers' }).click(),
+      page.getByRole('button', { name: 'Save who sees the statistics' }).click(),
     ]);
     await context.close();
   });
@@ -305,7 +305,7 @@ if (browser !== null) {
             noteShown &&
               // Its title is drawn in capitals by the page's styles.
               noteText.toLowerCase().includes('not public: shown to you as staff') &&
-              noteText.includes("The players' numbers of Lakeside Otters are shown only"),
+              noteText.includes("The players' statistics of Lakeside Otters are shown only"),
             noteText,
           );
         } else {

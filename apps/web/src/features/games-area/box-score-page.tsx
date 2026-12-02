@@ -240,8 +240,20 @@ export async function BoxScorePage({
     then: 'games',
   };
   const sides = [
-    { teamId: game.awayTeamId, name: awayName, score: game.awayScore, field: 'awayScore' },
-    { teamId: game.homeTeamId, name: homeName, score: game.homeScore, field: 'homeScore' },
+    {
+      teamId: game.awayTeamId,
+      name: awayName,
+      score: game.awayScore,
+      field: 'awayScore',
+      scoreKey: 'admin.games.scoreOfAway',
+    },
+    {
+      teamId: game.homeTeamId,
+      name: homeName,
+      score: game.homeScore,
+      field: 'homeScore',
+      scoreKey: 'admin.games.scoreOfHome',
+    },
   ] as const;
   const teams: readonly SheetTeam[] = sides.map((side) => ({
     teamId: side.teamId,
@@ -252,7 +264,7 @@ export async function BoxScorePage({
     ),
     score: {
       field: side.field,
-      label: t('admin.games.scoreOf', { team: side.name }),
+      label: t(side.scoreKey, { team: side.name }),
       saved: side.score === null ? '' : String(side.score),
     },
     wrongScore: t('admin.boxScore.refused.score', { team: side.name }),

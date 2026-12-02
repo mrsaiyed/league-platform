@@ -21,25 +21,25 @@ export const enAdminTeams = {
     'The roster or the league list could not be read just now. Reload the page to try again.',
   'adminTeams.add.role': 'Role',
   'adminTeams.add.submit': 'Add to the roster',
-  'adminTeams.add.title': 'Add a player',
+  'adminTeams.add.title': 'Add someone to this team',
   'adminTeams.allTeams': 'All teams',
   'adminTeams.byNumber': '#{number}',
   // A team form refused because the team or the line changed meanwhile (step 2.155 part 3):
   // the screen keeps what was typed and shows "Saved now" beside it, and this says so.
   'adminTeams.changedMeanwhile':
     'Someone else changed this team since you opened this page, so it was not saved. What you typed is kept, and beside each box that differs is what is saved now. Save again to replace it with yours.',
-  'adminTeams.confirm': 'Yes, I am sure',
+  'adminTeams.confirm': 'Yes, I am sure: move it to the bin',
   // A refused "Add team", beside the box it is about (step 2.155): each names its box.
   'adminTeams.create.problem.color':
     'The color could not be read. Choose it again, or choose “No team color”.',
   'adminTeams.create.problem.name': "The team's name is needed, at most 120 characters.",
   'adminTeams.create.problem.shortName':
-    'The short name can have only lower-case letters, numbers and single hyphens, like blue-jays.',
+    'The web address name can have only small letters, numbers and single dashes, like blue-jays.',
   // At the top of the new team's own page, beside its name, once (step 2.155).
   'adminTeams.create.saved': 'Saved: {name} was added to the season.',
   'adminTeams.create.submit': 'Add team',
   'adminTeams.create.title': 'Add a team',
-  'adminTeams.done.added': 'The player was added to the roster.',
+  'adminTeams.done.added': 'Added to the roster.',
   'adminTeams.done.left': 'The player was marked as having left.',
   'adminTeams.done.moved': 'The roster order was saved.',
   'adminTeams.done.putBack':
@@ -67,9 +67,10 @@ export const enAdminTeams = {
   // A team's color is a choice of two (step 2.170): none, the league's own colors, or this one.
   'adminTeams.field.noTeamColor': 'No team color',
   'adminTeams.field.rosterVisibility': 'Who sees the people on this team',
-  'adminTeams.field.shortName': "Short name, used in the team's address",
-  'adminTeams.field.shortNameHint': 'Lower-case letters and numbers, with single hyphens.',
-  'adminTeams.field.statsVisibility': "Who sees this team's players' numbers",
+  'adminTeams.field.shortName':
+    'Web address name (we make one from the name if you leave this empty)',
+  'adminTeams.field.shortNameHint': 'Small letters, numbers and single dashes, like gym-rats.',
+  'adminTeams.field.statsVisibility': "Who sees this team's players' statistics",
   'adminTeams.field.thisColor': 'This color',
   // A refusal said beside the box it is about, naming it (step 2.155).
   'adminTeams.fieldRefused': '{field}: {why}',
@@ -177,12 +178,12 @@ export const enAdminTeams = {
     'A reminder: this roster has {count} of the {min} players the season asks for at least. Nothing is stopped.',
   'adminTeams.roster.entryLabel': 'The roster line of {name}',
   'adminTeams.roster.leftLine': '{name}, left on {date}',
-  'adminTeams.roster.leftOn': 'Left on',
+  'adminTeams.roster.leftOn': 'Left the team on',
   'adminTeams.roster.leftOnHelp': 'The day they left: today or a day before.',
   'adminTeams.roster.leftTitle': 'Left the team',
   'adminTeams.roster.locksOn':
     'Rosters in this season lock on {date}. From that day on only the owner and admins change a roster.',
-  'adminTeams.roster.markLeft': 'Mark as left',
+  'adminTeams.roster.markLeft': 'Mark as left the team',
   'adminTeams.roster.moveDown': 'Move down',
   'adminTeams.roster.moveUp': 'Move up',
   'adminTeams.roster.name': 'Name',
@@ -235,20 +236,20 @@ export const enAdminTeams = {
   'adminTeams.saved.logoRemoved':
     'Removed: the logo of {name}. Its initials and color show in its place.',
   'adminTeams.saved.rosterShown': 'Saved: who sees the roster of {name}.',
-  'adminTeams.saved.stats': 'Saved: who sees the numbers of {name}.',
+  'adminTeams.saved.stats': 'Saved: who sees the statistics of {name}.',
   'adminTeams.savedNow': 'Saved now:',
   'adminTeams.savedNowNothing': '(nothing)',
   'adminTeams.seasonLine': 'Teams of {season}',
   'adminTeams.stats.everyone': 'Everyone',
   'adminTeams.stats.staff': "Only the team's staff and the league's admins",
-  'adminTeams.stats.submit': 'Save who sees the numbers',
-  'adminTeams.stats.title': "Who sees this team's numbers",
+  'adminTeams.stats.submit': 'Save who sees the statistics',
+  'adminTeams.stats.title': "Who sees this team's statistics",
   // A name or short name another team of the season has (step 2.170), naming it: a short
   // name made from the name, not typed, is said as the name it came from.
   'adminTeams.taken.madeShortName':
-    'Another team this season has the short name {shortName}, which was made from this name. Type a short name of its own.',
+    'Another team this season has the web address name {shortName}, which was made from this name. Type a web address name of its own.',
   'adminTeams.taken.name': 'Another team this season is already called {name}.',
   'adminTeams.taken.shortName':
-    'Another team this season already has the short name {shortName}. Choose another.',
-  'adminTeams.team.sub': 'This team’s details, who sees its numbers, and its roster.',
+    'Another team this season already has the web address name {shortName}. Choose another.',
+  'adminTeams.team.sub': 'This team’s details, who sees its statistics, and its roster.',
 } as const;
