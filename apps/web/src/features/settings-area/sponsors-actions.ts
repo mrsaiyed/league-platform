@@ -15,7 +15,7 @@ import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
-import { answerSavedAt, refusedWith, typedOf, type FormState } from '../list-forms/index.ts';
+import { answerSaved, refusedWith, typedOf, type FormState } from '../list-forms/index.ts';
 import { problemKey } from './answer.ts';
 import { settingAddress } from './section-address.ts';
 import { sponsorsPlace } from './sponsors-place.ts';
@@ -47,8 +47,12 @@ async function runSponsorForm(
     const why = t(problemKey({ problem: `${commandName}.${code}` }) ?? 'error.unknown');
     return refusedWith(code, fields, code === 'invalid-input' ? boxes : [], why);
   }
+  // The panel's own page drawn again in place when the app's scripts sent the form (as the
+  // divisions screen), else the browser sent back to it. A server action's redirect to the
+  // page it came from (only its #… new) showed no "Saved" on a browser's first change: the
+  // notice was taken by a draw the browser did not show (step 2.283 close).
   const at = settingAddress(view.context.league, 'league', 'site');
-  return answerSavedAt(
+  return answerSaved(
     context,
     { screen: 'sponsors', thing: fields['sponsor'] ?? fields['season'] ?? '', said: 'saved' },
     `${at}#${sponsorsPlace}`,

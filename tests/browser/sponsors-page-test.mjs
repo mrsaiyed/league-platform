@@ -249,20 +249,16 @@ async function checkSponsorsPage(page, label, names) {
 }
 
 /**
- * Sends one sponsor form and waits for the browser to land on the sponsors' place (the
- * answer's address); whether it did. What was saved is read back on the pages after. The
- * panel's "Saved" is not waited for: with scripts on, the first change in a browser lands
- * without it (a fault noted in the lane note, not hidden here).
+ * Sends one sponsor form and waits for the panel's own "Saved" (its mark), the first change
+ * in a browser too; whether it came. What was saved is read back on the pages after.
  */
 async function sendAndSaved(page, form) {
   await page.waitForLoadState('networkidle');
-  const before = page.url();
   await form.locator('button[type=submit]').first().click();
   try {
-    await page.waitForURL((url) => url.hash === '#league-sponsors' && url.href !== before, {
-      timeout: 15_000,
-    });
-    await page.locator('section.settings-sponsors').waitFor({ timeout: 15_000 });
+    await page
+      .locator('section.settings-sponsors [data-said="saved"]')
+      .waitFor({ timeout: 15_000 });
     return true;
   } catch {
     return false;

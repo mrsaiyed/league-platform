@@ -2582,6 +2582,7 @@ const settingNeeds: Readonly<Record<string, Permission>> = {
   'site.notice': 'league.settings',
   'site.playerPages': 'league.settings',
   'site.awards': 'league.settings',
+  'site.sponsors': 'league.settings',
   'statistics.leadersForFoulsAndTurnovers': 'league.settings',
   'statistics.minimumGamesToRank': 'league.settings',
   'teams.mayChooseStatsLevel': 'league.settings',
