@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 20:13 UTC — Step 2.301 landed (2026-12-02, twenty-second Opus lead): the walk page and transfer pages name faraj_data.json and take a file's path; one GitHub pass (USAGE rule 17).
+
 - 2026-12-02 20:00 UTC — Step 2.284 landed (2026-12-02, twenty-second Opus lead): the transfer keeps each old game's play-by-play (migration 0057, T-936, S-296); strongest-model look 0 High, 3 Medium fixed; one GitHub pass (USAGE rule 17).
 
 - 2026-12-02 19:10 UTC — Step 2.190 part 2 landed (lane/2.190-public-last at 92131b4): dark designs' tint surfaces, right-to-left figures read the right way, scoring buttons re-checked when a page is restored, the public roster keeps the admin's order (R-34 decided for you); GitHub passed.
