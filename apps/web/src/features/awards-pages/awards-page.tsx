@@ -11,7 +11,7 @@ import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
-import { AwardsBlocks } from '../site-blocks/index.ts';
+import type { DrawPage } from '../schedule-pages/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 
 function winnerText(winner: PublicAwardWinner): string {
@@ -72,13 +72,21 @@ export function AwardWeeks({
   );
 }
 
+/** The awards page's data, read once for every block on it (step 2.307). */
+export type AwardsBlockData = {
+  readonly awardWeeks: readonly PublicAwardWeek[];
+};
+
 export async function AwardsPage({
   league,
   search,
+  draw,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
   readonly search: SearchParams;
+  /** Draws the page's blocks: the route hands them in, so this page never imports them. */
+  readonly draw: DrawPage<AwardsBlockData>;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -103,7 +111,7 @@ export async function AwardsPage({
       ) : weeks.length === 0 ? (
         <EmptyPanel text={t('awards.empty')} />
       ) : (
-        <AwardsBlocks page={pageOf(pages, 'awards')} data={{ awardWeeks: weeks }} />
+        draw(pageOf(pages, 'awards'), { awardWeeks: weeks })
       )}
     </main>
   );

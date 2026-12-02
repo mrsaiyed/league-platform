@@ -101,4 +101,44 @@ describe('the pages document', () => {
       for (const type of pageBlockTypes[page]) expect(blockTypes).toContain(type);
     }
   });
+  it('takes the standings and team pages, and refuses on them what they cannot draw (T-91)', () => {
+    const on = (page: string, sections: unknown[]) => ({
+      version: 1,
+      pages: { [page]: { sections } },
+    });
+    expect(parsePagesDocument(on('standings', [...defaultPages.standings.sections])).ok).toBe(true);
+    expect(parsePagesDocument(on('team', [...defaultPages.team.sections])).ok).toBe(true);
+    expect(
+      parsePagesDocument(
+        on('standings', [
+          { id: 't', type: 'text', options: { body: 'Ties are broken by head to head.' } },
+          { id: 'standings', type: 'standings', options: { layout: 'full' } },
+        ]),
+      ).ok,
+    ).toBe(true);
+    const refused = [
+      on('standings', [{ id: 's', type: 'standings', options: { layout: 'compact' } }]),
+      on('standings', [{ id: 'r', type: 'recent-results', options: { count: 3 } }]),
+      on('standings', [{ id: 'b', type: 'banner', options: {} }]),
+      on('team', [{ id: 's', type: 'standings', options: {} }]),
+      on('team', [{ id: 'g', type: 'team-games', options: { across: 'two' } }]),
+      home([{ id: 'g', type: 'team-games', options: {} }]),
+    ];
+    for (const document of refused) expect(parsePagesDocument(document).ok).toBe(false);
+  });
+
+  it("takes the number tiles' and the matchups' options, and refuses a tile named twice or unknown", () => {
+    const tiles = (show: unknown) =>
+      home([{ id: 'n', type: 'headline-numbers', options: { show } }]);
+    expect(parsePagesDocument(tiles(['rounds', 'teams'])).ok).toBe(true);
+    expect(parsePagesDocument(tiles(['teams', 'teams'])).ok).toBe(false);
+    expect(parsePagesDocument(tiles(['fans'])).ok).toBe(false);
+    expect(parsePagesDocument(tiles([])).ok).toBe(false);
+    expect(
+      parsePagesDocument(home([{ id: 'u', type: 'upcoming', options: { count: 2 } }])).ok,
+    ).toBe(true);
+    expect(
+      parsePagesDocument(home([{ id: 'u', type: 'upcoming', options: { count: 0 } }])).ok,
+    ).toBe(false);
+  });
 });

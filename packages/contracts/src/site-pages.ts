@@ -1,7 +1,7 @@
 // A league's pages as documents (T5 §2 and §3, T-91 to T-94, T-937, S-297, step 2.307): each
 // page a stack of sections ("blocks" on screen), each with a type and a few options. The one
 // written shape of it: the web app draws it (apps/web/src/features/site-blocks), and the
-// database keeps it in a release's `pages` (0020) and a site's `pages_draft` (0058).
+// database keeps it in a release's `pages` (0020) and a site's `pages_draft` (0059).
 //
 // A page with no document is drawn from its default document (`defaultPage`), which is equal
 // to the page as it was before documents existed, so no league changes until its admin
@@ -46,10 +46,24 @@ export const bannerOptions = z.strictObject({
   buttons: z.boolean().optional(),
 });
 
-/** The number tiles. */
-export const headlineNumbersOptions = z.strictObject({});
-/** The games to come and the games waiting for a score. */
-export const upcomingOptions = z.strictObject({});
+/** The tiles the number block can show; `progress` is the games still to play, or the points scored once none are left. */
+export const numberTiles = ['teams', 'played', 'progress', 'rounds'] as const;
+export type NumberTile = (typeof numberTiles)[number];
+
+/** The number tiles: every tile in today's order, or the ones the admin chose in theirs. */
+export const headlineNumbersOptions = z.strictObject({
+  show: z
+    .array(z.enum(numberTiles))
+    .min(1)
+    .max(numberTiles.length)
+    .refine((tiles) => new Set(tiles).size === tiles.length, 'A tile is named twice')
+    .optional(),
+});
+/** The games to come (the matchups) and the games waiting for a score. */
+export const upcomingOptions = z.strictObject({
+  /** How many games to come at most; today's number when not set. */
+  count: z.number().int().min(1).max(12).optional(),
+});
 /** The latest results. */
 export const recentResultsOptions = z.strictObject({
   /** How many results at most; as many as fit beside the standings when not set. */
@@ -71,6 +85,10 @@ export const awardsOptions = z.strictObject({
   latest: z.boolean().optional(),
   title: shortText.optional(),
 });
+/** A team's games and roster, laid out as today's team page lays them. */
+export const teamGamesOptions = z.strictObject({});
+/** A team's statistics. */
+export const teamStatsOptions = z.strictObject({});
 /** A title and a paragraph the admin writes, in any script. */
 export const textOptions = z.strictObject({
   title: shortText.optional(),
@@ -88,6 +106,8 @@ export const blockOptionSchemas = {
   sponsors: sponsorsOptions,
   'call-band': callBandOptions,
   awards: awardsOptions,
+  'team-games': teamGamesOptions,
+  'team-stats': teamStatsOptions,
   text: textOptions,
 } as const;
 
@@ -110,6 +130,8 @@ const blockSchema = z.discriminatedUnion('type', [
   blockOf('sponsors'),
   blockOf('call-band'),
   blockOf('awards'),
+  blockOf('team-games'),
+  blockOf('team-stats'),
   blockOf('text'),
 ]);
 
@@ -133,10 +155,27 @@ export const pageBlockTypes = {
     'text',
   ],
   awards: ['awards', 'text'],
+  standings: ['standings', 'recent-results', 'text'],
+  team: ['team-games', 'team-stats', 'text'],
 } as const satisfies Record<string, readonly BlockType[]>;
 
 export type PageKey = keyof typeof pageBlockTypes;
 export const pageKeys = Object.keys(pageBlockTypes) as [PageKey, ...PageKey[]];
+
+/**
+ * An option a page cannot honor, refused there rather than ignored (T-91): the standings
+ * page draws its tables whole and its latest results as the page always has.
+ */
+function optionRefused(page: PageKey, block: Block): string | undefined {
+  if (page !== 'standings') return undefined;
+  if (block.type === 'standings' && block.options.layout === 'compact') {
+    return 'The standings page draws its tables whole';
+  }
+  if (block.type === 'recent-results' && block.options.count !== undefined) {
+    return 'The standings page chooses how many results it shows';
+  }
+  return undefined;
+}
 
 function pageSchema(page: PageKey) {
   const allowed = new Set<string>(pageBlockTypes[page]);
@@ -160,6 +199,10 @@ function pageSchema(page: PageKey) {
           });
         }
         seen.add(section.id);
+        const refused = optionRefused(page, section as Block);
+        if (refused !== undefined) {
+          problems.addIssue({ code: 'custom', path: ['sections', n, 'options'], message: refused });
+        }
       });
     });
 }
@@ -167,7 +210,12 @@ function pageSchema(page: PageKey) {
 export const pagesDocumentSchema = z.strictObject({
   version: z.literal(1),
   pages: z
-    .strictObject({ home: pageSchema('home').optional(), awards: pageSchema('awards').optional() })
+    .strictObject({
+      home: pageSchema('home').optional(),
+      awards: pageSchema('awards').optional(),
+      standings: pageSchema('standings').optional(),
+      team: pageSchema('team').optional(),
+    })
     .optional(),
 });
 
@@ -208,6 +256,18 @@ export const defaultPages: { readonly [P in PageKey]: PageDocument } = {
     ],
   },
   awards: { sections: [{ id: 'awards', type: 'awards', options: {} }] },
+  standings: {
+    sections: [
+      { id: 'standings', type: 'standings', options: {} },
+      { id: 'results', type: 'recent-results', options: {} },
+    ],
+  },
+  team: {
+    sections: [
+      { id: 'games', type: 'team-games', options: {} },
+      { id: 'stats', type: 'team-stats', options: {} },
+    ],
+  },
 };
 
 /** The page a league's pages document gives, or the page's default when it has none. */

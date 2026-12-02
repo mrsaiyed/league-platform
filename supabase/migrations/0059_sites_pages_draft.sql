@@ -1,4 +1,4 @@
--- 0058: a site's pages being edited (step 2.307; T5 §2 and §5, T-91, T-937, S-297).
+-- 0059: a site's pages being edited (step 2.307; T5 §2 and §5, T-91, T-937, S-297).
 --
 -- A league's pages are documents now (packages/contracts, site-pages.ts): each page a
 -- stack of blocks. A release already keeps the published pages (`site_releases.pages`,
@@ -18,9 +18,8 @@
 -- it, and app_user's update on `sites` already reaches it.
 --
 -- Safe to run twice: the column and its checks are added only if missing. Nothing is
--- dropped or renamed (T-183). Its number is 0058: 0057 is step 2.284's (the plan named
--- 0060). Step 2.302's playoffs lane also took 0058 in its own lane: whichever of the two
--- lands second is renamed to the next free number at its merge.
+-- dropped or renamed (T-183). Its number is 0059: 0057 is step 2.284's and 0058 step
+-- 2.302's (the playoffs), which lands first (the plan named 0060).
 
 alter table public.sites
   add column if not exists pages_draft jsonb not null default '{"version": 1}';

@@ -26,7 +26,7 @@ import { buildHomeNumbers } from './build-home-numbers.ts';
 import { buildHomeGames, seasonClock } from './build-schedule.ts';
 import { homeLeadersPlace, homeNextGames, homeNextTitle, homeResults } from './home-lists.ts';
 import { awardsLinkOf } from '../awards-pages/index.ts';
-import { HomeBlocks } from '../site-blocks/index.ts';
+import type { DrawPage, HomeBlockData } from './home-block-data.ts';
 
 /** The columns the home page's compact standings keep. */
 const compactColumns: readonly string[] = ['played', 'wins', 'losses', 'winPercentage'];
@@ -59,6 +59,7 @@ export async function HomePage({
   league,
   search,
   yourTeam = null,
+  draw,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
@@ -69,6 +70,11 @@ export async function HomePage({
    * reads anyone's.
    */
   readonly yourTeam?: ReactNode;
+  /**
+   * Draws the page from its document with the data read here: the route hands in the
+   * blocks (site-blocks), so this page never imports them (step 2.307).
+   */
+  readonly draw: DrawPage<HomeBlockData>;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -147,6 +153,9 @@ export async function HomePage({
   // A whole place at a time: a shared place the room cannot hold is left to one line.
   const leadersBeside = fitHomeLeaders(leaders, leadersPlace.beside);
   const leadersAcross = fitHomeLeaders(leaders, Math.min(leadersPlace.across, homeAcrossRoom));
+  // No standings beside the latest results (a league's own document): every leader that
+  // fits across the page, since none stand beside the standings then (S-301).
+  const leadersAlone = fitHomeLeaders(leaders, homeAcrossRoom);
   const statsHref = leagueUrl(addressee, 'stats', { season: askedSeason });
   const teamCount = tables.reduce((sum, table) => sum + table.rows.length, 0);
   const scheduleHref = leagueUrl(addressee, 'schedule', { season: askedSeason });
@@ -167,46 +176,44 @@ export async function HomePage({
   const sponsorsHref = leagueUrl(addressee, 'sponsors', { season: askedSeason });
   // The page is drawn from the league's published home document, or from the default
   // equal to the page as it was before documents existed (step 2.307, T-937).
-  return (
-    <HomeBlocks
-      page={pageOf(pages, 'home')}
-      data={{
-        name,
-        description,
-        seasonName: season.name,
-        colors: design.colors,
-        leagueId: addressee.id,
-        live,
-        next,
-        nextTitle: homeNextTitle(next),
-        awaiting: games.awaiting,
-        recent: games.recent,
-        results,
-        empty,
-        manyTables,
-        hasStandings,
-        tables,
-        compacted,
-        keyColumns,
-        beingCorrected: countBeingCorrected(schedule, clock),
-        shortened,
-        numbers: buildHomeNumbers(schedule, clock, teamCount),
-        timesText: timesAreText({ locale, timeZone: clock.timeZone }),
-        leadersBeside,
-        leadersAcross,
-        leadersWaitFor,
-        sponsors: seasonSponsors,
-        awardWeeks: awardWeeks ?? [],
-        hrefs: {
-          schedule: scheduleHref,
-          standings: standingsHref,
-          teams: teamsHref,
-          stats: statsHref,
-          sponsors: sponsorsHref,
-          awards: awardsHref,
-        },
-        yourTeam,
-      }}
-    />
-  );
+  const data: HomeBlockData = {
+    name,
+    description,
+    seasonName: season.name,
+    colors: design.colors,
+    leagueId: addressee.id,
+    live,
+    next,
+    coming: games.upcoming.filter((g) => g.status === 'scheduled' && g.awaiting !== true),
+    nextTitle: homeNextTitle(next),
+    awaiting: games.awaiting,
+    recent: games.recent,
+    results,
+    empty,
+    manyTables,
+    hasStandings,
+    tables,
+    compacted,
+    keyColumns,
+    beingCorrected: countBeingCorrected(schedule, clock),
+    shortened,
+    numbers: buildHomeNumbers(schedule, clock, teamCount),
+    timesText: timesAreText({ locale, timeZone: clock.timeZone }),
+    leadersBeside,
+    leadersAcross,
+    leadersAlone,
+    leadersWaitFor,
+    sponsors: seasonSponsors,
+    awardWeeks: awardWeeks ?? [],
+    hrefs: {
+      schedule: scheduleHref,
+      standings: standingsHref,
+      teams: teamsHref,
+      stats: statsHref,
+      sponsors: sponsorsHref,
+      awards: awardsHref,
+    },
+    yourTeam,
+  };
+  return draw(pageOf(pages, 'home'), data);
 }

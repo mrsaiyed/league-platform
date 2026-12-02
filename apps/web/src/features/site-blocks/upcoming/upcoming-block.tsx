@@ -1,13 +1,28 @@
 // The games to come and the games waiting for a score (step 2.307), as today: with nothing
 // coming there is no section to say so, and a game whose start has passed with no score is
-// a short list of its own (step 2.159).
+// a short list of its own (step 2.159). A count chosen by the admin keeps that many games
+// still to start, the postponed ones after them as today.
+import type { BlockOptions } from '@srleagues/contracts';
 import { Section } from '@srleagues/ui';
 import { t } from '../../../server/messages.ts';
 import { GameList } from '../../schedule-pages/index.ts';
 import type { HomeBlockData } from '../block-data.ts';
 
-export function UpcomingBlock({ data }: { readonly data: HomeBlockData }) {
-  const { next, awaiting, live } = data;
+export function UpcomingBlock({
+  options,
+  data,
+}: {
+  readonly options: BlockOptions<'upcoming'>;
+  readonly data: HomeBlockData;
+}) {
+  const { awaiting, live } = data;
+  const next =
+    options.count === undefined
+      ? data.next
+      : [
+          ...data.coming.slice(0, options.count),
+          ...data.next.filter((game) => game.status === 'postponed'),
+        ];
   return (
     <>
       {next.length === 0 ? null : (
