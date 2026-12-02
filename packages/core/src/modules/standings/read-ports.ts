@@ -16,6 +16,8 @@ export type SeasonTeamRow = {
   readonly divisionId: string | null;
   /** As stored; statsShown reads anything it does not know as "totals only". */
   readonly statsVisibility: string;
+  /** Whether its people are public (S-259), as stored; statsShown and rosterShown read anything else as staff only. */
+  readonly rosterVisibility: string;
   /** In the bin, kept for its results: listed in the standings only, never linked. */
   readonly removed: boolean;
   /** Has left the league mid-season (S-87): listed with its results, marked; absent: playing. */

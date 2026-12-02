@@ -34,8 +34,22 @@ const store = (over: Partial<GamesReadStore> = {}): GamesReadStore => ({
       : undefined,
   seasonStatistics: async (id) => (id === 's' ? { statKeys: [], rules: null } : undefined),
   teams: async () => [
-    { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
-    { id: away, name: 'Away', slug: 'a', color: null, statsVisibility: 'staff' },
+    {
+      id: home,
+      name: 'Home',
+      slug: 'h',
+      color: null,
+      statsVisibility: 'everyone',
+      rosterVisibility: 'shown',
+    },
+    {
+      id: away,
+      name: 'Away',
+      slug: 'a',
+      color: null,
+      statsVisibility: 'staff',
+      rosterVisibility: 'shown',
+    },
   ],
   state: async () => ({
     version: 1,
@@ -257,10 +271,110 @@ describe('readGamePage', () => {
     });
   });
 
+  it("sends no one but its staff and the league's admins a staff-only roster's names or numbers (S-259)", async () => {
+    // Its numbers are public (S-22: everyone); its roster is not.
+    const hidden = store({
+      teams: async () => [
+        {
+          id: home,
+          name: 'Home',
+          slug: 'h',
+          color: null,
+          statsVisibility: 'everyone',
+          rosterVisibility: 'shown',
+        },
+        {
+          id: away,
+          name: 'Away',
+          slug: 'a',
+          color: null,
+          statsVisibility: 'everyone',
+          rosterVisibility: 'staff',
+        },
+      ],
+    });
+    const pageFor = async (viewer: Viewer) => {
+      const r = await readGamePage(hidden, { gameId }, viewing(viewer));
+      if (!r.ok) throw new Error('expected a page');
+      return r.value;
+    };
+    for (const viewer of [
+      publicViewer(leagueId),
+      { leagueId, leagueAdmin: false, staffOfTeamIds: [home] },
+    ]) {
+      const page = await pageFor(viewer);
+      expect(page.boxScores[0].players.map((p) => p.name)).toEqual(['Hana Player']);
+      expect(page.boxScores[1].playerLinesShown).toBe(false);
+      expect(page.boxScores[1].players).toEqual([]);
+      expect(page.boxScores[1].totals).toEqual({ points: 48, fouls: 1 });
+      const text = JSON.stringify(page);
+      expect(text).not.toContain(awayPlayer);
+      expect(text).not.toContain('Avery');
+      expect(text).not.toContain('"31"');
+    }
+    for (const viewer of [
+      { leagueId, leagueAdmin: false, staffOfTeamIds: [away] },
+      { leagueId, leagueAdmin: true, staffOfTeamIds: [] },
+    ]) {
+      expect((await pageFor(viewer)).boxScores[1].players.map((p) => p.name)).toEqual([
+        'Avery Player',
+      ]);
+    }
+  });
+
+  it('sends a visitor neither side when both teams keep their roster to staff (S-259, fix 2)', async () => {
+    const both = store({
+      teams: async () =>
+        [
+          { id: home, name: 'Home', slug: 'h' },
+          { id: away, name: 'Away', slug: 'a' },
+        ].map((team) => ({
+          ...team,
+          color: null,
+          statsVisibility: 'everyone',
+          rosterVisibility: 'staff',
+        })),
+    });
+    const pageFor = async (viewer: Viewer) => {
+      const r = await readGamePage(both, { gameId }, viewing(viewer));
+      if (!r.ok) throw new Error('expected a page');
+      return r.value;
+    };
+    const visitor = await pageFor(publicViewer(leagueId));
+    for (const box of visitor.boxScores) {
+      expect(box.playerLinesShown).toBe(false);
+      expect(box.rosterShared).toBe(false);
+      expect(box.players).toEqual([]);
+    }
+    expect(visitor.boxScores.map((box) => box.totals.points)).toEqual([52, 48]);
+    const text = JSON.stringify(visitor);
+    for (const name of ['Hana', 'Avery', awayPlayer]) expect(text).not.toContain(name);
+    expect(text).not.toContain('"31"');
+    // Each team's own staff gets its own side only; the league's admins both.
+    const homeStaff = await pageFor({ leagueId, leagueAdmin: false, staffOfTeamIds: [home] });
+    expect(homeStaff.boxScores.map((box) => box.players.map((p) => p.name))).toEqual([
+      ['Hana Player'],
+      [],
+    ]);
+    expect(JSON.stringify(homeStaff)).not.toContain('Avery');
+    const admin = await pageFor({ leagueId, leagueAdmin: true, staffOfTeamIds: [] });
+    expect(admin.boxScores.map((box) => box.players.map((p) => p.name))).toEqual([
+      ['Hana Player'],
+      ['Avery Player'],
+    ]);
+  });
+
   it('marks a side whose team is in the bin, which has no page to lead to (step 2.164)', async () => {
     const binned = store({
       teams: async () => [
-        { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
+        {
+          id: home,
+          name: 'Home',
+          slug: 'h',
+          color: null,
+          statsVisibility: 'everyone',
+          rosterVisibility: 'shown',
+        },
         {
           id: away,
           name: 'Away',
@@ -268,6 +382,7 @@ describe('readGamePage', () => {
           binned: true,
           color: null,
           statsVisibility: 'staff',
+          rosterVisibility: 'shown',
         },
       ],
     });

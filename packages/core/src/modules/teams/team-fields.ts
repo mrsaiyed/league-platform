@@ -1,6 +1,7 @@
 // The limits on a team's fields, the same as the teams table (0008).
 import { z } from 'zod';
 import { statsLevelChoices } from '../leagues/index.ts';
+import { rosterVisibilities } from '../people/index.ts';
 
 export const teamName = z.string().trim().min(1).max(120);
 
@@ -29,3 +30,7 @@ export const teamColor = z
 export const statsVisibilityChoices = statsLevelChoices;
 export const teamStatsVisibility = z.enum(statsVisibilityChoices);
 export type TeamStatsVisibility = z.infer<typeof teamStatsVisibility>;
+
+/** Whether a team's people are public (S-259): shown, or its staff and the league's admins only. */
+export const teamRosterVisibility = z.enum(rosterVisibilities);
+export type TeamRosterVisibility = z.infer<typeof teamRosterVisibility>;

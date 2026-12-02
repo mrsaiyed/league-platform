@@ -20,6 +20,14 @@ import {
   listPublicTeams,
   listTeamsOfAccount,
 } from '../queries/index.ts';
+import { listGameTeams } from '../queries/list-game-teams.ts';
+import { findLineageRosterVisibility } from '../queries/find-lineage-roster-visibility.ts';
+import { findLineageTeamIds } from '../queries/find-lineage-team-ids.ts';
+import { setLineageRosterVisibility } from '../queries/set-lineage-roster-visibility.ts';
+import {
+  lineageRosterVisibilitySql,
+  rosterVisibilitySql,
+} from '../queries/roster-visibility-sql.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import type { LeagueRecords } from './two-leagues.test-helper.ts';
 
@@ -300,5 +308,171 @@ registerIsolationCase({
     await openTargetSeason(scope, target);
     await moveOwnLeagueRowLast(scope);
     return [...(await listPublicRosters(scope, [target.teamId], displayFor(scope)))];
+  },
+});
+
+/**
+ * The target's team keeps its roster to its staff (S-259), its season opened. The read of
+ * that setting (`where league_id = scope.leagueId`) is seen only where it changes the
+ * answer: without that filter another league's read finds the target's team and answers
+ * "not shared" for it, where a team it cannot see answers as one with no one on it.
+ */
+async function targetRosterKeptToStaff(inTarget: LeagueScope, target: LeagueRecords) {
+  await openTargetSeason(inTarget, target);
+  await transactionOf(inTarget)
+    .updateTable('teams')
+    .set({ roster_visibility: 'staff' })
+    .where('league_id', '=', inTarget.leagueId)
+    .where('id', '=', target.teamId)
+    .execute();
+}
+
+registerIsolationCase({
+  subject: listPublicRoster,
+  name: "read whether the target team's roster is shared, the team keeping it to its staff",
+  arrange: targetRosterKeptToStaff,
+  run: async (scope, target) => listPublicRoster(scope, target.teamId, displayFor(scope)),
+});
+
+registerIsolationCase({
+  subject: listPublicRosters,
+  name: "read whether the target team's roster is shared among several, the team keeping it to its staff",
+  arrange: targetRosterKeptToStaff,
+  run: async (scope, target) => [
+    ...(await listPublicRosters(scope, [target.teamId], displayFor(scope))),
+  ],
+});
+
+/**
+ * S-259 across seasons (step 2.219 fix 2): the lineage expression's own league filter
+ * (`lineage_team.league_id = …`, roster-visibility-sql.ts) is seen only where another
+ * league's team shares a lineage id with one of the scope's. Lineage ids are drawn per row,
+ * so the case gives the target's team, kept to its staff, and one of the scope's own the
+ * same made-up lineage: without the filter the scope's team reads "staff" from the target.
+ */
+const sharedLineage = '01900000-0000-7000-8000-00000000a259';
+
+/** The target's team kept to staff and given the shared lineage. */
+const sharedLineageKeptToStaff = async (
+  inTarget: LeagueScope,
+  target: LeagueRecords,
+): Promise<void> => {
+  await targetRosterKeptToStaff(inTarget, target);
+  await transactionOf(inTarget)
+    .updateTable('teams')
+    .set({ lineage_id: sharedLineage })
+    .where('league_id', '=', inTarget.leagueId)
+    .where('id', '=', target.teamId)
+    .execute();
+};
+
+/** The scope's first team, given the shared lineage: its id. */
+async function ownTeamOfSharedLineage(scope: LeagueScope): Promise<string> {
+  const trx = transactionOf(scope);
+  const own = await trx
+    .selectFrom('teams')
+    .select('id')
+    .where('league_id', '=', scope.leagueId)
+    .where('deleted_at', 'is', null)
+    .orderBy('id')
+    .executeTakeFirstOrThrow();
+  await trx
+    .updateTable('teams')
+    .set({ lineage_id: sharedLineage })
+    .where('league_id', '=', scope.leagueId)
+    .where('id', '=', own.id)
+    .execute();
+  return own.id;
+}
+
+registerIsolationCase({
+  subject: rosterVisibilitySql,
+  name: "read the scope's own team's roster setting, the target's team of the same lineage kept to its staff",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope) => listGameTeams(scope, [await ownTeamOfSharedLineage(scope)]),
+});
+
+registerIsolationCase({
+  subject: lineageRosterVisibilitySql,
+  name: "read the roster setting of the scope's own team's lineage, the target's team of the same lineage kept to its staff",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope) => findLineageRosterVisibility(scope, await ownTeamOfSharedLineage(scope)),
+});
+
+/**
+ * The team read's own league filter (find-lineage-roster-visibility.ts) is seen only where
+ * the scope has a team of the target team's lineage: the scope's team, kept to its staff
+ * for the read and put back after, shares the target's lineage, so a read that reached the
+ * target's team would answer "staff" from the scope's lineage instead of nothing.
+ */
+registerIsolationCase({
+  subject: findLineageRosterVisibility,
+  name: "read the roster setting of the target team's lineage",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope, target) => {
+    const own = await ownTeamOfSharedLineage(scope);
+    const keep = (value: string) =>
+      transactionOf(scope)
+        .updateTable('teams')
+        .set({ roster_visibility: value })
+        .where('league_id', '=', scope.leagueId)
+        .where('id', '=', own)
+        .execute();
+    await keep('staff');
+    const read = await findLineageRosterVisibility(scope, target.teamId);
+    await keep('shown');
+    return read ?? 'nothing';
+  },
+});
+
+/**
+ * Fix 5 of step 2.219: the teams of a lineage, which the roster setting is saved on. The
+ * target's team shares a lineage with one of the scope's, so a read or a save that crossed
+ * leagues would list or change the target's team.
+ */
+registerIsolationCase({
+  subject: findLineageTeamIds,
+  name: "list the teams of the scope's own team's lineage, the target's team of the same lineage",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope) => findLineageTeamIds(scope, await ownTeamOfSharedLineage(scope)),
+});
+
+registerIsolationCase({
+  subject: findLineageTeamIds,
+  name: "list the teams of the target's team's lineage, the scope's own team of the same lineage",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope, target) => {
+    await ownTeamOfSharedLineage(scope);
+    return findLineageTeamIds(scope, target.teamId);
+  },
+});
+
+registerIsolationCase({
+  subject: setLineageRosterVisibility,
+  name: "save shown on the scope's own team's lineage, the target's team of the same lineage kept to its staff",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope) =>
+    setLineageRosterVisibility(scope, await ownTeamOfSharedLineage(scope), 'shown'),
+});
+
+/**
+ * The save's own team filter: the scope's team of the target's lineage is kept to staff
+ * first, so a save that found the target's lineage through the target's team would change
+ * the scope's own row (compared with the run where the target's rows are gone).
+ */
+registerIsolationCase({
+  subject: setLineageRosterVisibility,
+  name: "save shown on the target's team's lineage, the scope's own team of the same lineage kept to its staff",
+  arrange: sharedLineageKeptToStaff,
+  compareWrites: true,
+  run: async (scope, target) => {
+    const own = await ownTeamOfSharedLineage(scope);
+    await transactionOf(scope)
+      .updateTable('teams')
+      .set({ roster_visibility: 'staff' })
+      .where('league_id', '=', scope.leagueId)
+      .where('id', '=', own)
+      .execute();
+    return setLineageRosterVisibility(scope, target.teamId, 'shown');
   },
 });

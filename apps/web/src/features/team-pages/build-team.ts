@@ -398,6 +398,7 @@ export async function loadTeamHead(
       name: row.name,
       color: row.color,
       statsVisibility: row.statsVisibility,
+      rosterVisibility: row.rosterVisibility,
       division:
         division === undefined
           ? null
@@ -424,11 +425,17 @@ export async function loadTeamHead(
 }
 
 export type RosterView = {
+  /** False when the team keeps its roster to its staff (S-259): nothing of it was sent. */
+  readonly shared: boolean;
   readonly current: readonly RosterRowView[];
   readonly former: readonly RosterRowView[];
 };
 
 export function buildRoster(roster: PublicRoster): RosterView {
   const rows = roster.lines.map((line, index) => rosterRow(line, index));
-  return { current: rows.filter((r) => !r.former), former: rows.filter((r) => r.former) };
+  return {
+    shared: roster.shared,
+    current: rows.filter((r) => !r.former),
+    former: rows.filter((r) => r.former),
+  };
 }

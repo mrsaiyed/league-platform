@@ -13,7 +13,14 @@ import type { RosterEntryRecord, TeamRecord, TeamsTx } from './ports.ts';
 export type MemoryTeams = {
   status: string;
   /** Seasons and the program each belongs to. */
-  seasons: { id: string; programId: string; status?: string; rules?: unknown }[];
+  seasons: {
+    id: string;
+    programId: string;
+    status?: string;
+    rules?: unknown;
+    /** yyyy-mm-dd; none counts as the newest, then the order given (T-892's newest team). */
+    startsOn?: string;
+  }[];
   divisions: { id: string; seasonId: string; binned: boolean }[];
   teams: TeamRecord[];
   /** People of the league (not merged away), in or out of the bin. */
@@ -99,6 +106,7 @@ export function team(n: number, fields: Partial<TeamRecord> = {}): TeamRecord {
     divisionId: null,
     slug: `team-${n}`,
     name: `Team ${n}`,
+    rosterVisibility: 'shown',
     color: null,
     statsVisibility: 'everyone',
     lineageId: `lineage-${n}`,
@@ -209,6 +217,7 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
           const id = fixedId ?? teamUuid(s.teams.length + 1);
           s.teams.push({
             id,
+            rosterVisibility: 'shown',
             ...fields,
             lineageId: lineageId ?? `lineage-${s.teams.length + 1}`,
             left: false,
@@ -335,6 +344,35 @@ export function memoryTeams(state: Partial<MemoryTeams> = {}) {
         lockLeague: async () => {},
         seasonArchived: async (seasonId) =>
           s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
+        // S-259 (fix 5 of step 2.219): the lineage's value, every season, the bin included.
+        lineageRosterVisibility: async (teamId) => {
+          const own = s.teams.find((t) => t.id === teamId);
+          if (own === undefined) return undefined;
+          return s.teams.some(
+            (t) => t.lineageId === own.lineageId && t.rosterVisibility === 'staff',
+          )
+            ? 'staff'
+            : 'shown';
+        },
+        lineageTeamIds: async (teamId) => {
+          const own = s.teams.find((t) => t.id === teamId);
+          if (own === undefined) return [];
+          return s.teams
+            .filter((t) => t.lineageId === own.lineageId && t.id !== teamId)
+            .map((t) => t.id)
+            .sort();
+        },
+        setLineageRosterVisibility: async (teamId, rosterVisibility) => {
+          const own = s.teams.find((t) => t.id === teamId);
+          if (own === undefined) return [];
+          const changed: string[] = [];
+          s.teams = s.teams.map((t) => {
+            if (t.lineageId !== own.lineageId || t.rosterVisibility === rosterVisibility) return t;
+            changed.push(t.id);
+            return { ...t, rosterVisibility, version: t.version + 1 };
+          });
+          return changed.sort();
+        },
         seasonProgramId: async (id) => s.seasons.find((x) => x.id === id)?.programId,
         listTablePlayers: async (seasonId) =>
           s.roster.flatMap((e) => {

@@ -64,6 +64,12 @@ export function applyDraftChange(
   state: ScheduleState,
   change: DraftChange,
   skippedDates: readonly string[],
+  /**
+   * False when the caller does not read the clashes (a replay of the draft so far, step
+   * 2.237): working them out at every change made each edit of a big draft cost the square
+   * of its games. The returned clashes are then empty.
+   */
+  withClashes = true,
 ): ApplyChangeResult {
   const find = (id: string): ScheduleGame | undefined => state.games.find((g) => g.id === id);
   const hasRound = (id: string): boolean => state.rounds.some((r) => r.id === id);
@@ -77,7 +83,7 @@ export function applyDraftChange(
   const done = (next: ScheduleState, touched: string[]): ApplyChangeResult => ({
     ok: true,
     state: next,
-    clashes: findClashes(next.games, skippedDates, new Set(touched)),
+    clashes: withClashes ? findClashes(next.games, skippedDates, new Set(touched)) : [],
   });
 
   switch (change.kind) {

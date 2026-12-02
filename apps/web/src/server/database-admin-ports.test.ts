@@ -859,7 +859,7 @@ describe('Admin → Schedule on the database ports, role by role', () => {
       expect(hidden.stats.season).toBeUndefined();
       expect(hidden.stats.teams).toEqual([]);
       expect(hidden.stats.totals).toEqual([]);
-      expect(hidden.stats.roster).toEqual({ lines: [] });
+      expect(hidden.stats.roster).toEqual({ shared: true, lines: [] });
       // Shown again: each answers again.
       await setStatus('active');
       expectShown(await visitorReads());

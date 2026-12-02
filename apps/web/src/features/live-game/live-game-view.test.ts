@@ -45,6 +45,19 @@ describe('the bonus on the public game page', () => {
   });
 });
 
+describe('the live lines of a team whose players are not drawn (S-259)', () => {
+  it('say the roster is not shared for a team kept to its staff, as the box score does', () => {
+    const said = liveGameLabels('live', undefined, 'period', { home: false, away: true });
+    expect(said.playersHidden.home).toBe(
+      "This team's roster is not shared on the site: only its total is shown.",
+    );
+    expect(said.playersHidden.away).toBe(
+      "Only this team's total is shown. Its players' numbers are not public.",
+    );
+    expect(liveGameLabels('live').playersHidden.home).toBe(said.playersHidden.away);
+  });
+});
+
 describe('the public bonus is the engine’s, so the two cannot drift (S-115)', () => {
   it('names a team exactly when the engine’s derived game puts it in the bonus', () => {
     const home = ['h1', 'h2', 'h3', 'h4', 'h5'];

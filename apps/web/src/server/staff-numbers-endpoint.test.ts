@@ -4,8 +4,9 @@
 // get them; everyone else, and a page with nothing kept back, get the one same answer; the
 // answer is never kept by a cache; the league is the address's and the account the
 // session's; and a league this person may not see is "not found", as by the snapshot.
-import { leagueApiUrl } from '@srleagues/core';
+import { leagueApiUrl, setTeamRosterVisibility } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
+import { commandContextOf } from './context.ts';
 import { resolveLeagueApi } from './league-api.ts';
 import { standInLeagues, standInPeople } from './stand-in-ports.ts';
 import { adultTeams, standInOwlsTeamId } from './stand-in-world-seed.ts';
@@ -150,6 +151,48 @@ describe('the staff numbers read of a public page (S-22, T-87, T-95)', () => {
         person,
       ).toBe(true);
       expect(text(answer), person).toMatch(owlsPlayer);
+    }
+  });
+
+  it("never gives another team's coach the people of a team that keeps its roster to its staff (S-259)", async () => {
+    const game = await owlsGame();
+    const falcons = teamId('falcons');
+    type Answer = {
+      more: { view: { boxScores: { body: { tables: { teamName: string; players: unknown }[] } } } };
+    };
+    // The Falcons' players as the owner gets them while the roster is shown: their names.
+    const before = (await ask('owner', gameQuestion(game))).body as Answer;
+    const falconsTable = before.more.view.boxScores.body.tables.find(
+      (table) => table.teamName === 'Falcons',
+    );
+    const names = ((falconsTable?.players ?? []) as { name: string }[]).map((p) => p.name);
+    expect(names.length).toBeGreaterThan(0);
+    const owner = commandContextOf(await world.contextAs('owner', 'live', ['seasons']));
+    const setRoster = async (rosterVisibility: 'shown' | 'staff') => {
+      const teams = await ports.adminTeams.teams(owner, await seasonOf());
+      const version = teams.find((team) => team.id === falcons)?.version ?? 0;
+      const set = await setTeamRosterVisibility(
+        owner,
+        { teamId: falcons, version, rosterVisibility },
+        ports.adminTeams.deps,
+      );
+      expect(set.ok, rosterVisibility).toBe(true);
+    };
+    await setRoster('staff');
+    try {
+      // The Owls' coach still gets the Owls' players, and not one Falcon by name.
+      const coach = await ask('teamCoach', gameQuestion(game));
+      expect(text(coach)).toMatch(owlsPlayer);
+      for (const name of names) expect(text(coach), name).not.toContain(name);
+      // The owner, one of the league's admins, still gets them.
+      const all = await ask('owner', gameQuestion(game));
+      for (const name of names) expect(text(all), name).toContain(name);
+      for (const person of seeNothingMore) {
+        expect(await ask(person, gameQuestion(game)), person).toEqual(nothingMore);
+        expect(await ask(person, await teamQuestion(falcons)), person).toEqual(nothingMore);
+      }
+    } finally {
+      await setRoster('shown');
     }
   });
 

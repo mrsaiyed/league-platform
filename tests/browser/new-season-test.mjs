@@ -320,10 +320,13 @@ if (built) {
     );
     const archivedPlayers = await firstTeamPlayers('Spring 2026');
     note(
-      'an archived team shows its players and offers no change',
+      // The roster setting (S-259) is the one change an archived team still offers the whole
+      // league's admins (fix 3 of step 2.219): a public-display setting, never a result.
+      'an archived team shows its players and offers no change to them, only the roster setting',
       archivedPlayers > 0 &&
         (await page.locator('[data-season-read-only]').count()) === 1 &&
-        (await page.locator('main form').count()) === 0,
+        (await page.locator('main #team-roster-shown form').count()) === 1 &&
+        (await page.locator('main form').count()) === 1,
     );
     await page.goto(`${origin}/north-valley/admin/season/divisions?season=spring-2026`);
     note(

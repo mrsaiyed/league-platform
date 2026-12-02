@@ -480,8 +480,10 @@ export const enSite = {
   'team.role.player': 'Player',
   'team.roster': 'Roster',
   'team.rosterFormer': 'Left the team',
-  // A team with no one to show, whether its roster is not entered or not shared (2.232).
+  // A team with no one to show: its roster is not entered yet (2.232).
   'team.rosterNone': 'No roster is listed for this team.',
+  // A roster the league keeps to the team's staff (S-259): true, and nothing of it is sent.
+  'team.rosterNotShared': "This team's roster is not shared on the site.",
   'team.schedule': 'Schedule',
   'team.seedLine': 'Place {seed}',
   'team.stats': 'Statistics',

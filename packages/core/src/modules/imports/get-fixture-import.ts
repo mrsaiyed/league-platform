@@ -4,7 +4,9 @@
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { parseCreatedFixtures, parseFixtureReport } from './import-documents.ts';
+import { importRounds } from './import-rounds.ts';
 import { maySeeImport } from './policy.ts';
+import { applyDraft, parseDraftDocument } from '../scheduling/index.ts';
 import type { ImportStatus, ImportsTx } from './ports.ts';
 import type { DraftFixture, RowProblem } from './read-fixtures.ts';
 
@@ -35,6 +37,11 @@ export type FixtureImportView = {
   /** Once applied: scores recorded so far and still waiting for publication. */
   readonly scoresRecorded: number;
   readonly scoresWaiting: number;
+  /**
+   * While ready: the rounds the file names that the draft has not got, which applying adds
+   * (step 2.237, S-265). Empty when the draft cannot be read (applying then refuses).
+   */
+  readonly roundsToAdd: readonly string[];
 };
 
 export const getFixtureImport = defineCommand({
@@ -52,6 +59,10 @@ export const getFixtureImport = defineCommand({
     }
     const report = parseFixtureReport(found.report);
     const created = parseCreatedFixtures(found.created);
+    const roundsToAdd =
+      found.status === 'ready' && report !== undefined
+        ? await newRounds(tx, found.seasonId, report.fixtures)
+        : [];
     return ok({
       id: found.id,
       seasonId: found.seasonId,
@@ -72,6 +83,22 @@ export const getFixtureImport = defineCommand({
       warnings: report?.warnings ?? [],
       scoresRecorded: created?.scores.filter((s) => s.recorded).length ?? 0,
       scoresWaiting: created?.scores.filter((s) => !s.recorded).length ?? 0,
+      roundsToAdd,
     });
   },
 });
+
+/** The rounds the file names that the season's draft (or published schedule) has not got. */
+async function newRounds(
+  tx: ImportsTx,
+  seasonId: string,
+  fixtures: readonly DraftFixture[],
+): Promise<readonly string[]> {
+  if (!fixtures.some((f) => f.round !== null)) return [];
+  const draft = await tx.scheduling.findDraft(seasonId);
+  const document = draft === undefined ? { changes: [] } : parseDraftDocument(draft.changes);
+  if (document === undefined) return [];
+  const published = await tx.scheduling.loadSchedule(seasonId);
+  const state = applyDraft(published, document.changes, []).state;
+  return importRounds(state.rounds, fixtures).added.map((r) => r.label);
+}

@@ -467,6 +467,7 @@ describe('a game page', () => {
           side: 'home',
           name: 'Hawks',
           playerLinesShown: true,
+          rosterShared: true,
           totals: { points: 5, mystery_stat: 1 },
           playersPoints: 5,
           teamTurnovers: 0,
@@ -495,6 +496,7 @@ describe('a game page', () => {
           side: 'away',
           name: 'Bears',
           playerLinesShown: false,
+          rosterShared: true,
           totals: { points: 2 },
           playersPoints: 2,
           teamTurnovers: 0,
@@ -510,6 +512,24 @@ describe('a game page', () => {
     expect(built.tables[0]?.columns.map((c) => c.label)).toEqual(['PTS']);
     // Rows are keyed by their place in the table, never by the person's id (step 2.225).
     expect(built.tables[1]?.players?.map((p) => p.id)).toEqual(['home-player-0', 'home-player-1']);
+    // Hidden numbers say so; shown ones say nothing (S-22).
+    expect(built.tables[0]?.hiddenNotice).toBe(
+      "Only this team's total is shown. Its players' numbers are not public.",
+    );
+    expect(built.tables[1]?.hiddenNotice).toBeNull();
+    // A roster kept to its staff says that, truly, and its table holds no one (S-259).
+    const kept = {
+      ...page,
+      boxScores: page.boxScores.map((box) =>
+        box.side === 'away' ? { ...box, rosterShared: false } : box,
+      ) as unknown as GamePage['boxScores'],
+    } as GamePage;
+    const keptBuilt = buildBoxScores(kept);
+    if (keptBuilt.kind !== 'tables') throw new Error(keptBuilt.kind);
+    expect(keptBuilt.tables[0]?.players).toBeNull();
+    expect(keptBuilt.tables[0]?.hiddenNotice).toBe(
+      "This team's roster is not shared on the site: only its total is shown.",
+    );
   });
 
   it("holds no person's id, in its drawn page or in what it hands the browser (step 2.225)", async () => {

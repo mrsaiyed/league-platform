@@ -133,6 +133,7 @@ import {
   markLeft,
   markNotStarted,
   moveDraftGame,
+  moveDraftGames,
   myAccess,
   readOwnershipOffer,
   openScoringSession,
@@ -216,6 +217,7 @@ import {
   setSeasonRosterSettings,
   setSeasonRules,
   setSettingFor,
+  setTeamRosterVisibility,
   setTeamStatsVisibility,
   setTeamLogo,
   removeTeamLogo,
@@ -689,6 +691,24 @@ const teamCommandRows: readonly Row[] = [
     }),
     (c, i) => createTeam(c, i, teamsDeps),
   ),
+  // Added kept to its staff from the first line (S-259, fix 2 of step 2.219): what the
+  // roster switch takes, the whole league's admins (T-889), so no scope, as below.
+  ...[false, true].map(
+    (program): Row => ({
+      command: 'teams.create_team',
+      name: `add a team kept to its staff ${program ? 'of one program' : 'of the default program'}`,
+      needs: 'teams.manage',
+      prepare: async (league) => ({
+        input: {
+          seasonId: await seasonIn(league, program),
+          name: 'Kites',
+          shortName: 'kites',
+          rosterVisibility: 'staff',
+        },
+      }),
+      run: (c, i) => createTeam(c, i, teamsDeps),
+    }),
+  ),
   ...teamRows(
     'teams.update_team',
     'rename a team',
@@ -732,6 +752,19 @@ const teamCommandRows: readonly Row[] = [
       statsVisibility: 'staff',
     }),
     (c, i) => setTeamStatsVisibility(c, i, teamsDeps),
+  ),
+  // Whether a team's roster is public (S-259, T-889): the league's admins only, so an admin
+  // limited to one program is refused even for a team of its own program (no scope).
+  ...[false, true].map(
+    (program): Row => ({
+      command: 'teams.set_roster_visibility',
+      name: `keep a team's roster to its staff ${program ? 'of one program' : 'of the default program'}`,
+      needs: 'teams.manage',
+      prepare: async (league) => ({
+        input: { teamId: await teamIn(league, program), version: 1, rosterVisibility: 'staff' },
+      }),
+      run: (c, i) => setTeamRosterVisibility(c, i, teamsDeps),
+    }),
   ),
   // A team's logo (step 2.274, S-241): those who change the team.
   ...teamRows(
@@ -1052,6 +1085,33 @@ const scheduleDraftRows: readonly Row[] = [
       court: null,
     }),
     (c, i) => moveDraftGame(c, i, schedulingDeps),
+  ),
+  ...scheduleRows(
+    'scheduling.move_draft_games',
+    'move several games in the draft at once',
+    'schedule.edit',
+    (s) => ({
+      ...firstEdit(s),
+      moves: [
+        {
+          gameId: s.first,
+          roundId: s.roundId,
+          date: '2026-12-20',
+          time: '20:00',
+          venueId: s.venueId,
+          court: null,
+        },
+        {
+          gameId: s.second,
+          roundId: s.roundId,
+          date: '2026-12-20',
+          time: '21:00',
+          venueId: s.venueId,
+          court: null,
+        },
+      ],
+    }),
+    (c, i) => moveDraftGames(c, i, schedulingDeps),
   ),
   ...scheduleRows(
     'scheduling.swap_draft_games',

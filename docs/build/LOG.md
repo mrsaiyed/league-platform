@@ -4,6 +4,10 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 02:00 UTC — Step 2.237 landed (2026-12-02, the sixteenth Opus lead): a draft edit no longer replays clash checks per change (a move 22 ms flat at 300 games, was 104 to 170 ms); 'Move several games' on the grid (one save, all or none; a game no longer scheduled refuses, named); the fixture import fills rounds and matches unnamed rounds by number; S-265, S-266 decided for you; final scores measured flat within a season (patch idea in polish).
+
+- 2026-12-02 01:50 UTC — Step 2.219 landed (2026-12-02, the sixteenth Opus lead): a league sets a team's roster 'staff only' (league-wide admins; the add-team form offers it); one value for the whole lineage, saved on every team of it and read from any, so no season of a staff-only team names its students on any public page; S-259 decided for you; four strongest-model looks, the last with no High or Medium.
+
 - 2026-12-02 01:01 UTC — Step 2.278 landed (2026-12-02, the sixteenth Opus lead): a 'not allowed' league refuses a table add unless the game's scoring session was opened before the setting was saved (S-262 amended); the bin re-reads the entry under lock and is refused only while a game is live or holds a session on an unfinished game (S-261); jersey lock before entry everywhere, two deadlocks proved on real Postgres; a reviewed entry cannot be taken off or renamed by the table. Strongest-model look done, its Medium fixed.
 
 - 2026-12-01 23:08 UTC — Step 2.63 part 1 landed (2026-12-02, the sixteenth Opus lead): three area reviews (admin 1 and 1b, public and operations: 1 High, 6 Medium) and fix A; S-264 decided for you (generate with no teams, 12-hour times, the publish summary, divisions numbered after the highest).

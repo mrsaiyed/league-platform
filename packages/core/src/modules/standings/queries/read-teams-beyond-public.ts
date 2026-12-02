@@ -44,6 +44,7 @@ export async function readTeamsBeyondPublic(
           leagueId,
           teamId: team.id,
           statsVisibility: team.statsVisibility as TeamStatsSetting['statsVisibility'],
+          rosterVisibility: team.rosterVisibility,
         };
         return (
           statsShown(setting, viewer) === 'player_lines' &&

@@ -42,7 +42,7 @@ import {
   eventHandlers,
   getFixtureImport,
   getScheduleDraft,
-  moveDraftGame,
+  moveDraftGames,
   leagueScope,
   publishSchedule,
   publishSiteDesign,
@@ -416,9 +416,10 @@ export async function seedDemoLeagueInto(
 }
 
 /**
- * The file's weeks as the schedule's rounds: one round for each, on its day, and every game
- * moved into its week, each a change to the schedule draft, as the schedule builder makes
- * them (the import itself keeps no round yet, step 2.166). The simulated league
+ * The file's weeks as the schedule's rounds. The fixtures import puts each game in the round
+ * its file names (step 2.237), so this adds only a week the draft does not have by name and
+ * moves only a game not yet in its week, each week's games with one command
+ * (move_draft_games), as the schedule builder does. The simulated league
  * (simulate-league.ts, step 2.236) puts its games in rounds the same way.
  */
 export async function putInRounds<Tx extends SchedulingTx>(
@@ -443,22 +444,34 @@ export async function putInRounds<Tx extends SchedulingTx>(
     draftId: draft.draft?.id ?? null,
     version: draft.draft?.version ?? null,
   };
-  const weeks = new Map<string, { id: string; date: string }>();
+  const weeks = new Map<string, string>();
+  for (const round of draft.result.rounds) {
+    if (round.label !== null) weeks.set(round.label.trim().toLowerCase(), round.id);
+  }
   for (const fixture of fixtures) {
-    const label = fixture.round ?? '';
-    if (label === '' || weeks.has(label)) continue;
-    const week = { id: randomUUID(), date: fixture.date };
+    const label = (fixture.round ?? '').trim();
+    if (label === '' || weeks.has(label.toLowerCase())) continue;
+    const roundId = randomUUID();
     const added = must(
       'a round',
-      await addDraftRound(as, { ...basis, roundId: week.id, label, date: week.date }, deps),
+      await addDraftRound(as, { ...basis, roundId, label, date: fixture.date }, deps),
     );
     basis = { ...basis, draftId: added.draftId, version: added.version };
-    weeks.set(label, week);
+    weeks.set(label.toLowerCase(), roundId);
   }
   draft = must('the schedule draft', await getScheduleDraft(as, { seasonId }, deps));
+  type Move = {
+    gameId: string;
+    roundId: string;
+    date: string;
+    time: string | null;
+    venueId: string | null;
+    court: string | null;
+  };
+  const byWeek = new Map<string, Move[]>();
   for (const fixture of fixtures) {
-    const week = weeks.get(fixture.round ?? '');
-    if (week === undefined) continue;
+    const roundId = weeks.get((fixture.round ?? '').trim().toLowerCase());
+    if (roundId === undefined) continue;
     const game = draft.result.games.find(
       (g) =>
         g.date === fixture.date &&
@@ -466,21 +479,17 @@ export async function putInRounds<Tx extends SchedulingTx>(
         g.awayTeamId === teamIds.get(fixture.awayTeamId),
     );
     if (game === undefined) throw new Error('Seeding failed at the rounds: a game is missing.');
+    if (game.roundId === roundId) continue;
+    const { id: gameId, date, time, venueId, court } = game;
+    byWeek.set(roundId, [
+      ...(byWeek.get(roundId) ?? []),
+      { gameId, roundId, date, time, venueId, court },
+    ]);
+  }
+  for (const moves of byWeek.values()) {
     const moved = must(
-      'putting a game in its round',
-      await moveDraftGame(
-        as,
-        {
-          ...basis,
-          gameId: game.id,
-          roundId: week.id,
-          date: game.date,
-          time: game.time,
-          venueId: game.venueId,
-          court: game.court,
-        },
-        deps,
-      ),
+      "putting a week's games in their round",
+      await moveDraftGames(as, { ...basis, moves }, deps),
     );
     basis = { ...basis, draftId: moved.draftId, version: moved.version };
   }

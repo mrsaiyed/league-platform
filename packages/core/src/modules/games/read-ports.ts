@@ -11,6 +11,8 @@ export type GamePageTeam = {
   readonly color: string | null;
   /** As stored; statsShown reads anything it does not know as "totals only". */
   readonly statsVisibility: string;
+  /** Whether its people are public (S-259), as stored; statsShown and rosterShown read anything else as staff only. */
+  readonly rosterVisibility: string;
 };
 
 /** One player's line in the game (T3 §8). `stats` is an object of counts as stored. */

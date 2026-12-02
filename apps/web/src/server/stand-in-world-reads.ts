@@ -15,6 +15,8 @@ import {
   minimumGamesToRank,
   placeRounds,
   publicRosterLine,
+  rosterNotShared,
+  rosterShared,
   rulesOfGame,
   type GameSnapshotStore,
   type PublicGame,
@@ -27,6 +29,7 @@ import type { PublicSeason } from './public-stats.ts';
 import type { StartPage } from './public-teams.ts';
 import { dayIn, minorAt, walkUpIn } from './stand-in-world-clock.ts';
 import { gameRecordOf } from './stand-in-world-games.ts';
+import { worldRosterVisibility } from './stand-in-world-roster-visibility.ts';
 import type {
   WorldGame as StoredGame,
   WorldSeason as StoredSeason,
@@ -214,8 +217,10 @@ export function worldGameSnapshot(
       if (season === undefined) return undefined;
       return { statKeys: publicSeason(s, seasonId)?.statKeys ?? [], rules: season.rules };
     },
-    teams: async (teamIds) =>
-      ((await read())?.teams ?? [])
+    teams: async (teamIds) => {
+      const s = await read();
+      // S-259 as list-game-teams.ts: the lineage's setting (any team of it says staff).
+      return (s?.teams ?? [])
         .filter((t) => teamIds.includes(t.id))
         .map((t) => ({
           id: t.id,
@@ -223,7 +228,9 @@ export function worldGameSnapshot(
           slug: t.slug,
           color: t.color,
           statsVisibility: t.statsVisibility,
-        })),
+          rosterVisibility: s === undefined ? t.rosterVisibility : worldRosterVisibility(s, t),
+        }));
+    },
     state: async (gameId) => (await read())?.states.find((x) => x.gameId === gameId)?.state,
     savedState: async (gameId) => {
       const found = (await read())?.states.find((x) => x.gameId === gameId);
@@ -292,9 +299,20 @@ export function worldPublicRoster(
 ): PublicRoster {
   const team = s?.teams.find((t) => t.id === teamId && !t.binned);
   if (s === undefined || team === undefined || publicSeason(s, team.seasonId) === undefined) {
-    return { lines: [] };
+    return { shared: true, lines: [] };
+  }
+  // S-259, as list-public-roster.ts: a roster kept to its staff (its own row, or its
+  // lineage, any team of it) is sent to no one else.
+  if (
+    !rosterShared(
+      { leagueId: s.leagueId, teamId, rosterVisibility: worldRosterVisibility(s, team) },
+      display.viewer,
+    )
+  ) {
+    return rosterNotShared;
   }
   return {
+    shared: true,
     lines: s.roster
       .filter((e) => e.teamId === teamId)
       .sort(

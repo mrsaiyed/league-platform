@@ -24,6 +24,7 @@ export function memoryStandingsRead(): StandingsReadStore {
         color: '#111111',
         divisionId,
         statsVisibility: 'everyone',
+        rosterVisibility: 'shown',
         removed: false,
       },
       {
@@ -33,6 +34,7 @@ export function memoryStandingsRead(): StandingsReadStore {
         color: null,
         divisionId,
         statsVisibility: 'staff',
+        rosterVisibility: 'shown',
         removed: false,
       },
     ],

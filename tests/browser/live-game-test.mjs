@@ -368,6 +368,13 @@ if (browser) {
       note(
         "no staff-only player's name reaches a viewer",
         bearsNames.every((name) => !html.includes(name)),
+        bearsNames
+          .filter((name) => html.includes(name))
+          .map((name) => {
+            const at = html.indexOf(name);
+            return `${name}: …${html.slice(Math.max(0, at - 80), at + 40)}…`;
+          })
+          .join(' | '),
       );
     } finally {
       await screen.context.close();

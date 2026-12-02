@@ -90,6 +90,7 @@ function season(players: readonly Player[]): StandingsReadStore {
     color: null,
     divisionId,
     statsVisibility,
+    rosterVisibility: 'shown',
     removed: false,
   });
   return {

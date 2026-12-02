@@ -80,6 +80,7 @@ function store(
   over: {
     status?: string;
     awayVisibility?: string;
+    awayRoster?: string;
     state?: unknown;
     rules?: unknown;
     overtimePeriods?: number | null;
@@ -115,13 +116,21 @@ function store(
       return over.season ?? { statKeys: [], rules: null };
     },
     teams: async () => [
-      { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
+      {
+        id: home,
+        name: 'Home',
+        slug: 'h',
+        color: null,
+        statsVisibility: 'everyone',
+        rosterVisibility: 'shown',
+      },
       {
         id: away,
         name: 'Away',
         slug: 'a',
         color: null,
         statsVisibility: over.awayVisibility ?? 'staff',
+        rosterVisibility: over.awayRoster ?? 'shown',
       },
     ],
     state: async () => state,
@@ -257,6 +266,25 @@ describe('readGameSnapshot', () => {
     const open = await snapshot(store({ state: takenBack, awayVisibility: 'everyone' }));
     expect(open.latestPlay?.type).toBe('unscore');
     expect(open.latestPlay?.playerName).toEqual(expect.any(String));
+  });
+
+  it('gives a visitor no name or number of a staff-only roster whose numbers are public (S-259)', async () => {
+    const hidden = () => store({ awayVisibility: 'everyone', awayRoster: 'staff' });
+    const shot = await snapshot(hidden());
+    expect(shot.teams.away).toEqual({ name: 'Away', statsVisible: false });
+    expect(shot.players.every((p) => p.side === 'home')).toBe(true);
+    expect(shot.latestPlay).toEqual({ type: 'foul', side: 'away', playerName: null, jersey: null });
+    const text = JSON.stringify(shot);
+    expect(text).not.toContain('Avery');
+    for (const id of awayIds) expect(text).not.toContain(id);
+    // Its coach and the league's admin still get its players.
+    for (const viewer of [
+      { leagueId, leagueAdmin: true, staffOfTeamIds: [] },
+      { leagueId, leagueAdmin: false, staffOfTeamIds: [away] },
+    ]) {
+      const seen = await snapshot(hidden(), viewing(viewer));
+      expect(seen.players.filter((p) => p.side === 'away')).toHaveLength(5);
+    }
   });
 
   it("shows the staff-only team's players to the league's admin", async () => {

@@ -107,12 +107,18 @@ export function parseCreatedFixtures(stored: unknown): CreatedFixtures | undefin
  * the same import again names the same games and cannot add them twice. Shaped like a
  * UUID (version 8, variant 10) so every check on ids accepts it.
  */
-export async function gameIdFor(importId: string, rowNumber: number): Promise<string> {
+export function gameIdFor(importId: string, rowNumber: number): Promise<string> {
+  return idOf(`fixture-import:${importId.toLowerCase()}:${rowNumber}`);
+}
+
+/** The id of a round a fixtures import adds for a round its file names (step 2.237). */
+export function roundIdFor(importId: string, roundKey: string): Promise<string> {
+  return idOf(`fixture-import-round:${importId.toLowerCase()}:${roundKey}`);
+}
+
+async function idOf(seed: string): Promise<string> {
   const digest = new Uint8Array(
-    await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(`fixture-import:${importId.toLowerCase()}:${rowNumber}`),
-    ),
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed)),
   );
   const hex = Array.from(digest.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
   const variant = ((parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);

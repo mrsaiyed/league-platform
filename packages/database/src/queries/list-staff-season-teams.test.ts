@@ -72,6 +72,7 @@ describe('listStaffSeasonTeams', () => {
       name: 'Otters',
       color: null,
       statsVisibility: 'everyone',
+      rosterVisibility: 'shown',
       lineageId: expect.any(String),
       binned: false,
       left: false,

@@ -18,6 +18,10 @@ export async function putBackGameAction(form: FormData): Promise<void> {
 export async function swapGamesAction(form: FormData): Promise<void> {
   return performScheduleAction('swap-games', form);
 }
+/** "Move several games" (step 2.237). */
+export async function moveGamesAction(form: FormData): Promise<void> {
+  return performScheduleAction('move-games', form);
+}
 export async function renameRoundAction(form: FormData): Promise<void> {
   return performScheduleAction('rename-round', form);
 }

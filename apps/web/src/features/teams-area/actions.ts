@@ -14,6 +14,7 @@ import {
   removeTeam,
   removeTeamLogo,
   setTeamLogo,
+  setTeamRosterVisibility,
   setTeamStatsVisibility,
   undoTeamLeft,
   updateTeam,
@@ -45,6 +46,7 @@ import {
   refused,
   teamDetailsAnchor,
   teamLogoAnchor,
+  teamRosterShownAnchor,
   teamStatsAnchor,
   type DoneName,
 } from './answer.ts';
@@ -57,6 +59,7 @@ import {
   putBackInput,
   shortNameNeeded,
   teamLeftInput,
+  teamRosterShownInput,
   teamStatsInput,
 } from './form-input.ts';
 import { findQuery, pickOf, pickQuery } from './person-pick.ts';
@@ -297,6 +300,25 @@ export async function saveTeamStatsAction(_state: FormState, form: FormData): Pr
       ),
     () => ({ said: 'stats' }),
     () => teamStatsAnchor,
+  );
+}
+
+/** "Roster on the public site" (step 2.219, S-259): shown, or kept to the team's staff. */
+export async function saveTeamRosterShownAction(
+  _state: FormState,
+  form: FormData,
+): Promise<FormState> {
+  return answerTeamForm(
+    'rosterShown',
+    form,
+    async ({ context, ports, fields }) =>
+      settle(
+        setTeamRosterVisibility,
+        await setTeamRosterVisibility(context, teamRosterShownInput(fields), ports.deps),
+        'rosterShownSaved',
+      ),
+    () => ({ said: 'rosterShown' }),
+    () => teamRosterShownAnchor,
   );
 }
 

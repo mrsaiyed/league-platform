@@ -31,6 +31,8 @@ export { markTeamLeft, type MarkTeamLeftError } from './commands/mark-team-left.
 export { undoTeamLeft, type UndoTeamLeftError } from './commands/undo-team-left.ts';
 export {
   publicRosterLine,
+  rosterNotShared,
+  rosterShared,
   publicTeam,
   type PublicDisplay,
   type PublicDivision,
@@ -38,8 +40,17 @@ export {
   type PublicRosterLine,
   type PublicTeam,
   type RosterLineSource,
+  type TeamRosterSource,
 } from './public-team.ts';
-export { statsVisibilityChoices, type TeamStatsVisibility } from './team-fields.ts';
+export {
+  statsVisibilityChoices,
+  type TeamRosterVisibility,
+  type TeamStatsVisibility,
+} from './team-fields.ts';
+export {
+  setTeamRosterVisibility,
+  type SetTeamRosterVisibilityError,
+} from './commands/set-team-roster-visibility.ts';
 export type { GameWithoutResult, TeamGames } from './team-games.ts';
 export { rosterRoles } from './roster-fields.ts';
 export { belowSmallest, rosterSize, type RosterRules } from './roster-rules.ts';

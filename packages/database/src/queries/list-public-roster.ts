@@ -2,12 +2,20 @@
 // left, marked as former, each by place. A name comes only from the one name function
 // (T-81) under the league's audience and name rules; a person's id, birth date and
 // contact details are never read into the answer (T-29, R-16): whether they are a child is
-// worked out in SQL (R-28, minor-by-age-sql.ts).
-import { publicRosterLine, type PublicDisplay, type PublicRoster } from '@srleagues/core';
+// worked out in SQL (R-28, minor-by-age-sql.ts). A roster kept to the team's staff (S-259)
+// comes empty and marked not shared for anyone else.
+import {
+  publicRosterLine,
+  rosterNotShared,
+  rosterShared,
+  type PublicDisplay,
+  type PublicRoster,
+} from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { isMinorSql, walkUpOfUnknownAgeSql } from './minor-by-age-sql.ts';
 import { publicSeasonStatuses } from '../db/shown-statuses.ts';
+import { rosterVisibilitySql } from './roster-visibility-sql.ts';
 
 export async function listPublicRoster(
   scope: LeagueScope,
@@ -20,6 +28,23 @@ export async function listPublicRoster(
     .select('audience')
     .where('id', '=', scope.leagueId)
     .executeTakeFirst();
+  // S-259: a roster kept to its staff is sent to no one else, so its people are not even
+  // read for them (T-890).
+  const team = await trx
+    .selectFrom('teams')
+    .select(rosterVisibilitySql(scope.leagueId).as('roster_visibility'))
+    .where('league_id', '=', scope.leagueId)
+    .where('id', '=', teamId)
+    .executeTakeFirst();
+  if (
+    team !== undefined &&
+    !rosterShared(
+      { leagueId: scope.leagueId, teamId, rosterVisibility: team.roster_visibility },
+      display.viewer,
+    )
+  ) {
+    return rosterNotShared;
+  }
   const rows = await trx
     .selectFrom('roster_entries')
     .innerJoin('teams', (join) =>
@@ -63,6 +88,7 @@ export async function listPublicRoster(
   const audience =
     league?.audience === 'adult' || league?.audience === 'mixed' ? league.audience : 'youth';
   return {
+    shared: true,
     lines: rows.map((row) =>
       publicRosterLine(
         {

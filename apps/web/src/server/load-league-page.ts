@@ -16,7 +16,15 @@
 // Both are given the route's `[league]` value. When it is not the league of the
 // address the proxy wrote down, the proxy did not run for this request, and the
 // answer is "not found" (league-gate.ts, addressMatchesRoute).
-import { holdsAnywhere, roles, type AdminArea, type Permission, type Role } from '@srleagues/core';
+import {
+  allows,
+  holdsAnywhere,
+  leagueScope,
+  roles,
+  type AdminArea,
+  type Permission,
+  type Role,
+} from '@srleagues/core';
 import { headers } from 'next/headers';
 import { forbidden, notFound, permanentRedirect, redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -194,6 +202,20 @@ export async function requestPath(): Promise<string> {
 export async function holdsHere(permission: Permission): Promise<boolean> {
   const { resolved } = await resolvedRequest();
   return resolved.kind === 'league' && holdsAnywhere(resolved.holder, permission);
+}
+
+/**
+ * Whether the person of this request holds `permission` across the whole league, not only
+ * in one program (step 2.219): for a form whose command checks the league's scope, so an
+ * admin limited to one program is not offered it. Decides nothing, like `holdsHere`.
+ */
+export async function holdsAcrossLeague(permission: Permission): Promise<boolean> {
+  const { resolved } = await resolvedRequest();
+  return (
+    resolved.kind === 'league' &&
+    resolved.holder !== undefined &&
+    allows(resolved.holder, permission, leagueScope)
+  );
 }
 
 /**

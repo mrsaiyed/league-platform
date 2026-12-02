@@ -17,6 +17,8 @@ export type TeamRecord = {
   readonly color: string | null;
   /** S-22: 'everyone', 'members', 'team' or 'staff' (the database knows all four). */
   readonly statsVisibility: string;
+  /** S-259: 'shown' or 'staff' (only its staff and the league's admins are sent its people). */
+  readonly rosterVisibility: string;
   /** The same team across seasons (a new team gets its own). */
   readonly lineageId: string;
   readonly binned: boolean;
@@ -36,6 +38,8 @@ export type NewTeam = {
   readonly statsVisibility: string;
   /** The lineage of the team it continues; a lineage of its own when left out. */
   readonly lineageId?: string;
+  /** S-259: the roster setting of the team it continues (T-892); 'shown' when left out. */
+  readonly rosterVisibility?: string;
 };
 
 /** What a team change sets; a field left out stays as it is, null clears a division or color. */
@@ -45,6 +49,8 @@ export type TeamChange = {
   name?: string;
   color?: string | null;
   statsVisibility?: string;
+  /** S-259: 'shown' or 'staff'. */
+  rosterVisibility?: string;
   /** S-87: true marks the team as having left the league now, false takes the mark off. */
   left?: boolean;
 };
@@ -241,6 +247,25 @@ export type TeamsStore = {
    * additions to one roster are counted one after the other.
    */
   readonly lockLeague: () => Promise<void>;
+  /**
+   * The roster setting (S-259) of this team's lineage: 'staff' when any team of it, in any
+   * season, the bin included, says so, else 'shown', as the public site follows it;
+   * undefined for a team not in this league (T-892, fix 5 of step 2.219).
+   */
+  readonly lineageRosterVisibility: (teamId: string) => Promise<string | undefined>;
+  /**
+   * The other teams of this team's lineage, in every season, the bin included; none for a
+   * team not in this league (S-259: the setting is the lineage's, fix 5 of step 2.219).
+   */
+  readonly lineageTeamIds: (teamId: string) => Promise<readonly string[]>;
+  /**
+   * Saves the roster setting on every team of this team's lineage, itself included, in
+   * every season, the bin included; answers the ids of the rows it changed.
+   */
+  readonly setLineageRosterVisibility: (
+    teamId: string,
+    rosterVisibility: string,
+  ) => Promise<readonly string[]>;
   /** The program a season belongs to (where a team's permission is checked), or undefined. */
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
   /** Whether the season is archived, so read-only (O-12, step 2.130); false if not here. */

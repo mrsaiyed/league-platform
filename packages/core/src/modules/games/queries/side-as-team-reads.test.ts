@@ -73,8 +73,22 @@ function store(status: 'live' | 'final', sideAsTeam: 'away' | undefined): GameSn
     seasonStatistics: async () => ({ statKeys: [], rules: null }),
     // Both teams show their numbers to everyone: the mark alone hides the stand-ins.
     teams: async () => [
-      { id: home, name: 'Home', slug: 'h', color: null, statsVisibility: 'everyone' },
-      { id: away, name: 'Away', slug: 'a', color: null, statsVisibility: 'everyone' },
+      {
+        id: home,
+        name: 'Home',
+        slug: 'h',
+        color: null,
+        statsVisibility: 'everyone',
+        rosterVisibility: 'shown',
+      },
+      {
+        id: away,
+        name: 'Away',
+        slug: 'a',
+        color: null,
+        statsVisibility: 'everyone',
+        rosterVisibility: 'shown',
+      },
     ],
     state: async () => state,
     savedState: async () => ({ seq: 11, state }),

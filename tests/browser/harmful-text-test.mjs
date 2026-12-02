@@ -583,7 +583,9 @@ if (browser) {
       .first();
     await form.locator('input[name=label]').fill(typed.round);
     await form.locator('button', { hasText: 'Rename round' }).click();
-    await page.getByText(typed.round).first().waitFor();
+    // The round's own heading, not the first text on the page: since step 2.237 "Move several
+    // games" names every round too, in a shut list and a select's options, which are not shown.
+    await page.locator('[data-round] h2', { hasText: typed.round }).first().waitFor();
   });
 
   await step(

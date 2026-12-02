@@ -35,7 +35,13 @@ function aWorld() {
     { ...division, id: 'east-a', parentDivisionId: 'east', name: 'East A', sort: 1 },
     { ...division, id: 'gone', parentDivisionId: null, name: 'Gone', sort: 2, binned: true },
   ];
-  const team = { seasonId: 'fall', color: null, statsVisibility: 'public', version: 2 };
+  const team = {
+    seasonId: 'fall',
+    color: null,
+    statsVisibility: 'public',
+    rosterVisibility: 'shown',
+    version: 2,
+  };
   s.teams = [
     { ...team, id: 'owls', divisionId: 'east-a', slug: 'owls', name: 'Owls', lineageId: 'l-owls' },
     { ...team, id: 'herons', divisionId: null, slug: 'herons', name: 'Herons', lineageId: 'l-h' },
