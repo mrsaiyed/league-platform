@@ -212,6 +212,7 @@ export interface GamesTable {
   day_not_recorded: Generated<boolean>;
   forfeit_old_home_score: number | null;
   forfeit_old_away_score: number | null;
+  ruled_forfeit_team_id: string | null;
 }
 
 export interface ImportsTable {
@@ -611,6 +612,7 @@ export interface StandingsAdjustmentsTable {
   games_played: Generated<number>;
   paired_with: string | null;
   game_id: string | null;
+  ruled_forfeit_game_id: string | null;
 }
 
 export interface StandingsCoinFlipsTable {

@@ -13,6 +13,7 @@ import {
 } from '../memory-standings.test-helper.ts';
 import { reopenGame } from '../../games/index.ts';
 import { addAdjustment } from './add-adjustment.ts';
+import { keepRuledForfeitAdjustments } from './keep-ruled-forfeit-adjustments.ts';
 import { overturnResult } from './overturn-result.ts';
 import { removeAdjustment } from './remove-adjustment.ts';
 import { restoreAdjustment } from './restore-adjustment.ts';
@@ -83,6 +84,36 @@ describe('restoreAdjustment (step 2.91)', () => {
       error: { code: 'adjustment-game-changed' },
     });
     expect(db.state.adjustments.every((a) => a.binned === true)).toBe(true);
+  });
+
+  it('brings a ruled forfeit’s pair back only while its game keeps the ruling (C1)', async () => {
+    // Team 1 won 60–50 on the court; the old site ruled team 1 forfeited it (S-300).
+    const [played] = games;
+    if (played === undefined) throw new Error('no game');
+    const ruled = [{ ...played, ruledForfeit: true }];
+    const { db, deps, as } = memoryStandings({ games: ruled });
+    const kept = await keepRuledForfeitAdjustments(
+      as(ownerId),
+      { seasonId, gameId: gameId(1), forfeitingTeamId: teamId(1), reason: 'Ruled a forfeit' },
+      deps,
+    );
+    if (!kept.ok) throw new Error(kept.error.code);
+    const [first] = kept.value.adjustmentIds;
+    if (first === undefined) throw new Error('no pair');
+    await removeAdjustment(as(ownerId), { seasonId, adjustmentId: first }, deps);
+    const back = await restoreAdjustment(as(ownerId), { adjustmentId: first }, deps);
+    expect(back.ok).toBe(true);
+    expect(row(db.state.rows[seasonId], 2)).toMatchObject({ wins: 1, losses: 0 });
+
+    // Taken off again, and the game's ruling gone (a reopening takes it off): refused.
+    await removeAdjustment(as(ownerId), { seasonId, adjustmentId: first }, deps);
+    db.state.games[0] = played;
+    expect(await restoreAdjustment(as(ownerId), { adjustmentId: first }, deps)).toEqual({
+      ok: false,
+      error: { code: 'adjustment-game-changed' },
+    });
+    expect(db.state.adjustments.every((a) => a.binned === true)).toBe(true);
+    expect(row(db.state.rows[seasonId], 1)).toMatchObject({ wins: 1, losses: 0 });
   });
 
   it('refuses a second overturn of the same game, and a team in the bin', async () => {

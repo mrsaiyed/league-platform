@@ -233,7 +233,6 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
       list: async () => [],
     },
     games: {
-      find: async (id) => s.games.find((g) => g.id === id),
       lockGame: async (id) => s.games.some((g) => g.id === id),
       setResult: async (id, change, version) => {
         const at = s.games.findIndex((g) => g.id === id);
@@ -270,6 +269,8 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
       setGivenFormat: async () => undefined,
       flagDayNotRecorded: async () => false,
       storeForfeitOldScore: async () => false,
+      storeRuledForfeit: async () => false,
+      binRuledForfeitAdjustments: async () => [],
       listSeasonAssignments: async () => ({ games: [], assignments: [] }),
       isAssigned: async () => false,
       scoringOpened: async () => false,

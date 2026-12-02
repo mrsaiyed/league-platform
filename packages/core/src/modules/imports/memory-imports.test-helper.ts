@@ -131,6 +131,23 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         findSeason: async (id) => s.seasons.find((x) => x.id === id),
         seasonArchived: async () => false,
         seasonNames: async () => s.names,
+        insertSourceTransferRecord: async (value) => {
+          const id = importUuid(s.imports.length + 1);
+          s.imports.push({
+            id,
+            seasonId: null,
+            kind: 'source-transfer',
+            status: 'applied',
+            accountId: value.accountId,
+            fileName: value.fileName,
+            report: value.record,
+            created: { version: 1 },
+            appliedAt: '2026-12-02T00:00:00.000Z',
+            undoneAt: null,
+            version: 1,
+          });
+          return id;
+        },
         insert: async (value) => {
           if (!s.seasons.some((x) => x.id === value.seasonId)) return 'no-season';
           const id = importUuid(s.imports.length + 1);
@@ -230,6 +247,8 @@ export function memoryImports(state: Partial<MemoryImports> = {}) {
         setGivenFormat: async () => undefined,
         flagDayNotRecorded: async () => false,
         storeForfeitOldScore: async () => false,
+        storeRuledForfeit: async () => false,
+        binRuledForfeitAdjustments: async () => [],
         listSeasonAssignments: async () => ({ games: [], assignments: [] }),
         isAssigned: async () => false,
         assign: async () => false,

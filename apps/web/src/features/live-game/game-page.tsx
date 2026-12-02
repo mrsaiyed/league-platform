@@ -135,6 +135,8 @@ export async function GamePage({
                 home: String(page.game.forfeitOldScore.home),
                 away: String(page.game.forfeitOldScore.away),
               }),
+        ruledForfeitCounted:
+          page.game.ruledForfeitCounted === true ? t('game.ruledForfeitCounted') : null,
         snapshot: snapshot,
         reopenMinutes,
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.gameId, 'snapshot']),

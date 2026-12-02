@@ -49,6 +49,11 @@ export function describeSourceTotalsCheck(check: SourceTotalsCheck): readonly st
   const lines: string[] = [
     `Checked ${check.teamsChecked} teams' records and points and ${check.playersChecked} players' season totals against the export, counted the way the source counts them (final games only; a forfeit is a win and a loss with no points).`,
   ];
+  if (check.ruledCountedAsPlayed > 0) {
+    lines.push(
+      `${check.ruledCountedAsPlayed === 1 ? 'One game the old site ruled a forfeit counts' : `${check.ruledCountedAsPlayed} games the old site ruled a forfeit count`} as played, as you chose: ${check.ruledCountedAsPlayed === 1 ? 'its' : 'their'} points count in both teams' points, the ruling sets the win and the loss.`,
+    );
+  }
   const unexplained = check.differences.filter((d) => d.explainedBy.length === 0);
   const explained = check.differences.filter((d) => d.explainedBy.length > 0);
   if (check.differences.length === 0) {
