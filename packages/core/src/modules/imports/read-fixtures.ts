@@ -115,14 +115,19 @@ const HEADER_NAMES: Record<Field, readonly string[]> = {
   homeScore: ['home score', 'score home', 'home pts', 'home points', 'final home'],
   awayScore: ['away score', 'score away', 'away pts', 'away points', 'final away', 'visitor score'],
   // One column with both scores, home first: "61-60", "61-60 OT" (step 2.144).
-  score: ['score', 'final score', 'result'],
+  // "Result" is not a score name: league sheets use it for "W" or "Home win" (fix 1 of 2.144).
+  score: ['score', 'final score'],
 };
 
 /**
  * A score cell's overtime mark, as leagues' own sheets write it after the score: "OT",
- * "2OT", "2 OT", "(OT)" (step 2.144). The mark is set off from the score by a space.
+ * "2OT", "2 OT", "(OT)", "(2 OT)" (step 2.144). Brackets only as a pair. The score and its
+ * mark are read by one anchored pattern, so "61 - 60 OT" and "61-60OT" read as 61-60.
+ * Groups after the numbers: space, "(", count, gap, "OT", ")".
  */
-const OVERTIME_MARK = /^(.*?\S)\s+\(?\s*(\d{0,3})\s*OT\s*\)?$/i;
+const OVERTIME_MARK = String.raw`(?:(\s*)(\()?\s*(?:(\d{1,3})(\s*))?(OT)\s*(\))?)?`;
+const BOTH_SCORES = new RegExp(String.raw`^(\d{1,9})\s*[-–—:]\s*(\d{1,9})${OVERTIME_MARK}$`, 'i');
+const ONE_SCORE = new RegExp(String.raw`^(\d{1,9})${OVERTIME_MARK}$`, 'i');
 
 function withOvertime(
   home: number,
@@ -132,17 +137,30 @@ function withOvertime(
   return overtime === null ? { home, away } : { home, away, overtimePeriods: overtime };
 }
 
-type ScoreCell = { value: string; overtime: number | null | 'bad' };
+/**
+ * A score cell read with its overtime mark (overtime null: none; 'bad': unreadable).
+ * `spacedCount`: a number of overtimes set off from "OT" by a space outside brackets
+ * ("6 1 OT"), which in a one-number cell cannot be told from a score with a space in it.
+ */
+type ScoreCell = {
+  numbers: readonly string[];
+  overtime: number | null | 'bad';
+  spacedCount: boolean;
+};
 
-/** A score cell split into its score and its overtime mark (null: none; 'bad': unreadable). */
-function splitOvertime(raw: string): ScoreCell {
-  const m = OVERTIME_MARK.exec(raw.trim());
-  if (m === null) return { value: raw.trim(), overtime: null };
-  const count = m[2] === '' ? 1 : Number(m[2]);
-  const value = m[1] ?? '';
-  return count >= 1 && count <= maxOvertimePeriods
-    ? { value, overtime: count }
-    : { value, overtime: 'bad' };
+function readScoreCell(raw: string, pattern: RegExp, howMany: number): ScoreCell | null {
+  const m = pattern.exec(raw.trim());
+  if (m === null) return null;
+  const numbers = m.slice(1, 1 + howMany).map((n) => n ?? '');
+  const [, open, count, gap, mark, close] = m.slice(1 + howMany);
+  if (mark === undefined) return { numbers, overtime: null, spacedCount: false };
+  const spacedCount = count !== undefined && (gap ?? '') !== '' && open === undefined;
+  if ((open === undefined) !== (close === undefined)) {
+    return { numbers, overtime: 'bad', spacedCount };
+  }
+  const periods = count === undefined ? 1 : Number(count);
+  const overtime = periods >= 1 && periods <= maxOvertimePeriods ? periods : 'bad';
+  return { numbers, overtime, spacedCount };
 }
 
 const lookup = new Map<string, Field>();
@@ -404,43 +422,58 @@ export function readFixtureSheet(csvText: string, season: SeasonNames): FixtureR
     }
 
     let finalScore: DraftFixture['finalScore'] = null;
-    const overtimeProblem = `An overtime mark must be "OT" or a number of overtimes from 1 to ${maxOvertimePeriods} before it, such as "2OT".`;
+    const overtimeProblem = (raw: string): string =>
+      `The overtime mark in "${echo(raw)}" must be "OT" or a number of overtimes from 1 to ${maxOvertimePeriods} before it, with brackets only as a pair, such as "2OT" or "(OT)".`;
+    const tieProblem = (raw: string): string =>
+      `The score "${echo(raw)}" is a tie marked as overtime, and a tie cannot be decided in overtime.`;
     const rawScore = cell('score');
     const rawHomeScore = cell('homeScore');
     const rawAwayScore = cell('awayScore');
     if (rawScore !== '') {
-      const split = splitOvertime(rawScore);
-      const both = /^(\d{1,9})\s*[-\u2013\u2014:]\s*(\d{1,9})$/.exec(split.value);
-      const home = both === null ? null : parseWholeNumber(both[1] ?? '', limits.maxScore);
-      const away = both === null ? null : parseWholeNumber(both[2] ?? '', limits.maxScore);
-      if (home === null || away === null) {
+      const read = readScoreCell(rawScore, BOTH_SCORES, 2);
+      const home = read === null ? null : parseWholeNumber(read.numbers[0] ?? '', limits.maxScore);
+      const away = read === null ? null : parseWholeNumber(read.numbers[1] ?? '', limits.maxScore);
+      if (read === null || home === null || away === null) {
         issues.push(
           `The score "${echo(rawScore)}" must be two whole numbers from 0 to ${limits.maxScore}, home first, such as "61-60" or "61-60 OT".`,
         );
-      } else if (split.overtime === 'bad') issues.push(overtimeProblem);
-      else finalScore = withOvertime(home, away, split.overtime);
+      } else if (read.overtime === 'bad') issues.push(overtimeProblem(rawScore));
+      else if (read.overtime !== null && home === away) issues.push(tieProblem(rawScore));
+      else finalScore = withOvertime(home, away, read.overtime);
     } else if (rawHomeScore !== '' || rawAwayScore !== '') {
       if (rawHomeScore === '' || rawAwayScore === '') {
         issues.push('Only one of the two final scores is filled in.');
       } else {
         // Either cell may carry the overtime mark ("61 OT"); two marks must agree.
-        const homeCell = splitOvertime(rawHomeScore);
-        const awayCell = splitOvertime(rawAwayScore);
-        const home = parseWholeNumber(homeCell.value, limits.maxScore);
-        const away = parseWholeNumber(awayCell.value, limits.maxScore);
-        if (home === null || away === null) {
+        const homeCell = readScoreCell(rawHomeScore, ONE_SCORE, 1);
+        const awayCell = readScoreCell(rawAwayScore, ONE_SCORE, 1);
+        const home =
+          homeCell === null ? null : parseWholeNumber(homeCell.numbers[0] ?? '', limits.maxScore);
+        const away =
+          awayCell === null ? null : parseWholeNumber(awayCell.numbers[0] ?? '', limits.maxScore);
+        const spaced = homeCell?.spacedCount === true ? rawHomeScore : rawAwayScore;
+        if (homeCell === null || awayCell === null || home === null || away === null) {
           issues.push(
             `The scores "${echo(rawHomeScore)}" and "${echo(rawAwayScore)}" must be whole numbers from 0 to ${limits.maxScore}.`,
           );
+        } else if (homeCell.spacedCount || awayCell.spacedCount) {
+          issues.push(
+            `The score "${echo(spaced)}" is not clear: write a number of overtimes next to "OT", such as "61 2OT".`,
+          );
         } else if (homeCell.overtime === 'bad' || awayCell.overtime === 'bad') {
-          issues.push(overtimeProblem);
+          issues.push(overtimeProblem(homeCell.overtime === 'bad' ? rawHomeScore : rawAwayScore));
         } else if (
           homeCell.overtime !== null &&
           awayCell.overtime !== null &&
           homeCell.overtime !== awayCell.overtime
         ) {
           issues.push('The two scores are marked with different numbers of overtimes.');
-        } else finalScore = withOvertime(home, away, homeCell.overtime ?? awayCell.overtime);
+        } else {
+          const overtime = homeCell.overtime ?? awayCell.overtime;
+          if (overtime !== null && home === away) {
+            issues.push(tieProblem(`${rawHomeScore}, ${rawAwayScore}`));
+          } else finalScore = withOvertime(home, away, overtime);
+        }
       }
     }
 

@@ -60,13 +60,64 @@ describe('the overtime mark in a fixtures file (step 2.144)', () => {
     ]);
   });
 
-  it('says what is wrong with a mark or a score it cannot read', () => {
-    const report = scoresOf('Date,Home,Away,Result', ['61-60 19OT', '61-60OT', '61 60 OT']);
+  it('reads a spaced dash and a mark with no space before it (fix 1)', () => {
+    const report = scoresOf('Date,Home,Away,Score', ['61 - 60 OT', '61-60OT', '61-60 2OT']);
+    expect(report.problems).toEqual([]);
+    expect(report.fixtures.map((f) => f.finalScore)).toEqual([
+      { home: 61, away: 60, overtimePeriods: 1 },
+      { home: 61, away: 60, overtimePeriods: 1 },
+      { home: 61, away: 60, overtimePeriods: 2 },
+    ]);
+  });
+
+  it('says what is wrong with a mark or a score it cannot read, repeating the cell', () => {
+    const report = scoresOf('Date,Home,Away,Score', [
+      '61-60 19OT',
+      '61 60 OT',
+      '61-60 (OT',
+      '61-60 OT)',
+      '60-60 OT',
+    ]);
     expect(report.fixtures).toEqual([]);
+    const mark = (cell: string) =>
+      `The overtime mark in "${cell}" must be "OT" or a number of overtimes from 1 to 18 before it, with brackets only as a pair, such as "2OT" or "(OT)".`;
     expect(report.problems.map((p) => p.message)).toEqual([
-      'Row 2: An overtime mark must be "OT" or a number of overtimes from 1 to 18 before it, such as "2OT".',
-      'Row 3: The score "61-60OT" must be two whole numbers from 0 to 999, home first, such as "61-60" or "61-60 OT".',
-      'Row 4: The score "61 60 OT" must be two whole numbers from 0 to 999, home first, such as "61-60" or "61-60 OT".',
+      `Row 2: ${mark('61-60 19OT')}`,
+      'Row 3: The score "61 60 OT" must be two whole numbers from 0 to 999, home first, such as "61-60" or "61-60 OT".',
+      `Row 4: ${mark('61-60 (OT')}`,
+      `Row 5: ${mark('61-60 OT)')}`,
+      'Row 6: The score "60-60 OT" is a tie marked as overtime, and a tie cannot be decided in overtime.',
+    ]);
+  });
+
+  it('refuses a number of overtimes set off by a space in two columns, and a tie in overtime', () => {
+    const report = scoresOf('Date,Home,Away,Home score,Away score', [
+      '6 1 OT,60',
+      '61,60 0OT',
+      '60 OT,60',
+      '61 (2 OT),60',
+    ]);
+    expect(report.fixtures.map((f) => [f.rowNumber, f.finalScore])).toEqual([
+      [5, { home: 61, away: 60, overtimePeriods: 2 }],
+    ]);
+    expect(report.problems.map((p) => p.message)).toEqual([
+      'Row 2: The score "6 1 OT" is not clear: write a number of overtimes next to "OT", such as "61 2OT".',
+      'Row 3: The overtime mark in "60 0OT" must be "OT" or a number of overtimes from 1 to 18 before it, with brackets only as a pair, such as "2OT" or "(OT)".',
+      'Row 4: The score "60 OT, 60" is a tie marked as overtime, and a tie cannot be decided in overtime.',
+    ]);
+  });
+
+  it('ignores a "Result" column beside the two score columns, as before step 2.144', () => {
+    const report = scoresOf('Date,Home,Away,Home score,Away score,Result', [
+      '61,60,Home win',
+      '55,58,W',
+    ]);
+    expect(report.fileProblem).toBeNull();
+    expect(report.problems).toEqual([]);
+    expect(report.columnsFound).not.toContain('score');
+    expect(report.fixtures.map((f) => f.finalScore)).toEqual([
+      { home: 61, away: 60 },
+      { home: 55, away: 58 },
     ]);
   });
 

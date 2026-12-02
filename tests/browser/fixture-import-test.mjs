@@ -274,7 +274,7 @@ if (browser) {
           'the filled-in template has no problem rows',
           !(await shows(page, 'will be left out')),
         );
-        } finally {
+      } finally {
         await context.close();
       }
     },
