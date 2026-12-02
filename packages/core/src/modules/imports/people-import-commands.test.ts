@@ -9,14 +9,17 @@ import {
   testDeps,
 } from '../../command/testing/memory-transaction.ts';
 import type { ActivityEntry, Grant } from '../access/index.ts';
-import { childrenInFullConfirmed, publicNames } from '../leagues/index.ts';
+import { type Audience, childrenInFullConfirmed, publicNames } from '../leagues/index.ts';
 import { applyPeopleImport } from './apply-people-import.ts';
+import { discardFixtureImport } from './discard-fixture-import.ts';
 import { getPeopleImport } from './get-people-import.ts';
 import {
   importUuid,
   leagueId,
   ownerId,
   programId,
+  schedulerGrant,
+  schedulerId,
   scorekeeperGrant,
   scorekeeperId,
   seasonId,
@@ -46,6 +49,8 @@ type State = {
   pastLifetime: string[];
   /** An adult league, whose first child is watched for (S-109); youth unless a test says. */
   adult: boolean;
+  /** The league's audience when a test changes it after the apply (fix 3); else by `adult`. */
+  audience: Audience | null;
   /** The league's own saved setting values (fix 2). */
   settings: { key: string; document: { version: number; value: unknown }; version: number }[];
 };
@@ -117,6 +122,7 @@ function world(state: Partial<State> = {}) {
     maxSize: null,
     pastLifetime: [],
     adult: false,
+    audience: null,
     settings: [],
     ...state,
   });
@@ -161,7 +167,7 @@ function world(state: Partial<State> = {}) {
       people: {
         lockLeague: async () => {},
         leagueToday: async () => '2026-12-02',
-        leagueAudience: async () => (s.adult ? 'adult' : 'youth'),
+        leagueAudience: async () => s.audience ?? (s.adult ? 'adult' : 'youth'),
         // A youth league always has children; an adult one by a birth date under 18.
         hasRecordedChild: async () =>
           !s.adult || s.people.some((p) => p.birthDate !== null && p.birthDate > '2008-12-02'),
@@ -294,9 +300,13 @@ describe('the people import preview', () => {
     expect(seen.value.duplicates).toEqual([
       {
         rowNumber: 2,
+        firstName: 'Zoë',
+        lastName: 'Smith',
+        birthYear: '2000',
         matches: [{ id: zoe.id, name: 'Zoe Smith', birthYear: '2000', teamName: null }],
       },
     ]);
+    expect(seen.value.sameInFile).toEqual([]);
     expect(seen.value.unlikelyAges).toEqual([{ rowNumber: 3, years: 2 }]);
     expect(seen.value.teamsToCreate).toEqual(['Hawks']);
     expect(seen.value.peopleCount).toBe(3);
@@ -527,6 +537,19 @@ describe('fix 2: undo writes back what the first child cleared (M7, S-109)', () 
     ]);
   });
 
+  it('writes nothing back once the league is for under-18s too (fix 3)', async () => {
+    const { db, deps } = world({ adult: true, settings: saved() });
+    expect((await apply(deps, 'use-existing')).ok).toBe(true);
+    db.state.audience = 'mixed';
+    const undone = await undoPeopleImport(owner, { importId: ready.id, version: 2 }, deps);
+    expect(undone).toMatchObject({
+      ok: true,
+      value: { childrenInFullWasCleared: true, childrenInFullPutBack: false },
+    });
+    expect(db.state.settings).toEqual([]);
+    expect(setLogged(db.state.activity)).toBe(0);
+  });
+
   it('writes nothing back while another child is recorded, and says it is still no', async () => {
     const { db, deps } = world({ adult: true, settings: saved() });
     expect((await apply(deps, 'use-existing')).ok).toBe(true);
@@ -544,5 +567,111 @@ describe('fix 2: undo writes back what the first child cleared (M7, S-109)', () 
     });
     expect(db.state.settings).toEqual([]);
     expect(setLogged(db.state.activity)).toBe(0);
+  });
+});
+
+describe('fix 3: an upload not yet read is given up by who may import people (M3)', () => {
+  const reading: ImportRecord = {
+    ...ready,
+    status: 'reading',
+    report: { version: 1, upload: 'First name,Last name\nAnn,Lee' },
+  };
+  const registrarId = '01900000-0000-7000-8000-0000000000a9';
+  const registrar: Grant = {
+    id: '01900000-0000-7000-8000-0000000000f9',
+    accountId: registrarId,
+    role: 'registrar',
+    scope: { type: 'league' },
+    grantedByAccountId: ownerId,
+    revokedAt: null,
+  };
+
+  it('a registrar gives it up: the upload text is gone', async () => {
+    const { db, deps } = world({ imports: [reading], grants: [registrar] });
+    const as = { ...owner, accountId: registrarId };
+    expect(await discardFixtureImport(as, { importId: reading.id }, deps)).toEqual({
+      ok: true,
+      value: {},
+    });
+    expect(db.state.imports[0]?.status).toBe('failed');
+    expect(storedText(db.state.imports[0])).not.toContain('Lee');
+  });
+
+  it('a scheduler, who may import fixtures but not people, is refused', async () => {
+    const { db, deps } = world({ imports: [reading], grants: [schedulerGrant] });
+    const as = { ...owner, accountId: schedulerId };
+    const refused = await discardFixtureImport(as, { importId: reading.id }, deps);
+    expect(refused.ok ? 'ok' : refused.error.code).toBe('not-allowed');
+    expect(db.state.imports[0]?.status).toBe('reading');
+  });
+});
+
+describe('fix 3: one name twice in the file (M4, M5)', () => {
+  /** Two rows called Sam Ray with no birth date, on two teams, and Kim Ray. */
+  const twice: ImportRecord = {
+    ...ready,
+    report: {
+      ...(ready.report as object),
+      rows: [
+        row(2, 'Sam', 'Ray', null, 'Hawks'),
+        row(3, 'sam', 'RAY', null, 'Owls'),
+        row(4, 'Kim', 'Ray', null, null),
+      ],
+      rowsRead: 3,
+    },
+  };
+  const sam: Person = { ...zoe, id: importUuid(8), firstName: 'Sam', lastName: 'Ray' };
+  const choose = (
+    deps: ReturnType<typeof world>['deps'],
+    shownDuplicates: number[],
+    duplicates: { rowNumber: number; personId: string }[],
+  ) =>
+    applyPeopleImport(
+      owner,
+      { importId: twice.id, version: 1, shownDuplicates, duplicates, agesConfirmed: true },
+      deps,
+    );
+
+  it('the preview names the rows added as one person', async () => {
+    const { deps } = world({ imports: [twice] });
+    const seen = await getPeopleImport(owner, { importId: twice.id }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value.sameInFile).toEqual([
+      { rowNumbers: [2, 3], firstName: 'Sam', lastName: 'Ray' },
+    ]);
+    expect(seen.value.peopleCount).toBe(2);
+  });
+
+  it('each possible duplicate carries its own row name, and differing choices are refused', async () => {
+    const { db, deps } = world({ imports: [twice], people: [zoe, sam] });
+    const seen = await getPeopleImport(owner, { importId: twice.id }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value.duplicates.map((d) => [d.rowNumber, d.firstName, d.lastName])).toEqual([
+      [2, 'Sam', 'Ray'],
+      [3, 'sam', 'RAY'],
+    ]);
+    const refused = await choose(
+      deps,
+      [2, 3],
+      [
+        { rowNumber: 2, personId: sam.id },
+        { rowNumber: 3, personId: 'new' },
+      ],
+    );
+    expect(refused.ok ? 'ok' : refused.error).toEqual({
+      code: 'duplicates-changed',
+      rowNumber: 3,
+    });
+    expect(db.state.people).toEqual([zoe, sam]);
+    const applied = await choose(
+      deps,
+      [2, 3],
+      [
+        { rowNumber: 2, personId: sam.id },
+        { rowNumber: 3, personId: sam.id },
+      ],
+    );
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(db.state.entries.filter((e) => e.personId === sam.id)).toHaveLength(2);
   });
 });

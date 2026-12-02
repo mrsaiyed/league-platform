@@ -164,7 +164,10 @@ export type RestoreGuard = FirstChildGuard & {
  * recorded child again, each value the put-back cleared is written back as it was saved,
  * logged as a saving of the setting (leagues.set_setting) and announced as one. A value
  * saved again since is the admin's newer choice and is kept; with a child still recorded,
- * nothing is written (S-109: the yes would not count). The keys written back.
+ * nothing is written (S-109: the yes would not count). Only while the league is still for
+ * adults (fix 3): a league changed to under-18s or both since is never watched for its first
+ * child, so a yes written back there would show every child added later by full name. The
+ * keys written back.
  */
 export async function restoreClearedSettings(
   guard: RestoreGuard,
@@ -173,7 +176,7 @@ export async function restoreClearedSettings(
   emit: <Event extends DomainEvent>(event: Event) => void,
   cleared: readonly ClearedSetting[],
 ): Promise<readonly string[]> {
-  if (cleared.length === 0 || (await guard.hasRecordedChild())) return [];
+  if (cleared.length === 0 || !(await watchForFirstChild(guard))) return [];
   const restored: string[] = [];
   for (const { key, document } of cleared) {
     const setting = declaredSettings.get(key);

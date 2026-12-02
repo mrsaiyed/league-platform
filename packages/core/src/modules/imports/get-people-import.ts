@@ -13,6 +13,7 @@ import {
   parsePeopleReport,
   peopleSummaryOf,
   possibleDuplicates,
+  sameInFileGroups,
   unlikelyYearsOn,
   type KnownPerson,
   type PeopleImportTx,
@@ -42,6 +43,11 @@ export type PeopleImportView = {
   readonly rows: readonly PersonRow[];
   readonly duplicates: readonly {
     readonly rowNumber: number;
+    /** The row's own name and birth year (fix 3): the preview lists only the first rows. */
+    readonly firstName: string;
+    readonly lastName: string;
+    /** Shown only to who may read birth dates (people.read_sensitive). */
+    readonly birthYear: string | null;
     readonly matches: readonly {
       readonly id: string;
       readonly name: string;
@@ -49,6 +55,15 @@ export type PeopleImportView = {
       readonly birthYear: string | null;
       readonly teamName: string | null;
     }[];
+  }[];
+  /**
+   * Rows of the file with the same name and the same birth date, or none, added as one
+   * person (fix 3, M4): shown so two people of one name are not merged unseen.
+   */
+  readonly sameInFile: readonly {
+    readonly rowNumbers: readonly number[];
+    readonly firstName: string;
+    readonly lastName: string;
   }[];
   readonly unlikelyAges: readonly { readonly rowNumber: number; readonly years: number }[];
   readonly problems: readonly RowProblem[];
@@ -88,6 +103,9 @@ export const getPeopleImport = defineCommand({
       : new Map<number, readonly KnownPerson[]>();
     const birthYears = await hasPermission(context, tx, 'people.read_sensitive', leagueScope);
     const today = ready ? await tx.people.leagueToday() : '';
+    const rowOf = new Map(personRows.map((r) => [r.rowNumber, r]));
+    const yearOf = (birthDate: string | null) =>
+      birthYears && birthDate !== null ? birthDate.slice(0, 4) : null;
     return ok({
       id: found.id,
       seasonId: found.seasonId,
@@ -103,12 +121,20 @@ export const getPeopleImport = defineCommand({
       rows: rows.slice(0, previewPeopleLimit),
       duplicates: [...duplicates].map(([rowNumber, matches]) => ({
         rowNumber,
+        firstName: rowOf.get(rowNumber)?.firstName ?? '',
+        lastName: rowOf.get(rowNumber)?.lastName ?? '',
+        birthYear: yearOf(rowOf.get(rowNumber)?.birthDate ?? null),
         matches: matches.map((m) => ({
           id: m.id,
           name: `${m.firstName} ${m.lastName}`,
-          birthYear: birthYears && m.birthDate !== null ? m.birthDate.slice(0, 4) : null,
+          birthYear: yearOf(m.birthDate),
           teamName: m.teamName,
         })),
+      })),
+      sameInFile: sameInFileGroups(personRows).map((group) => ({
+        rowNumbers: group.map((r) => r.rowNumber),
+        firstName: group[0]?.firstName ?? '',
+        lastName: group[0]?.lastName ?? '',
       })),
       unlikelyAges: ready
         ? personRows.flatMap((r) => {

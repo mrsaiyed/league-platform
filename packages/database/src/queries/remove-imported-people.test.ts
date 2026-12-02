@@ -135,6 +135,29 @@ describe('removeImportedPeople', () => {
     });
   }
 
+  it('keeps the place of someone already in the league once they played for the team', async () => {
+    const made = await imported();
+    const existing = await newPerson(pglite, made.L);
+    const place = await newRosterEntry(pglite, made.L, made.oldTeam, existing);
+    const created = { ...made.created, entryIds: [...made.created.entryIds, place] };
+    const otherTeam = await newTeam(pglite, made.L, made.seasonId);
+    const gameId = await newGame(pglite, {
+      leagueId: made.L,
+      seasonId: made.seasonId,
+      stageId: await newStage(pglite, made.L, made.seasonId),
+      homeTeamId: made.oldTeam,
+      awayTeamId: otherTeam,
+    });
+    await pglite.query(
+      `insert into player_game_stats (league_id, game_id, team_id, person_id, played)
+        values ($1, $2, $3, $4, true)`,
+      [made.L, gameId, made.oldTeam, existing],
+    );
+    expect(await remove(made.L, created)).toBe('changed');
+    expect(await count('roster_entries', [place])).toBe(1);
+    expect(await count('people', made.people)).toBe(3);
+  });
+
   it("never removes another league's rows, even named", async () => {
     const made = await imported();
     const other = await newLeague(pglite);

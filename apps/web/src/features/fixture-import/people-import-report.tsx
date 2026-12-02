@@ -50,7 +50,6 @@ export function PeopleImportReport({
 }) {
   const none = t('admin.import.none');
   const chosen = new Map(kept?.duplicates.map((d) => [d.rowNumber, d.personId]));
-  const rowOf = new Map(view.rows.map((r) => [r.rowNumber, r]));
   return (
     <section
       aria-labelledby="people-import-report"
@@ -112,41 +111,66 @@ export function PeopleImportReport({
                   value={view.duplicates.map((d) => d.rowNumber).join(',')}
                 />
                 {/* S-281, fix 1: one choice per row, none made for the admin. */}
-                {view.duplicates.map((d) => {
-                  const r = rowOf.get(d.rowNumber);
-                  return (
-                    <fieldset key={d.rowNumber} data-duplicate-row={d.rowNumber}>
-                      <legend dir="auto">
-                        {t('admin.import.people.duplicateFor', {
-                          row: d.rowNumber,
-                          first: r?.firstName ?? '',
-                          last: r?.lastName ?? '',
-                        })}
-                      </legend>
-                      {d.matches.map((m) => (
-                        <label key={m.id} className="staff-field">
-                          <input
-                            type="radio"
-                            name={`dup-${d.rowNumber}`}
-                            value={m.id}
-                            defaultChecked={chosen.get(d.rowNumber) === m.id}
-                          />{' '}
-                          <span dir="auto">{matchLabel(m)}</span>
-                        </label>
-                      ))}
-                      <label className="staff-field">
+                {/* Fix 3: each item carries its own row's name, past the rows listed too. */}
+                {view.duplicates.map((d) => (
+                  <fieldset key={d.rowNumber} data-duplicate-row={d.rowNumber}>
+                    <legend dir="auto">
+                      {d.birthYear === null
+                        ? t('admin.import.people.duplicateFor', {
+                            row: d.rowNumber,
+                            first: d.firstName,
+                            last: d.lastName,
+                          })
+                        : t('admin.import.people.duplicateForBorn', {
+                            row: d.rowNumber,
+                            first: d.firstName,
+                            last: d.lastName,
+                            year: d.birthYear,
+                          })}
+                    </legend>
+                    {d.matches.map((m) => (
+                      <label key={m.id} className="staff-field">
                         <input
                           type="radio"
                           name={`dup-${d.rowNumber}`}
-                          value="new"
-                          defaultChecked={chosen.get(d.rowNumber) === 'new'}
+                          value={m.id}
+                          defaultChecked={chosen.get(d.rowNumber) === m.id}
                         />{' '}
-                        <span>{t('admin.import.people.duplicateNew')}</span>
+                        <span dir="auto">{matchLabel(m)}</span>
                       </label>
-                    </fieldset>
-                  );
-                })}
+                    ))}
+                    <label className="staff-field">
+                      <input
+                        type="radio"
+                        name={`dup-${d.rowNumber}`}
+                        value="new"
+                        defaultChecked={chosen.get(d.rowNumber) === 'new'}
+                      />{' '}
+                      <span>{t('admin.import.people.duplicateNew')}</span>
+                    </label>
+                  </fieldset>
+                ))}
               </fieldset>
+            ) : null}
+            {view.sameInFile.length > 0 ? (
+              <section
+                aria-labelledby="people-same-in-file"
+                data-people-same={view.sameInFile.length}
+              >
+                <h3 id="people-same-in-file">{t('admin.import.people.sameInFileTitle')}</h3>
+                <p>{t('admin.import.people.sameInFileHelp')}</p>
+                <ul>
+                  {view.sameInFile.map((g) => (
+                    <li key={g.rowNumbers.join('-')} dir="auto">
+                      {t('admin.import.people.sameInFileRow', {
+                        rows: nameList.format(g.rowNumbers.map(String)),
+                        first: g.firstName,
+                        last: g.lastName,
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ) : null}
             {view.unlikelyAges.length > 0 ? (
               <fieldset data-unlikely-ages={view.unlikelyAges.length}>

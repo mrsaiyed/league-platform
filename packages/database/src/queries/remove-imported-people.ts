@@ -2,7 +2,7 @@
 // entries it made, in the scope's league, while every one is as the import made it: version
 // 1, not in the bin or merged, still on the roster, and no schedule draft of the team's season
 // naming the team. Each delete is its own check: it removes only rows of the league that are
-// as made, and if it removes fewer than were named, everything is rolled back to a savepoint
+// as made (a roster place also while its person has no stat line for its team), and if it removes fewer than were named, everything is rolled back to a savepoint
 // and read as changed. Anything else pointing at a row (another roster entry, a game, a stat
 // line, an account) makes the delete fail its foreign key (none of them cascades): that is
 // rolled back the same way, so the transaction stays usable.
@@ -21,10 +21,15 @@ export async function removeImportedPeople(
   const entries = created.entryIds;
   await sql`savepoint people_import_undo`.execute(trx);
   try {
-    const removedEntries = await sql`delete from roster_entries
-      where league_id = ${league} and id = any(${entries}::uuid[])
-        and version = 1 and left_on is null
-      returning id`.execute(trx);
+    // A stat line points at the person and the team, not at the place (no foreign key stops
+    // it): a place whose person has played for that team is kept (fix 3), or the box score
+    // would keep a player on no roster. This matters for someone already in the league.
+    const removedEntries = await sql`delete from roster_entries r
+      where r.league_id = ${league} and r.id = any(${entries}::uuid[])
+        and r.version = 1 and r.left_on is null
+        and not exists (select 1 from player_game_stats s
+          where s.league_id = r.league_id and s.team_id = r.team_id and s.person_id = r.person_id)
+      returning r.id`.execute(trx);
     // A draft names a team in its changes' text, with no foreign key: a team a draft of its
     // season names is not removed (a draft holds only its own season's teams).
     const removedTeams = await sql`delete from teams t

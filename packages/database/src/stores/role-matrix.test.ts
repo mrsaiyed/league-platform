@@ -2752,7 +2752,7 @@ const fixtureImportRows: readonly Row[] = [
 /** A people import (step 2.75) of the default program's season, its file's rows given; its id. */
 async function peopleImportIn(
   league: League,
-  state: 'ready' | 'applied',
+  state: 'ready' | 'applied' | 'reading',
   rows: readonly { teamName?: string; birthDate?: string }[],
 ) {
   const s = await scheduleIn(league, false);
@@ -2813,6 +2813,15 @@ const peopleImportRows: readonly Row[] = [
       },
     }),
     run: (c, i) => startPeopleImport(c, i, peopleImportDeps),
+  },
+  {
+    command: 'imports.discard_fixture_import',
+    name: 'give up on an unread people import',
+    needs: 'people.import',
+    prepare: async (league) => ({
+      input: { importId: await peopleImportIn(league, 'reading', [{}]) },
+    }),
+    run: (c, i) => discardFixtureImport(c, i, peopleImportDeps),
   },
   {
     command: 'imports.apply_people_import',
@@ -3625,6 +3634,9 @@ const namedExceptions: Readonly<Record<string, readonly CommandRequirement[]>> =
   // `people.read_sensitive` (step 2.75, R-16): their own check decides.
   'imports.apply_people_import': ['teams.manage', 'people.read_sensitive'],
   'imports.get_people_import': ['teams.manage'],
+  // Names `schedule.import`; an unread people upload is given up by who may import people
+  // (step 2.75 fix 3): its own check decides.
+  'imports.discard_fixture_import': ['people.import'],
 };
 
 describe('every role against every command (T4 §12)', () => {

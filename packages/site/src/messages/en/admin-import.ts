@@ -129,6 +129,7 @@ export const enAdminImport = {
   'admin.import.people.created':
     'Added: {people} people, {teams} teams, {entries} places on rosters.',
   'admin.import.people.duplicateFor': 'Row {row}: {first} {last}',
+  'admin.import.people.duplicateForBorn': 'Row {row}: {first} {last}, born {year}',
   'admin.import.people.duplicateNew': 'Add as a new person',
   'admin.import.people.duplicateUse': 'Use {name}, already in the league',
   'admin.import.people.duplicateUseBorn': 'Use {name}, born {year}, already in the league',
@@ -152,6 +153,10 @@ export const enAdminImport = {
   'admin.import.people.rosterCount_one': '{count} place on a team roster.',
   'admin.import.people.rosterCount_other': '{count} places on team rosters.',
   'admin.import.people.rowsTitle': 'Rows',
+  'admin.import.people.sameInFileHelp':
+    'These rows have the same name and the same birth date, or none, so each is added as one person on every team its rows name. If they are different people, give each a birth date or tell them apart in the file, and upload it again. If they are also possible duplicates, choose the same for each of their rows.',
+  'admin.import.people.sameInFileRow': 'Rows {rows}: {first} {last}',
+  'admin.import.people.sameInFileTitle': 'One person or two?',
   'admin.import.people.teamsToCreate': 'Teams to create: {teams}',
   'admin.import.people.template': 'Download the people and teams template (CSV)',
   'admin.import.people.title': 'Import people and teams',

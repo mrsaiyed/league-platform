@@ -587,6 +587,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'rows[].teamId',
       'rows[].teamName',
       'rowsRead',
+      'sameInFile[]',
       'seasonId',
       'status',
       'teamsToCreate[]',

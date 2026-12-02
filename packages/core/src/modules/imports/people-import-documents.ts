@@ -216,6 +216,20 @@ export function samePersonKey(r: PersonRow): string {
   return `${personKey(r.firstName, r.lastName)}|${r.birthDate ?? ''}`;
 }
 
+/**
+ * The rows of the file that are one person by `samePersonKey` (fix 3, M4): the same name and
+ * the same birth date, or none. Shown on the preview, so two people of one name are never
+ * merged unseen; each group's row numbers in file order.
+ */
+export function sameInFileGroups(rows: readonly PersonRow[]): readonly (readonly PersonRow[])[] {
+  const byKey = new Map<string, PersonRow[]>();
+  for (const r of rows) {
+    const key = samePersonKey(r);
+    byKey.set(key, [...(byKey.get(key) ?? []), r]);
+  }
+  return [...byKey.values()].filter((group) => group.length > 1);
+}
+
 /** Younger than this, or this old and older, a birth date is asked about before it is saved. */
 export const unlikelyAge = { under: 5, from: 80 } as const;
 

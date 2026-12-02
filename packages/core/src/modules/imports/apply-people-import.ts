@@ -26,6 +26,7 @@ import {
   mayImportPeople,
   parsePeopleReport,
   possibleDuplicates,
+  sameInFileGroups,
   samePersonKey,
   unlikelyYearsOn,
   withoutRows,
@@ -190,6 +191,15 @@ export const applyPeopleImport = defineCommand({
     for (const rowNumber of shown) {
       if (!duplicates.has(rowNumber) && choiceOf.get(rowNumber) !== 'new') {
         return fail({ code: 'duplicates-changed', rowNumber });
+      }
+    }
+    // Fix 3 (M4): rows of one person in the file take one choice; differing choices are
+    // refused, never settled by the first row's.
+    for (const group of sameInFileGroups(personRows)) {
+      const first = choiceOf.get(group[0]?.rowNumber ?? 0);
+      const differs = group.find((r) => choiceOf.get(r.rowNumber) !== first);
+      if (differs !== undefined) {
+        return fail({ code: 'duplicates-changed', rowNumber: differs.rowNumber });
       }
     }
     const refused: RefusedPlace[] = [];

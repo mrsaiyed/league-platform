@@ -27,10 +27,13 @@ async function preview(
   seasonId: string,
   accountId: string,
   kind: 'people' | 'fixtures',
-  status: 'ready' | 'applied',
+  status: 'ready' | 'applied' | 'reading',
   hoursAgo: number,
 ): Promise<string> {
-  const report = { version: 1, people: true, rows: [row], rowsRead: 1 };
+  const report =
+    status === 'reading'
+      ? { version: 1, upload: 'First name,Last name,Birth date\nAnn,Lee,2012-01-01' }
+      : { version: 1, people: true, rows: [row], rowsRead: 1 };
   return (
     await one<{ id: string }>(
       pglite,
@@ -86,5 +89,25 @@ describe('erasePeoplePreviews', () => {
     expect((await stored(fresh)).report).not.toContain('Lee');
     expect((await stored(applied)).status).toBe('applied');
     expect((await stored(theirs)).report).toContain('Lee');
+  });
+
+  it('erases an upload still waiting to be read (fix 3): past its lifetime, and all of them', async () => {
+    const league = await newLeague(pglite);
+    const L = league.leagueId;
+    const season = await newSeason(pglite, L, league.defaultProgramId);
+    const old = await preview(L, season, league.ownerId, 'people', 'reading', 25);
+    const fresh = await preview(L, season, league.ownerId, 'people', 'reading', 1);
+    const fixtures = await preview(L, season, league.ownerId, 'fixtures', 'reading', 25);
+    expect(
+      await withTransaction(db, { leagueId: L }, (scope) =>
+        erasePeoplePreviews(scope, 'older-than-lifetime'),
+      ),
+    ).toBe(1);
+    expect(await stored(old)).toMatchObject({ status: 'failed' });
+    expect((await stored(old)).report).not.toContain('Lee');
+    expect((await stored(fresh)).report).toContain('Lee');
+    await withTransaction(db, { leagueId: L }, (scope) => erasePeoplePreviews(scope, 'all'));
+    expect((await stored(fresh)).report).not.toContain('Lee');
+    expect((await stored(fixtures)).status).toBe('reading');
   });
 });
