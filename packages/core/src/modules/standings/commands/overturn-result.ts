@@ -22,7 +22,9 @@ export type OverturnResultError =
         | 'game-not-found'
         | 'game-has-no-winner'
         | 'game-already-overturned'
-        | 'game-has-ruling';
+        | 'game-has-ruling'
+        /** A game of the playoff stage: the regular-season table never counts it (S-298). */
+        | 'playoff-game';
     }
   | { readonly code: 'not-allowed' }
   | { readonly code: 'adjustment-not-counted'; readonly reason: string };
@@ -56,6 +58,9 @@ export const overturnResult = defineCommand({
     await tx.standings.lockSeason(input.seasonId);
     const game = (await tx.games.listDecided(input.seasonId)).find((g) => g.id === input.gameId);
     if (game === undefined) return fail({ code: 'game-not-found' });
+    // An overturn is an adjustment of the regular-season table, which leaves a playoff game
+    // out: it would change the table by a game it does not count (step 2.302, S-298).
+    if (game.playoff === true) return fail({ code: 'playoff-game' });
     if ((await tx.games.find(input.gameId))?.ruledForfeit === true) {
       return fail({ code: 'game-has-ruling' });
     }

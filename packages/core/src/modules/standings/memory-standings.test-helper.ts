@@ -58,6 +58,8 @@ export type MemoryStandings = {
   locked: string[];
   /** Seasons archived, so read-only (O-12, step 2.130). */
   archived?: string[];
+  /** The schedule's rounds and their games (step 2.302); none when left out. */
+  rounds?: { id: string; seasonId: string; gameIds: string[] }[];
 };
 
 export const leagueId = '01900000-0000-7000-8000-000000000001';
@@ -251,7 +253,6 @@ export function memoryStandings(state: Partial<MemoryStandings> = {}, options: M
       },
       // Standings never meet a game marked not started: it was only live (S-40).
       markNotStarted: async () => undefined,
-      addCorrection: async (correction) => void s.corrections.push(correction),
       correctionsNewestFirst: async (gameId) =>
         s.corrections.filter((c) => c.gameId === gameId).reverse(),
       listPostponed: async () => [],

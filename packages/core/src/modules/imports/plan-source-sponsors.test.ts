@@ -1,7 +1,7 @@
 // The plan's sponsors (step 2.283, T-935): where each lands, its tier's words, and what the
 // report lists. Every name is invented.
 import { describe, expect, it } from 'vitest';
-import { notPlacedInWords } from './source-transfer-words.ts';
+import { notPlacedInWords, sponsorTierWords } from './source-transfer-words.ts';
 import { planSourceTransfer } from './plan-source-transfer.ts';
 import { ids, sampleExport } from './source-transfer-sample.test-helper.ts';
 
@@ -13,6 +13,21 @@ function planWith(sponsors: ReturnType<typeof sampleExport>['sponsors']) {
 }
 
 describe('the source transfer plan: sponsors (step 2.283)', () => {
+  it('takes a tier with no label from the transfer’s words file (2.299, T-187)', () => {
+    expect(sponsorTierWords).toEqual({ title: 'Title sponsor', division: 'Division sponsor' });
+    const plan = planWith([
+      {
+        id: D(170),
+        seasonId: ids.s2,
+        type: 'title',
+        name: 'Made-up Co',
+        logoUrl: null,
+        label: null,
+      },
+    ]);
+    expect(plan.sponsors[0]?.tier).toBe(sponsorTierWords.title);
+  });
+
   it('puts a conference’s sponsor on the season’s division of that name, the title one on the season', () => {
     const plan = planWith([
       {

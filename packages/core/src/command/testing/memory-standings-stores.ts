@@ -3,7 +3,7 @@
 // command that reads or writes standings through the same ports (the leagues module's
 // rules change) use it, so none reaches into another module's files.
 import type { PlayerSeasonTotals, StandingsRow } from '@srleagues/sports';
-import type { GameLine, GameRecord } from '../../modules/games/index.ts';
+import type { GameLine, GameRecord, NewGameCorrection } from '../../modules/games/index.ts';
 import type {
   SeasonAdjustment,
   SeasonCoinFlip,
@@ -32,6 +32,10 @@ export type StandingsData = {
   totals: Record<string, PlayerSeasonTotals[]>;
   /** Seasons locked, in order. */
   locked: string[];
+  /** The schedule's rounds and their games (step 2.302); none when left out. */
+  rounds?: { id: string; seasonId: string; gameIds: string[] }[];
+  /** Corrections written (S-7); none when left out. */
+  corrections?: NewGameCorrection[];
 };
 
 export type MemoryOptions = {
@@ -41,7 +45,7 @@ export type MemoryOptions = {
 
 type ReadGames = Pick<
   StandingsTx['games'],
-  'find' | 'findSeason' | 'listDecided' | 'listDecidedLines' | 'seasonArchived'
+  'find' | 'findSeason' | 'listDecided' | 'listDecidedLines' | 'seasonArchived' | 'addCorrection'
 >;
 
 const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
@@ -70,6 +74,7 @@ export function standingsStores(
       findSeason: async (id) => s.seasons.find((x) => x.id === id),
       // Seasons archived, so read-only (O-12, step 2.130, T-387).
       seasonArchived: async (id) => (s.archived ?? []).includes(id),
+      addCorrection: async (correction) => void (s.corrections ??= []).push(correction),
     },
     standings: {
       lockSeason: async (season) => void s.locked.push(season),
@@ -162,6 +167,27 @@ export function standingsStores(
       },
       replaceTotals: async (season, totals) => {
         s.totals[season] = [...totals];
+      },
+      listRoundGames: async (season, roundId) => {
+        const round = (s.rounds ?? []).find((r) => r.id === roundId && r.seasonId === season);
+        if (round === undefined) return undefined;
+        return s.games
+          .filter((g) => g.seasonId === season && round.gameIds.includes(g.id))
+          .sort(byId)
+          .map((g) => ({
+            id: g.id,
+            status: g.status,
+            homeScore: g.homeScore,
+            awayScore: g.awayScore,
+            playoff: g.playoff === true,
+          }));
+      },
+      moveGamesToStage: async (season, ids, type) => {
+        s.games = s.games.map((g) => {
+          if (g.seasonId !== season || !ids.includes(g.id)) return g;
+          const { playoff: _playoff, ...regular } = g;
+          return type === 'playoff' ? { ...regular, playoff: true } : regular;
+        });
       },
     },
   };

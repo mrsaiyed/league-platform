@@ -48,6 +48,11 @@ export type GameRecord = {
    * reopening has something to take off and says so (lane 2.286, C4). Read by `find` only.
    */
   readonly ruledForfeitAdjusted?: boolean;
+  /**
+   * True for a game in its season's playoff stage (step 2.302, S-298): the standings leave
+   * it out. Read by `listDecided` only; absent for a regular-season game.
+   */
+  readonly playoff?: boolean;
 };
 
 /**

@@ -189,6 +189,7 @@ export function worldGameFacts(
     venue: shown.venue,
     courtName: shown.courtName,
     season: { slug: season.slug, isCurrent: s.currentSeasonId === season.id },
+    playoff: game.playoff === true,
   };
 }
 

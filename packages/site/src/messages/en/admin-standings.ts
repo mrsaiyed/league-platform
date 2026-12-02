@@ -86,6 +86,8 @@ export const enAdminStandings = {
   'adminStandings.problem.number-too-big':
     'That is too big a change. Wins, losses and ties go from -{count} to {count}, points from -{points} to {points}.',
   'adminStandings.problem.place-twice': 'Put each team in one place only.',
+  'adminStandings.problem.playoff-game':
+    'This is a playoff game. The standings count the regular season only, so it cannot be overturned here.',
   'adminStandings.problem.reason-missing': 'Say why, in a few words. It is kept with the change.',
   'adminStandings.problem.reason-too-long': 'Keep the reason to 500 letters or fewer.',
   'adminStandings.problem.same-team': 'Choose two different teams.',

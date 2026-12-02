@@ -182,11 +182,13 @@ if (built) {
     note((await page.locator('li[data-clash=yes]').count()) === 0, 'a game is still marked');
 
     // Rename a round and see it.
-    await round(1).locator('summary').first().click();
-    await round(1).locator('input[name=label]').fill('Week 5, Rivalry Week');
+    await round(1).locator('details[data-round-edit] > summary').click();
+    await round(1)
+      .locator('form[data-rename-round] input[name=label]')
+      .fill('Week 5, Rivalry Week');
     await submitTo(
       /Saved to the draft/,
-      round(1).locator('form').first().locator('button[type=submit]'),
+      round(1).locator('form[data-rename-round]').locator('button[type=submit]'),
     );
     note(
       (await page.locator('h2', { hasText: 'Rivalry Week' }).count()) === 1,

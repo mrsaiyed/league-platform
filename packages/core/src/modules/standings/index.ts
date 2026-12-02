@@ -28,6 +28,11 @@ export { recordCoinFlip, type RecordCoinFlipError } from './commands/record-coin
 export { removeCoinFlip, type RemoveCoinFlipError } from './commands/remove-coin-flip.ts';
 export { rebuildStandings, type RebuildStandingsError } from './commands/rebuild-standings.ts';
 export {
+  markPlayoffRound,
+  type MarkPlayoffRoundError,
+  type PlayoffRoundMarked,
+} from './commands/mark-playoff-round.ts';
+export {
   rebuildOnGameFinalized,
   rebuildOnGameReopened,
   standingsHandlers,
@@ -48,8 +53,10 @@ export type {
   CoinFlipMethod,
   NewAdjustment,
   NewCoinFlip,
+  RoundGame,
   SeasonAdjustment,
   SeasonCoinFlip,
+  StageType,
   StandingsStore,
   StandingsTx,
   TableTeam,

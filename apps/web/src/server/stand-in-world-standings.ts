@@ -211,6 +211,28 @@ export function worldStandingsStore(
     replaceTotals: async (seasonId, totals) => {
       s.playerTotals = { ...s.playerTotals, [seasonId]: [...totals] };
     },
+    // As queries/list-round-games.ts and move-games-to-stage.ts (step 2.302): a game in the
+    // playoff stage carries `playoff: true`; a regular-season game carries no mark.
+    listRoundGames: async (seasonId, roundId) => {
+      if (!s.rounds.some((r) => r.id === roundId && r.seasonId === seasonId)) return undefined;
+      return s.games
+        .filter((g) => g.seasonId === seasonId && g.roundId === roundId)
+        .sort(byId)
+        .map((g) => ({
+          id: g.id,
+          status: g.status,
+          homeScore: g.homeScore,
+          awayScore: g.awayScore,
+          playoff: g.playoff === true,
+        }));
+    },
+    moveGamesToStage: async (seasonId, gameIds, type) => {
+      s.games = s.games.map((g) => {
+        if (g.seasonId !== seasonId || !gameIds.includes(g.id)) return g;
+        const { playoff: _playoff, ...regular } = g;
+        return type === 'playoff' ? { ...regular, playoff: true } : regular;
+      });
+    },
   };
 }
 

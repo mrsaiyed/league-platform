@@ -137,6 +137,7 @@ export const enActivity = {
   // A transfer's command, logged as two adjustments added; its own words for completeness.
   'activity.standings.keep_ruled_forfeit_adjustments':
     "Set a transferred game's ruled forfeit by two standings adjustments",
+  'activity.standings.mark_playoff_round': 'Marked a {word:round} "Playoffs" or took the mark off',
   'activity.standings.overturn_result': 'Overturned a result',
   'activity.standings.rebuild_season': "Worked out a season's standings and totals again",
   'activity.standings.record_coin_flip': 'Recorded a coin flip for teams level in the standings',
@@ -216,6 +217,8 @@ export const enActivity = {
   'activityNamed.scheduling.update_venue': 'Changed the venue {name}',
   'activityNamed.standings.add_adjustment': 'Added a standings adjustment for the team {name}',
   'activityNamed.standings.award_game': 'Awarded a game not played to the team {name}',
+  'activityNamed.standings.mark_playoff_round':
+    'Marked a {word:round} of the season {name} "Playoffs" or took the mark off',
   'activityNamed.standings.overturn_result': 'Overturned a result in favour of the team {name}',
   'activityNamed.standings.rebuild_season':
     'Worked out the standings and totals of the season {name} again',

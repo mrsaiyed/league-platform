@@ -31,6 +31,22 @@ const cards = {
   },
 } as const;
 
+/**
+ * What stands behind the page: nothing, or a quiet pattern of fine diagonal lines in the
+ * design's main color at three parts in a hundred, so no text on it changes its contrast.
+ * Fixed text; the only color in it is a variable the design already holds.
+ */
+const backdrops = {
+  plain: { '--page-pattern': 'none', '--page-pattern-size': 'auto' },
+  geometric: {
+    '--page-pattern': [
+      'repeating-linear-gradient(60deg, color-mix(in srgb, var(--color-primary) 3%, transparent) 0, color-mix(in srgb, var(--color-primary) 3%, transparent) 1px, transparent 0, transparent 50%)',
+      'repeating-linear-gradient(-60deg, color-mix(in srgb, var(--color-primary) 3%, transparent) 0, color-mix(in srgb, var(--color-primary) 3%, transparent) 1px, transparent 0, transparent 50%)',
+    ].join(', '),
+    '--page-pattern-size': '60px 60px',
+  },
+} as const;
+
 const hex = /^#[0-9a-fA-F]{6}$/;
 
 /** A value looked up in a fixed table; anything not a key of the table is refused. */
@@ -71,6 +87,7 @@ export function designToCssVariables(design: DesignDocument): Record<string, str
     ...known(corners, design.corners, 'corners'),
     ...known(cards, design.cards, 'cards'),
     ...known(spacingVariables, design.spacing, 'spacing'),
+    ...known(backdrops, design.backdrop ?? 'plain', 'backdrop'),
   };
   return {
     '--color-background': chosen.background,

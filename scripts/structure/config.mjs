@@ -219,6 +219,13 @@ export const serverOnlyWorkspaces = ['packages/database', 'packages/providers'];
 export const settingsReaderFiles = ['apps/web/src/server/config.ts', 'apps/worker/src/config.ts'];
 
 /**
+ * T-30, step 2.301: Next.js's own build mark `process.env.NEXT_RUNTIME`, which it writes into
+ * each build as a fixed value ('nodejs' or 'edge'), so the Edge build drops what only Node.js
+ * can run. It is not a setting: these files may read it, and nothing else of the environment.
+ */
+export const runtimeMarkReaderFiles = ['apps/web/src/instrumentation.ts'];
+
+/**
  * T-226 (record 014): steps of the worker's jobs that are not commands, so nothing
  * but the worker may name them outside tests. `allowedIn` lists the worker first,
  * then the module that defines and exports the step.
