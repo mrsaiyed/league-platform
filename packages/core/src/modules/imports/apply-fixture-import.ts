@@ -165,6 +165,9 @@ export const applyFixtureImport = defineCommand({
           gameId: id,
           home: f.finalScore.home,
           away: f.finalScore.away,
+          ...(f.finalScore.overtimePeriods === undefined
+            ? {}
+            : { overtimePeriods: f.finalScore.overtimePeriods }),
           recorded: false,
         });
       }

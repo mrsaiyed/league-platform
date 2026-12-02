@@ -78,7 +78,7 @@ After publishing they get: the public link, a QR code to print, a ready-made ima
 
 Most organizers already have a season under way or years of history.
 
-- **Spreadsheet import** for teams, players and games. They download our template, or paste straight from their own sheet and match the columns. We show what will be created and what looks wrong before anything is saved. An import can be undone as a whole.
+- **Spreadsheet import** for teams, players and games. They download our template, or paste straight from their own sheet and match the columns. We show what will be created and what looks wrong before anything is saved. An import can be undone as a whole. The template is one CSV file for every league, linked from the fixture import screen: one row naming the columns (Game number, Round, Date, Time, Home, Away, Venue, Home score, Away score), the same file the demo-shaped seed league's import fills in (**S-274**, decided for you; step 2.144).
 - **Past seasons**: final standings, champions and award winners can be entered or imported so history and trophy displays are complete from day one.
 - **Hands-on migration** for the first leagues. For Faraj we write a one-time transfer from its existing database ([P9](P9-faraj-and-tcsaal.md)).
 

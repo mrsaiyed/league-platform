@@ -544,6 +544,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[]',
       'id',
       'omittedProblems',
+      'overtimeCount',
       'problemsNote',
       'problems[]',
       'roundsToAdd[]',

@@ -21,6 +21,8 @@ export async function recordFinalScoreWithin(args: {
   readonly version?: number;
   readonly homeScore: number;
   readonly awayScore: number;
+  /** Overtime periods the result went to, when the caller knows (an import's "OT" mark, step 2.144). */
+  readonly overtimePeriods?: number;
   readonly action: string;
 }): Promise<Result<{ version: number }, DecideGameError>> {
   const { context, tx, emit } = args;
@@ -46,6 +48,7 @@ export async function recordFinalScoreWithin(args: {
     status: 'final',
     homeScore: args.homeScore,
     awayScore: args.awayScore,
+    ...(args.overtimePeriods === undefined ? {} : { overtimePeriods: args.overtimePeriods }),
     ...(wasBox ? { captureMode: 'final' as const } : {}),
   });
 }

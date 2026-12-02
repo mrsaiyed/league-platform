@@ -338,6 +338,30 @@ describe('recording the scores of an applied import', () => {
     expect(world.events).toHaveLength(2);
   });
 
+  it('records the overtime a file marked, and none where it marked none (step 2.144)', async () => {
+    const world = memoryImports();
+    const text = fixturesCsv(3, { scoreEvery: 1 })
+      .split('\n')
+      .map((line, i) => (i === 1 ? line.replace(/,(\d+),(\d+)$/, ',61 2OT,60') : line))
+      .join('\n');
+    const { importId, view } = await uploaded(world, text);
+    expect(view.status).toBe('ready');
+    await applyFixtureImport(world.as(ownerId), { importId, version: view.version }, world.deps);
+    const created = parseCreatedFixtures(world.db.state.imports[0]?.created);
+    const [a, b] = created?.scores ?? [];
+    if (a === undefined || b === undefined) throw new Error('no scores');
+    expect(a).toMatchObject({ home: 61, away: 60, overtimePeriods: 2 });
+    expect(b.overtimePeriods).toBeUndefined();
+    world.db.state.games.push(game(a.gameId), game(b.gameId));
+    await recordImportedScores(world.as(ownerId), { importId }, world.deps);
+    expect(
+      world.db.state.games.map((g) => [g.status, g.homeScore, g.awayScore, g.overtimePeriods]),
+    ).toEqual([
+      ['final', 61, 60, 2],
+      ['final', b.home, b.away, null],
+    ]);
+  });
+
   it('leaves a game alone that was decided by hand, and needs the right permission', async () => {
     const world = memoryImports({ grants: [editorGrant] });
     const { importId, view } = await uploaded(world, fixturesCsv(2, { scoreEvery: 1 }));

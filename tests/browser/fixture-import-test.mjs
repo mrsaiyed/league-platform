@@ -10,6 +10,7 @@
 // the page at phone width (A-2). A file just over the import's size limit gets the screen's
 // own "too large" notice, not the framework's error. A coach of the same league and the scheduler in another
 // league are refused (U-6).
+import { readFile } from 'node:fs/promises';
 import {
   accessibilityProblems,
   buildNext,
@@ -26,6 +27,7 @@ import {
 const worldNow = new Date().toISOString();
 const first = leagueDay(worldNow, 400);
 const second = leagueDay(worldNow, 407);
+const third = leagueDay(worldNow, 414);
 const noSuchDay = `${Number(first.slice(0, 4)) + 1}-02-30`;
 const failures = [];
 const checked = [];
@@ -41,11 +43,14 @@ const step = async (name, run) => {
   }
 };
 
-/** Three good games, a team the season does not have (row 4) and a date that does not exist (row 5). */
+/**
+ * Three good games, a team the season does not have (row 4) and a date that does not exist
+ * (row 5). Row 3's score carries the overtime mark a league's own sheet writes (step 2.144).
+ */
 const madeUpFile = [
   'Date,Time,Home,Away,Venue,Court,Home score,Away score',
   `${first},18:00,Lions,Tigers,Central Gym,Court 1,,`,
-  `${first},19:30,Hawks,Bears,Central Gym,Court 2,,`,
+  `${first},19:30,Hawks,Bears,Central Gym,Court 2,61 OT,60`,
   `${second},18:00,Lions,Comets,Central Gym,Court 1,,`,
   `${noSuchDay},18:00,Tigers,Hawks,Central Gym,Court 1,,`,
   `${second},19:30,Bears,Lions,Central Gym,Court 2,52,47`,
@@ -165,6 +170,23 @@ if (browser) {
         .locator('tbody tr');
       note('the good games are listed with their teams', (await rows.count()) === 3);
       note('a final score is shown', await shows(page, '52–47'));
+      // Step 2.144: "61 OT" in the file is the overtime mark, and the preview says so.
+      const scoreCells = await rows.locator('td:last-child').allInnerTexts();
+      note(
+        'a score marked overtime is shown with "OT"',
+        scoreCells.includes('61–60 OT'),
+        scoreCells.join(' | '),
+      );
+      note(
+        'a score not marked shows no "OT"',
+        scoreCells.includes('52–47'),
+        scoreCells.join(' | '),
+      );
+      note(
+        'the report counts the overtime score',
+        (await page.locator('[data-overtime-scores]').innerText()).trim() ===
+          '1 of those scores is marked as decided in overtime.',
+      );
       await accessible(page, 'the report');
       await noSidewaysScroll(page, 'the report');
 
@@ -177,7 +199,7 @@ if (browser) {
       );
       note(
         'the waiting score is explained',
-        await shows(page, '1 final score will be recorded once its game is published.'),
+        await shows(page, '2 final scores will be recorded once their games are published.'),
       );
       await accessible(page, 'after adding the games');
       const imported = new URL(page.url()).searchParams.get('import');
@@ -216,6 +238,47 @@ if (browser) {
       await context.close();
     }
   });
+
+  await step(
+    'the template downloads, and filled in imports with no problems (step 2.144)',
+    async () => {
+      const context = await browser.newContext({ acceptDownloads: true });
+      try {
+        await context.addCookies([
+          { name: 'srl_session', value: 'local-scheduler-token', url: origin },
+        ]);
+        const page = await context.newPage();
+        await open(page, screen);
+        const [download] = await Promise.all([
+          page.waitForEvent('download', { timeout: 15_000 }),
+          page.locator('a[data-fixtures-template]').click(),
+        ]);
+        const saved = await download.path();
+        const template = saved === null ? '' : await readFile(saved, 'utf8');
+        note(
+          'the template is the seed import file with no games',
+          template === 'Game number,Round,Date,Time,Home,Away,Venue,Home score,Away score\n',
+          JSON.stringify(template),
+        );
+        await page.getByLabel('Spreadsheet file (CSV)').setInputFiles({
+          name: 'filled-template.csv',
+          mimeType: 'text/csv',
+          buffer: Buffer.from(`${template}1,,${third},18:00,Lions,Tigers,Central Gym,,\n`),
+        });
+        await Promise.all([
+          page.waitForURL((url) => url.searchParams.has('import')),
+          page.getByRole('button', { name: 'Upload and check' }).click(),
+        ]);
+        await page.getByText('1 game can be added.').waitFor();
+        note(
+          'the filled-in template has no problem rows',
+          !(await shows(page, 'will be left out')),
+        );
+        } finally {
+        await context.close();
+      }
+    },
+  );
 
   await step('a file just over the import limit gets our own notice', async () => {
     // About 850 KB: over the import's limit (800 KB), under the 2 MB a server action may
