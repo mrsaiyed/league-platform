@@ -1,4 +1,4 @@
-// Moves the standings adjustments that set a game's ruled forfeit (S-300, 0062) in the
+// Moves the standings adjustments that set a game's ruled forfeit (S-300, 0064) in the
 // scope's league to the bin, for a reopening of that game (fix round 1 of lane 2.286, H1),
 // by the database's own clock as every bin is. The ones moved, with their season.
 import { sql } from 'kysely';

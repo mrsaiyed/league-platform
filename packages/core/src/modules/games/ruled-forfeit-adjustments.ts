@@ -1,5 +1,5 @@
 // A ruled forfeit counted as played (S-300) is set by two standings adjustments that name
-// the game (0062). Reopening the game takes them off with the ruling (fix round 1 of lane
+// the game (0064). Reopening the game takes them off with the ruling (fix round 1 of lane
 // 2.286, H1, decided by the lead), so a result recorded again is not flipped by them: both
 // doors that reopen a game entered by hand call this before the standings follow the
 // reopening in the same transaction. Each is logged as taken off, naming the game; the

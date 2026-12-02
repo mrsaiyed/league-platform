@@ -41,7 +41,7 @@ export type NewAdjustment = {
   readonly pairedWith?: string;
   /** The game overturned, on both halves of an overturned result (S-85). */
   readonly gameId?: string;
-  /** The game whose ruled forfeit this sets, on both halves (S-300, 0062): a transfer's only. */
+  /** The game whose ruled forfeit this sets, on both halves (S-300, 0064): a transfer's only. */
   readonly ruledForfeitGameId?: string;
 };
 

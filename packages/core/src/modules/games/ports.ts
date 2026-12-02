@@ -307,7 +307,7 @@ export type GamesStore = {
    */
   readonly storeRuledForfeit: (gameId: string, forfeitingTeamId: string) => Promise<boolean>;
   /**
-   * Moves the two standings adjustments that set the game's ruled forfeit (S-300, 0062) to
+   * Moves the two standings adjustments that set the game's ruled forfeit (S-300, 0064) to
    * the bin, for a reopening of it: the ones moved, with their season (none if none).
    */
   readonly binRuledForfeitAdjustments: (
