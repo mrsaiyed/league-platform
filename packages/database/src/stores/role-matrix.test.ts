@@ -161,6 +161,7 @@ import {
   recordFinalScore,
   markDayNotRecorded,
   keepForfeitOldScore,
+  keepRuledForfeit,
   bringTransferredAwards,
   bringOldSitePlays,
   bringTransferredSponsors,
@@ -1387,13 +1388,15 @@ async function sponsorIn(league: League): Promise<string> {
 
 async function gameIn(league: League, program: boolean, columns: Record<string, unknown> = {}) {
   const seasonId = await seasonIn(league, program);
+  const homeTeamId = await newTeam(pglite, league.leagueId, seasonId);
   return {
     seasonId,
+    homeTeamId,
     gameId: await newGame(pglite, {
       leagueId: league.leagueId,
       seasonId,
       stageId: await newStage(pglite, league.leagueId, seasonId),
-      homeTeamId: await newTeam(pglite, league.leagueId, seasonId),
+      homeTeamId,
       awayTeamId: await newTeam(pglite, league.leagueId, seasonId),
       columns,
     }),
@@ -1655,6 +1658,21 @@ const gameCommandRows: readonly Row[] = [
       away: 48,
     }),
     (c, i) => keepForfeitOldScore(c, i, gamesDeps),
+  ),
+  ...gameRows(
+    'games.keep_ruled_forfeit',
+    "keep the old site's ruling on a game counted as played",
+    'games.results',
+    async (league, program) => {
+      const game = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 48,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      return { gameId: game.gameId, forfeitingTeamId: game.homeTeamId };
+    },
+    (c, i) => keepRuledForfeit(c, i, gamesDeps),
   ),
   ...gameRows(
     'games.set_box_score',

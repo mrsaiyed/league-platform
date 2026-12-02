@@ -12,7 +12,7 @@
 // one also the league's current season, none finished. So nothing more is done here. The league itself stays
 // a draft, which only its owner sees.
 import type { PGlite } from '@electric-sql/pglite';
-import { planNewLeague, type SourceData } from '@srleagues/core';
+import { planNewLeague, type ForfeitNumbers, type SourceData } from '@srleagues/core';
 import { openLeagueMakingTarget } from '../league-making/league-making-target.ts';
 import { makeLeague } from '../league-making/make-league.ts';
 import { transferSourceExport, type SourceTransferOutcome } from '../transfers/index.ts';
@@ -30,6 +30,8 @@ export type ExportToTransfer = {
   readonly data: SourceData;
   /** The reader's optional tables the transfer does not bring. */
   readonly waiting: readonly { readonly table: string; readonly rows: number }[];
+  /** How a ruled forfeit's numbers count (S-300); the old site's way when not given. */
+  readonly forfeitNumbers?: ForfeitNumbers;
 };
 
 export type TransferIntoDraft =
@@ -70,6 +72,7 @@ export async function transferIntoDraftLeague(
     data: work.data,
     waiting: work.waiting,
     dryRun: false,
+    forfeitNumbers: work.forfeitNumbers ?? 'as-old-site',
   });
   if (!outcome.ok) return { ok: false, problem: outcome.problem };
   return { ok: true, outcome };

@@ -72,6 +72,8 @@ export type GamesReadStore = {
         readonly dayNotRecorded?: true;
         /** The old site's score of a game it ruled a forfeit, while it is one (S-218). */
         readonly forfeitOldScore?: { readonly home: number; readonly away: number };
+        /** Present, and true, while a played game the old site ruled a forfeit counts as played (S-300). */
+        readonly ruledForfeitCounted?: true;
       }
     | undefined
   >;

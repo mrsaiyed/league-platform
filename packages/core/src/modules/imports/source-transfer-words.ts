@@ -243,6 +243,10 @@ export const siteTextOutcomeWords = (t: SiteTextOutcome, dryRun: boolean): strin
   }
 };
 
+/** The reason of the standings adjustment that sets a ruled forfeit's result (S-300). */
+export const ruledForfeitReason = (game: string): string =>
+  `Ruled a forfeit by the league (${game}); the numbers count as played`;
+
 const countsLine = (counts: SourceTransferCounts) =>
   `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games, ${counts.results} results, ${counts.awards} awards, ${counts.sponsors} sponsors and the play-by-play of ${counts.plays} games`;
 
@@ -323,6 +327,21 @@ export function describeSourceTransfer(
     for (const { game, old } of keptScores) {
       lines.push(
         `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}: the old score ${old.home} to ${old.away}, ${old.lines} statistic values not counted.`,
+      );
+    }
+  }
+  const ruledCounted = plan.games.filter(
+    (g) => g.result.kind === 'box-score' && g.result.ruledForfeit !== undefined,
+  );
+  if (ruledCounted.length > 0) {
+    lines.push(
+      '',
+      'Count the old site\'s numbers for a game it scored and then ruled a forfeit? As the old site counted (the default; --forfeit-numbers not-counted brings each as the forfeit, its numbers not counted). Brought as played, its numbers counting, its result set to the forfeit by a standings adjustment; its page says "Ruled a forfeit by the league; the numbers count as played":',
+    );
+    const seasonName = new Map(plan.seasons.map((s) => [s.sourceId, s.name]));
+    for (const game of ruledCounted) {
+      lines.push(
+        `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}.`,
       );
     }
   }

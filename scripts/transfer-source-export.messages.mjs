@@ -14,6 +14,11 @@ export const usage = [
   '                    logins come only from MIGRATION_DATABASE_URL and PLATFORM_DATABASE_URL set',
   '                    in this terminal, its certificate from MIGRATION_DATABASE_CA',
   '  --apply           make it; running it again changes nothing',
+  '  --forfeit-numbers as-old-site|not-counted',
+  "                    count the old site's numbers for a game it scored and then ruled a forfeit?",
+  '                    as-old-site (the default): brought as played, its numbers counting, its result',
+  '                    set to the forfeit by a standings adjustment; not-counted: brought as the',
+  '                    forfeit, the old score kept as a note. A later run must give the same answer.',
   '',
   'Made-up data only until the founder runs the real transfer (T-201); the steps are in docs/operations/transfer-faraj-history.md.',
 ].join('\n');
@@ -30,9 +35,14 @@ export const problems = {
   'account-not-found': 'There is no account with that email.',
   'league-published':
     'That league is published (or was published while the transfer ran: it stopped there). The transfer goes only into a league nobody can see yet.',
+  'forfeit-numbers-differ':
+    'An earlier run answered "Count the old site\'s numbers?" the other way for these games, so nothing was changed. Run it again with the earlier answer. To change one game by hand: open it in Admin, reopen it, and record it as played or as a forfeit.',
   'league-has-own-rows':
     'That league already has teams, divisions, people or a season in use that this transfer did not make. The transfer goes only into an empty league (as npm run league:make leaves it) or one only it has filled, so nothing of the league is mixed up with the export. Make a new league for it.',
 };
+export const forfeitNumbersChoice =
+  'Say --forfeit-numbers as-old-site or --forfeit-numbers not-counted.';
+export const otherWayGame = (game) => `- ${shownName(game)}`;
 export const databaseLine = (folder) => `Database: ${folder}`;
 export const hostedDatabaseLine = (where) => `Database: ${where}`;
 

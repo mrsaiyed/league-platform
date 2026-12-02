@@ -116,6 +116,8 @@ export const enGame = {
   'game.reconnecting': 'Reconnecting. The score will catch up.',
   'game.region': 'The game',
   'game.rosterNotShared': "This team's roster is not shared on the site: only its total is shown.",
+  // A played game the old site ruled a forfeit, counted as played by the owner's choice (S-300).
+  'game.ruledForfeitCounted': 'Ruled a forfeit by the league; the numbers count as played.',
   'game.scheduledFor': 'Scheduled for {when}',
   'game.spokenScore': '{away} {awayScore}, {home} {homeScore}.',
   'game.startsAt': 'Starts {when}',

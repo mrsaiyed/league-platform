@@ -71,7 +71,8 @@ describe('planSourceTransfer', () => {
           g.id === ids.g2 ? { ...g, score: { home: 20, away: 0 } } : g,
         ),
       },
-      options,
+      // The other answer (S-300): not counted, as before step 2.287.
+      { ...options, forfeitNumbers: 'not-counted' },
     );
     expect(scored.games.find((g) => g.sourceId === ids.g2)?.result).toEqual({
       kind: 'forfeit',

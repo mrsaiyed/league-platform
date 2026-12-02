@@ -24,6 +24,7 @@ import {
 } from '@srleagues/core';
 import {
   openLeagueMakingTarget,
+  forfeitNumbersChoices,
   transferSourceExport,
   transferSourceExportInFolder,
 } from '@srleagues/database';
@@ -45,6 +46,7 @@ try {
       db: { type: 'string' },
       hosted: { type: 'boolean', default: false },
       apply: { type: 'boolean', default: false },
+      'forfeit-numbers': { type: 'string' },
       help: { type: 'boolean', default: false },
     },
     strict: true,
@@ -64,6 +66,12 @@ for (const name of ['from', 'league', 'as']) {
     console.error(words.usage);
     process.exit(2);
   }
+}
+const forfeitNumbers = values['forfeit-numbers'] ?? 'as-old-site';
+if (!forfeitNumbersChoices.includes(forfeitNumbers)) {
+  console.error(words.forfeitNumbersChoice);
+  console.error(words.usage);
+  process.exit(2);
 }
 // Where, before anything is read: a hosted database's settings are checked first.
 let hostedSource;
@@ -132,12 +140,14 @@ const work = {
   data: read.data,
   waiting: read.waiting.map((w) => ({ table: w.table, rows: w.rows })),
   dryRun: !values.apply,
+  forfeitNumbers,
 };
 
 /** The report, then the exit code: 1 when anything was refused. */
 function report(outcome, where) {
   if (!outcome.ok) {
     console.error(words.problems[outcome.problem]);
+    for (const game of outcome.games ?? []) console.error(words.otherWayGame(game));
     return 1;
   }
   console.log('');
@@ -188,6 +198,7 @@ async function runHosted() {
       const dry = await transferSourceExport({ ...work, dryRun: true, on: target });
       if (!dry.ok) {
         console.error(words.problems[dry.problem]);
+        for (const game of dry.games ?? []) console.error(words.otherWayGame(game));
         return 1;
       }
       console.log('');

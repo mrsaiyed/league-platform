@@ -296,6 +296,11 @@ export type GamesStore = {
     gameId: string,
     score: { readonly home: number; readonly away: number },
   ) => Promise<boolean>;
+  /**
+   * Keeps the team the old site ruled a played game a forfeit against (S-300): false if the
+   * game is not there, not final, corrected, or the team is not one of its two.
+   */
+  readonly storeRuledForfeit: (gameId: string, forfeitingTeamId: string) => Promise<boolean>;
   /** Writes the correction row (S-7) in this transaction; the database needs it to change a decided game. */
   readonly addCorrection: (correction: NewGameCorrection) => Promise<void>;
   /** The game's corrections, newest first (by when written, then id; step 2.229, T-368). */

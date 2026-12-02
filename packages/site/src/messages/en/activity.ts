@@ -35,6 +35,8 @@ export const enActivity = {
   'activity.games.give_game_format': 'Gave a game its own format',
   'activity.games.keep_forfeit_old_score':
     "Kept the old site's score of a transferred forfeit as a note",
+  'activity.games.keep_ruled_forfeit':
+    "Kept the old site's ruling on a transferred game counted as played",
   'activity.games.mark_day_not_recorded': 'Marked a transferred game "day not recorded"',
   'activity.games.mark_not_started': 'Marked a started game not started',
   'activity.games.postpone_game': 'Postponed a game',

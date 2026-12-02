@@ -212,6 +212,7 @@ export interface GamesTable {
   day_not_recorded: Generated<boolean>;
   forfeit_old_home_score: number | null;
   forfeit_old_away_score: number | null;
+  ruled_forfeit_team_id: string | null;
 }
 
 export interface ImportsTable {

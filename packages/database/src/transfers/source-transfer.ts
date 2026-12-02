@@ -47,7 +47,11 @@ import {
   eventHandlers,
   getScheduleDraft,
   moveDraftGame,
+  addAdjustment,
   keepForfeitOldScore,
+  keepRuledForfeit,
+  ruledForfeitReason,
+  type ForfeitNumbers,
   markDayNotRecorded,
   planSourceTransfer,
   publishSchedule,
@@ -186,6 +190,11 @@ export type SourceTransferWork = {
   readonly waiting?: readonly { readonly table: string; readonly rows: number }[];
   /** True: look and say, change nothing. */
   readonly dryRun: boolean;
+  /**
+   * How a game the old site scored and then ruled a forfeit counts (S-300): as the old site
+   * counted (the default), or not counted. A re-run with the other answer is refused.
+   */
+  readonly forfeitNumbers?: ForfeitNumbers;
   readonly clock?: Clock;
   /**
    * Called once a season's games are in its schedule draft, before it is published: where a
@@ -200,7 +209,12 @@ export type SourceTransferProblem =
   /** The league is published: the transfer goes only into a league nobody can see yet. */
   | 'league-published'
   /** The league holds seasons, teams or people the transfer did not make (T-608). */
-  | 'league-has-own-rows';
+  | 'league-has-own-rows'
+  /**
+   * An earlier run brought the old site's ruled forfeits with the other answer to "count the
+   * old site's numbers?" (S-300): nothing is changed; one game is changed by hand.
+   */
+  | 'forfeit-numbers-differ';
 
 export type SourceTransferOutcome =
   | {
@@ -208,6 +222,8 @@ export type SourceTransferOutcome =
       readonly problem: SourceTransferProblem;
       /** What was done before it stopped, when it stopped part-way (the league was published). */
       readonly done?: SourceTransferDone;
+      /** For forfeit-numbers-differ: the games an earlier run brought the other way. */
+      readonly games?: readonly string[];
     }
   | {
       readonly ok: true;
@@ -326,7 +342,34 @@ export async function transferSourceExport(
       fallback: statisticsKept(startingNamed, startingRules),
     }),
     ...(options.waiting === undefined ? {} : { waiting: options.waiting }),
+    forfeitNumbers: options.forfeitNumbers ?? 'as-old-site',
   });
+
+  // The owner's answer to "count the old site's numbers?" (S-300) must be the earlier run's:
+  // a game an earlier run brought the other way (a forfeit keeping its old score, or a
+  // played game keeping the ruling) refuses the run before anything changes. Only a
+  // transfer sets either, and a change of the game's result clears it.
+  const otherWay = await q<{ home: string; away: string }>(
+    `select h.name as home, a.name as away
+     from games g
+     join teams h on h.league_id = g.league_id and h.id = g.home_team_id
+     join teams a on a.league_id = g.league_id and a.id = g.away_team_id
+     where g.league_id = $1 and g.deleted_at is null
+       and ${
+         (options.forfeitNumbers ?? 'as-old-site') === 'as-old-site'
+           ? "g.status = 'forfeit' and g.forfeit_old_home_score is not null"
+           : "g.status = 'final' and g.ruled_forfeit_team_id is not null"
+       }
+     order by g.starts_at, g.id`,
+    [],
+  );
+  if (otherWay.length > 0) {
+    return {
+      ok: false,
+      problem: 'forfeit-numbers-differ',
+      games: otherWay.map((g) => `${g.home} v ${g.away}`),
+    };
+  }
 
   // Every row's id, worked out before anything is looked at (T-608).
   const idOf = (kind: SourceTransferRowKind, key: string) => sourceTransferId(leagueId, kind, key);
@@ -645,6 +688,60 @@ export async function transferSourceExport(
       const gamesReady = new Set<string>();
       let toPublish = 0;
       const gameName = (label: string) => `${season.name}, ${label}`;
+      /**
+       * A ruled forfeit counted as played (S-300): the ruling kept on the game, then, if the
+       * score did not already give the ruled result, one adjustment per team setting it (the
+       * team ruled against loses, the other wins). Each step only once: the ruling is not
+       * kept again, and an adjustment of this reason and team is not added again.
+       */
+      const keepRuling = async (
+        gameId: string,
+        inSeason: string,
+        label: string,
+        score: { readonly home: number; readonly away: number },
+        ruled: { readonly forfeitingTeamSourceId: string },
+      ) => {
+        const loser = teamIdOf.get(ruled.forfeitingTeamSourceId) ?? '';
+        const marked = await q<{ ruled: string | null; home: string; away: string }>(
+          `select ruled_forfeit_team_id as ruled, home_team_id as home, away_team_id as away
+           from games where league_id = $1 and id = $2`,
+          [gameId],
+        );
+        const g = marked[0];
+        if (g === undefined) return;
+        if (g.ruled === null) {
+          const kept = await keepRuledForfeit(as, { gameId, forfeitingTeamId: loser }, deps);
+          if (!kept.ok) {
+            refused.push({ what: 'result', name: gameName(label), code: kept.error.code });
+            return;
+          }
+        }
+        const winner = g.home === loser ? g.away : g.home;
+        const loserScore = g.home === loser ? score.home : score.away;
+        const winnerScore = g.home === loser ? score.away : score.home;
+        if (loserScore < winnerScore) return;
+        const tie = loserScore === winnerScore;
+        const reason = ruledForfeitReason(gameName(label));
+        for (const [teamId, change] of [
+          [loser, tie ? { ties: -1, losses: 1 } : { wins: -1, losses: 1 }],
+          [winner, tie ? { ties: -1, wins: 1 } : { losses: -1, wins: 1 }],
+        ] as const) {
+          const there = await q<{ one: number }>(
+            `select 1 as one from standings_adjustments
+             where league_id = $1 and season_id = $2 and team_id = $3 and reason = $4`,
+            [inSeason, teamId, reason],
+          );
+          if (there.length > 0) continue;
+          const added = await addAdjustment(
+            as,
+            { seasonId: inSeason, teamId, ...change, reason },
+            deps,
+          );
+          if (!added.ok) {
+            refused.push({ what: 'result', name: gameName(label), code: added.error.code });
+          }
+        }
+      };
       // Rounds (step 2.273): each source week a round of the season, "Week N", dated its
       // first game's day, added to the draft once (by an id of its own, T-608) and published
       // with its games. A round the admin has touched is theirs (T-825, as T-824 for a
@@ -914,6 +1011,17 @@ export async function transferSourceExport(
             if (!kept.ok)
               refused.push({ what: 'result', name: gameName(game.label), code: kept.error.code });
           }
+          // A run stopped between a ruled forfeit's box score and its ruling (S-300): a
+          // re-run keeps the ruling and its adjustment now, once, on an uncorrected game.
+          if (
+            write &&
+            result.kind === 'box-score' &&
+            result.ruledForfeit !== undefined &&
+            row.status === 'final' &&
+            !row.corrected
+          ) {
+            await keepRuling(gameId, seasonId, game.label, result, result.ruledForfeit);
+          }
           continue;
         }
         if (!write) {
@@ -982,6 +1090,11 @@ export async function transferSourceExport(
             },
             deps,
           );
+          // Played, then ruled a forfeit, counted as the old site counted (S-300): the game
+          // keeps the ruling and its result is set to it by a standings adjustment.
+          if (r.ok && result.ruledForfeit !== undefined) {
+            await keepRuling(gameId, seasonId, game.label, result, result.ruledForfeit);
+          }
         }
         if (r.ok) made.results += 1;
         else refused.push({ what: 'result', name: gameName(game.label), code: r.error.code });

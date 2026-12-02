@@ -177,6 +177,8 @@ export {
   type SameName,
   type SourceTransferOptions,
   type SourceTransferPlan,
+  type ForfeitNumbers,
+  forfeitNumbersChoices,
 } from './plan-source-transfer.ts';
 export {
   describeSourceTransfer,
@@ -186,6 +188,7 @@ export {
   type SourceTransferRefusal,
   type SiteTextOutcome,
   siteTextGroupWords,
+  ruledForfeitReason,
 } from './source-transfer-words.ts';
 export {
   compareSourceTotals,

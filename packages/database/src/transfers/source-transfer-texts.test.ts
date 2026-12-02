@@ -97,7 +97,9 @@ describe("the old site's text comes across (step 2.286)", () => {
       link: 'https://instagram.example/test-league',
     });
     const report = describeSourceTransfer(outcome.plan, outcome.done, false);
-    expect(report).toContain("- Description: filled from the old site's about_intro (Spring 2026).");
+    expect(report).toContain(
+      "- Description: filled from the old site's about_intro (Spring 2026).",
+    );
     for (const key of [
       'draft_rounds',
       'playoffs_by_week',
