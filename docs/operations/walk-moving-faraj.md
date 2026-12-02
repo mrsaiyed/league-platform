@@ -39,11 +39,12 @@ Stop the site with Ctrl+C. Nothing is kept: the next start brings the export ove
 7. **Check the sponsors.** On the current season's home, near the bottom, "Sponsors" lists the old site's sponsors of that season by name, each with its tier in the old site's words; a conference's sponsor names its division. Tap "All sponsors": the page says "Sponsors." and "The businesses that support this season.". Compare the names with the old site. A sponsor's old logo is not brought (the report lists each one). Then, as the owner, in "League settings", "League", "Your site", the part "Sponsors" lists each with "Name", "Save", "Move up" or "Move down", and "Remove" (with a tick to confirm), then "Add a sponsor". Rename one and press "Save": the sponsors page shows the new name. A wrong one can be removed; a web address must start with https:// or http://.
 8. **A player's totals.** On the public site, tap "Teams", a team, then one of its players. Their page shows "Season totals", with "Totals" and "Per game" rows, added up from the games. Compare one or two players with the old site. **For 11 players today the totals differ from the old site**, because of the forfeits the old site had scored: the old site counted those games' numbers, and here a forfeit counts no numbers. That is the forfeit choice of the start (step 2.287), not built yet. The totals check in [Bringing Faraj's history over](transfer-faraj-history.md) names that game for each player whose totals differ because of it.
 
+9. **An old game's play by play.** Open a played game of an old season. Under the box score, "Play by play" lists the old site's plays, a period at a time, each player named as the league shows them now (a player shown by initials shows initials). A play the old site's log could not be read is not there: the report names its game and its place in the log.
+
 If a step is not as written here, tell the lead which step and what you saw (without names).
 
 ## What is not in yet
 
-- **An old game's play by play**: the old site's play by play does not come over yet (step 2.284). Box scores do.
 - **The old site's own text** (its About and rules) is not moved into "About" and "Rules" for you yet (step 2.286): you type it yourself, as in step 6.
 - **Choosing how a ruled forfeit counts** (step 2.287): today 11 players' totals differ from the old site (step 8).
 - **The closing list of what did not come over** (step 2.288): the report lists what it could not place, but not yet one plain list at its end of everything that stayed behind.

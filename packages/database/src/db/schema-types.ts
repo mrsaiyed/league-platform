@@ -332,6 +332,14 @@ export interface LogosTable {
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface OldSitePlaysTable {
+  id: Generated<string>;
+  league_id: string;
+  game_id: string;
+  plays: ColumnType<JsonValue, JsonObject, JsonObject>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface PeopleTable {
   id: Generated<string>;
   league_id: string;
@@ -707,6 +715,7 @@ export interface Database {
   league_slug_history: LeagueSlugHistoryTable;
   leagues: LeaguesTable;
   logos: LogosTable;
+  old_site_plays: OldSitePlaysTable;
   people: PeopleTable;
   player_game_stats: PlayerGameStatsTable;
   profile_access: ProfileAccessTable;

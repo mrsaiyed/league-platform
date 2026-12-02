@@ -195,6 +195,11 @@ export type GamePage = {
   };
   readonly boxScores: readonly [BoxScore, BoxScore];
   readonly plays: readonly PlayLine[];
+  /**
+   * Present, and true, when `plays` are the old site's (step 2.284): a transferred game has
+   * no events here, so its play-by-play is the one the transfer kept from the old site's log.
+   */
+  readonly playsFromOldSite?: true;
 };
 
 export type ReadGamePageError = { readonly code: 'game-not-found' };
@@ -222,6 +227,24 @@ function scoreOfPlays(plays: readonly unknown[]): Record<Side, number> {
       score[side] += play['type'] === 'score' ? points : -points;
   }
   return score;
+}
+
+const PLAYER_KEYS = ['playerId', 'inId', 'outId'] as const;
+
+/** The old site's plays, each player without a line in the game made no one (S-296). */
+function onlyWithALine(
+  kept: readonly unknown[],
+  lines: readonly GamePlayerLine[],
+): readonly unknown[] {
+  const hasLine = new Set(lines.map((l) => l.personId));
+  const who = (id: unknown): unknown => (typeof id === 'string' && !hasLine.has(id) ? null : id);
+  return kept.map((play) => {
+    if (!isRecord(play)) return play;
+    const out: Record<string, unknown> = { ...play };
+    for (const key of PLAYER_KEYS) if (key in out) out[key] = who(out[key]);
+    if (Array.isArray(out['playerIds'])) out['playerIds'] = out['playerIds'].map(who);
+    return out;
+  });
 }
 
 function countsOf(document: unknown): Record<string, number> {
@@ -278,11 +301,28 @@ export async function readGamePage(
   // Everyone whose name may be needed: the lines and the plays of teams that are shown.
   const plays =
     isRecord(state) && Array.isArray(state['plays']) ? (state['plays'] as unknown[]) : [];
+  // A game with no plays of its own shows the old site's, when a transfer kept them (step
+  // 2.284): for the play-by-play only, never for the scores or the box score (T-806). Only
+  // while it is still a box score (S-296): a correction that made it a forfeit or a final
+  // score only took its lines away, and its old plays go with them. Once the game has been
+  // corrected, a play names a person only while that person still has a line in it: one a
+  // correction took out of the box score is shown without a name. (Before any correction
+  // the plays stand as the transfer brought them: the old site kept no line for a player
+  // who only fouled.)
+  const keepsOldPlays =
+    plays.length === 0 &&
+    store.oldSitePlays !== undefined &&
+    game.captureMode === 'box' &&
+    game.status !== 'forfeit';
+  const kept = keepsOldPlays ? await store.oldSitePlays?.(game.id) : undefined;
+  const oldSite =
+    kept === undefined ? undefined : correctedOn == null ? kept : onlyWithALine(kept, lines);
+  const listed = oldSite ?? plays;
   const needed = new Set<string>();
   for (const line of lines) {
     if (shown[line.teamId === home.id ? 'home' : 'away']) needed.add(line.personId);
   }
-  for (const play of plays) {
+  for (const play of listed) {
     if (!isRecord(play)) continue;
     const side = sideOf(play['side']);
     if (side === null || !shown[side]) continue;
@@ -399,14 +439,14 @@ export async function readGamePage(
   // Play-by-play from the engine's saved plays, with a running score.
   const runningScore = { home: 0, away: 0 };
   const periodOfPlay = new Map<string, number>();
-  for (const raw of plays) {
+  for (const raw of listed) {
     const at = isRecord(raw) ? count(raw['period']) : null;
     if (isRecord(raw) && typeof raw['id'] === 'string' && at !== null)
       periodOfPlay.set(raw['id'], at);
   }
   const playLines: PlayLine[] = [];
   let period: number | null = null;
-  for (const raw of plays) {
+  for (const raw of listed) {
     if (!isRecord(raw)) continue;
     const type = playTypes.find((t) => t === raw['type']);
     if (type === undefined) continue;
@@ -506,5 +546,6 @@ export async function readGamePage(
     },
     boxScores: [boxOf('home'), boxOf('away')],
     plays: playLines,
+    ...(oldSite === undefined ? {} : { playsFromOldSite: true as const }),
   });
 }

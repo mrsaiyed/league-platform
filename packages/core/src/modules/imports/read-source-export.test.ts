@@ -272,10 +272,9 @@ describe('source export reader (step 2.78)', () => {
     expect(data?.sponsors).toEqual([
       { id: D(71), seasonId: S2, type: 'title', name: 'Test Co', logoUrl: null, label: null },
     ]);
-    expect(result.waiting.map((w) => [w.table, w.rows])).toEqual([
-      ['game_logs', 1],
-      ['content_blocks', 1],
-    ]);
+    // Play-by-play logs are brought since step 2.284: read as documents, the plan reads them.
+    expect(data?.playLogs).toEqual([{ gameId: G3, log: { version: 1, events: [] } }]);
+    expect(result.waiting.map((w) => [w.table, w.rows])).toEqual([['content_blocks', 1]]);
     expect(result.problems.map((p) => p.level)).toEqual(['note', 'note']);
     expect(result.clean).toBe(true);
   });

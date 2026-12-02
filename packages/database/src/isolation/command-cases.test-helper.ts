@@ -28,6 +28,7 @@ import {
   type CommandError,
   type CommandTx,
   type ContentTx,
+  type OldSitePlaysTx,
   type DomainEvent,
   type EventHandler,
   type GamesTx,
@@ -71,6 +72,7 @@ import {
   teamsStore,
   logosStore,
   nameSearchStore,
+  oldSitePlaysStore,
 } from '../stores/index.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import { harnessNow, type LeagueRecords } from './two-leagues.test-helper.ts';
@@ -91,6 +93,7 @@ export type HarnessTx = BinTx &
   OwnershipTx &
   StandingsTx &
   ContentTx &
+  OldSitePlaysTx &
   NameSearchTx;
 
 /** Every module's stores, bound to the run's scope. Grows with each module. */
@@ -120,6 +123,7 @@ export function harnessTx(scope: LeagueScope, jobs: JobQueue): HarnessTx {
     activity: activityLogStore(scope),
     ownership: ownershipStore(scope),
     search: nameSearchStore(scope),
+    oldSitePlays: oldSitePlaysStore(scope),
   };
 }
 
