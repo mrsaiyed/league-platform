@@ -160,6 +160,8 @@ export function startText(
   startsAt: string | null,
   timeZone: string,
   status: string,
+  /** The day is written with its year (yearShown: a past season's game, or another year's). */
+  withYear = false,
 ): string | null {
   const notPlayed = status === 'postponed' || status === 'cancelled';
   const decided = status === 'final' || status === 'forfeit';
@@ -168,6 +170,7 @@ export function startText(
     weekday: 'long',
     month: 'long',
     day: 'numeric',
+    ...(withYear ? ({ year: 'numeric' } as const) : {}),
     hour: 'numeric',
     minute: '2-digit',
     timeZone,
@@ -187,12 +190,13 @@ export function titleLine(
   startsAt: string | null,
   timeZone: string,
   status: string,
+  withYear = false,
 ): string | null {
   if (status === 'live') return null;
   // A game still to come says its day once: on the board, between the two teams
   // (boardWhen), where it is the board's own middle. A line over the board said it twice.
   if (status === 'scheduled') return null;
-  return startText(startsAt, timeZone, status);
+  return startText(startsAt, timeZone, status, withYear);
 }
 
 /**
@@ -215,10 +219,13 @@ export function truthLine(
   localDate: string | null,
   /** A game whose day the old site never recorded (S-216): its day only, never a time. */
   dayOnly = false,
+  /** The day is written with its year (yearShown: a past season's game, or another year's). */
+  withYear = false,
 ): string | null {
   if (truth.state === 'live' || truth.state === 'upcoming') return null;
+  const year = withYear ? ({ year: 'numeric' } as const) : {};
   if (truth.state === 'final' && truth.endedAt !== null) {
-    const long = { weekday: 'long', month: 'long', day: 'numeric' } as const;
+    const long = { weekday: 'long', month: 'long', day: 'numeric', ...year } as const;
     const day =
       startsAt !== null
         ? new Intl.DateTimeFormat(locale, { ...long, timeZone }).format(new Date(startsAt))
@@ -234,6 +241,7 @@ export function truthLine(
     weekday: 'long',
     month: 'long',
     day: 'numeric',
+    ...year,
     ...(dayOnly ? {} : ({ hour: 'numeric', minute: '2-digit' } as const)),
     timeZone,
   }).format(new Date(startsAt));
@@ -534,13 +542,19 @@ export function boardWhen(
   status: string,
   /** A game whose day the old site never recorded (S-216): its day only, never a time. */
   dayOnly = false,
+  withYear = false,
 ): GameBoard['when'] {
   if (status !== 'scheduled') return undefined;
   if (startsAt === null) return { day: t('game.noDate') };
   const at = new Date(startsAt);
   const part = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(at);
-  const day = part({ weekday: 'short', month: 'short', day: 'numeric' });
+  const day = part({
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(withYear ? ({ year: 'numeric' } as const) : {}),
+  });
   return dayOnly ? { day } : { day, time: part({ hour: 'numeric', minute: '2-digit' }) };
 }
 

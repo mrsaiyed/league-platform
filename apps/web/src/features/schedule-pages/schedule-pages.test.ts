@@ -100,7 +100,7 @@ describe('schedule', () => {
       createElement(RoundSections, { leagueId: adult, rounds: view.rounds }),
     );
     expect(html).toMatch(
-      /<details class="ui-group" open="" data-phase="past"><summary><h2 dir="auto">Round 2<\/h2><span class="ui-group-mark">Finished<\/span> <span class="ui-group-mark" data-kind="note">1 game postponed<\/span>/,
+      /<details class="ui-group" open="" data-phase="past" data-group="[^"]+"><summary><h2 dir="auto">Round 2<\/h2><span class="ui-group-mark">Finished<\/span> <span class="ui-group-mark" data-kind="note">1 game postponed<\/span>/,
     );
     expect(html.match(/data-kind="note"/g)).toHaveLength(1);
   });
@@ -353,11 +353,11 @@ describe('upcoming games', () => {
     const sunday = { ...base, id: 'sunday', startsAt: '2026-11-29T19:00:00.000Z', localDate: null };
     const lastYear = { ...sunday, id: 'last-year', startsAt: '2025-11-29T19:00:00.000Z' };
     // The current season: this year's days as before, another year's with the year.
-    expect(seasonClock(clock, { isCurrent: true })).toBe(clock);
+    expect(seasonClock(clock, false)).toBe(clock);
     expect(roundSummary([sunday], null, clock)).toBe('1 game on Sun, Nov 29');
     expect(roundSummary([lastYear], null, clock)).toBe('1 game on Sat, Nov 29, 2025');
     // A past season: every day with its year, in headings and on each game.
-    const past = seasonClock(clock, { isCurrent: false });
+    const past = seasonClock(clock, true);
     expect(roundSummary([sunday], null, past)).toBe('1 game on Sun, Nov 29, 2026');
     const view = gameView(sunday, past, addressee, 'spring-2026');
     expect(view.whenText).toBe('Sun, Nov 29, 2026, 7:00 PM');

@@ -15,7 +15,9 @@ import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
-import { placeOf } from '../schedule-pages/index.ts';
+import { seasonsOfLeague } from '../../server/league-seasons.ts';
+import { placeOf, seasonClock, yearShown } from '../schedule-pages/index.ts';
+import { isPastSeason } from '../stats-pages/index.ts';
 import { staffNumbersAddress } from '../staff-numbers/index.ts';
 import { loadTeamCardsOf, teamsShowingPeople } from '../team-pages/index.ts';
 import {
@@ -61,10 +63,17 @@ export async function GamePage({
   const truth = gameTruthOf(page, clock, listed?.localDate ?? null);
   // A game whose day the old site never recorded shows its day, never a time (step 2.273).
   const noDay = page.game.dayNotRecorded === true;
+  // A past season's game, or one of another year than today's, writes its day's year, by
+  // the rule the header and the schedule follow (step 2.172, fix 1).
+  const past = isPastSeason(await seasonsOfLeague(addressee.id), { id: page.game.seasonId });
+  const withYear = yearShown(
+    gameDayOf(page.game.startsAt, listed?.localDate ?? null, clock),
+    seasonClock(clock, past),
+  );
   // Only a game still to come says its day on the board.
   const when =
     truth.state === 'upcoming'
-      ? boardWhen(page.game.startsAt, clock.timeZone, page.game.status, noDay)
+      ? boardWhen(page.game.startsAt, clock.timeZone, page.game.status, noDay, withYear)
       : undefined;
   // A forfeit has no box scores (P7 §5.6), and a game being corrected shows its result as
   // it stood, not the sheet or plays the correction is changing (T-384).
@@ -107,6 +116,7 @@ export async function GamePage({
           truth,
           listed?.localDate ?? null,
           noDay,
+          withYear,
         ),
         // The zone named as it is at the game's own start (review M1).
         // No time is shown for a game with no recorded day, so no time zone either (L2).
@@ -192,4 +202,20 @@ export async function GamePage({
       }}
     />
   );
+}
+
+/** The league's own day of a game (yyyy-mm-dd): its day with no time, else its start's day. */
+function gameDayOf(
+  startsAt: string | null,
+  localDate: string | null,
+  clock: { readonly today: string; readonly timeZone: string },
+): string {
+  if (localDate !== null) return localDate;
+  if (startsAt === null) return clock.today;
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: clock.timeZone,
+  }).format(new Date(startsAt));
 }

@@ -23,6 +23,7 @@ import {
   chooseSeason,
   firstValue,
   fitHomeLeaders,
+  isPastSeason,
   homeAcrossRoom,
   homeLeadersStateOf,
   type SearchParams,
@@ -95,7 +96,10 @@ export async function HomePage({
       </main>
     );
   }
-  const clock = seasonClock(await publicSchedule.clockOf(addressee.id), season);
+  const clock = seasonClock(
+    await publicSchedule.clockOf(addressee.id),
+    isPastSeason(seasons, season),
+  );
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
   if (schedule === undefined) return notFound();
   const standings = await publicStats.standingsOf(addressee.id, season.id);

@@ -39,7 +39,7 @@ import {
 import { cookieNames, type CookieJar, type CookieOptions } from './server/sign-in/cookies.ts';
 import { secureCookies } from './server/sign-in/next-visit.ts';
 import { renewIfDue } from './server/sign-in/renew-session.ts';
-import { siteNamesWrittenSmall } from './server/site-name-case.ts';
+import { forwardedAddress } from './server/site-name-case.ts';
 
 type Change =
   | { readonly name: string; readonly value: string; readonly options: CookieOptions }
@@ -145,12 +145,9 @@ async function answer(request: NextRequest): Promise<NextResponse> {
   }
   // A league's page asked with capitals in the site's own words (`/North-Valley/Schedule`)
   // goes to the same address with them written small (step 2.172, site-name-case.ts).
-  const small = request.method === 'GET' || request.method === 'HEAD';
-  const written = small ? siteNamesWrittenSmall(url.pathname) : null;
-  if (written !== null) {
-    // The same host the request came to: only the path is changed.
-    return NextResponse.redirect(new URL(`${written}${url.search}`, url), 308);
-  }
+  // On the site's own address, never the request's Host (fix 1).
+  const forwarded = forwardedAddress(request.method, url, siteOrigin);
+  if (forwarded !== null) return NextResponse.redirect(forwarded, 308);
   const changes: Change[] = [];
   if (
     request.cookies.has(cookieNames.renew) &&

@@ -118,12 +118,12 @@ export function yearShown(day: string, clock: LeagueClock): boolean {
   return clock.pastSeason === true || day.slice(0, 4) !== clock.today.slice(0, 4);
 }
 
-/** The league's clock for the pages of one season: a past one writes its dates' years. */
-export function seasonClock(
-  clock: LeagueClock,
-  season: { readonly isCurrent: boolean } | undefined,
-): LeagueClock {
-  return season === undefined || season.isCurrent ? clock : { ...clock, pastSeason: true };
+/**
+ * The league's clock for the pages of one season: a past one (isPastSeason, the header's
+ * own rule) writes its dates' years.
+ */
+export function seasonClock(clock: LeagueClock, past: boolean): LeagueClock {
+  return past ? { ...clock, pastSeason: true } : clock;
 }
 
 const year = (day: string, clock: LeagueClock) =>

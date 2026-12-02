@@ -18,7 +18,7 @@ import {
   GameList,
   seasonClock,
 } from '../schedule-pages/index.ts';
-import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
+import { chooseSeason, firstValue, isPastSeason, type SearchParams } from '../stats-pages/index.ts';
 import {
   buildRoster,
   buildTeamGames,
@@ -214,7 +214,10 @@ export async function TeamPage({
   }
   if (read === undefined) return notFound();
   const { head, stats, roster } = read;
-  const clock = seasonClock(await publicSchedule.clockOf(addressee.id), season);
+  const clock = seasonClock(
+    await publicSchedule.clockOf(addressee.id),
+    isPastSeason(seasons, season),
+  );
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
   const teamLogos = logoAddresses(addressee, await logos.logosOf(addressee.id));
   const games = buildTeamGames(schedule, head.team.slug, clock, addressee, teamLogos.ofTeam);

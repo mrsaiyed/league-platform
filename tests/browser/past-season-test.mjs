@@ -80,11 +80,24 @@ if (!process.argv.includes('--no-build')) {
 let server;
 let browser;
 const origin = `http://localhost:${await freePort()}`;
+const now = worldAtNoon();
+// Spring 2026's games are 100 and 93 days before the world's today (stand-in-world-seed.ts):
+// each of its dates must end with exactly its own year (fix 1).
+const springYears = [100, 93].map((days) =>
+  String(new Date(Date.parse(now) - days * 86_400_000).getUTCFullYear()),
+);
+const shortDate =
+  /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, (\d{4}))?/g;
+/** Every short date in `text` carries one of Spring 2026's years; at least one date. */
+const datesWithYear = (text) => {
+  const found = [...text.matchAll(shortDate)];
+  return found.length > 0 && found.every((m) => springYears.includes(m[1] ?? ''));
+};
 if (built) {
   server = startNext(['start', '--port', new URL(origin).port], {
     APP_ENV: 'test',
     PUBLIC_BASE_URL: origin,
-    LOCAL_NOW: worldAtNoon(),
+    LOCAL_NOW: now,
   });
   await step('starting the server and the browser', async () => {
     await waitFor(`${origin}/`, server);
@@ -106,6 +119,8 @@ if (browser) {
           line.includes('Go to the current season.'),
         line,
       );
+      const standings = (await page.locator('main').textContent()) ?? '';
+      note("the latest results' dates end with their year", datesWithYear(standings), standings);
       await page.screenshot({ path: picture('past-standings') });
       await openMenu(page);
       await Promise.all([
@@ -119,7 +134,7 @@ if (browser) {
       );
       note('the line is still there', (await pastLine(page).count()) === 1);
       const main = (await page.locator('main').textContent()) ?? '';
-      note('its dates show their year', /\b2026\b/.test(main.replace(/Spring 2026/g, '')));
+      note('its dates end with their year', datesWithYear(main), main.slice(0, 400));
       note('nothing wider than the phone', (await wideness(page)) <= phone.width);
       await page.screenshot({ path: picture('past-schedule'), fullPage: true });
       await Promise.all([
@@ -132,6 +147,24 @@ if (browser) {
         page.url(),
       );
       note('and the line is gone', (await pastLine(page).count()) === 0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step("a past season's game says its day with its year (fix 1)", async () => {
+    const { context, page } = await visitor();
+    try {
+      await page.goto(`${origin}/north-valley/schedule?season=spring-2026`);
+      const game = page.locator('main a[href*="/games/"]').first();
+      await Promise.all([page.waitForURL((url) => url.pathname.includes('/games/')), game.click()]);
+      const main = (await page.locator('main').textContent()) ?? '';
+      const day = /(?:Ended|Was set for|Played) \w+day, \w+ \d{1,2}, (\d{4})/.exec(main);
+      note(
+        "the game's day ends with its year",
+        day !== null && springYears.includes(day[1] ?? ''),
+        main.slice(0, 300),
+      );
     } finally {
       await context.close();
     }

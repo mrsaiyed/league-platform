@@ -11,7 +11,7 @@
 // with a link back to the current season.
 import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
 import type { PublicSeason } from '../../server/public-stats.ts';
-import { chooseSeason } from '../stats-pages/index.ts';
+import { chooseSeason, isPastSeason } from '../stats-pages/index.ts';
 import { menuPageAt } from './current-menu-page.ts';
 
 export type HeaderSeason = {
@@ -69,19 +69,18 @@ export function headerSeason(
   const action =
     team === undefined ? leagueUrl(league, at.page) : leagueUrl(league, 'team', { team });
   const kept = Object.fromEntries(keep);
-  const past =
-    shown === usual
-      ? null
-      : {
-          name: shown.name,
-          slug: shown.slug,
-          // A team's page is asked for the usual season by name: the team may not have
-          // played it, and only an asked season sends that to the Teams list.
-          currentHref:
-            team === undefined
-              ? leagueUrl(league, at.page, { query: kept })
-              : leagueUrl(league, 'team', { team, season: usual.slug }),
-        };
+  const past = !isPastSeason(seasons, shown)
+    ? null
+    : {
+        name: shown.name,
+        slug: shown.slug,
+        // A team's page is asked for the usual season by name: the team may not have
+        // played it, and only an asked season sends that to the Teams list.
+        currentHref:
+          team === undefined
+            ? leagueUrl(league, at.page, { query: kept })
+            : leagueUrl(league, 'team', { team, season: usual.slug }),
+      };
   return {
     action,
     value: shown.slug,
