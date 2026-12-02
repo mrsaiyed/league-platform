@@ -129,12 +129,12 @@ export const enAdminImport = {
   'admin.import.people.col.role': 'Role',
   'admin.import.people.col.row': 'Row',
   'admin.import.people.col.team': 'Team',
-  'admin.import.people.count_one': 'The file names {count} person.',
-  'admin.import.people.count_other': 'The file names {count} people.',
   'admin.import.people.countUpTo_one':
     'The file names {count} person, or up to {most} if the same-named rows are different people.',
   'admin.import.people.countUpTo_other':
     'The file names {count} people, or up to {most} if the same-named rows are different people.',
+  'admin.import.people.count_one': 'The file names {count} person.',
+  'admin.import.people.count_other': 'The file names {count} people.',
   'admin.import.people.created':
     'Added: {people} people, {teams} teams, {entries} places on rosters.',
   'admin.import.people.duplicateFor': 'Row {row}: {first} {last}',
