@@ -279,6 +279,34 @@ describe('makeLeague', () => {
     ).toEqual({ listed: true });
   });
 
+  it('keeps the name typed for "Another sport", final score only (step 2.290)', async () => {
+    const plan = planFor({ sport: 'other', sportName: 'Cricket' });
+    const outcome = await makeLeague(target, plan);
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome));
+    expect(
+      await one(pglite, 'select sport_key, sport_name from programs where league_id = $1', [
+        outcome.made.leagueId,
+      ]),
+    ).toEqual({ sport_key: 'other', sport_name: 'Cricket' });
+    expect(
+      await one(pglite, 'select rules from seasons where id = $1', [outcome.made.seasonId]),
+    ).toMatchObject({ rules: { recording: 'final-score', allowTies: true } });
+  });
+
+  it('makes a soccer league with draws on and 3-1-0 points (step 2.290)', async () => {
+    const outcome = await makeLeague(target, planFor({ sport: 'soccer' }));
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome));
+    expect(
+      await one(pglite, 'select rules from seasons where id = $1', [outcome.made.seasonId]),
+    ).toMatchObject({
+      rules: {
+        recording: 'final-score',
+        allowTies: true,
+        standings: { rankBy: 'points', pointsPerWin: 3, pointsPerTie: 1, pointsPerLoss: 0 },
+      },
+    });
+  });
+
   it('saves the first season with the clock and the mercy rule asked (S-106, step 2.245)', async () => {
     const plan = planFor({ clock: 'stop', mercyLead: '20' });
     const outcome = await makeLeague(target, plan);

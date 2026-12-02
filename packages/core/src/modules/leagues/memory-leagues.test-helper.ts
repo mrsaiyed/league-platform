@@ -7,7 +7,7 @@ import {
   memoryTransaction,
   testDeps,
 } from '../../command/testing/memory-transaction.ts';
-import type { LeagueWording } from '@srleagues/contracts';
+import { defaultSportKey, type LeagueWording } from '@srleagues/contracts';
 import type { ActivityEntry, Grant } from '../access/index.ts';
 import type { StandingsTx } from '../standings/index.ts';
 import {
@@ -34,7 +34,12 @@ export type MemoryLeagues = {
   /** Short names held by other leagues or their forwarding. */
   otherLeaguesSlugs: string[];
   forwarding: { slug: string; months: number }[];
-  programs: { id: string; slug: string; isDefault: boolean }[];
+  programs: {
+    id: string;
+    slug: string;
+    isDefault: boolean;
+    sport?: { readonly key: string; readonly name: string | null };
+  }[];
   seasons: {
     id: string;
     programId: string;
@@ -338,6 +343,16 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
         },
         findProgram: async (programId) =>
           s.programs.find((p) => (programId === undefined ? p.isDefault : p.id === programId)),
+        programSport: async (programId) => {
+          const program = s.programs.find((p) => p.id === programId);
+          return program === undefined
+            ? undefined
+            : (program.sport ?? { key: defaultSportKey, name: null });
+        },
+        setProgramSport: async (programId, sport) => {
+          const program = s.programs.find((p) => p.id === programId);
+          if (program !== undefined) program.sport = sport;
+        },
         createSeason: async (season) => {
           if (s.seasons.some((x) => x.programId === season.programId && x.slug === season.slug)) {
             return 'slug-taken';

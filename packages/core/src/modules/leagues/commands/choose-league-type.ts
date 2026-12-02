@@ -7,7 +7,15 @@
 // earlier under the same name, by a try that did not finish, is reused, never refused as
 // taken. The rules are saved as the season's own "Game rules" save saves them: decided
 // games that would move ask first (S-1), and an archived season refuses it (O-12).
-import { leagueTypePreset, leagueTypes, sameWording } from '@srleagues/contracts';
+import {
+  leagueTypePreset,
+  leagueTypes,
+  sameWording,
+  sportKeys,
+  sportNameMax,
+  sportOf,
+  withSportRules,
+} from '@srleagues/contracts';
 import type { SeasonRules } from '@srleagues/contracts';
 import { z } from 'zod';
 import { leagueScope, recordActivity } from '../../access/index.ts';
@@ -61,6 +69,18 @@ export const chooseLeagueType = defineCommand({
     }),
     /** The admin has seen what the change moves and agrees (S-1). */
     confirmed: z.boolean().default(false),
+    /**
+     * The league's sport (step 2.290, S-285); left out, the sport it has is kept. A sport
+     * without a tracker starts the season final score only, with its row's draws and points.
+     */
+    sport: z
+      .object({
+        key: z.enum(sportKeys),
+        /** "Another sport": the name the owner typed; null for a sport of the list. */
+        name: z.string().trim().min(1).max(sportNameMax).nullable(),
+      })
+      .refine((sport) => (sport.name !== null) === (sportOf(sport.key)?.typedName === true))
+      .optional(),
   }),
   allowed: async (context, _input, tx: LeaguesTx & StandingsTx) =>
     (await mayEditLeague(context, tx)) &&
@@ -83,6 +103,9 @@ export const chooseLeagueType = defineCommand({
     const current = (await tx.leagues.currentSeasonOf(program.id)) ?? null;
     if (current !== input.seasonId) return fail({ code: 'changed-since-read' });
     const preset = leagueTypePreset(input.type);
+    if (input.sport !== undefined) await tx.leagues.setProgramSport(program.id, input.sport);
+    const sportKey = input.sport?.key ?? (await tx.leagues.programSport(program.id))?.key ?? '';
+    const startingRules = withSportRules(preset.seasonRules, sportOf(sportKey));
 
     // The kind and its word, as "Kind of league" saves them; before set-up a word the
     // admin typed is kept (fix 2, M2).
@@ -119,7 +142,7 @@ export const chooseLeagueType = defineCommand({
     const season = await tx.leagues.findSeason(seasonId);
     if (season === undefined) throw new Error('leagues.choose_type: the season is gone.');
     const before = readSeasonRules(season.rules);
-    const changed = changedParts(before.rules, preset.seasonRules);
+    const changed = changedParts(before.rules, startingRules);
     // The season's named list of statistics is never emptied: it changes only when the kind
     // names its own, and then it is one more value the screen lists (fix 3, H1). No kind
     // names one today; the season read does not carry its list, so a kind's list is saved.
@@ -128,15 +151,13 @@ export const chooseLeagueType = defineCommand({
     let moved = 0;
     if (!before.saved || changed.length > 0) {
       await tx.standings.lockSeason(seasonId);
-      const preview = await previewRulesChange(tx, seasonId, preset.seasonRules);
+      const preview = await previewRulesChange(tx, seasonId, startingRules);
       const moves = preview?.gamesDecided === true ? preview.moves : [];
       if (moves.length > 0 && !input.confirmed) return fail({ code: 'confirmation-needed', moves });
       moved = moves.length;
       const updated = await tx.leagues.updateSeason(
         seasonId,
-        statKeys === undefined
-          ? { rules: preset.seasonRules }
-          : { rules: preset.seasonRules, statKeys },
+        statKeys === undefined ? { rules: startingRules } : { rules: startingRules, statKeys },
         seasonVersion,
       );
       if (updated === 'unique-jerseys-clash') return fail({ code: 'unique-jerseys-clash' });
@@ -148,6 +169,7 @@ export const chooseLeagueType = defineCommand({
       target: { type: 'league', id: context.leagueId },
       details: {
         type: input.type,
+        ...(input.sport === undefined ? {} : { sport: input.sport.key }),
         wordsChanged: String(wordsChanged),
         rulesChanged: before.saved ? changed.join(',') : 'all',
         ...(moved > 0 ? { confirmed: 'yes', teamsMoved: moved } : {}),

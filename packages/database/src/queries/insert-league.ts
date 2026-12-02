@@ -19,7 +19,7 @@ export type NewLeagueRows = {
   city: string | null;
   /** Counted as set up from the start (made with its season and rules, fix 2 M4). */
   setUp: boolean;
-  defaultProgram: { slug: string; name: string; sportKey: string };
+  defaultProgram: { slug: string; name: string; sportKey: string; sportName?: string | null };
 };
 
 export type InsertLeagueRefusal = 'short-name-taken' | 'league-exists' | 'owner-not-found';
@@ -60,6 +60,7 @@ export async function insertLeague(
         slug: league.defaultProgram.slug,
         name: league.defaultProgram.name,
         sport_key: league.defaultProgram.sportKey,
+        sport_name: league.defaultProgram.sportName ?? null,
         is_default: true,
       })
       .execute();

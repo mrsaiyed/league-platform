@@ -83,6 +83,19 @@ export const enLeagueSetup = {
   'leagueSetup.settingsLink': 'Kind of league and its usual settings',
   'leagueSetup.skip': 'Skip this question',
   'leagueSetup.skipAll': 'Skip the set-up',
+  // "Sport" on the set-up's first screen (step 2.290). Each sport's name, by its key.
+  'leagueSetup.sport': 'Sport',
+  'leagueSetup.sport.baseball': 'Baseball',
+  'leagueSetup.sport.basketball': 'Basketball',
+  'leagueSetup.sport.flag_football': 'Flag football',
+  'leagueSetup.sport.football': 'Football',
+  'leagueSetup.sport.other': 'Another sport',
+  'leagueSetup.sport.otherName': 'Another sport: its name',
+  'leagueSetup.sport.soccer': 'Soccer',
+  'leagueSetup.sport.softball': 'Softball',
+  'leagueSetup.sport.sub':
+    'Only basketball has live scoring. Other sports keep final scores, with draws and points as the sport usually has them. You can change any of it later.',
+  'leagueSetup.sport.volleyball': 'Volleyball',
   // {at}: this screen; {of}: how many there are.
   'leagueSetup.stepOf': 'Set-up {at} of {of}',
   'leagueSetup.title': 'Set-up',

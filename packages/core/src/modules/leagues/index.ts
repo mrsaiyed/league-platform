@@ -222,11 +222,9 @@ export {
   audiences,
   leagueStatuses,
   listedByDefault,
-  offeredSports,
   seasonStatuses,
   type Audience,
   type LeagueStatus,
-  type OfferedSport,
   type SeasonStatus,
 } from './league-values.ts';
 export {
@@ -290,6 +288,7 @@ export type {
   NewLeague,
   NewSeason,
   NewSiteRelease,
+  ProgramSport,
   SeasonChange,
   SeasonRecord,
   SettingPlace,
