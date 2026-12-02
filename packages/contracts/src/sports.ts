@@ -85,6 +85,16 @@ export function sportOf(key: string): Sport | undefined {
 }
 
 /**
+ * Whether a league of this sport takes the final score only (step 2.291, P7 §5.2): no live
+ * scoring, no box score, no statistics or leaders. A key the list does not hold (none
+ * stored) reads as having a tracker, as `withSportRules` does: a league made before sports
+ * were asked is a basketball league.
+ */
+export function isFinalScoreOnly(key: string | null | undefined): boolean {
+  return key !== null && key !== undefined && sportOf(key)?.tracker === false;
+}
+
+/**
  * A season's starting rules for a sport: unchanged for a sport with a tracker (basketball
  * stays exactly as it was); otherwise final score only, draws on or off, and the table's
  * ranking and points from the sport's row. The admin changes any of it afterwards.

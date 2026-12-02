@@ -19,7 +19,7 @@ export {
   type OwnTextPage,
 } from './current-menu-page.ts';
 export { DesignStyle, displayStylesheet, displayStylesheetMark } from './design-style.tsx';
-export { headerSeason, type HeaderSeason } from './header-season.ts';
+export { headerSeason, shownSeasonKeepsStats, type HeaderSeason } from './header-season.ts';
 export { LeagueNotice } from './league-notice.tsx';
 export { MenuCloser } from './menu-closer.tsx';
 export { PastSeasonLine } from './past-season-line.tsx';

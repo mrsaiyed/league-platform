@@ -78,12 +78,16 @@ export async function newLeague(db: PGlite, slug = unique('league')): Promise<Ma
   });
 }
 
-/** Adds a non-default program to a league and returns its id. */
+/**
+ * Adds a non-default program to a league and returns its id: a basketball one, as the
+ * default program, since a sport with no tracker takes the final score only (step 2.291,
+ * T-934) and the tests that add one score its games live and as box scores.
+ */
 export async function newProgram(db: Sql, leagueId: string, slug = unique('program')) {
   const row = await one<{ id: string }>(
     db,
     `insert into programs (league_id, slug, name, sport_key)
-     values ($1, $2, 'Made-up Program', 'volleyball') returning id`,
+     values ($1, $2, 'Made-up Program', 'basketball') returning id`,
     [leagueId, slug],
   );
   return row.id;

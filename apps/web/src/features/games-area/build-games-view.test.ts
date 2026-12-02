@@ -9,6 +9,7 @@ const game = (over: Partial<MyGame>): MyGame => ({
   seasonId: '01900000-0000-7000-8000-0000000000a1',
   programId: '01900000-0000-7000-8000-0000000000b1',
   divisionId: null,
+  finalScoreOnly: false,
   homeTeamId: '01900000-0000-7000-8000-0000000000c1',
   awayTeamId: '01900000-0000-7000-8000-0000000000c2',
   startsAt: '2026-12-06T18:00:00.000Z',

@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { isDecided } from '../game-fields.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 import { settledLines, readState } from '../live-game.ts';
 import { gameScope, mayViewChanges, readOnlyStateOf } from '../policy.ts';
 import type { TrackerTx } from '../ports.ts';
@@ -53,7 +54,13 @@ export const readTrackedBoxScore = defineCommand({
     const game = await tx.games.find(gameId);
     if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
     const saved = await tx.liveGames.findState(gameId);
-    if (saved === undefined || !(await tx.games.hasPlays(gameId))) {
+    // A sport with no tracker has no grid to read or correct (step 2.291, T-933), whatever
+    // plays it was given while its league had a tracker.
+    if (
+      saved === undefined ||
+      !(await tx.games.hasPlays(gameId)) ||
+      (await seasonFinalScoreOnly(tx, game.seasonId))
+    ) {
       return fail({ code: 'not-tracked' });
     }
     const sequence = Math.max(saved.seq, await tx.liveGames.lastEventSeq(gameId));

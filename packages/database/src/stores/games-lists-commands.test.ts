@@ -461,8 +461,8 @@ describe("a page's games the person may score, on the database", () => {
     };
     // Both still to play today, with no plays: "Live" and "Fill in stats" (S-222, T-851).
     expect(await offered(keeper)).toEqual([
-      { gameId: box, recording: 'box-score', live: true, fill: true },
-      { gameId: live, recording: 'live', live: true, fill: true },
+      { gameId: box, recording: 'box-score', live: true, fill: true, finalScoreOnly: false },
+      { gameId: live, recording: 'live', live: true, fill: true, finalScoreOnly: false },
     ]);
     const chosen = await setSetting(
       l.as(),
@@ -471,7 +471,7 @@ describe("a page's games the person may score, on the database", () => {
     );
     expect(chosen.ok).toBe(true);
     expect(await offered(keeper)).toEqual([
-      { gameId: box, recording: 'box-score', live: true, fill: true },
+      { gameId: box, recording: 'box-score', live: true, fill: true, finalScoreOnly: false },
     ]);
     expect(await offered(l.ownerId)).toHaveLength(2);
     // Someone who scores nowhere here is refused, and so told nothing of any game.

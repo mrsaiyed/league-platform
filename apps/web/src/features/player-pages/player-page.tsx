@@ -3,6 +3,7 @@ import { PageHead, Section, SortableStatsTable, EmptyPanel, TableKey } from '@sr
 import { displayLabels } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
+import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t } from '../../server/messages.ts';
@@ -60,8 +61,15 @@ export async function PlayerPage({
     ports.publicSchedule.clockOf(addressee.id),
   ]);
   if (!read.ok) return notFound();
+  // A season of a sport with no tracker keeps no statistics (step 2.291, S-293): it is not
+  // on the page, and a player with no other season has no page.
+  const noStats = new Set(
+    (await seasonsOfLeague(addressee.id)).filter((s) => s.finalScoreOnly === true).map((s) => s.id),
+  );
+  const seasons = read.value.seasons.filter((season) => !noStats.has(season.seasonId));
+  if (seasons.length === 0) return notFound();
   const page = playerPageView(
-    read.value,
+    { ...read.value, seasons },
     (game) => leagueUrl(addressee, 'game', { game }),
     clock.timeZone,
   );

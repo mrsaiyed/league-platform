@@ -173,6 +173,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'games.get_box_score_sheet': {
     all: [
       'allowTies',
+      'finalScoreOnly',
       'game.awayScore',
       'game.awayTeamId',
       'game.binned',
@@ -219,6 +220,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[].awayTeamId',
       'games[].day',
       'games[].divisionId',
+      'games[].finalScoreOnly',
       'games[].forfeitScore.loser',
       'games[].forfeitScore.winner',
       'games[].hasPlays',
@@ -259,6 +261,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[].awayTeamId',
       'games[].day',
       'games[].divisionId',
+      'games[].finalScoreOnly',
       'games[].forfeitScore.loser',
       'games[].forfeitScore.winner',
       'games[].hasPlays',
@@ -290,6 +293,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[].awayTeamId',
       'games[].day',
       'games[].divisionId',
+      'games[].finalScoreOnly',
       'games[].forfeitScore.loser',
       'games[].forfeitScore.winner',
       'games[].hasPlays',
@@ -321,6 +325,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'games[].awayTeamId',
       'games[].day',
       'games[].divisionId',
+      'games[].finalScoreOnly',
       'games[].forfeitScore.loser',
       'games[].forfeitScore.winner',
       'games[].hasPlays',
@@ -370,7 +375,13 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
     ],
   },
   'games.list_scoring_offers': {
-    all: ['games[].fill', 'games[].gameId', 'games[].live', 'games[].recording'],
+    all: [
+      'games[].fill',
+      'games[].finalScoreOnly',
+      'games[].gameId',
+      'games[].live',
+      'games[].recording',
+    ],
   },
   'games.read_game_format': {
     all: [

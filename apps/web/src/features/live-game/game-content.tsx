@@ -51,6 +51,8 @@ export type GameView = {
   readonly boxScores: BoxScoresView | null;
   /** False for a side whose roster this viewer is not sent (S-259); absent: both shared. */
   readonly rosterShared?: { readonly home: boolean; readonly away: boolean } | undefined;
+  /** A sport with no tracker (step 2.291): a game under way shows no live board. */
+  readonly finalScoreOnly?: true;
   /** The play-by-play, newest first, a period at a time. */
   readonly plays: readonly PlayPeriodView[];
   /**
@@ -186,6 +188,7 @@ export function GameContent({ view }: { readonly view: GameView }) {
         held={stood !== null}
         reopenMinutes={view.reopenMinutes}
         showPlayers={!arrivedFinal}
+        finalScoreOnly={view.finalScoreOnly === true}
         words={gameWords()}
         labels={liveGameLabels(
           view.status,
@@ -195,7 +198,10 @@ export function GameContent({ view }: { readonly view: GameView }) {
         )}
         board={{
           ...view.board,
-          stateText: truthPill(view.truth.state) ?? boardStateText(view.status),
+          stateText:
+            view.finalScoreOnly === true && view.status === 'live'
+              ? t('game.underWayFinalToCome')
+              : (truthPill(view.truth.state) ?? boardStateText(view.status)),
           noteText:
             view.status === 'forfeit' || stood?.decided === 'forfeit'
               ? forfeitNote(

@@ -64,6 +64,7 @@ import type { GameRecord, TrackerTx } from '../ports.ts';
 import { lowerId, scorerOf, sessionStanding } from '../scoring-session.ts';
 import { gameInArchivedSeasonNotReopened } from '../archived-season.ts';
 import { applyPlays } from '../apply-plays.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 
 /**
  * The reply, and the statistic each play refused for not being kept names, by command
@@ -214,7 +215,9 @@ export const applyTrackerCommands = defineCommand({
     // The last event, whether a play or a change of players: a batch of changes only
     // saves no state (below), so the state's own number can be behind the events'.
     let seq = Math.max(saved?.seq ?? 0, await tx.liveGames.lastEventSeq(gameId));
-    if (!isPlayable(game)) {
+    // A sport with no tracker (step 2.291, T-933): a session held from before the league
+    // took such a sport, or plays kept offline, are not taken.
+    if (!isPlayable(game) || (await seasonFinalScoreOnly(tx, game.seasonId))) {
       return ok(reply(seq, refuseAll('game-not-live', messages['game-not-live'], taken)));
     }
     // The device says whose taps these are (T-327): only the session's own account's are

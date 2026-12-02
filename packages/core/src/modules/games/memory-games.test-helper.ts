@@ -29,7 +29,13 @@ import type {
 
 export type MemoryGames = {
   status: string;
-  seasons: { id: string; programId: string; rules: unknown; status?: string }[];
+  seasons: {
+    id: string;
+    programId: string;
+    rules: unknown;
+    status?: string;
+    sportKey?: string;
+  }[];
   games: GameRecord[];
   lines: GameLine[];
   /** Players on teams' rosters, by team. */

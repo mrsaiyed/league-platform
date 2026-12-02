@@ -140,11 +140,13 @@ export async function GamePage({
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.gameId, 'snapshot']),
         selfAddress: leagueUrl(addressee, 'game', { game: snapshot.gameId }),
         boxScores: parts.boxScores ? buildBoxScores(page) : null,
+        ...(page.game.finalScoreOnly === true ? { finalScoreOnly: true as const } : {}),
         rosterShared: {
           home: page.boxScores.find((box) => box.side === 'home')?.rosterShared ?? true,
           away: page.boxScores.find((box) => box.side === 'away')?.rosterShared ?? true,
         },
-        plays: parts.plays ? buildPlays(page, words) : [],
+        // A sport with no tracker shows no plays (step 2.291), whatever it was given before.
+        plays: parts.plays && page.game.finalScoreOnly !== true ? buildPlays(page, words) : [],
         // Back to the schedule the game is on: an earlier season's, when it is one of those.
         // Each side's name leads to its team's page (step 2.164), drawn here on the server:
         // the board itself is drawn on the device, and the page has no room to grow there.

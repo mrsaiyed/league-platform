@@ -189,7 +189,11 @@ export async function TeamPage({
   if (season === undefined) return notFound();
   // The team's record, its statistics and its roster with the league's name settings, as
   // one snapshot (T-81, record 070): one child is never shown two ways on one page.
-  const playerHref = playerPageHref(addressee, await publicStats.playerPagesOf(addressee.id));
+  // A sport with no tracker shows no statistics (step 2.291): no player pages to link.
+  const playerHref =
+    season.finalScoreOnly === true
+      ? undefined
+      : playerPageHref(addressee, await publicStats.playerPagesOf(addressee.id));
   const read = await publicStats.statisticsOf(
     addressee.id,
     async ({ store, settings, rosterOf }) => {
@@ -389,20 +393,23 @@ export async function TeamPage({
       </div>
       {/* Beside a short roster the results take the page's width, under both columns. */}
       {resultsBeside || finished ? null : results}
-      <Section title={t('team.stats')}>
-        {stats === undefined ? (
-          <EmptyPanel text={t('team.statsNone')} />
-        ) : (
-          <TeamStatsPart
-            stats={stats}
-            staffAddress={staffNumbersAddress(addressee, {
-              page: 'team',
-              season: season.id,
-              team: head.teamId,
-            })}
-          />
-        )}
-      </Section>
+      {/* A sport with no tracker keeps no statistics (step 2.291, S-293): no section. */}
+      {season.finalScoreOnly === true ? null : (
+        <Section title={t('team.stats')}>
+          {stats === undefined ? (
+            <EmptyPanel text={t('team.statsNone')} />
+          ) : (
+            <TeamStatsPart
+              stats={stats}
+              staffAddress={staffNumbersAddress(addressee, {
+                page: 'team',
+                season: season.id,
+                team: head.teamId,
+              })}
+            />
+          )}
+        </Section>
+      )}
     </main>
   );
 }

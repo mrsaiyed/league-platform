@@ -233,7 +233,7 @@ describe('seasons', () => {
     const seasons = await inLeague((scope) => listPublicSeasons(scope));
     const current = await inLeague((scope) => findPublicSeason(scope));
     expect(seasons[0]?.id).toBe(seasonId);
-    expect(seasons[0]).toEqual(current);
+    expect(seasons[0]).toEqual({ ...current, sportKey: 'basketball' });
     expect(seasons.map((s) => s.id)).not.toContain(draftSeasonId);
   });
 });

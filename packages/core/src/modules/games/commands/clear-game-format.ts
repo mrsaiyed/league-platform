@@ -10,10 +10,11 @@ import { gameVersion } from '../game-fields.ts';
 import { formatChangeOf, mayAskAboutFormat, type FormatRefusal } from '../game-format.ts';
 import type { TrackerTx } from '../ports.ts';
 import { lowerId } from '../scoring-session.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 import { gameInArchivedSeason } from '../archived-season.ts';
 
 export type ClearGameFormatError = {
-  readonly code: 'game-not-found' | 'changed-since-read' | FormatRefusal;
+  readonly code: 'game-not-found' | 'changed-since-read' | 'final-score-only' | FormatRefusal;
 };
 
 export const clearGameFormat = defineCommand({
@@ -32,6 +33,8 @@ export const clearGameFormat = defineCommand({
     const game = await tx.games.find(input.gameId);
     if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
     if (game.version !== input.version) return fail({ code: 'changed-since-read' });
+    // A sport with no tracker has no game format (step 2.291, T-933).
+    if (await seasonFinalScoreOnly(tx, game.seasonId)) return fail({ code: 'final-score-only' });
     const change = await formatChangeOf(context, tx, game);
     if (!change.may) return fail({ code: change.reason });
     const version = await tx.games.setGivenFormat(game.id, null, game.version);
