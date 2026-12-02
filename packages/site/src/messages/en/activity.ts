@@ -130,7 +130,7 @@ export const enActivity = {
   'activity.scheduling.update_venue': 'Changed a venue',
   'activity.standings.add_adjustment': 'Added a standings adjustment',
   'activity.standings.award_game': 'Awarded a game not played',
-  'activity.standings.mark_playoff_round': 'Marked a round "Playoffs" or took the mark off',
+  'activity.standings.mark_playoff_round': 'Marked a {word:round} "Playoffs" or took the mark off',
   'activity.standings.overturn_result': 'Overturned a result',
   'activity.standings.rebuild_season': "Worked out a season's standings and totals again",
   'activity.standings.record_coin_flip': 'Recorded a coin flip for teams level in the standings',
@@ -211,7 +211,7 @@ export const enActivity = {
   'activityNamed.standings.add_adjustment': 'Added a standings adjustment for the team {name}',
   'activityNamed.standings.award_game': 'Awarded a game not played to the team {name}',
   'activityNamed.standings.mark_playoff_round':
-    'Marked a round of the season {name} "Playoffs" or took the mark off',
+    'Marked a {word:round} of the season {name} "Playoffs" or took the mark off',
   'activityNamed.standings.overturn_result': 'Overturned a result in favour of the team {name}',
   'activityNamed.standings.rebuild_season':
     'Worked out the standings and totals of the season {name} again',

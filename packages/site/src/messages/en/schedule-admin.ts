@@ -281,21 +281,22 @@ export const enScheduleAdmin = {
   'schedule.admin.playoffs.problem.not-allowed':
     'Only someone who may publish the schedule can change this.',
   'schedule.admin.playoffs.problem.reason-needed':
-    'A game of this round is already decided: say why it moves.',
-  'schedule.admin.playoffs.problem.round-has-no-games': 'This round has no published games yet.',
+    'A game of this {word:round} is already decided: say why it moves.',
+  'schedule.admin.playoffs.problem.round-has-no-games':
+    'This {word:round} has no published games yet.',
   'schedule.admin.playoffs.problem.round-has-overturned-game':
-    'A game of this round is overturned in the standings. Remove that adjustment first, then mark the round.',
+    'A game of this {word:round} is overturned in the standings. Remove that adjustment first, then mark the {word:round}.',
   'schedule.admin.playoffs.problem.round-not-found':
-    'This round is no longer in the published schedule.',
+    'This {word:round} is no longer in the published schedule.',
   'schedule.admin.playoffs.problem.season-archived':
     'This season is archived: nothing in it can be changed.',
   'schedule.admin.playoffs.problem.season-not-found': 'This season is no longer here.',
   'schedule.admin.playoffs.problem.unknown': 'That was not saved. Try again.',
   'schedule.admin.playoffs.reason': 'Why',
   'schedule.admin.playoffs.reasonHelp_one':
-    '{count} game of this round is decided: the reason is kept with it.',
+    '{count} game of this {word:round} is decided: the reason is kept with it.',
   'schedule.admin.playoffs.reasonHelp_other':
-    '{count} games of this round are decided: the reason is kept with each.',
+    '{count} games of this {word:round} are decided: the reason is kept with each.',
   'schedule.admin.playoffs.said.marked':
     '{round} is marked Playoffs. The standings now count the regular season only.',
   'schedule.admin.playoffs.said.unmarked':
