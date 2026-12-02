@@ -385,7 +385,7 @@ async function withSignal(browser) {
       const shown = await until(
         page,
         async () => (lastPublic = await publicWords(browser, origin)),
-        (t) => /Bears 2\b/.test(t) && /numbers are not public/.test(t),
+        (t) => /Bears 2\b/.test(t) && /statistics are not public/.test(t),
         'the public page never showed the Bears at 2',
       ).catch(() => null);
       note(
@@ -493,7 +493,7 @@ async function withSignal(browser) {
       note(
         "the Bears' numbers stay hidden on the public page",
         shown !== null &&
-          /numbers are not public/.test(shown) &&
+          /statistics are not public/.test(shown) &&
           !/#41\b/.test(shown) &&
           !/#12\b/.test(shown),
         shown?.slice(0, 300) ?? 'timed out',
@@ -749,7 +749,7 @@ async function withoutSignal(browser) {
       const shown = await until(
         page,
         async () => (lastPublic = await publicWords(browser, origin)),
-        (t) => /Bears 2\b/.test(t) && /numbers are not public/.test(t),
+        (t) => /Bears 2\b/.test(t) && /statistics are not public/.test(t),
         'the public page never showed the Bears at 2',
       ).catch(() => null);
       note(

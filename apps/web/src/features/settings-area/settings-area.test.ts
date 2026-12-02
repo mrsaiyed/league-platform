@@ -133,16 +133,46 @@ describe('the settings form', () => {
       }),
     );
     expect(html).toContain('Hours before a game to remind people');
-    expect(html).toContain('Default: 24');
+    expect(html).toContain('We start every league on: 24.');
     expect(html).toContain('Accepts a whole number from 1 to 72.');
     expect(html).toContain('min="1"');
     expect(html).toContain('max="72"');
     expect(html).toContain('Look of the pages');
-    expect(html).toContain('Default: Plain');
-    expect(html).toContain('Plain (the default)');
+    expect(html).toContain('We start every league on: Plain.');
+    expect(html).toContain('Plain (where every league starts)');
     expect(html).toContain('Bold');
     // Nothing is set yet: no way to go back to a default.
-    expect(html).not.toContain('Go back to the default');
+    expect(html).not.toContain('Go back to how every league starts');
+  });
+
+  it('says "You have changed this." only when the saved value differs from the start (S-278)', async () => {
+    const { deps } = settingsStandIn();
+    const rows = await deps.transaction(as(ownerId), (tx) => listLeagueSettings(tx, testRegistry));
+    const drawn = (value: unknown) =>
+      renderToStaticMarkup(
+        createElement(SettingForms, {
+          rows: rows.map((r) =>
+            r.key === 'test.theme' ? { ...r, value, source: 'league' as const, version: 1 } : r,
+          ),
+          league: 'north-valley',
+          address: '/north-valley/admin/settings',
+          say,
+        }),
+      );
+    const themeOf = (html: string) => html.slice(html.indexOf('data-setting="test.theme"'));
+    // A league row that holds the start value itself: the league changed nothing.
+    const same = themeOf(drawn('plain'));
+    expect(same).toContain('Now: Plain');
+    expect(same).not.toContain('You have changed this.');
+    // A league row that differs: the line shows.
+    const changed = themeOf(drawn('bold'));
+    expect(changed).toContain('Now: Bold');
+    expect(changed).toContain('You have changed this.');
+    // Never on a row the league has not saved.
+    const untouched = renderToStaticMarkup(
+      createElement(SettingForms, { rows, league: 'x', address: '/x/admin/settings', say }),
+    );
+    expect(untouched).not.toContain('You have changed this.');
   });
 
   it('draws every setting the product declares, with words for its label and choices', async () => {
@@ -214,7 +244,7 @@ describe('the settings form', () => {
     expect(field).toContain('min="0"');
     expect(field).toContain('max="1440"');
     expect(field).toContain('value="30"');
-    expect(field).toContain('Default: 30');
+    expect(field).toContain('We start every league on: 30.');
     expect(field).toContain('Accepts a whole number from 0 to 1440.');
   });
 
@@ -249,7 +279,9 @@ describe('the settings form', () => {
     expect(initial).toBeGreaterThan(full);
     expect(hidden).toBeGreaterThan(initial);
     // Every league starts on full names (record 065).
-    expect(privacy).toContain('unless their full names are confirmed below. (the default)');
+    expect(privacy).toContain(
+      'unless their full names are confirmed below. (where every league starts)',
+    );
     expect(privacy).toContain(`as ${quote('A player (name not shown)')} in the statistics`);
     expect(privacy).toContain('People who know the team can still tell who a number is.');
     expect(privacy.match(/value="(fullName|firstNameLastInitial|hidden)"/g)).toEqual([

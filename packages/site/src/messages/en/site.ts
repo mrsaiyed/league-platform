@@ -456,14 +456,14 @@ export const enSite = {
     'A statistic recorded in fewer than {count} game is not ranked yet, so a column may be topped by a player on no leaders board.',
   'stats.recordedNotRanked_other':
     'A statistic recorded in fewer than {count} games is not ranked yet, so a column may be topped by a player on no leaders board.',
-  'stats.showBy': 'Show',
+  'stats.showBy': 'Numbers shown',
   // Above the numbers a signed-in coach, captain or admin sees beyond the public's (step 2.46).
   'stats.staffNumbers.text':
-    "The players' numbers of {teams} are shown only to the team's staff and the league's admins. Visitors see the team's totals only, so please keep these to yourself.",
+    "The players' statistics of {teams} are shown only to the team's staff and the league's admins. Visitors see the team's totals only, so please keep these to yourself.",
   'stats.staffNumbers.title': 'Not public: shown to you as staff',
   // With the tables, when a team's total is not its players' numbers added up (step 2.196).
   'stats.teamTotalsCountTeam':
-    "A team's totals count what was charged to the team and the final scores as entered, so they can differ from what its players' numbers add up to.",
+    "A team's totals count what was charged to the team and the final scores as entered, so they can differ from what its players' statistics add up to.",
   'stats.teams': 'Teams',
   'stats.teamsJoin': ', ',
   'stats.teamsTotalsOnly': 'Only team totals are shown for {teams}.',
@@ -478,7 +478,7 @@ export const enSite = {
   'team.left':
     'This team has left the league. Its results this season stay, as they are part of other teams’ records.',
   'team.makeMine': 'Make this my team',
-  'team.mineNote': 'This device will open the league on this team.',
+  'team.mineNote': 'From now on this device opens the league on this team’s page.',
   // A member's own page of a league, `/{league}/my` (step 2.168).
   'team.my.none': 'You are not on a team in this league this season.',
   'team.my.seeTeams': 'See the teams',
@@ -508,7 +508,8 @@ export const enSite = {
   'team.statsNone': 'No statistics have been recorded for this team yet.',
   'team.statsPlayers': 'Players',
   'team.statsTotals': 'Team totals',
-  'team.statsTotalsOnly': "Only this team's totals are shown. Its players' numbers are not public.",
+  'team.statsTotalsOnly':
+    "This team shows its totals only. Its players' statistics are not public.",
   // Said to a signed-in member on their own team's page, once the page has asked (step 2.168).
   'team.yours': 'This is your team.',
   'team.yoursOpensHere': 'This is your team. The league opens here for you.',

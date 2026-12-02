@@ -513,8 +513,9 @@ export async function walkFirstTest(o) {
     note(
       '15. "Games needed to be ranked" starts at 0 for a new league, left as it is',
       setting.includes('Games needed to be ranked') &&
-        setting.includes('Default: 0') &&
-        setting.includes('Now: the default.'),
+        setting.includes('We start every league on: 0.') &&
+        setting.includes('Now: 0') &&
+        !setting.includes('You have changed this.'),
       setting,
     );
     await picture(page, 15);
