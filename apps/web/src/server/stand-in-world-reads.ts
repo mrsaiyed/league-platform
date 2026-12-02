@@ -7,6 +7,7 @@
 // people only through the one name function (T-81). Nothing here changes the world.
 import { isFinalScoreOnly } from '@srleagues/contracts';
 import {
+  bracketView,
   correctedMarkDate,
   resultBeingCorrected,
   lookupSetting,
@@ -24,6 +25,7 @@ import {
   type PublicRoster,
   type PublicSchedule,
   type PublicSeasonChoice,
+  type PublicBracket,
 } from '@srleagues/core';
 import type { LeagueClock, PublicGameFacts } from './public-schedule.ts';
 import type { PublicSeason } from './public-stats.ts';
@@ -170,6 +172,43 @@ export function worldPublicSchedule(
       today,
     ),
     unplacedGames: games.filter((g) => g.roundId === null).map((g) => publicGameOf(s, g)),
+  };
+}
+
+/**
+ * A season's playoff bracket, filled as the admin's is (step 2.304 part b), as the
+ * database's list-public-bracket.ts reads it: only a season the public may see, and only
+ * when a bracket is laid out.
+ */
+export function worldBracket(
+  s: ReadWorld | undefined,
+  seasonId: string,
+): PublicBracket | undefined {
+  const layout = s?.brackets?.[seasonId] ?? [];
+  if (s === undefined || publicSeason(s, seasonId) === undefined || layout.length === 0) {
+    return undefined;
+  }
+  const gameIds = layout.flatMap((x) => (x.gameId === null ? [] : [x.gameId]));
+  const view = bracketView(
+    layout,
+    s.games
+      .filter((g) => g.seasonId === seasonId && gameIds.includes(g.id) && !g.binned)
+      .map((g) => ({
+        id: g.id,
+        status: g.status,
+        homeTeamId: g.homeTeamId,
+        awayTeamId: g.awayTeamId,
+        homeScore: g.homeScore,
+        awayScore: g.awayScore,
+      })),
+    [...(s.standingsRows[seasonId] ?? [])]
+      .sort((a, b) => a.seed - b.seed || a.rank - b.rank || a.teamId.localeCompare(b.teamId))
+      .map((r) => r.teamId),
+  );
+  const named = new Set(view.filled.flatMap((f) => [f.home, f.away, f.winner]));
+  return {
+    view,
+    teams: s.teams.filter((t) => named.has(t.id)).map((t) => ({ id: t.id, name: t.name })),
   };
 }
 

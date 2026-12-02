@@ -26,6 +26,15 @@ export type BracketView = {
   readonly waitingAfterReopen: readonly string[];
 };
 
+/**
+ * A season's bracket as the public schedule shows it (step 2.304 part b): the same view,
+ * and the name of each team it names. Read only for a season the public may see.
+ */
+export type PublicBracket = {
+  readonly view: BracketView;
+  readonly teams: readonly { readonly id: string; readonly name: string }[];
+};
+
 export type GetBracketError = { readonly code: 'season-not-found' };
 
 /** What a bracket shows, from what the store holds. Shared with the public schedule. */

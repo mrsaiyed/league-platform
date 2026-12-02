@@ -132,6 +132,7 @@ export { listLeagueSeasons, type LeagueSeasonRow } from './list-league-seasons.t
 export { listPublicGames, type PublicGameInRound } from './list-public-games.ts';
 export { listPublicRoster } from './list-public-roster.ts';
 export { listPublicRosters } from './list-public-rosters.ts';
+export { listPublicBracket } from './list-public-bracket.ts';
 export { listPublicSchedule } from './list-public-schedule.ts';
 export { listPublicSeasons } from './list-public-seasons.ts';
 export { listPublicTeams } from './list-public-teams.ts';

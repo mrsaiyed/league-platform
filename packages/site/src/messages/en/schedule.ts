@@ -8,6 +8,8 @@ export const enSchedule = {
   'schedule.allTeams': 'All teams',
   // A game whose start has passed with no result yet: not still to come, and not decided.
   'schedule.awaitingResult': 'Awaiting result',
+  // Under the public schedule's bracket title (step 2.304 part b).
+  'schedule.bracket.kicker': 'Playoffs',
   'schedule.bracket.matchup': '{home} v {away}',
   'schedule.bracket.slot.final': 'Final',
   'schedule.bracket.slot.finalNumber': 'Final {number}',

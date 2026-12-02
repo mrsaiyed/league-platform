@@ -17,6 +17,7 @@ import { timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, isPastSeason, type SearchParams } from '../stats-pages/index.ts';
 import { buildScheduleView, parseRound, seasonClock } from './build-schedule.ts';
+import { bracketShown, PublicBracketSection } from './public-bracket.tsx';
 import { RoundsKept } from './rounds-kept.tsx';
 import { GameList, RoundSections } from './schedule-views.tsx';
 
@@ -72,6 +73,14 @@ export async function SchedulePage({
   const round = built.roundOptions.some((o) => o.value === String(roundAsked))
     ? String(roundAsked)
     : '';
+  // The playoff bracket, unless the page is narrowed to a round with none of its games.
+  const bracket = await publicSchedule.bracketOf(addressee.id, season.id);
+  const chosenRound =
+    round === '' ? undefined : schedule.rounds.find((r) => String(r.number) === round);
+  const showBracket = bracketShown(
+    bracket,
+    chosenRound === undefined ? undefined : chosenRound.games.map((g) => g.id),
+  );
   const labels = displayLabels(t);
   const action = leagueUrl(addressee, 'schedule');
   const keepSeason = asked === undefined || asked === '' ? {} : { season: asked };
@@ -143,6 +152,7 @@ export async function SchedulePage({
               </div>
             </Section>
           )}
+          {showBracket ? <PublicBracketSection bracket={bracket} /> : null}
           <RoundSections leagueId={addressee.id} rounds={built.rounds} />
           <RoundsKept />
         </>

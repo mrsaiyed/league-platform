@@ -83,9 +83,10 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * lacked), the games of a round found in the league, and the two writes of moving games to a
  * stage (162). Its second part two more: the stage a game moved to another round takes, a
  * playoff round's or the regular season's (167), and step 2.303 the statistics reads'
- * stage piece (168).
+ * stage piece (168), and step 2.304 part b the public bracket, which reads only through other
+ * queries (169).
  */
-const reviewedExcused = 168;
+const reviewedExcused = 169;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

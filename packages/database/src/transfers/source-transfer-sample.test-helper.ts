@@ -396,3 +396,72 @@ export function sampleExportWithPlayoffs(): SourceData {
     ],
   };
 }
+
+/**
+ * The sample with the old site's bracket (step 2.304 part b): the first season gains two
+ * teams, its week 6 is marked playoffs with one game (a play-in, which stays a week) and
+ * its week 7, the last marked, holds games 1 and 2 (the semifinals: Comets beat Meteors,
+ * Planets beat Rockets) and game 3 (the final: Planets beat Comets).
+ */
+export const bracketIds = {
+  teamC: D(15),
+  teamD: D(16),
+  playIn: D(95),
+  semi1: D(96),
+  semi2: D(97),
+  final: D(98),
+};
+export function sampleExportWithBracket(): SourceData {
+  const data = sampleExport();
+  const { s1, teamA, teamB } = ids;
+  const { teamC, teamD, playIn, semi1, semi2, final } = bracketIds;
+  const newTeam = (id: string, club: number, name: string, sortOrder: number) => ({
+    id,
+    seasonId: s1,
+    clubId: D(club),
+    name,
+    conference: 'North',
+    captain: null,
+    sortOrder,
+    logoUrl: null,
+    logoScale: null,
+  });
+  const game = (
+    id: string,
+    week: number,
+    gameIndex: number,
+    home: string,
+    away: string,
+    score: { home: number; away: number },
+    day: string,
+  ) => ({
+    id,
+    seasonId: s1,
+    week,
+    gameIndex,
+    homeTeamId: home,
+    awayTeamId: away,
+    score,
+    final: true,
+    status: 'final',
+    scheduledAt: `${day}T23:00:00Z`,
+    forfeitTeamId: null,
+  });
+  return {
+    ...data,
+    seasons: data.seasons.map((s) => (s.id === s1 ? { ...s, playoffWeeks: [6, 7] } : s)),
+    clubs: [...data.clubs, { id: D(23) }, { id: D(24) }],
+    teams: [
+      ...data.teams,
+      newTeam(teamC, 23, 'Made-up Planets', 3),
+      newTeam(teamD, 24, 'Made-up Meteors', 4),
+    ],
+    games: [
+      ...data.games,
+      game(playIn, 6, 1, teamC, teamD, { home: 20, away: 18 }, '2025-11-08'),
+      game(semi1, 7, 1, teamA, teamD, { home: 30, away: 21 }, '2025-11-15'),
+      game(semi2, 7, 2, teamB, teamC, { home: 19, away: 25 }, '2025-11-15'),
+      game(final, 7, 3, teamA, teamC, { home: 22, away: 27 }, '2025-11-15'),
+    ],
+  };
+}

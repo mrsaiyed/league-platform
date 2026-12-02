@@ -50,6 +50,7 @@ import {
   keepForfeitOldScore,
   markDayNotRecorded,
   markPlayoffRound,
+  setBracket,
   planSourceTransfer,
   publishSchedule,
   readSeasonRules,
@@ -57,6 +58,8 @@ import {
   setBoxScore,
   setSeasonRules,
   sourceGameId,
+  sourceBracket,
+  type PlannedSourceGame,
   sourcePlayoffReason,
   sourceRoundLabel,
   sourceStatisticsNamed,
@@ -1015,6 +1018,64 @@ export async function transferSourceExport(
             name: gameName(sourceRoundLabel(week)),
             code: r.error.code,
           });
+        }
+      }
+
+      // The bracket (step 2.304 part b, S-303): the old site's last playoff week's games 1
+      // and 2 are the semifinals, each between its game's two teams, and game 3 the final,
+      // between their winners; an earlier marked week stays a week. Laid out once: a season
+      // whose bracket anyone has laid out or changed (its activity names it) is left as it
+      // is, so a re-run changes nothing and an admin's bracket stands (T-825).
+      const bracket = sourceBracket(season, games);
+      if (write && bracket !== undefined) {
+        const laidOut =
+          (
+            await q<{ one: number }>(
+              `select 1 as one from activity_log a
+               where a.league_id = $1 and a.target_type = 'season' and a.target_id = $2
+                 and a.action = 'scheduling.set_bracket'`,
+              [seasonId],
+            )
+          ).length > 0;
+        const ready = [...bracket.semifinals, ...(bracket.final ? [bracket.final] : [])].every(
+          (g) => gamesReady.has(g.sourceId),
+        );
+        if (!laidOut && ready) {
+          const semifinal = (game: PlannedSourceGame, position: number) => ({
+            round: 1,
+            position,
+            home: { kind: 'team' as const, teamId: teamIdOf.get(game.homeTeamSourceId) ?? '' },
+            away: { kind: 'team' as const, teamId: teamIdOf.get(game.awayTeamSourceId) ?? '' },
+            gameId: gameIds.get(game.sourceId) ?? null,
+          });
+          const r = await setBracket(
+            as,
+            {
+              seasonId,
+              slots: [
+                semifinal(bracket.semifinals[0], 1),
+                semifinal(bracket.semifinals[1], 2),
+                {
+                  round: 2,
+                  position: 1,
+                  home: { kind: 'winner', round: 1, position: 1 },
+                  away: { kind: 'winner', round: 1, position: 2 },
+                  gameId:
+                    bracket.final === undefined
+                      ? null
+                      : (gameIds.get(bracket.final.sourceId) ?? null),
+                },
+              ],
+            },
+            deps,
+          );
+          if (!r.ok) {
+            refused.push({
+              what: 'schedule',
+              name: gameName(sourceRoundLabel(season.playoffWeeks.at(-1) ?? 0)),
+              code: r.error.code,
+            });
+          }
         }
       }
 

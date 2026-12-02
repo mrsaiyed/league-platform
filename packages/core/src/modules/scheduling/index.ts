@@ -110,6 +110,7 @@ export {
   getBracket,
   type BracketView,
   type GetBracketError,
+  type PublicBracket,
 } from './commands/get-bracket.ts';
 export { setBracket, type BracketSet, type SetBracketError } from './commands/set-bracket.ts';
 export {

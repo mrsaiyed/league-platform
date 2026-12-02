@@ -137,6 +137,41 @@ if (built) {
       );
     }
 
+    at = 'the admin bracket form at 390 wide (step 2.304 part b)';
+    const cut = await page.evaluate((width) => {
+      const form = document.querySelector('[data-bracket-admin]');
+      if (form === null) return ['no bracket'];
+      return [...form.querySelectorAll('select, button, input:not([type="hidden"]), strong, p')]
+        .map((el) => [el, el.getBoundingClientRect()])
+        .filter(([, box]) => box.width > 0 && (box.left < 0 || box.right > width))
+        .map(([el]) => el.getAttribute('name') ?? el.textContent?.slice(0, 40) ?? el.tagName);
+    }, screen.width);
+    note('nothing of the bracket form is cut at 390', cut.length === 0, cut.join(', '));
+    note(
+      'Admin → Schedule is no wider than the phone',
+      (await page.evaluate(() => document.documentElement.scrollWidth)) <= screen.width,
+    );
+
+    at = "the public schedule's bracket (step 2.304 part b)";
+    await page.goto(`${origin}/north-valley/schedule`);
+    const shown = page.locator('[data-public-bracket]');
+    note('the public schedule shows the bracket', (await shown.count()) === 1);
+    if ((await shown.count()) === 1) {
+      const words = await shown.innerText();
+      note(
+        'its slots by name, with scripts off',
+        (await shown.locator('[data-bracket-slot]').count()) === 3 &&
+          words.includes('Semifinal 1') &&
+          words.includes('Final'),
+        words,
+      );
+      note('its final waits for its semifinals', words.includes('To be decided'), words);
+    }
+    note(
+      'the public schedule is no wider than the phone',
+      (await page.evaluate(() => document.documentElement.scrollWidth)) <= screen.width,
+    );
+
     at = 'the public pages';
     await page.goto(`${origin}/north-valley/standings`);
     const regular = page.locator('[data-stage="regular"]');
