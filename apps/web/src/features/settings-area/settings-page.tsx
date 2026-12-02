@@ -26,13 +26,15 @@ import { locale, t, type TextKey } from '../../server/messages.ts';
 import { IntoView, takeNotice } from '../list-forms/index.ts';
 import { doneKey, problemKey, statusAnswerOf } from './answer.ts';
 import { profileSaved, type ProfileFormName } from './profile-form-answer.ts';
-import { profilePlace, settingPlace, wordsPlace } from './profile-place.ts';
+import { profilePlace, settingPlace, sitePlace, wordsPlace } from './profile-place.ts';
 import { settingSaved } from './setting-form-answer.ts';
 import { confirmedBy, confirmedBySpan } from './confirmed-by.ts';
 import { joinNotes, playerPagesNote } from './player-pages-note.ts';
 import { confirmationKey, privacyNotes } from './privacy-notes.ts';
 import { HandOverRow } from '../hand-over-area/index.ts';
+import { anyTextWritten } from '../league-texts/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
+import { SitePanel } from './site-panel.tsx';
 import { WordsPanel } from './words-panel.tsx';
 import { CrestPanel } from './crest-panel.tsx';
 import { crestPlace } from './crest-place.ts';
@@ -98,12 +100,15 @@ const firstOf = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
 /** Which Profile form each League row's page draws (the rest are not Profile's). */
-const profileFormOf: Readonly<Record<LeagueRow, Exclude<ProfileFormName, 'words'> | undefined>> = {
+const profileFormOf: Readonly<
+  Record<LeagueRow, Exclude<ProfileFormName, 'words' | 'site'> | undefined>
+> = {
   'league-name': 'name',
   'short-name': 'shortName',
   profile: 'profile',
   'who-plays': 'whoPlays',
   words: undefined,
+  site: undefined,
   logo: undefined,
   publish: undefined,
 };
@@ -115,6 +120,7 @@ const rowOfProfileForm: Readonly<Record<ProfileFormName, LeagueRow>> = {
   profile: 'profile',
   whoPlays: 'who-plays',
   words: 'words',
+  site: 'site',
 };
 
 /**
@@ -200,6 +206,8 @@ export async function SettingsPage({
         mayEdit: await mayEditLeague(context, tx),
         // The league's own words (step 2.139), for the Words part.
         wording: await tx.leagues.leagueWording(),
+        // The league's own words on its site (step 2.285), for the Your site part.
+        texts: await tx.leagues.leagueTexts(),
       }))
     : undefined;
   // The league's clock, for the privacy notes: read only when the settings read answered.
@@ -338,6 +346,19 @@ export async function SettingsPage({
               : 'adminSettings.row.words.own',
           ),
       wordsPlace,
+    ),
+    // The league's own words on its site (step 2.285): "Written" once any is, else "Nothing written".
+    site: profileRow(
+      'site',
+      t('adminSettings.site.title'),
+      shown?.texts === undefined
+        ? undefined
+        : t(
+            anyTextWritten(shown.texts)
+              ? 'adminSettings.row.site.written'
+              : 'adminSettings.row.site.none',
+          ),
+      sitePlace,
     ),
     // The league's logo (step 2.274): "Set" or "None"; its own page holds the two forms.
     logo:
@@ -590,6 +611,19 @@ export async function SettingsPage({
                   address={address}
                   version={shown.league.version}
                   wording={shown.wording}
+                  mayChange={shown.mayEdit}
+                  saved={saved}
+                />
+              )}
+              {locked ||
+              leagueRow !== 'site' ||
+              shown?.league === undefined ||
+              shown.texts === undefined ? null : (
+                <SitePanel
+                  league={view.context.league.slug}
+                  address={address}
+                  version={shown.league.version}
+                  texts={shown.texts}
                   mayChange={shown.mayEdit}
                   saved={saved}
                 />

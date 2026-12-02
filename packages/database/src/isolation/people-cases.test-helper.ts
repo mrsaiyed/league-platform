@@ -16,6 +16,7 @@ import {
   findLeagueContactEmail,
   findLeagueProfile,
   findLeagueSetup,
+  findLeagueTexts,
   findLeagueWording,
   findPerson,
   findPersonIsMinor,
@@ -106,6 +107,23 @@ registerIsolationCase({
   run: async (scope) => {
     await moveOwnLeagueRowLast(scope);
     return findLeagueSetup(scope);
+  },
+});
+
+registerIsolationCase({
+  subject: findLeagueTexts,
+  name: "read the scope's league's own site texts, its row moved after the target's (step 2.285)",
+  arrange: async (inTarget: LeagueScope) => {
+    // The target's own words name it, so a read that reached its row says so.
+    await transactionOf(inTarget)
+      .updateTable('leagues')
+      .set({ site_about: sql<string>`'About ' || name`, site_show_contact_email: true })
+      .where('id', '=', inTarget.leagueId)
+      .execute();
+  },
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    return findLeagueTexts(scope);
   },
 });
 

@@ -1,5 +1,8 @@
 // The scope's league's settings for its export (step 2.132): every value set at the
-// league, a program or a season, the value as its JSON text.
+// league, a program or a season, the value as its JSON text. After them, the league's own
+// site texts (step 2.285, O-9: a league's written About and Rules leave with it), each a
+// row of level `league` keyed `site.*`: the four texts when written, and whether the
+// contact email is shown.
 import type { ExportRowOf } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
@@ -22,5 +25,31 @@ export async function listExportSettings(scope: LeagueScope): Promise<ExportRowO
     .orderBy('v.key')
     .orderBy('v.id')
     .execute();
-  return rows.map(({ value, ...rest }) => ({ ...rest, value: JSON.stringify(value) }));
+  const site = await transactionOf(scope)
+    .selectFrom('leagues')
+    .select([
+      'site_description',
+      'site_about',
+      'site_rules',
+      'site_contact_link',
+      'site_show_contact_email',
+    ])
+    .where('id', '=', scope.leagueId)
+    .executeTakeFirst();
+  const siteValues: readonly (readonly [string, string | boolean | null | undefined])[] = [
+    ['site.description', site?.site_description],
+    ['site.about', site?.site_about],
+    ['site.rules', site?.site_rules],
+    ['site.contact_link', site?.site_contact_link],
+    ['site.show_contact_email', site?.site_show_contact_email],
+  ];
+  const siteRows = siteValues.flatMap(([key, value]) =>
+    value === null || value === undefined
+      ? []
+      : [{ level: 'league', program: null, season: null, key, value: JSON.stringify(value) }],
+  );
+  return [
+    ...rows.map(({ value, ...rest }) => ({ ...rest, value: JSON.stringify(value) })),
+    ...siteRows,
+  ];
 }
