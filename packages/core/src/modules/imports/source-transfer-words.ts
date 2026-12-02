@@ -7,6 +7,7 @@ import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
 import type { SiteTextField, SiteTextGroup, SiteTextUnusable } from './plan-site-texts.ts';
 import { oldSitePlaysMax, unreadableListed } from './old-site-plays.ts';
 import { echoValue } from './source-export-words.ts';
+import { describeLeftBehind, type LeftBehind } from './left-behind-words.ts';
 
 export type SourceTransferCounts = {
   readonly seasons: number;
@@ -272,6 +273,8 @@ export function describeSourceTransfer(
   plan: SourceTransferPlan,
   done: SourceTransferDone,
   dryRun: boolean,
+  /** What the reader kept and counted (step 2.288): the report then ends with its part. */
+  leftBehind?: LeftBehind,
 ): readonly string[] {
   const lines: string[] = [];
   lines.push(
@@ -365,5 +368,6 @@ export function describeSourceTransfer(
       `- ${same.personSourceIds.length} different people are called ${echoValue(same.name)}: kept apart, never merged by name.`,
     );
   }
+  if (leftBehind !== undefined) lines.push(...describeLeftBehind(plan, leftBehind, dryRun));
   return lines;
 }

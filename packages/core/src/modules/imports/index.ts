@@ -37,6 +37,10 @@ export {
 export { nameKey, peopleTemplateHeadings, readPeopleSheet, type PersonRow } from './read-people.ts';
 export { startPeopleImport, type StartPeopleImportError } from './start-people-import.ts';
 export {
+  keepSourceTransferRecord,
+  type KeepSourceTransferRecordError,
+} from './keep-source-transfer-record.ts';
+export {
   undoPeopleImport,
   type PeopleImportUndone,
   type UndoPeopleImportError,
@@ -51,6 +55,7 @@ export type {
   ImportsTx,
   ImportStatus,
   NewImport,
+  NewSourceTransferRecord,
   NewOldSitePlays,
   OldSitePlaysStore,
   OldSitePlaysTx,
@@ -120,7 +125,12 @@ export type {
 export { describeTransferPlan, describeTransferReport } from './tracker-transfer-words.ts';
 export { undoFixtureImport, type UndoFixtureImportError } from './undo-fixture-import.ts';
 export { describeSourceRead } from './source-export-words.ts';
-export { sourceNameKey, readSourceExport } from './read-source-export.ts';
+export {
+  isSignInTable,
+  readSourceExport,
+  sourceNameKey,
+  tableAddsUp,
+} from './read-source-export.ts';
 export {
   sourceExportLimits,
   type SourceAward,
@@ -145,6 +155,8 @@ export {
   type SourceStatDefinition,
   type SourceTeam,
   type SourceWaiting,
+  type SourceMediaRow,
+  type SourceTableCount,
 } from './source-export-types.ts';
 export {
   sourceStatisticsHeld,
@@ -214,3 +226,9 @@ export {
   type SiteTextPlan,
   type SiteTextUnusable,
 } from './plan-site-texts.ts';
+export {
+  describeLeftBehind,
+  leftBehindRecord,
+  type LeftBehind,
+  type LeftBehindRecord,
+} from './left-behind-words.ts';

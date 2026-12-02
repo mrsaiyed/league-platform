@@ -49,6 +49,9 @@ import {
   moveDraftGame,
   addAdjustment,
   keepForfeitOldScore,
+  keepSourceTransferRecord,
+  leftBehindRecord,
+  type LeftBehind,
   keepRuledForfeit,
   ruledForfeitReason,
   type ForfeitNumbers,
@@ -74,6 +77,7 @@ import {
   type CommandDeps,
   type ContentTx,
   type OldSitePlaysTx,
+  type ImportsTx,
   type GamesTx,
   type LeaguesTx,
   type PeopleTx,
@@ -100,6 +104,7 @@ import {
   activityLogStore,
   contentStore,
   oldSitePlaysStore,
+  importsStore,
   divisionsStore,
   gamesStore,
   jobsStore,
@@ -118,7 +123,8 @@ type Tx = LeaguesTx &
   TeamsTx &
   PeopleTx &
   ContentTx &
-  OldSitePlaysTx;
+  OldSitePlaysTx &
+  ImportsTx;
 
 /** A hosted database, opened (openLeagueMakingTarget): the transfer closes neither part. */
 export type SourceTransferTarget = {
@@ -191,6 +197,13 @@ export type SourceTransferWork = {
   /** True: look and say, change nothing. */
   readonly dryRun: boolean;
   /**
+   * What the reader kept and counted (step 2.288): a run that writes keeps it, with the
+   * plan's left-behind text keys, as this transfer's record.
+   */
+  readonly leftBehind?: LeftBehind;
+  /** The export's name, kept on the record. */
+  readonly exportName?: string;
+  /**
    * How a game the old site scored and then ruled a forfeit counts (S-300): as the old site
    * counted (the default), or not counted. A re-run with the other answer is refused.
    */
@@ -231,6 +244,8 @@ export type SourceTransferOutcome =
       readonly league: { readonly name: string; readonly status: string };
       readonly plan: SourceTransferPlan;
       readonly done: SourceTransferDone;
+      /** The record this run kept of what did not come across (step 2.288), when it wrote one. */
+      readonly recordId?: string;
     };
 
 type Counter = { -readonly [K in keyof SourceTransferCounts]: number };
@@ -484,6 +499,7 @@ export async function transferSourceExport(
           people: peopleStore(scope),
           content: contentStore(scope),
           oldSitePlays: oldSitePlaysStore(scope),
+          imports: importsStore(scope),
           clock,
         })),
       ),
@@ -1393,7 +1409,28 @@ export async function transferSourceExport(
         }
       } else siteTexts.push(...filling);
     }
-    return { ok: true, league: { name: league.name, status: league.status }, plan, done: done() };
+    // What did not come across (step 2.288): kept in the database, so nothing depends on the
+    // owner keeping the export file.
+    let recordId: string | undefined;
+    if (write && options.leftBehind !== undefined) {
+      const kept = await keepSourceTransferRecord(
+        as,
+        {
+          fileName: options.exportName ?? null,
+          record: leftBehindRecord(plan, options.leftBehind),
+        },
+        deps,
+      );
+      if (!kept.ok) throw new Error(`The transfer's record was not kept: ${kept.error.code}.`);
+      recordId = kept.value.recordId;
+    }
+    return {
+      ok: true,
+      league: { name: league.name, status: league.status },
+      plan,
+      done: done(),
+      ...(recordId === undefined ? {} : { recordId }),
+    };
   } catch (error) {
     if (error instanceof LeaguePublishedDuringRun) {
       return { ok: false, problem: 'league-published', done: done() };

@@ -169,7 +169,7 @@ Each line says what happened; most need nothing from you. What to do:
 - **is a forfeit with … statistic values**: the old site gave this forfeit numbers but no score; nothing to do, a forfeit counts no numbers here.
 - A forfeit the old site had scored (played, then ruled a forfeit) is not listed here. Before `--apply`, at a terminal, the transfer asks "Count the old site's numbers for these games?" (or give `--forfeit-numbers as-old-site` or `not-counted`). Yes, the default, as the old site counted: the game comes across as played, its numbers counting, and two standings adjustments named "Ruled a forfeit by the league" set its result to the forfeit; its page says "Ruled a forfeit by the league; the numbers count as played", and the totals check counts it the same way. No: it comes across as the forfeit, listed under "Brought as the forfeit the source says" with the old score; its page says the old site kept that score and that its numbers are not counted, and the totals check names that game for each player whose totals differ because of it. Every later run must give the same answer: the other one is refused and changes nothing. To change one game by hand, open it, reopen it and enter the score or the forfeit; with the old site's way, also take off its two standings adjustments (S-218, S-300).
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.
-- **is not brought by this transfer: it waits for a later step**: photos and videos (they come later). The old site's text comes across where it has a place (step 2.286; see "The old site's text" below). A season's awards now come across: a name that matches nobody of the season is kept on its award as a note and listed, never dropped. Sponsors come across too: each on its season, a conference's on the division of that name, its old label as its tier. A game's play-by-play comes across too: its page shows it under "Play by play" with the line "Plays from the old site", each player by their name here, never by the names the old log kept (T-936).
+- **Media**: photos and videos are not brought (the platform has no media page yet); they are named in the report's closing part, below. The old site's text comes across where it has a place (step 2.286; see "The old site's text" below). A season's awards now come across: a name that matches nobody of the season is kept on its award as a note and listed, never dropped. Sponsors come across too: each on its season, a conference's on the division of that name, its old label as its tier. A game's play-by-play comes across too: its page shows it under "Play by play" with the line "Plays from the old site", each player by their name here, never by the names the old log kept (T-936).
 - **logo not brought: add it in League settings when sponsors can carry a picture**: the old site's logo address is not fetched during a transfer. Nothing to do now; the sponsor shows by its name.
 - **matches no division of the season: brought as a sponsor of the whole season**: the old conference name matches no division here. Rename the division or leave the sponsor on the whole season.
 - **… plays of its play-by-play could not be read (plays …)**: the old log has a play its tracker would have refused (a foul taken back that was never given, a player swapped who was not in). Those plays are left out; the rest are brought. Nothing to do.
@@ -198,6 +198,20 @@ The old site kept its page text and settings as named pieces of text (about 30 k
 Each is taken from the newest season that has one (the export's current season first). It fills a field only while that field is still empty: what you typed yourself is never overwritten, and the report says "kept your own words". A value written as code (settings the old site kept as JSON) is never put on a page: the report lists it, and you type the words yourself. The report's part "The old site's text, in your league's own words" says what became of each of the three.
 
 Every other key is listed once under "Could not place", with how many seasons gave it, grouped by what it was for: draft, media, playoffs, schedule, rankings, other. For example, "Draft: draft_rounds (2 seasons): the draft is not on the platform yet." Only the key's name is printed, never its value.
+
+## What did not come across, and where it is kept
+
+Every run, a dry run too, ends with this part (step 2.288). It has one line per kind of thing left behind, each with its count and names:
+
+- **Media**: for example "1 video link and 1 weekly slot, "Week 3 highlights"". They are kept in your export file and in this transfer's record in the database (names and links only), so nothing depends on you keeping the file. The platform has no media page yet.
+- **The old site's text**: the keys that had no place (each also listed under "Could not place"). The record keeps the keys only; their text stays in your export file.
+- **Other things the platform could not place**, and **rows the reader left out**: how many; each is named higher up in the report.
+- **Sign-in records** (such as `login_attempts`): "not brought, by design: sign-in records stay with the old site", with their count. Nothing in them is read or kept.
+- **A table the transfer does not know**: named with its count; it is not read and stays in your export file.
+
+The last line is "Nothing else was left behind." only when the transfer's own count of every row it read equals what it brought plus what it listed. Otherwise the last line names each table whose count does not add up: look in that file of your export before going live, and tell the lead.
+
+A dry run says the record "would be kept"; only a run with `--apply` keeps it. Each run that writes keeps a record of its own.
 
 ## If it stops halfway
 

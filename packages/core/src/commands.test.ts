@@ -10,7 +10,7 @@ import {
   markDayNotRecorded,
 } from './modules/games/index.ts';
 import { bringTransferredAwards, bringTransferredSponsors } from './modules/content/index.ts';
-import { bringOldSitePlays } from './modules/imports/index.ts';
+import { bringOldSitePlays, keepSourceTransferRecord } from './modules/imports/index.ts';
 import { callerOnlyCommands, commands } from './commands.ts';
 import { commandsWithoutRequirement } from './modules/access/index.ts';
 
@@ -52,6 +52,13 @@ describe('the command registry', () => {
   it("refuses the transfers' play-by-play by name (step 2.284): only a transfer calls it", () => {
     expect(commands.get('imports.bring_old_site_plays')).toBeUndefined();
     expect(callerOnlyCommands.get('imports.bring_old_site_plays')).toBe(bringOldSitePlays);
+  });
+
+  it("refuses the source transfer's record by name (step 2.288): only a transfer calls it", () => {
+    expect(commands.get('imports.keep_source_transfer_record')).toBeUndefined();
+    expect(callerOnlyCommands.get('imports.keep_source_transfer_record')).toBe(
+      keepSourceTransferRecord,
+    );
   });
 
   it("refuses the transfers' awards by name (step 2.282): only a transfer calls it", () => {

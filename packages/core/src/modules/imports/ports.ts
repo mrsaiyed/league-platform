@@ -6,7 +6,7 @@ import type { GamesStore } from '../games/index.ts';
 import type { SchedulingStore } from '../scheduling/index.ts';
 import type { SeasonNames } from './read-fixtures.ts';
 
-export type ImportKind = 'fixtures' | 'people' | 'teams';
+export type ImportKind = 'fixtures' | 'people' | 'teams' | 'source-transfer';
 export type ImportStatus = 'reading' | 'ready' | 'applied' | 'undone' | 'failed';
 
 /** An import as stored (T3 §11). The report and created documents are read with parseFixtureReport and parseCreatedFixtures. */
@@ -35,6 +35,13 @@ export type NewImport = {
   readonly report: { readonly version: 1 } & Record<string, unknown>;
 };
 
+/** A source transfer's record (step 2.288): kept applied, in no season. */
+export type NewSourceTransferRecord = {
+  readonly accountId: string;
+  readonly fileName: string | null;
+  readonly record: { readonly version: 1 } & Record<string, unknown>;
+};
+
 /** What a change to an import sets; the database stamps applied_at and undone_at itself. */
 export type ImportChange = {
   readonly status: ImportStatus;
@@ -53,6 +60,8 @@ export type ImportsStore = {
   readonly insert: (
     value: NewImport,
   ) => Promise<{ readonly id: string; readonly version: number } | 'no-season'>;
+  /** Keeps a source transfer's record (step 2.288): its id. */
+  readonly insertSourceTransferRecord: (value: NewSourceTransferRecord) => Promise<string>;
   readonly find: (importId: string) => Promise<ImportRecord | undefined>;
   /** Saves a change if the import is still at `version` (T-46): the new version, or undefined. */
   readonly save: (

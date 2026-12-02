@@ -384,6 +384,10 @@ export function worldSchedulingStore(s: LeagueWorld): SchedulingStore {
 export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore {
   const season = (seasonId: string) => s.seasons.find((x) => x.id === seasonId);
   return {
+    // The source transfer runs on a database only (step 2.288), never in the stand-in world.
+    insertSourceTransferRecord: async () => {
+      throw new Error('The stand-in world keeps no source transfer record.');
+    },
     seasonArchived: async (seasonId) =>
       s.seasons.some((x) => x.id === seasonId && x.status === 'completed'),
     findSeason: async (seasonId) => {

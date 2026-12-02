@@ -139,7 +139,14 @@ const work = {
   league: values.league,
   actorEmail: values.as,
   data: read.data,
-  waiting: read.waiting.map((w) => ({ table: w.table, rows: w.rows })),
+  // What is not brought (step 2.288): the media rows and the reader's count of every table,
+  // kept in the transfer's record by a run that writes; the report ends with them.
+  leftBehind: {
+    media: read.media,
+    tables: read.tables,
+    seasons: read.data.seasons.map((s) => ({ id: s.id, label: s.label })),
+  },
+  exportName: input.form === 'single' ? input.name : path.basename(from),
   dryRun: !values.apply,
   forfeitNumbers,
 };
@@ -152,10 +159,15 @@ function report(outcome, where) {
     return 1;
   }
   console.log('');
-  for (const line of describeSourceTransfer(outcome.plan, outcome.done, !values.apply)) {
+  console.log(where);
+  for (const line of describeSourceTransfer(
+    outcome.plan,
+    outcome.done,
+    !values.apply,
+    work.leftBehind,
+  )) {
     console.log(line);
   }
-  console.log(where);
   return outcome.done.refused.length === 0 ? 0 : 1;
 }
 

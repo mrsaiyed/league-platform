@@ -260,6 +260,7 @@ const excused = new Map([
     'insert-scoring-session.ts',
     'insert-season.ts',
     'insert-site-release.ts',
+    'insert-source-transfer-record.ts',
     'insert-standings-adjustment.ts',
     'insert-standings-coin-flip.ts',
     'insert-team.ts',
@@ -385,8 +386,9 @@ const excused = new Map([
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
 // T-923): 153. Step 2.283 excused its sponsor inserts: 156. Step 2.284 added
 // insert-old-site-plays.ts (a plain insert; old_site_plays_game refuses another league's
-// game, T-936): 157.
-const mostExcused = 157;
+// game, T-936): 157. Step 2.288 added insert-source-transfer-record.ts (a plain insert of
+// the scope's own league id, T-941): 158.
+const mostExcused = 158;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

@@ -206,11 +206,48 @@ export type SourceWaiting = {
   readonly rows: number;
 };
 
+/**
+ * A row of the old site's media the transfer keeps and does not bring (step 2.288): from
+ * `media_items` (a link of a type, `video` say) or `media_slots` (a weekly slot, by its
+ * key). Names and links only (T-86): its title, its address, its week and its season.
+ */
+export type SourceMediaRow = {
+  readonly table: 'media_items' | 'media_slots';
+  readonly seasonId: string | null;
+  readonly week: number | null;
+  /** The item's type (`video`), or the slot's key (`highlights_g1`). */
+  readonly kind: string | null;
+  readonly title: string | null;
+  readonly url: string | null;
+};
+
+/**
+ * How the reader's own count of one table of the export comes out (step 2.288, T-941):
+ * `brought` a table the transfer reads (its rows taken into the data, which the plan
+ * places or lists, or left out and named), `kept` a table kept as rows and not brought
+ * (media), `sign-in` a table never read by design (S-304), `unknown` a table the transfer
+ * does not know, `unread` a known table that could not be read.
+ */
+export type SourceTableCount = {
+  readonly table: string;
+  readonly how: 'brought' | 'kept' | 'sign-in' | 'unknown' | 'unread';
+  /** Rows in the export; null when the table is not a list the reader could count. */
+  readonly read: number | null;
+  /** Rows taken into the data (brought), kept as rows (kept) or counted and listed (sign-in). */
+  readonly accounted: number;
+  /** Rows left out, each named in the reader's problems. */
+  readonly leftOut: number;
+};
+
 export type SourceReadResult = {
   /** Null when a table could not be read at all (a `file` problem). */
   readonly data: SourceData | null;
   readonly problems: readonly SourceProblem[];
   readonly waiting: readonly SourceWaiting[];
+  /** The media rows kept, not brought (step 2.288). */
+  readonly media: readonly SourceMediaRow[];
+  /** Every table the export holds, with the reader's own count of it (step 2.288). */
+  readonly tables: readonly SourceTableCount[];
   /** Rows read into the plain data, by table. */
   readonly counts: Readonly<Record<string, number>>;
   /** True when nothing was left out and no table failed (only notes do not count). */

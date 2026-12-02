@@ -50,7 +50,7 @@ describe('imports (T3 §11)', () => {
   it('are fixtures, people or teams, and start being read', async () => {
     await expect(start({ kind: 'photos' })).rejects.toMatchObject(refusedBy('imports_kind'));
     await expect(start({ status: 'done' })).rejects.toMatchObject(refusedBy('imports_status'));
-    for (const kind of ['fixtures', 'people', 'teams']) {
+    for (const kind of ['fixtures', 'people', 'teams', 'source-transfer']) {
       const { rows } = await start({ kind, season_id: kind === 'people' ? null : seasonId });
       const made = await one<{ status: string }>(db, 'select status from imports where id = $1', [
         rows[0]?.id,

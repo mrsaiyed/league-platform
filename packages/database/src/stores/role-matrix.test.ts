@@ -164,6 +164,7 @@ import {
   keepRuledForfeit,
   bringTransferredAwards,
   bringOldSitePlays,
+  keepSourceTransferRecord,
   bringTransferredSponsors,
   addSponsor,
   moveSponsor,
@@ -1640,6 +1641,20 @@ const gameCommandRows: readonly Row[] = [
       },
     }),
     run: (c, i) => bringOldSitePlays(c, i, oldSitePlaysDeps),
+  },
+  // A source transfer's record (step 2.288): the transfer acts as an owner or admin who may
+  // import people, league-wide; written from T-941, not from core's own declaration.
+  {
+    command: 'imports.keep_source_transfer_record',
+    name: "keep a source transfer's record of what did not come across",
+    needs: 'people.import',
+    prepare: async () => ({
+      input: {
+        fileName: 'hand_over.json',
+        record: { version: 1, media: [], textKeys: [], tables: [] },
+      },
+    }),
+    run: (c, i) => keepSourceTransferRecord(c, i, peopleImportDeps),
   },
   ...gameRows(
     'games.keep_forfeit_old_score',
