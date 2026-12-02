@@ -272,6 +272,7 @@ async function gameMore(
         boxScores,
         plays: buildPlays(staff.value, gameWords()),
         live: snapshot.value.status === 'live',
+        fromOldSite: staff.value.playsFromOldSite === true,
         selfAddress: leagueUrl(league, 'game', { game: gameId }),
       }),
     };

@@ -62,6 +62,11 @@ export function GameNumbersDrawn({ view }: { readonly view: GameNumbersView }) {
               </NewerPlaysLink>
             )}
           </div>
+          {plays.source === null ? null : (
+            <p className="ui-section-note" data-plays-source="old-site">
+              {plays.source}
+            </p>
+          )}
           {/* A live game's plays follow its messages on the device (live-play-tables.tsx). */}
           <LivePlayTables
             gameId={plays.liveGameId ?? undefined}

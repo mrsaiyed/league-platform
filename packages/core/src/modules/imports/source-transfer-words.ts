@@ -4,6 +4,7 @@
 // here, not in the script). Names come from the export and are only printed.
 import { sponsorsPerSeasonMax } from '../content/index.ts';
 import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
+import { oldSitePlaysMax, unreadableListed } from './old-site-plays.ts';
 import { echoValue } from './source-export-words.ts';
 
 export type SourceTransferCounts = {
@@ -18,6 +19,8 @@ export type SourceTransferCounts = {
   readonly awards: number;
   /** Sponsors (step 2.283). */
   readonly sponsors: number;
+  /** Games whose play-by-play the old site kept (step 2.284). */
+  readonly plays: number;
 };
 
 /**
@@ -37,7 +40,8 @@ export type SourceTransferRefusal = {
     | 'line'
     | 'lineage'
     | 'award'
-    | 'sponsor';
+    | 'sponsor'
+    | 'plays';
   /** What it was, named so the founder can find it in the export (a game by season, week and teams). */
   readonly name: string;
   readonly code: string;
@@ -117,6 +121,7 @@ const what: Readonly<Record<SourceTransferRefusal['what'], string>> = {
   lineage: 'Team',
   award: 'Award',
   sponsor: 'Sponsor',
+  plays: 'Play-by-play of',
 };
 
 export const notPlacedInWords = (item: NotPlaced): string => {
@@ -163,6 +168,18 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `In ${echoValue(item.season)}, ${item.left} sponsors after the first ${sponsorsPerSeasonMax} were not brought: a season keeps at most ${sponsorsPerSeasonMax}.`;
     case 'sponsors-of-unknown-season':
       return `${item.rows} sponsors of a season not in the export: not brought.`;
+    case 'plays-unreadable':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${item.count} ${item.count === 1 ? 'play' : 'plays'} of its play-by-play could not be read (${item.count === 1 ? 'play' : 'plays'} ${item.places.slice(0, unreadableListed).join(', ')}${item.count > Math.min(item.places.length, unreadableListed) ? ` and ${item.count - Math.min(item.places.length, unreadableListed)} more` : ''} of its log): left out; the rest of its plays are brought.`;
+    case 'plays-over-limit':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${item.left} ${item.left === 1 ? 'play' : 'plays'} of its play-by-play beyond the ${oldSitePlaysMax} a game keeps: left out.`;
+    case 'play-log-unreadable':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: its play-by-play log could not be read: not brought.`;
+    case 'play-players-not-matched':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${item.players} ${item.players === 1 ? 'player' : 'players'} of its play-by-play matched no one brought: their plays are shown without a name.`;
+    case 'play-logs-of-unknown-game':
+      return `${item.rows} play-by-play ${item.rows === 1 ? 'log' : 'logs'} of a game not brought: not brought.`;
+    case 'play-logs-of-a-game-again':
+      return `${item.rows} second play-by-play ${item.rows === 1 ? 'log' : 'logs'} of a game whose first log was read: not brought.`;
     case 'sponsor-without-name':
       return `In ${echoValue(item.season)}, a sponsor has no name: not brought.`;
     case 'waiting':
@@ -171,7 +188,7 @@ export const notPlacedInWords = (item: NotPlaced): string => {
 };
 
 const countsLine = (counts: SourceTransferCounts) =>
-  `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games, ${counts.results} results, ${counts.awards} awards and ${counts.sponsors} sponsors`;
+  `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games, ${counts.results} results, ${counts.awards} awards, ${counts.sponsors} sponsors and the play-by-play of ${counts.plays} games`;
 
 /** The one line on what publishing the league will show (S-226). */
 const shownLine = (

@@ -712,6 +712,17 @@ export async function seededLeague(
       twoLeaguesSponsorKey,
     ],
   );
+  // Its game's plays from the old site (0057): one play naming its person, marked.
+  await pglite.query(
+    `insert into old_site_plays (league_id, game_id, plays) values ($1, $2, $3::jsonb)`,
+    [
+      leagueId,
+      gameId,
+      JSON.stringify([
+        { type: 'score', side: 'home', playerId: personId, points: 2, id: `${m}-play`, period: 1 },
+      ]),
+    ],
+  );
   // Its invitation's email as sent (0049): one delivery row, its address kept as a key
   // only, the email service's id for it holding the league's marker.
   const deliveryJobId = randomUUID();

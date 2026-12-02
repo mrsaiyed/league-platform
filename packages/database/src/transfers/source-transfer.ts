@@ -37,6 +37,8 @@ import {
   addDraftRound,
   addHistoryToRoster,
   bringTransferredAwards,
+  bringOldSitePlays,
+  oldSitePlayPeople,
   bringTransferredSponsors,
   createDivision,
   createPerson,
@@ -65,6 +67,7 @@ import {
   type CommandContext,
   type CommandDeps,
   type ContentTx,
+  type OldSitePlaysTx,
   type GamesTx,
   type LeaguesTx,
   type PeopleTx,
@@ -90,6 +93,7 @@ import {
   accessStore,
   activityLogStore,
   contentStore,
+  oldSitePlaysStore,
   divisionsStore,
   gamesStore,
   jobsStore,
@@ -101,7 +105,14 @@ import {
   teamsStore,
 } from '../stores/index.ts';
 
-type Tx = LeaguesTx & SchedulingTx & GamesTx & StandingsTx & TeamsTx & PeopleTx & ContentTx;
+type Tx = LeaguesTx &
+  SchedulingTx &
+  GamesTx &
+  StandingsTx &
+  TeamsTx &
+  PeopleTx &
+  ContentTx &
+  OldSitePlaysTx;
 
 /** A hosted database, opened (openLeagueMakingTarget): the transfer closes neither part. */
 export type SourceTransferTarget = {
@@ -215,6 +226,7 @@ const zero = (): Counter => ({
   results: 0,
   awards: 0,
   sponsors: 0,
+  plays: 0,
 });
 
 const decided = (status: string) => status === 'final' || status === 'forfeit';
@@ -235,6 +247,21 @@ export function whileDraft<T extends Tx>(runner: TransactionRunner<T>): Transact
       }
       return work(tx);
     });
+}
+
+const PLAY_PLAYER_KEYS = ['playerId', 'fromId', 'inId', 'outId'] as const;
+
+/** A planned play with each source person replaced by the platform person's id (T-608). */
+function withPersonIds(
+  play: Readonly<Record<string, unknown>>,
+  personIdOf: ReadonlyMap<string, string>,
+): Record<string, unknown> {
+  const to = (id: unknown) => (typeof id === 'string' ? (personIdOf.get(id) ?? null) : null);
+  const kept: Record<string, unknown> = { ...play };
+  for (const key of PLAY_PLAYER_KEYS) if (Object.hasOwn(kept, key)) kept[key] = to(kept[key]);
+  if (Array.isArray(kept['playerIds']))
+    kept['playerIds'] = (kept['playerIds'] as unknown[]).map(to);
+  return kept;
 }
 
 export async function transferSourceExport(
@@ -409,6 +436,7 @@ export async function transferSourceExport(
           teams: teamsStore(scope),
           people: peopleStore(scope),
           content: contentStore(scope),
+          oldSitePlays: oldSitePlaysStore(scope),
           clock,
         })),
       ),
@@ -1148,6 +1176,45 @@ export async function transferSourceExport(
             skipped.sponsors += rows.length;
             refused.push({ what: 'season', name: season.name, code: r.error.code });
           }
+        }
+      }
+      // Play-by-play (step 2.284, T-936): a game's plays from the old site, kept by the
+      // game's own id (worked out from the source), so a second run finds them and changes
+      // nothing. A game this run did not make, or a player whose person it did not make, is
+      // not stood in for: the game's plays are skipped and named; a later run brings them.
+      for (const log of plan.playLogs.filter((l) => l.seasonSourceId === season.sourceId)) {
+        const gameId = gameIds.get(log.gameSourceId);
+        const named = oldSitePlayPeople(log.plays);
+        const notReady = named.filter((id) => !peopleReady.has(id));
+        if (gameId === undefined || !gamesReady.has(log.gameSourceId) || notReady.length > 0) {
+          skipped.plays += 1;
+          refused.push({
+            what: 'plays',
+            name: gameName(log.label),
+            code:
+              gameId === undefined || !gamesReady.has(log.gameSourceId)
+                ? 'game-not-ready'
+                : 'person-not-ready',
+          });
+          continue;
+        }
+        if (!write) {
+          const kept = await q<{ one: number }>(
+            'select 1 as one from old_site_plays where league_id = $1 and game_id = $2',
+            [gameId],
+          );
+          if (kept.length > 0) found.plays += 1;
+          else made.plays += 1;
+          continue;
+        }
+        const plays = log.plays.map((play) => withPersonIds(play, personIdOf));
+        const r = await bringOldSitePlays(as, { gameId, plays }, deps);
+        if (r.ok) {
+          if (r.value.brought) made.plays += 1;
+          else found.plays += 1;
+        } else {
+          skipped.plays += 1;
+          refused.push({ what: 'plays', name: gameName(log.label), code: r.error.code });
         }
       }
     }

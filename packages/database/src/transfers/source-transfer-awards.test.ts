@@ -147,7 +147,7 @@ describe('a season’s awards come across (step 2.282)', () => {
     expect(again.done.made.awards).toBe(0);
     expect(again.done.found.awards).toBe(5);
     expect(describeSourceTransfer(again.plan, again.done, false).join('\n')).toMatch(
-      /Already there from an earlier run, left as they are: .*, 5 awards and 3 sponsors\./,
+      /Already there from an earlier run, left as they are: .*, 5 awards, 3 sponsors and the play-by-play of 0 games\./,
     );
     expect(await awardsOf(at.leagueId)).toHaveLength(5);
   });
