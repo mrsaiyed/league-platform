@@ -1,5 +1,6 @@
 // The old site's names that matched nobody, kept on their awards, in the scope's league
-// (step 2.282): for League settings → Awards alone (T-921), newest season first.
+// (step 2.282): for League settings → Awards alone (T-921), newest season first. A season
+// in the bin is listed too, said so, so its kept names can still be taken away (2.299).
 import type { KeptAwardNote } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -29,10 +30,10 @@ export async function listKeptAwardNotes(scope: LeagueScope): Promise<readonly K
       'rounds.number as round_number',
       'award_types.name as type_name',
       'awards.note as note',
+      'seasons.deleted_at as season_deleted_at',
     ])
     .where('awards.league_id', '=', scope.leagueId)
     .where('awards.note', 'is not', null)
-    .where('seasons.deleted_at', 'is', null)
     .orderBy('seasons.created_at', 'desc')
     .orderBy(sql`rounds.number desc nulls last`)
     .orderBy('award_types.sort_order')
@@ -44,5 +45,6 @@ export async function listKeptAwardNotes(scope: LeagueScope): Promise<readonly K
     roundNumber: row.round_number,
     typeName: row.type_name,
     note: row.note ?? '',
+    seasonInBin: row.season_deleted_at !== null,
   }));
 }

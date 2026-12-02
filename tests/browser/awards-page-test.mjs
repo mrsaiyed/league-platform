@@ -9,6 +9,7 @@
 //   accessibility checks, scripts on and off;
 // - League settings → Awards lists the awards, each with a Rename box, and the kept name;
 //   a rename with scripts on and one with scripts off are saved and show on the awards page;
+// - a rename to an attacker's text is saved and drawn as text, nothing of it run (2.299);
 // - "Awards page" (site.awards) switched off: the home has no "Awards" and the page is not
 //   found; switched on again, both are back;
 // - last (it changes the league for good): the current season's Lakeside Owls, whose matched
@@ -329,6 +330,42 @@ if (browser && ownerState !== undefined) {
     try {
       note('a rename with scripts off is saved', await rename(page, 'Made-up Night Star'));
       await checkAwardsPage(page, 'after a rename with scripts off', 'Made-up Night Star');
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Finding 9 of 2.282-look: the rename box typed into with an attacker's text (the same
+  // shape as harmful-text-test's, short enough for the box's 80 characters). It must be
+  // saved and drawn as text, on League settings and on the awards page, scripts on.
+  await step('a rename to harmful text is drawn as text', async () => {
+    const harmful = `"'><img src=x onerror=__ran='aw' data-ran=aw><script>__ran='aw'</script>`;
+    const { context, page } = await owner();
+    const dialogs = [];
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.message());
+      void dialog.dismiss();
+    });
+    try {
+      note('harmful text: the rename is saved as typed', await rename(page, harmful));
+      const ran = async (where) => {
+        const found = await page.evaluate(() => ({
+          ran: typeof window.__ran === 'undefined' ? null : String(window.__ran),
+          made: document.querySelectorAll('[data-ran], [onerror], [onload]').length,
+        }));
+        note(
+          `harmful text: nothing of it runs or is made on ${where}`,
+          found.ran === null && found.made === 0,
+          JSON.stringify(found),
+        );
+      };
+      await ran('League settings → Awards');
+      await checkAwardsPage(page, 'after a rename to harmful text', harmful);
+      await ran('the awards page');
+      const wide = await wideness(page);
+      note('harmful text: the awards page fits 390 wide', wide <= phone.width, String(wide));
+      note('harmful text: no dialog opened', dialogs.length === 0, dialogs.join('; '));
+      note('harmful text: the award is renamed back', await rename(page, 'Made-up Night Star'));
     } finally {
       await context.close();
     }

@@ -7,6 +7,12 @@ import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
 import { oldSitePlaysMax, unreadableListed } from './old-site-plays.ts';
 import { echoValue } from './source-export-words.ts';
 
+/**
+ * A sponsor's tier when the old site gave it no label (T-935): stored as the league's own
+ * words, which its admin may change; kept here with the transfer's other words (T-187).
+ */
+export const sponsorTierWords = { title: 'Title sponsor', division: 'Division sponsor' } as const;
+
 export type SourceTransferCounts = {
   readonly seasons: number;
   readonly divisions: number;
@@ -83,6 +89,10 @@ const refusalWords: Readonly<Record<string, string>> = {
   'round-not-ready':
     'its week was not added in this run: run the transfer again once the schedule is',
   'not-in-season': 'a week or team it names is not of this season',
+  'winner-not-in-season':
+    'the player it was given to holds no roster place in this season: brought with no winner',
+  'winner-place-gone':
+    'the player it was given to no longer holds the roster place this season gave them: put them back on the team, then run the transfer again',
   'season-slug-in-other-program':
     'another program of the league already has a season with this short name',
   'division-name-taken': 'another division of the season already has this name',

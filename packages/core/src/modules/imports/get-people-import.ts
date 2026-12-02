@@ -18,6 +18,7 @@ import {
   type KnownPerson,
   type PeopleImportTx,
 } from './people-import-documents.ts';
+import { parseFixtureReport } from './import-documents.ts';
 import type { ImportStatus } from './ports.ts';
 import type { RowProblem } from './read-fixtures.ts';
 import type { PersonRow } from './read-people.ts';
@@ -116,7 +117,12 @@ export const getPeopleImport = defineCommand({
       status: found.status,
       fileName: found.fileName,
       version: found.version,
-      fileProblem: report?.fileProblem ?? null,
+      // An import that failed before step 2.296 kept a fixtures-shaped report: its reason is
+      // still read from it (2.296 review L2), never shown as a failure with no reason.
+      fileProblem:
+        report?.fileProblem ??
+        (report === undefined ? parseFixtureReport(found.report)?.fileProblem : null) ??
+        null,
       rowsRead: report?.rowsRead ?? 0,
       columnsFound: report?.columnsFound ?? [],
       peopleCount: summary?.people ?? 0,
