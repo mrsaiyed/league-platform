@@ -874,7 +874,8 @@ export type SourceTransferRowKind =
   | 'roster'
   | 'round'
   | 'award-type'
-  | 'award';
+  | 'award'
+  | 'sponsor';
 
 /**
  * The id the transfer gives a season, division, team, person or roster place it makes

@@ -43,6 +43,15 @@ const content: ContentStore = {
   seasonThere: async () => false,
   seasonHoldsAll: async () => false,
   clearAwardNote: async () => false,
+  currentSeason: async () => undefined,
+  listSponsors: async () => [],
+  findSponsor: async () => undefined,
+  insertTransferredSponsor: async () => false,
+  addSponsor: async () => '',
+  updateSponsor: async () => undefined,
+  removeSponsor: async () => false,
+  setSponsorOrder: async () => undefined,
+  seasonHoldsDivisions: async () => false,
 };
 
 function world(grants: Grant[] = [grantOf(adminId, 'admin')]) {

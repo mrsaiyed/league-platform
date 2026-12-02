@@ -110,6 +110,7 @@ describe('every table', () => {
         'setting_values',
         'site_releases',
         'sites',
+        'sponsors',
         'stages',
         'standings_adjustments',
         'standings_coin_flips',

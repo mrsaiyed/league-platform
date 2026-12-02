@@ -556,6 +556,22 @@ export interface SitesTable {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface SponsorsTable {
+  id: Generated<string>;
+  league_id: string;
+  season_id: string;
+  division_id: string | null;
+  tier: string;
+  name: string;
+  link: string | null;
+  source_key: string | null;
+  sort_order: Generated<number>;
+  removed_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
+  version: Generated<number>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface StagesTable {
   id: Generated<string>;
   league_id: string;
@@ -706,6 +722,7 @@ export interface Database {
   setting_values: SettingValuesTable;
   site_releases: SiteReleasesTable;
   sites: SitesTable;
+  sponsors: SponsorsTable;
   stages: StagesTable;
   standings_adjustments: StandingsAdjustmentsTable;
   standings_coin_flips: StandingsCoinFlipsTable;

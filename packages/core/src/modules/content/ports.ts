@@ -1,4 +1,5 @@
-// What the content module needs from storage (T2 `content`: awards only, step 2.282).
+// What the content module needs from storage (T2 `content`: awards, step 2.282; sponsors,
+// step 2.283).
 // packages/database supplies it, bound to one transaction for one league, so none of
 // these take a league id (T-28).
 import type { CommandTx } from '../../command/index.ts';
@@ -46,6 +47,52 @@ export type KeptAwardNote = {
   readonly note: string;
 };
 
+/** A sponsor of a season (T3 §sponsors, step 2.283), as League settings and the site read it. */
+export type SponsorRecord = {
+  readonly id: string;
+  readonly seasonId: string;
+  /** The tier in the league's words ("Title sponsor"). */
+  readonly tier: string;
+  readonly name: string;
+  readonly link: string | null;
+  readonly divisionId: string | null;
+  /** The division's name, or null for a sponsor of the whole season. */
+  readonly divisionName: string | null;
+  readonly sortOrder: number;
+  readonly version: number;
+};
+
+/** A sponsor the transfer brings (step 2.283): its id worked out from the league and source. */
+export type NewTransferredSponsor = {
+  /** Worked out from the league and `sourceKey` (T-608, T-935); storage refuses any other. */
+  readonly id: string;
+  /** The old site's sponsor row id. */
+  readonly sourceKey: string;
+  readonly seasonId: string;
+  readonly divisionId: string | null;
+  readonly tier: string;
+  readonly name: string;
+  readonly sortOrder: number;
+};
+
+/** A sponsor an admin adds in League settings: last in its season's order. */
+export type NewSponsor = {
+  readonly seasonId: string;
+  readonly tier: string;
+  readonly name: string;
+  readonly link: string | null;
+};
+
+/** What an admin changes of a sponsor. */
+export type SponsorChange = {
+  readonly tier: string;
+  readonly name: string;
+  readonly link: string | null;
+};
+
+/** The league's current season, as League settings names it. */
+export type ContentSeason = { readonly id: string; readonly name: string };
+
 export type ContentStore = {
   /** Every award the league gives, by its order. */
   listAwardTypes(): Promise<readonly AwardTypeRecord[]>;
@@ -65,6 +112,29 @@ export type ContentStore = {
   /** Whether the season is the league's and not in the bin. */
   seasonThere(seasonId: string): Promise<boolean>;
   /** Whether every round and team given is that season's (a binned team still is). */
+  /** The league's current season when it is not in the bin. */
+  currentSeason(): Promise<ContentSeason | undefined>;
+  /** A season's sponsors not removed, in their order. */
+  listSponsors(seasonId: string): Promise<readonly SponsorRecord[]>;
+  /** A sponsor not removed. */
+  findSponsor(sponsorId: string): Promise<SponsorRecord | undefined>;
+  /** Adds it; false when a row of that id is already there, removed or not (left as it is).
+   * Throws for an id not worked out from this league and the source key. */
+  insertTransferredSponsor(sponsor: NewTransferredSponsor): Promise<boolean>;
+  /** Adds it last in its season's order; its id. */
+  addSponsor(sponsor: NewSponsor): Promise<string>;
+  /** Changes it at that version; the new version, or undefined when it changed since. */
+  updateSponsor(
+    sponsorId: string,
+    change: SponsorChange,
+    version: number,
+  ): Promise<number | undefined>;
+  /** Marks it removed at that version; false when it changed since or is gone. */
+  removeSponsor(sponsorId: string, version: number): Promise<boolean>;
+  /** Puts it at that place in its season's order. */
+  setSponsorOrder(sponsorId: string, sortOrder: number): Promise<void>;
+  /** Whether every division given is that season's own. */
+  seasonHoldsDivisions(seasonId: string, divisionIds: readonly string[]): Promise<boolean>;
   seasonHoldsAll(
     seasonId: string,
     parts: { readonly roundIds: readonly string[]; readonly teamIds: readonly string[] },

@@ -64,6 +64,7 @@ export const migrationCatalog: MigrationCatalog = {
     { name: 'public.setting_values', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.site_releases', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.sites', kind: 'r', owner: 'postgres', definition: null },
+    { name: 'public.sponsors', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.stages', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.standings_adjustments', kind: 'r', owner: 'postgres', definition: null },
     { name: 'public.standings_coin_flips', kind: 'r', owner: 'postgres', definition: null },
@@ -120,6 +121,7 @@ export const migrationCatalog: MigrationCatalog = {
     { table: 'public.setting_values', column: 'league_id', place: 2 },
     { table: 'public.site_releases', column: 'league_id', place: 2 },
     { table: 'public.sites', column: 'league_id', place: 2 },
+    { table: 'public.sponsors', column: 'league_id', place: 2 },
     { table: 'public.stages', column: 'league_id', place: 2 },
     { table: 'public.standings_adjustments', column: 'league_id', place: 2 },
     { table: 'public.standings_coin_flips', column: 'league_id', place: 2 },
@@ -429,6 +431,15 @@ export const migrationCatalog: MigrationCatalog = {
     {
       table: 'public.sites',
       name: 'sites_league_fence',
+      permissive: true,
+      command: 'all',
+      roles: 'public',
+      using: '(league_id = ( SELECT public.current_league_id() AS current_league_id))',
+      check: '(league_id = ( SELECT public.current_league_id() AS current_league_id))',
+    },
+    {
+      table: 'public.sponsors',
+      name: 'sponsors_league_fence',
       permissive: true,
       command: 'all',
       roles: 'public',
@@ -1017,7 +1028,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.league_rows(wanted uuid)',
-      body: '095de344ed540e752afa1200d144e8619ea3f9749e4062111a23291ebdb8d4c1',
+      body: '3f05cfc927c0dfc804308c556fa018a641a708591cc44c427fa832ec61da0bd3',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1107,7 +1118,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
-      body: '0d945ed8909c2c2dd22e68daffcbb7a482d363de798645f2acf78b8afc8b100f',
+      body: '11566dd85433d49bb92bd105c69a54fe2a693a8758644e54d0ee96f7bfd67a1d',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1686,6 +1697,12 @@ export const migrationCatalog: MigrationCatalog = {
       table: 'public.sites',
       name: 'sites_on_update',
       definition: '202f0e675ae1ca971bcdc38b9e0dc76a84933a27d05dd4650daad74a9353dc21',
+      enabled: 'O',
+    },
+    {
+      table: 'public.sponsors',
+      name: 'sponsors_on_update',
+      definition: '347dc6365393baeed0e8bff471f4a10ec66957d52fb9496a950fd668897d4ed8',
       enabled: 'O',
     },
     {

@@ -1,12 +1,17 @@
-// The content module (T2 §3): a league's awards (step 2.282); news, sponsors and media
-// come later.
+// The content module (T2 §3): a league's awards (step 2.282) and sponsors (step 2.283);
+// news and media come later.
 export type {
   AwardTypeRecord,
+  ContentSeason,
   ContentStore,
   ContentTx,
   KeptAwardNote,
   NewAward,
   NewAwardType,
+  NewSponsor,
+  NewTransferredSponsor,
+  SponsorChange,
+  SponsorRecord,
 } from './ports.ts';
 export { readAwards, type AwardsView } from './queries/read-awards.ts';
 export {
@@ -28,3 +33,19 @@ export {
   renameAwardType,
   type RenameAwardTypeError,
 } from './commands/rename-award-type.ts';
+export { readSponsors, type SponsorsView } from './queries/read-sponsors.ts';
+export {
+  bringTransferredSponsors,
+  type BringTransferredSponsorsError,
+  type BroughtSponsors,
+} from './commands/bring-transferred-sponsors.ts';
+export { addSponsor, type AddSponsorError } from './commands/add-sponsor.ts';
+export { updateSponsor, type UpdateSponsorError } from './commands/update-sponsor.ts';
+export { removeSponsor, type RemoveSponsorError } from './commands/remove-sponsor.ts';
+export { moveSponsor, type MoveSponsorError } from './commands/move-sponsor.ts';
+export {
+  sponsorLinkMax,
+  sponsorNameMax,
+  sponsorTierMax,
+  sponsorsPerSeasonMax,
+} from './commands/sponsor-fields.ts';
