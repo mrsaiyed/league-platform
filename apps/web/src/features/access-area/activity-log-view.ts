@@ -152,11 +152,20 @@ export function thingOf(entry: ActivityRecord): LogThingAsk | undefined {
 /** The entries that moved one thing, their target, to the bin. */
 const removals = new Set(['teams.remove_team', 'people.remove_person']);
 
+/** Our staff's actions on a league (S-272): said as by SR Leagues, never by an account. */
+const byPlatform = new Set([
+  'leagues.suspend',
+  'leagues.lift_suspension',
+  'leagues.take_back_short_name',
+]);
+
 export type LogLine = {
   readonly id: string;
   readonly at: string;
-  /** null: nobody, the league's own nightly work (T-51). */
+  /** null: nobody, the league's own nightly work (T-51), or SR Leagues (`byPlatform`). */
   readonly actorAccountId: string | null;
+  /** Done by SR Leagues, our staff (S-272): the page names us, not the staff account. */
+  readonly byPlatform?: true;
   /** The message key of what was done, and the values its sentence takes. */
   readonly summary: string;
   readonly values: Readonly<Record<string, string>>;
@@ -198,6 +207,9 @@ export function logLineOf(
     id: entry.id,
     at: entry.at,
     actorAccountId: entry.actorAccountId,
+    ...(entry.actorAccountId === null && byPlatform.has(entry.action)
+      ? { byPlatform: true as const }
+      : {}),
     summary: entry.summary,
     values,
     ...(erasureReason !== undefined

@@ -363,3 +363,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.144 fix 1 (review L7): `fixture-import-test`'s template step uploads the filled-in template and stops at the preview: it never adds the games, checks the draft count or undoes the import, and checks no warning list; finish it as the first step does.
 
 - 2.144: '61-602OT' is refused only by the 999 limit, and '61-6 1 OT' in one column reads as 61-6 with one overtime (both seen in the preview).
+- 2.136 part 1 (review L1): our staff's free-text reason is kept a year past the league and the account; the future staff tool's prompt must say never to type a name or email (or refuse an `@`), T-910.
+- 2.136 part 1 (review L2): `TRUNCATE` on `platform.security_log` is not refused (only row updates and deletes are); add a `before truncate` trigger in a later migration.
+- 2.136 part 1 (review L6): a league in the bin cannot have its name taken back (`league-not-found`); today we wait for the purge or a restore. Fix 1: `platform.withheld_short_names` rows outlive a purged league (a plain id, never reused).
+- 2.136 part 1 (look L1): a taken-back name is kept from its one league only, so the owner can take it with another league of theirs; before sign-up makes leagues, the 0051 trigger must also refuse a name withheld from any league with the same `owner_account_id` (S-269).

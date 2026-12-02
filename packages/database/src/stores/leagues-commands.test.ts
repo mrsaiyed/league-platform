@@ -174,6 +174,26 @@ describe('createLeague on the database', () => {
   });
 });
 
+describe('a short name our staff took back (S-269, 0051)', () => {
+  it('refuses it to the league it was taken from, with its own reason, and lets another league take it', async () => {
+    const a = await create(unique('hoops'));
+    const b = await create(unique('hoops'));
+    const withheld = unique('taken-back');
+    // As the take-back writes it (staff-league.test.ts runs the command itself).
+    await pglite.query(
+      'insert into platform.withheld_short_names (withheld_from_league_id, slug) values ($1, $2)',
+      [a.leagueId, withheld],
+    );
+    expect(
+      await renameShortName(as(a.leagueId, a.ownerAccountId), { slug: withheld, version: 1 }, deps),
+    ).toMatchObject({ error: { code: 'short-name-withheld' } });
+    expect((await row(a.leagueId)).version).toBe(1);
+    expect(
+      await renameShortName(as(b.leagueId, b.ownerAccountId), { slug: withheld, version: 1 }, deps),
+    ).toMatchObject({ ok: true, value: { slug: withheld } });
+  });
+});
+
 describe('createLeague with its first season on the database (T-260)', () => {
   const firstSeason = {
     slug: 'fall-2026',
@@ -336,26 +356,19 @@ describe('setLeagueStatus on the database', () => {
     expect(await row(a.leagueId)).toMatchObject({ status: 'draft', version: 1 });
   });
 
-  it('moves along the table: owner publishes, staff suspend and lift', async () => {
+  it('moves along the table: the owner publishes; nobody suspends here, our staff included (step 2.136)', async () => {
     const a = await create(unique('hoops'), { contactEmail: 'hello@example.test' });
     const owner = as(a.leagueId, a.ownerAccountId);
     const staff = as(a.leagueId, staffId);
     expect(await setLeagueStatus(owner, { status: 'live', version: 1 }, deps)).toMatchObject({
       ok: true,
     });
-    expect(await setLeagueStatus(owner, { status: 'suspended', version: 2 }, deps)).toMatchObject({
-      error: { code: 'not-allowed' },
-    });
-    expect(await setLeagueStatus(staff, { status: 'suspended', version: 2 }, deps)).toMatchObject({
-      ok: true,
-    });
-    expect(await row(a.leagueId)).toMatchObject({ status: 'suspended', version: 3 });
-    expect(await setLeagueStatus(owner, { status: 'draft', version: 3 }, deps)).toMatchObject({
-      error: { code: 'not-allowed' },
-    });
-    expect(await setLeagueStatus(staff, { status: 'draft', version: 3 }, deps)).toMatchObject({
-      ok: true,
-    });
+    for (const who of [owner, staff]) {
+      expect(await setLeagueStatus(who, { status: 'suspended', version: 2 }, deps)).toMatchObject({
+        error: { code: 'not-allowed' },
+      });
+    }
+    expect(await row(a.leagueId)).toMatchObject({ status: 'live', version: 2 });
   });
 });
 

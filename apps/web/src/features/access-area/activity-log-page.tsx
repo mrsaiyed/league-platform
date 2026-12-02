@@ -144,6 +144,7 @@ export async function ActivityLogPage({
     asked.from !== undefined ||
     asked.to !== undefined;
   const whoOf = (line: LogLine) => {
+    if (line.byPlatform === true) return t('adminAccess.log.platform');
     if (line.actorAccountId === null) return t('adminAccess.log.system');
     const name = names.get(line.actorAccountId);
     if (name === undefined) return t('adminAccess.activity.someone');
