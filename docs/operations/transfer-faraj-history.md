@@ -10,21 +10,21 @@ You do it three times, in this order, and only go on when the one before went we
 
 ## What you need
 
-- **Faraj's export**: the folder (or the single `hand_over.json` file) the old site gives you. Keep it on your computer, in a folder of your own **outside** this project's folder. Never put it in the repository and never give it to an AI session: it holds real people's names.
+- **Faraj's export**: the hand-over's `faraj_data.json` file (the hand-over also holds README.txt, faraj_schema.sql, faraj_data.sql and two tools: only `faraj_data.json` is read), or a folder with one `<table>.json` per table. Name the file itself, not the folder it lies in: a folder is read whole, so a Temp folder full of other files is the wrong thing to name. Keep it on your computer, in a folder of your own **outside** this project's folder. Never put it in the repository and never give it to an AI session: it holds real people's names.
 - **A league to put it in**, made with `npm run league:make` and not published (see [Making a league](make-a-league.md)). Its short name is what you type below. The transfer only goes into a league that is empty, or that only an earlier run of this same transfer has filled.
 - **The email of the league's owner** (or an admin): the transfer acts as that account.
 - For the test copy and the real database: the **two logins** and **the certificate file**, exactly as for making the league ([Making a league](make-a-league.md), "the founder types, at their own terminal"). You type the two addresses yourself, hidden; they never go in a file, in chat, or in a command an AI session runs.
 
 ## 1. Practice on your own computer
 
-In **PowerShell**, in this project's folder. Use your own export's folder in place of `$HOME\faraj-export`:
+In **PowerShell**, in this project's folder. Use your own export's file in place of `$HOME\faraj-export\faraj_data.json` (a path in Temp works; with spaces in it, put it in single quotes):
 
 ```powershell
 npm run seed
 npm run league:make -- --name "Faraj Practice" --short-name faraj-practice --who-plays adults --city Springfield --time-zone America/Chicago --contact-email hello@example.test --owner-email owner@example.test --season "Practice season" --season-starts none --season-ends none --clock running --mercy-lead none --team-fouls-reset period --as you@example.test
-npm run transfer:source -- --from $HOME\faraj-export --league faraj-practice --as owner@example.test
-npm run transfer:source -- --from $HOME\faraj-export --league faraj-practice --as owner@example.test --apply
-npm run check:source-totals -- --from $HOME\faraj-export --league faraj-practice
+npm run transfer:source -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice --as owner@example.test
+npm run transfer:source -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice --as owner@example.test --apply
+npm run check:source-totals -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice
 ```
 
 `npm run league:make` asks a question for everything its options do not give, and first lists what it is waiting for, with the option that answers each next time. The line above gives them all, so the only question left is "Make it? Type yes to go ahead": type `yes`. `--season-starts none` and `--season-ends none` leave the first season's dates out (at the question, Enter does the same). Leave out an option and it asks for that one only; press Ctrl+C at any question to stop with nothing made.
@@ -36,12 +36,12 @@ The first transfer line is a dry run: it changes nothing and says what it would 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 $env:LOCAL_DATA = "made-up-database"
-$env:LOCAL_SOURCE_EXPORT = 'C:\Users\you\faraj-export\hand_over.json'
+$env:LOCAL_SOURCE_EXPORT = 'C:\Users\you\faraj-export\faraj_data.json'
 $env:PUBLIC_BASE_URL = "http://127.0.0.1:3000"
 npm run dev:web
 ```
 
-Put your own export's path in the second line, the folder or its `hand_over.json` file: replace everything after the `=` with it, in single quotes (`'C:\Users\...\hand_over.json'`). Windows' "Copy as path" gives the path already in double quotes: paste it over the whole `'...'`, quotes and all, never inside it. A path with a quote mark at one end only is refused with a sentence that says so. While it starts, the window prints the transfer's report, the same as `--apply` above, and then `Transferred league ready (a draft only its owner sees): Practice Transfer at http://127.0.0.1:3000/practice-transfer`. Then:
+Put your own export's path in the second line, its `faraj_data.json` file (a path in Windows' Temp folder works, as an opened zip leaves it): replace everything after the `=` with it, in single quotes (`'C:\Users\...\faraj_data.json'`). Windows' "Copy as path" gives the path already in double quotes: paste it over the whole `'...'`, quotes and all, never inside it. A path with a quote mark at one end only is refused with a sentence that says so. While it starts, the window prints the transfer's report, the same as `--apply` above, and then `Transferred league ready (a draft only its owner sees): Practice Transfer at http://127.0.0.1:3000/practice-transfer`. The report is also written to `transfer-report.txt` beside your `faraj_data.json` (the window prints its path; each start replaces it), and printed once more when the site is ready. Then:
 
 1. Open **http://127.0.0.1:3000/signin/made-up-people** and press **Be Practice Owner** (`owner@practice-transfer.example.test`). It reads the code for you; choose any password of 8 or more characters.
 2. Open **http://127.0.0.1:3000/practice-transfer**: its seasons, standings, teams and games, and a game's box score.
@@ -63,9 +63,9 @@ In **Git Bash** (on a Mac, the Terminal works the same way), type the two addres
 
 ```bash
 read -rs MIGRATION_DATABASE_URL; echo; read -rs PLATFORM_DATABASE_URL; echo
-MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export --league faraj --as owner@example.test
-MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export --league faraj --as owner@example.test --apply
-MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run check:source-totals -- --hosted --from ~/faraj-export --league faraj
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export/faraj_data.json --league faraj --as owner@example.test
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export/faraj_data.json --league faraj --as owner@example.test --apply
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run check:source-totals -- --hosted --from ~/faraj-export/faraj_data.json --league faraj
 unset MIGRATION_DATABASE_URL PLATFORM_DATABASE_URL
 ```
 
@@ -77,9 +77,9 @@ In **PowerShell**, the addresses are typed hidden (stars show) and last only for
 $env:MIGRATION_DATABASE_URL = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Migration login address')).Password
 $env:PLATFORM_DATABASE_URL = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'App login address')).Password
 $env:MIGRATION_DATABASE_CA = '.\staging-ca.crt'
-npm run transfer:source -- --hosted --from $HOME\faraj-export --league faraj --as owner@example.test
-npm run transfer:source -- --hosted --from $HOME\faraj-export --league faraj --as owner@example.test --apply
-npm run check:source-totals -- --hosted --from $HOME\faraj-export --league faraj
+npm run transfer:source -- --hosted --from $HOME\faraj-export\faraj_data.json --league faraj --as owner@example.test
+npm run transfer:source -- --hosted --from $HOME\faraj-export\faraj_data.json --league faraj --as owner@example.test --apply
+npm run check:source-totals -- --hosted --from $HOME\faraj-export\faraj_data.json --league faraj
 Remove-Item Env:MIGRATION_DATABASE_URL, Env:PLATFORM_DATABASE_URL, Env:MIGRATION_DATABASE_CA
 ```
 

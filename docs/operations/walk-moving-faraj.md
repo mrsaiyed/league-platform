@@ -6,18 +6,22 @@ and a test (tests/first-test-words.test.mjs) checks it against the English messa
 quotation marks (what you type, a name from the export, a line the black window prints) goes
 in curly quotes, “like this”, which the test leaves alone. -->
 
+This walk checks Faraj's history: seasons, games, standings, totals and awards. It does not yet look like Faraj (steps 2.300 to 2.310).
+
+**Not yet: wait for the lead's word.** This page is ready for you to walk only once step 2.312 is done; until then it is written down for the builders, not for you. The look (Faraj's colours, pictures and pages) comes with steps 2.306 to 2.309, so this walk does not check it: it checks that the history came over right.
+
 In this walk you are the owner of Faraj League. You bring the old site's export into a practice league on your own computer, read what the transfer says it did, write your league's own About page, open the awards, and look at a player's totals. Nothing goes on the internet and nothing is published. It takes about half an hour.
 
 The export holds real people's names. It stays on your computer, in a folder of your own **outside** this project's folder. Never paste the black window's text, or a picture of it, into a chat or an AI session: it lists names. If something goes wrong, say in your own words which step and which line, without the names.
 
 ## Start the practice site for it
 
-You need the project on your computer once, on the branch `build/stage-1` (see [the first test](first-test.md), “By hand”: `git clone`, `git checkout build/stage-1`, `npm ci`). Then open **PowerShell** in the project's folder and type these lines, one at a time. Put your own export's path on the third line, between the single quotes: the folder, or its `hand_over.json` file.
+You need the project on your computer once, on the branch `build/stage-1` (see [the first test](first-test.md), “By hand”: `git clone`, `git checkout build/stage-1`, `npm ci`). Then open **PowerShell** in the project's folder and type these lines, one at a time. Put your own export's path on the third line, between the single quotes: the hand-over's `faraj_data.json` file itself (the hand-over's other files, README.txt, faraj_schema.sql, faraj_data.sql and the two tools, are not read). Name the file, not the folder it lies in; a path in Windows' Temp folder, as an opened zip leaves it, works.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 $env:LOCAL_DATA = "made-up-database"
-$env:LOCAL_SOURCE_EXPORT = 'C:\Users\you\faraj-export\hand_over.json'
+$env:LOCAL_SOURCE_EXPORT = 'C:\Users\you\faraj-export\faraj_data.json'
 $env:PUBLIC_BASE_URL = "http://127.0.0.1:3000"
 npm run dev:web
 ```
@@ -30,7 +34,7 @@ Stop the site with Ctrl+C. Nothing is kept: the next start brings the export ove
 
 ## The walk
 
-1. **The transfer runs as the site starts.** While it starts, the window prints the transfer's report (the same report as `npm run transfer:source -- ... --apply` in [Bringing Faraj's history over](transfer-faraj-history.md)), and then a line that starts with `Transferred league ready (a draft only its owner sees)` and the league's address, `http://127.0.0.1:3000/practice-transfer`. If it says instead that the export could not be brought, read the sentence in brackets: it names what was wrong (most often the path on the third line).
+1. **The transfer runs as the site starts.** While it starts, the window prints the transfer's report (the same report as `npm run transfer:source -- ... --apply` in [Bringing Faraj's history over](transfer-faraj-history.md)), and then a line that starts with `Transferred league ready (a draft only its owner sees)` and the league's address, `http://127.0.0.1:3000/practice-transfer`. Next comes “The transfer's report is also in …”, with the path of `transfer-report.txt`, a file beside your `faraj_data.json` (each start replaces it): open it in Notepad to read the report at your ease. When the rest of the start is done, the window prints “The site is ready. The transfer's report again (also in …):” and the whole report once more, so it is the last thing above the cursor. No “Edge Runtime” warning and no “had an error” line is printed (step 2.301); if you see one, tell the lead. If it says instead that the export could not be brought, read the sentence in brackets: it names what was wrong (most often the path on the third line).
 2. **Read the report.** It starts with `The transfer ran. The league is still unpublished: nothing was published.` Then come the lines `Made: …` (seasons, divisions, teams, people, roster places, games, results, awards and sponsors), `Already there …` and `Skipped …`, and the `Opened … seasons` line. Then what it could not place, if anything, and the names “for the founder to confirm”. [What a good report looks like](transfer-faraj-history.md#what-a-good-report-looks-like) shows one, and [When the report lists something it could not place](transfer-faraj-history.md#when-the-report-lists-something-it-could-not-place) says what to do about each kind of line. A weekly award whose name matched nobody in the season is listed too: it is kept as a note on the award (step 5 shows where).
 3. **Sign in as the league's owner.** Open `http://127.0.0.1:3000/signin/made-up-people`. The page says "Be a made-up person". Press "Be …" for “Practice Owner” (the made-up owner of the practice league). It reads the code for you; choose any password of 8 or more characters. You land on "Your account", where “Practice Transfer” is under "Your leagues".
 4. **Look at the league as a visitor would.** Open `http://127.0.0.1:3000/practice-transfer`. Its seasons, "Standings", "Teams" and "Schedule" are there, with a game's box score when you open a played game. The league is a draft: only you, its owner, see it.
