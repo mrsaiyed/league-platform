@@ -1,0 +1,48 @@
+# Walk: you are an association's owner
+
+<!-- Editing this page: a text in straight quotes, "like this", is the exact words of a screen
+and a test (tests/first-test-words.test.mjs) checks it against the English message files; a
+"…" inside it stands for a part that changes (a name, a number). Anything else that needs
+quotation marks (what you type, a made-up name, a line the black window prints) goes in
+curly quotes, “like this”, which the test leaves alone. -->
+
+In this walk you are the owner of a made-up schools association: six school leagues, one sport each, with the same 28 made-up schools in 4 districts, and 3 rounds already played. You move between the leagues, start a seventh league as soccer and set it up, enter a drawn game and see the standings, open the basketball league's Girls teams, and bring people in from a file. Everything is made up and lives only on your own computer while the site runs. It takes about 40 minutes.
+
+## Start the practice site for it
+
+You need the project on your computer once, on the branch `build/stage-1` (see [the first test](first-test.md), “By hand”: `git clone`, `git checkout build/stage-1`, `npm ci`). Then open **PowerShell** in the project's folder and type these lines, one at a time:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+$env:LOCAL_DATA = "made-up-database"
+$env:LOCAL_SIMULATED_ASSOCIATION = "on"
+$env:START_A_LEAGUE = "on"
+$env:PUBLIC_BASE_URL = "http://127.0.0.1:3000"
+npm run dev:web
+```
+
+The start plays the whole association first. The window says so in a line that starts with `Playing a simulated association at start: 6 school leagues of 28 schools in 4 districts` and says about how long it will take (about a minute or two), and later how long it took. Wait for it before you open the site.
+
+Stop the site with Ctrl+C. Nothing is kept: the next start plays the association again from the beginning. When you are done, close the window, so the lines above go with it.
+
+Every player here is a made-up child, so their names show as the league's name rule says (a first name and a last initial, or less): no full name anywhere. In the import (step 8) type only made-up names.
+
+## The walk
+
+1. **Sign in as the association's owner.** Open `http://127.0.0.1:3000/signin/made-up-people`. The page says "Be a made-up person". Press "Be …" for “Association Owner”. It reads the code for you; choose any password of 8 or more characters. You land on "Your account".
+2. **Your six leagues.** Under "Your leagues", "Leagues you own" lists six leagues, “Made-up Schools Basketball”, “Made-up Schools Soccer”, “Made-up Schools Volleyball”, “Made-up Schools Baseball”, “Made-up Schools Softball” and “Made-up Schools American Football”, each with its sport and its state (such as "Draft, not published yet" or "Published"), and "Admin" beside it. Tap "Admin" beside “Made-up Schools Basketball”.
+3. **Move between leagues.** In the admin's menu (on a phone, behind the menu button at the top right; on a laptop, down the side) is "Your leagues": your six leagues, the one you are in marked "Open now". Tap “Made-up Schools Soccer”: you are in the soccer league's admin. Open "Teams", then use "Your leagues" again to go to the volleyball league: you land on the same area, "Teams", there. "All your leagues" takes you back to your account page.
+4. **Start a league as soccer.** On "Your account", under "Start a league", type `Lakeside Soccer` in "League name". Leave "Short name (its address)" empty (it is made from the name), choose a "Time zone", and tap "Start the league". You land on its set-up. On the first screen, "What kind of league is it?", choose "Youth league" and, under "Sport", "Soccer" (it says "Only basketball has live scoring. Other sports keep final scores, with draws and points as the sport usually has them. You can change any of it later."). Tap "Next".
+5. **Set it up.** Answer each question and tap "Next" ("Skip this question" leaves one): "Name and place", "Who plays?" (choose "Under-18s"), and how many groups of teams. At "Starting settings" read what it will use and tap "Looks right". The new league is now in "Your leagues" too, with soccer as its sport. It has no teams yet: for a drawn game, the next step uses the association's soccer league, which has its schools and games.
+6. **Enter a draw, and see the standings.** In “Made-up Schools Soccer”'s admin tap "Schedule". Inside a round tap "Add a game": choose two schools, change "Date" to **yesterday**, type any time, and tap "Add game" (if the page then offers "Publish this schedule", tap it). Tap "Games". On the new game, which says "AWAITING RESULT", tap "Enter the final score", type 1 for each school and tap "Save final score". It says "The final score is saved." Open the league's public "Standings": both schools have the draw, and the table is ranked by points (3 for a win, 1 for a draw).
+7. **The basketball league's Girls teams.** Use "Your leagues" to open “Made-up Schools Basketball”, and tap "Teams". It has two programs, Boys and Girls, each its own season. In the season box at the top choose “Girls 2025–26”. The page says "Teams of …" with the girls' season, and, because you run both programs, "Program: …" names Girls. Add a team there and it goes into the girls' season; a team's own page works on its own season.
+8. **Bring people in from a file.** In the same league tap "Schedule", then "Import games from a spreadsheet", and go down to "Import people and teams". Tap "Download the people and teams template (CSV)" and open it in Excel. Fill a few rows with made-up people: first name, last name, birth date, team, number, and "Player" or "Coach" as the role. Save it as CSV. Choose it under "People and teams file (CSV)" and tap "Upload people and teams". The preview says how many people it names, the places on team rosters, "Teams to create: …", any bad row by its number, and "Possible duplicates" where a name is already in the league (choose, for each, the person already there or "Add as a new person"). A birth date that makes someone very young or very old asks you to tick "Keep these birth dates". Tap "Add the people and teams": it says "The people and teams were added." "Undo this import" takes it all back, as long as nothing it added has changed since.
+
+If a step is not as written here, tell the lead which step and what you saw.
+
+## What is not in yet
+
+- **A soccer league's pages still offer live scoring and box scores** (step 2.291): a sport without a tracker does not hide them yet. Enter final scores only.
+- **No made-up game ends in a draw**: the association's soccer games all have a winner, which is why step 6 adds one.
+- **Adding a program by hand** (stage 6): the basketball league's two programs were made by the practice start, not on a screen.
+- **Bulk import of schools as districts** (more of step 2.75 than step 8 shows), **media**, **the draft**, **brackets**, **result disputes**, and **the public “go live” button**: none is built yet.
