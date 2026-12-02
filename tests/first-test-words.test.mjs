@@ -126,15 +126,7 @@ test('every text the association demo page quotes as a screen text is in the Eng
 // step has landed, its words must be found like any other. An excused text the page no
 // longer quotes, or one already found, fails too, so the list cannot go stale.
 export const walkPages = {
-  'walk-moving-faraj.md': {
-    2.282: [
-      'Awards.',
-      'Each week’s awards, the newest first.',
-      'Week …',
-      'Name not matched',
-      'Names not matched',
-    ],
-  },
+  'walk-moving-faraj.md': {},
   'walk-an-association.md': {},
 };
 
