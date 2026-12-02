@@ -4,7 +4,11 @@
 // packages/database (T4 §12), which runs each role against it as the name says.
 import { describe, expect, it } from 'vitest';
 import { addHistoryToRoster } from './modules/teams/index.ts';
-import { keepForfeitOldScore, markDayNotRecorded } from './modules/games/index.ts';
+import {
+  keepForfeitOldScore,
+  keepRuledForfeit,
+  markDayNotRecorded,
+} from './modules/games/index.ts';
 import { bringTransferredAwards, bringTransferredSponsors } from './modules/content/index.ts';
 import { bringOldSitePlays } from './modules/imports/index.ts';
 import { callerOnlyCommands, commands } from './commands.ts';
@@ -31,6 +35,11 @@ describe('the command registry', () => {
   it("refuses the transfers' kept forfeit score by name (S-218): only a transfer calls it", () => {
     expect(commands.get('games.keep_forfeit_old_score')).toBeUndefined();
     expect(callerOnlyCommands.get('games.keep_forfeit_old_score')).toBe(keepForfeitOldScore);
+  });
+
+  it("refuses the transfers' kept ruling by name (S-300): only a transfer calls it", () => {
+    expect(commands.get('games.keep_ruled_forfeit')).toBeUndefined();
+    expect(callerOnlyCommands.get('games.keep_ruled_forfeit')).toBe(keepRuledForfeit);
   });
 
   it("refuses the transfers' sponsors by name (step 2.283): only a transfer calls it", () => {

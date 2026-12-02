@@ -42,6 +42,22 @@ export const problems = {
 };
 export const forfeitNumbersChoice =
   'Say --forfeit-numbers as-old-site or --forfeit-numbers not-counted.';
+export const forfeitQuestionHeading =
+  'The export has games the old site scored and then ruled a forfeit:';
+export const forfeitQuestionGame = (home, away, homeScore, awayScore) =>
+  `- ${shownName(home)} ${homeScore}, ${shownName(away)} ${awayScore}`;
+export const forfeitQuestion =
+  "Count the old site's numbers for these games? Press Enter or type yes for the old site's way (played, the numbers counting, the forfeit kept as the result); type no to bring each as the forfeit, its numbers not counted: ";
+/** The answer as --forfeit-numbers would say it; undefined when it is neither. */
+export const forfeitAnswer = (answer) => {
+  const said = answer.trim().toLowerCase();
+  if (said === '' || said === 'y' || said === 'yes') return 'as-old-site';
+  if (said === 'n' || said === 'no') return 'not-counted';
+  return undefined;
+};
+export const forfeitNotUnderstood =
+  'Nothing was changed: answer yes or no, or run it again with --forfeit-numbers as-old-site or not-counted.';
+export const forfeitNoAnswer = 'Stopped at the question. Nothing was changed.';
 export const otherWayGame = (game) => `- ${shownName(game)}`;
 export const databaseLine = (folder) => `Database: ${folder}`;
 export const hostedDatabaseLine = (where) => `Database: ${where}`;

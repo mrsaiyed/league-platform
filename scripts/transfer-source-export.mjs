@@ -19,12 +19,12 @@ import { fileURLToPath } from 'node:url';
 import {
   describeSourceRead,
   describeSourceTransfer,
+  forfeitNumbersChoices,
   readSourceExport,
   sourceExportLimits,
 } from '@srleagues/core';
 import {
   openLeagueMakingTarget,
-  forfeitNumbersChoices,
   transferSourceExport,
   transferSourceExportInFolder,
 } from '@srleagues/database';
@@ -67,6 +67,7 @@ for (const name of ['from', 'league', 'as']) {
     process.exit(2);
   }
 }
+const forfeitNumbersGiven = values['forfeit-numbers'] !== undefined;
 const forfeitNumbers = values['forfeit-numbers'] ?? 'as-old-site';
 if (!forfeitNumbersChoices.includes(forfeitNumbers)) {
   console.error(words.forfeitNumbersChoice);
@@ -236,6 +237,46 @@ async function runHosted() {
       // Closing cannot change what was made, and its error may name the address.
     }
   }
+}
+
+// The question (step 2.287, S-300): asked only before --apply, at a terminal, when the
+// export has a game the old site scored and then ruled a forfeit and no --forfeit-numbers
+// was given. Enter keeps the old site's way; a run with no terminal takes the default.
+const ruledScored = read.data.games.filter(
+  (g) => g.final && g.forfeitTeamId !== null && g.score !== null,
+);
+if (
+  !forfeitNumbersGiven &&
+  values.apply &&
+  process.stdin.isTTY === true &&
+  ruledScored.length > 0
+) {
+  const teamName = new Map(read.data.teams.map((t) => [t.id, t.name]));
+  console.log('');
+  console.log(words.forfeitQuestionHeading);
+  for (const g of ruledScored) {
+    console.log(
+      words.forfeitQuestionGame(
+        teamName.get(g.homeTeamId) ?? '',
+        teamName.get(g.awayTeamId) ?? '',
+        g.score.home,
+        g.score.away,
+      ),
+    );
+  }
+  let answer;
+  try {
+    answer = await askLine(words.forfeitQuestion);
+  } catch (error) {
+    if (error !== stoppedAtQuestion) throw error;
+    answer = null;
+  }
+  const choice = answer === null ? undefined : words.forfeitAnswer(answer);
+  if (choice === undefined) {
+    console.log(answer === null ? words.forfeitNoAnswer : words.forfeitNotUnderstood);
+    process.exit(answer === null ? 130 : 2);
+  }
+  work.forfeitNumbers = choice;
 }
 
 if (hostedSource !== undefined) process.exit(await runHosted());

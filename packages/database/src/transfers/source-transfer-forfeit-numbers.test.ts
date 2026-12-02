@@ -112,7 +112,16 @@ describe("a ruled forfeit's numbers (step 2.287)", () => {
     });
     if (!check.ok) throw new Error(check.problem);
     const words = describeSourceTotalsCheck(check.check);
-    expect(words.some((l) => l.startsWith('Everything matches'))).toBe(true);
+    // No difference nothing explains, none at all in the teams' records and points; the one
+    // explained difference is the sample's own gap (a player not added), not this game.
+    expect(check.check.agrees).toBe(true);
+    expect(check.check.ruledCountedAsPlayed).toBe(1);
+    expect(check.check.differences.filter((d) => d.scope === 'team')).toEqual([]);
+    expect(check.check.differences.map((d) => [d.name, d.what])).toEqual([['Zed', 'row']]);
+    expect(words).toContain(
+      "One game the old site ruled a forfeit counts as played, as you chose: its points count in both teams' points, the ruling sets the win and the loss.",
+    );
+    expect(words.some((l) => l.startsWith('Every difference is explained'))).toBe(true);
     // A re-run with the same answer changes nothing.
     const before = await everything(at.leagueId);
     const again = await run(at, 'as-old-site');
@@ -140,6 +149,16 @@ describe("a ruled forfeit's numbers (step 2.287)", () => {
         [at.leagueId, g6],
       ),
     ).toEqual({ status: 'forfeit', old: 50, ruled: null });
+    // Today's totals check: no points counted, each difference named by the forfeit game.
+    const check = await checkSourceTotals({
+      pglite,
+      league: at.slug,
+      data: sampleExportWithGaps(),
+    });
+    if (!check.ok) throw new Error(check.problem);
+    expect(check.check.ruledCountedAsPlayed).toBe(0);
+    expect(check.check.agrees).toBe(true);
+    expect(check.check.differences.filter((d) => d.scope === 'team')).toEqual([]);
     const before = await everything(at.leagueId);
     const other = await run(at);
     expect(other.ok ? 'ran' : other.problem).toBe('forfeit-numbers-differ');
