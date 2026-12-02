@@ -74,6 +74,14 @@ describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
       // It did reach its own league: a case that wrote nothing would prove nothing.
       expect(games.rows[0]?.n ?? 0).toBeGreaterThan(0);
       expect(await rowsOutside(pglite, draftId)).toEqual(before);
+      // The league opens in the look made for a league moved in from an older site (2.306).
+      const looks = await pglite.query<{ starting_design: string; design: { backdrop?: string } }>(
+        'select starting_design, design from site_releases where league_id = $1',
+        [draftId],
+      );
+      expect(looks.rows).toHaveLength(1);
+      expect(looks.rows[0]?.starting_design).toBe('heritage-navy');
+      expect(looks.rows[0]?.design.backdrop).toBe('geometric');
     } finally {
       await pglite.close();
     }

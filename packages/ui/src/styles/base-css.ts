@@ -13,7 +13,9 @@ body {
   box-sizing: border-box;
 }
 .ui-root {
-  background: var(--color-background);
+  background-color: var(--color-background);
+  background-image: var(--page-pattern, none);
+  background-size: var(--page-pattern-size, auto);
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--text-16);

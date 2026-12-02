@@ -9,6 +9,7 @@ import {
   startingDesign,
   startingDesignKeys,
 } from '../../index.ts';
+import { transferStartingDesign } from '@srleagues/contracts';
 
 describe('design document', () => {
   it('accepts both starting designs', () => {
@@ -19,7 +20,13 @@ describe('design document', () => {
 
   it('starting designs look different and have good contrast', () => {
     // The first one is the design a league opens with (C-16), then its light sibling.
-    expect(startingDesignKeys).toEqual(['crest', 'crest-light', 'midnight-gold', 'clean-court']);
+    expect(startingDesignKeys).toEqual([
+      'crest',
+      'crest-light',
+      'midnight-gold',
+      'heritage-navy',
+      'clean-court',
+    ]);
     const designs = startingDesignKeys.map(startingDesign);
     // No two share a page: every pair differs in its background, and in its text or main
     // color. (Two light designs may both have white panels: paper is paper.)
@@ -179,6 +186,48 @@ describe('highlight color (C-15)', () => {
       'highlight on background',
       'highlight on panel',
     ]);
+  });
+});
+
+describe('the design a moved-in league starts with (step 2.306, C-2)', () => {
+  it('carries the old look exactly: its colors, Cinzel titles and Lato text', () => {
+    const design = startingDesign('heritage-navy');
+    expect(design.base).toBe('dark');
+    expect(design.colors).toMatchObject({
+      background: '#060f1a',
+      panel: '#0e2535',
+      text: '#f5f0e8',
+      primary: '#c8a84b',
+      accent: '#2fa89a',
+    });
+    expect(design.fonts).toEqual({ heading: 'cinzel', body: 'lato' });
+    expect(design.backdrop).toBe('geometric');
+    expect(contrastWarnings(design)).toEqual([]);
+  });
+
+  it('is what a transfer starts from', () => {
+    expect(transferStartingDesign).toBe('heritage-navy');
+  });
+
+  it('keeps a stored design with no backdrop valid, and refuses a backdrop that is not ours', () => {
+    const stored = { ...startingDesign('midnight-gold') };
+    expect('backdrop' in stored).toBe(false);
+    expect(parseDesignDocument(stored).ok).toBe(true);
+    expect(parseDesignDocument({ ...stored, backdrop: 'plain' }).ok).toBe(true);
+    expect(parseDesignDocument({ ...stored, backdrop: 'geometric' }).ok).toBe(true);
+    expect(parseDesignDocument({ ...stored, backdrop: 'url(https://x/y.png)' }).ok).toBe(false);
+  });
+
+  it('draws the pattern only when the design asks, in its own main color', () => {
+    const plain = designToCssVariables(startingDesign('midnight-gold'));
+    expect(plain['--page-pattern']).toBe('none');
+    const patterned = designToCssVariables(startingDesign('heritage-navy'));
+    expect(patterned['--page-pattern']).toContain('repeating-linear-gradient(60deg');
+    expect(patterned['--page-pattern']).toContain('var(--color-primary) 3%');
+    expect(patterned['--page-pattern']).not.toMatch(/url\(|https?:/);
+    expect(patterned['--font-body']).toContain('Lato');
+    const hostile = { ...startingDesign('heritage-navy'), backdrop: 'x; } body {' } as never;
+    expect(() => designToCssVariables(hostile)).toThrow();
   });
 });
 

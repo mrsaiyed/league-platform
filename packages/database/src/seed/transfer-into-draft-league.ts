@@ -12,6 +12,7 @@
 // one also the league's current season, none finished. So nothing more is done here. The league itself stays
 // a draft, which only its owner sees.
 import type { PGlite } from '@electric-sql/pglite';
+import { transferStartingDesign } from '@srleagues/contracts';
 import { planNewLeague, type SourceData } from '@srleagues/core';
 import { openLeagueMakingTarget } from '../league-making/league-making-target.ts';
 import { makeLeague } from '../league-making/make-league.ts';
@@ -52,6 +53,8 @@ export async function transferIntoDraftLeague(
     ownerEmail: transferredLeague.owner.email,
     seasonName: 'First season',
     staffEmail: seedStaff.email,
+    // The look made for a league moved in from an older site (C-2, step 2.306).
+    design: transferStartingDesign,
   });
   if (!planned.ok) return { ok: false, problem: 'league-plan' };
   const opened = await openLeagueMakingTarget({ kind: 'pglite', pglite });
