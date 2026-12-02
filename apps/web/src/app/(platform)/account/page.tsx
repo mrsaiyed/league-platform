@@ -3,7 +3,7 @@ import type { SessionSummary } from '@srleagues/providers';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
-  MyLeaguesList,
+  AccountLeaguesList,
   StandalonePage,
   TestCopyLine,
   waitingQuestionWords,
@@ -44,7 +44,10 @@ import { deleteAccountAction } from '../../../server/sign-in/delete-account-acti
 import { changePasswordAction } from '../../../server/sign-in/password-actions.ts';
 import { safeReturnPath } from '../../../server/sign-in/device.ts';
 import { screenUrl } from '../../../server/sign-in/problems.ts';
-import { leaguesOfThisRequest, signedInPerson } from '../../../server/signed-in-leagues.ts';
+import {
+  leaguesWithSportsOfThisRequest,
+  signedInPerson,
+} from '../../../server/signed-in-leagues.ts';
 import { timeInWords } from '../../../server/sign-in/sign-in-mail.ts';
 import { startLeagueAction } from '../../../server/start-league-action.ts';
 import type { StartLeagueCode } from '../../../server/start-league.ts';
@@ -88,7 +91,7 @@ export default async function Page({ searchParams }: SearchProps) {
   const sessions: readonly SessionSummary[] = listed.ok
     ? [...listed.value.filter((s) => s.current), ...listed.value.filter((s) => !s.current)]
     : [];
-  const leagues = await leaguesOfThisRequest();
+  const leagues = await leaguesWithSportsOfThisRequest();
   const name = await ports.ownName.read(who.accountId);
   const facts = await thisRequestFacts();
   const hasPassword = facts.session?.ok === true ? facts.session.value.hasPassword : true;
@@ -129,22 +132,28 @@ export default async function Page({ searchParams }: SearchProps) {
           words={changeEmailWords()}
         />
         <h2>{t('account.leagues')}</h2>
-        <MyLeaguesList leagues={leagues} />
-        {/* Step 2.289: only when the platform setting is on (never on the live site). */}
-        {getConfig().START_A_LEAGUE === 'on' ? (
-          <StartLeagueForm
-            action={startLeagueAction}
-            words={startLeagueWords()}
-            problems={startProblems(textOf(query['startProblem']))}
-            typed={{
-              name: textOf(query['startName']),
-              shortName: textOf(query['startShortName']),
-              timeZone: textOf(query['startTimeZone']),
-            }}
-            commonTimeZones={commonTimeZones}
-            allTimeZones={allTimeZones}
-          />
-        ) : null}
+        {/* Grouped by role, owner first (step 2.292), then step 2.289's "Start a league" in
+            the slot after the groups: only when the platform setting is on (never on the
+            live site). */}
+        <AccountLeaguesList
+          leagues={leagues}
+          startALeague={
+            getConfig().START_A_LEAGUE === 'on' ? (
+              <StartLeagueForm
+                action={startLeagueAction}
+                words={startLeagueWords()}
+                problems={startProblems(textOf(query['startProblem']))}
+                typed={{
+                  name: textOf(query['startName']),
+                  shortName: textOf(query['startShortName']),
+                  timeZone: textOf(query['startTimeZone']),
+                }}
+                commonTimeZones={commonTimeZones}
+                allTimeZones={allTimeZones}
+              />
+            ) : null
+          }
+        />
         <h2>{t('account.devices')}</h2>
         {sessions.length === 0 ? (
           <p data-devices-unreadable="">{t('account.devicesUnreadable')}</p>

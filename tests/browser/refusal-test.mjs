@@ -423,10 +423,21 @@ if (browser) {
         const answer = await page.goto(`${origin}${at}`);
         await page.getByRole('heading', { level: 1, name: 'Page not found' }).waitFor();
         note(`${at}: answers 404`, answer?.status() === 404, String(answer?.status()));
+        // The owner owns North Valley too, so the admin's "Your leagues" (step 2.292) rightly
+        // names it, as a way to their own league; only those entries, by their reserved mark,
+        // are cut out (as scripts/check-web-shell.mjs does). The game's teams are searched for
+        // in the whole page.
         const html = await page.content();
+        const outsideYourLeagues = html
+          .replace(/data-your-league="[^"]*" dir="auto">[^<]*/g, 'data-your-league')
+          .replace(
+            /\\"data-your-league\\":\\"[^\\"]*\\",\\"dir\\":\\"auto\\",\\"children\\":\[?\\"[^\\"]*\\"/g,
+            'data-your-league',
+          );
         note(
           `${at}: nothing of the other league or its game`,
-          !['North Valley', 'Hawks', 'Bears'].some((word) => html.includes(word)),
+          !outsideYourLeagues.includes('North Valley') &&
+            !['Hawks', 'Bears'].some((word) => html.includes(word)),
         );
         note(
           `${at}: one way on, back to this league’s games`,
