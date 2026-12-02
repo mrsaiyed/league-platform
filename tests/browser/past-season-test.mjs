@@ -87,7 +87,7 @@ const springYears = [100, 93].map((days) =>
   String(new Date(Date.parse(now) - days * 86_400_000).getUTCFullYear()),
 );
 const shortDate =
-  /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, (\d{4}))?/g;
+  /(?<![A-Za-z])(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, (\d{4}))?/g;
 /** Every short date in `text` carries one of Spring 2026's years; at least one date. */
 const datesWithYear = (text) => {
   const found = [...text.matchAll(shortDate)];
@@ -156,8 +156,10 @@ if (browser) {
     const { context, page } = await visitor();
     try {
       await page.goto(`${origin}/north-valley/schedule?season=spring-2026`);
-      const game = page.locator('main a[href*="/games/"]').first();
-      await Promise.all([page.waitForURL((url) => url.pathname.includes('/games/')), game.click()]);
+      // A finished round is drawn folded: the game is gone to by its own link's address.
+      const href = await page.locator('main a[href*="/games/"]').first().getAttribute('href');
+      if (href === null) throw new Error('no game link on the past schedule');
+      await page.goto(new URL(href, origin).toString());
       const main = (await page.locator('main').textContent()) ?? '';
       const day = /(?:Ended|Was set for|Played) \w+day, \w+ \d{1,2}, (\d{4})/.exec(main);
       note(
