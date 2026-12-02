@@ -46,6 +46,8 @@ const reads = new Set([
   'scheduling.count_place_games',
   'scheduling.get_schedule_draft',
   'imports.get_fixture_import',
+  // The people-and-teams import's preview and result (step 2.75): a read.
+  'imports.get_people_import',
   'scheduling.preview_schedule_publish',
   'teams.list_roster',
   'teams.list_table_players',

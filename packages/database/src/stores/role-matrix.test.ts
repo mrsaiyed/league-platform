@@ -75,6 +75,7 @@ import {
   addHistoryToRoster,
   addToRoster,
   applyFixtureImport,
+  applyPeopleImport,
   applyTrackerCommands,
   assignScorekeeper,
   cancelGame,
@@ -105,6 +106,7 @@ import {
   erasePerson,
   getBoxScoreSheet,
   getFixtureImport,
+  getPeopleImport,
   getPerson,
   getScheduleDraft,
   getSeason,
@@ -228,11 +230,14 @@ import {
   removeTeamLogo,
   settingRegistry,
   startFixtureImport,
+  startPeopleImport,
   startScheduleGeneration,
   swapDraftGames,
   takeOverScoring,
   unassignScorekeeper,
   undoFixtureImport,
+  undoPeopleImport,
+  type PeopleImportTx,
   updateCourt,
   updateDivision,
   updatePerson,
@@ -278,6 +283,7 @@ import { divisionsStore } from './divisions-store.ts';
 import { exportsStore } from './exports-store.ts';
 import { gamesStore } from './games-store.ts';
 import { importsStore } from './imports-store.ts';
+import { peopleImportStore } from './people-import-store.ts';
 import { leaguesStore } from './leagues-store.ts';
 import { liveGamesStore } from './live-games-store.ts';
 import { peopleStore } from './people-store.ts';
@@ -349,6 +355,7 @@ let binDeps: CommandDeps<RestoreGameTx>;
 let searchDeps: CommandDeps<NameSearchTx>;
 let standingsDeps: CommandDeps<StandingsTx>;
 let importsDeps: CommandDeps<ImportScoresTx>;
+let peopleImportDeps: CommandDeps<PeopleImportTx>;
 let removalDeps: CommandDeps<LeagueRemovalTx>;
 let staffDeps: CommandDeps<StaffLeagueTx>;
 let exportsDeps: CommandDeps<ExportCommandsTx>;
@@ -364,6 +371,7 @@ beforeAll(async () => {
     exports: exportsStore(scope),
     scheduling: schedulingStore(scope),
     imports: importsStore(scope),
+    peopleImport: peopleImportStore(scope),
     games: gamesStore(scope),
     scoringSessions: scoringSessionsStore(scope),
     liveGames: liveGamesStore(scope),
@@ -393,6 +401,7 @@ beforeAll(async () => {
   binDeps = { transaction, events: [], ...rest };
   searchDeps = { transaction, events: [], ...rest };
   importsDeps = { transaction, events: [], ...rest };
+  peopleImportDeps = { transaction, events: [], ...rest };
   removalDeps = {
     transaction: removalTransaction(pgliteDriver(pglite), [staffId]),
     events: [],
@@ -2740,6 +2749,142 @@ const fixtureImportRows: readonly Row[] = [
   ),
 ];
 
+/** A people import (step 2.75) of the default program's season, its file's rows given; its id. */
+async function peopleImportIn(
+  league: League,
+  state: 'ready' | 'applied',
+  rows: readonly { teamName?: string; birthDate?: string }[],
+) {
+  const s = await scheduleIn(league, false);
+  const report = {
+    version: 1,
+    people: true,
+    fileProblem: null,
+    rows: rows.map((r, n) => ({
+      rowNumber: n + 2,
+      firstName: 'Imported',
+      lastName: `Person ${n}`,
+      birthDate: r.birthDate ?? null,
+      teamName: r.teamName ?? null,
+      teamId: null,
+      jerseyNumber: null,
+      role: 'player',
+    })),
+    problems: [],
+    omittedProblems: 0,
+    problemsNote: null,
+    warnings: [],
+    rowsRead: rows.length,
+    columnsFound: ['First name', 'Last name'],
+  };
+  const created = { version: 1, personIds: [], teamIds: [], entryIds: [] };
+  const row = await one<{ id: string }>(
+    pglite,
+    `insert into imports (league_id, season_id, kind, status, account_id, file_name, report, created, applied_at)
+     values ($1, $2, 'people', $3, $4, 'people.csv', $5, $6, ${state === 'applied' ? 'now()' : 'null'})
+     returning id`,
+    [
+      league.leagueId,
+      s.seasonId,
+      state,
+      league.ownerId,
+      JSON.stringify(report),
+      JSON.stringify(created),
+    ],
+  );
+  return row.id;
+}
+
+// A people-and-teams import (step 2.75, P4 §3 "Registration and People"): `people.import`
+// for the whole league, so the owner, admins and registrars; an admin or registrar limited to
+// one program, a scheduler and a scorekeeper are refused. A file that puts people on teams
+// needs `teams.manage` too (the owner and admins only: a registrar is refused); one with
+// birth dates `people.read_sensitive` (the same people as `people.import`).
+const peopleImportRows: readonly Row[] = [
+  {
+    command: 'imports.start_people_import',
+    name: 'upload a people file',
+    needs: 'people.import',
+    prepare: async (league) => ({
+      input: {
+        seasonId: (await scheduleIn(league, false)).seasonId,
+        fileName: 'people.csv',
+        fileText: 'First name,Last name\nAda,Lovelace',
+      },
+    }),
+    run: (c, i) => startPeopleImport(c, i, peopleImportDeps),
+  },
+  {
+    command: 'imports.apply_people_import',
+    name: 'apply a previewed people import',
+    needs: 'people.import',
+    prepare: async (league) => ({
+      input: {
+        importId: await peopleImportIn(league, 'ready', [{}]),
+        version: 1,
+        duplicates: 'add-new',
+        agesConfirmed: false,
+      },
+    }),
+    run: (c, i) => applyPeopleImport(c, i, peopleImportDeps),
+  },
+  {
+    command: 'imports.apply_people_import',
+    name: 'apply a previewed people import that puts people on a team',
+    needs: 'teams.manage',
+    prepare: async (league) => ({
+      input: {
+        importId: await peopleImportIn(league, 'ready', [{ teamName: 'Imported Team' }]),
+        version: 1,
+        duplicates: 'add-new',
+        agesConfirmed: false,
+      },
+    }),
+    run: (c, i) => applyPeopleImport(c, i, peopleImportDeps),
+  },
+  {
+    command: 'imports.apply_people_import',
+    name: 'apply a previewed people import with a birth date',
+    needs: 'people.read_sensitive',
+    prepare: async (league) => ({
+      input: {
+        importId: await peopleImportIn(league, 'ready', [{ birthDate: '2000-05-01' }]),
+        version: 1,
+        duplicates: 'add-new',
+        agesConfirmed: false,
+      },
+    }),
+    run: (c, i) => applyPeopleImport(c, i, peopleImportDeps),
+  },
+  {
+    command: 'imports.undo_people_import',
+    name: 'undo an applied people import',
+    needs: 'people.import',
+    prepare: async (league) => ({
+      input: { importId: await peopleImportIn(league, 'applied', [{}]), version: 1 },
+    }),
+    run: (c, i) => undoPeopleImport(c, i, peopleImportDeps),
+  },
+  {
+    command: 'imports.get_people_import',
+    name: 'see a people import',
+    needs: 'people.import',
+    prepare: async (league) => ({
+      input: { importId: await peopleImportIn(league, 'ready', [{}]) },
+    }),
+    run: (c, i) => getPeopleImport(c, i, peopleImportDeps),
+  },
+  {
+    command: 'imports.get_people_import',
+    name: 'see a people import that puts people on a team',
+    needs: 'teams.manage',
+    prepare: async (league) => ({
+      input: { importId: await peopleImportIn(league, 'ready', [{ teamName: 'Imported Team' }]) },
+    }),
+    run: (c, i) => getPeopleImport(c, i, peopleImportDeps),
+  },
+];
+
 const rows: readonly Row[] = [
   ...divisionAndVenueRows,
   ...peopleRows,
@@ -2750,6 +2895,7 @@ const rows: readonly Row[] = [
   ...rosterCommandRows,
   ...scheduleDraftRows,
   ...fixtureImportRows,
+  ...peopleImportRows,
   ...settingRows(declaredSettings),
   ...settingRows(settingRegistry([bannerSetting])),
   // League settings (P4 §6) and seasons (P4 §3): the owner and admins (O-7).
@@ -3471,6 +3617,11 @@ const namedExceptions: Readonly<Record<string, readonly CommandRequirement[]>> =
   'access.withdraw_ownership_offer': ['access.manage'],
   'access.accept_ownership': ['access.manage'],
   'access.decline_ownership': ['access.manage'],
+  // Name `people.import`; a file that puts people on teams needs `teams.manage` and
+  // `rosters.manage` at the season's program too, and one with birth dates
+  // `people.read_sensitive` (step 2.75, R-16): their own check decides.
+  'imports.apply_people_import': ['teams.manage', 'people.read_sensitive'],
+  'imports.get_people_import': ['teams.manage'],
 };
 
 describe('every role against every command (T4 §12)', () => {
@@ -3997,6 +4148,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'games.list_scorekeepers',
   'games.list_scoring_offers',
   'imports.get_fixture_import',
+  'imports.get_people_import',
   'leagues.get_season',
   'leagues.list_bin',
   'leagues.list_bin_part',

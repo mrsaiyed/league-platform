@@ -1,9 +1,11 @@
 // Undoing a people-and-teams import (step 2.75): deletes exactly the people, teams and roster
 // entries it made, in the scope's league, while every one is as the import made it: version
-// 1, not in the bin or merged, still on the roster, nobody else on the teams' rosters or the
-// people's other rosters, and no game or schedule draft naming the teams. Anything else
-// pointing at a row (a stat line, an account) makes the delete fail its foreign key: that is
-// rolled back to a savepoint and read as changed, so the transaction stays usable.
+// 1, not in the bin or merged, still on the roster, and no schedule draft of the team's season
+// naming the team. Each delete is its own check: it removes only rows of the league that are
+// as made, and if it removes fewer than were named, everything is rolled back to a savepoint
+// and read as changed. Anything else pointing at a row (another roster entry, a game, a stat
+// line, an account) makes the delete fail its foreign key (none of them cascades): that is
+// rolled back the same way, so the transaction stays usable.
 import { sql } from 'kysely';
 import type { CreatedPeople } from '@srleagues/core';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -17,36 +19,32 @@ export async function removeImportedPeople(
   const people = created.personIds;
   const teams = created.teamIds;
   const entries = created.entryIds;
-  // Bounded: counts and existence checks of the named rows only.
-  const checked = await sql<{ as_made: boolean }>`
-    select
-      (select count(*) from roster_entries e
-        where e.league_id = ${league} and e.id = any(${entries}::uuid[])
-          and e.version = 1 and e.left_on is null) = ${entries.length}
-      and (select count(*) from people p
-        where p.league_id = ${league} and p.id = any(${people}::uuid[])
-          and p.version = 1 and p.deleted_at is null and p.merged_into_id is null) = ${people.length}
-      and (select count(*) from teams t
-        where t.league_id = ${league} and t.id = any(${teams}::uuid[])
-          and t.version = 1 and t.deleted_at is null) = ${teams.length}
-      and not exists (select 1 from roster_entries e
-        where e.league_id = ${league} and not (e.id = any(${entries}::uuid[]))
-          and (e.person_id = any(${people}::uuid[]) or e.team_id = any(${teams}::uuid[])))
-      and not exists (select 1 from games g
-        where g.league_id = ${league}
-          and (g.home_team_id = any(${teams}::uuid[]) or g.away_team_id = any(${teams}::uuid[])))
-      and not exists (select 1 from schedule_drafts d, unnest(${teams}::text[]) as team(id)
-        where d.league_id = ${league} and position(team.id in d.changes::text) > 0)
-      as as_made`.execute(trx);
-  if (checked.rows[0]?.as_made !== true) return 'changed';
   await sql`savepoint people_import_undo`.execute(trx);
   try {
-    await sql`delete from roster_entries
-      where league_id = ${league} and id = any(${entries}::uuid[])`.execute(trx);
-    await sql`delete from teams
-      where league_id = ${league} and id = any(${teams}::uuid[])`.execute(trx);
-    await sql`delete from people
-      where league_id = ${league} and id = any(${people}::uuid[])`.execute(trx);
+    const removedEntries = await sql`delete from roster_entries
+      where league_id = ${league} and id = any(${entries}::uuid[])
+        and version = 1 and left_on is null
+      returning id`.execute(trx);
+    // A draft names a team in its changes' text, with no foreign key: a team a draft of its
+    // season names is not removed (a draft holds only its own season's teams).
+    const removedTeams = await sql`delete from teams t
+      where t.league_id = ${league} and t.id = any(${teams}::uuid[])
+        and t.version = 1 and t.deleted_at is null
+        and not exists (select 1 from schedule_drafts d
+          where d.season_id = t.season_id and position(t.id::text in d.changes::text) > 0)
+      returning t.id`.execute(trx);
+    const removedPeople = await sql`delete from people
+      where league_id = ${league} and id = any(${people}::uuid[])
+        and version = 1 and deleted_at is null and merged_into_id is null
+      returning id`.execute(trx);
+    if (
+      removedEntries.rows.length !== new Set(entries).size ||
+      removedTeams.rows.length !== new Set(teams).size ||
+      removedPeople.rows.length !== new Set(people).size
+    ) {
+      await sql`rollback to savepoint people_import_undo`.execute(trx);
+      return 'changed';
+    }
   } catch {
     await sql`rollback to savepoint people_import_undo`.execute(trx);
     return 'changed';

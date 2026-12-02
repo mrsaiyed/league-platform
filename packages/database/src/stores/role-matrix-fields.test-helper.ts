@@ -558,7 +558,41 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'version',
       'warnings[]',
     ],
+  }, // The people-and-teams import's preview (step 2.75): staff who may import people only,
+  // so names are whole, as on Admin -> People; a file with birth dates is read only by those
+  // who may read them (`people.read_sensitive`), so `rows[].birthDate` is given to all.
+  'imports.get_people_import': {
+    all: [
+      'columnsFound[]',
+      'created.entries',
+      'created.people',
+      'created.teams',
+      'duplicates[]',
+      'fileName',
+      'fileProblem',
+      'id',
+      'omittedProblems',
+      'peopleCount',
+      'problemsNote',
+      'problems[]',
+      'rosterCount',
+      'rows[].birthDate',
+      'rows[].firstName',
+      'rows[].jerseyNumber',
+      'rows[].lastName',
+      'rows[].role',
+      'rows[].rowNumber',
+      'rows[].teamId',
+      'rows[].teamName',
+      'rowsRead',
+      'seasonId',
+      'status',
+      'teamsToCreate[]',
+      'unlikelyAges[]',
+      'version',
+    ],
   },
+
   'leagues.get_season': {
     all: [
       'endsOn',

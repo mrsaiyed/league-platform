@@ -42,10 +42,13 @@ export const enActivity = {
   'activity.games.unassign_scorekeeper': 'Took a scorekeeper off a game',
   'activity.imports.apply_fixture_import':
     'Added the games of a fixtures file to the schedule draft',
+  'activity.imports.apply_people_import': 'Added the people and teams of an import',
   'activity.imports.discard_fixture_import': 'Gave up on a fixtures file that was not read',
   'activity.imports.record_imported_scores': 'Recorded final scores from a fixtures import',
   'activity.imports.start_fixture_import': 'Uploaded a fixtures file to import',
+  'activity.imports.start_people_import': 'Uploaded a people and teams file to import',
   'activity.imports.undo_fixture_import': 'Undid a fixtures import',
+  'activity.imports.undo_people_import': 'Undid a people and teams import',
   'activity.leagues.apply_type': "Chose the league's kind",
   'activity.leagues.archive_season': 'Archived a season',
   'activity.leagues.choose_type': "Chose the league's kind and its starting settings",
