@@ -1071,3 +1071,15 @@ html {
     align-items: start;
   }
 }
+
+/* A league's own About and Rules (step 2.285): plain paragraphs, a readable measure. */
+.league-own-text {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+/* The league's contact email and link in the footer (step 2.285): a long address wraps. */
+.site-footer-contact {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

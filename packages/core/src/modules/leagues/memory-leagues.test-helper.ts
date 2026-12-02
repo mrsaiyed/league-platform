@@ -19,6 +19,7 @@ import type {
   DivisionRecord,
   LeagueRecord,
   LeagueSetup,
+  LeagueTexts,
   LeaguesTx,
   NewLeague,
   NewSiteRelease,
@@ -86,6 +87,8 @@ export type MemoryLeagues = {
   listed: boolean;
   /** The league's own words (step 2.139); none to start. */
   wording?: LeagueWording;
+  /** The league's own site texts (step 2.285); none to start. */
+  texts?: LeagueTexts;
   setup?: LeagueSetup;
   activity: ActivityEntry[];
   /** The season's teams, results, adjustments and saved standings (the standings module's). */
@@ -293,6 +296,23 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           if (next === undefined || s.league === undefined) return undefined;
           s.league = { ...s.league, version: next };
           s.wording = wording;
+          return next;
+        },
+        leagueTexts: async () =>
+          s.league === undefined
+            ? undefined
+            : (s.texts ?? {
+                description: null,
+                about: null,
+                rules: null,
+                contactLink: null,
+                showContactEmail: false,
+              }),
+        setTexts: async (texts, version) => {
+          const next = bump(version);
+          if (next === undefined || s.league === undefined) return undefined;
+          s.league = { ...s.league, version: next };
+          s.texts = texts;
           return next;
         },
         setAudience: async (audience, version, unlist) => {

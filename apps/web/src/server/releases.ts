@@ -73,6 +73,9 @@ export const leaguePageReleases = {
   media: 'not-built',
   sponsors: 'not-built',
   club: 'not-built',
+  // The league's own About and Rules pages (step 2.285).
+  about: 'released',
+  rules: 'released',
   page: 'not-built',
   admin: 'released',
   'admin-area': 'released',

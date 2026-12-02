@@ -16,12 +16,13 @@
 // first holds the person's starting lock and counts their own starts of the last 24 hours
 // (their `leagues.create` entries with `startedBy: 'owner'`, which survive a hand-over or a
 // rename), so N starts sent at once make at most the limit (T-923).
+import { sportKeys, sportNameMax, sportOf } from '@srleagues/contracts';
 import { z } from 'zod';
 import { nameHasNoHiddenCharacters } from '../rules/start-league-plan.ts';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { leagueCreated } from '../events.ts';
-import { defaultProgramSlug, listedByDefault, offeredSports } from '../league-values.ts';
+import { defaultProgramSlug, listedByDefault } from '../league-values.ts';
 import type { LeagueRecord, LeaguesTx } from '../ports.ts';
 import { isBlockedShortName, isSystemShortName, shortNameSchema } from '../short-names.ts';
 import { isOfferedTimeZone } from '../time-zone-choices.ts';
@@ -41,21 +42,27 @@ const startingAudience = 'youth';
 export const startLeague = defineCommand({
   name: 'leagues.start',
   permission: 'signed-in',
-  input: z.object({
-    slug: shortNameSchema,
-    name: z
-      .string()
-      .trim()
-      .min(1)
-      .max(120)
-      .refine(nameHasNoHiddenCharacters, 'no control or direction characters'),
-    // One of the fixed list's names, kept as written: never a name the runtime turns into
-    // an old one (Asia/Kolkata into Asia/Calcutta, T-923).
-    timeZone: z.string().max(64).refine(isOfferedTimeZone, 'not an offered time zone'),
-    sportKey: z.enum(offeredSports),
-    /** The day's limit, the server's setting (never from the form). */
-    perDay: z.number().int().min(1).max(50),
-  }),
+  input: z
+    .object({
+      slug: shortNameSchema,
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .refine(nameHasNoHiddenCharacters, 'no control or direction characters'),
+      // One of the fixed list's names, kept as written: never a name the runtime turns into
+      // an old one (Asia/Kolkata into Asia/Calcutta, T-923).
+      timeZone: z.string().max(64).refine(isOfferedTimeZone, 'not an offered time zone'),
+      // The same sports as the set-up offers (step 2.290, S-285).
+      sportKey: z.enum(sportKeys),
+      /** "Another sport": the name the person typed; left out for a sport of the list. */
+      sportName: z.string().trim().min(1).max(sportNameMax).optional(),
+      /** The day's limit, the server's setting (never from the form). */
+      perDay: z.number().int().min(1).max(50),
+    })
+    // "Another sport" takes the name typed; every sport of the list takes none.
+    .refine((i) => (i.sportName !== undefined) === (sportOf(i.sportKey)?.typedName === true)),
   // Anyone signed in: the owner is the context's own account (no one else's can be named).
   allowed: async (context, _input, _tx: LeaguesTx) => context.accountId !== null,
   run: async ({ context, input, tx, emit }): Promise<Result<LeagueRecord, StartLeagueError>> => {
@@ -77,7 +84,12 @@ export const startLeague = defineCommand({
       contactEmail: null,
       city: null,
       setUp: false,
-      defaultProgram: { slug: defaultProgramSlug, name: input.name, sportKey: input.sportKey },
+      defaultProgram: {
+        slug: defaultProgramSlug,
+        name: input.name,
+        sportKey: input.sportKey,
+        sportName: input.sportName ?? null,
+      },
     });
     if (typeof created === 'string') return fail({ code: created });
     await recordActivity(tx, context, {

@@ -23,7 +23,8 @@ import { useOneSubmit } from './use-one-submit.ts';
 
 export type ListField =
   | {
-      readonly kind: 'text' | 'url' | 'email' | 'date';
+      /** `paragraphs`: a box of several lines (step 2.285: a league's About and Rules). */
+      readonly kind: 'text' | 'url' | 'email' | 'date' | 'paragraphs';
       readonly name: string;
       readonly label: string;
       readonly value: string;
@@ -414,6 +415,33 @@ export function ListForm({
                   {...marked(field.name)}
                 />
                 {help}
+              </label>
+              {savedNow(field)}
+              {wrongField === field.name ? problem : null}
+            </div>
+          );
+        }
+        if (field.kind === 'paragraphs') {
+          return (
+            <div key={field.name} className="admin-field-group">
+              <label className="staff-field">
+                <span>{field.label}</span>
+                <textarea
+                  key={`${field.name}:${value}`}
+                  name={field.name}
+                  rows={8}
+                  defaultValue={value}
+                  required={field.required}
+                  maxLength={field.maxLength}
+                  minLength={field.minLength}
+                  disabled={disabled}
+                  autoComplete="off"
+                  dir="auto"
+                  {...marked(field.name)}
+                />
+                {field.help === undefined ? null : (
+                  <small className="ui-field-help">{field.help}</small>
+                )}
               </label>
               {savedNow(field)}
               {wrongField === field.name ? problem : null}

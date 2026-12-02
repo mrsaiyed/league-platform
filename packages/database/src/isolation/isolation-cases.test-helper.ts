@@ -32,6 +32,7 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
+  setLeagueTexts,
   setLeagueWording,
   applyLeagueType,
   chooseLeagueType,
@@ -83,6 +84,7 @@ import {
   updateLeagueAudience,
   updateLeagueName,
   updateLeagueProfile,
+  updateLeagueTexts,
   updateLeagueWording,
   updateLeagueSetup,
   updateLeagueStatus,
@@ -198,6 +200,23 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: updateLeagueTexts,
+  name: "keep the scope's league's own site texts (step 2.285)",
+  run: (scope) =>
+    updateLeagueTexts(
+      scope,
+      {
+        description: 'Harness nights',
+        about: 'About the harness.',
+        rules: null,
+        contactLink: 'https://social.example.org/harness',
+        showContactEmail: true,
+      },
+      1,
+    ),
+});
+
+registerIsolationCase({
   subject: updateLeagueWording,
   name: "keep the scope's league's own words (step 2.139)",
   run: (scope) => updateLeagueWording(scope, { division: { one: 'Harness group' } }, 1),
@@ -242,6 +261,18 @@ registerCommandCase(setLeagueWording, harnessTx, {
       teamLeader: { one: '', many: '' },
       club: { one: '', many: '' },
     },
+    version: 1,
+  }),
+});
+
+registerCommandCase(setLeagueTexts, harnessTx, {
+  name: "change the league's own words on its site as its owner (step 2.285)",
+  input: () => ({
+    description: 'Harness league',
+    about: 'About the harness league.',
+    rules: '',
+    contactLink: 'https://social.example.org/harness',
+    showContactEmail: true,
     version: 1,
   }),
 });

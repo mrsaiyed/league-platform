@@ -239,6 +239,11 @@ const FIELDS = {
         ['one', 'many'].map((count) => [`words.${key}.${count}`, 'the Words boxes are typed']),
       ),
     ),
+    // League settings → Your site (step 2.285): the league's own words on its public site.
+    description: 'the Your site boxes are typed',
+    about: 'the Your site boxes are typed',
+    rules: 'the Your site boxes are typed',
+    contactLink: 'the Your site boxes are typed',
   },
   // League settings → Admins (step 2.97): the address an invitation is sent to.
   '/[league]/admin/settings/admins': { email: 'the email boxes' },
@@ -1350,6 +1355,10 @@ const ROUTES = {
   '/[league]/players/[player]': (at) => at.player,
   // Step 2.133 part 3: leaving the league (a password only).
   '/[league]/my/leave': () => '/north-valley/my/leave',
+  // The league's own About and Rules (step 2.285): "not found" until written; the walk's
+  // posted attack is in the Your site boxes, and league-site-words-test reads them back.
+  '/[league]/about': () => '/north-valley/about',
+  '/[league]/rules': () => '/north-valley/rules',
   '/[league]/schedule': () => '/north-valley/schedule',
   '/[league]/score/[game]': () => `/north-valley/score/${liveGame}`,
   // The upload of a copy of a game (step 2.70): its one field is a file, read by the page's
@@ -1551,7 +1560,7 @@ const SETUP_PAGES = [
 const SETTING_PAGES = [
   ...['league', 'scoring', 'privacy'].map((section) => `?section=${section}`),
   ...[
-    ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words']],
+    ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words', 'site']],
     ['scoring', ['minimum-games', 'who-may-score', 'reopen-minutes', 'change-format']],
     [
       'privacy',

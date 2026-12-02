@@ -212,6 +212,7 @@ import {
   setLeagueLogo,
   removeLeagueLogo,
   setLeagueProfile,
+  setLeagueTexts,
   setLeagueWording,
   applyLeagueType,
   chooseLeagueType,
@@ -2852,6 +2853,23 @@ const rows: readonly Row[] = [
       },
     }),
     run: (c, i) => setLeagueWording(c, i, leaguesDeps),
+  },
+  // League settings → Your site (step 2.285): the owner and admins (U-14), never staff below.
+  {
+    command: 'leagues.set_texts',
+    name: "change the league's own words on its site",
+    needs: 'league.settings',
+    prepare: async () => ({
+      input: {
+        description: 'A made-up league',
+        about: 'About the made-up league.',
+        rules: 'Made-up rules.',
+        contactLink: 'https://social.example.org/matrix',
+        showContactEmail: true,
+        version: 1,
+      },
+    }),
+    run: (c, i) => setLeagueTexts(c, i, leaguesDeps),
   },
   // The set-up of a new league (step 2.269, S-227): the owner and admins, league-wide.
   {

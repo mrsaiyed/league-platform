@@ -71,6 +71,11 @@ export {
   type SetLeagueAudienceError,
 } from './commands/set-league-audience.ts';
 export { setLeagueProfile, type SetLeagueProfileError } from './commands/set-league-profile.ts';
+export {
+  leagueTextLimits,
+  setLeagueTexts,
+  type SetLeagueTextsError,
+} from './commands/set-league-texts.ts';
 export { setLeagueWording, type SetLeagueWordingError } from './commands/set-league-wording.ts';
 export {
   applyLeagueType,
@@ -270,6 +275,7 @@ export type {
   LeagueProfileChange,
   LeagueSetup,
   LeagueSetupChange,
+  LeagueTexts,
   LeagueRecord,
   LeagueRemovalFinding,
   LeagueRemovalStore,

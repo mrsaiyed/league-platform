@@ -16,7 +16,9 @@ describe('an address typed with capitals (step 2.172)', () => {
   it('leaves an address with nothing to change alone', () => {
     expect(siteNamesWrittenSmall('/North-Valley')).toBeNull();
     expect(siteNamesWrittenSmall('/north-valley/schedule')).toBeNull();
-    expect(siteNamesWrittenSmall('/north-valley/About')).toBeNull();
+    expect(siteNamesWrittenSmall('/north-valley/Contact')).toBeNull();
+    // About is a page of the site since step 2.285, so it is written small like Schedule.
+    expect(siteNamesWrittenSmall('/north-valley/About')).toBe('/north-valley/about');
     expect(siteNamesWrittenSmall('/north-valley/invitation/AbC123')).toBeNull();
     expect(siteNamesWrittenSmall('/north-valley/Boys/Owls')).toBeNull();
     expect(siteNamesWrittenSmall('/north-valley/admin/games/AbC')).toBeNull();
