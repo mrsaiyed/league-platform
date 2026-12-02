@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 14:22 UTC — Step 2.282 landed (nineteenth Opus lead): the Faraj transfer brings a season's weekly awards (one award type per source column, one award per filled name on its week's round, a name matching nobody kept as a note and listed; a second run changes nothing); the season's Awards page (newest week first, switched by the awards feature), the home's Awards link, the admin's rename and clear-note in League settings; a winner on a staff-only or hidden roster is never named; migration 0055; T-921 (with S-292 inside it); the strongest model's look (1 High, fixed and confirmed by a second look), four fix rounds and two merge rounds.
+
 - 2026-12-02 14:08 UTC — Step 2.295 landed (nineteenth Opus lead): docs/operations/walk-moving-faraj.md and walk-an-association.md, each opening with the Windows PowerShell lines and ending with what is not in yet; tests/first-test-words.test.mjs checks both, with a waiting list for the words of steps not yet landed (each landing takes its own off).
 
 - 2026-12-02 12:39 UTC — Step 2.75 landed (nineteenth Opus lead): People, import a file of people and teams (a template; a preview naming every row it cannot take; possible duplicates chosen one by one, never merged unseen; birth dates and roles only to those allowed them); undo removes what the import made, keeps a roster place someone has played on, and puts back the children-in-full setting only while the league is still for adults; no name or birth date kept in a report after apply, undo, discard or 24 hours; works on the real database; S-281, T-920; Opus review (2 High), three fix rounds, two looks by the strongest model (1 High, fixed and confirmed).
