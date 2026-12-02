@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 07:04 UTC — Step 2.173 landed (eighteenth Opus lead): at 1280 wide a game is dragged onto a round to move it or onto a game to swap, through the forms' own actions; no drag while saving or with unsaved typing; S-280, T-919.
+
 - 2026-12-02 06:52 UTC — Step 2.172 landed (eighteenth Opus lead): a past season says so with a link back; menu keeps the season; past dates show their year on every page; menu closes on a tap; rounds stay open after Back; capital letters forwarded (from PUBLIC_BASE_URL); S-279, T-918.
 
 - 2026-12-02 06:50 UTC — Step 2.167 landed (eighteenth Opus lead): archived and suspended leagues say so under the banner on every admin page, offer no form that would be refused, word refusals by the league's state; export link only for those Export lets in (S-277); three fix rounds after an Opus review (3 High) and a confirming review.
