@@ -4,6 +4,7 @@
 // a drag in progress ends with nothing recorded, and for a short while a tap on a tile
 // whose place changed is not taken: it may have been meant for whoever was there before.
 import type { ScoringView } from './scoring-view.ts';
+import type { TrackerController } from './tracker-controller.ts';
 
 /** How long a tile that moved by itself takes no tap. */
 export const movedTileQuietMs = 600;
@@ -54,5 +55,37 @@ export function createMovedTileGuard(quietMs: number = movedTileQuietMs): MovedT
       const end = until.get(id);
       return end !== undefined && now < end;
     },
+  };
+}
+
+/** This scorer's own changes not yet answered, and the game the last one answered with. */
+export type OwnChanges = { waiting: number; game: unknown };
+
+/**
+ * The controller with every change this scorer makes on this screen marked as their own:
+ * a tap, a players' change, Take back End game, Reopen and Mark not started (fix 2 of
+ * 2.279: Mark not started put every tile back on the bench, and the starters tapped next
+ * were taken for tiles moved by a sync). While one is handed over it is counted in
+ * `waiting`; once answered, the game it answered with is `game`. What the device does by
+ * itself (a sync, a refusal taken back, a play entered again) is not marked.
+ */
+export function markingOwnChanges(
+  controller: TrackerController,
+  own: OwnChanges,
+): TrackerController {
+  const mark = <T>(change: () => Promise<T>): Promise<T> => {
+    own.waiting += 1;
+    return change().finally(() => {
+      own.waiting -= 1;
+      own.game = controller.status().game;
+    });
+  };
+  return {
+    ...controller,
+    tap: (input) => mark(() => controller.tap(input)),
+    changePlayers: (changes) => mark(() => controller.changePlayers(changes)),
+    takeBackEnd: () => mark(() => controller.takeBackEnd()),
+    reopen: (reason) => mark(() => controller.reopen(reason)),
+    markNotStarted: (reason) => mark(() => controller.markNotStarted(reason)),
   };
 }

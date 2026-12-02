@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   courtChanged,
   createMovedTileGuard,
+  markingOwnChanges,
   movedTileQuietMs,
   movedTiles,
   tilePlaces,
@@ -11,6 +12,7 @@ import {
 import { noLineupPicks } from './opened-game-storage.ts';
 import { played, testRosters, tippedOff } from './scoring-test-game.test-helper.ts';
 import { scoringView } from './scoring-view.ts';
+import type { TrackerController } from './tracker-controller.ts';
 
 describe('tiles that moved by themselves', () => {
   it('finds the court changed by a substitution, and every tile whose place differs', () => {
@@ -45,5 +47,36 @@ describe('tiles that moved by themselves', () => {
     // Moving again starts the while again.
     guard.moved(['h9'], 1500);
     expect(guard.ignores('h9', 2000)).toBe(true);
+  });
+});
+
+describe("this scorer's own changes", () => {
+  // Fix 2 of 2.279: Mark not started (and Reopen, Take back End game, a players' change)
+  // redraws the court as much as a tap does; none of them is "moved by itself".
+  it('counts Mark not started as own while it is handed over, and the game it answers with', async () => {
+    let answer: (() => void) | null = null;
+    const cleared = { cleared: true };
+    let game: unknown = { cleared: false };
+    const base = {
+      status: () => ({ game }),
+      markNotStarted: () =>
+        new Promise((resolve) => {
+          answer = () => {
+            game = cleared;
+            resolve({ ok: true });
+          };
+        }),
+      dismissNotApplied: () => Promise.resolve(),
+    } as unknown as TrackerController;
+    const own = { waiting: 0, game: null as unknown };
+    const controller = markingOwnChanges(base, own);
+    const asked = controller.markNotStarted();
+    expect(own.waiting).toBe(1);
+    answer!();
+    await asked;
+    expect(own).toEqual({ waiting: 0, game: cleared });
+    // A refusal the device takes back is not the scorer's: it is not marked.
+    await controller.dismissNotApplied();
+    expect(own).toEqual({ waiting: 0, game: cleared });
   });
 });

@@ -94,8 +94,10 @@ import {
 import {
   courtChanged,
   createMovedTileGuard,
+  markingOwnChanges,
   type MovedTileGuard,
   movedTiles,
+  type OwnChanges,
   type TilePlaces,
   tilePlaces,
 } from './moved-tiles.ts';
@@ -461,7 +463,14 @@ function useGameClock(
 
 export function ScoringScreen(props: ScoringScreenProps) {
   const { game, status, state, rosters, t, onNotRecorded } = props;
-  const { controller } = game;
+  /** This scorer's own changes not yet answered, and the game the last one answered with. */
+  const ownTaps = useRef<OwnChanges>({ waiting: 0, game: null });
+  // Every change this screen makes (a tap, Mark not started, Reopen, a players' change)
+  // is this scorer's own: the court it redraws is not "moved by itself" (fix 2 of 2.279).
+  const controller = useMemo(
+    () => markingOwnChanges(game.controller, ownTaps.current),
+    [game.controller],
+  );
   const root = useRef<HTMLElement | null>(null);
   const [picks, setPicks] = useState<LineupPicks>(() => game.lineupPicks());
   const [padMode, setPadMode] = useState<PadMode>(padAtRest);
@@ -508,8 +517,6 @@ export function ScoringScreen(props: ScoringScreenProps) {
   movedGuard.current ??= createMovedTileGuard();
   const tilesMovedBy = movedGuard.current;
   const placesDrawn = useRef<TilePlaces | null>(null);
-  /** This scorer's own taps not yet answered, and the game the last one answered with. */
-  const ownTaps = useRef({ waiting: 0, game: null as basketball.GameState | null });
   // The Players panel (step 2.118): it reads the same rosters the tiles do.
   const players = usePlayersPanel({
     controller,
@@ -612,12 +619,8 @@ export function ScoringScreen(props: ScoringScreenProps) {
       | { readonly ok: false }
     > => {
       // While it is handed over, and as the game it answers with, the court's change is
-      // this scorer's own: nothing is cancelled for it.
-      ownTaps.current.waiting += 1;
-      const result = await controller.tap(input).finally(() => {
-        ownTaps.current.waiting -= 1;
-      });
-      ownTaps.current.game = controller.status().game;
+      // this scorer's own (markingOwnChanges): nothing is cancelled for it.
+      const result = await controller.tap(input);
       if (result.ok) return { ...result, game: controller.status().game };
       // A final game the league has (the device no longer scores it, and this screen
       // stays with its final panel): nothing is recorded, and the screen says why (D12).
