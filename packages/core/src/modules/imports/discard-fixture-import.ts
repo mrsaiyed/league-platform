@@ -24,7 +24,7 @@ export const discardFixtureImport = defineCommand({
     tx,
   }): Promise<Result<Record<string, never>, DiscardFixtureImportError>> => {
     const found = await tx.imports.find(input.importId);
-    if (found === undefined || found.kind !== 'fixtures') return fail({ code: 'import-not-found' });
+    if (found === undefined || found.kind === 'teams') return fail({ code: 'import-not-found' });
     if (!(await discardUnreadImport(tx, found.id))) return fail({ code: 'not-reading' });
     await recordActivity(tx, context, {
       action: 'imports.discard_fixture_import',

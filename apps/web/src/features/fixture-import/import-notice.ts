@@ -41,6 +41,12 @@ const problemKeys: readonly TextKey[] = [
   'admin.import.error.team-left',
   'admin.import.error.venues-changed',
   'admin.import.error.change-refused',
+  // A people-and-teams file (step 2.75).
+  'admin.import.error.ages-unconfirmed',
+  'admin.import.error.birth-date-in-future',
+  'admin.import.error.team-taken',
+  'admin.import.error.jersey-taken',
+  'admin.import.error.people-changed',
 ];
 
 export type ImportNotice = {

@@ -75,3 +75,4 @@ export type {
 export { listTablePlayers } from './commands/list-table-players.ts';
 export { reviewTablePlayer, type ReviewTablePlayerError } from './commands/review-table-player.ts';
 export { binTablePlayer, type BinTablePlayerError } from './commands/bin-table-player.ts';
+export { leagueStartingStatsLevel } from './stats-level-settings.ts';

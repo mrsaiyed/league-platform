@@ -21,12 +21,20 @@ export const enAdminImport = {
   'admin.import.columns': 'Columns found: {columns}',
   'admin.import.discard': 'Stop reading and forget the file',
   'admin.import.done.apply': 'The games were added to the schedule draft.',
+  'admin.import.done.apply-people': 'The people and teams were added.',
   'admin.import.done.discard': 'The file was forgotten. Nothing was imported.',
   'admin.import.done.undo': 'The import was undone. Its games are no longer in the draft.',
+  'admin.import.done.undo-people':
+    'The import was undone. The people, teams and roster places it added were removed.',
   'admin.import.done.upload': 'The file was uploaded.',
+  'admin.import.done.upload-people': 'The file was uploaded.',
   'admin.import.draftEmpty': 'The schedule draft is empty: everything is published.',
   'admin.import.draft_one': 'The schedule draft has {count} change that is not published yet.',
   'admin.import.draft_other': 'The schedule draft has {count} changes that are not published yet.',
+  'admin.import.error.ages-unconfirmed':
+    'Some birth dates make a person very young or very old. Tick the box to keep them, or fix the file and upload it again.',
+  'admin.import.error.birth-date-in-future':
+    'A birth date in the file is after today. Fix it and upload the file again.',
   'admin.import.error.change-refused':
     'One of the games could not be added to the draft. Nothing was changed.',
   'admin.import.error.changed-since-read':
@@ -40,6 +48,8 @@ export const enAdminImport = {
     'The file is too large to import at once. The limit is about {size}, a little less for a file with many rows. Split it into smaller files.',
   'admin.import.error.import-not-found': 'That import is not there.',
   'admin.import.error.invalid-input': 'Something in the form was missing. Try again.',
+  'admin.import.error.jersey-taken':
+    'A number in the file is already worn on that team. Fix it and upload the file again.',
   'admin.import.error.league-archived':
     'This league is archived, so nothing here can be changed until it is un-archived.',
   'admin.import.error.league-suspended':
@@ -52,6 +62,8 @@ export const enAdminImport = {
   'admin.import.error.not-applied': 'Only an import that was added can be undone.',
   'admin.import.error.not-reading': 'This file has already been read.',
   'admin.import.error.not-ready': 'This import cannot be added: it is not a checked file waiting.',
+  'admin.import.error.people-changed':
+    'Something this import added has changed since (fixed on People, moved to the bin, put on another team or given a game), so nothing was undone. Tidy it by hand on People and Teams.',
   'admin.import.error.record-unreadable':
     'What this import added cannot be read, so it cannot be undone. Remove its games in the schedule.',
   'admin.import.error.report-unreadable':
@@ -63,6 +75,8 @@ export const enAdminImport = {
   'admin.import.error.season-not-found': 'That season is not there any more.',
   'admin.import.error.team-left':
     'A team named in the file has left the league since, so no game is made for it. Undo “Left the league” on the team’s page, or take its games out of the file and upload it again.',
+  'admin.import.error.team-taken':
+    'A team in the file could not be made: its name is taken. Rename it in the file and upload it again.',
   'admin.import.error.teams-changed':
     'A team named in the file was removed after it was checked. Upload the file again.',
   'admin.import.error.unknown': 'That did not work. Nothing was changed.',
@@ -88,6 +102,41 @@ export const enAdminImport = {
   // A preview's count of the scores the file marked as overtime ("61-60 OT", step 2.144).
   'admin.import.overtimeScores_one': '{count} of those scores is marked as decided in overtime.',
   'admin.import.overtimeScores_other': '{count} of those scores are marked as decided in overtime.',
+  'admin.import.people.ageRow': 'Row {row}: {years} years old',
+  'admin.import.people.agesConfirm': 'Keep these birth dates',
+  'admin.import.people.agesTitle': 'Birth dates to check',
+  'admin.import.people.apply': 'Add the people and teams',
+  'admin.import.people.col.birthDate': 'Birth date',
+  'admin.import.people.col.name': 'Name',
+  'admin.import.people.col.number': 'Number',
+  'admin.import.people.col.role': 'Role',
+  'admin.import.people.col.row': 'Row',
+  'admin.import.people.col.team': 'Team',
+  'admin.import.people.count_one': 'The file names {count} person.',
+  'admin.import.people.count_other': 'The file names {count} people.',
+  'admin.import.people.created':
+    'Added: {people} people, {teams} teams, {entries} places on rosters.',
+  'admin.import.people.duplicateRow': 'Row {row} may be {names}, already in the league.',
+  'admin.import.people.duplicatesAddNew': 'Add them as new people',
+  'admin.import.people.duplicatesHelp':
+    'These rows have the same name as someone already in the league. Nothing is merged without you: choose what adding does.',
+  'admin.import.people.duplicatesTitle': 'Possible duplicates',
+  'admin.import.people.duplicatesUseExisting': 'Use the person already in the league',
+  'admin.import.people.fileLabel': 'People and teams file (CSV)',
+  'admin.import.people.help':
+    'One row per person: first name and last name, and if you have them birth date, team, number and role (player or coach). A row with only a team name adds that team. Teams the season has not got are created.',
+  'admin.import.people.role.coach': 'Coach',
+  'admin.import.people.role.player': 'Player',
+  'admin.import.people.rosterCount_one': '{count} place on a team roster.',
+  'admin.import.people.rosterCount_other': '{count} places on team rosters.',
+  'admin.import.people.rowsTitle': 'Rows',
+  'admin.import.people.teamsToCreate': 'Teams to create: {teams}',
+  'admin.import.people.template': 'Download the people and teams template (CSV)',
+  'admin.import.people.title': 'Import people and teams',
+  'admin.import.people.undo': 'Undo this import',
+  'admin.import.people.undoHelp':
+    'Undo removes the people, teams and roster places this import added, as long as none of them has changed since.',
+  'admin.import.people.upload': 'Upload people and teams',
   'admin.import.place': '{venue}, {court}',
   'admin.import.problemRow': 'Row {row}: {message}',
   'admin.import.problemsHelp':

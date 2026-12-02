@@ -3,7 +3,7 @@
 // beside the ids an import's report holds. The league comes from each call's context,
 // never from the request body. Today only the made-up stand-in fills it; the
 // database-backed one comes in its own part of step 2.93 (record 055).
-import type { CommandContext, CommandDeps, ImportsTx } from '@srleagues/core';
+import type { CommandContext, CommandDeps, PeopleImportTx } from '@srleagues/core';
 
 /** The season a league's fixtures are imported into: its current one. */
 export type ImportSeason = { readonly id: string; readonly name: string };
@@ -16,7 +16,7 @@ export type ImportNames = {
 
 export type FixtureImportPorts = {
   /** What the imports commands run on; the context in each call names the league. */
-  readonly deps: CommandDeps<ImportsTx>;
+  readonly deps: CommandDeps<PeopleImportTx>;
   /** The league's current season, or undefined when it has none yet. */
   readonly currentSeasonOf: (leagueId: string) => Promise<ImportSeason | undefined>;
   readonly namesOf: (leagueId: string, seasonId: string) => Promise<ImportNames>;

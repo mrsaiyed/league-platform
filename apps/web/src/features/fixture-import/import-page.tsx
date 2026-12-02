@@ -1,4 +1,9 @@
-import { getFixtureImport, leagueUrl, type FixtureImportView } from '@srleagues/core';
+import {
+  getFixtureImport,
+  getPeopleImport,
+  leagueUrl,
+  type FixtureImportView,
+} from '@srleagues/core';
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
@@ -14,10 +19,12 @@ import {
   discardImportAction,
   undoImportAction,
   uploadFixturesAction,
+  uploadPeopleAction,
 } from './actions.ts';
+import { PeopleImportReport } from './people-import-report.tsx';
 import { first, importNotice, type SearchParams } from './import-notice.ts';
 import { maxUploadBytes } from './run-import-action.ts';
-import { fixturesTemplatePath } from './template.ts';
+import { fixturesTemplatePath, peopleTemplatePath } from './template.ts';
 
 /** The import's size limit in the page's words, from the limit itself so it cannot drift. */
 const sizeLimitText = new Intl.NumberFormat(locale, {
@@ -276,6 +283,15 @@ export async function ImportPage({
       ? undefined
       : await getFixtureImport(context, { importId }, fixtureImport.deps);
   const shown = found?.ok === true && found.value.seasonId === season?.id ? found.value : undefined;
+  // Not a fixtures import: perhaps a people-and-teams one (step 2.75), on the same screen.
+  const foundPeople =
+    importId === undefined || found?.ok === true
+      ? undefined
+      : await getPeopleImport(context, { importId }, fixtureImport.deps);
+  const shownPeople =
+    foundPeople?.ok === true && foundPeople.value.seasonId === season?.id
+      ? foundPeople.value
+      : undefined;
   const names =
     shown === undefined ? undefined : await fixtureImport.namesOf(addressee.id, shown.seasonId);
   const draftCount =
@@ -330,7 +346,10 @@ export async function ImportPage({
           <p className="staff-quiet" data-times-zone="">
             {timesAreText({ locale, timeZone: clock.timeZone })}
           </p>
-          {importId !== undefined && shown === undefined && notice?.problem !== true ? (
+          {importId !== undefined &&
+          shown === undefined &&
+          shownPeople === undefined &&
+          notice?.problem !== true ? (
             <p className="ui-notice" data-kind="error" role="alert">
               {t('admin.import.error.import-not-found')}
             </p>
@@ -341,6 +360,13 @@ export async function ImportPage({
               view={shown}
               names={names}
               reloadHref={`${here}?${new URLSearchParams({ import: shown.id })}`}
+            />
+          )}
+          {shownPeople === undefined ? null : (
+            <PeopleImportReport
+              league={league}
+              view={shownPeople}
+              reloadHref={`${here}?${new URLSearchParams({ import: shownPeople.id })}`}
             />
           )}
           <section aria-labelledby="import-upload" className="staff-panel">
@@ -367,6 +393,28 @@ export async function ImportPage({
                   data-kind={shown === undefined ? 'main' : undefined}
                 >
                   {t('admin.import.upload')}
+                </button>
+              </p>
+            </form>
+          </section>
+          {/* People, teams and their rosters from one file (step 2.75): the same screen. */}
+          <section aria-labelledby="people-upload" className="staff-panel" data-people-upload="">
+            <h2 id="people-upload">{t('admin.import.people.title')}</h2>
+            <p className="staff-quiet">{t('admin.import.people.help')}</p>
+            <p>
+              <a href={peopleTemplatePath} download data-people-template="">
+                {t('admin.import.people.template')}
+              </a>
+            </p>
+            <form action={uploadPeopleAction} className="staff-form">
+              <input type="hidden" name="league" value={league} />
+              <label className="staff-field">
+                <span>{t('admin.import.people.fileLabel')}</span>{' '}
+                <input type="file" name="file" accept=".csv,text/csv" required />
+              </label>
+              <p className="staff-buttons">
+                <button type="submit" className="ui-button">
+                  {t('admin.import.people.upload')}
                 </button>
               </p>
             </form>
