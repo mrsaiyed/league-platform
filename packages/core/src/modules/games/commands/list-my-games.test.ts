@@ -87,6 +87,7 @@ describe('listMyGames', () => {
       scoringOpened: false,
       version: 1,
       // The starting rules' forfeit score (step 2.158: the forfeit's question says it).
+      finalScoreOnly: false,
       forfeitScore: { winner: 20, loser: 0 },
     });
     // The final game keeps its overtime periods for its card (step 2.200).

@@ -35,6 +35,7 @@ import { mayScoreGame } from '../policy.ts';
 import type { GameEventMark, TrackerTx } from '../ports.ts';
 import { lowerId } from '../scoring-session.ts';
 import { effectiveRulesOf } from '../season-rules-of.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 
 /** The engine's state on the server, and the sequence number of the last event in it. */
 export type TrackerGameState = {
@@ -53,7 +54,7 @@ export type TrackerGameState = {
   readonly corrections?: readonly string[];
 };
 
-export type ReadTrackerStateError = { readonly code: 'game-not-found' };
+export type ReadTrackerStateError = { readonly code: 'game-not-found' | 'final-score-only' };
 
 const isChange = (mark: GameEventMark) =>
   (tablePlayerEventTypes as readonly string[]).includes(mark.type);
@@ -98,6 +99,8 @@ export const readTrackerState = defineCommand({
   run: async ({ input, tx }): Promise<Result<TrackerGameState, ReadTrackerStateError>> => {
     const game = await tx.games.find(input.gameId);
     if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
+    // A sport with no tracker (step 2.291, T-933): its game is not opened in the tracker.
+    if (await seasonFinalScoreOnly(tx, game.seasonId)) return fail({ code: 'final-score-only' });
     const saved = await tx.liveGames.findState(input.gameId);
     const rules = engineRulesOf(await effectiveRulesOf(tx, game));
     const state =

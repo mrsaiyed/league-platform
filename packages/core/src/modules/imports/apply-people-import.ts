@@ -8,6 +8,9 @@
 // Birth dates unlikely enough to ask about are asked about here too, as on People (step
 // 2.50's review). Under-18s follow the league's name rules like anyone added by hand
 // (R-26), and the first child of an adult league puts "children in full" back to no (S-109).
+// Rows of the file with one name and the same or no birth date are never merged unasked
+// (S-295): each such group comes with the admin's answer, one person or different people,
+// and a group with none is refused (`same-name-unconfirmed`).
 // The season's roster rules apply as on adding one by hand (largest size, lock date) and a
 // team that has left takes nobody new: a refused place is named, the rest is added (fix 1).
 // Once applied, the report keeps no name or birth date (fix 1): counts and refusals only.
@@ -53,7 +56,11 @@ export type ApplyPeopleImportError =
         /** A possible duplicate the preview showed has no choice. */
         | 'duplicate-unchosen'
         /** The possible duplicates differ from the preview's: a new preview is needed. */
-        | 'duplicates-changed';
+        | 'duplicates-changed'
+        /** Rows of one name in the file, not yet answered "one person" or "different people". */
+        | 'same-name-unconfirmed'
+        /** Rows answered "one person" took differing choices of who they are. */
+        | 'same-name-choices-differ';
       readonly rowNumber: number;
     };
 
@@ -102,6 +109,14 @@ export const applyPeopleImport = defineCommand({
       .max(5000),
     /** The admin has seen the unlikely birth dates and keeps them. */
     agesConfirmed: z.boolean(),
+    /**
+     * Each group of rows of one name in the file (S-295), by its first row: one person, or
+     * different people (one per row). A group with no answer is refused.
+     */
+    sameInFile: z
+      .array(z.strictObject({ rowNumber: z.number().int(), onePerson: z.boolean() }))
+      .max(5000)
+      .default([]),
   }),
   allowed: async (context, input, tx: PeopleImportTx) =>
     mayImportPeople(context, tx, await tx.imports.find(input.importId), true),
@@ -193,20 +208,31 @@ export const applyPeopleImport = defineCommand({
         return fail({ code: 'duplicates-changed', rowNumber });
       }
     }
-    // Fix 3 (M4): rows of one person in the file take one choice; differing choices are
-    // refused, never settled by the first row's.
+    // S-295: rows of one name in the file are one person only when the admin says so; rows
+    // said to be one person take one choice, never settled by the first row's (fix 3, M4).
+    const answerOf = new Map(input.sameInFile.map((a) => [a.rowNumber, a.onePerson]));
+    const apart = new Set<number>();
     for (const group of sameInFileGroups(personRows)) {
-      const first = choiceOf.get(group[0]?.rowNumber ?? 0);
+      const firstRow = group[0]?.rowNumber ?? 0;
+      const onePerson = answerOf.get(firstRow);
+      if (onePerson === undefined) {
+        return fail({ code: 'same-name-unconfirmed', rowNumber: firstRow });
+      }
+      if (!onePerson) {
+        for (const r of group) apart.add(r.rowNumber);
+        continue;
+      }
+      const first = choiceOf.get(firstRow);
       const differs = group.find((r) => choiceOf.get(r.rowNumber) !== first);
       if (differs !== undefined) {
-        return fail({ code: 'duplicates-changed', rowNumber: differs.rowNumber });
+        return fail({ code: 'same-name-choices-differ', rowNumber: differs.rowNumber });
       }
     }
     const refused: RefusedPlace[] = [];
     const leftTeams = new Map<string, boolean>();
     const personOf = new Map<string, string>();
     for (const r of personRows) {
-      const key = samePersonKey(r);
+      const key = apart.has(r.rowNumber) ? `row ${r.rowNumber}` : samePersonKey(r);
       let personId = personOf.get(key);
       if (personId === undefined) {
         const choice = duplicates.has(r.rowNumber) ? choiceOf.get(r.rowNumber) : undefined;

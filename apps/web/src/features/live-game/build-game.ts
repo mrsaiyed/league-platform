@@ -376,7 +376,11 @@ function totalNotes(box: GamePage['boxScores'][number], keys: readonly string[])
 export function buildBoxScores(page: GamePage): BoxScoresView {
   // A game being scored live shows its box score, whatever its Recording says (T-851): its
   // Recording turns to live only when it is ended in the tracker (T-844).
-  if (page.game.recording === 'final-score' && page.game.status !== 'live') {
+  // A sport with no tracker (step 2.291) keeps its final score only, live or not.
+  if (
+    page.game.finalScoreOnly === true ||
+    (page.game.recording === 'final-score' && page.game.status !== 'live')
+  ) {
     return { kind: 'final-score-only' };
   }
   const recorded = new Set<string>();

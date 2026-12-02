@@ -78,7 +78,10 @@ export function offerWays(
   const live: Way = { kind: 'score', href: leagueUrl(league, 'score', { game: offer.gameId }) };
   const fill: Way = {
     kind: 'enter',
-    href: leagueUrl(league, 'admin-area', { area: 'games', subpath: [offer.gameId] }),
+    // A sport with no tracker keeps no sheet (step 2.291): its score boxes on Games.
+    href: offer.finalScoreOnly
+      ? `${leagueUrl(league, 'admin-area', { area: 'games' })}#${gameAnchor(offer.gameId)}`
+      : leagueUrl(league, 'admin-area', { area: 'games', subpath: [offer.gameId] }),
   };
   if (offer.live && (offer.recording === 'live' || !offer.fill)) {
     return { main: live, also: offer.fill ? fill : undefined };

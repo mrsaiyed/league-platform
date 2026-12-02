@@ -70,6 +70,7 @@ describe('databasePublicStats', () => {
         slug: 'winter-seed',
         isCurrent: true,
         completed: false,
+        finalScoreOnly: false,
       },
     ]);
   });

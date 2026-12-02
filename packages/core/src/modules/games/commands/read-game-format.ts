@@ -20,6 +20,7 @@ import { formatChangeOf, mayViewFormat, type FormatChange } from '../game-format
 import type { TrackerTx } from '../ports.ts';
 import { effectiveRulesOf, seasonRulesOf } from '../season-rules-of.ts';
 import { lowerId } from '../scoring-session.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 
 export type GameFormatView = {
   /** The game's version, for the change to send back. */
@@ -37,7 +38,7 @@ export type GameFormatView = {
   readonly presets: readonly GameFormatPresetChoice[];
 };
 
-export type ReadGameFormatError = { readonly code: 'game-not-found' };
+export type ReadGameFormatError = { readonly code: 'game-not-found' | 'final-score-only' };
 
 export const readGameFormat = defineCommand({
   name: 'games.read_game_format',
@@ -48,6 +49,8 @@ export const readGameFormat = defineCommand({
   run: async ({ context, input, tx }): Promise<Result<GameFormatView, ReadGameFormatError>> => {
     const game = await tx.games.find(input.gameId);
     if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
+    // A sport with no tracker has no game format (step 2.291, T-933).
+    if (await seasonFinalScoreOnly(tx, game.seasonId)) return fail({ code: 'final-score-only' });
     const seasonRules = await seasonRulesOf(tx, game.seasonId);
     const given = parseGameFormat(await tx.games.givenFormat(game.id));
     const applies = formatOfRules(await effectiveRulesOf(tx, game));

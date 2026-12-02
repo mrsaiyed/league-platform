@@ -21,13 +21,18 @@ import { gameScore, gameVersion } from '../game-fields.ts';
 import { mayScoreGame } from '../policy.ts';
 import type { GameRosterPlayer, GamesTx, NewGameLine } from '../ports.ts';
 import { effectiveRulesOf } from '../season-rules-of.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 import { gameInArchivedSeasonNotReopened } from '../archived-season.ts';
 import { scoringNameSettingsOf } from '../queries/read-scoring-name-view.ts';
 
 export type SetBoxScoreError =
   | DecideGameError
   | {
-      readonly code: 'player-not-on-team' | 'player-listed-twice' | 'did-not-play-has-stats';
+      readonly code:
+        | 'player-not-on-team'
+        | 'player-listed-twice'
+        | 'did-not-play-has-stats'
+        | 'final-score-only';
     };
 
 /** A stat key as the database takes it (is_stat_counts, migration 0010). */
@@ -74,6 +79,8 @@ export const setBoxScore = defineCommand({
     if (!open.ok) return open;
     const game = open.value;
     if (game.status === 'live') return fail({ code: 'game-is-tracked' });
+    // A sport with no tracker keeps no player lines (step 2.291): its final score only.
+    if (await seasonFinalScoreOnly(tx, game.seasonId)) return fail({ code: 'final-score-only' });
     if (input.homeScore === input.awayScore) {
       const rules = await effectiveRulesOf(tx, game);
       if (!rules.allowTies) return fail({ code: 'tie-not-allowed' });

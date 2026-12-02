@@ -12,6 +12,7 @@ import { recordActivity } from '../access/index.ts';
 import { fail, ok, type CommandContext, type Result } from '../../command/index.ts';
 import { gameFinalized, type GameFinalized } from '../../events/game-events.ts';
 import { isDecided } from './game-fields.ts';
+import { seasonFinalScoreOnly } from './final-score-only.ts';
 import type { GameRecord, GamesTx } from './ports.ts';
 import { seasonRulesOf } from './season-rules-of.ts';
 
@@ -68,7 +69,14 @@ export async function openGameByHand(
   const open = openGame(found, version ?? found?.version ?? 0);
   if (!open.ok) return open;
   if (lineupsAllowed && open.value.status !== 'live') return open;
-  if (await tx.games.hasPlays(open.value.id)) return fail({ code: 'game-is-tracked' });
+  // A sport with no tracker has none to end it in (step 2.291): plays it was given while
+  // its league had a tracker do not keep its final score from being entered.
+  if (
+    (await tx.games.hasPlays(open.value.id)) &&
+    !(await seasonFinalScoreOnly(tx, open.value.seasonId))
+  ) {
+    return fail({ code: 'game-is-tracked' });
+  }
   return open;
 }
 

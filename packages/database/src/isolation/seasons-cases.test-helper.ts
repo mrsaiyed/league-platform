@@ -14,6 +14,7 @@ import {
 import {
   countPrograms,
   findSeason,
+  findSeasonSport,
   listLeagueSeasons,
   searchByName,
   updateSeason,
@@ -25,6 +26,12 @@ registerIsolationCase({
   subject: findSeason,
   name: "find the target's season",
   run: (scope, target) => findSeason(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: findSeasonSport,
+  name: "find the target's season with its program's sport (step 2.291)",
+  run: (scope, target) => findSeasonSport(scope, target.seasonId),
 });
 
 registerIsolationCase({

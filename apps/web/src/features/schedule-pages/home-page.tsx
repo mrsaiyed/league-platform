@@ -144,12 +144,16 @@ export async function HomePage({
   // The season's leaders, as the statistics page reads them: names by the league's name
   // setting, and nobody from a team whose numbers are staff only. A read that fails
   // leaves the leaders out; it never takes the page down.
-  const { leaders, waitFor: leadersWaitFor } = await homeLeadersStateOf(publicStats, {
-    leagueId: addressee.id,
-    seasonId: season.id,
-    // A completed season's leaders wait for no more games (S-258).
-    seasonOver: season.completed === true,
-  });
+  // A sport with no tracker keeps no statistics (step 2.291, S-293): no leaders.
+  const { leaders, waitFor: leadersWaitFor } =
+    season.finalScoreOnly === true
+      ? { leaders: [], waitFor: null }
+      : await homeLeadersStateOf(publicStats, {
+          leagueId: addressee.id,
+          seasonId: season.id,
+          // A completed season's leaders wait for no more games (S-258).
+          seasonOver: season.completed === true,
+        });
   const leadersPlace = homeLeadersPlace(empty ? 0 : results.length, tableHeights, leaders.length);
   // A whole place at a time: a shared place the room cannot hold is left to one line.
   const leadersBeside = fitHomeLeaders(leaders, leadersPlace.beside);

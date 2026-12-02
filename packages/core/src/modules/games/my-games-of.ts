@@ -7,6 +7,7 @@
 // while a correction is open, for those who may correct games there (T-389).
 import { accessOfAccount, readOnlyLeagueStatuses, type Scope } from '../access/index.ts';
 import { archivedSeasonRefusesScoring, gameInArchivedSeason } from './archived-season.ts';
+import { isFinalScoreOnly } from '@srleagues/contracts';
 import { recordingOf } from './game-fields.ts';
 import type { GameInWindow, GamesTx } from './ports.ts';
 import { mayViewInState } from './policy.ts';
@@ -73,6 +74,8 @@ export type MyGame = {
    */
   readonly scoringOpened: boolean;
   readonly version: number;
+  /** Its sport has no tracker (step 2.291): no live scoring and no box score, the final score only. */
+  readonly finalScoreOnly: boolean;
   /**
    * The score a forfeit would record, winner's and loser's, by the rules the game is played
    * under (its own, else its season's): what the question before a forfeit says (step 2.158).
@@ -90,6 +93,7 @@ const view = (
   hasPlays: boolean,
   scoringOpened: boolean,
   forfeitScore: MyGame['forfeitScore'],
+  finalScoreOnly: boolean,
 ): MyGame => ({
   id: game.id,
   seasonId: game.seasonId,
@@ -113,6 +117,7 @@ const view = (
   hasPlays,
   scoringOpened,
   version: game.version,
+  finalScoreOnly,
   forfeitScore,
 });
 
@@ -148,24 +153,31 @@ export async function myGamesOf(
   // One after another: they share the transaction's one connection.
   const listed: MyGame[] = [];
   // Each season's stored rules read once (a list holds a season's games side by side).
-  const seasonRules = new Map<string, unknown>();
+  const seasons = new Map<string, Awaited<ReturnType<GamesTx['games']['findSeason']>>>();
   for (const entry of mine) {
     const plays = stillOpen(entry.game.status) && (await tx.games.hasPlays(entry.game.id));
     const opened =
       plays || (entry.game.status === 'scheduled' && (await tx.games.scoringOpened(entry.game.id)));
     const { seasonId } = entry.game;
-    if (!seasonRules.has(seasonId)) {
-      seasonRules.set(seasonId, (await tx.games.findSeason(seasonId))?.rules);
-    }
-    const { forfeit } = rulesOfGame(entry.game.format, seasonRules.get(seasonId));
+    if (!seasons.has(seasonId)) seasons.set(seasonId, await tx.games.findSeason(seasonId));
+    const season = seasons.get(seasonId);
+    const { forfeit } = rulesOfGame(entry.game.format, season?.rules);
     const scope: Scope = { type: 'program', id: entry.programId };
     const open = scorable && !(await archivedSeasonRefusesScoring(entry.game, tx, holder, scope));
     const archived = await gameInArchivedSeason({ gameId: entry.game.id }, tx);
     listed.push(
-      view(entry, today, open, archived, scorable, viewable, plays, opened, {
-        winner: forfeit.winnerScore,
-        loser: forfeit.loserScore,
-      }),
+      view(
+        entry,
+        today,
+        open,
+        archived,
+        scorable,
+        viewable,
+        plays,
+        opened,
+        { winner: forfeit.winnerScore, loser: forfeit.loserScore },
+        isFinalScoreOnly(season?.sportKey),
+      ),
     );
   }
   return listed;

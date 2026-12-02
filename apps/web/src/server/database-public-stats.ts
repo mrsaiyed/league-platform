@@ -15,6 +15,7 @@
 // The read store alone (readStoreOf) does not read people: it refuses, so no page can put
 // a name beside a setting read at another moment. The rules of who is shown and how stay
 // in core (statisticsSource, showName); these ports only fetch.
+import { isFinalScoreOnly } from '@srleagues/contracts';
 import {
   fail,
   leadersForFoulsAndTurnovers,
@@ -95,6 +96,7 @@ export function databasePublicStats(
         slug: season.slug,
         isCurrent: season.isCurrent,
         completed: season.status === 'completed',
+        finalScoreOnly: isFinalScoreOnly(season.sportKey),
       })),
     settingsOf: (leagueId) => inLeague(leagueId, settingsIn),
     readStoreOf: (leagueId) =>

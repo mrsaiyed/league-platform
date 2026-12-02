@@ -100,6 +100,7 @@ import {
   declaredSettings,
   defineSetting,
   discardFixtureImport,
+  discardPeopleImport,
   discardScheduleDraft,
   downloadExport,
   endTrackedGame,
@@ -3048,13 +3049,13 @@ const peopleImportRows: readonly Row[] = [
     run: (c, i) => startPeopleImport(c, i, peopleImportDeps),
   },
   {
-    command: 'imports.discard_fixture_import',
+    command: 'imports.discard_people_import',
     name: 'give up on an unread people import',
     needs: 'people.import',
     prepare: async (league) => ({
       input: { importId: await peopleImportIn(league, 'reading', [{}]) },
     }),
-    run: (c, i) => discardFixtureImport(c, i, peopleImportDeps),
+    run: (c, i) => discardPeopleImport(c, i, peopleImportDeps),
   },
   {
     command: 'imports.apply_people_import',
@@ -3902,9 +3903,6 @@ const namedExceptions: Readonly<Record<string, readonly CommandRequirement[]>> =
   // `people.read_sensitive` (step 2.75, R-16): their own check decides.
   'imports.apply_people_import': ['teams.manage', 'people.read_sensitive'],
   'imports.get_people_import': ['teams.manage'],
-  // Names `schedule.import`; an unread people upload is given up by who may import people
-  // (step 2.75 fix 3): its own check decides.
-  'imports.discard_fixture_import': ['people.import'],
 };
 
 describe('every role against every command (T4 §12)', () => {

@@ -73,11 +73,18 @@ export type GamesReadStore = {
    * What a season keeps ("Statistics kept", P7 §1), as the statistics page reads it: the
    * statistics it names itself, in its order (empty when it names none, record 070), and
    * its rules as stored. Undefined when the season is not here. Only the game's page asks
-   * for it (step 2.196): its box score's columns are the season's, as it is today.
+   * for it (step 2.196): its box score's columns are the season's, as it is today. With
+   * its program's sport, when one was chosen (step 2.291): a sport with no tracker shows
+   * no box score and no plays.
    */
-  readonly seasonStatistics: (
-    seasonId: string,
-  ) => Promise<{ readonly statKeys: readonly string[]; readonly rules: unknown } | undefined>;
+  readonly seasonStatistics: (seasonId: string) => Promise<
+    | {
+        readonly statKeys: readonly string[];
+        readonly rules: unknown;
+        readonly sportKey?: string;
+      }
+    | undefined
+  >;
   readonly teams: (teamIds: readonly string[]) => Promise<readonly GamePageTeam[]>;
   /** The engine's saved state of the game (T3 §8), as stored, or undefined if it has none. */
   readonly state: (gameId: string) => Promise<unknown>;

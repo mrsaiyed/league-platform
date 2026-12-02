@@ -11,8 +11,20 @@ import {
 } from './import-documents.ts';
 import type { ImportsTx } from './ports.ts';
 import { readFixtureSheet } from './read-fixtures.ts';
-import { peopleReportDocumentOf } from './people-import-documents.ts';
+import {
+  failedPeopleReport,
+  peopleReportDocumentOf,
+  type PeopleReportDocument,
+} from './people-import-documents.ts';
 import { readPeopleSheet } from './read-people.ts';
+
+/** A failed report in the shape its kind's reader reads: a people import's is people-shaped. */
+function failedOf(
+  kind: string,
+  message: string,
+): PeopleReportDocument | ReturnType<typeof failedReport> {
+  return kind === 'people' ? failedPeopleReport(message) : failedReport(message);
+}
 
 /** The job type that reads an uploaded import (T7 §2); its ids are `{ importId }`. */
 export const importsRunJob = 'imports.run';
@@ -31,7 +43,10 @@ export async function readFixtureImport(
   if (text === undefined || found.seasonId === null) {
     await tx.imports.save(
       found.id,
-      { status: 'failed', report: failedReport('The file could not be found. Upload it again.') },
+      {
+        status: 'failed',
+        report: failedOf(found.kind, 'The file could not be found. Upload it again.'),
+      },
       found.version,
     );
     return 'read';
@@ -88,7 +103,7 @@ export async function discardUnreadImport(tx: ImportsTx, importId: string): Prom
     found.id,
     {
       status: 'failed',
-      report: failedReport('The file could not be read in time. Upload it again.'),
+      report: failedOf(found.kind, 'The file could not be read in time. Upload it again.'),
     },
     found.version,
   );

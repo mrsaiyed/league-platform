@@ -26,6 +26,7 @@ function MenuLinks({
   current,
   season,
   ownPages,
+  statsKept,
 }: {
   readonly league: LeagueAddressee;
   readonly current: MenuPage | null;
@@ -33,9 +34,13 @@ function MenuLinks({
   readonly season: string | undefined;
   /** The league's own pages it has written (step 2.285): About, Rules. */
   readonly ownPages: readonly OwnTextPage[];
+  /** The season shown keeps statistics: false for a sport with no tracker (step 2.291). */
+  readonly statsKept: boolean;
 }) {
   const kept = season === undefined ? {} : { season };
-  const shown = menuPages.filter((page) => !isOwnTextPage(page) || ownPages.includes(page));
+  const shown = menuPages.filter(
+    (page) => (!isOwnTextPage(page) || ownPages.includes(page)) && (page !== 'stats' || statsKept),
+  );
   return (
     <ul>
       {shown.map((page) => (
@@ -194,6 +199,7 @@ export function SiteHeader({
   myTeam,
   crest = null,
   ownPages = [],
+  statsKept = true,
 }: {
   readonly league: LeagueAddressee;
   readonly name: string;
@@ -207,6 +213,8 @@ export function SiteHeader({
   readonly current?: MenuPage | null;
   /** The league's own pages it has written (step 2.285): About and Rules, in the menu. */
   readonly ownPages?: readonly OwnTextPage[];
+  /** The season shown keeps statistics (step 2.291): no "Stats" in the menu otherwise. */
+  readonly statsKept?: boolean;
   /** The season picker, on a page that has one (header-season.ts). */
   readonly season?: HeaderSeason | null;
   /**
@@ -237,6 +245,7 @@ export function SiteHeader({
               current={current}
               season={season?.past?.slug}
               ownPages={ownPages}
+              statsKept={statsKept}
             />
             {account === null ? (
               <a className="site-menu-sign-in" href={signInHref}>
@@ -279,6 +288,7 @@ export function SiteHeader({
             current={current}
             season={season?.past?.slug}
             ownPages={ownPages}
+            statsKept={statsKept}
           />
         </div>
       </nav>

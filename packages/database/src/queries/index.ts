@@ -111,6 +111,7 @@ export { findProgramId } from './find-program-id.ts';
 export { findProgramSport } from './find-program-sport.ts';
 export { findRoleGrant } from './find-role-grant.ts';
 export { findSeason, type SeasonRow } from './find-season.ts';
+export { findSeasonSport, type SeasonSportRow } from './find-season-sport.ts';
 export { findLineageRosterVisibility } from './find-lineage-roster-visibility.ts';
 export { findLineageTeamIds } from './find-lineage-team-ids.ts';
 export { setLineageRosterVisibility } from './set-lineage-roster-visibility.ts';

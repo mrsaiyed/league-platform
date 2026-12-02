@@ -173,6 +173,8 @@ async function takeTheGame(
     case 'game-closed':
       return { ok: false, code: 'reopen-first' };
     case 'game-postponed':
+    // A sport with no tracker (step 2.291): no plays are ever taken for it.
+    case 'final-score-only':
       return { ok: false, code: 'game-not-live' };
     case 'season-archived':
       return { ok: false, code: 'season-archived' };

@@ -50,6 +50,7 @@ export function PeopleImportReport({
 }) {
   const none = t('admin.import.none');
   const chosen = new Map(kept?.duplicates.map((d) => [d.rowNumber, d.personId]));
+  const answered = new Map(kept?.sameInFile.map((g) => [g.rowNumber, g.onePerson]));
   return (
     <section
       aria-labelledby="people-import-report"
@@ -153,24 +154,44 @@ export function PeopleImportReport({
               </fieldset>
             ) : null}
             {view.sameInFile.length > 0 ? (
-              <section
-                aria-labelledby="people-same-in-file"
-                data-people-same={view.sameInFile.length}
-              >
-                <h3 id="people-same-in-file">{t('admin.import.people.sameInFileTitle')}</h3>
+              // S-295: each group of one name is answered, never merged unasked; the
+              // answer goes with the group's first row, and a refused page puts it back.
+              <fieldset data-people-same={view.sameInFile.length}>
+                <legend>{t('admin.import.people.sameInFileTitle')}</legend>
                 <p>{t('admin.import.people.sameInFileHelp')}</p>
-                <ul>
-                  {view.sameInFile.map((g) => (
-                    <li key={g.rowNumbers.join('-')} dir="auto">
-                      {t('admin.import.people.sameInFileRow', {
-                        rows: nameList.format(g.rowNumbers.map(String)),
-                        first: g.firstName,
-                        last: g.lastName,
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              </section>
+                {view.sameInFile.map((g) => {
+                  const firstRow = g.rowNumbers[0] ?? 0;
+                  return (
+                    <fieldset key={firstRow} data-same-group={firstRow}>
+                      <legend dir="auto">
+                        {t('admin.import.people.sameInFileRow', {
+                          rows: nameList.format(g.rowNumbers.map(String)),
+                          first: g.firstName,
+                          last: g.lastName,
+                        })}
+                      </legend>
+                      <label className="staff-field">
+                        <input
+                          type="radio"
+                          name={`same-${firstRow}`}
+                          value="one"
+                          defaultChecked={answered.get(firstRow) === true}
+                        />{' '}
+                        <span>{t('admin.import.people.sameInFileOne')}</span>
+                      </label>
+                      <label className="staff-field">
+                        <input
+                          type="radio"
+                          name={`same-${firstRow}`}
+                          value="apart"
+                          defaultChecked={answered.get(firstRow) === false}
+                        />{' '}
+                        <span>{t('admin.import.people.sameInFileApart')}</span>
+                      </label>
+                    </fieldset>
+                  );
+                })}
+              </fieldset>
             ) : null}
             {view.unlikelyAges.length > 0 ? (
               <fieldset data-unlikely-ages={view.unlikelyAges.length}>

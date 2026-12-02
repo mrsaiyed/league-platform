@@ -14,6 +14,7 @@ import { isDecided } from '../game-fields.ts';
 import { gameScope, mayChangeGames, mayViewScoring, readOnlyStateOf } from '../policy.ts';
 import type { GameLine, GameRecord, GameRosterPlayer, GamesTx } from '../ports.ts';
 import { effectiveRulesOf } from '../season-rules-of.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 import { scoringNameSettingsOf } from '../queries/read-scoring-name-view.ts';
 
 export type BoxScoreSheet = {
@@ -41,6 +42,11 @@ export type BoxScoreSheet = {
    * boxes refuse a tie at once when they do not, before asking "Make this final?".
    */
   readonly allowTies: boolean;
+  /**
+   * Its sport has no tracker (step 2.291, P7 §5.2): it takes its final score only, on
+   * Games. Its sheet then holds no players, lines or columns, and is never "tracked".
+   */
+  readonly finalScoreOnly: boolean;
   /**
    * Null when the sheet can be saved; otherwise why not: the game is cancelled,
    * postponed (it waits for a new date and is not played yet: step 2.158), tracked live
@@ -71,10 +77,16 @@ export const getBoxScoreSheet = defineCommand({
     if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
     // One after another: they share the transaction's one connection.
     const rules = await effectiveRulesOf(tx, game);
-    const players = await tx.games.listRoster(game.id, await scoringNameSettingsOf(tx));
-    const lines = await tx.games.listLines(game.id);
-    const tracked = game.status === 'live' || (await tx.games.hasPlays(game.id));
-    const columns = boxScoreColumns(rules.statistics);
+    const finalScoreOnly = await seasonFinalScoreOnly(tx, game.seasonId);
+    const players = finalScoreOnly
+      ? []
+      : await tx.games.listRoster(game.id, await scoringNameSettingsOf(tx));
+    const lines = finalScoreOnly ? [] : await tx.games.listLines(game.id);
+    const tracked =
+      !finalScoreOnly && (game.status === 'live' || (await tx.games.hasPlays(game.id)));
+    const columns = finalScoreOnly
+      ? { statKeys: [], minutes: false }
+      : boxScoreColumns(rules.statistics);
     const saved = lines.flatMap((line) => Object.keys(line.stats));
     const statKeys = [...new Set([...columns.statKeys, ...saved])];
     const readOnly = await readOnlyStateOf(tx);
@@ -112,6 +124,7 @@ export const getBoxScoreSheet = defineCommand({
       minutes: columns.minutes || lines.some((line) => line.secondsPlayed !== null),
       locked,
       allowTies: rules.allowTies,
+      finalScoreOnly,
     });
   },
 });

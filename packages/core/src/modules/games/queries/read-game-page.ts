@@ -13,6 +13,7 @@ import {
   type TeamStatsSetting,
   type Viewer,
 } from '../../people/index.ts';
+import { isFinalScoreOnly } from '@srleagues/contracts';
 import { recordingOf } from '../game-fields.ts';
 import type { MarkResult } from '../corrected-mark.ts';
 import { statisticsKept } from '../statistics-kept.ts';
@@ -135,6 +136,11 @@ export type GamePage = {
     readonly status: string;
     /** final-score, box-score or live, as the season's rules spell it. */
     readonly recording: ReturnType<typeof recordingOf>;
+    /**
+     * Present, and true, when its sport has no tracker (step 2.291, P7 §5.2): its final
+     * score only, no box score and no plays.
+     */
+    readonly finalScoreOnly?: true;
     readonly startsAt: string | null;
     /** Present, and true, when the day was worked out because the old site recorded none (S-216). */
     readonly dayNotRecorded?: true;
@@ -464,6 +470,7 @@ export async function readGamePage(
       seasonId: game.seasonId,
       status: game.status,
       recording: recordingOf(game.captureMode),
+      ...(isFinalScoreOnly(season?.sportKey) ? { finalScoreOnly: true as const } : {}),
       startsAt: game.startsAt,
       ...(game.dayNotRecorded === true ? { dayNotRecorded: true as const } : {}),
       ...(game.forfeitOldScore === undefined ? {} : { forfeitOldScore: game.forfeitOldScore }),

@@ -52,6 +52,7 @@ export const enActivity = {
     'Added the games of a fixtures file to the schedule draft',
   'activity.imports.apply_people_import': 'Added the people and teams of an import',
   'activity.imports.discard_fixture_import': 'Gave up on a fixtures file that was not read',
+  'activity.imports.discard_people_import': 'Gave up on a people file that was not read',
   'activity.imports.record_imported_scores': 'Recorded final scores from a fixtures import',
   'activity.imports.start_fixture_import': 'Uploaded a fixtures file to import',
   'activity.imports.start_people_import': 'Uploaded a people and teams file to import',

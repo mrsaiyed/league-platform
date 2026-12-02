@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SavedNotice } from '../../server/saved-notice.ts';
-import { importNotice, importSaid, noImport } from './import-notice.ts';
+import { importAbout, importNotice, importSaid, noImport } from './import-notice.ts';
+import { peopleChoicesOf } from './run-import-action.ts';
 
 const id = '0b0c4f7e-1d2a-4c3b-9e8f-7a6b5c4d3e2f';
 const left = (said: string, thing: string = id): SavedNotice => ({ screen: 'import', thing, said });
@@ -61,5 +62,47 @@ describe('the fixture import answer (T-434)', () => {
     ]) {
       expect(importNotice(left(said), id), said).toBeUndefined();
     }
+  });
+});
+
+describe('rows of one name in a people file (step 2.296, S-295)', () => {
+  it('reads each group answer from the form, and nothing it did not send', () => {
+    expect(
+      peopleChoicesOf({ 'same-2': 'one', 'same-7': 'apart', 'same-9': 'maybe', 'same-x': 'one' })
+        .sameInFile,
+    ).toEqual([
+      { rowNumber: 2, onePerson: true },
+      { rowNumber: 7, onePerson: false },
+    ]);
+  });
+
+  it('a refused apply keeps every answer, and says its own words', () => {
+    const refused = {
+      ok: false as const,
+      code: 'same-name-unconfirmed',
+      importId: id,
+      rowNumber: 9,
+      kept: {
+        duplicates: [{ rowNumber: 4, personId: 'new' }],
+        agesConfirmed: true,
+        sameInFile: [
+          { rowNumber: 2, onePerson: true },
+          { rowNumber: 7, onePerson: false },
+        ],
+      },
+    };
+    const notice: SavedNotice = {
+      ...left(importSaid(refused, 'apply-people')),
+      about: importAbout(refused),
+    };
+    expect(importNotice(notice, id)).toEqual({
+      key: 'admin.import.error.same-name-unconfirmed',
+      problem: true,
+      rowNumber: 9,
+      kept: refused.kept,
+    });
+    expect(
+      importNotice(left(importSaid({ ok: false, code: 'same-name-choices-differ' }, 'x')), id)?.key,
+    ).toBe('admin.import.error.same-name-choices-differ');
   });
 });
