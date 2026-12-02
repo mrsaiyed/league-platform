@@ -160,9 +160,29 @@ const excused = new Map([
     'only locks, in id order, the games #2 then writes with the league named (step 2.278)',
   ],
   ['lock-team-games.ts#2', "keyed by the game ids #1's league-filtered read chose (step 2.278)"],
-  ['insert-published-games.ts#4', 'the home team read for its division; games_home_team refuses'],
-  ['insert-published-games.ts#5', 'the away team read for its division; games_away_team refuses'],
-  ['insert-published-games.ts#6', "a court found at the game's venue; games_court refuses"],
+  [
+    'insert-published-games.ts#4',
+    "the round's playoff stage read for a new game (step 2.302); games_stage refuses another season's",
+  ],
+  ['insert-published-games.ts#5', 'the home team read for its division; games_home_team refuses'],
+  ['insert-published-games.ts#6', 'the away team read for its division; games_away_team refuses'],
+  ['insert-published-games.ts#7', "a court found at the game's venue; games_court refuses"],
+  [
+    'insert-published-games.ts#8',
+    "the season's highest game number; games_season refuses another league's season",
+  ],
+  [
+    'list-round-games.ts#2',
+    "the games of the round #1 found in the league (step 2.302); games_round refuses another league's",
+  ],
+  [
+    'move-games-to-stage.ts#2',
+    "the stage #1 made for the league's season (step 2.302); a season of another league has none",
+  ],
+  [
+    'move-games-to-stage.ts#3',
+    "games of the season whose stage #2 found (step 2.302); games_stage refuses another league's",
+  ],
   ['insert-roster-entry.ts#1', "the sort over the entry's own team; roster_entries_team refuses"],
   [
     'insert-award-type.ts#1',
@@ -383,7 +403,7 @@ const excused = new Map([
 // 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
 // T-923): 153.
-const mostExcused = 156;
+const mostExcused = 161;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -426,7 +446,9 @@ const reviewedFiles = new Map(
     ['lock-team-games.ts', 2, '#2:9d7c6560'],
     ['find-table-player.ts', 3, '#1:25235fe9 #2:9f5402e5 #3:c6fdbf4f'],
     ['games-for-lists.ts', 5, '#2:737306aa #3:53141c2d #4:25c7777a #5:4ea42f7d'],
-    ['insert-published-games.ts', 7, '#4:c7893d9a #5:57bc3665 #6:06f4d20d'],
+    ['insert-published-games.ts', 8, '#4:391ac14f #5:c7893d9a #6:57bc3665 #7:06f4d20d #8:1b50c18a'],
+    ['list-round-games.ts', 2, '#2:18db62d0'],
+    ['move-games-to-stage.ts', 3, '#2:8dccb6a3 #3:edf4eadd'],
     ['insert-award-type.ts', 1, '#1:7e157198'],
     ['insert-award.ts', 1, '#1:181a1de5'],
     ['insert-sponsor.ts', 1, '#1:7195bd28'],

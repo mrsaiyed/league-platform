@@ -66,6 +66,19 @@ export type NewCoinFlip = {
   readonly accountId: string;
 };
 
+/** A game of a round, as marking the round "Playoffs" reads it (step 2.302, S-298). */
+export type RoundGame = {
+  readonly id: string;
+  readonly status: string;
+  readonly homeScore: number | null;
+  readonly awayScore: number | null;
+  /** True while the game is in its season's playoff stage. */
+  readonly playoff: boolean;
+};
+
+/** A season's two stages (T3 §8): the regular season and its playoffs. */
+export type StageType = 'regular' | 'playoff';
+
 export type StandingsStore = {
   /**
    * Holds the season's standings for the rest of the transaction, so two results
@@ -108,6 +121,24 @@ export type StandingsStore = {
   /** Moves the season's coin flip to the bin (T-45): false if not there or already in it. */
   readonly binCoinFlip: (seasonId: string, flipId: string) => Promise<boolean>;
   /** Makes the season's standings rows exactly these: one per team, others removed. */
+  /**
+   * Every game of the season's round, in the bin or not, in id order (step 2.302);
+   * undefined when the round is not of this season.
+   */
+  readonly listRoundGames: (
+    seasonId: string,
+    roundId: string,
+  ) => Promise<readonly RoundGame[] | undefined>;
+  /**
+   * Moves the season's games to its stage of `type`, making the stage first if the
+   * season has none (step 2.302). A decided game moved needs its correction in the same
+   * transaction (S-7): the caller writes it.
+   */
+  readonly moveGamesToStage: (
+    seasonId: string,
+    gameIds: readonly string[],
+    type: StageType,
+  ) => Promise<void>;
   readonly replaceRows: (seasonId: string, rows: readonly StandingsRow[]) => Promise<void>;
   /** Makes the season's player totals exactly these: one per person, others removed. */
   readonly replaceTotals: (
@@ -126,7 +157,7 @@ export type StandingsTx = CommandTx & {
   readonly standings: StandingsStore;
   readonly games: Pick<
     GamesStore,
-    'findSeason' | 'listDecided' | 'listDecidedLines' | 'seasonArchived'
+    'findSeason' | 'listDecided' | 'listDecidedLines' | 'seasonArchived' | 'addCorrection'
   >;
   readonly scoringSessions: Pick<ScoringSessionsStore, 'lockGame'>;
   readonly access: AccessReader;

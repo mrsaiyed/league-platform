@@ -94,6 +94,8 @@ When the regular season ends, the admin creates a **bracket**: choose how many t
 
 **S-4 (agreed, changed November 12): the admin chooses the playoff format.** The choices are single elimination, double elimination, best-of series, pool play followed by a bracket, or custom. With each: how many teams qualify, seeding from the standings or by hand, a fixed bracket or reseeding each round, and whether there is a third-place game. They are built in this order: single elimination and custom first, then double elimination and best-of series, then pool play. "Custom" means the admin lays out the rounds and games by hand and says who advances, so any format can be run from the first release, even before we automate it.
 
+**Playoff weeks kept apart (S-298, decided for you, December 2, 2026; step 2.302).** A season has its regular season and, once a round is marked "Playoffs", a playoff stage beside it. Whoever may publish the schedule (the owner, an admin, a scheduler) marks a round "Playoffs" and can take the mark off: every game of the round moves with it. While no game of the round is final or a forfeit the mark goes on and off freely; after that a reason is needed, each decided game moved keeps a correction with that reason (S-7), and the standings are worked out again at once. Standings count the regular season only (S-9 counts final games of the regular season); a player's season totals still count every final game until the statistics offer "Regular season · Playoffs · All" (step 2.303). In an archived season the mark changes only with a reason, as every standings correction (O-12).
+
 ## 5. Game day
 
 ### 5.1 Before the game

@@ -37,6 +37,11 @@ export type GameRecord = {
    * corrected or moved to the bin until the overturn is taken off. Read by `find` only.
    */
   readonly overturned?: boolean;
+  /**
+   * True for a game in its season's playoff stage (step 2.302, S-298): the standings leave
+   * it out. Read by `listDecided` only; absent for a regular-season game.
+   */
+  readonly playoff?: boolean;
 };
 
 /**
