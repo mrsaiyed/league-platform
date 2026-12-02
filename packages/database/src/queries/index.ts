@@ -326,7 +326,6 @@ export { listAwardTypes } from './list-award-types.ts';
 export { listKeptAwardNotes } from './list-kept-award-notes.ts';
 export { listSeasonAwards } from './list-season-awards.ts';
 export { seasonNotBinned } from './season-not-binned.ts';
-export { currentContentSeason } from './current-content-season.ts';
 export { findSponsor } from './find-sponsor.ts';
 export { insertSponsor } from './insert-sponsor.ts';
 export { insertTransferredSponsor } from './insert-transferred-sponsor.ts';

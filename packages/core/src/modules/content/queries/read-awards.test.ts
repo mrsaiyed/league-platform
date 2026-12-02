@@ -43,7 +43,6 @@ const content: ContentStore = {
   seasonThere: async () => false,
   seasonHoldsAll: async () => false,
   clearAwardNote: async () => false,
-  currentSeason: async () => undefined,
   listSponsors: async () => [],
   findSponsor: async () => undefined,
   insertTransferredSponsor: async () => false,

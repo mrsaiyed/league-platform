@@ -1589,20 +1589,20 @@ const gameCommandRows: readonly Row[] = [
     needs: 'content.edit',
     prepare: async (league) => {
       await sponsorIn(league);
-      return { input: { sponsorId: await sponsorIn(league), direction: 'up' } };
+      return { input: { sponsorId: await sponsorIn(league), direction: 'up', version: 1 } };
     },
     run: (c, i) => moveSponsor(c, i, contentDeps),
   },
   // What League settings → Your site draws for sponsors: `content.edit`; a read, so it works
-  // in an archived or suspended league too. A sponsor of the current season, so its fields
-  // are compared, not an empty list.
+  // in an archived or suspended league too. A season holding a sponsor, so its fields are
+  // compared, not an empty list.
   {
     command: 'content.read_sponsors',
-    name: "read the current season's sponsors",
+    name: "read a season's sponsors",
     needs: 'content.edit',
     prepare: async (league) => {
       await sponsorIn(league);
-      return { input: {} };
+      return { input: { seasonId: await sponsorsSeason(league) } };
     },
     run: (c, i) => readSponsors(c, i, contentDeps),
   },

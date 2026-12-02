@@ -719,8 +719,6 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'content.read_sponsors': {
     all: [
       'mayEdit',
-      'season.id',
-      'season.name',
       'sponsors[].divisionId',
       'sponsors[].divisionName',
       'sponsors[].id',

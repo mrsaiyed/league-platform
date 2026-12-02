@@ -117,7 +117,6 @@ registerIsolationCase({
   run: async (scope, target) => {
     const store = contentStore(scope);
     return [
-      await store.currentSeason(),
       await store.listSponsors(target.seasonId),
       await store.findSponsor(target.sponsorId),
       await store.updateSponsor(target.sponsorId, change, 1),
@@ -129,8 +128,8 @@ registerIsolationCase({
 });
 
 registerCommandCase(readSponsors, harnessTx, {
-  name: "read the league's sponsors as its owner",
-  input: () => ({}),
+  name: "read the target season's sponsors as its owner",
+  input: (target) => ({ seasonId: target.seasonId }),
 });
 
 registerCommandCase(addSponsor, harnessTx, {
@@ -150,7 +149,7 @@ registerCommandCase(removeSponsor, harnessTx, {
 
 registerCommandCase(moveSponsor, harnessTx, {
   name: "move the target's sponsor",
-  input: (target) => ({ sponsorId: target.sponsorId, direction: 'up' as const }),
+  input: (target) => ({ sponsorId: target.sponsorId, direction: 'up' as const, version: 1 }),
 });
 
 registerCommandCase(bringTransferredSponsors, harnessTx, {

@@ -90,9 +90,6 @@ export type SponsorChange = {
   readonly link: string | null;
 };
 
-/** The league's current season, as League settings names it. */
-export type ContentSeason = { readonly id: string; readonly name: string };
-
 export type ContentStore = {
   /** Every award the league gives, by its order. */
   listAwardTypes(): Promise<readonly AwardTypeRecord[]>;
@@ -112,8 +109,6 @@ export type ContentStore = {
   /** Whether the season is the league's and not in the bin. */
   seasonThere(seasonId: string): Promise<boolean>;
   /** Whether every round and team given is that season's (a binned team still is). */
-  /** The league's current season when it is not in the bin. */
-  currentSeason(): Promise<ContentSeason | undefined>;
   /** A season's sponsors not removed, in their order. */
   listSponsors(seasonId: string): Promise<readonly SponsorRecord[]>;
   /** A sponsor not removed. */
@@ -131,7 +126,7 @@ export type ContentStore = {
   ): Promise<number | undefined>;
   /** Marks it removed at that version; false when it changed since or is gone. */
   removeSponsor(sponsorId: string, version: number): Promise<boolean>;
-  /** Puts it at that place in its season's order. */
+  /** Puts it at that place in its season's order, a new version (a stale move is refused). */
   setSponsorOrder(sponsorId: string, sortOrder: number): Promise<void>;
   /** Whether every division given is that season's own. */
   seasonHoldsDivisions(seasonId: string, divisionIds: readonly string[]): Promise<boolean>;

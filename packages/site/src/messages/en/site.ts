@@ -85,6 +85,7 @@ export const enSite = {
   'front.what.standingsLine': 'Worked out from every result.',
   'front.what.statistics': 'Statistics',
   'front.what.statisticsLine': 'Each player’s numbers, game by game.',
+  'home.allSponsors': 'All sponsors',
   'home.call.action': 'Meet the teams',
   'home.call.text': 'Rosters, records and results for every team in the league.',
   'home.call.title': 'Every team has a story.',
@@ -131,6 +132,8 @@ export const enSite = {
   // result is still awaited, so its label is true of both.
   'home.results.kicker': 'Latest games',
   'home.seeTeams': 'See the teams',
+  'home.sponsors': 'Sponsors',
+  'home.sponsors.kicker': 'Thank you',
   'home.standings': 'The standings',
   'home.standings.kicker': 'The race for the top',
   'home.standingsEmpty': 'The standings appear here once games have been played.',
@@ -224,6 +227,12 @@ export const enSite = {
   'shell.suspendedNoticeWriteTo': 'Who to write to',
   'site.poweredBy': 'Powered by SR Leagues',
   // Step 2.96: two pages of local work and tests only, never in staging or production.
+  'sponsors.empty': 'No sponsors for this season yet.',
+  'sponsors.heading': 'Sponsors.',
+  'sponsors.lead': 'The businesses that support this season.',
+  'sponsors.listTitle': 'This season’s sponsors',
+  'sponsors.noSeason': 'There is no season to show yet.',
+  'sponsors.ofDivision': '{tier}, {division}',
   'standIn.keptEmails.code': 'Its code',
   'standIn.keptEmails.empty': 'No email has been kept yet.',
   'standIn.keptEmails.intro':

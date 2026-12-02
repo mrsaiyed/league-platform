@@ -65,7 +65,6 @@ export function sponsorsWorld(
     clearAwardNote: async () => false,
     seasonThere: async (id) => id === seasonId,
     seasonHoldsAll: async () => true,
-    currentSeason: async () => ({ id: seasonId, name: 'Made-up Season' }),
     listSponsors: async (id) => live(id).map(shown),
     findSponsor: async (id) => {
       const r = rows.find((x) => x.id === id && !x.removed);
@@ -100,7 +99,7 @@ export function sponsorsWorld(
     },
     setSponsorOrder: async (id, sortOrder) => {
       const r = rows.find((x) => x.id === id);
-      if (r !== undefined) r.sortOrder = sortOrder;
+      if (r !== undefined) Object.assign(r, { sortOrder, version: r.version + 1 });
     },
     seasonHoldsDivisions: async () => true,
   };

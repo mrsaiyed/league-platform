@@ -40,6 +40,7 @@ import { CrestPanel } from './crest-panel.tsx';
 import { crestPlace } from './crest-place.ts';
 import { AwardsPanel, awardsViewOf } from './awards-panel.tsx';
 import { awardsPlace } from './awards-place.ts';
+import { SponsorsPanel, sponsorsBlocksOf } from './sponsors-panel.tsx';
 import { archiveAsk, publishAsk, PublishPanel, publishPlace } from './publish-panel.tsx';
 import {
   areaOf,
@@ -271,6 +272,10 @@ export async function SettingsPage({
   // fix 1: `content.edit` alone reaches the rename); no row otherwise.
   const awardsShown = await awardsViewOf(view);
   const awardsNotice = takeNotice(context, 'awards');
+  // The current seasons' sponsors (step 2.283), drawn in Your site: read only for whoever
+  // may edit them, as the awards are; none otherwise.
+  const sponsorsBlocks = leagueRow === 'site' ? await sponsorsBlocksOf(view) : undefined;
+  const sponsorsNotice = takeNotice(context, 'sponsors');
   const saved = profileSaved(notice?.said);
   const settingSaid = settingSaved(
     notice,
@@ -651,6 +656,14 @@ export async function SettingsPage({
                   league={view.context.league}
                   name={shown.league.name}
                   mayChange={shown.mayEdit}
+                />
+              )}
+              {leagueRow !== 'site' || sponsorsBlocks === undefined ? null : (
+                <SponsorsPanel
+                  league={view.context.league}
+                  blocks={sponsorsBlocks}
+                  mayChange={!locked}
+                  said={sponsorsNotice !== undefined}
                 />
               )}
               {leagueRow !== 'awards' || awardsShown === undefined ? null : (

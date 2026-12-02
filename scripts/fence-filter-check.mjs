@@ -226,6 +226,7 @@ const excused = new Map([
     'scoring-session-summary.ts',
     'team-summary.ts',
     'venue-summary.ts',
+    'sponsor-row.ts',
   ),
   ...wholeFiles(
     'an SQL piece the people queries select, joined to their rows; their filters are checked',
@@ -382,7 +383,7 @@ const excused = new Map([
 // 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
 // T-923): 153.
-const mostExcused = 155;
+const mostExcused = 156;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

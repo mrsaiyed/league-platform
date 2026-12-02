@@ -46,6 +46,7 @@ import {
 } from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { noAwards } from './awards.ts';
+import { noSponsors } from './sponsors.ts';
 // In alphabetical order by file, a new one in its place, never at the end (step 2.188). A
 // new area's stand-in is wired in standInPorts beside the areas like it, not at the end.
 import { accessOfVia } from './access-of.ts';
@@ -751,6 +752,8 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     },
     // The made-up stand-in keeps no awards (step 2.282): the awards page is "not found".
     awards: noAwards,
+    // Nor sponsors (step 2.283): the sponsors page is "not found".
+    sponsors: noSponsors,
     signUpMadeUpMember,
     startKeeping: made.startKeeping,
     signUpMadeUpStaff: async () => {

@@ -664,6 +664,8 @@ const cases = [
   ['visitor', '/north-valley/standings?season=nope', 404, [notFound]],
   // A season's awards (step 2.282): the made-up stand-in keeps none, so there is no page.
   ['visitor', '/north-valley/awards', 404, [notFound]],
+  // A season's sponsors (step 2.283): the made-up stand-in keeps none, so there is no page.
+  ['visitor', '/north-valley/sponsors', 404, [notFound]],
   [
     'visitor',
     '/north-valley/stats',

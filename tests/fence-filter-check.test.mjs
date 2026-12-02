@@ -78,7 +78,7 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * function of 0052 that counts the transaction's own account's starts in every league, by
  * design (T-923, 153).
  */
-const reviewedExcused = 155;
+const reviewedExcused = 156;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

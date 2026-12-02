@@ -5,7 +5,6 @@ import type { ContentStore } from '@srleagues/core';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   clearAwardNote,
-  currentContentSeason,
   findAwardType,
   findSponsor,
   insertAward,
@@ -36,7 +35,6 @@ export function contentStore(scope: LeagueScope): ContentStore {
     clearAwardNote: (awardId) => clearAwardNote(scope, awardId),
     seasonThere: (seasonId) => seasonNotBinned(scope, seasonId),
     seasonHoldsAll: (seasonId, parts) => seasonHoldsAll(scope, seasonId, parts),
-    currentSeason: () => currentContentSeason(scope),
     listSponsors: (seasonId) => listSponsors(scope, seasonId),
     findSponsor: (sponsorId) => findSponsor(scope, sponsorId),
     insertTransferredSponsor: (sponsor) => insertTransferredSponsor(scope, sponsor),

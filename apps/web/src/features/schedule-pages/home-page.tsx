@@ -36,6 +36,7 @@ import { HomeLeaders } from './home-leaders.tsx';
 import { homeLeadersPlace, homeNextGames, homeNextTitle, homeResults } from './home-lists.ts';
 import { GameList } from './schedule-views.tsx';
 import { awardsLinkOf } from '../awards-pages/index.ts';
+import { SponsorList } from '../sponsors-pages/index.ts';
 
 /** The columns the home page's compact standings keep. */
 const compactColumns: readonly string[] = ['played', 'wins', 'losses', 'winPercentage'];
@@ -84,7 +85,7 @@ export async function HomePage({
   const { name, design, texts } = await siteOf(addressee, await leagueSites());
   // The league's own line under its name (step 2.285), else ours.
   const description = texts?.description ?? undefined;
-  const { publicStats, publicSchedule, logos, awards } = await webPorts();
+  const { publicStats, publicSchedule, logos, awards, sponsors } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
@@ -170,6 +171,10 @@ export async function HomePage({
     season,
     await awards.seasonAwardsOf(addressee.id, season.id),
   );
+  // The season's sponsors (step 2.283): only when the league's switch is on and the season
+  // shown has sponsors; the whole list is also on the sponsors page.
+  const seasonSponsors = (await sponsors.seasonSponsorsOf(addressee.id, season.id)) ?? [];
+  const sponsorsHref = leagueUrl(addressee, 'sponsors', { season: askedSeason });
   return (
     <main className="site-wide">
       <Hero
@@ -338,6 +343,15 @@ export async function HomePage({
           statsHref={statsHref}
           waitFor={leadersWaitFor}
         />
+        {seasonSponsors.length === 0 ? null : (
+          <Section
+            title={t('home.sponsors')}
+            kicker={t('home.sponsors.kicker')}
+            more={{ href: sponsorsHref, label: t('home.allSponsors') }}
+          >
+            <SponsorList sponsors={seasonSponsors} place="home" />
+          </Section>
+        )}
         <CallBand
           title={t('home.call.title')}
           text={t('home.call.text')}

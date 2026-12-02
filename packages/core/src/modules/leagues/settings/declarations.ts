@@ -311,6 +311,22 @@ export const siteAwards = defineSetting({
   protectiveOrder: [true, false],
 });
 
+/**
+ * Whether the league shows its sponsors (step 2.283, T-935, decided for you): the `sponsors`
+ * feature switch (P4 §6). On to start, so sponsors brought from an old site show at once;
+ * the home's list and the sponsors page appear only when the season shown has sponsors.
+ * Off, the sponsors page is "not found". Read the protective way, as `site.awards` is.
+ */
+export const siteSponsors = defineSetting({
+  key: 'site.sponsors',
+  type: z.boolean(),
+  default: true,
+  levels: ['league'],
+  permission: 'league.settings',
+  label: 'setting.site.sponsors.label',
+  protectiveOrder: [true, false],
+});
+
 export const declaredSettings = settingRegistry([
   membersStartPage,
   whoMayScore,
@@ -329,4 +345,5 @@ export const declaredSettings = settingRegistry([
   siteDoNotIndex,
   playerPages,
   siteAwards,
+  siteSponsors,
 ]);

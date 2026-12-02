@@ -128,6 +128,7 @@ export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
   },
   'site.doNotIndex': { section: 'privacy', row: 'do-not-index', line: true },
   'site.awards': { section: 'privacy', row: 'awards-page' },
+  'site.sponsors': { section: 'privacy', row: 'sponsors-page' },
   'site.notice': { section: 'privacy', row: 'site-notice' },
   'members.startPage': {
     section: 'privacy',

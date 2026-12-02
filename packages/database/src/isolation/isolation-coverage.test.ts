@@ -457,10 +457,6 @@ const reachNoLeagueData = new Map<unknown, string>([
     databasePackage.findCurrentSeasonId,
     "one id, its read filtered by scope.leagueId; reached only through leagues.start_season (own case); the harness's target season is not current, so a case of its own would reach nothing (step 2.130)",
   ],
-  [
-    databasePackage.currentContentSeason,
-    "one season, its read filtered by scope.leagueId; reached through content.read_sponsors and the content store (own cases); the harness's target season is not current, so a case of its own would reach nothing (step 2.283)",
-  ],
   [sponsorOf, 'turns a sponsor row already read into the returned shape; runs no SQL (step 2.283)'],
   [
     databasePackage.findSeasonIdBySlug,

@@ -2,7 +2,6 @@
 // news and media come later.
 export type {
   AwardTypeRecord,
-  ContentSeason,
   ContentStore,
   ContentTx,
   KeptAwardNote,
@@ -33,7 +32,11 @@ export {
   renameAwardType,
   type RenameAwardTypeError,
 } from './commands/rename-award-type.ts';
-export { readSponsors, type SponsorsView } from './queries/read-sponsors.ts';
+export {
+  readSponsors,
+  type ReadSponsorsError,
+  type SponsorsView,
+} from './queries/read-sponsors.ts';
 export {
   bringTransferredSponsors,
   type BringTransferredSponsorsError,
