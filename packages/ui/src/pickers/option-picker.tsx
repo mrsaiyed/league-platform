@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react';
 
 // Round and season pickers. A plain form that goes to an address with the choice in it, so
-// it works before any script has loaded and the page decides what each choice shows.
+// it works before any script has loaded and the page decides what each choice shows. The
+// list is never filled in again by the browser after Back (step 2.172, pickers-true.tsx).
 export type PickerOption = { readonly value: string; readonly label: string };
 
 export type OptionPickerProps = {
@@ -44,7 +45,7 @@ export function OptionPicker({
           <input key={key} type="hidden" name={key} value={v} />
         ))}
       <label htmlFor={id}>{label}</label>
-      <select id={id} name={name} defaultValue={value} dir="auto">
+      <select id={id} name={name} defaultValue={value} dir="auto" autoComplete="off">
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

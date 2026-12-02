@@ -22,16 +22,22 @@ const labels = {
 function MenuLinks({
   league,
   current,
+  season,
 }: {
   readonly league: LeagueAddressee;
   readonly current: MenuPage | null;
+  /** A past season chosen in the address: every link keeps it (step 2.172). */
+  readonly season: string | undefined;
 }) {
+  const kept = season === undefined ? {} : { season };
   return (
     <ul>
       {menuPages.map((page) => (
         <li key={page}>
           <a
-            href={page === 'home' ? leagueHomeStayUrl(league) : leagueUrl(league, page)}
+            href={
+              page === 'home' ? leagueHomeStayUrl(league, season) : leagueUrl(league, page, kept)
+            }
             aria-current={page === current ? 'page' : undefined}
           >
             {t(labels[page])}
@@ -212,7 +218,7 @@ export function SiteHeader({
             <span className="ui-visually-hidden">{t('nav.menu')}</span>
           </summary>
           <nav className="site-menu-panel" aria-label={t('nav.menu')}>
-            <MenuLinks league={league} current={current} />
+            <MenuLinks league={league} current={current} season={season?.past?.slug} />
             {account === null ? (
               <a className="site-menu-sign-in" href={signInHref}>
                 {t('account.signInOrCreate')}
@@ -249,7 +255,7 @@ export function SiteHeader({
       </div>
       <nav className="site-tabs" aria-label={t('nav.menu')}>
         <div className="site-column">
-          <MenuLinks league={league} current={current} />
+          <MenuLinks league={league} current={current} season={season?.past?.slug} />
         </div>
       </nav>
     </header>

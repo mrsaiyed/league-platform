@@ -15,6 +15,8 @@ export { currentMenuPage, type MenuPage } from './current-menu-page.ts';
 export { DesignStyle, displayStylesheet, displayStylesheetMark } from './design-style.tsx';
 export { headerSeason, type HeaderSeason } from './header-season.ts';
 export { LeagueNotice } from './league-notice.tsx';
+export { MenuCloser } from './menu-closer.tsx';
+export { PastSeasonLine } from './past-season-line.tsx';
 export { SiteNotice } from './site-notice.tsx';
 export { LegalNote, legalNoteHref, type LegalPage } from './legal-note.tsx';
 export { membershipsInWords, MyLeaguesList } from './my-leagues-list.tsx';

@@ -2,8 +2,13 @@
 // it shows as chosen, and where choosing another one goes. It is on every page of the menu,
 // because each of those is a page of one season. On one of the menu's own pages a new season
 // shows the same page, keeping the page's other choices (a team, a round, per game or
-// totals). On a page under one (a team) it goes to that menu page: a team of one season is
-// not always in another. Pages off the menu (a game, the admin) have no picker.
+// totals). On a team's page it stays on the team, whose page goes to the season's Teams
+// list when the team did not play it (step 2.172); on any other page under one it goes to
+// that menu page. Pages off the menu (a game, the admin) have no picker.
+//
+// While a past season is chosen (step 2.172, P2 section 4: a past season is the same
+// address with its season) the menu's links keep it, and a line under the header says so
+// with a link back to the current season.
 import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
 import type { PublicSeason } from '../../server/public-stats.ts';
 import { chooseSeason } from '../stats-pages/index.ts';
@@ -17,6 +22,15 @@ export type HeaderSeason = {
   readonly options: readonly { readonly value: string; readonly label: string }[];
   /** The page's other choices, carried along. */
   readonly keep: Readonly<Record<string, string>>;
+  /**
+   * A past season chosen in the address: its name, its short name (which the menu's links
+   * carry), and the same page in the season a visitor gets without asking. Null otherwise.
+   */
+  readonly past: {
+    readonly name: string;
+    readonly slug: string;
+    readonly currentHref: string;
+  } | null;
 };
 
 /** A choice in the address worth carrying: a plain name, and not the season itself. */
@@ -40,7 +54,8 @@ export function headerSeason(
   // season a visitor would get without asking.
   const shown =
     chooseSeason(seasons, query.get('season') ?? undefined) ?? chooseSeason(seasons, undefined);
-  if (shown === undefined) return null;
+  const usual = chooseSeason(seasons, undefined);
+  if (shown === undefined || usual === undefined) return null;
   const keep = new Map<string, string>();
   if (at.exact) {
     for (const [name, value] of query) {
@@ -50,10 +65,43 @@ export function headerSeason(
       }
     }
   }
+  const team = at.page === 'teams' && !at.exact ? teamOf(league, path) : undefined;
+  const action =
+    team === undefined ? leagueUrl(league, at.page) : leagueUrl(league, 'team', { team });
+  const kept = Object.fromEntries(keep);
+  const past =
+    shown === usual
+      ? null
+      : {
+          name: shown.name,
+          slug: shown.slug,
+          // A team's page is asked for the usual season by name: the team may not have
+          // played it, and only an asked season sends that to the Teams list.
+          currentHref:
+            team === undefined
+              ? leagueUrl(league, at.page, { query: kept })
+              : leagueUrl(league, 'team', { team, season: usual.slug }),
+        };
   return {
-    action: leagueUrl(league, at.page),
+    action,
     value: shown.slug,
     options: seasons.map((season) => ({ value: season.slug, label: season.name })),
-    keep: Object.fromEntries(keep),
+    keep: kept,
+    past,
   };
+}
+
+/** The team's short name of a team's page (`/{league}/teams/{team}`), else undefined. */
+function teamOf(league: LeagueAddressee, path: string): string | undefined {
+  const base = leagueUrl(league, 'teams').toLowerCase();
+  const bare = path.split(/[?#]/)[0] ?? '';
+  if (!bare.toLowerCase().startsWith(`${base}/`)) return undefined;
+  const rest = bare.slice(base.length + 1).replace(/\/+$/, '');
+  if (rest === '' || rest.includes('/')) return undefined;
+  try {
+    const team = decodeURIComponent(rest);
+    return team === '.' || team === '..' ? undefined : team;
+  } catch {
+    return undefined;
+  }
 }

@@ -15,6 +15,7 @@ export {
   gameView,
   hasResult,
   placeOf,
+  seasonClock,
   type GameView,
   type TeamLogoOf,
 } from './build-schedule.ts';

@@ -110,11 +110,31 @@ const statusOf = (value: string): GameStatus => statuses.find((s) => s === value
 /** How many games the home page lists in each of its two lists. */
 export const homeListSize = 5;
 
-function dayText(day: string): string {
+/**
+ * Whether a day is written with its year (step 2.172, T-918): always in a past season's
+ * pages (the clock says so), and on any page for a day of another year than today's.
+ */
+export function yearShown(day: string, clock: LeagueClock): boolean {
+  return clock.pastSeason === true || day.slice(0, 4) !== clock.today.slice(0, 4);
+}
+
+/** The league's clock for the pages of one season: a past one writes its dates' years. */
+export function seasonClock(
+  clock: LeagueClock,
+  season: { readonly isCurrent: boolean } | undefined,
+): LeagueClock {
+  return season === undefined || season.isCurrent ? clock : { ...clock, pastSeason: true };
+}
+
+const year = (day: string, clock: LeagueClock) =>
+  yearShown(day, clock) ? ({ year: 'numeric' } as const) : {};
+
+function dayText(day: string, clock: LeagueClock): string {
   return new Intl.DateTimeFormat(locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
+    ...year(day, clock),
     timeZone: 'UTC',
   }).format(new Date(`${day}T12:00:00Z`));
 }
@@ -157,10 +177,10 @@ export function roundSummary(
       return t.plural('schedule.gamesDayNotRecordedNoDate', games.length);
     }
     return guessed.length === 1
-      ? t.plural('schedule.gamesDayNotRecorded', games.length, { date: dayText(first) })
+      ? t.plural('schedule.gamesDayNotRecorded', games.length, { date: dayText(first, clock) })
       : t.plural('schedule.gamesDaysNotRecorded', games.length, {
-          first: dayText(first),
-          last: dayText(last),
+          first: dayText(first, clock),
+          last: dayText(last, clock),
         });
   }
   const first = days[0] ?? roundDate;
@@ -169,8 +189,8 @@ export function roundSummary(
   const count = dated.length;
   const summary = (): string => {
     if (first === null || last === null) return t.plural('schedule.gamesNoDate', count);
-    if (days.length <= 1) return t.plural('schedule.games', count, { date: dayText(first) });
-    const words = { first: dayText(first), last: dayText(last) };
+    if (days.length <= 1) return t.plural('schedule.games', count, { date: dayText(first, clock) });
+    const words = { first: dayText(first, clock), last: dayText(last, clock) };
     return days.length === 2
       ? t.plural('schedule.gamesOnTwoDays', count, words)
       : t.plural('schedule.gamesAcrossDays', count, words);
@@ -181,10 +201,11 @@ export function roundSummary(
 }
 
 /** "Oct 31": a day without its weekday, short enough to sit on a card's first line. */
-function shortDayText(day: string): string {
+function shortDayText(day: string, clock: LeagueClock): string {
   return new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric',
+    ...year(day, clock),
     timeZone: 'UTC',
   }).format(new Date(`${day}T12:00:00Z`));
 }
@@ -196,7 +217,7 @@ function whenOf(game: PublicGame, clock: LeagueClock): string {
     const day = dayOf(game, clock);
     return day === null
       ? t('schedule.postponedNoDate')
-      : t('schedule.postponedFrom', { date: shortDayText(day) });
+      : t('schedule.postponedFrom', { date: shortDayText(day, clock) });
   }
   // A game whose day the old site never recorded (S-216): its best-guess day and the mark,
   // never a time, which would read as fact (step 2.273).
@@ -204,20 +225,21 @@ function whenOf(game: PublicGame, clock: LeagueClock): string {
     const day = dayOf(game, clock);
     return day === null
       ? t('schedule.dayNotRecordedNoDate')
-      : t('schedule.dayNotRecorded', { date: dayText(day) });
+      : t('schedule.dayNotRecorded', { date: dayText(day, clock) });
   }
   if (game.startsAt !== null) {
     return new Intl.DateTimeFormat(locale, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
+      ...year(dayOf(game, clock) ?? clock.today, clock),
       hour: 'numeric',
       minute: '2-digit',
       timeZone: clock.timeZone,
     }).format(new Date(game.startsAt));
   }
   return game.localDate !== null
-    ? t('schedule.dateAndTimeToBeSet', { date: dayText(game.localDate) })
+    ? t('schedule.dateAndTimeToBeSet', { date: dayText(game.localDate, clock) })
     : t('schedule.dateToBeSet');
 }
 
@@ -290,7 +312,7 @@ export function gameView(
     whenText: whenOf(game, clock),
     // Beside a pill that says "Postponed" the old day is still never written bare.
     ...(status === 'postponed' && day !== null
-      ? { whenBesidePill: t('schedule.postponedFromDay', { date: shortDayText(day) }) }
+      ? { whenBesidePill: t('schedule.postponedFromDay', { date: shortDayText(day, clock) }) }
       : {}),
     ...(place === undefined ? {} : { placeText: place }),
     ...(game.number === null

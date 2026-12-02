@@ -2,7 +2,7 @@ import { leagueApiUrl, leagueUrl, publicViewer } from '@srleagues/core';
 import { teamTone } from '@srleagues/site';
 import { Emblem, EmptyPanel, NoValue, PageHead, Section } from '@srleagues/ui';
 import { cookies } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { logoAddresses } from '../../server/logos.ts';
 import { seasonsOfLeague } from '../../server/league-seasons.ts';
@@ -12,7 +12,12 @@ import { timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 import { myTeamCookieName } from '../../server/my-team-cookie.ts';
 import { playerPageHref } from '../../server/player-address.ts';
-import { BeingCorrectedNote, countBeingCorrected, GameList } from '../schedule-pages/index.ts';
+import {
+  BeingCorrectedNote,
+  countBeingCorrected,
+  GameList,
+  seasonClock,
+} from '../schedule-pages/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 import {
   buildRoster,
@@ -200,9 +205,16 @@ export async function TeamPage({
       return { head, stats, roster: buildRoster(roster) };
     },
   );
+  // A season chosen in the header's picker on a team's page keeps the team when it played
+  // that season (step 2.172); a season it did not play goes to that season's Teams list,
+  // never to "not found" for a team that exists. A wrong team asked with a season lands
+  // there too; asked without one it is "not found", as before.
+  if (read === undefined && asked !== undefined && asked !== '') {
+    return redirect(leagueUrl(addressee, 'teams', season.isCurrent ? {} : { season: season.slug }));
+  }
   if (read === undefined) return notFound();
   const { head, stats, roster } = read;
-  const clock = await publicSchedule.clockOf(addressee.id);
+  const clock = seasonClock(await publicSchedule.clockOf(addressee.id), season);
   const schedule = await publicSchedule.scheduleOf(addressee.id, season.id, clock.today);
   const teamLogos = logoAddresses(addressee, await logos.logosOf(addressee.id));
   const games = buildTeamGames(schedule, head.team.slug, clock, addressee, teamLogos.ofTeam);

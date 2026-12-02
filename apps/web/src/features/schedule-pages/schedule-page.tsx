@@ -16,7 +16,8 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
-import { buildScheduleView, parseRound } from './build-schedule.ts';
+import { buildScheduleView, parseRound, seasonClock } from './build-schedule.ts';
+import { RoundsKept } from './rounds-kept.tsx';
 import { GameList, RoundSections } from './schedule-views.tsx';
 
 /**
@@ -38,7 +39,7 @@ export async function SchedulePage({
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
   if (season === undefined && asked !== undefined && asked !== '') return notFound();
-  const clock = await publicSchedule.clockOf(addressee.id);
+  const clock = seasonClock(await publicSchedule.clockOf(addressee.id), season);
   const schedule =
     season === undefined
       ? undefined
@@ -140,6 +141,7 @@ export async function SchedulePage({
             </Section>
           )}
           <RoundSections leagueId={addressee.id} rounds={built.rounds} />
+          <RoundsKept />
         </>
       )}
     </main>
