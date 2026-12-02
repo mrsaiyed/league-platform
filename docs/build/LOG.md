@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 17:20 UTC — Step 2.298 landed (twentieth Opus lead): the preview's people count follows each same-name group's answer and gives a range while one is unanswered; giving up a fixtures import and a people import are separate actions.
+
 - 2026-12-02 17:13 UTC — Step 2.283 landed (twentieth Opus lead): the transfer brings a season's sponsors (title on the season, conference on its division by name, label as tier; logos listed, not fetched); the home and the sponsors page show the shown season's sponsors; League settings → Your site → Sponsors adds, renames, moves, removes (with a tick), sets the division, for current and past seasons; switch site.sponsors (migration 0056; T-935, S-294). Strongest-model look: 0 High, 2 Medium (fixed).
 
 - 2026-12-02 16:26 UTC — Step 2.296 landed (twentieth Opus lead): the people-import preview asks for each same-named group of rows 'one person' or 'different people'; adding refuses (same-name-unconfirmed) until each is answered, choices kept; differing choices in one group refused (same-name-choices-differ); giving up a people import is its own command needing people.import (S-295).
