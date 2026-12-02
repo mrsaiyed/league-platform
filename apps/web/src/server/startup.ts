@@ -233,6 +233,9 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
       ...(config.LOCAL_NO_CURRENT_SEASON === undefined
         ? {}
         : { noCurrentSeason: config.LOCAL_NO_CURRENT_SEASON }),
+      ...(config.LOCAL_LOCKED_LEAGUE === undefined
+        ? {}
+        : { lockedLeague: config.LOCAL_LOCKED_LEAGUE }),
       ...(config.LOCAL_UNDATED_GAME === undefined
         ? {}
         : { undatedGame: config.LOCAL_UNDATED_GAME }),

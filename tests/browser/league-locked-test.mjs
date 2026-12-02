@@ -10,6 +10,13 @@
 // - League settings → Privacy: switching names to Hidden (it shows less, R-26) is saved.
 // - The owner of the suspended league (Closed Gate): "has been taken down", and the
 //   banner's promise of an export leads to League settings → Export, which opens (S-277).
+// - A league with a current season, archived and then suspended (north-valley, by
+//   LOCAL_LOCKED_LEAGUE, step 2.167 fix 2): Teams, Schedule, Games, People, Settings,
+//   Venues and Divisions each say the sentence and offer no form that would be refused
+//   ("Add a team" is absent, where a live league's Teams has it and no sentence).
+// - A refused change posted directly (names shown in full again, by the form that saved
+//   Hidden) answers in the league's state's words, never "You are not allowed to do that.".
+// - Names switched to Hidden are saved with scripts off too.
 // - No page the owner opened answers "You are not allowed to do that.".
 // - Accessibility checks (T-186) and no sideways scrolling at phone width (A-2).
 // Pictures go to the lane's .local/ (never committed) when LOCKED_PICTURES names a folder.
@@ -42,6 +49,8 @@ const lockedLine =
   'This league is archived, so nothing here can be changed until it is un-archived.';
 const suspended = 'closed-gate';
 const downLine = 'This league has been taken down, so nothing here can be changed.';
+const withSeason = 'north-valley';
+const live = 'harbor-city';
 const notAllowed = 'You are not allowed to do that.';
 const phone = { width: 390, height: 844 };
 const pictures = process.env.LOCKED_PICTURES;
@@ -56,21 +65,29 @@ if (!process.argv.includes('--no-build')) {
 
 let server;
 let browser;
-const origin = `http://localhost:${await freePort()}`;
+let origin = '';
 
-if (built) {
+/** Starts the server with north-valley put in `lock` (LOCAL_LOCKED_LEAGUE); the old one stops. */
+async function serve(lock) {
+  server?.child.kill();
+  origin = `http://localhost:${await freePort()}`;
   server = startNext(['start', '--port', new URL(origin).port], {
     APP_ENV: 'test',
     PUBLIC_BASE_URL: origin,
+    LOCAL_LOCKED_LEAGUE: `${withSeason}:${lock}`,
   });
+  await waitFor(`${origin}/`, server);
+}
+
+if (built) {
   await step('starting the server and the browser', async () => {
-    await waitFor(`${origin}/`, server);
+    await serve('archived');
     browser = await launch();
   });
 }
 
 /** One admin page of the archived league: the sentence once, no form in its content. */
-async function lockedPage(page, path, name, line = lockedLine) {
+async function lockedPage(page, path, name, line = lockedLine, kept = '') {
   const answer = await page.goto(`${origin}${path}`);
   note(`${name}: the page opens`, answer?.status() === 200, String(answer?.status()));
   const lines = page.locator('[data-league-locked]');
@@ -94,7 +111,7 @@ async function lockedPage(page, path, name, line = lockedLine) {
     }),
   );
   const forms = await page
-    .locator('#content main form:not([method="get"])')
+    .locator(`#content main form:not([method="get"])${kept}`)
     .evaluateAll((all) =>
       all.map((form) => form.getAttribute('data-form') ?? form.outerHTML.slice(0, 120)),
     );
@@ -155,6 +172,114 @@ if (browser) {
     }
   });
 
+  /** Every admin page of north-valley, locked: the sentence, no form that would be refused. */
+  const everyPage = async (page, line, label) => {
+    const at = `/${withSeason}/admin`;
+    await lockedPage(page, `${at}/teams`, `${label} Teams`, line);
+    note(
+      `${label} Teams: no "Add a team" (the season is current)`,
+      (await page.getByText('Add a team', { exact: true }).count()) === 0,
+    );
+    await lockedPage(page, `${at}/schedule`, `${label} Schedule`, line);
+    await lockedPage(page, `${at}/games`, `${label} Games`, line);
+    // A search only reads; it is never refused.
+    await lockedPage(page, `${at}/people`, `${label} People`, line, ':not([role="search"])');
+    // Settings keeps only the forms that show less (R-26) and Export, nothing else.
+    await lockedPage(
+      page,
+      `${at}/settings`,
+      `${label} Settings`,
+      line,
+      ':not([data-form="prepare-export"]):not([data-form="unarchive"])',
+    );
+    await lockedPage(page, `${at}/schedule/venues`, `${label} Venues`, line);
+    await lockedPage(page, `${at}/season/divisions`, `${label} Divisions`, line);
+  };
+
+  await step('a live league offers what a locked one hides, and says nothing', async () => {
+    const context = await browser.newContext({ viewport: phone });
+    await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    try {
+      await page.goto(`${origin}/${live}/admin/teams`);
+      note(
+        'live Teams: no sentence',
+        (await page.locator('[data-league-locked]').count()) === 0,
+        String(await page.locator('[data-league-locked]').count()),
+      );
+      note(
+        'live Teams: "Add a team" is offered',
+        (await page.getByText('Add a team', { exact: true }).count()) > 0,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('an archived league with a current season, page by page', async () => {
+    const context = await browser.newContext({ viewport: phone });
+    await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    try {
+      await everyPage(page, lockedLine, 'Archived');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('names: Hidden saved with scripts off; full names again refused', async () => {
+    const names = 'section[data-setting="privacy.publicNames"]';
+    const address = `${origin}/${withSeason}/admin/settings?section=privacy&setting=public-names`;
+    const off = await browser.newContext({ viewport: phone, javaScriptEnabled: false });
+    await off.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const page = await off.newPage();
+    page.setDefaultTimeout(30_000);
+    try {
+      await page.goto(address);
+      await page.locator(`${names} input[type=radio][value="hidden"]`).check();
+      const answer = await settingAnswer(
+        page,
+        names,
+        page.locator(`${names} button[type=submit]`).first(),
+      );
+      note('scripts off: names switched to Hidden are saved', answer.saved, answer.text);
+      await page.goto(address);
+      note(
+        'scripts off: Hidden is what is kept',
+        await page.locator(`${names} input[type=radio][value="hidden"]`).isChecked(),
+      );
+    } finally {
+      await off.close();
+    }
+    // The same form posted with names in full again: it shows more, so it is refused,
+    // in the league's state's words (an old page, or a form changed by hand).
+    const on = await browser.newContext({ viewport: phone });
+    await on.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const again = await on.newPage();
+    again.setDefaultTimeout(30_000);
+    try {
+      await again.goto(address);
+      const radio = again.locator(`${names} input[type=radio]`).first();
+      await radio.evaluate((input) => {
+        input.removeAttribute('disabled');
+        input.value = 'fullName';
+        input.checked = true;
+      });
+      const answer = await settingAnswer(
+        again,
+        names,
+        again.locator(`${names} button[type=submit]`).first(),
+      );
+      note('names in full again: refused', !answer.saved, answer.text);
+      note('names in full again: said by the state', answer.text.includes(lockedLine), answer.text);
+      note('names in full again: never "not allowed"', !answer.text.includes(notAllowed));
+    } finally {
+      await on.close();
+    }
+  });
+
   await step('the owner of the suspended league: the sentence, and the export', async () => {
     const context = await browser.newContext({ viewport: phone });
     await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
@@ -184,6 +309,19 @@ if (browser) {
         await page.goto(`${origin}/${suspended}/admin/teams`);
         await page.screenshot({ path: `${pictures}/locked-suspended.png` });
       }
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('a suspended league with a current season, page by page', async () => {
+    await serve('suspended');
+    const context = await browser.newContext({ viewport: phone });
+    await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    try {
+      await everyPage(page, downLine, 'Suspended');
     } finally {
       await context.close();
     }
