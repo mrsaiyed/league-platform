@@ -113,7 +113,6 @@ describe('which modes draw pages not built yet', () => {
       'news-post',
       'page',
       'register',
-      'sponsors',
     ]);
   });
 });

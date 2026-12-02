@@ -7,7 +7,7 @@ export const enError = {
   'error.changed-since-read':
     'Someone else changed this while you were looking. The page now shows the latest; try again.',
   'error.content.add_sponsor.division-not-found':
-    'That division is no longer in this season. Open Your site again and choose another.',
+    'That {word:division} is no longer in this season. Open Your site again and choose another.',
   'error.content.add_sponsor.season-not-found':
     'That season is no longer there. Open Your site again.',
   'error.content.add_sponsor.too-many-sponsors':
@@ -19,7 +19,7 @@ export const enError = {
   'error.content.rename_award_type.award-type-not-found':
     'That award is no longer there. Open Awards again.',
   'error.content.update_sponsor.division-not-found':
-    'That division is no longer in this season. Open Your site again and choose another.',
+    'That {word:division} is no longer in this season. Open Your site again and choose another.',
   'error.content.update_sponsor.sponsor-not-found':
     'That sponsor is no longer there. Open Your site again.',
   // A form sent without scripts that is larger than the server reads (step 2.274): a file
