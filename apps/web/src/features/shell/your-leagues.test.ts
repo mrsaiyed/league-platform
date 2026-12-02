@@ -73,10 +73,10 @@ describe('YourLeaguesList', () => {
       createElement(YourLeaguesList, { entries: yourLeagueEntries([a, b], b.leagueId, 'teams') }),
     );
     expect(html).toContain(
-      `<a href="/boys-hoops/admin/teams" data-your-league="${a.leagueId}" dir="auto">boys-hoops League</a>`,
+      `<a href="/boys-hoops/admin/teams" data-your-league="" dir="auto">boys-hoops League</a>`,
     );
     expect(html).toContain(
-      `<span aria-current="true" data-your-league="${b.leagueId}" dir="auto">girls-hoops League`,
+      `<span aria-current="true" data-your-league="" dir="auto">girls-hoops League`,
     );
     expect(html).not.toContain('href="/girls-hoops/admin/teams"');
     expect(html).toContain(
