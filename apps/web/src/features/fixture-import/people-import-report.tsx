@@ -4,6 +4,7 @@
 import type { PeopleImportView } from '@srleagues/core';
 import { locale, t } from '../../server/messages.ts';
 import { applyPeopleAction, discardImportAction, undoPeopleAction } from './actions.ts';
+import type { PeopleChoices } from './run-import-action.ts';
 
 const nameList = new Intl.ListFormat(locale, { style: 'short', type: 'conjunction' });
 
@@ -17,16 +18,39 @@ function Fields({ league, view }: { readonly league: string; readonly view: Peop
   );
 }
 
+/** How a possible duplicate's match is offered: its name, and birth year and team if known. */
+function matchLabel(m: PeopleImportView['duplicates'][number]['matches'][number]): string {
+  if (m.birthYear !== null && m.teamName !== null) {
+    return t('admin.import.people.duplicateUseBornTeam', {
+      name: m.name,
+      year: m.birthYear,
+      team: m.teamName,
+    });
+  }
+  if (m.birthYear !== null) {
+    return t('admin.import.people.duplicateUseBorn', { name: m.name, year: m.birthYear });
+  }
+  if (m.teamName !== null) {
+    return t('admin.import.people.duplicateUseTeam', { name: m.name, team: m.teamName });
+  }
+  return t('admin.import.people.duplicateUse', { name: m.name });
+}
+
 export function PeopleImportReport({
   league,
   view,
+  kept,
   reloadHref,
 }: {
   readonly league: string;
   readonly view: PeopleImportView;
+  /** After a refused apply: what the admin had chosen, put back (step 2.75 fix 1). */
+  readonly kept?: PeopleChoices | undefined;
   readonly reloadHref: string;
 }) {
   const none = t('admin.import.none');
+  const chosen = new Map(kept?.duplicates.map((d) => [d.rowNumber, d.personId]));
+  const rowOf = new Map(view.rows.map((r) => [r.rowNumber, r]));
   return (
     <section
       aria-labelledby="people-import-report"
@@ -51,6 +75,11 @@ export function PeopleImportReport({
             </button>
           </form>
         </div>
+      ) : null}
+      {view.expired ? (
+        <p className="ui-notice" data-kind="error" role="alert" data-people-expired="">
+          {t('admin.import.people.expired')}
+        </p>
       ) : null}
       {view.fileProblem === null ? null : (
         <p className="ui-notice" data-kind="error" role="alert">
@@ -77,24 +106,46 @@ export function PeopleImportReport({
               <fieldset data-people-duplicates={view.duplicates.length}>
                 <legend>{t('admin.import.people.duplicatesTitle')}</legend>
                 <p>{t('admin.import.people.duplicatesHelp')}</p>
-                <ul>
-                  {view.duplicates.map((d) => (
-                    <li key={d.rowNumber} data-duplicate-row={d.rowNumber}>
-                      {t('admin.import.people.duplicateRow', {
-                        row: d.rowNumber,
-                        names: nameList.format(d.matches.map((m) => m.name)),
-                      })}
-                    </li>
-                  ))}
-                </ul>
-                <label className="staff-field">
-                  <input type="radio" name="duplicates" value="use-existing" defaultChecked />{' '}
-                  <span>{t('admin.import.people.duplicatesUseExisting')}</span>
-                </label>
-                <label className="staff-field">
-                  <input type="radio" name="duplicates" value="add-new" />{' '}
-                  <span>{t('admin.import.people.duplicatesAddNew')}</span>
-                </label>
+                <input
+                  type="hidden"
+                  name="shown"
+                  value={view.duplicates.map((d) => d.rowNumber).join(',')}
+                />
+                {/* S-281, fix 1: one choice per row, none made for the admin. */}
+                {view.duplicates.map((d) => {
+                  const r = rowOf.get(d.rowNumber);
+                  return (
+                    <fieldset key={d.rowNumber} data-duplicate-row={d.rowNumber}>
+                      <legend dir="auto">
+                        {t('admin.import.people.duplicateFor', {
+                          row: d.rowNumber,
+                          first: r?.firstName ?? '',
+                          last: r?.lastName ?? '',
+                        })}
+                      </legend>
+                      {d.matches.map((m) => (
+                        <label key={m.id} className="staff-field">
+                          <input
+                            type="radio"
+                            name={`dup-${d.rowNumber}`}
+                            value={m.id}
+                            defaultChecked={chosen.get(d.rowNumber) === m.id}
+                          />{' '}
+                          <span dir="auto">{matchLabel(m)}</span>
+                        </label>
+                      ))}
+                      <label className="staff-field">
+                        <input
+                          type="radio"
+                          name={`dup-${d.rowNumber}`}
+                          value="new"
+                          defaultChecked={chosen.get(d.rowNumber) === 'new'}
+                        />{' '}
+                        <span>{t('admin.import.people.duplicateNew')}</span>
+                      </label>
+                    </fieldset>
+                  );
+                })}
               </fieldset>
             ) : null}
             {view.unlikelyAges.length > 0 ? (
@@ -108,7 +159,12 @@ export function PeopleImportReport({
                   ))}
                 </ul>
                 <label className="staff-field">
-                  <input type="checkbox" name="agesConfirmed" value="yes" />{' '}
+                  <input
+                    type="checkbox"
+                    name="agesConfirmed"
+                    value="yes"
+                    defaultChecked={kept?.agesConfirmed === true}
+                  />{' '}
                   <span>{t('admin.import.people.agesConfirm')}</span>
                 </label>
               </fieldset>
@@ -130,6 +186,28 @@ export function PeopleImportReport({
               entries: view.created.entries,
             })}
           </p>
+          {view.refused.length > 0 ? (
+            <section
+              aria-labelledby="people-import-refused"
+              data-people-refused={view.refused.length}
+            >
+              <h3 id="people-import-refused">{t('admin.import.people.refusedTitle')}</h3>
+              <ul>
+                {view.refused.map((r) => (
+                  <li key={r.rowNumber}>
+                    {t('admin.import.people.refusedRow', {
+                      row: r.rowNumber,
+                      reason: t(
+                        r.code === 'roster-full' || r.code === 'roster-locked'
+                          ? `admin.import.people.refused.${r.code}`
+                          : 'admin.import.people.refused.team-left',
+                      ),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <p className="staff-quiet">{t('admin.import.people.undoHelp')}</p>
           <form action={undoPeopleAction} className="staff-form">
             <Fields league={league} view={view} />

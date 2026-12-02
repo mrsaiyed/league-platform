@@ -18,6 +18,11 @@ export type PeopleImportStore = {
    * deleted otherwise.
    */
   readonly removeImported: (created: CreatedPeople) => Promise<'removed' | 'changed'>;
+  /**
+   * Erases the rows of the league's previews not applied that are older than
+   * peoplePreviewHours (step 2.75 fix 1): each becomes failed, marked expired. How many.
+   */
+  readonly eraseOldPreviews: () => Promise<number>;
 };
 
 export type PeopleImportTx = ImportsTx & {
@@ -48,8 +53,64 @@ const reportDocument = z.strictObject({
   warnings: z.array(problem),
   rowsRead: z.number().int(),
   columnsFound: z.array(z.string()),
+  summary: z
+    .strictObject({
+      people: z.number().int(),
+      roster: z.number().int(),
+      teamsToCreate: z.array(z.string()),
+      hasTeams: z.boolean(),
+      hasBirthDates: z.boolean(),
+    })
+    .optional(),
+  expired: z.literal(true).optional(),
 });
-export type PeopleReportDocument = PeopleReport & { readonly version: 1; readonly people: true };
+
+/** What a report keeps of its rows once they are gone: counts and what decides who may act. */
+export type PeopleSummary = {
+  readonly people: number;
+  readonly roster: number;
+  readonly teamsToCreate: readonly string[];
+  readonly hasTeams: boolean;
+  readonly hasBirthDates: boolean;
+};
+
+export type PeopleReportDocument = PeopleReport & {
+  readonly version: 1;
+  readonly people: true;
+  /** Set once the rows are erased (step 2.75 fix 1): what the record still says. */
+  readonly summary?: PeopleSummary;
+  /** Set when a preview was erased unused: older than its lifetime, or a person erased. */
+  readonly expired?: true;
+};
+
+/** How long a preview not applied keeps its rows (step 2.75 fix 1): then they are erased. */
+export const peoplePreviewHours = 24;
+
+/** The counts and flags of a report, from its rows while it has them, else as kept. */
+export function peopleSummaryOf(report: PeopleReportDocument): PeopleSummary {
+  if (report.summary !== undefined) return report.summary;
+  const personRows = report.rows.filter((r) => r.lastName !== '');
+  return {
+    people: new Set(personRows.map(samePersonKey)).size,
+    roster: personRows.filter((r) => r.teamName !== null).length,
+    teamsToCreate: [
+      ...new Set(
+        report.rows.flatMap((r) => (r.teamName !== null && r.teamId === null ? [r.teamName] : [])),
+      ),
+    ],
+    hasTeams: report.rows.some((r) => r.teamName !== null),
+    hasBirthDates: report.rows.some((r) => r.birthDate !== null),
+  };
+}
+
+/**
+ * The report without its rows (step 2.75 fix 1): no name and no birth date stays in an
+ * import once it is applied, undone or given up. Kept: the counts, the refused rows' line
+ * numbers and reasons (which repeat nothing from the file), and what decides who may undo.
+ */
+export function withoutRows(report: PeopleReportDocument): PeopleReportDocument {
+  return { ...report, rows: [], warnings: [], summary: peopleSummaryOf(report) };
+}
 
 export function peopleReportDocumentOf(report: PeopleReport): PeopleReportDocument {
   return { version: 1, people: true, ...report };
@@ -65,6 +126,10 @@ const createdDocument = z.strictObject({
   personIds: z.array(z.string()),
   teamIds: z.array(z.string()),
   entryIds: z.array(z.string()),
+  /** Rows whose place on a roster a roster rule refused (step 2.75 fix 1): number and code. */
+  refused: z.array(z.strictObject({ rowNumber: z.number().int(), code: z.string() })).optional(),
+  /** The apply put "children in full" back to no (S-109): undo says so. */
+  clearedChildrenInFull: z.literal(true).optional(),
 });
 export type CreatedPeople = z.infer<typeof createdDocument>;
 
@@ -86,12 +151,13 @@ export async function mayImportPeople(
 ): Promise<boolean> {
   if (!(await hasPermission(context, tx, 'people.import', leagueScope))) return false;
   const report = found === undefined ? undefined : parsePeopleReport(found.report);
-  if (report?.rows.some((r) => r.teamName !== null)) {
+  const summary = report === undefined ? undefined : peopleSummaryOf(report);
+  if (summary?.hasTeams === true) {
     const scope = await seasonScopeOf(tx, found?.seasonId ?? null);
     if (!(await hasPermission(context, tx, 'teams.manage', scope))) return false;
     if (!(await hasPermission(context, tx, 'rosters.manage', scope))) return false;
   }
-  if (report?.rows.some((r) => r.birthDate !== null)) {
+  if (summary?.hasBirthDates === true) {
     if (!(await hasPermission(context, tx, 'people.read_sensitive', leagueScope))) return false;
   }
   if (!changing) return true;
@@ -105,6 +171,8 @@ export type KnownPerson = {
   readonly firstName: string;
   readonly lastName: string;
   readonly birthDate: string | null;
+  /** The team of the import's season they are on now, if any: shown to tell people apart. */
+  readonly teamName: string | null;
 };
 
 const personKey = (first: string, last: string) => `${nameKey(first)}|${nameKey(last)}`;
@@ -155,8 +223,20 @@ export function unlikelyYearsOn(birthDate: string, today: string): number | unde
   return years < unlikelyAge.under || years >= unlikelyAge.from ? years : undefined;
 }
 
-/** The league's people not in the bin, with birth dates, for matching only. */
-export async function knownPeople(tx: PeopleImportTx): Promise<readonly KnownPerson[]> {
+/**
+ * The league's people not in the bin, with birth dates (for matching only) and the team of
+ * the import's season each is on now.
+ */
+export async function knownPeople(
+  tx: PeopleImportTx,
+  seasonId: string,
+): Promise<readonly KnownPerson[]> {
+  const teamOf = new Map<string, string>();
+  for (const team of (await tx.imports.seasonNames(seasonId)).teams) {
+    for (const line of await tx.teams.listRoster(team.id)) {
+      if (line.leftOn === null) teamOf.set(line.personId, team.name);
+    }
+  }
   const people: KnownPerson[] = [];
   for (let offset = 0; ; offset += 500) {
     const page = await tx.people.list({ limit: 500, offset, sensitive: true });
@@ -167,6 +247,7 @@ export async function knownPeople(tx: PeopleImportTx): Promise<readonly KnownPer
           firstName: p.firstName,
           lastName: p.lastName,
           birthDate: p.sensitive?.birthDate ?? null,
+          teamName: teamOf.get(p.id) ?? null,
         });
       }
     }

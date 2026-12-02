@@ -15,7 +15,7 @@ import type {
   SchedulingStore,
   VenueRecord,
 } from '@srleagues/core';
-import { maxRounds, recordingOf } from '@srleagues/core';
+import { maxRounds, peoplePreviewHours, recordingOf } from '@srleagues/core';
 import { newId } from './stand-in-world-ids.ts';
 import { dayIn, momentIn, timeIn } from './stand-in-world-clock.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
@@ -410,6 +410,7 @@ export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore
     insert: async (value) => {
       if (season(value.seasonId) === undefined) return 'no-season';
       const id = newId();
+      importStartedAt.set(id, Date.now());
       s.imports = [
         ...s.imports,
         {
@@ -448,6 +449,9 @@ export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore
   };
 }
 
+/** When each made-up import was started, by id: a people preview's lifetime runs from it. */
+const importStartedAt = new Map<string, number>();
+
 /**
  * Undoing a people-and-teams import (step 2.75) on the made-up world: removes exactly the
  * rows it made while each is as made: version 1, not in the bin, no one else on its rosters,
@@ -455,6 +459,27 @@ export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore
  */
 export function worldPeopleImportStore(s: LeagueWorld): PeopleImportStore {
   return {
+    // As erase-people-previews.ts: a preview older than its lifetime loses its rows.
+    eraseOldPreviews: async () => {
+      const cut = Date.now() - peoplePreviewHours * 60 * 60 * 1000;
+      const old = s.imports.filter(
+        (x) =>
+          x.kind === 'people' &&
+          x.status === 'ready' &&
+          (importStartedAt.get(x.id) ?? Number.POSITIVE_INFINITY) < cut,
+      );
+      s.imports = s.imports.map((x) =>
+        old.includes(x)
+          ? {
+              ...x,
+              status: 'failed',
+              version: x.version + 1,
+              report: { ...(x.report as { version: 1 }), rows: [], warnings: [], expired: true },
+            }
+          : x,
+      );
+      return old.length;
+    },
     removeImported: async (created) => {
       const entries = new Set(created.entryIds);
       const people = new Set(created.personIds);

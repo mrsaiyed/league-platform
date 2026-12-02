@@ -11,7 +11,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
-import { importSaid, noImport } from './import-notice.ts';
+import { importAbout, importSaid, noImport } from './import-notice.ts';
 import {
   maxUploadBytes,
   runImportAction,
@@ -57,6 +57,8 @@ async function act(action: ImportAction, form: FormData): Promise<never> {
       screen: 'import',
       thing: shown === undefined || shown === '' ? noImport : shown,
       said: importSaid(result, action),
+      // A refused people apply keeps the row and the admin's choices (step 2.75 fix 1).
+      ...(importAbout(result).length === 0 ? {} : { about: importAbout(result) }),
     });
   }
   const back = leagueUrl(view.context.league, 'admin-area', {

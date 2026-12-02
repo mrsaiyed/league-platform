@@ -22,6 +22,16 @@ export type UndoPeopleImportError = {
     | 'people-changed';
 };
 
+export type PeopleImportUndone = {
+  readonly peopleRemoved: number;
+  readonly teamsRemoved: number;
+  /**
+   * The apply had put "children in full" back to no (S-109). Undo does not say yes again
+   * for the admin: League settings asks for the privacy choices, and the admin answers.
+   */
+  readonly childrenInFullWasCleared: boolean;
+};
+
 export const undoPeopleImport = defineCommand({
   name: 'imports.undo_people_import',
   permission: 'people.import',
@@ -33,7 +43,7 @@ export const undoPeopleImport = defineCommand({
     context,
     input,
     tx,
-  }): Promise<Result<{ peopleRemoved: number; teamsRemoved: number }, UndoPeopleImportError>> => {
+  }): Promise<Result<PeopleImportUndone, UndoPeopleImportError>> => {
     await tx.people.lockLeague();
     const found = await tx.imports.find(input.importId);
     if (found === undefined || found.kind !== 'people' || found.seasonId === null) {
@@ -54,6 +64,10 @@ export const undoPeopleImport = defineCommand({
       target: { type: 'import', id: found.id },
       details: { people: created.personIds.length, teams: created.teamIds.length },
     });
-    return ok({ peopleRemoved: created.personIds.length, teamsRemoved: created.teamIds.length });
+    return ok({
+      peopleRemoved: created.personIds.length,
+      teamsRemoved: created.teamIds.length,
+      childrenInFullWasCleared: created.clearedChildrenInFull === true,
+    });
   },
 });

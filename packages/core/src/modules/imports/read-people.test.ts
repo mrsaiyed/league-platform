@@ -44,8 +44,8 @@ describe('readPeopleSheet (step 2.75)', () => {
 
 describe('possible duplicates', () => {
   const known = [
-    { id: 'p-1', firstName: 'Zoe', lastName: 'Adams', birthDate: '2012-03-31' },
-    { id: 'p-2', firstName: 'Sam', lastName: 'Brown', birthDate: '2000-01-01' },
+    { id: 'p-1', firstName: 'Zoe', lastName: 'Adams', birthDate: '2012-03-31', teamName: null },
+    { id: 'p-2', firstName: 'Sam', lastName: 'Brown', birthDate: '2000-01-01', teamName: null },
   ];
   it('matches names with marks ignored, not two different birth dates', () => {
     const rows = readPeopleSheet(

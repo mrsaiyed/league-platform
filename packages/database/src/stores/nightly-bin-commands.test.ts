@@ -191,6 +191,45 @@ describe('the bin: the nightly purge of games and adjustments', () => {
     expect(await nightly(b, now)).toMatchObject({ games: 0 });
   });
 
+  it('erases people-import previews past 24 hours, and every one once a person is purged (2.75 fix 1)', async () => {
+    const a = await league();
+    const preview = async (hoursAgo: number) =>
+      (
+        await one<{ id: string }>(
+          pglite,
+          `insert into imports (league_id, season_id, kind, status, account_id, report, created_at)
+           values ($1, $2, 'people', 'ready', $3, $4, now() - make_interval(hours => $5))
+           returning id`,
+          [
+            a.leagueId,
+            a.seasonId,
+            a.ownerId,
+            JSON.stringify({ version: 1, rows: [{ lastName: 'Okonkwo-Lindqvist' }] }),
+            hoursAgo,
+          ],
+        )
+      ).id;
+    const holds = async (id: string) =>
+      (
+        await one<{ report: string }>(
+          pglite,
+          'select report::text as report from imports where id = $1',
+          [id],
+        )
+      ).report.includes('Okonkwo-Lindqvist');
+    const old = await preview(25);
+    const fresh = await preview(1);
+    await nightly(a, now);
+    expect(await holds(old)).toBe(false);
+    expect(await holds(fresh)).toBe(true);
+    await pglite.query(
+      `insert into people (league_id, first_name, last_name, deleted_at) values ($1, 'Made', 'Up', $2)`,
+      [a.leagueId, daysAgo(400)],
+    );
+    expect(await nightly(a, now)).toMatchObject({ people: 1 });
+    expect(await holds(fresh)).toBe(false);
+  });
+
   it('takes the teams and venue only a binned game kept, and leaves another league’s', async () => {
     const a = await league();
     const b = await league();

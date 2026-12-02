@@ -325,6 +325,11 @@ export async function ImportPage({
           {notice.clashes === undefined ? null : (
             <p>{t.plural('admin.import.clashes', notice.clashes)}</p>
           )}
+          {notice.rowNumber === undefined ? null : (
+            <p data-notice-row={notice.rowNumber}>
+              {t('admin.import.error.atRow', { row: notice.rowNumber })}
+            </p>
+          )}
         </IntoView>
       )}
       {/* An archived or suspended league (step 2.167): no upload, apply, undo or discard,
@@ -366,6 +371,7 @@ export async function ImportPage({
             <PeopleImportReport
               league={league}
               view={shownPeople}
+              kept={notice?.kept}
               reloadHref={`${here}?${new URLSearchParams({ import: shownPeople.id })}`}
             />
           )}

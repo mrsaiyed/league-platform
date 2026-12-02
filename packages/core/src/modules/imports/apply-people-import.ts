@@ -1,17 +1,21 @@
 // Applies a previewed people-and-teams import (step 2.75): creates the teams the file names
 // that the season has not got, the people, and their places on rosters, in one transaction,
 // and remembers exactly what it created so undo can remove that. A row that may be someone
-// already in the league is never merged silently: the admin chose on the preview whether such
-// rows use the person already there or add a new one (S-281). Birth dates unlikely enough to
-// ask about are asked about here too, as on People (step 2.50's review): the apply is refused
-// until the admin confirms them. Under-18s follow the league's name rules like anyone added
-// by hand (R-26): the people are made as create_person makes them, and the first child of an
-// adult league puts "children in full" back to no (S-109).
+// already in the league is never merged by the apply itself (S-281, fix 1): each possible
+// duplicate the preview showed comes with the admin's choice, the person already there (by
+// id) or a new person; a missing choice is refused, and a possible duplicate the preview did
+// not show (someone added since) stops the apply and asks for a new preview, naming the row.
+// Birth dates unlikely enough to ask about are asked about here too, as on People (step
+// 2.50's review). Under-18s follow the league's name rules like anyone added by hand
+// (R-26), and the first child of an adult league puts "children in full" back to no (S-109).
+// The season's roster rules apply as on adding one by hand (largest size, lock date) and a
+// team that has left takes nobody new: a refused place is named, the rest is added (fix 1).
+// Once applied, the report keeps no name or birth date (fix 1): counts and refusals only.
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { recordActivity } from '../access/index.ts';
 import { putBackOnFirstChild, watchForFirstChild } from '../leagues/index.ts';
-import { leagueStartingStatsLevel } from '../teams/index.ts';
+import { leagueStartingStatsLevel, rosterRuleRefusal } from '../teams/index.ts';
 import { importInArchivedSeason } from './archived-season.ts';
 import {
   knownPeople,
@@ -20,6 +24,7 @@ import {
   possibleDuplicates,
   samePersonKey,
   unlikelyYearsOn,
+  withoutRows,
   type CreatedPeople,
   type PeopleImportTx,
 } from './people-import-documents.ts';
@@ -36,14 +41,28 @@ export type ApplyPeopleImportError =
         | 'birth-date-in-future';
     }
   | {
-      readonly code: 'team-taken' | 'jersey-taken';
+      readonly code:
+        | 'team-taken'
+        | 'team-not-found'
+        | 'jersey-taken'
+        /** A possible duplicate the preview showed has no choice. */
+        | 'duplicate-unchosen'
+        /** The possible duplicates differ from the preview's: a new preview is needed. */
+        | 'duplicates-changed';
       readonly rowNumber: number;
     };
+
+/** A row whose place on a roster a roster rule refused: the person is added, not placed. */
+export type RefusedPlace = {
+  readonly rowNumber: number;
+  readonly code: 'roster-full' | 'roster-locked' | 'team-left';
+};
 
 export type PeopleImportApplied = {
   readonly peopleAdded: number;
   readonly teamsAdded: number;
   readonly entriesAdded: number;
+  readonly refused: readonly RefusedPlace[];
   /** Present when this was the adult league's first child and the yes went back to no. */
   readonly clearedChildrenInFull?: true;
 };
@@ -68,8 +87,14 @@ export const applyPeopleImport = defineCommand({
   input: z.object({
     importId: z.uuid(),
     version: z.number().int().positive(),
-    /** For rows that may be someone already in the league: use that person, or add a new one. */
-    duplicates: z.enum(['use-existing', 'add-new']),
+    /** The rows the preview showed as possible duplicates. */
+    shownDuplicates: z.array(z.number().int()).max(5000),
+    /** For each: the person already there (their id) or a new one. */
+    duplicates: z
+      .array(
+        z.strictObject({ rowNumber: z.number().int(), personId: z.uuid().or(z.literal('new')) }),
+      )
+      .max(5000),
     /** The admin has seen the unlikely birth dates and keeps them. */
     agesConfirmed: z.boolean(),
   }),
@@ -83,6 +108,8 @@ export const applyPeopleImport = defineCommand({
   }): Promise<Result<PeopleImportApplied, ApplyPeopleImportError>> => {
     // T-403: the league's row first, as create_person does.
     await tx.people.lockLeague();
+    // A preview past its lifetime has lost its rows (fix 1): it is never applied.
+    await tx.peopleImport.eraseOldPreviews();
     const found = await tx.imports.find(input.importId);
     if (found === undefined || found.kind !== 'people' || found.seasonId === null) {
       return fail({ code: 'import-not-found' });
@@ -90,7 +117,7 @@ export const applyPeopleImport = defineCommand({
     if (found.version !== input.version) return fail({ code: 'changed-since-read' });
     if (found.status !== 'ready') return fail({ code: 'not-ready' });
     const report = parsePeopleReport(found.report);
-    if (report === undefined) return fail({ code: 'report-unreadable' });
+    if (report === undefined || report.expired === true) return fail({ code: 'report-unreadable' });
     const seasonId = found.seasonId;
     const today = await tx.people.leagueToday();
     const personRows = report.rows.filter((r) => r.lastName !== '');
@@ -145,15 +172,32 @@ export const applyPeopleImport = defineCommand({
 
     // People: one for all the rows of the same person in the file.
     const watching = await watchForFirstChild(tx.people);
-    const duplicates = possibleDuplicates(personRows, await knownPeople(tx));
+    const duplicates = possibleDuplicates(personRows, await knownPeople(tx, seasonId));
+    const shown = new Set(input.shownDuplicates);
+    const choiceOf = new Map(input.duplicates.map((c) => [c.rowNumber, c.personId]));
+    for (const [rowNumber, matches] of duplicates) {
+      if (!shown.has(rowNumber)) return fail({ code: 'duplicates-changed', rowNumber });
+      const choice = choiceOf.get(rowNumber);
+      if (choice === undefined) return fail({ code: 'duplicate-unchosen', rowNumber });
+      if (choice !== 'new' && !matches.some((m) => m.id === choice)) {
+        return fail({ code: 'duplicates-changed', rowNumber });
+      }
+    }
+    for (const rowNumber of shown) {
+      if (!duplicates.has(rowNumber) && choiceOf.get(rowNumber) !== 'new') {
+        return fail({ code: 'duplicates-changed', rowNumber });
+      }
+    }
+    const refused: RefusedPlace[] = [];
+    const leftTeams = new Map<string, boolean>();
     const personOf = new Map<string, string>();
     for (const r of personRows) {
       const key = samePersonKey(r);
       let personId = personOf.get(key);
       if (personId === undefined) {
-        const match = duplicates.get(r.rowNumber);
-        if (match?.[0] !== undefined && input.duplicates === 'use-existing') {
-          personId = match[0].id;
+        const choice = duplicates.has(r.rowNumber) ? choiceOf.get(r.rowNumber) : undefined;
+        if (choice !== undefined && choice !== 'new') {
+          personId = choice;
         } else {
           personId = await tx.people.create({
             firstName: r.firstName,
@@ -169,7 +213,26 @@ export const applyPeopleImport = defineCommand({
       }
       if (r.teamName === null) continue;
       const teamId = teamIdOf.get(nameKey(r.teamName));
-      if (teamId === undefined) return fail({ code: 'team-taken', rowNumber: r.rowNumber });
+      if (teamId === undefined) return fail({ code: 'team-not-found', rowNumber: r.rowNumber });
+      // As on adding one by hand (add-to-roster.ts): a team that has left takes nobody new,
+      // and the season's largest size and lock date apply.
+      let left = leftTeams.get(teamId);
+      if (left === undefined) {
+        left = (await tx.teams.find(teamId))?.left === true;
+        leftTeams.set(teamId, left);
+      }
+      if (left) {
+        refused.push({ rowNumber: r.rowNumber, code: 'team-left' });
+        continue;
+      }
+      const rule = await rosterRuleRefusal(context, tx, seasonId, {
+        teamId,
+        grows: r.role !== 'coach',
+      });
+      if (rule !== undefined) {
+        refused.push({ rowNumber: r.rowNumber, code: rule.code });
+        continue;
+      }
       const added = await tx.teams.addRosterEntry({
         teamId,
         personId,
@@ -183,10 +246,16 @@ export const applyPeopleImport = defineCommand({
       created.entryIds.push(added);
     }
 
-    const document: CreatedPeople = { version: 1, ...created };
+    const putBack = await putBackOnFirstChild(tx.people, tx, context, emit, watching);
+    const document: CreatedPeople = {
+      version: 1,
+      ...created,
+      refused,
+      ...(putBack ? { clearedChildrenInFull: true as const } : {}),
+    };
     const saved = await tx.imports.save(
       found.id,
-      { status: 'applied', created: document },
+      { status: 'applied', created: document, report: withoutRows(report) },
       found.version,
     );
     if (saved === undefined) return fail({ code: 'changed-since-read' });
@@ -199,11 +268,11 @@ export const applyPeopleImport = defineCommand({
         entries: created.entryIds.length,
       },
     });
-    const putBack = await putBackOnFirstChild(tx.people, tx, context, emit, watching);
     return ok({
       peopleAdded: created.personIds.length,
       teamsAdded: created.teamIds.length,
       entriesAdded: created.entryIds.length,
+      refused,
       ...(putBack ? { clearedChildrenInFull: true as const } : {}),
     });
   },

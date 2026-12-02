@@ -275,6 +275,7 @@ export { replaceSeasonPlayerTotals } from './replace-season-player-totals.ts';
 export { findImport } from './find-import.ts';
 export { insertImport } from './insert-import.ts';
 export { removeImportedPeople } from './remove-imported-people.ts';
+export { erasePeoplePreviews } from './erase-people-previews.ts';
 export { listSeasonNames } from './list-season-names.ts';
 export { listScheduleTeams, type ScheduleTeamRow } from './list-schedule-teams.ts';
 export { updateImport } from './update-import.ts';

@@ -16,6 +16,7 @@ export {
   applyPeopleImport,
   type ApplyPeopleImportError,
   type PeopleImportApplied,
+  type RefusedPlace,
 } from './apply-people-import.ts';
 export {
   getPeopleImport,
@@ -24,6 +25,7 @@ export {
   type PeopleImportView,
 } from './get-people-import.ts';
 export {
+  peoplePreviewHours,
   unlikelyAge,
   unlikelyYearsOn,
   type CreatedPeople,
@@ -32,7 +34,11 @@ export {
 } from './people-import-documents.ts';
 export { nameKey, peopleTemplateHeadings, readPeopleSheet, type PersonRow } from './read-people.ts';
 export { startPeopleImport, type StartPeopleImportError } from './start-people-import.ts';
-export { undoPeopleImport, type UndoPeopleImportError } from './undo-people-import.ts';
+export {
+  undoPeopleImport,
+  type PeopleImportUndone,
+  type UndoPeopleImportError,
+} from './undo-people-import.ts';
 export type {
   ImportChange,
   ImportKind,

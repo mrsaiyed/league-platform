@@ -1,6 +1,7 @@
 // The people-and-teams import's commands (step 2.75) on plain objects: the preview, apply and
 // undo, the duplicates the admin chooses about (S-281), and an archived season (O-12). The
 // database's own delete is tested in packages/database (remove-imported-people.test.ts).
+import { defaultSeasonRules } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   memoryDatabase,
@@ -35,9 +36,13 @@ type State = {
   activity: ActivityEntry[];
   imports: ImportRecord[];
   people: Person[];
-  teams: { id: string; name: string }[];
-  entries: { id: string; teamId: string; personId: string }[];
+  teams: { id: string; name: string; left?: boolean }[];
+  entries: { id: string; teamId: string; personId: string; role?: string }[];
   archived: boolean;
+  /** The season's largest roster size, if any. */
+  maxSize: number | null;
+  /** The previews erased as past their lifetime (by id): the database's clock decides. */
+  pastLifetime: string[];
 };
 
 const zoe: Person = {
@@ -104,6 +109,8 @@ function world(state: Partial<State> = {}) {
     teams: [],
     entries: [],
     archived: false,
+    maxSize: null,
+    pastLifetime: [],
     ...state,
   });
   let n = 0;
@@ -128,7 +135,7 @@ function world(state: Partial<State> = {}) {
         find: async (id: string) => s.imports.find((x) => x.id === id),
         save: async (
           id: string,
-          change: { status: ImportRecord['status']; created?: unknown },
+          change: { status: ImportRecord['status']; created?: unknown; report?: unknown },
           version: number,
         ) => {
           const at = s.imports.findIndex((x) => x.id === id);
@@ -138,6 +145,7 @@ function world(state: Partial<State> = {}) {
             ...found,
             status: change.status,
             created: change.created ?? found.created,
+            report: change.report ?? found.report,
             version: version + 1,
           };
           return version + 1;
@@ -166,18 +174,53 @@ function world(state: Partial<State> = {}) {
       },
       teams: {
         leagueSettingRows: async () => [],
+        lockLeague: async () => {},
+        leagueToday: async () => '2026-12-02',
+        seasonRules: async () =>
+          s.maxSize === null
+            ? null
+            : {
+                ...defaultSeasonRules(),
+                rosters: { ...defaultSeasonRules().rosters, maxSize: s.maxSize },
+              },
+        find: async (id: string) => {
+          const team = s.teams.find((t) => t.id === id);
+          return team === undefined
+            ? undefined
+            : { ...team, seasonId, binned: false, left: team.left === true };
+        },
+        listRoster: async (teamId: string) =>
+          s.entries
+            .filter((e) => e.teamId === teamId)
+            .map((e) => ({ ...e, leftOn: null, role: e.role ?? 'player' })),
         create: async (t: { name: string }) => {
           const id = next();
           s.teams.push({ id, name: t.name });
           return id;
         },
-        addRosterEntry: async (e: { teamId: string; personId: string }) => {
+        addRosterEntry: async (e: { teamId: string; personId: string; role: string }) => {
           const id = next();
-          s.entries.push({ id, teamId: e.teamId, personId: e.personId });
+          s.entries.push({ id, teamId: e.teamId, personId: e.personId, role: e.role });
           return id;
         },
       },
       peopleImport: {
+        eraseOldPreviews: async () => {
+          const old = s.imports.filter(
+            (x) => x.status === 'ready' && s.pastLifetime.includes(x.id),
+          );
+          s.imports = s.imports.map((x) =>
+            old.includes(x)
+              ? {
+                  ...x,
+                  status: 'failed' as const,
+                  version: x.version + 1,
+                  report: { ...(x.report as object), rows: [], expired: true },
+                }
+              : x,
+          );
+          return old.length;
+        },
         removeImported: async (created: CreatedPeople) => {
           const mine = s.people.filter((p) => created.personIds.includes(p.id));
           if (mine.some((p) => p.version !== 1)) return 'changed' as const;
@@ -195,11 +238,27 @@ function world(state: Partial<State> = {}) {
 }
 
 const owner = { leagueId, accountId: ownerId, requestId: 'r-1' };
+/** Row 2 may be Zoe: the admin's choice for it, the person already there or a new one. */
 const apply = (
   deps: ReturnType<typeof world>['deps'],
-  duplicates: 'use-existing' | 'add-new',
+  choice: 'use-existing' | 'add-new',
   agesConfirmed = true,
-) => applyPeopleImport(owner, { importId: ready.id, version: 1, duplicates, agesConfirmed }, deps);
+) =>
+  applyPeopleImport(
+    owner,
+    {
+      importId: ready.id,
+      version: 1,
+      shownDuplicates: [2],
+      duplicates: [{ rowNumber: 2, personId: choice === 'add-new' ? 'new' : zoe.id }],
+      agesConfirmed,
+    },
+    deps,
+  );
+
+/** What an import's stored row says, as text: no name and no birth date may be in it. */
+const storedText = (record: ImportRecord | undefined) =>
+  JSON.stringify({ report: record?.report, created: record?.created });
 
 describe('the people import preview', () => {
   it('shows the possible duplicate (Zoë is Zoe), the unlikely age and the team to make', async () => {
@@ -207,7 +266,10 @@ describe('the people import preview', () => {
     const seen = await getPeopleImport(owner, { importId: ready.id }, deps);
     if (!seen.ok) throw new Error(seen.error.code);
     expect(seen.value.duplicates).toEqual([
-      { rowNumber: 2, matches: [{ id: zoe.id, name: 'Zoe Smith' }] },
+      {
+        rowNumber: 2,
+        matches: [{ id: zoe.id, name: 'Zoe Smith', birthYear: '2000', teamName: null }],
+      },
     ]);
     expect(seen.value.unlikelyAges).toEqual([{ rowNumber: 3, years: 2 }]);
     expect(seen.value.teamsToCreate).toEqual(['Hawks']);
@@ -266,7 +328,11 @@ describe('undoing a people import', () => {
     expect((await apply(deps, 'use-existing')).ok).toBe(true);
     const undone = await undoPeopleImport(owner, { importId: ready.id, version: 2 }, deps);
     if (!undone.ok) throw new Error(undone.error.code);
-    expect(undone.value).toEqual({ peopleRemoved: 2, teamsRemoved: 1 });
+    expect(undone.value).toEqual({
+      peopleRemoved: 2,
+      teamsRemoved: 1,
+      childrenInFullWasCleared: false,
+    });
     expect(db.state.people).toEqual([zoe]);
     expect(db.state.teams).toEqual([]);
     expect(db.state.entries).toEqual([]);
@@ -282,5 +348,115 @@ describe('undoing a people import', () => {
     expect(undone.ok ? 'ok' : undone.error.code).toBe('people-changed');
     expect(db.state.people).toHaveLength(4);
     expect(db.state.imports[0]?.status).toBe('applied');
+  });
+});
+
+describe('fix 1: an import keeps no names once it is done (H1)', () => {
+  it('an applied, then undone, import holds no name or birth date, and shows no rows', async () => {
+    const { db, deps } = world();
+    expect((await apply(deps, 'add-new')).ok).toBe(true);
+    const applied = storedText(db.state.imports[0]);
+    for (const text of ['Smith', 'Lee', 'Diaz', '2000-01-01', '2024-06-01']) {
+      expect(applied).not.toContain(text);
+    }
+    const seen = await getPeopleImport(owner, { importId: ready.id }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value).toMatchObject({ rows: [], peopleCount: 3, rosterCount: 2 });
+    expect((await undoPeopleImport(owner, { importId: ready.id, version: 2 }, deps)).ok).toBe(true);
+    expect(storedText(db.state.imports[0])).not.toContain('Smith');
+  });
+
+  it('a preview past its lifetime is erased before it is read, and never applied', async () => {
+    const { db, deps } = world({ pastLifetime: [ready.id] });
+    const seen = await getPeopleImport(owner, { importId: ready.id }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value).toMatchObject({ status: 'failed', expired: true, rows: [] });
+    expect(storedText(db.state.imports[0])).not.toContain('Smith');
+    const applied = await applyPeopleImport(
+      owner,
+      { importId: ready.id, version: 2, shownDuplicates: [], duplicates: [], agesConfirmed: true },
+      deps,
+    );
+    expect(applied.ok ? 'ok' : applied.error.code).toBe('not-ready');
+    expect(db.state.people).toEqual([zoe]);
+  });
+});
+
+describe('fix 1: the apply never decides a duplicate by itself (H2, S-281)', () => {
+  const choose = (
+    deps: ReturnType<typeof world>['deps'],
+    shownDuplicates: number[],
+    duplicates: { rowNumber: number; personId: string }[],
+  ) =>
+    applyPeopleImport(
+      owner,
+      { importId: ready.id, version: 1, shownDuplicates, duplicates, agesConfirmed: true },
+      deps,
+    );
+
+  it('refuses a duplicate shown without a choice, naming the row', async () => {
+    const { db, deps } = world();
+    const applied = await choose(deps, [2], []);
+    expect(applied.ok ? 'ok' : applied.error).toEqual({ code: 'duplicate-unchosen', rowNumber: 2 });
+    expect(db.state.people).toEqual([zoe]);
+  });
+
+  it('stops at a duplicate the preview did not show, naming the row', async () => {
+    const { db, deps } = world();
+    const applied = await choose(deps, [], []);
+    expect(applied.ok ? 'ok' : applied.error).toEqual({ code: 'duplicates-changed', rowNumber: 2 });
+    expect(db.state.people).toEqual([zoe]);
+  });
+
+  it("refuses a chosen person who is not one of the row's matches", async () => {
+    const { deps } = world();
+    const applied = await choose(deps, [2], [{ rowNumber: 2, personId: importUuid(9) }]);
+    expect(applied.ok ? 'ok' : applied.error.code).toBe('duplicates-changed');
+  });
+
+  it('two Zoe Smiths: the preview tells them apart, and the chosen one is placed', async () => {
+    const other: Person = { ...zoe, id: importUuid(8), birthDate: null };
+    const { db, deps } = world({
+      people: [zoe, other],
+      teams: [{ id: importUuid(7), name: 'Owls' }],
+      entries: [{ id: importUuid(6), teamId: importUuid(7), personId: other.id }],
+    });
+    const seen = await getPeopleImport(owner, { importId: ready.id }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value.duplicates[0]?.matches).toEqual([
+      { id: zoe.id, name: 'Zoe Smith', birthYear: '2000', teamName: null },
+      { id: other.id, name: 'Zoe Smith', birthYear: null, teamName: 'Owls' },
+    ]);
+    const applied = await choose(deps, [2], [{ rowNumber: 2, personId: other.id }]);
+    if (!applied.ok) throw new Error(applied.error.code);
+    const hawks = db.state.teams.find((t) => t.name === 'Hawks');
+    expect(db.state.entries.some((e) => e.personId === other.id && e.teamId === hawks?.id)).toBe(
+      true,
+    );
+    expect(db.state.entries.some((e) => e.personId === zoe.id)).toBe(false);
+  });
+});
+
+describe('fix 1: roster rules apply on import as by hand', () => {
+  it('a full roster refuses the row, named, and the rest is added', async () => {
+    const { db, deps } = world({ maxSize: 1 });
+    const applied = await apply(deps, 'add-new');
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(applied.value.refused).toEqual([{ rowNumber: 3, code: 'roster-full' }]);
+    expect(applied.value).toMatchObject({ peopleAdded: 3, entriesAdded: 1 });
+    expect(db.state.entries).toHaveLength(1);
+    const seen = await getPeopleImport(owner, { importId: ready.id }, deps);
+    expect(seen.ok ? seen.value.refused : []).toEqual([{ rowNumber: 3, code: 'roster-full' }]);
+  });
+
+  it('a team that has left takes nobody new', async () => {
+    const { db, deps } = world({ teams: [{ id: importUuid(7), name: 'Hawks', left: true }] });
+    const applied = await apply(deps, 'add-new');
+    if (!applied.ok) throw new Error(applied.error.code);
+    expect(applied.value.refused).toEqual([
+      { rowNumber: 2, code: 'team-left' },
+      { rowNumber: 3, code: 'team-left' },
+    ]);
+    expect(db.state.entries).toEqual([]);
   });
 });

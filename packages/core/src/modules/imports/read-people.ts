@@ -167,11 +167,12 @@ export function readPeopleSheet(text: string, names: SeasonNames): PeopleReport 
     }
     const birthDate = birthCell === '' ? null : readBirthDate(birthCell);
     if (birthDate === undefined) {
-      problem(row, `"${birthCell}" is not a date. Write it as 2012-03-31 or 31/03/2012.`);
+      // The cell is not repeated: a report keeps no birth date (step 2.75 fix 1).
+      problem(row, 'The birth date is not a date. Write it as 2012-03-31 or 31/03/2012.');
       continue;
     }
     if (roleCell !== '' && roleCell !== 'player' && roleCell !== 'coach') {
-      problem(row, `The role is "player" or "coach", not "${cell('role')}".`);
+      problem(row, 'The role is "player" or "coach".');
       continue;
     }
     if (jersey.length > 3) {

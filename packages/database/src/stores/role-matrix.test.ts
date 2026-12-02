@@ -2822,7 +2822,8 @@ const peopleImportRows: readonly Row[] = [
       input: {
         importId: await peopleImportIn(league, 'ready', [{}]),
         version: 1,
-        duplicates: 'add-new',
+        shownDuplicates: [],
+        duplicates: [],
         agesConfirmed: false,
       },
     }),
@@ -2836,7 +2837,8 @@ const peopleImportRows: readonly Row[] = [
       input: {
         importId: await peopleImportIn(league, 'ready', [{ teamName: 'Imported Team' }]),
         version: 1,
-        duplicates: 'add-new',
+        shownDuplicates: [],
+        duplicates: [],
         agesConfirmed: false,
       },
     }),
@@ -2850,7 +2852,8 @@ const peopleImportRows: readonly Row[] = [
       input: {
         importId: await peopleImportIn(league, 'ready', [{ birthDate: '2000-05-01' }]),
         version: 1,
-        duplicates: 'add-new',
+        shownDuplicates: [],
+        duplicates: [],
         agesConfirmed: false,
       },
     }),

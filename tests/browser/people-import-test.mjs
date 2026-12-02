@@ -4,8 +4,10 @@
 // As the made-up owner of the first league: the template is offered and names the columns;
 // a file of 200 people on 20 new teams (and one bad row) is previewed and added; a second
 // file naming two of them again (one with a mark on a letter) shows two possible duplicates,
-// is refused until an unlikely birth date is confirmed, then adds only the new person; and
-// undo removes exactly what each import added. Accessibility and no sideways scrolling at
+// each told apart by birth year and team with nothing chosen for the admin; it is refused
+// until each is chosen (the row named) and until an unlikely birth date is confirmed, keeping
+// the choices; then it uses Zoe and adds the rest as new; undo removes exactly what each
+// import added; and a small file goes through with scripts off (step 2.75 fix 1). Accessibility and no sideways scrolling at
 // 390 wide. Builds the app first unless given --no-build.
 import {
   accessibilityProblems,
@@ -156,14 +158,51 @@ if (browser) {
         'the unlikely age is asked',
         (await page.locator('[data-unlikely-ages="1"]').count()) === 1,
       );
+      // Fix 1: each match is told apart by birth year and team, and nothing is chosen for
+      // the admin (S-281).
+      const zoeChoice = await page.locator('[data-duplicate-row="2"]').innerText();
+      note(
+        'a match shows its birth year and team',
+        zoeChoice.includes('born 2012') && zoeChoice.includes('Import Team 000'),
+        zoeChoice,
+      );
+      note(
+        'no choice is made for the admin',
+        (await page.locator('[data-people-duplicates] input[type=radio]:checked').count()) === 0,
+      );
       await checkPage(page, 'the duplicate preview');
+      await page.getByLabel('Keep these birth dates').check();
+      await press(page, 'Add the people and teams', 'Choose, for each possible duplicate');
+      note('the refusal names row 2', (await page.locator('[data-notice-row="2"]').count()) === 1);
+      note(
+        'the tick is kept after a refusal',
+        await page.getByLabel('Keep these birth dates').isChecked(),
+      );
+      await page.getByLabel('Keep these birth dates').uncheck();
+      await page
+        .locator('[data-duplicate-row="2"]')
+        .getByRole('radio', { name: /Use Zoe Madeup000/ })
+        .check();
+      await page.locator('[data-duplicate-row="3"]').getByLabel('Add as a new person').check();
       await press(page, 'Add the people and teams', 'Some birth dates make a person');
+      // A refused apply keeps the admin's choices (fix 1).
+      note(
+        'the choices are kept after a refusal',
+        (await page
+          .locator('[data-duplicate-row="2"]')
+          .getByRole('radio', { name: /Use Zoe Madeup000/ })
+          .isChecked()) &&
+          (await page
+            .locator('[data-duplicate-row="3"]')
+            .getByLabel('Add as a new person')
+            .isChecked()),
+      );
       await page.getByLabel('Keep these birth dates').check();
       await press(page, 'Add the people and teams', 'The people and teams were added.');
       const madeB = await page.locator('[data-people-created]').innerText();
       note(
-        'B used the two people already there',
-        madeB.includes('1 people, 0 teams, 0 places'),
+        'B used Zoe and added Kid001 as new',
+        madeB.includes('2 people, 0 teams, 0 places'),
         madeB,
       );
 
@@ -176,6 +215,35 @@ if (browser) {
       await page.goto(origin + screen);
       await upload(page, 'made-up-again.csv', fileB);
       note('nothing of A is left', (await page.locator('[data-people-duplicates]').count()) === 0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  // Fix 1: the same steps work with scripts off: upload, preview, apply and undo post as
+  // plain forms.
+  await step('scripts off: upload, apply and undo', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      javaScriptEnabled: false,
+    });
+    try {
+      await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+      const page = await context.newPage();
+      await page.goto(origin + screen);
+      await upload(page, 'made-up-off.csv', 'First name,Last name\nScriptless,Madeup777');
+      note(
+        'scripts off: the preview counts 1 person',
+        (await reportOf(page).innerText()).includes('The file names 1 person.'),
+      );
+      await press(page, 'Add the people and teams', 'The people and teams were added.');
+      const made = await page.locator('[data-people-created]').innerText();
+      note('scripts off: 1 person added', made.includes('1 people, 0 teams, 0 places'), made);
+      await press(page, 'Undo this import', 'The import was undone. The people');
+      note(
+        'scripts off: undone',
+        (await page.locator('[data-people-import="undone"]').count()) === 1,
+      );
     } finally {
       await context.close();
     }

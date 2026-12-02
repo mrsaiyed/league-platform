@@ -5,14 +5,16 @@
 // as on Admin -> People; nothing here reaches a public page.
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
+import { hasPermission, leagueScope } from '../access/index.ts';
 import {
   knownPeople,
   mayImportPeople,
   parseCreatedPeople,
   parsePeopleReport,
+  peopleSummaryOf,
   possibleDuplicates,
-  samePersonKey,
   unlikelyYearsOn,
+  type KnownPerson,
   type PeopleImportTx,
 } from './people-import-documents.ts';
 import type { ImportStatus } from './ports.ts';
@@ -40,7 +42,13 @@ export type PeopleImportView = {
   readonly rows: readonly PersonRow[];
   readonly duplicates: readonly {
     readonly rowNumber: number;
-    readonly matches: readonly { readonly id: string; readonly name: string }[];
+    readonly matches: readonly {
+      readonly id: string;
+      readonly name: string;
+      /** Shown only to who may read birth dates (people.read_sensitive). */
+      readonly birthYear: string | null;
+      readonly teamName: string | null;
+    }[];
   }[];
   readonly unlikelyAges: readonly { readonly rowNumber: number; readonly years: number }[];
   readonly problems: readonly RowProblem[];
@@ -48,6 +56,10 @@ export type PeopleImportView = {
   readonly problemsNote: string | null;
   /** Once applied: what it created. */
   readonly created: { readonly people: number; readonly teams: number; readonly entries: number };
+  /** Once applied: the rows whose place on a roster a roster rule refused. */
+  readonly refused: readonly { readonly rowNumber: number; readonly code: string }[];
+  /** A preview erased unused: older than its lifetime, or a person was erased. */
+  readonly expired: boolean;
 };
 
 export const getPeopleImport = defineCommand({
@@ -56,17 +68,25 @@ export const getPeopleImport = defineCommand({
   input: z.object({ importId: z.uuid() }),
   allowed: async (context, input, tx: PeopleImportTx) =>
     mayImportPeople(context, tx, await tx.imports.find(input.importId), false),
-  run: async ({ input, tx }): Promise<Result<PeopleImportView, GetPeopleImportError>> => {
+  run: async ({ context, input, tx }): Promise<Result<PeopleImportView, GetPeopleImportError>> => {
+    // A preview past its lifetime loses its rows before anyone reads them (fix 1).
+    await tx.peopleImport.eraseOldPreviews();
     const found = await tx.imports.find(input.importId);
     if (found === undefined || found.kind !== 'people' || found.seasonId === null) {
       return fail({ code: 'import-not-found' });
     }
     const report = parsePeopleReport(found.report);
     const created = parseCreatedPeople(found.created);
-    const rows = report?.rows ?? [];
-    const personRows = rows.filter((r) => r.lastName !== '');
     const ready = found.status === 'ready';
-    const duplicates = ready ? possibleDuplicates(personRows, await knownPeople(tx)) : new Map();
+    // Fix 1: rows are shown only while the preview waits; once applied, undone or erased the
+    // report holds none, and none is returned whatever it holds.
+    const rows = ready ? (report?.rows ?? []) : [];
+    const personRows = rows.filter((r) => r.lastName !== '');
+    const summary = report === undefined ? undefined : peopleSummaryOf(report);
+    const duplicates = ready
+      ? possibleDuplicates(personRows, await knownPeople(tx, found.seasonId))
+      : new Map<number, readonly KnownPerson[]>();
+    const birthYears = await hasPermission(context, tx, 'people.read_sensitive', leagueScope);
     const today = ready ? await tx.people.leagueToday() : '';
     return ok({
       id: found.id,
@@ -77,19 +97,17 @@ export const getPeopleImport = defineCommand({
       fileProblem: report?.fileProblem ?? null,
       rowsRead: report?.rowsRead ?? 0,
       columnsFound: report?.columnsFound ?? [],
-      peopleCount: new Set(personRows.map(samePersonKey)).size,
-      teamsToCreate: [
-        ...new Set(
-          rows.flatMap((r) => (r.teamName !== null && r.teamId === null ? [r.teamName] : [])),
-        ),
-      ],
-      rosterCount: personRows.filter((r) => r.teamName !== null).length,
+      peopleCount: summary?.people ?? 0,
+      teamsToCreate: summary?.teamsToCreate ?? [],
+      rosterCount: summary?.roster ?? 0,
       rows: rows.slice(0, previewPeopleLimit),
       duplicates: [...duplicates].map(([rowNumber, matches]) => ({
         rowNumber,
-        matches: matches.map((m: { id: string; firstName: string; lastName: string }) => ({
+        matches: matches.map((m) => ({
           id: m.id,
           name: `${m.firstName} ${m.lastName}`,
+          birthYear: birthYears && m.birthDate !== null ? m.birthDate.slice(0, 4) : null,
+          teamName: m.teamName,
         })),
       })),
       unlikelyAges: ready
@@ -106,6 +124,8 @@ export const getPeopleImport = defineCommand({
         teams: created?.teamIds.length ?? 0,
         entries: created?.entryIds.length ?? 0,
       },
+      refused: created?.refused ?? [],
+      expired: report?.expired === true,
     });
   },
 });

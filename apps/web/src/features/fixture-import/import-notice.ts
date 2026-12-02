@@ -6,7 +6,12 @@
 // An unknown code becomes the general "that did not work".
 import type { SavedNotice } from '../../server/saved-notice.ts';
 import type { TextKey } from '../../server/messages.ts';
-import { isImportAction } from './run-import-action.ts';
+import {
+  isImportAction,
+  peopleChoicesOf,
+  type ImportActionResult,
+  type PeopleChoices,
+} from './run-import-action.ts';
 
 export type SearchParams = Readonly<Record<string, string | string[] | undefined>>;
 
@@ -47,6 +52,9 @@ const problemKeys: readonly TextKey[] = [
   'admin.import.error.team-taken',
   'admin.import.error.jersey-taken',
   'admin.import.error.people-changed',
+  'admin.import.error.team-not-found',
+  'admin.import.error.duplicate-unchosen',
+  'admin.import.error.duplicates-changed',
 ];
 
 export type ImportNotice = {
@@ -54,7 +62,44 @@ export type ImportNotice = {
   readonly problem: boolean;
   /** After apply: the clashes the added games cause, when there are any. */
   readonly clashes?: number;
+  /** The row a refusal is about (step 2.75 fix 1). */
+  readonly rowNumber?: number;
+  /** A refused people apply: what the admin had chosen, put back on the form (fix 1). */
+  readonly kept?: PeopleChoices;
 };
+
+/**
+ * What a refused step keeps for the page (fix 1), as the notice's `about`: `row.<n>`, each
+ * duplicate's choice `dup.<row>.<person id or new>`, and `ages` for the tick.
+ */
+export function importAbout(result: ImportActionResult): readonly string[] {
+  if (result.ok) return [];
+  return [
+    ...(result.rowNumber === undefined ? [] : [`row.${result.rowNumber}`]),
+    ...(result.kept?.duplicates.map((d) => `dup.${d.rowNumber}.${d.personId}`) ?? []),
+    ...(result.kept?.agesConfirmed === true ? ['ages'] : []),
+  ];
+}
+
+/** The row and the kept choices, read back from `about`; anything else in it is ignored. */
+function keptOf(about: readonly string[] | undefined): Pick<ImportNotice, 'rowNumber' | 'kept'> {
+  if (about === undefined || about.length === 0) return {};
+  const choices = peopleChoicesOf(
+    Object.fromEntries([
+      ['shown', about.flatMap((a) => /^dup\.(\d{1,5})\./.exec(a)?.[1] ?? []).join(',')],
+      ...about.flatMap((a) => {
+        const m = /^dup\.(\d{1,5})\.(.+)$/.exec(a);
+        return m === null ? [] : [[`dup-${m[1]}`, m[2]]];
+      }),
+      ['agesConfirmed', about.includes('ages') ? 'yes' : ''],
+    ]),
+  );
+  const row = about.flatMap((a) => /^row\.(\d{1,5})$/.exec(a)?.[1] ?? [])[0];
+  return {
+    ...(row === undefined ? {} : { rowNumber: Number(row) }),
+    kept: { duplicates: choices.duplicates, agesConfirmed: choices.agesConfirmed },
+  };
+}
 
 /** The notice's `thing` when a step names no import (an upload refused before it made one). */
 export const noImport = 'none';
@@ -62,11 +107,18 @@ export const noImport = 'none';
 /** What a step leaves as `said`: `done.<step>`, `done.apply.<clashes>`, or `problem.<code>`. */
 export function importSaid(
   result:
-    | { readonly ok: true; readonly clashCount?: number }
+    | {
+        readonly ok: true;
+        readonly clashCount?: number;
+        readonly childrenInFullWasCleared?: boolean;
+      }
     | { readonly ok: false; readonly code: string },
   action: string,
 ): string {
   if (!result.ok) return `problem.${result.code}`;
+  if (action === 'undo-people' && result.childrenInFullWasCleared === true) {
+    return 'done.undo-people.children';
+  }
   const clashes = result.clashCount ?? 0;
   return action === 'apply' && clashes > 0 ? `done.apply.${clashes}` : `done.${action}`;
 }
@@ -85,10 +137,17 @@ export function importNotice(
   if (rest.length > 0) return undefined;
   if (kind === 'done' && isImportAction(word)) {
     if (count === undefined) return { key: `admin.import.done.${word}`, problem: false };
+    if (word === 'undo-people' && count === 'children') {
+      return { key: 'admin.import.done.undo-people-children', problem: false };
+    }
     if (word !== 'apply' || !/^[1-9]\d{0,5}$/.test(count)) return undefined;
     return { key: 'admin.import.done.apply', problem: false, clashes: Number(count) };
   }
   if (kind !== 'problem' || word === undefined || count !== undefined) return undefined;
   const key = `admin.import.error.${word}`;
-  return { key: problemKeys.find((k) => k === key) ?? 'admin.import.error.unknown', problem: true };
+  return {
+    key: problemKeys.find((k) => k === key) ?? 'admin.import.error.unknown',
+    problem: true,
+    ...keptOf(notice.about),
+  };
 }

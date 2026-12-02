@@ -48,8 +48,47 @@ export type ImportActionResult =
       readonly importId: string;
       /** After apply: how many clashes the added games cause, to say so at once. */
       readonly clashCount?: number;
+      /** After a people undo: the apply had set "children in full" back to no (S-109). */
+      readonly childrenInFullWasCleared?: boolean;
     }
-  | { readonly ok: false; readonly code: string; readonly importId?: string };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly importId?: string;
+      /** The row a refusal is about (step 2.75 fix 1). */
+      readonly rowNumber?: number;
+      /** A refused people apply: the admin's choices, to put back on the form (fix 1). */
+      readonly kept?: PeopleChoices;
+    };
+
+/** What the admin chose on a people preview: each duplicate's person (or 'new'), and the tick. */
+export type PeopleChoices = {
+  readonly duplicates: readonly { readonly rowNumber: number; readonly personId: string }[];
+  readonly agesConfirmed: boolean;
+};
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The people preview's form (fix 1): `shown` lists the rows shown as possible duplicates,
+ * and `dup-<row>` holds each one's choice, a person's id or `new`. A row with no choice
+ * sends none: the apply refuses it, never picks for the admin (S-281).
+ */
+export function peopleChoicesOf(text: ImportFields['text']): PeopleChoices & {
+  readonly shown: readonly number[];
+} {
+  const shown = (text['shown'] ?? '')
+    .split(',')
+    .filter((n) => /^\d{1,5}$/.test(n))
+    .map(Number);
+  const duplicates = shown.flatMap((rowNumber) => {
+    const chosen = text[`dup-${rowNumber}`];
+    return chosen === 'new' || (chosen !== undefined && uuidPattern.test(chosen))
+      ? [{ rowNumber, personId: chosen.toLowerCase() }]
+      : [];
+  });
+  return { shown, duplicates, agesConfirmed: text['agesConfirmed'] === 'yes' };
+}
 
 /**
  * The largest file the screen reads: the import keeps the text in its row until the worker
@@ -128,21 +167,26 @@ export async function runImportAction(
         : { ok: false, code: undone.error.code, ...(importId ? { importId } : {}) };
     }
     case 'apply-people': {
+      const choices = peopleChoicesOf(fields.text);
       const applied = await applyPeopleImport(
         context,
         {
           importId,
           version: versionOf(fields.text['version']),
-          // S-281: a possible duplicate uses the person already there unless the admin says
-          // otherwise on the preview; never merged without being shown.
-          duplicates: fields.text['duplicates'] === 'add-new' ? 'add-new' : 'use-existing',
-          agesConfirmed: fields.text['agesConfirmed'] === 'yes',
+          shownDuplicates: choices.shown,
+          duplicates: choices.duplicates,
+          agesConfirmed: choices.agesConfirmed,
         },
         deps,
       );
-      return applied.ok
-        ? { ok: true, importId: importId ?? '' }
-        : { ok: false, code: applied.error.code, ...(importId ? { importId } : {}) };
+      if (applied.ok) return { ok: true, importId: importId ?? '' };
+      return {
+        ok: false,
+        code: applied.error.code,
+        ...(importId ? { importId } : {}),
+        ...('rowNumber' in applied.error ? { rowNumber: applied.error.rowNumber } : {}),
+        kept: { duplicates: choices.duplicates, agesConfirmed: choices.agesConfirmed },
+      };
     }
     case 'undo-people': {
       const undone = await undoPeopleImport(
@@ -151,7 +195,11 @@ export async function runImportAction(
         deps,
       );
       return undone.ok
-        ? { ok: true, importId: importId ?? '' }
+        ? {
+            ok: true,
+            importId: importId ?? '',
+            childrenInFullWasCleared: undone.value.childrenInFullWasCleared,
+          }
         : { ok: false, code: undone.error.code, ...(importId ? { importId } : {}) };
     }
     case 'discard': {

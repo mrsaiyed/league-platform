@@ -53,7 +53,7 @@ export {
 } from './commands/set-team-roster-visibility.ts';
 export type { GameWithoutResult, TeamGames } from './team-games.ts';
 export { rosterRoles } from './roster-fields.ts';
-export { belowSmallest, rosterSize, type RosterRules } from './roster-rules.ts';
+export { belowSmallest, rosterRuleRefusal, rosterSize, type RosterRules } from './roster-rules.ts';
 export type {
   NewRosterEntry,
   NewTeam,

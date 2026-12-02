@@ -22,6 +22,7 @@ import type { JobQueue } from '@srleagues/core';
 import {
   findImport,
   insertImport,
+  erasePeoplePreviews,
   listSeasonNames,
   removeImportedPeople,
   updateImport,
@@ -81,6 +82,7 @@ const made = {
   entry: '7a1e0000-0000-4000-8000-000000000005',
   readyImport: '7a1e0000-0000-4000-8000-000000000006',
   appliedImport: '7a1e0000-0000-4000-8000-000000000007',
+  oldPreview: '7a1e0000-0000-4000-8000-000000000008',
 } as const;
 
 /** In the target's league, as an import makes them: a person on a new team, and one of each alone. */
@@ -128,6 +130,16 @@ for (const [name, created] of [
         teamIds: [...created.teamIds],
         entryIds: [...created.entryIds],
       }),
+  });
+}
+
+// Step 2.75 fix 1: erasing previews, every one or the old ones, never reaches the target's.
+for (const which of ['all', 'older-than-lifetime'] as const) {
+  registerIsolationCase({
+    subject: erasePeoplePreviews,
+    name: `erase the target's people preview (${which})`,
+    arrange: (scope, target) => peopleImportsInTarget(scope, target),
+    run: (scope) => erasePeoplePreviews(scope, which),
   });
 }
 
@@ -199,9 +211,14 @@ async function peopleImportsInTarget(scope: LeagueScope, target: LeagueRecords) 
     teamIds: [made.team],
     entryIds: [made.entry],
   };
-  await sql`insert into imports (id, league_id, season_id, kind, status, account_id, file_name, report, created, applied_at)
-    values (${made.readyImport}, ${scope.leagueId}, ${target.seasonId}, 'people', 'ready', ${target.ownerId}, 'people.csv', ${JSON.stringify(report)}::jsonb, '{"version": 1}'::jsonb, null),
-      (${made.appliedImport}, ${scope.leagueId}, ${target.seasonId}, 'people', 'applied', ${target.ownerId}, 'people.csv', ${JSON.stringify({ ...report, rows: [] })}::jsonb, ${JSON.stringify(created)}::jsonb, now())`.execute(
+  // Made at the harness's own time, fixed (fix 1): a preview is fresh to the harness's clock,
+  // and the old one is two days older, so only it is past its lifetime.
+  const at = new Date(harnessNow).toISOString();
+  const old = new Date(new Date(harnessNow).getTime() - 48 * 60 * 60 * 1000).toISOString();
+  await sql`insert into imports (id, league_id, season_id, kind, status, account_id, file_name, report, created, applied_at, created_at, updated_at)
+    values (${made.readyImport}, ${scope.leagueId}, ${target.seasonId}, 'people', 'ready', ${target.ownerId}, 'people.csv', ${JSON.stringify(report)}::jsonb, '{"version": 1}'::jsonb, null, ${at}, ${at}),
+      (${made.oldPreview}, ${scope.leagueId}, ${target.seasonId}, 'people', 'ready', ${target.ownerId}, 'people.csv', ${JSON.stringify(report)}::jsonb, '{"version": 1}'::jsonb, null, ${old}, ${old}),
+      (${made.appliedImport}, ${scope.leagueId}, ${target.seasonId}, 'people', 'applied', ${target.ownerId}, 'people.csv', ${JSON.stringify({ ...report, rows: [] })}::jsonb, ${JSON.stringify(created)}::jsonb, ${at}, ${at}, ${at})`.execute(
     transactionOf(scope),
   );
 }
@@ -226,7 +243,8 @@ registerCommandCase(applyPeopleImport, peopleImportTx, {
   input: () => ({
     importId: made.readyImport,
     version: 1,
-    duplicates: 'use-existing',
+    shownDuplicates: [],
+    duplicates: [],
     agesConfirmed: true,
   }),
 });
