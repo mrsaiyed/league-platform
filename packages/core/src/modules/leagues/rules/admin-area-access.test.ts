@@ -42,7 +42,8 @@ describe('openAdminAreas (P4 §3–4)', () => {
   it('trims each role to what it can use', () => {
     expect(openAdminAreas(holding(grant('registrar')))).toEqual(['registration', 'people']);
     expect(openAdminAreas(holding(grant('scheduler')))).toEqual(['schedule', 'games']);
-    expect(openAdminAreas(holding(grant('editor')))).toEqual(['site']);
+    // `content.edit` reaches League settings → Awards and Your site's sponsors (2.299).
+    expect(openAdminAreas(holding(grant('editor')))).toEqual(['site', 'settings']);
     expect(openAdminAreas(holding(grant('scorekeeper')))).toEqual(['games']);
     expect(openAdminAreas(holding(grant('club_admin')))).toEqual(['registration', 'teams']);
   });
@@ -59,6 +60,13 @@ describe('openAdminAreas (P4 §3–4)', () => {
   it('does not open People to a registrar for one program: people are read league-wide', () => {
     expect(openAdminAreas(holding(grant('registrar', program)))).not.toContain('people');
     expect(openAdminAreas(holding(grant('registrar')))).toContain('people');
+  });
+
+  it('does not open League settings to an editor for one program: awards and sponsors are league-wide', () => {
+    // Each read and the clear behind the settings panels needs `content.edit` over the whole
+    // league (2.299 review, Low 1): a program's editor would find a page with nothing in it.
+    expect(openAdminAreas(holding(grant('editor', program)))).toEqual(['site']);
+    expect(openAdminAreas(holding(grant('editor')))).toContain('settings');
   });
 
   it('ignores ended grants and grants of another account', () => {

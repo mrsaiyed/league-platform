@@ -1095,10 +1095,10 @@ function RoundSection({
         </IntoView>
       )}
       {basis.canEdit ? (
-        <details open={problem !== undefined} className="admin-round-edit">
+        <details open={problem !== undefined} className="admin-round-edit" data-round-edit="">
           <summary>{t('schedule.admin.roundEdit')}</summary>
           <div className="admin-round-forms">
-            <form action={renameRoundAction} className="staff-form">
+            <form action={renameRoundAction} className="staff-form" data-rename-round="">
               <BasisFields basis={basis} />
               <input type="hidden" name="roundId" value={round.id} />
               <Field

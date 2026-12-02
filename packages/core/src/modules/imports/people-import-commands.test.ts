@@ -14,6 +14,7 @@ import { applyPeopleImport } from './apply-people-import.ts';
 import { discardFixtureImport } from './discard-fixture-import.ts';
 import { discardPeopleImport } from './discard-people-import.ts';
 import { getPeopleImport } from './get-people-import.ts';
+import { failedReport } from './import-documents.ts';
 import {
   importUuid,
   leagueId,
@@ -390,6 +391,21 @@ describe('undoing a people import', () => {
     expect(undone.ok ? 'ok' : undone.error.code).toBe('people-changed');
     expect(db.state.people).toHaveLength(4);
     expect(db.state.imports[0]?.status).toBe('applied');
+  });
+});
+
+describe('2.299: a people import that failed before step 2.296 (review L2)', () => {
+  it('shows the reason its fixtures-shaped failed report gives', async () => {
+    const old: ImportRecord = {
+      ...ready,
+      status: 'failed',
+      report: failedReport('The file could not be read in time. Upload it again.'),
+    };
+    const { deps } = world({ imports: [old] });
+    const seen = await getPeopleImport(owner, { importId: old.id }, deps);
+    if (!seen.ok) throw new Error(seen.error.code);
+    expect(seen.value.fileProblem).toBe('The file could not be read in time. Upload it again.');
+    expect(seen.value.rows).toEqual([]);
   });
 });
 

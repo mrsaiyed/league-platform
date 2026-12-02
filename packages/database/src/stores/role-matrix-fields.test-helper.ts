@@ -718,6 +718,7 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'notes[].awardId',
       'notes[].note',
       'notes[].roundNumber',
+      'notes[].seasonInBin',
       'notes[].seasonName',
       'notes[].typeName',
       'types[].id',

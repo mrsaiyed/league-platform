@@ -3,7 +3,8 @@
 // job reaches (T-746). Every row comes with an id the transfer worked out from the
 // source (T-608): one already there is left as it is (an admin's rename stands) and
 // counted as found, so a second run changes nothing. Every round and team given must be
-// the season's own (fix 1): an award never lands under another season's week. It writes
+// the season's own (fix 1), and every person must hold a place on one of its teams
+// (2.299): an award never lands under another season's week or on a stranger to it. It writes
 // into a completed or archived season on purpose: bringing a finished season's awards is
 // what a transfer is for (T-921), so it names no archived-season check.
 import { z } from 'zod';
@@ -70,6 +71,7 @@ export const bringTransferredAwards = defineCommand({
     const parts = {
       roundIds: input.awards.flatMap((a) => (a.roundId === null ? [] : [a.roundId])),
       teamIds: input.awards.flatMap((a) => (a.teamId === null ? [] : [a.teamId])),
+      personIds: input.awards.flatMap((a) => (a.personId === null ? [] : [a.personId])),
     };
     if (!(await tx.content.seasonHoldsAll(input.seasonId, parts))) {
       return fail({ code: 'not-in-season' });

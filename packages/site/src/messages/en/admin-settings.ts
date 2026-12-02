@@ -17,6 +17,7 @@ export const enAdminSettings = {
     'The awards your league gives, as they show on the awards page. Rename one to your league’s own words.',
   'adminSettings.awards.none':
     'Your league gives no awards yet. Awards brought from an old site show here.',
+  'adminSettings.awards.noteInBin': '(the season is in the bin)',
   'adminSettings.awards.noteLine': '{season}, {round}, {award}: {note}',
   'adminSettings.awards.notes': 'Names not matched',
   'adminSettings.awards.notesIntro':
@@ -185,12 +186,14 @@ export const enAdminSettings = {
   'adminSettings.row.audience.mixed': 'Both',
   'adminSettings.row.audience.youth': 'Under-18s',
   'adminSettings.row.awards.count': '{count} awards',
+  'adminSettings.row.awards.one': '1 award',
   // The league logo's row (step 2.274): whether a logo is kept.
   'adminSettings.row.logo.none': 'None',
   'adminSettings.row.logo.set': 'Set',
   'adminSettings.row.none': 'None',
   'adminSettings.row.profile': 'Contact and place',
   'adminSettings.row.site.none': 'Nothing written',
+  'adminSettings.row.site.sponsors': 'Sponsors',
   'adminSettings.row.site.written': 'Written',
   'adminSettings.row.value.allowed': 'Allowed',
   'adminSettings.row.value.allowedMarked': 'To review',
