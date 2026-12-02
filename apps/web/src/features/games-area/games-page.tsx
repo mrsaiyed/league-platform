@@ -180,8 +180,8 @@ function finalScoreTexts(game: GameRowView, early: string | undefined): FinalSco
       ],
     },
     labels: {
-      awayScore: t('admin.games.scoreOf', { team: team.awayScore }),
-      homeScore: t('admin.games.scoreOf', { team: team.homeScore }),
+      awayScore: t('admin.games.scoreOfAway', { team: team.awayScore }),
+      homeScore: t('admin.games.scoreOfHome', { team: team.homeScore }),
     },
     ask:
       early === undefined

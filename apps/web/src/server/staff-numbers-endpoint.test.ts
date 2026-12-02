@@ -104,7 +104,7 @@ describe('the staff numbers read of a public page (S-22, T-87, T-95)', () => {
     expect(body.more.page).toBe('stats');
     expect(body.more.notice).toEqual({
       title: 'Not public: shown to you as staff',
-      text: "The players' numbers of Owls are shown only to the team's staff and the league's admins. Visitors see the team's totals only, so please keep these to yourself.",
+      text: "The players' statistics of Owls are shown only to the team's staff and the league's admins. Visitors see the team's totals only, so please keep these to yourself.",
     });
     expect(text(answer)).toMatch(owlsPlayer);
     // No note says the Owls' are hidden. "Their own team only" cannot bite here: the stand-in
@@ -118,7 +118,7 @@ describe('the staff numbers read of a public page (S-22, T-87, T-95)', () => {
     const answer = await ask('owner', await statsQuestion());
     const body = answer.body as { more: { notice: { text: string } } };
     // The Bears have no player line recorded yet: the note names the Owls alone.
-    expect(body.more.notice.text).toContain("The players' numbers of Owls are");
+    expect(body.more.notice.text).toContain("The players' statistics of Owls are");
     expect(text(answer)).toMatch(owlsPlayer);
     expect(text(answer)).not.toContain('Only team totals are shown for');
   });

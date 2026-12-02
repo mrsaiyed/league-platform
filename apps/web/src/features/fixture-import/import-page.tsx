@@ -17,6 +17,7 @@ import {
 } from './actions.ts';
 import { first, importNotice, type SearchParams } from './import-notice.ts';
 import { maxUploadBytes } from './run-import-action.ts';
+import { rowLine } from './row-line.ts';
 import { fixturesTemplatePath } from './template.ts';
 
 /** The import's size limit in the page's words, from the limit itself so it cannot drift. */
@@ -54,9 +55,7 @@ function ProblemList({ view }: { readonly view: FixtureImportView }) {
       <p>{t('admin.import.problemsHelp')}</p>
       <ul>
         {view.problems.map((p, n) => (
-          <li key={`${p.rowNumber}-${n}`}>
-            {t('admin.import.problemRow', { row: p.rowNumber, message: p.message })}
-          </li>
+          <li key={`${p.rowNumber}-${n}`}>{rowLine(p.rowNumber, p.message)}</li>
         ))}
       </ul>
       {view.omittedProblems > 0 ? (
@@ -74,9 +73,7 @@ function WarningList({ view }: { readonly view: FixtureImportView }) {
       <h2 id="import-warnings">{t('admin.import.warningsTitle')}</h2>
       <ul>
         {view.warnings.map((w, n) => (
-          <li key={`${w.rowNumber}-${n}`}>
-            {t('admin.import.problemRow', { row: w.rowNumber, message: w.message })}
-          </li>
+          <li key={`${w.rowNumber}-${n}`}>{rowLine(w.rowNumber, w.message)}</li>
         ))}
       </ul>
     </section>

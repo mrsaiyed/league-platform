@@ -20,14 +20,14 @@ describe('a taken team name names the team it clashes with (step 2.170)', () => 
     const made = takenRefusal('team-short-name-taken', { name: 'Lions!' }, [lions]);
     expect(made).toEqual({
       box: 'shortName',
-      why: 'Another team this season has the short name lions, which was made from this name. Type a short name of its own.',
+      why: 'Another team this season has the web address name lions, which was made from this name. Type a web address name of its own.',
     });
     const typed = takenRefusal('team-short-name-taken', { name: 'Cubs', shortName: 'Lions' }, [
       lions,
     ]);
     expect(typed).toEqual({
       box: 'shortName',
-      why: 'Another team this season already has the short name lions. Choose another.',
+      why: 'Another team this season already has the web address name lions. Choose another.',
     });
   });
 

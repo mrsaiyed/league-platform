@@ -3,7 +3,7 @@ import { noticeOf } from './notice.ts';
 
 describe('noticeOf', () => {
   it('says a plain refusal was not saved', () => {
-    expect(noticeOf({ problem: 'invalid-input' })?.text).toMatch(/not saved/);
+    expect(noticeOf({ problem: 'invalid-input' })?.text).toMatch(/^Not saved: /);
   });
   it('says the move was saved when only the recording change was refused', () => {
     const notice = noticeOf({ problem: 'invalid-input', partial: '1' });

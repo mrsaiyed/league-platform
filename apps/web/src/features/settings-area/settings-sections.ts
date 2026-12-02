@@ -114,7 +114,7 @@ export const settingPlaces: Readonly<Record<string, SettingPlace>> = {
   [childrenInFullConfirmed.key]: { section: 'privacy', row: 'children-in-full', line: true },
   'privacy.playersMayAskForInitials': { section: 'privacy', row: 'ask-for-initials', line: true },
   'privacy.scorekeepersSeeFullNames': { section: 'privacy', row: 'scorekeepers-names' },
-  'teams.mayChooseStatsLevel': { section: 'privacy', row: 'teams-choose-stats' },
+  'teams.mayChooseStatsLevel': { section: 'privacy', row: 'teams-choose-stats', line: true },
   'teams.startingStatsLevel': {
     section: 'privacy',
     row: 'starting-stats',

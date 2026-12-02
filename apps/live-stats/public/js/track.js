@@ -331,9 +331,11 @@ function menu(p, side, fouls, onCourt, floor) {
   const subs =
     onCourt || !floor.length
       ? ''
-      : `<div class="lt-menu-row"><span class="lt-menu-label">In for</span>${floor
+      : `<div class="lt-menu-row"><span class="lt-menu-label">In for</span>${sortPlayers(
+          floor.map((id) => playerMap.get(id)).filter(Boolean),
+        )
           .map(
-            (id) =>
+            ({ id }) =>
               `<button type="button" class="lt-opt lt-opt-sub" data-act="sub" ${who} data-out="${esc(id)}">${esc(shortLabel(id))}</button>`,
           )
           .join('')}</div>`;
@@ -375,9 +377,9 @@ function renderCourt(side, d) {
       .join('');
     return;
   }
-  floor.innerHTML = onCourt
-    .map((id) => playerMap.get(id))
-    .filter(Boolean)
+  // The floor reads left to right by jersey number, like the bench, not in the order
+  // players came on.
+  floor.innerHTML = sortPlayers(onCourt.map((id) => playerMap.get(id)).filter(Boolean))
     .map((p) => tile(p, side, d, { onCourt: true, floor: onCourt }))
     .join('');
   bench.innerHTML =
