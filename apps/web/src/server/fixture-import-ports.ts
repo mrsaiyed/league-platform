@@ -17,6 +17,12 @@ export type ImportNames = {
 export type FixtureImportPorts = {
   /** What the imports commands run on; the context in each call names the league. */
   readonly deps: CommandDeps<PeopleImportTx>;
+  /**
+   * The worker's turn, done by the app right after an upload (`imports.run`): only on the
+   * made-up database, whose jobs no worker can reach (made-up-import-read.ts). Null
+   * elsewhere: the worker reads the file, or the stand-in's world already has.
+   */
+  readonly readQueued: ((leagueId: string, importId: string) => Promise<void>) | null;
   /** The league's current season, or undefined when it has none yet. */
   readonly currentSeasonOf: (leagueId: string) => Promise<ImportSeason | undefined>;
   readonly namesOf: (leagueId: string, seasonId: string) => Promise<ImportNames>;

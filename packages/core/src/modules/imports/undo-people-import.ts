@@ -3,9 +3,13 @@
 // People, moved to the bin, put on another team or given a game; a team renamed, binned or
 // given a game or another player: any of these and nothing is removed, and the admin is told
 // to tidy by hand (removing exactly what the import made is only certain while it is as made).
+// What the apply cleared when it recorded the league's first child ("children in full", a
+// saved "full names", S-109) is written back as it was, once no child is left and while the
+// admin has saved nothing of their own since (step 2.75 fix 2, S-281).
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { recordActivity } from '../access/index.ts';
+import { childrenInFullConfirmed, restoreClearedSettings } from '../leagues/index.ts';
 import { importInArchivedSeason } from './archived-season.ts';
 import {
   mayImportPeople,
@@ -26,10 +30,12 @@ export type PeopleImportUndone = {
   readonly peopleRemoved: number;
   readonly teamsRemoved: number;
   /**
-   * The apply had put "children in full" back to no (S-109). Undo does not say yes again
-   * for the admin: League settings asks for the privacy choices, and the admin answers.
+   * The apply had put "children in full" back to no (S-109) and it is still no: a child is
+   * still recorded, or the admin saved a value since. League settings asks, the admin answers.
    */
   readonly childrenInFullWasCleared: boolean;
+  /** The apply had put "children in full" back to no, and the undo wrote the yes back. */
+  readonly childrenInFullPutBack: boolean;
 };
 
 export const undoPeopleImport = defineCommand({
@@ -43,6 +49,7 @@ export const undoPeopleImport = defineCommand({
     context,
     input,
     tx,
+    emit,
   }): Promise<Result<PeopleImportUndone, UndoPeopleImportError>> => {
     await tx.people.lockLeague();
     const found = await tx.imports.find(input.importId);
@@ -59,6 +66,17 @@ export const undoPeopleImport = defineCommand({
     if ((await tx.imports.save(found.id, { status: 'undone' }, found.version)) === undefined) {
       return fail({ code: 'changed-since-read' });
     }
+    const restored = await restoreClearedSettings(
+      tx.people,
+      tx,
+      context,
+      emit,
+      (created.clearedSettings ?? []).map((c) => ({
+        key: c.key,
+        document: { version: c.document.version, value: c.document.value },
+      })),
+    );
+    const putBack = restored.includes(childrenInFullConfirmed.key);
     await recordActivity(tx, context, {
       action: 'imports.undo_people_import',
       target: { type: 'import', id: found.id },
@@ -67,7 +85,8 @@ export const undoPeopleImport = defineCommand({
     return ok({
       peopleRemoved: created.personIds.length,
       teamsRemoved: created.teamIds.length,
-      childrenInFullWasCleared: created.clearedChildrenInFull === true,
+      childrenInFullWasCleared: created.clearedChildrenInFull === true && !putBack,
+      childrenInFullPutBack: putBack,
     });
   },
 });

@@ -9,6 +9,7 @@ import {
   testDeps,
 } from '../../command/testing/memory-transaction.ts';
 import type { ActivityEntry, Grant } from '../access/index.ts';
+import { childrenInFullConfirmed, publicNames } from '../leagues/index.ts';
 import { applyPeopleImport } from './apply-people-import.ts';
 import { getPeopleImport } from './get-people-import.ts';
 import {
@@ -43,6 +44,10 @@ type State = {
   maxSize: number | null;
   /** The previews erased as past their lifetime (by id): the database's clock decides. */
   pastLifetime: string[];
+  /** An adult league, whose first child is watched for (S-109); youth unless a test says. */
+  adult: boolean;
+  /** The league's own saved setting values (fix 2). */
+  settings: { key: string; document: { version: number; value: unknown }; version: number }[];
 };
 
 const zoe: Person = {
@@ -111,6 +116,8 @@ function world(state: Partial<State> = {}) {
     archived: false,
     maxSize: null,
     pastLifetime: [],
+    adult: false,
+    settings: [],
     ...state,
   });
   let n = 0;
@@ -154,8 +161,27 @@ function world(state: Partial<State> = {}) {
       people: {
         lockLeague: async () => {},
         leagueToday: async () => '2026-12-02',
-        leagueAudience: async () => 'youth',
-        hasRecordedChild: async () => true,
+        leagueAudience: async () => (s.adult ? 'adult' : 'youth'),
+        // A youth league always has children; an adult one by a birth date under 18.
+        hasRecordedChild: async () =>
+          !s.adult || s.people.some((p) => p.birthDate !== null && p.birthDate > '2008-12-02'),
+        leagueSettingRows: async (key: string) =>
+          s.settings
+            .filter((r) => r.key === key)
+            .map((r) => ({ level: 'league', document: r.document, version: r.version })),
+        clearLeagueSetting: async (key: string, version: number) => {
+          const before = s.settings.length;
+          s.settings = s.settings.filter((r) => !(r.key === key && r.version === version));
+          return s.settings.length < before;
+        },
+        restoreLeagueSetting: async (
+          key: string,
+          document: { version: number; value: unknown },
+        ) => {
+          if (s.settings.some((r) => r.key === key)) return false;
+          s.settings.push({ key, document, version: 1 });
+          return true;
+        },
         list: async ({ offset }: { offset: number }) =>
           offset > 0
             ? []
@@ -332,6 +358,7 @@ describe('undoing a people import', () => {
       peopleRemoved: 2,
       teamsRemoved: 1,
       childrenInFullWasCleared: false,
+      childrenInFullPutBack: false,
     });
     expect(db.state.people).toEqual([zoe]);
     expect(db.state.teams).toEqual([]);
@@ -458,5 +485,64 @@ describe('fix 1: roster rules apply on import as by hand', () => {
       { rowNumber: 3, code: 'team-left' },
     ]);
     expect(db.state.entries).toEqual([]);
+  });
+});
+
+describe('fix 2: undo writes back what the first child cleared (M7, S-109)', () => {
+  const saved = () => [
+    { key: childrenInFullConfirmed.key, document: { version: 1, value: true }, version: 3 },
+    { key: publicNames.key, document: { version: 1, value: 'fullName' }, version: 2 },
+  ];
+  const setLogged = (activity: readonly ActivityEntry[]) =>
+    activity.filter((a) => a.action === 'leagues.set_setting').length;
+
+  it('with no child left, both values come back as saved, each logged', async () => {
+    const { db, deps } = world({ adult: true, settings: saved() });
+    expect(await apply(deps, 'use-existing')).toMatchObject({
+      ok: true,
+      value: { clearedChildrenInFull: true },
+    });
+    expect(db.state.settings).toEqual([]);
+    const undone = await undoPeopleImport(owner, { importId: ready.id, version: 2 }, deps);
+    expect(undone).toMatchObject({
+      ok: true,
+      value: { childrenInFullWasCleared: false, childrenInFullPutBack: true },
+    });
+    expect(db.state.settings.map((r) => [r.key, r.document])).toEqual(
+      saved().map((r) => [r.key, r.document]),
+    );
+    expect(setLogged(db.state.activity)).toBe(2);
+  });
+
+  it('keeps a value the admin saved since, and writes the other back', async () => {
+    const { db, deps } = world({ adult: true, settings: saved() });
+    expect((await apply(deps, 'use-existing')).ok).toBe(true);
+    const initials = { version: 1, value: 'initials' };
+    db.state.settings.push({ key: publicNames.key, document: initials, version: 7 });
+    const undone = await undoPeopleImport(owner, { importId: ready.id, version: 2 }, deps);
+    expect(undone).toMatchObject({ ok: true, value: { childrenInFullPutBack: true } });
+    expect(db.state.settings.map((r) => [r.key, r.document])).toEqual([
+      [publicNames.key, initials],
+      [childrenInFullConfirmed.key, { version: 1, value: true }],
+    ]);
+  });
+
+  it('writes nothing back while another child is recorded, and says it is still no', async () => {
+    const { db, deps } = world({ adult: true, settings: saved() });
+    expect((await apply(deps, 'use-existing')).ok).toBe(true);
+    db.state.people.push({
+      id: '01900000-0000-7000-8000-0000000b0009',
+      firstName: 'Other',
+      lastName: 'Child',
+      birthDate: '2015-05-05',
+      version: 1,
+    });
+    const undone = await undoPeopleImport(owner, { importId: ready.id, version: 2 }, deps);
+    expect(undone).toMatchObject({
+      ok: true,
+      value: { childrenInFullWasCleared: true, childrenInFullPutBack: false },
+    });
+    expect(db.state.settings).toEqual([]);
+    expect(setLogged(db.state.activity)).toBe(0);
   });
 });

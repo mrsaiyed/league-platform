@@ -42,7 +42,18 @@ async function act(action: ImportAction, form: FormData): Promise<never> {
     // Uploads go into the current season, and only its imports may be changed (as the page
     // shows only those).
     const season = await fixtureImport.currentSeasonOf(context.leagueId);
-    return runImportAction(action, { text, file }, context, fixtureImport.deps, season?.id);
+    const ran = await runImportAction(
+      action,
+      { text, file },
+      context,
+      fixtureImport.deps,
+      season?.id,
+    );
+    // On the made-up database the app reads the upload itself (the worker's turn).
+    if (ran.ok && ran.importId !== '' && (action === 'upload' || action === 'upload-people')) {
+      await fixtureImport.readQueued?.(context.leagueId, ran.importId);
+    }
+    return ran;
   })();
   // In an archived or suspended league, said by its state (step 2.167).
   const result: ImportActionResult = answered.ok

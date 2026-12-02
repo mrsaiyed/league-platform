@@ -130,6 +130,16 @@ const createdDocument = z.strictObject({
   refused: z.array(z.strictObject({ rowNumber: z.number().int(), code: z.string() })).optional(),
   /** The apply put "children in full" back to no (S-109): undo says so. */
   clearedChildrenInFull: z.literal(true).optional(),
+  /** What the apply cleared, as saved, for the undo to write back (step 2.75 fix 2). */
+  clearedSettings: z
+    .array(
+      z.strictObject({
+        key: z.string(),
+        document: z.strictObject({ version: z.number().int(), value: z.unknown() }),
+      }),
+    )
+    .max(2)
+    .optional(),
 });
 export type CreatedPeople = z.infer<typeof createdDocument>;
 

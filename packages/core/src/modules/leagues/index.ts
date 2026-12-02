@@ -131,8 +131,12 @@ export {
 export {
   confirmedChildrenInFullRow,
   putBackOnFirstChild,
+  putBackOnFirstChildCleared,
+  restoreClearedSettings,
   watchForFirstChild,
+  type ClearedSetting,
   type FirstChildGuard,
+  type RestoreGuard,
 } from './commands/put-back-on-first-child.ts';
 export {
   declaredSettings,

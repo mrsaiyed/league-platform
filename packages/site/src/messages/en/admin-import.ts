@@ -26,7 +26,8 @@ export const enAdminImport = {
   'admin.import.done.undo': 'The import was undone. Its games are no longer in the draft.',
   'admin.import.done.undo-people':
     'The import was undone. The people, teams and roster places it added were removed.',
-  // Step 2.75 fix 1: undo does not say yes again for the admin (S-109).
+  // Step 2.75 fix 2: said only when undo could not write the yes back (a child is still
+  // recorded, or the admin saved a value since; S-109, S-281).
   'admin.import.done.undo-people-children':
     'The import was undone. Adding it had set “children in full” back to no: if the league has no child now, you can say yes again in League settings.',
   'admin.import.done.upload': 'The file was uploaded.',

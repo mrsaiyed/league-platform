@@ -14,7 +14,11 @@
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
 import { recordActivity } from '../access/index.ts';
-import { putBackOnFirstChild, watchForFirstChild } from '../leagues/index.ts';
+import {
+  childrenInFullConfirmed,
+  putBackOnFirstChildCleared,
+  watchForFirstChild,
+} from '../leagues/index.ts';
 import { leagueStartingStatsLevel, rosterRuleRefusal } from '../teams/index.ts';
 import { importInArchivedSeason } from './archived-season.ts';
 import {
@@ -246,12 +250,17 @@ export const applyPeopleImport = defineCommand({
       created.entryIds.push(added);
     }
 
-    const putBack = await putBackOnFirstChild(tx.people, tx, context, emit, watching);
+    // What the first child cleared, kept as saved so that undo can write it back (fix 2).
+    const cleared = await putBackOnFirstChildCleared(tx.people, tx, context, emit, watching);
+    const putBack = cleared.some((c) => c.key === childrenInFullConfirmed.key);
     const document: CreatedPeople = {
       version: 1,
       ...created,
       refused,
       ...(putBack ? { clearedChildrenInFull: true as const } : {}),
+      ...(cleared.length > 0
+        ? { clearedSettings: cleared.map((c) => ({ key: c.key, document: { ...c.document } })) }
+        : {}),
     };
     const saved = await tx.imports.save(
       found.id,

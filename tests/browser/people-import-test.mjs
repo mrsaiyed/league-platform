@@ -9,8 +9,15 @@
 // the choices; then it uses Zoe and adds the rest as new; undo removes exactly what each
 // import added; and a small file goes through with scripts off (step 2.75 fix 1). Accessibility and no sideways scrolling at
 // 390 wide. Builds the app first unless given --no-build.
+//
+// With --on-database (people-import-on-database-test.mjs, step 2.75 fix 2) the same steps run
+// on the made-up DATABASE (LOCAL_DATA=made-up-database) in the demo-shaped league, whose
+// owner signs in by "be this made-up person"; the app reads each upload itself there, as
+// the worker would (made-up-import-read.ts).
+import { demoLeague } from '../../packages/database/src/seed/demo-league-data.ts';
 import {
   accessibilityProblems,
+  answerNameScreen,
   buildNext,
   freePort,
   launch,
@@ -61,15 +68,48 @@ if (!process.argv.includes('--no-build')) {
 let server;
 let browser;
 const origin = `http://localhost:${await freePort()}`;
-const screen = '/north-valley/admin/schedule/import';
+const onDatabase = process.argv.includes('--on-database');
+const slug = onDatabase ? demoLeague.slug : 'north-valley';
+const screen = `/${slug}/admin/schedule/import`;
 if (built) {
   server = startNext(['start', '--port', new URL(origin).port], {
     APP_ENV: 'test',
     PUBLIC_BASE_URL: origin,
+    ...(onDatabase ? { LOCAL_DATA: 'made-up-database', LOCAL_DEMO_LEAGUE: 'on' } : {}),
   });
   await step('starting the server and the browser', async () => {
-    await waitFor(`${origin}/`, server);
+    await waitFor(`${origin}/`, server, onDatabase ? [{ address: `/${slug}/standings` }] : []);
     browser = await launch();
+  });
+}
+
+/** The owner's session: the stand-in's made-up token, or one signed in on the database. */
+let ownerSession = 'local-owner-token';
+if (browser && onDatabase) {
+  await step('the owner signs in on the made-up database', async () => {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(60_000);
+      await page.goto(`${origin}/signin/made-up-people`);
+      const person = page.locator(`li[data-made-up-person="${demoLeague.owner.email}"]`);
+      await Promise.all([
+        page.waitForURL((url) => url.pathname !== '/signin/made-up-people'),
+        person.getByRole('button').first().click(),
+      ]);
+      if (new URL(page.url()).pathname === '/signup/password') {
+        await page.getByLabel('Password').fill('a made-up chosen password');
+        await Promise.all([
+          page.waitForURL((url) => url.pathname !== '/signup/password'),
+          page.getByRole('button', { name: 'Save and sign in' }).click(),
+        ]);
+        await answerNameScreen(page, 'Made-up', 'Signer');
+      }
+      ownerSession = (await context.cookies()).find((c) => c.name === 'srl_session')?.value ?? '';
+      if (ownerSession === '') throw new Error('no session cookie after signing in');
+    } finally {
+      await context.close();
+    }
   });
 }
 
@@ -110,7 +150,7 @@ if (browser) {
   await step('template, preview with duplicates, apply and undo', async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     try {
-      await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+      await context.addCookies([{ name: 'srl_session', value: ownerSession, url: origin }]);
       const page = await context.newPage();
       await page.goto(origin + screen);
       await page.getByRole('heading', { name: 'Import people and teams' }).waitFor();
@@ -228,7 +268,7 @@ if (browser) {
       javaScriptEnabled: false,
     });
     try {
-      await context.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+      await context.addCookies([{ name: 'srl_session', value: ownerSession, url: origin }]);
       const page = await context.newPage();
       await page.goto(origin + screen);
       await upload(page, 'made-up-off.csv', 'First name,Last name\nScriptless,Madeup777');
@@ -253,7 +293,11 @@ if (browser) {
 await browser?.close();
 server?.child.kill();
 if (failures.length > 0) {
-  console.error(`People import browser check failed:\n  ${failures.join('\n  ')}`);
+  console.error(
+    `People import browser check${onDatabase ? ' (database)' : ''} failed:\n  ${failures.join('\n  ')}`,
+  );
   process.exit(1);
 }
-console.log(`People import browser check passed: ${checked.length} checks in a real browser.`);
+console.log(
+  `People import browser check${onDatabase ? ' on the database' : ''} passed: ${checked.length} checks in a real browser.`,
+);
