@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 05:46 UTC — Step 2.183 landed (eighteenth Opus lead): rounds in the schedule builder, parts 1 and 2, Opus review, fix 1 (removed rounds listed with Put it back, refused in a round's words), fix 2 (round-bin-test waits for the named answer).
+
 - 2026-12-02 04:30 UTC — Step 2.136 part 1 landed (17th Opus lead, 2026-12-02): security log, suspend/lift, take back a short name; Opus review, fix 1, strongest look (0 High, 1 Medium), fix 2.
 
 - 2026-12-02 04:14 UTC — Step 2.144 landed (17th Opus lead, 2026-12-02): the fixture import offers its template and reads '61-60 OT', '2OT', '(OT)' (one anchored pattern; a tie with OT refused; a Result column ignored); the card and game page mark overtime (2.200). S-273, S-274 decided for you; T-912.
