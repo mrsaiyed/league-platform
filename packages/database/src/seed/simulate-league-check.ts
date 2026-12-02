@@ -32,6 +32,7 @@
 //   word; and the league has not confirmed showing children in full.
 // Each failing check is named, and its detail names the games, players or teams it found wrong.
 import type { PGlite } from '@electric-sql/pglite';
+import { sql } from 'kysely';
 import { leagueTypePreset, SeasonRules } from '@srleagues/contracts';
 import {
   publicViewer,
@@ -42,12 +43,13 @@ import {
   readStatLeaders,
 } from '@srleagues/core';
 import { createDatabase } from '../db/create-database.ts';
-import type { LeagueScope } from '../db/transaction-scope.ts';
+import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { findLeagueAudience } from '../queries/find-league-audience.ts';
 import { listPublicRoster } from '../queries/list-public-roster.ts';
 import { listPublicSchedule } from '../queries/list-public-schedule.ts';
 import { listSettingValues } from '../queries/list-setting-values.ts';
+import { isMinorSql } from '../queries/minor-by-age-sql.ts';
 import { gamesReadStore, gamesStore, liveGamesStore, standingsReadStore } from '../stores/index.ts';
 import {
   expectedBoxScore,
@@ -621,13 +623,19 @@ export async function checkSimulatedLeague(
     const privacyWrong: string[] = [];
     let linesRead = 0;
     if (plan.audience === 'youth') {
-      const adults = await pglite.query<{ n: number }>(
-        `select count(*)::int as n from roster_entries r
-         join teams t on t.id = r.team_id join people p on p.id = r.person_id
-         where t.league_id = $1 and t.season_id = $2 and p.is_minor is not true`,
-        [leagueId, seasonId],
+      // Whether a player is a child is read only through the one SQL helper (R-28).
+      const adults = await read((scope) =>
+        transactionOf(scope)
+          .selectFrom('roster_entries as r')
+          .innerJoin('teams as t', 't.id', 'r.team_id')
+          .innerJoin('people', 'people.id', 'r.person_id')
+          .where('t.league_id', '=', leagueId)
+          .where('t.season_id', '=', seasonId)
+          .where(sql<boolean>`${isMinorSql()} is not true`)
+          .select(sql<number>`count(*)::int`.as('n'))
+          .executeTakeFirst(),
       );
-      const notMinors = adults.rows[0]?.n ?? 0;
+      const notMinors = adults?.n ?? 0;
       if (notMinors > 0) privacyWrong.push(`${notMinors} rostered player(s) not marked minors`);
       // Everything a visitor is given that can carry a player's name: each team's public
       // roster, every game's page (its box score and plays), the statistics table and the

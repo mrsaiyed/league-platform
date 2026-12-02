@@ -85,53 +85,61 @@ describe('the simulated association plan', () => {
   });
 });
 
-describe('the practice site started with a simulated association', () => {
-  it('makes 6 leagues owned by one person, every season checked, under the start limit', async () => {
-    const started = performance.now();
-    const made = await madeUpDatabase({ association: associationOn });
-    const seconds = (performance.now() - started) / 1000;
-    try {
-      const association = made.association!;
-      // The start limit, for the whole made-up database with the association in it.
-      expect(seconds).toBeLessThan(startLimitSeconds);
-      expect(association.seconds).toBeLessThan(startLimitSeconds);
-      for (const [k, report] of association.reports.entries()) {
-        const failed = report.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`);
-        expect(failed, association.played[k]!.plan.slug).toEqual([]);
-        expect(report.checks.map((c) => c.name)).toEqual(
-          expect.arrayContaining(['league-shape', 'privacy', 'box-scores', 'standings']),
-        );
+// The start is timed against its 120 s limit; the file stays in vitest's one group so
+// GitHub's --shard=k/3 can place it (step 2.294 fix 2, T-931). Its cases run one after the
+// other, with a test limit (300 s) longer than the start's, so a slow start fails the
+// 120 s check by name instead of timing out.
+describe.sequential(
+  'the practice site started with a simulated association',
+  { timeout: 300_000 },
+  () => {
+    it('makes 6 leagues owned by one person, every season checked, under the start limit', async () => {
+      const started = performance.now();
+      const made = await madeUpDatabase({ association: associationOn });
+      const seconds = (performance.now() - started) / 1000;
+      try {
+        const association = made.association!;
+        // The start limit, for the whole made-up database with the association in it.
+        expect(seconds).toBeLessThan(startLimitSeconds);
+        expect(association.seconds).toBeLessThan(startLimitSeconds);
+        for (const [k, report] of association.reports.entries()) {
+          const failed = report.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`);
+          expect(failed, association.played[k]!.plan.slug).toEqual([]);
+          expect(report.checks.map((c) => c.name)).toEqual(
+            expect.arrayContaining(['league-shape', 'privacy', 'box-scores', 'standings']),
+          );
+        }
+        // 6 leagues, all owned by the association's owner (league-shape checks the owner per
+        // season), the first with its two programs' seasons in one league.
+        const leagueIds = association.played.map((p) => p.leagueId);
+        expect(new Set(leagueIds).size).toBe(6);
+        expect(leagueIds[0]).toBe(leagueIds[1]);
+        expect(association.played.map((p) => p.plan.program?.name ?? null)).toEqual([
+          'Boys',
+          'Girls',
+          null,
+          null,
+          null,
+          null,
+          null,
+        ]);
+        // Played rounds in every league; box scores (tracked games) in the first league only.
+        for (const played of association.played) {
+          expect(played.plan.games.filter((g) => g.callOff === null).length).toBeGreaterThan(0);
+          const boxes = association.reports[association.played.indexOf(played)]!.checks.find(
+            (c) => c.name === 'box-scores',
+          );
+          expect(boxes?.ok).toBe(true);
+        }
+        expect(
+          association.played.filter((p) => p.plan.games.some((g) => g.plays !== null)),
+        ).toHaveLength(2);
+      } finally {
+        await made.close();
       }
-      // 6 leagues, all owned by the association's owner (league-shape checks the owner per
-      // season), the first with its two programs' seasons in one league.
-      const leagueIds = association.played.map((p) => p.leagueId);
-      expect(new Set(leagueIds).size).toBe(6);
-      expect(leagueIds[0]).toBe(leagueIds[1]);
-      expect(association.played.map((p) => p.plan.program?.name ?? null)).toEqual([
-        'Boys',
-        'Girls',
-        null,
-        null,
-        null,
-        null,
-        null,
-      ]);
-      // Played rounds in every league; box scores (tracked games) in the first league only.
-      for (const played of association.played) {
-        expect(played.plan.games.filter((g) => g.callOff === null).length).toBeGreaterThan(0);
-        const boxes = association.reports[association.played.indexOf(played)]!.checks.find(
-          (c) => c.name === 'box-scores',
-        );
-        expect(boxes?.ok).toBe(true);
-      }
-      expect(
-        association.played.filter((p) => p.plan.games.some((g) => g.plays !== null)),
-      ).toHaveLength(2);
-    } finally {
-      await made.close();
-    }
-  }, 400_000);
-});
+    }, 400_000);
+  },
+);
 
 describe('the extended check', () => {
   it('fails league-shape and privacy by name when a fault is planted', async () => {
@@ -163,6 +171,10 @@ describe('the extended check', () => {
       'league-shape',
       'privacy',
     ]);
+    // The unticked player is found by the child count itself (read through isMinorSql, R-28).
+    expect(after.checks.find((c) => c.name === 'privacy')?.detail).toContain(
+      '1 rostered player(s) not marked minors',
+    );
     // The league confirms showing children in full: privacy fails, naming the setting and
     // every kind of page a visitor reads a last name on (roster, game page, statistics).
     await pglite.query(
