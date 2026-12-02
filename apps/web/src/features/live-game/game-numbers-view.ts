@@ -28,6 +28,8 @@ export type GameNumbersView = {
     /** "Show newer plays", for a game under way: this page's own address and the words. */
     readonly newer: { readonly href: string; readonly label: string; readonly note: string } | null;
     readonly periods: readonly PlayPeriodView[];
+    /** "Plays from the old site" for a game whose plays a transfer brought (P7, T-936). */
+    readonly source: string | null;
     readonly noneText: string;
     readonly labels: PlayTableLabels;
     /** The live game whose messages the rows follow on the device (T-755); absent: as drawn. */
@@ -47,6 +49,8 @@ export function gameNumbersView(input: {
   readonly selfAddress: string;
   /** The public page's live game: its plays then follow its messages (T-755). */
   readonly liveGameId?: string | undefined;
+  /** The plays are the old site's, brought by a transfer (step 2.284). */
+  readonly fromOldSite?: boolean | undefined;
 }): GameNumbersView {
   const labels = displayLabels(t);
   const box = input.boxScores;
@@ -87,6 +91,7 @@ export function gameNumbersView(input: {
               }
             : null,
           periods: input.plays,
+          source: input.fromOldSite === true ? t('game.playsFromOldSite') : null,
           ...(input.live && input.liveGameId !== undefined ? { liveGameId: input.liveGameId } : {}),
           noneText: t('game.noPlays'),
           labels: {

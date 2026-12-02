@@ -3,8 +3,9 @@
 export const usage = [
   "Checks, after a source transfer, every team's record and every player's season totals on the platform against the export, and lists each difference in plain words (step 2.80). It only reads.",
   '',
-  'node scripts/check-source-totals.mjs --from <folder or hand_over.json> --league <short name> [--db <folder> | --hosted] [--report <new file name>]',
-  '  --from <path>     the export: a folder with one <table>.json per table, or the single hand-over file',
+  'node scripts/check-source-totals.mjs --from <folder, or a file such as faraj_data.json> --league <short name> [--db <folder> | --hosted] [--report <new file name>]',
+  '  --from <path>     the export: a folder with one <table>.json per table, or the single hand-over file,',
+  '                    faraj_data.json, wherever it is (a Windows path, even in Temp, works)',
   '  --league <name>   the short name of the league the export was transferred into',
   '  --db <folder>     the local database folder (.local/seed-db by default)',
   '  --hosted          a hosted database, reached as npm run transfer:source --hosted reaches it',

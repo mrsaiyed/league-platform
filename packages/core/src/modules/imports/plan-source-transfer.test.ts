@@ -213,6 +213,7 @@ const zero = {
   results: 0,
   awards: 0,
   sponsors: 0,
+  plays: 0,
 };
 
 describe('a walk-up’s game (L3 of the 2.259 review)', () => {
@@ -243,5 +244,85 @@ describe('a walk-up’s game (L3 of the 2.259 review)', () => {
     expect(places.map((r) => [r.teamSourceId, r.addedAtGameSourceId])).toEqual([
       [ids.teamA, ids.g1],
     ]);
+  });
+});
+
+describe('a play-by-play player of the wrong team or season (S-296)', () => {
+  const nothingDone = {
+    made: zero,
+    found: zero,
+    skipped: zero,
+    refused: [],
+    ageNotKnown: [],
+    seasonsShown: [],
+    seasonsLeftRunning: [],
+  };
+  const D = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const [ADA, BO, ADA_LATER] = [D(61), D(62), D(65)];
+  const score = (teamId: string, playerId: string) => ({
+    type: 'score',
+    teamId,
+    playerId,
+    points: 2,
+    period: 1,
+    clock: 600,
+    at: 1,
+  });
+  const log = {
+    version: 1,
+    events: [
+      score(ids.teamA, ADA),
+      // Bo has a place on the away team only; Ada's later registration is of another season.
+      score(ids.teamA, BO),
+      score(ids.teamA, ADA_LATER),
+    ],
+  };
+  const withPlays = planSourceTransfer(
+    {
+      ...sampleExport(),
+      // A place for Ada's later registration on the first season's team: still not of
+      // the game's season, so still no one.
+      rosters: [
+        ...sampleExport().rosters,
+        { playerId: ADA_LATER, teamId: ids.teamA, sortOrder: 9 },
+      ],
+      playLogs: [
+        { gameId: ids.g1, log },
+        { gameId: ids.g1, log },
+      ],
+    },
+    options,
+  );
+
+  it('names only a registration of the game’s season on the event’s team', () => {
+    const plays = withPlays.playLogs[0]?.plays ?? [];
+    expect(plays.map((p) => p['playerId'])).toEqual([ids.ada, null, null]);
+    expect(withPlays.notPlaced).toContainEqual(
+      expect.objectContaining({ kind: 'play-players-not-matched', players: 2 }),
+    );
+  });
+
+  it('says a second log of the same game in its own words', () => {
+    expect(withPlays.playLogs).toHaveLength(1);
+    const words = describeSourceTransfer(withPlays, nothingDone, true).join('\n');
+    expect(words).toContain('1 second play-by-play log of a game whose first log was read');
+    expect(words).not.toContain('of a game not brought');
+  });
+
+  it('says the plays past the limit and lists only the first 20 unreadable places', () => {
+    const many = Array.from({ length: 2003 }, () => ({ type: 'timeout', teamId: ids.teamA }));
+    const junk = Array.from({ length: 25 }, () => ({ type: 'rebound', teamId: ids.teamA }));
+    const big = planSourceTransfer(
+      {
+        ...sampleExport(),
+        playLogs: [{ gameId: ids.g1, log: { version: 1, events: [...junk, ...many] } }],
+      },
+      options,
+    );
+    const words = describeSourceTransfer(big, nothingDone, true).join('\n');
+    expect(words).toContain('3 plays of its play-by-play beyond the 2000 a game keeps: left out.');
+    expect(words).toContain(
+      '25 plays of its play-by-play could not be read (plays 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 and 5 more of its log)',
+    );
   });
 });

@@ -76,9 +76,11 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * as worked out from the scope's league (T-921) (150), list-season-awards' two roster-place
  * filters (152). Step 2.289 added count-leagues-started-today.ts, only calling an owner-run
  * function of 0052 that counts the transaction's own account's starts in every league, by
- * design (T-923, 153).
+ * design (T-923, 153). Step 2.283 excused its sponsor inserts (156). Step 2.284 added
+ * insert-old-site-plays.ts, a plain insert writing the scope's league whose game key
+ * (old_site_plays_game) refuses another league's game (T-936, 157).
  */
-const reviewedExcused = 156;
+const reviewedExcused = 157;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

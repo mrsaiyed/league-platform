@@ -4,14 +4,16 @@
 export const usage = [
   "Reads the source league's export and says what is in it. Changes nothing, anywhere (step 2.78).",
   '',
-  'node scripts/read-source-export.mjs --from <folder or hand_over.json> [--report <file name>]',
-  '  --from <path>     a folder with one <table>.json per table, or the single hand-over file',
+  'node scripts/read-source-export.mjs --from <folder, or a file such as faraj_data.json> [--report <file name>]',
+  '  --from <path>     a folder with one <table>.json per table, or the single hand-over file,',
+  '                    faraj_data.json, wherever it is (a Windows path, even in Temp, works)',
   '  --report <name>   also write the report as a text file of this name, inside the same folder',
   '',
   'Made-up data only until the founder runs the real transfer (T-201).',
 ].join('\n');
 
-export const missingFrom = 'Say where the export is: --from <folder or hand_over.json>.';
+export const missingFrom =
+  'Say where the export is: --from <folder, or a file such as faraj_data.json>.';
 export const notFound = (path) => `There is nothing at ${path}.`;
 export const reportName =
   'The report file name must be a plain file name, with no folder in it (not empty, not . or ..).';
