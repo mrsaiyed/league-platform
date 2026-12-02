@@ -915,6 +915,23 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
   'teams.count_team_games': {
     all: ['played', 'removedInDraft', 'toPlay', 'which[].date', 'which[].round'],
   },
+  // A team as the teams module keeps it (step 2.293): no person in it.
+  'teams.get_team': {
+    all: [
+      'binned',
+      'color',
+      'divisionId',
+      'id',
+      'left',
+      'lineageId',
+      'name',
+      'rosterVisibility',
+      'seasonId',
+      'slug',
+      'statsVisibility',
+      'version',
+    ],
+  },
   // A roster line has no private field (R-16): those are on the person's own record.
   // The review list (step 2.71): who, their number, team and game; no private field (R-16).
   'teams.list_table_players': {

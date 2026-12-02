@@ -115,6 +115,13 @@ const typed = {
  * back as harmlessly as what is kept.
  */
 const POSTED = 'posted by hand';
+/**
+ * Typed in tests/browser/start-a-league-test.mjs instead (step 2.289): "Start a league" is
+ * drawn only with START_A_LEAGUE on, which the stand-in this test runs on refuses, so that
+ * test types the attack into both boxes on the made-up database and reads it back on the
+ * account page, the set-up, the admin and the list of leagues. Checked below by its text.
+ */
+const START_TEST = 'typed in start-a-league-test';
 /** "Change the format" (step 2.119): its ten typed boxes, drawn only once it is opened. */
 const FORMAT_BOXES = [
   'minutes',
@@ -243,7 +250,14 @@ const FIELDS = {
   // name screen holds the same two boxes, but no made-up person of the stand-in meets it.
   // Layer 3: "Your email"'s new address, posted by hand too (its code box is drawn only
   // once a code was asked, so no page holds it at first).
-  '/account': { firstName: POSTED, lastName: POSTED, newEmail: POSTED },
+  // Step 2.289: "Start a league"'s two boxes (START_TEST).
+  '/account': {
+    firstName: POSTED,
+    lastName: POSTED,
+    newEmail: POSTED,
+    name: START_TEST,
+    shortName: START_TEST,
+  },
   '/signin': { email: 'the email boxes' },
   '/signup': { email: 'the email boxes' },
   '/signin/forgot': { email: 'the email boxes' },
@@ -291,6 +305,11 @@ const TYPED_KINDS = Object.keys(KINDS).filter((kind) => KINDS[kind] === 'typed (
 
 /** Every page route of the app, as its folders name it ('/[league]/teams/[team]'). */
 const appFolder = fileURLToPath(new URL('../../apps/web/src/app/', import.meta.url));
+/** start-a-league-test.mjs, which types the attack into the START_TEST boxes. */
+const startTestText = readFileSync(
+  fileURLToPath(new URL('./start-a-league-test.mjs', import.meta.url)),
+  'utf8',
+);
 function routesIn(fileName) {
   const found = [];
   const walk = (folder) => {
@@ -1881,6 +1900,13 @@ async function walkEveryRoute() {
     }
     for (const [route, fields] of Object.entries(FIELDS)) {
       for (const name of Object.keys(fields)) {
+        if (fields[name] === START_TEST) {
+          note(
+            `FIELDS names ${route} ${name}, which start-a-league-test types the attack into`,
+            startTestText.includes(`harmfulField('${name}')`),
+          );
+          continue;
+        }
         note(
           `FIELDS names ${route} ${name}, and a page holds it`,
           inventory.has(`${route} ${name}`) || typedInto.has(`${route} ${name}`),

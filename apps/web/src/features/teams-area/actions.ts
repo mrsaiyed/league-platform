@@ -67,6 +67,7 @@ import { findQuery, pickOf, pickQuery } from './person-pick.ts';
 import { addNewPerson, moveEntry } from './roster-changes.ts';
 import { runTeamsAction, type TeamsAction, type TeamsActionResult } from './run-teams-action.ts';
 import { teamFormRefusal, type TeamFormName } from './team-form-answer.ts';
+import { formSeasonId } from './teams-season.ts';
 import { logoPngOf } from '../../server/logo-upload.ts';
 import { isTaken, takenRefusal, type OtherTeam, type Taken } from './taken-name.ts';
 
@@ -112,10 +113,13 @@ async function answerTeamForm(
   const context = commandContextOf(view.context);
   const result = await sameRequestsHere<FormResult>().once(
     requestKeyOf(context, { ...fields, ...(await filesHeldOf(form)), teamForm: formName }),
-    async () => {
-      const season = await ports.currentSeason(context);
-      return work({ context, ports, seasonId: season?.id, fields });
-    },
+    async () =>
+      work({
+        context,
+        ports,
+        seasonId: await formSeasonId(context, ports, fields['team']),
+        fields,
+      }),
   );
   const answer = result.answer;
   if (answer.kind === 'refused') {
@@ -189,9 +193,9 @@ export async function createTeamAction(_state: FormState, form: FormData): Promi
   const outcome = await sameRequestsHere<CreateOutcome>().once(
     requestKeyOf(context, fields),
     async (): Promise<CreateOutcome> => {
-      const season = await ports.currentSeason(context);
-      if (season === undefined) return { ok: false, error: { code: 'season-not-found' } };
-      const input = newTeamInput(fields, season.id);
+      const seasonId = await createSeasonId(context, ports, fields);
+      if (seasonId === undefined) return { ok: false, error: { code: 'season-not-found' } };
+      const input = newTeamInput(fields, seasonId);
       if (shortNameNeeded(input)) return { ok: false, error: { code: 'short-name-needed' } };
       return createTeam(context, input, ports.deps);
     },
@@ -200,8 +204,8 @@ export async function createTeamAction(_state: FormState, form: FormData): Promi
     const { code, issues } = outcome.error;
     // A taken name or short name names the team it clashes with (step 2.170).
     if (isTaken(code)) {
-      const season = await ports.currentSeason(context);
-      const taken = takenRefusal(code, fields, await othersOf(ports, context, season?.id));
+      const seasonId = await createSeasonId(context, ports, fields);
+      const taken = takenRefusal(code, fields, await othersOf(ports, context, seasonId));
       if (taken !== undefined) return refusedWith(code, fields, [taken.box], taken.why);
     }
     const refusal = createTeamRefusal(lockedRefusalCode(code, view.context.league.status), issues);
@@ -213,6 +217,22 @@ export async function createTeamAction(_state: FormState, form: FormData): Promi
     { screen: 'teams', thing: teamId, said: 'created' },
     leagueUrl(view.context.league, 'admin-area', { area: 'teams', subpath: [teamId] }),
   );
+}
+
+/**
+ * The season a new team is added to (step 2.293, T-928): the one the form was drawn for
+ * (Teams at `?season=`), whatever program it is of; the teams command itself decides
+ * whether this person may add a team there (`teams.manage` at its program). A form with
+ * no season (one drawn before this step) adds to the league's current season.
+ */
+async function createSeasonId(
+  context: CommandContext,
+  ports: AdminTeamsPorts,
+  fields: Readonly<Record<string, string>>,
+): Promise<string | undefined> {
+  const given = fields['season'];
+  if (given !== undefined && given !== '') return given.toLowerCase();
+  return (await ports.currentSeason(context))?.id;
 }
 
 /** "Team details": its name, short name, colors and division (step 2.155). */
@@ -408,20 +428,15 @@ function anchorOfLine(result: FormResult, otherwise: string): string {
 }
 
 /**
- * The current season's roster rules as Season settings reads them (T-743, T-745), or
+ * The team's own season's roster rules (step 2.293) as Season settings reads them (T-743, T-745), or
  * nothing for someone who may not read them: the roster command still checks them.
  */
 async function rosterRulesHere(
   context: CommandContext,
-  ports: { readonly currentSeason: AdminTeamsPorts['currentSeason'] },
+  seasonId: string | undefined,
 ): Promise<RosterRules | undefined> {
-  const season = await ports.currentSeason(context);
-  if (season === undefined) return undefined;
-  const read = await getSeason(
-    context,
-    { seasonId: season.id },
-    (await webPorts()).adminSettings.seasons,
-  );
+  if (seasonId === undefined) return undefined;
+  const read = await getSeason(context, { seasonId }, (await webPorts()).adminSettings.seasons);
   return read.ok ? read.value.rules.rosters : undefined;
 }
 
@@ -430,8 +445,8 @@ export async function addNewPersonAction(_state: FormState, form: FormData): Pro
   return answerTeamForm(
     'newPlayer',
     form,
-    async ({ context, ports, fields }) =>
-      addNewPerson(context, ports.deps, fields, await rosterRulesHere(context, ports)),
+    async ({ context, ports, seasonId, fields }) =>
+      addNewPerson(context, ports.deps, fields, await rosterRulesHere(context, seasonId)),
     savedOnLine('added'),
     // The new line's own place, where it is said.
     (result) => anchorOfLine(result, addPlayerAnchor),

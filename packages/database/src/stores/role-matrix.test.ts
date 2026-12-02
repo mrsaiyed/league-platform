@@ -87,6 +87,7 @@ import {
   commands,
   countPlaceGames,
   countTeamGames,
+  getTeam,
   createCourt,
   correctTrackedBoxScore,
   createDivision,
@@ -202,6 +203,7 @@ import {
   searchActivity,
   setBoxScore,
   setCurrentSeason,
+  startLeague,
   startSeason,
   archiveSeason,
   setDraftRecording,
@@ -770,6 +772,14 @@ const teamCommandRows: readonly Row[] = [
     "count a team's games before removing it",
     async (league, program) => ({ teamId: await teamIn(league, program) }),
     (c, i) => countTeamGames(c, i, teamsDeps),
+  ),
+  // Step 2.293 (T-928): one team with its own season, for a team's page and the admin
+  // frame's picker; an admin limited to the other program is refused the default one's.
+  ...teamRows(
+    'teams.get_team',
+    'see a team with its own season',
+    async (league, program) => ({ teamId: await teamIn(league, program) }),
+    (c, i) => getTeam(c, i, teamsDeps),
   ),
   ...teamRows(
     'teams.remove_team',
@@ -3128,6 +3138,24 @@ const rows: readonly Row[] = [
     }),
     run: (c, i) => createLeague(c, i, leaguesDeps),
   },
+  // "Start a league" (step 2.289, T-923): anyone signed in, the league owned by themselves.
+  {
+    command: 'leagues.start',
+    name: 'start a league of their own (anyone signed in)',
+    needs: 'signed-in',
+    prepare: async () => ({
+      leagueId: randomUUID(),
+      input: {
+        slug: unique('started'),
+        name: 'Started league',
+        timeZone: 'UTC',
+        sportKey: 'basketball',
+        // The day's limit, the server's setting (fix 1): high, so the matrix is never stopped by it.
+        perDay: 50,
+      },
+    }),
+    run: (c, i) => startLeague(c, i, leaguesDeps),
+  },
   // Removing a league made by mistake (step 2.150): our staff only, in a fresh draft
   // league made by createLeague as the tool makes it. It runs as the tool runs it, in
   // a transaction of the tables' owner set to that league and account (record 063),
@@ -4011,6 +4039,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'scheduling.list_venues',
   'scheduling.preview_schedule_publish',
   'teams.count_team_games',
+  'teams.get_team',
   'teams.list_roster',
   'teams.list_table_players',
 ]);
@@ -4097,6 +4126,7 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
       return true;
     // Making a league changes no league that exists.
     case 'leagues.create':
+    case 'leagues.start':
       return true;
     // S-186: handing a league over and leaving it work in any state: who runs a
     // read-only league must still be changeable, and leaving only ever shows less.

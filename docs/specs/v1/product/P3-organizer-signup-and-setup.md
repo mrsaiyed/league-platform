@@ -117,3 +117,5 @@ A league's life after setup repeats:
 ## 8. Before self-serve sign-up exists
 
 Until stage 5 of the [build order](../technical/T10-build-order.md), the public **Start a league** button is not live. We create each league ourselves using an internal version of the same four steps. This is deliberate: the first leagues are set up side by side with their organizers so we learn where the steps confuse people before strangers meet them.
+
+One exception, for testing only (S-284, T-923, step 2.289): on the practice site and the test copy, never on the live site, a signed-in person's account page offers **Start a league** when the platform setting `START_A_LEAGUE` is on. It asks the league's name, its short name (made from the name when left empty, checked as our own tool checks it) and its time zone, makes a draft league that person owns with nothing else in it, and takes them straight to the set-up (§1 steps 2 to 4 are asked there). One person may start at most a few a day (`START_A_LEAGUE_PER_DAY`, 3 by default). With the setting off, nothing of it is shown or reachable.

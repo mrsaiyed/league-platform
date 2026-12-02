@@ -4,11 +4,13 @@ import type { JsonObject, JsonValue } from '../db/schema-types.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   copySeasonSetup,
+  countLeaguesStartedToday,
   countPrograms,
   deleteSettingValue,
   findCurrentLeague,
   findCurrentSeasonId,
   findSeasonIdBySlug,
+  listLeagueSeasons,
   findLeagueAudience,
   findLeagueContactEmail,
   findLeagueProfile,
@@ -71,6 +73,7 @@ export function leaguesStore(
     isPlatformStaff: async () =>
       scope.accountId !== null && platformStaff.includes(scope.accountId),
     createLeague: (league) => insertLeague(scope, league),
+    leaguesStartedToday: () => countLeaguesStartedToday(scope),
     renameShortName: (slug, version, forwardMonths) =>
       renameLeagueSlug(scope, slug, version, forwardMonths),
     setStatus: (status: LeagueStatus, version) => updateLeagueStatus(scope, status, version),
@@ -111,6 +114,10 @@ export function leaguesStore(
     seasonProgramId: (seasonId) => findSeasonProgramId(scope, seasonId),
     currentSeasonOf: (programId) => findCurrentSeasonId(scope, programId),
     seasonWithSlug: (programId, slug) => findSeasonIdBySlug(scope, programId, slug),
+    // The league's seasons not in the bin, as Settings lists them (a few a year), so no new
+    // query: another program's with this short name (step 2.293 fix 1, T-929).
+    seasonSlugInOtherProgram: async (programId, slug) =>
+      (await listLeagueSeasons(scope)).some((s) => s.programId !== programId && s.slug === slug),
     copySeasonSetup: (copy) => copySeasonSetup(scope, copy),
     setCurrentSeason: (seasonId) => setCurrentSeason(scope, seasonId),
     settingRows: (key, places) => listSettingValues(scope, key, places),

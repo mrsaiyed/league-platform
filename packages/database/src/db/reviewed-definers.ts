@@ -69,6 +69,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the worker’s nightly timer (step 2.91, T-569): every league’s id and nothing else, in a fixed order, so it can queue one bin.empty job per league; no name, slug, status or row of any league table',
   ],
   [
+    'public.leagues_started_today()',
+    'the account page’s "Start a league" (step 2.289, T-923): refused with no account set (current_account_id), under an owner the league fence holds (require_view_of_every_league) and at any isolation but read committed; takes a lock for that account, then counts that account’s own leagues.create entries with startedBy owner of the last 24 hours across every league’s activity log; answers one number about the caller and nothing about any league or other person (0052)',
+  ],
+  [
     'public.purge_binned_games(cutoff timestamp with time zone)',
     'the bin’s purge (T-51, T-570), which acts for nobody: in the league the transaction set only, every statement naming it, removes standings adjustments (a pair together) and games that went to the bin at or before the cutoff and more than 30 days ago by the database’s clock, never a final or forfeited game nor one with plays, corrections, player lines, an adjustment or a roster entry added at it; answers two counts',
   ],

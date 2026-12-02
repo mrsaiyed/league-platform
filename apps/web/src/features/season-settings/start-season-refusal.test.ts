@@ -30,6 +30,12 @@ describe('startRefusalKey', () => {
     );
   });
 
+  it("a short name another program's season has says so beside the short name (T-929)", () => {
+    expect(t(startRefusalKey('season-slug-in-other-program', 'slug'))).toMatch(
+      /^Short name: another program of this league already has a season with this short name/,
+    );
+  });
+
   it('about no box, the command says why', () => {
     expect(t(startRefusalKey('program-not-found', undefined))).toBe(
       'There is nowhere to start this season in this league. Nothing was changed.',
