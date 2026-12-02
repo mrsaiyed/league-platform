@@ -2,7 +2,7 @@
 // per sport and level, the way from one league's admin to another's without going back to
 // the account page. Only the leagues core's myLeagues listed for the session's own account
 // reach it (signed-in-leagues.ts), so it can never name a league the person has no role in.
-import { leagueUrl, type AdminArea, type MyLeague } from '@srleagues/core';
+import { leagueUrl, type AdminArea, type LeagueStatus, type MyLeague } from '@srleagues/core';
 
 /** One league in the list: where it opens, and whether it is the one the page is in. */
 export type YourLeagueEntry = {
@@ -10,6 +10,10 @@ export type YourLeagueEntry = {
   readonly name: string;
   readonly href: string;
   readonly current: boolean;
+  /** Its sports, for the muted line under its name; null when they could not be read. */
+  readonly sports: readonly string[] | null;
+  /** Its state: the line says it when it is not published. */
+  readonly status: LeagueStatus;
 };
 
 /**
@@ -20,7 +24,7 @@ export type YourLeagueEntry = {
  * has nowhere to move to.
  */
 export function yourLeagueEntries(
-  leagues: readonly MyLeague[],
+  leagues: readonly (MyLeague & { readonly sports: readonly string[] | null })[],
   currentLeagueId: string,
   area: AdminArea | null,
 ): readonly YourLeagueEntry[] {
@@ -29,6 +33,8 @@ export function yourLeagueEntries(
     leagueId: league.leagueId,
     name: league.name,
     current: league.leagueId === currentLeagueId,
+    sports: league.sports,
+    status: league.status,
     href:
       league.adminAreas.length === 0
         ? leagueUrl(league, 'home')

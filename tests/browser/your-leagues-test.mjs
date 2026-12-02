@@ -161,6 +161,53 @@ if (built) {
       String(await pines.getAttribute('href')),
     );
     await scheduler.context.close();
+
+    // A long name of one word (review of 2.292, L7b). The stand-in's league names are fixed
+    // (a rename saved in League settings does not reach them), so Harbor City's entry is given
+    // a 60-letter name in the drawn page, and, at 390, the menu must wrap it inside the panel.
+    at = 'a long league name at 390';
+    const long = 'Harborcityyouthbasketballandsoccerassociationspringleaguezzz';
+    const renamer = await as('owner');
+    await renamer.page.goto(`${origin}/north-valley/admin/teams`);
+    await renamer.page.locator('.staff-menu > summary').click();
+    const harborEntry = list(renamer.page).locator('a[data-your-league]', {
+      hasText: 'Harbor City League',
+    });
+    await harborEntry.evaluate((a, name) => {
+      a.textContent = name;
+    }, long);
+    const longEntry = list(renamer.page).locator('a[data-your-league]', { hasText: long });
+    note('the long name is in the list', (await longEntry.count()) === 1);
+    const facts = await list(renamer.page).locator('[data-your-league-facts]').allInnerTexts();
+    note(
+      'each league has its sport under its name, and a draft says so',
+      facts.length === (await list(renamer.page).locator('li').count()) &&
+        facts.every((line) => line.includes('Basketball')) &&
+        facts.some((line) => line.includes('Draft')),
+      JSON.stringify(facts),
+    );
+    const fits = await list(renamer.page).evaluate((nav, name) => {
+      const panel = nav.closest('.staff-menu-panel');
+      const entry = [...nav.querySelectorAll('a[data-your-league]')].find((a) =>
+        a.textContent?.includes(name),
+      );
+      return {
+        nav: nav.scrollWidth - nav.clientWidth,
+        panel: panel === null ? 'none' : panel.scrollWidth - panel.clientWidth,
+        right: entry === undefined ? 'none' : Math.round(entry.getBoundingClientRect().right),
+      };
+    }, long);
+    note(
+      'the long name wraps inside the menu at 390',
+      fits.nav <= 0 &&
+        typeof fits.panel === 'number' &&
+        fits.panel <= 0 &&
+        typeof fits.right === 'number' &&
+        fits.right <= phone.width,
+      JSON.stringify(fits),
+    );
+    note('no sideways scroll at 390 with the long name', (await wide(renamer.page)) <= phone.width);
+    await renamer.context.close();
   } catch (error) {
     failures.push(`${at}: ${whatWentWrong(error)}`);
   } finally {

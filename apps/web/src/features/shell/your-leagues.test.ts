@@ -8,13 +8,15 @@ import { describe, expect, it } from 'vitest';
 import { YourLeaguesList } from './your-leagues-list.tsx';
 import { yourLeagueEntries } from './your-leagues.ts';
 
-const league = (n: number, slug: string, adminAreas: MyLeague['adminAreas']): MyLeague => ({
+type Listed = MyLeague & { readonly sports: readonly string[] | null };
+const league = (n: number, slug: string, adminAreas: MyLeague['adminAreas']): Listed => ({
   leagueId: `01900000-0000-7000-8000-00000000000${n}`,
   slug,
   name: `${slug} League`,
   status: 'live',
   memberships: adminAreas.length === 0 ? ['coach'] : ['owner'],
   adminAreas,
+  sports: ['basketball'],
 });
 const a = league(1, 'boys-hoops', ['teams', 'games', 'schedule']);
 const b = league(2, 'girls-hoops', ['teams', 'games']);
@@ -29,12 +31,16 @@ describe('yourLeagueEntries', () => {
         name: 'boys-hoops League',
         current: true,
         href: '/boys-hoops/admin/teams',
+        sports: ['basketball'],
+        status: 'live',
       },
       {
         leagueId: b.leagueId,
         name: 'girls-hoops League',
         current: false,
         href: '/girls-hoops/admin/teams',
+        sports: ['basketball'],
+        status: 'live',
       },
       // Teams is not open to this person in C: its admin home.
       {
@@ -42,6 +48,8 @@ describe('yourLeagueEntries', () => {
         name: 'girls-soccer League',
         current: false,
         href: '/girls-soccer/admin',
+        sports: ['basketball'],
+        status: 'live',
       },
     ]);
   });
@@ -74,6 +82,32 @@ describe('YourLeaguesList', () => {
     expect(html).toContain(
       `<a class="your-leagues-all" href="/account" data-all-your-leagues="">${en['admin.yourLeagues.all']}</a>`,
     );
+  });
+
+  it('draws under each name a muted line: its sport, and its state when not published', () => {
+    const soccer: Listed = { ...c, sports: ['soccer'], status: 'draft' };
+    const unread: Listed = { ...coached, sports: null };
+    const html = renderToStaticMarkup(
+      createElement(YourLeaguesList, {
+        entries: yourLeagueEntries([a, soccer, unread], a.leagueId, 'teams'),
+      }),
+    );
+    expect(html).toContain(
+      `<span class="your-leagues-facts" data-your-league-facts="live"><span dir="auto">${en['account.sport.basketball']}</span></span>`,
+    );
+    expect(html).toContain(
+      `<span class="your-leagues-facts" data-your-league-facts="draft"><span dir="auto">soccer</span><span>${en['account.leagues.state.draft']}</span></span>`,
+    );
+    expect(html).toContain(
+      `<span class="your-leagues-facts" data-your-league-facts="live"><span dir="auto">${en['account.sport.unknown']}</span></span>`,
+    );
+    // A published league with no program yet: no line at all.
+    const bare = renderToStaticMarkup(
+      createElement(YourLeaguesList, {
+        entries: yourLeagueEntries([a, { ...b, sports: [] }], a.leagueId, 'teams'),
+      }),
+    );
+    expect(bare.match(/data-your-league-facts/g)?.length).toBe(1);
   });
 
   it('draws nothing for one league', () => {

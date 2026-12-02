@@ -104,6 +104,46 @@ const adminLink = (league, area) => `href="/${league}/admin/${area}"`;
 const drawnMarkup = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
 
 /**
+ * The page with the admin's "Your leagues" entries cut out (step 2.292): each entry's name,
+ * as drawn (`data-your-league="…" dir="auto">Name`) and as the page's data carries it
+ * (`\"data-your-league\":\"…\",\"dir\":\"auto\",\"children\":\"Name\"`, or a
+ * list starting with the name for the league open now). A refused page is drawn by its
+ * script from that data (record 020), so the data is checked too, not only the markup.
+ */
+const withoutYourLeagues = (html) =>
+  html
+    .replace(/data-your-league="[^"]*" dir="auto">[^<]*/g, 'data-your-league')
+    .replace(
+      /\\"data-your-league\\":\\"[^\\"]*\\",\\"dir\\":\\"auto\\",\\"children\\":\[?\\"[^\\"]*\\"/g,
+      'data-your-league',
+    );
+
+/**
+ * `words` nowhere in the page but in the admin's "Your leagues", which rightly names the
+ * person's other leagues (step 2.292): another league's name in a refusal's heading, its
+ * data or anywhere else still fails.
+ */
+const notOutsideYourLeagues = (words) => ({
+  label: `"${words}" outside "Your leagues"`,
+  problem: (html) => (withoutYourLeagues(html).includes(words) ? 'found' : undefined),
+});
+
+// The cut takes the list's entries only: a name in the list passes, the same name anywhere
+// else in the markup or the data fails (proved here on every run).
+{
+  const entry =
+    '<a href="/north-valley/admin" data-your-league="1" dir="auto">North Valley League</a>' +
+    '<script>self.__next_f.push([1,"{\\"href\\":\\"/north-valley/admin\\",\\"data-your-league\\":\\"1\\",\\"dir\\":\\"auto\\",\\"children\\":\\"North Valley League\\"}"])</script>';
+  const rule = notOutsideYourLeagues('North Valley');
+  const leaks = [
+    `${entry}<main><h1>North Valley</h1></main>`,
+    `${entry}<script>self.__next_f.push([1,"[\\"$\\",\\"h1\\",null,{\\"children\\":\\"North Valley\\"}]"])</script>`,
+  ];
+  if (rule.problem(entry) !== undefined || leaks.some((page) => rule.problem(page) === undefined))
+    throw new Error('notOutsideYourLeagues does not tell the list from a leak');
+}
+
+/**
  * The staff frame drawn in the page's markup (features/staff/staff-frame.tsx and
  * staff-nav.tsx, step 2.103): the bar on top, and the admin's own menu, both copies of it
  * (the phone's panel and the side), each marking `href` as the place the page is in, and
@@ -1563,9 +1603,10 @@ const cases = [
     404,
     [notFound, 'That game is not there, or you may not score it.', 'Back to the games'],
     // The owner owns North Valley too, so its name is in the admin's "Your leagues" (step
-    // 2.292): what must not be here is the game, by its names and its own addresses.
+    // 2.292): nowhere else, nor the game, by its names and its own addresses.
     [
       'Bears at Hawks',
+      notOutsideYourLeagues('North Valley'),
       `/north-valley/admin/games/${liveGame}`,
       `/north-valley/score/${liveGame}`,
       noAccess,
@@ -1596,9 +1637,11 @@ const cases = [
     `/harbor-city/admin/games/${liveGame}/edit`,
     404,
     [notFound, 'That game is not there, or you may not score it.'],
-    // North Valley's name is in "Your leagues" (step 2.292); the game's addresses are not.
+    // North Valley's name is in "Your leagues" (step 2.292), nowhere else; the game's
+    // addresses are not.
     [
       'Bears at Hawks',
+      notOutsideYourLeagues('North Valley'),
       `/north-valley/admin/games/${liveGame}`,
       `/north-valley/score/${liveGame}`,
       'Edit box score',
@@ -1984,8 +2027,12 @@ try {
         if (problem !== undefined) failures.push(`${label}: ${words.label}: ${problem}`);
       } else if (!text.includes(words)) failures.push(`${label}: no "${words}"`);
     }
-    for (const words of mustNot)
-      if (text.includes(words)) failures.push(`${label}: has "${words}"`);
+    for (const words of mustNot) {
+      if (typeof words !== 'string') {
+        const problem = words.problem(text);
+        if (problem !== undefined) failures.push(`${label}: ${words.label}: ${problem}`);
+      } else if (text.includes(words)) failures.push(`${label}: has "${words}"`);
+    }
     for (const [name, usual] of Object.entries(securityHeaders)) {
       // The accept page keeps its referrer to this site (record 086, T-288).
       const value =

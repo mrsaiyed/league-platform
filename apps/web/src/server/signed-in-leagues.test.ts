@@ -1,14 +1,25 @@
 // signed-in-leagues.ts (step 2.127, record 066): who the session is, and the leagues it
 // belongs to, asked only for the session's own account, with U-9 applied before a name
 // comes back; and the leagues-of-an-account port has this one caller.
-import type { AccountLeagueRow } from '@srleagues/core';
+import type { AccountLeagueRow, MyLeague } from '@srleagues/core';
 import { startingDesign } from '@srleagues/site';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { RequestFacts } from './context.ts';
-import { leaguesOfPerson, personOf, withSports } from './signed-in-leagues.ts';
+import {
+  leaguesOfMenu,
+  leaguesOfPerson,
+  personOf,
+  sportsReadsAtOnce,
+  withSports,
+  type Warn,
+} from './signed-in-leagues.ts';
+
+const noWarn: Warn = () => {
+  throw new Error('nothing should have been warned about');
+};
 
 const signedIn = {
   accountId: '01900000-0000-7000-8000-0000000000A1',
@@ -121,12 +132,17 @@ describe('withSports (step 2.292): the isolation case of the read across leagues
   it('asks the sports of the listed leagues only, as the session’s account, never another', async () => {
     const asked: string[] = [];
     const listed = await leaguesOfPerson(me, { leaguesOfAccount: async () => everyRow }, sites);
-    const found = await withSports(me, listed, {
-      sportsOfLeague: async (leagueId, accountId) => (
-        asked.push(`${leagueId} as ${accountId}`),
-        leagueId.endsWith('2') ? ['soccer'] : ['basketball']
-      ),
-    });
+    const found = await withSports(
+      me,
+      listed,
+      {
+        sportsOfLeague: async (leagueId, accountId) => (
+          asked.push(`${leagueId} as ${accountId}`),
+          leagueId.endsWith('2') ? ['soccer'] : ['basketball']
+        ),
+      },
+      noWarn,
+    );
     expect(found.map((l) => [l.slug, l.sports])).toEqual([
       ['league-1', ['basketball']],
       ['league-2', ['soccer']],
@@ -143,11 +159,100 @@ describe('withSports (step 2.292): the isolation case of the read across leagues
   it('asks nothing for a visitor, even when handed leagues', async () => {
     const asked: string[] = [];
     const listed = await leaguesOfPerson(me, { leaguesOfAccount: async () => everyRow }, sites);
-    const found = await withSports({ kind: 'visitor' }, listed, {
-      sportsOfLeague: async (leagueId) => (asked.push(leagueId), []),
-    });
+    const found = await withSports(
+      { kind: 'visitor' },
+      listed,
+      {
+        sportsOfLeague: async (leagueId) => (asked.push(leagueId), []),
+      },
+      noWarn,
+    );
     expect(found).toEqual([]);
     expect(asked).toEqual([]);
+  });
+});
+
+describe('withSports and the admin menu under strain (review of 2.292, M2 and M3)', () => {
+  const me = { kind: 'signed-in', accountId: 'a1', email: 'a@example.test' } as const;
+  const many: MyLeague[] = Array.from({ length: 11 }, (_, n) => ({
+    leagueId: `01900000-0000-7000-8000-0000000001${String(n).padStart(2, '0')}`,
+    slug: `league-${n}`,
+    name: `League ${n}`,
+    status: 'live',
+    memberships: ['owner'],
+    adminAreas: ['teams'],
+  }));
+
+  it(`reads at most ${sportsReadsAtOnce} leagues at once, and that many do run together`, async () => {
+    let open = 0;
+    let most = 0;
+    const found = await withSports(
+      me,
+      many,
+      {
+        sportsOfLeague: async () => {
+          open += 1;
+          most = Math.max(most, open);
+          await new Promise((done) => setTimeout(done, 5));
+          open -= 1;
+          return ['basketball'];
+        },
+      },
+      noWarn,
+    );
+    expect(found.map((l) => l.sports)).toEqual(many.map(() => ['basketball']));
+    expect(most, 'did not race').toBe(sportsReadsAtOnce);
+  });
+
+  it('gives one failing league "sport unknown" (null) and a warning, the rest their sports', async () => {
+    const warned: string[] = [];
+    const found = await withSports(
+      me,
+      many,
+      {
+        sportsOfLeague: async (leagueId) => {
+          if (leagueId === many[3]?.leagueId) throw new Error('connection refused');
+          return ['soccer'];
+        },
+      },
+      (message, fields) => warned.push(`${message}: ${fields.reason}`),
+    );
+    expect(found.map((l) => l.sports)).toEqual(many.map((_, n) => (n === 3 ? null : ['soccer'])));
+    expect(found.map((l) => l.leagueId)).toEqual(many.map((l) => l.leagueId));
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toContain('connection refused');
+  });
+
+  it('draws the admin menu without the list when the list cannot be read', async () => {
+    const warned: string[] = [];
+    const found = await leaguesOfMenu(
+      me,
+      () =>
+        leaguesOfPerson(
+          me,
+          { leaguesOfAccount: async () => Promise.reject(new Error('down')) },
+          () => undefined,
+        ),
+      { sportsOfLeague: async () => ['basketball'] },
+      (message, fields) => warned.push(`${message}: ${fields.reason}`),
+    );
+    expect(found).toEqual([]);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toContain('down');
+  });
+
+  it('reads no sports for one league, and lists two or more with theirs', async () => {
+    const asked: string[] = [];
+    const ports = {
+      sportsOfLeague: async (leagueId: string) => (asked.push(leagueId), ['basketball']),
+    };
+    expect(await leaguesOfMenu(me, async () => many.slice(0, 1), ports, noWarn)).toEqual([]);
+    expect(asked).toEqual([]);
+    const two = await leaguesOfMenu(me, async () => many.slice(0, 2), ports, noWarn);
+    expect(two.map((l) => [l.slug, l.sports])).toEqual([
+      ['league-0', ['basketball']],
+      ['league-1', ['basketball']],
+    ]);
   });
 });
 

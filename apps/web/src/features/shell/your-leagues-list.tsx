@@ -1,6 +1,24 @@
 import { platformUrl } from '@srleagues/core';
 import { t } from '../../server/messages.ts';
+import { sportsInWords, stateInWords } from './my-leagues-list.tsx';
 import type { YourLeagueEntry } from './your-leagues.ts';
+
+/**
+ * The muted line under a league's name (review of step 2.292, L6): its sport, so "Youth
+ * League" for basketball and for soccer can be told apart, and its state when it is not
+ * published (a draft, archived, suspended). Nothing when there is neither.
+ */
+function EntryFacts({ entry }: { readonly entry: YourLeagueEntry }) {
+  const sport = entry.sports === null || entry.sports.length > 0;
+  const state = entry.status !== 'live';
+  if (!sport && !state) return null;
+  return (
+    <span className="your-leagues-facts" data-your-league-facts={entry.status}>
+      {sport ? <span dir="auto">{sportsInWords(entry.sports)}</span> : null}
+      {state ? <span>{stateInWords(entry.status)}</span> : null}
+    </span>
+  );
+}
 
 /**
  * "Your leagues" in the admin's menu (step 2.292): a short list of the person's leagues, the
@@ -27,6 +45,7 @@ export function YourLeaguesList({ entries }: { readonly entries: readonly YourLe
                 {entry.name}
               </a>
             )}
+            <EntryFacts entry={entry} />
           </li>
         ))}
       </ul>

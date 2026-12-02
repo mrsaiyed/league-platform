@@ -1,7 +1,5 @@
 import {
-  adminAreaPermissions,
   leagueUrl,
-  rolePermissions,
   type LeagueMembership,
   type LeagueStatus,
   type MyLeague,
@@ -28,20 +26,9 @@ export function membershipsInWords(memberships: readonly LeagueMembership[]): st
   return memberships.map((m) => t(membershipWords[m])).join(', ');
 }
 
-/**
- * Whether one of these memberships opens an area of the admin (P4 §3–4): the owner always;
- * a role when it holds a permission of some area, as the admin's own gate asks
- * (openAdminAreas). Coaches, captains and players have no area: their tools are elsewhere.
- */
-export function runsSomething(memberships: readonly LeagueMembership[]): boolean {
-  return memberships.some(
-    (m) =>
-      m === 'owner' ||
-      (m !== 'on-a-team' &&
-        Object.values(adminAreaPermissions).some((needed) =>
-          needed.some((permission) => rolePermissions[m].includes(permission)),
-        )),
-  );
+/** A league's state in words: "Draft, not published yet". */
+export function stateInWords(status: LeagueStatus): string {
+  return t(stateWords[status]);
 }
 
 const stateWords: Readonly<Record<LeagueStatus, TextKey>> = {
@@ -57,8 +44,9 @@ const sportWords: Readonly<Record<string, TextKey>> = {
   basketball: 'account.sport.basketball',
 };
 
-/** A league's sports in words: "Basketball". */
-export function sportsInWords(sports: readonly string[]): string {
+/** A league's sports in words: "Basketball"; "Sport unknown" when they could not be read. */
+export function sportsInWords(sports: readonly string[] | null): string {
+  if (sports === null) return t('account.sport.unknown');
   return sports
     .map((sport) => (Object.hasOwn(sportWords, sport) ? t(sportWords[sport] as TextKey) : sport))
     .join(', ');
@@ -94,7 +82,8 @@ function LeagueEntry({
   sports,
 }: {
   readonly league: MyLeague;
-  readonly sports: readonly string[] | undefined;
+  /** Undefined on the front page, which shows no sports; null when they could not be read. */
+  readonly sports: readonly string[] | null | undefined;
 }) {
   return (
     <li data-my-league={league.slug}>
@@ -104,11 +93,14 @@ function LeagueEntry({
       <span>{membershipsInWords(league.memberships)}</span>
       {sports === undefined ? null : (
         <span data-league-facts="" data-league-state={league.status}>
-          {sports.length === 0 ? null : <span dir="auto">{sportsInWords(sports)}</span>}
-          <span>{t(stateWords[league.status])}</span>
+          {sports !== null && sports.length === 0 ? null : (
+            <span dir="auto">{sportsInWords(sports)}</span>
+          )}
+          <span>{stateInWords(league.status)}</span>
         </span>
       )}
-      {runsSomething(league.memberships) ? (
+      {/* The same rule as the groups (groupOf): an area of the admin is open to them. */}
+      {league.adminAreas.length > 0 ? (
         <a className="ui-button" data-kind="quiet" href={leagueUrl(league, 'admin')}>
           {t('account.leagueAdmin')}
         </a>
@@ -141,7 +133,7 @@ export function AccountLeaguesList({
   leagues,
   startALeague = null,
 }: {
-  readonly leagues: readonly (MyLeague & { readonly sports: readonly string[] })[];
+  readonly leagues: readonly (MyLeague & { readonly sports: readonly string[] | null })[];
   /** Step 2.289's "Start a league", drawn after the groups; null leaves the slot empty. */
   readonly startALeague?: ReactNode;
 }) {

@@ -169,6 +169,7 @@ export const enAccount = {
   'account.signedOutEverywhereNotice': 'You are signed out on every device that used your account.',
   'account.signedOutNotice': 'You are signed out.',
   'account.sport.basketball': 'Basketball',
+  'account.sport.unknown': 'Sport unknown',
   'account.thisDevice': 'This device',
   'account.when.day': '{date} at {time}',
   'account.when.today': 'today at {time}',

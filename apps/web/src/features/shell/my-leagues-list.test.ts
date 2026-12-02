@@ -6,12 +6,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { LeagueMembership, MyLeague } from '@srleagues/core';
-import {
-  AccountLeaguesList,
-  leagueGroups,
-  MyLeaguesList,
-  runsSomething,
-} from './my-leagues-list.tsx';
+import { AccountLeaguesList, groupOf, leagueGroups, MyLeaguesList } from './my-leagues-list.tsx';
 
 const leagueOf = (
   slug: string,
@@ -43,27 +38,25 @@ describe('MyLeaguesList', () => {
   });
 });
 
-describe('runsSomething', () => {
-  it('is true for the owner and every role that opens an area of the admin', () => {
-    for (const role of [
-      'owner',
-      'admin',
-      'registrar',
-      'scheduler',
-      'editor',
-      'scorekeeper',
-      'club_admin',
-    ] as const) {
-      expect(runsSomething([role]), role).toBe(true);
+describe('the Admin button and the groups (review of 2.292, L7d)', () => {
+  it('shows Admin exactly where an area of the admin is open, the rule the groups use', () => {
+    const leagues = [
+      leagueOf('still-waters', ['owner']),
+      leagueOf('north-valley', ['scheduler'], { adminAreas: ['schedule'] }),
+      // A role whose areas are none (the gate's own answer): no Admin, in the rest.
+      leagueOf('quiet-pines', ['scorekeeper'], { adminAreas: [] }),
+      leagueOf('harbor', ['coach', 'on-a-team']),
+    ];
+    const html = renderToStaticMarkup(
+      createElement(AccountLeaguesList, {
+        leagues: leagues.map((league) => ({ ...league, sports: [] })),
+      }),
+    );
+    for (const league of leagues) {
+      expect(html.includes(adminLink(league.slug)), league.slug).toBe(groupOf(league) !== 'member');
     }
-  });
-
-  it('is false for a coach, a captain and a player, who have no area there', () => {
-    expect(runsSomething(['coach'])).toBe(false);
-    expect(runsSomething(['captain'])).toBe(false);
-    expect(runsSomething(['on-a-team'])).toBe(false);
-    expect(runsSomething(['coach', 'on-a-team'])).toBe(false);
-    expect(runsSomething(['coach', 'scorekeeper'])).toBe(true);
+    expect(html.includes(adminLink('north-valley'))).toBe(true);
+    expect(html.includes(adminLink('quiet-pines'))).toBe(false);
   });
 });
 
@@ -107,6 +100,15 @@ describe('AccountLeaguesList (step 2.292)', () => {
     );
     expect(html).toContain(
       `<span data-league-facts="" data-league-state="live"><span dir="auto">${en['account.sport.basketball']}</span><span>${en['account.leagues.state.live']}</span></span>`,
+    );
+  });
+
+  it('says "Sport unknown" for a league whose sports could not be read', () => {
+    const html = renderToStaticMarkup(
+      createElement(AccountLeaguesList, { leagues: [{ ...ownedToo, sports: null }] }),
+    );
+    expect(html).toContain(
+      `<span data-league-facts="" data-league-state="live"><span dir="auto">${en['account.sport.unknown']}</span>`,
     );
   });
 

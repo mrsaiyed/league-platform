@@ -345,6 +345,18 @@ html:has(.staff) {
   font-size: var(--text-12);
   font-weight: 400;
 }
+/* The muted line under a name: its sport, and its state when not published (review, L6). */
+.your-leagues-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--step-2);
+  margin-block-start: calc(-1 * var(--step-2));
+  padding-block-end: var(--step-1);
+  padding-inline: var(--step-3);
+  color: var(--staff-menu-muted);
+  font-size: var(--text-12);
+  overflow-wrap: anywhere;
+}
 .staff .your-leagues a.your-leagues-all {
   color: var(--staff-menu-muted);
   text-decoration: underline;

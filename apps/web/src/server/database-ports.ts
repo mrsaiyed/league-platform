@@ -43,6 +43,7 @@ import type { DatabaseHandle } from '@srleagues/database';
 import type { BotCheck, SignInService } from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { accessOfVia } from './access-of.ts';
+import { sportsSeenBy } from './sports-seen-by.ts';
 import type { OwnershipPorts } from './admin-access.ts';
 import { peopleDepsOf } from './admin-people.ts';
 import type { AccountRefusal } from './context.ts';
@@ -417,16 +418,15 @@ export function databasePorts(options: DatabasePortsOptions): WebPorts {
     // account and no league, through my_leagues(), which answers for that account only.
     leaguesOfAccount: (accountId) =>
       database.withTransaction(db, { accountId }, (scope) => database.listMyLeagues(scope)),
-    // One league's programs, in that league's transaction as the account (step 2.292).
-    sportsOfLeague: async (leagueId, accountId) => [
-      ...new Set(
-        (
-          await database.withTransaction(db, { leagueId, accountId }, (scope) =>
-            database.listPrograms(scope),
-          )
-        ).map((program) => program.sportKey),
+    // One league's programs, in that league's transaction as the account (step 2.292); a
+    // role held for some programs only learns those programs' sports (sportsSeenBy).
+    sportsOfLeague: async (leagueId, accountId) =>
+      sportsSeenBy(
+        await database.withTransaction(db, { leagueId, accountId }, (scope) =>
+          database.listPrograms(scope),
+        ),
+        await accessOf({ leagueId, accountId, requestId: randomUUID() }),
       ),
-    ],
     leagueSites: databaseLeagueSites(database, db, {
       ...(options.reportDesign === undefined ? {} : { report: options.reportDesign }),
       now: () => now().getTime(),

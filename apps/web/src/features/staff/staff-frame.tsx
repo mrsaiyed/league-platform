@@ -42,7 +42,7 @@ import {
   yourLeagueEntries,
   YourLeaguesList,
 } from '../shell/index.ts';
-import { leaguesOfThisRequest } from '../../server/signed-in-leagues.ts';
+import { menuLeaguesOfThisRequest } from '../../server/signed-in-leagues.ts';
 import { mayOpenExport } from '../../server/exports.ts';
 import { adminSeasonChoice, SeasonPickerForm } from './admin-season-picker.tsx';
 import { CloseWhenLeft } from './close-when-left.tsx';
@@ -177,8 +177,9 @@ export async function StaffFrame({
   // The league's crest (step 2.274), as the site header draws it; its initials otherwise.
   const crest = crestAddress(league, await ports.logos.crestOf(league.id));
   // The person's other leagues (step 2.292): the same area there, else that admin's home.
+  // Drawn without the list when it cannot be read (menuLeaguesOfThisRequest).
   const yourLeagues = yourLeagueEntries(
-    await leaguesOfThisRequest(),
+    await menuLeaguesOfThisRequest(),
     league.id,
     place === null || place === 'home' ? null : place,
   );
