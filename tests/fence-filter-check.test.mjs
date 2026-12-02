@@ -78,9 +78,11 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * function of 0052 that counts the transaction's own account's starts in every league, by
  * design (T-923, 153). Step 2.283 excused its sponsor inserts (156). Step 2.284 added
  * insert-old-site-plays.ts, a plain insert writing the scope's league whose game key
- * (old_site_plays_game) refuses another league's game (T-936, 157).
+ * (old_site_plays_game) refuses another league's game (T-936, 157). Step 2.305 excused
+ * insert-given-award.ts#1 (a count keyed by one season, awards_season) and the two files that
+ * read only through given-award-select.ts, whose filter its own cases catch (160).
  */
-const reviewedExcused = 157;
+const reviewedExcused = 160;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

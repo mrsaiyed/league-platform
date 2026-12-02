@@ -43,8 +43,10 @@ export async function listAwardChoices(
     )
     .select(['people.id as id', 'people.first_name as first_name', 'people.last_name as last_name'])
     .distinct()
+    // One league filter, on the roster places: the joins on league_id hold the teams and
+    // people to it, so a second filter on teams would only repeat it, and the two-league
+    // check could not see either taken out (step 2.305).
     .where('roster_entries.league_id', '=', scope.leagueId)
-    .where('teams.league_id', '=', scope.leagueId)
     .where('teams.season_id', '=', seasonId)
     .where('teams.deleted_at', 'is', null)
     .where('people.deleted_at', 'is', null)
