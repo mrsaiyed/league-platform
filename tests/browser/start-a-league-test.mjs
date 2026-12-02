@@ -58,7 +58,7 @@ if (built) {
     ...database,
     PUBLIC_BASE_URL: onOrigin,
     START_A_LEAGUE: 'on',
-    START_A_LEAGUE_PER_DAY: '2',
+    START_A_LEAGUE_PER_DAY: '3',
   });
   off = startNext(['start', '--port', new URL(offOrigin).port], {
     ...database,
@@ -95,6 +95,20 @@ async function signedInAs(origin, email) {
 }
 
 const form = (page) => page.locator('form[data-start-league]');
+
+/**
+ * The attack typed into the form's free-text boxes (harmful-text-test.mjs names these boxes
+ * in its FIELDS as typed here: the stand-in it runs on cannot draw this form).
+ */
+const harmfulField = (field) =>
+  `"'><img src=x onerror=__ran='${field}' data-ran=${field}><script>__ran='${field}'</script>`;
+
+/** Whether the attack ran or made an element on the page as it now stands. */
+const harmOn = (page) =>
+  page.evaluate(() => ({
+    ran: /** @type {{ __ran?: string }} */ (window).__ran ?? null,
+    made: document.querySelectorAll('[data-ran]').length,
+  }));
 
 /** Fills the form on the account page and sends it; waits for the next page. */
 async function start(page, origin, { name, shortName = '', timeZone = 'America/Chicago' }) {
@@ -139,6 +153,7 @@ if (browser !== undefined) {
         url.pathname === '/lakeside-schools/admin/settings/setup',
         url.pathname,
       );
+      note('started: no fragment of the account page kept', url.hash === '', url.hash);
       note(
         'started: its first screen is shown',
         (await admin.page.locator('[data-setup-step="type"]').count()) >= 1,
@@ -184,10 +199,41 @@ if (browser !== undefined) {
       admin.page.url(),
     );
   });
+  await step('harmful text in both boxes, refused: read back on the account page', async () => {
+    await start(admin.page, onOrigin, {
+      name: harmfulField('name'),
+      shortName: harmfulField('shortName'),
+    });
+    const kept = await form(admin.page).locator('input[name="name"]').inputValue();
+    const keptShort = await form(admin.page).locator('input[name="shortName"]').inputValue();
+    const found = await harmOn(admin.page);
+    note(
+      'harmful: the short name refused, both boxes kept as typed',
+      kept === harmfulField('name') && keptShort === harmfulField('shortName'),
+      `${kept} | ${keptShort}`,
+    );
+    note('harmful: nothing ran on the account page', found.ran === null && found.made === 0);
+  });
+  await step('harmful text as a name, started: read back where the name is shown', async () => {
+    await start(admin.page, onOrigin, { name: harmfulField('name'), shortName: 'harm-start' });
+    const shown = [];
+    for (const address of ['/harm-start/admin/settings/setup', '/harm-start/admin', '/account']) {
+      if (new URL(admin.page.url()).pathname !== address)
+        await admin.page.goto(`${onOrigin}${address}`);
+      const found = await harmOn(admin.page);
+      const text = await admin.page.locator('body').innerText();
+      shown.push(`${address}: ran ${found.ran}, made ${found.made}`);
+      note(
+        `harmful: ${address} shows the name as text and runs nothing`,
+        text.includes(`onerror=__ran='name'`) && found.ran === null && found.made === 0,
+        shown.at(-1),
+      );
+    }
+  });
   await step("the day's limit refuses the next, and makes nothing", async () => {
     await start(admin.page, onOrigin, { name: 'Third Start' });
     const told = await admin.page.locator('[data-start-league-problems]').innerText();
-    note('limit: said in words', told.includes('the most one person may start in a day'), told);
+    note('limit: said in words', told.includes('One person may start at most 3 a day'), told);
     const third = await admin.page.goto(`${onOrigin}/third-start/admin`);
     note('limit: nothing made', third?.status() === 404, String(third?.status()));
   });
@@ -202,13 +248,34 @@ if (browser !== undefined) {
     const other = await owner.page.goto(`${onOrigin}/lakeside-schools/admin`);
     note(
       'isolation: the new league is not theirs',
-      other?.status() !== 200,
+      other?.status() === 404,
       String(other?.status()),
     );
     await owner.context.close();
   });
   await admin?.context.close();
 
+  await step('a visitor cannot see the new draft league', async () => {
+    for (const address of ['/lakeside-schools', '/lakeside-schools/admin']) {
+      const answer = await fetch(`${onOrigin}${address}`, { redirect: 'manual' });
+      note(`visitor: ${address} answers 404`, answer.status === 404, String(answer.status));
+    }
+  });
+  await step('signed out, the form posted sends to sign-in and makes nothing', async () => {
+    const body = new FormData();
+    for (const [k, v] of actionFields) body.append(k, v);
+    body.set('name', 'Signed Out Start');
+    body.set('timeZone', 'America/Chicago');
+    const answer = await fetch(`${onOrigin}/account`, { method: 'POST', body, redirect: 'manual' });
+    const to = answer.headers.get('location') ?? answer.headers.get('x-action-redirect') ?? '';
+    note(
+      'signed out: sent to sign-in',
+      answer.status === 303 && to.includes('/signin'),
+      `${answer.status} ${to}`,
+    );
+    const made = await fetch(`${onOrigin}/signed-out-start`, { redirect: 'manual' });
+    note('signed out: nothing made', made.status === 404, String(made.status));
+  });
   await step('with it off: no form, and the action answers as an unknown address', async () => {
     const person = await signedInAs(offOrigin, adminEmail);
     await person.page.goto(`${offOrigin}/account`);

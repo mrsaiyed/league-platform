@@ -4,14 +4,14 @@
 // zone, so nobody can start a league into another person's name or reach a league that
 // exists (a short name held is refused, as the staff tool refuses it). The new league's id
 // is picked here first (record 008) as a time-ordered id (UUID version 7, as the database's
-// own uuid_v7() makes them), which is how the day's count below knows when a league was made.
+// own uuid_v7() makes them). The day's limit is counted by the command itself, in its own
+// transaction under the person's starting lock (T-923), from the person's own starts.
 import { randomBytes } from 'node:crypto';
 import {
   planStartedLeague,
   startLeague,
   type CommandDeps,
   type LeaguesTx,
-  type OwnAccountStore,
   type StartLeagueProblem,
 } from '@srleagues/core';
 
@@ -29,13 +29,10 @@ export type StartLeagueAnswer =
 
 export type StartLeagueDeps<Tx extends LeaguesTx = LeaguesTx> = {
   readonly commands: CommandDeps<Tx>;
-  readonly ownAccount: Pick<OwnAccountStore, 'ownedLeagues'>;
   readonly perDay: number;
   readonly now: () => number;
   readonly newRequestId: () => string;
 };
-
-const day = 24 * 60 * 60 * 1000;
 
 /** A UUID version 7 made at `at` (RFC 9562): its first 48 bits are the time in ms. */
 export function timeOrderedId(at: number, random: Uint8Array = randomBytes(10)): string {
@@ -53,17 +50,10 @@ export function timeOrderedId(at: number, random: Uint8Array = randomBytes(10)):
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** When a UUID version 7 was made, in ms; undefined for any other id. */
-export function madeAtOf(id: string): number | undefined {
-  const hex = id.replace(/-/g, '');
-  if (!/^[0-9a-f]{12}7[0-9a-f]{19}$/i.test(hex)) return undefined;
-  return Number.parseInt(hex.slice(0, 12), 16);
-}
-
 /**
  * Starts a league for `accountId`, the session's account. Every refusal makes nothing; the
- * day's limit counts the leagues the account owns, those deleted in their 30 days too, made in
- * the last 24 hours (a league deleted and started again still counts).
+ * day's limit counts the account's own starts of the last 24 hours, whoever holds those
+ * leagues now (a league handed over, deleted or renamed still counts).
  */
 export async function startLeagueFor<Tx extends LeaguesTx>(
   accountId: string,
@@ -76,25 +66,20 @@ export async function startLeagueFor<Tx extends LeaguesTx>(
     : planned.problems.map((p) => `${p.field}-${p.problem}` as const);
   if (fields.timeZone.trim() === '') codes.push('time-zone');
   if (!planned.ok || codes.length > 0) return { kind: 'refused', codes };
-  const now = deps.now();
-  const owned = await deps.ownAccount.ownedLeagues(accountId);
-  const today = [...owned.running, ...owned.restorable].filter((league) => {
-    const at = madeAtOf(league.leagueId);
-    return at !== undefined && now - at < day;
-  });
-  if (today.length >= deps.perDay) return { kind: 'refused', codes: ['too-many'] };
   const started = await startLeague(
-    { leagueId: timeOrderedId(now), accountId, requestId: deps.newRequestId() },
+    { leagueId: timeOrderedId(deps.now()), accountId, requestId: deps.newRequestId() },
     {
       slug: planned.plan.slug,
       name: planned.plan.name,
       timeZone: fields.timeZone,
       sportKey: 'basketball',
+      perDay: deps.perDay,
     },
     deps.commands,
   );
   if (started.ok) return { kind: 'started', slug: started.value.slug };
   const code = started.error.code;
+  if (code === 'too-many') return { kind: 'refused', codes: ['too-many'] };
   if (code === 'short-name-taken') return { kind: 'refused', codes: ['taken'] };
   if (code === 'short-name-blocked') return { kind: 'refused', codes: ['shortName-blocked'] };
   if (code === 'invalid-input') return { kind: 'refused', codes: ['time-zone'] };

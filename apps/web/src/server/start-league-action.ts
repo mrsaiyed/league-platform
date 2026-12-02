@@ -31,15 +31,18 @@ export async function startLeagueAction(form: FormData): Promise<void> {
   const ports = await webPorts();
   const answer = await startLeagueFor(person.accountId, fields, {
     commands: ports.adminSettings.seasons,
-    ownAccount: ports.ownAccount,
     perDay: config.START_A_LEAGUE_PER_DAY,
     now: () => Date.now(),
     newRequestId: ports.newRequestId,
   });
   if (answer.kind === 'started') {
-    return redirect(
-      leagueUrl({ slug: answer.slug }, 'admin-area', { area: 'settings', subpath: ['setup'] }),
-    );
+    // The explicit empty fragment: a redirect with none keeps the account page's own
+    // (#start-league, after a refusal), which the set-up has no use for.
+    const setup = leagueUrl({ slug: answer.slug }, 'admin-area', {
+      area: 'settings',
+      subpath: ['setup'],
+    });
+    return redirect(`${setup}#`);
   }
   const query = new URLSearchParams({
     startProblem: answer.codes.join(','),

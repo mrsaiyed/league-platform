@@ -65,6 +65,10 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
     'the bin’s purge (T-51), which acts for nobody: erases in place, by empty_person_in_place, only a person of the league the transaction set who is in the bin; answers erased, already-erased or not-found (0035)',
   ],
   [
+    'public.leagues_started_today()',
+    'the account page’s "Start a league" (step 2.289, T-923): takes a lock for the account the transaction set (current_account_id; refused with none), then counts that account’s own leagues.create entries with startedBy owner of the last 24 hours across every league’s activity log; answers one number about the caller and nothing about any league or other person (0052)',
+  ],
+  [
     'public.league_ids_for_nightly_jobs()',
     'the worker’s nightly timer (step 2.91, T-569): every league’s id and nothing else, in a fixed order, so it can queue one bin.empty job per league; no name, slug, status or row of any league table',
   ],

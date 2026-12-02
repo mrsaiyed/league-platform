@@ -8,6 +8,7 @@ const input = {
   name: ' Lakeside Schools ',
   timeZone: 'America/Chicago',
   sportKey: 'basketball',
+  perDay: 3,
 };
 const none = { league: undefined, programs: [] };
 
@@ -62,5 +63,17 @@ describe('startLeague', () => {
     expect(await startLeague(existing.as(ownerId), input, existing.deps)).toMatchObject({
       error: { code: 'league-exists' },
     });
+  });
+
+  it("refuses a start past the day's limit, and makes nothing", async () => {
+    const { db, deps, as } = memoryLeagues({ ...none, startedToday: 3 });
+    expect(await startLeague(as(ownerId), input, deps)).toEqual({
+      ok: false,
+      error: { code: 'too-many' },
+    });
+    expect(db.state.league).toBeUndefined();
+    expect(db.state.activity).toEqual([]);
+    const under = memoryLeagues({ ...none, startedToday: 2 });
+    expect(await startLeague(under.as(ownerId), input, under.deps)).toMatchObject({ ok: true });
   });
 });

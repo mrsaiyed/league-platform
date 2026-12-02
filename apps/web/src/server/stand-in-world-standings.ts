@@ -570,6 +570,7 @@ export function worldLeaguesStores(
     // lookups read, so the old short name forwards as a former one does.
     setName: async (name, version) => changeStandInLeague(s.leagueId, version, { name }),
     createLeague: notYet('leagues.createLeague'),
+    leaguesStartedToday: notYet('leagues.leaguesStartedToday'),
     renameShortName: async (slug, version) =>
       cast === undefined ? undefined : renameStandInLeague(cast, everyLeague, slug, version),
     // Publishing a made-up draft (step 2.240): the state is kept beside the cast's

@@ -180,13 +180,15 @@ export const enAccount = {
     'Another league has that short name, or its old address still forwards there. Choose another. Nothing was made.',
   'account.start.problem.time-zone': "Time zone: choose the league's time zone.",
   'account.start.problem.too-many':
-    'You have started {count} leagues in the last day, the most one person may start in a day. Try again tomorrow. Nothing was made.',
+    'One person may start at most {count} a day, and you have reached that. Try again tomorrow. Nothing was made.',
   'account.start.shortName': 'Short name (its address)',
   'account.start.shortNameHelp':
     'Lowercase letters, numbers and hyphens, 3 to 40 long. Leave it empty to make one from the name.',
   'account.start.submit': 'Start the league',
   'account.start.timeZone': 'Time zone',
+  'account.start.timeZoneAll': 'All time zones',
   'account.start.timeZoneChoose': 'Choose a time zone',
+  'account.start.timeZoneCommon': 'Common time zones',
   'account.thisDevice': 'This device',
   'account.when.day': '{date} at {time}',
   'account.when.today': 'today at {time}',

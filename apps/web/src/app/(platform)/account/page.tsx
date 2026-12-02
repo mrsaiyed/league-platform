@@ -1,4 +1,4 @@
-import { platformUrl } from '@srleagues/core';
+import { allTimeZones, commonTimeZones, platformUrl } from '@srleagues/core';
 import type { SessionSummary } from '@srleagues/providers';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -141,7 +141,8 @@ export default async function Page({ searchParams }: SearchProps) {
               shortName: textOf(query['startShortName']),
               timeZone: textOf(query['startTimeZone']),
             }}
-            timeZones={Intl.supportedValuesOf('timeZone')}
+            commonTimeZones={commonTimeZones}
+            allTimeZones={allTimeZones}
           />
         ) : null}
         <h2>{t('account.devices')}</h2>
@@ -401,6 +402,8 @@ function startLeagueWords(): StartLeagueWords {
     shortNameHelp: t('account.start.shortNameHelp'),
     timeZone: t('account.start.timeZone'),
     timeZoneChoose: t('account.start.timeZoneChoose'),
+    timeZoneCommon: t('account.start.timeZoneCommon'),
+    timeZoneAll: t('account.start.timeZoneAll'),
     submit: t('account.start.submit'),
   };
 }

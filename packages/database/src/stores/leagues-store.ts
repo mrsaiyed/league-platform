@@ -4,6 +4,7 @@ import type { JsonObject, JsonValue } from '../db/schema-types.ts';
 import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   copySeasonSetup,
+  countLeaguesStartedToday,
   countPrograms,
   deleteSettingValue,
   findCurrentLeague,
@@ -69,6 +70,7 @@ export function leaguesStore(
     isPlatformStaff: async () =>
       scope.accountId !== null && platformStaff.includes(scope.accountId),
     createLeague: (league) => insertLeague(scope, league),
+    leaguesStartedToday: () => countLeaguesStartedToday(scope),
     renameShortName: (slug, version, forwardMonths) =>
       renameLeagueSlug(scope, slug, version, forwardMonths),
     setStatus: (status: LeagueStatus, version) => updateLeagueStatus(scope, status, version),

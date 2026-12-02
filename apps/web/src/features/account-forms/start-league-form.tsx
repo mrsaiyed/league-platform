@@ -9,6 +9,8 @@ export type StartLeagueWords = {
   readonly shortNameHelp: string;
   readonly timeZone: string;
   readonly timeZoneChoose: string;
+  readonly timeZoneCommon: string;
+  readonly timeZoneAll: string;
   readonly submit: string;
 };
 
@@ -17,13 +19,16 @@ export function StartLeagueForm({
   words,
   problems,
   typed,
-  timeZones,
+  commonTimeZones,
+  allTimeZones,
 }: {
   readonly action: (form: FormData) => Promise<void>;
   readonly words: StartLeagueWords;
   readonly problems: readonly string[];
   readonly typed: { readonly name: string; readonly shortName: string; readonly timeZone: string };
-  readonly timeZones: readonly string[];
+  /** The usual zones, offered first (core's fixed list, T-923). */
+  readonly commonTimeZones: readonly string[];
+  readonly allTimeZones: readonly string[];
 }) {
   return (
     <section
@@ -61,11 +66,20 @@ export function StartLeagueForm({
           {words.timeZone}
           <select name="timeZone" required defaultValue={typed.timeZone}>
             <option value="">{words.timeZoneChoose}</option>
-            {timeZones.map((zone) => (
-              <option key={zone} value={zone}>
-                {zone}
-              </option>
-            ))}
+            <optgroup label={words.timeZoneCommon}>
+              {commonTimeZones.map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={words.timeZoneAll}>
+              {allTimeZones.map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
         <button className="ui-button" type="submit">

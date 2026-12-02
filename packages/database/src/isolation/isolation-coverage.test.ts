@@ -488,6 +488,13 @@ const narrowLookups = new Map<unknown, string>([
     databasePackage.liftEmailBlock,
     'lifts one block on the key of the one address given (lift_email_block): the hard bounce’s, or the complaint of the transaction’s own league only; a yes or no, no league row read or written; tested in email-deliveries-store.test.ts',
   ],
+  // Step 2.289 (0052, T-923): the day's count of "Start a league", across every league by
+  // design, of the account set only; tested in count-leagues-started-today.test.ts and, the
+  // lock, in tests/real-postgres/start-league-race.test.ts.
+  [
+    databasePackage.countLeaguesStartedToday,
+    "how many leagues the account set started itself in the last 24 hours (leagues_started_today), after taking that account's starting lock: one number, no league row returned",
+  ],
   [
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",

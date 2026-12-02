@@ -133,6 +133,7 @@ export { insertActivity } from './insert-activity.ts';
 export { insertInvitation } from './insert-invitation.ts';
 export { insertJob } from './insert-job.ts';
 export { insertLeague, type InsertLeagueRefusal, type NewLeagueRows } from './insert-league.ts';
+export { countLeaguesStartedToday } from './count-leagues-started-today.ts';
 export { insertRoleGrant } from './insert-role-grant.ts';
 export { insertSeason, type NewSeasonRow } from './insert-season.ts';
 export { insertSiteRelease, type NewSiteReleaseRow } from './insert-site-release.ts';
