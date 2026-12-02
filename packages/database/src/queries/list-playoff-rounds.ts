@@ -2,6 +2,7 @@
 // with whether its games are in the season's playoff stage and how many of them are
 // decided (final or a forfeit): what Admin → Schedule's "Playoffs" switch draws (step
 // 2.302, S-298). A round with no game yet is not listed: nothing could be moved.
+import { decidedGameStatuses } from '../db/shown-statuses.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export type PlayoffRoundRow = {
@@ -31,7 +32,7 @@ export async function listPlayoffRounds(
       eb.fn.count<string>('games.id').as('games'),
       eb.fn
         .count<string>('games.id')
-        .filterWhere('games.status', 'in', ['final', 'forfeit'])
+        .filterWhere('games.status', 'in', decidedGameStatuses)
         .as('decided'),
     ])
     .where('games.league_id', '=', scope.leagueId)
