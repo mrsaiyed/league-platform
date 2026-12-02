@@ -18,6 +18,8 @@
 import type { AccessHolder, Grant, Role, Scope } from '../../access/index.ts';
 import { roles } from '../../access/index.ts';
 import type { LeagueStatus } from '../league-values.ts';
+import { openAdminAreas } from '../rules/admin-area-access.ts';
+import type { AdminArea } from '../rules/league-url.ts';
 import { mayOpenLeague } from '../rules/league-visibility.ts';
 
 /** One league the account belongs to, as the reader gives it, before any visibility rule. */
@@ -54,6 +56,12 @@ export type MyLeague = {
   readonly status: LeagueStatus;
   /** Owner first, then each role once in the access module's order, then "on a team". */
   readonly memberships: readonly LeagueMembership[];
+  /**
+   * The areas of the league's admin the person may open there, by the admin's own rule
+   * (openAdminAreas): the admin's "Your leagues" opens the same area in another league
+   * only when it is one of these (step 2.292). Empty for someone with no area there.
+   */
+  readonly adminAreas: readonly AdminArea[];
 };
 
 /**
@@ -78,6 +86,7 @@ export async function myLeagues(
       name: row.name,
       status: row.status,
       memberships: membershipsOf(row),
+      adminAreas: openAdminAreas(holder),
     });
   }
   return shown.sort(

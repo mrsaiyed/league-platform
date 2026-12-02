@@ -16,7 +16,9 @@ import {
   lockRowToBin,
   setPersonBinned,
   updatePerson,
+  writeSettingValue,
 } from '../queries/index.ts';
+import type { JsonObject } from '../db/schema-types.ts';
 
 export function peopleStore(scope: LeagueScope): PeopleStore {
   return {
@@ -54,5 +56,15 @@ export function peopleStore(scope: LeagueScope): PeopleStore {
     },
     clearLeagueSetting: (key, version) =>
       deleteSettingValue(scope, { level: 'league' }, key, version),
+    // Step 2.75 fix 2: an undone import's write-back, only where the league has no value
+    // (an insert that does nothing on the place's existing row, write-setting-value.ts).
+    restoreLeagueSetting: async (key, document) =>
+      (await writeSettingValue(
+        scope,
+        { level: 'league' },
+        key,
+        JSON.parse(JSON.stringify(document)) as JsonObject,
+        null,
+      )) !== undefined,
   };
 }

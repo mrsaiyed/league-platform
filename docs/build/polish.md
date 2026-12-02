@@ -378,3 +378,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.173: dragging tried in Chromium only (Safari, Firefox, a real trackpad not tried)
 
 - 2.171: Player pages shows two Now: lines; Home to Admin home left (many tests find the word)
+
+- game-states-test (flaky, 2026-12-02): "a tracked game on the scoring screen: take back, end, reopen, end, reopen" timed out on GitHub 3 times (2.285 lane twice, build branch at 07df75f), passed 6 of 6 locally before and after 2.285. Make the test name which wait timed out (wrap each wait with a name), then find the cause.

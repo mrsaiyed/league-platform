@@ -293,6 +293,92 @@ html:has(.staff) {
 .staff-nav a[aria-current='page'] .staff-nav-mark {
   color: inherit;
 }
+/* "Your leagues" (step 2.292): the person's other leagues under the areas, a quiet title,
+   each league one tap; the open one marked by weight and a word, not a link. A long name
+   breaks between its words, never past the menu's edge. */
+.your-leagues {
+  display: grid;
+  gap: var(--step-1);
+  margin-block-start: var(--step-4);
+  padding-block-start: var(--step-3);
+  border-block-start: 1px solid var(--staff-menu-line);
+}
+.your-leagues-title {
+  margin: 0;
+  padding-inline: var(--step-3);
+  color: var(--staff-menu-muted);
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+.your-leagues ul {
+  display: grid;
+  gap: var(--step-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff .your-leagues a,
+.your-leagues [aria-current='true'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--step-2);
+  min-block-size: var(--tap);
+  padding-block: var(--step-2);
+  padding-inline: var(--step-3);
+  border-radius: var(--radius-small);
+  color: var(--staff-menu-text);
+  font-size: var(--text-14);
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.staff .your-leagues a:hover {
+  background: var(--staff-menu-hover);
+}
+.your-leagues [aria-current='true'] {
+  font-weight: 700;
+}
+.your-leagues-here {
+  color: var(--staff-menu-muted);
+  font-size: var(--text-12);
+  font-weight: 400;
+}
+/* The muted line under a name: its sport, and its state when not published (review, L6). */
+.your-leagues-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--step-2);
+  margin-block-start: calc(-1 * var(--step-2));
+  padding-block-end: var(--step-1);
+  padding-inline: var(--step-3);
+  color: var(--staff-menu-muted);
+  font-size: var(--text-12);
+  overflow-wrap: anywhere;
+}
+.staff .your-leagues a.your-leagues-all {
+  color: var(--staff-menu-muted);
+  text-decoration: underline;
+}
+/* Folded at the side (fix 2 of step 2.292): one quiet "Your leagues" row that opens the
+   list, so the list never takes the height the league's own areas need. */
+.your-leagues-fold > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--step-6);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+.your-leagues-fold > summary:hover {
+  background: var(--staff-menu-hover);
+}
+.your-leagues-open {
+  display: grid;
+  gap: var(--step-1);
+  margin-block-start: var(--step-1);
+}
+
 /* Apart at the foot: the way to the public site, who is signed in, and signing out. */
 .staff-foot {
   display: grid;
@@ -512,6 +598,21 @@ html:has(.staff) {
   }
   .staff-side .staff-status > summary {
     min-block-size: var(--step-6);
+  }
+  /* At the side the folded list is one row close under the areas (half the column's gap
+     above it, its line and no more), so a full menu under a "Not published" mark still fits
+     a laptop 800 high; opened, it scrolls in its own room, at most a third of the screen,
+     and the areas give way to it. */
+  .staff-side .your-leagues {
+    flex: none;
+    margin-block-start: calc(-1 * var(--step-2));
+    padding-block-start: 0;
+  }
+  .staff-side .your-leagues-open {
+    max-block-size: 33vh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--staff-menu-line) transparent;
   }
   .staff-side .staff-foot {
     flex: none;

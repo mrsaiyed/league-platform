@@ -104,6 +104,46 @@ const adminLink = (league, area) => `href="/${league}/admin/${area}"`;
 const drawnMarkup = (html) => html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
 
 /**
+ * The page with the admin's "Your leagues" entries cut out (step 2.292): each entry's name,
+ * as drawn (`data-your-league="…" dir="auto">Name`) and as the page's data carries it
+ * (`\"data-your-league\":\"…\",\"dir\":\"auto\",\"children\":\"Name\"`, or a
+ * list starting with the name for the league open now). A refused page is drawn by its
+ * script from that data (record 020), so the data is checked too, not only the markup.
+ */
+const withoutYourLeagues = (html) =>
+  html
+    .replace(/data-your-league="[^"]*" dir="auto">[^<]*/g, 'data-your-league')
+    .replace(
+      /\\"data-your-league\\":\\"[^\\"]*\\",\\"dir\\":\\"auto\\",\\"children\\":\[?\\"[^\\"]*\\"/g,
+      'data-your-league',
+    );
+
+/**
+ * `words` nowhere in the page but in the admin's "Your leagues", which rightly names the
+ * person's other leagues (step 2.292): another league's name in a refusal's heading, its
+ * data or anywhere else still fails.
+ */
+const notOutsideYourLeagues = (words) => ({
+  label: `"${words}" outside "Your leagues"`,
+  problem: (html) => (withoutYourLeagues(html).includes(words) ? 'found' : undefined),
+});
+
+// The cut takes the list's entries only: a name in the list passes, the same name anywhere
+// else in the markup or the data fails (proved here on every run).
+{
+  const entry =
+    '<a href="/north-valley/admin" data-your-league="1" dir="auto">North Valley League</a>' +
+    '<script>self.__next_f.push([1,"{\\"href\\":\\"/north-valley/admin\\",\\"data-your-league\\":\\"1\\",\\"dir\\":\\"auto\\",\\"children\\":\\"North Valley League\\"}"])</script>';
+  const rule = notOutsideYourLeagues('North Valley');
+  const leaks = [
+    `${entry}<main><h1>North Valley</h1></main>`,
+    `${entry}<script>self.__next_f.push([1,"[\\"$\\",\\"h1\\",null,{\\"children\\":\\"North Valley\\"}]"])</script>`,
+  ];
+  if (rule.problem(entry) !== undefined || leaks.some((page) => rule.problem(page) === undefined))
+    throw new Error('notOutsideYourLeagues does not tell the list from a leak');
+}
+
+/**
  * The staff frame drawn in the page's markup (features/staff/staff-frame.tsx and
  * staff-nav.tsx, step 2.103): the bar on top, and the admin's own menu, both copies of it
  * (the phone's panel and the side), each marking `href` as the place the page is in, and
@@ -814,6 +854,29 @@ const cases = [
     200,
     ['Import games', staffFrameAt('/north-valley/admin/schedule'), oneHeading],
     [adminPlaceholder],
+  ],
+  // Step 2.75 fix 1: the owner's import page offers the people file, its template and the
+  // upload; an import that is not there says so. Preview, apply, a refused apply and undo
+  // need an upload first: people-import-test walks them with scripts on and off.
+  [
+    'owner',
+    '/north-valley/admin/schedule/import',
+    200,
+    [
+      'Import people and teams',
+      'data-people-template=""',
+      'People and teams file (CSV)',
+      'Upload people and teams',
+      oneHeading,
+    ],
+    [adminPlaceholder],
+  ],
+  [
+    'owner',
+    '/north-valley/admin/schedule/import?import=01900000-0000-7000-8000-00000000dead',
+    200,
+    ['That import is not there.', 'Import people and teams', oneHeading],
+    [adminPlaceholder, 'data-people-import='],
   ],
   // Step 2.49: a season's divisions under Season settings (the owner's), and the league's
   // venues under Schedule (the scheduler's); a scheduler is refused the divisions.
@@ -1566,7 +1629,15 @@ const cases = [
     `/harbor-city/admin/games/${liveGame}`,
     404,
     [notFound, 'That game is not there, or you may not score it.', 'Back to the games'],
-    ['Bears at Hawks', 'North Valley', noAccess],
+    // The owner owns North Valley too, so its name is in the admin's "Your leagues" (step
+    // 2.292): nowhere else, nor the game, by its names and its own addresses.
+    [
+      'Bears at Hawks',
+      notOutsideYourLeagues('North Valley'),
+      `/north-valley/admin/games/${liveGame}`,
+      `/north-valley/score/${liveGame}`,
+      noAccess,
+    ],
   ],
   // Every box score a person cannot open is the same 404, never a page answered 200 (step
   // 2.157): a game not assigned to a scorekeeper in the draft league, which scores assigned
@@ -1593,7 +1664,15 @@ const cases = [
     `/harbor-city/admin/games/${liveGame}/edit`,
     404,
     [notFound, 'That game is not there, or you may not score it.'],
-    ['Bears at Hawks', 'North Valley', 'Edit box score'],
+    // North Valley's name is in "Your leagues" (step 2.292), nowhere else; the game's
+    // addresses are not.
+    [
+      'Bears at Hawks',
+      notOutsideYourLeagues('North Valley'),
+      `/north-valley/admin/games/${liveGame}`,
+      `/north-valley/score/${liveGame}`,
+      'Edit box score',
+    ],
   ],
   [
     'owner',
@@ -1975,8 +2054,12 @@ try {
         if (problem !== undefined) failures.push(`${label}: ${words.label}: ${problem}`);
       } else if (!text.includes(words)) failures.push(`${label}: no "${words}"`);
     }
-    for (const words of mustNot)
-      if (text.includes(words)) failures.push(`${label}: has "${words}"`);
+    for (const words of mustNot) {
+      if (typeof words !== 'string') {
+        const problem = words.problem(text);
+        if (problem !== undefined) failures.push(`${label}: ${words.label}: ${problem}`);
+      } else if (text.includes(words)) failures.push(`${label}: has "${words}"`);
+    }
     for (const [name, usual] of Object.entries(securityHeaders)) {
       // The accept page keeps its referrer to this site (record 086, T-288).
       const value =

@@ -8,7 +8,7 @@
 //    on the made-up database in memory, every migration and the seed leagues with
 //    their seasons under way (record 055, step 2.93 part 2): its login role is checked
 //    as a hosted one is, people sign in on the sign-in stand-in, and the one area not yet
-//    moved onto the database (fixture import) refuses (database-ports.ts).
+//    moved onto the database: since step 2.75 fix 2, none (database-ports.ts).
 // 3. Staging and production open PLATFORM_DATABASE_URL (never the tracker's
 //    DATABASE_URL, R8), over SSL with the server's certificate checked unless the
 //    database is on this computer (PLATFORM_DATABASE_SSL, record 082), refuse a
@@ -42,7 +42,13 @@ import {
   type SignInService,
   type SupabaseSignInStore,
 } from '@srleagues/providers';
-import { describeSourceTransfer, exportsBuildJob, leagueUrl, platformUrl } from '@srleagues/core';
+import {
+  describeSourceTransfer,
+  exportsBuildJob,
+  importsRunJob,
+  leagueUrl,
+  platformUrl,
+} from '@srleagues/core';
 import {
   simulatedAssociationExample,
   simulatedLeagueExample,
@@ -50,6 +56,7 @@ import {
 } from './config-schema.ts';
 import { databasePorts, type DatabaseQueries } from './database-ports.ts';
 import { madeUpExportBuild } from './made-up-export-build.ts';
+import { madeUpImportRead } from './made-up-import-read.ts';
 import { madeUpInvitationMail } from './made-up-invitation-mail.ts';
 import { madeUpDatabaseTools, type SeedLeagueFacts } from './made-up-database-people.ts';
 import { runsOnMadeUpData } from './made-up-mode.ts';
@@ -859,6 +866,17 @@ async function onMadeUpDatabase(
         error: error instanceof Error ? error.name : 'unknown',
       }),
   });
+  // Nor can it read an uploaded import: the app reads it right after the upload (step 2.75
+  // fix 2), as the worker's `imports.run` does.
+  const importRead = madeUpImportRead({
+    transaction: database.commandTransaction(db, (scope) => ({
+      jobs: database.jobsStore(scope),
+      imports: database.importsStore(scope),
+      scheduling: database.schedulingStore(scope),
+      access: database.accessStore(scope),
+      activity: database.activityLogStore(scope),
+    })),
+  });
   // Open for as long as the process runs; it holds nothing that must be kept.
   return databasePorts({
     database,
@@ -918,6 +936,7 @@ async function onMadeUpDatabase(
     // invitation emails itself, to the made-up capture (step 2.97, record 086).
     // Nor can it build an export: the app does the worker's turn there too (step 2.132).
     buildQueuedExports: exportBuild.build,
+    readQueuedImports: importRead.read,
     sendQueuedInvitations: madeUpInvitationMail({
       transaction: database.commandTransaction(db, (scope) => ({
         jobs: database.jobsStore(scope),
@@ -930,7 +949,8 @@ async function onMadeUpDatabase(
       sendingAddress: options.emailFrom,
       runDue: database.tableQueue(db).runDue,
       // An export's job it meets is built, never failed for want of a handler (S-144).
-      alsoHandles: { [exportsBuildJob]: exportBuild.handler },
+      // An import's job too (step 2.75 fix 2): found read, it does nothing.
+      alsoHandles: { [exportsBuildJob]: exportBuild.handler, [importsRunJob]: importRead.handler },
     }),
   });
 }

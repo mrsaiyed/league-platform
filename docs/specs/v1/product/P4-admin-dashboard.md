@@ -86,6 +86,8 @@ What each role sees is trimmed to what they can use. A scorekeeper who opens the
 
 **A-10: every screen has help where it is needed**: a short explanation at the top of each area the first time it is opened, and a "?" that opens the relevant help article.
 
+**A person with several leagues moves between their admins in one tap** (step 2.292, S-286). The admin's menu has "Your leagues" when the person belongs to more than one: a short list of their leagues, the one open marked and not a link, each other opening the same area of the admin there when it is open to them in that league, else that league's admin home (a league where they run nothing opens its public home); then "All your leagues", the account page. It names only leagues the person belongs to and may see (record 066). On a phone it is in the menu's panel; on a laptop at the side.
+
 ## 6. League settings in detail
 
 The page is a few clear sections, not many, each setting with one short line saying what it does, found without much reading or scrolling; every setting stays (**S-224**, the founder's own request of 2026-11-30, step 2.267). Every setting falls into one of a few divider sections, the ones designed in step 2.270, with few words a setting; the league's preset (S-228) fills them, so most admins never open most of them (**S-229**, the founder's own request of 2026-11-30).

@@ -187,4 +187,7 @@ export const enAdmin = {
   'admin.title': 'Admin',
   'admin.trail': 'You are here',
   'admin.viewSite': 'View the site',
+  'admin.yourLeagues': 'Your leagues',
+  'admin.yourLeagues.all': 'All your leagues',
+  'admin.yourLeagues.here': 'Open now',
 } as const;

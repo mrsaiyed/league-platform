@@ -108,9 +108,9 @@ export function madeUpInvitationMail(deps: MadeUpInvitationMailDeps): SendQueued
     );
     if (message !== undefined) await deps.email.send(message);
   };
-  // `email.send`, and what `alsoHandles` names (the export build): on the made-up database
-  // nothing else is queued by the web app today (fixture imports are not on the database
-  // yet, the bin is the worker's nightly job).
+  // `email.send`, and what `alsoHandles` names (the export build, an upload's read): on the
+  // made-up database nothing else is queued by the web app today (the bin is the worker's
+  // nightly job).
   return async () => {
     await deps.runDue({ ...deps.alsoHandles, [invitationEmailJob]: handler });
   };
