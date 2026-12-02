@@ -1363,6 +1363,9 @@ const ROUTES = {
   '/[league]/admin/settings/hand-over': () => '/north-valley/admin/settings/hand-over',
   // Step 2.269: the set-up's Name and place screen (North Valley is not set up in this test).
   '/[league]/admin/settings/setup': () => '/north-valley/admin/settings/setup?step=place',
+  // Edit site (step 2.308): the stand-in keeps no site, so the page says so and has no box;
+  // edit-site-test types an attack into the side panel's title and text boxes instead.
+  '/[league]/admin/site': () => '/north-valley/admin/site',
   '/[league]/admin/standings': () => '/north-valley/admin/standings',
   '/[league]/admin/teams': () => '/north-valley/admin/teams',
   '/[league]/admin/teams/[team]': () => teamAdmin,
