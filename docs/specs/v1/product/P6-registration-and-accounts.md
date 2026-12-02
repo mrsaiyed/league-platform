@@ -95,6 +95,7 @@ Nothing stops the person from playing unless the league chooses that. The one th
 - Because an admin's phone may now stay signed in for years, the few dangerous actions ask for the password again if it was not entered in the last hour: exporting everyone's data, deleting things for good, changing roles or ownership, and payout details. Everyday admin work never asks.
 - An email is sent when an account is signed in on a device it has not used before.
 - The account page lists signed-in devices, with "sign out everywhere".
+- **The account page lists the person's leagues grouped by role** (step 2.292, S-286): the leagues they own first, then those they help run (an area of the admin is open to them), then the rest (a coach, a captain, a player); each with its sport and whether it is a draft or published (or archived, or suspended). Step 2.289's "Start a league" comes after the groups when it is on.
 - Because the whole site is one address (U-1), being signed in for one league means being signed in for all of them.
 
 ## 6. What a signed-in person gets

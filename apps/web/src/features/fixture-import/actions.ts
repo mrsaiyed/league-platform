@@ -11,7 +11,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
-import { importSaid, noImport } from './import-notice.ts';
+import { importAbout, importSaid, noImport } from './import-notice.ts';
 import {
   maxUploadBytes,
   runImportAction,
@@ -42,7 +42,18 @@ async function act(action: ImportAction, form: FormData): Promise<never> {
     // Uploads go into the current season, and only its imports may be changed (as the page
     // shows only those).
     const season = await fixtureImport.currentSeasonOf(context.leagueId);
-    return runImportAction(action, { text, file }, context, fixtureImport.deps, season?.id);
+    const ran = await runImportAction(
+      action,
+      { text, file },
+      context,
+      fixtureImport.deps,
+      season?.id,
+    );
+    // On the made-up database the app reads the upload itself (the worker's turn).
+    if (ran.ok && ran.importId !== '' && (action === 'upload' || action === 'upload-people')) {
+      await fixtureImport.readQueued?.(context.leagueId, ran.importId);
+    }
+    return ran;
   })();
   // In an archived or suspended league, said by its state (step 2.167).
   const result: ImportActionResult = answered.ok
@@ -57,6 +68,8 @@ async function act(action: ImportAction, form: FormData): Promise<never> {
       screen: 'import',
       thing: shown === undefined || shown === '' ? noImport : shown,
       said: importSaid(result, action),
+      // A refused people apply keeps the row and the admin's choices (step 2.75 fix 1).
+      ...(importAbout(result).length === 0 ? {} : { about: importAbout(result) }),
     });
   }
   const back = leagueUrl(view.context.league, 'admin-area', {
@@ -78,4 +91,13 @@ export async function undoImportAction(form: FormData): Promise<never> {
 }
 export async function discardImportAction(form: FormData): Promise<never> {
   return act('discard', form);
+}
+export async function uploadPeopleAction(form: FormData): Promise<never> {
+  return act('upload-people', form);
+}
+export async function applyPeopleAction(form: FormData): Promise<never> {
+  return act('apply-people', form);
+}
+export async function undoPeopleAction(form: FormData): Promise<never> {
+  return act('undo-people', form);
 }

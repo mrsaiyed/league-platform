@@ -11,6 +11,8 @@ import {
 } from './import-documents.ts';
 import type { ImportsTx } from './ports.ts';
 import { readFixtureSheet } from './read-fixtures.ts';
+import { peopleReportDocumentOf } from './people-import-documents.ts';
+import { readPeopleSheet } from './read-people.ts';
 
 /** The job type that reads an uploaded import (T7 §2); its ids are `{ importId }`. */
 export const importsRunJob = 'imports.run';
@@ -22,7 +24,7 @@ export async function readFixtureImport(
   importId: string,
 ): Promise<ReadFixtureImportResult> {
   const found = await tx.imports.find(importId);
-  if (found === undefined || found.kind !== 'fixtures' || found.status !== 'reading') {
+  if (found === undefined || found.kind === 'teams' || found.status !== 'reading') {
     return 'nothing-to-do';
   }
   const text = uploadedText(found.report);
@@ -35,6 +37,25 @@ export async function readFixtureImport(
     return 'read';
   }
   const names = await tx.imports.seasonNames(found.seasonId);
+  if (found.kind === 'people') {
+    // Step 2.75: a people-and-teams file, read the same way, once.
+    let people = peopleReportDocumentOf(readPeopleSheet(text, names));
+    if (new TextEncoder().encode(JSON.stringify(people)).length > maxReportBytes) {
+      people = peopleReportDocumentOf({
+        ...readPeopleSheet('', names),
+        fileProblem: 'This file has too many rows to preview at once. Split it into smaller files.',
+      });
+    }
+    await tx.imports.save(
+      found.id,
+      {
+        status: people.fileProblem !== null || people.rows.length === 0 ? 'failed' : 'ready',
+        report: people,
+      },
+      found.version,
+    );
+    return 'read';
+  }
   let report = reportDocumentOf(readFixtureSheet(text, names));
   if (new TextEncoder().encode(JSON.stringify(report)).length > maxReportBytes) {
     report = failedReport(
@@ -60,7 +81,7 @@ export async function readFixtureImport(
  */
 export async function discardUnreadImport(tx: ImportsTx, importId: string): Promise<boolean> {
   const found = await tx.imports.find(importId);
-  if (found === undefined || found.kind !== 'fixtures' || found.status !== 'reading') {
+  if (found === undefined || found.kind === 'teams' || found.status !== 'reading') {
     return false;
   }
   const saved = await tx.imports.save(
