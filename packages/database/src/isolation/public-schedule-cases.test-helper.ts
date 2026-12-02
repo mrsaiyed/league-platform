@@ -21,7 +21,11 @@ import {
   listTeamsOfAccount,
 } from '../queries/index.ts';
 import { listGameTeams } from '../queries/list-game-teams.ts';
-import { rosterVisibilitySql } from '../queries/roster-visibility-sql.ts';
+import { findLineageRosterVisibility } from '../queries/find-lineage-roster-visibility.ts';
+import {
+  lineageRosterVisibilitySql,
+  rosterVisibilitySql,
+} from '../queries/roster-visibility-sql.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import type { LeagueRecords } from './two-leagues.test-helper.ts';
 
@@ -346,33 +350,75 @@ registerIsolationCase({
  */
 const sharedLineage = '01900000-0000-7000-8000-00000000a259';
 
+/** The target's team kept to staff and given the shared lineage. */
+const sharedLineageKeptToStaff = async (
+  inTarget: LeagueScope,
+  target: LeagueRecords,
+): Promise<void> => {
+  await targetRosterKeptToStaff(inTarget, target);
+  await transactionOf(inTarget)
+    .updateTable('teams')
+    .set({ lineage_id: sharedLineage })
+    .where('league_id', '=', inTarget.leagueId)
+    .where('id', '=', target.teamId)
+    .execute();
+};
+
+/** The scope's first team, given the shared lineage: its id. */
+async function ownTeamOfSharedLineage(scope: LeagueScope): Promise<string> {
+  const trx = transactionOf(scope);
+  const own = await trx
+    .selectFrom('teams')
+    .select('id')
+    .where('league_id', '=', scope.leagueId)
+    .where('deleted_at', 'is', null)
+    .orderBy('id')
+    .executeTakeFirstOrThrow();
+  await trx
+    .updateTable('teams')
+    .set({ lineage_id: sharedLineage })
+    .where('league_id', '=', scope.leagueId)
+    .where('id', '=', own.id)
+    .execute();
+  return own.id;
+}
+
 registerIsolationCase({
   subject: rosterVisibilitySql,
   name: "read the scope's own team's roster setting, the target's team of the same lineage kept to its staff",
-  arrange: async (inTarget, target) => {
-    await targetRosterKeptToStaff(inTarget, target);
-    await transactionOf(inTarget)
-      .updateTable('teams')
-      .set({ lineage_id: sharedLineage })
-      .where('league_id', '=', inTarget.leagueId)
-      .where('id', '=', target.teamId)
-      .execute();
-  },
-  run: async (scope) => {
-    const trx = transactionOf(scope);
-    const own = await trx
-      .selectFrom('teams')
-      .select('id')
-      .where('league_id', '=', scope.leagueId)
-      .where('deleted_at', 'is', null)
-      .orderBy('id')
-      .executeTakeFirstOrThrow();
-    await trx
-      .updateTable('teams')
-      .set({ lineage_id: sharedLineage })
-      .where('league_id', '=', scope.leagueId)
-      .where('id', '=', own.id)
-      .execute();
-    return listGameTeams(scope, [own.id]);
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope) => listGameTeams(scope, [await ownTeamOfSharedLineage(scope)]),
+});
+
+registerIsolationCase({
+  subject: lineageRosterVisibilitySql,
+  name: "read the newest team of the scope's own team's lineage, the target's team of the same lineage kept to its staff",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope) => findLineageRosterVisibility(scope, await ownTeamOfSharedLineage(scope)),
+});
+
+/**
+ * The team read's own league filter (find-lineage-roster-visibility.ts) is seen only where
+ * the scope has a team of the target team's lineage: the scope's team, kept to its staff
+ * for the read and put back after, shares the target's lineage, so a read that reached the
+ * target's team would answer "staff" from the scope's lineage instead of nothing.
+ */
+registerIsolationCase({
+  subject: findLineageRosterVisibility,
+  name: "read the roster setting of the newest team of the target team's lineage",
+  arrange: sharedLineageKeptToStaff,
+  run: async (scope, target) => {
+    const own = await ownTeamOfSharedLineage(scope);
+    const keep = (value: string) =>
+      transactionOf(scope)
+        .updateTable('teams')
+        .set({ roster_visibility: value })
+        .where('league_id', '=', scope.leagueId)
+        .where('id', '=', own)
+        .execute();
+    await keep('staff');
+    const read = await findLineageRosterVisibility(scope, target.teamId);
+    await keep('shown');
+    return read ?? 'nothing';
   },
 });
