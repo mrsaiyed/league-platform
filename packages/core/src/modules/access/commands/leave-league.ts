@@ -48,7 +48,7 @@ export const leaveLeague = defineCommand({
       emit({ type: roleRevoked, leagueId: context.leagueId, grantId: grant.id });
     }
     // Off every game they were to score, and their scoring leases given up (T-716).
-    const scoring = await tx.ownership.endScoringOf(accountId);
+    const scoring = await tx.access.endScoringOf(accountId);
     // Any offer naming them ends, also one read as none because their access ended (T-715).
     const endedOffer = await tx.ownership.endOwnershipOffer(accountId);
     let cancelledInvitations = 0;

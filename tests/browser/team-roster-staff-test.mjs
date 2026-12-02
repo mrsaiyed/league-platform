@@ -1,7 +1,7 @@
 // Step 2.219 (S-259): a league's admin keeps one team's roster to its staff, in a real
 // browser at phone width, on the web app's made-up stand-in (APP_ENV=test). Nothing leaves
 // this computer.
-// - With scripts off, the owner chooses "Only the team's staff and the league's admins" under
+// - With scripts off, the owner chooses "The team's staff, the league's admins and whoever scores its games" under
 //   "Roster on the public site" on the Falcons' admin page and saves: "Saved" is said there,
 //   the choice stays chosen, and the admin page still lists the team's people.
 // - Signed out, the Falcons' team page says "This team's roster is not shared on the site."
@@ -43,7 +43,7 @@ const teamPath = '/north-valley/teams/falcons';
 // lineage's, saved on every season of it (S-259, fix 5 of step 2.219).
 const earlierPath = `${teamPath}?season=spring-2026`;
 const notShared = "This team's roster is not shared on the site.";
-const staffOnly = "Only the team's staff and the league's admins";
+const staffOnly = "The team's staff, the league's admins and whoever scores its games";
 
 /** The roster's names and numbers as a signed-out visitor's page draws them. */
 async function rosterOf(page) {

@@ -206,9 +206,10 @@ export const enAdminTeams = {
   'adminTeams.roster.toReview': '(added at the scorer’s table, to review)',
   // What a refused box of a team's page or its roster is for (step 2.170): each names its rule.
   'adminTeams.rosterShown.about':
-    "Staff only: visitors and other teams see the team's results but none of its people: no names, numbers, player statistics or player pages. When the team was continued from season to season, saving it here sets every season of this team, before and after, in one go, and switching back to shown clears them all. A team added fresh each season is set season by season, here in each season, finished ones too. The team's staff and the league's admins still see its people here, and whoever keeps score of its games still gets its roster to score with.",
+    "Staff only: visitors and other teams see the team's results but none of its people: no names, numbers, player statistics or player pages. When the team was continued from season to season, saving it here sets every season of this team, before and after, in one go, and switching back to shown clears them all. A team added fresh each season is set season by season, here in each season, finished ones too. The team's staff, the league's admins and whoever scores the team's games still see its people's full names: scorers are sent the roster, names included, because a game cannot be scored without its players. To keep the names from more people, set who may score to “Only games they are assigned to” in the league's settings.",
   'adminTeams.rosterShown.shown': 'Shown on the public site',
-  'adminTeams.rosterShown.staff': "Only the team's staff and the league's admins",
+  'adminTeams.rosterShown.staff':
+    "The team's staff, the league's admins and whoever scores its games",
   'adminTeams.rosterShown.submit': 'Save who sees the roster',
   'adminTeams.rosterShown.title': 'Roster on the public site',
   'adminTeams.rule.jerseyNumber':

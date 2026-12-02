@@ -127,13 +127,6 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
         lockOwnership: async () => ownershipOf(s),
         readOwnership: async () => ownershipOf(s),
         lockAccounts: async () => ownershipOf(s)?.ownerAccountId,
-        endScoringOf: async (accountId) => {
-          const assignments = s.assignments.filter((a) => a === accountId).length;
-          const leases = s.leases.filter((a) => a === accountId).length;
-          s.assignments = s.assignments.filter((a) => a !== accountId);
-          s.leases = s.leases.filter((a) => a !== accountId);
-          return { assignments, leases };
-        },
         offerOwnership: async (toAccountId, ownerStaysAdmin) => {
           if (ownershipOf(s)?.offer) return false;
           s.offer = { toAccountId, ownerStaysAdmin };
@@ -248,6 +241,13 @@ export function memoryAccess(state: Partial<MemoryAccess> = {}) {
           if (s.offer?.toAccountId !== accountId) return false;
           s.offer = null;
           return true;
+        },
+        endScoringOf: async (accountId) => {
+          const assignments = s.assignments.filter((a) => a === accountId).length;
+          const leases = s.leases.filter((a) => a === accountId).length;
+          s.assignments = s.assignments.filter((a) => a !== accountId);
+          s.leases = s.leases.filter((a) => a !== accountId);
+          return { assignments, leases };
         },
         revokeGrant: async (id) => {
           const found = s.grants.find((g) => g.id === id);

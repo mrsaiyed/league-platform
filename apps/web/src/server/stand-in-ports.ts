@@ -209,6 +209,7 @@ function accessTx(leagueId: string): AccessTx {
       createGrant: notInTheShell('give access'),
       findGrant: async () => undefined,
       revokeGrant: notInTheShell('remove access'),
+      endScoringOf: notInTheShell('leave a league'),
       endOwnershipOfferTo: notInTheShell('end an offer of a league'),
       listGrants: async () =>
         found === undefined
@@ -234,7 +235,6 @@ function ownershipTx(leagueId: string): OwnershipTx {
       lockOwnership: read,
       readOwnership: read,
       lockAccounts: async () => (await read())?.ownerAccountId,
-      endScoringOf: notInTheShell('leave a league'),
       offerOwnership: notInTheShell('hand a league over'),
       endOwnershipOffer: notInTheShell('end an offer of a league'),
       handOver: notInTheShell('hand a league over'),

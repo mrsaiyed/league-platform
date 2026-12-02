@@ -40,7 +40,15 @@ export async function hasPermissionAnywhere(
 ): Promise<boolean> {
   const holder =
     context.accountId === null ? undefined : await accessOfAccount(tx, context.accountId);
-  if (holder === undefined || !isPermission(permission)) return false;
+  return holder !== undefined && allowsAnywhere(holder, permission);
+}
+
+/**
+ * Whether what `holder` holds allows `permission` at some scope of the league (the whole
+ * league or one program). Fails closed on a name that is not a permission, as `allows`.
+ */
+export function allowsAnywhere(holder: AccessHolder, permission: Permission): boolean {
+  if (!isPermission(permission)) return false;
   return (
     holder.isOwner ||
     holder.grants.some(

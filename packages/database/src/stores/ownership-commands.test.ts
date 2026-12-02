@@ -324,6 +324,59 @@ describe('leaving a league, on the real schema (R-17)', () => {
   });
 });
 
+describe('removing a scorer ends their scoring in that league only (step 2.63 fix B, T-716)', () => {
+  it("revoking A's last scoring right ends A's assignments and lease, B's stay", async () => {
+    const { a, aAdmin, b } = await twoLeagues();
+    const scorer = await newAccount(pglite);
+    await grant(a.leagueId, scorer, 'scorekeeper');
+    await grant(b.leagueId, scorer, 'scorekeeper');
+    const gameIn = async (leagueId: string): Promise<string> => {
+      const seasonId = await newSeason(pglite, leagueId, await newProgram(pglite, leagueId));
+      const game = await newGame(pglite, {
+        leagueId,
+        seasonId,
+        stageId: await newStage(pglite, leagueId, seasonId),
+        homeTeamId: await newTeam(pglite, leagueId, seasonId),
+        awayTeamId: await newTeam(pglite, leagueId, seasonId),
+        columns: { capture_mode: 'live' },
+      });
+      await pglite.query(
+        'insert into game_assignments (league_id, game_id, account_id) values ($1, $2, $3)',
+        [leagueId, game, scorer],
+      );
+      await pglite.query(
+        `insert into scoring_sessions (league_id, game_id, account_id, device_id, held_until)
+         values ($1, $2, $3, 'tablet', now() + interval '2 minutes')`,
+        [leagueId, game, scorer],
+      );
+      return game;
+    };
+    await gameIn(a.leagueId);
+    await gameIn(b.leagueId);
+    const { rows } = await pglite.query<{ id: string }>(
+      'select id from role_grants where league_id = $1 and account_id = $2',
+      [a.leagueId, scorer],
+    );
+    const grantId = rows[0]?.id ?? '';
+    expect(await revokeGrant(as(a.leagueId, aAdmin), { grantId }, deps)).toMatchObject({
+      ok: true,
+      value: { grantId, endedAssignments: 1, endedLeases: 1 },
+    });
+    const count = async (table: string, leagueId: string): Promise<number> =>
+      (
+        await pglite.query(`select 1 from ${table} where league_id = $1 and account_id = $2`, [
+          leagueId,
+          scorer,
+        ])
+      ).rows.length;
+    expect(await count('game_assignments', a.leagueId)).toBe(0);
+    expect(await count('scoring_sessions', a.leagueId)).toBe(0);
+    // League B's assignment and lease are untouched: removal in A reaches A alone.
+    expect(await count('game_assignments', b.leagueId)).toBe(1);
+    expect(await count('scoring_sessions', b.leagueId)).toBe(1);
+  });
+});
+
 describe('an offer ends with what should end it (T-715)', () => {
   it('removing the named admin ends the offer in the same transaction', async () => {
     const { a, aAdmin } = await twoLeagues();
