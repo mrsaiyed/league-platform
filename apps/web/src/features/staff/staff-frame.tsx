@@ -39,7 +39,11 @@ import {
   legalContactAnchor,
   legalNoteHref,
   SiteFooter,
+  AllYourLeaguesLink,
+  yourLeagueEntries,
+  YourLeaguesList,
 } from '../shell/index.ts';
+import { menuLeaguesOfThisRequest } from '../../server/signed-in-leagues.ts';
 import { mayOpenExport } from '../../server/exports.ts';
 import { adminSeasonChoice, SeasonPickerForm } from './admin-season-picker.tsx';
 import { CloseWhenLeft } from './close-when-left.tsx';
@@ -173,12 +177,19 @@ export async function StaffFrame({
   const choice = await adminSeasonChoice(view, path);
   // The league's crest (step 2.274), as the site header draws it; its initials otherwise.
   const crest = crestAddress(league, await ports.logos.crestOf(league.id));
-  const menu = (
-    <>
-      <StaffNav league={league} areas={areas} current={place} season={choice.season} />
-      <StaffFoot league={league} account={account} />
-    </>
+  // The person's other leagues (step 2.292): the same area there, else that admin's home.
+  // Drawn without the list when it cannot be read (menuLeaguesOfThisRequest).
+  const yourLeagues = yourLeagueEntries(
+    await menuLeaguesOfThisRequest(),
+    league.id,
+    place === null || place === 'home' ? null : place,
   );
+  // The areas and the foot are drawn once and shared by the phone's panel and the side, so
+  // the page's data carries them once. "Your leagues" is drawn once too, at the side, folded
+  // behind its own button (fixes 2 and 5 of step 2.292); the phone's panel, which shows no
+  // side, has only the "All your leagues" link, so the admin's pages stay small.
+  const nav = <StaffNav league={league} areas={areas} current={place} season={choice.season} />;
+  const foot = <StaffFoot league={league} account={account} />;
   return (
     <div className="staff ui-root">
       <StaffStyle design={site.design} />
@@ -203,7 +214,11 @@ export async function StaffFrame({
             <span className="staff-menu-icon" aria-hidden="true" />
             <span className="ui-visually-hidden">{t('nav.menu')}</span>
           </summary>
-          <div className="staff-menu-panel">{menu}</div>
+          <div className="staff-menu-panel">
+            {nav}
+            <AllYourLeaguesLink entries={yourLeagues} />
+            {foot}
+          </div>
           <CloseWhenLeft />
         </details>
       </header>
@@ -229,7 +244,9 @@ export async function StaffFrame({
             </span>
           </a>
           <StaffStatus status={league.status} publishAt={publishAt} exportAt={exportAt} />
-          {menu}
+          {nav}
+          <YourLeaguesList entries={yourLeagues} />
+          {foot}
         </div>
       </aside>
       <div className="staff-main">

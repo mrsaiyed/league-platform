@@ -81,6 +81,13 @@ export const enAccount = {
   'account.leagueDeletedNotice':
     'The league was deleted. Write to us within 30 days if you want our staff to bring it back.',
   'account.leagues': 'Your leagues',
+  'account.leagues.group.member': 'Leagues you belong to',
+  'account.leagues.group.owner': 'Leagues you own',
+  'account.leagues.group.staff': 'Leagues you help run',
+  'account.leagues.state.archived': 'Archived',
+  'account.leagues.state.draft': 'Draft, not published yet',
+  'account.leagues.state.live': 'Published',
+  'account.leagues.state.suspended': 'Suspended',
   'account.leaguesEmpty':
     'The leagues you belong to will be listed here, with your role in each, once a league adds you.',
   'account.leave.body':
@@ -161,6 +168,8 @@ export const enAccount = {
   'account.signedInAt': 'Signed in {when}',
   'account.signedOutEverywhereNotice': 'You are signed out on every device that used your account.',
   'account.signedOutNotice': 'You are signed out.',
+  'account.sport.basketball': 'Basketball',
+  'account.sport.unknown': 'Sport unknown',
   'account.start.heading': 'Start a league',
   'account.start.help':
     'Start a league of your own. It stays a draft that only you and the admins you add can see, until you publish it. Next, the set-up asks what kind of league it is, where it plays and who plays.',

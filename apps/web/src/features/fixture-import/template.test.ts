@@ -1,9 +1,9 @@
 // Step 2.144: the import screen's template is the seed's own fixtures file with no games,
 // and filled in it imports with no problems.
 import { readFileSync } from 'node:fs';
-import { readFixtureSheet } from '@srleagues/core';
+import { peopleTemplateHeadings, readFixtureSheet, readPeopleSheet } from '@srleagues/core';
 import { describe, expect, it } from 'vitest';
-import { fixturesTemplatePath } from './template.ts';
+import { fixturesTemplatePath, peopleTemplatePath } from './template.ts';
 
 const root = new URL('../../../../../', import.meta.url);
 const template = readFileSync(new URL(`apps/web/public${fixturesTemplatePath}`, root), 'utf8');
@@ -40,5 +40,21 @@ describe('the fixtures template (step 2.144)', () => {
       'home score',
       'away score',
     ]);
+  });
+});
+
+describe('the people and teams template (step 2.75)', () => {
+  const people = readFileSync(new URL(`apps/web/public${peopleTemplatePath}`, root), 'utf8');
+  it('names the columns the import reads, in order', () => {
+    expect(people).toBe(`${peopleTemplateHeadings.join(',')}\n`);
+  });
+  it('filled in, imports with no problems and every column found', () => {
+    const report = readPeopleSheet(`${people}Ana,Cruz,2012-03-31,Team A,7,player\n`, {
+      teams: [{ id: 't-a', name: 'Team A' }],
+      venues: [],
+    });
+    expect(report.problems).toEqual([]);
+    expect(report.rows[0]?.teamId).toBe('t-a');
+    expect(report.columnsFound).toEqual([...peopleTemplateHeadings]);
   });
 });

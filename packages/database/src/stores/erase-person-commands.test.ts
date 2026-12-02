@@ -117,6 +117,20 @@ describe('people.erase_person (T-527)', () => {
        values ($1, 'Zeb.Q@example.test', 'editor', $2, now() + interval '7 days')`,
       [a.leagueId, 'e'.repeat(64)],
     );
+    // Step 2.75 fix 1: a people-import preview waiting to be applied names them too.
+    await pglite.query(
+      `insert into imports (league_id, season_id, kind, status, account_id, report)
+       values ($1, $2, 'people', 'ready', $3, $4)`,
+      [
+        a.leagueId,
+        seasonId,
+        a.ownerId,
+        JSON.stringify({
+          version: 1,
+          rows: [{ firstName: 'Zebulon', lastName: 'Quarrington', birthDate: '2013-07-19' }],
+        }),
+      ],
+    );
     const before = await history(a);
 
     expect(await erasePerson(as(a), { personId, reason: 'guardianAsked' }, deps)).toEqual({

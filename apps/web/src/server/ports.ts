@@ -96,6 +96,13 @@ export type WebPorts = Omit<ContextDeps, 'siteOrigin'> & {
    * myLeagues may turn them into a list, in its one caller (signed-in-leagues.ts).
    */
   readonly leaguesOfAccount: (accountId: string) => Promise<readonly AccountLeagueRow[]>;
+  /**
+   * The sports of one league's programs not in the bin (step 2.292), read in that league's
+   * own transaction as the signed-in account: the account page shows each of the person's
+   * leagues with its sport. Asked only for a league core's myLeagues listed for that same
+   * account (signed-in-leagues.ts, its one caller), never for one from the request.
+   */
+  readonly sportsOfLeague: (leagueId: string, accountId: string) => Promise<readonly string[]>;
   /** What the Admins page and the invitation's accept page run on (step 2.97). */
   readonly adminAccess: AdminAccessPorts;
   /** League settings → Export (step 2.132): on the database only. */

@@ -54,7 +54,7 @@ export {
 } from './commands/set-team-roster-visibility.ts';
 export type { GameWithoutResult, TeamGames } from './team-games.ts';
 export { rosterRoles } from './roster-fields.ts';
-export { belowSmallest, rosterSize, type RosterRules } from './roster-rules.ts';
+export { belowSmallest, rosterRuleRefusal, rosterSize, type RosterRules } from './roster-rules.ts';
 export type {
   NewRosterEntry,
   NewTeam,
@@ -76,3 +76,4 @@ export type {
 export { listTablePlayers } from './commands/list-table-players.ts';
 export { reviewTablePlayer, type ReviewTablePlayerError } from './commands/review-table-player.ts';
 export { binTablePlayer, type BinTablePlayerError } from './commands/bin-table-player.ts';
+export { leagueStartingStatsLevel } from './stats-level-settings.ts';

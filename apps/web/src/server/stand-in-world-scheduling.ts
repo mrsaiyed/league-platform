@@ -7,6 +7,7 @@
 // read in the league's own time zone and its court found by name at its venue. A
 // fixture import writes into the same draft Admin → Schedule publishes.
 import type {
+  PeopleImportStore,
   CourtRecord,
   GameFacts,
   ImportsStore,
@@ -14,7 +15,7 @@ import type {
   SchedulingStore,
   VenueRecord,
 } from '@srleagues/core';
-import { maxRounds, recordingOf } from '@srleagues/core';
+import { maxRounds, peoplePreviewHours, recordingOf } from '@srleagues/core';
 import { newId } from './stand-in-world-ids.ts';
 import { dayIn, momentIn, timeIn } from './stand-in-world-clock.ts';
 import { replacedAt } from './stand-in-world-rows.ts';
@@ -409,12 +410,13 @@ export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore
     insert: async (value) => {
       if (season(value.seasonId) === undefined) return 'no-season';
       const id = newId();
+      importStartedAt.set(id, Date.now());
       s.imports = [
         ...s.imports,
         {
           id,
           seasonId: value.seasonId,
-          kind: 'fixtures',
+          kind: value.kind ?? 'fixtures',
           status: 'reading',
           accountId: value.accountId,
           fileName: value.fileName,
@@ -443,6 +445,65 @@ export function worldImportsStore(s: LeagueWorld, now: () => Date): ImportsStore
         version: version + 1,
       });
       return version + 1;
+    },
+  };
+}
+
+/** When each made-up import was started, by id: a people preview's lifetime runs from it. */
+const importStartedAt = new Map<string, number>();
+
+/**
+ * Undoing a people-and-teams import (step 2.75) on the made-up world: removes exactly the
+ * rows it made while each is as made: version 1, not in the bin, no one else on its rosters,
+ * no game or draft naming the team. As the database's own (people-import-store.ts).
+ */
+export function worldPeopleImportStore(s: LeagueWorld): PeopleImportStore {
+  return {
+    // As erase-people-previews.ts: a preview older than its lifetime loses its rows.
+    eraseOldPreviews: async () => {
+      const cut = Date.now() - peoplePreviewHours * 60 * 60 * 1000;
+      const old = s.imports.filter(
+        (x) =>
+          x.kind === 'people' &&
+          x.status === 'ready' &&
+          (importStartedAt.get(x.id) ?? Number.POSITIVE_INFINITY) < cut,
+      );
+      s.imports = s.imports.map((x) =>
+        old.includes(x)
+          ? {
+              ...x,
+              status: 'failed',
+              version: x.version + 1,
+              report: { ...(x.report as { version: 1 }), rows: [], warnings: [], expired: true },
+            }
+          : x,
+      );
+      return old.length;
+    },
+    removeImported: async (created) => {
+      const entries = new Set(created.entryIds);
+      const people = new Set(created.personIds);
+      const teams = new Set(created.teamIds);
+      const asMade =
+        created.entryIds.every((id) =>
+          s.roster.some((e) => e.id === id && e.version === 1 && e.leftOn === null),
+        ) &&
+        created.personIds.every((id) =>
+          s.people.some((p) => p.id === id && p.version === 1 && !p.binned),
+        ) &&
+        created.teamIds.every((id) =>
+          s.teams.some((t) => t.id === id && t.version === 1 && !t.binned),
+        ) &&
+        !s.roster.some(
+          (e) => !entries.has(e.id) && (people.has(e.personId) || teams.has(e.teamId)),
+        ) &&
+        !s.games.some((g) => teams.has(g.homeTeamId) || teams.has(g.awayTeamId)) &&
+        !created.teamIds.some((id) => JSON.stringify(s.drafts).includes(id));
+      if (!asMade) return 'changed';
+      s.roster = s.roster.filter((e) => !entries.has(e.id));
+      s.people = s.people.filter((p) => !people.has(p.id));
+      s.teams = s.teams.filter((t) => !teams.has(t.id));
+      return 'removed';
     },
   };
 }

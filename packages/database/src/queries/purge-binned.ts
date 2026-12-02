@@ -13,6 +13,7 @@
 import type { BinCounts } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
+import { erasePeoplePreviews } from './erase-people-previews.ts';
 
 export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<BinCounts> {
   const trx = transactionOf(scope);
@@ -134,7 +135,7 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
   // A person kept for their history is erased in place instead of kept whole (step
   // 2.114, T-527): name, birth date, contact email and profile link emptied by
   // empty_binned_person (0035), the lines kept nameless. One already emptied is left alone.
-  await sql`
+  const emptied = await sql`
     select public.empty_binned_person(p.id)
     from people p
     where p.league_id = ${league} and p.deleted_at <= ${at}::timestamptz
@@ -143,6 +144,13 @@ export async function purgeBinned(scope: LeagueScope, cutoff: Date): Promise<Bin
         or p.contact_email is not null or p.birth_date is not null or p.profile_id is not null
         or p.visibility <> 'removed')
   `.execute(trx);
+
+  // Step 2.75 fix 1: the nightly run erases the people-import previews past their lifetime,
+  // and every preview once a person goes or is emptied, so no copy of a name outlives them.
+  await erasePeoplePreviews(
+    scope,
+    count(people.rows) + count(emptied.rows) > 0 ? 'all' : 'older-than-lifetime',
+  );
 
   return {
     adjustments,

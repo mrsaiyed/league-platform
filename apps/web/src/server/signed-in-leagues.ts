@@ -9,6 +9,9 @@
 // account: no function here takes an account id (signed-in-leagues.test.ts checks that
 // nothing else calls the port).
 import { myLeagues, type MyLeague } from '@srleagues/core';
+import { consoleSink, createLogger } from '@srleagues/observability';
+import { cache } from 'react';
+import { getConfig } from './config.ts';
 import type { AccountProblem, RequestFacts } from './context.ts';
 import { leagueSites, type LeagueSiteLookup } from './league-site.ts';
 import type { WebPorts } from './ports.ts';
@@ -80,7 +83,104 @@ export async function leaguesOfPerson(
   );
 }
 
-/** The leagues of the person signed in on this request (the front and account pages). */
-export async function leaguesOfThisRequest(): Promise<readonly MyLeague[]> {
+/**
+ * The leagues of the person signed in on this request (the front and account pages, and the
+ * admin's "Your leagues", step 2.292), read once however many parts of the page ask.
+ */
+export const leaguesOfThisRequest = cache(async (): Promise<readonly MyLeague[]> => {
   return leaguesOfPerson(await signedInPerson(), await webPorts(), await leagueSites());
+});
+
+/**
+ * One of the person's leagues with the sports of its programs (the account page, the
+ * admin's "Your leagues"); null when they could not be read, shown as "Sport unknown".
+ */
+export type MyLeagueWithSports = MyLeague & { readonly sports: readonly string[] | null };
+
+/** Where a line goes when one league's sports or the list could not be read. */
+export type Warn = (message: string, fields: { readonly reason: string }) => void;
+
+/** How many leagues' sports are read at once, each in its own transaction (review, M2). */
+export const sportsReadsAtOnce = 4;
+
+/**
+ * `leagues`, each with its sports (step 2.292), read in that league's own transaction as
+ * `person`'s account, at most sportsReadsAtOnce at a time, so an office with forty leagues
+ * holds four connections, not forty. `leagues` is what leaguesOfPerson gave for the same
+ * person: no league from anywhere else is ever asked about, and nothing is asked for anyone
+ * not signed in. One league that cannot be read is "sport unknown" and a warning, never a
+ * broken page.
+ */
+export async function withSports(
+  person: SignedInPerson,
+  leagues: readonly MyLeague[],
+  ports: Pick<WebPorts, 'sportsOfLeague'>,
+  warn: Warn,
+): Promise<readonly MyLeagueWithSports[]> {
+  if (person.kind !== 'signed-in') return [];
+  const { accountId } = person;
+  const found: (readonly string[] | null)[] = leagues.map(() => null);
+  let next = 0;
+  const reader = async (): Promise<void> => {
+    while (next < leagues.length) {
+      const at = next;
+      next += 1;
+      const league = leagues[at] as MyLeague;
+      try {
+        found[at] = await ports.sportsOfLeague(league.leagueId, accountId);
+      } catch (error) {
+        warn('the sports of one of a person’s leagues could not be read', {
+          reason: error instanceof Error ? error.message : 'unknown',
+        });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(sportsReadsAtOnce, leagues.length) }, reader));
+  return leagues.map((league, at) => ({ ...league, sports: found[at] ?? null }));
+}
+
+/**
+ * The leagues the admin's "Your leagues" lists (review of step 2.292, M3): none for someone
+ * with one league or none, who has nowhere to move to (and so no sports are read), and none
+ * when the list cannot be read, with a warning: the admin page is drawn without it, never
+ * broken by it.
+ */
+export async function leaguesOfMenu(
+  person: SignedInPerson,
+  read: () => Promise<readonly MyLeague[]>,
+  ports: Pick<WebPorts, 'sportsOfLeague'>,
+  warn: Warn,
+): Promise<readonly MyLeagueWithSports[]> {
+  let leagues: readonly MyLeague[];
+  try {
+    leagues = await read();
+  } catch (error) {
+    warn('the admin menu’s list of a person’s leagues could not be read', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return [];
+  }
+  return leagues.length < 2 ? [] : withSports(person, leagues, ports, warn);
+}
+
+/** Warnings of these reads, to the app's own log. */
+const warnToLog: Warn = (message, fields) =>
+  createLogger({ sink: consoleSink, level: getConfig().LOG_LEVEL, base: { app: 'web' } }).warn(
+    message,
+    fields,
+  );
+
+/** The leagues of the person signed in on this request, with their sports (the account page). */
+export async function leaguesWithSportsOfThisRequest(): Promise<readonly MyLeagueWithSports[]> {
+  return withSports(
+    await signedInPerson(),
+    await leaguesOfThisRequest(),
+    await webPorts(),
+    warnToLog,
+  );
+}
+
+/** The admin's "Your leagues" of the person signed in on this request (leaguesOfMenu). */
+export async function menuLeaguesOfThisRequest(): Promise<readonly MyLeagueWithSports[]> {
+  return leaguesOfMenu(await signedInPerson(), leaguesOfThisRequest, await webPorts(), warnToLog);
 }

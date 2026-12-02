@@ -670,6 +670,9 @@ export function standInPorts(options: StandInOptions): StandInPorts {
     renewSession: sharedRenewal((refreshToken) => signIn.renew({ refreshToken }), now),
     accessOf,
     leaguesOfAccount: leaguesOf,
+    // Every made-up league is a basketball league: the stand-in keeps no programs (step 2.292).
+    sportsOfLeague: async (leagueId) =>
+      leagues.some((l) => l.id === leagueId && !l.inBin) ? ['basketball'] : [],
     games,
     tracker,
     publishPlays: createPlayPublisher({

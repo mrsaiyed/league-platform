@@ -439,5 +439,14 @@ export function worldPeopleStore(s: LeagueWorld, now: () => Date): PeopleStore {
       );
       return s.settings.length < before;
     },
+    // Step 2.75 fix 2: an undone import's write-back, only where the league has no value.
+    restoreLeagueSetting: async (key, document) => {
+      if (s.settings.some((r) => r.key === key && r.place.level === 'league')) return false;
+      s.settings = [
+        ...s.settings,
+        { key, place: { level: 'league' }, document, version: 1, savedAt: now().toISOString() },
+      ];
+      return true;
+    },
   };
 }

@@ -6,6 +6,7 @@ export { contentStore } from './content-store.ts';
 export { divisionsStore } from './divisions-store.ts';
 export { gamesStore } from './games-store.ts';
 export { importsStore } from './imports-store.ts';
+export { peopleImportStore } from './people-import-store.ts';
 export { jobsStore } from './jobs-store.ts';
 export { leaguesStore } from './leagues-store.ts';
 export { liveGamesStore } from './live-games-store.ts';

@@ -131,6 +131,8 @@ describe('core’s event handlers on the database', () => {
       'awards',
       // League settings → Export's request and download (step 2.132).
       'exports',
+      // Fixtures and people imports (step 2.75 fix 2): their own transaction.
+      'fixtureImport',
       'games',
       // Admin → Games → Scorekeepers' read, whose access lists the grants (step 2.56).
       'games.scorekeepersDeps',
@@ -141,7 +143,7 @@ describe('core’s event handlers on the database', () => {
       'scheduleAdmin',
       'tracker',
     ]);
-    expect(notMoved).toEqual(['fixtureImport']);
+    expect(notMoved).toEqual([]);
     expect(withoutCommands.sort()).toEqual(Object.keys(runNoCommand).sort());
     for (const [name, deps] of moved) {
       expect(deps.events.length, name).toBeGreaterThan(0);
@@ -207,6 +209,7 @@ describe('core’s event handlers on the database', () => {
         'database-admin-settings.ts',
         'database-admin-teams.ts',
         'database-awards.ts',
+        'database-fixture-import.ts',
         'database-games.ts',
         'database-logos.ts',
         'database-ports.ts',

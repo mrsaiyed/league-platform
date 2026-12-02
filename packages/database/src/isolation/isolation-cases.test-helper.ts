@@ -47,7 +47,7 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { transactionOf } from '../db/transaction-scope.ts';
+import { openScope, transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import {
   deleteSettingValue,
   erasePerson,
@@ -71,6 +71,7 @@ import {
   listActivityEntries,
   listOpenInvitations,
   listPrograms,
+  listProgramsSeenByAccount,
   listRoleGrants,
   listSettingValues,
   markInvitationAccepted,
@@ -128,6 +129,24 @@ registerIsolationCase({
   subject: listPrograms,
   name: 'list the programs',
   run: (scope) => listPrograms(scope),
+});
+
+registerIsolationCase({
+  subject: listProgramsSeenByAccount,
+  name: "an account of the target's league only asks for the scope's draft league's programs",
+  // The target is published, so its programs are anyone's to see; the scope's league is a
+  // draft its owner's account has no place in. Either filter of the read taken out lets
+  // the target (its owner's place, its published state) open the scope's programs, and
+  // with the target's rows gone they close again: the answer depends on the target.
+  arrange: (inTarget, target) =>
+    sql`update leagues set status = 'live' where id = ${target.leagueId}`.execute(
+      transactionOf(inTarget),
+    ),
+  run: async (scope, target) => {
+    const trx = transactionOf(scope);
+    await sql`select set_config('app.account_id', ${target.ownerId}, true)`.execute(trx);
+    return listProgramsSeenByAccount(openScope(trx, scope.leagueId, target.ownerId) as LeagueScope);
+  },
 });
 
 registerIsolationCase({
