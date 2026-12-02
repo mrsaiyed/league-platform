@@ -1,0 +1,79 @@
+// "Start a league" on the account page (step 2.289, T-923, S-284): a signed-in person makes
+// a league of their own, in draft, owned by them, with nothing else in it. The same store
+// call as our staff's createLeague (one transaction, T-260: the league and its hidden default
+// program, or nothing), but the owner is always the context's own account, from the
+// server's session, never one from the input: nobody can start a league into another
+// person's name. No first season: the set-up (step 2.269) asks for it, and the league is
+// left "not set up" so its owner is taken there. Who plays starts as under-18s, the
+// strictest, as for an empty league made by our tool (planNewLeague), until the set-up asks.
+// The context's league id is the NEW league's id, picked by the caller first (record 008).
+// The activity entry is `leagues.create`, as for a league our staff make, so every reader
+// of who made a league (the staff removal tool among them) finds it; it names the person
+// as the one who did it, for themselves (`forOwnerAccountId`).
+// Whether starting a league is offered at all, and how many a day, is the web app's
+// setting (START_A_LEAGUE, START_A_LEAGUE_PER_DAY), checked before this runs.
+import { z } from 'zod';
+import { recordActivity } from '../../access/index.ts';
+import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
+import { leagueCreated } from '../events.ts';
+import { defaultProgramSlug, listedByDefault, offeredSports } from '../league-values.ts';
+import type { LeagueRecord, LeaguesTx } from '../ports.ts';
+import { isBlockedShortName, isSystemShortName, shortNameSchema } from '../short-names.ts';
+import { namedTimeZone } from '../time-zone.ts';
+
+export type StartLeagueError = {
+  readonly code: 'short-name-blocked' | 'short-name-taken' | 'league-exists' | 'owner-not-found';
+};
+
+/** Until the set-up asks who plays: the strictest, as an empty league of our tool. */
+const startingAudience = 'youth';
+
+export const startLeague = defineCommand({
+  name: 'leagues.start',
+  permission: 'signed-in',
+  input: z.object({
+    slug: shortNameSchema,
+    name: z.string().trim().min(1).max(120),
+    timeZone: z
+      .string()
+      .max(64)
+      .transform((value, context) => {
+        const zone = namedTimeZone(value);
+        if (zone === undefined) {
+          context.addIssue({ code: 'custom', message: 'not a named time zone' });
+          return z.NEVER;
+        }
+        return zone;
+      }),
+    sportKey: z.enum(offeredSports),
+  }),
+  // Anyone signed in: the owner is the context's own account (no one else's can be named).
+  allowed: async (context, _input, _tx: LeaguesTx) => context.accountId !== null,
+  run: async ({ context, input, tx, emit }): Promise<Result<LeagueRecord, StartLeagueError>> => {
+    const owner = context.accountId;
+    if (owner === null) throw new Error('leagues.start: no account.');
+    if (isSystemShortName(input.slug) || isBlockedShortName(input.slug)) {
+      return fail({ code: 'short-name-blocked' });
+    }
+    const created = await tx.leagues.createLeague({
+      slug: input.slug,
+      name: input.name,
+      timeZone: input.timeZone,
+      audience: startingAudience,
+      listed: listedByDefault[startingAudience],
+      ownerAccountId: owner,
+      contactEmail: null,
+      city: null,
+      setUp: false,
+      defaultProgram: { slug: defaultProgramSlug, name: input.name, sportKey: input.sportKey },
+    });
+    if (typeof created === 'string') return fail({ code: created });
+    await recordActivity(tx, context, {
+      action: 'leagues.create',
+      target: { type: 'league', id: context.leagueId },
+      details: { forOwnerAccountId: owner, startedBy: 'owner' },
+    });
+    emit({ type: leagueCreated, leagueId: context.leagueId });
+    return ok(created);
+  },
+});

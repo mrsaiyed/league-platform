@@ -202,6 +202,7 @@ import {
   searchActivity,
   setBoxScore,
   setCurrentSeason,
+  startLeague,
   startSeason,
   archiveSeason,
   setDraftRecording,
@@ -3128,6 +3129,22 @@ const rows: readonly Row[] = [
     }),
     run: (c, i) => createLeague(c, i, leaguesDeps),
   },
+  // "Start a league" (step 2.289, T-923): anyone signed in, the league owned by themselves.
+  {
+    command: 'leagues.start',
+    name: 'start a league of their own (anyone signed in)',
+    needs: 'signed-in',
+    prepare: async () => ({
+      leagueId: randomUUID(),
+      input: {
+        slug: unique('started'),
+        name: 'Started league',
+        timeZone: 'UTC',
+        sportKey: 'basketball',
+      },
+    }),
+    run: (c, i) => startLeague(c, i, leaguesDeps),
+  },
   // Removing a league made by mistake (step 2.150): our staff only, in a fresh draft
   // league made by createLeague as the tool makes it. It runs as the tool runs it, in
   // a transaction of the tables' owner set to that league and account (record 063),
@@ -4097,6 +4114,7 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
       return true;
     // Making a league changes no league that exists.
     case 'leagues.create':
+    case 'leagues.start':
       return true;
     // S-186: handing a league over and leaving it work in any state: who runs a
     // read-only league must still be changeable, and leaving only ever shows less.

@@ -161,6 +161,32 @@ export const enAccount = {
   'account.signedInAt': 'Signed in {when}',
   'account.signedOutEverywhereNotice': 'You are signed out on every device that used your account.',
   'account.signedOutNotice': 'You are signed out.',
+  'account.start.heading': 'Start a league',
+  'account.start.help':
+    'Start a league of your own. It stays a draft that only you and the admins you add can see, until you publish it. Next, the set-up asks what kind of league it is, where it plays and who plays.',
+  'account.start.name': 'League name',
+  'account.start.problem.name-invalid': 'Name: at most 120 characters.',
+  'account.start.problem.name-missing': 'Name: give the league a name.',
+  'account.start.problem.refused': 'The league could not be started. Nothing was made. Try again.',
+  'account.start.problem.shortName-blocked':
+    'Short name: that word is one of ours (the site uses it for its own pages). Choose another.',
+  'account.start.problem.shortName-invalid':
+    'Short name: 3 to 40 lowercase letters, numbers and hyphens.',
+  'account.start.problem.shortName-missing':
+    'Short name: the name has too few letters to make one from. Type one: 3 to 40 lowercase letters, numbers and hyphens.',
+  'account.start.problem.shortName-offensive':
+    'Short name: that word is not allowed (it is on our list of offensive words). Choose another.',
+  'account.start.problem.taken':
+    'Another league has that short name, or its old address still forwards there. Choose another. Nothing was made.',
+  'account.start.problem.time-zone': "Time zone: choose the league's time zone.",
+  'account.start.problem.too-many':
+    'You have started {count} leagues in the last day, the most one person may start in a day. Try again tomorrow. Nothing was made.',
+  'account.start.shortName': 'Short name (its address)',
+  'account.start.shortNameHelp':
+    'Lowercase letters, numbers and hyphens, 3 to 40 long. Leave it empty to make one from the name.',
+  'account.start.submit': 'Start the league',
+  'account.start.timeZone': 'Time zone',
+  'account.start.timeZoneChoose': 'Choose a time zone',
   'account.thisDevice': 'This device',
   'account.when.day': '{date} at {time}',
   'account.when.today': 'today at {time}',

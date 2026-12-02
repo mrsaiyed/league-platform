@@ -64,6 +64,9 @@ const reads = new Set([
   // Removing a draft league made by mistake (step 2.150): its entry goes in the
   // platform's own log, since the league and its log are gone (record 063).
   'leagues.remove_draft',
+  // Starting a league of one's own (step 2.289, T-923): its entry is `leagues.create`, as for
+  // a league our staff make, so it has that entry's words.
+  'leagues.start',
   // The rosters stored on the scorekeeper's device when it opens a game (T-258): a read.
   'games.read_tracker_rosters',
   // Whether the device may offer Reopen, before the tap (step 2.120): a read.
