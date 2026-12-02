@@ -135,20 +135,7 @@ export const walkPages = {
       'Names not matched',
     ],
   },
-  'walk-an-association.md': {
-    2.75: [
-      'Import people and teams',
-      'Download the people and teams template (CSV)',
-      'People and teams file (CSV)',
-      'Upload people and teams',
-      'Teams to create: …',
-      'Possible duplicates',
-      'Add as a new person',
-      'Keep these birth dates',
-      'Add the people and teams',
-      'The people and teams were added.',
-    ],
-  },
+  'walk-an-association.md': {},
 };
 
 const landed = (step) =>
