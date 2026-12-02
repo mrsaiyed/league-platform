@@ -6,7 +6,7 @@
 // games the scorekeeper is assigned to (P7 §5.1). Shown on the admin's home to anyone
 // whose only area of the admin is Games; everyone else gets the admin's home as before.
 // Above the list, the games this device still holds plays for (held-games-panel.tsx).
-import { leagueUrl, listMyGames, platformUrl, type MyGame } from '@srleagues/core';
+import { gameAnchor, leagueUrl, listMyGames, platformUrl, type MyGame } from '@srleagues/core';
 import { catalogs, displayLabels, en, finalPillOf } from '@srleagues/site';
 import { EmptyPanel, GameCard, PageHead, type GameStatus } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
@@ -74,9 +74,14 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
         className="ui-button"
         data-way="fill"
         {...(ways.main === 'fill' ? { 'data-kind': 'main' } : {})}
-        href={leagueUrl(here, 'admin-area', { area: 'games', subpath: [game.id] })}
+        href={
+          // A sport with no tracker keeps no sheet (step 2.291): its score boxes on Games.
+          game.finalScoreOnly
+            ? `${leagueUrl(here, 'admin-area', { area: 'games' })}#${gameAnchor(game.id)}`
+            : leagueUrl(here, 'admin-area', { area: 'games', subpath: [game.id] })
+        }
       >
-        {t('admin.games.way.fill')}
+        {t(game.finalScoreOnly ? 'admin.games.way.finalScore' : 'admin.games.way.fill')}
       </a>
     ) : null;
     const [first, second] = ways.main === 'live' ? [live, fill] : [fill, live];

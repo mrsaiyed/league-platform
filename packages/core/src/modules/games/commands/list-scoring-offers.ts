@@ -17,6 +17,7 @@ import { defineCommand, ok, type Result } from '../../../command/index.ts';
 import { accessOfAccount, type Scope } from '../../access/index.ts';
 import { archivedSeasonRefusesScoring } from '../archived-season.ts';
 import { recordingOf } from '../game-fields.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 import { scoringWays } from '../scoring-ways.ts';
 import { leagueScores } from '../my-games-of.ts';
 import { mayReadGames } from '../policy.ts';
@@ -31,6 +32,8 @@ export const scoringOffersLimit = 100;
 export type ScoringOffer = {
   readonly gameId: string;
   readonly recording: 'live' | 'final-score' | 'box-score';
+  /** Its sport has no tracker (step 2.291): never "Live", and its final score only. */
+  readonly finalScoreOnly: boolean;
   /**
    * "Live" is offered (S-222): false for a game still to play, not under way, whose day has
    * passed (06:00 the next morning, T-851), which is never scored live afterwards (scoringWays).
@@ -100,9 +103,10 @@ export const listScoringOffers = defineCommand({
       const scheduled = entry.game.status === 'scheduled';
       const hasPlays = scheduled && (await tx.games.hasPlays(id));
       const scoringOpened = hasPlays || (scheduled && (await tx.games.scoringOpened(id)));
-      const ways = { ...entry.game, day: entry.day, hasPlays, scoringOpened };
+      const finalScoreOnly = await seasonFinalScoreOnly(tx, entry.game.seasonId);
+      const ways = { ...entry.game, day: entry.day, hasPlays, scoringOpened, finalScoreOnly };
       const { live, fill } = scoringWays(ways, found.liveFrom);
-      offered.set(entry.game.id, { gameId: entry.game.id, recording, live, fill });
+      offered.set(id, { gameId: id, recording, finalScoreOnly, live, fill });
     }
     return ok({ games: asked.flatMap((id) => offered.get(id) ?? []) });
   },

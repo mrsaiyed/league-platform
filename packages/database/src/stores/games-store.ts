@@ -9,6 +9,7 @@ import {
   findLeagueAudience,
   findGameGivenFormat,
   findSeason,
+  findProgramSport,
   findStatusBeforeCancelled,
   gameHasPlays,
   seasonIsArchived,
@@ -85,9 +86,14 @@ export function gamesStore(scope: LeagueScope): GamesStore {
       (await findScoringSession(scope, gameId)) !== undefined,
     findSeason: async (seasonId) => {
       const season = await findSeason(scope, seasonId);
-      return season === undefined
-        ? undefined
-        : { programId: season.programId, rules: season.rules };
+      if (season === undefined) return undefined;
+      // The program's sport (step 2.291): a sport with no tracker takes the final score only.
+      const sport = await findProgramSport(scope, season.programId);
+      return {
+        programId: season.programId,
+        rules: season.rules,
+        ...(sport === undefined ? {} : { sportKey: sport.key }),
+      };
     },
     // The league level only: no program or season is named, so only the league's row comes back.
     leagueSettingRows: (key) => listSettingValues(scope, key, {}),

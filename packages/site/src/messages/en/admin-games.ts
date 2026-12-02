@@ -426,6 +426,7 @@ export const enAdminGames = {
     'Postponed games, oldest first. Give each a new date here; it waits here until the schedule with its new date is published.',
   'admin.games.waiting.title': 'Waiting for a new date',
   'admin.games.way.fill': 'Fill in stats',
+  'admin.games.way.finalScore': 'Enter the final score',
   'admin.games.way.live': 'Live',
   'admin.games.weekEmpty': 'No more games in the next six days.',
   'admin.games.weekTitle': 'This week',

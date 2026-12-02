@@ -91,21 +91,33 @@ describe('listScoringOffers', () => {
 
   it('offers the games still to be decided, in the order asked, with how each is recorded', async () => {
     expect(await offers(scorekeeperId, [gameUuid(3), ...every])).toEqual([
-      { gameId: gameUuid(3), recording: 'box-score', live: true, fill: false },
-      { gameId: gameUuid(1), recording: 'live', live: true, fill: true },
-      { gameId: gameUuid(2), recording: 'final-score', live: true, fill: true },
-      { gameId: gameUuid(9), recording: 'live', live: true, fill: true },
+      {
+        gameId: gameUuid(3),
+        recording: 'box-score',
+        finalScoreOnly: false,
+        live: true,
+        fill: false,
+      },
+      { gameId: gameUuid(1), recording: 'live', finalScoreOnly: false, live: true, fill: true },
+      {
+        gameId: gameUuid(2),
+        recording: 'final-score',
+        finalScoreOnly: false,
+        live: true,
+        fill: true,
+      },
+      { gameId: gameUuid(9), recording: 'live', finalScoreOnly: false, live: true, fill: true },
     ]);
     // A scorekeeper of the other program only is offered that program's game only.
     expect(await offers(programScorekeeperId, every)).toEqual([
-      { gameId: gameUuid(9), recording: 'live', live: true, fill: true },
+      { gameId: gameUuid(9), recording: 'live', finalScoreOnly: false, live: true, fill: true },
     ]);
   });
 
   it('answers for ids in any case, once each, and leaves out ids of no game here', async () => {
     const unknown = '01900000-0000-7000-8000-0000000bffff';
     expect(await offers(scorekeeperId, [gameUuid(1).toUpperCase(), gameUuid(1), unknown])).toEqual([
-      { gameId: gameUuid(1), recording: 'live', live: true, fill: true },
+      { gameId: gameUuid(1), recording: 'live', finalScoreOnly: false, live: true, fill: true },
     ]);
     expect(await offers(scorekeeperId, [])).toEqual([]);
   });
@@ -127,7 +139,13 @@ describe('listScoringOffers', () => {
       assignments: [{ gameId: gameUuid(2), accountId: scorekeeperId }],
     };
     expect(await offers(scorekeeperId, every, state)).toEqual([
-      { gameId: gameUuid(2), recording: 'final-score', live: true, fill: true },
+      {
+        gameId: gameUuid(2),
+        recording: 'final-score',
+        finalScoreOnly: false,
+        live: true,
+        fill: true,
+      },
     ]);
     // A scheduler and the owner score any game, assigned or not.
     expect(await offers(schedulerId, every, state)).toHaveLength(4);

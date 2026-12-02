@@ -317,7 +317,12 @@ export function worldGamesStore(s: LeagueWorld, now: () => Date): GamesStore {
       const season = s.seasons.find((x) => x.id === seasonId);
       return season === undefined
         ? undefined
-        : { programId: season.programId, rules: season.rules };
+        : {
+            programId: season.programId,
+            rules: season.rules,
+            // As the programs table (step 2.291): none chosen is a basketball league.
+            ...sportKeyOf(s.programSports?.[season.programId]),
+          };
     },
     leagueSettingRows: async (key) =>
       s.settings
@@ -723,4 +728,9 @@ export function worldLiveGames(s: LeagueWorld, now: () => Date): LiveGamesStore 
             : {}),
         })),
   };
+}
+
+/** A program's chosen sport as a games store gives it (step 2.291); none chosen, nothing. */
+function sportKeyOf(sport: { readonly key: string } | undefined): { sportKey?: string } {
+  return sport === undefined ? {} : { sportKey: sport.key };
 }

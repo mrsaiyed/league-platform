@@ -5,6 +5,7 @@
 // list-public-games.ts, list-public-roster.ts, list-public-seasons.ts, games-read-store.ts):
 // only published games of a season the public may see, teams by name and color, and
 // people only through the one name function (T-81). Nothing here changes the world.
+import { isFinalScoreOnly } from '@srleagues/contracts';
 import {
   correctedMarkDate,
   resultBeingCorrected,
@@ -66,6 +67,8 @@ export function worldPublicSeasons(s: ReadWorld | undefined): PublicSeason[] {
     slug: x.slug,
     isCurrent: s?.currentSeasonId === x.id,
     completed: x.status === 'completed',
+    // As the programs table (step 2.291): none chosen is a basketball league.
+    finalScoreOnly: isFinalScoreOnly(s?.programSports?.[x.programId]?.key),
   }));
 }
 

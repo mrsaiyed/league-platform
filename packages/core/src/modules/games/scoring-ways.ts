@@ -31,6 +31,11 @@ export type ScoringWaysGame = {
   readonly hasPlays: boolean;
   /** Plays, or a scoring session opened on it (held or lapsed): it is under way (T-851). */
   readonly scoringOpened: boolean;
+  /**
+   * Its sport has no tracker (step 2.291, P7 §5.2): never "Live"; what is entered afterwards
+   * is the final score only. Left out, a sport with a tracker.
+   */
+  readonly finalScoreOnly?: boolean;
 };
 
 /** Which of the two ways a game offers now. */
@@ -45,8 +50,10 @@ export type ScoringWays = { readonly live: boolean; readonly fill: boolean };
  * put off or called off offers neither. `liveFrom` is liveFromOf the league's clock now.
  */
 export function scoringWays(game: ScoringWaysGame, liveFrom: string): ScoringWays {
-  if (game.status === 'live') return { live: true, fill: false };
+  if (game.status === 'live') return { live: game.finalScoreOnly !== true, fill: false };
   if (game.status !== 'scheduled') return { live: false, fill: false };
-  const live = game.scoringOpened || game.startsAt === null || game.day >= liveFrom;
+  const live =
+    game.finalScoreOnly !== true &&
+    (game.scoringOpened || game.startsAt === null || game.day >= liveFrom);
   return { live, fill: !game.hasPlays };
 }

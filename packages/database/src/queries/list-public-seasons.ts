@@ -7,7 +7,10 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import type { FoundPublicSeason } from './find-public-season.ts';
 import { publicSeasonStatuses } from '../db/shown-statuses.ts';
 
-export async function listPublicSeasons(scope: LeagueScope): Promise<FoundPublicSeason[]> {
+/** A season as the picker lists it, with its program's sport key (step 2.291). */
+export type ListedPublicSeason = FoundPublicSeason & { readonly sportKey: string };
+
+export async function listPublicSeasons(scope: LeagueScope): Promise<ListedPublicSeason[]> {
   // Bounded: the league's running and finished seasons, a few a year.
   const rows = await transactionOf(scope)
     .selectFrom('seasons')
@@ -21,6 +24,7 @@ export async function listPublicSeasons(scope: LeagueScope): Promise<FoundPublic
       'seasons.slug as slug',
       'seasons.name as name',
       'programs.slug as program_slug',
+      'programs.sport_key as sport_key',
       'seasons.status as status',
       'seasons.is_current as is_current',
       sql<string | null>`to_char(seasons.starts_on, 'YYYY-MM-DD')`.as('starts_on'),
@@ -43,5 +47,6 @@ export async function listPublicSeasons(scope: LeagueScope): Promise<FoundPublic
     isCurrent: row.is_current,
     startsOn: row.starts_on,
     endsOn: row.ends_on,
+    sportKey: row.sport_key,
   }));
 }
