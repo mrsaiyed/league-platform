@@ -88,11 +88,11 @@ export async function listSeasonAwards(
   const personIds = [
     ...new Set(rows.flatMap((row) => (row.person_found === null ? [] : [row.person_found]))),
   ];
-  // Bounded: the season's roster places of the people given its awards, a few each.
   const places =
     personIds.length === 0
       ? []
-      : await transactionOf(scope)
+      : // Bounded: the season's roster places of the people given its awards, a few each.
+        await transactionOf(scope)
           .selectFrom('roster_entries')
           .innerJoin('teams', (join) =>
             join
