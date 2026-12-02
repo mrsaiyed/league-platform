@@ -74,7 +74,10 @@ export type TeamPanel = {
    * `set`: its lineup is set and it is scored.
    */
   readonly stage: 'no-players' | 'picking' | 'set';
-  /** The players on the court, in the order the engine holds them: a tile never moves. */
+  /**
+   * The players on the court, left to right in jersey order (step 2.279, the founder's
+   * own request): a substitute takes their number's place, not the place of who went off.
+   */
   readonly floor: readonly PlayerTile[];
   /** Once the lineup is set, everyone else in jersey order; while picking, everyone. */
   readonly bench: readonly PlayerTile[];
@@ -175,10 +178,17 @@ function unlistedPlayer(personId: string): DevicePlayer {
   return player;
 }
 
-/** Jersey order: by number (00 before 0), players with no number last, then by name. */
+/** A jersey number as the roster form takes it: 0, 00 or 1 to 99. */
+const jerseyShape = /^(?:0|00|[1-9][0-9]?)$/;
+
+/**
+ * Jersey order: by number (00 before 0), players with no number last, then by name. A
+ * number not of the roster form's shape (none is today; a future import might bring one)
+ * counts as no number, so the order stays one order (the review of 2.279, L2).
+ */
 export function inJerseyOrder(players: readonly DevicePlayer[]): DevicePlayer[] {
   const key = (p: DevicePlayer): readonly [number, number, number] =>
-    p.jerseyNumber === null || p.jerseyNumber === ''
+    p.jerseyNumber === null || !jerseyShape.test(p.jerseyNumber)
       ? [1, 0, 0]
       : [0, Number(p.jerseyNumber), -p.jerseyNumber.length];
   const name = (p: DevicePlayer) => `${p.lastName} ${p.firstName}`;
@@ -264,7 +274,9 @@ export function scoringView(
       };
     };
     const tiles = shown.map(tile);
-    const floor = view.onCourt.flatMap((id) => tiles.find((p) => p.id === id) ?? []);
+    // Court and bench are both in jersey order, the tiles' own (step 2.279); a player
+    // the rosters lack has no number and comes last.
+    const floor = tiles.filter((p) => p.onCourt);
     const order = new Map(tiles.map((p, index) => [p.id, index]));
     const taken = takenTimeouts(game, side);
     // Below zero in the engine once a team has taken more than allowed; the screen says

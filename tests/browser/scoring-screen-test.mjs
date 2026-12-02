@@ -768,8 +768,44 @@ if (browser) {
           .click();
         const c = await openCourt(page);
         await c.pick('home', starters);
-        await c.pick('away', starters);
+        // The away five are tapped highest number first, so the engine holds them in
+        // that order; the screen still reads them by number (step 2.279).
+        await c.pick('away', [...starters].reverse());
         await page.locator('[data-scoring][data-stage="play"]').waitFor();
+        // Court and bench each read left to right by jersey number (step 2.279, the
+        // founder's own request): each row as it is drawn, top row first.
+        const drawnOrder = await page.evaluate(() => {
+          const read = (selector) =>
+            [...document.querySelectorAll(selector)]
+              .map((el) => ({ el, r: el.getBoundingClientRect() }))
+              .filter(({ r }) => r.width > 0 && r.height > 0)
+              .sort((a, b) => Math.round(a.r.top - b.r.top) || a.r.left - b.r.left)
+              .map(({ el }) => el.querySelector('.court-tile-number')?.textContent ?? '');
+          const out = {};
+          for (const side of ['home', 'away']) {
+            out[side] = {
+              court: read(`[data-floor="${side}"] [data-player]`),
+              bench: read(`[data-bench="${side}"] > [data-player]`),
+            };
+          }
+          return out;
+        });
+        const byNumber = (numbers) => [...numbers].sort((a, b) => Number(a) - Number(b));
+        for (const side of ['home', 'away']) {
+          const { court, bench } = drawnOrder[side];
+          note(
+            `the ${side} court reads ${starters.join(', ')} left to right`,
+            court.join(',') === starters.join(','),
+            JSON.stringify(court),
+          );
+          note(
+            `the ${side} bench reads left to right by number`,
+            bench.length > 0 &&
+              bench.every((n) => n !== '') &&
+              bench.join(',') === byNumber(bench).join(','),
+            JSON.stringify(bench),
+          );
+        }
         await accessible(page, 'in play, the pad at rest');
         await noSidewaysScroll(page, 'in play');
 
@@ -1619,6 +1655,116 @@ if (browser) {
       await letGo(page, context);
     }
   });
+
+  await step(
+    'the court changed by a sync: a drag is cancelled, a quick tap is not taken (2.279, M1)',
+    async () => {
+      const { context, page, errors } = await scorekeeperAt(phone);
+      // A substitution this device sends is held, then sent with the incoming player made
+      // the one going off, so the server refuses it: the device takes it back, and the court
+      // changes under the scorer's finger by nothing this scorer did now.
+      let open = () => {};
+      let gate = Promise.resolve();
+      const hold = () => (gate = new Promise((resolve) => (open = resolve)));
+      const unsub = (value) => {
+        if (Array.isArray(value)) return value.map(unsub);
+        if (value === null || typeof value !== 'object') return value;
+        const out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unsub(v)]));
+        return out.type === 'sub' && typeof out.outId === 'string'
+          ? { ...out, inId: out.outId }
+          : out;
+      };
+      await context.route('**/commands', async (route) => {
+        const request = route.request();
+        const body = request.method() === 'POST' ? request.postDataJSON() : null;
+        if (body === null || !JSON.stringify(body).includes('"sub"')) return route.continue();
+        await gate;
+        return route.continue({ postData: JSON.stringify(unsub(body)) });
+      });
+      try {
+        await page.goto(`${origin}${trackerPath()}`);
+        const c = await openCourt(page);
+        await c.saved();
+        const floorIds = () =>
+          c.root
+            .locator('[data-floor="home"] > [data-player]')
+            .evaluateAll((els) => els.map((el) => el.getAttribute('data-player')));
+        const bench = c.root.locator('[data-bench="home"] > [data-player]');
+        const five = await floorIds();
+        // 1. Under a drag. The own substitution moves tiles and cancels nothing.
+        hold();
+        const coming = await bench.first().getAttribute('data-player');
+        await c.recorded(() =>
+          c.drag(bench.first(), c.root.locator('[data-floor="home"] > [data-player]').first()),
+        );
+        const plays = await c.root.getAttribute('data-plays');
+        const dragged = bench.nth(1);
+        const draggedId = await dragged.getAttribute('data-player');
+        const a = await dragged.boundingBox();
+        await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(a.x + a.width / 2, a.y - 40, { steps: 6 });
+        open();
+        await page.waitForFunction(
+          ([id]) => document.querySelector(`[data-floor="home"] > [data-player="${id}"]`) === null,
+          [coming],
+        );
+        const target = c.root.locator('[data-floor="home"] > [data-player]').nth(2);
+        const b = await target.boundingBox();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+        note(
+          'the court taken back under a drag: the drag ends, nobody is substituted',
+          (await floorIds()).join(',') === five.join(',') &&
+            !(await c.onCourtById(draggedId)) &&
+            Number(await c.root.getAttribute('data-plays')) <= Number(plays),
+          JSON.stringify({ five, now: await floorIds(), plays }),
+        );
+        // The refusal is listed as not saved (no "All saved"); its answer has come.
+        await page.waitForTimeout(1000);
+        // 2. A quick tap. Where each court tile is while the held substitution stands.
+        hold();
+        await c.recorded(() =>
+          c.drag(bench.first(), c.root.locator('[data-floor="home"] > [data-player]').first()),
+        );
+        const during = await floorIds();
+        const boxes = await Promise.all(
+          during.map((_, i) =>
+            c.root.locator('[data-floor="home"] > [data-player]').nth(i).boundingBox(),
+          ),
+        );
+        open();
+        await page.waitForFunction(
+          ([ids]) =>
+            [...document.querySelectorAll('[data-floor="home"] > [data-player]')]
+              .map((el) => el.getAttribute('data-player'))
+              .join(',') !== ids,
+          [during.join(',')],
+          { polling: 'raf' },
+        );
+        const after = await floorIds();
+        const slot = after.findIndex((id, i) => id !== during[i]);
+        const box = boxes[slot];
+        // The finger lands where it aimed a moment ago: another player is there now.
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForTimeout(200);
+        note(
+          'a tap just after the court changed by itself opens nobody’s options',
+          slot >= 0 && (await c.pad.locator('[data-options]').count()) === 0,
+          JSON.stringify({ during, after, slot }),
+        );
+        // After the moment the same tile is taken: the guard, not a broken tile.
+        await page.waitForTimeout(700);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await c.pad.locator(`[data-options="${after[slot]}"]`).waitFor();
+        note('a moment later the tile is tapped as usual', true);
+        note('nothing broke on the page', errors.length === 0, errors.join('; '));
+      } finally {
+        await letGo(page, context);
+      }
+    },
+  );
 
   await step('a tap’s mark: taken, then stored or gone (the code look, L4)', async () => {
     const { context, page, errors } = await scorekeeperAt(phone);

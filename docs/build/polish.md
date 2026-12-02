@@ -357,3 +357,6 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.63 review 2 (L3): erasing a person (`people.erase_person`, `empty_person_in_place`) rewrites their invitations to `@erased.invalid` but keeps `email_deliveries.address_key` beside them (only `erase_account` clears it); clear it for the rewritten invitations in a new migration, tested beside the erasure tests.
 
 - 2.216: find-activity-targets' d. and v. league filters have no failing isolation case; add the two cases.
+- 2.279 (review L1): a player the device's rosters do not yet know is drawn last on the court with no number, then moves to their number's place when the roster arrives; say so in P7 §5.2 / T-909, or carry the number in the play that added them.
+- 2.279 (review L3): the browser case reads the court in number order only at tip-off; after the substitution step and after Undo, read the court again (and tell 00 from 0, not by `Number`).
+- 2.279 (review L4): `scoring-clock-steps.mjs` `floor(c, side, nth)` and `.first()` court tiles in `scoring-screen-test.mjs` pick by place; pick by `[data-player="<id>"]` when next touched.

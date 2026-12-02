@@ -435,8 +435,21 @@ describe('substitutions (checklist E1 to E5)', () => {
     const html = drawn(device.view());
     expect(tileDrawn(html, hawkBench)).toContain('data-oncourt="1"');
     expect(tileDrawn(html, h3)).toContain('data-oncourt="0"');
-    // The player who came in sits where the one who went off was: no other tile moved.
-    expect(device.view().teams.home.floor.map((p) => p.id)).toEqual(server.teams.home.onCourt);
+    // The player who came in sits in their number's place (2.279), not where #3 was.
+    // #13 comes in for #7: the court reads 3, 5, 9, 11, 13 left to right.
+    expect(device.view().teams.home.floor.map((p) => p.number)).toEqual([
+      '3',
+      '5',
+      '9',
+      '11',
+      '13',
+    ]);
+    expect(device.view().teams.home.floor.map((p) => p.id)).toEqual([
+      h1,
+      h2,
+      ...hawks.slice(3),
+      hawkBench,
+    ]);
   });
 
   it('a floor player’s options offer who can come in for them', async () => {
