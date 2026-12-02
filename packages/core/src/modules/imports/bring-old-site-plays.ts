@@ -40,23 +40,28 @@ export function oldSitePlayPeople(plays: readonly Readonly<Record<string, unknow
 }
 
 const PersonOrNone = z.uuid().nullable();
-const Play = z
-  .looseObject({
-    type: z.string().min(1).max(30),
-    playerId: PersonOrNone.optional(),
-    fromId: PersonOrNone.optional(),
-    inId: PersonOrNone.optional(),
-    outId: PersonOrNone.optional(),
-    playerIds: z.array(PersonOrNone).max(20).optional(),
-  })
-  .refine((play) => JSON.stringify(play).length <= 2000);
+// The play exactly as readOldSitePlays makes it, and nothing more: a strict list of its
+// keys, none of them free text, so no caller can keep a string (a name) beside a play.
+export const oldSitePlayInput = z.strictObject({
+  id: z.string().regex(/^old-[0-9]{1,7}$/),
+  type: z.enum(['lineup', 'score', 'foul', 'unfoul', 'sub', 'timeout', 'period']),
+  side: z.enum(['home', 'away']).optional(),
+  period: z.number().int().min(1).max(20),
+  clockMs: z.number().int().min(0).max(1e9).nullable(),
+  at: z.number().min(0).max(1e15).optional(),
+  points: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+  playerId: PersonOrNone.optional(),
+  inId: PersonOrNone.optional(),
+  outId: PersonOrNone.optional(),
+  playerIds: z.array(PersonOrNone).max(5).optional(),
+});
 
 export const bringOldSitePlays = defineCommand({
   name: 'imports.bring_old_site_plays',
   permission: 'schedule.import',
   input: z.object({
     gameId: z.uuid(),
-    plays: z.array(Play).min(1).max(oldSitePlaysMax),
+    plays: z.array(oldSitePlayInput).min(1).max(oldSitePlaysMax),
   }),
   // `schedule.import` over the whole league, and not while the league is archived or
   // suspended (U-9): a read-only league takes no transfer.

@@ -203,3 +203,77 @@ describe('the old site’s play-by-play comes across (step 2.284)', () => {
     expect(own).toHaveLength(10);
   });
 });
+
+// A correction after the transfer (S-296): the old plays follow the box score as it is now.
+describe('the old site’s plays after a correction (S-296)', () => {
+  const pageOf = async (at: Made, gameId: string) => {
+    const db = createDatabase({ kind: 'pglite', pglite });
+    const viewing = {
+      leagueId: at.leagueId,
+      viewer: publicViewer(at.leagueId),
+      audience: 'adult' as const,
+      policy: defaultNamePolicy,
+    };
+    const page = await withTransaction(db, { leagueId: at.leagueId }, (scope) =>
+      readGamePage(gamesReadStore(scope), { gameId }, viewing),
+    );
+    if (!page.ok) throw new Error(`no page: ${page.error.code}`);
+    return page.value;
+  };
+
+  it('names a person only while they still have a line in the game', async () => {
+    const d = await madeUpLeague();
+    expect((await run(d, withLog(tenPlays()))).ok).toBe(true);
+    const game = await sourceGameId(d.leagueId, ids.s1, ids.g1);
+    const before = await pageOf(d, game);
+    expect(before.plays[1]?.player?.name).toBe('Bo Reed');
+    const bo = await sourceTransferId(d.leagueId, 'person', ids.bo);
+    // A correction took Bo's line out of the box score: the line goes with its correction,
+    // in one transaction.
+    await pglite.transaction(async (tx) => {
+      await tx.query(
+        `insert into game_corrections (league_id, game_id, account_id, reason, before, after)
+         values ($1, $2, (select id from accounts where email = $3), 'Bo did not play',
+           '{"version": 1}', '{"version": 1}')`,
+        [d.leagueId, game, d.email],
+      );
+      await tx.query(
+        'delete from player_game_stats where league_id = $1 and game_id = $2 and person_id = $3',
+        [d.leagueId, game, bo],
+      );
+    });
+    const after = await pageOf(d, game);
+    expect(after.playsFromOldSite).toBe(true);
+    expect(after.plays[1]).toMatchObject({ type: 'score', side: 'away', player: null });
+    expect(after.plays[6]).toMatchObject({ type: 'foul', side: 'away', player: null });
+    expect(JSON.stringify(after.plays)).not.toContain(bo);
+    expect(JSON.stringify(after.plays)).not.toContain('Bo Reed');
+    expect(after.plays[0]?.player?.name).not.toBeNull();
+  });
+
+  it('shows no old plays once a correction made the game a forfeit or a final score only', async () => {
+    const e = await madeUpLeague();
+    expect((await run(e, withLog(tenPlays()))).ok).toBe(true);
+    const game = await sourceGameId(e.leagueId, ids.s1, ids.g1);
+    expect((await pageOf(e, game)).plays).toHaveLength(10);
+    await pglite.query(`update games set capture_mode = 'final' where id = $1`, [game]);
+    const scoreOnly = await pageOf(e, game);
+    expect(scoreOnly.playsFromOldSite).toBeUndefined();
+    expect(scoreOnly.plays).toEqual([]);
+    // The forfeit, written with its correction in one transaction as the database asks (S-7).
+    await pglite.transaction(async (tx) => {
+      await tx.query(
+        `insert into game_corrections (league_id, game_id, account_id, reason, before, after)
+         values ($1, $2, (select id from accounts where email = $3), 'Ruled a forfeit',
+           '{"version": 1}', '{"version": 1}')`,
+        [e.leagueId, game, e.email],
+      );
+      await tx.query(`update games set capture_mode = 'box', status = 'forfeit' where id = $1`, [
+        game,
+      ]);
+    });
+    const forfeit = await pageOf(e, game);
+    expect(forfeit.playsFromOldSite).toBeUndefined();
+    expect(forfeit.plays).toEqual([]);
+  });
+});

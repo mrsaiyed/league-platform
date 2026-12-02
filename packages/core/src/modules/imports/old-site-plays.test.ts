@@ -2,7 +2,7 @@
 // The events are in the shape the old site's tracker writes (`{ version: 1, events, names }`,
 // each event its own `{ type, teamId, playerId…, period, clock, elapsed, at }`).
 import { describe, expect, it } from 'vitest';
-import { readOldSitePlays } from './old-site-plays.ts';
+import { oldSitePlaysMax, readOldSitePlays } from './old-site-plays.ts';
 
 const H1 = '00000000-0000-4000-8000-0000000000a1';
 const H2 = '00000000-0000-4000-8000-0000000000a2';
@@ -90,6 +90,49 @@ describe('the old site’s play-by-play of a game', () => {
     const read = readOldSitePlays({ version: 1, events, names }, teams, personOf);
     expect(read.ok && read.plays[1]).toMatchObject({ type: 'score', playerId: null });
     expect(read.ok && read.unmatched).toBe(1);
+  });
+
+  it('asks for each player with the team of the event, and keeps no one when that team has no place for them', () => {
+    const asked: string[] = [];
+    const onHomeOnly = (id: string, teamId: string) => {
+      asked.push(`${teamId}/${id}`);
+      return teamId === HOME ? (PERSON[id] ?? null) : null;
+    };
+    const events = tenPlays();
+    // H1, a home player, named in an away event.
+    events[3] = { type: 'score', teamId: AWAY, playerId: H1, points: 3, ...stamp(4) };
+    const read = readOldSitePlays({ version: 1, events, names }, teams, onHomeOnly);
+    expect(asked).toContain(`${AWAY}/${H1}`);
+    expect(asked).toContain(`${HOME}/${H1}`);
+    expect(read.ok && read.plays[2]).toMatchObject({ type: 'score', side: 'away', playerId: null });
+    expect(read.ok && read.plays[1]).toMatchObject({ type: 'score', playerId: 'person-h1' });
+    expect(read.ok && read.unmatched).toBe(1);
+  });
+
+  it('counts the plays past the most a game keeps, and keeps none of them', () => {
+    const many = Array.from({ length: oldSitePlaysMax + 7 }, (_, i) => ({
+      type: 'timeout',
+      teamId: HOME,
+      ...stamp(i),
+    }));
+    const read = readOldSitePlays({ version: 1, events: many, names }, teams, personOf);
+    expect(read.ok && read.plays.length).toBe(oldSitePlaysMax);
+    expect(read.ok && read.overMax).toBe(7);
+  });
+
+  it('lists the first 20 places of unreadable plays and counts the rest', () => {
+    const junk = Array.from({ length: 45 }, () => ({ type: 'rebound', teamId: HOME }));
+    const read = readOldSitePlays({ version: 1, events: junk, names }, teams, personOf);
+    expect(read.ok && read.unreadable).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(read.ok && read.unreadableCount).toBe(45);
+  });
+
+  it('refuses a period above 20 as unreadable', () => {
+    const events = tenPlays();
+    events[8] = { ...stamp(9), type: 'period', period: 1e300 };
+    const read = readOldSitePlays({ version: 1, events, names }, teams, personOf);
+    expect(read.ok && read.unreadable).toEqual([9]);
+    expect(read.ok && read.plays.some((p) => p['period'] === 1e300)).toBe(false);
   });
 
   it('refuses a log that is not the shape its writer saves', () => {

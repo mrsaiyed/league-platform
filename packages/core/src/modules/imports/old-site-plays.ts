@@ -22,8 +22,12 @@
 // the period, the clock and the moment, never replayed into the game's events: the box
 // score stays the one the source transfer made from the lines (T-806). A play names a
 // player by the id `personOf` gives, never by the `names` snapshot, which is never read
-// (people's names, possibly children's). A player whom `personOf` cannot match is kept as
-// no one (null), and the page says the play without a name (S-296).
+// (people's names, possibly children's). `personOf` is asked with the team of the event and
+// matches only a player with a place on that team (a registration of the game's season):
+// any other player, also one of the other team or of another season, is kept as no one
+// (null), and the page says the play without a name (S-296). Plays past `oldSitePlaysMax`
+// are counted, not kept; the places of unreadable plays are kept up to `unreadableListed`
+// and counted beyond it, so no log can grow a row or a report line without end.
 
 /** One play as kept: the platform's play and its stamp, every player id replaced. */
 export type OldSitePlay = Readonly<Record<string, unknown>>;
@@ -33,8 +37,12 @@ export type OldSitePlaysReading =
   | {
       readonly ok: true;
       readonly plays: readonly OldSitePlay[];
-      /** The places in the log, counting from 1, of the events left out as unreadable. */
+      /** The first places in the log, counting from 1, of the events left out as unreadable. */
       readonly unreadable: readonly number[];
+      /** How many events were left out as unreadable, listed or not. */
+      readonly unreadableCount: number;
+      /** How many readable plays came past the most a game keeps, and were left out. */
+      readonly overMax: number;
       /** How many different players of the log were matched to no one. */
       readonly unmatched: number;
     };
@@ -44,6 +52,12 @@ export type OldSiteGameTeams = { readonly homeTeamId: string; readonly awayTeamI
 
 /** The most plays one game keeps: far above any game's, so a bad log cannot grow a row. */
 export const oldSitePlaysMax = 2000;
+
+/** The most places of unreadable plays a reading lists; the rest are counted. */
+export const unreadableListed = 20;
+
+/** The highest period a play may name: far above any game's overtimes. */
+const PERIOD_MAX = 20;
 
 /** Players on the floor per team, as the old tracker counted them. */
 const LINEUP_SIZE = 5;
@@ -59,7 +73,8 @@ const numberOf = (v: unknown): number | null =>
 export function readOldSitePlays(
   log: unknown,
   teams: OldSiteGameTeams,
-  personOf: (logPlayerId: string) => string | null,
+  /** The person of a player of the log on the game's team `teamId`, or null for no one. */
+  personOf: (logPlayerId: string, teamId: string) => string | null,
 ): OldSitePlaysReading {
   if (!isRecord(log) || log['version'] !== 1 || !Array.isArray(log['events'])) {
     return { ok: false, problem: 'log-unreadable' };
@@ -72,26 +87,35 @@ export function readOldSitePlays(
     return null;
   };
   const missed = new Set<string>();
-  const person = (id: string): string | null => {
-    const found = personOf(id);
-    if (found === null) missed.add(id);
-    return found;
-  };
+  const teamIdOf = { home: teams.homeTeamId, away: teams.awayTeamId };
+  const personOn =
+    (side: 'home' | 'away') =>
+    (id: string): string | null => {
+      const found = personOf(id, teamIdOf[side]);
+      if (found === null) missed.add(`${side}/${id}`);
+      return found;
+    };
   const onFloor = { home: [] as string[], away: [] as string[] };
   const foulsOf = new Map<string, number>();
   let period = 1;
   const plays: OldSitePlay[] = [];
   const unreadable: number[] = [];
+  let unreadableCount = 0;
+  let overMax = 0;
 
   log['events'].forEach((event, index) => {
     const place = index + 1;
     const play = playOf(event);
     if (play === 'none') return;
     if (play === null) {
-      unreadable.push(place);
+      unreadableCount += 1;
+      if (unreadable.length < unreadableListed) unreadable.push(place);
       return;
     }
-    if (plays.length >= oldSitePlaysMax) return;
+    if (plays.length >= oldSitePlaysMax) {
+      overMax += 1;
+      return;
+    }
     const stamp = isRecord(event) ? event : {};
     const clock = numberOf(stamp['clock']);
     const at = numberOf(stamp['at']);
@@ -112,6 +136,7 @@ export function readOldSitePlays(
     if (type === 'period') {
       const n = numberOf(event['period']);
       if (n === null || n < 1 || !Number.isInteger(n)) return 'none';
+      if (n > PERIOD_MAX) return null;
       if (n === period) return 'none';
       period = n;
       return { type: 'period', period: n };
@@ -119,6 +144,7 @@ export function readOldSitePlays(
     const side = sideOf(event['teamId']);
     if (side === null) return null;
     const playerId = idOf(event['playerId']);
+    const person = personOn(side);
     switch (type) {
       case 'lineup': {
         if (!Array.isArray(event['playerIds'])) return null;
@@ -160,5 +186,5 @@ export function readOldSitePlays(
     }
   }
 
-  return { ok: true, plays, unreadable, unmatched: missed.size };
+  return { ok: true, plays, unreadable, unreadableCount, overMax, unmatched: missed.size };
 }

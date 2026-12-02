@@ -229,6 +229,24 @@ function scoreOfPlays(plays: readonly unknown[]): Record<Side, number> {
   return score;
 }
 
+const PLAYER_KEYS = ['playerId', 'inId', 'outId'] as const;
+
+/** The old site's plays, each player without a line in the game made no one (S-296). */
+function onlyWithALine(
+  kept: readonly unknown[],
+  lines: readonly GamePlayerLine[],
+): readonly unknown[] {
+  const hasLine = new Set(lines.map((l) => l.personId));
+  const who = (id: unknown): unknown => (typeof id === 'string' && !hasLine.has(id) ? null : id);
+  return kept.map((play) => {
+    if (!isRecord(play)) return play;
+    const out: Record<string, unknown> = { ...play };
+    for (const key of PLAYER_KEYS) if (key in out) out[key] = who(out[key]);
+    if (Array.isArray(out['playerIds'])) out['playerIds'] = out['playerIds'].map(who);
+    return out;
+  });
+}
+
 function countsOf(document: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (!isRecord(document)) return out;
@@ -284,11 +302,21 @@ export async function readGamePage(
   const plays =
     isRecord(state) && Array.isArray(state['plays']) ? (state['plays'] as unknown[]) : [];
   // A game with no plays of its own shows the old site's, when a transfer kept them (step
-  // 2.284): for the play-by-play only, never for the scores or the box score (T-806).
+  // 2.284): for the play-by-play only, never for the scores or the box score (T-806). Only
+  // while it is still a box score (S-296): a correction that made it a forfeit or a final
+  // score only took its lines away, and its old plays go with them. Once the game has been
+  // corrected, a play names a person only while that person still has a line in it: one a
+  // correction took out of the box score is shown without a name. (Before any correction
+  // the plays stand as the transfer brought them: the old site kept no line for a player
+  // who only fouled.)
+  const keepsOldPlays =
+    plays.length === 0 &&
+    store.oldSitePlays !== undefined &&
+    game.captureMode === 'box' &&
+    game.status !== 'forfeit';
+  const kept = keepsOldPlays ? await store.oldSitePlays?.(game.id) : undefined;
   const oldSite =
-    plays.length === 0 && store.oldSitePlays !== undefined
-      ? await store.oldSitePlays(game.id)
-      : undefined;
+    kept === undefined ? undefined : correctedOn == null ? kept : onlyWithALine(kept, lines);
   const listed = oldSite ?? plays;
   const needed = new Set<string>();
   for (const line of lines) {

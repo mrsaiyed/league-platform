@@ -174,8 +174,11 @@ Each line says what happened; most need nothing from you. What to do:
 - **matches no division of the season: brought as a sponsor of the whole season**: the old conference name matches no division here. Rename the division or leave the sponsor on the whole season.
 - **… plays of its play-by-play could not be read (plays …)**: the old log has a play its tracker would have refused (a foul taken back that was never given, a player swapped who was not in). Those plays are left out; the rest are brought. Nothing to do.
 - **its play-by-play log could not be read: not brought**: the game's log is not in the shape the old site saves. The game and its box score are brought; it shows no play-by-play.
-- **… players of its play-by-play matched no one brought: their plays are shown without a name**: a player in the log is not on the season's registrations. Their plays show with their team only (S-296).
+- **… players of its play-by-play matched no one brought: their plays are shown without a name**: a player in the log is not a registration of the game's season with a place on the team of the play. Their plays show with their team only (S-296).
 - **play-by-play logs of a game not brought: not brought**: the log's game was not brought (see its own line above); nothing to do for the log.
+- **second play-by-play logs of a game whose first log was read: not brought**: the export holds two logs of one game; the first is brought. Nothing to do.
+- **… plays of its play-by-play beyond the 2000 a game keeps: left out**: a log far longer than any game's; its first 2000 plays are brought. Look at that game's log in the old site.
+- In the "could not be read" line, only the first 20 places are listed, then "and N more".
 - **The platform refused these, or left them out**: each line names the season, team, person or game and why (a name or number already taken, a tie the rules do not allow). Fix the thing it names in the league, or in a copy of the export, and run `--apply` again. Two reasons need something else:
   - **the account the transfer acts as may not do this**: the email after `--as` is not the league's owner or one of its admins. Run it again with the owner's email (or an admin's).
   - **the season is archived**: someone archived that season in the league, and an archived season cannot change. If you want the rest brought in, un-archive it in League settings and run `--apply` again; if it was archived on purpose, leave it.
