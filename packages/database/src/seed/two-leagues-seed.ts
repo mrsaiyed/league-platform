@@ -109,7 +109,7 @@ export type LeagueRecords = MadeLeague & {
   /** The team's logo and the league's own (0046), each file holding the league's marker. */
   teamLogoId: string;
   leagueLogoId: string;
-  /** An award the league gives and two given on its first round (0052): to its person, and a kept note, both holding the league's marker. */
+  /** An award the league gives and two given on its first round (0055): to its person, and a kept note, both holding the league's marker. */
   awardTypeId: string;
   awardId: string;
   /** The award given to nobody matched, its kept note holding the league's marker. */
@@ -662,7 +662,7 @@ export async function seededLeague(
      values ($1, $2, ${logoPng}, 32, 32)`,
     [leagueId, null, `${m}-league-logo`],
   );
-  // Its awards (0052): one award type named with the league's marker, given on the first
+  // Its awards (0055): one award type named with the league's marker, given on the first
   // round to its person and, as a kept note holding the marker, to nobody matched.
   // Their ids are worked out from the league as a transfer's are (T-921).
   const awardTypeId = await id(

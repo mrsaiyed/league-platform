@@ -1,4 +1,4 @@
--- 0052: a season's awards (step 2.282; T3 §awards; T-595 in part, S-282, T-921).
+-- 0055: a season's awards (step 2.282; T3 §awards; T-595 in part, S-282, T-921).
 --
 -- 1. `public.award_types`: an award the league gives (the source's weekly "Akhlaq",
 --    "Player of the match", "MVP" and so on), named in the league's own words and
@@ -212,7 +212,7 @@ begin
   delete from public.email_deliveries where league_id = league;
   delete from email_status.blocked_addresses where league_id = league;
   delete from public.exports where league_id = league;
-  -- 0052: an award points at its type, round, team, person and season.
+  -- 0055: an award points at its type, round, team, person and season.
   delete from public.awards where league_id = league;
   delete from public.award_types where league_id = league;
   -- 0046: a team's logo points at its team, so it goes before the teams.
