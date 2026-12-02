@@ -32,6 +32,7 @@ import { confirmedBy, confirmedBySpan } from './confirmed-by.ts';
 import { joinNotes, playerPagesNote } from './player-pages-note.ts';
 import { confirmationKey, privacyNotes } from './privacy-notes.ts';
 import { HandOverRow } from '../hand-over-area/index.ts';
+import { anyTextWritten } from '../league-texts/index.ts';
 import { ProfilePanel } from './profile-panel.tsx';
 import { SitePanel } from './site-panel.tsx';
 import { WordsPanel } from './words-panel.tsx';
@@ -353,7 +354,7 @@ export async function SettingsPage({
       shown?.texts === undefined
         ? undefined
         : t(
-            Object.values(shown.texts).some((text) => text !== null)
+            anyTextWritten(shown.texts)
               ? 'adminSettings.row.site.written'
               : 'adminSettings.row.site.none',
           ),

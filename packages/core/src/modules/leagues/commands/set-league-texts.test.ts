@@ -131,6 +131,13 @@ describe('setLeagueTexts', () => {
     ['a contact link that is not a web address', { contactLink: 'javascript:alert(1)' }],
     ['a contact link with a space', { contactLink: 'https://example.org/a b' }],
     ['a contact link too long', { contactLink: `https://example.org/${'a'.repeat(490)}` }],
+    // Parsed as an address (review 2 Low 6): no name before the host, a host with a dot.
+    ['a link with a name before the host', { contactLink: 'https://bank.example@else.example/' }],
+    ['a link with a password before the host', { contactLink: 'https://:pw@else.example/' }],
+    ['a link whose host is a dot', { contactLink: 'https://.' }],
+    ['a link whose host has no dot', { contactLink: 'https://localhost/' }],
+    ['a link whose host has an empty part', { contactLink: 'https://example..org/' }],
+    ['a description of 201 emoji', { description: '\u{1f3c0}'.repeat(201) }],
   ])('refuses %s, saving nothing', async (_name, typed) => {
     const { db, deps } = setUp();
     const result = await setLeagueTexts(owner, { ...texts, ...typed, version: 3 }, deps);
@@ -145,6 +152,43 @@ describe('setLeagueTexts', () => {
       ok: true,
     });
     expect(db.state.texts?.about).toHaveLength(8000);
+  });
+
+  it('counts characters as the table does: an emoji is one (review 2 Low 5)', async () => {
+    const { db, deps } = setUp();
+    const ball = '\u{1f3c0}';
+    const typed = {
+      ...texts,
+      description: ball.repeat(200),
+      rules: ball.repeat(8000),
+      contactLink: `https://example.org/${ball.repeat(480)}`,
+    };
+    expect(await setLeagueTexts(owner, { ...typed, version: 3 }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect([...(db.state.texts?.description ?? '')]).toHaveLength(200);
+  });
+
+  it('a text of only invisible characters is none (review 2 Low 7)', async () => {
+    const { db, deps } = setUp();
+    db.state.texts = { ...texts, about: 'Old', rules: 'Old' };
+    const blank = {
+      description: '\u200b',
+      about: '\u2060 \u00ad\n\u200b',
+      rules: '\ufeff\u3164',
+      contactLink: '',
+      showContactEmail: false,
+    };
+    expect(await setLeagueTexts(owner, { ...blank, version: 3 }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect(db.state.texts).toEqual({
+      ...blank,
+      description: null,
+      about: null,
+      rules: null,
+      contactLink: null,
+    });
   });
 
   it('refuses a save started from an older version (T-46)', async () => {

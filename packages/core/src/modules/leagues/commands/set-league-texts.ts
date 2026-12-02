@@ -34,10 +34,41 @@ const notLineText = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 const webAddressPattern =
   /^https?:\/\/[^\u0000-\u0020\u007f-\u00a0\u00ad\u1680\u2000-\u200f\u2028-\u202f\u205f-\u2064\u2066-\u206f\u3000\ufeff]+$/i;
 
-/** Text as typed, with "\r\n" kept as "\n" and no spaces around it; empty is none. */
+/**
+ * Characters that draw nothing: spaces, invisible formatting characters (a zero-width
+ * space, a word joiner, a soft hyphen) and the blank fillers. A text of only these is none.
+ */
+const invisibleOnly = /^[\s\p{Cf}\p{Z}\u115f\u1160\u2800\u3164\uffa0]*$/u;
+
+/** Text as typed, with "\r\n" kept as "\n" and no spaces around it; nothing visible is none. */
 const kept = (value: string): string | null => {
   const text = value.replace(/\r\n?/g, '\n').trim();
-  return text.length === 0 ? null : text;
+  return invisibleOnly.test(text) ? null : text;
+};
+
+/** Its length in characters, as the table counts it (0052): an emoji is one, not two. */
+const characters = (text: string): number => [...text].length;
+
+/**
+ * A link a visitor can trust by its words: it parses as an address, names no user or
+ * password before the host (`https://bank.example@elsewhere.example/`), and its host has
+ * a dot between two non-empty parts (no `https://.` or `https://localhost/`).
+ */
+const isOpenWebLink = (text: string): boolean => {
+  if (!webAddressPattern.test(text)) return false;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return false;
+  }
+  const parts = url.hostname.split('.');
+  return (
+    url.username === '' &&
+    url.password === '' &&
+    parts.length >= 2 &&
+    parts.every((part) => part !== '')
+  );
 };
 
 /** Paragraphs: any letters, tabs and line breaks, but no other control character. */
@@ -45,7 +76,7 @@ const paragraphs = (max: number) =>
   z
     .string()
     .transform(kept)
-    .refine((text) => text === null || text.length <= max, { message: 'too long' })
+    .refine((text) => text === null || characters(text) <= max, { message: 'too long' })
     .refine((text) => text === null || !notParagraphText.test(text), {
       message: 'a character that is not text',
     });
@@ -55,7 +86,7 @@ const oneLine = (max: number) =>
   z
     .string()
     .transform(kept)
-    .refine((text) => text === null || text.length <= max, { message: 'too long' })
+    .refine((text) => text === null || characters(text) <= max, { message: 'too long' })
     .refine((text) => text === null || !notLineText.test(text), {
       message: 'one line only',
     });
@@ -66,8 +97,7 @@ const webAddress = z
   .transform(kept)
   .refine(
     (text) =>
-      text === null ||
-      (text.length <= leagueTextLimits.contactLink && webAddressPattern.test(text)),
+      text === null || (characters(text) <= leagueTextLimits.contactLink && isOpenWebLink(text)),
     { message: 'a web address starting with https://' },
   )
   .transform((text) => (text === null ? null : text.replace(/^https?/i, (s) => s.toLowerCase())));

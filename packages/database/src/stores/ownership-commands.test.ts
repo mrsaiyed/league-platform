@@ -72,10 +72,12 @@ type LeagueRow = {
   owner_account_id: string;
   ownership_offered_to_account_id: string | null;
   ownership_offer_owner_stays_admin: boolean | null;
+  site_show_contact_email: boolean;
 };
 async function leagueRow(leagueId: string): Promise<LeagueRow> {
   const { rows } = await pglite.query<LeagueRow>(
-    `select owner_account_id, ownership_offered_to_account_id, ownership_offer_owner_stays_admin
+    `select owner_account_id, ownership_offered_to_account_id, ownership_offer_owner_stays_admin,
+       site_show_contact_email
      from leagues where id = $1`,
     [leagueId],
   );
@@ -128,6 +130,11 @@ async function twoLeagues(): Promise<{
 describe('handing a league over, on the real schema (O-7, 0042)', () => {
   it('offers, then the named admin accepts: one owner, the old one an admin, B untouched', async () => {
     const { a, aAdmin, b, bAdmin } = await twoLeagues();
+    // Both leagues show their contact email; only A's is unticked by A's hand-over (S-290).
+    await pglite.query(`update leagues set site_show_contact_email = true where id in ($1, $2)`, [
+      a.leagueId,
+      b.leagueId,
+    ]);
     const bBefore = await leagueRow(b.leagueId);
     const offered = await offerOwnership(
       as(a.leagueId, a.ownerId),
@@ -140,12 +147,14 @@ describe('handing a league over, on the real schema (O-7, 0042)', () => {
       owner_account_id: a.ownerId,
       ownership_offered_to_account_id: aAdmin,
       ownership_offer_owner_stays_admin: true,
+      site_show_contact_email: true,
     });
     expect(await acceptOwnership(as(a.leagueId, aAdmin), {}, deps)).toMatchObject({ ok: true });
     expect(await leagueRow(a.leagueId)).toEqual({
       owner_account_id: aAdmin,
       ownership_offered_to_account_id: null,
       ownership_offer_owner_stays_admin: null,
+      site_show_contact_email: false,
     });
     expect(await activeRoles(a.leagueId, aAdmin)).toEqual([]);
     expect(await activeRoles(a.leagueId, a.ownerId)).toEqual(['admin']);
