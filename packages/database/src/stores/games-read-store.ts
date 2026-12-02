@@ -47,6 +47,7 @@ export function gamesReadStore(scope: LeagueScope): GameSnapshotStore {
         ...(asTeam === undefined ? {} : { sideAsTeam: asTeam }),
         ...(notes.dayNotRecorded ? { dayNotRecorded: true as const } : {}),
         ...(notes.forfeitOldScore === null ? {} : { forfeitOldScore: notes.forfeitOldScore }),
+        ...(notes.ruledForfeitCounted ? { ruledForfeitCounted: true as const } : {}),
       };
     },
     // What the season keeps, as the statistics page reads it (standings-read-store.ts):

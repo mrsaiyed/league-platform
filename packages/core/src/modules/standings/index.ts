@@ -14,6 +14,10 @@ export {
 } from './commands/list-adjustments.ts';
 export { awardGame, type AwardGameError } from './commands/award-game.ts';
 export { overturnResult, type OverturnResultError } from './commands/overturn-result.ts';
+export {
+  keepRuledForfeitAdjustments,
+  type KeepRuledForfeitAdjustmentsError,
+} from './commands/keep-ruled-forfeit-adjustments.ts';
 export { removeAdjustment, type RemoveAdjustmentError } from './commands/remove-adjustment.ts';
 export {
   restoreAdjustment,

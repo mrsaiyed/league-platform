@@ -9,6 +9,7 @@ import {
   compareSourceTotals,
   planSourceTransfer,
   readSeasonRules,
+  sourceGameId,
   sourceStatisticKeys,
   sourceTransferId,
   statisticsKept,
@@ -204,6 +205,22 @@ export async function checkSourceTotals(
     counts.set(id, count);
   }
 
+  // The ruled forfeits kept as played (S-300), by the source's game id.
+  const ruled = new Set(
+    (
+      await session.query<{ id: string }>(
+        `select id from games
+         where league_id = $1 and ruled_forfeit_team_id is not null and deleted_at is null`,
+        [leagueId],
+      )
+    ).rows.map((r) => r.id),
+  );
+  const ruledCountedAsPlayed: string[] = [];
+  for (const g of options.data.games) {
+    if (g.forfeitTeamId === null) continue;
+    if (ruled.has(await sourceGameId(leagueId, g.seasonId, g.id))) ruledCountedAsPlayed.push(g.id);
+  }
+
   return {
     ok: true,
     plan,
@@ -212,6 +229,7 @@ export async function checkSourceTotals(
       {
         teams,
         players,
+        ruledCountedAsPlayed,
         playersByStage: {
           regular: [...byStage.regular.values()],
           playoff: [...byStage.playoff.values()],

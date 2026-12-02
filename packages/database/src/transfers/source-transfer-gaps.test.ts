@@ -63,6 +63,8 @@ const run = (dryRun: boolean) =>
     actorEmail: email,
     data: sampleExportWithGaps(),
     dryRun,
+    // The other answer (S-300): today's report, a ruled forfeit's numbers not counted (S-218).
+    forfeitNumbers: 'not-counted',
     clock,
   });
 const planned = (plan: SourceTransferPlan, gameSourceId: string) =>

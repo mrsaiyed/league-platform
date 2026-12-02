@@ -19,6 +19,8 @@ export type GameRowView = {
   readonly awayScore: number | null;
   /** A final game's overtime periods (P7 §5.6), for its card's pill; null when none is known. */
   readonly overtimePeriods: number | null;
+  /** The old site's ruling sets its result (S-300): its reopen line says what goes with it. */
+  readonly ruledForfeit?: true;
   readonly startsAt: string | null;
   readonly scorekeepers: readonly string[];
   /**
@@ -112,6 +114,7 @@ export function buildGameRows(
       homeScore: game.homeScore,
       awayScore: game.awayScore,
       overtimePeriods: game.overtimePeriods,
+      ...(game.ruledForfeit === true ? { ruledForfeit: true as const } : {}),
       startsAt: game.startsAt,
       scorekeepers: names.scorekeepers[game.id] ?? [],
       hasPlays: game.hasPlays,

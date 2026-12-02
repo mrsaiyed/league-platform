@@ -98,6 +98,7 @@ export {
   keepForfeitOldScore,
   type KeepForfeitOldScoreError,
 } from './commands/keep-forfeit-old-score.ts';
+export { keepRuledForfeit, type KeepRuledForfeitError } from './commands/keep-ruled-forfeit.ts';
 export {
   setBoxScore,
   type BoxScoreLineInput,

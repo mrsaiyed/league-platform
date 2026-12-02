@@ -13,7 +13,7 @@
 // a draft, which only its owner sees.
 import type { PGlite } from '@electric-sql/pglite';
 import { transferStartingDesign } from '@srleagues/contracts';
-import { leagueScope, planNewLeague, type SourceData } from '@srleagues/core';
+import { leagueScope, planNewLeague, type ForfeitNumbers, type SourceData } from '@srleagues/core';
 import { createDatabase } from '../db/create-database.ts';
 import { withTransaction } from '../db/with-transaction.ts';
 import { openLeagueMakingTarget } from '../league-making/league-making-target.ts';
@@ -38,6 +38,8 @@ export type ExportToTransfer = {
   readonly data: SourceData;
   /** The reader's optional tables the transfer does not bring. */
   readonly waiting: readonly { readonly table: string; readonly rows: number }[];
+  /** How a ruled forfeit's numbers count (S-300); the old site's way when not given. */
+  readonly forfeitNumbers?: ForfeitNumbers;
 };
 
 export type TransferIntoDraft =
@@ -80,6 +82,7 @@ export async function transferIntoDraftLeague(
     data: work.data,
     waiting: work.waiting,
     dryRun: false,
+    forfeitNumbers: work.forfeitNumbers ?? 'as-old-site',
   });
   if (!outcome.ok) return { ok: false, problem: outcome.problem };
   const { leagueId, ownerAccountId } = made.made;

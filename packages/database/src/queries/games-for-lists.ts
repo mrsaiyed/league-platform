@@ -72,6 +72,18 @@ export function gamesForLists(
             .where('a.account_id', '=', accountId),
         )
         .as('assigned'),
+      // The ruling's two standings adjustments counted now (S-300; C4 of lane 2.286): a
+      // reopening says it takes them off only when there are some to take off.
+      eb
+        .exists(
+          eb
+            .selectFrom('standings_adjustments as r')
+            .select('r.id')
+            .where('r.league_id', '=', scope.leagueId)
+            .whereRef('r.ruled_forfeit_game_id', '=', 'g.id')
+            .where('r.deleted_at', 'is', null),
+        )
+        .as('ruling_adjusted'),
     ])
     .where('g.league_id', '=', scope.leagueId)
     .where('s.league_id', '=', scope.leagueId)
@@ -105,11 +117,16 @@ type ListRow = Parameters<typeof gameSummary>[0] & {
   readonly program_id: string;
   readonly day: string;
   readonly assigned: unknown;
+  /** The old site's ruling's adjustments counted now (S-300): its reopening says it takes them off. */
+  readonly ruling_adjusted?: unknown;
 };
 
 /** A row the lists read, as core's games commands take it. */
 export const gameInList = (row: ListRow): GameInWindow => ({
-  game: gameSummary(row),
+  game: {
+    ...gameSummary(row),
+    ...(row.ruling_adjusted === true ? { ruledForfeit: true } : {}),
+  },
   programId: row.program_id,
   day: row.day,
   assigned: row.assigned === true,

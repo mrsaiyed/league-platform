@@ -30,6 +30,8 @@ export async function updateGameResult(
       // the result (a reopening, a new ruling) clears it (L2 of the 2.259 review).
       forfeit_old_home_score: null,
       forfeit_old_away_score: null,
+      // So is the old site's ruling on a game counted as played (S-300, 0060).
+      ruled_forfeit_team_id: null,
       ...(change.captureMode === undefined ? {} : { capture_mode: change.captureMode }),
       ...(change.format === undefined
         ? {}

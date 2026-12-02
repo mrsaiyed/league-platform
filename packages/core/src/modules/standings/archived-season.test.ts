@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addAdjustment } from './commands/add-adjustment.ts';
+import { keepRuledForfeitAdjustments } from './commands/keep-ruled-forfeit-adjustments.ts';
 import { rebuildStandings } from './commands/rebuild-standings.ts';
 import { recordCoinFlip } from './commands/record-coin-flip.ts';
 import { removeAdjustment } from './commands/remove-adjustment.ts';
@@ -78,6 +79,24 @@ describe('standings in an archived season (T-387)', () => {
       deps,
     );
     expect(removed.ok).toBe(true);
+  });
+
+  it("a ruled forfeit's two adjustments are refused there, though they carry a reason", async () => {
+    const ruled = {
+      seasonId,
+      gameId: decided.id,
+      forfeitingTeamId: decided.homeTeamId,
+      reason: 'Ruled a forfeit by the league',
+    };
+    const { db, deps, as } = archived();
+    expect(await keepRuledForfeitAdjustments(as(ownerId), ruled, deps)).toEqual({
+      ok: false,
+      error: { code: 'season-archived' },
+    });
+    expect(db.state.adjustments).toEqual([]);
+    const open = memoryStandings({ games: [decided] });
+    const kept = await keepRuledForfeitAdjustments(as(ownerId), ruled, open.deps);
+    expect(kept.ok && kept.value.adjustmentIds.length).toBe(2);
   });
 
   it('a season not archived takes a coin flip with no note', async () => {

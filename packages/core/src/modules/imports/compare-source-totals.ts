@@ -42,6 +42,12 @@ export type PlatformTotals = {
     readonly regular: readonly PlatformPlayerTotals[];
     readonly playoff: readonly PlatformPlayerTotals[];
   };
+  /**
+   * The source games the platform keeps as played with the old site's ruling (S-300, the
+   * owner's default): their score counts in the teams' points as played, the ruling sets
+   * the win and the loss. Absent or empty: every ruled forfeit counts no points.
+   */
+  readonly ruledCountedAsPlayed?: readonly string[];
 };
 
 /** The part of a season a player's numbers were counted over (S-298). */
@@ -98,6 +104,8 @@ export type SourceTotalsCheck = {
   readonly differences: readonly TotalsDifference[];
   /** True when there is no difference nothing explains (the export and the platform agree). */
   readonly agrees: boolean;
+  /** How many ruled forfeits were counted as played, as the owner chose (S-300). */
+  readonly ruledCountedAsPlayed: number;
 };
 
 type TeamCount = {
@@ -131,6 +139,8 @@ export function compareSourceTotals(
   const seasonLabel = new Map(data.seasons.map((s) => [s.id, s.label]));
   const labelOf = (id: string) => seasonLabel.get(id) ?? id;
   const key = (a: string, b: string) => `${a}/${b}`;
+  const countedAsPlayed = new Set(platform.ruledCountedAsPlayed ?? []);
+  let ruledCountedAsPlayed = 0;
 
   // Teams.
   const teamCount = new Map<string, TeamCount>(
@@ -155,6 +165,14 @@ export function compareSourceTotals(
       const winner = forfeiter === home ? away : home;
       forfeiter.losses += 1;
       winner.wins += 1;
+      // The owner chose to count this game's numbers as played (S-300): its points count.
+      if (countedAsPlayed.has(game.id) && game.score !== null) {
+        ruledCountedAsPlayed += 1;
+        home.pointsFor += game.score.home;
+        home.pointsAgainst += game.score.away;
+        away.pointsFor += game.score.away;
+        away.pointsAgainst += game.score.home;
+      }
       continue;
     }
     if (game.score === null) continue;
@@ -329,6 +347,7 @@ export function compareSourceTotals(
     playersChecked,
     differences,
     agrees: differences.every((d) => d.explainedBy.length > 0),
+    ruledCountedAsPlayed,
   };
 }
 

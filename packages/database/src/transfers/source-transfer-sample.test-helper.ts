@@ -236,6 +236,7 @@ export function sampleExport(): SourceData {
     // Three sponsors of the current season (step 2.283): the title one with an old logo
     // address, a conference's (on its division) and one with its own label.
     playLogs: [],
+    siteTexts: [],
     sponsors: [
       {
         id: D(171),

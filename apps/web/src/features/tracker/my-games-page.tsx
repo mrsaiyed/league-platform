@@ -149,6 +149,7 @@ export async function MyGamesPage({ view }: { readonly view: LeagueView }) {
                   view={reopens.get(game.id)}
                   href={leagueUrl(here, 'admin-area', { area: 'games', subpath: [game.id] })}
                   times={times}
+                  ruledForfeit={game.ruledForfeit === true}
                 />
               </div>
             </li>

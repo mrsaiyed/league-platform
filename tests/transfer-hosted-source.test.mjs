@@ -16,6 +16,7 @@ import * as totalsWords from '../scripts/check-source-totals.messages.mjs';
 import { usage as structureUsage } from '../scripts/load-league-structure.messages.mjs';
 import { usage as trackerUsage } from '../scripts/transfer-tracker-games.messages.mjs';
 import {
+  forfeitAnswer,
   hostedDatabaseLine,
   hosted as words,
   usage,
@@ -359,4 +360,11 @@ test('the words: each refusal and question of --hosted, and the totals check its
   );
   assert.match(words.leagueInDatabase('A', 'made-up', 'live'), /status live\.$/);
   assert.match(usage, /--hosted/);
+});
+
+test("the ruled forfeits' question takes yes, Enter or no, and nothing else (step 2.287)", () => {
+  for (const said of ['', ' ', 'y', 'YES', 'yes '])
+    assert.equal(forfeitAnswer(said), 'as-old-site');
+  for (const said of ['n', 'No', ' no']) assert.equal(forfeitAnswer(said), 'not-counted');
+  for (const said of ['maybe', 'not-counted', 'yess']) assert.equal(forfeitAnswer(said), undefined);
 });

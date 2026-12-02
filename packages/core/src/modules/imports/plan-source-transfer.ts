@@ -18,6 +18,12 @@
 //   entered afterwards (step 2.64), with its did-not-play marks. A statistic column is
 //   mapped by its slug to the platform's key; one with no key, or one the league's seasons
 //   do not show, is listed (T-606), never dropped silently.
+import {
+  planSiteTexts,
+  type SiteTextGroup,
+  type SiteTextPlan,
+  type SiteTextUnusable,
+} from './plan-site-texts.ts';
 import { sponsorTierWords } from './source-transfer-words.ts';
 import type {
   SourceData,
@@ -104,6 +110,12 @@ export type PlannedResult =
       readonly home: number;
       readonly away: number;
       readonly lines: readonly PlannedLine[];
+      /**
+       * Present for a game the old site scored and then ruled a forfeit, brought as played
+       * because the owner counts the old site's numbers (S-300, the default): the team ruled
+       * against. Its result is set to the ruling by a standings adjustment.
+       */
+      readonly ruledForfeit?: { readonly forfeitingTeamSourceId: string };
     }
   | {
       readonly kind: 'forfeit';
@@ -250,6 +262,13 @@ export type NotPlaced =
       readonly name: string;
     }
   | {
+      /** A did-not-play mark of a player on neither team of the game, or of no player. */
+      readonly kind: 'did-not-play-not-placed';
+      readonly season: string;
+      readonly game: string;
+      readonly name: string | null;
+    }
+  | {
       readonly kind: 'forfeit-lines-left-out';
       readonly season: string;
       readonly game: string;
@@ -312,6 +331,18 @@ export type NotPlaced =
   | { readonly kind: 'play-logs-of-unknown-game'; readonly rows: number }
   | { readonly kind: 'play-logs-of-a-game-again'; readonly rows: number }
   | {
+      readonly kind: 'site-text-left';
+      readonly group: SiteTextGroup;
+      readonly key: string;
+      readonly seasons: number;
+    }
+  | {
+      readonly kind: 'site-text-unusable';
+      readonly key: string;
+      readonly season: string | null;
+      readonly why: SiteTextUnusable['why'];
+    }
+  | {
       readonly kind: 'award-name-cut';
       readonly season: string;
       readonly week: number;
@@ -339,6 +370,8 @@ export type SourceTransferPlan = {
   readonly awards: readonly PlannedAward[];
   readonly sponsors: readonly PlannedSponsor[];
   readonly playLogs: readonly PlannedPlayLog[];
+  /** The old site's text (step 2.286): what fills the league's own words, what is left. */
+  readonly siteTexts: SiteTextPlan;
   readonly notPlaced: readonly NotPlaced[];
   readonly acrossSeasons: readonly AcrossSeasons[];
   readonly sameName: readonly SameName[];
@@ -351,7 +384,16 @@ export type SourceTransferOptions = {
   readonly statisticsShown: readonly string[];
   /** The export's optional tables the transfer does not bring (the reader's `waiting`). */
   readonly waiting?: readonly { readonly table: string; readonly rows: number }[];
+  /**
+   * How a game the old site scored and then ruled a forfeit counts (S-300): `as-old-site`
+   * (the default) brings it as played, its numbers counting and its result set to the
+   * ruling; `not-counted` brings it as the forfeit with its old score kept as a note (S-218).
+   */
+  readonly forfeitNumbers?: ForfeitNumbers;
 };
+
+export type ForfeitNumbers = 'as-old-site' | 'not-counted';
+export const forfeitNumbersChoices: readonly ForfeitNumbers[] = ['as-old-site', 'not-counted'];
 
 /** Lower-case letters and digits in groups joined by single hyphens, at most 60. */
 export function shortNameOf(text: string): string {
@@ -729,6 +771,7 @@ export function planSourceTransfer(
 
   function resultOf(game: SourceGame): PlannedResult {
     const stats = data.gameStats.filter((s) => s.gameId === game.id);
+    let ruledAgainst: string | undefined;
     if (game.forfeitTeamId !== null) {
       const forfeit = { kind: 'forfeit', forfeitingTeamSourceId: game.forfeitTeamId } as const;
       // Played, then ruled a forfeit (S-218): the forfeit comes over, its score is kept as a
@@ -736,12 +779,16 @@ export function planSourceTransfer(
       // forfeit's score empty: nothing to keep.
       const score = game.score;
       if (score !== null && (score.home > 0 || score.away > 0 || stats.length > 0)) {
-        return {
-          ...forfeit,
-          oldScore: { home: score.home, away: score.away, lines: stats.length },
-        };
-      }
-      if (stats.length > 0) {
+        // The owner's choice (S-300): as the old site counted (the default), the game comes
+        // over as played with its box score; else as the forfeit, its numbers not counted.
+        if ((options.forfeitNumbers ?? 'as-old-site') === 'not-counted') {
+          return {
+            ...forfeit,
+            oldScore: { home: score.home, away: score.away, lines: stats.length },
+          };
+        }
+        ruledAgainst = game.forfeitTeamId;
+      } else if (stats.length > 0) {
         notPlaced.push({
           kind: 'forfeit-lines-left-out',
           season: labelOf(game.seasonId),
@@ -749,9 +796,12 @@ export function planSourceTransfer(
           lines: stats.length,
         });
       }
-      return forfeit;
+      if (ruledAgainst === undefined) return forfeit;
     }
-    if (!game.final || game.score === null) return { kind: 'not-played' };
+    const score = game.score;
+    if (score === null || (ruledAgainst === undefined && !game.final)) {
+      return { kind: 'not-played' };
+    }
     const lines = new Map<string, { line: PlannedLine; stats: Record<string, number> }>();
     const lineFor = (playerId: string, teamId: string) => {
       const player = playerOf.get(playerId);
@@ -812,11 +862,20 @@ export function planSourceTransfer(
     // Did-not-play marks: a line with no stats; a mark beside stats is listed, stats kept.
     for (const mark of data.didNotPlay.filter((d) => d.gameId === game.id)) {
       const player = playerOf.get(mark.playerId);
-      if (player === undefined) continue;
-      const team = [game.homeTeamId, game.awayTeamId].find((t) =>
-        onTeam.has(`${t}/${player.personId}`),
-      );
-      if (team === undefined) continue;
+      const team =
+        player === undefined
+          ? undefined
+          : [game.homeTeamId, game.awayTeamId].find((t) => onTeam.has(`${t}/${player.personId}`));
+      // A mark that cannot be placed is named, never dropped (review M3 of lane 2.286).
+      if (player === undefined || team === undefined) {
+        notPlaced.push({
+          kind: 'did-not-play-not-placed',
+          season: labelOf(game.seasonId),
+          game: gameLabel(game),
+          name: player?.name ?? null,
+        });
+        continue;
+      }
       if (lines.has(`${team}/${player.personId}`)) {
         notPlaced.push({
           kind: 'did-not-play-with-stats',
@@ -840,9 +899,12 @@ export function planSourceTransfer(
     }
     return {
       kind: 'box-score',
-      home: game.score.home,
-      away: game.score.away,
+      home: score.home,
+      away: score.away,
       lines: [...lines.values()].map((entry) => entry.line),
+      ...(ruledAgainst === undefined
+        ? {}
+        : { ruledForfeit: { forfeitingTeamSourceId: ruledAgainst } }),
     };
   }
 
@@ -1080,6 +1142,19 @@ export function planSourceTransfer(
     notPlaced.push({ kind: 'play-logs-of-a-game-again', rows: logsOfAGameAgain });
   }
 
+  // The old site's text (step 2.286): three keys fill the league's own words, the rest
+  // are listed once each, grouped by what they were for.
+  const siteTexts = planSiteTexts(
+    data.siteTexts,
+    seasons.map((s) => ({ id: s.sourceId, name: s.name, current: s.current })),
+  );
+  for (const u of siteTexts.unusable) {
+    notPlaced.push({ kind: 'site-text-unusable', key: u.key, season: u.season, why: u.why });
+  }
+  for (const l of siteTexts.left) {
+    notPlaced.push({ kind: 'site-text-left', group: l.group, key: l.key, seasons: l.seasons });
+  }
+
   return {
     seasons,
     divisions,
@@ -1091,6 +1166,7 @@ export function planSourceTransfer(
     awards,
     sponsors,
     playLogs,
+    siteTexts,
     notPlaced,
     acrossSeasons,
     sameName,

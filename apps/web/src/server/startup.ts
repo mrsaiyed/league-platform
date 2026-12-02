@@ -275,6 +275,7 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
             ? undefined
             : config.LOCAL_SIMULATED_ASSOCIATION,
         sourceExport: config.LOCAL_SOURCE_EXPORT,
+        forfeitNumbers: config.LOCAL_FORFEIT_NUMBERS,
       });
     }
     const ports = standInPorts(options);
@@ -724,13 +725,22 @@ type MadeUpChoices = {
   readonly simulatedAssociation?: string | undefined;
   /** LOCAL_SOURCE_EXPORT, when set: the export brought into a draft league (step 2.260). */
   readonly sourceExport?: string | undefined;
+  /** LOCAL_FORFEIT_NUMBERS: how the export's ruled forfeits count (S-300; as the old site). */
+  readonly forfeitNumbers?: 'as-old-site' | 'not-counted' | undefined;
 };
 
 /** Local work and tests on the made-up database in memory (record 055). */
 async function onMadeUpDatabase(
   options: StandInOptions,
   deps: StartupDeps,
-  { demoLeague, exportDelayMs, simulatedLeague, simulatedAssociation, sourceExport }: MadeUpChoices,
+  {
+    demoLeague,
+    exportDelayMs,
+    simulatedLeague,
+    simulatedAssociation,
+    sourceExport,
+    forfeitNumbers,
+  }: MadeUpChoices,
 ): Promise<WebPorts> {
   // The sign-in stand-in first: it refuses a site address that is not local or a test name.
   const signIn = standInSignIn(options);
@@ -784,7 +794,13 @@ async function onMadeUpDatabase(
     ...(association === undefined ? {} : { association }),
     ...(exported === undefined
       ? {}
-      : { sourceExport: { data: exported.data, waiting: exported.waiting } }),
+      : {
+          sourceExport: {
+            data: exported.data,
+            waiting: exported.waiting,
+            forfeitNumbers: forfeitNumbers ?? 'as-old-site',
+          },
+        }),
   });
   const transferred = made.transferred;
   // The transfer's report, said again once everything else of the start is done (step 2.301).
