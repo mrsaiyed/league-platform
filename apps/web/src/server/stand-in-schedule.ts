@@ -17,6 +17,21 @@ export function standInSchedule(world: World): ScheduleAdminPorts {
         .filter((t) => t.seasonId === seasonId)
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
         .map(({ id, name, binned, left, color }) => ({ id, name, removed: binned, left, color })),
+    // As queries/list-playoff-rounds.ts (step 2.302): rounds holding games, by id.
+    playoffRoundsOf: async (leagueId, seasonId) => {
+      const games = ((await world.read(leagueId))?.games ?? []).filter(
+        (g) => g.seasonId === seasonId && g.roundId !== null,
+      );
+      const ids = [...new Set(games.map((g) => g.roundId ?? ''))].sort();
+      return ids.map((roundId) => {
+        const own = games.filter((g) => g.roundId === roundId);
+        return {
+          roundId,
+          playoff: own.every((g) => g.playoff === true),
+          decided: own.filter((g) => g.status === 'final' || g.status === 'forfeit').length,
+        };
+      });
+    },
     seasonsOf: async (leagueId, holder) => {
       const s = await world.read(leagueId);
       const all = s?.seasons ?? [];

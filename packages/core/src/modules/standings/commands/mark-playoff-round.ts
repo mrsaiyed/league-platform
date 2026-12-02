@@ -20,7 +20,12 @@ export type MarkPlayoffRoundError =
   | { readonly code: 'season-not-found' | 'round-not-found' | 'round-has-no-games' }
   | { readonly code: 'not-allowed' }
   /** A game of the round is decided: the change needs a reason (S-7). */
-  | { readonly code: 'reason-needed'; readonly decided: number };
+  | { readonly code: 'reason-needed'; readonly decided: number }
+  /**
+   * A game of the round has an overturn in the standings (S-85): the regular-season table
+   * would keep the adjustment of a game it no longer counts. Its removal comes first.
+   */
+  | { readonly code: 'round-has-overturned-game' };
 
 export type PlayoffRoundMarked = {
   /** Games moved; 0 when the round already was as asked. */
@@ -68,6 +73,14 @@ export const markPlayoffRound = defineCommand({
     if (games.length === 0) return fail({ code: 'round-has-no-games' });
     const moving = games.filter((g) => g.playoff !== input.playoff);
     const corrected = moving.filter(decided);
+    if (input.playoff && moving.length > 0) {
+      const overturned = new Set(
+        (await tx.standings.listAdjustments(input.seasonId)).map((a) => a.gameId),
+      );
+      if (moving.some((g) => overturned.has(g.id))) {
+        return fail({ code: 'round-has-overturned-game' });
+      }
+    }
     if (corrected.length > 0 && input.reason === undefined) {
       return fail({ code: 'reason-needed', decided: corrected.length });
     }

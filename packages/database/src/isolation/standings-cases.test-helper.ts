@@ -34,6 +34,7 @@ import {
   insertStandingsCoinFlip,
   listStandingsAdjustments,
   listStandingsCoinFlips,
+  listPlayoffRounds,
   listRoundGames,
   listTableTeams,
   moveGamesToStage,
@@ -61,6 +62,12 @@ registerIsolationCase({
   subject: listRoundGames,
   name: "list the games of the target's round (step 2.302)",
   run: (scope, target) => listRoundGames(scope, target.seasonId, target.roundId),
+});
+
+registerIsolationCase({
+  subject: listPlayoffRounds,
+  name: "list the target's season's rounds with whether each is marked Playoffs (step 2.302)",
+  run: (scope, target) => listPlayoffRounds(scope, target.seasonId),
 });
 
 registerIsolationCase({

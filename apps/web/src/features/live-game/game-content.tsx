@@ -67,6 +67,8 @@ export type GameView = {
   readonly scheduleAddress?: string | undefined;
   /** "Game 8", for a game the schedule numbers. */
   readonly numberText?: string | undefined;
+  /** "Playoffs", for a game of the season's playoff stage (step 2.303, S-298). */
+  readonly stageText?: string | undefined;
   /** The teams' colors, and when and where the game is played. */
   readonly board?: GameBoard | undefined;
   /**
@@ -139,6 +141,11 @@ export function GameContent({ view }: { readonly view: GameView }) {
         </nav>
       )}
       <header className="ui-page-head">
+        {view.stageText === undefined ? null : (
+          <p className="ui-kicker" data-stage="playoff">
+            {view.stageText}
+          </p>
+        )}
         {view.numberText === undefined ? null : <p className="ui-kicker">{view.numberText}</p>}
         {/* The board under this head says the two names at title size, so the title is
             kept for screen readers and the browser's tab and not drawn. */}

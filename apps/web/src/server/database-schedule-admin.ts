@@ -42,6 +42,7 @@ export type ScheduleAdminQueries = Pick<
   | 'listLeagueSeasons'
   | 'seasonIsArchived'
   | 'listScheduleTeams'
+  | 'listPlayoffRounds'
 >;
 
 export function databaseScheduleAdmin(
@@ -74,6 +75,13 @@ export function databaseScheduleAdmin(
       isDatabaseId(seasonId)
         ? await database.withTransaction(db, { leagueId }, (scope) =>
             database.listScheduleTeams(scope, seasonId),
+          )
+        : [],
+    // The rounds the "Playoffs" switch is drawn on (step 2.302), in the session's league.
+    playoffRoundsOf: async (leagueId, seasonId) =>
+      isDatabaseId(seasonId)
+        ? await database.withTransaction(db, { leagueId }, (scope) =>
+            database.listPlayoffRounds(scope, seasonId),
           )
         : [],
     seasonsOf: async (leagueId, given) => {

@@ -272,6 +272,36 @@ export const enScheduleAdmin = {
   'schedule.admin.outside_one': '{count} game is outside its {word:round}',
   'schedule.admin.outside_other': '{count} games are outside their {word:rounds}',
   'schedule.admin.place': 'Venue and court',
+  'schedule.admin.playoffs.label': 'Playoffs for {round}',
+  'schedule.admin.playoffs.mark': 'Mark as Playoffs',
+  'schedule.admin.playoffs.markNote':
+    'Its games leave the regular-season standings and count as the playoffs.',
+  'schedule.admin.playoffs.marked': 'Playoffs',
+  'schedule.admin.playoffs.problem.invalid-input': 'Say why in a few words (at most 500 letters).',
+  'schedule.admin.playoffs.problem.not-allowed':
+    'Only someone who may publish the schedule can change this.',
+  'schedule.admin.playoffs.problem.reason-needed':
+    'A game of this round is already decided: say why it moves.',
+  'schedule.admin.playoffs.problem.round-has-no-games': 'This round has no published games yet.',
+  'schedule.admin.playoffs.problem.round-has-overturned-game':
+    'A game of this round is overturned in the standings. Remove that adjustment first, then mark the round.',
+  'schedule.admin.playoffs.problem.round-not-found':
+    'This round is no longer in the published schedule.',
+  'schedule.admin.playoffs.problem.season-archived':
+    'This season is archived: nothing in it can be changed.',
+  'schedule.admin.playoffs.problem.season-not-found': 'This season is no longer here.',
+  'schedule.admin.playoffs.problem.unknown': 'That was not saved. Try again.',
+  'schedule.admin.playoffs.reason': 'Why',
+  'schedule.admin.playoffs.reasonHelp_one':
+    '{count} game of this round is decided: the reason is kept with it.',
+  'schedule.admin.playoffs.reasonHelp_other':
+    '{count} games of this round are decided: the reason is kept with each.',
+  'schedule.admin.playoffs.said.marked':
+    '{round} is marked Playoffs. The standings now count the regular season only.',
+  'schedule.admin.playoffs.said.unmarked':
+    '{round} is back in the regular season. The standings count it again.',
+  'schedule.admin.playoffs.unmark': 'Take off the Playoffs mark',
+  'schedule.admin.playoffs.unmarkNote': 'Its games go back into the regular-season standings.',
   'schedule.admin.problem': 'Not saved: {reason}',
   'schedule.admin.problemPartial':
     'The new time and place were saved to the draft, but the recording change was not: {reason}',

@@ -65,6 +65,7 @@ const known = [
   'not-confirmed',
   'nothing-changes',
   'number-too-big',
+  'playoff-game',
   'place-twice',
   'reason-missing',
   'reason-too-long',

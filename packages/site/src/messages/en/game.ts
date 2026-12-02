@@ -116,6 +116,7 @@ export const enGame = {
   'game.rosterNotShared': "This team's roster is not shared on the site: only its total is shown.",
   'game.scheduledFor': 'Scheduled for {when}',
   'game.spokenScore': '{away} {awayScore}, {home} {homeScore}.',
+  'game.stage.playoff': 'Playoffs',
   'game.startsAt': 'Starts {when}',
   'game.teamFouls': 'Team fouls this period: {away} {awayFouls}, {home} {homeFouls}.',
   'game.teamFouls.game': 'Team fouls this game: {away} {awayFouls}, {home} {homeFouls}.',

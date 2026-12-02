@@ -214,7 +214,15 @@ const excused = new Map([
   ['list-venues.ts#2', "courts are kept only for the venues #1's league-filtered read found"],
   ['set-current-season.ts#2', 'the program of the season #1 found; seasons_program the rest'],
   ['set-current-season.ts#3', "keyed by the season id #1's league-filtered read found"],
-  ['update-published-game.ts#2', "a court found at the slot's venue; games_court refuses"],
+  [
+    'update-published-game.ts#2',
+    "a game of the slot's round in the league's season (step 2.302); a stage of another league is refused by games_stage",
+  ],
+  [
+    'update-published-game.ts#3',
+    "the regular stage of the league's season (step 2.302); a season of another league has none, and games_stage refuses",
+  ],
+  ['update-published-game.ts#4', "a court found at the slot's venue; games_court refuses"],
   ['update-season.ts#1', "#3, the write, names the scope's league again (and #2)"],
   ['update-season.ts#2', 'the program of the season #1 found; seasons_program the rest'],
   ['update-season.ts#3', "keyed by the season id #1's league-filtered read found"],
@@ -403,7 +411,7 @@ const excused = new Map([
 // 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
 // T-923): 153.
-const mostExcused = 161;
+const mostExcused = 163;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -480,7 +488,7 @@ const reviewedFiles = new Map(
     ['change-table-player.ts', 2, '#2:18dee5be'],
     ['restore-standings-adjustment.ts', 2, '#2:637e748a'],
     ['set-current-season.ts', 3, '#2:0bed84f4 #3:665c9135'],
-    ['update-published-game.ts', 3, '#2:93321121'],
+    ['update-published-game.ts', 5, '#2:2f6af9cf #3:200fc30c #4:93321121'],
     ['update-season.ts', 3, '#1:bcca7281 #2:0bed84f4 #3:a6718501'],
   ].map(([file, filters, prints]) => [file, { filters, prints }]),
 );

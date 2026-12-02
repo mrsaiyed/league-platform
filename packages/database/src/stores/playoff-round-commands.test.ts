@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import {
   eventHandlers,
   markPlayoffRound,
+  overturnResult,
   recordFinalScore,
   type CommandDeps,
   type Job,
@@ -19,7 +20,12 @@ import { commandTransaction } from '../db/command-transaction.ts';
 import { createDatabase } from '../db/create-database.ts';
 import type { DatabaseHandle } from '../db/database-handle.ts';
 import { withTransaction } from '../db/with-transaction.ts';
-import { insertPublishedGames, moveGamesToStage } from '../queries/index.ts';
+import {
+  insertPublishedGames,
+  listPlayoffRounds,
+  moveGamesToStage,
+  updatePublishedGame,
+} from '../queries/index.ts';
 import {
   freshSchema,
   newGame,
@@ -265,5 +271,100 @@ describe('a round marked "Playoffs" (step 2.302)', () => {
         [s.l.leagueId, s.seasonId],
       ),
     ).rejects.toThrow(/stages_type/);
+  });
+  it('an overturn of a playoff game is refused, and a round with an overturned game is not marked', async () => {
+    // A regular game overturned first: marking its round would leave the adjustment of a
+    // game the regular-season table no longer counts, so the mark is refused in words.
+    const s = await season();
+    const overturn = (on: Season) =>
+      overturnResult(
+        on.ctx,
+        {
+          seasonId: on.seasonId,
+          gameId: on.games[2] ?? '',
+          reason: 'Played an ineligible player.',
+        },
+        deps,
+      );
+    expect(await overturn(s)).toMatchObject({ ok: true });
+    const overturned = await records(s);
+    const input = { seasonId: s.seasonId, roundId: s.week2, playoff: true, reason: 'Playoffs.' };
+    expect(await markPlayoffRound(s.ctx, input, deps)).toEqual({
+      ok: false,
+      error: { code: 'round-has-overturned-game' },
+    });
+    expect(await stages(s)).not.toContain('playoff');
+    expect(await records(s)).toEqual(overturned);
+
+    // A game already in the playoffs: the overturn is refused, the table stays as it was.
+    const p = await season();
+    expect(
+      await markPlayoffRound(p.ctx, { ...input, seasonId: p.seasonId, roundId: p.week2 }, deps),
+    ).toMatchObject({ ok: true });
+    const before = await records(p);
+    expect(await overturn(p)).toEqual({ ok: false, error: { code: 'playoff-game' } });
+    expect(await records(p)).toEqual(before);
+    const adjustments = await pglite.query(
+      'select id from standings_adjustments where season_id = $1',
+      [p.seasonId],
+    );
+    expect(adjustments.rows).toEqual([]);
+  });
+
+  it('a game a later publication moves into a playoff round takes the playoff stage, and back', async () => {
+    const s = await season();
+    const input = { seasonId: s.seasonId, roundId: s.week2, playoff: true, reason: 'Playoffs.' };
+    expect(await markPlayoffRound(s.ctx, input, deps)).toMatchObject({ ok: true });
+    const gameId = randomUUID();
+    const slot = (roundId: string) => ({
+      roundId,
+      date: '2026-12-20',
+      time: '18:00',
+      venueId: null,
+      court: null,
+    });
+    await withTransaction(db, s.ctx, (tx) =>
+      insertPublishedGames(tx, s.seasonId, [
+        {
+          id: gameId,
+          ...slot(s.week1),
+          homeTeamId: s.teams[0] ?? '',
+          awayTeamId: s.teams[3] ?? '',
+          captureMode: 'final' as const,
+        },
+      ]),
+    );
+    const typeOf = async () =>
+      (
+        await pglite.query<{ type: string }>(
+          'select st.type from games g join stages st on st.id = g.stage_id where g.id = $1',
+          [gameId],
+        )
+      ).rows[0]?.type;
+    expect(await typeOf()).toBe('regular');
+    const move = (roundId: string) =>
+      withTransaction(db, s.ctx, (tx) =>
+        updatePublishedGame(tx, s.seasonId, gameId, { slot: slot(roundId) }),
+      );
+    expect(await move(s.week2)).toBe(true);
+    expect(await typeOf()).toBe('playoff');
+    // Moved within its round it stays there; moved out, it is the regular season again.
+    expect(await move(s.week2)).toBe(true);
+    expect(await typeOf()).toBe('playoff');
+    expect(await move(s.week1)).toBe(true);
+    expect(await typeOf()).toBe('regular');
+  });
+
+  it('lists each round with games, marked or not, and how many are decided', async () => {
+    const s = await season();
+    const input = { seasonId: s.seasonId, roundId: s.week2, playoff: true, reason: 'Playoffs.' };
+    expect(await markPlayoffRound(s.ctx, input, deps)).toMatchObject({ ok: true });
+    const listed = await withTransaction(db, s.ctx, (tx) => listPlayoffRounds(tx, s.seasonId));
+    expect(
+      [...listed].sort((a, b) => (a.roundId === s.week1 ? -1 : b.roundId === s.week1 ? 1 : 0)),
+    ).toEqual([
+      { roundId: s.week1, playoff: false, decided: 2 },
+      { roundId: s.week2, playoff: true, decided: 2 },
+    ]);
   });
 });

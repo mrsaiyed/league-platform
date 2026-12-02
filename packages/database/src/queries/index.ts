@@ -287,6 +287,7 @@ export { removeImportedPeople } from './remove-imported-people.ts';
 export { erasePeoplePreviews } from './erase-people-previews.ts';
 export { listSeasonNames } from './list-season-names.ts';
 export { listScheduleTeams, type ScheduleTeamRow } from './list-schedule-teams.ts';
+export { listPlayoffRounds, type PlayoffRoundRow } from './list-playoff-rounds.ts';
 export { updateImport } from './update-import.ts';
 export { hasBinnedGamePart } from './has-binned-game-part.ts';
 export { listBinned } from './list-binned.ts';

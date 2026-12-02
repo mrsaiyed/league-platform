@@ -80,6 +80,7 @@ describe('databasePublicSchedule', () => {
       venue: null,
       courtName: null,
       season: { slug: 'winter-seed', isCurrent: true },
+      playoff: false,
     });
     expect(await ports.gameFactsOf(league('lakeside'), randomUUID(), gameId)).toBeUndefined();
     expect(await ports.gameFactsOf(league('lakeside'), seasonId, 'not-an-id')).toBeUndefined();
