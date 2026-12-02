@@ -489,6 +489,10 @@ const narrowLookups = new Map<unknown, string>([
     'lifts one block on the key of the one address given (lift_email_block): the hard bounce’s, or the complaint of the transaction’s own league only; a yes or no, no league row read or written; tested in email-deliveries-store.test.ts',
   ],
   [
+    databasePackage.listProgramsSeenByAccount,
+    "the league's programs only for the account set when it belongs there (my_leagues) or the league is published or archived; a stranger to a draft league gets nothing; tested in list-programs-seen-by-account.test.ts",
+  ],
+  [
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",
   ],

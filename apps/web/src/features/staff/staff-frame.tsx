@@ -183,10 +183,13 @@ export async function StaffFrame({
     league.id,
     place === null || place === 'home' ? null : place,
   );
-  const menu = (
+  // At the side "Your leagues" is folded behind its own button (fix 2 of step 2.292), so a
+  // long list never pushes the league's own areas out of view on a laptop 800 high; in the
+  // phone's panel, which scrolls as a whole, it is open under the areas.
+  const menuOf = (folded: boolean) => (
     <>
       <StaffNav league={league} areas={areas} current={place} season={choice.season} />
-      <YourLeaguesList entries={yourLeagues} />
+      <YourLeaguesList entries={yourLeagues} folded={folded} />
       <StaffFoot league={league} account={account} />
     </>
   );
@@ -214,7 +217,7 @@ export async function StaffFrame({
             <span className="staff-menu-icon" aria-hidden="true" />
             <span className="ui-visually-hidden">{t('nav.menu')}</span>
           </summary>
-          <div className="staff-menu-panel">{menu}</div>
+          <div className="staff-menu-panel">{menuOf(false)}</div>
           <CloseWhenLeft />
         </details>
       </header>
@@ -240,7 +243,7 @@ export async function StaffFrame({
             </span>
           </a>
           <StaffStatus status={league.status} publishAt={publishAt} exportAt={exportAt} />
-          {menu}
+          {menuOf(true)}
         </div>
       </aside>
       <div className="staff-main">

@@ -21,6 +21,10 @@ function holder(scopes: readonly Scope[], isOwner = false): AccessHolder {
 }
 
 describe('the sports a person is shown of one league (review of 2.292, L7a)', () => {
+  it('shows nothing when the person’s access could not be read (the look, finding 1)', () => {
+    expect(sportsSeenBy(programs, undefined)).toEqual([]);
+  });
+
   it('shows a role held for one program that program’s sport only', () => {
     expect(sportsSeenBy(programs, holder([{ type: 'program', id: 'p-pitch' }]))).toEqual([
       'soccer',
@@ -35,7 +39,6 @@ describe('the sports a person is shown of one league (review of 2.292, L7a)', ()
     ).toEqual(all);
     expect(sportsSeenBy(programs, holder([{ type: 'club', id: 'c1' }]))).toEqual(all);
     expect(sportsSeenBy(programs, holder([]))).toEqual(all);
-    expect(sportsSeenBy(programs, undefined)).toEqual(all);
   });
 
   it('does not count a revoked grant', () => {

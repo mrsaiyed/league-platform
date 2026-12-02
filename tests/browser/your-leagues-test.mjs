@@ -104,6 +104,11 @@ if (built) {
     at = 'the owner on a laptop';
     const desk = await as('owner', laptop);
     await desk.page.goto(`${origin}/north-valley/admin/teams`);
+    // At the side the list is folded behind its own "Your leagues" button (fix 2), so the
+    // areas keep the side's height: closed at first, one click opens it.
+    const fold = desk.page.locator('.staff-side [data-your-leagues] details');
+    note('at the side the list starts folded', (await fold.getAttribute('open')) === null);
+    await desk.page.locator('.staff-side [data-your-leagues] summary').click();
     const side = desk.page.locator('.staff-side [data-your-leagues] a[data-your-league]', {
       hasText: 'Harbor City League',
     });
@@ -132,6 +137,13 @@ if (built) {
       .locator('[data-my-league] > a.ui-button:first-child')
       .allInnerTexts();
     await scheduler.page.goto(`${origin}/north-valley/admin/schedule`);
+    // Nothing of a league they hold no role in anywhere in the page, drawn or in its data
+    // (the look of 2.292, finding 5).
+    const whole = await scheduler.page.content();
+    note(
+      "the scheduler's page carries no league of another's, drawn or in its data",
+      !/Harbor City|Still Waters|Old Meadow/.test(whole),
+    );
     const listed = await scheduler.page
       .locator('.staff-side [data-your-leagues] [data-your-league]')
       .allInnerTexts();

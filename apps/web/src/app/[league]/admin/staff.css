@@ -361,6 +361,23 @@ html:has(.staff) {
   color: var(--staff-menu-muted);
   text-decoration: underline;
 }
+/* Folded at the side (fix 2 of step 2.292): one quiet "Your leagues" row that opens the
+   list, so the list never takes the height the league's own areas need. */
+.your-leagues-fold > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--step-6);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+.your-leagues-fold > summary:hover {
+  background: var(--staff-menu-hover);
+}
+.your-leagues-open {
+  display: grid;
+  gap: var(--step-1);
+  margin-block-start: var(--step-1);
+}
 
 /* Apart at the foot: the way to the public site, who is signed in, and signing out. */
 .staff-foot {
@@ -581,6 +598,21 @@ html:has(.staff) {
   }
   .staff-side .staff-status > summary {
     min-block-size: var(--step-6);
+  }
+  /* At the side the folded list is one row close under the areas (half the column's gap
+     above it, its line and no more), so a full menu under a "Not published" mark still fits
+     a laptop 800 high; opened, it scrolls in its own room, at most a third of the screen,
+     and the areas give way to it. */
+  .staff-side .your-leagues {
+    flex: none;
+    margin-block-start: calc(-1 * var(--step-2));
+    padding-block-start: 0;
+  }
+  .staff-side .your-leagues-open {
+    max-block-size: 33vh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--staff-menu-line) transparent;
   }
   .staff-side .staff-foot {
     flex: none;

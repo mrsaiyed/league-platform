@@ -24,14 +24,23 @@ function EntryFacts({ entry }: { readonly entry: YourLeagueEntry }) {
  * "Your leagues" in the admin's menu (step 2.292): a short list of the person's leagues, the
  * one the page is in marked and not a link, each other one opening the same admin page there
  * (your-leagues.ts), then "All your leagues", the account page. Plain links, so it works with
- * scripts switched off; drawn in the menu, which the frame draws once at any width. Nothing
- * for someone with one league.
+ * scripts switched off. Nothing for someone with one league. `folded` (the side menu on a
+ * laptop, fix 2): the list sits behind one "Your leagues" button, a native disclosure that
+ * opens without scripts, so the league's own areas keep the side's height.
+ *
+ * The pair `data-your-league` + `dir="auto"` on a name is reserved to this list: the page
+ * checks (`scripts/check-web-shell.mjs`) excuse a league's name only there. Do not reuse it.
  */
-export function YourLeaguesList({ entries }: { readonly entries: readonly YourLeagueEntry[] }) {
+export function YourLeaguesList({
+  entries,
+  folded = false,
+}: {
+  readonly entries: readonly YourLeagueEntry[];
+  readonly folded?: boolean;
+}) {
   if (entries.length === 0) return null;
-  return (
-    <nav className="your-leagues" aria-label={t('admin.yourLeagues')} data-your-leagues="">
-      <p className="your-leagues-title">{t('admin.yourLeagues')}</p>
+  const list = (
+    <>
       <ul>
         {entries.map((entry) => (
           <li key={entry.leagueId}>
@@ -52,6 +61,21 @@ export function YourLeaguesList({ entries }: { readonly entries: readonly YourLe
       <a className="your-leagues-all" href={platformUrl('account')} data-all-your-leagues="">
         {t('admin.yourLeagues.all')}
       </a>
+    </>
+  );
+  return (
+    <nav className="your-leagues" aria-label={t('admin.yourLeagues')} data-your-leagues="">
+      {folded ? (
+        <details className="your-leagues-fold">
+          <summary className="your-leagues-title">{t('admin.yourLeagues')}</summary>
+          <div className="your-leagues-open">{list}</div>
+        </details>
+      ) : (
+        <>
+          <p className="your-leagues-title">{t('admin.yourLeagues')}</p>
+          {list}
+        </>
+      )}
     </nav>
   );
 }

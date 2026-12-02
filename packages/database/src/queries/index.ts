@@ -144,6 +144,7 @@ export { listOpenInvitations } from './list-open-invitations.ts';
 export { listUndeliveredInvitations } from './list-undelivered-invitations.ts';
 export { listSettingValues, type SettingValueRow } from './list-setting-values.ts';
 export { listPrograms } from './list-programs.ts';
+export { listProgramsSeenByAccount } from './list-programs-seen-by-account.ts';
 export { listRoleGrants } from './list-role-grants.ts';
 export { markInvitationAccepted } from './mark-invitation-accepted.ts';
 export { markInvitationCancelled } from './mark-invitation-cancelled.ts';
