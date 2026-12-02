@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 16:26 UTC — Step 2.296 landed (twentieth Opus lead): the people-import preview asks for each same-named group of rows 'one person' or 'different people'; adding refuses (same-name-unconfirmed) until each is answered, choices kept; differing choices in one group refused (same-name-choices-differ); giving up a people import is its own command needing people.import (S-295).
+
 - 2026-12-02 15:49 UTC — Step 2.297 landed (twentieth Opus lead): every admin page's data carries the staff frame once, not twice (the refusal screen shares the request's drawing); the games page of 300 past games 203,039 to 179,763 characters; needs-result-test limits lowered.
 
 - 2026-12-02 15:00 UTC — Step 2.291 landed (twentieth Opus lead): in a league whose sport has no live tracker, scorekeepers enter the final score only; no Live, no box score, no Stats menu; the commands refuse final-score-only (S-293, T-933, T-934).

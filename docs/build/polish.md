@@ -382,3 +382,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - game-states-test (flaky, 2026-12-02): "a tracked game on the scoring screen: take back, end, reopen, end, reopen" timed out on GitHub 3 times (2.285 lane twice, build branch at 07df75f), passed 6 of 6 locally before and after 2.285. Make the test name which wait timed out (wrap each wait with a name), then find the cause.
 
 - 2.297: the shared frame holds only while leagueView(league,'admin') and staffViewOfAddress() give the same JSON; only needs-result-test's limit would see a drift.
+
+- 2.296: before groups are answered the preview's 'The file names N people' counts each same-named group as one (review L1); people imports failed before 2.296 show no reason (L2); the web discard tells the kinds apart by trying two reads (L3).
