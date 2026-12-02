@@ -41,8 +41,12 @@ export type HeroProps = {
   readonly title: string;
   /** A tiny label over the title: the season. */
   readonly kicker?: string | undefined;
+  /** A short badge over the title, the admin's own words (step 2.307). */
+  readonly badge?: string | undefined;
   /** One sentence under the title. */
   readonly text?: string | undefined;
+  /** A second line under the text, in any script; right-to-left stays right-to-left. */
+  readonly line?: string | undefined;
   readonly actions?: readonly HeroAction[];
   /**
    * A picture of the league's own, laid under the band's color. Left out, the band is
@@ -63,7 +67,9 @@ export type HeroProps = {
 export function Hero({
   title,
   kicker,
+  badge,
   text,
+  line,
   actions = [],
   picture,
   columnClass,
@@ -89,6 +95,11 @@ export function Hero({
       </svg>
       <div className={columnClass ? `ui-hero-inner ${columnClass}` : 'ui-hero-inner'}>
         <div className="ui-hero-words">
+          {badge ? (
+            <p className="ui-hero-badge" dir="auto">
+              {badge}
+            </p>
+          ) : null}
           {kicker ? <p className="ui-kicker">{kicker}</p> : null}
           <h1 className="ui-hero-title" dir="auto">
             <span>{first}</span>
@@ -102,6 +113,11 @@ export function Hero({
           {text ? (
             <p className="ui-hero-text" dir="auto">
               {text}
+            </p>
+          ) : null}
+          {line ? (
+            <p className="ui-hero-line" dir="auto">
+              {line}
             </p>
           ) : null}
           {actions.length > 0 ? (

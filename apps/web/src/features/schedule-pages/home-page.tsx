@@ -1,14 +1,6 @@
 import { leagueUrl } from '@srleagues/core';
-import {
-  CallBand,
-  EmptyPanel,
-  Hero,
-  Section,
-  StandingsTable,
-  StatStrip,
-  TableKey,
-} from '@srleagues/ui';
-import { displayLabels } from '@srleagues/site';
+import { pageOf } from '@srleagues/contracts';
+import { EmptyPanel, Hero } from '@srleagues/ui';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { webPorts } from '../../server/container.ts';
@@ -29,14 +21,12 @@ import {
   type SearchParams,
   type StandingsTableView,
 } from '../stats-pages/index.ts';
-import { BeingCorrectedNote, countBeingCorrected } from './being-corrected-note.tsx';
+import { countBeingCorrected } from './being-corrected-note.tsx';
 import { buildHomeNumbers } from './build-home-numbers.ts';
 import { buildHomeGames, seasonClock } from './build-schedule.ts';
-import { HomeLeaders } from './home-leaders.tsx';
 import { homeLeadersPlace, homeNextGames, homeNextTitle, homeResults } from './home-lists.ts';
-import { GameList } from './schedule-views.tsx';
 import { awardsLinkOf } from '../awards-pages/index.ts';
-import { SponsorList } from '../sponsors-pages/index.ts';
+import type { DrawPage, HomeBlockData } from './home-block-data.ts';
 
 /** The columns the home page's compact standings keep. */
 const compactColumns: readonly string[] = ['played', 'wins', 'losses', 'winPercentage'];
@@ -69,6 +59,7 @@ export async function HomePage({
   league,
   search,
   yourTeam = null,
+  draw,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
@@ -79,10 +70,15 @@ export async function HomePage({
    * reads anyone's.
    */
   readonly yourTeam?: ReactNode;
+  /**
+   * Draws the page from its document with the data read here: the route hands in the
+   * blocks (site-blocks), so this page never imports them (step 2.307).
+   */
+  readonly draw: DrawPage<HomeBlockData>;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
-  const { name, design, texts } = await siteOf(addressee, await leagueSites());
+  const { name, design, texts, pages } = await siteOf(addressee, await leagueSites());
   // The league's own line under its name (step 2.285), else ours.
   const description = texts?.description ?? undefined;
   const { publicStats, publicSchedule, logos, awards, sponsors } = await webPorts();
@@ -121,7 +117,6 @@ export async function HomePage({
     addressee,
     logoAddresses(addressee, await logos.logosOf(addressee.id)).ofTeam,
   );
-  const labels = displayLabels(t);
   const askedSeason = asked === undefined || asked === '' ? undefined : asked;
   const hasStandings = tables.some((table) => table.rows.length > 0);
   const empty =
@@ -158,6 +153,9 @@ export async function HomePage({
   // A whole place at a time: a shared place the room cannot hold is left to one line.
   const leadersBeside = fitHomeLeaders(leaders, leadersPlace.beside);
   const leadersAcross = fitHomeLeaders(leaders, Math.min(leadersPlace.across, homeAcrossRoom));
+  // No standings beside the latest results (a league's own document): every leader that
+  // fits across the page, since none stand beside the standings then (S-301).
+  const leadersAlone = fitHomeLeaders(leaders, homeAcrossRoom);
   const statsHref = leagueUrl(addressee, 'stats', { season: askedSeason });
   const teamCount = tables.reduce((sum, table) => sum + table.rows.length, 0);
   const scheduleHref = leagueUrl(addressee, 'schedule', { season: askedSeason });
@@ -170,198 +168,52 @@ export async function HomePage({
   );
   // The season's "Awards" (step 2.282): only when the league's switch is on and the season
   // has awards.
-  const awardsHref = awardsLinkOf(
-    addressee,
-    season,
-    await awards.seasonAwardsOf(addressee.id, season.id),
-  );
+  const awardWeeks = await awards.seasonAwardsOf(addressee.id, season.id);
+  const awardsHref = awardsLinkOf(addressee, season, awardWeeks);
   // The season's sponsors (step 2.283): only when the league's switch is on and the season
   // shown has sponsors; the whole list is also on the sponsors page.
   const seasonSponsors = (await sponsors.seasonSponsorsOf(addressee.id, season.id)) ?? [];
   const sponsorsHref = leagueUrl(addressee, 'sponsors', { season: askedSeason });
-  return (
-    <main className="site-wide">
-      <Hero
-        title={name}
-        kicker={season.name}
-        text={description ?? t('home.hero.text')}
-        columnClass="site-column"
-        actions={[
-          { href: scheduleHref, label: t('home.hero.schedule'), kind: 'main' },
-          { href: standingsHref, label: t('home.hero.standings'), kind: 'second' },
-          ...(awardsHref === undefined
-            ? []
-            : [{ href: awardsHref, label: t('home.hero.awards'), kind: 'second' as const }]),
-        ]}
-      >
-        {live.length > 0 ? (
-          <section className="home-live">
-            <h2 className="ui-kicker home-live-title">{t('home.liveNow')}</h2>
-            <GameList
-              colors={design.colors}
-              leagueId={addressee.id}
-              games={live}
-              layout="board"
-              across="one"
-              featured
-            />
-          </section>
-        ) : null}
-      </Hero>
-      <div className="site-column">
-        {yourTeam}
-        <div className="home-numbers">
-          <StatStrip
-            label={t('home.numbers')}
-            items={buildHomeNumbers(schedule, clock, teamCount)}
-          />
-        </div>
-        {empty ? (
-          <Section title={t('home.recentResults')} kicker={t('home.results.kicker')}>
-            <EmptyPanel
-              text={t('home.noGames')}
-              action={{ href: teamsHref, label: t('home.seeTeams') }}
-            />
-          </Section>
-        ) : null}
-        {/* With nothing coming there is no section to say so: the page leads with its
-            latest games and the standings. */}
-        {next.length === 0 ? null : (
-          <Section
-            title={t(homeNextTitle(next))}
-            kicker={t('home.upcoming.kicker')}
-            more={{ href: scheduleHref, label: t('home.fullSchedule') }}
-          >
-            {/* On a phone only the first two are drawn, with the way to the full schedule
-                over them, so the standings are reached sooner (the stylesheet). */}
-            <div className="home-next" data-live={live.length > 0 ? 'true' : undefined}>
-              <GameList
-                colors={design.colors}
-                leagueId={addressee.id}
-                games={next}
-                layout="board"
-                across="two"
-              />
-            </div>
-            {/* Whose times these are, for a visitor in another city (step 2.165). */}
-            <p className="ui-page-sub" data-times-zone="">
-              {timesAreText({ locale, timeZone: clock.timeZone })}
-            </p>
-          </Section>
-        )}
-        {/* A game whose start has passed with no score: a short list of its own, never
-            among the games to come or the results (step 2.159). */}
-        {games.awaiting.length === 0 ? null : (
-          <Section
-            title={t('schedule.waitingForScore')}
-            kicker={t('schedule.waitingForScore.kicker')}
-          >
-            <div className="home-awaiting" data-awaiting-list="">
-              <GameList
-                colors={design.colors}
-                leagueId={addressee.id}
-                games={games.awaiting}
-                layout="board"
-                across="two"
-              />
-            </div>
-          </Section>
-        )}
-        <div
-          className="home-pair"
-          data-tables={manyTables ? 'many' : 'few'}
-          data-live={live.length > 0 ? 'true' : undefined}
-        >
-          {empty ? null : (
-            <Section title={t('home.recentResults')} kicker={t('home.results.kicker')}>
-              {results.length === 0 ? (
-                <EmptyPanel
-                  text={t('home.noResults')}
-                  action={{ href: scheduleHref, label: t('home.fullSchedule') }}
-                />
-              ) : (
-                <GameList
-                  colors={design.colors}
-                  leagueId={addressee.id}
-                  games={results}
-                  layout="board"
-                  across={manyTables ? 'two' : 'one'}
-                />
-              )}
-            </Section>
-          )}
-          <Section
-            title={t('home.standings')}
-            kicker={t('home.standings.kicker')}
-            more={{ href: standingsHref, label: t('home.fullStandings') }}
-          >
-            {hasStandings ? (
-              <>
-                <div className="home-tables">
-                  {compacted.map((table) => {
-                    return (
-                      <StandingsTable
-                        key={table.key}
-                        caption={table.caption}
-                        idPrefix={`home-${table.key}`}
-                        columns={table.columns}
-                        rows={table.rows}
-                        footnotes={table.footnotes}
-                        labels={labels.standings}
-                        emblems
-                        keyLine={false}
-                      />
-                    );
-                  })}
-                </div>
-                {/* One line under all the tables spells out their short words: a line under
-                    each would make this column taller than the games beside it. */}
-                <TableKey columns={keyColumns} />
-                <BeingCorrectedNote count={countBeingCorrected(schedule, clock)} />
-                {shortened ? (
-                  <p className="home-notes-more">
-                    <a href={standingsHref}>{t('home.whyThisOrder')}</a>
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <EmptyPanel
-                text={t('home.standingsEmpty')}
-                action={{ href: scheduleHref, label: t('home.fullSchedule') }}
-              />
-            )}
-            {/* A short column of standings is filled out with the season's leaders, each
-                one short row, so the two columns end about level. */}
-            <HomeLeaders
-              leaders={leadersBeside.leaders}
-              levelCut={leadersBeside.levelCut}
-              placing="beside"
-              statsHref={statsHref}
-            />
-          </Section>
-        </div>
-        <HomeLeaders
-          leaders={leadersAcross.leaders}
-          levelCut={leadersAcross.levelCut}
-          placing="across"
-          statsHref={statsHref}
-          waitFor={leadersWaitFor}
-        />
-        {seasonSponsors.length === 0 ? null : (
-          <Section
-            title={t('home.sponsors')}
-            kicker={t('home.sponsors.kicker')}
-            more={{ href: sponsorsHref, label: t('home.allSponsors') }}
-          >
-            <SponsorList sponsors={seasonSponsors} place="home" />
-          </Section>
-        )}
-        <CallBand
-          title={t('home.call.title')}
-          text={t('home.call.text')}
-          action={{ href: teamsHref, label: t('home.call.action') }}
-        />
-      </div>
-    </main>
-  );
+  // The page is drawn from the league's published home document, or from the default
+  // equal to the page as it was before documents existed (step 2.307, T-937).
+  const data: HomeBlockData = {
+    name,
+    description,
+    seasonName: season.name,
+    colors: design.colors,
+    leagueId: addressee.id,
+    live,
+    next,
+    coming: games.upcoming.filter((g) => g.status === 'scheduled' && g.awaiting !== true),
+    nextTitle: homeNextTitle(next),
+    awaiting: games.awaiting,
+    recent: games.recent,
+    results,
+    empty,
+    manyTables,
+    hasStandings,
+    tables,
+    compacted,
+    keyColumns,
+    beingCorrected: countBeingCorrected(schedule, clock),
+    shortened,
+    numbers: buildHomeNumbers(schedule, clock, teamCount),
+    timesText: timesAreText({ locale, timeZone: clock.timeZone }),
+    leadersBeside,
+    leadersAcross,
+    leadersAlone,
+    leadersWaitFor,
+    sponsors: seasonSponsors,
+    awardWeeks: awardWeeks ?? [],
+    hrefs: {
+      schedule: scheduleHref,
+      standings: standingsHref,
+      teams: teamsHref,
+      stats: statsHref,
+      sponsors: sponsorsHref,
+      awards: awardsHref,
+    },
+    yourTeam,
+  };
+  return draw(pageOf(pages, 'home'), data);
 }

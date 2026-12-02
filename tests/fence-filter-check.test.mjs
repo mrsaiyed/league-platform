@@ -29,7 +29,7 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * foreign key refuses for another league's row (delete-rounds #1 to #3,
  * insert-published-games #4 to #6, insert-roster-entry #1, insert-table-player #1,
  * list-season-names #3, list-table-teams #2, list-venues #2, set-current-season #2 and #3,
- * update-published-game #2, update-season #1 to #3).
+ * update-published-game #2 to #4, update-season #1 to #3).
  * 96 since step 2.56, last part: insert-standings-coin-flip, an insert the fence checks.
  * 98 since step 2.128: change-own-email.ts and email-free-for-own-account.ts, each only
  * calling an owner-run function about the transaction's own account (approved by the lead,
@@ -78,11 +78,15 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * function of 0052 that counts the transaction's own account's starts in every league, by
  * design (T-923, 153). Step 2.283 excused its sponsor inserts (156). Step 2.284 added
  * insert-old-site-plays.ts, a plain insert writing the scope's league whose game key
- * (old_site_plays_game) refuses another league's game (T-936, 157). Step 2.305 excused
- * insert-given-award.ts#1 (a count keyed by one season, awards_season) and the two files that
- * read only through given-award-select.ts, whose filter its own cases catch (160).
+ * (old_site_plays_game) refuses another league's game (T-936, 157). Step 2.302 excused five:
+ * the playoff stage a published game joins, the season's highest game number (the excuse it
+ * lacked), the games of a round found in the league, and the two writes of moving games to a
+ * stage (162). Its second part two more: the stage a game moved to another round takes, a
+ * playoff round's or the regular season's (167). Step 2.305 excused insert-given-award.ts#1
+ * (a count keyed by one season, awards_season) and the two files that read only through
+ * given-award-select.ts, whose filter its own cases catch (170).
  */
-const reviewedExcused = 160;
+const reviewedExcused = 170;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

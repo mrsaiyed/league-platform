@@ -259,6 +259,8 @@ describe("a league's clock and one game's facts (step 2.93)", () => {
       venue: { name: 'North Gym', address: '1 Court St', mapLink: null },
       courtName: null,
       season: { slug: 'fall-2026', isCurrent: true },
+      // Its round is not marked Playoffs, so it is in the regular stage (step 2.303, S-298).
+      playoff: false,
     });
     expect(findPrivateFields(facts, { privateValues: [] })).toEqual([]);
   });

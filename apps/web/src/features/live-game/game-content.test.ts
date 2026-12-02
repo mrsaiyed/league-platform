@@ -274,6 +274,7 @@ describe('a game page', () => {
       venue: listed.venue,
       courtName: listed.courtName,
       season: { slug: 'fall-2026', isCurrent: true },
+      playoff: false,
     });
     // An earlier season says so, so the way back leads to that season's schedule.
     const earlier = standInSeasonIds.adultSpring;

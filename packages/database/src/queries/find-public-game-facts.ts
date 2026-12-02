@@ -13,6 +13,8 @@ export type PublicGameFactsRow = Pick<
   'number' | 'localDate' | 'venue' | 'courtName'
 > & {
   readonly season: { readonly slug: string; readonly isCurrent: boolean };
+  /** The game is in its season's playoff stage (step 2.303, S-298). */
+  readonly playoff: boolean;
 };
 
 export async function findPublicGameFacts(
@@ -28,6 +30,11 @@ export async function findPublicGameFacts(
         .onRef('seasons.id', '=', 'games.season_id'),
     )
     .innerJoin('leagues', 'leagues.id', 'games.league_id')
+    .innerJoin('stages', (join) =>
+      join
+        .onRef('stages.league_id', '=', 'games.league_id')
+        .onRef('stages.id', '=', 'games.stage_id'),
+    )
     // A game with no time yet takes its round's date as its day (step 2.159).
     .leftJoin('rounds', (join) =>
       join
@@ -58,6 +65,7 @@ export async function findPublicGameFacts(
       'courts.name as court_name',
       'seasons.slug as season_slug',
       'seasons.is_current as is_current',
+      'stages.type as stage_type',
     ])
     .where('games.league_id', '=', scope.leagueId)
     .where('games.season_id', '=', seasonId)
@@ -76,5 +84,6 @@ export async function findPublicGameFacts(
         : { name: row.venue_name, address: row.venue_address, mapLink: row.venue_map_link },
     courtName: row.court_name,
     season: { slug: row.season_slug, isCurrent: row.is_current },
+    playoff: row.stage_type === 'playoff',
   };
 }

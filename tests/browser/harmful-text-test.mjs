@@ -192,6 +192,8 @@ const FIELDS = {
     times: POSTED,
     skipDates: POSTED,
     'unavailable-{id}': POSTED,
+    // Step 2.302: a round's "Playoffs" switch, why a decided game moves.
+    reason: POSTED,
   },
   // Step 2.49: a venue's and a court's boxes share the name "name"; each is typed into.
   '/[league]/admin/schedule/venues': {

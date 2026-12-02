@@ -12,6 +12,8 @@ const sheet = readFileSync(new URL('./font-faces.css', import.meta.url), 'utf8')
   '',
 );
 const imports = [...sheet.matchAll(/@import '([^']+)';/g)].map((m) => m[1] ?? '');
+/** The package a linked file belongs to. */
+const packageOf = (specifier: string) => specifier.split('/').slice(0, 2).join('/');
 const require = createRequire(import.meta.url);
 /** The rules of one linked package file, and the folder they sit in. */
 const linked = imports.map((specifier) => {
@@ -22,11 +24,12 @@ const linked = imports.map((specifier) => {
 describe('the faces of the designs', () => {
   it('links one package for each face a design can name, and nothing else', () => {
     expect(sheet.replace(/@import '[^']+';/g, '').trim()).toBe('');
-    expect(imports).toHaveLength(fontKeys.length);
+    // One package a face; a face without a variable cut (Lato) links one file a weight.
+    expect(new Set(imports.map(packageOf)).size).toBe(fontKeys.length);
     for (const key of fontKeys) {
       const family = fontFamilies[key];
       const found = linked.filter(({ css }) => css.includes(`font-family: '${family}';`));
-      expect(found, key).toHaveLength(1);
+      expect(new Set(found.map(({ specifier }) => packageOf(specifier))).size, key).toBe(1);
       // The design's list starts with the very name the rules give the face.
       expect(fontStacks[key].startsWith(`'${family}', `), key).toBe(true);
     }
@@ -37,7 +40,8 @@ describe('the faces of the designs', () => {
       const sources = [...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1] ?? '');
       expect(sources.length, specifier).toBeGreaterThan(0);
       for (const source of sources) {
-        expect(source, specifier).toMatch(/^\.\/files\/[a-z0-9-]+\.woff2$/);
+        // A file beside the rules; a face that has one may also name its older .woff cut.
+        expect(source, specifier).toMatch(/^\.\/files\/[a-z0-9-]+\.woff2?$/);
         expect(existsSync(join(folder, source)), `${specifier} ${source}`).toBe(true);
       }
       expect(css, specifier).not.toMatch(/https?:|\/\/fonts\./);

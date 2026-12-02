@@ -19,3 +19,22 @@ export async function mayAdjustStandings(
   const status = await tx.access.leagueStatus();
   return status !== undefined && !readOnlyLeagueStatuses.includes(status);
 }
+
+/**
+ * Who may mark a round "Playoffs" or take the mark off (step 2.302, T-938): whoever may
+ * publish the season's schedule (`schedule.publish` at its program: the admin, the
+ * scheduler), as the mark is a schedule fact the standings follow; not while the league
+ * is archived or suspended (U-9).
+ */
+export async function mayMarkPlayoffs(
+  context: CommandContext,
+  tx: StandingsTx,
+  seasonId: string,
+): Promise<boolean> {
+  const season = await tx.games.findSeason(seasonId);
+  const scope =
+    season === undefined ? leagueScope : { type: 'program' as const, id: season.programId };
+  if (!(await hasPermission(context, tx, 'schedule.publish', scope))) return false;
+  const status = await tx.access.leagueStatus();
+  return status !== undefined && !readOnlyLeagueStatuses.includes(status);
+}

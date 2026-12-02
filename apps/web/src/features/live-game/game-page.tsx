@@ -170,6 +170,7 @@ export async function GamePage({
           'schedule',
           listed === undefined || listed.season.isCurrent ? {} : { season: listed.season.slug },
         ),
+        ...(listed?.playoff === true ? { stageText: t('game.stage.playoff') } : {}),
         ...(listed === undefined || listed.number === null
           ? {}
           : { numberText: t('schedule.gameNumber', { number: listed.number }) }),
