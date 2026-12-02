@@ -209,7 +209,8 @@ if (browser !== undefined) {
     const found = await harmOn(admin.page);
     note(
       'harmful: the short name refused, both boxes kept as typed',
-      kept === harmfulField('name') && keptShort === harmfulField('shortName'),
+      // The short name box holds at most 40 (maxlength): what it held is what was sent.
+      kept === harmfulField('name') && keptShort === harmfulField('shortName').slice(0, 40),
       `${kept} | ${keptShort}`,
     );
     note('harmful: nothing ran on the account page', found.ran === null && found.made === 0);

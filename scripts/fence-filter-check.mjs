@@ -291,6 +291,14 @@ const excused = new Map([
       ' (current_league_id), for the one key given',
     'email-address-blocked.ts',
   ),
+  // Step 2.289 (T-923): the day's count of "Start a league" is about the person, across
+  // every league by design: it names no league and answers one number (0052).
+  ...wholeFiles(
+    'only calls leagues_started_today (0052), which counts the leagues the account the' +
+      ' transaction is set to (current_account_id) started itself, in every league by' +
+      ' design, and answers one number about that account only',
+    'count-leagues-started-today.ts',
+  ),
   ...wholeFiles(
     'only calls lift_email_block (0049), which lifts the account-wide bounce block (S-251)' +
       ' or the complaint block of the league the transaction is set to itself' +
@@ -346,8 +354,8 @@ const excused = new Map([
 // 2.278 moved it to #3 and added five lock-only statements (T-899): 143 to 148. Its fix 1
 // moved the review's jersey lock to lock-entry-jerseys.ts (its cases catch its filter, #2
 // again) and excused change-table-player's rename, keyed by its league-filtered entry
-// update: 148.
-const mostExcused = 148;
+// update: 148. Step 2.289 added count-leagues-started-today.ts (0052, T-923): 149.
+const mostExcused = 149;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

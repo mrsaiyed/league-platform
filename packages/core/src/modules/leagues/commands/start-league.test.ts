@@ -51,6 +51,16 @@ describe('startLeague', () => {
     expect(db.state.league).toBeUndefined();
   });
 
+  it('refuses a name with a line break or a direction override, and makes nothing (L5)', async () => {
+    const { db, deps, as } = memoryLeagues(none);
+    for (const name of ['Lake\nside', 'Lake\u202Eedisekal']) {
+      expect(await startLeague(as(ownerId), { ...input, name }, deps)).toMatchObject({
+        ok: false,
+      });
+    }
+    expect(db.state.made).toBeUndefined();
+  });
+
   it('refuses our own words and a taken short name, and a league id already in use', async () => {
     const { deps, as } = memoryLeagues(none);
     expect(await startLeague(as(ownerId), { ...input, slug: 'admin' }, deps)).toMatchObject({

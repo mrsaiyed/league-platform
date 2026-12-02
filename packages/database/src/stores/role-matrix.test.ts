@@ -3141,6 +3141,8 @@ const rows: readonly Row[] = [
         name: 'Started league',
         timeZone: 'UTC',
         sportKey: 'basketball',
+        // The day's limit, the server's setting (fix 1): high, so the matrix is never stopped by it.
+        perDay: 50,
       },
     }),
     run: (c, i) => startLeague(c, i, leaguesDeps),

@@ -17,6 +17,21 @@ export type StartLeaguePlanResult =
   | { readonly ok: true; readonly plan: { readonly name: string; readonly slug: string } }
   | { readonly ok: false; readonly problems: readonly StartLeagueProblem[] };
 
+/**
+ * Characters a league's name may not hold (T-923, L5 of the step's look): control
+ * characters (a line break, a tab), the marks and overrides that turn text's direction
+ * (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and the invisible spaces
+ * (U+200B, U+2060, U+FEFF). A name typed by a stranger goes into mail subjects and our
+ * staff's tools, where these make one name look like another. The joiners U+200C and
+ * U+200D stay: real writing (Persian, emoji) needs them.
+ */
+const hiddenInName = /[\p{Cc}\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/u;
+
+/** True when a league's name holds none of the characters above. */
+export function nameHasNoHiddenCharacters(name: string): boolean {
+  return !hiddenInName.test(name);
+}
+
 /** The longest short name (short-names.ts: 3 to 40). */
 const longest = 40;
 
@@ -45,7 +60,9 @@ export function planStartedLeague(answers: {
   const problems: StartLeagueProblem[] = [];
   const name = answers.name.trim();
   if (name === '') problems.push({ field: 'name', problem: 'missing' });
-  else if (name.length > 120) problems.push({ field: 'name', problem: 'invalid' });
+  else if (name.length > 120 || !nameHasNoHiddenCharacters(name)) {
+    problems.push({ field: 'name', problem: 'invalid' });
+  }
   const typed = answers.shortName.trim().toLowerCase();
   const slug = typed === '' ? suggestedShortName(name) : typed;
   if (slug === '') {

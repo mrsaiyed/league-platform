@@ -248,8 +248,9 @@ const schema = z.object({
   // the stand-in's memory, which cannot hold a new league: local and test only with
   // LOCAL_DATA=made-up-database; staging (the test copy) as it is.
   START_A_LEAGUE: z.enum(['on', 'off']).default('off'),
-  // How many leagues one person may start in a day (against abuse): counted over the
-  // leagues they own, those deleted in their 30 days too, made in the last 24 hours.
+  // How many leagues one person may start in a day (against abuse): counted from the
+  // person's own starts of the last 24 hours (their leagues.create entries, 0052), so a
+  // league handed over, deleted or renamed since still counts.
   START_A_LEAGUE_PER_DAY: z.coerce.number().int().min(1).max(50).default(3),
   // Nothing uses these yet (R8): each becomes required, where it is used, with the
   // step that first uses it. Given now, they are still checked.

@@ -70,7 +70,7 @@ export const reviewedDefiners: ReadonlyMap<string, string> = new Map([
   ],
   [
     'public.leagues_started_today()',
-    'the account page’s "Start a league" (step 2.289, T-923): takes a lock for the account the transaction set (current_account_id; refused with none), then counts that account’s own leagues.create entries with startedBy owner of the last 24 hours across every league’s activity log; answers one number about the caller and nothing about any league or other person (0052)',
+    'the account page’s "Start a league" (step 2.289, T-923): refused with no account set (current_account_id), under an owner the league fence holds (require_view_of_every_league) and at any isolation but read committed; takes a lock for that account, then counts that account’s own leagues.create entries with startedBy owner of the last 24 hours across every league’s activity log; answers one number about the caller and nothing about any league or other person (0052)',
   ],
   [
     'public.purge_binned_games(cutoff timestamp with time zone)',

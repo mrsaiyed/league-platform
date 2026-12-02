@@ -17,6 +17,7 @@
 // (their `leagues.create` entries with `startedBy: 'owner'`, which survive a hand-over or a
 // rename), so N starts sent at once make at most the limit (T-923).
 import { z } from 'zod';
+import { nameHasNoHiddenCharacters } from '../rules/start-league-plan.ts';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { leagueCreated } from '../events.ts';
@@ -42,7 +43,12 @@ export const startLeague = defineCommand({
   permission: 'signed-in',
   input: z.object({
     slug: shortNameSchema,
-    name: z.string().trim().min(1).max(120),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .refine(nameHasNoHiddenCharacters, 'no control or direction characters'),
     // One of the fixed list's names, kept as written: never a name the runtime turns into
     // an old one (Asia/Kolkata into Asia/Calcutta, T-923).
     timeZone: z.string().max(64).refine(isOfferedTimeZone, 'not an offered time zone'),

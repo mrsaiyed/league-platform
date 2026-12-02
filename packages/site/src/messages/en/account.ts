@@ -165,7 +165,8 @@ export const enAccount = {
   'account.start.help':
     'Start a league of your own. It stays a draft that only you and the admins you add can see, until you publish it. Next, the set-up asks what kind of league it is, where it plays and who plays.',
   'account.start.name': 'League name',
-  'account.start.problem.name-invalid': 'Name: at most 120 characters.',
+  'account.start.problem.name-invalid':
+    'Name: at most 120 characters, on one line, with no hidden direction marks.',
   'account.start.problem.name-missing': 'Name: give the league a name.',
   'account.start.problem.refused': 'The league could not be started. Nothing was made. Try again.',
   'account.start.problem.shortName-blocked':

@@ -19,6 +19,31 @@ describe('planStartedLeague', () => {
     });
   });
 
+  it('refuses a name with a line break, a direction override or an invisible space (L5)', () => {
+    for (const name of [
+      'Lake\nside',
+      'Lake\tside',
+      'Lake\u202Eedisekal',
+      'Lake\u2066side',
+      'Lake\u200Fside',
+      'Lake\u200Bside',
+      'Lake\uFEFFside',
+    ]) {
+      expect(planStartedLeague({ name, shortName: 'lakeside' }), JSON.stringify(name)).toEqual({
+        ok: false,
+        problems: [{ field: 'name', problem: 'invalid' }],
+      });
+    }
+    // The joiners real writing needs are kept, and so is any other letter.
+    for (const name of [
+      'می\u200Cخواهم League',
+      'Family \u{1F468}\u200D\u{1F469}',
+      'Ünïcode Lëague',
+    ]) {
+      expect(planStartedLeague({ name, shortName: 'lakeside' })).toMatchObject({ ok: true });
+    }
+  });
+
   it('tells every problem at once, by the staff tool kinds', () => {
     expect(planStartedLeague({ name: '', shortName: 'a b' })).toEqual({
       ok: false,

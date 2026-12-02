@@ -12,10 +12,12 @@
 --    one per account (the account the transaction set, current_account_id), then counts
 --    that account's own starts of the last 24 hours, by the database's clock. Two starts
 --    at once by one person therefore count one after the other: the second waits for the
---    first to commit or roll back, then sees its entry (read committed). It reads the
---    activity log of every league, which the league fence would hide, so it is a
---    SECURITY DEFINER function; it answers one number about the caller's own account
---    and nothing about any league or any other person.
+--    first to commit or roll back, then sees its entry: only at read committed, so it
+--    refuses any other isolation level. It reads the activity log of every league,
+--    which the league fence would hide, so it is a SECURITY DEFINER function that first
+--    refuses an owner the fence still holds (require_view_of_every_league, 0005); it
+--    answers one number about the caller's own account and nothing about any league or
+--    any other person.
 -- 2. An index on the entries of that one kind, by actor and time, so the count stays
 --    small however long the log grows.
 --
@@ -39,6 +41,16 @@ begin
   if me is null then
     raise exception 'no account is set for this transaction'
       using errcode = 'insufficient_privilege';
+  end if;
+  -- The count reads every league's log: under an owner the fence still held it would
+  -- see only the new league's, count 0 and let every start through.
+  perform public.require_view_of_every_league();
+  -- The lock-then-count is right only at read committed: there the count after the
+  -- lock sees the first start's committed entry; a snapshot taken earlier would not.
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'leagues_started_today needs read committed, not %',
+      current_setting('transaction_isolation')
+      using errcode = 'invalid_transaction_state';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('leagues.start:' || me::text, 0));
   select count(*)::integer into started
