@@ -29,6 +29,8 @@ import {
   insertLeague,
   insertSeason,
   insertSiteRelease,
+  findSitePagesDraft,
+  updateSitePagesDraft,
   listSettingValues,
   lockLeagueRow,
   markLeagueDeleted,
@@ -148,6 +150,10 @@ export function leaguesStore(
         // A design is a checked typed document in core and plain JSON in the database.
         design: toJson(release.design) as JsonObject,
         publishedByAccountId: release.publishedByAccountId,
+        pages: release.pages === undefined ? undefined : (toJson(release.pages) as JsonObject),
       }),
+    latestSiteRelease: () => findPublishedDesign(scope),
+    sitePagesDraft: () => findSitePagesDraft(scope),
+    saveSitePagesDraft: (pages) => updateSitePagesDraft(scope, toJson(pages) as JsonObject),
   };
 }

@@ -768,6 +768,10 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       'type',
     ],
   },
+  // Edit site's draft (step 2.308): the document and the release it started from, no person.
+  'leagues.read_site_draft': {
+    all: ['kind', 'pages.version', 'refused', 'sinceRelease'],
+  },
   'leagues.read_league_settings': {
     all: [
       'checks[].key',

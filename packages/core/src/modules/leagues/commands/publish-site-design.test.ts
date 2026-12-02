@@ -55,6 +55,7 @@ describe('publishSiteDesign', () => {
       startingDesign: 'crest',
       designDraft: crestInRed,
       publishedReleaseId: release?.id,
+      pagesDraft: { version: 1 },
     });
     expect(db.state.activity).toEqual([
       {

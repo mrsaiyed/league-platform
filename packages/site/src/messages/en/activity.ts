@@ -73,6 +73,7 @@ export const enActivity = {
   'activity.leagues.make_setup_divisions': 'Made the {word:divisions} in the set-up',
   'activity.leagues.publish_site_design':
     "Published a design for the league's site (version {number})",
+  'activity.leagues.publish_site_pages': "Published the site's pages (version {number})",
   'activity.leagues.remove_division': 'Moved a {word:division} to the bin',
   'activity.leagues.remove_logo': "Removed the league's logo",
   'activity.leagues.rename_short_name': "Changed the league's address to {slug}",
@@ -82,6 +83,7 @@ export const enActivity = {
   'activity.leagues.restore_game': 'Restored a game from the bin',
   'activity.leagues.restore_person': 'Restored a person from the bin',
   'activity.leagues.restore_team': 'Restored a team from the bin',
+  'activity.leagues.save_site_pages': "Saved a draft of the site's pages",
   'activity.leagues.set_audience': 'Changed who plays in the league',
   'activity.leagues.set_current_season': 'Changed the current season',
   'activity.leagues.set_logo': "Changed the league's logo",

@@ -147,6 +147,9 @@ import {
   previewSeasonRules,
   publishSchedule,
   publishSiteDesign,
+  publishSitePages,
+  readSiteDraft,
+  saveSitePages,
   putBackDraftGame,
   putBackDraftRound,
   putBackOnRoster,
@@ -3382,6 +3385,38 @@ const rows: readonly Row[] = [
     }),
     run: (c, i) => publishSiteDesign(c, i, leaguesDeps),
   },
+  // Edit site (step 2.308): saving the draft pages is `site.edit`, publishing them
+  // `site.publish`, reading the draft `site.edit`; each on a league that has a site.
+  {
+    command: 'leagues.save_site_pages',
+    name: "save the site's draft pages",
+    needs: 'site.edit',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: { pages: { version: 1, pages: { awards: { sections: [] } } } } };
+    },
+    run: (c, i) => saveSitePages(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.publish_site_pages',
+    name: "publish the site's draft pages",
+    needs: 'site.publish',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: { sinceRelease: 1 } };
+    },
+    run: (c, i) => publishSitePages(c, i, leaguesDeps),
+  },
+  {
+    command: 'leagues.read_site_draft',
+    name: "read the site's draft pages",
+    needs: 'site.edit',
+    prepare: async (league) => {
+      await withSite(league);
+      return { input: {} };
+    },
+    run: (c, i) => readSiteDraft(c, i, leaguesDeps),
+  },
   // Seasons are checked at their program (P4 §4): the default program's rows refuse
   // the admin of another program; the program's rows let that program's admin in.
   {
@@ -4451,6 +4486,18 @@ function fieldsOf(value: unknown, path = ''): string[] {
  * Puts the league in a state as our staff would, without counting a change of the
  * league's version (0002), so an input made for the league's first version still fits.
  */
+async function withSite(league: League) {
+  const design = JSON.stringify(startingDesign('crest'));
+  const owner = league.accountOf('owner');
+  await pglite.query(
+    `with r as (insert into site_releases (league_id, number, starting_design, design, published_by_account_id)
+       values ($1, 1, 'crest', $2::jsonb, $3) returning id)
+     insert into sites (league_id, starting_design, design_draft, published_release_id)
+       select $1, 'crest', $2::jsonb, id from r`,
+    [league.leagueId, design, owner],
+  );
+}
+
 async function putLeagueIn(leagueId: string, status: 'archived' | 'suspended') {
   await pglite.exec(`begin; set local session_replication_role = replica;
     update leagues set status = '${status}' where id = '${leagueId}'; commit;`);
@@ -4483,6 +4530,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'leagues.list_divisions',
   'leagues.read_league_settings',
   'leagues.read_setup',
+  'leagues.read_site_draft',
   'leagues.search_by_name',
   'people.get_person',
   'people.list_people',

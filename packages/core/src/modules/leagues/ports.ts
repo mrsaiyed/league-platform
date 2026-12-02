@@ -5,6 +5,7 @@ import type { CommandTx } from '../../command/index.ts';
 import type { AccessReader, ActivityLog } from '../access/index.ts';
 import type {
   DesignDocument,
+  PagesDocument,
   LeagueWording,
   LeagueType,
   SeasonRules,
@@ -345,6 +346,21 @@ export type LeaguesStore = {
    * when another publish took that number first (the transaction is then unusable).
    */
   readonly publishSiteRelease: (release: NewSiteRelease) => Promise<string | 'number-taken'>;
+  /**
+   * The league's latest site release as the database holds it (unchecked: the caller checks
+   * it against the written schemas), or undefined for a league with none (step 2.308).
+   */
+  readonly latestSiteRelease: () => Promise<
+    | { readonly number: number; readonly startingDesign: string; readonly design: unknown }
+    | undefined
+  >;
+  /**
+   * The league's draft pages document as the database holds it (unchecked), or undefined
+   * when the league has no site yet (step 2.308). Never drawn for a visitor (A-9).
+   */
+  readonly sitePagesDraft: () => Promise<unknown>;
+  /** Replaces the draft pages document (already checked); false when the league has no site. */
+  readonly saveSitePagesDraft: (pages: PagesDocument) => Promise<boolean>;
 };
 
 /** A published version of a league's site: today its design only (T3 §10, record 073). */
@@ -354,6 +370,8 @@ export type NewSiteRelease = {
   /** Checked against the written schema (packages/contracts) before it is handed here. */
   readonly design: DesignDocument;
   readonly publishedByAccountId: string;
+  /** The pages document published with it (step 2.308); absent keeps every page in its default. */
+  readonly pages?: PagesDocument | undefined;
 };
 
 /** A division of a season, in or out of the bin (T3 §4, U-12). */

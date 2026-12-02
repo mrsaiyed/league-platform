@@ -122,6 +122,9 @@ export {
   type PublishedSiteDesign,
   type PublishSiteDesignError,
 } from './commands/publish-site-design.ts';
+export { publishSitePages, type PublishSitePagesError } from './commands/publish-site-pages.ts';
+export { readSiteDraft, type SiteDraftView } from './commands/read-site-draft.ts';
+export { saveSitePages, type SaveSitePagesError } from './commands/save-site-pages.ts';
 export {
   setSetting,
   setSettingFor,
