@@ -385,7 +385,12 @@ describe('filter toolbar', () => {
     );
     // There whenever the keyboard is in its picker, mark or no mark (it comes later, so it wins).
     expect(scripted).toMatch(
-      /\.ui-toolbar \.ui-picker:has\(:focus-visible\) button \{\s*opacity: 1;\s*pointer-events: auto;/,
+      /\.ui-toolbar \.ui-picker:has\(:focus-visible\) button \{[^}]*opacity: 1;\s*pointer-events: auto;/,
+    );
+    // And then it stands in the toolbar's row beside its field, never over the page under
+    // it, where it covered the first round's state pill (step 2.190).
+    expect(scripted).toMatch(
+      /\.ui-toolbar \.ui-picker:has\(:focus-visible\) button \{\s*position: static;/,
     );
     expect(scripted.indexOf(".ui-toolbar[data-applies='true'] .ui-picker button")).toBeLessThan(
       scripted.indexOf('.ui-toolbar .ui-picker:has(:focus-visible) button'),
@@ -606,6 +611,16 @@ describe('tables', () => {
       /\.ui-team-cell::after \{[^}]*inset-inline-start: 100%;[^}]*border-inline-start: 1px solid var\(--color-line-strong\);[^}]*opacity: 0;[^}]*animation: ui-table-stuck linear both;\s*animation-timeline: --ui-table-scroll;/,
     );
     expect(displayCss).toMatch(/@keyframes ui-table-stuck \{\s*0% \{\s*opacity: 0;/);
+    // A whole figure more is covered, solid, before it fades: at the far end of the scroll
+    // 110 is not read as "10" (step 2.190).
+    expect(displayCss).toMatch(
+      /\.ui-team-cell::after \{[^}]*inline-size: var\(--step-5\);[^}]*linear-gradient\(to right, var\(--color-panel\) 40%, transparent\)/,
+    );
+    // The keyboard's ring on a note's mark is drawn inside the mark's square, clear of the
+    // last letter of the team's name (step 2.190).
+    expect(displayCss).toMatch(
+      /\.ui-root \.ui-note-mark a:focus-visible \{\s*outline-offset: -3px;/,
+    );
     // Mirrored for right-to-left, and a plain hairline where the scroll cannot be followed.
     expect(displayCss).toMatch(/\[dir='rtl'\] \.ui-team-cell::after \{[^}]*to left/);
     expect(displayCss).toMatch(

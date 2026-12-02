@@ -303,6 +303,11 @@ export const layoutCss = String.raw`
   .ui-stat:nth-child(n + 3) {
     border-block-start: 1px solid var(--color-line);
   }
+  /* An odd one out (a team's three totals at 320 wide) takes the whole last row, so the
+     strip is two even rows and no hole beside it (step 2.190). */
+  .ui-stat-strip:not([data-wrap='true']) > .ui-stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 /* More than four numbers (a team's totals in a sport that keeps many statistics) wrap onto
    further lines of the same strip: as many across as the piece worked out for a phone, so

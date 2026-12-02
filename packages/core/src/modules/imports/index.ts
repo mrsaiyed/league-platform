@@ -25,6 +25,7 @@ export {
   type GetPeopleImportError,
   type PeopleImportView,
 } from './get-people-import.ts';
+export { peopleCountOf, type PeopleCount } from './people-count.ts';
 export {
   peoplePreviewHours,
   unlikelyAge,

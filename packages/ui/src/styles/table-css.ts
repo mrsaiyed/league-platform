@@ -134,18 +134,19 @@ export const tableCss = String.raw`
     position: absolute;
     inset-block: 0;
     inset-inline-start: 100%;
-    inline-size: var(--step-3);
+    inline-size: var(--step-5);
     border-inline-start: 1px solid var(--color-line-strong);
-    /* The panel's own color, thinning: a number scrolled against the column fades into it
-       over a few pixels, and never stands hard against the name. */
-    background: linear-gradient(to right, var(--color-panel), transparent);
+    /* The panel's own color, solid for about a figure's width and then thinning: a number
+       scrolled against the column is covered by a whole figure more and fades out, so at
+       the far end of the scroll 110 is never read as "10" nor 15 as "5" (step 2.190). */
+    background: linear-gradient(to right, var(--color-panel) 40%, transparent);
     opacity: 0;
     pointer-events: none;
     animation: ui-table-stuck linear both;
     animation-timeline: --ui-table-scroll;
   }
   [dir='rtl'] .ui-team-cell::after {
-    background: linear-gradient(to left, var(--color-panel), transparent);
+    background: linear-gradient(to left, var(--color-panel) 40%, transparent);
   }
 }
 /* A browser that cannot follow the scroll gives that column a hairline at all times. */
@@ -534,6 +535,12 @@ export const tableCss = String.raw`
 }
 /* The pull-back is under the same condition as the room it hangs in: a browser that does
    not know ':has()' drops both, and the mark simply takes its own room in the line. */
+/* The keyboard's ring on a mark is drawn inside the mark's own square, which is wide
+   enough to hold it clear of the figure: drawn outside, it covered the last letter of the
+   team's name (step 2.190). */
+.ui-root .ui-note-mark a:focus-visible {
+  outline-offset: -3px;
+}
 .ui-team-cell > [dir]:has(> .ui-note-mark) > .ui-note-mark:last-child a {
   margin-inline-end: calc(-1 * var(--step-5));
 }
