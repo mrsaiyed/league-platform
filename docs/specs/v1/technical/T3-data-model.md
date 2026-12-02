@@ -163,17 +163,17 @@ These are never edited by hand (A-12, S-9). They are rebuilt from games whenever
 
 ## 10. Site and content
 
-| Table                              | What a row is                                        | Key columns                                                                                                           |
-| ---------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `sites`                            | A league's site in its draft state                   | `league_id`, `starting_design`, `design_draft` (JSON), `menu_draft` (JSON), `published_release_id`                    |
-| `pages`                            | A page in its draft state                            | `league_id`, `slug`, `title`, `kind` (standard or custom), `program_id`, `draft` (JSON: the stack of sections)        |
-| `site_releases`                    | A published version of the whole site. Never edited. | `league_id`, `number`, `starting_design`, `design`, `menu`, `pages` (JSON), `published_by_account_id`, `published_at` |
-| `assets`                           | An uploaded image                                    | `league_id`, `path`, `width`, `height`, `alt_text`, `bytes`                                                           |
-| `news_posts`                       | A news post                                          | `slug`, `title`, `body` (JSON), `status`, `pinned`, `published_at`                                                    |
-| `award_types`                      | An award the league gives                            | `name`, `cadence` (per round or per season), `stat_key`, `sort`                                                       |
-| `awards`                           | An award given                                       | `season_id`, `round_id`, `award_type_id`, `person_id`, `team_id`, `note`                                              |
-| `sponsors`                         | A sponsor in a season                                | `season_id`, `name`, `tier`, `logo`, `link`, `division_id`, `team_id`, `sort`                                         |
-| `media_collections`, `media_items` | A named collection and a video link in it            | `name`; `season_id`, `round_id`, `title`, `link`                                                                      |
+| Table                              | What a row is                                                                                                 | Key columns                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `sites`                            | A league's site in its draft state                                                                            | `league_id`, `starting_design`, `design_draft` (JSON), `menu_draft` (JSON), `published_release_id`                    |
+| `pages`                            | A page in its draft state                                                                                     | `league_id`, `slug`, `title`, `kind` (standard or custom), `program_id`, `draft` (JSON: the stack of sections)        |
+| `site_releases`                    | A published version of the whole site. Never edited.                                                          | `league_id`, `number`, `starting_design`, `design`, `menu`, `pages` (JSON), `published_by_account_id`, `published_at` |
+| `assets`                           | An uploaded image                                                                                             | `league_id`, `path`, `width`, `height`, `alt_text`, `bytes`                                                           |
+| `news_posts`                       | A news post                                                                                                   | `slug`, `title`, `body` (JSON), `status`, `pinned`, `published_at`                                                    |
+| `award_types`                      | An award the league gives                                                                                     | `name`, `cadence` (per round or per season), `stat_key`, `sort`                                                       |
+| `awards`                           | An award given                                                                                                | `season_id`, `round_id`, `award_type_id`, `person_id`, `team_id`, `note`                                              |
+| `sponsors`                         | A sponsor in a season (0056, T-935: `logo` and `team_id` come later; a removed one is kept with `removed_at`) | `season_id`, `name`, `tier`, `link`, `division_id`, `sort_order`, `source_key`, `removed_at`                          |
+| `media_collections`, `media_items` | A named collection and a video link in it                                                                     | `name`; `season_id`, `round_id`, `title`, `link`                                                                      |
 
 The public site is always drawn from the latest `site_releases` row, never from drafts (A-9, C-3).
 
