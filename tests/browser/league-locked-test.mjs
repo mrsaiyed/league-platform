@@ -38,7 +38,8 @@ const step = async (name, run) => {
 };
 
 const league = 'old-meadow';
-const lockedLine = 'This league is archived, so nothing here can be changed.';
+const lockedLine =
+  'This league is archived, so nothing here can be changed until it is un-archived.';
 const suspended = 'closed-gate';
 const downLine = 'This league has been taken down, so nothing here can be changed.';
 const notAllowed = 'You are not allowed to do that.';

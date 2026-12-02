@@ -15,6 +15,7 @@ import {
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalKey } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import {
@@ -44,7 +45,9 @@ async function answer(
   const outcome = await requests().once(requestKeyOf(context, fields), () => run(context));
   if (!outcome.ok) {
     const code = outcome.error.code;
-    return refusedWith(code, fields, wrongScorekeeperFields(code), t(scorekeeperProblemKey(code)));
+    // In an archived or suspended league, said by its state (step 2.167).
+    const key = lockedRefusalKey(code, view.context.league.status) ?? scorekeeperProblemKey(code);
+    return refusedWith(code, fields, wrongScorekeeperFields(code), t(key));
   }
   const ports = await webPorts();
   // The name as stored, read now, never from the form.

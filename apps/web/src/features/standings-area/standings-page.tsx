@@ -24,6 +24,7 @@ import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { ListForm, SaidLine, takeNotice, type ListField } from '../list-forms/index.ts';
 import { StaffNotice } from '../staff/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
@@ -82,6 +83,9 @@ export async function StandingsAreaPage({
     );
   }
   const seasonId = seasons.find((s) => s.slug === season.slug)?.id ?? '';
+  // An archived or suspended league (step 2.167): the standings' changes are listed, with
+  // no form the server would refuse; the frame says why once.
+  const locked = leagueLocked(addressee.status);
   const asked = firstValue(search['season']);
   const page = standingsAreaAddress(addressee, asked);
   const publicTable = leagueUrl(addressee, 'standings', {
@@ -158,6 +162,7 @@ export async function StandingsAreaPage({
         ) : (
           adjustments.map((a) => (
             <AdjustmentPart
+              locked={locked}
               key={a.id}
               adjustment={a}
               team={nameOf(a.teamId)}
@@ -194,6 +199,7 @@ export async function StandingsAreaPage({
         ) : (
           levelSets.map((set) => (
             <LevelSetPart
+              locked={locked}
               key={set.teamIds.join('-')}
               set={set}
               nameOf={nameOf}
@@ -210,6 +216,7 @@ export async function StandingsAreaPage({
               <div key={flip.id} className="admin-adjustment" data-unused-flip={flip.id}>
                 <FlipLine flip={flip} names={names(flip.teamIds)} />
                 <RemoveFlip
+                  locked={locked}
                   flip={flip}
                   names={names(flip.teamIds)}
                   permalink={`${page}#${coinFlipsAnchor}`}
@@ -220,115 +227,119 @@ export async function StandingsAreaPage({
           </>
         )}
       </section>
-      <section
-        id={addAdjustmentAnchor}
-        className="staff-panel"
-        aria-labelledby="add-adjustment-title"
-      >
-        <h2 id="add-adjustment-title">{t('adminStandings.add.title')}</h2>
-        {options.length === 0 ? (
-          <p className="staff-quiet">{t('adminStandings.noTeams')}</p>
-        ) : (
-          <ListForm
-            name="add-adjustment"
-            label={t('adminStandings.add.title')}
-            action={addAdjustmentAction}
-            permalink={`${page}#${addAdjustmentAnchor}`}
-            hidden={hidden()}
-            fields={[
-              {
-                kind: 'select',
-                name: 'team',
-                label: t('adminStandings.field.team'),
-                value: options[0]?.value ?? '',
-                options,
-              },
-              count('wins', t('adminStandings.field.winsHelp')),
-              count('losses'),
-              count('ties'),
-              count('points', t('adminStandings.field.pointsHelp')),
-              reasonField(
-                'reason',
-                t('adminStandings.field.reasonHelp'),
-                t('adminStandings.field.reason'),
-              ),
-            ]}
-            button={t('adminStandings.add.submit')}
-          />
-        )}
-      </section>
-      <section
-        id={overturnResultAnchor}
-        className="staff-panel"
-        aria-labelledby="overturn-result-title"
-      >
-        <h2 id="overturn-result-title">{t('adminStandings.overturn.title')}</h2>
-        <p className="staff-quiet">{t('adminStandings.overturn.intro')}</p>
-        {games.length === 0 ? (
-          <p className="staff-quiet">{t('adminStandings.overturn.none')}</p>
-        ) : (
-          <ListForm
-            name="overturn-result"
-            label={t('adminStandings.overturn.title')}
-            action={overturnResultAction}
-            permalink={`${page}#${overturnResultAnchor}`}
-            hidden={hidden()}
-            fields={[
-              {
-                kind: 'select',
-                name: 'game',
-                label: t('adminStandings.field.game'),
-                value: games[0]?.value ?? '',
-                options: games,
-              },
-              reasonField(
-                'reason',
-                t('adminStandings.field.reasonHelp'),
-                t('adminStandings.field.reason'),
-                400,
-              ),
-            ]}
-            button={t('adminStandings.overturn.submit')}
-          />
-        )}
-      </section>
-      <section id={awardGameAnchor} className="staff-panel" aria-labelledby="award-game-title">
-        <h2 id="award-game-title">{t('adminStandings.award.title')}</h2>
-        <p className="staff-quiet">{t('adminStandings.award.intro')}</p>
-        {options.length < 2 ? (
-          <p className="staff-quiet">{t('adminStandings.noTeams')}</p>
-        ) : (
-          <ListForm
-            name="award-game"
-            label={t('adminStandings.award.title')}
-            action={awardGameAction}
-            permalink={`${page}#${awardGameAnchor}`}
-            hidden={hidden()}
-            fields={[
-              {
-                kind: 'select',
-                name: 'winner',
-                label: t('adminStandings.field.winner'),
-                value: options[0]?.value ?? '',
-                options,
-              },
-              {
-                kind: 'select',
-                name: 'loser',
-                label: t('adminStandings.field.loser'),
-                value: options[1]?.value ?? '',
-                options,
-              },
-              reasonField(
-                'reason',
-                t('adminStandings.field.reasonHelp'),
-                t('adminStandings.field.reason'),
-              ),
-            ]}
-            button={t('adminStandings.award.submit')}
-          />
-        )}
-      </section>
+      {locked ? null : (
+        <>
+          <section
+            id={addAdjustmentAnchor}
+            className="staff-panel"
+            aria-labelledby="add-adjustment-title"
+          >
+            <h2 id="add-adjustment-title">{t('adminStandings.add.title')}</h2>
+            {options.length === 0 ? (
+              <p className="staff-quiet">{t('adminStandings.noTeams')}</p>
+            ) : (
+              <ListForm
+                name="add-adjustment"
+                label={t('adminStandings.add.title')}
+                action={addAdjustmentAction}
+                permalink={`${page}#${addAdjustmentAnchor}`}
+                hidden={hidden()}
+                fields={[
+                  {
+                    kind: 'select',
+                    name: 'team',
+                    label: t('adminStandings.field.team'),
+                    value: options[0]?.value ?? '',
+                    options,
+                  },
+                  count('wins', t('adminStandings.field.winsHelp')),
+                  count('losses'),
+                  count('ties'),
+                  count('points', t('adminStandings.field.pointsHelp')),
+                  reasonField(
+                    'reason',
+                    t('adminStandings.field.reasonHelp'),
+                    t('adminStandings.field.reason'),
+                  ),
+                ]}
+                button={t('adminStandings.add.submit')}
+              />
+            )}
+          </section>
+          <section
+            id={overturnResultAnchor}
+            className="staff-panel"
+            aria-labelledby="overturn-result-title"
+          >
+            <h2 id="overturn-result-title">{t('adminStandings.overturn.title')}</h2>
+            <p className="staff-quiet">{t('adminStandings.overturn.intro')}</p>
+            {games.length === 0 ? (
+              <p className="staff-quiet">{t('adminStandings.overturn.none')}</p>
+            ) : (
+              <ListForm
+                name="overturn-result"
+                label={t('adminStandings.overturn.title')}
+                action={overturnResultAction}
+                permalink={`${page}#${overturnResultAnchor}`}
+                hidden={hidden()}
+                fields={[
+                  {
+                    kind: 'select',
+                    name: 'game',
+                    label: t('adminStandings.field.game'),
+                    value: games[0]?.value ?? '',
+                    options: games,
+                  },
+                  reasonField(
+                    'reason',
+                    t('adminStandings.field.reasonHelp'),
+                    t('adminStandings.field.reason'),
+                    400,
+                  ),
+                ]}
+                button={t('adminStandings.overturn.submit')}
+              />
+            )}
+          </section>
+          <section id={awardGameAnchor} className="staff-panel" aria-labelledby="award-game-title">
+            <h2 id="award-game-title">{t('adminStandings.award.title')}</h2>
+            <p className="staff-quiet">{t('adminStandings.award.intro')}</p>
+            {options.length < 2 ? (
+              <p className="staff-quiet">{t('adminStandings.noTeams')}</p>
+            ) : (
+              <ListForm
+                name="award-game"
+                label={t('adminStandings.award.title')}
+                action={awardGameAction}
+                permalink={`${page}#${awardGameAnchor}`}
+                hidden={hidden()}
+                fields={[
+                  {
+                    kind: 'select',
+                    name: 'winner',
+                    label: t('adminStandings.field.winner'),
+                    value: options[0]?.value ?? '',
+                    options,
+                  },
+                  {
+                    kind: 'select',
+                    name: 'loser',
+                    label: t('adminStandings.field.loser'),
+                    value: options[1]?.value ?? '',
+                    options,
+                  },
+                  reasonField(
+                    'reason',
+                    t('adminStandings.field.reasonHelp'),
+                    t('adminStandings.field.reason'),
+                  ),
+                ]}
+                button={t('adminStandings.award.submit')}
+              />
+            )}
+          </section>
+        </>
+      )}
     </main>
   );
 }
@@ -356,7 +367,10 @@ function RemoveFlip({
   names,
   permalink,
   hidden,
+  locked,
 }: {
+  /** An archived or suspended league (step 2.167): no form the server would refuse. */
+  readonly locked: boolean;
   readonly flip: SeasonCoinFlip;
   readonly names: string;
   readonly permalink: string;
@@ -364,23 +378,25 @@ function RemoveFlip({
 }) {
   return (
     <div data-kind="danger" data-remove-flip={flip.id}>
-      <ListForm
-        name="remove-coin-flip"
-        label={t('adminStandings.flip.remove.label', { teams: names })}
-        action={removeCoinFlipAction}
-        permalink={permalink}
-        hidden={hidden}
-        fields={[
-          reasonField(
-            'reason',
-            t('adminStandings.field.removeReasonHelp'),
-            t('adminStandings.field.removeReason'),
-          ),
-        ]}
-        confirm={t('adminStandings.flip.remove.confirm')}
-        button={t('adminStandings.flip.remove.submit')}
-        kind="danger"
-      />
+      {locked ? null : (
+        <ListForm
+          name="remove-coin-flip"
+          label={t('adminStandings.flip.remove.label', { teams: names })}
+          action={removeCoinFlipAction}
+          permalink={permalink}
+          hidden={hidden}
+          fields={[
+            reasonField(
+              'reason',
+              t('adminStandings.field.removeReasonHelp'),
+              t('adminStandings.field.removeReason'),
+            ),
+          ]}
+          confirm={t('adminStandings.flip.remove.confirm')}
+          button={t('adminStandings.flip.remove.submit')}
+          kind="danger"
+        />
+      )}
     </div>
   );
 }
@@ -391,7 +407,10 @@ function LevelSetPart({
   nameOf,
   permalink,
   hidden,
+  locked,
 }: {
+  /** An archived or suspended league (step 2.167): no form the server would refuse. */
+  readonly locked: boolean;
   readonly set: LevelSet;
   readonly nameOf: (teamId: string) => string;
   readonly permalink: string;
@@ -425,40 +444,45 @@ function LevelSetPart({
         <FlipLine flip={set.flip} names={names} />
       )}
       <div data-flip-form="by-hand">
-        <ListForm
-          name="record-coin-flip"
-          label={t('adminStandings.flip.record', { teams: names })}
-          action={recordCoinFlipAction}
-          permalink={permalink}
-          hidden={hidden({ method: 'by-hand' })}
-          fields={[
-            ...order.map(
-              (teamId, i): ListField => ({
-                kind: 'select',
-                name: `place${i + 1}`,
-                label: t('adminStandings.flip.place', { place: String(i + 1) }),
-                value: teamId,
-                options,
-              }),
-            ),
-            note,
-          ]}
-          button={t('adminStandings.flip.submit')}
-        />
+        {locked ? null : (
+          <ListForm
+            name="record-coin-flip"
+            label={t('adminStandings.flip.record', { teams: names })}
+            action={recordCoinFlipAction}
+            permalink={permalink}
+            hidden={hidden({ method: 'by-hand' })}
+            fields={[
+              ...order.map(
+                (teamId, i): ListField => ({
+                  kind: 'select',
+                  name: `place${i + 1}`,
+                  label: t('adminStandings.flip.place', { place: String(i + 1) }),
+                  value: teamId,
+                  options,
+                }),
+              ),
+              note,
+            ]}
+            button={t('adminStandings.flip.submit')}
+          />
+        )}
       </div>
       <div data-flip-form="drawn">
-        <ListForm
-          name="draw-coin-flip"
-          label={t('adminStandings.flip.drawLabel', { teams: names })}
-          action={recordCoinFlipAction}
-          permalink={permalink}
-          hidden={hidden({ method: 'drawn' })}
-          fields={[{ ...note, help: t('adminStandings.flip.drawHelp') }]}
-          button={t('adminStandings.flip.drawSubmit')}
-        />
+        {locked ? null : (
+          <ListForm
+            name="draw-coin-flip"
+            label={t('adminStandings.flip.drawLabel', { teams: names })}
+            action={recordCoinFlipAction}
+            permalink={permalink}
+            hidden={hidden({ method: 'drawn' })}
+            fields={[{ ...note, help: t('adminStandings.flip.drawHelp') }]}
+            button={t('adminStandings.flip.drawSubmit')}
+          />
+        )}
       </div>
       {set.flip === null ? null : (
         <RemoveFlip
+          locked={locked}
           flip={set.flip}
           names={names}
           permalink={permalink}
@@ -475,7 +499,10 @@ function AdjustmentPart({
   paired,
   permalink,
   hidden,
+  locked,
 }: {
+  /** An archived or suspended league (step 2.167): no form the server would refuse. */
+  readonly locked: boolean;
   readonly adjustment: SeasonAdjustment;
   readonly team: string;
   readonly paired: boolean;
@@ -491,23 +518,25 @@ function AdjustmentPart({
       <p dir="auto">{adjustment.reason}</p>
       {!paired ? null : <p className="staff-quiet">{t('adminStandings.pairNote')}</p>}
       <div data-kind="danger">
-        <ListForm
-          name="remove-adjustment"
-          label={t('adminStandings.remove.label', { team })}
-          action={removeAdjustmentAction}
-          permalink={permalink}
-          hidden={hidden}
-          fields={[
-            reasonField(
-              'reason',
-              t('adminStandings.field.removeReasonHelp'),
-              t('adminStandings.field.removeReason'),
-            ),
-          ]}
-          confirm={t('adminStandings.remove.confirm')}
-          button={t('adminStandings.remove.submit')}
-          kind="danger"
-        />
+        {locked ? null : (
+          <ListForm
+            name="remove-adjustment"
+            label={t('adminStandings.remove.label', { team })}
+            action={removeAdjustmentAction}
+            permalink={permalink}
+            hidden={hidden}
+            fields={[
+              reasonField(
+                'reason',
+                t('adminStandings.field.removeReasonHelp'),
+                t('adminStandings.field.removeReason'),
+              ),
+            ]}
+            confirm={t('adminStandings.remove.confirm')}
+            button={t('adminStandings.remove.submit')}
+            kind="danger"
+          />
+        )}
       </div>
     </div>
   );

@@ -7,9 +7,11 @@ import {
   readOnlyLeagueStatuses,
   requestShowsLess,
   type NameRequest,
+  type LeagueStatus,
   type NameRequestReason,
 } from '@srleagues/core';
 import type { TypedFields } from '../list-forms/form-state.ts';
+import { lockedRefusalCode } from '../../server/league-locked.ts';
 
 /** The three choices as the form offers them, "as the league shows everyone" first. */
 export const showAsChoices: readonly NameRequest[] = nameRequests;
@@ -52,10 +54,9 @@ export function nameRequestInputOf(fields: TypedFields): NameRequestInput | unde
 /**
  * The code a refusal is worded by. In an archived or suspended league the command lets a
  * change through only when it shows less of the person (R-26) and otherwise refuses as
- * not allowed: the screen then says why, naming the league's state, instead of "You are
- * not allowed". Any other refusal keeps its own code.
+ * not allowed: the screen then says why, naming the league's state. The one helper decides
+ * (T-916, review of step 2.167, Low 1): this is `lockedRefusalCode`.
  */
-export function nameRequestRefusalCode(code: string, leagueStatus: string): string {
-  if (code !== 'not-allowed' || !readOnlyLeagueStatuses.includes(leagueStatus)) return code;
-  return leagueStatus === 'archived' ? 'league-archived' : 'league-suspended';
+export function nameRequestRefusalCode(code: string, leagueStatus: LeagueStatus): string {
+  return lockedRefusalCode(code, leagueStatus);
 }

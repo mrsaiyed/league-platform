@@ -9,6 +9,7 @@ import { redirect } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { importSaid, noImport } from './import-notice.ts';
 import {
@@ -30,7 +31,7 @@ async function act(action: ImportAction, form: FormData): Promise<never> {
   const view = await loadLeaguePage(text['league'] ?? '', 'admin', 'schedule');
   const { fixtureImport } = await webPorts();
   const context = commandContextOf(view.context);
-  const result: ImportActionResult = await (async () => {
+  const answered: ImportActionResult = await (async () => {
     if (upload !== undefined && upload.size > maxUploadBytes) {
       return { ok: false, code: 'file-too-large' };
     }
@@ -43,6 +44,10 @@ async function act(action: ImportAction, form: FormData): Promise<never> {
     const season = await fixtureImport.currentSeasonOf(context.leagueId);
     return runImportAction(action, { text, file }, context, fixtureImport.deps, season?.id);
   })();
+  // In an archived or suspended league, said by its state (step 2.167).
+  const result: ImportActionResult = answered.ok
+    ? answered
+    : { ...answered, code: lockedRefusalCode(answered.code, view.context.league.status) };
   const query = new URLSearchParams();
   const shown = result.importId;
   if (shown !== undefined && shown !== '') query.set('import', shown);

@@ -4,6 +4,7 @@ import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import type { ImportNames } from '../../server/fixture-import-ports.ts';
 import { leagueClockText, leagueDayText, timesAreText } from '../../server/game-when.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t } from '../../server/messages.ts';
 import { IntoView, takeNotice } from '../list-forms/index.ts';
@@ -310,7 +311,9 @@ export async function ImportPage({
           )}
         </IntoView>
       )}
-      {season === undefined ? (
+      {/* An archived or suspended league (step 2.167): no upload, apply, undo or discard,
+          which would be refused; the frame says why once. */}
+      {leagueLocked(addressee.status) ? null : season === undefined ? (
         <EmptyPanel text={t('admin.import.noSeason')} />
       ) : (
         <>

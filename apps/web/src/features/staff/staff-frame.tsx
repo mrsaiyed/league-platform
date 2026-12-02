@@ -33,7 +33,14 @@ import { requestPath, signedInEmail } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
 import { settingAddress } from '../settings-area/index.ts';
-import { accountMenuOf, displayStylesheet, SiteFooter } from '../shell/index.ts';
+import {
+  accountMenuOf,
+  displayStylesheet,
+  legalContactAnchor,
+  legalNoteHref,
+  SiteFooter,
+} from '../shell/index.ts';
+import { mayOpenExport } from '../../server/exports.ts';
 import { adminSeasonChoice, SeasonPickerForm } from './admin-season-picker.tsx';
 import { CloseWhenLeft } from './close-when-left.tsx';
 import { lockedLineKey } from '../../server/league-locked.ts';
@@ -80,16 +87,18 @@ function StatusLink({
   readonly exportAt: string | null;
   readonly inStrip?: boolean;
 }) {
+  const writeToAt = `${legalNoteHref('privacy', null)}#${legalContactAnchor}`;
   const words =
     status === 'draft'
       ? t('shell.draftNoticePublish')
       : status === 'archived'
         ? t('shell.archivedNoticeUnarchive')
         : status === 'suspended'
-          ? t('shell.suspendedNoticeExport')
+          ? t(exportAt === null ? 'shell.suspendedNoticeWriteTo' : 'shell.suspendedNoticeExport')
           : null;
-  // A suspended league's banner promises an export (S-277): it leads to it (step 2.132).
-  const href = status === 'suspended' ? exportAt : publishAt;
+  // A suspended league's banner promises an export (S-277): it leads to it (step 2.132), or,
+  // for staff whose role cannot open Export, to who to write to (step 2.135's page).
+  const href = status === 'suspended' ? (exportAt ?? writeToAt) : publishAt;
   return words === null || href === null ? null : (
     <>
       {' '}
@@ -151,12 +160,15 @@ export async function StaffFrame({
   const publishAt = view.areas.includes('settings')
     ? `${settingAddress(league, 'privacy', 'publish')}#publish`
     : null;
-  const exportAt = view.areas.includes('settings')
-    ? leagueUrl(league, 'admin-area', { area: 'settings', subpath: ['export'] })
-    : null;
+  // Only for whoever Export itself lets in (`league.export` at the league), not everyone
+  // who may open League settings (review of step 2.167, M2).
+  const ports = await webPorts();
+  const exportAt =
+    league.status === 'suspended' && (await mayOpenExport(view.context, ports.exports))
+      ? leagueUrl(league, 'admin-area', { area: 'settings', subpath: ['export'] })
+      : null;
   // Under the banner of every admin page of an archived or suspended league (step 2.167).
   const locked = lockedLineKey(league.status);
-  const ports = await webPorts();
   // The season shown: a team's or a game's own (T-871), else the address's (step 2.129).
   const choice = await adminSeasonChoice(view, path);
   // The league's crest (step 2.274), as the site header draws it; its initials otherwise.

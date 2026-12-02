@@ -15,7 +15,9 @@ import {
   type CommandDeps,
   type LeaguesTx,
   type StandingsTx,
+  type LeagueStatus,
 } from '@srleagues/core';
+import { lockedRefusalKey } from '../../server/league-locked.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { typedOnly, type PartState, type TypedFields } from './part-form-state.ts';
 import { askHeading, moveLines, wrongSaid, type MovedTeam } from './part-words.ts';
@@ -34,6 +36,8 @@ export type PartSaveDeps = {
   readonly seasons: CommandDeps<LeaguesTx & StandingsTx>;
   /** The season's teams by id, with their division's name where it has one. */
   readonly teamsOf: (seasonId: string) => Promise<ReadonlyMap<string, MovedTeam>>;
+  /** The league's state: a refusal in an archived or suspended one is said by it (step 2.167). */
+  readonly leagueStatus?: LeagueStatus;
 };
 
 export type PartSaveResult =
@@ -49,7 +53,12 @@ export type PartSaveResult =
 /** The refusals the screen has words of its own for; anything else is "could not be saved". */
 const refusalCodes = ['changed-since-read', 'not-allowed', 'season-not-found'] as const;
 
-function refusedFor(code: string, typed: TypedFields): PartSaveResult {
+function refusedFor(
+  code: string,
+  typed: TypedFields,
+  leagueStatus: LeagueStatus = 'live',
+): PartSaveResult {
+  const locked = lockedRefusalKey(code, leagueStatus);
   const known = refusalCodes.find((c) => c === code);
   return {
     kind: 'answer',
@@ -59,7 +68,7 @@ function refusedFor(code: string, typed: TypedFields): PartSaveResult {
       kind: 'refused',
       typed,
       wrong: [],
-      said: t(`seasonSettings.refused.${known ?? 'other'}` as TextKey),
+      said: t(locked ?? (`seasonSettings.refused.${known ?? 'other'}` as TextKey)),
       // Changed meanwhile (T-418): beside each box that differs, what is saved now.
       ...(code === 'changed-since-read'
         ? {
@@ -106,7 +115,7 @@ export async function runPartSave(
     return refusedFor('invalid-input', typed);
   }
   const read = await getSeason(context, { seasonId }, deps.seasons);
-  if (!read.ok) return refusedFor(read.error.code, typed);
+  if (!read.ok) return refusedFor(read.error.code, typed, deps.leagueStatus);
   const season = read.value;
 
   // "No, change the rules": the boxes again, as they were typed.
@@ -134,7 +143,7 @@ export async function runPartSave(
     if (saved.error.code === 'season-dates-out-of-order') {
       return wrongBoxes([{ field: 'endsOn', why: 'datesOrder' }], typed);
     }
-    return refusedFor(saved.error.code, typed);
+    return refusedFor(saved.error.code, typed, deps.leagueStatus);
   }
 
   const reading = rulesFromPart(part, season.rules, typed);
@@ -170,6 +179,6 @@ export async function runPartSave(
     case 'unique-jerseys-clash':
       return wrongBoxes([{ field: 'uniqueJerseys', why: 'uniqueJerseys' }], typed);
     default:
-      return refusedFor(saved.error.code, typed);
+      return refusedFor(saved.error.code, typed, deps.leagueStatus);
   }
 }

@@ -22,6 +22,7 @@ import {
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalKey } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import {
@@ -48,6 +49,7 @@ async function venuesOf(fields: TypedFields) {
     context,
     deps: (await webPorts()).scheduleAdmin.deps,
     page: venuesAddress(view.context.league),
+    status: view.context.league.status,
   };
 }
 
@@ -60,7 +62,7 @@ async function answer(
   saved: (value: unknown) => Saved,
   putBack = false,
 ): Promise<FormState> {
-  const { context, page } = await venuesOf(fields);
+  const { context, page, status } = await venuesOf(fields);
   const outcome = await requests().once(requestKeyOf(context, fields), () => run(context));
   if (!outcome.ok) {
     const code = outcome.error.code;
@@ -68,7 +70,8 @@ async function answer(
       code,
       fields,
       wrongVenueFields(code, form, fields),
-      t(venueProblemKey(code, form, fields, putBack)),
+      // In an archived or suspended league, said by its state (step 2.167).
+      t(lockedRefusalKey(code, status) ?? venueProblemKey(code, form, fields, putBack)),
     );
   }
   const { thing, said, at } = saved(outcome.value);

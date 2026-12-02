@@ -25,3 +25,17 @@ export function lockedRefusalCode(code: string, status: LeagueStatus): string {
   if (code !== 'not-allowed' || !leagueLocked(status)) return code;
   return status === 'archived' ? 'league-archived' : 'league-suspended';
 }
+
+/**
+ * The words of a refusal in a locked league, by the same path (`lockedRefusalCode`): an
+ * area whose refusals have words of their own ("You cannot change the league's venues.")
+ * says the league's state instead when the league is archived or suspended, so none of a
+ * locked league's staff meets a refusal worded by their role. Undefined otherwise: the
+ * area's own words stand.
+ */
+export function lockedRefusalKey(code: string, status: LeagueStatus): TextKey | undefined {
+  const locked = lockedRefusalCode(code, status);
+  if (locked === 'league-archived') return 'error.league-archived';
+  if (locked === 'league-suspended') return 'error.league-suspended';
+  return undefined;
+}

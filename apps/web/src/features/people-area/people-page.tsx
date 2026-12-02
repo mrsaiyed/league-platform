@@ -22,6 +22,7 @@ import { addPersonAction, putBackPersonAction, searchPeopleAction } from './acti
 import { addPersonAnchor } from './anchors.ts';
 import { personFormWords } from './form-words.ts';
 import { peopleAskOf, peoplePageSize, readPeopleList, type PeopleAsk } from './people-view.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { PersonForm } from './person-form.tsx';
 import { notPutBackText } from './refusal-text.ts';
 import { TableReviewList, tableReviewNoticeText } from './table-review-list.tsx';
@@ -49,6 +50,7 @@ export async function PeoplePage({
   ]);
   // The private boxes of the add form only for a role that may set them: the same rule the
   // people commands use (league-wide people.read_sensitive, R-16).
+  const locked = leagueLocked(here.status);
   const mayEnterPrivate =
     holder !== undefined && allows(holder, 'people.read_sensitive', leagueScope);
   const noticeHolder = noticeHolderOf(context);
@@ -193,7 +195,9 @@ export async function PeoplePage({
       </section>
 
       {/* Step 2.71: the players added at a scorer's table who wait for review (S-6). */}
-      {ask.walkUps ? <TableReviewList context={context} league={here} /> : null}
+      {/* An archived or suspended league (step 2.167): no review or add form, which the
+          server would refuse; the frame says why once. */}
+      {ask.walkUps && !locked ? <TableReviewList context={context} league={here} /> : null}
 
       <List
         ask={ask}
@@ -204,22 +208,24 @@ export async function PeoplePage({
         teamsByPerson={teamsByPerson}
       />
 
-      <div id={addPersonAnchor} className="admin-add-team">
-        <section className="staff-panel admin-team-part">
-          <h2>{t('adminPeople.add.title')}</h2>
-          <PersonForm
-            action={addPersonAction}
-            permalink={`${listUrl}#${addPersonAnchor}`}
-            hidden={{ league: here.slug, [requestTokenField]: crypto.randomUUID() }}
-            values={toAdd}
-            privateDetails={
-              mayEnterPrivate ? { contactEmail: '', birthDate: '', child: '' } : undefined
-            }
-            today={(await ports.publicSchedule.clockOf(here.id)).today}
-            words={personFormWords(t('adminPeople.add.submit'))}
-          />
-        </section>
-      </div>
+      {locked ? null : (
+        <div id={addPersonAnchor} className="admin-add-team">
+          <section className="staff-panel admin-team-part">
+            <h2>{t('adminPeople.add.title')}</h2>
+            <PersonForm
+              action={addPersonAction}
+              permalink={`${listUrl}#${addPersonAnchor}`}
+              hidden={{ league: here.slug, [requestTokenField]: crypto.randomUUID() }}
+              values={toAdd}
+              privateDetails={
+                mayEnterPrivate ? { contactEmail: '', birthDate: '', child: '' } : undefined
+              }
+              today={(await ports.publicSchedule.clockOf(here.id)).today}
+              words={personFormWords(t('adminPeople.add.submit'))}
+            />
+          </section>
+        </div>
+      )}
     </main>
   );
 }

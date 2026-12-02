@@ -33,7 +33,14 @@ export function notPutBackText(said: string, name: string | undefined): string |
   const problem =
     said === 'notPutBack.person-profile-taken'
       ? t('error.leagues.restore_person.person-profile-taken')
-      : t('error.leagues.restore_person.person-not-found');
+      : said === 'notPutBack.league-archived' || said === 'notPutBack.league-suspended'
+        ? // An archived or suspended league (step 2.167): said by its state.
+          t(
+            said === 'notPutBack.league-archived'
+              ? 'error.league-archived'
+              : 'error.league-suspended',
+          )
+        : t('error.leagues.restore_person.person-not-found');
   return name === undefined || name === ''
     ? t('adminPeople.putBack.notPutBack', { problem })
     : t('adminPeople.putBack.notPutBackNamed', { name: nameBeforeStop(name), problem });
@@ -53,6 +60,10 @@ export function erasureRefusalText(code: string): string {
       return t('adminPeople.erase.refused.forbidden');
     case 'already-erased':
       return t('adminPeople.erase.refused.already-erased');
+    // An archived or suspended league (step 2.167): said by its state.
+    case 'league-archived':
+    case 'league-suspended':
+      return t(`error.${code}`);
     case 'person-not-found':
       return t('adminPeople.erase.refused.person-not-found');
     default:

@@ -5,7 +5,7 @@
 // sentences around them (privacy-notes.ts, record 065). The words are given as
 // a function so a test can draw a setting that has no words of its own.
 import { randomUUID } from 'node:crypto';
-import type { LeagueSettingRow } from '@srleagues/core';
+import { declaredSettings, type LeagueSettingRow } from '@srleagues/core';
 import { requestTokenField } from '../../server/same-request.ts';
 import { ListForm, SaidLine, type ListField } from '../list-forms/index.ts';
 import { saveSettingAction } from './actions.ts';
@@ -236,6 +236,11 @@ export function noteLines(said: readonly Line[] | undefined, say: Say) {
   ));
 }
 
+/** Whether a setting can be changed toward less shown in a locked league (R-26). */
+function showsLessAllowed(key: string): boolean {
+  return (declaredSettings.get(key)?.protectiveOrder.length ?? 0) > 0;
+}
+
 export function SettingForms({
   rows,
   league,
@@ -245,7 +250,13 @@ export function SettingForms({
   saved,
   short,
   areaNotes = true,
+  locked = false,
 }: {
+  /**
+   * An archived or suspended league (step 2.167): only a setting that can show less of
+   * people (R-26, its protective order) keeps its form; any other is drawn as it stands.
+   */
+  readonly locked?: boolean;
   readonly rows: readonly LeagueSettingRow[];
   /** Whether each group's own sentences are said (a setting's own page says them once, T-822). */
   readonly areaNotes?: boolean;
@@ -292,7 +303,8 @@ export function SettingForms({
                   {saved.text}
                 </SaidLine>
               ) : null}
-              {notes.rows?.[row.key]?.offered === false ? null : row.field.kind === 'other' ? (
+              {notes.rows?.[row.key]?.offered === false ? null : row.field.kind === 'other' ||
+                (locked && !showsLessAllowed(row.key)) ? (
                 // Nothing this screen can set: its name and how it stands, no button.
                 <div className="staff-form">
                   <p className="settings-name">{short?.(row)?.name ?? say(row.label)}</p>

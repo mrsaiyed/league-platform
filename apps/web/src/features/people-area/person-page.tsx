@@ -45,6 +45,7 @@ import {
 import { EraseForm } from './erase-form.tsx';
 import { personFormWords } from './form-words.ts';
 import { readPerson, type PersonView } from './people-view.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { PersonForm } from './person-form.tsx';
 import { NameRequestForm } from './name-request-form.tsx';
 import { showAsChoicesFor } from './name-request.ts';
@@ -98,6 +99,7 @@ export async function PersonPage({
   const erased =
     person.firstName === '' && person.lastName === '' && person.visibility === 'removed';
   const access = await (await webPorts()).accessOf(context);
+  const locked = leagueLocked(here.status);
   const mayErase =
     !erased &&
     access !== undefined &&
@@ -131,28 +133,36 @@ export async function PersonPage({
 
       <section id={detailsAnchor} className="staff-panel admin-team-part">
         <h2>{t('adminPeople.details.title')}</h2>
-        <PersonForm
-          action={savePersonAction}
-          permalink={`${pageUrl}#${detailsAnchor}`}
-          hidden={{
-            league: here.slug,
-            personId: person.id,
-            version: String(person.version),
-            [requestTokenField]: crypto.randomUUID(),
-          }}
-          values={{ firstName: person.firstName, lastName: person.lastName }}
-          privateDetails={person.private}
-          childNote={treatmentLineOf(person, leagueToday, {
-            id: here.id,
-            audience: shownBy.audience,
-            policy: shownBy.namePolicy,
-          })}
-          nameRequest={nameRequestLineOf(person)}
-          saved={said}
-          today={leagueToday}
-          words={personFormWords(t('adminPeople.save.submit'))}
-          main
-        />
+        {/* An archived or suspended league (step 2.167): the name as it stands, no form the
+            server would refuse; the frame says why once. */}
+        {locked ? (
+          <p dir="auto" data-person-read-only="">
+            {`${person.firstName} ${person.lastName}`.trim()}
+          </p>
+        ) : (
+          <PersonForm
+            action={savePersonAction}
+            permalink={`${pageUrl}#${detailsAnchor}`}
+            hidden={{
+              league: here.slug,
+              personId: person.id,
+              version: String(person.version),
+              [requestTokenField]: crypto.randomUUID(),
+            }}
+            values={{ firstName: person.firstName, lastName: person.lastName }}
+            privateDetails={person.private}
+            childNote={treatmentLineOf(person, leagueToday, {
+              id: here.id,
+              audience: shownBy.audience,
+              policy: shownBy.namePolicy,
+            })}
+            nameRequest={nameRequestLineOf(person)}
+            saved={said}
+            today={leagueToday}
+            words={personFormWords(t('adminPeople.save.submit'))}
+            main
+          />
+        )}
         {firstChild ? (
           <p role="status" data-says="first-child">
             {t('adminPeople.firstChild')}
@@ -262,38 +272,40 @@ export async function PersonPage({
         )}
       </section>
 
-      <section id={removeAnchor} className="staff-panel admin-team-part" data-kind="danger">
-        <h2>{t('adminPeople.remove.title')}</h2>
-        <p className="staff-quiet">{t('adminPeople.remove.body')}</p>
-        {teams.length > 0 ? (
-          // While they are on a roster the command refuses: say so, and where to go, in
-          // place of a tick and a button that could only be refused.
-          <div data-on-roster="true">
-            <p>{t('adminPeople.remove.onRoster')}</p>
-            <ul>
-              {teams.map((team) => (
-                <li key={team.id}>
-                  <a href={leagueUrl(here, 'admin-area', { area: 'teams', subpath: [team.id] })}>
-                    {team.name}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <RemoveForm
-            action={removePersonAction}
-            permalink={`${pageUrl}#${removeAnchor}`}
-            hidden={{
-              league: here.slug,
-              personId: person.id,
-              [requestTokenField]: crypto.randomUUID(),
-            }}
-            confirm={t('adminPeople.remove.confirm')}
-            submit={t('adminPeople.remove.submit')}
-          />
-        )}
-      </section>
+      {locked ? null : (
+        <section id={removeAnchor} className="staff-panel admin-team-part" data-kind="danger">
+          <h2>{t('adminPeople.remove.title')}</h2>
+          <p className="staff-quiet">{t('adminPeople.remove.body')}</p>
+          {teams.length > 0 ? (
+            // While they are on a roster the command refuses: say so, and where to go, in
+            // place of a tick and a button that could only be refused.
+            <div data-on-roster="true">
+              <p>{t('adminPeople.remove.onRoster')}</p>
+              <ul>
+                {teams.map((team) => (
+                  <li key={team.id}>
+                    <a href={leagueUrl(here, 'admin-area', { area: 'teams', subpath: [team.id] })}>
+                      {team.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <RemoveForm
+              action={removePersonAction}
+              permalink={`${pageUrl}#${removeAnchor}`}
+              hidden={{
+                league: here.slug,
+                personId: person.id,
+                [requestTokenField]: crypto.randomUUID(),
+              }}
+              confirm={t('adminPeople.remove.confirm')}
+              submit={t('adminPeople.remove.submit')}
+            />
+          )}
+        </section>
+      )}
 
       {mayErase ? (
         <section id={eraseAnchor} className="staff-panel admin-team-part" data-kind="danger">

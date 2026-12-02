@@ -25,6 +25,7 @@ import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import type { SavedNotice } from '../../server/saved-notice.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { ListForm, SaidLine, takeNotice } from '../list-forms/index.ts';
 import { StaffNotice } from '../staff/index.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
@@ -110,6 +111,7 @@ export async function ScorekeepersPage({
         ) : (
           listed.value.games.map((game) => (
             <GamePart
+              locked={leagueLocked(addressee.status)}
               key={game.gameId}
               game={game}
               people={listed.value.people}
@@ -134,7 +136,10 @@ function GamePart({
   notice,
   page,
   hidden,
+  locked,
 }: {
+  /** An archived or suspended league (step 2.167): who keeps score is listed, no form. */
+  readonly locked: boolean;
   readonly game: GameScorekeepers;
   readonly people: readonly PossibleScorekeeper[];
   readonly names: GameNames;
@@ -197,25 +202,27 @@ function GamePart({
               data-person={nameOf(accountId)}
             >
               <span dir="auto">{nameOf(accountId)}</span>
-              <ListForm
-                name="unassign-scorekeeper"
-                label={t('adminScorekeepers.remove.label', {
-                  name: nameOf(accountId),
-                  game: title,
-                })}
-                action={unassignScorekeeperAction}
-                // Its own place: with scripts off, React gives a refusal back to the form
-                // whose action and permalink match, so each form has its own.
-                permalink={`${page}#${assignedAnchor(game.gameId, accountId)}`}
-                hidden={hidden({ game: game.gameId, account: accountId })}
-                button={t('adminScorekeepers.remove.submit')}
-                kind="quiet"
-              />
+              {locked ? null : (
+                <ListForm
+                  name="unassign-scorekeeper"
+                  label={t('adminScorekeepers.remove.label', {
+                    name: nameOf(accountId),
+                    game: title,
+                  })}
+                  action={unassignScorekeeperAction}
+                  // Its own place: with scripts off, React gives a refusal back to the form
+                  // whose action and permalink match, so each form has its own.
+                  permalink={`${page}#${assignedAnchor(game.gameId, accountId)}`}
+                  hidden={hidden({ game: game.gameId, account: accountId })}
+                  button={t('adminScorekeepers.remove.submit')}
+                  kind="quiet"
+                />
+              )}
             </li>
           ))}
         </ul>
       )}
-      {first === undefined ? (
+      {locked ? null : first === undefined ? (
         <p className="staff-quiet">{t('adminScorekeepers.noOneElse')}</p>
       ) : (
         <div id={assignAnchor(game.gameId)}>
