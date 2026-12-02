@@ -1,6 +1,8 @@
 // Steps 2.302 and 2.303 (S-298): Admin → Schedule's "Playoffs" switch marks a round, asks a
 // reason once a game of it is decided, and takes the mark off; the public standings say they
-// count the regular season only, and a game of a marked round says "Playoffs" on its page.
+// count the regular season only, and a game of a marked round says "Playoffs" on its page;
+// the statistics page, a player's page and a team's statistics offer "Regular season ·
+// Playoffs · All", starting on the regular season.
 // In a real browser at phone width (390), with scripts off (plain forms) and on, on the web
 // app's made-up stand-in (APP_ENV=test); nothing leaves this computer and every team and
 // game is made up. Builds the app first unless given --no-build; --dev runs `next dev`.
@@ -118,6 +120,49 @@ if (built) {
         (await kept.count()) === 1 && (await kept.getAttribute('value')) === 'playoff',
       );
     }
+
+    // A player's page and a team's statistics (step 2.304's brief, item 4): the same picker,
+    // reached from the marked game's own page, with scripts off.
+    const stagePage = async (what, address, id) => {
+      at = `the stage picker on ${what}`;
+      await page.goto(address);
+      const pick = page.locator(`select#${id}`);
+      note(`${what} offers the stage`, (await pick.count()) === 1, address);
+      if ((await pick.count()) !== 1) return;
+      note(`${what} starts on the regular season`, (await pick.inputValue()) === 'regular');
+      const words = await pick.locator('option').allTextContents();
+      note(`${what} says it in words`, words.join('|') === 'Regular season|Playoffs|All');
+      const regular = await page.locator('main').innerText();
+      await pick.selectOption('playoff');
+      await tap(page.locator(`form:has(select#${id}) button[type="submit"]`));
+      note(`${what} keeps the choice in the address`, /[?&]stage=playoff\b/.test(page.url()));
+      note(
+        `${what} draws it chosen`,
+        (await page.locator(`select#${id}`).inputValue()) === 'playoff',
+      );
+      const playoffs = await page.locator('main').innerText();
+      note(`${what} shows other numbers for the playoffs`, playoffs !== regular);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      note(`${what} is no wider than the phone`, wide <= screen.width, String(wide));
+    };
+    // Who played in the marked round: the statistics page's playoff rows link them.
+    await page.goto(`${origin}/north-valley/stats?stage=playoff`);
+    const playerHref = await page
+      .locator('main a[href*="/north-valley/players/"]')
+      .first()
+      .getAttribute('href');
+    const teamHref = await page
+      .locator('main a[href*="/north-valley/teams/"]')
+      .first()
+      .getAttribute('href');
+    note(
+      'the playoff statistics link a player and a team',
+      playerHref !== null && teamHref !== null,
+    );
+    if (playerHref !== null)
+      await stagePage("a player's page", new URL(playerHref, origin).href, 'player-stage');
+    if (teamHref !== null)
+      await stagePage("a team's statistics", new URL(teamHref, origin).href, 'team-stage');
 
     at = 'taking the mark off with scripts on';
     const live = await browser.newContext({ viewport: screen });
