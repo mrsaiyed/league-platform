@@ -108,7 +108,7 @@ export const migrationCatalog: MigrationCatalog = {
     { table: 'public.league_slug_history', column: 'league_id', place: 2 },
     { table: 'public.leagues', column: 'id', place: 1 },
     { table: 'public.logos', column: 'league_id', place: 2 },
-    { table: 'public.old_site_plays', column: 'league_id', place: 1 },
+    { table: 'public.old_site_plays', column: 'league_id', place: 2 },
     { table: 'public.people', column: 'league_id', place: 2 },
     { table: 'public.player_game_stats', column: 'league_id', place: 2 },
     { table: 'public.programs', column: 'league_id', place: 2 },

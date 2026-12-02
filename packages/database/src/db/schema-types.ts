@@ -333,6 +333,7 @@ export interface LogosTable {
 }
 
 export interface OldSitePlaysTable {
+  id: Generated<string>;
   league_id: string;
   game_id: string;
   plays: ColumnType<JsonValue, JsonObject, JsonObject>;

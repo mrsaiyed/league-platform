@@ -10,18 +10,21 @@
 --
 -- A league's rows like any other: the league fence (row-level security, forced), select
 -- and insert for app_user (a transfer that finds a game's row leaves it as it is), no
--- update, no delete (the game's removal and a league's purge remove them, below).
+-- update, no delete (the game's removal and a league's purge remove them, below). Never
+-- changed once made, so no version and no updated_at (like the history tables).
 -- `league_rows` and `purge_deleted_league` are 0056's with the table added (before games).
 --
 -- Made once: the table is new; functions are replaced. Nothing is dropped or renamed
 -- (T-183).
 
 create table public.old_site_plays (
+  id uuid primary key default public.uuid_v7(),
   league_id uuid not null references public.leagues (id),
   game_id uuid not null,
   plays jsonb not null,
   created_at timestamptz not null default now(),
-  constraint old_site_plays_pkey primary key (league_id, game_id),
+  -- One row per game: a second transfer's insert meets this and leaves the row as it is.
+  constraint old_site_plays_game_key unique (league_id, game_id),
   constraint old_site_plays_game foreign key (league_id, game_id)
     references public.games (league_id, id) on delete cascade,
   constraint old_site_plays_plays_list check (
