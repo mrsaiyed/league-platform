@@ -29,11 +29,9 @@ export async function listGameNames(
 ): Promise<GameNamesRows> {
   if (gameIds.length === 0) return { teams: [], seasons: [], assignments: [] };
   const tx = transactionOf(scope);
-  const shown = () =>
-    tx
-      .selectFrom('games')
-      .where('league_id', '=', scope.leagueId)
-      .where('id', 'in', [...gameIds]);
+  // The games named, by id alone: each read below keeps to the scope's league by its own
+  // filter, so another league's game id among them names nothing (T-28).
+  const shown = () => tx.selectFrom('games').where('id', 'in', [...gameIds]);
   // Bounded: the two teams of each game named, and gameIds is the games one page shows.
   const teams = await tx
     .selectFrom('teams')

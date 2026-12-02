@@ -166,7 +166,8 @@ describe('listGameNames', () => {
         .selectFrom('game_assignments')
         .select('league_id')
         .execute(),
-      listed: await namesOfA(scope),
+      // League B's game asked for too: only the query's own filters keep its rows out.
+      listed: await listGameNames(scope, [...bothOfA(), ids['Other Winter game'] ?? '']),
     }));
     // The unfenced transaction does see league B, so only the query's filters keep it out.
     for (const rows of [result.teams, result.seasons, result.assignments]) {

@@ -469,12 +469,17 @@ describe('databasePorts (record 055)', () => {
     // The games commands' transaction is the league's own: the owner's list answers.
     const listed = await listGamesNeedingResult(owner, {}, ports.games.deps);
     expect(listed).toMatchObject({ ok: true, value: { seesEveryGame: true } });
-    const names = await ports.games.namesOf(
-      leagueId,
-      listed.ok ? listed.value.games.map((g) => g.id) : [],
-    );
-    expect(Object.values(names.teams)).toContain('Lakeside Herons');
-    expect(Object.values(names.seasons)).toContain('Winter Season');
+    // The names beside the games a page shows, and only those (step 2.216, T-908): asked for
+    // no game, it names nothing, though the league has teams and a season. Named games'
+    // teams, seasons and scorekeepers are database-games.test.ts.
+    const names = await ports.games.namesOf(leagueId, []);
+    expect(names).toMatchObject({ teams: {}, seasons: {}, scorekeepers: {} });
+    const teams = await database.withTransaction(db, { leagueId }, async (scope) => {
+      const seasons = await database.listLeagueSeasons(scope);
+      const current = seasons.find((x) => x.isCurrent)?.id ?? '';
+      return database.listScheduleTeams(scope, current);
+    });
+    expect(teams.map((t) => t.name)).toContain('Lakeside Herons');
     // The rest is database-games.test.ts.
   });
 
