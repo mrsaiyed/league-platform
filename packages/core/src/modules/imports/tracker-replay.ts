@@ -79,6 +79,22 @@ const StoredState = z.looseObject({
 });
 const Uuid = z.uuid();
 
+/**
+ * One stored action checked against the tracker's own command shape: `{ at, input }` or,
+ * in older rows, the input alone. Null when it is not one. The transfer of the old site's
+ * play-by-play (step 2.284) reads its logs' actions through this same reader.
+ */
+export function readStoredAction(
+  command: unknown,
+): { readonly input: TrackerInput; readonly at: number | null } | null {
+  const stored = Stored.safeParse(command);
+  if (!stored.success) return null;
+  const value = stored.data;
+  return 'input' in value
+    ? { input: value.input, at: value.at ?? null }
+    : { input: value, at: null };
+}
+
 /** A tracker game's stored actions, checked and made ready to send. */
 export function readReplay(
   game: TrackerGame,
@@ -89,14 +105,13 @@ export function readReplay(
   if (!state.success) return { ok: false, problem: { kind: 'unreadable-state' } };
   const steps: StoredStep[] = [];
   for (const event of [...game.events].sort((a, b) => a.seq - b.seq)) {
-    const stored = Stored.safeParse(event.command);
+    const stored = readStoredAction(event.command);
     const accepted = Date.parse(event.acceptedAt);
-    if (!stored.success || Number.isNaN(accepted) || !Uuid.safeParse(event.commandId).success) {
+    if (stored === null || Number.isNaN(accepted) || !Uuid.safeParse(event.commandId).success) {
       return { ok: false, problem: { kind: 'unreadable-action', seq: event.seq } };
     }
-    const value = stored.data;
-    const input = 'input' in value ? value.input : value;
-    const tapped = 'input' in value ? (value.at ?? accepted) : accepted;
+    const input = stored.input;
+    const tapped = stored.at ?? accepted;
     steps.push({
       commandId: event.commandId.toLowerCase(),
       seq: event.seq,

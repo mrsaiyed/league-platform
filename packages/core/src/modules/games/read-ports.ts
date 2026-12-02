@@ -37,6 +37,12 @@ export type GamePersonRecord = {
 };
 
 export type GamesReadStore = {
+  /**
+   * The game's plays from the old site (step 2.284, T-936), as a transfer kept them: the
+   * engine's plays, each player by a person id or null. Undefined when it has none. Only
+   * the game's page asks; a store that keeps none leaves it out.
+   */
+  readonly oldSitePlays?: (gameId: string) => Promise<readonly unknown[] | undefined>;
   /** The game, in the bin or not; undefined if it is not in this league. */
   readonly findGame: (gameId: string) => Promise<
     | {

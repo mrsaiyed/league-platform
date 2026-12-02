@@ -1,0 +1,76 @@
+// Keeps one game's play-by-play from the old site (step 2.284, T-936): for the source
+// transfer only, as bringTransferredSponsors is, so it is a caller-only command no form or
+// job reaches (T-746). The plays are the engine's, read from the old site's log through
+// the tracker transfer's reader (readOldSitePlays); each names a player by a person id of
+// this league or by no one, never by a name. A game that has them already keeps them as
+// they are, so a second run changes nothing. It never touches the game's events, lines or
+// score (T-806). It writes into a completed or archived season on purpose: bringing a
+// finished season's games is what a transfer is for.
+import { z } from 'zod';
+import { hasPermission, recordActivity } from '../access/index.ts';
+import { defineCommand, fail, ok, type Result } from '../../command/index.ts';
+import { oldSitePlaysMax } from './old-site-plays.ts';
+import type { OldSitePlaysTx } from './ports.ts';
+
+export type BringOldSitePlaysError = {
+  readonly code: 'game-not-found' | 'person-not-found';
+};
+
+const PLAYER_KEYS = ['playerId', 'fromId', 'inId', 'outId'] as const;
+
+/** Every person id the plays name. */
+export function oldSitePlayPeople(plays: readonly Readonly<Record<string, unknown>>[]): string[] {
+  const ids = new Set<string>();
+  for (const play of plays) {
+    for (const key of PLAYER_KEYS) {
+      const id = play[key];
+      if (typeof id === 'string') ids.add(id);
+    }
+    const lineup = play['playerIds'];
+    if (Array.isArray(lineup)) {
+      for (const id of lineup) if (typeof id === 'string') ids.add(id);
+    }
+  }
+  return [...ids];
+}
+
+const PersonOrNone = z.uuid().nullable();
+const Play = z
+  .looseObject({
+    type: z.string().min(1).max(30),
+    playerId: PersonOrNone.optional(),
+    fromId: PersonOrNone.optional(),
+    inId: PersonOrNone.optional(),
+    outId: PersonOrNone.optional(),
+    playerIds: z.array(PersonOrNone).max(20).optional(),
+  })
+  .refine((play) => JSON.stringify(play).length <= 2000);
+
+export const bringOldSitePlays = defineCommand({
+  name: 'imports.bring_old_site_plays',
+  permission: 'schedule.import',
+  input: z.object({
+    gameId: z.uuid(),
+    plays: z.array(Play).min(1).max(oldSitePlaysMax),
+  }),
+  allowed: (context, _input, tx: OldSitePlaysTx) => hasPermission(context, tx, 'schedule.import'),
+  run: async ({
+    context,
+    input,
+    tx,
+  }): Promise<Result<{ readonly brought: boolean }, BringOldSitePlaysError>> => {
+    if (!(await tx.oldSitePlays.gameThere(input.gameId))) return fail({ code: 'game-not-found' });
+    if (!(await tx.oldSitePlays.peopleThere(oldSitePlayPeople(input.plays)))) {
+      return fail({ code: 'person-not-found' });
+    }
+    const brought = await tx.oldSitePlays.insert({ gameId: input.gameId, plays: input.plays });
+    if (brought) {
+      await recordActivity(tx, context, {
+        action: 'imports.bring_old_site_plays',
+        target: { type: 'game', id: input.gameId },
+        details: { plays: input.plays.length },
+      });
+    }
+    return ok({ brought });
+  },
+});

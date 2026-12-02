@@ -195,6 +195,11 @@ export type GamePage = {
   };
   readonly boxScores: readonly [BoxScore, BoxScore];
   readonly plays: readonly PlayLine[];
+  /**
+   * Present, and true, when `plays` are the old site's (step 2.284): a transferred game has
+   * no events here, so its play-by-play is the one the transfer kept from the old site's log.
+   */
+  readonly playsFromOldSite?: true;
 };
 
 export type ReadGamePageError = { readonly code: 'game-not-found' };
@@ -278,11 +283,18 @@ export async function readGamePage(
   // Everyone whose name may be needed: the lines and the plays of teams that are shown.
   const plays =
     isRecord(state) && Array.isArray(state['plays']) ? (state['plays'] as unknown[]) : [];
+  // A game with no plays of its own shows the old site's, when a transfer kept them (step
+  // 2.284): for the play-by-play only, never for the scores or the box score (T-806).
+  const oldSite =
+    plays.length === 0 && store.oldSitePlays !== undefined
+      ? await store.oldSitePlays(game.id)
+      : undefined;
+  const listed = oldSite ?? plays;
   const needed = new Set<string>();
   for (const line of lines) {
     if (shown[line.teamId === home.id ? 'home' : 'away']) needed.add(line.personId);
   }
-  for (const play of plays) {
+  for (const play of listed) {
     if (!isRecord(play)) continue;
     const side = sideOf(play['side']);
     if (side === null || !shown[side]) continue;
@@ -399,14 +411,14 @@ export async function readGamePage(
   // Play-by-play from the engine's saved plays, with a running score.
   const runningScore = { home: 0, away: 0 };
   const periodOfPlay = new Map<string, number>();
-  for (const raw of plays) {
+  for (const raw of listed) {
     const at = isRecord(raw) ? count(raw['period']) : null;
     if (isRecord(raw) && typeof raw['id'] === 'string' && at !== null)
       periodOfPlay.set(raw['id'], at);
   }
   const playLines: PlayLine[] = [];
   let period: number | null = null;
-  for (const raw of plays) {
+  for (const raw of listed) {
     if (!isRecord(raw)) continue;
     const type = playTypes.find((t) => t === raw['type']);
     if (type === undefined) continue;
@@ -506,5 +518,6 @@ export async function readGamePage(
     },
     boxScores: [boxOf('home'), boxOf('away')],
     plays: playLines,
+    ...(oldSite === undefined ? {} : { playsFromOldSite: true as const }),
   });
 }

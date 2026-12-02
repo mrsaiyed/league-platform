@@ -213,6 +213,7 @@ const zero = {
   results: 0,
   awards: 0,
   sponsors: 0,
+  plays: 0,
 };
 
 describe('a walk-up’s game (L3 of the 2.259 review)', () => {

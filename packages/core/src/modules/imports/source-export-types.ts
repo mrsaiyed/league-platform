@@ -144,6 +144,16 @@ export type SourceSponsor = {
   readonly label: string | null;
 };
 
+/**
+ * A game's play-by-play log (step 2.284): its game and the log as the export holds it,
+ * read later through the tracker transfer's reader (readOldSitePlays). Its `names` snapshot
+ * is never read.
+ */
+export type SourcePlayLog = {
+  readonly gameId: string;
+  readonly log: unknown;
+};
+
 export type SourceData = {
   readonly seasons: readonly SourceSeason[];
   readonly conferences: readonly SourceConference[];
@@ -159,6 +169,7 @@ export type SourceData = {
   readonly seasonStats: readonly SourceSeasonStat[];
   readonly awards: readonly SourceAward[];
   readonly sponsors: readonly SourceSponsor[];
+  readonly playLogs: readonly SourcePlayLog[];
 };
 
 /**
