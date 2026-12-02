@@ -235,7 +235,8 @@ async function checkAwardsPage(page, label, typeName) {
   );
   // The season's own awards (step 2.305), under the weeks, and the champion card.
   const season = page.locator('[data-awards="season"]');
-  const seasonText = (await season.count()) === 1 ? await season.innerText() : '';
+  // The text as sent, not as drawn: the heading's style draws it in capitals (stage 1's look).
+  const seasonText = (await season.count()) === 1 ? ((await season.textContent()) ?? '') : '';
   note(
     `${label}: "Season awards" lists the Championship, the MVP and the Scoring Leader`,
     ['Season awards', 'Championship', 'Most Valuable Player', 'Cy Invented', 'Scoring Leader']
