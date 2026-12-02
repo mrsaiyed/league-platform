@@ -3,6 +3,7 @@
 // not in the season or is in the bin. A time is read in the league's own time zone and a
 // court is found by name at its venue. A postponed game given a new slot is scheduled again
 // (T-326): only a postponed one, so a cancelled game moved in a draft stays called off.
+// A game given a new round takes that round's stage (step 2.302).
 import type { PublishedGameChange } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
@@ -36,6 +37,18 @@ export async function updatePublishedGame(
         ? {}
         : {
             round_id: slot.roundId,
+            // The stage follows the round (step 2.302, S-298): a game moved into a round
+            // marked "Playoffs" joins its playoff stage; any other round is the regular season.
+            stage_id: sql<string>`coalesce(
+              (select p.stage_id from games p
+                 join stages ps on ps.league_id = p.league_id and ps.id = p.stage_id
+                where p.league_id = ${scope.leagueId} and p.season_id = ${seasonId}
+                  and p.round_id = ${slot.roundId} and ps.type = 'playoff'
+                limit 1),
+              (select rs.id from stages rs
+                where rs.league_id = ${scope.leagueId} and rs.season_id = ${seasonId}
+                  and rs.type = 'regular'),
+              stage_id)`,
             venue_id: slot.venueId,
             court_id: sql<string | null>`(
               select c.id from courts c

@@ -399,6 +399,8 @@ export const enSite = {
     'Level with another team: nothing in the rules separates them yet, so they are shown in a fixed order.',
   // What follows the tables on the standings page: the latest decided games, as scoreboards.
   // A team in the bin with results (A-17): its row stays, unlinked, with this note.
+  // Above the tables (step 2.303, S-298): the standings count the regular season only.
+  'standings.regularSeason': 'Regular season. Playoff games are not counted in the standings.',
   'standings.removedTeam':
     'No longer in the league. Its results stay in the table, as they are part of other teams’ records.',
   'standings.results': 'Latest results',

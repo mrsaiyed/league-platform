@@ -109,6 +109,10 @@ export async function StandingsPage({
         <EmptyPanel text={t('standings.noSeason')} />
       ) : (
         <>
+          {/* The tables count the regular season only (step 2.303, S-298): said once. */}
+          <p className="ui-kicker" data-stage="regular">
+            {t('standings.regularSeason')}
+          </p>
           <StandingsTables
             tables={tables}
             scheduleHref={leagueUrl(addressee, 'schedule', {

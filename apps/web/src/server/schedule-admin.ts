@@ -32,11 +32,26 @@ export type ScheduleSeason = PublicSeason & {
   readonly archived: boolean;
 };
 
+/**
+ * A round of the published schedule that holds games (step 2.302, S-298): whether its games
+ * are in the season's playoff stage, and how many are decided, so "Playoffs" asks a reason.
+ */
+export type PlayoffRound = {
+  readonly roundId: string;
+  readonly playoff: boolean;
+  readonly decided: number;
+};
+
 export type ScheduleAdminPorts = {
   /** Deps for the scheduling commands; the transaction follows the context's league. */
   readonly deps: CommandDeps<SchedulingTx>;
   /** The season's teams by name, those in the bin too, marked `removed`. */
   readonly teamsOf: (leagueId: string, seasonId: string) => Promise<readonly ScheduleTeam[]>;
+  /** The season's rounds that hold published games, each marked or not "Playoffs". */
+  readonly playoffRoundsOf: (
+    leagueId: string,
+    seasonId: string,
+  ) => Promise<readonly PlayoffRound[]>;
   /**
    * The league's seasons `holder` may be told of (P4 §4): the public ones in the order the
    * public pages list them, then the ones not public yet that the holder may see, by name.

@@ -27,6 +27,8 @@ export type LeagueClock = {
  */
 export type PublicGameFacts = Pick<PublicGame, 'number' | 'localDate' | 'venue' | 'courtName'> & {
   readonly season: { readonly slug: string; readonly isCurrent: boolean };
+  /** The game is in its season's playoff stage: its page says "Playoffs" (step 2.303). */
+  readonly playoff: boolean;
 };
 
 export type PublicSchedulePorts = {
