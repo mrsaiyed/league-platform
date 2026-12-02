@@ -115,7 +115,11 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
    Tap "Teams" again and add `Wolves` the same way, with Ann, Ben, Cal, Dee and Eli
    `Wolves`, numbers 11 to 15, each typed under "A new player, not in the league yet". Tap
    "Teams" again and add `Owls`, with no players: the Owls play no game, so the table will
-   show a team with no games.
+   show a team with no games. In a league with several programs (a school's boys' and
+   girls' teams, say), first choose that program's season in the season box at the top:
+   Teams then lists that season's teams and adds the new team to it, and a team's own page
+   names its program. A program itself cannot be added from the screens yet (stage 6); the
+   practice association of step 2.294 comes with its programs made.
 4. **Add a round and two games with no place.** Tap "Schedule". It says "This season has
    no rounds yet." Under "Round name" type `Week 1`, set the date to today, and tap "Add
    round". Inside Week 1 tap its "Add a game" (not the one under "Games with no round").

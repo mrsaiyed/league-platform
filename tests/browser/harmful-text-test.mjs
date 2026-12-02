@@ -115,6 +115,13 @@ const typed = {
  * back as harmlessly as what is kept.
  */
 const POSTED = 'posted by hand';
+/**
+ * Typed in tests/browser/start-a-league-test.mjs instead (step 2.289): "Start a league" is
+ * drawn only with START_A_LEAGUE on, which the stand-in this test runs on refuses, so that
+ * test types the attack into both boxes on the made-up database and reads it back on the
+ * account page, the set-up, the admin and the list of leagues. Checked below by its text.
+ */
+const START_TEST = 'typed in start-a-league-test';
 /** "Change the format" (step 2.119): its ten typed boxes, drawn only once it is opened. */
 const FORMAT_BOXES = [
   'minutes',
@@ -141,6 +148,8 @@ const FIELDS = {
   '/[league]/admin/settings/setup': {
     name: "the set-up's name and place screen",
     city: "the set-up's name and place screen",
+    // Step 2.290: the set-up's type screen, "Another sport: its name" (opened by SETUP_PAGES).
+    sportName: "the set-up's sport",
   },
   '/[league]/admin/teams': { name: 'a team is added', shortName: 'a team is added' },
   '/[league]/admin/teams/[team]': {
@@ -232,6 +241,11 @@ const FIELDS = {
         ['one', 'many'].map((count) => [`words.${key}.${count}`, 'the Words boxes are typed']),
       ),
     ),
+    // League settings → Your site (step 2.285): the league's own words on its public site.
+    description: 'the Your site boxes are typed',
+    about: 'the Your site boxes are typed',
+    rules: 'the Your site boxes are typed',
+    contactLink: 'the Your site boxes are typed',
   },
   // League settings → Admins (step 2.97): the address an invitation is sent to.
   '/[league]/admin/settings/admins': { email: 'the email boxes' },
@@ -243,7 +257,14 @@ const FIELDS = {
   // name screen holds the same two boxes, but no made-up person of the stand-in meets it.
   // Layer 3: "Your email"'s new address, posted by hand too (its code box is drawn only
   // once a code was asked, so no page holds it at first).
-  '/account': { firstName: POSTED, lastName: POSTED, newEmail: POSTED },
+  // Step 2.289: "Start a league"'s two boxes (START_TEST).
+  '/account': {
+    firstName: POSTED,
+    lastName: POSTED,
+    newEmail: POSTED,
+    name: START_TEST,
+    shortName: START_TEST,
+  },
   '/signin': { email: 'the email boxes' },
   '/signup': { email: 'the email boxes' },
   '/signin/forgot': { email: 'the email boxes' },
@@ -291,6 +312,11 @@ const TYPED_KINDS = Object.keys(KINDS).filter((kind) => KINDS[kind] === 'typed (
 
 /** Every page route of the app, as its folders name it ('/[league]/teams/[team]'). */
 const appFolder = fileURLToPath(new URL('../../apps/web/src/app/', import.meta.url));
+/** start-a-league-test.mjs, which types the attack into the START_TEST boxes. */
+const startTestText = readFileSync(
+  fileURLToPath(new URL('./start-a-league-test.mjs', import.meta.url)),
+  'utf8',
+);
 function routesIn(fileName) {
   const found = [];
   const walk = (folder) => {
@@ -1331,6 +1357,10 @@ const ROUTES = {
   '/[league]/players/[player]': (at) => at.player,
   // Step 2.133 part 3: leaving the league (a password only).
   '/[league]/my/leave': () => '/north-valley/my/leave',
+  // The league's own About and Rules (step 2.285): "not found" until written; the walk's
+  // posted attack is in the Your site boxes, and league-site-words-test reads them back.
+  '/[league]/about': () => '/north-valley/about',
+  '/[league]/rules': () => '/north-valley/rules',
   '/[league]/schedule': () => '/north-valley/schedule',
   '/[league]/score/[game]': () => `/north-valley/score/${liveGame}`,
   // The upload of a copy of a game (step 2.70): its one field is a file, read by the page's
@@ -1519,6 +1549,14 @@ function questionsOf(source) {
 }
 
 /**
+ * The set-up draws each screen at an address of its own (step 2.269): ROUTES opens Name and
+ * place; the type screen holds the sport's name box (step 2.290).
+ */
+const SETUP_PAGES = [
+  ['/[league]/admin/settings/setup', '/north-valley/admin/settings/setup?step=type'],
+];
+
+/**
  * League settings and Season settings draw each section, and each setting, on a page of its
  * own (step 2.267, T-820, T-822): one route, many addresses. Each is read as every role, its
  * fields written down under the route and posted the attack by hand like any other page's.
@@ -1526,7 +1564,7 @@ function questionsOf(source) {
 const SETTING_PAGES = [
   ...['league', 'scoring', 'privacy'].map((section) => `?section=${section}`),
   ...[
-    ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words']],
+    ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words', 'site']],
     ['scoring', ['minimum-games', 'who-may-score', 'reopen-minutes', 'change-format']],
     [
       'privacy',
@@ -1590,6 +1628,7 @@ async function walkEveryRoute() {
         .filter(({ route }) => Object.hasOwn(ROUTES, route))
         .map(({ route }) => [route, ROUTES[route]?.(at) ?? '']),
       ...SETTING_PAGES,
+      ...SETUP_PAGES,
     ];
     for (const [route, address] of visits) {
       note(`${route}: an address to open was found`, address !== '');
@@ -1874,6 +1913,13 @@ async function walkEveryRoute() {
     }
     for (const [route, fields] of Object.entries(FIELDS)) {
       for (const name of Object.keys(fields)) {
+        if (fields[name] === START_TEST) {
+          note(
+            `FIELDS names ${route} ${name}, which start-a-league-test types the attack into`,
+            startTestText.includes(`harmfulField('${name}')`),
+          );
+          continue;
+        }
         note(
           `FIELDS names ${route} ${name}, and a page holds it`,
           inventory.has(`${route} ${name}`) || typedInto.has(`${route} ${name}`),

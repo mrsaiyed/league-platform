@@ -11,6 +11,9 @@ export function startRefusalKey(code: string, field: StartField | undefined): Te
   if (field === 'slug' && code === 'season-slug-taken') {
     return 'seasonSettings.start.refused.slug-taken';
   }
+  if (field === 'slug' && code === 'season-slug-in-other-program') {
+    return 'seasonSettings.start.refused.slug-in-other-program';
+  }
   if (field === 'mercyLead' && code === mercyLeadNumber) {
     return 'seasonSettings.start.refused.mercyLeadNumber';
   }

@@ -51,6 +51,8 @@ const reads = new Set([
   'teams.list_table_players',
   // What a team has of games, said before it is removed (A-17): a read.
   'teams.count_team_games',
+  // One team with its own season, for a team's page (step 2.293): a read.
+  'teams.get_team',
   'games.get_box_score_sheet',
   // The grid of a tracked game, to correct it (step 2.65): a read.
   'games.read_tracked_box_score',
@@ -64,6 +66,9 @@ const reads = new Set([
   // Removing a draft league made by mistake (step 2.150): its entry goes in the
   // platform's own log, since the league and its log are gone (record 063).
   'leagues.remove_draft',
+  // Starting a league of one's own (step 2.289, T-923): its entry is `leagues.create`, as for
+  // a league our staff make, so it has that entry's words.
+  'leagues.start',
   // The rosters stored on the scorekeeper's device when it opens a game (T-258): a read.
   'games.read_tracker_rosters',
   // Whether the device may offer Reopen, before the tap (step 2.120): a read.

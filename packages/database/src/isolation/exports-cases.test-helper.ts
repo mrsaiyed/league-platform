@@ -16,10 +16,12 @@ import {
   listExportTeams,
   updateExport,
 } from '../queries/index.ts';
-import { transactionOf } from '../db/transaction-scope.ts';
+import { sql } from 'kysely';
+import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { downloadExport, listMyExports, requestExport } from '@srleagues/core';
 import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
+import { moveOwnLeagueRowLast } from './public-schedule-cases.test-helper.ts';
 
 registerIsolationCase({
   subject: findExport,
@@ -109,8 +111,19 @@ registerIsolationCase({
 
 registerIsolationCase({
   subject: listExportSettings,
-  name: "list the league's settings for its export",
-  run: (scope) => listExportSettings(scope),
+  name: "list the league's settings and site texts for its export, its row moved last",
+  // Step 2.285: the target's own About names it, so a read of its league row says so.
+  arrange: async (inTarget: LeagueScope) => {
+    await transactionOf(inTarget)
+      .updateTable('leagues')
+      .set({ site_about: sql<string>`'About ' || name` })
+      .where('id', '=', inTarget.leagueId)
+      .execute();
+  },
+  run: async (scope) => {
+    await moveOwnLeagueRowLast(scope);
+    return listExportSettings(scope);
+  },
 });
 
 registerCommandCase(requestExport, harnessTx, {

@@ -7,7 +7,7 @@ import { signOutAction } from '../../server/sign-in/actions.ts';
 import { leagueHomeStayUrl } from '../team-pages/index.ts';
 import { SignOutForm, SignOutLink } from '../tracker/index.ts';
 import { waitingQuestionWords, type AccountMenu } from './account-menu.ts';
-import { menuPages, type MenuPage } from './current-menu-page.ts';
+import { isOwnTextPage, menuPages, type MenuPage, type OwnTextPage } from './current-menu-page.ts';
 import type { HeaderSeason } from './header-season.ts';
 
 const labels = {
@@ -16,6 +16,8 @@ const labels = {
   standings: 'nav.standings',
   stats: 'nav.stats',
   teams: 'nav.teams',
+  about: 'nav.about',
+  rules: 'nav.rules',
 } as const;
 
 /** The menu's links, with the page the visitor is on marked for everyone (aria-current). */
@@ -23,20 +25,29 @@ function MenuLinks({
   league,
   current,
   season,
+  ownPages,
 }: {
   readonly league: LeagueAddressee;
   readonly current: MenuPage | null;
   /** A past season chosen in the address: every link keeps it (step 2.172). */
   readonly season: string | undefined;
+  /** The league's own pages it has written (step 2.285): About, Rules. */
+  readonly ownPages: readonly OwnTextPage[];
 }) {
   const kept = season === undefined ? {} : { season };
+  const shown = menuPages.filter((page) => !isOwnTextPage(page) || ownPages.includes(page));
   return (
     <ul>
-      {menuPages.map((page) => (
+      {shown.map((page) => (
         <li key={page}>
           <a
             href={
-              page === 'home' ? leagueHomeStayUrl(league, season) : leagueUrl(league, page, kept)
+              page === 'home'
+                ? leagueHomeStayUrl(league, season)
+                : // The league's own texts are of no season: their address keeps none.
+                  isOwnTextPage(page)
+                  ? leagueUrl(league, page)
+                  : leagueUrl(league, page, kept)
             }
             aria-current={page === current ? 'page' : undefined}
           >
@@ -182,6 +193,7 @@ export function SiteHeader({
   season = null,
   myTeam,
   crest = null,
+  ownPages = [],
 }: {
   readonly league: LeagueAddressee;
   readonly name: string;
@@ -193,6 +205,8 @@ export function SiteHeader({
   readonly signInHref: string;
   /** The page of the menu the visitor is on, if any. */
   readonly current?: MenuPage | null;
+  /** The league's own pages it has written (step 2.285): About and Rules, in the menu. */
+  readonly ownPages?: readonly OwnTextPage[];
   /** The season picker, on a page that has one (header-season.ts). */
   readonly season?: HeaderSeason | null;
   /**
@@ -218,7 +232,12 @@ export function SiteHeader({
             <span className="ui-visually-hidden">{t('nav.menu')}</span>
           </summary>
           <nav className="site-menu-panel" aria-label={t('nav.menu')}>
-            <MenuLinks league={league} current={current} season={season?.past?.slug} />
+            <MenuLinks
+              league={league}
+              current={current}
+              season={season?.past?.slug}
+              ownPages={ownPages}
+            />
             {account === null ? (
               <a className="site-menu-sign-in" href={signInHref}>
                 {t('account.signInOrCreate')}
@@ -255,7 +274,12 @@ export function SiteHeader({
       </div>
       <nav className="site-tabs" aria-label={t('nav.menu')}>
         <div className="site-column">
-          <MenuLinks league={league} current={current} season={season?.past?.slug} />
+          <MenuLinks
+            league={league}
+            current={current}
+            season={season?.past?.slug}
+            ownPages={ownPages}
+          />
         </div>
       </nav>
     </header>

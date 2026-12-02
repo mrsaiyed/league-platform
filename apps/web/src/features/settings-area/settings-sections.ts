@@ -239,6 +239,8 @@ export const leagueRowPlaces = {
   profile: 'league',
   'who-plays': 'league',
   words: 'league',
+  // The league's own words on its site (step 2.285): description, About, Rules, contact link.
+  site: 'league',
   logo: 'league',
   // The awards the league gives, to rename, and the names kept as notes (step 2.282).
   awards: 'league',

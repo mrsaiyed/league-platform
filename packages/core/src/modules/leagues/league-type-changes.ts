@@ -10,7 +10,9 @@ import {
   defaultSeasonRules,
   leagueTypePreset,
   leagueTypes,
+  sportOf,
   teamFoulsCounted,
+  withSportRules,
   type LeagueType,
   type LeagueWording,
   type SeasonRules,
@@ -121,6 +123,8 @@ export function leagueTypeChanges(
     readonly setUp?: boolean;
   },
   type: LeagueType,
+  /** The league's sport (step 2.290): a sport without a tracker changes the preset's rules. */
+  sportKey?: string,
 ): readonly SettingChange[] {
   const changes: SettingChange[] = [];
   const ours = now.wording.division;
@@ -136,7 +140,7 @@ export function leagueTypeChanges(
   const rules = now.rules;
   if (rules === null) return changes;
   const preset = leagueTypePreset(type);
-  changes.push(...ruleChanges(rules, preset.seasonRules));
+  changes.push(...ruleChanges(rules, withSportRules(preset.seasonRules, sportOf(sportKey ?? ''))));
   // "Statistics kept", the named list: compared only when the kind names its own; else the
   // season's list is kept as it is (fix 3, H1).
   const statKeysNow = now.statKeys ?? [];

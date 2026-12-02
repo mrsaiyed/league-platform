@@ -307,6 +307,14 @@ const excused = new Map([
       ' (current_league_id), for the one key given',
     'email-address-blocked.ts',
   ),
+  // Step 2.289 (T-923): the day's count of "Start a league" is about the person, across
+  // every league by design: it names no league and answers one number (0052).
+  ...wholeFiles(
+    'only calls leagues_started_today (0052), which counts the leagues the account the' +
+      ' transaction is set to (current_account_id) started itself, in every league by' +
+      ' design, and answers one number about that account only',
+    'count-leagues-started-today.ts',
+  ),
   ...wholeFiles(
     'only calls lift_email_block (0049), which lifts the account-wide bounce block (S-251)' +
       ' or the complaint block of the league the transaction is set to itself' +
@@ -364,8 +372,9 @@ const excused = new Map([
 // again) and excused change-table-player's rename, keyed by its league-filtered entry
 // update: 148. Step 2.282 added insert-award-type's and insert-award's clash checks (T-921):
 // 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
-// other's twin through the join): 152.
-const mostExcused = 152;
+// other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
+// T-923): 153.
+const mostExcused = 153;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -418,7 +427,7 @@ const reviewedFiles = new Map(
     ['list-earlier-rounds.ts', 3, '#1:c16e2061 #2:101d4ef4 #3:0140c76a'],
     ['list-export-games.ts', 5, '#1:025837c1 #2:3a26941c #3:cb9f519c #4:6d259e1b #5:68888d85'],
     ['list-export-rosters.ts', 4, '#1:fed4c176 #2:c714c8c6 #3:ecd1e994 #4:6a554cd0'],
-    ['list-export-settings.ts', 3, '#1:9ada63e6 #2:7459a140'],
+    ['list-export-settings.ts', 5, '#1:9ada63e6 #2:7459a140'],
     ['list-export-standings.ts', 4, '#1:508c996b #2:626d3da1 #3:bb5f63b7 #4:44f9f437'],
     ['list-export-statistics.ts', 5, '#1:6f8a026e #2:df065df8 #3:f7ac2cae #4:4f462904 #5:b4d3ed98'],
     ['list-export-teams.ts', 3, '#1:b073d3c0 #2:ee0a2301 #3:b49125b2'],

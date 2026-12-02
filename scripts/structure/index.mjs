@@ -12,6 +12,7 @@ import * as leagueAddresses from './league-addresses.mjs';
 import * as browserSecrets from './browser-secrets.mjs';
 import * as migrationSafety from './migration-safety.mjs';
 import * as workerOnly from './worker-only.mjs';
+import * as oneCaller from './one-caller.mjs';
 import * as interfaceText from './interface-text.mjs';
 import * as nodeStrip from './node-strip.mjs';
 import * as leagueGate from './league-gate.mjs';
@@ -27,6 +28,7 @@ export const checks = [
   browserSecrets,
   migrationSafety,
   workerOnly,
+  oneCaller,
   interfaceText,
   nodeStrip,
   leagueGate,

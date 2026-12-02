@@ -24,10 +24,19 @@ import {
   type CommandContext,
   type CommandDeps,
   type LeaguesTx,
+  type ProgramSport,
   type StandingsTx,
   typeAskNeeded,
 } from '@srleagues/core';
-import { isLeagueType, leagueTypePreset, type LeagueType } from '@srleagues/contracts';
+import {
+  isLeagueType,
+  isSportKey,
+  leagueTypePreset,
+  sportNameMax,
+  sportOf,
+  withSportRules,
+  type LeagueType,
+} from '@srleagues/contracts';
 import { t, wordingOfThisRequest } from '../../server/messages.ts';
 import {
   countOf,
@@ -73,13 +82,30 @@ async function newSeasonOf(context: Context, deps: Deps, now: number) {
  * decides it (fix 3, Low 4), from the same list the screen shows (`leagueTypeChanges`) and
  * what a decided game would move. A read that fails asks.
  */
+/**
+ * The sport the type screen sent (step 2.290): undefined when none was sent (the league's
+ * sport is kept), 'invalid' when it cannot be used ("Another sport" with no name).
+ */
+export function sportOfFields(
+  fields: Readonly<Record<string, string | undefined>>,
+): ProgramSport | undefined | 'invalid' {
+  const key = fields['sport'] ?? '';
+  if (key === '') return undefined;
+  if (!isSportKey(key)) return 'invalid';
+  if (sportOf(key)?.typedName !== true) return { key, name: null };
+  const name = (fields['sportName'] ?? '').trim();
+  return name === '' || name.length > sportNameMax ? 'invalid' : { key, name };
+}
+
 export async function typeNeedsAsking(
   context: Context,
   deps: Deps,
   type: LeagueType,
+  sport?: ProgramSport,
 ): Promise<boolean> {
   const setup = await readLeagueSetup(context, {}, deps);
   if (!setup.ok) return true;
+  const sportKey = sport?.key ?? setup.value.sport?.key ?? '';
   const setUp = !setup.value.offered;
   const seasonId = setup.value.currentSeasonId;
   const season = seasonId === null ? undefined : await getSeason(context, { seasonId }, deps);
@@ -89,11 +115,12 @@ export async function typeNeedsAsking(
   const changes = leagueTypeChanges(
     { rules, statKeys, wording: wordingOfThisRequest() ?? {}, setUp },
     type,
+    sportKey,
   );
   let gamesDecided = false;
   let moves = 0;
   if (seasonId !== null) {
-    const after = leagueTypePreset(type).seasonRules;
+    const after = withSportRules(leagueTypePreset(type).seasonRules, sportOf(sportKey));
     const preview = await previewSeasonRules(context, { seasonId, rules: after }, deps);
     if (!preview.ok) return true;
     gamesDecided = preview.value.gamesDecided;
@@ -149,10 +176,17 @@ async function saveType(
   now: number,
   shown: TypeShown,
   confirmed: boolean,
+  sport: ProgramSport | undefined,
 ): Promise<Saved> {
   const chosen = await chooseLeagueType(
     context,
-    { type, ...shown, newSeason: await newSeasonOf(context, deps, now), confirmed },
+    {
+      type,
+      ...shown,
+      newSeason: await newSeasonOf(context, deps, now),
+      confirmed,
+      ...(sport === undefined ? {} : { sport }),
+    },
     deps,
   );
   return chosen.ok ? done : refused(chosen.error.code);
@@ -301,11 +335,20 @@ export async function runSetupStep(
   let saved: Saved = done;
   if (intent === setupIntents.save) {
     const type = fields['type'];
+    const sport = sportOfFields(fields);
+    // The sport goes with the "what would change" screen, so its save saves it too.
+    const sportShown =
+      sport === undefined || sport === 'invalid'
+        ? {}
+        : { sport: sport.key, ...(sport.name === null ? {} : { sportName: sport.name }) };
     if (step === 'type') {
-      if (!isLeagueType(type)) {
+      if (!isLeagueType(type) || sport === 'invalid') {
         saved = refused('invalid-input');
-      } else if (fields['confirmed'] !== 'yes' && (await typeNeedsAsking(context, deps, type))) {
-        return at('type', { ask: type });
+      } else if (
+        fields['confirmed'] !== 'yes' &&
+        (await typeNeedsAsking(context, deps, type, sport))
+      ) {
+        return at('type', { ask: type, ...sportShown });
       } else {
         // Confirmed: checked against what the admin was shown (M1); else against now.
         const confirmed = fields['confirmed'] === 'yes';
@@ -313,12 +356,14 @@ export async function runSetupStep(
         saved =
           shown === undefined
             ? refused(confirmed ? 'changed-since-read' : 'league-not-found')
-            : await saveType(context, deps, type, now, shown, confirmed);
+            : await saveType(context, deps, type, now, shown, confirmed, sport);
         // Changed meanwhile, or decided games would move: the fresh comparison, asked again.
         if (!saved.ok && saved.code === 'changed-since-read' && confirmed) {
-          return at('type', { ask: type, problem: 'changed' });
+          return at('type', { ask: type, problem: 'changed', ...sportShown });
         }
-        if (!saved.ok && saved.code === 'confirmation-needed') return at('type', { ask: type });
+        if (!saved.ok && saved.code === 'confirmation-needed') {
+          return at('type', { ask: type, ...sportShown });
+        }
         if (saved.ok && later) return at('type', { changed: type });
       }
     } else if (later) {
@@ -343,8 +388,13 @@ export async function runSetupStep(
     }
   }
   if (!saved.ok) {
-    // Said on the same screen, with what was typed kept (name and place only hold free text).
+    // Said on the same screen, with what was typed kept (name, place and the sport's name hold free text).
     const kept: Record<string, string> = { problem: saved.code };
+    if (step === 'type' && (fields['sport'] ?? '') !== '') {
+      // The sport and the name typed for "Another sport" (step 2.290).
+      kept['sport'] = (fields['sport'] ?? '').slice(0, 40);
+      kept['sportName'] = (fields['sportName'] ?? '').slice(0, sportNameMax);
+    }
     if (step === 'place') {
       kept['name'] = (fields['name'] ?? '').slice(0, 120);
       kept['city'] = (fields['city'] ?? '').slice(0, 100);

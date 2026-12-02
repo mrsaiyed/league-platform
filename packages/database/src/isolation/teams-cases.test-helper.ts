@@ -7,6 +7,7 @@ import {
   changeRosterEntry,
   countTeamGames,
   createTeam,
+  getTeam as getTeamCommand,
   listRoster as listRosterCommand,
   listTablePlayers as listTablePlayersCommand,
   markLeft,
@@ -287,6 +288,13 @@ registerCommandCase(putBackOnRoster, harnessTx, {
     rosterEntryId: target.formerRosterEntryId,
     version: 1,
   }),
+});
+
+// One team with its season (step 2.293): asked by id from the other league, refused and
+// nothing of the target's team read.
+registerCommandCase(getTeamCommand, harnessTx, {
+  name: "read the target's team with its season",
+  input: (target) => ({ teamId: target.teamId }),
 });
 
 registerCommandCase(listRosterCommand, harnessTx, {

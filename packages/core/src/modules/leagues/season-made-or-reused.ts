@@ -42,6 +42,8 @@ export async function seasonMadeOrReused(
   let slug: string | undefined;
   for (let n = 1; n <= triesAfterFirst + 1 && slug === undefined; n += 1) {
     const candidate = n === 1 ? newSeason.slug : numberedSlug(newSeason.slug, n);
+    // A short name another program's season has is passed over (step 2.293 fix 1, T-929).
+    if (await tx.leagues.seasonSlugInOtherProgram(programId, candidate)) continue;
     const found = await tx.leagues.seasonWithSlug(programId, candidate);
     if (found === undefined) slug = candidate;
     else if (await isLeftover(tx, found)) {

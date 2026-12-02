@@ -315,6 +315,11 @@ export interface LeaguesTable {
   set_up_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
   league_type: string | null;
   planned_team_count: number | null;
+  site_description: string | null;
+  site_about: string | null;
+  site_rules: string | null;
+  site_contact_link: string | null;
+  site_show_contact_email: Generated<boolean>;
 }
 
 export interface LogosTable {
@@ -393,6 +398,7 @@ export interface ProgramsTable {
   version: Generated<number>;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  sport_name: string | null;
 }
 
 export interface RoleGrantsTable {

@@ -32,6 +32,20 @@ export type LeagueProfileChange = {
   readonly listed: boolean;
 };
 
+/**
+ * The league's own words on its site (step 2.285, T-922, S-283): a one-line description
+ * under its name, an About page, a Rules page and one contact link, each null until
+ * given, and whether the contact email is shown; plain text, shown escaped (the limits are setLeagueTexts' and the table's, 0053).
+ */
+export type LeagueTexts = {
+  readonly description: string | null;
+  readonly about: string | null;
+  readonly rules: string | null;
+  readonly contactLink: string | null;
+  /** Whether the league's contact email is shown at the foot of its pages (S-283): off until ticked. */
+  readonly showContactEmail: boolean;
+};
+
 /** The profile as it is kept, with who plays in the league (record 065). */
 export type LeagueProfile = LeagueProfileChange & { readonly audience: Audience };
 
@@ -96,6 +110,8 @@ export type NewLeague = {
     readonly slug: string;
     readonly name: string;
     readonly sportKey: string;
+    /** "Another sport" (step 2.290): the typed name; null for a sport of the list. */
+    readonly sportName: string | null;
   };
 };
 
@@ -204,6 +220,13 @@ export type LeaguesStore = {
   readonly leagueContactEmail: () => Promise<string | null>;
   /** Whether the acting account is one of our own staff (named in the app settings; not a league role). */
   readonly isPlatformStaff: () => Promise<boolean>;
+  /**
+   * "Start a league" (step 2.289, T-923): holds the acting account's starting lock until the
+   * transaction ends, then counts the leagues that account started itself (its
+   * `leagues.create` entries with `startedBy: 'owner'`) in the last 24 hours, in every
+   * league. Two starts at once by one person count one after the other.
+   */
+  readonly leaguesStartedToday: () => Promise<number>;
   /** Creates the transaction's league and its default program together. */
   readonly createLeague: (
     league: NewLeague,
@@ -242,6 +265,10 @@ export type LeaguesStore = {
   readonly leagueWording: () => Promise<LeagueWording | undefined>;
   /** Keeps the league's own words at `version` (T-46): the new version, or undefined if it moved. */
   readonly setWording: (wording: LeagueWording, version: number) => Promise<number | undefined>;
+  /** The league's own site texts (step 2.285), or undefined if it is in the bin or out of sight. */
+  readonly leagueTexts: () => Promise<LeagueTexts | undefined>;
+  /** Keeps the league's site texts at `version` (T-46): the new version, or undefined if it moved. */
+  readonly setTexts: (texts: LeagueTexts, version: number) => Promise<number | undefined>;
   /**
    * Sets who plays at `version`, and with `unlist` takes the league out of the finder in
    * the same write (S-96): the new version, or undefined if it moved.
@@ -255,6 +282,9 @@ export type LeaguesStore = {
   readonly findProgram: (
     programId: string | undefined,
   ) => Promise<{ readonly id: string } | undefined>;
+  /** A program's sport (step 2.290): its key and, for "Another sport", the typed name. */
+  readonly programSport: (programId: string) => Promise<ProgramSport | undefined>;
+  readonly setProgramSport: (programId: string, sport: ProgramSport) => Promise<void>;
   readonly createSeason: (season: NewSeason) => Promise<string | 'slug-taken'>;
   /** The program the season belongs to, or undefined if it is not found. */
   readonly seasonProgramId: (seasonId: string) => Promise<string | undefined>;
@@ -262,6 +292,12 @@ export type LeaguesStore = {
   readonly findSeason: (seasonId: string) => Promise<SeasonRecord | undefined>;
   /** The program's season with this short name, not in the bin, or undefined (step 2.269, fix 1). */
   readonly seasonWithSlug: (programId: string, slug: string) => Promise<string | undefined>;
+  /**
+   * Whether a season of another program of this league, not in the bin, has this short name
+   * (step 2.293 fix 1, T-929): a season's address names it by its short name alone
+   * (`?season=`), so two programs' seasons may not share one.
+   */
+  readonly seasonSlugInOtherProgram: (programId: string, slug: string) => Promise<boolean>;
   /** How many programs the league has, not counting the bin (U-3: one means none is shown). */
   readonly programCount: () => Promise<number>;
   /**
@@ -616,3 +652,6 @@ export type NameSearchTx = CommandTx & {
   readonly access: AccessReader;
   readonly activity: ActivityLog;
 };
+
+/** A program's sport (step 2.290): a key of the sports list, and the name typed for "Another sport". */
+export type ProgramSport = { readonly key: string; readonly name: string | null };

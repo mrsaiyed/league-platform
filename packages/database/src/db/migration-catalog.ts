@@ -1025,6 +1025,15 @@ export const migrationCatalog: MigrationCatalog = {
       volatility: 's',
     },
     {
+      signature: 'public.leagues_started_today()',
+      body: 'f1dda8c38ea4f91f0e777a99a9f3c008851fd965d5bb121851e70907924fdd5f',
+      settings: ['search_path=pg_catalog, pg_temp'],
+      owner: 'postgres',
+      language: 'plpgsql',
+      securityDefiner: true,
+      volatility: 'v',
+    },
+    {
       signature: 'public.lift_email_block(wanted text, why text)',
       body: '1de9f0eb5cba2df6b713370db0dee59443eff082f4587ba593f398dd8ef006f3',
       settings: ['search_path=pg_catalog, pg_temp'],
@@ -1098,7 +1107,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.purge_deleted_league(cutoff timestamp with time zone)',
-      body: '319530303a252e47e48a5437feacd664b029fd6785493f1aaa0418f45999baaa',
+      body: '0d945ed8909c2c2dd22e68daffcbb7a482d363de798645f2acf78b8afc8b100f',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

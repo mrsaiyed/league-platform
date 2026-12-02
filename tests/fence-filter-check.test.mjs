@@ -73,9 +73,12 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * cases catch its filter, and change-table-player's rename, which runs only once its
  * league-filtered entry update found the entry, took its excuse (148). Step 2.282:
  * insert-award-type's and insert-award's clash checks, unreachable once each id is checked
- * as worked out from the scope's league (T-921) (150).
+ * as worked out from the scope's league (T-921) (150), list-season-awards' two roster-place
+ * filters (152). Step 2.289 added count-leagues-started-today.ts, only calling an owner-run
+ * function of 0052 that counts the transaction's own account's starts in every league, by
+ * design (T-923, 153).
  */
-const reviewedExcused = 152;
+const reviewedExcused = 153;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

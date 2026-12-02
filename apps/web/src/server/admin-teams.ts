@@ -28,6 +28,20 @@ export type AdminSeason = {
   readonly archived: boolean;
 };
 
+/**
+ * A season whose teams this person may manage (step 2.293, T-928), as Admin → Teams
+ * chooses among them by the admin frame's `?season=`: each program has its own seasons
+ * (P9 §2.1), so a league of several programs has several current ones.
+ */
+export type ManagedSeason = AdminSeason & {
+  /** Its address name, `?season=`. */
+  readonly slug: string;
+  readonly isCurrent: boolean;
+  readonly programId: string;
+  /** Its program's name, as the team's own page says it (S-288). */
+  readonly programName: string;
+};
+
 export type AdminDivision = { readonly id: string; readonly name: string };
 
 export type AdminTeamsPorts = {
@@ -35,6 +49,11 @@ export type AdminTeamsPorts = {
   readonly deps: CommandDeps<AdminTeamsTx>;
   /** The league's current season, or undefined when it has none this person may manage. */
   readonly currentSeason: (context: CommandContext) => Promise<AdminSeason | undefined>;
+  /**
+   * The league's seasons whose teams this person may manage (step 2.293), in the order the
+   * league lists them; none for someone who may manage no program's teams.
+   */
+  readonly seasons: (context: CommandContext) => Promise<readonly ManagedSeason[]>;
   /** The season's divisions, not in the bin, in order; none for someone who may not. */
   readonly divisions: (
     context: CommandContext,

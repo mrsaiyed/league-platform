@@ -75,6 +75,8 @@ const refusalWords: Readonly<Record<string, string>> = {
   'round-not-ready':
     'its week was not added in this run: run the transfer again once the schedule is',
   'not-in-season': 'a week or team it names is not of this season',
+  'season-slug-in-other-program':
+    'another program of the league already has a season with this short name',
   'division-name-taken': 'another division of the season already has this name',
   'team-short-name-taken': 'another team of the season already has this short name',
   'team-name-taken': 'another team of the season already has this name',

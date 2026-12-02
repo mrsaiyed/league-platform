@@ -19,14 +19,21 @@ import {
   type CommandContext,
   type CommandDeps,
   type LeaguesTx,
+  type ProgramSport,
   type SettingSection,
   type ChangeValue,
   type StandingsTx,
 } from '@srleagues/core';
 import {
+  defaultSportKey,
   isLeagueType,
+  isSportKey,
   leagueTypePreset,
   leagueTypes,
+  sportNameMax,
+  sportOf,
+  sports,
+  withSportRules,
   type LeagueType,
   type SeasonRules,
 } from '@srleagues/contracts';
@@ -178,11 +185,70 @@ function rulesLines(
 /** The four kinds to choose from, the league's own kind chosen. */
 function TypeChoices({
   chosen,
+  sport,
   disabled = false,
 }: {
   readonly chosen: LeagueType | null;
+  /** The sport to start from (step 2.290): the league's, or the one just sent back. */
+  readonly sport: ProgramSport;
   /** Drawn but not answerable: the league is archived or suspended (fix 2, Low 2). */
   readonly disabled?: boolean;
+}) {
+  return (
+    <>
+      <SportChoice sport={sport} disabled={disabled} />
+      <KindChoices chosen={chosen} disabled={disabled} />
+    </>
+  );
+}
+
+/**
+ * "Sport" (step 2.290, S-285): the sports list, basketball first; "Another sport" takes the
+ * name typed in the box beside it. A sport without a tracker keeps final scores only.
+ */
+function SportChoice({
+  sport,
+  disabled,
+}: {
+  readonly sport: ProgramSport;
+  readonly disabled: boolean;
+}) {
+  return (
+    <fieldset className="league-setup-sport" data-setup-sport disabled={disabled}>
+      <p className="ui-field">
+        <label htmlFor="league-setup-sport">{t('leagueSetup.sport')}</label>
+        <select id="league-setup-sport" name="sport" defaultValue={sport.key}>
+          {sports.map((row) => (
+            <option key={row.key} value={row.key}>
+              {say(`leagueSetup.sport.${row.key}`)}
+            </option>
+          ))}
+        </select>
+      </p>
+      <p className="ui-field">
+        <label htmlFor="league-setup-sport-name">{t('leagueSetup.sport.otherName')}</label>
+        <input
+          id="league-setup-sport-name"
+          name="sportName"
+          maxLength={sportNameMax}
+          defaultValue={sport.name ?? ''}
+          aria-describedby="league-setup-sport-name-hint"
+        />
+        <small id="league-setup-sport-name-hint" className="ui-field-help">
+          {t('leagueSetup.sport.otherNameHint')}
+        </small>
+      </p>
+      <p>{t('leagueSetup.sport.sub')}</p>
+    </fieldset>
+  );
+}
+
+function KindChoices({
+  chosen,
+  disabled,
+}: {
+  readonly chosen: LeagueType | null;
+  readonly disabled: boolean;
 }) {
   return (
     <fieldset className="league-setup-choices" disabled={disabled}>
@@ -265,11 +331,14 @@ async function TypeAsk({
   back,
   changedMeanwhile,
   setUp,
+  sport,
   context,
   deps,
 }: {
   readonly league: string;
   readonly type: LeagueType;
+  /** The sport chosen with the kind (step 2.290): its rules are what would change. */
+  readonly sport: ProgramSport;
   readonly back: string;
   /** The league is set up: a word the admin typed is replaced too (fix 2, M2). */
   readonly setUp: boolean;
@@ -290,6 +359,7 @@ async function TypeAsk({
       setUp,
     },
     type,
+    sport.key,
   );
   // The word once the kind is chosen (the kind's, ours where it has none; before set-up a
   // word the admin typed is kept, and then no row shows it).
@@ -316,7 +386,11 @@ async function TypeAsk({
   const preview =
     seasonId === null
       ? undefined
-      : await previewSeasonRules(context, { seasonId, rules: preset.seasonRules }, deps);
+      : await previewSeasonRules(
+          context,
+          { seasonId, rules: withSportRules(preset.seasonRules, sportOf(sport.key)) },
+          deps,
+        );
   const decided = preview?.ok === true && preview.value.gamesDecided;
   return (
     <section className="league-setup-ask" data-setup-ask={type}>
@@ -364,6 +438,8 @@ async function TypeAsk({
         <input type="hidden" name="step" value="type" />
         <input type="hidden" name="type" value={type} />
         <input type="hidden" name="confirmed" value="yes" />
+        <input type="hidden" name="sport" value={sport.key} />
+        {sport.name === null ? null : <input type="hidden" name="sportName" value={sport.name} />}
         <input type="hidden" name="leagueVersion" value={shown?.leagueVersion ?? ''} />
         <input type="hidden" name="seasonId" value={seasonId ?? ''} />
         <input type="hidden" name="seasonVersion" value={shown?.seasonVersion ?? ''} />
@@ -408,6 +484,11 @@ export async function SetupPage({
   });
   const asked = one(query['ask']);
   const ask = isLeagueType(asked) ? asked : undefined;
+  // The sport sent back with a question or a refusal, else the league's own (step 2.290).
+  const sentSport = one(query['sport']);
+  const sport: ProgramSport = isSportKey(sentSport)
+    ? { key: sentSport, name: one(query['sportName']) ?? null }
+    : (setup.value.sport ?? { key: defaultSportKey, name: null });
   if (!setup.value.offered) {
     // Set up already: the kind may be chosen again; nothing changes until the admin says so.
     // Archived or suspended: drawn read-only with the reason, as other settings pages are.
@@ -428,12 +509,12 @@ export async function SetupPage({
             <p className="ui-notice" role="status">
               {t('leagueSetup.later.readOnly')}
             </p>
-            <TypeChoices chosen={setup.value.type} disabled />
+            <TypeChoices chosen={setup.value.type} sport={sport} disabled />
           </section>
         ) : ask === undefined ? (
           <StepForm league={here.slug} step="type" next={t('leagueSetup.later.see')} skip={false}>
             <p>{t('leagueSetup.later.sub')}</p>
-            <TypeChoices chosen={setup.value.type} />
+            <TypeChoices chosen={setup.value.type} sport={sport} />
           </StepForm>
         ) : (
           <TypeAsk
@@ -442,6 +523,7 @@ export async function SetupPage({
             back={typeHref}
             changedMeanwhile={one(query['problem']) === 'changed'}
             setUp
+            sport={sport}
             context={context}
             deps={deps}
           />
@@ -472,6 +554,7 @@ export async function SetupPage({
         back={typeHref}
         changedMeanwhile={problem === 'changed'}
         setUp={false}
+        sport={sport}
         context={context}
         deps={deps}
       />
@@ -479,7 +562,7 @@ export async function SetupPage({
   } else if (step === 'type') {
     body = (
       <StepForm league={formLeague} step={step} next={t('leagueSetup.next')}>
-        <TypeChoices chosen={setup.value.type} />
+        <TypeChoices chosen={setup.value.type} sport={sport} />
         {hasOwnDivisionWord(wordingOfThisRequest() ?? {}) ? (
           <p data-setup="own-word">{t('leagueSetup.type.ownWordKept')}</p>
         ) : null}

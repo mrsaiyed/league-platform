@@ -100,21 +100,23 @@ if (built) {
       );
       note(`${how}: nothing scrolls sideways at 390`, wide <= 0, `${wide}px`);
       at = `${how}: a team's page shows the team's own season`;
-      // Teams works on the current season (Fall 2026) whatever the address asks; a team's
-      // page shows its own season in the picker and the menu, not the address's (T-871).
+      // Teams works on the season the address asks (Spring 2026, step 2.293, T-928); a
+      // team's page shows its own season in the picker and the menu, whatever its own
+      // address says (T-871): here a Spring team opened at ?season=fall-2026.
       await page.goto(`${origin}/north-valley/admin/teams?season=spring-2026&said=x`);
       await Promise.all([
         page.waitForEvent('load'),
         page.locator('main a[href*="/admin/teams/"]').first().click(),
       ]);
+      await page.goto(`${page.url().split('?')[0]}?season=fall-2026`);
       note(
         `${how}: the team's picker shows its season`,
-        (await page.locator('[data-admin-season] select').inputValue()) === 'fall-2026',
+        (await page.locator('[data-admin-season] select').inputValue()) === 'spring-2026',
         page.url(),
       );
       note(
         `${how}: the team's menu carries its season`,
-        /season=fall-2026/.test(
+        /season=spring-2026/.test(
           (await page.locator('.staff-nav a[href*="/admin/games"]').first().getAttribute('href')) ??
             '',
         ),
@@ -130,6 +132,30 @@ if (built) {
         `${how}: the picker does not carry a one-time "said" on`,
         (await page.locator('[data-admin-season] input[name="said"]').count()) === 0,
       );
+      if (!scripts) {
+        // The add-team form adds to the season it was drawn for (step 2.293 fix 1), not the
+        // current one: Winter 2027 (a draft) asked while Fall 2026 is current. Spring 2026
+        // is completed (O-12), so it draws no form to add with.
+        at = `${how}: a team added at ?season=winter-2027 lands in Winter, not Fall`;
+        const added = `Winter Wrens ${Date.now().toString(36)}`;
+        await page.goto(`${origin}/north-valley/admin/teams?season=winter-2027`);
+        await page.locator('#add-team input[name="name"]').fill(added);
+        await Promise.all([
+          page.waitForEvent('load'),
+          page.locator('#add-team').getByRole('button', { name: 'Add team' }).click(),
+        ]);
+        await page.goto(`${origin}/north-valley/admin/teams?season=winter-2027`);
+        note(
+          `${how}: the team added is in Winter 2027`,
+          (await page.getByRole('link', { name: added }).count()) === 1,
+        );
+        await page.goto(`${origin}/north-valley/admin/teams?season=fall-2026`);
+        note(
+          `${how}: the team added is not in Fall 2026, the current season`,
+          (await page.getByRole('link', { name: added }).count()) === 0 &&
+            (await page.locator('main a[href*="/admin/teams/"]').count()) > 0,
+        );
+      }
       await context.close();
     }
   } catch (error) {

@@ -117,10 +117,45 @@ describe("a league's export (step 2.132)", () => {
     expect(all).not.toContain(other.leagueId);
   }, 60_000);
 
+  it("carries the league's own site texts in its settings file (step 2.285, O-9)", async () => {
+    await pglite.query(
+      `update leagues set site_description = 'Otherleague nights', site_about = $2,
+         site_rules = 'Two halves.', site_contact_link = 'https://social.example.org/other',
+         site_show_contact_email = true where id = $1`,
+      [other.leagueId, 'We play.\n\n=Everyone, "welcome".'],
+    );
+    const { files } = await exported(other, 'other-site');
+    const siteLines = (files['settings.csv'] ?? '')
+      .split('\r\n')
+      .filter((l) => l.includes('site.'));
+    // Each value its JSON text, as every setting's, in a quoted cell: About's line breaks
+    // and quotes kept as written.
+    expect(siteLines).toEqual([
+      'league,,,site.description,"""Otherleague nights"""',
+      'league,,,site.about,"""We play.\\n\\n=Everyone, \\""welcome\\""."""',
+      'league,,,site.rules,"""Two halves."""',
+      'league,,,site.contact_link,"""https://social.example.org/other"""',
+      'league,,,site.show_contact_email,true',
+    ]);
+  });
+
   it('writes a cell a spreadsheet would run as text', async () => {
     const { files } = await exported(other, 'other-1');
     expect(files['people.csv']).toContain(`${other.personId},'=1+1,Otherleague,`);
     expect(files['teams.csv']).toContain('Otherleague Leak');
+  });
+
+  it('carries each program\'s sport, and the name typed for "Another sport" (step 2.290)', async () => {
+    await pglite.query(
+      `update programs set sport_key = 'other', sport_name = 'Cricket' where league_id = $1`,
+      [other.leagueId],
+    );
+    const { files } = await exported(other, 'other-sport');
+    const sport = (files['settings.csv'] ?? '').split('\r\n').filter((l) => l.includes(',sport,'));
+    expect(sport).toHaveLength(1);
+    expect(sport[0]).toMatch(/^program,.*,,sport,"\{""key"":""other"",""name"":""Cricket""\}"$/);
+    const { files: demoFiles } = await exported(demo, 'demo-sport');
+    expect(demoFiles['settings.csv']).toContain(',sport,"{""key"":""basketball"",""name"":null}"');
   });
 
   it('run twice for one request makes one export, and asking twice makes one request', async () => {

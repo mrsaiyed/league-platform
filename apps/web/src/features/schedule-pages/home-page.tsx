@@ -81,7 +81,9 @@ export async function HomePage({
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
-  const { name, design } = await siteOf(addressee, await leagueSites());
+  const { name, design, texts } = await siteOf(addressee, await leagueSites());
+  // The league's own line under its name (step 2.285), else ours.
+  const description = texts?.description ?? undefined;
   const { publicStats, publicSchedule, logos, awards } = await webPorts();
   const seasons = await seasonsOfLeague(addressee.id);
   const asked = firstValue(search['season']);
@@ -90,7 +92,7 @@ export async function HomePage({
   if (season === undefined) {
     return (
       <main className="site-wide">
-        <Hero title={name} columnClass="site-column" />
+        <Hero title={name} text={description} columnClass="site-column" />
         <div className="site-column home-alone">
           <EmptyPanel text={t('home.noSeason')} />
         </div>
@@ -173,7 +175,7 @@ export async function HomePage({
       <Hero
         title={name}
         kicker={season.name}
-        text={t('home.hero.text')}
+        text={description ?? t('home.hero.text')}
         columnClass="site-column"
         actions={[
           { href: scheduleHref, label: t('home.hero.schedule'), kind: 'main' },

@@ -223,6 +223,18 @@ export const settingsReaderFiles = ['apps/web/src/server/config.ts', 'apps/worke
  * but the worker may name them outside tests. `allowedIn` lists the worker first,
  * then the module that defines and exports the step.
  */
+export const oneCallerCommands = [
+  {
+    name: 'startLeague',
+    allowedIn: [
+      'apps/web/src/server/start-league.ts',
+      'packages/core/src/modules/leagues/',
+      'packages/core/src/commands.ts',
+    ],
+    why: 'it checks neither START_A_LEAGUE nor where its day’s limit comes from (step 2.289)',
+  },
+];
+
 export const workerOnlySteps = [
   {
     name: 'issueInvitationLink',
