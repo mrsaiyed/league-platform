@@ -181,7 +181,12 @@ export async function SeasonSettingsPage({
   const read = await getSeason(context, { seasonId: season.id }, ports.adminSettings.seasons);
   const mayChange = mayShowSeason(holder, season, addressee.status);
   const edit = firstValue(search['edit']);
-  if (read.ok && mayChange && isSeasonPart(edit)) {
+  // A sport with no tracker (step 2.291): no game format and no statistics to set.
+  const parts: readonly (typeof seasonParts)[number][] =
+    read.ok && read.value.finalScoreOnly === true
+      ? seasonParts.filter((part) => part !== 'game' && part !== 'recording')
+      : seasonParts;
+  if (read.ok && mayChange && isSeasonPart(edit) && parts.includes(edit)) {
     return <PartPage league={addressee} route={league} season={read.value} part={edit} />;
   }
   // "Saved", beside the part saved, once (record 067): taken as the page is drawn (above).
@@ -208,7 +213,7 @@ export async function SeasonSettingsPage({
   const say = (key: string, params?: Readonly<Record<string, string>>) => t(key as TextKey, params);
   const panels = (section: SettingsSection) =>
     read.ok
-      ? seasonPartsOf(section, seasonParts).map((part) => (
+      ? seasonPartsOf(section, parts).map((part) => (
           <PartPanel
             key={part}
             part={part}
@@ -289,7 +294,7 @@ export async function SeasonSettingsPage({
                 ) : null}
                 <SettingRows
                   rows={[
-                    ...(read.ok ? seasonPartsOf('season', seasonParts) : []).map(
+                    ...(read.ok ? seasonPartsOf('season', parts) : []).map(
                       (part): SettingRow => ({
                         key: part,
                         name: t(partKey(part, 'title')),

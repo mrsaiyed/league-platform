@@ -89,6 +89,7 @@ export const listScoringOffers = defineCommand({
     const rule = await scoringRuleOf(tx);
     const found = await tx.games.listByIds(accountId, asked);
     const offered = new Map<string, ScoringOffer>();
+    const finalScoreOnlyBySeason = new Map<string, boolean>();
     for (const entry of found.games) {
       const recording = recordingOf(entry.game.captureMode);
       if (recording === undefined || !offeredOnItsDay(entry, found.today, input.anyDay)) continue;
@@ -103,7 +104,13 @@ export const listScoringOffers = defineCommand({
       const scheduled = entry.game.status === 'scheduled';
       const hasPlays = scheduled && (await tx.games.hasPlays(id));
       const scoringOpened = hasPlays || (scheduled && (await tx.games.scoringOpened(id)));
-      const finalScoreOnly = await seasonFinalScoreOnly(tx, entry.game.seasonId);
+      // One answer per season (review of 2.291): up to a hundred games share a few seasons.
+      const seasonId = entry.game.seasonId;
+      let finalScoreOnly = finalScoreOnlyBySeason.get(seasonId);
+      if (finalScoreOnly === undefined) {
+        finalScoreOnly = await seasonFinalScoreOnly(tx, seasonId);
+        finalScoreOnlyBySeason.set(seasonId, finalScoreOnly);
+      }
       const ways = { ...entry.game, day: entry.day, hasPlays, scoringOpened, finalScoreOnly };
       const { live, fill } = scoringWays(ways, found.liveFrom);
       offered.set(id, { gameId: id, recording, finalScoreOnly, live, fill });

@@ -1138,3 +1138,44 @@ describe('a play of a statistic the season does not keep (S-93, step 2.241, T-39
     expect(statuses(result)).toEqual(['refused']);
   });
 });
+
+describe('a sport with no tracker (step 2.291 fix 1, T-933)', () => {
+  const soccer = () =>
+    setUp({
+      seasons: [
+        {
+          id: seasonId,
+          programId: 'p1',
+          rules: seasonRulesPreset('high-school'),
+          sportKey: 'soccer',
+        },
+      ],
+    });
+
+  it('takes no plays from a session held from before the league took such a sport', async () => {
+    const t = soccer();
+    const commands = taps(tipOff);
+    const result = await applyTrackerCommands(t.as(scorekeeperId), batchOf(commands), t.deps);
+    expect(statuses(result)).toEqual(['refused', 'refused', 'refused']);
+    expect(result.ok && result.value.results[0]).toMatchObject({
+      reason: { code: 'game-not-live' },
+    });
+    expect(t.db.state.events).toEqual([]);
+    expect(t.db.state.games[0]).toMatchObject({ status: 'scheduled' });
+  });
+
+  it('takes no plays kept offline and sent afterwards ("Send these plays")', async () => {
+    const t = soccer();
+    const commands = taps(tipOff);
+    const result = await applyTrackerCommands(
+      t.as(scorekeeperId),
+      batchOf(commands, { protocolVersion: 2, notSavedSince: 0 }),
+      t.deps,
+    );
+    expect(statuses(result)).toEqual(['refused', 'refused', 'refused']);
+    expect(result.ok && result.value.results[0]).toMatchObject({
+      reason: { code: 'game-not-live' },
+    });
+    expect(t.db.state.events).toEqual([]);
+  });
+});

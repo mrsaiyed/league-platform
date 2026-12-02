@@ -6,6 +6,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import {
   eventHandlers,
   getBoxScoreSheet,
+  openScoringSession,
   putSheetBack,
   readSheetPutBackOffer,
   recordFinalScore,
@@ -32,6 +33,9 @@ import {
   newTeam,
   one,
 } from '../schema/schema.test-helper.ts';
+import type { LeagueScope } from '../db/transaction-scope.ts';
+import { withTransaction } from '../db/with-transaction.ts';
+import { findSeasonSport, listPublicSeasons } from '../queries/index.ts';
 import { accessStore } from './access-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { gamesStore } from './games-store.ts';
@@ -330,5 +334,39 @@ describe('a box score entered afterwards (step 2.64)', () => {
       [s.seasonId, s.ada],
     );
     expect(totals.stats.stats).toEqual({ points: { total: 14, gamesRecorded: 1 } });
+  });
+});
+
+// Step 2.291 fix 1 (T-934): a program of a sport with no tracker through the real SQL path.
+describe('a soccer program: the final score only (step 2.291)', () => {
+  it('reads its sport with its season, refuses a box score and a live start', async () => {
+    const s = await season();
+    await pglite.query(
+      `update programs set sport_key = 'soccer' where league_id = $1
+         and id = (select program_id from seasons where id = $2)`,
+      [s.l.leagueId, s.seasonId],
+    );
+    await pglite.query(`update seasons set status = 'active' where id = $1`, [s.seasonId]);
+    const read = <T>(work: (scope: LeagueScope) => Promise<T>) =>
+      withTransaction(db, { leagueId: s.l.leagueId }, work);
+    expect((await read((scope) => findSeasonSport(scope, s.seasonId)))?.sportKey).toBe('soccer');
+    expect((await read((scope) => gamesStore(scope).findSeason(s.seasonId)))?.sportKey).toBe(
+      'soccer',
+    );
+    expect(
+      (await read((scope) => listPublicSeasons(scope))).find((x) => x.id === s.seasonId)?.sportKey,
+    ).toBe('soccer');
+    expect(await setBoxScore(s.ctx, sheetOf(s), deps)).toEqual({
+      ok: false,
+      error: { code: 'final-score-only' },
+    });
+    expect(await openScoringSession(s.ctx, { gameId: s.paper, deviceId: 'tablet' }, deps)).toEqual({
+      ok: false,
+      error: { code: 'final-score-only' },
+    });
+    expect(await getBoxScoreSheet(s.ctx, { gameId: s.paper }, deps)).toMatchObject({
+      ok: true,
+      value: { finalScoreOnly: true, players: [], lines: [] },
+    });
   });
 });

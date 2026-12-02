@@ -278,9 +278,11 @@ export async function BoxScorePage({
       />
       <PageHead
         title={t(
-          calledOff || sheet.finalScoreOnly
-            ? 'admin.boxScore.titleCalledOff'
-            : 'admin.boxScore.title',
+          sheet.finalScoreOnly
+            ? 'admin.boxScore.titleFinalScoreOnly'
+            : calledOff
+              ? 'admin.boxScore.titleCalledOff'
+              : 'admin.boxScore.title',
           { away: awayName, home: homeName },
         )}
         sub={
@@ -299,7 +301,8 @@ export async function BoxScorePage({
         ) : null}
       </PageHead>
       {reopened === undefined ? null : <SaidLine kind="saved">{reopened}</SaidLine>}
-      {format.ok ? (
+      {/* A sport with no tracker has no game format (step 2.291): the read refuses it too. */}
+      {format.ok && !sheet.finalScoreOnly ? (
         <GameFormatSection
           leagueId={here.id}
           gameId={game.id}

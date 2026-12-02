@@ -126,6 +126,8 @@ export const enAdminGames = {
   'admin.boxScore.title': 'Box score: {away} at {home}',
   // A postponed or cancelled game's own page, which has no box score (step 2.158).
   'admin.boxScore.titleCalledOff': '{away} at {home}',
+  // A game of a sport with no tracker: its own page, with no box score (step 2.291).
+  'admin.boxScore.titleFinalScoreOnly': '{away} at {home}',
   // Step 2.65 (T6 §8, T-122, T-405): a tracked game's box score edited in a grid; each
   // change is saved as a play, so the game's list of plays still explains the numbers.
   'admin.boxScore.tracked.added.foul': 'Added a foul for {name}.',

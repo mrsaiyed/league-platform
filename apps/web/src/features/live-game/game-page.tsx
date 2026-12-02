@@ -140,6 +140,7 @@ export async function GamePage({
         snapshotAddress: leagueApiUrl(addressee, ['games', snapshot.gameId, 'snapshot']),
         selfAddress: leagueUrl(addressee, 'game', { game: snapshot.gameId }),
         boxScores: parts.boxScores ? buildBoxScores(page) : null,
+        ...(page.game.finalScoreOnly === true ? { finalScoreOnly: true as const } : {}),
         rosterShared: {
           home: page.boxScores.find((box) => box.side === 'home')?.rosterShared ?? true,
           away: page.boxScores.find((box) => box.side === 'away')?.rosterShared ?? true,

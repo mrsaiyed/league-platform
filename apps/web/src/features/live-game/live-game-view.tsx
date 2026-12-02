@@ -100,6 +100,8 @@ export type LiveGameViewProps = {
    * that sees the game final keeps checking that long, and never less than 10 (S-197).
    */
   readonly reopenMinutes?: number | undefined;
+  /** A sport with no tracker (step 2.291): while under way, no clock, fouls, score or plays. */
+  readonly finalScoreOnly?: boolean;
 };
 
 /** How long after it sees a game final the page checks for its reopening (S-197). */
@@ -304,6 +306,7 @@ export function LiveGameView({
   board,
   held,
   reopenMinutes,
+  finalScoreOnly = false,
 }: LiveGameViewProps) {
   const [followed, setFollowed] = useState<FollowedGame>(() => ({
     game: { ...initial, playersAsOfSequence: initial.sequence },
@@ -395,8 +398,12 @@ export function LiveGameView({
   }, [away]);
   const teamStatus = game.teamStatus;
   // The latest play is news while the game is played; a finished game's result says it all.
-  const latest = game.status === 'live' ? latestPlayText(game, words, labels) : '';
   const started = game.status !== 'scheduled';
+  // A sport with no tracker (step 2.291): a game under way has no clock, fouls or plays,
+  // only "under way, final score to come" (the board's state text).
+  const boardLive = game.status === 'live' && !finalScoreOnly;
+  const scoreShown = started && !(finalScoreOnly && game.status === 'live');
+  const latest = boardLive ? latestPlayText(game, words, labels) : '';
   return (
     <section
       className="game-live"
@@ -408,23 +415,23 @@ export function LiveGameView({
       <Scoreboard
         home={{
           name: teams.home.name,
-          score: started ? game.score.home : null,
+          score: scoreShown ? game.score.home : null,
           color: board?.colors?.home,
           logo: board?.logos?.home ?? null,
         }}
         away={{
           name: teams.away.name,
-          score: started ? game.score.away : null,
+          score: scoreShown ? game.score.away : null,
           color: board?.colors?.away,
           logo: board?.logos?.away ?? null,
         }}
         state={game.status === 'live' ? 'live' : game.status === 'final' ? 'final' : 'other'}
         periodText={
-          game.status === 'live'
+          boardLive
             ? periodClockText(words, game.period, periods, clockRemainingMs(game.clock, serverNow))
             : undefined
         }
-        stateText={game.status === 'live' ? undefined : board?.stateText}
+        stateText={boardLive ? undefined : board?.stateText}
         // The result's overtime as the page was drawn: only while it is still that result
         // (a game reopened since is drawn again from the server, redrawsFor).
         finalPill={
@@ -437,7 +444,7 @@ export function LiveGameView({
         noteText={started ? board?.noteText : labels.notStarted}
         labels={labels.scoreboard}
       >
-        {game.status === 'live' ? (
+        {boardLive ? (
           <p>
             {fill(labels.teamFouls, {
               away: teams.away.name,
@@ -448,7 +455,7 @@ export function LiveGameView({
             {bonusWords(initial.foulRules, game.teamFouls, teams, labels.bonus, teamStatus)}
           </p>
         ) : null}
-        {game.status === 'live' && teamStatus !== undefined ? (
+        {boardLive && teamStatus !== undefined ? (
           <p className="game-timeouts">
             {fill(labels.timeoutsLeft, {
               away: teams.away.name,
@@ -472,7 +479,7 @@ export function LiveGameView({
           aria-live="polite"
           className={latest === '' ? 'game-latest-play ui-visually-hidden' : 'game-latest-play'}
         >
-          {started ? (
+          {scoreShown ? (
             <span className="ui-visually-hidden">
               {fill(labels.spokenScore, {
                 away: teams.away.name,
@@ -485,7 +492,7 @@ export function LiveGameView({
           {latest === '' ? null : <span>{latest}</span>}
         </p>
       </Scoreboard>
-      {showPlayers && started ? (
+      {showPlayers && started && !finalScoreOnly ? (
         <section className="ui-section" aria-labelledby="game-players">
           <div className="ui-section-head">
             <h2 id="game-players">{labels.playersTitle}</h2>

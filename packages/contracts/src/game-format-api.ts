@@ -39,6 +39,8 @@ export const gameFormatRefusals = [
   'season-archived',
   /** The league is archived or suspended, so read-only (U-9, T-519): shown, never changed. */
   'league-read-only',
+  /** A sport with no tracker (step 2.291, T-933): its games have no format. */
+  'final-score-only',
 ] as const;
 export type GameFormatRefusal = (typeof gameFormatRefusals)[number];
 
