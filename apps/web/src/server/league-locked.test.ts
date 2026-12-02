@@ -1,6 +1,6 @@
 // Step 2.167: which leagues are locked, the sentence under their banner, and how a
 // refusal there is worded. Expected values written by hand, never read from core.
-import { lockedRefusalKey, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { catalogs } from '@srleagues/site';
 import {
   leagueLocked,
