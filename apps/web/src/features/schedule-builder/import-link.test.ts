@@ -10,6 +10,6 @@ describe('the schedule page link to the fixture import screen', () => {
   });
 
   it('has its words in the message file', () => {
-    expect(t('schedule.admin.importLink')).toBe('Import fixtures from a spreadsheet');
+    expect(t('schedule.admin.importLink')).toBe('Import games from a spreadsheet');
   });
 });

@@ -808,7 +808,7 @@ const cases = [
     'scheduler',
     '/north-valley/admin/schedule/import',
     200,
-    ['Import fixtures', staffFrameAt('/north-valley/admin/schedule'), oneHeading],
+    ['Import games', staffFrameAt('/north-valley/admin/schedule'), oneHeading],
     [adminPlaceholder],
   ],
   // Step 2.75 fix 1: the owner's import page offers the people file, its template and the
@@ -1019,7 +1019,7 @@ const cases = [
       'Lions',
       'Owls',
       'Add a team',
-      'Short name',
+      'Web address name',
       staffFrameAt('/north-valley/admin/teams'),
       oneHeading,
     ],
@@ -1103,24 +1103,19 @@ const cases = [
     'owner',
     '/north-valley/admin/settings?section=privacy&setting=start-page',
     200,
-    [
-      'Where members land first',
-      'The league home',
-      'Accepts one of the choices shown.',
-      oneHeading,
-    ],
+    ['Where members land first', 'The league home', 'Now: The league home', oneHeading],
   ],
   [
     'owner',
     '/north-valley/admin/settings?section=scoring&setting=who-may-score',
     200,
-    ['Default: Any game', 'Accepts one of the choices shown.', oneHeading],
+    ['We start every league on: Any game.', 'Now: Any game', oneHeading],
   ],
   [
     'owner',
     '/north-valley/admin/settings?section=scoring&setting=change-format',
     200,
-    ['Accepts yes or no.', oneHeading],
+    ['We start every league on: Yes.', 'Now: Yes', oneHeading],
   ],
   ['scheduler', '/north-valley/admin/settings', 403, [noAccess]],
   ['coach', '/north-valley/admin/settings', 403, [noAccess]],
@@ -3127,7 +3122,10 @@ async function checkSettings(origin) {
     problems.push("the setting's row does not say the setting was saved, by its name");
   }
   const form = await pageOf('owner');
-  if (!form.includes('Now: set for this league.') || !form.includes('Go back to the default')) {
+  if (
+    !form.includes('You have changed this.') ||
+    !form.includes('Go back to how every league starts')
+  ) {
     problems.push("the setting's page does not show the saved value");
   }
   if ((await pageOf('owner', section)).includes('data-said="saved"')) {
@@ -3181,7 +3179,7 @@ async function checkSettings(origin) {
   if (cleared?.to !== place) {
     problems.push(`going back to the default answers ${cleared?.to}`);
   }
-  if ((await pageOf('owner')).includes('Go back to the default')) {
+  if ((await pageOf('owner')).includes('Go back to how every league starts')) {
     problems.push('the settings page still shows a value after going back to the default');
   }
   // A scheduler may not open the area, so the post is refused and nothing is saved.
@@ -3194,7 +3192,7 @@ async function checkSettings(origin) {
   if (refused !== undefined && refused.status === 303) {
     problems.push(`a scheduler's setting was taken (${refused.to})`);
   }
-  if ((await pageOf('owner')).includes('Now: set for this league.')) {
+  if ((await pageOf('owner')).includes('You have changed this.')) {
     problems.push('the scheduler changed a setting');
   }
   return problems;

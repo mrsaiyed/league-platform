@@ -374,3 +374,7 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.167: a test that Erase this person still works in a locked league (the browser test cannot pass the password step with the token sign-in; a unit case on erasePersonAction would do)
 
 - 2.172: resetPickers has no unit test; the menu's tap-to-close not tried on a real iPhone
+
+- 2.173: dragging tried in Chromium only (Safari, Firefox, a real trackpad not tried)
+
+- 2.171: Player pages shows two Now: lines; Home to Admin home left (many tests find the word)

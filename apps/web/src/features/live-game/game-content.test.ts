@@ -138,7 +138,7 @@ describe('a game page', () => {
     );
     expect(html).toContain('Max Hawkins');
     expect(html).toContain('scored 3 for Hawks');
-    expect(html).toContain('Only this team&#x27;s total is shown.');
+    expect(html).toContain('This team shows its total only.');
     expect(html).toContain('These are the plays up to when you opened this page.');
     // "Show newer plays" lands on the play-by-play, not the top of the page.
     // It stands beside the play-by-play's title, drawn as every way on is.
@@ -514,7 +514,7 @@ describe('a game page', () => {
     expect(built.tables[1]?.players?.map((p) => p.id)).toEqual(['home-player-0', 'home-player-1']);
     // Hidden numbers say so; shown ones say nothing (S-22).
     expect(built.tables[0]?.hiddenNotice).toBe(
-      "Only this team's total is shown. Its players' numbers are not public.",
+      "This team shows its total only. Its players' statistics are not public.",
     );
     expect(built.tables[1]?.hiddenNotice).toBeNull();
     // A roster kept to its staff says that, truly, and its table holds no one (S-259).

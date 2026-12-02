@@ -8,7 +8,7 @@ describe('a refused "Add team" (step 2.155)', () => {
   it('marks the short name a check refused, and names it', () => {
     const refusal = createTeamRefusal('invalid-input', [{ path: 'shortName' }]);
     expect(refusal.wrong).toEqual(['shortName']);
-    expect(english[refusal.said]).toMatch(/^The short name /);
+    expect(english[refusal.said]).toMatch(/^The web address name /);
   });
 
   it('marks every box refused, in the order on the screen, and speaks of the first', () => {

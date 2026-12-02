@@ -100,8 +100,8 @@ async function journey(browser, origin, scripts) {
       .locator('[data-problem]');
     const said = (await beside.count()) === 1 ? await beside.innerText() : '';
     note(
-      `${how}: the sentence is beside the short name and names it`,
-      /short name/i.test(said),
+      `${how}: the sentence is beside the web address name and names it`,
+      /web address name/i.test(said),
       said,
     );
     if (scripts) {
