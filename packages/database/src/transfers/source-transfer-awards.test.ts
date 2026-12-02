@@ -211,7 +211,7 @@ describe('a season’s awards come across (step 2.282)', () => {
     expect(ids.s1).toBeTruthy();
   });
 
-  it('skips the awards of a week whose round a published schedule removed, never writing them with no week (fix 2)', async () => {
+  it('gives the awards of a week whose round a published schedule removed to the season, as removing it later would (merge, T-921)', async () => {
     const at = await madeUpLeague();
     const seasonId = await sourceTransferId(at.leagueId, 'season', ids.s1);
     const week2 = await sourceTransferId(at.leagueId, 'round', `${ids.s1}/2`);
@@ -222,11 +222,14 @@ describe('a season’s awards come across (step 2.282)', () => {
     );
     const first = await run(at);
     if (!first.ok) throw new Error(first.problem);
-    expect(first.done.made.awards).toBe(3);
+    expect(first.done.made.awards).toBe(5);
+    expect(first.done.refused.filter((r) => r.what === 'award')).toEqual([]);
     const rows = await awardsOf(at.leagueId);
-    expect(rows.map((row) => row.round)).toEqual(['Week 1', 'Week 1', 'Week 1']);
-    const words = describeSourceTransfer(first.plan, first.done, false).join('\n');
-    expect(words).toMatch(/week 2, Akhlaq/);
-    expect(words).toMatch(/week 2, Top scorer/);
+    expect(rows.map((row) => row.round).sort()).toEqual(['Week 1', 'Week 1', 'Week 1', null, null]);
+    // A run after it finds them and writes nothing new; the week is never made again.
+    const again = await run(at);
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.made.awards).toBe(0);
+    expect(again.done.refused.filter((r) => r.what === 'award')).toEqual([]);
   });
 });
