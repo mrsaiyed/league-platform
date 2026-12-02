@@ -46,8 +46,8 @@ export async function seasonHoldsAll(
           .onRef('teams.id', '=', 'roster_entries.team_id'),
       )
       .select((eb) => eb.fn.count<string>('roster_entries.person_id').distinct().as('n'))
+      // The join ties the team to the place's league, so this one filter fences both.
       .where('roster_entries.league_id', '=', scope.leagueId)
-      .where('teams.league_id', '=', scope.leagueId)
       .where('teams.season_id', '=', seasonId)
       .where('roster_entries.person_id', 'in', personIds)
       .executeTakeFirstOrThrow();
