@@ -404,6 +404,10 @@ const cases = [
     // No team of the made-up season has left the league (S-87), so none is marked.
     ['This page is not built yet.', 'data-team-left='],
   ],
+  // A league's own About and Rules (step 2.285): a made-up league that wrote none has
+  // neither page, and its menu offers neither.
+  ['visitor', '/north-valley/about', 404, [notFound]],
+  ['visitor', '/north-valley/rules', 404, [notFound]],
   // A league with no divisions says nothing about divisions on its team cards.
   ['visitor', '/harbor-city/teams', 200, ['Comets', 'Rockets', 'Meteors'], ['No division']],
   [

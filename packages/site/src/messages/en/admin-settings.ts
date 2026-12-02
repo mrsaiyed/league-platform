@@ -176,6 +176,8 @@ export const enAdminSettings = {
   'adminSettings.row.logo.set': 'Set',
   'adminSettings.row.none': 'None',
   'adminSettings.row.profile': 'Contact and place',
+  'adminSettings.row.site.none': 'Nothing written',
+  'adminSettings.row.site.written': 'Written',
   'adminSettings.row.value.allowed': 'Allowed',
   'adminSettings.row.value.allowedMarked': 'To review',
   'adminSettings.row.value.anyGame': 'Any game',
@@ -205,6 +207,7 @@ export const enAdminSettings = {
   'adminSettings.saved.settingCleared': '{setting} is back to its default.',
   'adminSettings.saved.shortName':
     'Saved: the short name. The old address forwards to the new one for 12 months.',
+  'adminSettings.saved.site': "Saved: your site's description, About, Rules and contact link.",
   'adminSettings.saved.whoPlays': 'Saved: who plays.',
   'adminSettings.saved.words': "Saved: your league's own words.",
   // Beside a box when someone else changed the league meanwhile (T-399).
@@ -233,6 +236,21 @@ export const enAdminSettings = {
   'adminSettings.section.value.draft': 'Not published',
   'adminSettings.section.value.live': 'Published',
   'adminSettings.sections': 'Settings sections',
+  'adminSettings.site.about': 'About',
+  'adminSettings.site.about.help':
+    'Who your league is, in paragraphs. A blank line starts a new paragraph. Left empty, your site has no About page.',
+  'adminSettings.site.contactLink': 'Contact link',
+  'adminSettings.site.contactLink.help':
+    'One web address starting with https://, such as your social page. Shown with your contact email at the foot of every page.',
+  'adminSettings.site.description': 'Description',
+  'adminSettings.site.description.help': "One line, shown under your league's name on its home.",
+  'adminSettings.site.intro':
+    'Your own words on your public site. Each is optional and shown as plain text, exactly as you type it.',
+  'adminSettings.site.rules': 'Rules',
+  'adminSettings.site.rules.help':
+    "Your league's rules, in paragraphs. Left empty, your site has no Rules page.",
+  'adminSettings.site.save': 'Save your site',
+  'adminSettings.site.title': 'Your site',
   'adminSettings.usingDefault': 'Now: the default.',
   'adminSettings.usingOwn': 'Now: set for this league.',
   'adminSettings.words.club.many': 'In place of "clubs"',

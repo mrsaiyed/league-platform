@@ -20,7 +20,11 @@ import type { LeagueSiteLookup } from './league-site.ts';
 /** What this source uses of packages/database. */
 export type LeagueSitesQueries = Pick<
   typeof DatabaseModule,
-  'withTransaction' | 'findLeagueName' | 'findPublishedDesign' | 'findLeagueWording'
+  | 'withTransaction'
+  | 'findLeagueName'
+  | 'findPublishedDesign'
+  | 'findLeagueWording'
+  | 'findLeagueTexts'
 >;
 
 /** Where a design that cannot be drawn is reported: a fixed message, ids and a number. */
@@ -68,6 +72,7 @@ export function databaseLeagueSites(
         name: await database.findLeagueName(scope),
         published: await database.findPublishedDesign(scope),
         wording: await database.findLeagueWording(scope),
+        texts: await database.findLeagueTexts(scope),
       }),
       { snapshot: 'page' },
     );
@@ -77,10 +82,12 @@ export function databaseLeagueSites(
       found.wording === undefined || Object.keys(found.wording).length === 0
         ? {}
         : { wording: found.wording };
-    if (found.published === undefined) return { name: found.name, ...words };
+    // The league's own site texts (step 2.285), only when it wrote any or has a contact email.
+    const texts = found.texts === undefined ? {} : { texts: found.texts };
+    if (found.published === undefined) return { name: found.name, ...words, ...texts };
     const checked = parseDesignDocument(found.published.design);
-    if (checked.ok) return { name: found.name, design: checked.design, ...words };
+    if (checked.ok) return { name: found.name, design: checked.design, ...words, ...texts };
     reportOnce(id, found.published.number);
-    return { name: found.name, ...words };
+    return { name: found.name, ...words, ...texts };
   };
 }

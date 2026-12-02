@@ -31,6 +31,7 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
+  setLeagueTexts,
   setLeagueWording,
   applyLeagueType,
   chooseLeagueType,
@@ -226,6 +227,17 @@ registerCommandCase(setLeagueWording, harnessTx, {
       teamLeader: { one: '', many: '' },
       club: { one: '', many: '' },
     },
+    version: 1,
+  }),
+});
+
+registerCommandCase(setLeagueTexts, harnessTx, {
+  name: "change the league's own words on its site as its owner (step 2.285)",
+  input: () => ({
+    description: 'Harness league',
+    about: 'About the harness league.',
+    rules: '',
+    contactLink: 'https://social.example.org/harness',
     version: 1,
   }),
 });

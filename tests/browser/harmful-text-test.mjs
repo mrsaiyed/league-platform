@@ -230,6 +230,11 @@ const FIELDS = {
         ['one', 'many'].map((count) => [`words.${key}.${count}`, 'the Words boxes are typed']),
       ),
     ),
+    // League settings → Your site (step 2.285): the league's own words on its public site.
+    description: 'the Your site boxes are typed',
+    about: 'the Your site boxes are typed',
+    rules: 'the Your site boxes are typed',
+    contactLink: 'the Your site boxes are typed',
   },
   // League settings → Admins (step 2.97): the address an invitation is sent to.
   '/[league]/admin/settings/admins': { email: 'the email boxes' },

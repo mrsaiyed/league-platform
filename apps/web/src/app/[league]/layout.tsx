@@ -18,8 +18,11 @@ import {
   SiteFooter,
   SiteHeader,
   SiteNotice,
+  isOwnTextPage,
+  ownTextPages,
   type LeagueRouteProps,
 } from '../../features/shell/index.ts';
+import { paragraphsOf } from '../../features/league-texts/index.ts';
 import { isStaffAddress } from '../../features/staff/index.ts';
 import { myTeamsOf } from '../../features/team-pages/index.ts';
 import { isTrackerAddress } from '../../features/tracker/index.ts';
@@ -122,8 +125,13 @@ export default async function LeagueLayout({
     return children;
   }
   const current = currentMenuPage(league, path);
+  // The league's own About and Rules (step 2.285) are of no season: no picker on them.
   const season =
-    current === null ? null : headerSeason(league, path, await seasonsOfLeague(league.id));
+    current === null || isOwnTextPage(current)
+      ? null
+      : headerSeason(league, path, await seasonsOfLeague(league.id));
+  // The league's own pages it has written (step 2.285): only those are in the menu.
+  const ownPages = ownTextPages.filter((page) => paragraphsOf(site.texts?.[page]).length > 0);
   const account = view.context.account;
   const ports = await webPorts();
   const facts = await siteFactsOfThisRequest(league.id);
@@ -160,6 +168,7 @@ export default async function LeagueLayout({
         signInHref={signInHrefFrom(path)}
         current={current}
         season={season}
+        ownPages={ownPages}
       />
       <PastSeasonLine season={season} />
       <MenuCloser />
@@ -172,6 +181,7 @@ export default async function LeagueLayout({
       </div>
       <SiteFooter
         name={site.name}
+        contact={site.texts}
         from={path}
         madeUp={ports.madeUpWorld}
         testCopy={ports.testCopy}

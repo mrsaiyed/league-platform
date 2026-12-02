@@ -2,8 +2,27 @@
 // under one of the menu's pages (a team under Teams) marks that page.
 import { leagueUrl, type LeagueAddressee } from '@srleagues/core';
 
-/** The pages of a league's menu, in the order they are shown. */
-export const menuPages = ['home', 'schedule', 'standings', 'stats', 'teams'] as const;
+/**
+ * The pages of a league's menu, in the order they are shown. About and Rules are the
+ * league's own texts (step 2.285): in the menu only when the league has filled them.
+ */
+export const menuPages = [
+  'home',
+  'schedule',
+  'standings',
+  'stats',
+  'teams',
+  'about',
+  'rules',
+] as const;
+
+/** The menu's pages that are there only when the league has written their text. */
+export const ownTextPages = ['about', 'rules'] as const;
+export type OwnTextPage = (typeof ownTextPages)[number];
+
+/** Whether a menu page is one of the league's own texts. */
+export const isOwnTextPage = (page: MenuPage): page is OwnTextPage =>
+  (ownTextPages as readonly MenuPage[]).includes(page);
 
 export type MenuPage = (typeof menuPages)[number];
 

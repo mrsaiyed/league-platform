@@ -12,11 +12,19 @@ import { legalNoteHref } from './legal-note.tsx';
  */
 export function SiteFooter({
   name,
+  contact,
   from = null,
   madeUp = false,
   testCopy = false,
 }: {
   readonly name?: string | undefined;
+  /**
+   * The league's contact link and email (step 2.285, S-283): drawn only once the league has
+   * given a contact link, the email beside it, so a league that gave none shows no email.
+   */
+  readonly contact?:
+    | { readonly contactLink: string | null; readonly contactEmail: string | null }
+    | undefined;
   readonly from?: string | null;
   readonly madeUp?: boolean;
   readonly testCopy?: boolean;
@@ -27,6 +35,20 @@ export function SiteFooter({
         {name ? (
           <p className="site-footer-name" dir="auto">
             {name}
+          </p>
+        ) : null}
+        {contact?.contactLink ? (
+          <p className="site-footer-contact" data-league-contact="">
+            <span>{t('footer.contact')}</span>{' '}
+            {contact.contactEmail ? (
+              <>
+                <a href={`mailto:${contact.contactEmail}`}>{contact.contactEmail}</a>
+                {' · '}
+              </>
+            ) : null}
+            <a href={contact.contactLink} rel="nofollow noopener ugc" dir="auto">
+              {contact.contactLink}
+            </a>
           </p>
         ) : null}
         <nav aria-label={t('footer.label')}>

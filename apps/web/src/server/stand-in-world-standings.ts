@@ -6,6 +6,7 @@
 // rebuildSeason saved from the results, never written by hand. And the leagues module's
 // settings rows, the one place every area reads what League settings saved.
 import type { LeagueWording } from '@srleagues/contracts';
+import type { LeagueSiteTexts } from './league-site.ts';
 import {
   leagueStatuses,
   rulesOfGame,
@@ -101,6 +102,11 @@ const standInWording = new Map<string, LeagueWording>();
 /** A made-up league's words, for its pages (league-site.ts); undefined if it set none. */
 export const standInWordingOf = (leagueId: string): LeagueWording | undefined =>
   standInWording.get(leagueId);
+/** Each made-up league's own site texts (step 2.285), set through League settings → Your site. */
+const standInTexts = new Map<string, LeagueSiteTexts>();
+/** A made-up league's site texts, for its pages (league-site.ts); undefined if it set none. */
+export const standInTextsOf = (leagueId: string): LeagueSiteTexts | undefined =>
+  standInTexts.get(leagueId);
 export function worldStandingsStore(
   s: LeagueWorld,
   /** The world's clock: when a coin flip is recorded. */
@@ -613,6 +619,19 @@ export function worldLeaguesStores(
     setWording: async (wording, version) => {
       const next = changeStandInLeague(s.leagueId, version);
       if (next !== undefined) standInWording.set(s.leagueId, wording);
+      return next;
+    },
+    leagueTexts: async () => {
+      const kept = standInTexts.get(s.leagueId);
+      if (kept === undefined)
+        return { description: null, about: null, rules: null, contactLink: null };
+      const { description, about, rules, contactLink } = kept;
+      return { description, about, rules, contactLink };
+    },
+    setTexts: async (texts, version) => {
+      const next = changeStandInLeague(s.leagueId, version);
+      if (next !== undefined)
+        standInTexts.set(s.leagueId, { ...texts, contactEmail: s.contactEmail });
       return next;
     },
     setAudience: async (audience, version, unlist) => {

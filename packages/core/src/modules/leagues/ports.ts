@@ -32,6 +32,18 @@ export type LeagueProfileChange = {
   readonly listed: boolean;
 };
 
+/**
+ * The league's own words on its site (step 2.285, T-922, S-283): a one-line description
+ * under its name, an About page, a Rules page and one contact link. Each is null until
+ * given; plain text, shown escaped (the limits are setLeagueTexts' and the table's, 0054).
+ */
+export type LeagueTexts = {
+  readonly description: string | null;
+  readonly about: string | null;
+  readonly rules: string | null;
+  readonly contactLink: string | null;
+};
+
 /** The profile as it is kept, with who plays in the league (record 065). */
 export type LeagueProfile = LeagueProfileChange & { readonly audience: Audience };
 
@@ -242,6 +254,10 @@ export type LeaguesStore = {
   readonly leagueWording: () => Promise<LeagueWording | undefined>;
   /** Keeps the league's own words at `version` (T-46): the new version, or undefined if it moved. */
   readonly setWording: (wording: LeagueWording, version: number) => Promise<number | undefined>;
+  /** The league's own site texts (step 2.285), or undefined if it is in the bin or out of sight. */
+  readonly leagueTexts: () => Promise<LeagueTexts | undefined>;
+  /** Keeps the league's site texts at `version` (T-46): the new version, or undefined if it moved. */
+  readonly setTexts: (texts: LeagueTexts, version: number) => Promise<number | undefined>;
   /**
    * Sets who plays at `version`, and with `unlist` takes the league out of the finder in
    * the same write (S-96): the new version, or undefined if it moved.

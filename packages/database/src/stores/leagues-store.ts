@@ -13,6 +13,7 @@ import {
   findLeagueContactEmail,
   findLeagueProfile,
   findLeagueSetup,
+  findLeagueTexts,
   findLeagueWording,
   findProgramId,
   findPublishedDesign,
@@ -34,6 +35,7 @@ import {
   updateLeagueName,
   updateLeagueProfile,
   updateLeagueSetup,
+  updateLeagueTexts,
   updateLeagueWording,
   updateLeagueStatus,
   updateSeason,
@@ -79,6 +81,14 @@ export function leaguesStore(
     changeSetup: (change) => updateLeagueSetup(scope, change),
     leagueWording: () => findLeagueWording(scope),
     setWording: (wording, version) => updateLeagueWording(scope, wording, version),
+    // The league's own site texts (step 2.285): the four, without the contact email.
+    leagueTexts: async () => {
+      const found = await findLeagueTexts(scope);
+      if (found === undefined) return undefined;
+      const { description, about, rules, contactLink } = found;
+      return { description, about, rules, contactLink };
+    },
+    setTexts: (texts, version) => updateLeagueTexts(scope, texts, version),
     setAudience: (audience, version, unlist) =>
       updateLeagueAudience(scope, audience, version, unlist),
     findProgram: async (programId) => {

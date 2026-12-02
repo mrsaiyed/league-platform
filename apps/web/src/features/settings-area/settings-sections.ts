@@ -238,6 +238,8 @@ export const leagueRowPlaces = {
   profile: 'league',
   'who-plays': 'league',
   words: 'league',
+  // The league's own words on its site (step 2.285): description, About, Rules, contact link.
+  site: 'league',
   logo: 'league',
   publish: 'privacy',
 } as const satisfies Readonly<Record<string, SettingsSection>>;

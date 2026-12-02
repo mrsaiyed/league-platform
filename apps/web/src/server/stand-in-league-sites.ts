@@ -2,7 +2,7 @@
 import { standInLeagues } from './stand-in-cast.ts';
 import type { LeagueSiteSource } from './league-site.ts';
 import { picturedDesign, type PicturedDesignKey } from './stand-in-designs.ts';
-import { standInWordingOf } from './stand-in-world-standings.ts';
+import { standInTextsOf, standInWordingOf } from './stand-in-world-standings.ts';
 
 /** The made-up leagues' looks; their names are the cast's. */
 const madeUp: Readonly<Record<string, { name: string; design: PicturedDesignKey }>> = {
@@ -32,10 +32,12 @@ export function standInLeagueSitesIn(pictured?: PicturedDesignKey): LeagueSiteSo
     const key =
       pictured !== undefined && leagueId === standInLeagues.live.id ? pictured : found.design;
     const wording = standInWordingOf(leagueId);
+    const texts = standInTextsOf(leagueId);
     return {
       name: found.name,
       design: picturedDesign(key),
       ...(wording === undefined ? {} : { wording }),
+      ...(texts === undefined ? {} : { texts }),
     };
   };
 }

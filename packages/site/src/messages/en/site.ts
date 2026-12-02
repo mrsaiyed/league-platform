@@ -52,6 +52,8 @@ export const enSite = {
   'display.versus': 'vs',
   'display.viewBoxScore': 'View box score',
   'display.winner': 'Winner',
+  // Before the league's contact email and link (step 2.285).
+  'footer.contact': 'Contact:',
   'footer.label': 'Footer',
   // Only on the app's made-up world on a computer (step 2.152), never on a real league.
   'footer.madeUp': 'A made-up league on this computer. It starts over when the app restarts.',
@@ -130,10 +132,12 @@ export const enSite = {
   'home.upcoming.postponed': 'Waiting for a new date',
   // Under the home page's tables when a note there is shortened (step 2.198, fix round).
   'home.whyThisOrder': 'Why this order? See the full standings',
+  'nav.about': 'About',
   'nav.home': 'Home',
   'nav.menu': 'Menu',
   'nav.my': 'My team',
   'nav.news': 'News',
+  'nav.rules': 'Rules',
   'nav.register': 'Register',
   'nav.schedule': 'Schedule',
   'nav.signIn': 'Sign in',
@@ -154,6 +158,7 @@ export const enSite = {
   'page.newsPost': 'News',
   'page.player': 'Player',
   // What a shared link to a league page previews with (step 2.134, P5 C-12).
+  'page.preview.about': 'About {league}: who it is and how to reach it.',
   'page.preview.admin': 'The pages where {league} is run.',
   'page.preview.game': '{away} at {home}, a game of {league}.',
   'page.preview.gameCancelled': '{away} at {home} has been cancelled. A game of {league}.',
@@ -165,6 +170,7 @@ export const enSite = {
   'page.preview.gamePostponed': '{away} at {home} has been postponed. A game of {league}.',
   'page.preview.home': 'The schedule, results, standings and stats of {league}.',
   'page.preview.page': 'A page of {league}.',
+  'page.preview.rules': 'The rules of {league}.',
   'page.preview.schedule': 'Every game of {league}, with its day, time and place.',
   'page.preview.standings': 'Where every team of {league} stands.',
   'page.preview.stats': 'The numbers of {league}, game by game.',

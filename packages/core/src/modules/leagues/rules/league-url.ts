@@ -61,6 +61,9 @@ export const leaguePages = {
   media: { path: ['media'], level: 'league' },
   sponsors: { path: ['sponsors'], level: 'league' },
   club: { path: ['clubs', ':club'], level: 'league' },
+  /** The league's own About and Rules texts (step 2.285), each a page when it is filled. */
+  about: { path: ['about'], level: 'league' },
+  rules: { path: ['rules'], level: 'league' },
   /** A page the admin made (About, Rules): `/{league}/{page}`. */
   page: { path: [':page'], level: 'league' },
   admin: { path: ['admin'], level: 'private' },
