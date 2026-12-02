@@ -129,6 +129,8 @@ export type LeagueWorld = {
   city: string | null;
   listed: boolean;
   currentSeasonId: string | null;
+  /** A program's sport once one was chosen (step 2.290); none chosen reads as basketball. */
+  programSports?: Record<string, { readonly key: string; readonly name: string | null }>;
   seasons: WorldSeason[];
   divisions: WorldDivision[];
   teams: TeamRecord[];

@@ -20,6 +20,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { defaultSportKey, sportOf } from '@srleagues/contracts';
 import { leagueUrl, namedTimeZone, planNewLeague, suggestedSeason } from '@srleagues/core';
 import { makeLeague, openLeagueMakingTarget, previewNewLeague } from '@srleagues/database';
 import { trackerProjectFor } from '@srleagues/providers';
@@ -41,6 +42,7 @@ try {
       name: { type: 'string' },
       'short-name': { type: 'string' },
       sport: { type: 'string' },
+      'sport-name': { type: 'string' },
       'who-plays': { type: 'string' },
       listed: { type: 'string' },
       city: { type: 'string' },
@@ -81,6 +83,7 @@ const answers = {
   name: values.name,
   shortName: values['short-name'],
   sport: values.sport,
+  sportName: values['sport-name'],
   whoPlays: values['who-plays'],
   listed: values.listed,
   city: values.city,
@@ -104,7 +107,7 @@ const computerZone = () => namedTimeZone(Intl.DateTimeFormat().resolvedOptions()
 
 /** Suggestions, worked out when asked: the season goes by the league's own date. */
 const defaults = {
-  sport: () => 'basketball',
+  sport: () => defaultSportKey,
   // The game rules asked (S-106, step 2.245): P7 section 1's defaults, no mercy rule.
   clock: () => 'running',
   mercyLead: () => 'none',
@@ -191,12 +194,22 @@ const notAskedWhenEmpty = new Set([
 ]);
 if (values.empty) for (const field of notAskedWhenEmpty) leftOut.add(field);
 
+/** "Another sport" asks its name; a sport of the list does not (step 2.290). */
+const sportNameAsked = () =>
+  sportOf(
+    (answers.sport ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, '_'),
+  )?.typedName === true;
+
 async function askForMissing() {
   const waiting = Object.keys(words.questions).filter(
     (field) =>
       !leftOut.has(field) &&
       (answers[field] === undefined || answers[field].trim() === '') &&
-      !(field === 'mercyLead' && answers.clock?.trim().toLowerCase() === 'running'),
+      !(field === 'mercyLead' && answers.clock?.trim().toLowerCase() === 'running') &&
+      !(field === 'sportName' && !sportNameAsked()),
   );
   if (prompt !== null && waiting.length > 0) {
     for (const line of words.waitingFor(
@@ -210,6 +223,7 @@ async function askForMissing() {
     if (answers[field] !== undefined && answers[field].trim() !== '') continue;
     // A mercy rule only applies to a stop clock (T-439): not asked under a running one.
     if (field === 'mercyLead' && answers.clock?.trim().toLowerCase() === 'running') continue;
+    if (field === 'sportName' && !sportNameAsked()) continue;
     const fallback = defaults[field]?.();
     if (prompt === null) {
       if (fallback !== undefined && !optional.has(field)) answers[field] = fallback;

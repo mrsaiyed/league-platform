@@ -18,6 +18,8 @@ import {
   findLeagueTexts,
   findLeagueWording,
   findProgramId,
+  findProgramSport,
+  updateProgramSport,
   findPublishedDesign,
   findSeason,
   findSeasonProgramId,
@@ -98,6 +100,8 @@ export function leaguesStore(
       const id = await findProgramId(scope, programId);
       return id === undefined ? undefined : { id };
     },
+    programSport: (programId) => findProgramSport(scope, programId),
+    setProgramSport: (programId, sport) => updateProgramSport(scope, programId, sport),
     createSeason: ({ rules, ...season }) =>
       insertSeason(
         scope,

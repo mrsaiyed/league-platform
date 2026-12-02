@@ -1,5 +1,6 @@
 // The words of scripts/make-league.mjs (step 2.125 part 1): how to use it, its
 // questions, the plan it shows before making anything, and what came of it (T-187).
+import { sportKeys, sportNameMax } from '@srleagues/contracts';
 import { en } from '@srleagues/site';
 
 /**
@@ -28,7 +29,8 @@ export const usage = [
   '                           offered the set-up in the browser (step 2.269)',
   '  --name <name>            the league’s name, such as "Lakeside Hoops League"',
   '  --short-name <name>      its address: 3 to 40 lowercase letters, numbers and hyphens',
-  '  --sport <sport>          basketball (the only sport for now)',
+  `  --sport <sport>          one of: ${sportKeys.join(', ')} (default: the first)`,
+  '  --sport-name <name>      for --sport other: the sport’s name, such as the one you play',
   '  --who-plays <who>        adults, under-18s or both (asked when not given: answer it',
   '                           with care, nothing can change it afterwards yet)',
   '  --listed <yes|no>        whether the league finder lists it (default: yes for adults,',
@@ -77,6 +79,7 @@ export const questions = {
   name: 'League name',
   shortName: 'Short name (its address)',
   sport: 'Sport',
+  sportName: 'Name of the sport (for “other”)',
   whoPlays: 'Who plays? (adults, under-18s or both)',
   city: 'City',
   timeZone: 'Time zone (a named zone, such as America/Chicago)',
@@ -131,7 +134,8 @@ export const problemWords = {
   invalid: {
     name: 'League name: 1 to 120 characters.',
     shortName: 'Short name: 3 to 40 lowercase letters, numbers and hyphens.',
-    sport: 'Sport: only basketball for now.',
+    sport: `Sport: one of ${sportKeys.join(', ')}.`,
+    sportName: `Name of the sport: 1 to ${sportNameMax} characters.`,
     whoPlays: 'Who plays: adults, under-18s or both.',
     listed: 'Listed: yes or no.',
     city: 'City: 1 to 100 characters.',
@@ -254,7 +258,7 @@ export const planLines = (plan, preview, place, address) => [
   'This will make, in one step:',
   `  League          ${plan.name}`,
   `  Address         ${address}`,
-  `  Sport           ${plan.sportKey}`,
+  `  Sport           ${plan.sportName ?? plan.sportKey}`,
   `  Who plays       ${whoPlaysWords[plan.audience]}`,
   `${indent}${whoPlaysMeans[plan.audience]}`,
   `${indent}${whoPlaysFixed}`,

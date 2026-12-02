@@ -18,6 +18,7 @@ describe('readLeagueSetup', () => {
         type: null,
         plannedTeamCount: null,
         currentSeasonId: defaultSeason,
+        sport: { key: 'basketball', name: null },
       },
     });
   });

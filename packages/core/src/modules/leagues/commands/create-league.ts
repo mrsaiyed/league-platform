@@ -19,12 +19,16 @@
 // no release, and is drawn in the neutral design until one is published.
 import {
   defaultSeasonRules,
+  sportNameMax,
+  sportKeys,
+  sportOf,
   startingColors,
   startingDesignKeys,
   startingDesignWith,
   type SeasonRules,
   type StartingColors,
   type StartingDesignKey,
+  withSportRules,
 } from '@srleagues/contracts';
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
@@ -100,26 +104,31 @@ const timeZone = z
 export const createLeague = defineCommand({
   name: 'leagues.create',
   permission: 'platform-staff',
-  input: z.object({
-    slug: shortNameSchema,
-    name: z.string().trim().min(1).max(120),
-    timeZone,
-    audience: z.enum(audiences),
-    /** U-10: when left out, adult leagues are listed and the others are not. */
-    listed: z.boolean().optional(),
-    ownerAccountId: z.uuid(),
-    /** How people reach the league (T3 §4); the same limits as the leagues table (0003). */
-    contactEmail: z.email().max(320).optional(),
-    /** Where the league plays (P3 §1 step 2); the same limits as the leagues table (0014). */
-    city: z.string().trim().min(1).max(100).optional(),
-    sportKey: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
-    /** Made in the default program, in draft, as the current season. */
-    firstSeason: firstSeason.optional(),
-    /** Its first site release: a starting design and the colors chosen in place of its own. */
-    design: z
-      .object({ startingDesign: z.enum(startingDesignKeys), colors: startingColors.optional() })
-      .optional(),
-  }),
+  input: z
+    .object({
+      slug: shortNameSchema,
+      name: z.string().trim().min(1).max(120),
+      timeZone,
+      audience: z.enum(audiences),
+      /** U-10: when left out, adult leagues are listed and the others are not. */
+      listed: z.boolean().optional(),
+      ownerAccountId: z.uuid(),
+      /** How people reach the league (T3 §4); the same limits as the leagues table (0003). */
+      contactEmail: z.email().max(320).optional(),
+      /** Where the league plays (P3 §1 step 2); the same limits as the leagues table (0014). */
+      city: z.string().trim().min(1).max(100).optional(),
+      sportKey: z.enum(sportKeys),
+      /** "Another sport" (step 2.290): the name the owner typed; left out for a sport of the list. */
+      sportName: z.string().trim().min(1).max(sportNameMax).optional(),
+      /** Made in the default program, in draft, as the current season. */
+      firstSeason: firstSeason.optional(),
+      /** Its first site release: a starting design and the colors chosen in place of its own. */
+      design: z
+        .object({ startingDesign: z.enum(startingDesignKeys), colors: startingColors.optional() })
+        .optional(),
+    })
+    // "Another sport" takes the name the owner typed; every sport of the list takes none.
+    .refine((i) => (i.sportName !== undefined) === (sportOf(i.sportKey)?.typedName === true)),
   allowed: (context, _input, tx: LeaguesTx) => mayActAsPlatform(context, tx),
   run: async ({ context, input, tx, emit }): Promise<Result<CreatedLeague, CreateLeagueError>> => {
     if (isBlockedShortName(input.slug)) return fail({ code: 'short-name-blocked' });
@@ -128,6 +137,12 @@ export const createLeague = defineCommand({
         ? undefined
         : withGameRuleAnswers(defaultSeasonRules(), input.firstSeason.gameRules);
     if (answered?.ok === false) return fail({ code: answered.code, question: answered.question });
+    // A sport without a tracker starts final score only, with its row's draws and points.
+    const sport = sportOf(input.sportKey);
+    const firstRules =
+      sport === undefined || sport.tracker
+        ? answered?.rules
+        : withSportRules(answered?.rules ?? defaultSeasonRules(), sport);
     const created = await tx.leagues.createLeague({
       slug: input.slug,
       name: input.name,
@@ -138,7 +153,12 @@ export const createLeague = defineCommand({
       contactEmail: input.contactEmail ?? null,
       city: input.city ?? null,
       setUp: input.firstSeason !== undefined,
-      defaultProgram: { slug: defaultProgramSlug, name: input.name, sportKey: input.sportKey },
+      defaultProgram: {
+        slug: defaultProgramSlug,
+        name: input.name,
+        sportKey: input.sportKey,
+        sportName: input.sportName ?? null,
+      },
     });
     if (typeof created === 'string') return fail({ code: created });
     const setUp = { forOwnerAccountId: input.ownerAccountId };
@@ -154,7 +174,7 @@ export const createLeague = defineCommand({
     const firstSeasonId =
       input.firstSeason === undefined
         ? null
-        : await makeFirstSeason(tx, input.firstSeason, answered?.rules);
+        : await makeFirstSeason(tx, input.firstSeason, firstRules);
     if (firstSeasonId !== null) {
       await recordActivity(tx, context, {
         action: 'leagues.create_season',

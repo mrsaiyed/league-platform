@@ -5,7 +5,7 @@
 // store do over the same tables: the rows and player totals are the ones core's
 // rebuildSeason saved from the results, never written by hand. And the leagues module's
 // settings rows, the one place every area reads what League settings saved.
-import type { LeagueWording } from '@srleagues/contracts';
+import { defaultSportKey, type LeagueWording } from '@srleagues/contracts';
 import type { LeagueTexts } from '@srleagues/core';
 import type { LeagueSiteTexts } from './league-site.ts';
 import {
@@ -763,6 +763,12 @@ export function worldLeaguesStores(
       return known === undefined ? undefined : { id: known.programId };
     },
     seasonProgramId: async (seasonId) => s.seasons.find((x) => x.id === seasonId)?.programId,
+    // As the programs table: a league made without a sport is a basketball league (0003).
+    programSport: async (programId) =>
+      s.programSports?.[programId] ?? { key: defaultSportKey, name: null },
+    setProgramSport: async (programId, sport) => {
+      s.programSports = { ...s.programSports, [programId]: sport };
+    },
   };
   // As packages/database's divisions store (0007): a name differs from its siblings' not in
   // the bin, whatever the capitals; a change checks the version when one is given.

@@ -1,5 +1,5 @@
 // Where a role applies (T3 §5): the whole league, one program, a club or a team
-// (P4 §4: "volleyball scheduler"). The league roles may be limited to a program; a
+// (P4 §4: a scheduler of one program). The league roles may be limited to a program; a
 // club admin is for a club; a coach or captain is for a team.
 import { z } from 'zod';
 import type { Role } from './roles.ts';

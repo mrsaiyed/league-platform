@@ -61,7 +61,7 @@ describe('createLeague', () => {
     });
   });
 
-  it('refuses short names that break the format, and bad time zones and audiences', async () => {
+  it('refuses short names that break the format, bad time zones, audiences and sports', async () => {
     const { deps, as } = memoryLeagues(none);
     const bad = [
       { slug: 'ab' },
@@ -78,6 +78,9 @@ describe('createLeague', () => {
       { contactEmail: 'not-an-email' },
       { city: '   ' },
       { city: 'x'.repeat(101) },
+      // Step 2.290 review L2: a sport outside the list, and "Another sport" without its name.
+      { sportKey: 'quidditch' },
+      { sportKey: 'other' },
     ];
     for (const change of bad) {
       expect(await createLeague(as(staffId), { ...input, ...change }, deps)).toMatchObject({

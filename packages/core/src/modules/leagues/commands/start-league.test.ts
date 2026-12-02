@@ -86,4 +86,33 @@ describe('startLeague', () => {
     const under = memoryLeagues({ ...none, startedToday: 2 });
     expect(await startLeague(under.as(ownerId), input, under.deps)).toMatchObject({ ok: true });
   });
+
+  it("offers the set-up's sports: another sport keeps its typed name, a sport of the list none", async () => {
+    const listed = memoryLeagues(none);
+    const soccer = { ...input, sportKey: 'soccer' };
+    expect(await startLeague(listed.as(ownerId), soccer, listed.deps)).toMatchObject({ ok: true });
+    expect(listed.db.state.made?.defaultProgram).toMatchObject({
+      sportKey: 'soccer',
+      sportName: null,
+    });
+    const typed = memoryLeagues(none);
+    const other = { ...input, sportKey: 'other', sportName: ' Kabaddi ' };
+    expect(await startLeague(typed.as(ownerId), other, typed.deps)).toMatchObject({ ok: true });
+    expect(typed.db.state.made?.defaultProgram).toMatchObject({
+      sportKey: 'other',
+      sportName: 'Kabaddi',
+    });
+  });
+
+  it('refuses another sport with no name, a sport of the list with one, and an unknown sport', async () => {
+    const { db, deps, as } = memoryLeagues(none);
+    for (const wrong of [
+      { ...input, sportKey: 'other' },
+      { ...input, sportName: 'Kabaddi' },
+      { ...input, sportKey: 'quidditch' },
+    ]) {
+      expect(await startLeague(as(ownerId), wrong, deps)).toMatchObject({ ok: false });
+    }
+    expect(db.state.league).toBeUndefined();
+  });
 });
