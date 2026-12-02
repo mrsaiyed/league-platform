@@ -126,6 +126,7 @@ export { findPublicTeam } from './find-public-team.ts';
 export { findLeagueTimeZone } from './find-league-time-zone.ts';
 export { findLeagueName } from './find-league-name.ts';
 export { findPublishedDesign, type PublishedDesign } from './find-published-design.ts';
+export { findPublishedPages, type PublishedPages } from './find-published-pages.ts';
 export { listTeamsOfAccount } from './list-teams-of-account.ts';
 export { findLeagueToday } from './find-league-today.ts';
 export { listLeagueSeasons, type LeagueSeasonRow } from './list-league-seasons.ts';

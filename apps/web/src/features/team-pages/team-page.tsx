@@ -1,3 +1,4 @@
+import { pageOf, type PageDocument } from '@srleagues/contracts';
 import { leagueApiUrl, leagueUrl, publicViewer } from '@srleagues/core';
 import { displayLabels, teamTone } from '@srleagues/site';
 import {
@@ -10,6 +11,7 @@ import {
   Section,
 } from '@srleagues/ui';
 import { cookies } from 'next/headers';
+import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { logoAddresses } from '../../server/logos.ts';
@@ -185,16 +187,33 @@ export function resultsBesideRoster(counts: {
 }
 
 /** `/{league}/teams/{team}`: roster, schedule, results and statistics of one team. */
+/**
+ * A team page's parts, read and drawn once (step 2.307): the page's blocks place them.
+ * `games` is the games and the roster laid out as today (which comes first follows the
+ * season and the roster's length); `stats` the team's statistics, or nothing in a sport
+ * that keeps none.
+ */
+export type TeamBlockData = {
+  readonly games: ReactNode;
+  readonly stats: ReactNode;
+};
+
 export async function TeamPage({
   league,
   team: teamSlug,
   search,
+  draw,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
   /** The route's `[team]` value. */
   readonly team: string;
   readonly search: SearchParams;
+  /**
+   * Draws the parts from the league's team-page document, or its default equal to the page
+   * as it was (T-937): the route hands in the blocks, so this page never imports them.
+   */
+  readonly draw: (page: PageDocument, data: TeamBlockData) => ReactNode;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -249,7 +268,7 @@ export async function TeamPage({
   const seasonOption = season.isCurrent ? {} : { season: season.slug };
   // The page wears the team's own color, fitted to the league's design so it shows and
   // reads in a light design and a dark one; a team with none wears the league's (2.272).
-  const { design } = await siteOfThisRequest(addressee.id, addressee.slug);
+  const { design, pages } = await siteOfThisRequest(addressee.id, addressee.slug);
   const band = teamTone(head.team.color, design.colors) ?? null;
   // Once the season's last game is final its results come first: there is nothing to come,
   // and an empty schedule above them would only say so (step 2.232).
@@ -356,91 +375,101 @@ export async function TeamPage({
           ) : null}
         </TeamMine>
       </PageHead>
-      {/* A finished season beside a short roster: its results first, at the page's width. */}
-      {finished && !resultsBeside ? results : null}
-      {/* The games come first in the page and sit first on the screen, at every width, so
+      {draw(pageOf(pages, 'team'), {
+        games: (
+          <>
+            {/* A finished season beside a short roster: its results first, at the page's width. */}
+            {finished && !resultsBeside ? results : null}
+            {/* The games come first in the page and sit first on the screen, at every width, so
           the keyboard goes through the page in the order it is read. */}
-      <div className="team-layout" data-season-finished={finished ? '' : undefined}>
-        {gamesColumnEmpty ? null : (
-          <div className="team-games">
-            {finished && resultsBeside ? results : null}
-            {finished && games.upcoming.length === 0 ? null : (
-              <Section title={t('team.schedule')}>
-                {games.upcoming.length === 0 ? (
-                  <EmptyPanel
-                    text={t('team.noSchedule')}
-                    action={{
-                      href: leagueUrl(addressee, 'schedule', seasonOption),
-                      label: t('home.fullSchedule'),
-                    }}
+            <div className="team-layout" data-season-finished={finished ? '' : undefined}>
+              {gamesColumnEmpty ? null : (
+                <div className="team-games">
+                  {finished && resultsBeside ? results : null}
+                  {finished && games.upcoming.length === 0 ? null : (
+                    <Section title={t('team.schedule')}>
+                      {games.upcoming.length === 0 ? (
+                        <EmptyPanel
+                          text={t('team.noSchedule')}
+                          action={{
+                            href: leagueUrl(addressee, 'schedule', seasonOption),
+                            label: t('home.fullSchedule'),
+                          }}
+                        />
+                      ) : (
+                        <GameList
+                          leagueId={addressee.id}
+                          games={games.upcoming}
+                          layout="board"
+                          across="pair"
+                        />
+                      )}
+                    </Section>
+                  )}
+                  {/* A game whose start has passed with no score: a list of its own (step 2.159). */}
+                  {games.awaiting.length === 0 ? null : (
+                    <Section
+                      title={t('schedule.waitingForScore')}
+                      kicker={t('schedule.waitingForScore.kicker')}
+                    >
+                      <div data-awaiting-list="">
+                        <GameList
+                          leagueId={addressee.id}
+                          games={games.awaiting}
+                          layout="board"
+                          across="pair"
+                        />
+                      </div>
+                    </Section>
+                  )}
+                  {resultsBeside && !finished ? results : null}
+                </div>
+              )}
+              <div className="team-roster">
+                <Section title={t('team.roster')}>
+                  <RosterSections roster={roster} />
+                </Section>
+              </div>
+            </div>
+            {/* Beside a short roster the results take the page's width, under both columns. */}
+            {resultsBeside || finished ? null : results}
+          </>
+        ),
+        stats: (
+          <>
+            {/* A sport with no tracker keeps no statistics (step 2.291, S-293): no section. */}
+            {season.finalScoreOnly === true ? null : (
+              <Section title={t('team.stats')}>
+                <FilterToolbar label={displayLabels(t).filters}>
+                  <OptionPicker
+                    id="team-stage"
+                    name={stageParam}
+                    label={t('stats.showStage')}
+                    submitLabel={displayLabels(t).show}
+                    action={leagueUrl(addressee, 'team', { team: head.team.slug })}
+                    value={stage}
+                    options={stageOptions()}
+                    keep={seasonOption}
                   />
+                </FilterToolbar>
+                {stats === undefined ? (
+                  <EmptyPanel text={t('team.statsNone')} />
                 ) : (
-                  <GameList
-                    leagueId={addressee.id}
-                    games={games.upcoming}
-                    layout="board"
-                    across="pair"
+                  <TeamStatsPart
+                    stats={stats}
+                    staffAddress={staffNumbersAddress(addressee, {
+                      page: 'team',
+                      season: season.id,
+                      team: head.teamId,
+                      stage,
+                    })}
                   />
                 )}
               </Section>
             )}
-            {/* A game whose start has passed with no score: a list of its own (step 2.159). */}
-            {games.awaiting.length === 0 ? null : (
-              <Section
-                title={t('schedule.waitingForScore')}
-                kicker={t('schedule.waitingForScore.kicker')}
-              >
-                <div data-awaiting-list="">
-                  <GameList
-                    leagueId={addressee.id}
-                    games={games.awaiting}
-                    layout="board"
-                    across="pair"
-                  />
-                </div>
-              </Section>
-            )}
-            {resultsBeside && !finished ? results : null}
-          </div>
-        )}
-        <div className="team-roster">
-          <Section title={t('team.roster')}>
-            <RosterSections roster={roster} />
-          </Section>
-        </div>
-      </div>
-      {/* Beside a short roster the results take the page's width, under both columns. */}
-      {resultsBeside || finished ? null : results}
-      {/* A sport with no tracker keeps no statistics (step 2.291, S-293): no section. */}
-      {season.finalScoreOnly === true ? null : (
-        <Section title={t('team.stats')}>
-          <FilterToolbar label={displayLabels(t).filters}>
-            <OptionPicker
-              id="team-stage"
-              name={stageParam}
-              label={t('stats.showStage')}
-              submitLabel={displayLabels(t).show}
-              action={leagueUrl(addressee, 'team', { team: head.team.slug })}
-              value={stage}
-              options={stageOptions()}
-              keep={seasonOption}
-            />
-          </FilterToolbar>
-          {stats === undefined ? (
-            <EmptyPanel text={t('team.statsNone')} />
-          ) : (
-            <TeamStatsPart
-              stats={stats}
-              staffAddress={staffNumbersAddress(addressee, {
-                page: 'team',
-                season: season.id,
-                team: head.teamId,
-                stage,
-              })}
-            />
-          )}
-        </Section>
-      )}
+          </>
+        ),
+      })}
     </main>
   );
 }

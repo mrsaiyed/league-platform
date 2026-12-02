@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 22:31 UTC — Step 2.307 part a landed (2026-12-02, twenty-second Opus lead): page documents and blocks (0059, T-937, S-301); Opus review 0 High, 2 Medium fixed; one GitHub pass (USAGE rule 17).
+
 - 2026-12-02 22:05 UTC — Step 2.302 part a landed (2026-12-02, twenty-second Opus lead): playoff stage, Playoffs switch per round, standings regular season only (0058, S-298, T-938); two GitHub fix rounds; one GitHub pass (USAGE rule 17).
 
 - 2026-12-02 21:34 UTC — Step 2.306 landed (2026-12-02, twenty-second Opus lead): starting design heritage-navy with Cinzel and Lato and an optional background pattern; C-2's choice 'Decided for you' in the change log; one GitHub pass (USAGE rule 17).

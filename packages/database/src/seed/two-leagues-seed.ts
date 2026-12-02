@@ -712,7 +712,7 @@ export async function seededLeague(
       twoLeaguesSponsorKey,
     ],
   );
-  // Its season's bracket (0062): one slot, its team against the first seed, on its game.
+  // Its season's bracket (0063): one slot, its team against the first seed, on its game.
   await pglite.query(
     `insert into bracket_slots (league_id, season_id, round, position, home_kind, home_team_id,
        away_kind, away_seed, game_id)

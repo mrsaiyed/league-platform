@@ -226,6 +226,24 @@ export const heroCss = String.raw`
   color: var(--color-band-muted);
   line-height: 1.7;
 }
+.ui-hero-badge {
+  align-self: flex-start;
+  margin: 0;
+  padding: var(--step-1) var(--step-3);
+  border: 1px solid currentColor;
+  color: var(--color-on-band);
+  font-size: var(--text-12);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.ui-hero-line {
+  max-inline-size: 30rem;
+  margin: 0;
+  color: var(--color-on-band);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
 .ui-hero-actions {
   display: flex;
   flex-wrap: wrap;

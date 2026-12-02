@@ -1,4 +1,4 @@
--- 0062: a season's playoff bracket laid out by hand (step 2.304; P7 §4.5, S-4, S-303,
+-- 0063: a season's playoff bracket laid out by hand (step 2.304; P7 §4.5, S-4, S-303,
 -- T-943).
 --
 -- `public.bracket_slots`: one row per slot of a season's bracket, by round (1 the first)
@@ -140,7 +140,7 @@ $$;
 revoke all on function public.league_rows(uuid) from public;
 
 comment on function public.league_rows(uuid) is
-  'How many rows each table with a league_id column holds for one league (step 2.150; sites and site_releases since 0020, standings_coin_flips since 0025, exports since 0036, logos since 0046, email_deliveries and email_status.blocked_addresses since 0049, award_types and awards since 0055, sponsors since 0056, old_site_plays since 0057, bracket_slots since 0062): a written list of the tables, which a test checks against the catalog. Table owner only.';
+  'How many rows each table with a league_id column holds for one league (step 2.150; sites and site_releases since 0020, standings_coin_flips since 0025, exports since 0036, logos since 0046, email_deliveries and email_status.blocked_addresses since 0049, award_types and awards since 0055, sponsors since 0056, old_site_plays since 0057, bracket_slots since 0063): a written list of the tables, which a test checks against the catalog. Table owner only.';
 
 -- 0057's purge_deleted_league, with the league's bracket slots removed --------------------
 
@@ -199,7 +199,7 @@ begin
   delete from public.award_types where league_id = league;
   -- 0056: a sponsor points at its season and division.
   delete from public.sponsors where league_id = league;
-  -- 0062: a bracket's slot points at its season, teams, game and earlier slots.
+  -- 0063: a bracket's slot points at its season, teams, game and earlier slots.
   delete from public.bracket_slots where league_id = league;
   -- 0057: a game's plays from the old site point at its game.
   delete from public.old_site_plays where league_id = league;
