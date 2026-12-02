@@ -384,3 +384,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.297: the shared frame holds only while leagueView(league,'admin') and staffViewOfAddress() give the same JSON; only needs-result-test's limit would see a drift.
 
 - 2.296: before groups are answered the preview's 'The file names N people' counts each same-named group as one (review L1); people imports failed before 2.296 show no reason (L2); the web discard tells the kinds apart by trying two reads (L3).
+
+- 2.283: who reaches the sponsors panel without league.settings is not confirmed (look L11); the look's Lows 6, 8, 9, 10 are in the lane note; awards still drop rows of a season the export does not hold.
