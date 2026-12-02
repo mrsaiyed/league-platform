@@ -50,6 +50,41 @@ export const enScheduleAdmin = {
   'schedule.admin.blocker.unknown-venue': 'A game in the draft names a venue that is gone.',
   // A blocker about one game names it, with a way to it (step 2.185).
   'schedule.admin.blockerGoTo': 'Go to {game}',
+  'schedule.admin.bracket.formLabel': 'Bracket slots',
+  'schedule.admin.bracket.four': 'Lay out four teams',
+  'schedule.admin.bracket.fourLabel': 'Start from four teams',
+  'schedule.admin.bracket.help':
+    'Each slot is a place in the bracket (its column, the first column on the left), two sides and its game. A side is a seed of the regular-season standings, a team, or the winner of an earlier slot. When a slot\'s game is final, its winner goes on by itself. Choose "No slot" to take a slot away.',
+  'schedule.admin.bracket.noGame': 'No game yet',
+  'schedule.admin.bracket.noSlot': 'No slot',
+  'schedule.admin.bracket.none':
+    'There is no bracket yet. Start from four teams, or lay the slots out below.',
+  'schedule.admin.bracket.place': 'Column {round}, slot {number}',
+  'schedule.admin.bracket.problem.bracket-unsound':
+    'A slot can only take the winner of a slot in an earlier column, each winner goes to one place, and each place and game is used once.',
+  'schedule.admin.bracket.problem.game-not-in-season':
+    'One of those games is no longer in this season. Choose another.',
+  'schedule.admin.bracket.problem.invalid-input':
+    'Something chosen is not one of the choices. Choose again.',
+  'schedule.admin.bracket.problem.not-allowed': 'You can no longer change this bracket.',
+  'schedule.admin.bracket.problem.season-archived':
+    'This season is archived, so its bracket can no longer change.',
+  'schedule.admin.bracket.problem.season-not-found': 'This season is no longer here.',
+  'schedule.admin.bracket.problem.team-not-in-season':
+    'One of those teams is no longer in this season. Choose another.',
+  'schedule.admin.bracket.problem.unknown': 'That was not saved. Try again.',
+  'schedule.admin.bracket.reopened':
+    "This slot's game was played, but a game before it is no longer final, so a side waits until that game is final again.",
+  'schedule.admin.bracket.row.away': 'Slot {row}: away side',
+  'schedule.admin.bracket.row.game': 'Slot {row}: game',
+  'schedule.admin.bracket.row.home': 'Slot {row}: home side',
+  'schedule.admin.bracket.row.place': 'Slot {row}: place',
+  'schedule.admin.bracket.save': 'Save the bracket',
+  'schedule.admin.bracket.saved': 'The bracket is saved.',
+  'schedule.admin.bracket.side.open': 'Open',
+  'schedule.admin.bracket.side.seed': 'Seed {seed}',
+  'schedule.admin.bracket.side.winner': 'Winner of {slot}',
+  'schedule.admin.bracket.title': 'Playoff bracket',
   'schedule.admin.changeRoundDate': '{Word:round} date',
   'schedule.admin.changeRoundDateNote':
     'Games on the old date move to the new date with the {word:round}.',

@@ -123,6 +123,7 @@ export const enActivity = {
   'activity.scheduling.rename_draft_round': 'Renamed a {word:round} in the schedule draft',
   'activity.scheduling.restore_court': 'Restored a court from the bin',
   'activity.scheduling.restore_venue': 'Restored a venue from the bin',
+  'activity.scheduling.set_bracket': 'Laid out the playoff bracket',
   'activity.scheduling.set_draft_recording': 'Changed how a game is recorded in the schedule draft',
   'activity.scheduling.start_schedule_generation': 'Started generating the schedule into the draft',
   'activity.scheduling.swap_draft_games': 'Swapped two games in the schedule draft',

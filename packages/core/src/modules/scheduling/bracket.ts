@@ -135,3 +135,37 @@ export function fillBracket(
   }
   return filled;
 }
+
+/** A side as kept and as a form sends it: a "winner of" side names its slot by its place. */
+export type PlacedSide =
+  | { readonly kind: 'team'; readonly teamId: string }
+  | { readonly kind: 'seed'; readonly seed: number }
+  | { readonly kind: 'winner'; readonly round: number; readonly position: number }
+  | { readonly kind: 'open' };
+
+/** A slot as kept: its place in the bracket is its name (one slot per round and place). */
+export type PlacedSlot = {
+  readonly round: number;
+  readonly position: number;
+  readonly home: PlacedSide;
+  readonly away: PlacedSide;
+  readonly gameId: string | null;
+};
+
+/** A slot's name in a layout: its round and place, "2-1" for the first slot of round 2. */
+export const placeId = (slot: { readonly round: number; readonly position: number }): string =>
+  `${slot.round}-${slot.position}`;
+
+/** A kept layout as the fill rule reads it, each slot named by its place. */
+export function placedToSlots(placed: readonly PlacedSlot[]): BracketSlot[] {
+  const side = (s: PlacedSide): BracketSide =>
+    s.kind === 'winner' ? { kind: 'winner', slotId: placeId(s) } : s;
+  return placed.map((p) => ({
+    id: placeId(p),
+    round: p.round,
+    position: p.position,
+    home: side(p.home),
+    away: side(p.away),
+    gameId: p.gameId,
+  }));
+}

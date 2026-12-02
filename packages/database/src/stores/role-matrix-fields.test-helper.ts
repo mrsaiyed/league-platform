@@ -858,6 +858,11 @@ export const readFields: Readonly<Record<string, ReadFields>> = {
       '[].venueId',
     ],
   },
+  // A season's bracket (step 2.304): its layout, each slot filled, its games and the slots
+  // waiting after a reopened game; nothing private.
+  'scheduling.get_bracket': {
+    all: ['filled[]', 'games[]', 'layout[]', 'waitingAfterReopen[]'],
+  },
   'scheduling.get_schedule_draft': {
     all: [
       'clashes[]',
