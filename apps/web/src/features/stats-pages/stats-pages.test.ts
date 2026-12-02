@@ -136,6 +136,10 @@ describe('statistics page', () => {
     expect(data.totalsOnlyTeams).toEqual(['Bears', 'Owls']);
     expect(text).toContain('Only team totals are shown for Owls.');
     expect(text).not.toContain('shown for Bears');
+    // Said beside the leaders too, not only under "Teams" far below (step 2.190).
+    expect(text).toMatch(
+      /<h2>Leaders<\/h2><\/div><p class="ui-section-note">[^<]*The leaders leave out Owls, whose players’ numbers are not shown\.<\/p>/,
+    );
     // A team with nothing recorded has a dash in each cell, and a word for screen readers.
     const bears = /<span dir="auto">Bears<\/span><\/th>(.*?)<\/tr>/.exec(text)?.[1] ?? '';
     expect(bears.match(/aria-hidden="true">–<\/span>/g)).toHaveLength(data.teamColumns.length - 1);
@@ -226,6 +230,7 @@ describe('statistics page', () => {
         key: name.toLowerCase(),
         title: name,
         columns: [],
+        leading: tied ? 2 : 1,
         first: {
           id: `${name}-Ada ${n}`,
           name: `Ada ${n}`,
@@ -299,6 +304,15 @@ describe('statistics page', () => {
       { title: 'Assists', afterCard: true, startsAt: 2 },
       { title: 'Steals', afterCard: true, startsAt: 2 },
     ]);
+    // Both players level for first are picked out alike (step 2.190), and nobody else.
+    const leads = [...text.matchAll(/<li class="ui-leader" data-leads="true">.*?>(\d+\. [^<]+)</g)];
+    expect(leads.map((m) => m[1])).toEqual(['1. Ada 0', '1. Ben 0']);
+  });
+
+  it('picks out the one leader of a plain list, and nobody in a list after a card', () => {
+    const text = html(madeUp(['Points', 'Rebounds', 'Assists', 'Steals']));
+    const leads = [...text.matchAll(/<li class="ui-leader" data-leads="true">.*?>(\d+\. [^<]+)</g)];
+    expect(leads.map((m) => m[1])).toEqual(['1. Ada 3']);
   });
 
   it('says first place is shared when the made-up numbers make it so', async () => {
@@ -307,6 +321,7 @@ describe('statistics page', () => {
       if (board.first === undefined) continue;
       const places = board.rows.map((row) => String(row.cells['player']).split('.')[0]);
       expect(board.first.tied).toBe(places[1] === places[0]);
+      expect(board.leading).toBe(places.filter((place) => place === places[0]).length);
     }
   });
 

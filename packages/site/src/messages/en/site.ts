@@ -452,6 +452,9 @@ export const enSite = {
   'stats.leadersAfterGames_one': 'Leaders appear once players have played {count} game.',
   'stats.leadersAfterGames_other': 'Leaders appear once players have played {count} games.',
   'stats.leadersNone': 'No leaders yet.',
+  // Beside the leaders when some teams show only their totals (step 2.190): a leader leads
+  // the players whose numbers are shown, not every player of the league.
+  'stats.leadersShownTeams': 'The leaders leave out {teams}, whose players’ numbers are not shown.',
   // Under "All players": the table lists everyone, the leaders above it only those with the
   // league's minimum games, so a player the table puts first may lead no card. The second
   // is said to screen readers after the games played of each such player.
