@@ -162,13 +162,21 @@ if (built) {
     await accessible('the emptied round, opened');
 
     at = 'the owner taps "Remove this round"';
-    await tap(remove, { said: 'Saved to the draft: the round was removed.' });
+    // Named, with its own "Put it back", since step 2.183 (the round's heading is its name).
+    const removedWords = `Removed: ${heading}. It is not public until you publish.`;
+    await tap(remove, { said: removedWords });
     const saved = page.locator('#saved');
     const said = (await saved.count()) === 1 ? ((await saved.textContent()) ?? '') : '';
     note(
-      'the removal is saved, and said',
-      said.includes('the round was removed'),
+      'the removal is saved, and said by name',
+      said.includes(removedWords),
       said || ((await page.locator('[data-notice=problem]').allTextContents()).join(' ') ?? ''),
+    );
+    note(
+      'and offers "Put it back" for the round',
+      (await saved
+        .getByRole('button', { name: `Put it back in the draft: ${heading}`, exact: true })
+        .count()) === 1,
     );
     note('and said where the phone is looking', await onScreen(saved));
     note('the round is gone from the grid', (await round.count()) === 0);
@@ -235,7 +243,7 @@ if (built) {
     }
     await nextRound.locator('summary', { hasText: 'Change or remove this round' }).click();
     await tap(nextRound.getByRole('button', { name: 'Remove this round' }), {
-      said: 'Saved to the draft: the round was removed.',
+      said: `Removed: ${nextHeading}. It is not public until you publish.`,
     });
 
     at = 'the owner finds the removed game under "Games with no round" and puts it back';
