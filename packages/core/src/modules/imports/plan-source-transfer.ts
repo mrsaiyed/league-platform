@@ -49,6 +49,11 @@ export type PlannedSeason = {
    * change either in Season settings.
    */
   readonly current: boolean;
+  /**
+   * The weeks the old site marks playoffs (step 2.302 part b), smallest first: the run marks
+   * each such week's round "Playoffs", so its games are the season's playoff stage.
+   */
+  readonly playoffWeeks: readonly number[];
 };
 
 export type PlannedDivision = { readonly seasonSourceId: string; readonly name: string };
@@ -434,6 +439,7 @@ export function planSourceTransfer(
     slug: shortNameOf(s.slug),
     name: s.label.trim().slice(0, 120) || s.slug,
     current: s.id === currentId,
+    playoffWeeks: s.playoffWeeks,
   }));
   const seasonIndex = new Map(data.seasons.map((s, i) => [s.id, i]));
 
@@ -1108,6 +1114,12 @@ export async function sourceGameId(
  * games by week, so each week is a round of the season, "Week 3". The admin can rename it.
  */
 export const sourceRoundLabel = (week: number): string => `Week ${week}`;
+
+/**
+ * The reason a transferred playoff week's decided games keep with their move to the playoff
+ * stage (step 2.302 part b, S-7): the old site marked the week so.
+ */
+export const sourcePlayoffReason = 'The old site marks this week as playoffs.';
 
 /**
  * What the transfer makes besides games, each with an id of its own kind (T-608); a round

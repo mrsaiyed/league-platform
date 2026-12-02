@@ -49,6 +49,7 @@ import {
   moveDraftGame,
   keepForfeitOldScore,
   markDayNotRecorded,
+  markPlayoffRound,
   planSourceTransfer,
   publishSchedule,
   readSeasonRules,
@@ -56,6 +57,7 @@ import {
   setBoxScore,
   setSeasonRules,
   sourceGameId,
+  sourcePlayoffReason,
   sourceRoundLabel,
   sourceStatisticsNamed,
   sourceSeasonStatistics,
@@ -981,6 +983,39 @@ export async function transferSourceExport(
         }
         if (r.ok) made.results += 1;
         else refused.push({ what: 'result', name: gameName(game.label), code: r.error.code });
+      }
+
+      // Playoffs (step 2.302 part b, S-298): each week the old site marks playoffs has its
+      // round marked "Playoffs", after the results, so its games are the playoff stage and
+      // the standings count the regular season only. Once per round: a round whose mark
+      // anyone has set or taken off (its activity names it) is left as it is, so a re-run
+      // changes nothing and an admin's unmarking stands (T-825).
+      for (const week of season.playoffWeeks) {
+        const roundId = roundIdOf.get(week);
+        if (!write || roundId === undefined) continue;
+        const marked =
+          (
+            await q<{ one: number }>(
+              `select 1 as one from activity_log a
+               where a.league_id = $1 and a.target_type = 'season' and a.target_id = $2
+                 and a.action = 'standings.mark_playoff_round'
+                 and a.details ->> 'round' = $3`,
+              [seasonId, roundId],
+            )
+          ).length > 0;
+        if (marked) continue;
+        const r = await markPlayoffRound(
+          as,
+          { seasonId, roundId, playoff: true, reason: sourcePlayoffReason },
+          deps,
+        );
+        if (!r.ok && r.error.code !== 'round-has-no-games') {
+          refused.push({
+            what: 'schedule',
+            name: gameName(sourceRoundLabel(week)),
+            code: r.error.code,
+          });
+        }
       }
 
       // Ready to show once the league is published (S-226, T-823). Only what nobody has

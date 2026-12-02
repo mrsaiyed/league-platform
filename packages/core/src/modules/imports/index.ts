@@ -157,6 +157,7 @@ export {
   planSourceTransfer,
   shortNameOf,
   sourceGameId,
+  sourcePlayoffReason,
   sourceRoundLabel,
   sourceTransferId,
   type SourceTransferRowKind,

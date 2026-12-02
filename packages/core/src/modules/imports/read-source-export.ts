@@ -168,6 +168,10 @@ const SPEC_BY_TABLE = new Map(SPECS.map((s) => [s.table, s]));
 /** Tables only counted: the platform has no place for them until stage 3. */
 const WAITING_TABLES = ['media_items', 'media_slots', 'content_blocks'];
 
+/** The waiting table that holds the old site's settings, and its playoff weeks' key. */
+const CONTENT_TABLE = 'content_blocks';
+const PLAYOFF_WEEKS_KEY = 'playoffs_by_week';
+
 /** The play-by-play logs (step 2.284): a log is a document, read as it is, not as cells. */
 const LOG_TABLE = 'game_logs';
 
@@ -801,6 +805,37 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       logRows.push({ gameId: gameId.trim(), log: raw['log'] });
     });
   }
+  // The old site's playoff weeks (step 2.302 part b): `content_blocks` stays counted as
+  // waiting, but its `playoffs_by_week` row of a season is read here, `{ "<week>": true }`.
+  const playoffWeeksOf = new Map<string, number[]>();
+  {
+    const found = lists.get(CONTENT_TABLE);
+    found?.rows.forEach((raw, index) => {
+      if (!isObject(raw) || raw['key'] !== PLAYOFF_WEEKS_KEY) return;
+      const at = `${found.where}, row ${index + 1}`;
+      const seasonId = raw['season_id'];
+      if (typeof seasonId !== 'string' || !seasonIds.has(seasonId.trim())) {
+        return note(CONTENT_TABLE, index + 1, sourceWords.playoffWeeksNoSeason(at));
+      }
+      const value = raw['value'];
+      let marked: unknown = value;
+      if (typeof value === 'string') {
+        try {
+          marked = JSON.parse(value);
+        } catch {
+          marked = null;
+        }
+      }
+      if (!isObject(marked)) {
+        return note(CONTENT_TABLE, index + 1, sourceWords.playoffWeeksNotRead(at, value));
+      }
+      const weeks = Object.entries(marked)
+        .filter(([week, on]) => on === true && /^[1-9][0-9]{0,2}$/.test(week.trim()))
+        .map(([week]) => Number(week.trim()))
+        .sort((a, b) => a - b);
+      playoffWeeksOf.set(seasonId.trim(), weeks);
+    });
+  }
   const data: SourceData = {
     seasons: seasonRows.map((r) => ({
       id: S(r, 'id'),
@@ -809,6 +844,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       isCurrent: r.v['is_current'] as boolean,
       currentWeek: r.v['current_week'] as number | null,
       totalWeeks: r.v['total_weeks'] as number | null,
+      playoffWeeks: playoffWeeksOf.get(S(r, 'id')) ?? [],
     })),
     conferences,
     clubs: clubIdList.map((clubId) => ({ id: clubId })),

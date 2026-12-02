@@ -57,10 +57,14 @@ describe('checkSourceTotals', () => {
     const before = [await rows('standings_rows'), await rows('season_player_totals')];
     const result = await check();
     expect(result.teamsChecked).toBe(4);
-    expect(result.differences.map((d) => [d.name, d.what, d.source, d.platform])).toEqual([
-      ['Zed', 'row', 1, null],
+    expect(result.differences.map((d) => [d.name, d.stage, d.what, d.source, d.platform])).toEqual([
+      ['Zed', 'all', 'row', 1, null],
+      ['Zed', 'regular', 'row', 1, null],
     ]);
-    expect(result.differences[0]?.explainedBy.map((n) => n.kind)).toEqual(['name-not-split']);
+    expect(result.differences.map((d) => d.explainedBy.map((n) => n.kind))).toEqual([
+      ['name-not-split'],
+      ['name-not-split'],
+    ]);
     expect(result.agrees).toBe(true);
     expect([await rows('standings_rows'), await rows('season_player_totals')]).toEqual(before);
   });

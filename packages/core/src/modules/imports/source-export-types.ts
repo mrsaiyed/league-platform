@@ -30,6 +30,12 @@ export type SourceSeason = {
   readonly isCurrent: boolean;
   readonly currentWeek: number | null;
   readonly totalWeeks: number | null;
+  /**
+   * The weeks the old site marks playoffs (step 2.302 part b): its `playoffs_by_week` setting
+   * (`{ "<week>": true }`, a row of `content_blocks`), smallest first. The last is the
+   * bracket's week (step 2.304); an earlier one a play-in. Empty when none is marked.
+   */
+  readonly playoffWeeks: readonly number[];
 };
 
 /** A conference as the teams name it (`teams.conference`); the platform's division. */
