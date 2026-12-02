@@ -253,6 +253,7 @@ const excused = new Map([
     'insert-game-events.ts',
     'insert-invitation.ts',
     'insert-job.ts',
+    'insert-old-site-plays.ts',
     'insert-person.ts',
     'insert-role-grant.ts',
     'insert-rounds.ts',
@@ -382,8 +383,10 @@ const excused = new Map([
 // update: 148. Step 2.282 added insert-award-type's and insert-award's clash checks (T-921):
 // 150. Step 2.282 fix 2 excused list-season-awards' two roster-place filters (each the
 // other's twin through the join): 152. Step 2.289 added count-leagues-started-today.ts (0052,
-// T-923): 153.
-const mostExcused = 156;
+// T-923): 153. Step 2.283 excused its sponsor inserts: 156. Step 2.284 added
+// insert-old-site-plays.ts (a plain insert; old_site_plays_game refuses another league's
+// game, T-936): 157.
+const mostExcused = 157;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {

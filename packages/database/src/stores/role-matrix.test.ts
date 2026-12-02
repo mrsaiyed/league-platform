@@ -162,6 +162,7 @@ import {
   markDayNotRecorded,
   keepForfeitOldScore,
   bringTransferredAwards,
+  bringOldSitePlays,
   bringTransferredSponsors,
   addSponsor,
   moveSponsor,
@@ -172,6 +173,7 @@ import {
   renameAwardType,
   clearAwardNote,
   type ContentTx,
+  type OldSitePlaysTx,
   recordForfeit,
   recordImportedScores,
   releaseScoringSession,
@@ -292,6 +294,7 @@ import {
 import { accessStore } from './access-store.ts';
 import { nameSearchStore } from './name-search-store.ts';
 import { contentStore } from './content-store.ts';
+import { oldSitePlaysStore } from './old-site-plays-store.ts';
 import { ownershipStore } from './ownership-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
@@ -377,6 +380,7 @@ let staffDeps: CommandDeps<StaffLeagueTx>;
 let exportsDeps: CommandDeps<ExportCommandsTx>;
 let logosDeps: CommandDeps<TeamsTx & LeaguesTx & LogosTx>;
 let contentDeps: CommandDeps<ContentTx>;
+let oldSitePlaysDeps: CommandDeps<OldSitePlaysTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -403,6 +407,7 @@ beforeAll(async () => {
     ownership: ownershipStore(scope),
     search: nameSearchStore(scope),
     content: contentStore(scope),
+    oldSitePlays: oldSitePlaysStore(scope),
   }));
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
@@ -420,6 +425,7 @@ beforeAll(async () => {
   searchDeps = { transaction, events: [], ...rest };
   importsDeps = { transaction, events: [], ...rest };
   contentDeps = { transaction, events: [], ...rest };
+  oldSitePlaysDeps = { transaction, events: [], ...rest };
   peopleImportDeps = { transaction, events: [], ...rest };
   removalDeps = {
     transaction: removalTransaction(pgliteDriver(pglite), [staffId]),
@@ -1617,6 +1623,20 @@ const gameCommandRows: readonly Row[] = [
       input: { seasonId: await sponsorsSeason(league), sponsors: [] },
     }),
     run: (c, i) => bringTransferredSponsors(c, i, contentDeps),
+  },
+  // A game's plays from the old site (step 2.284): a transfer's, so `schedule.import` over
+  // the whole league, written from T-936; a play naming no one, so no person is needed.
+  {
+    command: 'imports.bring_old_site_plays',
+    name: "bring a game's plays from the old site",
+    needs: 'schedule.import',
+    prepare: async (league) => ({
+      input: {
+        gameId: (await gameIn(league, false)).gameId,
+        plays: [{ type: 'timeout', side: 'home', id: 'old-1', period: 1, clockMs: 60000 }],
+      },
+    }),
+    run: (c, i) => bringOldSitePlays(c, i, oldSitePlaysDeps),
   },
   ...gameRows(
     'games.keep_forfeit_old_score',

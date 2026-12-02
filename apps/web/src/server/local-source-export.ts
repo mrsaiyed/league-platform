@@ -19,10 +19,18 @@ export type LocalSourceExport =
       readonly ok: true;
       /** The full path read. */
       readonly from: string;
+      /**
+       * Where the transfer's report is written at start (step 2.301): beside the export file,
+       * or inside the export's folder, so it stays with the export, outside the project.
+       */
+      readonly reportFile: string;
       readonly data: SourceData;
       readonly waiting: readonly { readonly table: string; readonly rows: number }[];
     }
   | { readonly ok: false; readonly sentence: string };
+
+/** The name of the transfer's report file, written beside the export at each start. */
+export const transferReportName = 'transfer-report.txt';
 
 const windowsPath = /^[A-Za-z]:[\\/]/;
 
@@ -102,9 +110,11 @@ export function readLocalSourceExport(
       sentence: `the export at ${from} could not be read, so nothing was brought in: ${describeSourceRead(read).join(' ')}`,
     };
   }
+  const folder = fs.statSync(from).isDirectory() ? from : path.dirname(from);
   return {
     ok: true,
     from,
+    reportFile: path.join(folder, transferReportName),
     data: read.data,
     waiting: read.waiting.map((w) => ({ table: w.table, rows: w.rows })),
   };

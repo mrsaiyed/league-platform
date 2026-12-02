@@ -26,6 +26,7 @@ import type {
   SourceSeason,
   SourceTeam,
 } from './source-export-types.ts';
+import { readOldSitePlays, type OldSitePlay } from './old-site-plays.ts';
 import { sponsorNameMax, sponsorTierMax, sponsorsPerSeasonMax } from '../content/index.ts';
 import { sourceNameKey } from './read-source-export.ts';
 
@@ -173,6 +174,18 @@ export type PlannedSponsor = {
   readonly sortOrder: number;
 };
 
+/**
+ * A game's plays from the old site (step 2.284, T-936): its log read in the old site's own
+ * shape (readOldSitePlays), each player named by the source person's id (null: matched to no
+ * one), never by the log's names. The transfer turns those into the platform's person ids.
+ */
+export type PlannedPlayLog = {
+  readonly gameSourceId: string;
+  readonly seasonSourceId: string;
+  readonly label: string;
+  readonly plays: readonly OldSitePlay[];
+};
+
 /** The longest note an award keeps (the table's `awards_note_length`). */
 export const awardNoteMax = 120;
 
@@ -267,6 +280,31 @@ export type NotPlaced =
   | { readonly kind: 'sponsors-over-limit'; readonly season: string; readonly left: number }
   | { readonly kind: 'sponsors-of-unknown-season'; readonly rows: number }
   | {
+      readonly kind: 'plays-unreadable';
+      readonly season: string;
+      readonly game: string;
+      /** The first places (at most 20) in the game's log, counting from 1, of the plays left out. */
+      readonly places: readonly number[];
+      /** How many plays were left out, listed or not. */
+      readonly count: number;
+    }
+  | {
+      readonly kind: 'plays-over-limit';
+      readonly season: string;
+      readonly game: string;
+      /** Readable plays past the most a game keeps, left out. */
+      readonly left: number;
+    }
+  | { readonly kind: 'play-log-unreadable'; readonly season: string; readonly game: string }
+  | {
+      readonly kind: 'play-players-not-matched';
+      readonly season: string;
+      readonly game: string;
+      readonly players: number;
+    }
+  | { readonly kind: 'play-logs-of-unknown-game'; readonly rows: number }
+  | { readonly kind: 'play-logs-of-a-game-again'; readonly rows: number }
+  | {
       readonly kind: 'award-name-cut';
       readonly season: string;
       readonly week: number;
@@ -293,6 +331,7 @@ export type SourceTransferPlan = {
   readonly awardTypes: readonly PlannedAwardType[];
   readonly awards: readonly PlannedAward[];
   readonly sponsors: readonly PlannedSponsor[];
+  readonly playLogs: readonly PlannedPlayLog[];
   readonly notPlaced: readonly NotPlaced[];
   readonly acrossSeasons: readonly AcrossSeasons[];
   readonly sameName: readonly SameName[];
@@ -951,6 +990,87 @@ export function planSourceTransfer(
     notPlaced.push({ kind: 'sponsors-of-unknown-season', rows: sponsorsOfUnknownSeason });
   }
 
+  // Play-by-play (step 2.284, T-936): each log of a game the plan brings, read through the
+  // old site's own shape (readOldSitePlays). A player of the log is a source registration
+  // (the old site's `players.id`, which its tracker keys every play by); it is named by its
+  // person's source id only when it is a registration of the game's season with a roster
+  // place on the event's team and that person comes over, any other by no one (S-296): never
+  // under the other team's settings or in a season it never played.
+  // A log of a game the plan does not bring is counted and listed, not dropped unsaid.
+  const registrationOf = new Map(data.players.map((p) => [p.id.toLowerCase(), p] as const));
+  const placeOnTeam = new Set(
+    data.rosters.map((r) => `${r.teamId.toLowerCase()}/${r.playerId.toLowerCase()}`),
+  );
+  const peopleBrought = new Map(people.map((p) => [p.sourceId.toLowerCase(), p.sourceId] as const));
+  const personOfLogIn =
+    (seasonId: string) =>
+    (id: string, teamId: string): string | null => {
+      const registration = registrationOf.get(id);
+      if (registration === undefined || registration.seasonId !== seasonId) return null;
+      if (!placeOnTeam.has(`${teamId.toLowerCase()}/${id}`)) return null;
+      return peopleBrought.get(registration.personId.toLowerCase()) ?? null;
+    };
+  const gameOf = new Map(games.map((g) => [g.sourceId, g]));
+  const playLogs: PlannedPlayLog[] = [];
+  let logsOfUnknownGame = 0;
+  let logsOfAGameAgain = 0;
+  const logRead = new Set<string>();
+  for (const kept of data.playLogs) {
+    const game = gameOf.get(kept.gameId);
+    if (game === undefined) {
+      logsOfUnknownGame += 1;
+      continue;
+    }
+    if (logRead.has(game.sourceId)) {
+      logsOfAGameAgain += 1;
+      continue;
+    }
+    logRead.add(game.sourceId);
+    const season = seasonNameOf.get(game.seasonSourceId) ?? '';
+    const read = readOldSitePlays(
+      kept.log,
+      { homeTeamId: game.homeTeamSourceId, awayTeamId: game.awayTeamSourceId },
+      personOfLogIn(game.seasonSourceId),
+    );
+    if (!read.ok) {
+      notPlaced.push({ kind: 'play-log-unreadable', season, game: game.label });
+      continue;
+    }
+    if (read.unreadableCount > 0) {
+      notPlaced.push({
+        kind: 'plays-unreadable',
+        season,
+        game: game.label,
+        places: read.unreadable,
+        count: read.unreadableCount,
+      });
+    }
+    if (read.overMax > 0) {
+      notPlaced.push({ kind: 'plays-over-limit', season, game: game.label, left: read.overMax });
+    }
+    if (read.unmatched > 0) {
+      notPlaced.push({
+        kind: 'play-players-not-matched',
+        season,
+        game: game.label,
+        players: read.unmatched,
+      });
+    }
+    if (read.plays.length === 0) continue;
+    playLogs.push({
+      gameSourceId: game.sourceId,
+      seasonSourceId: game.seasonSourceId,
+      label: game.label,
+      plays: read.plays,
+    });
+  }
+  if (logsOfUnknownGame > 0) {
+    notPlaced.push({ kind: 'play-logs-of-unknown-game', rows: logsOfUnknownGame });
+  }
+  if (logsOfAGameAgain > 0) {
+    notPlaced.push({ kind: 'play-logs-of-a-game-again', rows: logsOfAGameAgain });
+  }
+
   return {
     seasons,
     divisions,
@@ -961,6 +1081,7 @@ export function planSourceTransfer(
     awardTypes,
     awards,
     sponsors,
+    playLogs,
     notPlaced,
     acrossSeasons,
     sameName,
@@ -999,7 +1120,8 @@ export type SourceTransferRowKind =
   | 'round'
   | 'award-type'
   | 'award'
-  | 'sponsor';
+  | 'sponsor'
+  | 'plays';
 
 /**
  * The id the transfer gives a season, division, team, person or roster place it makes

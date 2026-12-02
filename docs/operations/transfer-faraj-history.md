@@ -10,21 +10,21 @@ You do it three times, in this order, and only go on when the one before went we
 
 ## What you need
 
-- **Faraj's export**: the folder (or the single `hand_over.json` file) the old site gives you. Keep it on your computer, in a folder of your own **outside** this project's folder. Never put it in the repository and never give it to an AI session: it holds real people's names.
+- **Faraj's export**: the hand-over's `faraj_data.json` file (the hand-over also holds README.txt, faraj_schema.sql, faraj_data.sql and two tools: only `faraj_data.json` is read), or a folder with one `<table>.json` per table. Name the file itself, not the folder it lies in: a folder is read whole, so a Temp folder full of other files is the wrong thing to name. Keep it on your computer, in a folder of your own **outside** this project's folder. Never put it in the repository and never give it to an AI session: it holds real people's names.
 - **A league to put it in**, made with `npm run league:make` and not published (see [Making a league](make-a-league.md)). Its short name is what you type below. The transfer only goes into a league that is empty, or that only an earlier run of this same transfer has filled.
 - **The email of the league's owner** (or an admin): the transfer acts as that account.
 - For the test copy and the real database: the **two logins** and **the certificate file**, exactly as for making the league ([Making a league](make-a-league.md), "the founder types, at their own terminal"). You type the two addresses yourself, hidden; they never go in a file, in chat, or in a command an AI session runs.
 
 ## 1. Practice on your own computer
 
-In **PowerShell**, in this project's folder. Use your own export's folder in place of `$HOME\faraj-export`:
+In **PowerShell**, in this project's folder. Use your own export's file in place of `$HOME\faraj-export\faraj_data.json` (a path in Temp works; with spaces in it, put it in single quotes):
 
 ```powershell
 npm run seed
 npm run league:make -- --name "Faraj Practice" --short-name faraj-practice --who-plays adults --city Springfield --time-zone America/Chicago --contact-email hello@example.test --owner-email owner@example.test --season "Practice season" --season-starts none --season-ends none --clock running --mercy-lead none --team-fouls-reset period --as you@example.test
-npm run transfer:source -- --from $HOME\faraj-export --league faraj-practice --as owner@example.test
-npm run transfer:source -- --from $HOME\faraj-export --league faraj-practice --as owner@example.test --apply
-npm run check:source-totals -- --from $HOME\faraj-export --league faraj-practice
+npm run transfer:source -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice --as owner@example.test
+npm run transfer:source -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice --as owner@example.test --apply
+npm run check:source-totals -- --from $HOME\faraj-export\faraj_data.json --league faraj-practice
 ```
 
 `npm run league:make` asks a question for everything its options do not give, and first lists what it is waiting for, with the option that answers each next time. The line above gives them all, so the only question left is "Make it? Type yes to go ahead": type `yes`. `--season-starts none` and `--season-ends none` leave the first season's dates out (at the question, Enter does the same). Leave out an option and it asks for that one only; press Ctrl+C at any question to stop with nothing made.
@@ -36,12 +36,12 @@ The first transfer line is a dry run: it changes nothing and says what it would 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 $env:LOCAL_DATA = "made-up-database"
-$env:LOCAL_SOURCE_EXPORT = 'C:\Users\you\faraj-export\hand_over.json'
+$env:LOCAL_SOURCE_EXPORT = 'C:\Users\you\faraj-export\faraj_data.json'
 $env:PUBLIC_BASE_URL = "http://127.0.0.1:3000"
 npm run dev:web
 ```
 
-Put your own export's path in the second line, the folder or its `hand_over.json` file: replace everything after the `=` with it, in single quotes (`'C:\Users\...\hand_over.json'`). Windows' "Copy as path" gives the path already in double quotes: paste it over the whole `'...'`, quotes and all, never inside it. A path with a quote mark at one end only is refused with a sentence that says so. While it starts, the window prints the transfer's report, the same as `--apply` above, and then `Transferred league ready (a draft only its owner sees): Practice Transfer at http://127.0.0.1:3000/practice-transfer`. Then:
+Put your own export's path in the second line, its `faraj_data.json` file (a path in Windows' Temp folder works, as an opened zip leaves it): replace everything after the `=` with it, in single quotes (`'C:\Users\...\faraj_data.json'`). Windows' "Copy as path" gives the path already in double quotes: paste it over the whole `'...'`, quotes and all, never inside it. A path with a quote mark at one end only is refused with a sentence that says so. While it starts, the window prints the transfer's report, the same as `--apply` above, and then `Transferred league ready (a draft only its owner sees): Practice Transfer at http://127.0.0.1:3000/practice-transfer`. The report is also written to `transfer-report.txt` beside your `faraj_data.json` (the window prints its path; each start replaces it), and printed once more when the site is ready. Then:
 
 1. Open **http://127.0.0.1:3000/signin/made-up-people** and press **Be Practice Owner** (`owner@practice-transfer.example.test`). It reads the code for you; choose any password of 8 or more characters.
 2. Open **http://127.0.0.1:3000/practice-transfer**: its seasons, standings, teams and games, and a game's box score.
@@ -63,9 +63,9 @@ In **Git Bash** (on a Mac, the Terminal works the same way), type the two addres
 
 ```bash
 read -rs MIGRATION_DATABASE_URL; echo; read -rs PLATFORM_DATABASE_URL; echo
-MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export --league faraj --as owner@example.test
-MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export --league faraj --as owner@example.test --apply
-MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run check:source-totals -- --hosted --from ~/faraj-export --league faraj
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export/faraj_data.json --league faraj --as owner@example.test
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run transfer:source -- --hosted --from ~/faraj-export/faraj_data.json --league faraj --as owner@example.test --apply
+MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" PLATFORM_DATABASE_URL="$PLATFORM_DATABASE_URL" MIGRATION_DATABASE_CA=./staging-ca.crt npm run check:source-totals -- --hosted --from ~/faraj-export/faraj_data.json --league faraj
 unset MIGRATION_DATABASE_URL PLATFORM_DATABASE_URL
 ```
 
@@ -77,9 +77,9 @@ In **PowerShell**, the addresses are typed hidden (stars show) and last only for
 $env:MIGRATION_DATABASE_URL = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Migration login address')).Password
 $env:PLATFORM_DATABASE_URL = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'App login address')).Password
 $env:MIGRATION_DATABASE_CA = '.\staging-ca.crt'
-npm run transfer:source -- --hosted --from $HOME\faraj-export --league faraj --as owner@example.test
-npm run transfer:source -- --hosted --from $HOME\faraj-export --league faraj --as owner@example.test --apply
-npm run check:source-totals -- --hosted --from $HOME\faraj-export --league faraj
+npm run transfer:source -- --hosted --from $HOME\faraj-export\faraj_data.json --league faraj --as owner@example.test
+npm run transfer:source -- --hosted --from $HOME\faraj-export\faraj_data.json --league faraj --as owner@example.test --apply
+npm run check:source-totals -- --hosted --from $HOME\faraj-export\faraj_data.json --league faraj
 Remove-Item Env:MIGRATION_DATABASE_URL, Env:PLATFORM_DATABASE_URL, Env:MIGRATION_DATABASE_CA
 ```
 
@@ -92,9 +92,9 @@ League: faraj
 Database: the database postgres on db.abcdefghijklmnopqrst.supabase.co:5432, Supabase project abcdefghijklmnopqrst, NOT on this computer: a hosted database; ...
 
 What --apply will do (worked out just now by a dry run; nothing was changed yet):
-  Would make: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games, 3 results, 0 awards and 0 sponsors.
-  Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.
-  Would skip, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.
+  Would make: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games, 3 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
+  Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
+  Would skip, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
 The league in that database: Faraj League, short name faraj, unpublished (a draft).
 
 Supabase project: abcdefghijklmnopqrst
@@ -127,9 +127,9 @@ A made-up example:
 
 ```text
 The transfer ran. The league is still unpublished: nothing was published.
-Made: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games, 3 results, 0 awards and 0 sponsors.
-Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.
-Skipped, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards and 0 sponsors.
+Made: 2 seasons, 2 divisions, 4 teams, 5 people, 6 roster places, 4 games, 3 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
+Already there from an earlier run, left as they are: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
+Skipped, because what they need was not made: 0 seasons, 0 divisions, 0 teams, 0 people, 0 roster places, 0 games, 0 results, 0 awards, 0 sponsors and the play-by-play of 0 games.
 Opened 2 seasons (Fall 2025, Spring 2026) so publishing the league shows them: the league's starting rules where a season had none, its standings worked out, each one running, the export's current season also the league's current one. Nothing was finished. Fall 2025 is a past season left running: finish each in League settings (the season) once you have checked it. Each season's rules, state and the current season stay yours to change in League settings.
 
 Everything was placed.
@@ -169,9 +169,16 @@ Each line says what happened; most need nothing from you. What to do:
 - **is a forfeit with … statistic values**: the old site gave this forfeit numbers but no score; nothing to do, a forfeit counts no numbers here.
 - A forfeit the old site had scored (played, then ruled a forfeit) is not listed here: the report lists it under "Brought as the forfeit the source says", with the old score. Its page says the old site kept that score and that its numbers are not counted. The totals check names that game for each player whose totals differ because of it. If the game should count as played, open it, reopen it and enter the score (S-218).
 - **season totals typed in by hand were not brought**: nothing; the platform counts totals from the games.
-- **is not brought by this transfer: it waits for a later step**: photos, play-by-play and the league's own text (they come later). A season's awards now come across: a name that matches nobody of the season is kept on its award as a note and listed, never dropped. Sponsors come across too: each on its season, a conference's on the division of that name, its old label as its tier.
+- **is not brought by this transfer: it waits for a later step**: photos and the league's own text (they come later). A season's awards now come across: a name that matches nobody of the season is kept on its award as a note and listed, never dropped. Sponsors come across too: each on its season, a conference's on the division of that name, its old label as its tier. A game's play-by-play comes across too: its page shows it under "Play by play" with the line "Plays from the old site", each player by their name here, never by the names the old log kept (T-936).
 - **logo not brought: add it in League settings when sponsors can carry a picture**: the old site's logo address is not fetched during a transfer. Nothing to do now; the sponsor shows by its name.
 - **matches no division of the season: brought as a sponsor of the whole season**: the old conference name matches no division here. Rename the division or leave the sponsor on the whole season.
+- **… plays of its play-by-play could not be read (plays …)**: the old log has a play its tracker would have refused (a foul taken back that was never given, a player swapped who was not in). Those plays are left out; the rest are brought. Nothing to do.
+- **its play-by-play log could not be read: not brought**: the game's log is not in the shape the old site saves. The game and its box score are brought; it shows no play-by-play.
+- **… players of its play-by-play matched no one brought: their plays are shown without a name**: a player in the log is not a registration of the game's season with a place on the team of the play. Their plays show with their team only (S-296).
+- **play-by-play logs of a game not brought: not brought**: the log's game was not brought (see its own line above); nothing to do for the log.
+- **second play-by-play logs of a game whose first log was read: not brought**: the export holds two logs of one game; the first is brought. Nothing to do.
+- **… plays of its play-by-play beyond the 2000 a game keeps: left out**: a log far longer than any game's; its first 2000 plays are brought. Look at that game's log in the old site.
+- In the "could not be read" line, only the first 20 places are listed, then "and N more".
 - **The platform refused these, or left them out**: each line names the season, team, person or game and why (a name or number already taken, a tie the rules do not allow). Fix the thing it names in the league, or in a copy of the export, and run `--apply` again. Two reasons need something else:
   - **the account the transfer acts as may not do this**: the email after `--as` is not the league's owner or one of its admins. Run it again with the owner's email (or an admin's).
   - **the season is archived**: someone archived that season in the league, and an archived season cannot change. If you want the rest brought in, un-archive it in League settings and run `--apply` again; if it was archived on purpose, leave it.

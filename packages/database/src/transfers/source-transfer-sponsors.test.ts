@@ -147,7 +147,7 @@ describe('a league’s sponsors come across (step 2.283)', () => {
     expect(again.done.made.sponsors).toBe(0);
     expect(again.done.found.sponsors).toBe(3);
     expect(describeSourceTransfer(again.plan, again.done, false).join('\n')).toMatch(
-      /Already there from an earlier run, left as they are: .* and 3 sponsors\./,
+      /Already there from an earlier run, left as they are: .*, 3 sponsors and the play-by-play of 0 games\./,
     );
     expect(await sponsorsOf(at.leagueId)).toEqual(landed);
   });

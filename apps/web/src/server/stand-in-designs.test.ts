@@ -84,7 +84,7 @@ describe('contrast in the three color sets the pieces are proved in', () => {
       const derived = derivedColors(colors, design.base);
       const reads = (text: string, surface: string, what: string) =>
         expect(contrastRatio(text, surface), `${key}: ${what}`).toBeGreaterThanOrEqual(4.5);
-      for (const surface of textSurfaces(colors)) {
+      for (const surface of textSurfaces(colors, design.base)) {
         reads(colors.text, surface, 'text');
         reads(derived.muted, surface, 'quiet text');
         reads(derived.primaryText, surface, 'a link');

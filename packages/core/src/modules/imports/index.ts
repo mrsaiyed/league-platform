@@ -51,7 +51,21 @@ export type {
   ImportsTx,
   ImportStatus,
   NewImport,
+  NewOldSitePlays,
+  OldSitePlaysStore,
+  OldSitePlaysTx,
 } from './ports.ts';
+export {
+  bringOldSitePlays,
+  oldSitePlayPeople,
+  type BringOldSitePlaysError,
+} from './bring-old-site-plays.ts';
+export {
+  oldSitePlaysMax,
+  readOldSitePlays,
+  type OldSitePlay,
+  type OldSitePlaysReading,
+} from './old-site-plays.ts';
 export {
   discardUnreadImport,
   importsRunJob,
@@ -158,6 +172,7 @@ export {
   type PlannedAward,
   type PlannedAwardType,
   type PlannedSponsor,
+  type PlannedPlayLog,
   type SameName,
   type SourceTransferOptions,
   type SourceTransferPlan,

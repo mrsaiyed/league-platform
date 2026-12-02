@@ -203,6 +203,7 @@ import {
   setTeamLogo,
   removeTeamLogo,
 } from './modules/teams/index.ts';
+import { bringOldSitePlays } from './modules/imports/index.ts';
 import {
   addSponsor,
   bringTransferredAwards,
@@ -416,4 +417,5 @@ export const callerOnlyCommands = commandRegistry([
   keepForfeitOldScore,
   bringTransferredAwards,
   bringTransferredSponsors,
+  bringOldSitePlays,
 ]);

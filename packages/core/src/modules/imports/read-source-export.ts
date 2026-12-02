@@ -166,7 +166,10 @@ const SPECS: TableSpec[] = [
 const SPEC_BY_TABLE = new Map(SPECS.map((s) => [s.table, s]));
 
 /** Tables only counted: the platform has no place for them until stage 3. */
-const WAITING_TABLES = ['media_items', 'media_slots', 'game_logs', 'content_blocks'];
+const WAITING_TABLES = ['media_items', 'media_slots', 'content_blocks'];
+
+/** The play-by-play logs (step 2.284): a log is a document, read as it is, not as cells. */
+const LOG_TABLE = 'game_logs';
 
 const GAME_STATUSES = new Set(['scheduled', 'live', 'halftime', 'final']);
 
@@ -225,7 +228,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
   // 1. Open the input: one list of rows per table, or a reason a table cannot be used.
   const lists = new Map<string, { rows: unknown[]; where: string }>();
   const failed = new Set<string>();
-  const known = [...SPEC_BY_TABLE.keys(), ...WAITING_TABLES];
+  const known = [...SPEC_BY_TABLE.keys(), LOG_TABLE, ...WAITING_TABLES];
   const whereOf = (table: string) =>
     input.form === 'folder' ? `${table}.json` : `The "${table}" table of ${input.name}`;
 
@@ -782,6 +785,22 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
   const clubIdList = [...new Set(teamRows.map((r) => S(r, 'franchise_id')))];
   const personIdList = [...new Set(playerRows.map((r) => S(r, 'person_id')))];
 
+  const logRows: { gameId: string; log: unknown }[] = [];
+  {
+    const found = failed.has(LOG_TABLE) ? undefined : lists.get(LOG_TABLE);
+    found?.rows.forEach((raw, index) => {
+      const at = `${found.where}, row ${index + 1}`;
+      if (!isObject(raw)) return row(LOG_TABLE, index + 1, sourceWords.rowNotObject(at));
+      const gameId = raw['game_id'];
+      if (typeof gameId !== 'string' || gameId.trim() === '') {
+        return row(LOG_TABLE, index + 1, sourceWords.missingValue(at, 'game_id'));
+      }
+      if (!isObject(raw['log'])) {
+        return row(LOG_TABLE, index + 1, sourceWords.missingValue(at, 'log'));
+      }
+      logRows.push({ gameId: gameId.trim(), log: raw['log'] });
+    });
+  }
   const data: SourceData = {
     seasons: seasonRows.map((r) => ({
       id: S(r, 'id'),
@@ -860,6 +879,9 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       logoUrl: r.v['logo_url'] as string | null,
       label: r.v['label'] as string | null,
     })),
+    // Each game's log (step 2.284): a row with no game id or no log is left out and said;
+    // one of a game the export does not hold is counted by the plan.
+    playLogs: logRows,
   };
   const counts: Record<string, number> = {};
   for (const [key, list] of Object.entries(data)) counts[key] = list.length;

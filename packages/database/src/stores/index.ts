@@ -3,6 +3,7 @@ export { accessStore } from './access-store.ts';
 export { binStore } from './bin-store.ts';
 export { activityLogStore } from './activity-log-store.ts';
 export { contentStore } from './content-store.ts';
+export { oldSitePlaysStore } from './old-site-plays-store.ts';
 export { divisionsStore } from './divisions-store.ts';
 export { gamesStore } from './games-store.ts';
 export { importsStore } from './imports-store.ts';

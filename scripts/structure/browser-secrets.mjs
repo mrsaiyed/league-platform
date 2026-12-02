@@ -21,6 +21,9 @@ const envReads = [
   { on: 'bare', re: /\b(?:Deno|Bun)\s*\.\s*env\b/g },
 ];
 
+/** `process.env.NEXT_RUNTIME` and nothing longer, at the start of the text (step 2.301). */
+const runtimeMark = /^process\s*\.\s*env\s*\.\s*NEXT_RUNTIME(?![\w$])/;
+
 const secretShapes = [
   { what: 'a Stripe key', re: /\b[sr]k_(?:live|test)_[0-9A-Za-z]{8,}/g },
   { what: 'a Resend key', re: /\bre_[0-9A-Za-z_]{20,}/g },
@@ -35,7 +38,12 @@ const secretShapes = [
 ];
 
 export function check(repo) {
-  const { noSettingsWorkspaces, serverOnlyWorkspaces, settingsReaderFiles } = repo.config;
+  const {
+    noSettingsWorkspaces,
+    serverOnlyWorkspaces,
+    settingsReaderFiles,
+    runtimeMarkReaderFiles,
+  } = repo.config;
   const out = [];
   const browser = browserFiles(repo);
   for (const file of repo.files) {
@@ -47,6 +55,9 @@ export function check(repo) {
       if (!workspace || !isCodeFile(file.rel) || settingsReaderFiles.includes(file.rel)) continue;
       for (const { on, re } of envReads) {
         for (const match of file.lexed[on].matchAll(re)) {
+          // Next.js's runtime mark, in the files that may read it (config.mjs): not a setting.
+          const rest = file.lexed[on].slice(match.index);
+          if (runtimeMarkReaderFiles.includes(file.rel) && runtimeMark.test(rest)) continue;
           out.push(
             violation(
               rule,

@@ -161,7 +161,8 @@ apps/web/src/
     startup.ts                     Checks settings and the database login before serving anyone
     actions/                       Thin wrappers that call core commands
   proxy.ts                         Hands the pages the address exactly as it arrived
-  instrumentation.ts               Starts the app once, before the first request
+  instrumentation.ts               Starts the app once, before the first request, on Node.js only
+  instrumentation-node.ts          The start itself, never read by the Edge build (step 2.301)
 ```
 
 Our own top-level names (`account`, `find`, `start`...) are real folders, so they always win over `[league]`. The same list is the blocked list for league short names (U-7), kept in one file that both use.
