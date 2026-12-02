@@ -480,6 +480,15 @@ const uses: [string, (league: Made) => Promise<unknown>, string][] = [
     'site-changed',
   ],
   [
+    // The awards a made league starts with (step 2.305) may go; one renamed may not.
+    'an award it gives renamed',
+    (league) =>
+      pglite.query(`update award_types set name = 'Renamed award' where league_id = $1`, [
+        league.leagueId,
+      ]),
+    'award-types-changed',
+  ],
+  [
     'an activity-log entry by someone else',
     async (league) =>
       pglite.query(

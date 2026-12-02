@@ -2,6 +2,7 @@
 // (no source key), last in its week's or season's order. The command has checked that the
 // season, round, team and person are the season's own; the foreign keys hold the league.
 import type { AwardWinner } from '@srleagues/core';
+import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 
 export async function insertGivenAward(
@@ -11,7 +12,8 @@ export async function insertGivenAward(
   const trx = transactionOf(scope);
   let others = trx
     .selectFrom('awards')
-    .select((eb) => eb.fn.countAll<string>().as('given'))
+    // After the last one there (fix round 1): a count would repeat an order once one is removed.
+    .select(sql<number | null>`max(sort_order)`.as('last'))
     .where('league_id', '=', scope.leagueId)
     .where('season_id', '=', award.seasonId)
     .where('award_type_id', '=', award.awardTypeId)
@@ -20,7 +22,7 @@ export async function insertGivenAward(
     award.roundId === null
       ? others.where('round_id', 'is', null)
       : others.where('round_id', '=', award.roundId);
-  const given = Number((await others.executeTakeFirst())?.given ?? 0);
+  const last = (await others.executeTakeFirst())?.last ?? null;
   const row = await trx
     .insertInto('awards')
     .values({
@@ -30,7 +32,7 @@ export async function insertGivenAward(
       round_id: award.roundId,
       person_id: award.personId,
       team_id: award.teamId,
-      sort_order: Math.min(1000, given),
+      sort_order: Math.min(1000, (last ?? -1) + 1),
     })
     .returning('id')
     .executeTakeFirstOrThrow();

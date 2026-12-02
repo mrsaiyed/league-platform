@@ -439,6 +439,8 @@ export type LeagueRemovalFinding =
   | { readonly kind: 'season-changed' }
   /** Its site: a second release, one by someone else, or the draft changed (0020). */
   | { readonly kind: 'site-changed' }
+  /** The awards it gives: one renamed, removed or added since it was made (step 2.305). */
+  | { readonly kind: 'award-types-changed' }
   /** An activity-log entry by anyone but the maker, or of anything else. */
   | { readonly kind: 'activity' }
   /** Rows of the league in another table (a game, a person, a role, ...), by table. */

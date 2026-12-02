@@ -131,7 +131,7 @@ const excused = new Map([
   // Step 2.305: the count that places an award given by hand is of one season's awards, and
   // awards_season ties each to its season's league; another league's season is refused by
   // that key at the insert, so the count over it is never used.
-  ['insert-given-award.ts#1', "season_id and awards_season hold the count to the season's league"],
+  ['insert-given-award.ts#1', "season_id and awards_season hold the last order to the season's league"],
   // Step 2.224, part 3: one statement whose tables are joined on league_id (`on x.league_id
   // = y.league_id`): with any one table's filter taken out, another table's filter and the
   // join's equality still hold every row to the scope's league.
@@ -492,7 +492,7 @@ const reviewedFiles = new Map(
     ['list-game-roster.ts', 4, '#1:6751b205 #2:a9a687c9 #3:f6bbf1b1 #4:eb1ec702'],
     ['list-player-games.ts', 3, '#1:8b0bea21 #2:6b49d834 #3:021c7eee'],
     ['list-public-schedule.ts', 1, '#1:4ccdd30a'],
-    ['insert-given-award.ts', 1, '#1:3c3f2fe7'],
+    ['insert-given-award.ts', 1, '#1:c10a2352'],
     ['bin-standings-adjustment.ts', 2, '#2:59b952f5'],
     ['list-season-awards.ts', 3, '#2:d6ddda34 #3:8c33082d'],
     ['list-season-names.ts', 3, '#3:01b68703'],
