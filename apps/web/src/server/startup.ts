@@ -42,8 +42,18 @@ import {
   type SignInService,
   type SupabaseSignInStore,
 } from '@srleagues/providers';
-import { describeSourceTransfer, exportsBuildJob, importsRunJob, leagueUrl } from '@srleagues/core';
-import { simulatedLeagueExample, type Config } from './config-schema.ts';
+import {
+  describeSourceTransfer,
+  exportsBuildJob,
+  importsRunJob,
+  leagueUrl,
+  platformUrl,
+} from '@srleagues/core';
+import {
+  simulatedAssociationExample,
+  simulatedLeagueExample,
+  type Config,
+} from './config-schema.ts';
 import { databasePorts, type DatabaseQueries } from './database-ports.ts';
 import { madeUpExportBuild } from './made-up-export-build.ts';
 import { madeUpImportRead } from './made-up-import-read.ts';
@@ -130,6 +140,8 @@ export type DatabasePackage = Pick<
   | 'madeUpDatabase'
   | 'seedLeagues'
   | 'simulatedOwner'
+  | 'associationOn'
+  | 'associationOptionsFrom'
   | 'transferredLeague'
   | 'simulationDefaults'
   | 'simulationOptionsFrom'
@@ -253,6 +265,10 @@ export async function startWebApp(config: Config, deps: StartupDeps): Promise<We
         exportDelayMs: config.LOCAL_EXPORT_DELAY_MS,
         simulatedLeague:
           config.LOCAL_SIMULATED_LEAGUE === 'off' ? undefined : config.LOCAL_SIMULATED_LEAGUE,
+        simulatedAssociation:
+          config.LOCAL_SIMULATED_ASSOCIATION === 'off'
+            ? undefined
+            : config.LOCAL_SIMULATED_ASSOCIATION,
         sourceExport: config.LOCAL_SOURCE_EXPORT,
       });
     }
@@ -647,6 +663,51 @@ export function simulatedLeagueSize(
   return database.simulationOptionsFrom(value.split(/\s+/), database.simulationDefaults);
 }
 
+/**
+ * LOCAL_SIMULATED_ASSOCIATION's size (step 2.294): `on` is the association's own size (6
+ * leagues of 28 schools in 4 districts, 3 rounds played); otherwise its words over that.
+ */
+export function simulatedAssociationSize(
+  database: Pick<DatabasePackage, 'associationOn' | 'associationOptionsFrom'>,
+  value: string,
+): ReturnType<DatabasePackage['associationOptionsFrom']> {
+  if (value === 'on') return database.associationOptionsFrom([], database.associationOn);
+  return database.associationOptionsFrom(value.split(/\s+/), database.associationOn);
+}
+
+/**
+ * A start with the association's length, said before it starts (step 2.294 fix 1): the rest
+ * of the made-up database, then a cost per game (put on the schedule and scored), per
+ * tracked game (scored play by play, two programs) and per person (a team's players are
+ * written in one go). Measured on a loaded 4-core machine, where a start took from 1 to
+ * 3 times its quiet length, so the words give a range.
+ */
+const startCostMs = { base: 10_000, perGame: 60, perTrackedGame: 400, perPerson: 6 } as const;
+
+export function associationStartGuess(size: {
+  readonly schools: number;
+  readonly leagues: number;
+  readonly districts: number;
+  readonly rounds: number;
+  readonly tracked: number;
+}): string {
+  const perDistrict = Math.floor(size.schools / size.districts);
+  // The first league plays two programs: one season more than leagues.
+  const seasons = size.leagues + 1;
+  const games = seasons * size.districts * Math.floor(perDistrict / 2) * size.rounds;
+  const tracked = 2 * size.tracked;
+  const people = seasons * size.schools * 5;
+  const seconds =
+    (startCostMs.base +
+      games * startCostMs.perGame +
+      tracked * startCostMs.perTrackedGame +
+      people * startCostMs.perPerson) /
+    1000;
+  if (seconds < 30) return 'some seconds';
+  const low = Math.max(1, Math.round(seconds / 60));
+  return `about ${low} to ${low + 1} minutes`;
+}
+
 type MadeUpChoices = {
   /** LOCAL_DEMO_LEAGUE=on: the seed's demo-shaped league too (step 2.59). */
   readonly demoLeague: boolean;
@@ -654,6 +715,8 @@ type MadeUpChoices = {
   readonly exportDelayMs: number;
   /** LOCAL_SIMULATED_LEAGUE, when set: a simulated league of that size (step 2.236). */
   readonly simulatedLeague: string | undefined;
+  /** LOCAL_SIMULATED_ASSOCIATION, when set: a simulated association of that size (2.294). */
+  readonly simulatedAssociation?: string | undefined;
   /** LOCAL_SOURCE_EXPORT, when set: the export brought into a draft league (step 2.260). */
   readonly sourceExport?: string | undefined;
 };
@@ -662,7 +725,7 @@ type MadeUpChoices = {
 async function onMadeUpDatabase(
   options: StandInOptions,
   deps: StartupDeps,
-  { demoLeague, exportDelayMs, simulatedLeague, sourceExport }: MadeUpChoices,
+  { demoLeague, exportDelayMs, simulatedLeague, simulatedAssociation, sourceExport }: MadeUpChoices,
 ): Promise<WebPorts> {
   // The sign-in stand-in first: it refuses a site address that is not local or a test name.
   const signIn = standInSignIn(options);
@@ -678,6 +741,20 @@ async function onMadeUpDatabase(
     const slow = size.teams > simulatedLeagueSlowAbove ? 'about a minute' : 'some seconds';
     deps.say?.(
       `Playing a simulated league at start: ${size.teams} teams in ${size.divisions} division(s), ${size.rounds} rounds, ${size.tracked} tracked, seed ${size.seed}. This takes ${slow}.`,
+    );
+  }
+  const association =
+    simulatedAssociation === undefined
+      ? undefined
+      : simulatedAssociationSize(database, simulatedAssociation);
+  if (typeof association === 'string') {
+    throw new StartupError(
+      `LOCAL_SIMULATED_ASSOCIATION="${simulatedAssociation}" cannot be read: ${association} For example ${simulatedAssociationExample}`,
+    );
+  }
+  if (association !== undefined) {
+    deps.say?.(
+      `Playing a simulated association at start: ${association.leagues} school leagues of ${association.schools} schools in ${association.districts} districts, ${association.rounds} ${association.rounds === 1 ? 'round' : 'rounds'} played, seed ${association.seed}. This takes ${associationStartGuess(association)}.`,
     );
   }
   // The export is read before anything is made, so a wrong path stops the start at once.
@@ -699,6 +776,7 @@ async function onMadeUpDatabase(
     tracked: true,
     demo: demoLeague,
     ...(size === undefined ? {} : { simulate: size }),
+    ...(association === undefined ? {} : { association }),
     ...(exported === undefined
       ? {}
       : { sourceExport: { data: exported.data, waiting: exported.waiting } }),
@@ -732,6 +810,30 @@ async function onMadeUpDatabase(
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
     deps.say?.(
       `Simulated league ready: ${simulated.plan.name}, ${simulated.plan.games.length} games, all ${report.checks.length} checks hold, at ${address} (start took ${seconds} s). Sign in as its owner at ${options.publicBaseUrl.replace(/\/$/, '')}/signin/made-up-people.`,
+    );
+  }
+  const playedAssociation = made.association;
+  if (playedAssociation !== undefined) {
+    const failed = playedAssociation.reports.flatMap((report, k) =>
+      report.checks
+        .filter((check) => !check.ok)
+        .map(
+          (check) =>
+            `${playedAssociation.played[k]?.plan.slug ?? '?'} ${check.name} (${check.detail})`,
+        ),
+    );
+    if (failed.length > 0) {
+      await made.close();
+      throw new StartupError(
+        `the simulated association failed its own checks: ${failed.join('; ')}.`,
+      );
+    }
+    const base = options.publicBaseUrl.replace(/\/$/, '');
+    const leagues = new Set(playedAssociation.played.map((p) => p.plan.slug)).size;
+    const games = playedAssociation.played.reduce((s, p) => s + p.plan.games.length, 0);
+    const seconds = ((performance.now() - started) / 1000).toFixed(1);
+    deps.say?.(
+      `Simulated association ready: ${leagues} leagues, ${games} games, every league's checks hold (start took ${seconds} s). Sign in as "${playedAssociation.played[0]?.plan.owner.displayName ?? ''}" at ${base}/signin/made-up-people; your leagues are on ${base}${platformUrl('account')}.`,
     );
   }
   const db = database.createDatabase(made.source);
@@ -802,6 +904,17 @@ async function onMadeUpDatabase(
                   members: [],
                 },
               ]),
+          // The simulated association's owner, of every one of its leagues (step 2.294).
+          ...(playedAssociation === undefined
+            ? []
+            : playedAssociation.played
+                .filter((p, k, all) => all.findIndex((q) => q.plan.slug === p.plan.slug) === k)
+                .map((p) => ({
+                  slug: p.plan.slug,
+                  name: p.plan.name,
+                  owner: p.plan.owner,
+                  members: [],
+                }))),
           ...(simulated === undefined
             ? []
             : [

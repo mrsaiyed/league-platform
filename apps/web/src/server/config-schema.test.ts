@@ -35,6 +35,7 @@ const valid: Record<ConfigName, string> = {
   LOCAL_DEMO_LEAGUE: 'off',
   LOCAL_EXPORT_DELAY_MS: '0',
   LOCAL_SIMULATED_LEAGUE: 'off',
+  LOCAL_SIMULATED_ASSOCIATION: 'off',
   LOCAL_SOURCE_EXPORT: '',
   LOCAL_DESIGN: 'crest-light',
   LOCAL_NOW: '2026-11-15T20:01:00Z',
@@ -74,6 +75,7 @@ const hosted = {
   LOCAL_DEMO_LEAGUE: undefined,
   LOCAL_EXPORT_DELAY_MS: undefined,
   LOCAL_SIMULATED_LEAGUE: undefined,
+  LOCAL_SIMULATED_ASSOCIATION: undefined,
   LOCAL_SOURCE_EXPORT: undefined,
   LOCAL_DESIGN: undefined,
   LOCAL_NOW: undefined,
@@ -465,6 +467,40 @@ describe('loadConfig', () => {
       expect(failure({ ...production, APP_ENV: appEnv, LOCAL_DEMO_LEAGUE: 'off' }).invalid).toEqual(
         ['LOCAL_DEMO_LEAGUE: invalid, may be set only when APP_ENV is local or test'],
       );
+    }
+  });
+
+  it('takes LOCAL_SIMULATED_ASSOCIATION in local work and tests only, with the made-up database (step 2.294)', () => {
+    const onDatabase = { ...localOnly, LOCAL_DATA: 'made-up-database' };
+    expect(loadConfig(onDatabase).LOCAL_SIMULATED_ASSOCIATION).toBeUndefined();
+    const size = '--schools 40 --leagues 6 --districts 4 --rounds 3 --tracked 2 --seed 1';
+    for (const value of ['on', 'off', size, '--schools 12', `  ${size} `]) {
+      expect(
+        loadConfig({ ...onDatabase, APP_ENV: 'test', LOCAL_SIMULATED_ASSOCIATION: value })
+          .LOCAL_SIMULATED_ASSOCIATION,
+      ).toBe(value.trim());
+    }
+    expect(
+      loadConfig({
+        ...onDatabase,
+        LOCAL_SIMULATED_LEAGUE: 'on',
+        LOCAL_SIMULATED_ASSOCIATION: 'on',
+      }),
+    ).toMatchObject({ LOCAL_SIMULATED_LEAGUE: 'on', LOCAL_SIMULATED_ASSOCIATION: 'on' });
+    for (const value of ['yes', '40 schools', '--schools', '--teams 5', '--leagues six']) {
+      expect(failure({ ...onDatabase, LOCAL_SIMULATED_ASSOCIATION: value }).invalid).toEqual([
+        'LOCAL_SIMULATED_ASSOCIATION: invalid, must be on, or the association\'s size in words, for example LOCAL_SIMULATED_ASSOCIATION="--schools 40 --leagues 6 --districts 4 --rounds 3 --tracked 2 --seed 1"',
+      ]);
+    }
+    expect(failure({ ...localOnly, LOCAL_SIMULATED_ASSOCIATION: 'on' }).invalid).toEqual([
+      'LOCAL_SIMULATED_ASSOCIATION: invalid, the simulated association is played into the made-up database only, so it may be set only with LOCAL_DATA=made-up-database',
+    ]);
+    for (const appEnv of ['staging', 'production']) {
+      expect(
+        failure({ ...production, APP_ENV: appEnv, LOCAL_SIMULATED_ASSOCIATION: 'on' }).invalid,
+      ).toEqual([
+        'LOCAL_SIMULATED_ASSOCIATION: invalid, may be set only when APP_ENV is local or test',
+      ]);
     }
   });
 

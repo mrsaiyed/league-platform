@@ -26,20 +26,22 @@
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import {
+  leagueTypePreset,
   maxCommandsPerBatch,
   seasonRulesPreset,
+  sportOf,
   startingDesign,
+  withSportRules,
   trackerProtocolVersion,
   type SeasonRules,
 } from '@srleagues/contracts';
 import {
-  addToRoster,
   applyFixtureImport,
+  applyLeagueType,
   applyTrackerCommands,
   cancelGame,
   createDivision,
   createLeague,
-  createPerson,
   createTeam,
   createVenue,
   eventHandlers,
@@ -47,6 +49,7 @@ import {
   getScheduleDraft,
   openScoringSession,
   postponeGame,
+  publicNames,
   publishSchedule,
   publishSiteDesign,
   putGameBack,
@@ -60,6 +63,7 @@ import {
   setDraftRecording,
   setLeagueStatus,
   setSeasonRules,
+  setSetting,
   startFixtureImport,
   updateSeason,
   type AccessTx,
@@ -99,8 +103,8 @@ import {
   planSimulation,
   type CallOff,
   type PlannedGame,
-  simulatedOwner,
   type PlannedPlay,
+  type PlannedPlayer,
   type SimulationOptions,
   type SimulationPlan,
 } from './simulate-league-plan.ts';
@@ -195,10 +199,11 @@ function simulationDeps(
  */
 export async function rebuildSimulatedStandings(
   pglite: PGlite,
-  played: Pick<PlayedLeague, 'leagueId' | 'seasonId'>,
+  played: Pick<PlayedLeague, 'leagueId' | 'seasonId' | 'plan'>,
 ): Promise<void> {
   const staffId = await accountId(pglite, seedStaff.email, seedStaff.displayName);
-  const ownerId = await accountId(pglite, simulatedOwner.email, simulatedOwner.displayName);
+  const { owner } = played.plan;
+  const ownerId = await accountId(pglite, owner.email, owner.displayName);
   const db = createDatabase({ kind: 'pglite', pglite });
   try {
     must(
@@ -300,10 +305,27 @@ async function callOff(
   }
 }
 
-/** Makes the plan's league and plays its season (above); `options` or a plan already made. */
+/**
+ * The season's rules: the high-school preset (step 2.236), or, for a league of a kind, that
+ * kind's preset; then the sport's starting values (contracts' sports.ts, step 2.290).
+ */
+export function simulatedRules(plan: Pick<SimulationPlan, 'leagueType' | 'sportKey'>): SeasonRules {
+  const base =
+    plan.leagueType === null
+      ? seasonRulesPreset('high-school')
+      : leagueTypePreset(plan.leagueType).seasonRules;
+  return withSportRules(base, sportOf(plan.sportKey));
+}
+
+/**
+ * Makes the plan's league and plays its season (above); `options` or a plan already made.
+ * With `inLeague`, the plan is a further program of that league (step 2.294): its program
+ * and season are made in it, and the league itself is not made again.
+ */
 export async function simulateLeagueInto(
   pglite: PGlite,
   options: SimulationOptions | SimulationPlan,
+  inLeague?: string,
 ): Promise<PlayedLeague> {
   const plan = 'games' in options ? options : planSimulation(options);
   const timings: { part: string; seconds: number }[] = [];
@@ -320,8 +342,9 @@ export async function simulateLeagueInto(
       .at(-1) ?? '2025-11-07';
   const at = Date.parse(`${lastDay}T18:00:00Z`) + 86_400_000;
   const staffId = await accountId(pglite, seedStaff.email, seedStaff.displayName);
-  const ownerId = await accountId(pglite, simulatedOwner.email, simulatedOwner.displayName);
-  const leagueId = (await pglite.query<{ id: string }>('select uuid_v7() as id')).rows[0]!.id;
+  const ownerId = await accountId(pglite, plan.owner.email, plan.owner.displayName);
+  const leagueId =
+    inLeague ?? (await pglite.query<{ id: string }>('select uuid_v7() as id')).rows[0]!.id;
   const db = createDatabase({ kind: 'pglite', pglite });
   try {
     const setUp = simulationDeps(db, staffId, at);
@@ -332,7 +355,11 @@ export async function simulateLeagueInto(
       requestId: `simulate-${plan.options.seed}`,
     });
     const owner = as(ownerId);
-    const seasonId = await setUpLeague(pglite, plan, as(staffId), owner, ownerId, setUp, deps);
+    const seasonId =
+      inLeague === undefined
+        ? await setUpLeague(pglite, plan, as(staffId), owner, ownerId, setUp)
+        : await furtherProgram(pglite, plan, leagueId);
+    await setUpSeason(pglite, plan, owner, seasonId, setUp, deps);
     lap('league, divisions, teams and rosters');
     const { gameIds, moves } = await schedule(
       pglite,
@@ -352,7 +379,7 @@ export async function simulateLeagueInto(
       const gameId = gameIds.get(game.number)!;
       const started = performance.now();
       if (game.plays !== null) {
-        await scoreLive(pglite, plan, owner, game, gameId, deps);
+        await scoreLive(pglite, plan, owner, seasonId, game, gameId, deps);
         tracked += performance.now() - started;
       } else if (game.callOff === null) {
         await finalScore(owner, game, gameId, { home: game.homeScore, away: game.awayScore }, deps);
@@ -373,7 +400,7 @@ export async function simulateLeagueInto(
       leagueId,
       seasonId,
       gameIds,
-      rules: seasonRulesPreset('high-school'),
+      rules: simulatedRules(plan),
       timings,
       moves,
       finals: tenths(finalTook),
@@ -383,7 +410,69 @@ export async function simulateLeagueInto(
   }
 }
 
-/** Step 1: the league, its season, divisions, teams, gyms and rosters. The season's id. */
+/**
+ * Step 1 for a further program of a league already made (step 2.294): the program and its
+ * season, written directly, as no command adds a program yet (P9: stage 6). The season's id.
+ */
+async function furtherProgram(
+  pglite: PGlite,
+  plan: SimulationPlan,
+  leagueId: string,
+): Promise<string> {
+  const program = plan.program;
+  if (program === null || program.default) {
+    throw new Error('The simulation failed: a further program needs a program of its own.');
+  }
+  const made = await pglite.query<{ id: string }>(
+    `insert into programs (league_id, slug, name, sport_key) values ($1, $2, $3, $4) returning id`,
+    [leagueId, program.slug, program.name, plan.sportKey],
+  );
+  const season = await pglite.query<{ id: string }>(
+    `insert into seasons (league_id, program_id, slug, name, status) values ($1, $2, $3, $4, 'draft')
+     returning id`,
+    [leagueId, made.rows[0]!.id, plan.season.slug, plan.season.name],
+  );
+  return season.rows[0]!.id;
+}
+
+/**
+ * A team's players and their roster places in one statement (step 2.294 fix 1, T-931): the
+ * start's main cost was a command per person and per place. Written directly, as the further
+ * program is, with no activity entries: the rows are what `createPerson` and `addToRoster`
+ * would make (the league's id on every row, the roster in the plan's order), and the check
+ * reads them back (privacy, league-shape).
+ */
+async function rosterInOneGo(
+  pglite: PGlite,
+  leagueId: string,
+  teamId: string,
+  players: readonly PlannedPlayer[],
+  minors: boolean,
+): Promise<void> {
+  await pglite.query(
+    `with planned as (
+       select uuid_v7() as id, first_name, last_name, jersey, place
+       from unnest($3::text[], $4::text[], $5::text[]) with ordinality
+         as u(first_name, last_name, jersey, place)
+     ), people_made as (
+       insert into people (id, league_id, first_name, last_name, is_minor)
+       select id, $1, first_name, last_name, $6 from planned returning id
+     )
+     insert into roster_entries (league_id, team_id, person_id, jersey_number, role, sort)
+     select $1, $2, p.id, p.jersey, 'player', p.place - 1
+     from planned p join people_made m on m.id = p.id`,
+    [
+      leagueId,
+      teamId,
+      players.map((p) => p.firstName),
+      players.map((p) => p.lastName),
+      players.map((p) => p.jersey),
+      minors ? true : null,
+    ],
+  );
+}
+
+/** Step 1: the league and its season, with its owner, sport, kind and audience. The season's id. */
 async function setUpLeague(
   pglite: PGlite,
   plan: SimulationPlan,
@@ -391,7 +480,6 @@ async function setUpLeague(
   owner: CommandContext,
   ownerId: string,
   setUp: CommandDeps<SimulationTx>,
-  deps: CommandDeps<SimulationTx>,
 ): Promise<string> {
   const created = must(
     'the league',
@@ -401,10 +489,10 @@ async function setUpLeague(
         slug: plan.slug,
         name: plan.name,
         timeZone: plan.timeZone,
-        audience: 'adult',
+        audience: plan.audience,
         ownerAccountId: ownerId,
         contactEmail: 'hello@simulated-league.example.test',
-        sportKey: 'basketball',
+        sportKey: plan.sportKey,
         firstSeason: { ...plan.season },
       },
       setUp,
@@ -421,10 +509,53 @@ async function setUpLeague(
       setUp,
     ),
   );
+  // Publishing waits for an under-18s league's privacy choice (step 2.240): the made-up
+  // owner keeps the names setting as it starts, as the demo league's seed does. This is the
+  // seed acting as the made-up owner; it is not a real person's confirmation of the choice.
+  if (plan.audience !== 'adult') {
+    must(
+      'the privacy choice',
+      await setSetting(
+        owner,
+        { level: 'league', key: publicNames.key, value: publicNames.default, version: null },
+        setUp,
+      ),
+    );
+  }
   must(
     'the league status',
     await setLeagueStatus(owner, { status: 'live', version: created.version }, setUp),
   );
+  if (plan.leagueType !== null) {
+    // The kind's word for a group of teams ("District"), as the set-up's choice saves it.
+    const version = (
+      await pglite.query<{ version: number }>('select version from leagues where id = $1', [
+        owner.leagueId,
+      ])
+    ).rows[0]!.version;
+    must(
+      'the kind of league',
+      await applyLeagueType(owner, { type: plan.leagueType, version }, setUp),
+    );
+  }
+  if (plan.program?.default === true) {
+    await pglite.query('update programs set name = $2 where league_id = $1 and is_default', [
+      owner.leagueId,
+      plan.program.name,
+    ]);
+  }
+  return seasonId;
+}
+
+/** Step 1, the season: its rules, opened, and its divisions, teams, gyms and rosters. */
+async function setUpSeason(
+  pglite: PGlite,
+  plan: SimulationPlan,
+  owner: CommandContext,
+  seasonId: string,
+  setUp: CommandDeps<SimulationTx>,
+  deps: CommandDeps<SimulationTx>,
+): Promise<void> {
   const seasonVersion = async () =>
     (
       await pglite.query<{ version: number }>('select version from seasons where id = $1', [
@@ -438,7 +569,7 @@ async function setUpLeague(
       {
         seasonId,
         version: await seasonVersion(),
-        rules: seasonRulesPreset('high-school'),
+        rules: simulatedRules(plan),
         confirmed: true,
       },
       deps,
@@ -473,31 +604,21 @@ async function setUpLeague(
           setUp,
         ),
       );
-      must(
-        'a gym',
-        await createVenue(owner, { name: team.venue.name, address: team.venue.address }, setUp),
+      // A school's gym is the league's: a further program's teams play in the same one.
+      const gymMade = await pglite.query(
+        'select 1 from venues where league_id = $1 and name = $2 and deleted_at is null',
+        [owner.leagueId, team.venue.name],
       );
-      for (const player of team.players) {
-        const { personId } = must(
-          'a person',
-          await createPerson(
-            owner,
-            { firstName: player.firstName, lastName: player.lastName },
-            setUp,
-          ),
-        );
+      if (gymMade.rows.length === 0) {
         must(
-          'a roster place',
-          await addToRoster(
-            owner,
-            { teamId, personId, jerseyNumber: player.jersey, role: 'player' },
-            setUp,
-          ),
+          'a gym',
+          await createVenue(owner, { name: team.venue.name, address: team.venue.address }, setUp),
         );
       }
+      // Under-18s (step 2.294): marked minors, so the league's rule for them holds.
+      await rosterInOneGo(pglite, owner.leagueId, teamId, team.players, plan.audience === 'youth');
     }
   }
-  return seasonId;
 }
 
 /** Step 2: the fixtures import, the rounds, the tracked games set live, the publish. */
@@ -621,6 +742,7 @@ async function scoreLive(
   pglite: PGlite,
   plan: SimulationPlan,
   owner: CommandContext,
+  seasonId: string,
   game: PlannedGame,
   gameId: string,
   deps: CommandDeps<SimulationTx>,
@@ -630,9 +752,10 @@ async function scoreLive(
       await pglite.query<{ person_id: string }>(
         `select roster_entries.person_id from roster_entries
          join teams on teams.id = roster_entries.team_id
-         where teams.league_id = $1 and teams.name = $2 and roster_entries.left_on is null
+         where teams.league_id = $1 and teams.season_id = $3 and teams.name = $2
+           and roster_entries.left_on is null
          order by roster_entries.jersey_number::int`,
-        [owner.leagueId, teamName],
+        [owner.leagueId, teamName, seasonId],
       )
     ).rows.map((row) => row.person_id);
   const players = { home: await roster(game.home), away: await roster(game.away) };

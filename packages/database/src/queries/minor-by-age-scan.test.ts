@@ -40,6 +40,10 @@ const allowed = new Map<string, string>([
     "the isolation harness's made-up seed (T-65), moved out of a test helper so npm run check:real-database can run it (step 2.208); writes made-up people as the tables' owner, reads no answer for anyone, and is not in the package's index.ts (T-644)",
   ],
   [
+    'seed/simulate-league.ts',
+    "the simulated association's made-up seed (step 2.294, T-931): writes the planned players' child tick in one statement as the tables' owner, as two-leagues-seed.ts does; reads no answer for anyone (its check reads through isMinorSql), and is not in the package's index.ts",
+  ],
+  [
     'queries/purge-binned.ts',
     'asks whether a binned person kept for their history still holds anything to empty (T-527); returns counts only',
   ],

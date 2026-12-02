@@ -12,6 +12,7 @@
 //   the rest spread between, so the tables look like a season;
 // - each game's result, drawn from the two strengths with a small edge for the home side,
 //   never a tie; and, for the `tracked` games, the plays a scorer would tap to reach it.
+import { sportOf, type SportKey } from '@srleagues/contracts';
 import { demoLeague } from './demo-league-data.ts';
 
 export type SimulationOptions = {
@@ -123,10 +124,43 @@ export function callOffsOfEachKind(games: number): number {
   return games < 12 ? 0 : Math.max(1, Math.floor(games / 60));
 }
 
-export type SimulationPlan = {
-  readonly options: SimulationOptions;
+/**
+ * Who the simulated league is and how it is set up (step 2.294): left out, the one simulated
+ * league of step 2.236 (basketball, adults, its own owner). An association's leagues
+ * (simulate-association.ts) give each its sport, the school kind of league (under-18s with
+ * the school preset's privacy), the association's owner, and a program of its own.
+ */
+export type SimulationShape = {
   readonly slug: string;
   readonly name: string;
+  /** One of the sports list's keys (contracts' sports.ts); never named here. */
+  readonly sportKey: SportKey;
+  readonly owner: { readonly email: string; readonly displayName: string };
+  /** `youth`: every player is made a minor, and the league's audience is under-18s. */
+  readonly audience: 'adult' | 'youth';
+  /** The kind of league chosen after it is made ("District" for the school kind); null none. */
+  readonly leagueType: 'school' | null;
+  /** `points` as a basketball game ends; `small` as a game counted in goals, runs or sets. */
+  readonly scores: 'points' | 'small';
+  /**
+   * The program the season belongs to: null is the league's default program, as made; with
+   * `default: true` the default program is renamed to it; otherwise a further program of
+   * the same league is made for it (an association's girls' teams beside its boys').
+   */
+  readonly program: {
+    readonly slug: string;
+    readonly name: string;
+    readonly default: boolean;
+  } | null;
+  /** When given, the schools' names are drawn from this seed, so leagues share their schools. */
+  readonly schoolSeed: number | null;
+  /** The first game's number (games are numbered on from it). */
+  readonly firstGameNumber: number;
+  readonly season: { readonly slug: string; readonly name: string };
+};
+
+export type SimulationPlan = Omit<SimulationShape, 'season'> & {
+  readonly options: SimulationOptions;
   readonly timeZone: string;
   readonly season: { readonly slug: string; readonly name: string };
   readonly divisions: readonly PlannedDivision[];
@@ -154,6 +188,21 @@ export const simulatedOwner = {
   email: 'owner@simulated.example.test',
   displayName: 'Sim Owner',
 } as const;
+
+/** Step 2.236's one simulated league, as it has always been made. */
+export const simulatedLeagueShape: SimulationShape = {
+  slug: 'simulated',
+  name: 'Simulated Made-up League',
+  sportKey: 'basketball',
+  owner: simulatedOwner,
+  audience: 'adult',
+  leagueType: null,
+  scores: 'points',
+  program: null,
+  schoolSeed: null,
+  firstGameNumber: 1001,
+  season: { slug: '2025-26', name: '2025–26' },
+};
 
 /** The size's names, as the command takes them: `--teams 24 --divisions 4 …`. */
 export const simulationOptionNames = ['teams', 'divisions', 'rounds', 'tracked', 'seed'] as const;
@@ -279,6 +328,30 @@ function points(own: number, other: number, home: boolean, random: () => number)
   return Math.max(20, Math.round(52 + 6 * (own - other) + (home ? 1.5 : -1.5) + luck));
 }
 
+/** The same in a game counted in goals, runs or sets: 0 to about 7. */
+function fewPoints(own: number, other: number, home: boolean, random: () => number): number {
+  const luck = (random() + random() + random() - 1.5) * 1.6;
+  return Math.max(0, Math.round(2 + 1.1 * (own - other) + (home ? 0.3 : -0.3) + luck));
+}
+
+/**
+ * A small score as the sport counts it (step 2.294 fix 1), the winner kept, read from the
+ * sports list: a sport played in sets counts sets (the winner 3, the loser at most 2); one
+ * with small scores played in quarters counts touchdowns and field goals (7s and 3s); the
+ * rest goals or runs. No game is drawn, not even where the sport allows it (S-291).
+ */
+function scoredAs(sportKey: string, home: number, away: number): [number, number] {
+  const periodWord = sportOf(sportKey)?.periodWord;
+  if (periodWord === 'set') {
+    return home > away ? [3, Math.min(away, 2)] : [Math.min(home, 2), 3];
+  }
+  if (periodWord === 'quarter') {
+    const counted = (n: number) => 7 * n + 3 * (n % 2);
+    return [counted(home), counted(away)];
+  }
+  return [home, away];
+}
+
 /** Points made as baskets (some 3s, some free throws, the rest 2s), each by a player. */
 function baskets(total: number, side: Side, random: () => number): PlannedPlay[] {
   const threes = Math.floor(total / 10);
@@ -347,12 +420,19 @@ export function plannedPlays(
 }
 
 /** The whole plan, from the options alone (above). */
-export function planSimulation(options: SimulationOptions): SimulationPlan {
+export function planSimulation(
+  options: SimulationOptions,
+  shaped: Partial<SimulationShape> = {},
+): SimulationPlan {
   const problem = simulationProblem(options);
   if (problem !== null) throw new Error(problem);
+  const shape: SimulationShape = { ...simulatedLeagueShape, ...shaped };
   const random = generator(options.seed);
-  const words = shuffled(schoolWords, random);
-  const roads = shuffled(roadWords, random);
+  // The schools from their own seed when one is given; else from the season's, as before.
+  const schoolRandom = shape.schoolSeed === null ? random : generator(shape.schoolSeed);
+  const words = shuffled(schoolWords, schoolRandom);
+  const roads = shuffled(roadWords, schoolRandom);
+  const score = shape.scores === 'points' ? points : fewPoints;
   let person = 0;
   const made = Array.from({ length: options.teams }, (_, n) => {
     const name = teamName(n, words);
@@ -394,12 +474,16 @@ export function planSimulation(options: SimulationOptions): SimulationPlan {
         const [h, v] = turned ? [b, a] : [a, b];
         const ht = division.teams[h]!;
         const vt = division.teams[v]!;
-        let homeScore = points(ht.strength, vt.strength, true, random);
-        let awayScore = points(vt.strength, ht.strength, false, random);
+        let homeScore = score(ht.strength, vt.strength, true, random);
+        let awayScore = score(vt.strength, ht.strength, false, random);
         // No ties: a level game goes to overtime, and one side wins it.
+        const edge = shape.scores === 'points' ? 2 : 1;
         if (homeScore === awayScore) {
-          if (random() < 0.5) homeScore += 2;
-          else awayScore += 2;
+          if (random() < 0.5) homeScore += edge;
+          else awayScore += edge;
+        }
+        if (shape.scores === 'small') {
+          [homeScore, awayScore] = scoredAs(shape.sportKey, homeScore, awayScore);
         }
         planned.push({
           round: r + 1,
@@ -461,22 +545,14 @@ export function planSimulation(options: SimulationOptions): SimulationPlan {
     .map((plain, n) => (n === overtimeAt ? close(plain) : plain))
     .map((game, n) => ({
       ...game,
-      number: 1001 + n,
+      number: shape.firstGameNumber + n,
       plays: tracked.has(n)
         ? plannedPlays(game.homeScore, game.awayScore, random, n === overtimeAt)
         : null,
       overtime: n === overtimeAt,
       callOff: callOffs.get(n) ?? null,
     }));
-  return {
-    options,
-    slug: 'simulated',
-    name: 'Simulated Made-up League',
-    timeZone: 'America/Chicago',
-    season: { slug: '2025-26', name: '2025–26' },
-    divisions,
-    games,
-  };
+  return { ...shape, options, timeZone: 'America/Chicago', divisions, games };
 }
 
 /** The plan's games as a fixtures file the product's own import reads, with no scores. */
