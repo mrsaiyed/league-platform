@@ -360,3 +360,4 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.279 (review L1): a player the device's rosters do not yet know is drawn last on the court with no number, then moves to their number's place when the roster arrives; say so in P7 §5.2 / T-909, or carry the number in the play that added them.
 - 2.279 (review L3): the browser case reads the court in number order only at tip-off; after the substitution step and after Undo, read the court again (and tell 00 from 0, not by `Number`).
 - 2.279 (review L4): `scoring-clock-steps.mjs` `floor(c, side, nth)` and `.first()` court tiles in `scoring-screen-test.mjs` pick by place; pick by `[data-player="<id>"]` when next touched.
+- 2.144 fix 1 (review L7): `fixture-import-test`'s template step uploads the filled-in template and stops at the preview: it never adds the games, checks the draft count or undoes the import, and checks no warning list; finish it as the first step does.

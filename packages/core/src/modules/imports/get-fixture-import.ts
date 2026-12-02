@@ -29,6 +29,8 @@ export type FixtureImportView = {
   readonly columnsFound: readonly string[];
   readonly gameCount: number;
   readonly scoreCount: number;
+  /** Of those, the scores the file marked as decided in overtime (step 2.144). */
+  readonly overtimeCount: number;
   readonly games: readonly DraftFixture[];
   readonly problems: readonly RowProblem[];
   readonly omittedProblems: number;
@@ -76,6 +78,8 @@ export const getFixtureImport = defineCommand({
       columnsFound: report?.columnsFound ?? [],
       gameCount: report?.fixtures.length ?? 0,
       scoreCount: report?.fixtures.filter((f) => f.finalScore !== null).length ?? 0,
+      overtimeCount:
+        report?.fixtures.filter((f) => f.finalScore?.overtimePeriods !== undefined).length ?? 0,
       games: report?.fixtures.slice(0, previewGameLimit) ?? [],
       problems: report?.problems ?? [],
       omittedProblems: report?.omittedProblems ?? 0,

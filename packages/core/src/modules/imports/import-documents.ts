@@ -32,7 +32,14 @@ const fixture = z.strictObject({
   round: z.string().nullable(),
   gameNumber: z.number().int().nullable(),
   outsideReference: z.string().nullable(),
-  finalScore: z.strictObject({ home: z.number().int(), away: z.number().int() }).nullable(),
+  finalScore: z
+    .strictObject({
+      home: z.number().int(),
+      away: z.number().int(),
+      // Step 2.144: present only when the file marked the score as overtime ("61-60 OT").
+      overtimePeriods: z.number().int().positive().optional(),
+    })
+    .nullable(),
 });
 
 const reportDocument = z.strictObject({
@@ -90,6 +97,7 @@ const createdDocument = z.strictObject({
       gameId: z.string(),
       home: z.number().int(),
       away: z.number().int(),
+      overtimePeriods: z.number().int().positive().optional(),
       recorded: z.boolean(),
     }),
   ),

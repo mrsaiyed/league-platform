@@ -83,6 +83,7 @@ export const recordImportedScores = defineCommand({
         gameId: score.gameId,
         homeScore: score.home,
         awayScore: score.away,
+        ...(score.overtimePeriods === undefined ? {} : { overtimePeriods: score.overtimePeriods }),
         action: 'imports.record_imported_scores',
       });
       if (result.ok) {
