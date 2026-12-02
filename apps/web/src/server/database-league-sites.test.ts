@@ -6,7 +6,7 @@ import { createLeague, planNewLeague, type NewLeaguePlan } from '@srleagues/core
 import * as database from '@srleagues/database';
 import { designToCssText, startingDesign } from '@srleagues/site';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { databaseLeagueSites, designNotDrawn } from './database-league-sites.ts';
+import { databaseLeagueSites, designNotDrawn, pagesNotDrawn } from './database-league-sites.ts';
 import { siteOf, type LeagueSiteLookup } from './league-site.ts';
 
 let made: database.MadeUpDatabase;
@@ -42,7 +42,11 @@ let nextNumber = 10;
  * own write and not the command, as a document of an older shape or one written past the
  * command would be there: its number.
  */
-async function storeRelease(league: { id: string; ownerAccountId: string }, design: unknown) {
+async function storeRelease(
+  league: { id: string; ownerAccountId: string },
+  design: unknown,
+  pages?: unknown,
+) {
   const number = nextNumber++;
   const stored = await database.withTransaction(
     db,
@@ -53,6 +57,9 @@ async function storeRelease(league: { id: string; ownerAccountId: string }, desi
         startingDesign: 'crest',
         design: JSON.parse(JSON.stringify(design)) as database.NewSiteReleaseRow['design'],
         publishedByAccountId: league.ownerAccountId,
+        ...(pages === undefined
+          ? {}
+          : { pages: JSON.parse(JSON.stringify(pages)) as database.NewSiteReleaseRow['design'] }),
       }),
   );
   if (stored === 'number-taken') throw new Error(`release ${number} is taken`);
@@ -183,6 +190,41 @@ describe('databaseLeagueSites', () => {
     // A sound design published after it is drawn again.
     await storeRelease(league, startingDesign('crest-light'));
     expect((await siteOf(league, sites)).design).toEqual(startingDesign('crest-light'));
+  });
+
+  it("draws a league's published pages, only its own, and a document that does not pass in the defaults (step 2.307)", async () => {
+    const league = seedLeague('maple-street');
+    const other = seedLeague(made.leagues.find((l) => l.slug !== 'maple-street')?.slug ?? '');
+    const design = startingDesign('crest');
+    const own = {
+      version: 1,
+      pages: { home: { sections: [{ id: 'note', type: 'text', options: { body: 'Hello' } }] } },
+    };
+    await storeRelease(league, design, own);
+    expect((await siteOf(league, sites)).pages).toEqual(own);
+    // The other league's pages are not this one's.
+    expect((await siteOf(other, sites)).pages).toBeUndefined();
+    // The empty document of every release before this step: every page in its default.
+    await storeRelease(league, design, { version: 1 });
+    expect((await siteOf(league, sites)).pages).toBeUndefined();
+    const refused: unknown[] = [
+      { version: 1, pages: { home: { sections: [{ id: 'a', type: 'script', options: {} }] } } },
+      {
+        version: 1,
+        pages: { home: { sections: [{ id: 'a', type: 'banner', options: { onclick: 'x' } }] } },
+      },
+      { version: 2, pages: {} },
+    ];
+    for (const pages of refused) {
+      reports = [];
+      const number = await storeRelease(league, design, pages);
+      const site = await siteOf(league, sites);
+      expect(site.pages).toBeUndefined();
+      expect(site.design).toEqual(design);
+      expect(reports).toEqual([
+        { message: pagesNotDrawn, fields: { leagueId: league.id, release: String(number) } },
+      ]);
+    }
   });
 
   it('knows no league for an id that is not one, asking no database', async () => {

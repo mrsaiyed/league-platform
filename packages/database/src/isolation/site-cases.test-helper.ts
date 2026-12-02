@@ -7,7 +7,7 @@ import { startingDesignWith } from '@srleagues/contracts';
 import { sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { transactionOf } from '../db/transaction-scope.ts';
-import { findPublishedDesign, insertSiteRelease } from '../queries/index.ts';
+import { findPublishedDesign, findPublishedPages, insertSiteRelease } from '../queries/index.ts';
 import {
   harnessTx,
   inFreshLeague,
@@ -44,6 +44,36 @@ registerIsolationCase({
     }
     const read = await findPublishedDesign(scope);
     await sql`rollback to savepoint later_target_release`.execute(trx);
+    return read;
+  },
+});
+
+registerIsolationCase({
+  subject: findPublishedPages,
+  name: "read the scope's league's published pages, with a later release of the target's beside it",
+  run: async (scope, target) => {
+    // As for the design (above): a release of the target's numbered 99, its pages carrying
+    // the target's marker, met first by a read that lost its `where league_id` (step 2.307).
+    const trx = transactionOf(scope);
+    await sql`savepoint later_target_pages`.execute(trx);
+    try {
+      await trx
+        .insertInto('site_releases')
+        .values({
+          league_id: target.leagueId,
+          number: 99,
+          starting_design: 'crest',
+          design: { version: 1 },
+          pages: { version: 1, mark: target.marker },
+          published_by_account_id: target.ownerId,
+        })
+        .execute();
+    } catch {
+      await sql`rollback to savepoint later_target_pages`.execute(trx);
+      return findPublishedPages(scope);
+    }
+    const read = await findPublishedPages(scope);
+    await sql`rollback to savepoint later_target_pages`.execute(trx);
     return read;
   },
 });

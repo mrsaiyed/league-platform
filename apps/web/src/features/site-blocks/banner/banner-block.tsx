@@ -1,0 +1,53 @@
+// The large banner (T5 §2, step 2.307): today's home banner with its default options (the
+// league's name, the season over it, its description, the ways on, the game being played
+// now beside it), and Faraj's badge and second line in any script when the admin sets them.
+import type { BlockOptions } from '@srleagues/contracts';
+import { Hero } from '@srleagues/ui';
+import { t } from '../../../server/messages.ts';
+import { GameList } from '../../schedule-pages/index.ts';
+import type { HomeBlockData } from '../block-data.ts';
+
+export function BannerBlock({
+  options,
+  data,
+}: {
+  readonly options: BlockOptions<'banner'>;
+  readonly data: HomeBlockData;
+}) {
+  const { hrefs, live } = data;
+  return (
+    <Hero
+      title={options.headline ?? data.name}
+      kicker={options.seasonTag === false ? undefined : data.seasonName}
+      badge={options.badge}
+      text={options.text ?? data.description ?? t('home.hero.text')}
+      line={options.line}
+      columnClass="site-column"
+      actions={
+        options.buttons === false
+          ? []
+          : [
+              { href: hrefs.schedule, label: t('home.hero.schedule'), kind: 'main' },
+              { href: hrefs.standings, label: t('home.hero.standings'), kind: 'second' },
+              ...(hrefs.awards === undefined
+                ? []
+                : [{ href: hrefs.awards, label: t('home.hero.awards'), kind: 'second' as const }]),
+            ]
+      }
+    >
+      {live.length > 0 ? (
+        <section className="home-live">
+          <h2 className="ui-kicker home-live-title">{t('home.liveNow')}</h2>
+          <GameList
+            colors={data.colors}
+            leagueId={data.leagueId}
+            games={live}
+            layout="board"
+            across="one"
+            featured
+          />
+        </section>
+      ) : null}
+    </Hero>
+  );
+}

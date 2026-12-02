@@ -1,5 +1,6 @@
 // The public home and schedule pages (step 2.42). Used only through this file.
 export { HomePage } from './home-page.tsx';
+export { HomeLeaders } from './home-leaders.tsx';
 export { SchedulePage } from './schedule-page.tsx';
 export { GameList, scoringAddressOf } from './schedule-views.tsx';
 // "Score this game" for the signed-in person who may, read after the page (step 2.153).

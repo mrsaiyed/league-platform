@@ -1,0 +1,54 @@
+// The games to come and the games waiting for a score (step 2.307), as today: with nothing
+// coming there is no section to say so, and a game whose start has passed with no score is
+// a short list of its own (step 2.159).
+import { Section } from '@srleagues/ui';
+import { t } from '../../../server/messages.ts';
+import { GameList } from '../../schedule-pages/index.ts';
+import type { HomeBlockData } from '../block-data.ts';
+
+export function UpcomingBlock({ data }: { readonly data: HomeBlockData }) {
+  const { next, awaiting, live } = data;
+  return (
+    <>
+      {next.length === 0 ? null : (
+        <Section
+          title={t(data.nextTitle)}
+          kicker={t('home.upcoming.kicker')}
+          more={{ href: data.hrefs.schedule, label: t('home.fullSchedule') }}
+        >
+          {/* On a phone only the first two are drawn, with the way to the full schedule
+              over them, so the standings are reached sooner (the stylesheet). */}
+          <div className="home-next" data-live={live.length > 0 ? 'true' : undefined}>
+            <GameList
+              colors={data.colors}
+              leagueId={data.leagueId}
+              games={next}
+              layout="board"
+              across="two"
+            />
+          </div>
+          {/* Whose times these are, for a visitor in another city (step 2.165). */}
+          <p className="ui-page-sub" data-times-zone="">
+            {data.timesText}
+          </p>
+        </Section>
+      )}
+      {awaiting.length === 0 ? null : (
+        <Section
+          title={t('schedule.waitingForScore')}
+          kicker={t('schedule.waitingForScore.kicker')}
+        >
+          <div className="home-awaiting" data-awaiting-list="">
+            <GameList
+              colors={data.colors}
+              leagueId={data.leagueId}
+              games={awaiting}
+              layout="board"
+              across="two"
+            />
+          </div>
+        </Section>
+      )}
+    </>
+  );
+}
