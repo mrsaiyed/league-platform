@@ -91,6 +91,52 @@ if (built) {
     await page.reload();
     note('said once: a reload says nothing old', !(await mine().innerText()).includes('is marked'));
 
+    at = 'the bracket: four teams laid out with scripts off (step 2.304)';
+    const bracket = page.locator('[data-bracket-admin]');
+    note('Admin → Schedule draws the bracket', (await bracket.count()) === 1);
+    note('there is none yet', (await bracket.innerText()).includes('There is no bracket yet'));
+    await tap(bracket.getByRole('button', { name: 'Lay out four teams' }));
+    const slots = page.locator('[data-bracket-slot]');
+    note('three slots', (await slots.count()) === 3, String(await slots.count()));
+    note('said at the bracket', (await bracket.innerText()).includes('The bracket is saved.'));
+    const finalText = await page.locator('[data-bracket-slot="2-1"]').innerText();
+    note(
+      'the final waits for its winners',
+      /^Final\b/.test(finalText) && finalText.includes('To be decided'),
+      finalText,
+    );
+    note(
+      'the semifinals hold the first seeds',
+      !(await page.locator('[data-bracket-slot="1-1"]').innerText()).includes('To be decided'),
+    );
+    at = 'the bracket refuses a slot fed by its own column, keeping what was chosen';
+    await bracket.locator('select[name="slot0Home"]').selectOption('winner:1-2');
+    await tap(bracket.getByRole('button', { name: 'Save the bracket' }));
+    const refusedText = await page.locator('[data-bracket-admin]').innerText();
+    note('refused in words', refusedText.includes('an earlier column'), refusedText.slice(0, 300));
+    note(
+      'the choice is kept',
+      (await page.locator('[data-bracket-admin] select[name="slot0Home"]').inputValue()) ===
+        'winner:1-2',
+    );
+    at = 'the bracket takes a game of the round marked Playoffs';
+    const gamePick = page.locator('[data-bracket-admin] select[name="slot0Game"]');
+    await page.locator('[data-bracket-admin] select[name="slot0Home"]').selectOption('seed:1');
+    const offered = await gamePick.locator('option').count();
+    note("the marked round's games are offered", offered > 1, String(offered));
+    if (offered > 1) {
+      const chosen = await gamePick.locator('option').nth(1).getAttribute('value');
+      await gamePick.selectOption(chosen ?? '');
+      await tap(
+        page.locator('[data-bracket-admin]').getByRole('button', { name: 'Save the bracket' }),
+      );
+      note(
+        'saved with its game',
+        (await page.locator('[data-bracket-admin] select[name="slot0Game"]').inputValue()) ===
+          chosen,
+      );
+    }
+
     at = 'the public pages';
     await page.goto(`${origin}/north-valley/standings`);
     const regular = page.locator('[data-stage="regular"]');
