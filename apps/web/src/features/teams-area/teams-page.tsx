@@ -11,6 +11,7 @@ import { holdsAcrossLeague, loadLeaguePage } from '../../server/load-league-page
 import { binLinkFor } from '../bin-area/index.ts';
 import { startSeasonAddress } from '../season-settings/index.ts';
 import { ArchivedSeasonNotice } from '../staff/index.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { ListForm, takeNotice } from '../list-forms/index.ts';
@@ -36,13 +37,16 @@ export async function TeamsPage({
   const binLink = await binLinkFor(here, context, 'teams');
   // A removed team's answer, taken once, never from the address (T-435).
   const query = answerQueryOf(takeNotice(context, 'teams', teamsListThing), teamsListThing);
+  // An archived or suspended league (step 2.167, U-9): said once under the banner, and no
+  // form the server would refuse.
+  const locked = leagueLocked(here.status);
   return (
     <main className="admin-teams">
       <PageHead
         title={t('admin.area.teams')}
         sub={season === undefined ? undefined : t('adminTeams.seasonLine', { season: season.name })}
       >
-        {season === undefined || season.archived ? null : (
+        {season === undefined || season.archived || locked ? null : (
           <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addTeamAnchor}`}>
             {t('adminTeams.create.title')}
           </a>
@@ -57,7 +61,9 @@ export async function TeamsPage({
         query={query}
         binHref={leagueUrl(here, 'admin-area', { area: 'settings', subpath: ['bin'] })}
       />
-      {season === undefined ? (
+      {season === undefined && locked ? (
+        <EmptyPanel text={t('adminTeams.noSeason')} />
+      ) : season === undefined ? (
         <EmptyPanel
           text={t('adminTeams.noSeason')}
           action={{ href: startSeasonAddress(here), label: t('seasonSettings.start.open') }}
@@ -68,6 +74,7 @@ export async function TeamsPage({
           context,
           seasonId: season.id,
           archived: season.archived,
+          locked,
           seasonName: season.name,
           // S-259, T-889: only the whole league's admins may add a team kept to its staff;
           // an admin limited to one program is not offered the choice: its team starts shown.
@@ -83,6 +90,7 @@ async function Body({
   context,
   seasonId,
   archived,
+  locked,
   seasonName,
   mayKeepRoster,
 }: {
@@ -92,6 +100,8 @@ async function Body({
   readonly seasonId: string;
   /** An archived season (O-12): its teams are listed, with no form that would be refused. */
   readonly archived: boolean;
+  /** An archived or suspended league (step 2.167): no form either, said under the banner. */
+  readonly locked: boolean;
   readonly seasonName: string;
   /** Whether the add-team form offers "Roster on the public site" (S-259). */
   readonly mayKeepRoster: boolean;
@@ -106,7 +116,7 @@ async function Body({
     <>
       {archived ? <ArchivedSeasonNotice season={seasonName} /> : null}
       {teams.length === 0 ? (
-        archived ? (
+        archived || locked ? (
           <EmptyPanel text={t('adminTeams.none')} />
         ) : (
           <EmptyPanel
@@ -146,7 +156,7 @@ async function Body({
           })}
         </ul>
       )}
-      {archived ? null : (
+      {archived || locked ? null : (
         <div id={addTeamAnchor} className="admin-add-team">
           <Section title={t('adminTeams.create.title')}>
             {/* Refused, every box keeps what was typed and the wrong one is marked, with its

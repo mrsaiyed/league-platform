@@ -31,30 +31,39 @@ const none = { canEdit: false, canPublish: false };
 describe("the grid's controls, at the season's program (P4 §3)", () => {
   it("gives a scheduler at program A the controls on A's season, none on B's", () => {
     const oneProgram = holder([grant('scheduler', { type: 'program', id: programA })]);
-    expect(seasonControls(oneProgram, seasonOfA)).toEqual(all);
-    expect(seasonControls(oneProgram, publicSeasonOfB)).toEqual(none);
+    expect(seasonControls(oneProgram, seasonOfA, 'live')).toEqual(all);
+    expect(seasonControls(oneProgram, publicSeasonOfB, 'live')).toEqual(none);
   });
 
   it('gives a league-wide scheduler and the owner the controls on every season', () => {
     const leagueWide = holder([grant('scheduler', { type: 'league' })]);
-    expect(seasonControls(leagueWide, seasonOfA)).toEqual(all);
-    expect(seasonControls(leagueWide, publicSeasonOfB)).toEqual(all);
-    expect(seasonControls(holder([], true), publicSeasonOfB)).toEqual(all);
+    expect(seasonControls(leagueWide, seasonOfA, 'live')).toEqual(all);
+    expect(seasonControls(leagueWide, publicSeasonOfB, 'live')).toEqual(all);
+    expect(seasonControls(holder([], true), publicSeasonOfB, 'live')).toEqual(all);
   });
 
   it('gives a scorekeeper, someone with no role, or nobody, none', () => {
-    expect(seasonControls(holder([grant('scorekeeper', { type: 'league' })]), seasonOfA)).toEqual(
-      none,
-    );
-    expect(seasonControls(holder([]), seasonOfA)).toEqual(none);
-    expect(seasonControls(undefined, seasonOfA)).toEqual(none);
+    expect(
+      seasonControls(holder([grant('scorekeeper', { type: 'league' })]), seasonOfA, 'live'),
+    ).toEqual(none);
+    expect(seasonControls(holder([]), seasonOfA, 'live')).toEqual(none);
+    expect(seasonControls(undefined, seasonOfA, 'live')).toEqual(none);
   });
 
   it('gives no one the controls in an archived season, the owner included (O-12)', () => {
     const archived = { programId: programA, archived: true };
-    expect(seasonControls(holder([], true), archived)).toEqual(none);
-    expect(seasonControls(holder([grant('scheduler', { type: 'league' })]), archived)).toEqual(
-      none,
-    );
+    expect(seasonControls(holder([], true), archived, 'live')).toEqual(none);
+    expect(
+      seasonControls(holder([grant('scheduler', { type: 'league' })]), archived, 'live'),
+    ).toEqual(none);
+  });
+
+  it('gives no one the controls in an archived or suspended league (U-9, step 2.167)', () => {
+    for (const status of ['archived', 'suspended'] as const) {
+      expect(seasonControls(holder([], true), seasonOfA, status)).toEqual(none);
+      const leagueWide = holder([grant('scheduler', { type: 'league' })]);
+      expect(seasonControls(leagueWide, seasonOfA, status)).toEqual(none);
+    }
+    expect(seasonControls(holder([], true), seasonOfA, 'draft')).toEqual(all);
   });
 });

@@ -22,6 +22,7 @@ import { addPersonAction, putBackPersonAction, searchPeopleAction } from './acti
 import { addPersonAnchor } from './anchors.ts';
 import { personFormWords } from './form-words.ts';
 import { peopleAskOf, peoplePageSize, readPeopleList, type PeopleAsk } from './people-view.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { PersonForm } from './person-form.tsx';
 import { notPutBackText } from './refusal-text.ts';
 import { TableReviewList, tableReviewNoticeText } from './table-review-list.tsx';
@@ -49,6 +50,7 @@ export async function PeoplePage({
   ]);
   // The private boxes of the add form only for a role that may set them: the same rule the
   // people commands use (league-wide people.read_sensitive, R-16).
+  const locked = leagueLocked(here.status);
   const mayEnterPrivate =
     holder !== undefined && allows(holder, 'people.read_sensitive', leagueScope);
   const noticeHolder = noticeHolderOf(context);
@@ -92,9 +94,12 @@ export async function PeoplePage({
   return (
     <main className="admin-teams">
       <PageHead title={t('admin.area.people')} sub={t('adminPeople.sub')}>
-        <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addPersonAnchor}`}>
-          {t('adminPeople.add.title')}
-        </a>
+        {locked ? null : (
+          // Locked, the add form is not drawn, so no button points at it.
+          <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addPersonAnchor}`}>
+            {t('adminPeople.add.title')}
+          </a>
+        )}
       </PageHead>
       {notice?.said === 'removed' ? (
         // The way back from one wrong tap, right where it is said (A-5).
@@ -104,16 +109,18 @@ export async function PeoplePage({
               ? t('adminPeople.removed.unnamed')
               : t('adminPeople.removed', { name: notice.name })}
           </p>
-          <form action={putBackPersonAction}>
-            <input type="hidden" name="league" value={here.slug} />
-            <input type="hidden" name="personId" value={notice.thing} />
-            <input type="hidden" name={requestTokenField} value={crypto.randomUUID()} />
-            <button type="submit" className="ui-button">
-              {notice.name === undefined
-                ? t('adminPeople.putBack.submit')
-                : t('adminPeople.putBack.submitNamed', { name: notice.name })}
-            </button>
-          </form>
+          {locked ? null : (
+            <form action={putBackPersonAction}>
+              <input type="hidden" name="league" value={here.slug} />
+              <input type="hidden" name="personId" value={notice.thing} />
+              <input type="hidden" name={requestTokenField} value={crypto.randomUUID()} />
+              <button type="submit" className="ui-button">
+                {notice.name === undefined
+                  ? t('adminPeople.putBack.submit')
+                  : t('adminPeople.putBack.submitNamed', { name: notice.name })}
+              </button>
+            </form>
+          )}
         </StaffNotice>
       ) : null}
       {notice === undefined ? null : (
@@ -193,7 +200,9 @@ export async function PeoplePage({
       </section>
 
       {/* Step 2.71: the players added at a scorer's table who wait for review (S-6). */}
-      {ask.walkUps ? <TableReviewList context={context} league={here} /> : null}
+      {/* An archived or suspended league (step 2.167): no review or add form, which the
+          server would refuse; the frame says why once. */}
+      {ask.walkUps && !locked ? <TableReviewList context={context} league={here} /> : null}
 
       <List
         ask={ask}
@@ -201,25 +210,28 @@ export async function PeoplePage({
         league={here}
         pageUrl={pageUrl}
         addUrl={(name) => leagueUrl(here, 'admin-area', { area, query: { add: name } })}
+        locked={locked}
         teamsByPerson={teamsByPerson}
       />
 
-      <div id={addPersonAnchor} className="admin-add-team">
-        <section className="staff-panel admin-team-part">
-          <h2>{t('adminPeople.add.title')}</h2>
-          <PersonForm
-            action={addPersonAction}
-            permalink={`${listUrl}#${addPersonAnchor}`}
-            hidden={{ league: here.slug, [requestTokenField]: crypto.randomUUID() }}
-            values={toAdd}
-            privateDetails={
-              mayEnterPrivate ? { contactEmail: '', birthDate: '', child: '' } : undefined
-            }
-            today={(await ports.publicSchedule.clockOf(here.id)).today}
-            words={personFormWords(t('adminPeople.add.submit'))}
-          />
-        </section>
-      </div>
+      {locked ? null : (
+        <div id={addPersonAnchor} className="admin-add-team">
+          <section className="staff-panel admin-team-part">
+            <h2>{t('adminPeople.add.title')}</h2>
+            <PersonForm
+              action={addPersonAction}
+              permalink={`${listUrl}#${addPersonAnchor}`}
+              hidden={{ league: here.slug, [requestTokenField]: crypto.randomUUID() }}
+              values={toAdd}
+              privateDetails={
+                mayEnterPrivate ? { contactEmail: '', birthDate: '', child: '' } : undefined
+              }
+              today={(await ports.publicSchedule.clockOf(here.id)).today}
+              words={personFormWords(t('adminPeople.add.submit'))}
+            />
+          </section>
+        </div>
+      )}
     </main>
   );
 }
@@ -230,12 +242,15 @@ function List({
   league,
   pageUrl,
   addUrl,
+  locked,
   teamsByPerson,
 }: {
   /** The list with the add form holding this name ("or add them" under a search). */
   readonly addUrl: (name: string) => string;
   readonly ask: PeopleAsk;
   readonly list: Awaited<ReturnType<typeof readPeopleList>>;
+  /** Locked (archived or suspended): no way to the add form, which is not drawn. */
+  readonly locked: boolean;
   readonly league: { readonly id: string; readonly slug: string };
   readonly pageUrl: (page: number) => string;
   /** Each person's teams this season, written beside the name: two Jon Smiths told apart. */
@@ -253,7 +268,9 @@ function List({
     return ask.search === undefined && ask.page === 1 ? (
       <EmptyPanel
         text={t('adminPeople.empty')}
-        action={{ href: `#${addPersonAnchor}`, label: t('adminPeople.add.title') }}
+        action={
+          locked ? undefined : { href: `#${addPersonAnchor}`, label: t('adminPeople.add.title') }
+        }
       />
     ) : ask.page > 1 ? (
       // Past the end (an old link, ?page=999): the way back to the first page.
@@ -265,10 +282,14 @@ function List({
       // Nobody of that name: "Add …" carries what was typed into the add form.
       <EmptyPanel
         text={t('adminPeople.noMatch')}
-        action={{
-          href: `${addUrl(ask.search ?? '')}#${addPersonAnchor}`,
-          label: t('adminPeople.noMatch.add', { name: ask.search ?? '' }),
-        }}
+        action={
+          locked
+            ? undefined
+            : {
+                href: `${addUrl(ask.search ?? '')}#${addPersonAnchor}`,
+                label: t('adminPeople.noMatch.add', { name: ask.search ?? '' }),
+              }
+        }
       />
     );
   }

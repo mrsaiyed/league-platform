@@ -284,6 +284,10 @@ export const enAdminGames = {
   'admin.games.error.game-postponed':
     'That game is postponed, so it cannot have a score yet. Enter its score once it is played on its new date.',
   'admin.games.error.invalid-input': 'Enter the score as two whole numbers from 0 to 999.',
+  'admin.games.error.league-archived':
+    'This league is archived, so nothing here can be changed until it is un-archived.',
+  'admin.games.error.league-suspended':
+    'This league has been taken down, so nothing here can be changed.',
   'admin.games.error.not-allowed': 'You are not allowed to do that to this game.',
   'admin.games.error.season-archived':
     "This game's season is archived, so it is read-only. Nothing was changed. Only a correction with a reason changes it.",

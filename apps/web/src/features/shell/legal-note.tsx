@@ -56,6 +56,9 @@ const other = { terms: 'privacy', privacy: 'terms' } as const;
  * offers "Back to {league}" when `from` is a league's page the reader may see (the using-it
  * audit, M22). Only a path on this site is carried (safeReturnPath).
  */
+/** The "Who to write to" part, which a suspended league's banner leads to (step 2.167). */
+export const legalContactAnchor = 'who-to-write-to';
+
 export function legalNoteHref(page: LegalPage, from: string | null): string {
   const back = from === null ? null : safeReturnPath(from);
   if (back === null) return platformUrl(page);
@@ -96,7 +99,7 @@ export function LegalNote({
             ))}
           </section>
         ))}
-        <section>
+        <section id={legalContactAnchor}>
           <h2>{t('legal.contact.title')}</h2>
           <p>{t('legal.contact.league')}</p>
           {contactEmail === undefined ? (

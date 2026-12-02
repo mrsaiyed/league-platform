@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import type { SavedNotice } from '../../server/saved-notice.ts';
@@ -103,6 +104,9 @@ export async function DivisionsPage({
   const mayPutBack =
     holder !== undefined &&
     allows(holder, 'bin.restore', { type: 'program', id: season.programId });
+  // An archived season (O-12), or an archived or suspended league (step 2.167): listed,
+  // with no form the server would refuse.
+  const frozen = season.archived || leagueLocked(addressee.status);
   const divisions = listed.ok ? listed.value : [];
   const top = divisions.filter((d) => d.parentDivisionId === null);
   const under = (parent: DivisionRecord) =>
@@ -127,7 +131,7 @@ export async function DivisionsPage({
         title={t('adminDivisions.title')}
         sub={`${t('adminDivisions.intro')} ${t('seasonSettings.seasonName', { name: season.name })}`}
       >
-        {season.archived ? null : (
+        {frozen ? null : (
           <a className="ui-button" data-kind="main" data-icon="plus" href={`#${addDivisionAnchor}`}>
             {t('adminDivisions.add.title')}
           </a>
@@ -139,7 +143,7 @@ export async function DivisionsPage({
         {notice?.said === 'removed' ? (
           <SaidLine kind="removed">
             <p>{t('adminDivisions.said.removed', { name: notice.name ?? '' })}</p>
-            {mayPutBack ? (
+            {mayPutBack && !frozen ? (
               <ListForm
                 name="put-back"
                 label={t('adminDivisions.putBack.label', { name: notice.name ?? '' })}
@@ -155,7 +159,7 @@ export async function DivisionsPage({
           <StaffNotice kind="refused">
             <p>{t(divisionProblemKey(listed.error.code))}</p>
           </StaffNotice>
-        ) : top.length === 0 && season.archived ? (
+        ) : top.length === 0 && frozen ? (
           <EmptyPanel text={t('adminDivisions.none')} />
         ) : top.length === 0 ? (
           <EmptyPanel
@@ -164,7 +168,7 @@ export async function DivisionsPage({
           />
         ) : null}
       </div>
-      {season.archived ? (
+      {frozen ? (
         <ul className="staff-rows" data-divisions-read-only="">
           {top
             .flatMap((division) => [division, ...under(division)])
@@ -177,7 +181,7 @@ export async function DivisionsPage({
       ) : (
         top.flatMap((division) => [panel(division), ...under(division).map(panel)])
       )}
-      {season.archived ? null : (
+      {frozen ? null : (
         <section
           id={addDivisionAnchor}
           className="staff-panel"

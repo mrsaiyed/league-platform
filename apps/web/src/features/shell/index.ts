@@ -16,7 +16,7 @@ export { DesignStyle, displayStylesheet, displayStylesheetMark } from './design-
 export { headerSeason, type HeaderSeason } from './header-season.ts';
 export { LeagueNotice } from './league-notice.tsx';
 export { SiteNotice } from './site-notice.tsx';
-export { LegalNote, legalNoteHref, type LegalPage } from './legal-note.tsx';
+export { LegalNote, legalContactAnchor, legalNoteHref, type LegalPage } from './legal-note.tsx';
 export { membershipsInWords, MyLeaguesList } from './my-leagues-list.tsx';
 export { LeagueSitePage } from './league-site-page.tsx';
 export { NotBuilt } from './not-built.tsx';

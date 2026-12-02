@@ -40,6 +40,10 @@ export const enAdminImport = {
     'The file is too large to import at once. The limit is about {size}, a little less for a file with many rows. Split it into smaller files.',
   'admin.import.error.import-not-found': 'That import is not there.',
   'admin.import.error.invalid-input': 'Something in the form was missing. Try again.',
+  'admin.import.error.league-archived':
+    'This league is archived, so nothing here can be changed until it is un-archived.',
+  'admin.import.error.league-suspended':
+    'This league has been taken down, so nothing here can be changed.',
   'admin.import.error.no-account': 'Sign in again to import fixtures.',
   'admin.import.error.no-file': 'Choose a spreadsheet file to upload first.',
   'admin.import.error.no-season':

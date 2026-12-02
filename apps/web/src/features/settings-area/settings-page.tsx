@@ -18,6 +18,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { readDeleteLeague } from '../../server/delete-league.ts';
 import { mayOpenExport } from '../../server/exports.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { redirect } from 'next/navigation';
@@ -278,6 +279,7 @@ export async function SettingsPage({
   const answered = statusAnswerOf(notice);
   const problem = problemKey(answered);
   const good = doneKey(answered);
+  const locked = leagueLocked(view.context.league.status);
   // The six sections (step 2.267 part 2, T-820): this page's top is their list; each opens
   // its own short page, `?section=`, here (League, Scoring and stats, Privacy and public
   // site) or on Season settings.
@@ -436,7 +438,7 @@ export async function SettingsPage({
       )}
       {/* The kind of league, chosen again (step 2.269, S-227): its own page shows what its
           preset would change and saves nothing until the admin says so. */}
-      {shown === undefined || open !== undefined ? null : (
+      {shown === undefined || open !== undefined || locked ? null : (
         <p className="settings-setup-link">
           <a
             href={leagueUrl(view.context.league, 'admin-area', {
@@ -560,7 +562,10 @@ export async function SettingsPage({
           ) : (
             <>
               {/* One setting's own short form page (T-822): its save comes back to the section. */}
-              {profileForm === undefined ||
+              {/* An archived or suspended league (step 2.167): the profile, words and logo
+                  are drawn as they stand in the rows, with no form the server would refuse. */}
+              {locked ||
+              profileForm === undefined ||
               shown?.league === undefined ||
               shown.profile === undefined ? null : (
                 <ProfilePanel
@@ -576,7 +581,8 @@ export async function SettingsPage({
                   only={profileForm}
                 />
               )}
-              {leagueRow !== 'words' ||
+              {locked ||
+              leagueRow !== 'words' ||
               shown?.league === undefined ||
               shown.wording === undefined ? null : (
                 <WordsPanel
@@ -588,7 +594,7 @@ export async function SettingsPage({
                   saved={saved}
                 />
               )}
-              {leagueRow !== 'logo' || shown?.league === undefined ? null : (
+              {locked || leagueRow !== 'logo' || shown?.league === undefined ? null : (
                 <CrestPanel
                   league={view.context.league}
                   name={shown.league.name}
@@ -625,6 +631,7 @@ export async function SettingsPage({
                   notes={notes}
                   saved={settingSaid}
                   short={shortWords}
+                  locked={locked}
                 />
               )}
             </>

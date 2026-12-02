@@ -15,6 +15,9 @@ export const first = (value: string | string[] | undefined): string | undefined 
 
 const problemKeys: readonly TextKey[] = [
   'admin.import.error.not-allowed',
+  // An archived or suspended league is read-only (step 2.167).
+  'admin.import.error.league-archived',
+  'admin.import.error.league-suspended',
   'admin.import.error.invalid-input',
   'admin.import.error.no-file',
   // An archived season is read-only (O-12, step 2.130).

@@ -14,6 +14,7 @@ import type { AdminTeamsPorts } from '../../server/admin-teams.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import type { Answer } from './answer.ts';
@@ -83,7 +84,15 @@ export async function runTeamsAction(
     area: 'teams',
     ...(teamId === undefined ? {} : { subpath: [teamId] }),
   });
-  const { said, anchor } = teamsAnswerSaid(result.answer);
+  // A refusal in an archived or suspended league is said by its state (step 2.167).
+  const answer =
+    result.answer.kind === 'refused'
+      ? {
+          ...result.answer,
+          code: lockedRefusalCode(result.answer.code, view.context.league.status),
+        }
+      : result.answer;
+  const { said, anchor } = teamsAnswerSaid(answer);
   const holder = noticeHolderOf(context);
   if (holder !== undefined) {
     savedNoticesHere().leave(holder, { screen: 'teams', thing: teamId ?? teamsListThing, said });

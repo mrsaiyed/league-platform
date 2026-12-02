@@ -28,6 +28,7 @@ import { randomUUID } from 'node:crypto';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import type { SavedNotice } from '../../server/saved-notice.ts';
@@ -83,14 +84,20 @@ export async function VenuesPage({ league }: { readonly league: string }) {
   const mayPutBack = holder !== undefined && allows(holder, 'venues.manage', { type: 'league' });
   const venues = listed.ok ? listed.value : [];
   const games = counted.ok ? counted.value : [];
-  if (!mayPutBack) {
+  // An archived or suspended league (step 2.167): shown as they are too, with no form the
+  // server would refuse; the frame says why once, so no role's words here.
+  const locked = leagueLocked(addressee.status);
+  if (!mayPutBack || locked) {
     return (
       <main className="admin-schedule admin-venues">
         <StaffTrail
           steps={[{ href: schedule, label: t('admin.area.schedule') }]}
           here={t('adminVenues.title')}
         />
-        <PageHead title={t('adminVenues.title')} sub={t('adminVenues.readOnly')} />
+        <PageHead
+          title={t('adminVenues.title')}
+          sub={locked ? undefined : t('adminVenues.readOnly')}
+        />
         {venues.length === 0 ? (
           <EmptyPanel text={t('adminVenues.noneReadOnly')} />
         ) : (

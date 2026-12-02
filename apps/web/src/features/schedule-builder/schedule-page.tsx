@@ -18,6 +18,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { binLinkFor } from '../bin-area/index.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { locale, t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
@@ -205,9 +206,13 @@ export async function ScheduleBuilderPage({
   const waitingHref = `${leagueUrl(addressee, 'admin-area', { area: 'games' })}#${waitingListAnchor}`;
   const headActions = () => (
     <div className="staff-actions">
-      <a className="ui-button" href={importLinkOf(addressee)}>
-        {t('schedule.admin.importLink')}
-      </a>
+      {/* An archived or suspended league (step 2.167): no import, which would be refused;
+          Venues and the waiting games open read-only there. */}
+      {leagueLocked(addressee.status) ? null : (
+        <a className="ui-button" href={importLinkOf(addressee)}>
+          {t('schedule.admin.importLink')}
+        </a>
+      )}
       <a className="ui-button" href={venuesAddress(addressee)}>
         {t('schedule.admin.venuesLink')}
       </a>
@@ -377,7 +382,7 @@ export async function ScheduleBuilderPage({
                 }),
         };
   const basis: Basis = {
-    ...seasonControls(holder, season),
+    ...seasonControls(holder, season, addressee.status),
     league,
     seasonSlug: season.slug,
     seasonId: season.id,

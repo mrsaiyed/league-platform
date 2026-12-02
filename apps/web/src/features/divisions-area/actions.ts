@@ -19,6 +19,7 @@ import {
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalKey } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import {
@@ -43,7 +44,8 @@ async function divisionsOf(fields: TypedFields) {
   const view = await loadLeaguePage(fields['league'] ?? '', 'admin', 'season');
   const context: CommandContext = commandContextOf(view.context);
   const page = divisionsAddress(view.context.league, fields['season']);
-  return { context, deps: (await webPorts()).adminSettings.deps, page };
+  const status = view.context.league.status;
+  return { context, deps: (await webPorts()).adminSettings.deps, page, status };
 }
 
 /** A color from the form: null when "No division color" is chosen or none came (step 2.170). */
@@ -58,7 +60,7 @@ async function answer(
   saved: (value: unknown) => { readonly thing: string; readonly said: string; readonly at: string },
   putBack = false,
 ): Promise<FormState> {
-  const { context, page } = await divisionsOf(fields);
+  const { context, page, status } = await divisionsOf(fields);
   const outcome = await requests().once(requestKeyOf(context, fields), () => run(context));
   if (!outcome.ok) {
     const code = outcome.error.code;
@@ -66,7 +68,8 @@ async function answer(
       code,
       fields,
       wrongDivisionFields(code),
-      t(divisionProblemKey(code, putBack)),
+      // In an archived or suspended league, said by its state (step 2.167).
+      t(lockedRefusalKey(code, status) ?? divisionProblemKey(code, putBack)),
     );
   }
   const { thing, said, at } = saved(outcome.value);
