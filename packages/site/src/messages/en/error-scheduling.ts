@@ -175,6 +175,17 @@ export const enErrorScheduling = {
   'error.scheduling.put_back_draft_game.season-not-found': 'That season is not there.',
   'error.scheduling.put_back_draft_game.team-left':
     'That game is new to the schedule and one of its teams has left the league, so it is not put back.',
+  'error.scheduling.put_back_draft_round.change-refused':
+    'That {word:round} cannot be put back in the schedule as it stands.',
+  'error.scheduling.put_back_draft_round.changed-since-read':
+    'Someone else changed the schedule draft since you opened it. Reload it to see their changes.',
+  'error.scheduling.put_back_draft_round.draft-too-large':
+    'The schedule draft has grown too large. Publish it or discard it before adding more.',
+  'error.scheduling.put_back_draft_round.draft-unreadable':
+    'The saved schedule draft cannot be read. Discard it and start again.',
+  'error.scheduling.put_back_draft_round.revision-out-of-date':
+    'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
+  'error.scheduling.put_back_draft_round.season-not-found': 'That season is not there.',
   'error.scheduling.remove_draft_game.change-refused':
     'That change cannot be made to the schedule as it stands.',
   'error.scheduling.remove_draft_game.changed-since-read':

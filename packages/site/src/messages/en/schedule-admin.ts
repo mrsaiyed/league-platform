@@ -13,10 +13,11 @@ export const enScheduleAdmin = {
   'schedule.admin.addRoundName': '{Word:round} name',
   'schedule.admin.addRoundNameHelp': 'For example "Week 1" or "Opening night".',
   'schedule.admin.addRoundNote':
-    'The {word:round} goes after the others. Its games default to this date. Nobody else sees it until you publish.',
+    'The {word:round} is listed where its date puts it. Its games default to this date. Nobody else sees it until you publish.',
   'schedule.admin.addRoundSubmit': 'Add {word:round}',
   'schedule.admin.ask.court': '{place} is booked twice on {date} at {time}.',
   'schedule.admin.ask.outsideGame': '{game}, {date}',
+  'schedule.admin.ask.outsideGameIn': '{game}, {date}, in {round}',
   'schedule.admin.ask.outside_one': '{count} game is outside its {word:round}: {games}.',
   'schedule.admin.ask.outside_other': '{count} games are outside their {word:rounds}: {games}.',
   'schedule.admin.ask.skipped': '{game} is on {date}, a date the league skips.',
@@ -103,6 +104,8 @@ export const enScheduleAdmin = {
   'schedule.admin.error.nothing-to-publish': 'The draft changes nothing.',
   'schedule.admin.error.nothing-to-put-back':
     'That game is no longer waiting to be put back: the draft was published or discarded since, so nothing was added.',
+  'schedule.admin.error.nothing-to-put-back-round':
+    'That {word:round} is no longer waiting to be put back: the draft was published or discarded since, so nothing was added.',
   'schedule.admin.error.revision-out-of-date':
     'The schedule was published since you opened it. Discard this draft and start again from the published schedule.',
   'schedule.admin.error.round-cannot-be-added':
@@ -254,6 +257,11 @@ export const enScheduleAdmin = {
   'schedule.admin.noTime': 'time to be set',
   'schedule.admin.offRoundDate': 'This game falls outside {round}, which is on {date}.',
   'schedule.admin.otherGames': 'Games with no {word:round}',
+  // The top of the page, beside "Clashes to fix": a flag, not a clash (S-53, S-62, step 2.183).
+  'schedule.admin.outsideLine': '{game}, {date}, in {round}. Move it to {roundDate}.',
+  'schedule.admin.outsideLineNoMove': '{game}, {date}, in {round}.',
+  'schedule.admin.outside_one': '{count} game is outside its {word:round}',
+  'schedule.admin.outside_other': '{count} games are outside their {word:rounds}',
   'schedule.admin.place': 'Venue and court',
   'schedule.admin.problem': 'That was not saved: {reason}',
   'schedule.admin.problemPartial':
@@ -307,6 +315,7 @@ export const enScheduleAdmin = {
   'schedule.admin.putBack': 'Put it back',
   'schedule.admin.putBackInDraft': 'Put it back in the draft',
   'schedule.admin.putBackNamed': 'Put it back in the draft: {game}',
+  'schedule.admin.putBackRoundNamed': 'Put it back in the draft: {round}',
   'schedule.admin.recording': 'How it is recorded',
   'schedule.admin.recording.box-score': 'Box score',
   'schedule.admin.recording.final-score': 'Final score only',
@@ -355,6 +364,9 @@ export const enScheduleAdmin = {
   'schedule.admin.removedPublishedNoRound':
     'Nothing public changes until you publish. Put it back now and it is as it was, under "Games with no {word:round}". After you publish, it is moved to the bin, and can be brought back from there.',
   // A removed game that has started, been decided or called off since (step 2.185).
+  'schedule.admin.removedRound': 'Removed in this draft: {round}.',
+  'schedule.admin.removedRoundsNote':
+    'A removed {word:round} comes back with its own number, name and date until the draft is published or discarded.',
   'schedule.admin.removedSince.cancelled':
     'Removed in this draft, and cancelled since: publishing still removes it. Putting it back in the draft keeps it in the schedule, still cancelled; the game itself is put back from its page in Games.',
   'schedule.admin.removedSince.final':
@@ -374,7 +386,6 @@ export const enScheduleAdmin = {
   'schedule.admin.renameRound': '{Word:round} name',
   'schedule.admin.renameRoundSubmit': 'Rename {word:round}',
   'schedule.admin.reviewPublish': 'Review and publish',
-  'schedule.admin.round': '{Word:round} {number}: {label}',
   'schedule.admin.roundDate': 'Date: {date}',
   'schedule.admin.roundEdit': 'Change or remove this {word:round}',
   'schedule.admin.roundField': '{Word:round}',
@@ -413,8 +424,11 @@ export const enScheduleAdmin = {
   'schedule.admin.savedRound': 'Saved to the draft: {round}.',
   'schedule.admin.savedRoundAdded':
     'Saved to the draft: {round} was added. It is not public until you publish.',
+  'schedule.admin.savedRoundPutBack':
+    'Put back in the draft: {round}, as it was. It is not public until you publish.',
   'schedule.admin.savedRoundRemoved':
     'Saved to the draft: the {word:round} was removed. It is not public until you publish.',
+  'schedule.admin.savedRoundRemovedNamed': 'Removed: {round}. It is not public until you publish.',
   'schedule.admin.seasonName': 'Season: {name}',
   'schedule.admin.seasonNotPublic': '{name} (not public yet)',
   'schedule.admin.showInSeasonSettings': 'Show it in Season settings.',

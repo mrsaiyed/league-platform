@@ -98,7 +98,7 @@ export type PublicRound = {
   readonly games: readonly PublicGame[];
 };
 
-/** The season's schedule and results by round, in round order, games in time order. */
+/** The season's schedule and results by round, in the order of their dates (S-61), games in time order. */
 export type PublicSchedule = {
   readonly season: PublicSeasonChoice;
   readonly rounds: readonly PublicRound[];
@@ -126,14 +126,37 @@ function lastDayOf(round: RoundToPlace): string | null {
   return days.length === 0 ? null : days.reduce((a, b) => (a >= b ? a : b));
 }
 
+/** What the order of rounds reads: a round's number and its date (yyyy-mm-dd or null). */
+export type RoundToOrder = { readonly number: number; readonly date: string | null };
+
+/**
+ * The order rounds are listed in everywhere (S-61): by their dates, rounds with no date
+ * after the dated ones, rounds of one date (or both with none) by number. The number is
+ * kept as it is (S-55): a round added later that is dated in the middle is listed there.
+ */
+export function compareRounds(a: RoundToOrder, b: RoundToOrder): number {
+  if (a.date !== b.date) {
+    if (a.date === null) return 1;
+    if (b.date === null) return -1;
+    return a.date < b.date ? -1 : 1;
+  }
+  return a.number - b.number;
+}
+
+/** The rounds in the order of their dates (compareRounds), as a new list. */
+export function inRoundOrder<R extends RoundToOrder>(rounds: readonly R[]): R[] {
+  return [...rounds].sort(compareRounds);
+}
+
 /**
  * Marks each round past, current or upcoming as of `today` (yyyy-mm-dd, the league's
  * own day). A round is past once its last day has gone; the current one is the first
- * round, in round order, that is not past and is not still without a day, or, when every
- * dated round is past, none; the rest are upcoming. Rounds come back in round order.
+ * round, in the order of dates (compareRounds), that is not past and is not still without
+ * a day, or, when every dated round is past, none; the rest are upcoming. Rounds come back
+ * in that order (S-61).
  */
 export function placeRounds(rounds: readonly RoundToPlace[], today: string): PublicRound[] {
-  const ordered = [...rounds].sort((a, b) => a.number - b.number);
+  const ordered = inRoundOrder(rounds);
   let currentTaken = false;
   return ordered.map((round) => {
     const last = lastDayOf(round);

@@ -119,6 +119,7 @@ export function gridAnswerHolds(
   switch (detail.what) {
     case 'round-added':
     case 'round-saved':
+    case 'round-put-back':
       return now.result.rounds.some((r) => r.id === detail.roundId);
     case 'game-saved':
     case 'game-round':
@@ -262,6 +263,7 @@ export function answerParams(outcome: ScheduleActionOutcome): {
   switch (detail.what) {
     case 'round-added':
     case 'round-saved':
+    case 'round-put-back':
       return { query: { ...query, saved: detail.what, round: detail.roundId }, hash };
     case 'round-removed':
       return {
@@ -269,6 +271,8 @@ export function answerParams(outcome: ScheduleActionOutcome): {
           ...query,
           saved: detail.what,
           ...(detail.afterRoundId === null ? {} : { after: detail.afterRoundId }),
+          // Which round, so the answer can name it and offer "Put it back" (step 2.183).
+          ...(detail.roundId === undefined ? {} : { round: detail.roundId }),
         },
         hash,
       };
@@ -365,12 +369,19 @@ export function savedDetailOf(search: Search): SavedDetail | undefined {
   const round = first(search['round']);
   switch (what) {
     case 'round-added':
-    case 'round-saved': {
+    case 'round-saved':
+    case 'round-put-back': {
       const roundId = idOf(round);
       return roundId === undefined ? undefined : { what, roundId };
     }
-    case 'round-removed':
-      return { what, afterRoundId: idOf(first(search['after'])) ?? null };
+    case 'round-removed': {
+      const roundId = idOf(round);
+      return {
+        what,
+        afterRoundId: idOf(first(search['after'])) ?? null,
+        ...(roundId === undefined ? {} : { roundId }),
+      };
+    }
     case 'game-saved':
     case 'game-round': {
       const gameId = idOf(first(search['game']));

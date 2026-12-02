@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GridGame } from './build-grid.ts';
 import { en } from '@srleagues/site';
-import { publishLines, publishWarnings } from './publish-summary.ts';
+import { outsideRoundLines, publishLines, publishWarnings } from './publish-summary.ts';
 
 const teams = [
   { id: 'owls', name: 'Owls' },
@@ -85,7 +85,7 @@ describe('publishLines: what of a slot changed (step 2.53 fix round)', () => {
   const places = {
     placeOf: (venueId: string | null, court: string | null) =>
       venueId === 'gym' ? `Main Gym${court === null ? '' : `, ${court}`}` : null,
-    roundOf: (roundId: string | null) => (roundId === 'r2' ? 'Round 2: Week 2' : null),
+    roundOf: (roundId: string | null) => (roundId === 'r2' ? 'Week 2' : null),
   };
   const moved = (before: ReturnType<typeof at>, after: ReturnType<typeof at>) =>
     publishLines(
@@ -102,7 +102,7 @@ describe('publishLines: what of a slot changed (step 2.53 fix round)', () => {
 
   it('names a round change, and a postponed game back on its own date', () => {
     expect(moved(at('gym', 'Court 1'), at('gym', 'Court 1', 'r2'))).toBe(
-      'Moved: Bears at Owls, now in Round 2: Week 2.',
+      'Moved: Bears at Owls, now in Week 2.',
     );
     expect(moved(at('gym', 'Court 1'), at('gym', 'Court 1'))).toBe(
       'Back on its date: Bears at Owls, Sun, Nov 29 at 6:00 PM. Publishing makes it scheduled again.',
@@ -142,6 +142,61 @@ describe('publishWarnings (S-53, S-62)', () => {
 
   it('says nothing when nothing is odd', () => {
     expect(publishWarnings([], [gridGame({})], teams)).toEqual([]);
+  });
+
+  it('names the round a game is outside of, when the page knows it (step 2.183)', () => {
+    const off = gridGame({ roundId: 'w3', offRoundDate: '2027-01-24', outsideRound: true });
+    const roundOf = (id: string | null) => (id === 'w3' ? 'Week 3' : null);
+    expect(publishWarnings([], [off], teams, roundOf)).toEqual([
+      '1 game is outside its round: Owls at Bears, Sun, Jan 31, in Week 3.',
+    ]);
+  });
+});
+
+describe('outsideRoundLines (S-62, step 2.183)', () => {
+  const roundOf = (id: string | null) => (id === 'w3' ? 'Week 3' : null);
+
+  it('says each game outside its round, its round, and the date to move it to', () => {
+    const lines = outsideRoundLines(
+      [
+        gridGame({ id: 'in', roundId: 'w3', date: '2027-01-24', offRoundDate: null }),
+        gridGame({ id: 'off', roundId: 'w3', offRoundDate: '2027-01-24', outsideRound: true }),
+      ],
+      roundOf,
+      true,
+    );
+    expect(lines).toEqual([
+      { gameId: 'off', text: 'Owls at Bears, Sun, Jan 31, in Week 3. Move it to Sun, Jan 24.' },
+    ]);
+  });
+
+  it('leaves out a game on another day of its round', () => {
+    const later = gridGame({ roundId: 'w3', date: '2027-01-25', offRoundDate: '2027-01-24' });
+    expect(outsideRoundLines([later], roundOf, true)).toEqual([]);
+  });
+
+  // Step 2.183 fix 1: a played or called-off game cannot be moved, so it is not listed.
+  it('leaves out a game that can no longer be edited (a final game)', () => {
+    const played = gridGame({
+      id: 'final',
+      roundId: 'w3',
+      offRoundDate: '2027-01-24',
+      outsideRound: true,
+      editable: false,
+    });
+    expect(outsideRoundLines([played], roundOf, true)).toEqual([]);
+  });
+
+  it('says "Move it to" only to whoever may edit the schedule', () => {
+    const off = gridGame({
+      id: 'off',
+      roundId: 'w3',
+      offRoundDate: '2027-01-24',
+      outsideRound: true,
+    });
+    expect(outsideRoundLines([off], roundOf, false)).toEqual([
+      { gameId: 'off', text: 'Owls at Bears, Sun, Jan 31, in Week 3.' },
+    ]);
   });
 });
 

@@ -1,8 +1,14 @@
 // The schedule grid's rows, worked out from the draft the scheduling query returns
-// (P7 §4.3): rounds with their games in order, games that belong to no round, which
+// (P7 §4.3): rounds in the order of their dates (S-61) with their games in order, games that belong to no round, which
 // games are in a clash, and the clashes in words. No page code here, so it is tested
 // without a server.
-import type { Clash, ScheduleDraftView, ScheduleGame, VenueWithCourts } from '@srleagues/core';
+import {
+  inRoundOrder,
+  type Clash,
+  type ScheduleDraftView,
+  type ScheduleGame,
+  type VenueWithCourts,
+} from '@srleagues/core';
 import { leagueClockText, leagueDayText } from '../../server/game-when.ts';
 import { locale, t } from '../../server/messages.ts';
 
@@ -35,6 +41,20 @@ export function gridTeamName(teams: readonly GridTeam[], id: string): string {
 /** The teams a new game can be given: those not in the bin. */
 export const pickableTeams = (teams: readonly GridTeam[]): readonly GridTeam[] =>
   teams.filter((team) => team.removed !== true && team.left !== true);
+
+/**
+ * The rounds the draft removes, each listed with "Put it back" until the draft is published
+ * or discarded (P7 §4.3, step 2.183 fix 1); not one the grid still draws, and not the one
+ * whose removal is answered on the page right now with its own way back.
+ */
+export function roundsToPutBack(
+  result: ScheduleDraftView['result'],
+  answeredRoundId: string | null,
+): ScheduleDraftView['result']['rounds'] {
+  return (result.removedRounds ?? []).filter(
+    (r) => r.id !== answeredRoundId && !result.rounds.some((d) => d.id === r.id),
+  );
+}
 
 /**
  * What Admin → Schedule draws from the season's teams (the page's one wiring of them): the
@@ -292,17 +312,20 @@ export function buildGrid(
     }
   };
   return {
-    rounds: view.result.rounds.map((r, i) => ({
-      id: r.id,
-      // As stored, so it matches the public `?round=` filter; a round with none (never one
-      // the store loads or a draft adds) is counted in order.
-      number: r.number ?? i + 1,
-      label: r.label,
-      date: r.date,
-      games: all.filter((g) => g.roundId === r.id),
-      undated: (view.undated ?? []).filter((g) => g.roundId === r.id).length,
-      removed: removed.filter((g) => g.roundId === r.id),
-    })),
+    // In the order of their dates, undated last, then by number (S-61); never renumbered.
+    rounds: inRoundOrder(
+      view.result.rounds.map((r, i) => ({
+        id: r.id,
+        // As stored, so it matches the public `?round=` filter; a round with none (never one
+        // the store loads or a draft adds) is counted in order.
+        number: r.number ?? i + 1,
+        label: r.label,
+        date: r.date,
+        games: all.filter((g) => g.roundId === r.id),
+        undated: (view.undated ?? []).filter((g) => g.roundId === r.id).length,
+        removed: removed.filter((g) => g.roundId === r.id),
+      })),
+    ),
     looseGames: all.filter((g) => g.roundId === null || !roundIds.has(g.roundId)),
     looseRemoved: removed.filter((g) => g.roundId === null || !roundIds.has(g.roundId)),
     clashes: view.clashes.map((c, i) => ({ key: `${c.kind}-${i}`, text: clashText(c) })),

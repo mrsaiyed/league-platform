@@ -165,7 +165,7 @@ if (built) {
       await form.locator('input[name=label]').fill(week.label);
       await form.locator('input[name=date]').fill(week.date);
       await tap(submit, { said: /Saved to the draft: .+ was added/ });
-      await saidBeside(`${week.label} added`, `Round ${i + 1}: ${week.label} was added`);
+      await saidBeside(`${week.label} added`, `${week.label} was added`);
     }
     note('three rounds are in the grid', (await page.locator('section[data-round]').count()) === 3);
 
@@ -241,8 +241,8 @@ if (built) {
     );
 
     at = 'the owner moves the game to the third round';
-    await editGame('Round 3: Week 3');
-    await saidBeside('the move', 'is now in Round 3: Week 3');
+    await editGame('Week 3');
+    await saidBeside('the move', 'is now in Week 3');
     const offer = page.locator('#saved [data-follow-round-date]');
     note(
       "the owner is offered the third round's date beside the game",
@@ -349,7 +349,7 @@ if (built) {
     }
 
     at = 'the owner removes the empty second round';
-    const removedWords = 'Saved to the draft: the round was removed.';
+    const removedWords = 'Removed: Week 2. It is not public until you publish.';
     const gridAddress = page.url();
     /** How many "Removed a round" rows the activity log holds; back to the grid after. */
     const roundsRemoved = async () => {
@@ -374,7 +374,22 @@ if (built) {
       (removeFields['requestToken'] ?? '') !== '',
     );
     await tap(remove, { said: removedWords });
-    await saidBeside('the removal', 'the round was removed');
+    await saidBeside('the removal', removedWords);
+    note(
+      'the removal offers "Put it back", named by the round',
+      (await page
+        .locator('#saved [data-put-back-round]')
+        .getByRole('button', { name: 'Put it back in the draft: Week 2' })
+        .count()) === 1,
+    );
+    // Its form as drawn, sent again at the end of this part as a double tap that got through
+    // after the round was put back (step 2.183 fix 1).
+    const putBackFields = await page
+      .locator('#saved [data-put-back-round] form, #saved form[data-put-back-round]')
+      .first()
+      .evaluate((element) =>
+        Object.fromEntries([...new FormData(element).entries()].map(([k, v]) => [k, String(v)])),
+      );
     note('two rounds are left', (await page.locator('section[data-round]').count()) === 2);
     // A double tap that got through after the first finished: the same form sent again.
     const again = await page.request.post(gridAddress, {
@@ -436,8 +451,73 @@ if (built) {
       `${removedBefore} then ${removedAfter}`,
     );
 
+    at = 'the owner puts the removed round back in one tap after a reload (step 2.183 fix 1)';
+    // A plain visit, no answer in the address: the draft's removed round is still listed with
+    // its way back until the draft is published or discarded (P7 §4.3).
+    await page.goto('about:blank');
+    await page.goto(plainGrid);
+    const listed = page.locator('[data-removed-rounds] [data-removed-round]');
+    note(
+      'after a reload the removed round is still listed, by its name',
+      (await listed.count()) === 1 &&
+        (await listed.innerText()).includes('Removed in this draft: Week 2.'),
+      (await listed.count()) === 0 ? 'not listed' : await listed.innerText(),
+    );
+    await tap(listed.getByRole('button', { name: 'Put it back in the draft: Week 2' }), {
+      said: 'Put back in the draft: Week 2, as it was.',
+    });
+    note(
+      'once back it is no longer listed to put back',
+      (await page.locator('[data-removed-rounds]').count()) === 0,
+    );
+    const headings = await page.locator('section[data-round] h2').allInnerTexts();
+    note(
+      'Week 2 is back between the others, in the order of their dates',
+      JSON.stringify(headings) === JSON.stringify(['Week 1', 'Week 2', 'Week 3']),
+      JSON.stringify(headings),
+    );
+    note(
+      'no heading puts "Round n:" before a name',
+      headings.every((h) => !/^Round \d+:/.test(h)),
+    );
+    // The removal's own "Put it back", drawn before, sent once the round is back: answered as
+    // the first, nothing added twice.
+    const putBackAgain = await page.request.post(gridAddress, {
+      multipart: putBackFields,
+      headers: { origin },
+      maxRedirects: 0,
+      timeout: 30_000,
+    });
+    const againBackTo = putBackAgain.headers()['location'] ?? '';
+    note('a second "Put it back" is sent back to the grid', putBackAgain.status() === 303);
+    await page.goto('about:blank');
+    await page.goto(new URL(againBackTo, gridAddress).href);
+    await answered(page, 'Put back in the draft: Week 2, as it was.');
+    note(
+      'the second "Put it back" adds nothing',
+      JSON.stringify(await page.locator('section[data-round] h2').allInnerTexts()) ===
+        JSON.stringify(['Week 1', 'Week 2', 'Week 3']),
+    );
+
+    at = 'the owner adds "Extra week" between Week 2 and Week 3 (step 2.183)';
+    const extra = 'Extra week';
+    const extraForm = await addRoundForm();
+    await extraForm.locator('input[name=label]').fill(extra);
+    await extraForm
+      .locator('input[name=date]')
+      .fill(leagueDay(worldNow, (firstSunday ?? 400) + 10));
+    await tap(extraForm.getByRole('button', { name: 'Add round' }), {
+      said: /Saved to the draft: .+ was added/,
+    });
+    const withExtra = await page.locator('section[data-round] h2').allInnerTexts();
+    note(
+      '"Extra week" is listed between Week 2 and Week 3 in the grid',
+      JSON.stringify(withExtra) === JSON.stringify(['Week 1', 'Week 2', extra, 'Week 3']),
+      JSON.stringify(withExtra),
+    );
+
     at = 'the owner moves the game again and keeps its date';
-    await editGame('Round 1: Week 1');
+    await editGame('Week 1');
     await tap(
       page
         .locator('[data-follow-round-date]')
@@ -461,14 +541,45 @@ if (built) {
       flag,
     );
     await accessible("a game outside its round's days");
+    const outsideTop = page.locator('[data-outside-round]');
+    const outsideText = (await outsideTop.count()) === 1 ? await outsideTop.innerText() : '';
+    note(
+      'the game outside its round is counted at the top, beside the clashes (S-62)',
+      outsideText.includes('1 game is outside its round') &&
+        outsideText.includes(`, ${weeks[2].words}, in Week 1. Move it to ${weeks[0].words}.`),
+      outsideText,
+    );
+    const outsideLink = outsideTop.locator('a').first();
+    const gameRow = page.locator('li[data-game]', { has: page.locator('[data-off-round-date]') });
+    note(
+      "the line at the top links to the game's own row",
+      (await outsideLink.getAttribute('href')) === `#${await gameRow.getAttribute('id')}`,
+      `${await outsideLink.getAttribute('href')}`,
+    );
+    const ask =
+      (await page
+        .locator('[data-publish-ask]')
+        .innerText()
+        .catch(() => '')) ?? '';
+    note(
+      'the publish box names the game outside its round, as a question (S-62)',
+      ask.includes('1 game is outside its round:') &&
+        ask.includes(`, ${weeks[2].words}, in Week 1.`) &&
+        ask.includes('Publish anyway?'),
+      ask,
+    );
 
     at = "the owner publishes the new season's schedule";
     const publishing = await page
       .locator('section', { has: page.locator('#publish-heading') })
       .innerText();
     note(
+      'publishing still works with a game outside its round: the button is there',
+      (await page.getByRole('button', { name: 'Publish this schedule' }).count()) === 1,
+    );
+    note(
       'the publish summary counts the rounds',
-      publishing.includes('Rounds added: 2. Rounds removed: 0.'),
+      publishing.includes('Rounds added: 4. Rounds removed: 0.'),
       publishing.slice(0, 300),
     );
     await tap(page.getByRole('button', { name: 'Publish this schedule' }), {
@@ -476,7 +587,7 @@ if (built) {
     });
     note(
       'the rounds stay after publishing',
-      (await page.locator('section[data-round]').count()) === 2 &&
+      (await page.locator('section[data-round]').count()) === 4 &&
         (await page.locator('main').innerText()).includes('This season is not public yet'),
     );
 
@@ -507,6 +618,24 @@ if (built) {
     await added.locator('input[name=time]').fill('20:00');
     await tap(added.getByRole('button', { name: 'Add game' }), { said: /Saved to the draft/ });
 
+    // The public season's rounds are a week apart from the league's today (the stand-in's
+    // seed): "Extra week", three days after the round a week ahead, goes between that round
+    // and the next, in the grid and, once published, on the public schedule (step 2.183).
+    const publicHeads = await page.locator('section[data-round] h2').allInnerTexts();
+    const extraFall = await addRoundForm();
+    await extraFall.locator('input[name=label]').fill(extra);
+    await extraFall.locator('input[name=date]').fill(leagueDay(worldNow, 10));
+    await tap(extraFall.getByRole('button', { name: 'Add round' }), {
+      said: /Saved to the draft: .+ was added/,
+    });
+    const fallHeads = await page.locator('section[data-round] h2').allInnerTexts();
+    const at5 = fallHeads.indexOf('Round 5');
+    note(
+      '"Extra week" is listed between Round 5 and Round 6 in the public season\'s grid',
+      at5 >= 0 && fallHeads[at5 + 1] === extra && fallHeads[at5 + 2] === 'Round 6',
+      `${JSON.stringify(publicHeads)} then ${JSON.stringify(fallHeads)}`,
+    );
+
     const visitor = await browser.newContext({ javaScriptEnabled: false, viewport: screen });
     const publicPage = await visitor.newPage();
     publicPage.setDefaultTimeout(dev ? 120_000 : 60_000);
@@ -526,6 +655,14 @@ if (built) {
       'the new round is on the public schedule once published',
       after.includes(finals),
       after.slice(0, 300),
+    );
+    const at5Public = after.indexOf('Round 5');
+    const atExtra = after.indexOf(extra);
+    const at6Public = after.indexOf('Round 6');
+    note(
+      '"Extra week" is between Round 5 and Round 6 on the public schedule once published',
+      at5Public >= 0 && at5Public < atExtra && atExtra < at6Public,
+      `${at5Public} ${atExtra} ${at6Public}`,
     );
     await visitor.close();
   } catch (error) {

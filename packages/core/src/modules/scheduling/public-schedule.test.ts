@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { placeRounds, type PublicGame, type RoundToPlace } from './public-schedule.ts';
+import {
+  compareRounds,
+  inRoundOrder,
+  placeRounds,
+  type PublicGame,
+  type RoundToPlace,
+} from './public-schedule.ts';
 
 const team = { id: 't', slug: 't', name: 'T', color: null };
 function game(localDate: string | null): PublicGame {
@@ -57,5 +63,41 @@ describe('placeRounds', () => {
 
   it('says nothing for an empty season', () => {
     expect(placeRounds([], '2026-11-08')).toEqual([]);
+  });
+});
+
+describe('the order of rounds (S-61)', () => {
+  it('lists rounds by date, not by number: a round added later and dated in the middle sits there', () => {
+    const rounds = [
+      { number: 1, date: '2027-01-10' },
+      { number: 3, date: '2027-01-24' },
+      { number: 4, date: '2027-01-17' },
+    ];
+    expect(inRoundOrder(rounds).map((r) => r.number)).toEqual([1, 4, 3]);
+  });
+
+  it('puts rounds with no date after the dated ones, and rounds of one date by number', () => {
+    const rounds = [
+      { number: 1, date: null },
+      { number: 5, date: '2027-01-17' },
+      { number: 2, date: '2027-01-17' },
+      { number: 3, date: '2027-01-10' },
+      { number: 0, date: null },
+    ];
+    expect(inRoundOrder(rounds).map((r) => r.number)).toEqual([3, 2, 5, 0, 1]);
+    expect(compareRounds({ number: 2, date: null }, { number: 9, date: '2099-01-01' })).toBe(1);
+  });
+
+  it('gives the public schedule its rounds in date order, the current one the first open by date', () => {
+    const placed = placeRounds(
+      [round(1, '2027-01-10'), round(3, '2027-01-24'), round(4, '2027-01-17'), round(2, null)],
+      '2027-01-12',
+    );
+    expect(placed.map((r) => [r.number, r.phase])).toEqual([
+      [1, 'past'],
+      [4, 'current'],
+      [3, 'upcoming'],
+      [2, 'upcoming'],
+    ]);
   });
 });
