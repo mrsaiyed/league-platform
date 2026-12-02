@@ -372,3 +372,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.183 fix 1 (review L6): on the public schedule a round with no date of its own is never "current", even when its games are this week (`placeRounds` puts undated rounds last, S-61); place such a round by its first game day and say so in S-61.
 
 - 2.167: a test that Erase this person still works in a locked league (the browser test cannot pass the password step with the token sign-in; a unit case on erasePersonAction would do)
+
+- 2.172: resetPickers has no unit test; the menu's tap-to-close not tried on a real iPhone

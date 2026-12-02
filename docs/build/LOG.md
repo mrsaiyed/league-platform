@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 06:52 UTC — Step 2.172 landed (eighteenth Opus lead): a past season says so with a link back; menu keeps the season; past dates show their year on every page; menu closes on a tap; rounds stay open after Back; capital letters forwarded (from PUBLIC_BASE_URL); S-279, T-918.
+
 - 2026-12-02 06:50 UTC — Step 2.167 landed (eighteenth Opus lead): archived and suspended leagues say so under the banner on every admin page, offer no form that would be refused, word refusals by the league's state; export link only for those Export lets in (S-277); three fix rounds after an Opus review (3 High) and a confirming review.
 
 - 2026-12-02 06:47 UTC — Step 2.63 landed (eighteenth Opus lead): the four area reviews (admin; public and operations; game night and the tracker; people, sign-in and privacy), fixes A to D, the report docs/build/handover/lanes/2.63-report.md and the founder's checklist; S-271 now per program.
