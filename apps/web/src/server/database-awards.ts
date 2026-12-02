@@ -10,6 +10,7 @@ import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle, LeagueScope } from '@srleagues/database';
 import type { ContentTx } from '@srleagues/core';
 import type { AwardsPorts } from './awards.ts';
+import { coreEventHandlers } from './database-event-handlers.ts';
 import { isDatabaseId } from './database-id.ts';
 
 /** What these ports use of packages/database. */
@@ -24,6 +25,8 @@ export type AwardsQueries = Pick<
   | 'jobsStore'
   | 'accessStore'
   | 'activityLogStore'
+  | 'standingsStore'
+  | 'gamesStore'
 >;
 
 /** The league's `site.awards` switch; a stored row that cannot be read reads as off. */
@@ -43,16 +46,19 @@ export function databaseAwards(
 ): AwardsPorts {
   return {
     // The content commands' one transaction, set to the session's league and account
-    // (T-23, T-28), as the logos' are (database-logos.ts).
+    // (T-23, T-28), as the logos' are (database-logos.ts); core's event handlers read the
+    // standings and games stores whatever the command, so the transaction holds them too.
     deps: {
       transaction: database.commandTransaction(db, (scope) => ({
         jobs: database.jobsStore(scope),
         content: database.contentStore(scope),
         access: database.accessStore(scope),
         activity: database.activityLogStore(scope),
+        standings: database.standingsStore(scope),
+        games: database.gamesStore(scope),
       })),
-      // The content commands raise no domain event: nothing else follows a rename.
-      events: [],
+      // Core's handlers from the one place (database-event-handlers.ts), as every port's.
+      events: coreEventHandlers<ContentTx>(),
       log,
       now: () => performance.now(),
     },

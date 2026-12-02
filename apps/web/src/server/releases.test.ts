@@ -106,7 +106,6 @@ describe('which modes draw pages not built yet', () => {
       'status',
     ]);
     expect(notBuilt(leaguePageReleases)).toEqual([
-      'awards',
       'club',
       'draft',
       'media',
