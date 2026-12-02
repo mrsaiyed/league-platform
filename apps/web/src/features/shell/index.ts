@@ -27,7 +27,7 @@ export {
   MyLeaguesList,
   sportsInWords,
 } from './my-leagues-list.tsx';
-export { YourLeaguesList } from './your-leagues-list.tsx';
+export { AllYourLeaguesLink, YourLeaguesList } from './your-leagues-list.tsx';
 export { yourLeagueEntries, type YourLeagueEntry } from './your-leagues.ts';
 export { LeagueSitePage } from './league-site-page.tsx';
 export { NotBuilt } from './not-built.tsx';

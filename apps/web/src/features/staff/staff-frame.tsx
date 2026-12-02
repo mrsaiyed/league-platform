@@ -39,6 +39,7 @@ import {
   legalContactAnchor,
   legalNoteHref,
   SiteFooter,
+  AllYourLeaguesLink,
   yourLeagueEntries,
   YourLeaguesList,
 } from '../shell/index.ts';
@@ -183,16 +184,12 @@ export async function StaffFrame({
     league.id,
     place === null || place === 'home' ? null : place,
   );
-  // At the side "Your leagues" is folded behind its own button (fix 2 of step 2.292), so a
-  // long list never pushes the league's own areas out of view on a laptop 800 high; in the
-  // phone's panel, which scrolls as a whole, it is open under the areas.
-  const menuOf = (folded: boolean) => (
-    <>
-      <StaffNav league={league} areas={areas} current={place} season={choice.season} />
-      <YourLeaguesList entries={yourLeagues} folded={folded} />
-      <StaffFoot league={league} account={account} />
-    </>
-  );
+  // The areas and the foot are drawn once and shared by the phone's panel and the side, so
+  // the page's data carries them once. "Your leagues" is drawn once too, at the side, folded
+  // behind its own button (fixes 2 and 5 of step 2.292); the phone's panel, which shows no
+  // side, has only the "All your leagues" link, so the admin's pages stay small.
+  const nav = <StaffNav league={league} areas={areas} current={place} season={choice.season} />;
+  const foot = <StaffFoot league={league} account={account} />;
   return (
     <div className="staff ui-root">
       <StaffStyle design={site.design} />
@@ -217,7 +214,11 @@ export async function StaffFrame({
             <span className="staff-menu-icon" aria-hidden="true" />
             <span className="ui-visually-hidden">{t('nav.menu')}</span>
           </summary>
-          <div className="staff-menu-panel">{menuOf(false)}</div>
+          <div className="staff-menu-panel">
+            {nav}
+            <AllYourLeaguesLink entries={yourLeagues} />
+            {foot}
+          </div>
           <CloseWhenLeft />
         </details>
       </header>
@@ -243,7 +244,9 @@ export async function StaffFrame({
             </span>
           </a>
           <StaffStatus status={league.status} publishAt={publishAt} exportAt={exportAt} />
-          {menuOf(true)}
+          {nav}
+          <YourLeaguesList entries={yourLeagues} />
+          {foot}
         </div>
       </aside>
       <div className="staff-main">

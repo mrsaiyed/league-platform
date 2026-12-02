@@ -5,7 +5,7 @@ import { en } from '@srleagues/site';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { YourLeaguesList } from './your-leagues-list.tsx';
+import { AllYourLeaguesLink, YourLeaguesList } from './your-leagues-list.tsx';
 import { yourLeagueEntries } from './your-leagues.ts';
 
 type Listed = MyLeague & { readonly sports: readonly string[] | null };
@@ -112,5 +112,17 @@ describe('YourLeaguesList', () => {
 
   it('draws nothing for one league', () => {
     expect(renderToStaticMarkup(createElement(YourLeaguesList, { entries: [] }))).toBe('');
+    expect(renderToStaticMarkup(createElement(AllYourLeaguesLink, { entries: [] }))).toBe('');
+  });
+
+  it("gives the phone's panel only the link to the account page, no list (fix 5)", () => {
+    const html = renderToStaticMarkup(
+      createElement(AllYourLeaguesLink, {
+        entries: yourLeagueEntries([a, b], b.leagueId, 'teams'),
+      }),
+    );
+    expect(html).toBe(
+      `<p class="your-leagues" data-your-leagues-link=""><a class="your-leagues-all" href="/account" data-all-your-leagues="">${en['admin.yourLeagues.all']}</a></p>`,
+    );
   });
 });

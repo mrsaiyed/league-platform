@@ -1,9 +1,10 @@
-// Step 2.292: one owner, many leagues. With scripts off, at phone width (390), the made-up
-// owner (who owns every made-up league) opens North Valley's Teams in the admin, opens the
-// menu, and with one tap on "Harbor City League" in "Your leagues" lands on Harbor City's
-// Teams, marked there as the league open; "All your leagues" leads to the account page,
-// which groups the leagues by role, owner first, each with its sport and whether it is a
-// draft or published. On a laptop the list is at the side: one click. The admin of one
+// Step 2.292: one owner, many leagues. With scripts off, on a laptop, the made-up owner (who
+// owns every made-up league) opens North Valley's Teams in the admin, opens "Your leagues" at
+// the side, and with one click on "Harbor City League" lands on Harbor City's Teams, marked
+// there as the league open. At phone width (390) the menu has only "All your leagues" (fix 5:
+// the list is drawn once, at the side), which leads to the account page, which groups the
+// leagues by role, owner first, each with its sport and whether it is a draft or published.
+// The admin of one
 // league only sees no list; a scheduler's list names only the leagues on their own account
 // page, never the binned league nor another's. On the web app's made-up stand-in
 // (APP_ENV=test); nothing leaves this computer. Builds the app first unless given
@@ -50,36 +51,23 @@ if (built) {
     };
     const tap = async (page, locator) => Promise.all([page.waitForEvent('load'), locator.click()]);
     const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth);
-    const list = (page) => page.locator('.staff-menu-panel [data-your-leagues]');
+    // The list is at the side only (fix 5 of step 2.292); the phone's panel has the link.
+    const list = (page) => page.locator('.staff-side [data-your-leagues]');
+    const unfold = (page) => page.locator('.staff-side [data-your-leagues] summary').click();
 
-    at = 'the owner moves between leagues on a phone';
+    at = 'the owner on a phone';
     const owner = await as('owner');
     await owner.page.goto(`${origin}/north-valley/admin/teams`);
     await owner.page.locator('.staff-menu > summary').click();
-    const here = list(owner.page).locator('[aria-current="true"]');
-    note('the league open is marked', (await here.innerText()).includes('North Valley League'));
-    note('the league open is no link', (await here.evaluate((el) => el.tagName)) === 'SPAN');
-    const harbor = list(owner.page).locator('a[data-your-league]', {
-      hasText: 'Harbor City League',
-    });
-    note('Harbor City is in the list', (await harbor.count()) === 1);
-    const names = await list(owner.page).locator('[data-your-league]').allInnerTexts();
-    note('the binned league is never named', !names.some((n) => n.includes('Binned League')));
+    const panelLink = owner.page.locator('.staff-menu-panel [data-all-your-leagues]');
+    note('the phone menu has "All your leagues"', (await panelLink.count()) === 1);
+    note('the link is shown', await panelLink.isVisible());
+    note(
+      'the phone menu draws no list of leagues',
+      (await owner.page.locator('.staff-menu-panel [data-your-league]').count()) === 0,
+    );
     note('no sideways scroll at 390, menu open', (await wide(owner.page)) <= phone.width);
-    await tap(owner.page, harbor);
-    note(
-      "one tap lands on Harbor City's Teams",
-      new URL(owner.page.url()).pathname === '/harbor-city/admin/teams',
-      owner.page.url(),
-    );
-    await owner.page.locator('.staff-menu > summary').click();
-    note(
-      'Harbor City is now the league marked',
-      (await list(owner.page).locator('[aria-current="true"]').innerText()).includes(
-        'Harbor City League',
-      ),
-    );
-    await tap(owner.page, list(owner.page).locator('[data-all-your-leagues]'));
+    await tap(owner.page, panelLink);
     note(
       '"All your leagues" opens the account page',
       new URL(owner.page.url()).pathname === '/account',
@@ -101,22 +89,39 @@ if (built) {
     note('no sideways scroll at 390 on the account page', (await wide(owner.page)) <= phone.width);
     await owner.context.close();
 
-    at = 'the owner on a laptop';
+    at = 'the owner moves between leagues on a laptop';
     const desk = await as('owner', laptop);
     await desk.page.goto(`${origin}/north-valley/admin/teams`);
     // At the side the list is folded behind its own "Your leagues" button (fix 2), so the
     // areas keep the side's height: closed at first, one click opens it.
     const fold = desk.page.locator('.staff-side [data-your-leagues] details');
     note('at the side the list starts folded', (await fold.getAttribute('open')) === null);
-    await desk.page.locator('.staff-side [data-your-leagues] summary').click();
-    const side = desk.page.locator('.staff-side [data-your-leagues] a[data-your-league]', {
+    await unfold(desk.page);
+    const here = list(desk.page).locator('[aria-current="true"]');
+    note('the league open is marked', (await here.innerText()).includes('North Valley League'));
+    note('the league open is no link', (await here.evaluate((el) => el.tagName)) === 'SPAN');
+    const side = list(desk.page).locator('a[data-your-league]', {
       hasText: 'Harbor City League',
     });
+    note('Harbor City is in the list', (await side.count()) === 1);
+    const names = await list(desk.page).locator('[data-your-league]').allInnerTexts();
+    note('the binned league is never named', !names.some((n) => n.includes('Binned League')));
+    note(
+      'the list is drawn once in the page',
+      (await desk.page.locator('[data-your-leagues]').count()) === 1,
+    );
     await tap(desk.page, side);
     note(
       "one click at the side lands on Harbor City's Teams",
       new URL(desk.page.url()).pathname === '/harbor-city/admin/teams',
       desk.page.url(),
+    );
+    await unfold(desk.page);
+    note(
+      'Harbor City is now the league marked',
+      (await list(desk.page).locator('[aria-current="true"]').innerText()).includes(
+        'Harbor City League',
+      ),
     );
     await desk.context.close();
 
@@ -126,7 +131,7 @@ if (built) {
     note('the admin frame is drawn', (await one.page.locator('.staff-menu').count()) === 1);
     note(
       'a person with one league sees no list',
-      (await one.page.locator('[data-your-leagues]').count()) === 0,
+      (await one.page.locator('[data-your-leagues], [data-your-leagues-link]').count()) === 0,
     );
     await one.context.close();
 
@@ -176,12 +181,12 @@ if (built) {
 
     // A long name of one word (review of 2.292, L7b). The stand-in's league names are fixed
     // (a rename saved in League settings does not reach them), so Harbor City's entry is given
-    // a 60-letter name in the drawn page, and, at 390, the menu must wrap it inside the panel.
-    at = 'a long league name at 390';
+    // a 60-letter name in the drawn page, and the side must wrap it inside itself.
+    at = 'a long league name at the side';
     const long = 'Harborcityyouthbasketballandsoccerassociationspringleaguezzz';
-    const renamer = await as('owner');
+    const renamer = await as('owner', laptop);
     await renamer.page.goto(`${origin}/north-valley/admin/teams`);
-    await renamer.page.locator('.staff-menu > summary').click();
+    await unfold(renamer.page);
     const harborEntry = list(renamer.page).locator('a[data-your-league]', {
       hasText: 'Harbor City League',
     });
@@ -199,26 +204,25 @@ if (built) {
       JSON.stringify(facts),
     );
     const fits = await list(renamer.page).evaluate((nav, name) => {
-      const panel = nav.closest('.staff-menu-panel');
+      const side = nav.closest('.staff-side');
       const entry = [...nav.querySelectorAll('a[data-your-league]')].find((a) =>
         a.textContent?.includes(name),
       );
       return {
         nav: nav.scrollWidth - nav.clientWidth,
-        panel: panel === null ? 'none' : panel.scrollWidth - panel.clientWidth,
+        side: side === null ? 'none' : Math.round(side.getBoundingClientRect().right),
         right: entry === undefined ? 'none' : Math.round(entry.getBoundingClientRect().right),
       };
     }, long);
     note(
-      'the long name wraps inside the menu at 390',
+      'the long name wraps inside the side',
       fits.nav <= 0 &&
-        typeof fits.panel === 'number' &&
-        fits.panel <= 0 &&
+        typeof fits.side === 'number' &&
         typeof fits.right === 'number' &&
-        fits.right <= phone.width,
+        fits.right <= fits.side,
       JSON.stringify(fits),
     );
-    note('no sideways scroll at 390 with the long name', (await wide(renamer.page)) <= phone.width);
+    note('no sideways scroll with the long name', (await wide(renamer.page)) <= laptop.width);
     await renamer.context.close();
   } catch (error) {
     failures.push(`${at}: ${whatWentWrong(error)}`);
