@@ -162,6 +162,7 @@ describe('a league’s sponsors come across (step 2.283)', () => {
     const deps = contentDeps();
     const rename = {
       sponsorId: bank,
+      divisionId: null,
       tier: 'Title sponsor',
       name: 'Taken',
       link: null,

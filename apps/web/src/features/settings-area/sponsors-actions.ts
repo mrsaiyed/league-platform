@@ -60,15 +60,23 @@ async function runSponsorForm(
 }
 
 const linkOf = (fields: Fields) => fields['link'] ?? '';
+/** The division chosen; "The whole season" (an empty choice, or none drawn) is null. */
+const divisionOf = (fields: Fields) => {
+  const chosen = fields['division'] ?? '';
+  return chosen === '' ? null : chosen;
+};
 const versionOf = (fields: Fields) => Number(fields['version'] ?? '');
+
+const sponsorBoxes = ['division', 'tier', 'name', 'link'] as const;
 
 /** "Add a sponsor": last in the season's order. */
 export async function addSponsorAction(_state: FormState, form: FormData): Promise<FormState> {
-  return runSponsorForm(form, addSponsor.commandName, ['tier', 'name', 'link'], (c, f, deps) =>
+  return runSponsorForm(form, addSponsor.commandName, sponsorBoxes, (c, f, deps) =>
     addSponsor(
       c,
       {
         seasonId: f['season'] ?? '',
+        divisionId: divisionOf(f),
         tier: f['tier'] ?? '',
         name: f['name'] ?? '',
         link: linkOf(f),
@@ -78,13 +86,14 @@ export async function addSponsorAction(_state: FormState, form: FormData): Promi
   );
 }
 
-/** "Save" (a sponsor): its name, tier and link, at the version the form was drawn with. */
+/** "Save" (a sponsor): its name, tier, link and division, at the version the form was drawn with. */
 export async function updateSponsorAction(_state: FormState, form: FormData): Promise<FormState> {
-  return runSponsorForm(form, updateSponsor.commandName, ['tier', 'name', 'link'], (c, f, deps) =>
+  return runSponsorForm(form, updateSponsor.commandName, sponsorBoxes, (c, f, deps) =>
     updateSponsor(
       c,
       {
         sponsorId: f['sponsor'] ?? '',
+        divisionId: divisionOf(f),
         tier: f['tier'] ?? '',
         name: f['name'] ?? '',
         link: linkOf(f),

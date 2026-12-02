@@ -25,6 +25,7 @@ import type {
   SourceSeason,
   SourceTeam,
 } from './source-export-types.ts';
+import { sponsorNameMax, sponsorTierMax, sponsorsPerSeasonMax } from '../content/index.ts';
 import { sourceNameKey } from './read-source-export.ts';
 
 /** The source's statistic slugs and the platform's keys for them; minutes are seconds played. */
@@ -179,8 +180,13 @@ export const awardNoteMax = 120;
 
 /** A kept name cut to `awardNoteMax` UTF-16 units, never through a character's middle. */
 export function cutKeptName(name: string): string {
-  if (name.length <= awardNoteMax) return name;
-  let cut = name.slice(0, awardNoteMax);
+  return cutText(name, awardNoteMax);
+}
+
+/** Text cut to `max` UTF-16 units, never through a character's middle (step 2.283 fix 1). */
+export function cutText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let cut = text.slice(0, max);
   const last = cut.charCodeAt(cut.length - 1);
   if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1);
   return cut.trimEnd();
@@ -248,6 +254,20 @@ export type NotPlaced =
       readonly division: string;
     }
   | { readonly kind: 'sponsor-without-name'; readonly season: string }
+  | {
+      readonly kind: 'sponsor-division-ambiguous';
+      readonly season: string;
+      readonly name: string;
+      readonly division: string;
+    }
+  | {
+      readonly kind: 'sponsor-name-cut';
+      readonly season: string;
+      readonly name: string;
+      readonly limit: number;
+    }
+  | { readonly kind: 'sponsors-over-limit'; readonly season: string; readonly left: number }
+  | { readonly kind: 'sponsors-of-unknown-season'; readonly rows: number }
   | {
       readonly kind: 'award-name-cut';
       readonly season: string;
@@ -858,29 +878,53 @@ export function planSourceTransfer(
   // season's division of that name (matched as divisions are, by name), else the season's
   // own and listed. Its label is its tier's words. An old logo address is never fetched
   // (no outside call during a transfer): each sponsor with one is listed.
+  // A season keeps at most `sponsorsPerSeasonMax`: the first of the old site's order come,
+  // the rest are counted and listed (one line a season), never the whole season lost. A
+  // sponsor of a season the export does not hold is counted and listed, not dropped unsaid.
+  // Two divisions of the season that carry the wanted name are not guessed between.
   const sponsors: PlannedSponsor[] = [];
   const sponsorsOfSeason = new Map<string, number>();
+  const sponsorsLeftOver = new Map<string, number>();
+  let sponsorsOfUnknownSeason = 0;
   for (const sponsor of data.sponsors) {
-    const season = seasonNameOf.get(sponsor.seasonId) ?? sponsor.seasonId;
-    const name = sponsor.name.trim().slice(0, 80).trim();
+    const seasonName = seasonNameOf.get(sponsor.seasonId);
+    if (seasonName === undefined) {
+      sponsorsOfUnknownSeason += 1;
+      continue;
+    }
+    const season = seasonName;
+    const typed = sponsor.name.trim();
+    const name = cutText(typed, sponsorNameMax).trim();
     if (name === '') {
       notPlaced.push({ kind: 'sponsor-without-name', season });
       continue;
+    }
+    const placed = sponsorsOfSeason.get(sponsor.seasonId) ?? 0;
+    if (placed >= sponsorsPerSeasonMax) {
+      sponsorsLeftOver.set(sponsor.seasonId, (sponsorsLeftOver.get(sponsor.seasonId) ?? 0) + 1);
+      continue;
+    }
+    if (name !== typed) {
+      notPlaced.push({ kind: 'sponsor-name-cut', season, name, limit: sponsorNameMax });
     }
     const type = sponsor.type.trim().toLowerCase();
     const wanted = type.startsWith('conference_')
       ? type.slice('conference_'.length).replaceAll('_', ' ').trim()
       : null;
-    const division =
+    const matches =
       wanted === null
-        ? null
-        : (divisions.find(
+        ? []
+        : divisions.filter(
             (d) => d.seasonSourceId === sponsor.seasonId && d.name.trim().toLowerCase() === wanted,
-          )?.name ?? null);
-    if (wanted !== null && division === null) {
+          );
+    const division = matches.length === 1 ? (matches[0]?.name ?? null) : null;
+    if (wanted !== null && matches.length === 0) {
       notPlaced.push({ kind: 'sponsor-division-not-found', season, name, division: wanted });
     }
-    const label = (sponsor.label ?? '').trim().slice(0, 60).trim();
+    if (wanted !== null && matches.length > 1) {
+      notPlaced.push({ kind: 'sponsor-division-ambiguous', season, name, division: wanted });
+    }
+    const label = cutText((sponsor.label ?? '').trim(), sponsorTierMax).trim();
     const tier =
       label !== ''
         ? label
@@ -888,20 +932,25 @@ export function planSourceTransfer(
           ? sponsorTierWords.division
           : type === 'title'
             ? sponsorTierWords.title
-            : type.replaceAll('_', ' ').slice(0, 60).trim() || sponsorTierWords.title;
+            : cutText(type.replaceAll('_', ' '), sponsorTierMax).trim() || sponsorTierWords.title;
     if ((sponsor.logoUrl ?? '').trim() !== '') {
       notPlaced.push({ kind: 'sponsor-logo-not-brought', season, name });
     }
-    const sortOrder = Math.min(1000, sponsorsOfSeason.get(sponsor.seasonId) ?? 0);
-    sponsorsOfSeason.set(sponsor.seasonId, sortOrder + 1);
+    sponsorsOfSeason.set(sponsor.seasonId, placed + 1);
     sponsors.push({
       sourceId: sponsor.id,
       seasonSourceId: sponsor.seasonId,
       divisionName: division,
       tier,
       name,
-      sortOrder,
+      sortOrder: placed,
     });
+  }
+  for (const [seasonId, left] of sponsorsLeftOver) {
+    notPlaced.push({ kind: 'sponsors-over-limit', season: seasonNameOf.get(seasonId) ?? '', left });
+  }
+  if (sponsorsOfUnknownSeason > 0) {
+    notPlaced.push({ kind: 'sponsors-of-unknown-season', rows: sponsorsOfUnknownSeason });
   }
 
   return {

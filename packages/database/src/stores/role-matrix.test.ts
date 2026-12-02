@@ -1554,6 +1554,7 @@ const gameCommandRows: readonly Row[] = [
     prepare: async (league) => ({
       input: {
         seasonId: await sponsorsSeason(league),
+        divisionId: null,
         tier: 'Gold',
         name: 'Made-up Bakery',
         link: 'https://example.invalid/bakery',
@@ -1568,6 +1569,7 @@ const gameCommandRows: readonly Row[] = [
     prepare: async (league) => ({
       input: {
         sponsorId: await sponsorIn(league),
+        divisionId: null,
         tier: 'Gold',
         name: 'Made-up Renamed',
         link: null,

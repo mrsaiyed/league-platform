@@ -16,6 +16,7 @@ import {
   insertTransferredSponsor,
   listSeasonSponsors,
   listSponsors,
+  listSponsoredSeasons,
   removeSponsor as removeSponsorQuery,
   seasonHoldsDivisions,
   setSponsorOrder,
@@ -26,7 +27,7 @@ import { harnessTx, registerCommandCase } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
 import { twoLeaguesSponsorKey } from './two-leagues.test-helper.ts';
 
-const change = { tier: 'Gold', name: 'Renamed', link: null };
+const change = { divisionId: null, tier: 'Gold', name: 'Renamed', link: null };
 
 registerIsolationCase({
   subject: listSeasonSponsors,
@@ -38,6 +39,12 @@ registerIsolationCase({
   subject: listSponsors,
   name: "list the target season's sponsors for League settings",
   run: (scope, target) => listSponsors(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: listSponsoredSeasons,
+  name: 'list the seasons with sponsors',
+  run: (scope) => listSponsoredSeasons(scope),
 });
 
 registerIsolationCase({
@@ -71,7 +78,13 @@ registerIsolationCase({
   subject: insertSponsor,
   name: "add a sponsor to the target's season",
   run: (scope, target) =>
-    insertSponsor(scope, { seasonId: target.seasonId, tier: 'Gold', name: 'Made-up', link: null }),
+    insertSponsor(scope, {
+      seasonId: target.seasonId,
+      divisionId: target.divisionId,
+      tier: 'Gold',
+      name: 'Made-up',
+      link: null,
+    }),
 });
 
 registerIsolationCase({
@@ -134,12 +147,28 @@ registerCommandCase(readSponsors, harnessTx, {
 
 registerCommandCase(addSponsor, harnessTx, {
   name: "add a sponsor to the target's season",
-  input: (target) => ({ seasonId: target.seasonId, tier: 'Gold', name: 'Made-up', link: null }),
+  input: (target) => ({
+    seasonId: target.seasonId,
+    divisionId: target.divisionId,
+    tier: 'Gold',
+    name: 'Made-up',
+    link: null,
+  }),
 });
 
 registerCommandCase(updateSponsor, harnessTx, {
   name: "rename the target's sponsor",
   input: (target) => ({ sponsorId: target.sponsorId, ...change, version: 1 }),
+});
+
+registerCommandCase(updateSponsor, harnessTx, {
+  name: "put the target's sponsor on the target's division",
+  input: (target) => ({
+    sponsorId: target.sponsorId,
+    ...change,
+    divisionId: target.divisionId,
+    version: 1,
+  }),
 });
 
 registerCommandCase(removeSponsor, harnessTx, {

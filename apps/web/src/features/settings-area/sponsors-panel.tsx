@@ -1,5 +1,6 @@
 // League settings → Your site → Sponsors (step 2.283): each current season's sponsors (one
-// season per program, T3 §12), each with boxes to change its name, tier and link, a
+// season per program, T3 §12), then each past season that has sponsors (fix 1), each with
+// boxes to change its name, tier, link and division ("The whole season" or one), a
 // "Remove" with a tick, and "Move up" / "Move down"; then "Add a sponsor". It works with
 // no script in the page, and a refused save keeps what was typed (ListForm).
 import { randomUUID } from 'node:crypto';
@@ -31,7 +32,7 @@ type LeaguePageView = Awaited<ReturnType<typeof loadLeaguePage>>;
 
 type League = Parameters<typeof leagueUrl>[0] & { readonly slug: string };
 
-/** One current season and its sponsors, as the session's person may read them. */
+/** One season and its sponsors, as the session's person may read them. */
 export type SponsorsBlock = { readonly season: SponsorSeason; readonly view: SponsorsView };
 
 /** What the panel shows: undefined when the person may not read sponsors (no block read). */
@@ -41,7 +42,7 @@ export async function sponsorsBlocksOf(
   const { sponsors } = await webPorts();
   if (sponsors.deps === null) return undefined;
   const context = commandContextOf(view.context);
-  const seasons = await sponsors.currentSeasonsOf(view.context.league.id);
+  const seasons = await sponsors.sponsorSeasonsOf(view.context.league.id);
   const blocks: SponsorsBlock[] = [];
   let refused = false;
   for (const season of seasons) {
@@ -52,33 +53,58 @@ export async function sponsorsBlocksOf(
   return refused && blocks.length === 0 ? undefined : blocks;
 }
 
-const boxes = (values: { readonly tier: string; readonly name: string; readonly link: string }) =>
-  [
-    {
-      kind: 'text' as const,
-      name: 'name',
-      label: t('adminSettings.sponsors.name'),
-      value: values.name,
-      required: true,
-      maxLength: sponsorNameMax,
-    },
-    {
-      kind: 'text' as const,
-      name: 'tier',
-      label: t('adminSettings.sponsors.tier'),
-      value: values.tier,
-      required: true,
-      maxLength: sponsorTierMax,
-    },
-    {
-      kind: 'url' as const,
-      name: 'link',
-      label: t('adminSettings.sponsors.link'),
-      value: values.link,
-      maxLength: sponsorLinkMax,
-      help: t('adminSettings.sponsors.linkHelp'),
-    },
-  ] as const;
+type Divisions = SponsorSeason['divisions'];
+
+const boxes = (
+  values: {
+    readonly tier: string;
+    readonly name: string;
+    readonly link: string;
+    readonly division: string;
+  },
+  divisions: Divisions,
+) => [
+  {
+    kind: 'text' as const,
+    name: 'name',
+    label: t('adminSettings.sponsors.name'),
+    value: values.name,
+    required: true,
+    maxLength: sponsorNameMax,
+  },
+  {
+    kind: 'text' as const,
+    name: 'tier',
+    label: t('adminSettings.sponsors.tier'),
+    value: values.tier,
+    required: true,
+    maxLength: sponsorTierMax,
+  },
+  {
+    kind: 'url' as const,
+    name: 'link',
+    label: t('adminSettings.sponsors.link'),
+    value: values.link,
+    maxLength: sponsorLinkMax,
+    help: t('adminSettings.sponsors.linkHelp'),
+  },
+  // The division a sponsor is of: only where the season has divisions.
+  ...(divisions.length === 0
+    ? []
+    : [
+        {
+          kind: 'select' as const,
+          name: 'division',
+          label: t('adminSettings.sponsors.division'),
+          value: values.division,
+          required: false,
+          options: [
+            { value: '', label: t('adminSettings.sponsors.wholeSeason') },
+            ...divisions.map((d) => ({ value: d.id, label: d.name })),
+          ],
+        },
+      ]),
+];
 
 export function SponsorsPanel({
   league,
@@ -141,11 +167,15 @@ export function SponsorsPanel({
                         name={`sponsor-${sponsor.id}`}
                         label={t('adminSettings.sponsors.change', { name: sponsor.name })}
                         button={t('adminSettings.sponsors.save')}
-                        fields={boxes({
-                          name: sponsor.name,
-                          tier: sponsor.tier,
-                          link: sponsor.link ?? '',
-                        })}
+                        fields={boxes(
+                          {
+                            name: sponsor.name,
+                            tier: sponsor.tier,
+                            link: sponsor.link ?? '',
+                            division: sponsor.divisionId ?? '',
+                          },
+                          season.divisions,
+                        )}
                       />
                       {(['up', 'down'] as const)
                         .filter((way) => (way === 'up' ? place > 0 : place < last))
@@ -212,7 +242,7 @@ export function SponsorsPanel({
                 name={`sponsor-add-${season.id}`}
                 label={t('adminSettings.sponsors.add')}
                 button={t('adminSettings.sponsors.add')}
-                fields={boxes({ name: '', tier: '', link: '' })}
+                fields={boxes({ name: '', tier: '', link: '', division: '' }, season.divisions)}
               />
             ) : null}
           </div>

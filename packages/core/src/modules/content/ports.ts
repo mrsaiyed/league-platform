@@ -78,6 +78,8 @@ export type NewTransferredSponsor = {
 /** A sponsor an admin adds in League settings: last in its season's order. */
 export type NewSponsor = {
   readonly seasonId: string;
+  /** One of the season's divisions, or null for the whole season. */
+  readonly divisionId: string | null;
   readonly tier: string;
   readonly name: string;
   readonly link: string | null;
@@ -85,6 +87,8 @@ export type NewSponsor = {
 
 /** What an admin changes of a sponsor. */
 export type SponsorChange = {
+  /** One of the sponsor's season's divisions, or null for the whole season. */
+  readonly divisionId: string | null;
   readonly tier: string;
   readonly name: string;
   readonly link: string | null;
@@ -128,7 +132,7 @@ export type ContentStore = {
   removeSponsor(sponsorId: string, version: number): Promise<boolean>;
   /** Puts it at that place in its season's order, a new version (a stale move is refused). */
   setSponsorOrder(sponsorId: string, sortOrder: number): Promise<void>;
-  /** Whether every division given is that season's own. */
+  /** Whether every division given is that season's own and not in the bin. */
   seasonHoldsDivisions(seasonId: string, divisionIds: readonly string[]): Promise<boolean>;
   seasonHoldsAll(
     seasonId: string,

@@ -17,6 +17,7 @@ export async function insertSponsor(scope: LeagueScope, sponsor: NewSponsor): Pr
     .values({
       league_id: scope.leagueId,
       season_id: sponsor.seasonId,
+      division_id: sponsor.divisionId,
       tier: sponsor.tier,
       name: sponsor.name,
       link: sponsor.link,

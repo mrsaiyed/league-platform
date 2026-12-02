@@ -26,18 +26,23 @@ export type SponsorsPorts = {
   /** Whether the league's `site.sponsors` switch is on (an unreadable stored value: off). */
   readonly sponsorsShown: (leagueId: string) => Promise<boolean>;
   /**
-   * The league's current seasons not in the bin, one per program at most (T3 §12), each with
-   * its program's name: the seasons League settings → Your site lists sponsors of. Only
-   * names: each season's sponsors are read by `content.read_sponsors`, which checks who may.
+   * The seasons League settings → Your site lists sponsors of (step 2.283 fix 1): the
+   * league's current seasons first (one per program at most, T3 §12, listed even with none
+   * so one can be added), then every other season not in the bin that has a sponsor,
+   * newest first, so a past season's wrong sponsor can be mended. Each with its program's
+   * name and its divisions. Only names: each season's sponsors are read by
+   * `content.read_sponsors`, which checks who may.
    */
-  readonly currentSeasonsOf: (leagueId: string) => Promise<readonly SponsorSeason[]>;
+  readonly sponsorSeasonsOf: (leagueId: string) => Promise<readonly SponsorSeason[]>;
 };
 
-/** A current season, as League settings names it. */
+/** A season, as League settings names it, with the divisions a sponsor may be of. */
 export type SponsorSeason = {
   readonly id: string;
   readonly name: string;
   readonly programName: string;
+  readonly isCurrent: boolean;
+  readonly divisions: readonly { readonly id: string; readonly name: string }[];
 };
 
 /** Where no sponsors are kept (the made-up stand-in): none to show, none to change. */
@@ -45,5 +50,5 @@ export const noSponsors: SponsorsPorts = {
   deps: null,
   seasonSponsorsOf: async () => undefined,
   sponsorsShown: async () => false,
-  currentSeasonsOf: async () => [],
+  sponsorSeasonsOf: async () => [],
 };

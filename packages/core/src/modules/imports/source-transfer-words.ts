@@ -2,6 +2,7 @@
 // it found already there, what the product's commands refused, everything it could not
 // place and every name for the founder to confirm, in plain words (T-187: the words live
 // here, not in the script). Names come from the export and are only printed.
+import { sponsorsPerSeasonMax } from '../content/index.ts';
 import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
 import { echoValue } from './source-export-words.ts';
 
@@ -153,7 +154,15 @@ export const notPlacedInWords = (item: NotPlaced): string => {
     case 'sponsor-logo-not-brought':
       return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)}: logo not brought: add it in League settings when sponsors can carry a picture.`;
     case 'sponsor-division-not-found':
-      return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)} is of the conference "${echoValue(item.division)}", which matches no division of the season: brought as a sponsor of the whole season.`;
+      return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)} is of the conference "${echoValue(item.division)}", which matches no division of the season: brought as a sponsor of the whole season (set its division in League settings).`;
+    case 'sponsor-division-ambiguous':
+      return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)}: division "${echoValue(item.division)}" matched more than one: brought as a sponsor of the whole season: set it in League settings.`;
+    case 'sponsor-name-cut':
+      return `In ${echoValue(item.season)}, a sponsor's name is longer than ${item.limit} characters: only its first ${item.limit} are kept (${echoValue(item.name)}).`;
+    case 'sponsors-over-limit':
+      return `In ${echoValue(item.season)}, ${item.left} sponsors after the first ${sponsorsPerSeasonMax} were not brought: a season keeps at most ${sponsorsPerSeasonMax}.`;
+    case 'sponsors-of-unknown-season':
+      return `${item.rows} sponsors of a season not in the export: not brought.`;
     case 'sponsor-without-name':
       return `In ${echoValue(item.season)}, a sponsor has no name: not brought.`;
     case 'waiting':

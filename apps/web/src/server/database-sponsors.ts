@@ -18,6 +18,8 @@ export type SponsorsQueries = Pick<
   | 'listSeasonSponsors'
   | 'listLeagueSeasons'
   | 'listPrograms'
+  | 'listSponsoredSeasons'
+  | 'listSeasonDivisions'
   | 'listSettingValues'
   | 'contentStore'
   | 'jobsStore'
@@ -74,19 +76,32 @@ export function databaseSponsors(
         },
         { snapshot: 'page' },
       ),
-    currentSeasonsOf: async (leagueId) =>
+    sponsorSeasonsOf: async (leagueId) =>
       database.withTransaction(
         db,
         { leagueId },
         async (scope) => {
-          const current = (await database.listLeagueSeasons(scope)).filter((s) => s.isCurrent);
-          if (current.length === 0) return [];
+          const sponsored = new Set(await database.listSponsoredSeasons(scope));
+          const all = await database.listLeagueSeasons(scope);
+          // Current first; then the rest with sponsors, in the list's order (newest first).
+          const shown = [
+            ...all.filter((s) => s.isCurrent),
+            ...all.filter((s) => !s.isCurrent && sponsored.has(s.id)),
+          ];
+          if (shown.length === 0) return [];
           const programs = await database.listPrograms(scope);
-          return current.map((season) => ({
-            id: season.id,
-            name: season.name,
-            programName: programs.find((p) => p.id === season.programId)?.name ?? '',
-          }));
+          const seasons = [];
+          for (const season of shown) {
+            const divisions = await database.listSeasonDivisions(scope, season.id);
+            seasons.push({
+              id: season.id,
+              name: season.name,
+              programName: programs.find((p) => p.id === season.programId)?.name ?? '',
+              isCurrent: season.isCurrent,
+              divisions: divisions.map((d) => ({ id: d.id, name: d.name })),
+            });
+          }
+          return seasons;
         },
         { snapshot: 'page' },
       ),

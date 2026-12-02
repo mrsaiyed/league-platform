@@ -4,7 +4,7 @@
 // past season none. Its owner (the league is a draft only they see):
 // - the current season's home lists the three by name, the sponsors page lists them with
 //   their tiers (North's names its division), each link is http(s) and opens with
-//   `rel="noopener"`; the past season's home has no sponsors; it fits 390 wide and passes
+//   `rel="noopener"`; the past season's home lists its one; it fits 390 wide and passes
 //   the accessibility checks, scripts on and off;
 // - League settings → Your site → Sponsors: a rename with scripts on and one with scripts
 //   off show on the sponsors page; "Move up" reorders; "Remove" (with its tick) takes one
@@ -139,6 +139,8 @@ const madeUpExport = {
       ),
       sponsor(D(72), S2, 'conference_north', 'Made-up Bakery', null, null),
       sponsor(D(73), S2, 'gold', 'Made-up Garage', 'Gold', null),
+      // A past season's one (fix 1): listed in League settings so it can be mended.
+      sponsor(D(74), S1, 'gold', 'Made-up Old Diner', 'Gold', null),
     ],
   },
 };
@@ -175,6 +177,8 @@ const sponsorsPage = `${origin}/${slug}/sponsors`;
 const settingsSite = `${origin}/${slug}/admin/settings?section=league&setting=site`;
 const wideness = (page) => page.evaluate(() => document.documentElement.scrollWidth);
 const panel = (page) => page.locator('section.settings-sponsors');
+/** The current season's block, first in the panel (past seasons with sponsors follow). */
+const currentBlock = (page) => panel(page).locator('[data-sponsors-season]').first();
 /** A sponsor's own form (its name, tier and link) in League settings, by its saved name. */
 const rowOf = (page, name) =>
   panel(page).locator(`li[data-sponsor-row]:has(input[name="name"][value="${name}"])`);
@@ -318,9 +322,11 @@ if (browser && ownerState !== undefined) {
           JSON.stringify(onHome),
         );
         await page.goto(`${home}?season=fall2025`);
+        const past = await listed(page, 'home');
         note(
-          `${label}: the past season's home, which has no sponsors, lists none`,
-          (await page.locator('[data-sponsors]').count()) === 0,
+          `${label}: the past season's home lists its own one sponsor only`,
+          past.length === 1 && (past[0] ?? '').startsWith('Made-up Old Diner'),
+          JSON.stringify(past),
         );
         const items = await checkSponsorsPage(page, label, [
           'Made-up Bank',
@@ -351,9 +357,26 @@ if (browser && ownerState !== undefined) {
     const { context, page } = await owner();
     try {
       await page.goto(settingsSite);
+      const blocks = panel(page).locator('[data-sponsors-season]');
       note(
-        'the settings list three sponsors, each with its boxes',
-        (await panel(page).locator('li[data-sponsor-row]').count()) === 3,
+        'the settings list the current season first, then the past season that has a sponsor',
+        (await blocks.count()) === 2 &&
+          (await blocks.nth(0).locator('h3').innerText()).startsWith('Fall 2026') &&
+          (await blocks.nth(1).locator('h3').innerText()).startsWith('Fall 2025'),
+        await blocks
+          .locator('h3')
+          .allInnerTexts()
+          .then((all) => all.join(' | ')),
+      );
+      note(
+        "the current season's three sponsors, each with its boxes",
+        (await blocks.nth(0).locator('li[data-sponsor-row]').count()) === 3,
+      );
+      const division = changeForm(page, 'Made-up Bakery').locator('select[name="division"]');
+      note(
+        "North's sponsor's form has North chosen, with the whole season to choose",
+        (await division.locator('option:checked').innerText()) === 'North' &&
+          (await division.locator('option', { hasText: 'The whole season' }).count()) === 1,
       );
       const wide = await wideness(page);
       note('the settings page fits 390 wide', wide <= phone.width, String(wide));
@@ -386,16 +409,37 @@ if (browser && ownerState !== undefined) {
       note('"Remove" with its tick is saved', await sendAndSaved(page, remove));
       await checkSponsorsPage(page, 'after a removal', ['Made-up Savings Bank', 'Made-up Garage']);
       await page.goto(settingsSite);
-      const add = panel(page).locator('form[data-form^="sponsor-add-"]');
+      const add = currentBlock(page).locator('form[data-form^="sponsor-add-"]');
       await add.locator('input[name="name"]').fill('Made-up Florist');
       await add.locator('input[name="tier"]').fill('Friend');
       await add.locator('input[name="link"]').fill('https://example.invalid/florist');
+      await add.locator('select[name="division"]').selectOption({ label: 'North' });
       note('"Add a sponsor" is saved', await sendAndSaved(page, add));
       await checkSponsorsPage(page, 'after an add', [
         'Made-up Savings Bank',
         'Made-up Garage',
         'Made-up Florist',
       ]);
+      const florist = (await listed(page, 'page')).find((item) =>
+        item.startsWith('Made-up Florist'),
+      );
+      note(
+        'the added sponsor is of the division chosen',
+        (florist ?? '').includes('North'),
+        florist ?? '',
+      );
+      note(
+        "a past season's sponsor is renamed in League settings",
+        await rename(page, 'Made-up Old Diner', 'Made-up Fixed Diner'),
+      );
+      await page.goto(`${sponsorsPage}?season=fall2025`);
+      const pastNow = await listed(page, 'page');
+      note(
+        "the past season's sponsors page shows the new name",
+        pastNow.length === 1 && (pastNow[0] ?? '').startsWith('Made-up Fixed Diner'),
+        JSON.stringify(pastNow),
+      );
+      await page.goto(sponsorsPage);
       const href = await page
         .locator('[data-sponsors="page"] a', { hasText: 'Made-up Florist' })
         .getAttribute('href');
@@ -469,7 +513,7 @@ if (browser && ownerState !== undefined) {
     const { context, page } = await owner();
     try {
       await page.goto(settingsSite);
-      const add = panel(page).locator('form[data-form^="sponsor-add-"]');
+      const add = currentBlock(page).locator('form[data-form^="sponsor-add-"]');
       await add.locator('input[name="name"]').fill(harmfulField('name'));
       await add.locator('input[name="tier"]').fill(harmfulField('tier'));
       await add.locator('input[name="link"]').fill(harmfulField('link'));

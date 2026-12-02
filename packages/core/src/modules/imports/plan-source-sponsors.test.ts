@@ -96,8 +96,73 @@ describe('the source transfer plan: sponsors (step 2.283)', () => {
     const words = plan.notPlaced.filter((n) => n.kind.startsWith('sponsor')).map(notPlacedInWords);
     expect(words).toEqual([
       'In Spring 2026, the sponsor Made-up Bank: logo not brought: add it in League settings when sponsors can carry a picture.',
-      'In Spring 2026, the sponsor Made-up Bakery is of the conference "east", which matches no division of the season: brought as a sponsor of the whole season.',
+      'In Spring 2026, the sponsor Made-up Bakery is of the conference "east", which matches no division of the season: brought as a sponsor of the whole season (set its division in League settings).',
       'In Spring 2026, a sponsor has no name: not brought.',
     ]);
   });
+
+  // Step 2.283 fix 1.
+  const one = (n: number, extra: Partial<Sponsor> = {}): Sponsor => ({
+    id: D(n),
+    seasonId: ids.s2,
+    type: 'gold',
+    name: `Made-up Co ${n}`,
+    logoUrl: null,
+    label: null,
+    ...extra,
+  });
+
+  it('brings the first 100 of a season and lists the rest, never losing the season', () => {
+    const plan = planWith(Array.from({ length: 103 }, (_, i) => one(1000 + i)));
+    expect(plan.sponsors).toHaveLength(100);
+    expect(plan.sponsors.at(-1)).toMatchObject({ name: 'Made-up Co 1099', sortOrder: 99 });
+    expect(
+      plan.notPlaced.filter((n) => n.kind.startsWith('sponsor')).map(notPlacedInWords),
+    ).toEqual([
+      'In Spring 2026, 3 sponsors after the first 100 were not brought: a season keeps at most 100.',
+    ]);
+  });
+
+  it('cuts a long name between characters, never through one, and says so', () => {
+    const long = `${'a'.repeat(79)}😀 Made-up`;
+    const plan = planWith([one(181, { name: long, label: `${'b'.repeat(59)}😀` })]);
+    expect(plan.sponsors[0]?.name).toBe('a'.repeat(79));
+    expect(plan.sponsors[0]?.tier).toBe('b'.repeat(59));
+    const words = plan.notPlaced.filter((n) => n.kind.startsWith('sponsor')).map(notPlacedInWords);
+    expect(words).toEqual([
+      `In Spring 2026, a sponsor's name is longer than 80 characters: only its first 80 are kept (${'a'.repeat(40)}...).`,
+    ]);
+  });
+
+  it('counts and lists sponsors of a season not in the export', () => {
+    const plan = planWith([
+      one(182),
+      one(183, { seasonId: D(999) }),
+      one(184, { seasonId: D(999) }),
+    ]);
+    expect(plan.sponsors.map((s) => s.sourceId)).toEqual([D(182)]);
+    expect(
+      plan.notPlaced.filter((n) => n.kind.startsWith('sponsor')).map(notPlacedInWords),
+    ).toEqual(['2 sponsors of a season not in the export: not brought.']);
+  });
+
+  it('puts on the whole season, and lists, a conference two divisions of the season carry', () => {
+    const base = sampleExport();
+    const plan = planSourceTransfer(
+      {
+        ...base,
+        conferences: [...base.conferences, { seasonId: ids.s2, name: ' north ' }],
+        sponsors: [one(185, { type: 'conference_north' })],
+      },
+      options,
+    );
+    expect(plan.sponsors[0]).toMatchObject({ divisionName: null, tier: 'Division sponsor' });
+    expect(
+      plan.notPlaced.filter((n) => n.kind.startsWith('sponsor')).map(notPlacedInWords),
+    ).toEqual([
+      'In Spring 2026, the sponsor Made-up Co 185: division "north" matched more than one: brought as a sponsor of the whole season: set it in League settings.',
+    ]);
+  });
 });
+
+type Sponsor = ReturnType<typeof sampleExport>['sponsors'][number];

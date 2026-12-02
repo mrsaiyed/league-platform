@@ -1,12 +1,13 @@
 // A season's sponsors as the public site lists them (step 2.283): each by name, its link
 // (http or https only, opened in a new tab with `rel="noopener"`), and its tier's words.
+import { sponsorLinkPattern } from '@srleagues/core';
 import type { PublicSponsor } from '../../server/sponsors.ts';
 import { t } from '../../server/messages.ts';
 
 /** The sponsor's own address when it is a web one; any other is drawn as no link. */
 export function safeSponsorLink(link: string | null): string | undefined {
   if (link === null) return undefined;
-  return /^https?:\/\/\S+$/i.test(link) ? link : undefined;
+  return sponsorLinkPattern.test(link) ? link : undefined;
 }
 
 function tierText(sponsor: PublicSponsor): string {

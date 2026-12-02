@@ -331,6 +331,7 @@ export { insertSponsor } from './insert-sponsor.ts';
 export { insertTransferredSponsor } from './insert-transferred-sponsor.ts';
 export { listSeasonSponsors } from './list-season-sponsors.ts';
 export { listSponsors } from './list-sponsors.ts';
+export { listSponsoredSeasons } from './list-sponsored-seasons.ts';
 export { removeSponsor } from './remove-sponsor.ts';
 export { seasonHoldsDivisions } from './season-holds-divisions.ts';
 export { setSponsorOrder } from './set-sponsor-order.ts';

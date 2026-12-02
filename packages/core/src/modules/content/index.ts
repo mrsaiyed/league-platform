@@ -48,6 +48,7 @@ export { removeSponsor, type RemoveSponsorError } from './commands/remove-sponso
 export { moveSponsor, type MoveSponsorError } from './commands/move-sponsor.ts';
 export {
   sponsorLinkMax,
+  sponsorLinkPattern,
   sponsorNameMax,
   sponsorTierMax,
   sponsorsPerSeasonMax,

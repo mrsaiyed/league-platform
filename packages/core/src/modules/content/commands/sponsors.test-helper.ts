@@ -14,6 +14,9 @@ export const otherSeasonId = '01900000-0000-7000-8000-000000000052';
 export const ownerId = '01900000-0000-7000-8000-0000000000a1';
 export const adminId = '01900000-0000-7000-8000-0000000000a2';
 export const scorerId = '01900000-0000-7000-8000-0000000000a3';
+/** A division of `seasonId`; `otherDivisionId` is of no season here (another league's). */
+export const divisionId = '01900000-0000-7000-8000-000000000061';
+export const otherDivisionId = '01900000-0000-7000-8000-000000000062';
 export const sponsorIds = [1, 2, 3].map((n) => `01900000-0000-7000-8000-00000000010${n}`);
 
 export const grantOf = (accountId: string, role: Grant['role']): Grant => ({
@@ -77,8 +80,7 @@ export function sponsorsWorld(
       rows.push({
         id,
         ...s,
-        divisionId: null,
-        divisionName: null,
+        divisionName: s.divisionId === null ? null : 'North',
         sortOrder: last + 1,
         version: 1,
         removed: false,
@@ -88,7 +90,10 @@ export function sponsorsWorld(
     updateSponsor: async (id, change, version) => {
       const r = rows.find((x) => x.id === id && !x.removed && x.version === version);
       if (r === undefined) return undefined;
-      Object.assign(r, change, { version: r.version + 1 });
+      Object.assign(r, change, {
+        divisionName: change.divisionId === null ? null : 'North',
+        version: r.version + 1,
+      });
       return r.version;
     },
     removeSponsor: async (id, version) => {
@@ -101,7 +106,7 @@ export function sponsorsWorld(
       const r = rows.find((x) => x.id === id);
       if (r !== undefined) Object.assign(r, { sortOrder, version: r.version + 1 });
     },
-    seasonHoldsDivisions: async () => true,
+    seasonHoldsDivisions: async (id, ids) => id === seasonId && ids.every((d) => d === divisionId),
   };
   const db = memoryDatabase({ grants: [...(options.grants ?? [grantOf(adminId, 'admin')])] });
   const transaction = memoryTransaction(

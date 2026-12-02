@@ -850,17 +850,16 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
             : [];
         }),
       ),
-    // Each sponsor of a known season (step 2.283); the plan places it.
-    sponsors: rowsOf('sponsors')
-      .filter((r) => seasonLabel.has(S(r, 'season_id')))
-      .map((r) => ({
-        id: S(r, 'id'),
-        seasonId: S(r, 'season_id'),
-        type: S(r, 'type'),
-        name: S(r, 'name'),
-        logoUrl: r.v['logo_url'] as string | null,
-        label: r.v['label'] as string | null,
-      })),
+    // Each sponsor (step 2.283); the plan places it, and counts and lists one of a season
+    // the export does not hold (fix 1) rather than it being dropped unsaid here.
+    sponsors: rowsOf('sponsors').map((r) => ({
+      id: S(r, 'id'),
+      seasonId: S(r, 'season_id'),
+      type: S(r, 'type'),
+      name: S(r, 'name'),
+      logoUrl: r.v['logo_url'] as string | null,
+      label: r.v['label'] as string | null,
+    })),
   };
   const counts: Record<string, number> = {};
   for (const [key, list] of Object.entries(data)) counts[key] = list.length;

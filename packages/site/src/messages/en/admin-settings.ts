@@ -268,6 +268,7 @@ export const enAdminSettings = {
   'adminSettings.site.title': 'Your site',
   'adminSettings.sponsors.add': 'Add a sponsor',
   'adminSettings.sponsors.change': 'Change {name}',
+  'adminSettings.sponsors.division': 'Sponsor of',
   'adminSettings.sponsors.intro':
     'The sponsors of each current season, as they show on your home page and your sponsors page. Add, change, remove or reorder them here.',
   'adminSettings.sponsors.link': 'Web address (optional)',
@@ -288,6 +289,7 @@ export const enAdminSettings = {
   'adminSettings.sponsors.seasonOfProgram': '{season} ({program})',
   'adminSettings.sponsors.tier': 'Tier, in your words (for example “Title sponsor”)',
   'adminSettings.sponsors.title': 'Sponsors',
+  'adminSettings.sponsors.wholeSeason': 'The whole season',
   'adminSettings.usingOwn': 'You have changed this.',
   'adminSettings.words.club.many': 'In place of "clubs"',
   'adminSettings.words.club.one': 'In place of "club"',

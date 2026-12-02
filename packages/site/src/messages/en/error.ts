@@ -6,6 +6,8 @@
 export const enError = {
   'error.changed-since-read':
     'Someone else changed this while you were looking. The page now shows the latest; try again.',
+  'error.content.add_sponsor.division-not-found':
+    'That division is no longer in this season. Open Your site again and choose another.',
   'error.content.add_sponsor.season-not-found':
     'That season is no longer there. Open Your site again.',
   'error.content.add_sponsor.too-many-sponsors':
@@ -16,10 +18,12 @@ export const enError = {
     'That sponsor is no longer there. Open Your site again.',
   'error.content.rename_award_type.award-type-not-found':
     'That award is no longer there. Open Awards again.',
-  // A form sent without scripts that is larger than the server reads (step 2.274): a file
-  // chosen as it is, such as a photo chosen as a logo. Answered before any page is drawn.
+  'error.content.update_sponsor.division-not-found':
+    'That division is no longer in this season. Open Your site again and choose another.',
   'error.content.update_sponsor.sponsor-not-found':
     'That sponsor is no longer there. Open Your site again.',
+  // A form sent without scripts that is larger than the server reads (step 2.274): a file
+  // chosen as it is, such as a photo chosen as a logo. Answered before any page is drawn.
   'error.formTooLarge.back': 'Back to the page',
   'error.formTooLarge.body':
     'That file is too large to send: a form here takes at most 2 MB. Nothing was saved. Go back and choose a smaller file. A logo is kept at most 64 KB.',
