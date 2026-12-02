@@ -45,6 +45,8 @@ export type KeptAwardNote = {
   readonly roundNumber: number | null;
   readonly typeName: string;
   readonly note: string;
+  /** The award's season is in the bin: its kept name may still be cleared (T-921, 2.299). */
+  readonly seasonInBin: boolean;
 };
 
 /** A sponsor of a season (T3 §sponsors, step 2.283), as League settings and the site read it. */
@@ -136,7 +138,12 @@ export type ContentStore = {
   seasonHoldsDivisions(seasonId: string, divisionIds: readonly string[]): Promise<boolean>;
   seasonHoldsAll(
     seasonId: string,
-    parts: { readonly roundIds: readonly string[]; readonly teamIds: readonly string[] },
+    parts: {
+      readonly roundIds: readonly string[];
+      readonly teamIds: readonly string[];
+      /** Each must hold a roster place on a team of the season, the bin included (2.299). */
+      readonly personIds: readonly string[];
+    },
   ): Promise<boolean>;
 };
 

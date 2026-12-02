@@ -6,6 +6,12 @@ import { sponsorsPerSeasonMax } from '../content/index.ts';
 import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
 import { echoValue } from './source-export-words.ts';
 
+/**
+ * A sponsor's tier when the old site gave it no label (T-935): stored as the league's own
+ * words, which its admin may change; kept here with the transfer's other words (T-187).
+ */
+export const sponsorTierWords = { title: 'Title sponsor', division: 'Division sponsor' } as const;
+
 export type SourceTransferCounts = {
   readonly seasons: number;
   readonly divisions: number;

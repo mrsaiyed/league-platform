@@ -30,7 +30,8 @@ export const adminAreaPermissions: Readonly<Record<AdminArea, readonly Permissio
   site: ['site.edit', 'site.publish', 'content.edit'],
   messages: ['messages.send'],
   season: ['league.settings'],
-  settings: ['league.settings', 'access.manage', 'activity.read', 'league.billing'],
+  // `content.edit` reaches League settings → Awards and Your site's sponsors (T-921, T-935).
+  settings: ['league.settings', 'access.manage', 'activity.read', 'league.billing', 'content.edit'],
 };
 
 /** Whether `holder` holds `permission` anywhere in the league, at any scope. */

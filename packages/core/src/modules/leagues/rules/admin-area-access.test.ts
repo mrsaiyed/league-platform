@@ -42,7 +42,8 @@ describe('openAdminAreas (P4 §3–4)', () => {
   it('trims each role to what it can use', () => {
     expect(openAdminAreas(holding(grant('registrar')))).toEqual(['registration', 'people']);
     expect(openAdminAreas(holding(grant('scheduler')))).toEqual(['schedule', 'games']);
-    expect(openAdminAreas(holding(grant('editor')))).toEqual(['site']);
+    // `content.edit` reaches League settings → Awards and Your site's sponsors (2.299).
+    expect(openAdminAreas(holding(grant('editor')))).toEqual(['site', 'settings']);
     expect(openAdminAreas(holding(grant('scorekeeper')))).toEqual(['games']);
     expect(openAdminAreas(holding(grant('club_admin')))).toEqual(['registration', 'teams']);
   });

@@ -149,6 +149,7 @@ registerIsolationCase({
     seasonHoldsAll(scope, target.seasonId, {
       roundIds: [target.roundId],
       teamIds: [target.teamId],
+      personIds: [target.personId],
     }),
 });
 
@@ -158,14 +159,33 @@ registerIsolationCase({
   subject: seasonHoldsAll,
   name: "ask whether the target's round alone is the target's season's",
   run: (scope, target) =>
-    seasonHoldsAll(scope, target.seasonId, { roundIds: [target.roundId], teamIds: [] }),
+    seasonHoldsAll(scope, target.seasonId, {
+      roundIds: [target.roundId],
+      teamIds: [],
+      personIds: [],
+    }),
 });
 
 registerIsolationCase({
   subject: seasonHoldsAll,
   name: "ask whether the target's team alone is the target's season's",
   run: (scope, target) =>
-    seasonHoldsAll(scope, target.seasonId, { roundIds: [], teamIds: [target.teamId] }),
+    seasonHoldsAll(scope, target.seasonId, {
+      roundIds: [],
+      teamIds: [target.teamId],
+      personIds: [],
+    }),
+});
+
+registerIsolationCase({
+  subject: seasonHoldsAll,
+  name: "ask whether the target's person alone holds a place in the target's season",
+  run: (scope, target) =>
+    seasonHoldsAll(scope, target.seasonId, {
+      roundIds: [],
+      teamIds: [],
+      personIds: [target.personId],
+    }),
 });
 
 registerCommandCase(clearAwardNote, harnessTx, {
@@ -181,6 +201,7 @@ registerIsolationCase({
     await contentStore(scope).seasonHoldsAll(target.seasonId, {
       roundIds: [target.roundId],
       teamIds: [],
+      personIds: [],
     }),
   ],
 });

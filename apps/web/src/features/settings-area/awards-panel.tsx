@@ -91,20 +91,21 @@ export function AwardsPanel({
                   award: note.typeName,
                   note: note.note,
                 })}
-                {mayChange ? (
-                  <ListForm
-                    action={clearAwardNoteAction}
-                    permalink={address}
-                    hidden={{
-                      league: league.slug,
-                      award: note.awardId,
-                      [requestTokenField]: randomUUID(),
-                    }}
-                    name={`award-note-${note.awardId}`}
-                    label={t('adminSettings.awards.clearNote')}
-                    button={t('adminSettings.awards.clearNote')}
-                  />
-                ) : null}
+                {note.seasonInBin ? ` ${t('adminSettings.awards.noteInBin')}` : null}
+                {/* Cleared whatever the league's or season's state (T-921, 2.299): a name
+                    taken away changes no result; it is how a removal request is honoured. */}
+                <ListForm
+                  action={clearAwardNoteAction}
+                  permalink={address}
+                  hidden={{
+                    league: league.slug,
+                    award: note.awardId,
+                    [requestTokenField]: randomUUID(),
+                  }}
+                  name={`award-note-${note.awardId}`}
+                  label={t('adminSettings.awards.clearNote')}
+                  button={t('adminSettings.awards.clearNote')}
+                />
               </li>
             ))}
           </ul>
