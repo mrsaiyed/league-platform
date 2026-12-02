@@ -803,7 +803,14 @@ const cases = [
       'Nothing to do here yet',
     ],
   ],
-  ['editor', '/quiet-pines/admin', 200, ['Nothing to do here yet'], ['data-todo=""']],
+  // An editor (content.edit) reaches League settings for Awards and Your site (2.299, T-921).
+  [
+    'editor',
+    '/quiet-pines/admin',
+    200,
+    [adminLink('quiet-pines', 'settings')],
+    ['Nothing to do here yet', 'data-todo=""'],
+  ],
   // A league with no published schedule: the first-time list, each line ticked when done.
   [
     'otherAdmin',
@@ -1164,6 +1171,17 @@ const cases = [
     '/north-valley/admin/settings?section=scoring&setting=change-format',
     200,
     ['We start every league on: Yes.', 'Now: Yes', oneHeading],
+  ],
+  // An editor (content.edit, no league.settings; 2.299, T-921, T-935) opens League settings
+  // and is drawn none of the league's own settings. The stand-in keeps no awards or
+  // sponsors, so its Awards and Your site rows are not drawn here (a browser test on the
+  // made-up database must show them).
+  [
+    'editor',
+    '/quiet-pines/admin/settings',
+    200,
+    ['<h1 dir="auto">League settings</h1>'],
+    ['setting=who-plays', 'section=scoring', 'section=league&amp;setting=profile'],
   ],
   ['scheduler', '/north-valley/admin/settings', 403, [noAccess]],
   ['coach', '/north-valley/admin/settings', 403, [noAccess]],
