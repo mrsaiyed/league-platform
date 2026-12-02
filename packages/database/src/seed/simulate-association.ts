@@ -108,7 +108,7 @@ export function associationOptionsFrom(
   return associationProblem(options) ?? options;
 }
 
-/** A sport's key as words in a made-up league's name: `flag_football` → "Flag Football". */
+/** A sport key as words in a made-up league's name: each part capitalized, `_` a space. */
 function titled(key: string): string {
   return key
     .split('_')
