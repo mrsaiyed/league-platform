@@ -110,6 +110,11 @@ export const enError = {
     'The record of what this import added cannot be read, so it cannot be undone automatically.',
   // Why a teams or people change was refused (T-187): `error.`, the command's name, the code.
   'error.invalid-input': 'Something you entered is not valid. Check the fields and try again.',
+  // Step 2.167: a change refused because the league is archived or suspended (U-9), said
+  // to its own staff in place of "You are not allowed to do that.".
+  'error.league-archived':
+    'This league is archived, so nothing here can be changed until it is un-archived.',
+  'error.league-suspended': 'This league has been taken down, so nothing here can be changed.',
   'error.leagues.clear_setting.changed-since-read':
     'Someone else changed this setting while you were looking, so it was not put back to the default. The page now shows the latest value.',
   'error.leagues.clear_setting.unknown-setting': 'That setting does not exist.',

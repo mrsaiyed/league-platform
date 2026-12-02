@@ -54,7 +54,8 @@ import { wholeNameInFirst } from './whole-name.ts';
 import { erasureRefusalText, peopleRefusalText, tableReviewRefusalText } from './refusal-text.ts';
 import { detailsAnchor, eraseAnchor, showAsAnchor } from './anchors.ts';
 import { passwordAgainAddress } from '../../server/sign-in/password-again.ts';
-import { nameRequestInputOf, nameRequestRefusalCode } from './name-request.ts';
+import { nameRequestInputOf } from './name-request.ts';
+import { lockedRefusalCode } from '../../server/league-locked.ts';
 import {
   newPersonInput,
   onlyMadeUpEmailCode,
@@ -272,7 +273,7 @@ export async function searchPeopleAction(form: FormData): Promise<void> {
 /** "Add a person": saved, the browser goes to their own new page, which says so. */
 export async function addPersonAction(_state: FormState, form: FormData): Promise<FormState> {
   const fields = typedOf(form);
-  const { context, deps, record, leagueToday, testCopy } = await peopleOf(fields);
+  const { context, deps, record, leagueToday, testCopy, leagueStatus } = await peopleOf(fields);
   const today = await leagueToday();
   const wrong = wrongBoxes(fields, today);
   if (wrong.length > 0) return refused('create_person', 'invalid-input', fields, wrong);
@@ -290,7 +291,7 @@ export async function addPersonAction(_state: FormState, form: FormData): Promis
           personId: made.value.personId,
           firstChild: made.value.clearedChildrenInFull === true,
         }
-      : { ok: false, code: made.error.code };
+      : { ok: false, code: lockedRefusalCode(made.error.code, leagueStatus) };
   });
   if (!result.ok) return refused('create_person', result.code, fields, []);
   // S-109: the adult league's first child put its "children in full" back to no.
@@ -326,7 +327,7 @@ export async function savePersonAction(_state: FormState, form: FormData): Promi
     return saved.ok
       ? { ok: true, personId, firstChild: saved.value.clearedChildrenInFull === true }
       : // An archived or suspended league says so, as "Show as" does (step 2.146, Low 11).
-        { ok: false, code: nameRequestRefusalCode(saved.error.code, leagueStatus) };
+        { ok: false, code: lockedRefusalCode(saved.error.code, leagueStatus) };
   });
   if (!result.ok) return refused('update_person', result.code, fields, []);
   if (!uuidShape.test(personId)) return redirect(list);
@@ -352,7 +353,7 @@ export async function setNameRequestAction(_state: FormState, form: FormData): P
     const saved = await setNameRequest(context, input, deps);
     return saved.ok
       ? { ok: true, personId: input.personId }
-      : { ok: false, code: nameRequestRefusalCode(saved.error.code, leagueStatus) };
+      : { ok: false, code: lockedRefusalCode(saved.error.code, leagueStatus) };
   });
   if (!result.ok) return refused('set_name_request', result.code, fields, []);
   if (!uuidShape.test(result.personId)) return redirect(list);
@@ -364,7 +365,7 @@ export async function setNameRequestAction(_state: FormState, form: FormData): P
 /** "Remove from the league list": done, the list says so; refused, said beside the button. */
 export async function removePersonAction(_state: FormState, form: FormData): Promise<FormState> {
   const fields = typedOf(form);
-  const { context, deps, list } = await peopleOf(fields);
+  const { context, deps, list, leagueStatus } = await peopleOf(fields);
   const personId = (fields['personId'] ?? '').trim().toLowerCase();
   // Their name as it is stored, read before they go to the bin, so the answer can name them.
   const before = uuidShape.test(personId)
@@ -376,7 +377,9 @@ export async function removePersonAction(_state: FormState, form: FormData): Pro
   }
   const result = await requests().once(requestKeyOf(context, fields), async () => {
     const removed = await removePerson(context, { personId }, deps);
-    return removed.ok ? { ok: true, personId } : { ok: false, code: removed.error.code };
+    return removed.ok
+      ? { ok: true, personId }
+      : { ok: false, code: lockedRefusalCode(removed.error.code, leagueStatus) };
   });
   if (!result.ok) return refused('remove_person', result.code, fields, [], name);
   leaveNotice(context, 'people', personId, 'removed', name);
@@ -391,7 +394,7 @@ export async function removePersonAction(_state: FormState, form: FormData): Pro
  */
 export async function erasePersonAction(_state: FormState, form: FormData): Promise<FormState> {
   const fields = typedOf(form);
-  const { context, account, accessDeps, list, record } = await peopleOf(fields);
+  const { context, account, accessDeps, list, record, leagueStatus } = await peopleOf(fields);
   const personId = (fields['personId'] ?? '').trim().toLowerCase();
   if (!uuidShape.test(personId)) return redirect(list);
   const again =
@@ -405,7 +408,9 @@ export async function erasePersonAction(_state: FormState, form: FormData): Prom
   }
   const result = await requests().once(requestKeyOf(context, fields), async () => {
     const erased = await erasePerson(context, { personId, reason }, accessDeps);
-    return erased.ok ? { ok: true, personId } : { ok: false, code: erased.error.code };
+    return erased.ok
+      ? { ok: true, personId }
+      : { ok: false, code: lockedRefusalCode(erased.error.code, leagueStatus) };
   });
   if (!result.ok) return erasureRefused(result.code, fields);
   leaveNotice(context, 'person', personId, 'erased');
@@ -425,12 +430,14 @@ function erasureRefused(code: string, typed: TypedFields): Refused {
  */
 export async function putBackPersonAction(form: FormData): Promise<void> {
   const fields = typedOf(form);
-  const { context, putBack, list, record } = await peopleOf(fields);
+  const { context, putBack, list, record, leagueStatus } = await peopleOf(fields);
   const personId = (fields['personId'] ?? '').trim().toLowerCase();
   if (!uuidShape.test(personId)) redirect(list);
   const result = await requests().once(requestKeyOf(context, fields), async () => {
     const restored = await restorePerson(context, { personId }, putBack);
-    return restored.ok ? { ok: true, personId } : { ok: false, code: restored.error.code };
+    return restored.ok
+      ? { ok: true, personId }
+      : { ok: false, code: lockedRefusalCode(restored.error.code, leagueStatus) };
   });
   if (!result.ok) {
     // Named as the bin lists them, read from the store (never the form), when it still does.
@@ -480,7 +487,9 @@ export async function reviewTablePlayerAction(
           { rosterEntryId, version, firstName, lastName, confirm: true },
           adminTeams.deps,
         );
-    return done.ok ? { ok: true, personId: rosterEntryId } : { ok: false, code: done.error.code };
+    return done.ok
+      ? { ok: true, personId: rosterEntryId }
+      : { ok: false, code: lockedRefusalCode(done.error.code, view.context.league.status) };
   });
   if (!result.ok) {
     if (result.code === 'changed-since-read') refresh();

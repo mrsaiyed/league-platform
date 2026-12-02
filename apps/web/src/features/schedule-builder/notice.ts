@@ -21,6 +21,9 @@ const done = {
 
 const problems = {
   'not-allowed': () => t('schedule.admin.error.not-allowed'),
+  // An archived or suspended league (step 2.167): said by its state.
+  'league-archived': () => t('error.league-archived'),
+  'league-suspended': () => t('error.league-suspended'),
   // The refusals only "Generate" meets (step 2.74 part 2).
   'no-account': () => t('error.scheduling.start_schedule_generation.no-account'),
   'unknown-locked-game': () => t('error.scheduling.start_schedule_generation.unknown-locked-game'),
@@ -49,6 +52,7 @@ const problems = {
   'round-in-use': () => t('schedule.admin.error.round-in-use'),
   'round-cannot-be-added': () => t('schedule.admin.error.round-cannot-be-added'),
   'nothing-to-put-back': () => t('schedule.admin.error.nothing-to-put-back'),
+  'nothing-to-put-back-round': () => t('schedule.admin.error.nothing-to-put-back-round'),
   // "Move several games" (step 2.237).
   'no-games-chosen': () => t('schedule.admin.error.no-games-chosen'),
   'game-not-scheduled': () => t('schedule.admin.error.game-not-scheduled'),

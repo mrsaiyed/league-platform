@@ -92,6 +92,7 @@ import { withScoringNames } from './stand-in-world-scoring-names.ts';
 import { addUndatedGame } from './stand-in-world-undated-game.ts';
 import { addWalkUp } from './stand-in-world-walk-up.ts';
 import { leaveWithoutCurrentSeason } from './stand-in-world-no-current-season.ts';
+import { lockStandInLeague } from './stand-in-world-locked-league.ts';
 import { startNotSetUp } from './stand-in-world-standings.ts';
 import { answersOnlyHere, isLocalOrTestHost } from './this-computer.ts';
 import type { TrackerPorts } from './tracker-ports.ts';
@@ -276,6 +277,11 @@ export type StandInOptions = {
    * current season as the world is made, its seasons kept.
    */
   readonly noCurrentSeason?: string;
+  /**
+   * LOCAL_LOCKED_LEAGUE (step 2.167 fix 2): "<short name>:archived" or ":suspended", a
+   * made-up live league put in that state as the server starts, its seasons kept.
+   */
+  readonly lockedLeague?: string;
   /**
    * LOCAL_UNDATED_GAME (step 2.129 fix 1): the short name of a made-up league given one
    * game with no date in a round of its current season as the world is made.
@@ -565,6 +571,9 @@ export function standInPorts(options: StandInOptions): StandInPorts {
   if (options.binnedTeam !== undefined) binTeamOfFirstLeague(worldLeagues, options.binnedTeam);
   if (options.noCurrentSeason !== undefined) {
     leaveWithoutCurrentSeason(worldLeagues, options.noCurrentSeason);
+  }
+  if (options.lockedLeague !== undefined) {
+    lockStandInLeague(Object.values(standInLeagues), options.lockedLeague);
   }
   for (const slug of options.notSetUp?.split(',') ?? []) startNotSetUp(worldLeagues, slug);
   if (options.undatedGame !== undefined) addUndatedGame(worldLeagues, options.undatedGame);

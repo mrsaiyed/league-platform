@@ -19,6 +19,7 @@ import { PageHead } from '@srleagues/ui';
 import { forbidden } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { momentDayText, momentText, timesAreText } from '../../server/game-when.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
@@ -74,6 +75,9 @@ export async function AdminsPage({ league }: { readonly league: string }) {
     [requestTokenField]: crypto.randomUUID(),
     ...more,
   });
+  // An archived or suspended league (step 2.167): no invite, resend, cancel or remove form,
+  // which the access module would refuse; the frame says why once.
+  const locked = leagueLocked(here.status);
   const saidAt = (thing: string) =>
     notice !== undefined && notice.thing === thing ? <Saved notice={notice} /> : null;
   return (
@@ -93,32 +97,34 @@ export async function AdminsPage({ league }: { readonly league: string }) {
         {timesAreText(times)}
       </p>
 
-      <section id={adminsAnchors.invite} className="staff-panel" aria-labelledby="invite-title">
-        <h2 id="invite-title">{t('adminAccess.invite.title')}</h2>
-        <p className="staff-quiet">
-          {t('adminAccess.invite.body', { days: invitationLifetimeDays })}
-        </p>
-        <InviteForm
-          action={inviteAction}
-          permalink={`${page}#${adminsAnchors.invite}`}
-          hidden={hidden()}
-          roles={offeredRoles.map((role) => ({ value: role, label: roleName(role) }))}
-          texts={{
-            email: t('adminAccess.invite.email'),
-            role: t('adminAccess.invite.role'),
-            chooseRole: t('adminAccess.invite.chooseRole'),
-            submit: t('adminAccess.invite.submit'),
-          }}
-        />
-        <details>
-          <summary>{t('adminAccess.invite.roles')}</summary>
-          <ul className="admin-access-roles">
-            {offeredRoles.map((role) => (
-              <li key={role}>{t(`adminAccess.roleAbout.${role}` as TextKey)}</li>
-            ))}
-          </ul>
-        </details>
-      </section>
+      {locked ? null : (
+        <section id={adminsAnchors.invite} className="staff-panel" aria-labelledby="invite-title">
+          <h2 id="invite-title">{t('adminAccess.invite.title')}</h2>
+          <p className="staff-quiet">
+            {t('adminAccess.invite.body', { days: invitationLifetimeDays })}
+          </p>
+          <InviteForm
+            action={inviteAction}
+            permalink={`${page}#${adminsAnchors.invite}`}
+            hidden={hidden()}
+            roles={offeredRoles.map((role) => ({ value: role, label: roleName(role) }))}
+            texts={{
+              email: t('adminAccess.invite.email'),
+              role: t('adminAccess.invite.role'),
+              chooseRole: t('adminAccess.invite.chooseRole'),
+              submit: t('adminAccess.invite.submit'),
+            }}
+          />
+          <details>
+            <summary>{t('adminAccess.invite.roles')}</summary>
+            <ul className="admin-access-roles">
+              {offeredRoles.map((role) => (
+                <li key={role}>{t(`adminAccess.roleAbout.${role}` as TextKey)}</li>
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
 
       <section
         id={adminsAnchors.invitations}
@@ -167,23 +173,25 @@ export async function AdminsPage({ league }: { readonly league: string }) {
                   </StaffPill>
                 </div>
                 {saidAt(invitation.invitationId)}
-                <div className="admin-access-buttons">
-                  <RowActionForm
-                    name="resend"
-                    action={resendAction}
-                    permalink={`${page}#${adminsAnchors.invitation(invitation.invitationId)}`}
-                    hidden={hidden({ invitation: invitation.invitationId })}
-                    button={t('adminAccess.resend')}
-                  />
-                  <RowActionForm
-                    name="cancel"
-                    kind="quiet"
-                    action={cancelAction}
-                    permalink={`${page}#${adminsAnchors.invitations}`}
-                    hidden={hidden({ invitation: invitation.invitationId })}
-                    button={t('adminAccess.cancel')}
-                  />
-                </div>
+                {locked ? null : (
+                  <div className="admin-access-buttons">
+                    <RowActionForm
+                      name="resend"
+                      action={resendAction}
+                      permalink={`${page}#${adminsAnchors.invitation(invitation.invitationId)}`}
+                      hidden={hidden({ invitation: invitation.invitationId })}
+                      button={t('adminAccess.resend')}
+                    />
+                    <RowActionForm
+                      name="cancel"
+                      kind="quiet"
+                      action={cancelAction}
+                      permalink={`${page}#${adminsAnchors.invitations}`}
+                      hidden={hidden({ invitation: invitation.invitationId })}
+                      button={t('adminAccess.cancel')}
+                    />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -199,7 +207,13 @@ export async function AdminsPage({ league }: { readonly league: string }) {
         {saidAt('people')}
         <ul className="staff-rows">
           {shown.people.map((person) => (
-            <Person key={person.accountId} person={person} page={page} hidden={hidden} />
+            <Person
+              key={person.accountId}
+              person={person}
+              page={page}
+              hidden={hidden}
+              locked={locked}
+            />
           ))}
         </ul>
       </section>
@@ -251,10 +265,13 @@ function Person({
   person,
   page,
   hidden,
+  locked,
 }: {
   readonly person: PersonLine;
   readonly page: string;
   readonly hidden: (more?: Record<string, string>) => Record<string, string>;
+  /** An archived or suspended league: no remove form (step 2.167). */
+  readonly locked: boolean;
 }) {
   const name = person.name ?? t('adminAccess.noName');
   return (
@@ -278,7 +295,7 @@ function Person({
         </span>
       </div>
       {person.isOwner ? <p className="staff-quiet">{t('adminAccess.owner')}</p> : null}
-      {person.grants.map((grant) => (
+      {(locked ? [] : person.grants).map((grant) => (
         <details key={grant.grantId} className="admin-access-remove" data-grant={grant.role}>
           <summary>
             {person.grants.length > 1

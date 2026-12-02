@@ -246,5 +246,19 @@ export function applyDraftChange(
         [],
       );
     }
+    case 'put-back-round': {
+      if (hasRound(change.roundId)) return fail({ code: 'round-exists', roundId: change.roundId });
+      const was = (state.removedRounds ?? []).find((r) => r.id === change.roundId);
+      if (!was) return fail({ code: 'unknown-round', roundId: change.roundId });
+      // Its number was kept while it was away (see add-round), so it comes back as it was.
+      return done(
+        {
+          ...state,
+          rounds: [...state.rounds, was],
+          removedRounds: (state.removedRounds ?? []).filter((r) => r.id !== was.id),
+        },
+        [],
+      );
+    }
   }
 }

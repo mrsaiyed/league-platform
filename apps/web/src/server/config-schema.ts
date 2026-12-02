@@ -53,6 +53,7 @@ export const fields = {
   LOCAL_DESIGN: { secret: false },
   LOCAL_NOW: { secret: false },
   LOCAL_NO_CURRENT_SEASON: { secret: false },
+  LOCAL_LOCKED_LEAGUE: { secret: false },
   LOCAL_UNDATED_GAME: { secret: false },
   LOCAL_WALK_UP: { secret: false },
   LOCAL_NOT_SET_UP: { secret: false },
@@ -203,6 +204,17 @@ const schema = z.object({
     .string()
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a short name')
     .optional(),
+  // A made-up live league's short name and the state it is put in as the server starts,
+  // "north-valley:archived" or "north-valley:suspended" (step 2.167 fix 2): so a browser
+  // test sees a locked league that has a current season. Only the stand-in reads it; only
+  // local and test.
+  LOCAL_LOCKED_LEAGUE: z
+    .string()
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*:(?:archived|suspended)$/,
+      'must be "<short name>:archived" or "<short name>:suspended"',
+    )
+    .optional(),
   // A made-up league's short name, given one game with no date in a round of its current
   // season as the stand-in's world is made (step 2.129 fix 1), as a game brought in from
   // the tracker can be: so a browser test sees the home's "no time yet" line. Only the
@@ -282,6 +294,7 @@ const optional: readonly ConfigName[] = [
   'LOCAL_DESIGN',
   'LOCAL_NOW',
   'LOCAL_NO_CURRENT_SEASON',
+  'LOCAL_LOCKED_LEAGUE',
   'LOCAL_UNDATED_GAME',
   'LOCAL_WALK_UP',
   'LOCAL_NOT_SET_UP',
@@ -329,6 +342,7 @@ const onlyIn: Readonly<Partial<Record<ConfigName, readonly string[]>>> = {
   LOCAL_DESIGN: ['local', 'test'],
   LOCAL_NOW: ['local', 'test'],
   LOCAL_NO_CURRENT_SEASON: ['local', 'test'],
+  LOCAL_LOCKED_LEAGUE: ['local', 'test'],
   LOCAL_UNDATED_GAME: ['local', 'test'],
   LOCAL_WALK_UP: ['local', 'test'],
   LOCAL_NOT_SET_UP: ['local', 'test'],

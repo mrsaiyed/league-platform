@@ -74,6 +74,7 @@ function named(change: DraftChange): { games: string[]; rounds: string[] } {
     case 'rename-round':
     case 'change-round-date':
     case 'remove-round':
+    case 'put-back-round':
       return { games: [], rounds: [change.roundId] };
   }
 }

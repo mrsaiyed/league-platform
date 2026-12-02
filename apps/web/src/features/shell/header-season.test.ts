@@ -50,13 +50,38 @@ describe("the header's season picker", () => {
     expect(Object.keys(picker?.keep ?? {}).every((name) => /^a\d+$/.test(name))).toBe(true);
   });
 
-  it('on a page under a menu page, goes to that menu page and carries nothing', () => {
+  it("on a team's page, stays on the team and carries nothing else (step 2.172)", () => {
     const picker = headerSeason(league, '/north-valley/teams/owls?season=spring-2026&x=1', seasons);
     expect(picker).toMatchObject({
-      action: '/north-valley/teams',
+      action: '/north-valley/teams/owls',
       value: 'spring-2026',
       keep: {},
     });
+    // The way back names the usual season: only an asked season sends a team that did not
+    // play it to the Teams list.
+    expect(picker?.past?.currentHref).toBe('/north-valley/teams/owls?season=fall-2026');
+    expect(headerSeason(league, '/North-Valley/Teams/Owls%20B/', seasons)?.action).toBe(
+      '/north-valley/teams/Owls%20B',
+    );
+  });
+
+  it('says a past season is chosen, and how to go back to the current one', () => {
+    expect(headerSeason(league, '/north-valley/stats', seasons)?.past).toBeNull();
+    expect(headerSeason(league, '/north-valley/stats?season=fall-2026', seasons)?.past).toBeNull();
+    expect(headerSeason(league, '/north-valley/stats?season=nope', seasons)?.past).toBeNull();
+    expect(
+      headerSeason(league, '/north-valley/schedule?season=spring-2026&team=owls', seasons)?.past,
+    ).toEqual({
+      name: 'Spring 2026',
+      slug: 'spring-2026',
+      currentHref: '/north-valley/schedule?team=owls',
+    });
+    // With no current season, the usual one is the first: any other is the past.
+    const none = seasons.map((season) => ({ ...season, isCurrent: false }));
+    expect(headerSeason(league, '/north-valley?season=fall-2026', none)?.past).toBeNull();
+    expect(headerSeason(league, '/north-valley?season=spring-2026', none)?.past?.currentHref).toBe(
+      '/north-valley',
+    );
   });
 
   it('is not there with one season, or on a page off the menu', () => {

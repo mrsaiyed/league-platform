@@ -39,6 +39,7 @@ const valid: Record<ConfigName, string> = {
   LOCAL_DESIGN: 'crest-light',
   LOCAL_NOW: '2026-11-15T20:01:00Z',
   LOCAL_NO_CURRENT_SEASON: 'harbor-city',
+  LOCAL_LOCKED_LEAGUE: 'north-valley:archived',
   LOCAL_UNDATED_GAME: 'north-valley',
   LOCAL_WALK_UP: 'north-valley',
   LOCAL_NOT_SET_UP: 'still-waters',
@@ -60,7 +61,7 @@ const valid: Record<ConfigName, string> = {
 const names = Object.keys(fields) as ConfigName[];
 /**
  * Every setting, for staging and production: LOCAL_BINNED_TEAM, LOCAL_BOT_CHECK, LOCAL_DATA,
- * LOCAL_DEMO_LEAGUE, LOCAL_DESIGN, LOCAL_NOW, LOCAL_NO_CURRENT_SEASON, LOCAL_NOT_SET_UP,
+ * LOCAL_DEMO_LEAGUE, LOCAL_DESIGN, LOCAL_NOW, LOCAL_NO_CURRENT_SEASON, LOCAL_LOCKED_LEAGUE, LOCAL_NOT_SET_UP,
  * LOCAL_SCORING_NAMES, LOCAL_UNDATED_GAME, LOCAL_WALK_UP and LOCAL_UNRELEASED are for local work and tests only.
  */
 const hosted = {
@@ -75,6 +76,7 @@ const hosted = {
   LOCAL_DESIGN: undefined,
   LOCAL_NOW: undefined,
   LOCAL_NO_CURRENT_SEASON: undefined,
+  LOCAL_LOCKED_LEAGUE: undefined,
   LOCAL_NOT_SET_UP: undefined,
   LOCAL_SCORING_NAMES: undefined,
   LOCAL_UNDATED_GAME: undefined,
@@ -203,6 +205,7 @@ describe('loadConfig', () => {
       LOCAL_DESIGN: undefined,
       LOCAL_NOW: undefined,
       LOCAL_NO_CURRENT_SEASON: undefined,
+      LOCAL_LOCKED_LEAGUE: undefined,
       LOCAL_NOT_SET_UP: undefined,
       LOCAL_UNRELEASED: undefined,
       EMAIL_FROM: undefined,
@@ -573,6 +576,22 @@ describe('loadConfig', () => {
       expect(failure({ ...production, APP_ENV: appEnv, [name]: 'harbor-city' }).invalid).toEqual([
         `${name}: invalid, may be set only when APP_ENV is local or test`,
       ]);
+    }
+  });
+
+  it('takes LOCAL_LOCKED_LEAGUE in local work and tests only, a short name and a lock (step 2.167 fix 2)', () => {
+    const name = 'LOCAL_LOCKED_LEAGUE';
+    expect(loadConfig(localOnly)[name]).toBeUndefined();
+    for (const value of ['north-valley:archived', 'north-valley:suspended']) {
+      expect(loadConfig({ ...localOnly, [name]: value })[name]).toBe(value);
+    }
+    for (const value of ['north-valley', 'north-valley:live', 'North Valley:archived']) {
+      expect(failure({ ...localOnly, [name]: value }).invalid.join()).toContain(name);
+    }
+    for (const appEnv of ['staging', 'production']) {
+      expect(
+        failure({ ...production, APP_ENV: appEnv, [name]: 'north-valley:archived' }).invalid,
+      ).toEqual([`${name}: invalid, may be set only when APP_ENV is local or test`]);
     }
   });
 

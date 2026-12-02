@@ -22,6 +22,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { holdsAcrossLeague, holdsHere, loadLeaguePage } from '../../server/load-league-page.ts';
 import { binnedTeamPage } from '../bin-area/index.ts';
 import { ArchivedSeasonNotice, StaffField, StaffNotice, StaffTrail } from '../staff/index.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { leagueDayText } from '../../server/game-when.ts';
 import { locale, t, type TextKey } from '../../server/messages.ts';
 import {
@@ -144,7 +145,9 @@ export async function TeamPage({
   // an admin limited to one program is not offered a form it could only be refused. It is
   // offered in an archived season too (fix 3 of step 2.219): it changes what the public
   // sees, never a result.
-  const maySetRosterShown = await holdsAcrossLeague('teams.manage');
+  // Not in an archived or suspended league, where the command refuses it (U-9, step 2.167).
+  const locked = leagueLocked(here.status);
+  const maySetRosterShown = !locked && (await holdsAcrossLeague('teams.manage'));
   const rosterShownSection = maySetRosterShown ? (
     <Section title={t('adminTeams.rosterShown.title')} id={teamRosterShownAnchor}>
       {saved === 'rosterShown' ? (
@@ -179,13 +182,14 @@ export async function TeamPage({
     </Section>
   ) : null;
   // An archived season (O-12): the team and its roster are read, and nothing is offered
-  // that the server would refuse, but for who sees the roster.
-  if (season.archived) {
+  // that the server would refuse, but for who sees the roster. An archived or suspended
+  // league the same, said once under the banner (step 2.167).
+  if (season.archived || locked) {
     return (
       <main className="admin-teams admin-team">
         <StaffTrail steps={[{ href: listUrl, label: t('admin.area.teams') }]} here={team.name} />
         <PageHead title={team.name} sub={t('adminTeams.team.sub')} lead={<Swatch team={team} />} />
-        <ArchivedSeasonNotice season={season.name} />
+        {season.archived ? <ArchivedSeasonNotice season={season.name} /> : null}
         {rosterShownSection}
         <Section title={t('adminTeams.roster.title')}>
           {!roster.ok ? (

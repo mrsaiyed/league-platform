@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
-import { TableEdge } from '@srleagues/ui';
+import { PickersTrue, TableEdge } from '@srleagues/ui';
 import {
   accountMenuOf,
   currentMenuPage,
   DesignStyle,
   headerSeason,
   LeagueNotice,
+  MenuCloser,
+  PastSeasonLine,
   leaguePageMetadata,
   pageWordsAt,
   SignedOutNotice,
@@ -159,11 +161,14 @@ export default async function LeagueLayout({
         current={current}
         season={season}
       />
+      <PastSeasonLine season={season} />
+      <MenuCloser />
       <SignedOutNotice path={path} signedIn={account !== null} />
       <LeagueNotice status={view.context.league.status} />
       <div className="site-body" id="content">
         {children}
         <TableEdge />
+        <PickersTrue />
       </div>
       <SiteFooter
         name={site.name}

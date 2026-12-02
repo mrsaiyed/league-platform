@@ -33,9 +33,17 @@ import { requestPath, signedInEmail } from '../../server/load-league-page.ts';
 import { t, type TextKey } from '../../server/messages.ts';
 import { shownHere } from '../../server/releases.ts';
 import { settingAddress } from '../settings-area/index.ts';
-import { accountMenuOf, displayStylesheet, SiteFooter } from '../shell/index.ts';
+import {
+  accountMenuOf,
+  displayStylesheet,
+  legalContactAnchor,
+  legalNoteHref,
+  SiteFooter,
+} from '../shell/index.ts';
+import { mayOpenExport } from '../../server/exports.ts';
 import { adminSeasonChoice, SeasonPickerForm } from './admin-season-picker.tsx';
 import { CloseWhenLeft } from './close-when-left.tsx';
+import { lockedLineKey } from '../../server/league-locked.ts';
 import { staffPlaceAt } from './staff-area.ts';
 import { StaffFoot, StaffNav } from './staff-nav.tsx';
 
@@ -71,22 +79,30 @@ const statuses: Readonly<
 function StatusLink({
   status,
   publishAt,
+  exportAt,
   inStrip = false,
 }: {
   readonly status: LeagueStatus;
   readonly publishAt: string | null;
+  readonly exportAt: string | null;
   readonly inStrip?: boolean;
 }) {
+  const writeToAt = `${legalNoteHref('privacy', null)}#${legalContactAnchor}`;
   const words =
     status === 'draft'
       ? t('shell.draftNoticePublish')
       : status === 'archived'
         ? t('shell.archivedNoticeUnarchive')
-        : null;
-  return words === null || publishAt === null ? null : (
+        : status === 'suspended'
+          ? t(exportAt === null ? 'shell.suspendedNoticeWriteTo' : 'shell.suspendedNoticeExport')
+          : null;
+  // A suspended league's banner promises an export (S-277): it leads to it (step 2.132), or,
+  // for staff whose role cannot open Export, to who to write to (step 2.135's page).
+  const href = status === 'suspended' ? (exportAt ?? writeToAt) : publishAt;
+  return words === null || href === null ? null : (
     <>
       {' '}
-      <a href={publishAt} tabIndex={inStrip ? -1 : undefined}>
+      <a href={href} tabIndex={inStrip ? -1 : undefined}>
         {words}
       </a>
     </>
@@ -97,10 +113,13 @@ function StatusLink({
 function StaffStatus({
   status,
   publishAt,
+  exportAt,
 }: {
   readonly status: LeagueStatus;
   /** Where a draft is published, for those who may open League settings (step 2.240). */
   readonly publishAt: string | null;
+  /** League settings → Export, for those who may open League settings (step 2.167). */
+  readonly exportAt: string | null;
 }) {
   const found = statuses[status];
   return found === null ? null : (
@@ -112,7 +131,7 @@ function StaffStatus({
       </summary>
       <p className="staff-status-says">
         {t(found.says)}
-        <StatusLink status={status} publishAt={publishAt} />
+        <StatusLink status={status} publishAt={publishAt} exportAt={exportAt} />
       </p>
     </details>
   );
@@ -141,7 +160,15 @@ export async function StaffFrame({
   const publishAt = view.areas.includes('settings')
     ? `${settingAddress(league, 'privacy', 'publish')}#publish`
     : null;
+  // Only for whoever Export itself lets in (`league.export` at the league), not everyone
+  // who may open League settings (review of step 2.167, M2).
   const ports = await webPorts();
+  const exportAt =
+    league.status === 'suspended' && (await mayOpenExport(view.context, ports.exports))
+      ? leagueUrl(league, 'admin-area', { area: 'settings', subpath: ['export'] })
+      : null;
+  // Under the banner of every admin page of an archived or suspended league (step 2.167).
+  const locked = lockedLineKey(league.status);
   // The season shown: a team's or a game's own (T-871), else the address's (step 2.129).
   const choice = await adminSeasonChoice(view, path);
   // The league's crest (step 2.274), as the site header draws it; its initials otherwise.
@@ -170,7 +197,7 @@ export async function StaffFrame({
             )}
           </span>
         </a>
-        <StaffStatus status={league.status} publishAt={publishAt} />
+        <StaffStatus status={league.status} publishAt={publishAt} exportAt={exportAt} />
         <details className="staff-menu">
           <summary>
             <span className="staff-menu-icon" aria-hidden="true" />
@@ -185,7 +212,7 @@ export async function StaffFrame({
       {notPublic === null ? null : (
         <p className="staff-status-band" data-status={league.status} aria-hidden="true">
           {t(notPublic.says)}
-          <StatusLink status={league.status} publishAt={publishAt} inStrip />
+          <StatusLink status={league.status} publishAt={publishAt} exportAt={exportAt} inStrip />
         </p>
       )}
       {/* The side's dark ground runs the height of the page; what it holds stays on the
@@ -201,13 +228,18 @@ export async function StaffFrame({
               <span className="staff-side-label">{t('admin.title')}</span>
             </span>
           </a>
-          <StaffStatus status={league.status} publishAt={publishAt} />
+          <StaffStatus status={league.status} publishAt={publishAt} exportAt={exportAt} />
           {menu}
         </div>
       </aside>
       <div className="staff-main">
         <div className="staff-body" id="content">
           {/* The season picker, at the top of every screen of the admin (step 2.129). */}
+          {locked === null ? null : (
+            <div className="ui-notice" data-league-locked={league.status}>
+              <p>{t(locked)}</p>
+            </div>
+          )}
           <SeasonPickerForm seasons={choice.seasons} path={choice.path} season={choice.season} />
           {children}
         </div>

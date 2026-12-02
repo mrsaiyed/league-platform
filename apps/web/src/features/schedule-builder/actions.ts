@@ -34,6 +34,10 @@ export async function addRoundAction(form: FormData): Promise<void> {
 export async function removeRoundAction(form: FormData): Promise<void> {
   return performScheduleAction('remove-round', form);
 }
+/** "Put it back" for a removed round (step 2.183). */
+export async function putBackRoundAction(form: FormData): Promise<void> {
+  return performScheduleAction('put-back-round', form);
+}
 export async function publishAction(form: FormData): Promise<void> {
   return performScheduleAction('publish', form);
 }

@@ -20,6 +20,7 @@ import {
   resendInvitation,
   revokeGrant,
   type CommandContext,
+  type LeagueStatus,
 } from '@srleagues/core';
 import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
@@ -32,6 +33,7 @@ import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { typedOf, type FormState, type TypedFields } from '../list-forms/form-state.ts';
 import { adminsAnchors } from './admins-anchors.ts';
+import { lockedRefusalKey } from '../../server/league-locked.ts';
 import { problemKeyOf, wrongInviteFields } from './access-words.ts';
 
 /** What one save answers: done (with where its notice is said), or refused. */
@@ -54,12 +56,18 @@ async function adminsOf(fields: TypedFields) {
   };
 }
 
-const refusedWith = (code: string, typed: TypedFields, wrong: readonly string[]): FormState => ({
+const refusedWith = (
+  code: string,
+  typed: TypedFields,
+  wrong: readonly string[],
+  status: LeagueStatus,
+): FormState => ({
   kind: 'refused',
   code,
   typed,
   wrong,
-  said: t(problemKeyOf(code, wrong)),
+  // In an archived or suspended league, said by its state (step 2.167).
+  said: t(lockedRefusalKey(code, status) ?? problemKeyOf(code, wrong)),
 });
 
 /** Runs one save once, answers it: refused in place, or done with its notice. */
@@ -69,6 +77,7 @@ async function answer(
   typed: TypedFields,
   page: string,
   home: string,
+  status: LeagueStatus,
   work: () => Promise<Outcome>,
 ): Promise<FormState> {
   const outcome = await requests().once(requestKeyOf(context, fields), work);
@@ -76,7 +85,7 @@ async function answer(
     // Something on the page may have changed (an invitation accepted meanwhile): the page
     // is drawn again as it is now, keeping what was typed (A-8).
     if (outcome.code !== 'invalid-input' && outcome.code !== 'confirm') refresh();
-    return refusedWith(outcome.code, typed, outcome.wrong);
+    return refusedWith(outcome.code, typed, outcome.wrong, status);
   }
   if (outcome.kind === 'left') return redirect(home);
   const holder = noticeHolderOf(context);
@@ -101,29 +110,37 @@ export async function inviteAction(_state: FormState, form: FormData): Promise<F
   const { context, league, page } = await adminsOf(fields);
   const typed = { email: fields['email'] ?? '', role: fields['role'] ?? '' };
   const ports = (await webPorts()).adminAccess;
-  return answer(context, fields, typed, page, leagueUrl(league, 'home'), async () => {
-    const result = await invite(
-      context,
-      { email: typed.email, role: typed.role, scope: leagueScope },
-      ports.deps,
-    );
-    if (!result.ok) {
-      const issues = 'issues' in result.error ? result.error.issues : [];
+  return answer(
+    context,
+    fields,
+    typed,
+    page,
+    leagueUrl(league, 'home'),
+    league.status,
+    async () => {
+      const result = await invite(
+        context,
+        { email: typed.email, role: typed.role, scope: leagueScope },
+        ports.deps,
+      );
+      if (!result.ok) {
+        const issues = 'issues' in result.error ? result.error.issues : [];
+        return {
+          kind: 'refused',
+          code: result.error.code,
+          wrong: wrongInviteFields(result.error.code, issues),
+        };
+      }
+      // The worker sends the email; on the made-up database the app does it now.
+      await ports.sendQueuedInvitations?.();
       return {
-        kind: 'refused',
-        code: result.error.code,
-        wrong: wrongInviteFields(result.error.code, issues),
+        kind: 'done',
+        thing: result.value.invitationId,
+        said: 'invited',
+        at: adminsAnchors.invitation(result.value.invitationId),
       };
-    }
-    // The worker sends the email; on the made-up database the app does it now.
-    await ports.sendQueuedInvitations?.();
-    return {
-      kind: 'done',
-      thing: result.value.invitationId,
-      said: 'invited',
-      at: adminsAnchors.invitation(result.value.invitationId),
-    };
-  });
+    },
+  );
 }
 
 /** Sends an invitation again with a new link; the one before stops working (T-226). */
@@ -132,7 +149,7 @@ export async function resendAction(_state: FormState, form: FormData): Promise<F
   const { context, league, page } = await adminsOf(fields);
   const invitationId = fields['invitation'] ?? '';
   const ports = (await webPorts()).adminAccess;
-  return answer(context, fields, {}, page, leagueUrl(league, 'home'), async () => {
+  return answer(context, fields, {}, page, leagueUrl(league, 'home'), league.status, async () => {
     const result = await resendInvitation(context, { invitationId }, ports.deps);
     if (!result.ok) return { kind: 'refused', code: result.error.code, wrong: [] };
     await ports.sendQueuedInvitations?.();
@@ -151,7 +168,7 @@ export async function cancelAction(_state: FormState, form: FormData): Promise<F
   const { context, league, page } = await adminsOf(fields);
   const invitationId = fields['invitation'] ?? '';
   const ports = (await webPorts()).adminAccess;
-  return answer(context, fields, {}, page, leagueUrl(league, 'home'), async () => {
+  return answer(context, fields, {}, page, leagueUrl(league, 'home'), league.status, async () => {
     const result = await cancelInvitation(context, { invitationId }, ports.deps);
     if (!result.ok) return { kind: 'refused', code: result.error.code, wrong: [] };
     return { kind: 'done', thing: 'invitations', said: 'cancelled', at: adminsAnchors.invitations };
@@ -168,7 +185,7 @@ export async function removeAction(_state: FormState, form: FormData): Promise<F
   const { context, league, page } = await adminsOf(fields);
   const grantId = fields['grant'] ?? '';
   const ports = (await webPorts()).adminAccess;
-  return answer(context, fields, {}, page, leagueUrl(league, 'home'), async () => {
+  return answer(context, fields, {}, page, leagueUrl(league, 'home'), league.status, async () => {
     if (fields['confirm'] !== 'yes')
       return { kind: 'refused', code: 'confirm', wrong: ['confirm'] };
     const result = await revokeGrant(context, { grantId }, ports.deps);

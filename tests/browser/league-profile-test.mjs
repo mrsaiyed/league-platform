@@ -560,10 +560,17 @@ if (browser) {
     note('Archive asks once', (await panel.innerText(limit)).includes('Archive this league?'));
     await submit(panel.getByRole('button', { name: 'Archive' }), 'The league is archived.');
     note('the screen says it is archived', (await said()).includes('The league is archived.'));
+    // An archived league offers no Profile form, and says why (step 2.167, S-277).
     await owner.goto(formPage('league-profile'), limit);
     note(
-      'the profile cannot be changed while archived',
-      (await profile.innerText(limit)).includes('cannot be changed now'),
+      'the profile is not offered while archived',
+      (await owner.locator('form[data-form="league-profile"]').count()) === 0,
+    );
+    note(
+      'the page says the league is archived',
+      (await owner.locator('[data-league-locked]').first().innerText(limit)).includes(
+        'This league is archived, so nothing here can be changed',
+      ),
     );
     note('an archived league stays viewable (U-9)', (await visitorAnswer(`/${league}`)) === 200);
     await owner.goto(`${origin}/${league}/admin`, limit);

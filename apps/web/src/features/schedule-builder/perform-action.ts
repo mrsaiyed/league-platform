@@ -21,6 +21,7 @@ import { redirect } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalCode } from '../../server/league-locked.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
 import { typedOf } from '../list-forms/index.ts';
@@ -45,7 +46,7 @@ export async function performScheduleAction(
   // A second post of the same form for the same button (a double tap) is answered as the
   // first while that answer still holds, so it saves once (step 2.155; server/same-request.ts).
   const deps = ports.scheduleAdmin.deps;
-  const outcome = await sameRequestsHere<ScheduleActionOutcome>().once(
+  const answered = await sameRequestsHere<ScheduleActionOutcome>().once(
     requestKeyOf(context, { ...typedOf(form), gridButton: kind }),
     async () => {
       if (kind !== 'generate') return runScheduleAction(kind, form, context, deps);
@@ -65,6 +66,11 @@ export async function performScheduleAction(
       return now.ok && gridAnswerHolds(kept, now.value);
     },
   );
+  // A refusal in an archived or suspended league is said by its state (step 2.167).
+  const outcome: ScheduleActionOutcome =
+    answered.kind === 'refused'
+      ? { ...answered, code: lockedRefusalCode(answered.code, view.context.league.status) }
+      : answered;
   const season = form.get('season');
   const query = new URLSearchParams();
   if (typeof season === 'string' && season !== '') query.set('season', season);

@@ -12,6 +12,7 @@ export * from './src/play-table/play-table.tsx';
 export * from './src/stats-table/sortable-stats-table.tsx';
 export * from './src/stats-table/sort-stat-rows.ts';
 export * from './src/pickers/option-picker.tsx';
+export * from './src/pickers/pickers-true.tsx';
 export * from './src/filter-toolbar/filter-toolbar.tsx';
 export * from './src/table-edge/table-edge.tsx';
 export * from './src/page-head/page-head.tsx';

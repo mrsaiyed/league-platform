@@ -39,6 +39,7 @@ import {
 import { cookieNames, type CookieJar, type CookieOptions } from './server/sign-in/cookies.ts';
 import { secureCookies } from './server/sign-in/next-visit.ts';
 import { renewIfDue } from './server/sign-in/renew-session.ts';
+import { forwardedAddress } from './server/site-name-case.ts';
 
 type Change =
   | { readonly name: string; readonly value: string; readonly options: CookieOptions }
@@ -142,6 +143,11 @@ async function answer(request: NextRequest): Promise<NextResponse> {
   if (isNoScriptFormTooLarge(request.method, request.headers)) {
     return formTooLarge(`${url.pathname}${url.search}`);
   }
+  // A league's page asked with capitals in the site's own words (`/North-Valley/Schedule`)
+  // goes to the same address with them written small (step 2.172, site-name-case.ts).
+  // On the site's own address, never the request's Host (fix 1).
+  const forwarded = forwardedAddress(request.method, url, siteOrigin);
+  if (forwarded !== null) return NextResponse.redirect(forwarded, 308);
   const changes: Change[] = [];
   if (
     request.cookies.has(cookieNames.renew) &&

@@ -101,6 +101,7 @@ export const enActivity = {
   'activity.scheduling.move_draft_games': 'Moved several games in the schedule draft at once',
   'activity.scheduling.publish_schedule': 'Published the schedule',
   'activity.scheduling.put_back_draft_game': 'Put a game back in the schedule draft',
+  'activity.scheduling.put_back_draft_round': 'Put a {word:round} back in the schedule draft',
   'activity.scheduling.remove_court': 'Moved a court to the bin',
   'activity.scheduling.remove_draft_game': 'Removed a game in the schedule draft',
   'activity.scheduling.remove_draft_round': 'Removed a {word:round} in the schedule draft',

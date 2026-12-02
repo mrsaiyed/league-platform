@@ -17,7 +17,7 @@
 // season's settings at that part, where "Saved" is said beside it; nothing about the
 // answer rides in the address. A post sent twice is answered as the first
 // (server/same-request.ts).
-import type { CommandContext, LeagueAddressee } from '@srleagues/core';
+import type { CommandContext, LeagueAddressee, LeagueStatus } from '@srleagues/core';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { commandContextOf } from '../../server/context.ts';
@@ -25,6 +25,7 @@ import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
+import { lockedRefusalCode, lockedRefusalKey } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
 import { refusedWith, type FormState } from '../list-forms/index.ts';
 import { answerSaid, done, seasonAnswerThing, type Answer } from './answer.ts';
@@ -73,12 +74,25 @@ function fieldsOf(form: FormData): Readonly<Record<string, string>> {
   return fields;
 }
 
+/**
+ * A refusal in an archived or suspended league, said by its state (step 2.167): the code
+ * after the command's name goes through `lockedRefusalCode`, so `error.league-archived`
+ * is found in place of the role's words.
+ */
+function lockedAnswer(answer: Answer, league: { readonly status: LeagueStatus }): Answer {
+  if (answer.kind !== 'refused') return answer;
+  const cut = answer.word.lastIndexOf('.');
+  const code = lockedRefusalCode(answer.word.slice(cut + 1), league.status);
+  return { kind: 'refused', word: `${answer.word.slice(0, cut + 1)}${code}` };
+}
+
 export async function changeVisibilityAction(form: FormData): Promise<never> {
   const fields = fieldsOf(form);
   const view = await loadLeaguePage(fields['league'] ?? '', 'admin', 'season');
   const { adminSettings } = await webPorts();
   const context = commandContextOf(view.context);
-  const { answer, seasonSlug } = await runVisibilityChange(context, fields, adminSettings.deps);
+  const ran = await runVisibilityChange(context, fields, adminSettings.deps);
+  const { answer, seasonSlug } = { ...ran, answer: lockedAnswer(ran.answer, view.context.league) };
   const address = answeredAt(context, view.context.league, seasonSlug, answer);
   return redirect(`${address}#${visibilityAnchor}`);
 }
@@ -89,7 +103,8 @@ export async function changeSeasonAction(form: FormData): Promise<never> {
   const view = await loadLeaguePage(fields['league'] ?? '', 'admin', 'season');
   const { adminSettings } = await webPorts();
   const context = commandContextOf(view.context);
-  const { answer, seasonSlug } = await runSeasonChange(context, fields, adminSettings.deps);
+  const ran = await runSeasonChange(context, fields, adminSettings.deps);
+  const { answer, seasonSlug } = { ...ran, answer: lockedAnswer(ran.answer, view.context.league) };
   const address = answeredAt(context, view.context.league, seasonSlug, answer);
   return redirect(`${address}#${seasonStateAnchor}`);
 }
@@ -114,7 +129,11 @@ export async function startSeasonAction(_state: FormState, form: FormData): Prom
       started.code,
       fields,
       started.field === undefined ? [] : [started.field],
-      t(startRefusalKey(started.code, started.field)),
+      // In an archived or suspended league, said by its state (step 2.167).
+      t(
+        lockedRefusalKey(started.code, view.context.league.status) ??
+          startRefusalKey(started.code, started.field),
+      ),
     );
   }
   const address = answeredAt(context, view.context.league, started.seasonSlug, done('started'));
@@ -129,6 +148,7 @@ export async function savePartAction(_state: PartState, form: FormData): Promise
   const result = await sameRequestsHere<PartSaveResult>().once(requestKeyOf(context, fields), () =>
     runPartSave(context, fields, {
       seasons: adminSettings.seasons,
+      leagueStatus: view.context.league.status,
       teamsOf: async (seasonId) => {
         const [teams, divisions] = await Promise.all([
           adminTeams.teams(context, seasonId),

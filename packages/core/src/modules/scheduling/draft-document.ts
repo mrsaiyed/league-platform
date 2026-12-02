@@ -51,6 +51,7 @@ const change = z.discriminatedUnion('kind', [
     }),
   }),
   z.strictObject({ kind: z.literal('remove-round'), roundId: text }),
+  z.strictObject({ kind: z.literal('put-back-round'), roundId: text }),
 ]);
 
 export const draftDocument = z.strictObject({

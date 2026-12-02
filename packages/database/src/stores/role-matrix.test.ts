@@ -143,6 +143,7 @@ import {
   publishSchedule,
   publishSiteDesign,
   putBackDraftGame,
+  putBackDraftRound,
   putBackOnRoster,
   readGameFormat,
   readInvitation,
@@ -1171,6 +1172,22 @@ const scheduleDraftRows: readonly Row[] = [
       gameId: s.first,
     }),
     (c, i) => putBackDraftGame(c, i, schedulingDeps),
+  ),
+  ...scheduleRows(
+    'scheduling.put_back_draft_round',
+    'put a removed round back in the draft',
+    'schedule.edit',
+    async (s, league) => {
+      const roundId = await newRound(pglite, league.leagueId, s.seasonId, 2);
+      const changes = { version: 1, changes: [{ kind: 'remove-round', roundId }] };
+      const draft = await one<{ id: string }>(
+        pglite,
+        'insert into schedule_drafts (league_id, season_id, changes) values ($1, $2, $3::jsonb) returning id',
+        [league.leagueId, s.seasonId, JSON.stringify(changes)],
+      );
+      return { ...firstEdit(s), draftId: draft.id, version: 1, roundId };
+    },
+    (c, i) => putBackDraftRound(c, i, schedulingDeps),
   ),
   ...scheduleRows(
     'scheduling.rename_draft_round',

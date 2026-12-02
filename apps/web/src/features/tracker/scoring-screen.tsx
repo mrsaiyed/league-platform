@@ -188,6 +188,12 @@ export type ScoringScreenProps = {
   readonly gameId?: string;
   /** Who is signed in: the panel's typing is kept per person too (T-327). */
   readonly accountId: string;
+  /**
+   * This scorer's own changes, kept by the page around the screen, so that what it does
+   * for the scorer (the kept-plays panel's "Enter again") is counted too (fix C of 2.63).
+   * Left out: the screen keeps its own.
+   */
+  readonly ownChanges?: OwnChanges;
 };
 
 /** How long the latest sentence stays (checklist I5). */
@@ -464,7 +470,7 @@ function useGameClock(
 export function ScoringScreen(props: ScoringScreenProps) {
   const { game, status, state, rosters, t, onNotRecorded } = props;
   /** This scorer's own changes not yet answered, and the game the last one answered with. */
-  const ownTaps = useRef<OwnChanges>({ waiting: 0, game: null });
+  const ownTaps = useRef<OwnChanges>(props.ownChanges ?? { waiting: 0, game: null });
   // Every change this screen makes (a tap, Mark not started, Reopen, a players' change)
   // is this scorer's own: the court it redraws is not "moved by itself" (fix 2 of 2.279).
   const controller = useMemo(
@@ -859,7 +865,10 @@ export function ScoringScreen(props: ScoringScreenProps) {
       if (finalSays()) return;
       // A finger's tap on a tile that has just moved by itself was meant for whoever was
       // there before (M1); the keyboard's stays on its player, and is taken.
-      if (!byKeyboard(event) && tilesMovedBy.ignores(playerId, performance.now())) return;
+      if (!byKeyboard(event) && tilesMovedBy.ignores(playerId, performance.now())) {
+        say(t('tracker.say.playersMoved'));
+        return;
+      }
       const tapped = tapTile(view, picks, padFor(view, wanted.current), playerId);
       if (tapped === null) return;
       if (tapped.kind === 'pick') {
@@ -1497,7 +1506,8 @@ export function ScoringScreen(props: ScoringScreenProps) {
     return () => window.removeEventListener('blur', onBlur);
   }, [pressed]);
   // After every drawing: the court changed by another table or a sync ends a drag with
-  // nothing recorded, and the tiles that moved take no tap for a moment (M1).
+  // nothing recorded, and says why (step 2.63 fix D), and the tiles that moved take no
+  // tap for a moment (M1).
   useLayoutEffect(() => {
     const before = placesDrawn.current;
     const after = tilePlaces(view);
@@ -1510,7 +1520,8 @@ export function ScoringScreen(props: ScoringScreenProps) {
     over.current?.removeAttribute('data-drop');
     over.current = null;
     setDragging(null);
-  }, [view, state, pressed, tilesMovedBy]);
+    say(t('tracker.say.playersMoved'));
+  }, [view, state, pressed, tilesMovedBy, say, t]);
   const dragHandlers = {
     ref: root,
     onPointerDown(event: PointerEvent<HTMLElement>) {
@@ -1566,7 +1577,10 @@ export function ScoringScreen(props: ScoringScreenProps) {
       window.setTimeout(() => (swallowClick.current = false), 0);
       const target = tileAt(now.x, now.y)?.dataset.player ?? null;
       // Let go on a tile that has just moved by itself: meant for whoever was there (M1).
-      if (target !== null && tilesMovedBy.ignores(target, performance.now())) return;
+      if (target !== null && tilesMovedBy.ignores(target, performance.now())) {
+        say(t('tracker.say.playersMoved'));
+        return;
+      }
       const dropped = dropOn(view, now.playerId, target);
       if (dropped === null) return;
       if (dropped.kind === 'say') {

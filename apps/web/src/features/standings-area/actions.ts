@@ -20,6 +20,7 @@ import { randomInt } from 'node:crypto';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
+import { lockedRefusalKey } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
 import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import {
@@ -66,6 +67,7 @@ async function standingsOf(fields: TypedFields) {
     deps: ports.games.standingsDeps,
     teamsOf: ports.scheduleAdmin.teamsOf,
     page: standingsAreaAddress(view.context.league, slug === '' ? undefined : slug),
+    status: view.context.league.status,
   };
 }
 
@@ -75,7 +77,7 @@ async function answer(
   run: (context: CommandContext) => Promise<Outcome>,
   anchor: string = adjustmentsListAnchor,
 ): Promise<FormState> {
-  const { context, page } = await standingsOf(fields);
+  const { context, page, status } = await standingsOf(fields);
   const outcome = await requests().once(requestKeyOf(context, fields), () => run(context));
   if (!outcome.ok) {
     const code = outcome.error.code;
@@ -83,9 +85,10 @@ async function answer(
       code,
       fields,
       wrongAdjustmentFields(code, outcome.box),
+      // In an archived or suspended league, said by its state (step 2.167).
       code === 'number-too-big'
         ? t(adjustmentProblemKey(code), adjustmentLimitWords)
-        : t(adjustmentProblemKey(code)),
+        : t(lockedRefusalKey(code, status) ?? adjustmentProblemKey(code)),
     );
   }
   return answerSaved(

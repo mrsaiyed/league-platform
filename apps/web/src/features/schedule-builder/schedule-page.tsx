@@ -18,6 +18,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { binLinkFor } from '../bin-area/index.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { timesAreText } from '../../server/game-when.ts';
+import { leagueLocked } from '../../server/league-locked.ts';
 import { locale, t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
 import { noticeHolderOf, savedNoticesHere } from '../../server/saved-notice.ts';
@@ -37,6 +38,7 @@ import {
   discardAction,
   publishAction,
   putBackGameAction,
+  putBackRoundAction,
   removeGameAction,
   removeRoundAction,
   renameRoundAction,
@@ -59,6 +61,7 @@ import {
   type GridRound,
   type GridTeam,
   type RemovedGridGame,
+  roundsToPutBack,
 } from './build-grid.ts';
 import {
   addGameAnchor,
@@ -83,7 +86,12 @@ import {
 } from './notice.ts';
 import { publishedNotice } from './published-notice.ts';
 import { SaidInView } from './said-in-view.tsx';
-import { publishLines, publishWarnings, type PublishLine } from './publish-summary.ts';
+import {
+  outsideRoundLines,
+  publishLines,
+  publishWarnings,
+  type PublishLine,
+} from './publish-summary.ts';
 import { RoundFacts, RoundRemoval, roundIsEmpty } from './round-parts.tsx';
 import { ScheduleHeading } from './schedule-heading.tsx';
 import { seasonControls } from './season-controls.ts';
@@ -95,11 +103,12 @@ function roundLabel(r: NamedRound): string {
   return r.label ?? t('schedule.roundName', { number: r.number });
 }
 
-/** A round's heading: "Week 3: Rivalry Week", or "Week 3" for a round with no name (T-777). */
+/**
+ * A round's heading: its name alone, "Rivalry Week", and "Week 3" only for a round whose
+ * name is its number (S-55: the name and date are what people see; step 2.183).
+ */
 function roundTitle(r: NamedRound): string {
-  return r.label === null
-    ? t('schedule.roundName', { number: r.number })
-    : t('schedule.admin.round', { number: r.number, label: r.label });
+  return roundLabel(r);
 }
 
 type Basis = {
@@ -197,9 +206,13 @@ export async function ScheduleBuilderPage({
   const waitingHref = `${leagueUrl(addressee, 'admin-area', { area: 'games' })}#${waitingListAnchor}`;
   const headActions = () => (
     <div className="staff-actions">
-      <a className="ui-button" href={importLinkOf(addressee)}>
-        {t('schedule.admin.importLink')}
-      </a>
+      {/* An archived or suspended league (step 2.167): no import, which would be refused;
+          Venues and the waiting games open read-only there. */}
+      {leagueLocked(addressee.status) ? null : (
+        <a className="ui-button" href={importLinkOf(addressee)}>
+          {t('schedule.admin.importLink')}
+        </a>
+      )}
       <a className="ui-button" href={venuesAddress(addressee)}>
         {t('schedule.admin.venuesLink')}
       </a>
@@ -369,7 +382,7 @@ export async function ScheduleBuilderPage({
                 }),
         };
   const basis: Basis = {
-    ...seasonControls(holder, season),
+    ...seasonControls(holder, season, addressee.status),
     league,
     seasonSlug: season.slug,
     seasonId: season.id,
@@ -475,6 +488,18 @@ export async function ScheduleBuilderPage({
       : null;
   const changes = preview !== undefined && preview.ok ? preview.value.games : [];
   // A move of court, venue or round only is named so (step 2.53 fix round).
+  const roundNameOf = (roundId: string | null): string | null => {
+    const round = draft.result.rounds.find((r) => r.id === roundId);
+    return round === undefined ? null : roundTitle(round);
+  };
+  // Games outside their round, listed at the top beside the clashes (S-62, step 2.183).
+  const outside = outsideRoundLines(grid.allGames, roundNameOf, basis.canEdit);
+  // The rounds the draft removes and does not draw, but for one whose removal is answered
+  // right here with its own "Put it back" (step 2.183 fix 1).
+  const removedRounds = roundsToPutBack(
+    draft.result,
+    saved?.what === 'round-removed' && basis.canEdit ? (saved.roundId ?? null) : null,
+  );
   const lines = publishLines(changes, teams, {
     placeOf: (venueId, court) => {
       const venue = venues.find((v) => v.id === venueId);
@@ -483,14 +508,11 @@ export async function ScheduleBuilderPage({
         ? venue.name
         : t('schedule.admin.gameWhere', { venue: venue.name, court });
     },
-    roundOf: (roundId) => {
-      const round = draft.result.rounds.find((r) => r.id === roundId);
-      return round === undefined ? null : roundTitle(round);
-    },
+    roundOf: roundNameOf,
   });
   const warnings =
     preview !== undefined && preview.ok
-      ? publishWarnings(preview.value.clashes, grid.allGames, teams)
+      ? publishWarnings(preview.value.clashes, grid.allGames, teams, roundNameOf)
       : [];
 
   // The round a game to keep is listed under (its title), or "No round".
@@ -639,6 +661,41 @@ export async function ScheduleBuilderPage({
           <ul data-clashes="">
             {grid.clashes.map((c) => (
               <li key={c.key}>{c.text}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {outside.length === 0 ? null : (
+        <section
+          className="ui-notice admin-clashes"
+          aria-labelledby="outside-heading"
+          data-outside-round=""
+        >
+          <h2 id="outside-heading">{t.plural('schedule.admin.outside', outside.length)}</h2>
+          <ul>
+            {outside.map((line) => (
+              <li key={line.gameId} data-outside-game={line.gameId}>
+                <a href={`#${gameAnchor(line.gameId)}`}>{line.text}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {removedRounds.length === 0 ? null : (
+        // The draft's removed rounds stay listed, each with its way back, until the draft is
+        // published or discarded (P7 §4.3, step 2.183 fix 1), as a removed game does.
+        <section className="ui-notice" data-kind="removed" data-removed-rounds="">
+          <p>{t('schedule.admin.removedRoundsNote')}</p>
+          <ul>
+            {removedRounds.map((round) => (
+              <li key={round.id} data-removed-round={round.id}>
+                <div className="staff-buttons">
+                  <span>{t('schedule.admin.removedRound', { round: roundLabel(round) })}</span>
+                  {basis.canEdit ? (
+                    <PutBackRound roundId={round.id} name={roundLabel(round)} basis={basis} />
+                  ) : null}
+                </div>
+              </li>
             ))}
           </ul>
         </section>
@@ -1569,6 +1626,38 @@ function PutBack({
 }
 
 /**
+ * "Put it back" for a round the draft removes (step 2.183): it comes back with its own
+ * number, name and date. The form names only the round; the server reads the rest.
+ */
+function PutBackRound({
+  roundId,
+  name,
+  basis,
+  main = false,
+}: {
+  readonly roundId: string;
+  readonly name: string;
+  readonly basis: Basis;
+  /** Filled only in the answer to the removal. */
+  readonly main?: boolean;
+}) {
+  return (
+    <form action={putBackRoundAction} data-put-back-round={roundId}>
+      <BasisFields basis={basis} />
+      <input type="hidden" name="roundId" value={roundId} />
+      <button
+        type="submit"
+        className="ui-button"
+        data-kind={main ? 'main' : undefined}
+        aria-label={t('schedule.admin.putBackRoundNamed', { round: name })}
+      >
+        {t('schedule.admin.putBack')}
+      </button>
+    </form>
+  );
+}
+
+/**
  * "Discard the draft" in one tap, for a draft that changes nothing (step 2.185): nothing
  * is lost. The same words do the same thing wherever they stand on the page.
  */
@@ -1749,9 +1838,33 @@ function savedHere(
     }
     case 'round-removed': {
       const after = roundOf(saved.afterRoundId)?.id ?? null;
+      // What it was is the draft's own record of it, never the address; "Put it back" only
+      // while the draft still removes it (step 2.183, as a removed game since step 2.161).
+      const gone = season.removedRounds.find(
+        (r) => r.id === saved.roundId && roundOf(r.id) === undefined,
+      );
+      if (gone === undefined || !basis.canEdit) {
+        return {
+          place: { afterRound: after },
+          node: said(t('schedule.admin.savedRoundRemoved'), undefined, 'removed'),
+        };
+      }
+      const name = roundLabel(gone);
       return {
         place: { afterRound: after },
-        node: said(t('schedule.admin.savedRoundRemoved'), undefined, 'removed'),
+        node: said(
+          t('schedule.admin.savedRoundRemovedNamed', { round: name }),
+          <PutBackRound roundId={gone.id} name={name} basis={basis} main />,
+          'removed',
+        ),
+      };
+    }
+    case 'round-put-back': {
+      const round = roundOf(saved.roundId);
+      if (round === undefined) return undefined;
+      return {
+        place: { round: round.id },
+        node: said(t('schedule.admin.savedRoundPutBack', { round: roundName(round) })),
       };
     }
     case 'game-removed': {

@@ -3,6 +3,7 @@ import {
   adminId,
   grantOf,
   memoryAccess,
+  otherProgramId,
   ownerId,
   programId,
   strangerId,
@@ -112,20 +113,52 @@ describe('revokeGrant', () => {
     });
   });
 
-  it('ends nothing of scoring while another role still lets them score somewhere here', async () => {
+  // Step 2.63 fix D (S-271, per program): what they may still score stays theirs.
+  it('ends only the games of programs no role left to them lets them score', async () => {
     const scorer = grantOf(strangerId, 'scorekeeper');
-    // A program's admin may score that program's games (games.score): still a scorer here.
+    // A program's admin may score that program's games (games.score), and only those.
     const programAdmin = grantOf(strangerId, 'admin', { type: 'program', id: programId });
     const { db, deps, as } = memoryAccess({
       grants: [grantOf(adminId, 'admin'), scorer, programAdmin],
-      assignments: [strangerId, adminId],
-      leases: [strangerId],
+      assignments: [strangerId, [strangerId, otherProgramId], adminId],
+      leases: [[strangerId, otherProgramId], strangerId],
     });
     expect(await revokeGrant(as(adminId), { grantId: scorer.id }, deps)).toMatchObject({
       ok: true,
-      value: { endedAssignments: 0, endedLeases: 0 },
+      value: { endedAssignments: 1, endedLeases: 1 },
     });
     expect(db.state.assignments).toEqual([strangerId, adminId]);
     expect(db.state.leases).toEqual([strangerId]);
+  });
+
+  it("a scorer of two programs, removed from one, keeps only the other one's games", async () => {
+    const here = grantOf(strangerId, 'scorekeeper', { type: 'program', id: programId });
+    const there = grantOf(strangerId, 'scorekeeper', { type: 'program', id: otherProgramId });
+    const { db, deps, as } = memoryAccess({
+      grants: [grantOf(adminId, 'admin'), here, there],
+      assignments: [strangerId, [strangerId, otherProgramId], [adminId, otherProgramId]],
+      leases: [strangerId, [strangerId, otherProgramId]],
+    });
+    expect(await revokeGrant(as(adminId), { grantId: there.id }, deps)).toMatchObject({
+      ok: true,
+      value: { endedAssignments: 1, endedLeases: 1 },
+    });
+    expect(db.state.assignments).toEqual([strangerId, [adminId, otherProgramId]]);
+    expect(db.state.leases).toEqual([strangerId]);
+  });
+
+  it('ends nothing of scoring while another role lets them score the whole league', async () => {
+    const programScorer = grantOf(strangerId, 'scorekeeper', { type: 'program', id: programId });
+    const { db, deps, as } = memoryAccess({
+      grants: [grantOf(adminId, 'admin'), programScorer, grantOf(strangerId, 'scorekeeper')],
+      assignments: [strangerId, [strangerId, otherProgramId]],
+      leases: [[strangerId, otherProgramId]],
+    });
+    expect(await revokeGrant(as(adminId), { grantId: programScorer.id }, deps)).toMatchObject({
+      ok: true,
+      value: { endedAssignments: 0, endedLeases: 0 },
+    });
+    expect(db.state.assignments).toEqual([strangerId, [strangerId, otherProgramId]]);
+    expect(db.state.leases).toEqual([[strangerId, otherProgramId]]);
   });
 });

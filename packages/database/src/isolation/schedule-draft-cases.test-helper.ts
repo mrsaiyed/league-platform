@@ -15,6 +15,7 @@ import {
   putBackDraftGame,
   removeDraftGame,
   removeDraftRound,
+  putBackDraftRound,
   renameDraftRound,
   setDraftRecording,
   startScheduleGeneration,
@@ -359,6 +360,25 @@ registerCommandCase(startScheduleGeneration, harnessTx, {
 registerCommandCase(removeDraftRound, harnessTx, {
   name: "remove the target's empty round from its draft",
   input: (target) => ({ ...basis(target), roundId: target.emptyRoundId }),
+});
+
+// Step 2.183: as for a game, the case first removes the target's empty round in the seeded
+// draft (a run in another league finds no such draft and changes nothing), then puts it back.
+registerIsolationCase({
+  subject: putBackDraftRound,
+  name: "put the target's empty round back in its draft",
+  run: async (scope, target) => {
+    const removal: DraftDocument = {
+      version: 1,
+      changes: [{ kind: 'remove-round', roundId: target.emptyRoundId }],
+    };
+    await updateScheduleDraft(scope, target.seasonId, target.scheduleDraftId, removal, 1);
+    return runAsApp(putBackDraftRound, harnessTx, scope, {
+      ...basis(target),
+      version: 2,
+      roundId: target.emptyRoundId,
+    });
+  },
 });
 
 registerCommandCase(setDraftRecording, harnessTx, {

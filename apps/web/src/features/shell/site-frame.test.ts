@@ -13,6 +13,7 @@ import { standInLeagues } from '../../server/stand-in-ports.ts';
 import { DesignStyle } from './design-style.tsx';
 import { SiteFooter } from './site-footer.tsx';
 import type { AccountMenu } from './account-menu.ts';
+import { PastSeasonLine } from './past-season-line.tsx';
 import { SiteHeader } from './site-header.tsx';
 
 const league = { slug: 'north-valley' };
@@ -107,9 +108,20 @@ describe('header, menu and footer', () => {
             { value: 'spring-2026', label: 'Spring 2026' },
           ],
           keep: { team: 'owls' },
+          past: {
+            name: 'Spring 2026',
+            slug: 'spring-2026',
+            currentHref: '/north-valley/schedule?team=owls',
+          },
         },
       }),
     );
+    // While a past season is chosen, both menus keep it on every link (step 2.172).
+    expect(html.match(/href="\/north-valley\/stats\?season=spring-2026"/g)).toHaveLength(2);
+    expect(html.match(/href="\/north-valley\?season=spring-2026&amp;start=league"/g)).toHaveLength(
+      2,
+    );
+    expect(html).not.toContain('href="/north-valley/stats"');
     const top = html.slice(0, html.indexOf('class="site-tabs"'));
     expect(top).toContain('<form class="ui-picker" action="/north-valley/schedule" method="get">');
     expect(top).toContain('<input type="hidden" name="team" value="owls"/>');
@@ -127,6 +139,21 @@ describe('header, menu and footer', () => {
     );
     expect(without).not.toContain('site-season');
     expect(without).not.toContain('<select');
+  });
+
+  it('says a past season under the header, with the way back, and nothing otherwise', () => {
+    const past = { name: 'Spring 2026', slug: 'spring-2026', currentHref: '/north-valley/stats' };
+    const season = { action: '/north-valley/stats', value: 'spring-2026', options: [], keep: {} };
+    const html = renderToStaticMarkup(
+      createElement(PastSeasonLine, { season: { ...season, past } }),
+    );
+    expect(html).toBe(
+      '<p class="site-notice" data-past-season="">You are looking at Spring 2026. <a href="/north-valley/stats">Go to the current season.</a></p>',
+    );
+    expect(
+      renderToStaticMarkup(createElement(PastSeasonLine, { season: { ...season, past: null } })),
+    ).toBe('');
+    expect(renderToStaticMarkup(createElement(PastSeasonLine, { season: null }))).toBe('');
   });
 
   it('offers sign in inside the phone menu too, and the menu button has a name', () => {
@@ -301,7 +328,7 @@ describe('header, menu and footer', () => {
         name: 'North Valley League',
         account: null,
         signInHref,
-        season: { action: '/north-valley', value: 'a', options: [], keep: {} },
+        season: { action: '/north-valley', value: 'a', options: [], keep: {}, past: null },
       }),
     );
     const at = (text: string) => html.indexOf(text);
