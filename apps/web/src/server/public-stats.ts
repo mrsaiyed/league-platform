@@ -24,6 +24,11 @@ export type PublicSeason = {
   readonly isCurrent: boolean;
   /** Completed (archived, O-12): waits for no more games (S-258). Both ports set it. */
   readonly completed?: boolean;
+  /**
+   * Its program's sport has no tracker (step 2.291, S-293): schedule, results and standings
+   * only, no statistics or leaders. Both ports set it.
+   */
+  readonly finalScoreOnly?: boolean;
 };
 
 /** How the league shows its statistics: read from the league's own settings. */

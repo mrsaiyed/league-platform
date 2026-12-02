@@ -31,6 +31,7 @@ import { lowerId } from '../scoring-session.ts';
 import { effectiveRulesOf, seasonRulesOf } from '../season-rules-of.ts';
 import { keptForScoring } from '../statistic-of-tap.ts';
 import { scoringNameSettingsOf } from '../queries/read-scoring-name-view.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 
 /** The game's two teams and their players, by team, roster order and name. */
 export type TrackerRosters = {
@@ -52,7 +53,7 @@ export type TrackerRosters = {
   readonly players: readonly GameRosterPlayer[];
 };
 
-export type ReadTrackerRostersError = { readonly code: 'game-not-found' };
+export type ReadTrackerRostersError = { readonly code: 'game-not-found' | 'final-score-only' };
 
 export const readTrackerRosters = defineCommand({
   name: 'games.read_tracker_rosters',
@@ -62,6 +63,8 @@ export const readTrackerRosters = defineCommand({
   run: async ({ input, tx }): Promise<Result<TrackerRosters, ReadTrackerRostersError>> => {
     const game = await tx.games.find(input.gameId);
     if (game === undefined || game.binned) return fail({ code: 'game-not-found' });
+    // A sport with no tracker (step 2.291, T-933): its game is not opened in the tracker.
+    if (await seasonFinalScoreOnly(tx, game.seasonId)) return fail({ code: 'final-score-only' });
     const players = await tx.games.listRoster(game.id, await scoringNameSettingsOf(tx));
     const { uniqueJerseys } = (await seasonRulesOf(tx, game.seasonId)).rosters;
     const { allowTies } = await effectiveRulesOf(tx, game);

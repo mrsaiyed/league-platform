@@ -356,10 +356,18 @@ export type GamesStore = {
    * scoring session opened on it, held or lapsed. Such a game still to play is under way.
    */
   readonly scoringOpened: (gameId: string) => Promise<boolean>;
-  /** The program a season belongs to and its rules as stored, or undefined if it is not here. */
-  readonly findSeason: (
-    seasonId: string,
-  ) => Promise<{ readonly programId: string; readonly rules: unknown } | undefined>;
+  /**
+   * The program a season belongs to, its rules as stored, and the program's sport key (step
+   * 2.291; left out, a league with a tracker), or undefined if it is not here.
+   */
+  readonly findSeason: (seasonId: string) => Promise<
+    | {
+        readonly programId: string;
+        readonly rules: unknown;
+        readonly sportKey?: string;
+      }
+    | undefined
+  >;
   /**
    * The league's own stored values of one setting (the league level), as a lookup reads
    * them, with when each was last saved (an ISO time) where the store keeps it (S-262).

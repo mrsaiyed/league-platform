@@ -1,6 +1,11 @@
 // What a season command returns: the season as an admin edits it. In a league with one
 // program nothing here names the program (U-3, U-12); a league with several gets it.
-import { defaultSeasonRules, upgradeSeasonRules, type SeasonRules } from '@srleagues/contracts';
+import {
+  defaultSeasonRules,
+  isFinalScoreOnly,
+  upgradeSeasonRules,
+  type SeasonRules,
+} from '@srleagues/contracts';
 import type { SeasonStatus } from '../league-values.ts';
 import type { LeaguesTx, SeasonRecord } from '../ports.ts';
 
@@ -23,6 +28,11 @@ export type SeasonView = {
   readonly version: number;
   /** Only in a league with more than one program (U-3). */
   readonly programId?: string;
+  /**
+   * Its program's sport has no tracker (step 2.291): the season keeps no game format and
+   * no statistics, so Season settings leave those parts out. Absent otherwise.
+   */
+  readonly finalScoreOnly?: true;
 };
 
 /** The stored rules in the current format, or the starting set when nothing valid is saved. */
@@ -40,6 +50,7 @@ export function readSeasonRules(stored: unknown): {
 export async function seasonView(tx: LeaguesTx, season: SeasonRecord): Promise<SeasonView> {
   const { rules, saved, warnings } = readSeasonRules(season.rules);
   const several = (await tx.leagues.programCount()) > 1;
+  const finalScoreOnly = isFinalScoreOnly((await tx.leagues.programSport(season.programId))?.key);
   return {
     id: season.id,
     slug: season.slug,
@@ -54,5 +65,6 @@ export async function seasonView(tx: LeaguesTx, season: SeasonRecord): Promise<S
     statKeys: season.statKeys ?? [],
     version: season.version,
     ...(several ? { programId: season.programId } : {}),
+    ...(finalScoreOnly ? { finalScoreOnly: true as const } : {}),
   };
 }

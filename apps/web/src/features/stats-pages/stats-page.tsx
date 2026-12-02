@@ -64,6 +64,8 @@ export async function StatsPage({
   const asked = firstValue(search['season']);
   const season = chooseSeason(seasons, asked);
   if (season === undefined && asked !== undefined && asked !== '') return notFound();
+  // A sport with no tracker keeps no statistics (step 2.291, S-293): no page for them.
+  if (season?.finalScoreOnly === true) return notFound();
   const by = parseBy(firstValue(search['by']));
   const playerHref = playerPageHref(addressee, await publicStats.playerPagesOf(addressee.id));
   const data =

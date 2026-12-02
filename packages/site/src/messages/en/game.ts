@@ -132,6 +132,8 @@ export const enGame = {
   'game.timeoutsLeft':
     'Timeouts left: {away} {awayFull} full, {awayShort} short; {home} {homeFull} full, {homeShort} short.',
   'game.title': '{away} at {home}',
+  // A game of a sport with no tracker while it is under way (step 2.291).
+  'game.underWayFinalToCome': 'Under way: final score to come',
   'game.wasSetFor': 'Was set for {when}',
   'stat.assists': 'Assists',
   'stat.assists.short': 'AST',

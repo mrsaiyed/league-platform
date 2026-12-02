@@ -1,6 +1,7 @@
 // Step 2.290's Done test (S-285): "Sport" on the set-up's first screen. The made-up league
 // Still Waters starts not set up (LOCAL_NOT_SET_UP); its owner chooses Soccer with the
-// adult kind, and Season settings then show final score only, ties on and 3-1-0 points.
+// adult kind, and Season settings then show final score only (no game format and no
+// statistics to set), ties on and 3-1-0 points.
 // Harbor City chooses "Another sport" with no name (refused on the same screen, the choice
 // kept), then "Cricket" (its decided games: asked first, the sport carried through "Use
 // these settings"), and the first screen shows the typed name kept. With scripts off
@@ -97,7 +98,14 @@ if (browser !== undefined) {
     note('soccer: saved and on to the next screen', (await screenOf(page)) === 'place');
     await page.goto(seasonAt(soccer, 'scoring'), limit);
     const scoring = await mainText(page);
-    note('soccer: final score only', scoring.includes('Final score only'), scoring.slice(0, 400));
+    // A sport with no tracker keeps the final score only (step 2.291): the season's
+    // Scoring and stats section is there, with no game format and no statistics to set.
+    const scoringParts = await page.locator('[data-part="game"], [data-part="recording"]').count();
+    note(
+      'soccer: final score only: Scoring and stats has no game format or statistics',
+      scoring.includes('Scoring and stats') && scoring.includes('Season:') && scoringParts === 0,
+      `${scoringParts} parts: ${scoring.slice(0, 400)}`,
+    );
     await page.goto(seasonAt(soccer, 'standings'), limit);
     const standings = await mainText(page);
     note(

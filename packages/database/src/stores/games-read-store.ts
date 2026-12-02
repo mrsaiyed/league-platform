@@ -11,6 +11,7 @@ import {
   findSavedGameState,
   findGameSideAsTeam,
   findGameTransferNotes,
+  findSeasonSport,
   listGamePlayerLines,
   listGameTeams,
   listPeopleForDisplay,
@@ -50,10 +51,16 @@ export function gamesReadStore(scope: LeagueScope): GameSnapshotStore {
     // What the season keeps, as the statistics page reads it (standings-read-store.ts):
     // the list it names (a public season's) and its rules. Only the game's page asks.
     seasonStatistics: async (seasonId) => {
-      const season = await findSeason(scope, seasonId);
+      // Its program's sport in the same read (step 2.291): a sport with no tracker shows no
+      // box score.
+      const season = await findSeasonSport(scope, seasonId);
       if (season === undefined) return undefined;
-      const statKeys = (await listSeasonStatKeys(scope, season.id)) ?? [];
-      return { statKeys, rules: season.rules };
+      const statKeys = (await listSeasonStatKeys(scope, seasonId)) ?? [];
+      return {
+        statKeys,
+        rules: season.rules,
+        ...(season.sportKey === undefined ? {} : { sportKey: season.sportKey }),
+      };
     },
     teams: (teamIds) => listGameTeams(scope, teamIds),
     state: (gameId) => findGameState(scope, gameId),

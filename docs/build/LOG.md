@@ -4,6 +4,10 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 15:49 UTC — Step 2.297 landed (twentieth Opus lead): every admin page's data carries the staff frame once, not twice (the refusal screen shares the request's drawing); the games page of 300 past games 203,039 to 179,763 characters; needs-result-test limits lowered.
+
+- 2026-12-02 15:00 UTC — Step 2.291 landed (twentieth Opus lead): in a league whose sport has no live tracker, scorekeepers enter the final score only; no Live, no box score, no Stats menu; the commands refuse final-score-only (S-293, T-933, T-934).
+
 - 2026-12-02 14:29 UTC — Step 2.294 landed (nineteenth Opus lead): LOCAL_SIMULATED_ASSOCIATION=on starts the practice site with a made-up association owned by Be Association Owner: six school leagues of the sports list (basketball with Boys and Girls programs), 28 schools in 4 districts, three rounds played (basketball's with box scores), every player under 18 with the school preset's privacy; the start says how long; the simulation check gains league-shape and privacy (rosters, game pages, statistics and leaders read as a visitor); S-291, T-931; Opus review (1 High), two fix rounds and two merge rounds; no look by the strongest model (made-up data only).
 
 - 2026-12-02 14:22 UTC — Step 2.282 landed (nineteenth Opus lead): the Faraj transfer brings a season's weekly awards (one award type per source column, one award per filled name on its week's round, a name matching nobody kept as a note and listed; a second run changes nothing); the season's Awards page (newest week first, switched by the awards feature), the home's Awards link, the admin's rename and clear-note in League settings; a winner on a staff-only or hidden roster is never named; migration 0055; T-921 (with S-292 inside it); the strongest model's look (1 High, fixed and confirmed by a second look), four fix rounds and two merge rounds.

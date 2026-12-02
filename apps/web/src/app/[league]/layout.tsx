@@ -7,6 +7,7 @@ import {
   currentMenuPage,
   DesignStyle,
   headerSeason,
+  shownSeasonKeepsStats,
   LeagueNotice,
   MenuCloser,
   PastSeasonLine,
@@ -127,10 +128,11 @@ export default async function LeagueLayout({
   }
   const current = currentMenuPage(league, path);
   // The league's own About and Rules (step 2.285) are of no season: no picker on them.
+  const seasons = await seasonsOfLeague(league.id);
   const season =
-    current === null || isOwnTextPage(current)
-      ? null
-      : headerSeason(league, path, await seasonsOfLeague(league.id));
+    current === null || isOwnTextPage(current) ? null : headerSeason(league, path, seasons);
+  // A sport with no tracker (step 2.291): the season shown keeps no statistics.
+  const statsKept = shownSeasonKeepsStats(path, seasons);
   // The league's own pages it has written (step 2.285): only those are in the menu.
   const ownPages = ownTextPages.filter((page) => paragraphsOf(site.texts?.[page]).length > 0);
   const account = view.context.account;
@@ -170,6 +172,7 @@ export default async function LeagueLayout({
         current={current}
         season={season}
         ownPages={ownPages}
+        statsKept={statsKept}
       />
       <PastSeasonLine season={season} />
       <MenuCloser />

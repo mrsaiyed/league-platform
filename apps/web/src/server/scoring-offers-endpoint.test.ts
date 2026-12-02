@@ -269,7 +269,7 @@ describe('the scoring read of a public page', () => {
     const live = { kind: 'score', href: `/made-up/score/${id}` };
     const fill = { kind: 'enter', href: `/made-up/admin/games/${id}` };
     const ways = (recording: 'live' | 'final-score' | 'box-score', on: boolean, fills: boolean) =>
-      offerWays(league, { gameId: id, recording, live: on, fill: fills });
+      offerWays(league, { gameId: id, recording, finalScoreOnly: false, live: on, fill: fills });
     // Today's game: both ways, the main one as it is set to be recorded.
     expect(ways('live', true, true)).toEqual({ main: live, also: fill });
     expect(ways('box-score', true, true)).toEqual({ main: fill, also: live });
@@ -278,5 +278,18 @@ describe('the scoring read of a public page', () => {
     expect(ways('final-score', true, false)).toEqual({ main: live, also: undefined });
     // A game whose day has passed, even one set to live: "Fill in stats" alone.
     expect(ways('live', false, true)).toEqual({ main: fill, also: undefined });
+    // A sport with no tracker (step 2.291): its score boxes on Games, never the sheet.
+    expect(
+      offerWays(league, {
+        gameId: id,
+        recording: 'final-score',
+        finalScoreOnly: true,
+        live: false,
+        fill: true,
+      }),
+    ).toEqual({
+      main: { kind: 'enter', href: `/made-up/admin/games#game-${id}` },
+      also: undefined,
+    });
   });
 });

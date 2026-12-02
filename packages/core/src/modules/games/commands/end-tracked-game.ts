@@ -14,6 +14,7 @@ import { basketball } from '@srleagues/sports';
 import { z } from 'zod';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
 import { finishTrackedGame } from '../finish-tracked-game.ts';
+import { seasonFinalScoreOnly } from '../final-score-only.ts';
 import { gameVersion, isDecided } from '../game-fields.ts';
 import { readState, scoreOf } from '../live-game.ts';
 import { mayScoreGame } from '../policy.ts';
@@ -29,6 +30,7 @@ export type EndTrackedGameError = {
     | 'game-already-decided'
     | 'game-cancelled'
     | 'game-not-live'
+    | 'final-score-only'
     | 'session-held'
     | 'not-tracked'
     | 'nothing-recorded'
@@ -65,6 +67,9 @@ export const endTrackedGame = defineCommand({
     if (session !== undefined && !hasLapsed(session, now) && session.accountId !== accountId) {
       return fail({ code: 'session-held' });
     }
+    // A sport with no tracker keeps no player lines (step 2.291, T-933): its final score is
+    // entered on Games, even if a session from before the league took that sport holds it.
+    if (await seasonFinalScoreOnly(tx, game.seasonId)) return fail({ code: 'final-score-only' });
     const saved = await tx.liveGames.findState(game.id);
     if (saved === undefined) return fail({ code: 'not-tracked' });
     const before = readState(saved.state);

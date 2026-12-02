@@ -204,7 +204,9 @@ export async function seededLeague(
   const programSlug = unique(`${m}-program`);
   const programId = await id(
     pglite,
-    `insert into programs (league_id, slug, name, sport_key) values ($1, $2, $3, 'volleyball')`,
+    // Basketball, as the default program (step 2.291, T-934): a sport with no tracker takes
+    // the final score only, and this program's games are scored live and as box scores.
+    `insert into programs (league_id, slug, name, sport_key) values ($1, $2, $3, 'basketball')`,
     [leagueId, programSlug, `Program ${m}`],
   );
   const seasonSlug = unique(`${m}-season`);

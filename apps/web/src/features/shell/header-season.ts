@@ -104,3 +104,15 @@ function teamOf(league: LeagueAddressee, path: string): string | undefined {
     return undefined;
   }
 }
+
+/**
+ * Whether the season the address shows keeps statistics (step 2.291, S-293): not one of a
+ * sport with no tracker, whose menu has no "Stats". The season chosen in the address, else
+ * the one a visitor gets without asking; with none, statistics are kept (nothing to hide).
+ */
+export function shownSeasonKeepsStats(path: string, seasons: readonly PublicSeason[]): boolean {
+  const query = new URLSearchParams(path.split('#')[0]?.split('?')[1] ?? '');
+  const shown =
+    chooseSeason(seasons, query.get('season') ?? undefined) ?? chooseSeason(seasons, undefined);
+  return shown?.finalScoreOnly !== true;
+}

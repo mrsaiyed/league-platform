@@ -18,6 +18,8 @@ export const enAdminGames = {
   'admin.boxScore.empty': '–',
   'admin.boxScore.error.did-not-play-has-stats':
     'A player marked as not playing has numbers. Tick “Played” or clear the numbers.',
+  'admin.boxScore.error.final-score-only':
+    'This sport keeps the final score only, so this game has no box score. Enter its score on Games.',
   'admin.boxScore.error.game-is-tracked':
     'This game was scored with the live tracker, so it is corrected there.',
   'admin.boxScore.error.game-not-decided': 'That game is not final, so there is nothing to reopen.',
@@ -40,6 +42,9 @@ export const enAdminGames = {
     'This league does not let scorekeepers reopen a result. Only a league admin or a scheduler can.',
   'admin.boxScore.error.season-archived':
     "This game's season is archived, so it is read-only. Nothing was saved. Reopen the game with a reason first (a correction).",
+  // A game of a sport with no tracker (step 2.291): its page has no grid.
+  'admin.boxScore.finalScoreOnly':
+    'This sport keeps the final score only: no box score. Enter the score on Games.',
   'admin.boxScore.help':
     'Type what the paper sheet shows, and tick each player who played. Leave a column empty if the sheet did not keep it: it then does not count in anyone’s averages. In a column you fill in, an empty box counts as 0.',
   'admin.boxScore.jersey': '#{number}',
@@ -121,6 +126,8 @@ export const enAdminGames = {
   'admin.boxScore.title': 'Box score: {away} at {home}',
   // A postponed or cancelled game's own page, which has no box score (step 2.158).
   'admin.boxScore.titleCalledOff': '{away} at {home}',
+  // A game of a sport with no tracker: its own page, with no box score (step 2.291).
+  'admin.boxScore.titleFinalScoreOnly': '{away} at {home}',
   // Step 2.65 (T6 §8, T-122, T-405): a tracked game's box score edited in a grid; each
   // change is saved as a play, so the game's list of plays still explains the numbers.
   'admin.boxScore.tracked.added.foul': 'Added a foul for {name}.',
@@ -426,6 +433,7 @@ export const enAdminGames = {
     'Postponed games, oldest first. Give each a new date here; it waits here until the schedule with its new date is published.',
   'admin.games.waiting.title': 'Waiting for a new date',
   'admin.games.way.fill': 'Fill in stats',
+  'admin.games.way.finalScore': 'Enter the final score',
   'admin.games.way.live': 'Live',
   'admin.games.weekEmpty': 'No more games in the next six days.',
   'admin.games.weekTitle': 'This week',

@@ -551,3 +551,22 @@ describe('overtime on the result (P7 §5.6, step 2.200)', () => {
     });
   });
 });
+
+describe('a sport with no tracker (step 2.291 fix 1, T-933)', () => {
+  it('refuses ending a game its tracker scored before the league took such a sport, writing nothing', async () => {
+    const t = setUp();
+    await underWay(t);
+    for (const season of t.db.state.seasons) season.sportKey = 'soccer';
+    const before = structuredClone(t.db.state.liveLines);
+    // The tablet's own account, whose session still holds the game.
+    const result = await endTrackedGame(
+      t.as(scorekeeperId),
+      { gameId, version: versionOf(t) },
+      t.deps,
+    );
+    expect(result).toEqual({ ok: false, error: { code: 'final-score-only' } });
+    expect(t.db.state.games[0]).toMatchObject({ status: 'live' });
+    expect(t.db.state.liveLines).toEqual(before);
+    expect(t.db.state.events.some((e) => e.type === 'end')).toBe(false);
+  });
+});
