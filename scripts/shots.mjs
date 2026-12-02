@@ -1076,12 +1076,17 @@ function measureContrast() {
           continue;
         }
         for (const box of boxes) {
+          // The words' own color under the pointer too, where the same rule changes it.
           const probe = document.createElement('span');
           probe.style.background = value;
+          const color = rule.style.getPropertyValue('color');
+          if (color) probe.style.color = color;
           box.append(probe);
           const fill = parse(getComputedStyle(probe).backgroundColor);
+          const ink = color ? parse(getComputedStyle(probe).color) : null;
           probe.remove();
-          if (fill && fill[3] > 0) hoverFills.set(box, [...(hoverFills.get(box) ?? []), fill]);
+          const at = { fill, ink, rest: getComputedStyle(box).color };
+          if (fill && fill[3] > 0) hoverFills.set(box, [...(hoverFills.get(box) ?? []), at]);
         }
       }
     }
@@ -1093,10 +1098,21 @@ function measureContrast() {
   const groundsOf = (element) => {
     const swaps = [null];
     for (let node = element; node; node = node.parentElement) {
-      for (const fill of hoverFills.get(node) ?? []) swaps.push({ node, fill });
+      for (const at of hoverFills.get(node) ?? []) swaps.push({ node, ...at });
     }
-    return swaps.flatMap((swap) => groundsAt(element, swap));
+    // A ground under the pointer carries the words' color there (`ink`), where the rule
+    // changes it for the box and the words take the box's color.
+    const own = getComputedStyle(element).color;
+    return swaps.flatMap((swap) =>
+      groundsAt(element, swap).map((ground) =>
+        swap?.ink && (swap.node === element || own === swap.rest)
+          ? Object.assign(ground, { ink: swap.ink })
+          : ground,
+      ),
+    );
   };
+  /** The words' color on a ground: their own, or theirs under the pointer there. */
+  const inkOn = (ink, ground) => ground.ink ?? ink;
   const groundsAt = (element, swap) => {
     const layers = [];
     for (let node = element; node; node = node.parentElement) {
@@ -1156,7 +1172,7 @@ function measureContrast() {
     const ink = parse(element instanceof SVGElement ? style.fill : style.color);
     if (!ink) continue;
     const grounds = groundsOf(element);
-    const worst = Math.min(...grounds.map((g) => ratio(over(ink, g), g)));
+    const worst = Math.min(...grounds.map((g) => ratio(over(inkOn(ink, g), g), g)));
     const size = parseFloat(style.fontSize);
     const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
     const needs = large ? 3 : 4.5;
@@ -1165,10 +1181,10 @@ function measureContrast() {
       lowest = { ratio: worst, what: `${nameOf(element)} "${words.slice(0, 24)}"` };
     if (worst < needs) {
       const ground = grounds.reduce((a, b) =>
-        ratio(over(ink, a), a) < ratio(over(ink, b), b) ? a : b,
+        ratio(over(inkOn(ink, a), a), a) < ratio(over(inkOn(ink, b), b), b) ? a : b,
       );
       short.push(
-        `text ${worst.toFixed(2)} (needs ${needs}): ${nameOf(element)} "${words.slice(0, 30)}" ${hex(over(ink, ground))} on ${hex(ground)}, ${size}px`,
+        `text ${worst.toFixed(2)} (needs ${needs}): ${nameOf(element)} "${words.slice(0, 30)}" ${hex(over(inkOn(ink, ground), ground))} on ${hex(ground)}, ${size}px`,
       );
     }
   }
@@ -1176,7 +1192,7 @@ function measureContrast() {
   // its own: measured as the box's own words are (step 2.190).
   const measureText = (element, ink, size, weight, words) => {
     const grounds = groundsOf(element);
-    const worst = Math.min(...grounds.map((g) => ratio(over(ink, g), g)));
+    const worst = Math.min(...grounds.map((g) => ratio(over(inkOn(ink, g), g), g)));
     const large = size >= 24 || (size >= 18.66 && weight >= 700);
     const needs = large ? 3 : 4.5;
     texts += 1;
@@ -1184,10 +1200,10 @@ function measureContrast() {
       lowest = { ratio: worst, what: `${nameOf(element)} "${words.slice(0, 24)}"` };
     if (worst < needs) {
       const ground = grounds.reduce((a, b) =>
-        ratio(over(ink, a), a) < ratio(over(ink, b), b) ? a : b,
+        ratio(over(inkOn(ink, a), a), a) < ratio(over(inkOn(ink, b), b), b) ? a : b,
       );
       short.push(
-        `text ${worst.toFixed(2)} (needs ${needs}): ${nameOf(element)} "${words.slice(0, 30)}" ${hex(over(ink, ground))} on ${hex(ground)}, ${size}px`,
+        `text ${worst.toFixed(2)} (needs ${needs}): ${nameOf(element)} "${words.slice(0, 30)}" ${hex(over(inkOn(ink, ground), ground))} on ${hex(ground)}, ${size}px`,
       );
     }
   };
@@ -1235,7 +1251,7 @@ function measureContrast() {
     if (worst < lowest.ratio) lowest = { ratio: worst, what };
     if (worst < 4.5) {
       const ground = grounds.reduce((a, b) =>
-        ratio(over(ink, a), a) < ratio(over(ink, b), b) ? a : b,
+        ratio(over(inkOn(ink, a), a), a) < ratio(over(inkOn(ink, b), b), b) ? a : b,
       );
       short.push(
         `text ${worst.toFixed(2)} (needs 4.5): ${what} ${hex(over(ink, ground))} on ${hex(ground)}`,
