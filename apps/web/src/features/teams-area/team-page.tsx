@@ -67,7 +67,7 @@ import {
 import { LeagueField, Notice, Section, Swatch } from './parts.tsx';
 import { answerQueryOf } from './answer-notice.ts';
 import { RosterLineName } from './roster-line-name.tsx';
-import { namesPrograms, teamWithSeason } from './teams-season.ts';
+import { namesPrograms, teamsOfSeasonUrl, teamWithSeason } from './teams-season.ts';
 
 import { IntoView, ListForm, SaidLine, takeNotice } from '../list-forms/index.ts';
 import { requestTokenField } from '../../server/same-request.ts';
@@ -141,7 +141,7 @@ export async function TeamPage({
   const ruleNotes =
     seasonRead?.ok === true ? rosterRuleNotes(lines, seasonRead.value.rules.rosters) : [];
   // Back to the list of the team's own season (step 2.293), its program's.
-  const listUrl = `${leagueUrl(here, 'admin-area', { area: 'teams' })}?${new URLSearchParams({ season: season.slug }).toString()}`;
+  const listUrl = teamsOfSeasonUrl(here, season.slug);
   // Its program, said to someone who manages more than one (S-288).
   const programLine =
     found !== undefined && namesPrograms(found.seasons) ? (

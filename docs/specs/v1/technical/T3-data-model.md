@@ -74,6 +74,8 @@ Every league gets one program with `is_default` set when it is created. Single-p
 
 `seasons.logo` is not built yet: it will link to an uploaded image, so it waits for the `assets` table (section 10). `seasons.unique_jerseys` is worked out from the rules document (`rosters.uniqueJerseys`), so the switch has one home and a real column the database enforces (T-44, record 022).
 
+A season's short name is unique in its league while not in the bin, as its address names it by that name alone (`?season=`): the commands that make a season refuse one a season of another program has (T-929). The database's index is still per program (0003 `seasons_slug_key`) until a later migration makes it league-wide.
+
 A division's parent is in the same season, and a division is never its own ancestor. A court stays at its venue. Names are unique where people pick by name: a division among its siblings in its season, a venue in its league, a court at its venue, while not in the bin. Divisions, venues and courts go to the bin (`deleted_at`).
 
 **Setting values** (T5 section 6, T-231, [decision record 019](../../../architecture/decisions/019-where-setting-values-are-stored.md)). Settings are declared in code; `setting_values` holds only the values an admin has set, one per key at each place (the league, one program or one season). "Not set" is no row, so clearing a value removes it and the lookup falls back to the next level. `value` is a small versioned document whose version is the setting's declared format; the declaration's schema checks what is inside.

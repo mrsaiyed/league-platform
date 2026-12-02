@@ -137,6 +137,7 @@ export async function runStartSeason(
         error.question,
       );
     case 'season-slug-taken':
+    case 'season-slug-in-other-program':
       return refused(error.code, 'slug');
     default:
       return refused(error.code, undefined);

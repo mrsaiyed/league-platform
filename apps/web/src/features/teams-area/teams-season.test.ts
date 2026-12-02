@@ -33,13 +33,28 @@ describe('which season Admin → Teams shows (step 2.293)', () => {
     expect(chooseTeamsSeason([], 'girls-2026')).toEqual({ kind: 'not-yours' });
   });
 
-  it('with none asked, shows the first current one, else the first', () => {
+  it('with none asked, shows the first current one, else none: the way to start one (fix 1)', () => {
     expect(chooseTeamsSeason([boysOld, girls], undefined)).toEqual({
       kind: 'season',
       season: girls,
     });
-    expect(chooseTeamsSeason([boysOld], undefined)).toEqual({ kind: 'season', season: boysOld });
+    // Between seasons the "start a season" prompt stays; boys-2025 is reached by asking.
+    expect(chooseTeamsSeason([boysOld], undefined)).toEqual({ kind: 'none' });
     expect(chooseTeamsSeason([], undefined)).toEqual({ kind: 'none' });
+  });
+
+  it('of two programs sharing a short name (made before T-929), the first: the newest', () => {
+    const boysShared = { ...season('2026-27', 'boys', true), id: 'boys-shared' };
+    const girlsShared = { ...season('2026-27', 'girls', true), id: 'girls-shared' };
+    expect(chooseTeamsSeason([girlsShared, boysShared], '2026-27')).toEqual({
+      kind: 'season',
+      season: girlsShared,
+    });
+    // An admin of the boys' program only is given theirs, never the girls'.
+    expect(chooseTeamsSeason([boysShared], '2026-27')).toEqual({
+      kind: 'season',
+      season: boysShared,
+    });
   });
 
   it('reads the first ?season= given, and nothing from an empty one', () => {

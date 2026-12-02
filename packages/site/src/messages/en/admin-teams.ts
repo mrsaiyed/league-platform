@@ -125,8 +125,9 @@ export const enAdminTeams = {
   'adminTeams.none': 'No teams yet.',
   // Step 2.293: a season asked for on Teams that is not one this person may manage the
   // teams of (another program's, for an admin limited to one): said, nothing of it shown.
-  'adminTeams.notYourSeason':
-    "You do not manage the teams of this season's program. Choose one of your seasons above.",
+  'adminTeams.notYourSeason': 'This is not a season whose teams you manage.',
+  // Fix 1: the way out of that panel, to Teams with no season asked (their current one).
+  'adminTeams.notYourSeason.back': 'Show your teams',
   'adminTeams.openRoster': 'Roster',
   'adminTeams.ownColors': "The league's own colors",
   // A person's name as the Teams screens show it; a language may put the parts the other way.

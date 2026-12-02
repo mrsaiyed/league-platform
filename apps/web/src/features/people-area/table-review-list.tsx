@@ -1,9 +1,9 @@
 // Admin → People `?added=table`: the players added at a scorer's table who wait for review
 // (step 2.71; P7 §5.2, S-6, S-45, S-261). Each with their number, team and the game they
 // were added at, their name boxes, "Confirm" and "Send to the bin". Read with the teams
-// command `teams.list_table_players`, so only a role that manages the season's rosters
-// sees it; for any other the list is not drawn. Names only, never a private field (R-16).
-import { leagueUrl, listTablePlayers, type CommandContext } from '@srleagues/core';
+// command `teams.list_table_players`, for every current season the person manages (one per
+// program, step 2.293 fix 1), so only a role that manages a season's rosters sees its lines; for any other the list is not drawn. Names only, never a private field (R-16).
+import { leagueUrl, type CommandContext } from '@srleagues/core';
 import { EmptyPanel } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
 import { momentDayText } from '../../server/game-when.ts';
@@ -12,6 +12,7 @@ import { requestTokenField } from '../../server/same-request.ts';
 import { rosterName } from '../teams-area/index.ts';
 import { reviewTablePlayerAction } from './actions.ts';
 import { TableReviewForm } from './table-review-form.tsx';
+import { tablePlayersOfCurrentSeasons } from './teams-of-people.ts';
 
 /** The anchor of one walk-up's line, so a refusal's page comes back to it. */
 export const walkUpAnchor = (rosterEntryId: string) => `walk-up-${rosterEntryId}`;
@@ -24,10 +25,9 @@ export async function TableReviewList({
   readonly league: { readonly id: string; readonly slug: string };
 }) {
   const ports = await webPorts();
-  const season = await ports.adminTeams.currentSeason(context);
-  if (season === undefined) return null;
-  const read = await listTablePlayers(context, { seasonId: season.id }, ports.adminTeams.deps);
-  if (!read.ok) return null;
+  // Every current season this person manages, one per program (step 2.293 fix 1).
+  const read = await tablePlayersOfCurrentSeasons(context, ports.adminTeams);
+  if (read === undefined) return null;
   // The game's day in the league's own zone, by the one time helper (step 2.165).
   const { timeZone } = await ports.publicSchedule.clockOf(league.id);
   const times = { locale, timeZone };
@@ -42,11 +42,11 @@ export async function TableReviewList({
     <section className="staff-panel admin-team-part" data-table-review="true">
       <h2>{t('adminPeople.tableReview.title')}</h2>
       <p className="staff-quiet">{t('adminPeople.tableReview.sub')}</p>
-      {read.value.length === 0 ? (
+      {read.lines.length === 0 ? (
         <EmptyPanel text={t('adminPeople.tableReview.none')} />
       ) : (
         <ul className="staff-rows" aria-label={t('adminPeople.tableReview.label')}>
-          {read.value.map((line) => (
+          {read.lines.map((line) => (
             <li
               key={line.rosterEntryId}
               id={walkUpAnchor(line.rosterEntryId)}

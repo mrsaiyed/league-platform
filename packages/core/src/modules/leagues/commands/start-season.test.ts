@@ -99,4 +99,21 @@ describe('startSeason with the game rules asked', () => {
     await startSeason(as(ownerId), input, deps);
     expect(rulesOf(db)).toBeUndefined();
   });
+
+  it("refuses a short name another program's season has, making nothing (T-929)", async () => {
+    const programs = [
+      { id: 'program-default', slug: 'boys', isDefault: true },
+      { id: 'program-girls', slug: 'girls', isDefault: false },
+    ];
+    const seasons = [
+      { id: 'season-girls', programId: 'program-girls', slug: 'spring-2027', isCurrent: true },
+    ];
+    const { db, deps, as } = memoryLeagues({ programs, seasons });
+    expect(await startSeason(as(ownerId), input, deps)).toEqual({
+      ok: false,
+      error: { code: 'season-slug-in-other-program' },
+    });
+    expect(db.state.seasons).toHaveLength(1);
+    expect(db.state.activity).toEqual([]);
+  });
 });

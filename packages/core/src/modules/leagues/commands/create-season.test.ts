@@ -61,6 +61,22 @@ describe('createSeason', () => {
     expect(db.state.seasons.map((s) => s.programId)).toEqual([programA]);
   });
 
+  it("refuses a short name another program's season has (T-929)", async () => {
+    const programs = [
+      { id: 'program-default', slug: 'main', isDefault: true },
+      { id: programA, slug: 'youth', isDefault: false },
+    ];
+    const { db, deps, as } = memoryLeagues({ programs });
+    const add = (programId?: string) =>
+      createSeason(as(ownerId), { programId, slug: 'fall', name: 'Fall' }, deps);
+    expect(await add(programA)).toMatchObject({ ok: true });
+    expect(await add(undefined)).toEqual({
+      ok: false,
+      error: { code: 'season-slug-in-other-program' },
+    });
+    expect(db.state.seasons.map((s) => s.programId)).toEqual([programA]);
+  });
+
   it('refuses even that admin while the league is archived or suspended (U-9)', async () => {
     for (const status of ['archived', 'suspended'] as const) {
       const programs = [{ id: programA, slug: 'youth', isDefault: false }];
