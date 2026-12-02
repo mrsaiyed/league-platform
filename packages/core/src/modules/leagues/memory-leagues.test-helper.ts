@@ -294,7 +294,13 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
         leagueTexts: async () =>
           s.league === undefined
             ? undefined
-            : (s.texts ?? { description: null, about: null, rules: null, contactLink: null }),
+            : (s.texts ?? {
+                description: null,
+                about: null,
+                rules: null,
+                contactLink: null,
+                showContactEmail: false,
+              }),
         setTexts: async (texts, version) => {
           const next = bump(version);
           if (next === undefined || s.league === undefined) return undefined;

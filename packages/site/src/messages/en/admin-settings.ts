@@ -207,7 +207,7 @@ export const enAdminSettings = {
   'adminSettings.saved.settingCleared': '{setting} is back to its default.',
   'adminSettings.saved.shortName':
     'Saved: the short name. The old address forwards to the new one for 12 months.',
-  'adminSettings.saved.site': "Saved: your site's description, About, Rules and contact link.",
+  'adminSettings.saved.site': "Saved: your site's description, About, Rules and contact.",
   'adminSettings.saved.whoPlays': 'Saved: who plays.',
   'adminSettings.saved.words': "Saved: your league's own words.",
   // Beside a box when someone else changed the league meanwhile (T-399).
@@ -241,7 +241,7 @@ export const enAdminSettings = {
     'Who your league is, in paragraphs. A blank line starts a new paragraph. Left empty, your site has no About page.',
   'adminSettings.site.contactLink': 'Contact link',
   'adminSettings.site.contactLink.help':
-    'One web address starting with https://, such as your social page. Shown with your contact email at the foot of every page.',
+    'One web address starting with https://, such as your social page. Shown at the foot of every page.',
   'adminSettings.site.description': 'Description',
   'adminSettings.site.description.help': "One line, shown under your league's name on its home.",
   'adminSettings.site.intro':
@@ -250,6 +250,7 @@ export const enAdminSettings = {
   'adminSettings.site.rules.help':
     "Your league's rules, in paragraphs. Left empty, your site has no Rules page.",
   'adminSettings.site.save': 'Save your site',
+  'adminSettings.site.showContactEmail': 'Show our contact email on the site',
   'adminSettings.site.title': 'Your site',
   'adminSettings.usingDefault': 'Now: the default.',
   'adminSettings.usingOwn': 'Now: set for this league.',

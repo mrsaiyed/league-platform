@@ -95,6 +95,7 @@ export async function generateMetadata({ params }: LeagueRouteProps): Promise<Me
     path,
     { signedIn: view.context.account !== null, runsTheLeague: view.runsTheLeague },
     shownHere().adminArea,
+    ownTextPages.filter((page) => paragraphsOf(site.texts?.[page]).length > 0),
   );
   return {
     ...(words === null ? {} : leaguePageMetadata(site.name, words)),

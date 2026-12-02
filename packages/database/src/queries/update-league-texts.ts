@@ -16,6 +16,7 @@ export async function updateLeagueTexts(
       site_about: texts.about,
       site_rules: texts.rules,
       site_contact_link: texts.contactLink,
+      site_show_contact_email: texts.showContactEmail,
     })
     .where('id', '=', scope.leagueId)
     .where('version', '=', version)

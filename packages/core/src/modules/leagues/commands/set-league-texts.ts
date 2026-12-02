@@ -1,10 +1,12 @@
 // League settings → Your site (step 2.285, P5, T-922, S-283): the owner or an admin gives
 // the league's own words for its site: a one-line description under its name on its home,
-// an About page, a Rules page and one contact link shown with its contact email. Each is
-// optional: a box left empty is none, and an empty About or Rules leaves no page in the
+// an About page, a Rules page, one contact link, and whether the league's contact email is
+// shown beside it (S-283: off until ticked). Each is optional: a box left empty is none, and an empty About or Rules leaves no page in the
 // menu. Plain text only, paragraphs and line breaks; the pages show it escaped, never as
 // HTML. Not in an archived or suspended league (U-9: read-only). The save names the
-// version it started from (T-46). Kept in four columns of `leagues` (0054).
+// version it started from (T-46). Kept in five columns of `leagues` (0054), whose checks
+// refuse the same characters as this command, written out the same way: a text the table
+// would refuse is refused here first, in words (invalid-input), never as a failed save.
 import { z } from 'zod';
 import { recordActivity } from '../../access/index.ts';
 import { defineCommand, fail, ok, type Result } from '../../../command/index.ts';
@@ -20,9 +22,17 @@ export const leagueTextLimits = {
   about: 8000,
   rules: 8000,
   contactLink: 500,
-} as const satisfies Readonly<Record<keyof LeagueTexts, number>>;
+} as const satisfies Readonly<Record<Exclude<keyof LeagueTexts, 'showContactEmail'>, number>>;
 
-const textKeys = ['description', 'about', 'rules', 'contactLink'] as const;
+const textKeys = ['description', 'about', 'rules', 'contactLink', 'showContactEmail'] as const;
+
+/** Not text in About and Rules: control characters but the tab and the line break (0054). */
+const notParagraphText = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+/** Not text in the description: every control character and the line and paragraph separators. */
+const notLineText = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+/** A web address: http or https, then no space, control or invisible formatting character. */
+const webAddressPattern =
+  /^https?:\/\/[^\u0000-\u0020\u007f-\u00a0\u00ad\u1680\u2000-\u200f\u2028-\u202f\u205f-\u2064\u2066-\u206f\u3000\ufeff]+$/i;
 
 /** Text as typed, with "\r\n" kept as "\n" and no spaces around it; empty is none. */
 const kept = (value: string): string | null => {
@@ -36,7 +46,7 @@ const paragraphs = (max: number) =>
     .string()
     .transform(kept)
     .refine((text) => text === null || text.length <= max, { message: 'too long' })
-    .refine((text) => text === null || !/[\u0000-\u0008\u000b-\u001f\u007f]/.test(text), {
+    .refine((text) => text === null || !notParagraphText.test(text), {
       message: 'a character that is not text',
     });
 
@@ -46,7 +56,7 @@ const oneLine = (max: number) =>
     .string()
     .transform(kept)
     .refine((text) => text === null || text.length <= max, { message: 'too long' })
-    .refine((text) => text === null || !/[\u0000-\u001f\u007f]/.test(text), {
+    .refine((text) => text === null || !notLineText.test(text), {
       message: 'one line only',
     });
 
@@ -57,7 +67,7 @@ const webAddress = z
   .refine(
     (text) =>
       text === null ||
-      (text.length <= leagueTextLimits.contactLink && /^https?:\/\/[^\s]+$/i.test(text)),
+      (text.length <= leagueTextLimits.contactLink && webAddressPattern.test(text)),
     { message: 'a web address starting with https://' },
   )
   .transform((text) => (text === null ? null : text.replace(/^https?/i, (s) => s.toLowerCase())));
@@ -70,6 +80,7 @@ export const setLeagueTexts = defineCommand({
     about: paragraphs(leagueTextLimits.about),
     rules: paragraphs(leagueTextLimits.rules),
     contactLink: webAddress,
+    showContactEmail: z.boolean(),
     version: z.number().int().positive(),
   }),
   allowed: (context, _input, tx: LeaguesTx) => mayEditLeague(context, tx),
@@ -93,6 +104,7 @@ export const setLeagueTexts = defineCommand({
       about: input.about,
       rules: input.rules,
       contactLink: input.contactLink,
+      showContactEmail: input.showContactEmail,
     };
     const changed = textKeys.filter((key) => before[key] !== next[key]);
     if (changed.length === 0) return ok({ version: league.version });

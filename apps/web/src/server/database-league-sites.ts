@@ -82,8 +82,13 @@ export function databaseLeagueSites(
       found.wording === undefined || Object.keys(found.wording).length === 0
         ? {}
         : { wording: found.wording };
-    // The league's own site texts (step 2.285), only when it wrote any or has a contact email.
-    const texts = found.texts === undefined ? {} : { texts: found.texts };
+    // The league's own site texts (step 2.285), only when it wrote any or shows its email.
+    const kept = found.texts;
+    const written =
+      kept !== undefined &&
+      (kept.showContactEmail ||
+        [kept.description, kept.about, kept.rules, kept.contactLink].some((text) => text !== null));
+    const texts = written ? { texts: kept } : {};
     if (found.published === undefined) return { name: found.name, ...words, ...texts };
     const checked = parseDesignDocument(found.published.design);
     if (checked.ok) return { name: found.name, design: checked.design, ...words, ...texts };

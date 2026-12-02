@@ -82,6 +82,7 @@ import {
   updateLeagueAudience,
   updateLeagueName,
   updateLeagueProfile,
+  updateLeagueTexts,
   updateLeagueWording,
   updateLeagueSetup,
   updateLeagueStatus,
@@ -183,6 +184,23 @@ registerIsolationCase({
 });
 
 registerIsolationCase({
+  subject: updateLeagueTexts,
+  name: "keep the scope's league's own site texts (step 2.285)",
+  run: (scope) =>
+    updateLeagueTexts(
+      scope,
+      {
+        description: 'Harness nights',
+        about: 'About the harness.',
+        rules: null,
+        contactLink: 'https://social.example.org/harness',
+        showContactEmail: true,
+      },
+      1,
+    ),
+});
+
+registerIsolationCase({
   subject: updateLeagueWording,
   name: "keep the scope's league's own words (step 2.139)",
   run: (scope) => updateLeagueWording(scope, { division: { one: 'Harness group' } }, 1),
@@ -238,6 +256,7 @@ registerCommandCase(setLeagueTexts, harnessTx, {
     about: 'About the harness league.',
     rules: '',
     contactLink: 'https://social.example.org/harness',
+    showContactEmail: true,
     version: 1,
   }),
 });

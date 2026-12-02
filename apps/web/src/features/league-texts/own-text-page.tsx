@@ -3,7 +3,7 @@
 // not written it has no such page (and no menu entry): its address is "not found".
 import { PageHead } from '@srleagues/ui';
 import { notFound } from 'next/navigation';
-import { leagueSites, siteOf } from '../../server/league-site.ts';
+import { siteOfThisRequest } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import type { OwnTextPage } from '../shell/index.ts';
@@ -20,7 +20,9 @@ export async function OwnTextPageView({
   readonly page: OwnTextPage;
 }) {
   const view = await loadLeaguePage(league, 'site');
-  const { texts } = await siteOf(view.context.league, await leagueSites());
+  const { id, slug } = view.context.league;
+  // The request's one read of the site, as the menu's (T-922): the two never disagree.
+  const { texts } = await siteOfThisRequest(id, slug);
   const paragraphs = paragraphsOf(texts?.[page]);
   if (paragraphs.length === 0) return notFound();
   return (

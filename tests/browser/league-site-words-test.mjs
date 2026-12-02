@@ -80,7 +80,11 @@ const signedIn = async (javaScriptEnabled) => {
 
 const save = async (page, values) => {
   await page.goto(settings, limit);
-  for (const [name, value] of Object.entries(values)) await box(page, name).fill(value, limit);
+  for (const [name, value] of Object.entries(values)) {
+    // A tick is set, a box is typed into.
+    if (typeof value === 'boolean') await box(page, name).setChecked(value, limit);
+    else await box(page, name).fill(value, limit);
+  }
   return settingAnswer(page, section, saveButton(page), 60_000);
 };
 
@@ -113,7 +117,8 @@ if (browser) {
     const contactText = (await contact.innerText(limit)).trim();
     const href = await contact.locator(`a[href="${texts.contactLink}"]`).count();
     note('the foot shows the contact link', href === 1, contactText);
-    note('the contact link stands with an email', contactText.includes('@'), contactText);
+    // S-283 (fix round 1): the email is shown only when ticked, never with the link alone.
+    note('the contact link stands alone, no email', !contactText.includes('@'), contactText);
     const links = await menuLinks(page);
     note('the menu holds About', links.includes(`/${league}/about`), links.join(' '));
     note('the menu holds Rules', links.includes(`/${league}/rules`), links.join(' '));
@@ -143,14 +148,18 @@ if (browser) {
 
   await step('scripts on: About emptied leaves no menu entry and no page', async () => {
     const page = await signedIn(true);
-    const answer = await save(page, { about: '' });
+    const answer = await save(page, { about: '', showContactEmail: true });
     note('scripts on: the save is said', answer.saved, answer.text);
     await page.goto(`${origin}/${league}`, limit);
     const links = await menuLinks(page);
     note('the menu has no About', !links.includes(`/${league}/about`), links.join(' '));
     note('the menu still holds Rules', links.includes(`/${league}/rules`), links.join(' '));
+    const contactText = (await page.locator('[data-league-contact]').innerText(limit)).trim();
+    note('ticked, the contact email is shown', contactText.includes('@'), contactText);
     const about = await page.goto(`${origin}/${league}/about`, limit);
     note('an empty About is not found', about?.status() === 404, String(about?.status()));
+    const title = await page.title();
+    note('an empty About has no About tab title', !title.includes('About'), title);
     await page.context().close();
   });
 }

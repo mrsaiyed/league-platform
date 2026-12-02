@@ -398,7 +398,7 @@ const reviewedFiles = new Map(
     ['list-earlier-rounds.ts', 3, '#1:c16e2061 #2:101d4ef4 #3:0140c76a'],
     ['list-export-games.ts', 5, '#1:025837c1 #2:3a26941c #3:cb9f519c #4:6d259e1b #5:68888d85'],
     ['list-export-rosters.ts', 4, '#1:fed4c176 #2:c714c8c6 #3:ecd1e994 #4:6a554cd0'],
-    ['list-export-settings.ts', 3, '#1:9ada63e6 #2:7459a140'],
+    ['list-export-settings.ts', 4, '#1:9ada63e6 #2:7459a140'],
     ['list-export-standings.ts', 4, '#1:508c996b #2:626d3da1 #3:bb5f63b7 #4:44f9f437'],
     ['list-export-statistics.ts', 5, '#1:6f8a026e #2:df065df8 #3:f7ac2cae #4:4f462904 #5:b4d3ed98'],
     ['list-export-teams.ts', 3, '#1:b073d3c0 #2:ee0a2301 #3:b49125b2'],

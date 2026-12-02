@@ -47,6 +47,18 @@ describe('a league page tab title (step 2.134)', () => {
     );
   });
 
+  it('names About and Rules only when written: an empty one is "not found" (step 2.285)', () => {
+    const about = leagueUrl(league, 'about');
+    const rules = leagueUrl(league, 'rules');
+    expect(pageWordsAt(league, name, about, visitor, all)).toBeNull();
+    expect(pageWordsAt(league, name, rules, visitor, all, ['about'])).toBeNull();
+    expect(pageWordsAt(league, name, about, visitor, all, ['about'])).toEqual({
+      name: 'About',
+      sentence: 'About North Valley League: who it is.',
+    });
+    expect(pageWordsAt(league, name, rules, visitor, all, ['rules'])?.name).toBe('Rules');
+  });
+
   it('builds every title whole, so no name is garbled by a template (review L4)', () => {
     const odd = "50%s Club $& A$'B";
     expect(titleAt(leagueUrl(league, 'schedule'), odd)).toBe(`Schedule · ${odd}`);

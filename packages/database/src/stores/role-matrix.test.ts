@@ -2855,6 +2855,7 @@ const rows: readonly Row[] = [
         about: 'About the made-up league.',
         rules: 'Made-up rules.',
         contactLink: 'https://social.example.org/matrix',
+        showContactEmail: true,
         version: 1,
       },
     }),

@@ -64,7 +64,7 @@ export const leaguePages = {
   /** The league's own About and Rules texts (step 2.285), each a page when it is filled. */
   about: { path: ['about'], level: 'league' },
   rules: { path: ['rules'], level: 'league' },
-  /** A page the admin made (About, Rules): `/{league}/{page}`. */
+  /** A page the admin made with the page builder (not built yet): `/{league}/{page}`. */
   page: { path: [':page'], level: 'league' },
   admin: { path: ['admin'], level: 'private' },
   /** An area of the admin, and optionally a page inside it (`subpath`). */

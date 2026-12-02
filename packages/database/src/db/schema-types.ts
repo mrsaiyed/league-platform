@@ -292,6 +292,7 @@ export interface LeaguesTable {
   site_about: string | null;
   site_rules: string | null;
   site_contact_link: string | null;
+  site_show_contact_email: Generated<boolean>;
 }
 
 export interface LogosTable {

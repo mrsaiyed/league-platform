@@ -11,6 +11,7 @@ const texts = {
   about: 'We play on Fridays.\r\n\r\nEveryone is welcome.',
   rules: 'Two halves of 20 minutes.',
   contactLink: 'https://social.example.org/our-league',
+  showContactEmail: false,
 };
 
 function setUp(status: 'draft' | 'archived' = 'draft') {
@@ -32,6 +33,7 @@ describe('setLeagueTexts', () => {
       about: 'We play on Fridays.\n\nEveryone is welcome.',
       rules: 'Two halves of 20 minutes.',
       contactLink: 'https://social.example.org/our-league',
+      showContactEmail: false,
     });
     expect(db.state.activity).toMatchObject([
       {
@@ -54,8 +56,20 @@ describe('setLeagueTexts', () => {
 
   it('an empty box is none', async () => {
     const { db, deps } = setUp();
-    db.state.texts = { description: 'Old', about: 'Old', rules: 'Old', contactLink: null };
-    const none = { description: ' ', about: '', rules: '\n', contactLink: '' };
+    db.state.texts = {
+      description: 'Old',
+      about: 'Old',
+      rules: 'Old',
+      contactLink: null,
+      showContactEmail: false,
+    };
+    const none = {
+      description: ' ',
+      about: '',
+      rules: '\n',
+      contactLink: '',
+      showContactEmail: false,
+    };
     expect(await setLeagueTexts(owner, { ...none, version: 3 }, deps)).toMatchObject({
       ok: true,
     });
@@ -64,7 +78,17 @@ describe('setLeagueTexts', () => {
       about: null,
       rules: null,
       contactLink: null,
+      showContactEmail: false,
     });
+  });
+
+  it('keeps whether the contact email is shown, off until ticked (S-283)', async () => {
+    const { db, deps } = setUp();
+    db.state.texts = { ...texts, description: 'Friday nights since 2015', about: 'A', rules: 'R' };
+    const typed = { ...texts, about: 'A', rules: 'R', showContactEmail: true, version: 3 };
+    expect(await setLeagueTexts(owner, typed, deps)).toMatchObject({ ok: true });
+    expect(db.state.texts?.showContactEmail).toBe(true);
+    expect(db.state.activity).toMatchObject([{ details: { changed: 'showContactEmail' } }]);
   });
 
   it('changes nothing and logs nothing when the texts are the same', async () => {
@@ -74,6 +98,7 @@ describe('setLeagueTexts', () => {
       about: 'We play on Fridays.\n\nEveryone is welcome.',
       rules: 'Two halves of 20 minutes.',
       contactLink: 'https://social.example.org/our-league',
+      showContactEmail: false,
     };
     expect(await setLeagueTexts(owner, { ...texts, version: 3 }, deps)).toEqual({
       ok: true,
@@ -88,6 +113,21 @@ describe('setLeagueTexts', () => {
     ['an About too long', { about: 'A'.repeat(8001) }],
     ['Rules too long', { rules: 'R'.repeat(8001) }],
     ['a control character in About', { about: 'Bell \u0007' }],
+    // Each class the table's checks refuse (0054), refused here in words first (review M1).
+    ['a vertical tab in About', { about: 'One\u000bTwo' }],
+    ['a C1 control character in About', { about: 'Next\u0085line' }],
+    ['a C1 control character in Rules', { rules: 'Escape \u009b' }],
+    ['DEL in Rules', { rules: 'Delete \u007f' }],
+    ['a tab in the description', { description: 'One\tTwo' }],
+    ['a C1 control character in the description', { description: 'Next\u0085line' }],
+    ['a line separator in the description', { description: 'One\u2028Two' }],
+    ['a paragraph separator in the description', { description: 'One\u2029Two' }],
+    ['a control character in the contact link', { contactLink: 'https://example.org/\u0001' }],
+    ['a C1 control character in the contact link', { contactLink: 'https://example.org/\u0085' }],
+    ['a right-to-left override in the link', { contactLink: 'https://example.org/\u202egpj' }],
+    ['a zero-width space in the link', { contactLink: 'https://example.org/a\u200bb' }],
+    ['a no-break space in the link', { contactLink: 'https://example.org/a\u00a0b' }],
+    ['a contact link of the scheme alone', { contactLink: 'https://' }],
     ['a contact link that is not a web address', { contactLink: 'javascript:alert(1)' }],
     ['a contact link with a space', { contactLink: 'https://example.org/a b' }],
     ['a contact link too long', { contactLink: `https://example.org/${'a'.repeat(490)}` }],
@@ -116,10 +156,20 @@ describe('setLeagueTexts', () => {
     expect(db.state.texts).toBeUndefined();
   });
 
+  it('takes tabs and line breaks in About and Rules, and any letters in the link', async () => {
+    const { db, deps } = setUp();
+    const typed = { ...texts, about: 'A\tB\nC', contactLink: 'https://example.org/مرحبا' };
+    expect(await setLeagueTexts(owner, { ...typed, version: 3 }, deps)).toMatchObject({
+      ok: true,
+    });
+    expect(db.state.texts?.about).toBe('A\tB\nC');
+  });
+
   it('is refused in an archived league, which is read-only (U-9)', async () => {
     const { db, deps } = setUp('archived');
-    expect(await setLeagueTexts(owner, { ...texts, version: 3 }, deps)).toMatchObject({
+    expect(await setLeagueTexts(owner, { ...texts, version: 3 }, deps)).toEqual({
       ok: false,
+      error: { code: 'not-allowed' },
     });
     expect(db.state.texts).toBeUndefined();
   });

@@ -34,14 +34,16 @@ export type LeagueProfileChange = {
 
 /**
  * The league's own words on its site (step 2.285, T-922, S-283): a one-line description
- * under its name, an About page, a Rules page and one contact link. Each is null until
- * given; plain text, shown escaped (the limits are setLeagueTexts' and the table's, 0054).
+ * under its name, an About page, a Rules page and one contact link, each null until
+ * given, and whether the contact email is shown; plain text, shown escaped (the limits are setLeagueTexts' and the table's, 0054).
  */
 export type LeagueTexts = {
   readonly description: string | null;
   readonly about: string | null;
   readonly rules: string | null;
   readonly contactLink: string | null;
+  /** Whether the league's contact email is shown at the foot of its pages (S-283): off until ticked. */
+  readonly showContactEmail: boolean;
 };
 
 /** The profile as it is kept, with who plays in the league (record 065). */

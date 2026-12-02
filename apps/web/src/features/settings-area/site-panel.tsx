@@ -1,6 +1,7 @@
 // League settings → Your site (step 2.285, P5, S-283): the owner or an admin writes the
 // league's own words for its public site: a one-line description under its name on its
-// home, an About page, a Rules page and one contact link shown with its contact email.
+// home, an About page, a Rules page, one contact link, and a tick that shows its contact
+// email at the foot of its pages (S-283: off until ticked).
 // Each box is optional; an empty one is none. One ListForm (T-416), as Words': it works
 // with no script in the page, a refusal keeps every box as typed and names the wrong one,
 // and the save is said beside the form, once. The action runs setLeagueTexts, which
@@ -78,6 +79,13 @@ export function SitePanel({
             value: texts.contactLink ?? '',
             maxLength: leagueTextLimits.contactLink,
             help: t('adminSettings.site.contactLink.help'),
+          },
+          {
+            kind: 'tick',
+            name: 'showContactEmail',
+            label: t('adminSettings.site.showContactEmail'),
+            checked: texts.showContactEmail,
+            says: 'show-contact-email',
           },
         ]}
       />

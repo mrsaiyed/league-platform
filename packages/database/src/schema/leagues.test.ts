@@ -276,3 +276,48 @@ describe('league_features', () => {
     ]);
   });
 });
+
+// Step 2.285 (0054), fix round 1: the table refuses the same characters as setLeagueTexts,
+// written out so the hosted server's locale changes nothing (review M1, L6).
+describe("a league's own site texts (0054)", () => {
+  const set = (leagueId: string, column: string, value: string) =>
+    db.query(`update leagues set ${column} = $1 where id = $2`, [value, leagueId]);
+
+  it.each([
+    ['site_description', 'One\nTwo', 'leagues_site_description_text'],
+    ['site_description', 'Next\u0085line', 'leagues_site_description_text'],
+    ['site_description', 'One Two', 'leagues_site_description_text'],
+    ['site_about', 'One\rTwo', 'leagues_site_about_text'],
+    ['site_about', 'Next\u0085line', 'leagues_site_about_text'],
+    ['site_about', 'Bell \u0007', 'leagues_site_about_text'],
+    ['site_rules', 'Escape \u009b', 'leagues_site_rules_text'],
+    ['site_rules', 'Delete \u007f', 'leagues_site_rules_text'],
+    ['site_contact_link', 'javascript:alert(1)', 'leagues_site_contact_link_address'],
+    ['site_contact_link', 'https://example.org/\u0001', 'leagues_site_contact_link_address'],
+    ['site_contact_link', 'https://example.org/\u0085', 'leagues_site_contact_link_address'],
+    ['site_contact_link', 'https://example.org/‮gpj', 'leagues_site_contact_link_address'],
+    ['site_contact_link', 'https://example.org/a​b', 'leagues_site_contact_link_address'],
+    ['site_contact_link', 'https://example.org/a b', 'leagues_site_contact_link_address'],
+    ['site_contact_link', 'https://example.org/a b', 'leagues_site_contact_link_address'],
+  ])('refuses %s = %j', async (column, value, constraint) => {
+    const { leagueId } = await newLeague(db);
+    await expect(set(leagueId, column, value)).rejects.toMatchObject({
+      ...refused.check,
+      constraint,
+    });
+  });
+
+  it('keeps what the command keeps: tabs and line breaks in About, any letters anywhere', async () => {
+    const { leagueId } = await newLeague(db);
+    await set(leagueId, 'site_description', 'Friday nights, é ع');
+    await set(leagueId, 'site_about', 'A\tB\n\nC ع');
+    await set(leagueId, 'site_rules', 'Two halves.');
+    await set(leagueId, 'site_contact_link', 'https://example.org/مرحبا');
+    const row = await one<{ site_show_contact_email: boolean }>(
+      db,
+      'select site_show_contact_email from leagues where id = $1',
+      [leagueId],
+    );
+    expect(row.site_show_contact_email).toBe(false);
+  });
+});

@@ -1334,6 +1334,10 @@ const ROUTES = {
   '/[league]/players/[player]': (at) => at.player,
   // Step 2.133 part 3: leaving the league (a password only).
   '/[league]/my/leave': () => '/north-valley/my/leave',
+  // The league's own About and Rules (step 2.285): "not found" until written; the walk's
+  // posted attack is in the Your site boxes, and league-site-words-test reads them back.
+  '/[league]/about': () => '/north-valley/about',
+  '/[league]/rules': () => '/north-valley/rules',
   '/[league]/schedule': () => '/north-valley/schedule',
   '/[league]/score/[game]': () => `/north-valley/score/${liveGame}`,
   // The upload of a copy of a game (step 2.70): its one field is a file, read by the page's
@@ -1527,7 +1531,7 @@ function questionsOf(source) {
 const SETTING_PAGES = [
   ...['league', 'scoring', 'privacy'].map((section) => `?section=${section}`),
   ...[
-    ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words']],
+    ['league', ['league-name', 'short-name', 'profile', 'who-plays', 'words', 'site']],
     ['scoring', ['minimum-games', 'who-may-score', 'reopen-minutes', 'change-format']],
     [
       'privacy',

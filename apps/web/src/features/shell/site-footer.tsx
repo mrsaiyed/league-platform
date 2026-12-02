@@ -19,16 +19,22 @@ export function SiteFooter({
 }: {
   readonly name?: string | undefined;
   /**
-   * The league's contact link and email (step 2.285, S-283): drawn only once the league has
-   * given a contact link, the email beside it, so a league that gave none shows no email.
+   * The league's contact link and email (step 2.285, S-283): the link once given, and the
+   * email only when the owner or an admin ticked "Show our contact email on the site".
    */
   readonly contact?:
-    | { readonly contactLink: string | null; readonly contactEmail: string | null }
+    | {
+        readonly contactLink: string | null;
+        readonly contactEmail: string | null;
+        readonly showContactEmail: boolean;
+      }
     | undefined;
   readonly from?: string | null;
   readonly madeUp?: boolean;
   readonly testCopy?: boolean;
 }) {
+  // The league's contact email, only when it chose to show it (S-283, fix round 1).
+  const shownEmail = contact?.showContactEmail === true ? contact.contactEmail : null;
   return (
     <footer className="site-footer">
       <div className="site-column">
@@ -37,18 +43,16 @@ export function SiteFooter({
             {name}
           </p>
         ) : null}
-        {contact?.contactLink ? (
+        {shownEmail || contact?.contactLink ? (
           <p className="site-footer-contact" data-league-contact="">
             <span>{t('footer.contact')}</span>{' '}
-            {contact.contactEmail ? (
-              <>
-                <a href={`mailto:${contact.contactEmail}`}>{contact.contactEmail}</a>
-                {' · '}
-              </>
+            {shownEmail ? <a href={`mailto:${shownEmail}`}>{shownEmail}</a> : null}
+            {shownEmail && contact?.contactLink ? ' · ' : null}
+            {contact?.contactLink ? (
+              <a href={contact.contactLink} rel="nofollow noopener ugc" dir="auto">
+                {contact.contactLink}
+              </a>
             ) : null}
-            <a href={contact.contactLink} rel="nofollow noopener ugc" dir="auto">
-              {contact.contactLink}
-            </a>
           </p>
         ) : null}
         <nav aria-label={t('footer.label')}>

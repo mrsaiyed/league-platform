@@ -276,6 +276,8 @@ export async function saveLeagueTextsAction(_state: FormState, form: FormData): 
       about: fields['about'] ?? '',
       rules: fields['rules'] ?? '',
       contactLink: fields['contactLink'] ?? '',
+      // The tick (ListForm's "yes"), S-283: the email is shown only when ticked.
+      showContactEmail: fields['showContactEmail'] === 'yes',
       version: versionOf(fields) ?? Number.NaN,
     };
     const result = await setLeagueTexts(context, input, ports.deps);
