@@ -15,6 +15,7 @@ import { commandContextOf } from '../../server/context.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { t } from '../../server/messages.ts';
 import { teamWithSeason } from '../../server/admin-team-season.ts';
+import { mayListSeasonTeams } from '../../server/admin-teams.ts';
 import type { ScheduleSeason } from '../../server/schedule-admin.ts';
 import { chooseSeason } from '../stats-pages/index.ts';
 import { ShowAtOnce } from './show-at-once.tsx';
@@ -39,6 +40,8 @@ export async function adminSeasonChoice(
 ): Promise<{
   readonly seasons: readonly ScheduleSeason[];
   readonly season: string | undefined;
+  /** The season shown, by id: a short name two programs' seasons share is not enough. */
+  readonly seasonId: string | undefined;
   readonly path: string;
 }> {
   const league = view.context.league;
@@ -49,9 +52,14 @@ export async function adminSeasonChoice(
   const thing = staffThingAt(league, path);
   const own = thing === null ? undefined : await seasonIdOf(view, thing);
   const slug = seasons.find((s) => s.id === own)?.slug;
-  return thing === null || slug === undefined
-    ? { seasons, season: seasonAsked(path), path }
-    : { seasons, season: slug, path: thing.list };
+  if (thing !== null && slug !== undefined) {
+    return { seasons, season: slug, seasonId: own, path: thing.list };
+  }
+  // A short name two programs' seasons share (made before T-929) names the one of a program
+  // whose teams this person manages, else the newest (step 2.293 fix 1), as Teams does.
+  const asked = seasonAsked(path);
+  const chosen = chooseSeason(seasons, asked, (s) => mayListSeasonTeams(holder, s.programId));
+  return { seasons, season: asked, seasonId: chosen?.id, path };
 }
 
 /** The season a team or a game belongs to, if this person may read it. */
@@ -75,13 +83,16 @@ export function SeasonPickerForm({
   seasons,
   path,
   season: asked = seasonAsked(path),
+  seasonId,
 }: {
   readonly seasons: readonly ScheduleSeason[];
   readonly path: string;
   /** The season shown; the address's `?season=` unless the page is about one thing. */
   readonly season?: string | undefined;
+  /** The season shown by id, when the frame knows it (fix 1); else found by `season`. */
+  readonly seasonId?: string | undefined;
 }) {
-  const chosen = chooseSeason(seasons, asked);
+  const chosen = seasonId === undefined ? chooseSeason(seasons, asked) : { id: seasonId };
   const season = seasons.find((s) => s.id === chosen?.id);
   if (seasons.length < 2 || season === undefined) return null;
   const address = new URL(path, 'http://admin.invalid');

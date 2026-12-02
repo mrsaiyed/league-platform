@@ -206,7 +206,8 @@ describe('the hero', () => {
     );
     expect(html).toContain('<p class="ui-kicker">Fall 2026</p>');
     expect(html.indexOf('Fall 2026')).toBeLessThan(html.indexOf('<h1'));
-    expect(html).toContain('<p class="ui-hero-text">Scores and standings.</p>');
+    // Its words keep their own direction, like the title (an Arabic description, review 2 Low 8).
+    expect(html).toContain('<p class="ui-hero-text" dir="auto">Scores and standings.</p>');
     expect(html).toContain('class="ui-hero-inner site-column"');
     expect(css).toMatch(/\.ui-hero-title-pop \{\s*color: var\(--color-band-pop\);/);
     expect(css).toMatch(/\.ui-hero-title > span \{\s*display: block;/);

@@ -135,7 +135,7 @@ if (server !== null) {
     note(
       'it says the season is not theirs',
       await page
-        .getByText("You do not manage the teams of this season's program.", { exact: false })
+        .getByText('This is not a season whose teams you manage.', { exact: false })
         .isVisible(),
     );
     note('no add-team form', (await page.locator('#add-team').count()) === 0);

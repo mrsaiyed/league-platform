@@ -59,7 +59,9 @@ const historyTables = [
  * 2.137 added email_address_blocked, block_email_address and unblock_email_address (an address
  * key only, never an address; email_status.blocked_addresses) (stores/email-deliveries-store.test.ts);
  * its fix 2 forget_former_email_key (a former address's delivery keys, T-875)
- * (queries/change-own-email.test.ts).
+ * (queries/change-own-email.test.ts). Step 2.289 added leagues_started_today (one number: the
+ * leagues the transaction's account started itself in 24 hours, T-923)
+ * (queries/count-leagues-started-today.test.ts, tests/real-postgres).
  */
 /** Every owner-run function in every schema but the system's, as `schema.name`. */
 const ownerRunFunctions = `select n.nspname || '.' || p.proname as name from pg_proc p
@@ -88,6 +90,7 @@ const definerFunctions = [
   'public.forget_former_email_key',
   'public.keep_email',
   'public.league_ids_for_nightly_jobs',
+  'public.leagues_started_today',
   'public.lift_email_block',
   'public.lock_ownership_accounts',
   'public.my_leagues',

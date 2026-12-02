@@ -184,12 +184,16 @@ export const enError = {
     'The league has no contact email yet, so it cannot be published. Ask the people who run SR Leagues, who made the league, to add it.',
   'error.leagues.set_status.privacy-not-chosen':
     'Choose how young players\' names show first: save "Names on public pages" under Privacy, then publish.',
+  'error.leagues.set_texts.invalid-input':
+    'The description is one line of at most 200 characters, About and Rules at most 8000 characters each, and the contact link one web address starting with https://.',
   'error.leagues.set_wording.invalid-input':
     "Use letters, digits and spaces (and ' - . &), starting with a letter or a digit, at most 30 characters.",
   'error.leagues.start_season.game-rule-refused':
     'The mercy rule needs a stop clock and a lead from 1 to 100 points. Choose a stop clock or leave the mercy rule empty; nothing was changed.',
   'error.leagues.start_season.program-not-found':
     'There is nowhere to start this season in this league. Nothing was changed.',
+  'error.leagues.start_season.season-slug-in-other-program':
+    'Another program of this league already has a season with that short name, and both would have the same address. Choose another; nothing was changed.',
   'error.leagues.start_season.season-slug-taken':
     'Another season already uses that short name. Choose another; nothing was changed.',
   'error.leagues.update_season.season-not-found': 'That season is not there.',

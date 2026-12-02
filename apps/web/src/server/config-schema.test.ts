@@ -47,6 +47,8 @@ const valid: Record<ConfigName, string> = {
   LOCAL_SCORING_NAMES: 'north-valley',
   LOCAL_UNRELEASED: 'hidden',
   SESSION_SECRET: longValue('SESSION_SECRET'),
+  START_A_LEAGUE: 'off',
+  START_A_LEAGUE_PER_DAY: '3',
   SUPABASE_URL: 'http://localhost:54321',
   SUPABASE_SECRET_KEY: longValue('SUPABASE_SECRET_KEY'),
   TURNSTILE_SITE_KEY: '0x4AAAAAAAmadeUpSiteKey',
@@ -853,5 +855,37 @@ describe('CONTACT_EMAIL (step 2.135)', () => {
     expect(failure({ ...valid, CONTACT_EMAIL: 'not an address' }).invalid.join()).toContain(
       'CONTACT_EMAIL',
     );
+  });
+});
+
+describe('START_A_LEAGUE (step 2.289)', () => {
+  it('is off by default, with three a day', () => {
+    const config = loadConfig(valid);
+    expect(config.START_A_LEAGUE).toBe('off');
+    expect(config.START_A_LEAGUE_PER_DAY).toBe(3);
+  });
+  it('refuses on when APP_ENV is production, so the live site cannot offer it', () => {
+    // Off, the same settings start: the refusal is this setting's alone.
+    expect(loadConfig({ ...production, START_A_LEAGUE: 'off' }).START_A_LEAGUE).toBe('off');
+    const live = failure({ ...production, START_A_LEAGUE: 'on' });
+    expect(live.invalid.join()).toContain(
+      'START_A_LEAGUE: invalid, may not be on when APP_ENV is production',
+    );
+  });
+  it('refuses on with the stand-in, and takes it with the made-up database', () => {
+    expect(failure({ ...localOnly, START_A_LEAGUE: 'on' }).invalid.join()).toContain(
+      'LOCAL_DATA=made-up-database',
+    );
+    expect(
+      loadConfig({ ...localOnly, START_A_LEAGUE: 'on', LOCAL_DATA: 'made-up-database' })
+        .START_A_LEAGUE,
+    ).toBe('on');
+  });
+  it('refuses a daily limit that is not a small whole number', () => {
+    for (const bad of ['0', '51', 'many']) {
+      expect(failure({ ...valid, START_A_LEAGUE_PER_DAY: bad }).invalid.join()).toContain(
+        'START_A_LEAGUE_PER_DAY',
+      );
+    }
   });
 });

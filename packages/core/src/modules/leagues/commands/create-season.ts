@@ -7,7 +7,9 @@ import { defineCommand, fail, ok, type Result } from '../../../command/index.ts'
 import { mayEditLeague, programScope } from '../policy.ts';
 import type { LeaguesTx } from '../ports.ts';
 
-export type CreateSeasonError = { readonly code: 'program-not-found' | 'season-slug-taken' };
+export type CreateSeasonError = {
+  readonly code: 'program-not-found' | 'season-slug-taken' | 'season-slug-in-other-program';
+};
 
 const day = z.iso.date();
 
@@ -45,6 +47,11 @@ export const createSeason = defineCommand({
   run: async ({ context, input, tx }): Promise<Result<{ seasonId: string }, CreateSeasonError>> => {
     const program = await tx.leagues.findProgram(input.programId);
     if (program === undefined) return fail({ code: 'program-not-found' });
+    // A season's address names it by its short name alone (`?season=`): another program's
+    // season may not have it too (step 2.293 fix 1, T-929).
+    if (await tx.leagues.seasonSlugInOtherProgram(program.id, input.slug)) {
+      return fail({ code: 'season-slug-in-other-program' });
+    }
     const created = await tx.leagues.createSeason({
       programId: program.id,
       slug: input.slug,

@@ -869,6 +869,25 @@ test('T-454 catches a re-export, any handler, an inline action, a body read and 
   );
 });
 
+test('T-923 lets only its one caller, its module and tests name a command behind a setting', (t) => {
+  const call = "import { startLeague } from '@srleagues/core';\nstartLeague(c, i, d);\n";
+  assertExactly(
+    found(t, {
+      'apps/web/src/server/other-action.ts': call,
+      'apps/web/src/server/start-league.ts': call,
+      'packages/core/src/modules/leagues/commands/start-league.ts':
+        'export const startLeague = 1;\n',
+      'packages/core/src/commands.ts': "export { startLeague } from './x.ts';\n",
+      'apps/web/src/server/c.test.ts': call,
+      'apps/web/src/d.ts': "// startLeague is the account page's\nconst s = 'startLeague';\n",
+    }),
+    [
+      ['apps/web/src/server/other-action.ts:1 [T-923]', 'only apps/web/src/server/start-league.ts'],
+      ['apps/web/src/server/other-action.ts:2 [T-923]', 'START_A_LEAGUE'],
+    ],
+  );
+});
+
 test('a planted violation of any rule fails the gate', (t) => {
   const plants = {
     'T-21': { 'packages/core/src/a.ts': "import '@srleagues/database';\n" },
@@ -879,6 +898,7 @@ test('a planted violation of any rule fails the gate', (t) => {
     'T-30': { 'packages/ui/src/a.ts': 'const u = process.env.X;\n' },
     'T-183': { 'supabase/migrations/0001_a.sql': 'drop table teams;\n' },
     'T-226': { 'apps/web/src/a.ts': 'issueInvitationLink(tx, id);\n' },
+    'T-923': { 'apps/web/src/a.ts': 'startLeague(c, i, d);\n' },
     'T-187': { 'apps/web/src/a.tsx': 'export const A = () => <p>Save changes</p>;\n' },
     'T-454': { 'apps/web/src/a.ts': "'use server';\nexport async function leakAction() {}\n" },
     'NODE-TS': {

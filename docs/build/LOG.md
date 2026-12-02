@@ -4,6 +4,12 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 11:06 UTC — Step 2.285 landed (nineteenth Opus lead): description, About, Rules, contact link and an optional public contact email, written by the admin and shown on the league's public pages (migration 0053); the tick turns off at a hand-over (S-290); S-283, T-922; Opus review, two fix rounds, the strongest model's look (0 High, 1 Medium, fixed).
+
+- 2026-12-02 10:34 UTC — Step 2.289 landed (nineteenth Opus lead): a signed-in person can start a league of their own from the account page when START_A_LEAGUE is on (practice site and test copy only; off in production), with a daily limit counted under a per-person lock inside one transaction (migration 0052, leagues_started_today); a fixed list of current time zones; S-284, T-923; Opus review (1 High), two fix rounds, the strongest model's look (0 High, 2 Medium, fixed).
+
+- 2026-12-02 10:26 UTC — Step 2.293 landed (nineteenth Opus lead): Admin Teams honors ?season= of any program the person manages; adding a team puts it in that season's program; a team's page names its program; a program-limited admin sees and adds only their program's teams; People's review list and Add to a team cover every current season the person manages; a season's short name is refused when another program's live season uses it (T-929; the league-wide index waits for a migration); S-288, T-928; the strongest model's look in place of the review (1 High older than the lane, fixed), one fix round.
+
 - 2026-12-02 07:50 UTC — Step 2.171 landed (eighteenth Opus lead): the 2.106 audit's section 4 rows needing no new behavior: settings say what is set now, web address name, statistics, score boxes name the team, Import games; S-278; Opus review (2 High) and two fix rounds.
 
 - 2026-12-02 07:14 UTC — Step 2.281 landed (eighteenth Opus lead): the founder's tracker branch tracker/floor-number-order (9a574d0), merged as a lane; tracker and varsity browser checks passed here and GitHub passed the whole gate. The live tracker changes only by the window's release.

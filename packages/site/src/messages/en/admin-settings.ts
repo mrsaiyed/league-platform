@@ -176,6 +176,8 @@ export const enAdminSettings = {
   'adminSettings.row.logo.set': 'Set',
   'adminSettings.row.none': 'None',
   'adminSettings.row.profile': 'Contact and place',
+  'adminSettings.row.site.none': 'Nothing written',
+  'adminSettings.row.site.written': 'Written',
   'adminSettings.row.value.allowed': 'Allowed',
   'adminSettings.row.value.allowedMarked': 'To review',
   'adminSettings.row.value.anyGame': 'Any game',
@@ -205,6 +207,7 @@ export const enAdminSettings = {
   'adminSettings.saved.settingCleared': '{setting} is back to its default.',
   'adminSettings.saved.shortName':
     'Saved: the short name. The old address forwards to the new one for 12 months.',
+  'adminSettings.saved.site': "Saved: your site's description, About, Rules and contact.",
   'adminSettings.saved.whoPlays': 'Saved: who plays.',
   'adminSettings.saved.words': "Saved: your league's own words.",
   // Beside a box when someone else changed the league meanwhile (T-399).
@@ -233,6 +236,22 @@ export const enAdminSettings = {
   'adminSettings.section.value.draft': 'Not published',
   'adminSettings.section.value.live': 'Published',
   'adminSettings.sections': 'Settings sections',
+  'adminSettings.site.about': 'About',
+  'adminSettings.site.about.help':
+    'Who your league is, in paragraphs. A blank line starts a new paragraph. Left empty, your site has no About page.',
+  'adminSettings.site.contactLink': 'Contact link',
+  'adminSettings.site.contactLink.help':
+    'One web address starting with https://, such as your social page. Shown at the foot of every page.',
+  'adminSettings.site.description': 'Description',
+  'adminSettings.site.description.help': "One line, shown under your league's name on its home.",
+  'adminSettings.site.intro':
+    'Your own words on your public site. Each is optional and shown as plain text, exactly as you type it.',
+  'adminSettings.site.rules': 'Rules',
+  'adminSettings.site.rules.help':
+    "Your league's rules, in paragraphs. Left empty, your site has no Rules page.",
+  'adminSettings.site.save': 'Save your site',
+  'adminSettings.site.showContactEmail': 'Show our contact email on the site',
+  'adminSettings.site.title': 'Your site',
   'adminSettings.usingOwn': 'You have changed this.',
   'adminSettings.words.club.many': 'In place of "clubs"',
   'adminSettings.words.club.one': 'In place of "club"',
@@ -538,6 +557,9 @@ export const enAdminSettings = {
     'Name: give the season a name of up to 120 letters. Nothing was changed.',
   'seasonSettings.start.refused.slug':
     'Short name: use lowercase letters, numbers and single dashes, up to 60, for example winter-2027. Nothing was changed.',
+  // Step 2.293 fix 1 (T-929): a season's address names it by its short name alone.
+  'seasonSettings.start.refused.slug-in-other-program':
+    'Short name: another program of this league already has a season with this short name, and both would have the same address. Choose another; nothing was changed.',
   'seasonSettings.start.refused.slug-taken':
     'Short name: another season already uses it. Choose another; nothing was changed.',
   'seasonSettings.start.refused.startsOn':

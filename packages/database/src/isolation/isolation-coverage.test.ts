@@ -504,6 +504,13 @@ const narrowLookups = new Map<unknown, string>([
     databasePackage.liftEmailBlock,
     'lifts one block on the key of the one address given (lift_email_block): the hard bounce’s, or the complaint of the transaction’s own league only; a yes or no, no league row read or written; tested in email-deliveries-store.test.ts',
   ],
+  // Step 2.289 (0052, T-923): the day's count of "Start a league", across every league by
+  // design, of the account set only; tested in count-leagues-started-today.test.ts and, the
+  // lock, in tests/real-postgres/start-league-race.test.ts.
+  [
+    databasePackage.countLeaguesStartedToday,
+    "how many leagues the account set started itself in the last 24 hours (leagues_started_today), after taking that account's starting lock: one number, no league row returned",
+  ],
   [
     databasePackage.listMyLeagues,
     "the leagues of the account set (my_leagues): no argument, that account's own owner, role and roster rows only, the fewest columns, no league in the bin; tested in list-my-leagues.test.ts",
@@ -695,8 +702,9 @@ describe('every security-definer function in a schema app_user may use is review
       // 28 with step 2.133 part 3's lock_ownership_accounts() (T-719), 29 with
       // step 2.231's access_list_names() (T-802), 32 with step 2.137's email_address_blocked(),
       // block_email_address() and unblock_email_address() (T-864); fix 1 lift_email_block(),
-      // fix 2 forget_former_email_key() (T-875).
-      expect(rows.length).toBe(34);
+      // fix 2 forget_former_email_key() (T-875); 35 with step 2.289's leagues_started_today()
+      // (T-923).
+      expect(rows.length).toBe(35);
       for (const [signature, reason] of reviewedDefiners) {
         expect(reason.length, signature).toBeGreaterThan(40);
       }

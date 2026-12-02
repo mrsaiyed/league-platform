@@ -203,6 +203,7 @@ import {
   searchActivity,
   setBoxScore,
   setCurrentSeason,
+  startLeague,
   startSeason,
   archiveSeason,
   setDraftRecording,
@@ -211,6 +212,7 @@ import {
   setLeagueLogo,
   removeLeagueLogo,
   setLeagueProfile,
+  setLeagueTexts,
   setLeagueWording,
   applyLeagueType,
   chooseLeagueType,
@@ -2852,6 +2854,23 @@ const rows: readonly Row[] = [
     }),
     run: (c, i) => setLeagueWording(c, i, leaguesDeps),
   },
+  // League settings → Your site (step 2.285): the owner and admins (U-14), never staff below.
+  {
+    command: 'leagues.set_texts',
+    name: "change the league's own words on its site",
+    needs: 'league.settings',
+    prepare: async () => ({
+      input: {
+        description: 'A made-up league',
+        about: 'About the made-up league.',
+        rules: 'Made-up rules.',
+        contactLink: 'https://social.example.org/matrix',
+        showContactEmail: true,
+        version: 1,
+      },
+    }),
+    run: (c, i) => setLeagueTexts(c, i, leaguesDeps),
+  },
   // The set-up of a new league (step 2.269, S-227): the owner and admins, league-wide.
   {
     command: 'leagues.read_setup',
@@ -3136,6 +3155,24 @@ const rows: readonly Row[] = [
       },
     }),
     run: (c, i) => createLeague(c, i, leaguesDeps),
+  },
+  // "Start a league" (step 2.289, T-923): anyone signed in, the league owned by themselves.
+  {
+    command: 'leagues.start',
+    name: 'start a league of their own (anyone signed in)',
+    needs: 'signed-in',
+    prepare: async () => ({
+      leagueId: randomUUID(),
+      input: {
+        slug: unique('started'),
+        name: 'Started league',
+        timeZone: 'UTC',
+        sportKey: 'basketball',
+        // The day's limit, the server's setting (fix 1): high, so the matrix is never stopped by it.
+        perDay: 50,
+      },
+    }),
+    run: (c, i) => startLeague(c, i, leaguesDeps),
   },
   // Removing a league made by mistake (step 2.150): our staff only, in a fresh draft
   // league made by createLeague as the tool makes it. It runs as the tool runs it, in
@@ -4107,6 +4144,7 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
       return true;
     // Making a league changes no league that exists.
     case 'leagues.create':
+    case 'leagues.start':
       return true;
     // S-186: handing a league over and leaving it work in any state: who runs a
     // read-only league must still be changeable, and leaving only ever shows less.

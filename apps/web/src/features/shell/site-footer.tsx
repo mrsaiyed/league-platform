@@ -12,21 +12,47 @@ import { legalNoteHref } from './legal-note.tsx';
  */
 export function SiteFooter({
   name,
+  contact,
   from = null,
   madeUp = false,
   testCopy = false,
 }: {
   readonly name?: string | undefined;
+  /**
+   * The league's contact link and email (step 2.285, S-283): the link once given, and the
+   * email only when the owner or an admin ticked "Show our contact email on the site".
+   */
+  readonly contact?:
+    | {
+        readonly contactLink: string | null;
+        readonly contactEmail: string | null;
+        readonly showContactEmail: boolean;
+      }
+    | undefined;
   readonly from?: string | null;
   readonly madeUp?: boolean;
   readonly testCopy?: boolean;
 }) {
+  // The league's contact email, only when it chose to show it (S-283, fix round 1).
+  const shownEmail = contact?.showContactEmail === true ? contact.contactEmail : null;
   return (
     <footer className="site-footer">
       <div className="site-column">
         {name ? (
           <p className="site-footer-name" dir="auto">
             {name}
+          </p>
+        ) : null}
+        {shownEmail || contact?.contactLink ? (
+          <p className="site-footer-contact" data-league-contact="">
+            <span>{t('footer.contact')}</span>{' '}
+            {shownEmail ? <a href={`mailto:${shownEmail}`}>{shownEmail}</a> : null}
+            {shownEmail && contact?.contactLink ? ' · ' : null}
+            {contact?.contactLink ? (
+              <a href={contact.contactLink} rel="nofollow noopener ugc" dir="auto">
+                {contact.contactLink}
+              </a>
+            ) : null}
           </p>
         ) : null}
         <nav aria-label={t('footer.label')}>

@@ -78,6 +78,7 @@ export const enActivity = {
   'activity.leagues.set_season_rules': "Changed a season's rules",
   'activity.leagues.set_setting': 'Changed a setting',
   'activity.leagues.set_status': "Changed the league's state to {status}",
+  'activity.leagues.set_texts': "Changed the league's own words on its site",
   'activity.leagues.set_wording': "Changed the league's own words",
   'activity.leagues.start_season': 'Started a season',
   'activity.leagues.suspend': 'Suspended the league',

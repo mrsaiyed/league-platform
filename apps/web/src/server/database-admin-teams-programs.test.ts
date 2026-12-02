@@ -9,7 +9,9 @@
 import {
   createSeason,
   createTeam,
+  listTablePlayers,
   setCurrentSeason,
+  startSeason,
   type CommandContext,
   type Scope,
 } from '@srleagues/core';
@@ -21,6 +23,10 @@ import {
 } from '@srleagues/providers';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  tablePlayersOfCurrentSeasons,
+  teamsOfCurrentSeasons,
+} from '../features/people-area/teams-of-people.ts';
 import { newTeamInput } from '../features/teams-area/form-input.ts';
 import { chooseTeamsSeason } from '../features/teams-area/teams-season.ts';
 import { formSeasonId, teamWithSeason } from './admin-team-season.ts';
@@ -210,5 +216,44 @@ describe('Admin → Teams in a league of two programs (step 2.293)', () => {
     expect((await ports.adminTeams.teams(as(owner), winterId)).map((t) => t.id)).not.toContain(
       added.teamId,
     );
+  });
+
+  it("refuses a season short name another program's season has, to the owner too (T-929)", async () => {
+    const leagues = ports.adminSettings.seasons;
+    const before = await ports.adminTeams.seasons(as(owner));
+    expect(
+      await createSeason(as(owner), { slug: 'camp-2026', name: 'Camp again' }, leagues),
+    ).toEqual({ ok: false, error: { code: 'season-slug-in-other-program' } });
+    expect(
+      await startSeason(
+        as(owner),
+        { slug: 'camp-2026', name: 'Camp again', carry: 'nothing' },
+        leagues,
+      ),
+    ).toEqual({ ok: false, error: { code: 'season-slug-in-other-program' } });
+    expect(await ports.adminTeams.seasons(as(owner))).toEqual(before);
+  });
+
+  it('reads People for every current season the person manages, and no other (fix 1)', async () => {
+    const teamsOf = async (who: string) =>
+      (await teamsOfCurrentSeasons(as(who), ports.adminTeams)).map((t) => t.id);
+    expect(await teamsOf(owner)).toEqual(expect.arrayContaining([winterTeamId, campTeamId]));
+    expect(await teamsOf(programOneAdmin)).toContain(winterTeamId);
+    expect(await teamsOf(programOneAdmin)).not.toContain(campTeamId);
+    expect(await teamsOf(campAdmin)).toContain(campTeamId);
+    expect(await teamsOf(campAdmin)).not.toContain(winterTeamId);
+    const tableOf = async (who: string) =>
+      (await tablePlayersOfCurrentSeasons(as(who), ports.adminTeams))?.seasonIds;
+    expect(await tableOf(owner)).toEqual(expect.arrayContaining([winterId, campSeasonId]));
+    expect(await tableOf(programOneAdmin)).toEqual([winterId]);
+    expect(await tableOf(campAdmin)).toEqual([campSeasonId]);
+    // The camp season's table list itself: refused to the program-one admin by the command.
+    expect(
+      await listTablePlayers(
+        as(programOneAdmin),
+        { seasonId: campSeasonId },
+        ports.adminTeams.deps,
+      ),
+    ).toEqual({ ok: false, error: { code: 'not-allowed' } });
   });
 });

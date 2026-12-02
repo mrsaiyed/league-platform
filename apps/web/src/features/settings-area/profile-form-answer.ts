@@ -11,7 +11,7 @@ import { problemKey } from './answer.ts';
 export const wordBox = (key: WordKey, count: 'one' | 'many'): string => `words.${key}.${count}`;
 
 /** The Profile forms that answer in the response to the post. */
-export const profileForms = ['name', 'shortName', 'profile', 'whoPlays', 'words'] as const;
+export const profileForms = ['name', 'shortName', 'profile', 'whoPlays', 'words', 'site'] as const;
 export type ProfileFormName = (typeof profileForms)[number];
 
 /** Each form's boxes, in the order they are on the screen, with their labels. */
@@ -38,6 +38,13 @@ const boxesOf: Readonly<Record<ProfileFormName, Readonly<Record<string, TextKey>
       ]),
     ),
   ),
+  // League settings → Your site (step 2.285): named as setLeagueTexts' input is.
+  site: {
+    description: 'adminSettings.site.description',
+    about: 'adminSettings.site.about',
+    rules: 'adminSettings.site.rules',
+    contactLink: 'adminSettings.site.contactLink',
+  },
 };
 
 /** A refusal a command gives for one box, by its code. */
@@ -93,6 +100,7 @@ export const profileSaids = [
   'whoPlays',
   'audienceClearedFullNames',
   'words',
+  'site',
 ] as const;
 export type ProfileSaid = (typeof profileSaids)[number];
 
@@ -104,6 +112,7 @@ const formOfSaid: Readonly<Record<ProfileSaid, ProfileFormName>> = {
   whoPlays: 'whoPlays',
   audienceClearedFullNames: 'whoPlays',
   words: 'words',
+  site: 'site',
 };
 
 /** The form a notice's "Saved" line stands beside, and its words; undefined for another notice. */

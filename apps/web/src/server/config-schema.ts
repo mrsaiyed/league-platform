@@ -68,6 +68,8 @@ export const fields = {
   LOCAL_SCORING_NAMES: { secret: false },
   LOCAL_UNRELEASED: { secret: false },
   SESSION_SECRET: { secret: true },
+  START_A_LEAGUE: { secret: false },
+  START_A_LEAGUE_PER_DAY: { secret: false },
   SUPABASE_URL: { secret: false },
   SUPABASE_SECRET_KEY: { secret: true },
   TURNSTILE_SITE_KEY: { secret: false },
@@ -260,6 +262,17 @@ const schema = z.object({
   // The public player key's secret (T-465, player-key.ts): optional, because without it
   // the key's secret is derived from SUPABASE_SECRET_KEY, or made at random on made-up data.
   SESSION_SECRET: secretText(32).optional(),
+  // "Start a league" on the account page (step 2.289, T-923, S-284): 'on' offers a
+  // signed-in person to start a draft league of their own. 'off', the default, offers
+  // nothing, and the action and its page answer as an unknown address. Refused 'on' in
+  // production (the live site cannot offer it by mistake before stage 5, P3 §8), and on
+  // the stand-in's memory, which cannot hold a new league: local and test only with
+  // LOCAL_DATA=made-up-database; staging (the test copy) as it is.
+  START_A_LEAGUE: z.enum(['on', 'off']).default('off'),
+  // How many leagues one person may start in a day (against abuse): counted from the
+  // person's own starts of the last 24 hours (their leagues.create entries, 0052), so a
+  // league handed over, deleted or renamed since still counts.
+  START_A_LEAGUE_PER_DAY: z.coerce.number().int().min(1).max(50).default(3),
   // Nothing uses these yet (R8): each becomes required, where it is used, with the
   // step that first uses it. Given now, they are still checked.
   STRIPE_SECRET_KEY: secretText(8).optional(),
@@ -323,6 +336,8 @@ const optional: readonly ConfigName[] = [
   'LOCAL_SCORING_NAMES',
   'LOCAL_UNRELEASED',
   'SESSION_SECRET',
+  'START_A_LEAGUE',
+  'START_A_LEAGUE_PER_DAY',
   'STRIPE_SECRET_KEY',
   'STRIPE_WEBHOOK_SECRET',
   'SUPABASE_URL',
@@ -609,6 +624,22 @@ export function loadConfig(
     invalid.set(
       'LOCAL_SIMULATED_ASSOCIATION',
       'LOCAL_SIMULATED_ASSOCIATION: invalid, the simulated association is played into the made-up database only, so it may be set only with LOCAL_DATA=made-up-database',
+    );
+  }
+  // "Start a league" (step 2.289): never on the live site, never on the stand-in's memory.
+  if (given['START_A_LEAGUE'] === 'on' && knownEnv === 'production') {
+    invalid.set(
+      'START_A_LEAGUE',
+      'START_A_LEAGUE: invalid, may not be on when APP_ENV is production (the live site does not offer starting a league yet)',
+    );
+  } else if (
+    given['START_A_LEAGUE'] === 'on' &&
+    (knownEnv === 'local' || knownEnv === 'test') &&
+    given['LOCAL_DATA'] !== 'made-up-database'
+  ) {
+    invalid.set(
+      'START_A_LEAGUE',
+      'START_A_LEAGUE: invalid, a started league is kept in a database, so on this computer it may be on only with LOCAL_DATA=made-up-database',
     );
   }
   // The export is brought into the made-up database only, as the simulated league is.

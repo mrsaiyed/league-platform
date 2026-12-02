@@ -12,6 +12,7 @@ import {
   setLeagueAudience,
   setLeagueName,
   setLeagueProfile,
+  setLeagueTexts,
   setLeagueWording,
   setSetting,
 } from '@srleagues/core';
@@ -34,7 +35,7 @@ import {
   type ProfileFormName,
   type ProfileSaid,
 } from './profile-form-answer.ts';
-import { profilePlace, settingPlace, wordsPlace } from './profile-place.ts';
+import { profilePlace, settingPlace, sitePlace, wordsPlace } from './profile-place.ts';
 import { settingRefusal, type SettingSaid } from './setting-form-answer.ts';
 
 type SettingResult =
@@ -199,7 +200,7 @@ async function answerProfileForm(
     return answerSavedAt(context, notice, `${at}#${profilePlace}`);
   }
   const at = sectionAddress(view.context.league, 'league');
-  const place = formName === 'words' ? wordsPlace : profilePlace;
+  const place = formName === 'words' ? wordsPlace : formName === 'site' ? sitePlace : profilePlace;
   // Back to the section, scripts on or off (T-822, S-242): its row says "Saved" once.
   return answerSavedAt(context, notice, `${at}#${place}`);
 }
@@ -261,6 +262,26 @@ export async function saveLeagueWordingAction(
     const input = { words, version: versionOf(fields) ?? Number.NaN };
     const result = await setLeagueWording(context, input, ports.deps);
     return result.ok ? { kind: 'done', said: 'words' } : refusedBy(setLeagueWording, result.error);
+  });
+}
+
+/**
+ * The league's own words on its site (step 2.285): every box as typed; an empty one is
+ * none. setLeagueTexts decides again (plain text, the limits, a web address).
+ */
+export async function saveLeagueTextsAction(_state: FormState, form: FormData): Promise<FormState> {
+  return answerProfileForm('site', form, async ({ context, ports, fields }) => {
+    const input = {
+      description: fields['description'] ?? '',
+      about: fields['about'] ?? '',
+      rules: fields['rules'] ?? '',
+      contactLink: fields['contactLink'] ?? '',
+      // The tick (ListForm's "yes"), S-283: the email is shown only when ticked.
+      showContactEmail: fields['showContactEmail'] === 'yes',
+      version: versionOf(fields) ?? Number.NaN,
+    };
+    const result = await setLeagueTexts(context, input, ports.deps);
+    return result.ok ? { kind: 'done', said: 'site' } : refusedBy(setLeagueTexts, result.error);
   });
 }
 

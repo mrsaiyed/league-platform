@@ -3,6 +3,7 @@
 // action ("Add a team") at the top right, which leads to the form; each team a row with
 // its shield, its division and one way in; an empty list a calm panel with the action.
 import { randomUUID } from 'node:crypto';
+import { redirect } from 'next/navigation';
 import { leagueUrl, rosterVisibilities, type CommandContext } from '@srleagues/core';
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import { webPorts } from '../../server/container.ts';
@@ -10,6 +11,7 @@ import { commandContextOf } from '../../server/context.ts';
 import { holdsAcrossLeague, loadLeaguePage } from '../../server/load-league-page.ts';
 import { binLinkFor } from '../bin-area/index.ts';
 import { startSeasonAddress } from '../season-settings/index.ts';
+import { chooseSeason } from '../stats-pages/index.ts';
 import { ArchivedSeasonNotice } from '../staff/index.ts';
 import { leagueLocked } from '../../server/league-locked.ts';
 import { t } from '../../server/messages.ts';
@@ -18,7 +20,7 @@ import { ListForm, takeNotice } from '../list-forms/index.ts';
 import { answerQueryOf, teamsListThing } from './answer-notice.ts';
 import { createTeamAction } from './actions.ts';
 import { Notice, Section, Swatch } from './parts.tsx';
-import { askedSeason, chooseTeamsSeason, namesPrograms } from './teams-season.ts';
+import { askedSeason, chooseTeamsSeason, namesPrograms, teamsOfSeasonUrl } from './teams-season.ts';
 
 /** Where "Add a team" leads: the form's own place on the page. */
 const addTeamAnchor = 'add-team';
@@ -33,13 +35,24 @@ export async function TeamsPage({
 }) {
   const view = await loadLeaguePage(league, 'admin', 'teams');
   const here = view.context.league;
-  const ports = (await webPorts()).adminTeams;
+  const web = await webPorts();
+  const ports = web.adminTeams;
   const context = commandContextOf(view.context);
   // The season the admin frame's `?season=` names, among those whose teams this person
   // may manage (step 2.293, T-928): a league of several programs has one per program.
   const seasons = await ports.seasons(context);
-  const choice = chooseTeamsSeason(seasons, askedSeason(address));
+  const asked = askedSeason(address);
+  const choice = chooseTeamsSeason(seasons, asked);
   const season = choice.kind === 'season' ? choice.season : undefined;
+  // With none asked, the frame's picker names the first current season of all it lists,
+  // which for an admin limited to one program may be another's: the address is sent on to
+  // the one shown, so the picker and the list agree (fix 1). Before any notice is taken.
+  if (asked === undefined && season !== undefined) {
+    const listed = await web.scheduleAdmin.seasonsOf(here.id, await web.accessOf(context));
+    if (chooseSeason(listed, undefined)?.id !== season.id) {
+      redirect(teamsOfSeasonUrl(here, season.slug));
+    }
+  }
   const binLink = await binLinkFor(here, context, 'teams');
   // A removed team's answer, taken once, never from the address (T-435).
   const query = answerQueryOf(takeNotice(context, 'teams', teamsListThing), teamsListThing);
@@ -68,7 +81,13 @@ export async function TeamsPage({
         binHref={leagueUrl(here, 'admin-area', { area: 'settings', subpath: ['bin'] })}
       />
       {choice.kind === 'not-yours' ? (
-        <EmptyPanel text={t('adminTeams.notYourSeason')} />
+        <EmptyPanel
+          text={t('adminTeams.notYourSeason')}
+          action={{
+            href: leagueUrl(here, 'admin-area', { area: 'teams' }),
+            label: t('adminTeams.notYourSeason.back'),
+          }}
+        />
       ) : season === undefined && locked ? (
         <EmptyPanel text={t('adminTeams.noSeason')} />
       ) : season === undefined ? (
@@ -184,7 +203,7 @@ async function Body({
                 sentence beside it (step 2.155; ../list-forms). */}
             <ListForm
               action={createTeamAction}
-              permalink={`${leagueUrl(league, 'admin-area', { area: 'teams' })}?${new URLSearchParams({ season: seasonSlug }).toString()}#${addTeamAnchor}`}
+              permalink={`${teamsOfSeasonUrl(league, seasonSlug)}#${addTeamAnchor}`}
               // The season the form was drawn for (step 2.293): the team is added to it, if
               // the teams command finds this person may manage its program's teams.
               hidden={{ league: league.slug, season: seasonId, [requestTokenField]: randomUUID() }}

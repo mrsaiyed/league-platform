@@ -30,3 +30,14 @@ describe('isPastSeason: the one rule of a past season (step 2.172, fix 1)', () =
     expect(isPastSeason([], { id: 'a' })).toBe(false);
   });
 });
+
+describe('chooseSeason: a short name two programs share (step 2.293 fix 1, T-929)', () => {
+  const girls = { ...season('girls', true), slug: '2026-27', program: 'girls' };
+  const boys = { ...season('boys', true), slug: '2026-27', program: 'boys' };
+  it('gives the one of a program the person manages, else the first: the newest', () => {
+    expect(chooseSeason([girls, boys], '2026-27', (s) => s.program === 'boys')?.id).toBe('boys');
+    expect(chooseSeason([girls, boys], '2026-27', (s) => s.program === 'girls')?.id).toBe('girls');
+    expect(chooseSeason([girls, boys], '2026-27', () => false)?.id).toBe('girls');
+    expect(chooseSeason([girls, boys], '2026-27')?.id).toBe('girls');
+  });
+});
