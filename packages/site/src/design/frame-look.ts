@@ -17,6 +17,7 @@ import {
   derivedColors,
   headerSurfaces,
   mixColors,
+  textSurfaces,
   tintShares,
 } from './derived-colors.ts';
 import type { DesignDocument } from './design-document.ts';
@@ -96,9 +97,6 @@ const bases = {
     // card's own wash, and under a bright main color the pill's words fell short of 4.5
     // to 1 there (measured, step 2.147 part 3). This is a surface the texts are fitted to.
     '--color-tint-panel': tintOver('dark', 'var(--color-panel)'),
-    // How much of a team's color fills its shield: on a dark panel a third shows as a
-    // deep tone of it.
-    '--emblem-strength': '30%',
     '--label-tracking': '0.14em',
     '--hero-align': 'center',
     '--overlay-shadow': '0 16px 32px rgba(0, 0, 0, 0.45)',
@@ -115,9 +113,6 @@ const bases = {
     '--card-wash': 'var(--color-panel)',
     // A soft pill's ground: the panel with the light frame's own tint in it.
     '--color-tint-panel': tintOver('light', 'var(--color-panel)'),
-    // On a white panel a team's color needs more than half to have the strength it has on
-    // a dark one.
-    '--emblem-strength': '55%',
     // The first of a row of leaders' cards. In a dark design it is a small band of the
     // main color (the shared pieces' own default, so nothing is said there). In a light
     // one a filled card of the main color would be a second band over the page's closing
@@ -130,7 +125,6 @@ const bases = {
     '--spot-words': 'var(--color-text)',
     '--spot-muted': 'var(--color-muted)',
     '--spot-pop': 'var(--color-pop)',
-    '--spot-shield-share': '55%',
     '--spot-shield-under': 'transparent',
     '--spot-line-share': '74%',
     '--spot-letter': 'var(--color-text)',
@@ -179,6 +173,48 @@ const tabs = {
 } as const;
 
 /** The variables of the frame for one design. */
+/**
+ * How much of a team's color fills its shield, at most: on a dark panel a third shows as a
+ * deep tone of it; on a white panel it needs more than half to have the same strength.
+ */
+const emblemShares = { dark: 30, light: 55 } as const;
+
+/** The letter inside a shield names the team where it is drawn alone (a phone): words. */
+const letterContrast = 4.5;
+
+/**
+ * Every color a league may give a team, as far as the shield's letter is concerned: each
+ * corner of the color cube and every step of a fifth between (216 colors, black and white
+ * among them), so the darkest and the palest are always tried.
+ */
+const teamColorSweep: readonly string[] = (() => {
+  const steps = [0, 51, 102, 153, 204, 255].map((v) => v.toString(16).padStart(2, '0'));
+  return steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)));
+})();
+
+/**
+ * How much of a team's color fills its shield in this design (step 2.190): the frame's own
+ * share, or as much less, in steps of five, as it takes for the letter (in the page's text
+ * color) to read 4.5 to 1 on the shield of any team color over every surface text is read
+ * on. A near-black team in a light design laid on at 55 percent left a near-black letter
+ * on a mid grey (about 4 to 1); the fill is what moves, never the letter, so the letter is
+ * the page's own text color in every shield.
+ */
+export function emblemStrength(design: DesignDocument): number {
+  const colors = design.colors;
+  const surfaces = textSurfaces({ ...colors, highlight: colors.highlight ?? colors.accent });
+  for (let share = emblemShares[design.base]; share > 0; share -= 5) {
+    const reads = teamColorSweep.every((team) =>
+      surfaces.every(
+        (surface) =>
+          contrastRatio(colors.text, mixColors(surface, team, share / 100)) >= letterContrast,
+      ),
+    );
+    if (reads) return share;
+  }
+  return 0;
+}
+
 export function frameVariables(design: DesignDocument): Record<string, string> {
   const dark = design.base === 'dark';
   const traits = headingTraits[design.fonts.heading];
@@ -191,8 +227,13 @@ export function frameVariables(design: DesignDocument): Record<string, string> {
   // bar; a dark design always has the line.
   const tabStyle = !dark && design.corners === 'round' ? tabs.pill : tabs.line;
   const filled = filledEdgeShares(design);
+  const strength = `${emblemStrength(design)}%`;
   return {
     ...bases[design.base],
+    '--emblem-strength': strength,
+    // A light design's first leader card is the panel, and a shield on it is drawn as on
+    // any panel of the design.
+    ...(dark ? {} : { '--spot-shield-share': strength }),
     // Whole numbers from a fixed list, never anything a league typed.
     '--color-line-strong': `color-mix(in srgb, var(--color-text) ${edgeShare(design.colors)}%, transparent)`,
     '--header-edge': `color-mix(in srgb, var(--header-text) ${filled.header}%, transparent)`,

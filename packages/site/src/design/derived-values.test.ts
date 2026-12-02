@@ -654,13 +654,16 @@ describe('the frame of a dark design and of a light one', () => {
           vars['--card-wash'] ?? '',
         )?.[1];
       expect(Number(share) / 100).toBeLessThanOrEqual(hoverTintShare);
-      expect(vars['--emblem-strength']).toBe('30%');
+      // A third at most; less where the letter would not read (emblemStrength).
+      expect(parseInt(vars['--emblem-strength'] ?? '', 10)).toBeLessThanOrEqual(30);
     }
     // On a white panel a main color laid over it turns dusty (a maroon turns pink): none.
     for (const vars of [crestLight, light]) {
       expect(vars['--card-wash']).toBe('var(--color-panel)');
       // And a team's color needs more of itself to have the strength it has on a dark panel.
-      expect(vars['--emblem-strength']).toBe('55%');
+      // More than a dark one's, though less where the letter would not read.
+      expect(parseInt(vars['--emblem-strength'] ?? '', 10)).toBeGreaterThan(30);
+      expect(parseInt(vars['--emblem-strength'] ?? '', 10)).toBeLessThanOrEqual(55);
     }
   });
 

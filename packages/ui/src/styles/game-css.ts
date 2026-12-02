@@ -782,11 +782,15 @@ export const gameCss = String.raw`
      The width is reckoned from the size the figures are set in, as a card's is (0.65 of
      it a figure), not from the width of a drawn "0": the winner's figures are heavier
      and wider than the other's, and two places of "three figures" each then differed by
-     enough to stand a decided game's pill off the middle. */
+     enough to stand a decided game's pill off the middle. A figure is reckoned at 0.72 of
+     the size, the widest any score face (fonts.ts, evenFigureFonts) draws one at the
+     winner's weight: at 0.65 three figures in a wide face (Inter, heavy) were wider than
+     their place, which then grew on one side only and stood the pill a little off the
+     board's center (step 2.190). */
   .ui-scoreboard-side > .ui-scoreboard-score {
     grid-row: 1 / span 2;
     align-self: center;
-    min-inline-size: calc(3 * 0.65em);
+    min-inline-size: calc(3 * 0.72em);
     text-align: center;
   }
   .ui-scoreboard-side:first-child > .ui-scoreboard-score {
