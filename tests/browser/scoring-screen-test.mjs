@@ -768,8 +768,44 @@ if (browser) {
           .click();
         const c = await openCourt(page);
         await c.pick('home', starters);
-        await c.pick('away', starters);
+        // The away five are tapped highest number first, so the engine holds them in
+        // that order; the screen still reads them by number (step 2.279).
+        await c.pick('away', [...starters].reverse());
         await page.locator('[data-scoring][data-stage="play"]').waitFor();
+        // Court and bench each read left to right by jersey number (step 2.279, the
+        // founder's own request): each row as it is drawn, top row first.
+        const drawnOrder = await page.evaluate(() => {
+          const read = (selector) =>
+            [...document.querySelectorAll(selector)]
+              .map((el) => ({ el, r: el.getBoundingClientRect() }))
+              .filter(({ r }) => r.width > 0 && r.height > 0)
+              .sort((a, b) => Math.round(a.r.top - b.r.top) || a.r.left - b.r.left)
+              .map(({ el }) => el.querySelector('.court-tile-number')?.textContent ?? '');
+          const out = {};
+          for (const side of ['home', 'away']) {
+            out[side] = {
+              court: read(`[data-floor="${side}"] [data-player]`),
+              bench: read(`[data-bench="${side}"] > [data-player]`),
+            };
+          }
+          return out;
+        });
+        const byNumber = (numbers) => [...numbers].sort((a, b) => Number(a) - Number(b));
+        for (const side of ['home', 'away']) {
+          const { court, bench } = drawnOrder[side];
+          note(
+            `the ${side} court reads ${starters.join(', ')} left to right`,
+            court.join(',') === starters.join(','),
+            JSON.stringify(court),
+          );
+          note(
+            `the ${side} bench reads left to right by number`,
+            bench.length > 0 &&
+              bench.every((n) => n !== '') &&
+              bench.join(',') === byNumber(bench).join(','),
+            JSON.stringify(bench),
+          );
+        }
         await accessible(page, 'in play, the pad at rest');
         await noSidewaysScroll(page, 'in play');
 

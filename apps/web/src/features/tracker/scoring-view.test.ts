@@ -39,7 +39,7 @@ describe('the scoring screen’s view of a game', () => {
     expect(view.teams.home.playerCount).toBe(8);
   });
 
-  it('shows the five on the court in the engine’s order and the rest on the bench by number', () => {
+  it('shows the five on the court and the rest on the bench, each by jersey number', () => {
     const view = scoringView(tippedOff(), testRosters, noLineupPicks);
     expect(view.pickingLineups).toBe(false);
     expect(view.teams.home.stage).toBe('set');
@@ -52,11 +52,39 @@ describe('the scoring screen’s view of a game', () => {
     expect(findTile(stale, 'h3')?.picked).toBe(false);
   });
 
-  it('keeps a tile where it is when its player is substituted', () => {
+  it('puts a substitute in their number’s place on the court, not the place of who went off (2.279)', () => {
     const game = played([{ type: 'sub', side: 'home', inId: 'h20', outId: 'h7' }], tippedOff());
+    // The engine holds the substitute where #7 was; the screen goes by number.
+    expect(basketball.derive(game).teams.home.onCourt).toEqual(['h3', 'h5', 'h20', 'h9', 'h11']);
     const view = scoringView(game, testRosters, noLineupPicks);
-    expect(ids(view.teams.home.floor)).toEqual(['h3', 'h5', 'h20', 'h9', 'h11']);
+    expect(ids(view.teams.home.floor)).toEqual(['h3', 'h5', 'h9', 'h11', 'h20']);
     expect(ids(view.teams.home.bench)).toEqual(['h7', 'h13', 'h21']);
+  });
+
+  it('orders court and bench by number, 00 before 0, then those with no number by name (2.279)', () => {
+    const rosters = {
+      ...testRosters,
+      home: {
+        ...testRosters.home,
+        players: [
+          madeUpPlayer('p23', '23', 'Ann', 'Ames'),
+          madeUpPlayer('pNoB', null, 'Bo', 'Zed'),
+          madeUpPlayer('p4', '4', 'Cy', 'Cole'),
+          madeUpPlayer('p0', '0', 'Di', 'Dunn'),
+          madeUpPlayer('pNoA', '', 'Al', 'Abel'),
+          madeUpPlayer('p00', '00', 'Ed', 'East'),
+          madeUpPlayer('p12', '12', 'Fay', 'Ford'),
+          madeUpPlayer('p8', '8', 'Gil', 'Gray'),
+        ],
+      },
+    };
+    const game = played(
+      [{ type: 'lineup', side: 'home', playerIds: ['p23', 'pNoB', 'p4', 'p0', 'p12'] }],
+      basketball.newGame(basketball.QUARTERS, 0),
+    );
+    const view = scoringView(game, rosters, noLineupPicks);
+    expect(ids(view.teams.home.floor)).toEqual(['p0', 'p4', 'p12', 'p23', 'pNoB']);
+    expect(ids(view.teams.home.bench)).toEqual(['p00', 'p8', 'pNoA']);
   });
 
   it('shows each player’s points and fouls, and each team’s score, as the engine has them', () => {
@@ -181,8 +209,11 @@ describe('the scoring screen’s view of a game', () => {
     );
     const view = scoringView(game, testRosters, noLineupPicks);
     const derived = basketball.derive(game);
-    // Five on the court in the engine, five tiles, in the engine's order.
-    expect(ids(view.teams.home.floor)).toEqual(derived.teams.home.onCourt);
+    // Five on the court in the engine, five tiles, by number: the walk-on has none, so last.
+    expect(ids(view.teams.home.floor)).toEqual([
+      ...derived.teams.home.onCourt.filter((id) => id !== 'walk-on'),
+      'walk-on',
+    ]);
     expect(view.teams.home.floor).toHaveLength(5);
     expect(findTile(view, 'walk-on')).toMatchObject({
       side: 'home',

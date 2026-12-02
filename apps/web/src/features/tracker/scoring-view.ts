@@ -74,7 +74,10 @@ export type TeamPanel = {
    * `set`: its lineup is set and it is scored.
    */
   readonly stage: 'no-players' | 'picking' | 'set';
-  /** The players on the court, in the order the engine holds them: a tile never moves. */
+  /**
+   * The players on the court, left to right in jersey order (step 2.279, the founder's
+   * own request): a substitute takes their number's place, not the place of who went off.
+   */
   readonly floor: readonly PlayerTile[];
   /** Once the lineup is set, everyone else in jersey order; while picking, everyone. */
   readonly bench: readonly PlayerTile[];
@@ -264,7 +267,9 @@ export function scoringView(
       };
     };
     const tiles = shown.map(tile);
-    const floor = view.onCourt.flatMap((id) => tiles.find((p) => p.id === id) ?? []);
+    // Court and bench are both in jersey order, the tiles' own (step 2.279); a player
+    // the rosters lack has no number and comes last.
+    const floor = tiles.filter((p) => p.onCourt);
     const order = new Map(tiles.map((p, index) => [p.id, index]));
     const taken = takenTimeouts(game, side);
     // Below zero in the engine once a team has taken more than allowed; the screen says
