@@ -3,6 +3,7 @@ export * from './src/command/index.ts';
 export { callerOnlyCommands, commands } from './src/commands.ts';
 export { eventHandlers } from './src/event-handlers.ts';
 export * from './src/modules/access/index.ts';
+export * from './src/modules/content/index.ts';
 export * from './src/email/index.ts';
 export * from './src/jobs/index.ts';
 export * from './src/modules/games/index.ts';

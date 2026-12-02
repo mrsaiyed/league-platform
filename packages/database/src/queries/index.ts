@@ -308,3 +308,8 @@ export { searchByName } from './search-by-name.ts';
 export { listTablePlayersToReview } from './list-table-players-to-review.ts';
 export { findTableEntry } from './find-table-entry.ts';
 export { reviewTablePlayer } from './review-table-player.ts';
+export { findAwardType } from './find-award-type.ts';
+export { insertAwardType } from './insert-award-type.ts';
+export { updateAwardTypeName } from './update-award-type-name.ts';
+export { insertAward } from './insert-award.ts';
+export { seasonNotBinned } from './season-not-binned.ts';

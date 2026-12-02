@@ -262,8 +262,13 @@ describe('source export reader (step 2.78)', () => {
       value: 18,
     });
     expect(data?.didNotPlay).toEqual([{ gameId: G3, playerId: P5 }]);
+    // Awards are brought since step 2.282: each filled name, the plan matches it.
+    expect(data?.awards).toEqual([
+      { seasonId: S2, week: 1, field: 'motm1', name: 'Zed Stranger' },
+      { seasonId: S2, week: 1, field: 'champ', name: 'Lakeside Owls' },
+      { seasonId: S2, week: 1, field: 'mvp', name: 'ada test' },
+    ]);
     expect(result.waiting.map((w) => [w.table, w.rows])).toEqual([
-      ['awards', 1],
       ['sponsors', 1],
       ['game_logs', 1],
       ['content_blocks', 1],

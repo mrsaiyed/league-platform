@@ -195,6 +195,7 @@ import {
   setTeamLogo,
   removeTeamLogo,
 } from './modules/teams/index.ts';
+import { bringTransferredAwards, renameAwardType } from './modules/content/index.ts';
 
 export const commands = commandRegistry([
   acceptInvitation,
@@ -244,6 +245,7 @@ export const commands = commandRegistry([
   listAdjustments,
   listBin,
   listBinPart,
+  renameAwardType,
   searchByName,
   listDivisions,
   liftSuspension,
@@ -378,4 +380,5 @@ export const callerOnlyCommands = commandRegistry([
   addHistoryToRoster,
   markDayNotRecorded,
   keepForfeitOldScore,
+  bringTransferredAwards,
 ]);

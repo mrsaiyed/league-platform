@@ -211,6 +211,7 @@ const zero = {
   rosterPlaces: 0,
   games: 0,
   results: 0,
+  awards: 0,
 };
 
 describe('a walk-up’s game (L3 of the 2.259 review)', () => {

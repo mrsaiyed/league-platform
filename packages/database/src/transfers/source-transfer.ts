@@ -36,6 +36,7 @@ import {
   addDraftGame,
   addDraftRound,
   addHistoryToRoster,
+  bringTransferredAwards,
   createDivision,
   createPerson,
   createSeason,
@@ -62,6 +63,7 @@ import {
   type Clock,
   type CommandContext,
   type CommandDeps,
+  type ContentTx,
   type GamesTx,
   type LeaguesTx,
   type PeopleTx,
@@ -86,6 +88,7 @@ import type { LeagueScope } from '../db/transaction-scope.ts';
 import {
   accessStore,
   activityLogStore,
+  contentStore,
   divisionsStore,
   gamesStore,
   jobsStore,
@@ -97,7 +100,7 @@ import {
   teamsStore,
 } from '../stores/index.ts';
 
-type Tx = LeaguesTx & SchedulingTx & GamesTx & StandingsTx & TeamsTx & PeopleTx;
+type Tx = LeaguesTx & SchedulingTx & GamesTx & StandingsTx & TeamsTx & PeopleTx & ContentTx;
 
 /** A hosted database, opened (openLeagueMakingTarget): the transfer closes neither part. */
 export type SourceTransferTarget = {
@@ -209,6 +212,7 @@ const zero = (): Counter => ({
   rosterPlaces: 0,
   games: 0,
   results: 0,
+  awards: 0,
 });
 
 const decided = (status: string) => status === 'final' || status === 'forfeit';
@@ -295,6 +299,12 @@ export async function transferSourceExport(
 
   // Every row's id, worked out before anything is looked at (T-608).
   const idOf = (kind: SourceTransferRowKind, key: string) => sourceTransferId(leagueId, kind, key);
+  const awardKey = (a: SourceTransferPlan['awards'][number]) =>
+    `${a.seasonSourceId}/${a.week}/${a.field}`;
+  const awardName = (a: SourceTransferPlan['awards'][number]): string =>
+    options.data.awards
+      .find((x) => x.seasonId === a.seasonSourceId && x.week === a.week && x.field === a.field)
+      ?.name.trim() ?? a.field;
   const divisionKey = (seasonSourceId: string, name: string) =>
     `${seasonSourceId}/${name.trim().toLowerCase()}`;
   const seasonIdOf = new Map<string, string>();
@@ -397,6 +407,7 @@ export async function transferSourceExport(
           scoringSessions: scoringSessionsStore(scope),
           teams: teamsStore(scope),
           people: peopleStore(scope),
+          content: contentStore(scope),
           clock,
         })),
       ),
@@ -999,6 +1010,62 @@ export async function transferSourceExport(
               seasonsShown.push(season.name);
               if (!season.current) seasonsLeftRunning.push(season.name);
             } else refused.push({ what: 'season', name: season.name, code: r.error.code });
+          }
+        }
+      }
+
+      // Awards (step 2.282): the season's, each on its week's round when that round is
+      // there, to the person or team the plan matched when it came over, else with the
+      // name kept as a note (never dropped). Every row by an id worked out from the
+      // source: one already there is left as it is and counted as found.
+      const seasonAwards = plan.awards.filter((a) => a.seasonSourceId === season.sourceId);
+      if (seasonAwards.length > 0) {
+        if (!seasonReady) skipped.awards += seasonAwards.length;
+        else if (!write) {
+          for (const award of seasonAwards) {
+            if (await there('awards', await idOf('award', awardKey(award)))) found.awards += 1;
+            else made.awards += 1;
+          }
+        } else {
+          const typeKeys = new Set(seasonAwards.map((a) => a.typeKey));
+          const types = await Promise.all(
+            plan.awardTypes
+              .filter((t) => typeKeys.has(t.key))
+              .map(async (t) => ({
+                id: await idOf('award-type', t.key),
+                name: t.name,
+                sourceKey: t.key,
+                sortOrder: t.sortOrder,
+              })),
+          );
+          const rows = [];
+          for (const award of seasonAwards) {
+            const roundId = roundIdOf.get(award.week);
+            const personId =
+              award.personSourceId === null ? undefined : personIdOf.get(award.personSourceId);
+            const teamId =
+              award.teamSourceId === null ? undefined : teamIdOf.get(award.teamSourceId);
+            const personHere =
+              personId !== undefined && peopleReady.has(award.personSourceId ?? '');
+            const teamHere = teamId !== undefined && teamsReady.has(award.teamSourceId ?? '');
+            rows.push({
+              id: await idOf('award', awardKey(award)),
+              awardTypeId: await idOf('award-type', award.typeKey),
+              roundId: roundId !== undefined && (await there('rounds', roundId)) ? roundId : null,
+              personId: personHere ? personId : null,
+              teamId: !personHere && teamHere ? teamId : null,
+              // A winner the run could not make keeps the old name, never nothing.
+              note: personHere || teamHere ? null : (award.note ?? awardName(award)),
+              sortOrder: award.sortOrder,
+            });
+          }
+          const r = await bringTransferredAwards(as, { seasonId, types, awards: rows }, deps);
+          if (r.ok) {
+            made.awards += r.value.awardsMade;
+            found.awards += r.value.awardsFound;
+          } else {
+            skipped.awards += rows.length;
+            refused.push({ what: 'season', name: season.name, code: r.error.code });
           }
         }
       }

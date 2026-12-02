@@ -13,6 +13,8 @@ export type SourceTransferCounts = {
   readonly rosterPlaces: number;
   readonly games: number;
   readonly results: number;
+  /** Awards given (step 2.282). */
+  readonly awards: number;
 };
 
 /**
@@ -131,13 +133,15 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with ${item.lines} statistic values: recorded as a forfeit, the values left out.`;
     case 'season-totals-left-out':
       return `${item.values} season totals typed in by hand were not brought (the platform counts totals from the games).`;
+    case 'award-name-kept':
+      return `In ${echoValue(item.season)}, week ${item.week}, ${echoValue(item.award)}: "${echoValue(item.name)}" matches no one player or team of the season: the award is brought with the name kept as a note.`;
     case 'waiting':
       return `${echoValue(item.table)} (${item.rows} rows) is not brought by this transfer: it waits for a later step.`;
   }
 };
 
 const countsLine = (counts: SourceTransferCounts) =>
-  `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games and ${counts.results} results`;
+  `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games, ${counts.results} results and ${counts.awards} awards`;
 
 /** The one line on what publishing the league will show (S-226). */
 const shownLine = (

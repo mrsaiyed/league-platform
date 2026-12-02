@@ -193,6 +193,7 @@ describe('the source transfer on a hosted database (step 2.258)', () => {
       roster_places: 0,
       games: 0,
       results: 0,
+      awards: 0,
       game_lines: 0,
     });
   });

@@ -37,6 +37,33 @@ export interface ActivityLogTable {
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface AwardTypesTable {
+  id: Generated<string>;
+  league_id: string;
+  name: string;
+  cadence: Generated<string>;
+  source_key: string | null;
+  sort_order: Generated<number>;
+  version: Generated<number>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
+export interface AwardsTable {
+  id: Generated<string>;
+  league_id: string;
+  season_id: string;
+  round_id: string | null;
+  award_type_id: string;
+  person_id: string | null;
+  team_id: string | null;
+  note: string | null;
+  sort_order: Generated<number>;
+  version: Generated<number>;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface CommandReceiptsTable {
   id: Generated<string>;
   league_id: string;
@@ -638,6 +665,8 @@ export interface VenuesTable {
 export interface Database {
   accounts: AccountsTable;
   activity_log: ActivityLogTable;
+  award_types: AwardTypesTable;
+  awards: AwardsTable;
   command_receipts: CommandReceiptsTable;
   courts: CourtsTable;
   divisions: DivisionsTable;

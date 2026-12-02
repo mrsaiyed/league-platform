@@ -120,6 +120,17 @@ export type SourceSeasonStat = {
   readonly value: number;
 };
 
+/**
+ * One filled name of the source's weekly awards row (step 2.282): its column (`akhlaq`,
+ * `motm1`..`motm3`, `champ`, `mvp`, `scoring`) and the name as typed.
+ */
+export type SourceAward = {
+  readonly seasonId: string;
+  readonly week: number;
+  readonly field: string;
+  readonly name: string;
+};
+
 export type SourceData = {
   readonly seasons: readonly SourceSeason[];
   readonly conferences: readonly SourceConference[];
@@ -133,6 +144,7 @@ export type SourceData = {
   readonly statDefinitions: readonly SourceStatDefinition[];
   readonly gameStats: readonly SourceGameStat[];
   readonly seasonStats: readonly SourceSeasonStat[];
+  readonly awards: readonly SourceAward[];
 };
 
 /**

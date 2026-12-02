@@ -131,6 +131,43 @@ export type PlannedGame = {
 };
 
 /** Something the transfer could not place, as the report says it in plain words. */
+/**
+ * An award the league gives, made from the source's awards columns (step 2.282, T-921):
+ * one per column, the three "player of the match" columns one award with up to three
+ * winners. Named in fixed words the admin renames.
+ */
+export type PlannedAwardType = {
+  /** `akhlaq`, `motm`, `champ`, `mvp` or `scoring`. */
+  readonly key: string;
+  readonly name: string;
+  readonly sortOrder: number;
+};
+
+/** One filled name of a week's awards: a person, a team, or the name kept as a note. */
+export type PlannedAward = {
+  readonly seasonSourceId: string;
+  readonly week: number;
+  /** The source column (`motm2`), which the award's id is worked out from. */
+  readonly field: string;
+  readonly typeKey: string;
+  readonly sortOrder: number;
+  readonly personSourceId: string | null;
+  readonly teamSourceId: string | null;
+  /** The name as typed, kept when it matched no one person or team of the season. */
+  readonly note: string | null;
+};
+
+/** The source's award columns: the award each belongs to and its place in it. */
+export const sourceAwardTypes: readonly (PlannedAwardType & {
+  readonly fields: readonly string[];
+})[] = [
+  { key: 'akhlaq', name: 'Akhlaq', sortOrder: 0, fields: ['akhlaq'] },
+  { key: 'motm', name: 'Player of the match', sortOrder: 1, fields: ['motm1', 'motm2', 'motm3'] },
+  { key: 'champ', name: 'Champion', sortOrder: 2, fields: ['champ'] },
+  { key: 'mvp', name: 'MVP', sortOrder: 3, fields: ['mvp'] },
+  { key: 'scoring', name: 'Top scorer', sortOrder: 4, fields: ['scoring'] },
+];
+
 export type NotPlaced =
   | { readonly kind: 'registration-on-no-team'; readonly season: string; readonly name: string }
   | { readonly kind: 'name-not-split'; readonly season: string; readonly name: string }
@@ -166,7 +203,14 @@ export type NotPlaced =
       readonly lines: number;
     }
   | { readonly kind: 'season-totals-left-out'; readonly values: number }
-  | { readonly kind: 'waiting'; readonly table: string; readonly rows: number };
+  | { readonly kind: 'waiting'; readonly table: string; readonly rows: number }
+  | {
+      readonly kind: 'award-name-kept';
+      readonly season: string;
+      readonly week: number;
+      readonly award: string;
+      readonly name: string;
+    };
 
 /** A person whose seasons the founder confirms, with the name each season gave. */
 export type AcrossSeasons = {
@@ -184,6 +228,8 @@ export type SourceTransferPlan = {
   readonly people: readonly PlannedPerson[];
   readonly rosters: readonly PlannedRosterPlace[];
   readonly games: readonly PlannedGame[];
+  readonly awardTypes: readonly PlannedAwardType[];
+  readonly awards: readonly PlannedAward[];
   readonly notPlaced: readonly NotPlaced[];
   readonly acrossSeasons: readonly AcrossSeasons[];
   readonly sameName: readonly SameName[];
@@ -699,7 +745,71 @@ export function planSourceTransfer(
     notPlaced.push({ kind: 'waiting', table: waiting.table, rows: waiting.rows });
   }
 
-  return { seasons, divisions, teams, people, rosters, games, notPlaced, acrossSeasons, sameName };
+  // Awards (step 2.282): a name is the one person of the season registered under it who
+  // comes over, else the one team of the season of that name; otherwise it is kept as the
+  // award's note and listed, never dropped.
+  const madePeople = new Set(people.map((p) => p.sourceId));
+  const awardTypes: PlannedAwardType[] = [];
+  const awards: PlannedAward[] = [];
+  const seasonNameOf = new Map(seasons.map((s) => [s.sourceId, s.name]));
+  for (const type of sourceAwardTypes) {
+    const given = data.awards.filter((a) => type.fields.includes(a.field));
+    if (given.length === 0) continue;
+    awardTypes.push({ key: type.key, name: type.name, sortOrder: type.sortOrder });
+    for (const a of given) {
+      const key = sourceNameKey(a.name);
+      const personIds = [
+        ...new Set(
+          data.players
+            .filter((p) => p.seasonId === a.seasonId && sourceNameKey(p.name) === key)
+            .map((p) => p.personId),
+        ),
+      ];
+      const teamIds = data.teams
+        .filter((t) => t.seasonId === a.seasonId && sourceNameKey(t.name) === key)
+        .map((t) => t.id);
+      const personSourceId =
+        personIds.length === 1 && madePeople.has(personIds[0] ?? '')
+          ? (personIds[0] ?? null)
+          : null;
+      const teamSourceId =
+        personSourceId === null && teamIds.length === 1 ? (teamIds[0] ?? null) : null;
+      const note = personSourceId === null && teamSourceId === null ? a.name.trim() : null;
+      if (note !== null) {
+        notPlaced.push({
+          kind: 'award-name-kept',
+          season: seasonNameOf.get(a.seasonId) ?? a.seasonId,
+          week: a.week,
+          award: type.name,
+          name: note,
+        });
+      }
+      awards.push({
+        seasonSourceId: a.seasonId,
+        week: a.week,
+        field: a.field,
+        typeKey: type.key,
+        sortOrder: type.fields.indexOf(a.field),
+        personSourceId,
+        teamSourceId,
+        note,
+      });
+    }
+  }
+
+  return {
+    seasons,
+    divisions,
+    teams,
+    people,
+    rosters,
+    games,
+    awardTypes,
+    awards,
+    notPlaced,
+    acrossSeasons,
+    sameName,
+  };
 }
 
 /**
@@ -725,7 +835,15 @@ export const sourceRoundLabel = (week: number): string => `Week ${week}`;
  * What the transfer makes besides games, each with an id of its own kind (T-608); a round
  * (step 2.273) by its season's source id and its week.
  */
-export type SourceTransferRowKind = 'season' | 'division' | 'team' | 'person' | 'roster' | 'round';
+export type SourceTransferRowKind =
+  | 'season'
+  | 'division'
+  | 'team'
+  | 'person'
+  | 'roster'
+  | 'round'
+  | 'award-type'
+  | 'award';
 
 /**
  * The id the transfer gives a season, division, team, person or roster place it makes

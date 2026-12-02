@@ -157,6 +157,9 @@ import {
   recordFinalScore,
   markDayNotRecorded,
   keepForfeitOldScore,
+  bringTransferredAwards,
+  renameAwardType,
+  type ContentTx,
   recordForfeit,
   recordImportedScores,
   releaseScoringSession,
@@ -271,6 +274,7 @@ import {
 } from '../schema/schema.test-helper.ts';
 import { accessStore } from './access-store.ts';
 import { nameSearchStore } from './name-search-store.ts';
+import { contentStore } from './content-store.ts';
 import { ownershipStore } from './ownership-store.ts';
 import { activityLogStore } from './activity-log-store.ts';
 import { binStore } from './bin-store.ts';
@@ -353,6 +357,7 @@ let removalDeps: CommandDeps<LeagueRemovalTx>;
 let staffDeps: CommandDeps<StaffLeagueTx>;
 let exportsDeps: CommandDeps<ExportCommandsTx>;
 let logosDeps: CommandDeps<TeamsTx & LeaguesTx & LogosTx>;
+let contentDeps: CommandDeps<ContentTx>;
 beforeAll(async () => {
   pglite = await freshSchema();
   db = createDatabase({ kind: 'pglite', pglite });
@@ -377,6 +382,7 @@ beforeAll(async () => {
     activity: activityLogStore(scope),
     ownership: ownershipStore(scope),
     search: nameSearchStore(scope),
+    content: contentStore(scope),
   }));
   const rest = { log: () => {}, now: () => 0 };
   standingsDeps = { transaction, events: [], ...rest };
@@ -393,6 +399,7 @@ beforeAll(async () => {
   binDeps = { transaction, events: [], ...rest };
   searchDeps = { transaction, events: [], ...rest };
   importsDeps = { transaction, events: [], ...rest };
+  contentDeps = { transaction, events: [], ...rest };
   removalDeps = {
     transaction: removalTransaction(pgliteDriver(pglite), [staffId]),
     events: [],
@@ -1377,6 +1384,47 @@ const gameCommandRows: readonly Row[] = [
     async (league, program) => ({ gameId: (await gameIn(league, program)).gameId }),
     (c, i) => markDayNotRecorded(c, i, gamesDeps),
   ),
+  // A league's awards (step 2.282): `content.edit` over the whole league, written from P4 §3.
+  {
+    command: 'content.rename_award_type',
+    name: 'rename an award the league gives',
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: {
+        awardTypeId: (
+          await one<{ id: string }>(
+            pglite,
+            `insert into award_types (league_id, name) values ($1, 'Made-up award') returning id`,
+            [league.leagueId],
+          )
+        ).id,
+        name: 'Renamed award',
+        version: 1,
+      },
+    }),
+    run: (c, i) => renameAwardType(c, i, contentDeps),
+  },
+  {
+    command: 'content.bring_transferred_awards',
+    name: "bring a season's awards from the old site",
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: {
+        seasonId: (
+          await one<{ id: string }>(
+            pglite,
+            `insert into seasons (league_id, program_id, slug, name)
+             values ($1, $2, 'aw-' || substr(md5(random()::text), 1, 10), 'Awards season')
+             returning id`,
+            [league.leagueId, league.programId],
+          )
+        ).id,
+        types: [],
+        awards: [],
+      },
+    }),
+    run: (c, i) => bringTransferredAwards(c, i, contentDeps),
+  },
   ...gameRows(
     'games.keep_forfeit_old_score',
     "keep a transferred forfeit's old score",

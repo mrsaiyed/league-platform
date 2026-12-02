@@ -80,6 +80,7 @@ export { describeSourceRead } from './source-export-words.ts';
 export { sourceNameKey, readSourceExport } from './read-source-export.ts';
 export {
   sourceExportLimits,
+  type SourceAward,
   type SourceClub,
   type SourceConference,
   type SourceData,
@@ -124,6 +125,8 @@ export {
   type PlannedGame as PlannedSourceGame,
   type PlannedLine,
   type PlannedResult,
+  type PlannedAward,
+  type PlannedAwardType,
   type SameName,
   type SourceTransferOptions,
   type SourceTransferPlan,

@@ -200,6 +200,7 @@ describe('the real export’s shapes (step 2.259)', () => {
       rosterPlaces: 0,
       games: 0,
       results: 0,
+      awards: 0,
     });
     expect(again.done.refused).toEqual([]);
   });
