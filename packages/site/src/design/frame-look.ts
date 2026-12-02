@@ -202,7 +202,10 @@ const teamColorSweep: readonly string[] = (() => {
  */
 export function emblemStrength(design: DesignDocument): number {
   const colors = design.colors;
-  const surfaces = textSurfaces({ ...colors, highlight: colors.highlight ?? colors.accent });
+  const surfaces = textSurfaces(
+    { ...colors, highlight: colors.highlight ?? colors.accent },
+    design.base,
+  );
   for (let share = emblemShares[design.base]; share > 0; share -= 5) {
     const reads = teamColorSweep.every((team) =>
       surfaces.every(

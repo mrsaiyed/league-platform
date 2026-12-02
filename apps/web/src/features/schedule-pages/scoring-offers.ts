@@ -8,7 +8,8 @@
 // one view of the page only: once the page's last list has gone, it is dropped, so a page
 // shown again (after Back, after signing out, by its link) asks again for whoever is signed
 // in then. A read that fails leaves the page as it came, with no buttons; nothing on it
-// waits for this.
+// waits for this. A page restored whole by the browser, or shown again, asks again, and an
+// answer takes away a button it no longer gives (step 2.190).
 import { z } from 'zod';
 import { fill } from './game-link-text.ts';
 
@@ -71,6 +72,12 @@ export type SharedScoringOffers = {
     gameIds: readonly string[],
     listener: (known: PageOffers) => void,
   ) => () => void;
+  /**
+   * Asks again about every game the page's lists still show (step 2.190): the page was
+   * restored whole from the browser's back-forward memory, or came back into view, and the
+   * person signed in may have changed. A game no longer offered loses its button.
+   */
+  readonly readAgain: () => void;
 };
 
 type Place = {
@@ -96,19 +103,37 @@ export function sharedScoringOffers(
     place.planned = false;
     const ids = [...place.waiting];
     place.waiting.clear();
-    let learned = false;
+    let changed = false;
     for (let at = 0; at < ids.length; at += offersAskedAtOnce) {
       // Every list of this view has gone: nobody is left to read for.
       if (places.get(address) !== place) return;
-      const reply = await read(address, ids.slice(at, at + offersAskedAtOnce)).catch(() => null);
+      const piece = ids.slice(at, at + offersAskedAtOnce);
+      const reply = await read(address, piece).catch(() => null);
       if (reply === null) continue;
-      for (const offer of reply.games) place.offers.set(offer.gameId, offer);
+      // The answer is the whole truth about the games it was asked: one it no longer offers
+      // (signed out, a role lost, read again) loses its button (step 2.190).
+      const offered = new Set(reply.games.map((offer) => offer.gameId));
+      for (const id of piece) {
+        if (!offered.has(id) && place.offers.delete(id)) changed = true;
+      }
+      for (const offer of reply.games) {
+        if (JSON.stringify(place.offers.get(offer.gameId)) !== JSON.stringify(offer)) {
+          changed = true;
+        }
+        place.offers.set(offer.gameId, offer);
+      }
       if (reply.words !== undefined) place.words = reply.words;
-      learned ||= reply.games.length > 0;
     }
-    if (!learned) return;
+    // Told only of a change: a first read that offers nothing tells nobody.
+    if (!changed || places.get(address) !== place) return;
     const now = known(place);
     for (const listener of [...place.listeners]) listener(now);
+  }
+  function plan(address: string, place: Place) {
+    if (place.waiting.size > 0 && !place.planned) {
+      place.planned = true;
+      later(() => void readWaiting(address, place));
+    }
   }
   return {
     ask(address, gameIds, listener) {
@@ -132,10 +157,7 @@ export function sharedScoringOffers(
         mine.waiting.add(id);
       }
       if (mine.offers.size > 0) listener(known(mine));
-      if (mine.waiting.size > 0 && !mine.planned) {
-        mine.planned = true;
-        later(() => void readWaiting(address, mine));
-      }
+      plan(address, mine);
       return () => {
         mine.listeners.delete(listener);
         // The last list of this view has gone (another page, or the same page shown again,
@@ -143,6 +165,12 @@ export function sharedScoringOffers(
         // afresh, as whoever is signed in then, and is never handed offers read for another.
         if (mine.listeners.size === 0 && places.get(address) === mine) places.delete(address);
       };
+    },
+    readAgain() {
+      for (const [address, place] of places) {
+        for (const id of place.asked) place.waiting.add(id);
+        plan(address, place);
+      }
     },
   };
 }

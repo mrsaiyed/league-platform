@@ -163,6 +163,50 @@ describe('the page’s one reader of its scoring buttons', () => {
     expect(after).toBeUndefined();
   });
 
+  it('takes away the buttons a second read no longer gives, and tells the list (step 2.190)', async () => {
+    // Signed out in another tab, then the page is restored by Back: the read again answers
+    // no games, and the buttons the same list already drew go.
+    let signedIn = true;
+    const { read, asks } = reader((asked) => (signedIn ? scoreS(asked) : { games: [] }));
+    const queue = laterQueue();
+    const shared = sharedScoringOffers(read, queue.later);
+    const told: string[][] = [];
+    shared.ask(address, ['s1', 's2', 'x3'], (known) => told.push(ids(known)));
+    await queue.settle();
+    expect(told).toEqual([['s1', 's2']]);
+    signedIn = false;
+    shared.readAgain();
+    await queue.settle();
+    expect(asks).toEqual([
+      ['s1', 's2', 'x3'],
+      ['s1', 's2', 'x3'],
+    ]);
+    expect(told).toEqual([['s1', 's2'], []]);
+    // Asked again with nothing changed: nobody is told twice.
+    shared.readAgain();
+    await queue.settle();
+    expect(asks).toHaveLength(3);
+    expect(told).toHaveLength(2);
+  });
+
+  it('keeps the buttons when the read again fails, and asks nothing for a view that has gone', async () => {
+    let fails = false;
+    const { read, asks } = reader((asked) => (fails ? null : scoreS(asked)));
+    const queue = laterQueue();
+    const shared = sharedScoringOffers(read, queue.later);
+    const told: string[][] = [];
+    const stop = shared.ask(address, ['s1'], (known) => told.push(ids(known)));
+    await queue.settle();
+    fails = true;
+    shared.readAgain();
+    await queue.settle();
+    expect(told).toEqual([['s1']]);
+    stop();
+    shared.readAgain();
+    await queue.settle();
+    expect(asks).toHaveLength(2);
+  });
+
   it('takes only an answer it understands, leading only to this site', () => {
     const offer = { gameId: 'g', kind: 'score' };
     expect(scoringOfferReply.safeParse({ games: [{ ...offer, href: '/a/score/g' }] }).success).toBe(

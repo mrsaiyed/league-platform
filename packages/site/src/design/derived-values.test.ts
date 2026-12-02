@@ -66,7 +66,9 @@ describe('colors worked out from a design', () => {
       const derived = derivedColors(colors, design.base);
       const reads = (text: string, surface: string, what: string) =>
         expect(contrastRatio(text, surface), `${key} ${what}`).toBeGreaterThanOrEqual(4.5);
-      for (const surface of textSurfaces(colors)) reads(derived.pop, surface, 'pop on the page');
+      for (const surface of textSurfaces(colors, design.base)) {
+        reads(derived.pop, surface, 'pop on the page');
+      }
       reads(derived.onPop, derived.pop, 'words on pop');
       const band = bandSurfaces(colors, design.base);
       expect(derived).toMatchObject(band);
@@ -221,7 +223,7 @@ describe('colors worked out from a design', () => {
                   reads(derived.headerMuted, surface, 'the menu');
                   reads(derived.headerPop, surface, 'the current page');
                 }
-                for (const surface of textSurfaces(colors)) {
+                for (const surface of textSurfaces(colors, base)) {
                   reads(derived.pop, surface, 'the eye-catching color on the page');
                 }
                 // A fine line shows on the page and on a panel, and is one of the league's
@@ -748,6 +750,23 @@ describe('the frame of a dark design and of a light one', () => {
           contrastRatio(unmarked, surface),
         );
       }
+    }
+  });
+});
+
+describe('the weaker tint a dark design never draws (step 2.190)', () => {
+  it('fits a dark design to its own tint only, a light design to both, and a design of no known frame to both', () => {
+    for (const key of startingDesignKeys) {
+      const design = startingDesign(key);
+      const colors = colorsOf(design);
+      const still = [colors.background, colors.panel];
+      const hovered = still.map((surface) => hoveredSurface(surface, colors.primary));
+      const lightTint = still.map((surface) =>
+        mixColors(surface, colors.primary, tintShares.light),
+      );
+      expect(textSurfaces(colors, 'dark'), key).toEqual([...still, ...hovered]);
+      expect(textSurfaces(colors, 'light'), key).toEqual([...still, ...hovered, ...lightTint]);
+      expect(textSurfaces(colors), key).toEqual([...still, ...hovered, ...lightTint]);
     }
   });
 });
