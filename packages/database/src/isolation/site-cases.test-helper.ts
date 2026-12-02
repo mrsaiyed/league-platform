@@ -4,9 +4,9 @@
 // carrying its marker. Imported by isolation-cases.test-helper.ts.
 import { createLeague, publishSiteDesign } from '@srleagues/core';
 import { startingDesignWith } from '@srleagues/contracts';
-import { sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
-import { transactionOf } from '../db/transaction-scope.ts';
+import type { JsonObject } from '../db/schema-types.ts';
+import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { findPublishedDesign, findPublishedPages, insertSiteRelease } from '../queries/index.ts';
 import {
   harnessTx,
@@ -15,67 +15,52 @@ import {
   runAsApp,
 } from './command-cases.test-helper.ts';
 import { registerIsolationCase } from './isolation-registry.test-helper.ts';
+import type { LeagueRecords } from './two-leagues.test-helper.ts';
+
+// A release of the target's numbered past every other (99), written by the harness inside
+// the target's own fence (`arrange`, the target's league and owner), so it stands beside
+// the read in every run: a read that lost its `where league_id` would meet it first, its
+// document carrying the target's marker (fix round 1 of 2.307: the row was written from
+// the scope's own transaction before, which the forced policy refused, so nothing stood
+// beside the read).
+const laterTargetRelease = (
+  inTarget: LeagueScope,
+  target: LeagueRecords,
+  documents: { design: JsonObject; pages?: JsonObject },
+) =>
+  transactionOf(inTarget)
+    .insertInto('site_releases')
+    .values({
+      // Fixed id and times: every run's arranged row equals the reading it is judged by.
+      id: '00000000-0000-4000-8000-000000000099',
+      league_id: target.leagueId,
+      number: 99,
+      published_at: '2026-01-01T00:00:00Z',
+      created_at: '2026-01-01T00:00:00Z',
+      starting_design: 'crest',
+      design: documents.design,
+      ...(documents.pages === undefined ? {} : { pages: documents.pages }),
+      published_by_account_id: target.ownerId,
+    })
+    .execute();
 
 registerIsolationCase({
   subject: findPublishedDesign,
   name: "read the scope's league's published design, with a later release of the target's beside it",
-  run: async (scope, target) => {
-    // A release of the target's numbered past every other (99) is written for the read
-    // and taken away again before the run ends (a savepoint), so a read that lost its
-    // `where league_id` would meet it first, its design carrying the target's marker.
-    // Where the fence refuses the write (every run but the control and code-only),
-    // nothing is written and the read goes on.
-    const trx = transactionOf(scope);
-    await sql`savepoint later_target_release`.execute(trx);
-    try {
-      await trx
-        .insertInto('site_releases')
-        .values({
-          league_id: target.leagueId,
-          number: 99,
-          starting_design: 'crest',
-          design: { version: 1, mark: target.marker },
-          published_by_account_id: target.ownerId,
-        })
-        .execute();
-    } catch {
-      await sql`rollback to savepoint later_target_release`.execute(trx);
-      return findPublishedDesign(scope);
-    }
-    const read = await findPublishedDesign(scope);
-    await sql`rollback to savepoint later_target_release`.execute(trx);
-    return read;
-  },
+  arrange: (inTarget, target) =>
+    laterTargetRelease(inTarget, target, { design: { version: 1, mark: target.marker } }),
+  run: (scope) => findPublishedDesign(scope),
 });
 
 registerIsolationCase({
   subject: findPublishedPages,
   name: "read the scope's league's published pages, with a later release of the target's beside it",
-  run: async (scope, target) => {
-    // As for the design (above): a release of the target's numbered 99, its pages carrying
-    // the target's marker, met first by a read that lost its `where league_id` (step 2.307).
-    const trx = transactionOf(scope);
-    await sql`savepoint later_target_pages`.execute(trx);
-    try {
-      await trx
-        .insertInto('site_releases')
-        .values({
-          league_id: target.leagueId,
-          number: 99,
-          starting_design: 'crest',
-          design: { version: 1 },
-          pages: { version: 1, mark: target.marker },
-          published_by_account_id: target.ownerId,
-        })
-        .execute();
-    } catch {
-      await sql`rollback to savepoint later_target_pages`.execute(trx);
-      return findPublishedPages(scope);
-    }
-    const read = await findPublishedPages(scope);
-    await sql`rollback to savepoint later_target_pages`.execute(trx);
-    return read;
-  },
+  arrange: (inTarget, target) =>
+    laterTargetRelease(inTarget, target, {
+      design: { version: 1 },
+      pages: { version: 1, mark: target.marker },
+    }),
+  run: (scope) => findPublishedPages(scope),
 });
 
 registerIsolationCase({

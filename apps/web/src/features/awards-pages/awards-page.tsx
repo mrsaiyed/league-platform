@@ -12,6 +12,7 @@ import { leagueSites, siteOf } from '../../server/league-site.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import type { DrawPage } from '../schedule-pages/index.ts';
+import { pageShowsAwards } from './award-weeks-shown.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
 
 function winnerText(winner: PublicAwardWinner): string {
@@ -103,6 +104,7 @@ export async function AwardsPage({
   // Drawn from the league's published awards document, or the default equal to the page as
   // it was before documents existed (step 2.307, T-937).
   const { pages } = await siteOf(addressee, await leagueSites());
+  const page = pageOf(pages, 'awards');
   return (
     <main>
       <PageHead title={t('awards.heading')} kicker={season?.name} sub={t('awards.lead')} />
@@ -110,8 +112,15 @@ export async function AwardsPage({
         <EmptyPanel text={t('awards.noSeason')} />
       ) : weeks.length === 0 ? (
         <EmptyPanel text={t('awards.empty')} />
+      ) : pageShowsAwards(page, weeks) ? (
+        draw(page, { awardWeeks: weeks })
       ) : (
-        draw(pageOf(pages, 'awards'), { awardWeeks: weeks })
+        // No awards block of the league's document keeps a week (fix round 1 of 2.307):
+        // its other blocks (a text) are still drawn, then the empty panel.
+        <>
+          {draw(page, { awardWeeks: weeks })}
+          <EmptyPanel text={t('awards.empty')} />
+        </>
       )}
     </main>
   );

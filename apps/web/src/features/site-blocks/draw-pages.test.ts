@@ -7,7 +7,8 @@ import { startingDesign } from '@srleagues/site';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AwardsBlocks, awardWeeksShown, HomeBlocks, type HomeBlockData } from './index.ts';
+import { awardWeeksShown } from '../awards-pages/index.ts';
+import { AwardsBlocks, HomeBlocks, type HomeBlockData } from './index.ts';
 
 const week = (roundNumber: number | null, typeName: string, text: string): PublicAwardWeek => ({
   roundNumber,
@@ -143,7 +144,24 @@ describe('AwardsBlocks and the awards block', () => {
       }),
     );
     expect(drawn).toContain('id="awards-week-1"');
-    expect(drawn).toContain('id="awards-season-1"');
+    expect(drawn).toContain('id="awards-block-season-1"');
     expect(drawn.split('id="awards-week-1"').length - 1).toBe(1);
+  });
+
+  it("a block named `week` beside today's list draws no heading id twice (fix round 1)", () => {
+    const drawn = renderToStaticMarkup(
+      createElement(AwardsBlocks, {
+        page: {
+          sections: [
+            { id: 'awards', type: 'awards', options: {} },
+            { id: 'week', type: 'awards', options: { title: 'Again' } },
+          ],
+        },
+        data: { awardWeeks: weeks },
+      }),
+    );
+    const ids = [...drawn.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+    expect(ids.length).toBe(6);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 });
