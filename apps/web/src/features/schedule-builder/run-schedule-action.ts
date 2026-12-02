@@ -13,6 +13,7 @@ import {
   maxGamesMovedAtOnce,
   publishSchedule,
   putBackDraftGame,
+  putBackDraftRound,
   removeDraftGame,
   removeDraftRound,
   renameDraftRound,
@@ -36,6 +37,7 @@ export type ScheduleActionKind =
   | 'change-round-date'
   | 'add-round'
   | 'remove-round'
+  | 'put-back-round'
   | 'publish'
   | 'discard';
 
@@ -45,6 +47,8 @@ export type ScheduleActionKind =
  */
 export type SavedDetail =
   | { readonly what: 'round-added' | 'round-saved'; readonly roundId: string }
+  /** A removed round was put back (step 2.183): said at the round, where its date puts it. */
+  | { readonly what: 'round-put-back'; readonly roundId: string }
   | {
       readonly what: 'round-removed';
       readonly afterRoundId: string | null;
@@ -322,6 +326,35 @@ export async function runScheduleAction(
             },
           }
         : { ...refusal(done), at: { form: 'round', roundId } };
+    }
+    case 'put-back-round': {
+      // Its basis is the draft as it is now, as for a game put back: a second tap finds the
+      // round back already and is answered as the first (step 2.183).
+      const roundId = text(form, 'roundId');
+      const read = await getScheduleDraft(context, { seasonId: basis.seasonId }, deps);
+      if (!read.ok) return refusal(read);
+      const view = read.value;
+      if (view.draft === null) return { kind: 'refused', code: 'nothing-to-put-back' };
+      if (view.result.rounds.some((r) => r.id === roundId)) {
+        return { kind: 'saved', detail: { what: 'round-put-back', roundId } };
+      }
+      if (!(view.result.removedRounds ?? []).some((r) => r.id === roundId)) {
+        return { kind: 'refused', code: 'nothing-to-put-back' };
+      }
+      const done = await putBackDraftRound(
+        context,
+        {
+          seasonId: basis.seasonId,
+          basedOnRevision: view.latestRevision,
+          draftId: view.draft.id,
+          version: view.draft.version,
+          roundId,
+        },
+        deps,
+      );
+      return done.ok
+        ? { kind: 'saved', detail: { what: 'round-put-back', roundId } }
+        : refusal(done);
     }
     case 'remove-game': {
       const done = await removeDraftGame(context, { ...basis, gameId }, deps);

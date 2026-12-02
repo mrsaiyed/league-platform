@@ -15,6 +15,7 @@ import {
   putBackDraftGame,
   removeDraftGame,
   removeDraftRound,
+  putBackDraftRound,
   renameDraftRound,
   setDraftRecording,
   startScheduleGeneration,
@@ -358,6 +359,11 @@ registerCommandCase(startScheduleGeneration, harnessTx, {
 
 registerCommandCase(removeDraftRound, harnessTx, {
   name: "remove the target's empty round from its draft",
+  input: (target) => ({ ...basis(target), roundId: target.emptyRoundId }),
+});
+
+registerCommandCase(putBackDraftRound, harnessTx, {
+  name: "put the target's round back in its draft",
   input: (target) => ({ ...basis(target), roundId: target.emptyRoundId }),
 });
 

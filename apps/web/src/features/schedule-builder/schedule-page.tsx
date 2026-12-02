@@ -37,6 +37,7 @@ import {
   discardAction,
   publishAction,
   putBackGameAction,
+  putBackRoundAction,
   removeGameAction,
   removeRoundAction,
   renameRoundAction,
@@ -95,11 +96,12 @@ function roundLabel(r: NamedRound): string {
   return r.label ?? t('schedule.roundName', { number: r.number });
 }
 
-/** A round's heading: "Week 3: Rivalry Week", or "Week 3" for a round with no name (T-777). */
+/**
+ * A round's heading: its name alone, "Rivalry Week", and "Week 3" only for a round whose
+ * name is its number (S-55: the name and date are what people see; step 2.183).
+ */
 function roundTitle(r: NamedRound): string {
-  return r.label === null
-    ? t('schedule.roundName', { number: r.number })
-    : t('schedule.admin.round', { number: r.number, label: r.label });
+  return roundLabel(r);
 }
 
 type Basis = {
@@ -1749,9 +1751,44 @@ function savedHere(
     }
     case 'round-removed': {
       const after = roundOf(saved.afterRoundId)?.id ?? null;
+      // What it was is the draft's own record of it, never the address; "Put it back" only
+      // while the draft still removes it (step 2.183, as a removed game since step 2.161).
+      const gone = season.removedRounds.find(
+        (r) => r.id === saved.roundId && roundOf(r.id) === undefined,
+      );
+      if (gone === undefined || !basis.canEdit) {
+        return {
+          place: { afterRound: after },
+          node: said(t('schedule.admin.savedRoundRemoved'), undefined, 'removed'),
+        };
+      }
+      const name = roundLabel(gone);
       return {
         place: { afterRound: after },
-        node: said(t('schedule.admin.savedRoundRemoved'), undefined, 'removed'),
+        node: said(
+          t('schedule.admin.savedRoundRemovedNamed', { round: name }),
+          <form action={putBackRoundAction} data-put-back-round={gone.id}>
+            <BasisFields basis={basis} />
+            <input type="hidden" name="roundId" value={gone.id} />
+            <button
+              type="submit"
+              className="ui-button"
+              data-kind="main"
+              aria-label={t('schedule.admin.putBackRoundNamed', { round: name })}
+            >
+              {t('schedule.admin.putBack')}
+            </button>
+          </form>,
+          'removed',
+        ),
+      };
+    }
+    case 'round-put-back': {
+      const round = roundOf(saved.roundId);
+      if (round === undefined) return undefined;
+      return {
+        place: { round: round.id },
+        node: said(t('schedule.admin.savedRoundPutBack', { round: roundName(round) })),
       };
     }
     case 'game-removed': {

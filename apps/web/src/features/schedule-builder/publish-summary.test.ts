@@ -85,7 +85,7 @@ describe('publishLines: what of a slot changed (step 2.53 fix round)', () => {
   const places = {
     placeOf: (venueId: string | null, court: string | null) =>
       venueId === 'gym' ? `Main Gym${court === null ? '' : `, ${court}`}` : null,
-    roundOf: (roundId: string | null) => (roundId === 'r2' ? 'Round 2: Week 2' : null),
+    roundOf: (roundId: string | null) => (roundId === 'r2' ? 'Week 2' : null),
   };
   const moved = (before: ReturnType<typeof at>, after: ReturnType<typeof at>) =>
     publishLines(
@@ -102,7 +102,7 @@ describe('publishLines: what of a slot changed (step 2.53 fix round)', () => {
 
   it('names a round change, and a postponed game back on its own date', () => {
     expect(moved(at('gym', 'Court 1'), at('gym', 'Court 1', 'r2'))).toBe(
-      'Moved: Bears at Owls, now in Round 2: Week 2.',
+      'Moved: Bears at Owls, now in Week 2.',
     );
     expect(moved(at('gym', 'Court 1'), at('gym', 'Court 1'))).toBe(
       'Back on its date: Bears at Owls, Sun, Nov 29 at 6:00 PM. Publishing makes it scheduled again.',

@@ -1730,7 +1730,7 @@ async function roundSteps(page, steps) {
       await tapTo(add.locator('button', { hasText: 'Add game' }), { said: /Saved to the draft/ });
     } else if (step === 'move') {
       await game.locator('summary', { hasText: 'Edit this game' }).click();
-      await game.locator('select[name=roundId]').selectOption({ label: 'Round 3: Week 3' });
+      await game.locator('select[name=roundId]').selectOption({ label: 'Week 3' });
       await tapTo(game.locator('button', { hasText: 'Save game' }), { said: /is now in/ });
     } else if (step === 'keep') {
       await tapTo(

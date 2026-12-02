@@ -241,8 +241,8 @@ if (built) {
     );
 
     at = 'the owner moves the game to the third round';
-    await editGame('Round 3: Week 3');
-    await saidBeside('the move', 'is now in Round 3: Week 3');
+    await editGame('Week 3');
+    await saidBeside('the move', 'is now in Week 3');
     const offer = page.locator('#saved [data-follow-round-date]');
     note(
       "the owner is offered the third round's date beside the game",
@@ -437,7 +437,7 @@ if (built) {
     );
 
     at = 'the owner moves the game again and keeps its date';
-    await editGame('Round 1: Week 1');
+    await editGame('Week 1');
     await tap(
       page
         .locator('[data-follow-round-date]')

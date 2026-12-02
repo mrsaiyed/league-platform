@@ -307,6 +307,7 @@ export const enScheduleAdmin = {
   'schedule.admin.putBack': 'Put it back',
   'schedule.admin.putBackInDraft': 'Put it back in the draft',
   'schedule.admin.putBackNamed': 'Put it back in the draft: {game}',
+  'schedule.admin.putBackRoundNamed': 'Put it back in the draft: {round}',
   'schedule.admin.recording': 'How it is recorded',
   'schedule.admin.recording.box-score': 'Box score',
   'schedule.admin.recording.final-score': 'Final score only',
@@ -374,7 +375,6 @@ export const enScheduleAdmin = {
   'schedule.admin.renameRound': '{Word:round} name',
   'schedule.admin.renameRoundSubmit': 'Rename {word:round}',
   'schedule.admin.reviewPublish': 'Review and publish',
-  'schedule.admin.round': '{Word:round} {number}: {label}',
   'schedule.admin.roundDate': 'Date: {date}',
   'schedule.admin.roundEdit': 'Change or remove this {word:round}',
   'schedule.admin.roundField': '{Word:round}',
@@ -413,8 +413,11 @@ export const enScheduleAdmin = {
   'schedule.admin.savedRound': 'Saved to the draft: {round}.',
   'schedule.admin.savedRoundAdded':
     'Saved to the draft: {round} was added. It is not public until you publish.',
+  'schedule.admin.savedRoundPutBack':
+    'Put back in the draft: {round}, as it was. It is not public until you publish.',
   'schedule.admin.savedRoundRemoved':
     'Saved to the draft: the {word:round} was removed. It is not public until you publish.',
+  'schedule.admin.savedRoundRemovedNamed': 'Removed: {round}.',
   'schedule.admin.seasonName': 'Season: {name}',
   'schedule.admin.seasonNotPublic': '{name} (not public yet)',
   'schedule.admin.showInSeasonSettings': 'Show it in Season settings.',

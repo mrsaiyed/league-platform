@@ -14,6 +14,8 @@ export type {
   ScheduleState,
 } from './rules/schedule-types.ts';
 export {
+  compareRounds,
+  inRoundOrder,
   placeRounds,
   type PublicGame,
   type PublicGameTeam,
@@ -21,6 +23,7 @@ export {
   type PublicSchedule,
   type PublicSeasonChoice,
   type RoundPhase,
+  type RoundToOrder,
   type RoundToPlace,
 } from './public-schedule.ts';
 export {
@@ -101,6 +104,7 @@ export {
   type MoveDraftGamesError,
 } from './commands/move-draft-games.ts';
 export { putBackDraftGame, type PutBackDraftGameError } from './commands/put-back-draft-game.ts';
+export { putBackDraftRound, type PutBackDraftRoundError } from './commands/put-back-draft-round.ts';
 export { removeDraftGame, type RemoveDraftGameError } from './commands/remove-draft-game.ts';
 export { renameDraftRound, type RenameDraftRoundError } from './commands/rename-draft-round.ts';
 export { setDraftRecording, type SetDraftRecordingError } from './commands/set-draft-recording.ts';

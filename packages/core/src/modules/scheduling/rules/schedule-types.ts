@@ -103,7 +103,12 @@ export type DraftChange =
   /** A new round, placed after the season's others; its id is the caller's (step 2.160). */
   | { kind: 'add-round'; round: NewScheduleRound }
   /** Removes a round no game of the schedule is in. */
-  | { kind: 'remove-round'; roundId: string };
+  | { kind: 'remove-round'; roundId: string }
+  /**
+   * Drops the draft's removal of a round (step 2.183): it comes back as the draft last held
+   * it, with its own number, name and date, so it is listed where its date puts it (S-61).
+   */
+  | { kind: 'put-back-round'; roundId: string };
 
 export type ChangeError =
   | { code: 'unknown-game'; gameId: string }
