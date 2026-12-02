@@ -2,6 +2,12 @@
 // ../queries, the content store and the content module's three commands, run in one league
 // against the other's ids. Imported by isolation-cases.test-helper.ts.
 import {
+  addAwardType as addAwardTypeCommand,
+  changeAward,
+  giveAward,
+  readSeasonAwards,
+  removeAward,
+  removeAwardType as removeAwardTypeCommand,
   bringTransferredAwards,
   readAwards,
   renameAwardType,
@@ -9,6 +15,15 @@ import {
   sourceTransferId,
 } from '@srleagues/core';
 import {
+  addAwardType,
+  awardTypeInUse,
+  findGivenAward,
+  insertGivenAward,
+  listAwardChoices,
+  listGivenAwards,
+  markAwardRemoved,
+  removeAwardType,
+  updateAwardWinner,
   clearAwardNote as clearAwardNoteQuery,
   findAwardType,
   insertAward,
@@ -64,6 +79,7 @@ registerIsolationCase({
       name: 'Made-up award',
       sourceKey: 'mvp',
       sortOrder: 0,
+      cadence: 'season',
     }),
 });
 
@@ -224,4 +240,114 @@ registerCommandCase(bringTransferredAwards, harnessTx, {
       },
     ],
   }),
+});
+
+// Step 2.305: awards given, changed and removed by hand, and the awards a league gives.
+registerIsolationCase({
+  subject: listGivenAwards,
+  name: "list the target season's awards given for the admin",
+  run: (scope, target) => listGivenAwards(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: findGivenAward,
+  name: "find the target's award given",
+  run: (scope, target) => findGivenAward(scope, target.awardId),
+});
+
+registerIsolationCase({
+  subject: listAwardChoices,
+  name: "list the target season's rounds, teams and people for the award pickers",
+  run: (scope, target) => listAwardChoices(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: awardTypeInUse,
+  name: "ask whether the target's award type has been given",
+  run: (scope, target) => awardTypeInUse(scope, target.awardTypeId),
+});
+
+registerIsolationCase({
+  subject: removeAwardType,
+  name: "remove the target's award type",
+  run: (scope, target) => removeAwardType(scope, target.awardTypeId, 1),
+});
+
+registerIsolationCase({
+  subject: addAwardType,
+  name: "add an award type in the scope's own league",
+  run: (scope) => addAwardType(scope, { name: 'Made-up hand award', cadence: 'season' }),
+});
+
+registerIsolationCase({
+  subject: insertGivenAward,
+  name: "give an award on the target's season and award type",
+  run: (scope, target) =>
+    insertGivenAward(scope, {
+      seasonId: target.seasonId,
+      awardTypeId: target.awardTypeId,
+      roundId: null,
+      personId: null,
+      teamId: target.teamId,
+    }),
+});
+
+registerIsolationCase({
+  subject: updateAwardWinner,
+  name: "change the target award's winner",
+  run: (scope, target) =>
+    updateAwardWinner(
+      scope,
+      target.awardId,
+      { roundId: null, personId: null, teamId: target.teamId },
+      1,
+    ),
+});
+
+registerIsolationCase({
+  subject: markAwardRemoved,
+  name: "remove the target's award given",
+  run: (scope, target) => markAwardRemoved(scope, target.awardId, 1),
+});
+
+registerCommandCase(readSeasonAwards, harnessTx, {
+  name: "read the target season's awards given",
+  input: (target) => ({ seasonId: target.seasonId }),
+});
+
+registerCommandCase(giveAward, harnessTx, {
+  name: "give an award on the target's season, type and team",
+  input: (target) => ({
+    seasonId: target.seasonId,
+    awardTypeId: target.awardTypeId,
+    roundId: null,
+    personId: null,
+    teamId: target.teamId,
+  }),
+});
+
+registerCommandCase(changeAward, harnessTx, {
+  name: "change the target award's winner",
+  input: (target) => ({
+    awardId: target.awardId,
+    version: 1,
+    roundId: target.roundId,
+    personId: target.personId,
+    teamId: null,
+  }),
+});
+
+registerCommandCase(removeAward, harnessTx, {
+  name: "remove the target's award given",
+  input: (target) => ({ awardId: target.awardId, version: 1 }),
+});
+
+registerCommandCase(removeAwardTypeCommand, harnessTx, {
+  name: "remove the target's award type",
+  input: (target) => ({ awardTypeId: target.awardTypeId, version: 1 }),
+});
+
+registerCommandCase(addAwardTypeCommand, harnessTx, {
+  name: 'add an award type in the acting league',
+  input: () => ({ name: 'Made-up hand award', cadence: 'season' as const }),
 });

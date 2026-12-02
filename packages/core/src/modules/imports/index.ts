@@ -178,6 +178,7 @@ export {
   type SourceTransferPlan,
 } from './plan-source-transfer.ts';
 export {
+  awardWeekWords,
   describeSourceTransfer,
   notPlacedInWords,
   type SourceTransferCounts,

@@ -91,6 +91,8 @@ const reads = new Set([
   'access.read_ownership_offer',
   // League settings → Awards, the awards and the names kept as notes (step 2.282): a read.
   'content.read_awards',
+  // League settings → Awards, a season's awards given and the pickers (step 2.305): a read.
+  'content.read_season_awards',
   // League settings → Your site, the current season's sponsors (step 2.283): a read.
   'content.read_sponsors',
 ]);

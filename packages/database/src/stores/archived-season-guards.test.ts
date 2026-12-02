@@ -154,14 +154,19 @@ const guarded: Readonly<Record<string, Reads>> = {
  * transfer brings a finished season's sponsors; a read-only league still refuses them (U-9).
  * `imports.bring_old_site_plays` (T-936): a finished game's play-by-play from the old site
  * changes no result (never its events, lines or score), and bringing a finished season's
- * games is what a transfer is for.
+ * games is what a transfer is for. `content.give_award`, `content.change_award` and
+ * `content.remove_award` (S-305): an award changes no result, and a finished season is when
+ * its champion and season awards are named; a read-only league still refuses them (U-9).
  */
 const allowedInArchivedSeason: readonly string[] = [
   'content.add_sponsor',
   'content.bring_transferred_awards',
   'content.bring_transferred_sponsors',
+  'content.change_award',
   'content.clear_award_note',
+  'content.give_award',
   'content.move_sponsor',
+  'content.remove_award',
   'content.remove_sponsor',
   'content.update_sponsor',
   'imports.bring_old_site_plays',

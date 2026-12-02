@@ -167,6 +167,12 @@ import {
   addSponsor,
   moveSponsor,
   readAwards,
+  readSeasonAwards,
+  addAwardType,
+  removeAwardType,
+  giveAward,
+  changeAward,
+  removeAward,
   readSponsors,
   removeSponsor,
   updateSponsor,
@@ -1351,6 +1357,29 @@ const scheduleDraftRows: readonly Row[] = [
 
 /** A game of a season of the default program, or of the league's other program. */
 /** The league's current season (step 2.283), made when it has none. */
+/** A season with a team, a season award and that award given to the team (step 2.305). */
+async function handAward(league: League) {
+  const seasonId = await seasonIn(league, false);
+  const teamId = await newTeam(pglite, league.leagueId, seasonId);
+  const typeId = (
+    await one<{ id: string }>(
+      pglite,
+      `insert into award_types (league_id, name, cadence)
+       values ($1, 'Hand award', 'season') returning id`,
+      [league.leagueId],
+    )
+  ).id;
+  const awardId = (
+    await one<{ id: string }>(
+      pglite,
+      `insert into awards (league_id, season_id, award_type_id, team_id)
+       values ($1, $2, $3, $4) returning id`,
+      [league.leagueId, seasonId, typeId, teamId],
+    )
+  ).id;
+  return { seasonId, teamId, typeId, awardId };
+}
+
 async function sponsorsSeason(league: League): Promise<string> {
   const current = await pglite.query<{ id: string }>(
     `select id from seasons where league_id = $1 and is_current and deleted_at is null
@@ -1552,6 +1581,87 @@ const gameCommandRows: readonly Row[] = [
       },
     }),
     run: (c, i) => bringTransferredAwards(c, i, contentDeps),
+  },
+  // Awards by hand (step 2.305): `content.edit` over the whole league, written from P4 §3.
+  {
+    command: 'content.add_award_type',
+    name: 'add an award the league gives',
+    needs: 'content.edit',
+    prepare: async () => ({ input: { name: 'Made-up Sixth Player', cadence: 'season' } }),
+    run: (c, i) => addAwardType(c, i, contentDeps),
+  },
+  {
+    command: 'content.remove_award_type',
+    name: 'remove an award the league gives',
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: {
+        awardTypeId: (
+          await one<{ id: string }>(
+            pglite,
+            `insert into award_types (league_id, name, cadence)
+             values ($1, 'Removed award', 'season') returning id`,
+            [league.leagueId],
+          )
+        ).id,
+        version: 1,
+      },
+    }),
+    run: (c, i) => removeAwardType(c, i, contentDeps),
+  },
+  {
+    command: 'content.give_award',
+    name: 'give an award by hand',
+    needs: 'content.edit',
+    prepare: async (league) => {
+      const award = await handAward(league);
+      return {
+        input: {
+          seasonId: award.seasonId,
+          awardTypeId: award.typeId,
+          roundId: null,
+          personId: null,
+          teamId: award.teamId,
+        },
+      };
+    },
+    run: (c, i) => giveAward(c, i, contentDeps),
+  },
+  {
+    command: 'content.change_award',
+    name: 'change an award given',
+    needs: 'content.edit',
+    prepare: async (league) => {
+      const award = await handAward(league);
+      return {
+        input: {
+          awardId: award.awardId,
+          version: 1,
+          roundId: null,
+          personId: null,
+          teamId: award.teamId,
+        },
+      };
+    },
+    run: (c, i) => changeAward(c, i, contentDeps),
+  },
+  {
+    command: 'content.remove_award',
+    name: 'remove an award given',
+    needs: 'content.edit',
+    prepare: async (league) => ({
+      input: { awardId: (await handAward(league)).awardId, version: 1 },
+    }),
+    run: (c, i) => removeAward(c, i, contentDeps),
+  },
+  // What Admin → Awards draws for a season (step 2.305): a read, so it works in a read-only
+  // league too; an award given and a team, so their fields are compared, not empty lists.
+  {
+    command: 'content.read_season_awards',
+    name: "read a season's awards given and whom they may go to",
+    needs: 'content.edit',
+    prepare: async (league) => ({ input: { seasonId: (await handAward(league)).seasonId } }),
+    run: (c, i) => readSeasonAwards(c, i, contentDeps),
   },
   // A season's sponsors (step 2.283): `content.edit` over the whole league, written from P4 §3.
   {
@@ -4442,6 +4552,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'access.read_ownership_offer',
   'access.search_activity',
   'content.read_awards',
+  'content.read_season_awards',
   'content.read_sponsors',
   'games.list_earlier_games',
   'games.list_games_needing_result',

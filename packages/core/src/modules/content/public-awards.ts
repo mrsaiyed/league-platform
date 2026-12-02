@@ -14,12 +14,15 @@ import {
   type TeamStatsSetting,
 } from '../people/index.ts';
 import { publicViewer } from '../people/index.ts';
+import type { AwardCadence } from './ports.ts';
 
 /** One award given, as the database reads it for a season's page (no person id leaves it). */
 export type SeasonAwardRow = {
   readonly awardTypeId: string;
   readonly typeName: string;
   readonly typeSort: number;
+  /** A week's award or the season's own (step 2.305): the page lists them apart. */
+  readonly cadence: AwardCadence;
   readonly roundId: string | null;
   readonly roundNumber: number | null;
   readonly roundLabel: string | null;
@@ -34,6 +37,8 @@ export type SeasonAwardRow = {
   // (fix 2): no public roster or box score of that team is left to show the name.
   readonly places: readonly (TeamStatsSetting & { readonly teamInBin?: true })[];
   readonly teamName: string | null;
+  /** The team given it, for the champion card's roster (2.305); null for none. */
+  readonly teamId: string | null;
   readonly note: string | null;
 };
 
@@ -86,16 +91,70 @@ function winnerOf(
   return { kind: 'not-matched' };
 }
 
-/** The season's awards by week, newest first; within a week, by the award's own order. */
+/** A season award's winner: a team carries its id, for its roster on the champion card. */
+export type PublicSeasonWinner =
+  | Exclude<PublicAwardWinner, { readonly kind: 'team' }>
+  | { readonly kind: 'team'; readonly text: string; readonly teamId: string };
+
+/** One of the season's own awards (step 2.305), as "Season awards" lists it. */
+export type PublicSeasonAward = {
+  readonly typeName: string;
+  readonly winners: readonly PublicSeasonWinner[];
+};
+
+type Where = {
+  readonly leagueId: string;
+  readonly audience: Audience;
+  readonly policy: NamePolicy;
+};
+
+/**
+ * The season's own awards (step 2.305), by the award's order, each with its winners named
+ * by the same rules as a week's. A team winner keeps its id: the page draws its roster.
+ */
+export function publicSeasonHonours(
+  rows: readonly SeasonAwardRow[],
+  where: Where,
+): readonly PublicSeasonAward[] {
+  const byType = new Map<string, { typeName: string; typeSort: number; rows: SeasonAwardRow[] }>();
+  for (const row of rows) {
+    if (row.cadence !== 'season') continue;
+    const type = byType.get(row.awardTypeId);
+    if (type === undefined) {
+      byType.set(row.awardTypeId, { typeName: row.typeName, typeSort: row.typeSort, rows: [row] });
+    } else type.rows.push(row);
+  }
+  return [...byType.values()]
+    .sort((a, b) => a.typeSort - b.typeSort || a.typeName.localeCompare(b.typeName))
+    .map((type) => ({
+      typeName: type.typeName,
+      winners: [...type.rows]
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((row): PublicSeasonWinner => {
+          const winner = winnerOf(row, where.leagueId, where.audience, where.policy);
+          return winner.kind === 'team' && row.teamId !== null
+            ? { ...winner, teamId: row.teamId }
+            : winner.kind === 'team'
+              ? { kind: 'not-shown' }
+              : winner;
+        }),
+    }));
+}
+
+/**
+ * The season's weekly awards by week, newest first; within a week, by the award's own order.
+ * The season's own awards are publicSeasonHonours' (step 2.305), never a week here.
+ */
 export function publicSeasonAwards(
   rows: readonly SeasonAwardRow[],
-  where: { readonly leagueId: string; readonly audience: Audience; readonly policy: NamePolicy },
+  where: Where,
 ): readonly PublicAwardWeek[] {
   const weeks = new Map<
     string,
     { roundNumber: number | null; roundLabel: string | null; rows: SeasonAwardRow[] }
   >();
   for (const row of rows) {
+    if (row.cadence === 'season') continue;
     const key = row.roundId ?? '';
     const week = weeks.get(key);
     if (week === undefined) {

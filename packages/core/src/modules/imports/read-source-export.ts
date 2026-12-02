@@ -12,6 +12,7 @@ import {
   type SourceProblem,
   type SourceReadResult,
   type SourceWaiting,
+  type SourceAward,
 } from './source-export-types.ts';
 
 type Cell = string | number | boolean | null;
@@ -164,6 +165,32 @@ const SPECS: TableSpec[] = [
 ];
 
 const SPEC_BY_TABLE = new Map(SPECS.map((s) => [s.table, s]));
+
+/**
+ * The site text's season awards (step 2.305): a `content_blocks` row keyed `playoffs_mvp` or
+ * `dpoy`, of a season the export holds, with a name typed. The table is otherwise only
+ * counted (the rest of the site text waits), so each row is read here as it is, defensively.
+ */
+export const sourceSeasonTextAwards = ['playoffs_mvp', 'dpoy'] as const;
+
+function seasonTextAwards(
+  rows: readonly unknown[],
+  seasons: ReadonlyMap<string, string>,
+): SourceAward[] {
+  return rows.flatMap((row) => {
+    if (typeof row !== 'object' || row === null) return [];
+    const r = row as Record<string, unknown>;
+    const key = r['key'];
+    const seasonId = r['season_id'];
+    const value = r['value'];
+    if (typeof key !== 'string' || !(sourceSeasonTextAwards as readonly string[]).includes(key)) {
+      return [];
+    }
+    if (typeof seasonId !== 'string' || !seasons.has(seasonId)) return [];
+    if (typeof value !== 'string' || value.trim() === '') return [];
+    return [{ seasonId, week: null, field: key, name: value.trim() }];
+  });
+}
 
 /** Tables only counted: the platform has no place for them until stage 3. */
 const WAITING_TABLES = ['media_items', 'media_slots', 'content_blocks'];
@@ -862,13 +889,14 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     awards: rowsOf('awards')
       .filter((a) => seasonLabel.has(S(a, 'season_id')))
       .flatMap((a) =>
-        sourceAwardFields.flatMap((field) => {
+        sourceAwardFields.flatMap((field): SourceAward[] => {
           const given = a.v[field];
           return typeof given === 'string'
             ? [{ seasonId: S(a, 'season_id'), week: N(a, 'week'), field, name: given }]
             : [];
         }),
-      ),
+      )
+      .concat(seasonTextAwards(lists.get('content_blocks')?.rows ?? [], seasonLabel)),
     // Each sponsor (step 2.283); the plan places it, and counts and lists one of a season
     // the export does not hold (fix 1) rather than it being dropped unsaid here.
     sponsors: rowsOf('sponsors').map((r) => ({

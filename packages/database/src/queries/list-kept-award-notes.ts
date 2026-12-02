@@ -34,6 +34,7 @@ export async function listKeptAwardNotes(scope: LeagueScope): Promise<readonly K
     ])
     .where('awards.league_id', '=', scope.leagueId)
     .where('awards.note', 'is not', null)
+    .where('awards.removed_at', 'is', null)
     .orderBy('seasons.created_at', 'desc')
     .orderBy(sql`rounds.number desc nulls last`)
     .orderBy('award_types.sort_order')

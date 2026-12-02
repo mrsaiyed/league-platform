@@ -1,4 +1,5 @@
-// `/{league}/awards` (step 2.282, P2): the season's awards by week, newest first. Names come
+// `/{league}/awards` (step 2.282, P2): the season's awards by week, newest first, then the
+// season's own (step 2.305). Names come
 // from the one name function under the league's rules (T-81); an old site's name that
 // matched nobody is shown only in an adults' league showing full names, and otherwise says
 // "Name not matched" (T-921). Off by the league's `site.awards` switch, the page is not found.
@@ -10,6 +11,7 @@ import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
+import { SeasonAwards } from './season-awards.tsx';
 
 function winnerText(winner: PublicAwardWinner): string {
   switch (winner.kind) {
@@ -82,15 +84,21 @@ export async function AwardsPage({
   const weeks = season === undefined ? [] : await awards.seasonAwardsOf(addressee.id, season.id);
   // The league's switch is off: there is no awards page.
   if (weeks === undefined) return notFound();
+  // The season's own awards (step 2.305), under the weekly ones.
+  const honours =
+    season === undefined ? [] : ((await awards.seasonHonoursOf(addressee.id, season.id)) ?? []);
   return (
     <main>
       <PageHead title={t('awards.heading')} kicker={season?.name} sub={t('awards.lead')} />
       {season === undefined ? (
         <EmptyPanel text={t('awards.noSeason')} />
-      ) : weeks.length === 0 ? (
+      ) : weeks.length === 0 && honours.length === 0 ? (
         <EmptyPanel text={t('awards.empty')} />
       ) : (
-        <AwardWeeks weeks={weeks} />
+        <>
+          {weeks.length === 0 ? null : <AwardWeeks weeks={weeks} />}
+          {honours.length === 0 ? null : <SeasonAwards awards={honours} />}
+        </>
       )}
     </main>
   );

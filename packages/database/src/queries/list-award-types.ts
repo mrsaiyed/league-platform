@@ -6,8 +6,9 @@ export async function listAwardTypes(scope: LeagueScope): Promise<readonly Award
   // Bounded: the awards one league gives, a handful.
   const rows = await transactionOf(scope)
     .selectFrom('award_types')
-    .select(['id', 'name', 'source_key', 'sort_order', 'version'])
+    .select(['id', 'name', 'source_key', 'sort_order', 'cadence', 'version'])
     .where('league_id', '=', scope.leagueId)
+    .where('removed_at', 'is', null)
     .orderBy('sort_order')
     .orderBy('name')
     .orderBy('id')
@@ -17,6 +18,7 @@ export async function listAwardTypes(scope: LeagueScope): Promise<readonly Award
     name: row.name,
     sourceKey: row.source_key,
     sortOrder: row.sort_order,
+    cadence: row.cadence === 'season' ? 'season' : 'round',
     version: row.version,
   }));
 }

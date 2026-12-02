@@ -5,11 +5,17 @@ import {
   type PersonForDisplay,
   type TeamStatsSetting,
 } from '../people/index.ts';
-import { keptNoteShown, publicSeasonAwards, type SeasonAwardRow } from './public-awards.ts';
+import {
+  keptNoteShown,
+  publicSeasonAwards,
+  publicSeasonHonours,
+  type SeasonAwardRow,
+} from './public-awards.ts';
 
 const leagueId = 'league-1';
 const fullNames: NamePolicy = { ...defaultNamePolicy, names: 'full_name', childrenInFull: false };
 const initials: NamePolicy = { ...defaultNamePolicy, names: 'first_name_last_initial' };
+const hiddenNames: NamePolicy = { ...defaultNamePolicy, names: 'hidden' };
 
 const adult: PersonForDisplay = {
   firstName: 'Amina',
@@ -31,6 +37,7 @@ function row(overrides: Partial<SeasonAwardRow>): SeasonAwardRow {
     awardTypeId: 'type-mvp',
     typeName: 'MVP',
     typeSort: 1,
+    cadence: 'round',
     roundId: 'round-1',
     roundNumber: 1,
     roundLabel: 'Week 1',
@@ -38,6 +45,7 @@ function row(overrides: Partial<SeasonAwardRow>): SeasonAwardRow {
     person: null,
     places: [],
     teamName: null,
+    teamId: null,
     note: null,
     ...overrides,
   };
@@ -129,5 +137,51 @@ describe('publicSeasonAwards (step 2.282)', () => {
     expect(winners([binned])).toEqual([{ kind: 'not-shown' }]);
     expect(winners([shownTeam, binnedStaff])).toEqual([{ kind: 'not-shown' }]);
     expect(winners([shownTeam, binned])).toEqual([{ kind: 'person', text: 'Amina Yusuf' }]);
+  });
+});
+
+describe('publicSeasonHonours (step 2.305)', () => {
+  const champion = row({
+    awardTypeId: 'type-champ',
+    typeName: 'Championship',
+    typeSort: 0,
+    cadence: 'season',
+    roundId: null,
+    roundNumber: null,
+    roundLabel: null,
+    teamName: 'Made-up Comets',
+    teamId: 'team-1',
+  });
+  const mvp = row({
+    awardTypeId: 'type-mvp-season',
+    typeName: 'Most Valuable Player',
+    typeSort: 1,
+    cadence: 'season',
+    roundId: null,
+    roundNumber: null,
+    roundLabel: null,
+    person: adult,
+    ...onTeam,
+  });
+  const weekly = row({ person: adult, ...onTeam });
+
+  it('lists the season’s own awards apart from the weeks, a team with its id', () => {
+    const where = { leagueId, audience: 'adult' as const, policy: fullNames };
+    expect(publicSeasonHonours([weekly, mvp, champion], where)).toEqual([
+      {
+        typeName: 'Championship',
+        winners: [{ kind: 'team', text: 'Made-up Comets', teamId: 'team-1' }],
+      },
+      { typeName: 'Most Valuable Player', winners: [{ kind: 'person', text: 'Amina Yusuf' }] },
+    ]);
+    // The weeks never hold a season award.
+    const weeks = publicSeasonAwards([weekly, mvp, champion], where);
+    expect(weeks.map((w) => w.roundNumber)).toEqual([1]);
+  });
+
+  it('names nobody in a league that hides names', () => {
+    const where = { leagueId, audience: 'adult' as const, policy: hiddenNames };
+    expect(publicSeasonHonours([mvp], where)[0]?.winners).toEqual([{ kind: 'not-shown' }]);
+    expect(JSON.stringify(publicSeasonHonours([mvp], where))).not.toContain('Amina');
   });
 });

@@ -38,6 +38,8 @@ export const bringTransferredAwards = defineCommand({
           name: z.string().trim().min(1).max(awardTypeNameMax),
           sourceKey: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
           sortOrder: sort,
+          /** Weekly, or the season's own (step 2.305: champion, MVP and the rest). */
+          cadence: z.enum(['round', 'season']),
         }),
       )
       .max(50),

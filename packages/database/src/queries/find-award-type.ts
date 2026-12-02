@@ -8,8 +8,9 @@ export async function findAwardType(
 ): Promise<AwardTypeRecord | undefined> {
   const row = await transactionOf(scope)
     .selectFrom('award_types')
-    .select(['id', 'name', 'source_key', 'sort_order', 'version'])
+    .select(['id', 'name', 'source_key', 'sort_order', 'cadence', 'version'])
     .where('league_id', '=', scope.leagueId)
+    .where('removed_at', 'is', null)
     .where('id', '=', awardTypeId)
     .executeTakeFirst();
   return row === undefined
@@ -19,6 +20,7 @@ export async function findAwardType(
         name: row.name,
         sourceKey: row.source_key,
         sortOrder: row.sort_order,
+        cadence: row.cadence === 'season' ? 'season' : 'round',
         version: row.version,
       };
 }

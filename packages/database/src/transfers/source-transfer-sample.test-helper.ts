@@ -223,13 +223,17 @@ export function sampleExport(): SourceData {
       ]),
     ],
     seasonStats: [],
-    // Two weeks of awards (step 2.282): a player, a team, and a name nobody has (kept).
+    // Two weeks of awards (step 2.282): a player, a team, and a name nobody has (kept); the
+    // champion, MVP and scoring leader typed in a week are the season's own (2.305).
     awards: [
       { seasonId: s1, week: 1, field: 'mvp', name: 'ada lane' },
       { seasonId: s1, week: 1, field: 'motm1', name: 'Bo Reed' },
       { seasonId: s1, week: 1, field: 'champ', name: 'Made-up Comets' },
       { seasonId: s1, week: 2, field: 'akhlaq', name: 'Cy Moss' },
       { seasonId: s1, week: 2, field: 'scoring', name: 'Old Name Nobody' },
+      // The site text's two season awards (step 2.305): on no week.
+      { seasonId: s1, week: null, field: 'playoffs_mvp', name: 'Bo Reed' },
+      { seasonId: s1, week: null, field: 'dpoy', name: 'cy moss' },
     ],
     // Three sponsors of the current season (step 2.283): the title one with an old logo
     // address, a conference's (on its division) and one with its own label.
