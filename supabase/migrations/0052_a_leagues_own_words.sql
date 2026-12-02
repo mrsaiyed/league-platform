@@ -1,4 +1,4 @@
--- 0054: a league's own words on its site (step 2.285, P5 site customization, P2 league
+-- 0052: a league's own words on its site (step 2.285, P5 site customization, P2 league
 -- pages; T-922, S-283).
 --
 -- Four texts of the league's own, each optional and each its owner's or admins' to change

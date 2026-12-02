@@ -277,9 +277,9 @@ describe('league_features', () => {
   });
 });
 
-// Step 2.285 (0054), fix round 1: the table refuses the same characters as setLeagueTexts,
+// Step 2.285 (0052), fix round 1: the table refuses the same characters as setLeagueTexts,
 // written out so the hosted server's locale changes nothing (review M1, L6).
-describe("a league's own site texts (0054)", () => {
+describe("a league's own site texts (0052)", () => {
   const set = (leagueId: string, column: string, value: string) =>
     db.query(`update leagues set ${column} = $1 where id = $2`, [value, leagueId]);
 

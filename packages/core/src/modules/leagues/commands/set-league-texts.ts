@@ -4,7 +4,7 @@
 // shown beside it (S-283: off until ticked). Each is optional: a box left empty is none, and an empty About or Rules leaves no page in the
 // menu. Plain text only, paragraphs and line breaks; the pages show it escaped, never as
 // HTML. Not in an archived or suspended league (U-9: read-only). The save names the
-// version it started from (T-46). Kept in five columns of `leagues` (0054), whose checks
+// version it started from (T-46). Kept in five columns of `leagues` (0052), whose checks
 // refuse the same characters as this command, written out the same way: a text the table
 // would refuse is refused here first, in words (invalid-input), never as a failed save.
 import { z } from 'zod';
@@ -16,7 +16,7 @@ import type { LeagueTexts, LeaguesTx } from '../ports.ts';
 
 export type SetLeagueTextsError = { readonly code: 'changed-since-read' };
 
-/** The longest each text may be, in characters: the same as the table's checks (0054). */
+/** The longest each text may be, in characters: the same as the table's checks (0052). */
 export const leagueTextLimits = {
   description: 200,
   about: 8000,
@@ -26,7 +26,7 @@ export const leagueTextLimits = {
 
 const textKeys = ['description', 'about', 'rules', 'contactLink', 'showContactEmail'] as const;
 
-/** Not text in About and Rules: control characters but the tab and the line break (0054). */
+/** Not text in About and Rules: control characters but the tab and the line break (0052). */
 const notParagraphText = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 /** Not text in the description: every control character and the line and paragraph separators. */
 const notLineText = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
