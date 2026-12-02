@@ -16,6 +16,13 @@
 //   player Cy Invented holds Week 1's award, kept to their staff, and the league made a youth
 //   one: the awards page says "Name not shown" in his place, and neither it, its page data,
 //   nor the season's home shows his name or his initials, even to the owner.
+// Step 2.305 (season awards): the export's current season also has its Championship
+// (Lakeside Owls, captain Cy Invented), Most Valuable Player and Scoring Leader, which land as
+// season awards on no week; the awards page lists "Season awards" under the weeks, with the
+// champion card (the team, its roster, "(captain)"); in League settings → Awards the owner
+// gives a Playoffs MVP by hand (scripts on) and adds an award and gives it (scripts off),
+// and an "Add an award" name typed with an attacker's text is drawn as text; in the youth
+// case the champion card says the roster is not shared and nothing names him.
 // Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,10 +66,10 @@ const D = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [S1, S2] = [D(1), D(2)];
 const [T1, T2, T3, T4] = [D(11), D(12), D(13), D(14)];
 const [P1, P2, P3, P4] = [D(31), D(32), D(33), D(34)];
-const team = (id, franchise, season, name, order) => ({
+const team = (id, franchise, season, name, order, captain = null) => ({
   id,
   franchise_id: franchise,
-  captain: null,
+  captain,
   season_id: season,
   name,
   conference: 'North',
@@ -93,7 +100,7 @@ const madeUpExport = {
     teams: [
       team(T1, D(21), S1, 'Lakeside Owls', 1),
       team(T2, D(22), S1, 'Hilltop Foxes', 2),
-      team(T3, D(21), S2, 'Lakeside Owls', 1),
+      team(T3, D(21), S2, 'Lakeside Owls', 1, 'Cy Invented'),
       team(T4, D(22), S2, 'Hilltop Foxes', 2),
     ],
     players: [
@@ -120,16 +127,25 @@ const madeUpExport = {
       { game_id: D(42), player_id: P3, stat_definition_id: D(51), value: 30, team_id: T3 },
     ],
     // The current season's two weeks: a player, a team, a name nobody has; then a player.
+    // Week 2's row also holds the season's own three (step 2.305): they land on no week.
     awards: [
       {
         id: D(61),
         season_id: S2,
         week: 1,
-        mvp: 'Cy Invented',
-        champ: 'Lakeside Owls',
-        scoring: 'Nobody Known',
+        akhlaq: 'Cy Invented',
+        motm1: 'Lakeside Owls',
+        motm2: 'Nobody Known',
       },
-      { id: D(62), season_id: S2, week: 2, akhlaq: 'Di Madeup' },
+      {
+        id: D(62),
+        season_id: S2,
+        week: 2,
+        akhlaq: 'Di Madeup',
+        champ: 'Lakeside Owls',
+        mvp: 'Cy Invented',
+        scoring: 'Di Madeup',
+      },
     ],
   },
 };
@@ -168,7 +184,11 @@ const wideness = (page) => page.evaluate(() => document.documentElement.scrollWi
 const awardsLink = (page) =>
   page.locator('main').getByRole('link', { name: 'Awards', exact: true });
 const awardsPanel = (page) => page.locator('section.settings-awards');
-const renameForms = (page) => awardsPanel(page).locator('form[data-form^="award-type-"]');
+// Each award's rename form (not "Add an award", not an award's Remove).
+const renameForms = (page) =>
+  awardsPanel(page).locator(
+    'form[data-form^="award-type-"]:not([data-form="award-type-add"]):not([data-form^="award-type-remove-"])',
+  );
 
 /** The owner's context, signed in through "Be a made-up person", at phone width. */
 let ownerState;
@@ -213,6 +233,34 @@ async function checkAwardsPage(page, label, typeName) {
     `${label}: the kept name is drawn as a kept name`,
     (await page.locator('[data-winner="note"]').count()) === 1,
   );
+  // The season's own awards (step 2.305), under the weeks, and the champion card.
+  const season = page.locator('[data-awards="season"]');
+  const seasonText = (await season.count()) === 1 ? await season.innerText() : '';
+  note(
+    `${label}: "Season awards" lists the Championship, the MVP and the Scoring Leader`,
+    ['Season awards', 'Championship', 'Most Valuable Player', 'Cy Invented', 'Scoring Leader']
+      .concat(['Di Madeup'])
+      .every((word) => seasonText.includes(word)),
+    seasonText,
+  );
+  const order = await page.evaluate(() => {
+    const weeks = document.querySelector('[data-awards="weeks"]');
+    const own = document.querySelector('[data-awards="season"]');
+    return weeks !== null && own !== null
+      ? Boolean(weeks.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING)
+      : false;
+  });
+  note(`${label}: the season awards come under the weekly ones`, order);
+  const card = page.locator('[data-champion-card]');
+  const cardText = (await card.count()) === 1 ? await card.innerText() : '';
+  note(
+    `${label}: one champion card, the Owls with their roster and the captain marked`,
+    cardText.includes('Lakeside Owls') &&
+      cardText.includes('Cy Invented') &&
+      (await card.locator('[data-captain]').count()) === 1 &&
+      cardText.includes('(captain)'),
+    cardText,
+  );
   if (typeName !== undefined) {
     const text = await page.locator('[data-awards="weeks"]').innerText();
     note(`${label}: the renamed award shows as "${typeName}"`, text.includes(typeName), text);
@@ -227,10 +275,18 @@ async function checkAwardsPage(page, label, typeName) {
   );
 }
 
-/** Renames the first award in League settings → Awards, waits for its "Saved", reads it back. */
-async function rename(page, name) {
+/** Renames the weekly award now called `from` in League settings → Awards, waits for its
+ * "Saved", reads it back. */
+let weeklyName = 'Akhlaq';
+async function rename(page, name, from = weeklyName) {
   await page.goto(settingsAwards);
-  const form = renameForms(page).first();
+  const names = await renameForms(page)
+    .locator('input[name="name"]')
+    .evaluateAll((inputs) => inputs.map((input) => input.value));
+  if (names.filter((n) => n === from).length !== 1) {
+    throw new Error(`no one award called ${from} to rename: ${JSON.stringify(names)}`);
+  }
+  const form = renameForms(page).nth(names.indexOf(from));
   await form.locator('input[name="name"]').fill(name);
   await form.locator('button[type=submit]').click();
   // A save comes back to League settings, where the Awards row says "Saved" (its own mark).
@@ -239,7 +295,37 @@ async function rename(page, name) {
   const value = await renameForms(page)
     .locator('input[name="name"]')
     .evaluateAll((inputs) => inputs.map((input) => input.value));
+  if (value.includes(name)) weeklyName = name;
   return value.includes(name);
+}
+
+/** Gives `award` to `winner` (a team or player's name) on no week, in League settings →
+ * Awards for the current season; true when the list of awards given then shows it. */
+async function give(page, award, winner) {
+  await page.goto(settingsAwards);
+  const form = page.locator('form[data-form="award-give"]');
+  await form.locator('select[name="awardType"]').selectOption({ label: `${award} (season)` });
+  await form.locator('select[name="round"]').selectOption('');
+  await form.locator('select[name="winner"]').selectOption({ label: winner });
+  await Promise.all([page.waitForLoadState('load'), form.locator('button[type=submit]').click()]);
+  await page.goto(settingsAwards);
+  const given = page.locator('[data-awards="given"] li').filter({ hasText: award });
+  const text = (await given.count()) > 0 ? await given.allInnerTexts() : [];
+  return text.some((line) => line.includes(winner));
+}
+
+/** Adds an award given once a season, by its "Add an award" form; true when it is listed. */
+async function addAward(page, name) {
+  await page.goto(settingsAwards);
+  const form = page.locator('form[data-form="award-type-add"]');
+  await form.locator('input[name="name"]').fill(name);
+  await form.locator('input[name="cadence"][value="season"]').check();
+  await Promise.all([page.waitForLoadState('load'), form.locator('button[type=submit]').click()]);
+  await page.goto(settingsAwards);
+  const names = await renameForms(page)
+    .locator('input[name="name"]')
+    .evaluateAll((inputs) => inputs.map((input) => input.value));
+  return names.includes(name);
 }
 
 /** Sets "Awards page" to on (true) or off (false) as the owner. */
@@ -311,8 +397,8 @@ if (browser && ownerState !== undefined) {
     try {
       await page.goto(settingsAwards);
       note(
-        'the settings list four awards, each with a Rename box',
-        (await renameForms(page).count()) === 4,
+        'the settings list seven awards (two weekly, the five season ones), each with a Rename box',
+        (await renameForms(page).count()) === 7,
       );
       const kept = await awardsPanel(page).locator('[data-awards="kept-notes"]').innerText();
       note('the kept name is listed for the owner', kept.includes('Nobody Known'), kept);
@@ -371,6 +457,59 @@ if (browser && ownerState !== undefined) {
     }
   });
 
+  await step('the owner gives a Playoffs MVP by hand, scripts on', async () => {
+    const { context, page } = await owner();
+    try {
+      note(
+        'scripts on: a Playoffs MVP given by hand is listed',
+        await give(page, 'Playoffs MVP', 'Di Madeup'),
+      );
+      await page.goto(awardsPage);
+      const own = await page.locator('[data-awards="season"]').innerText();
+      note('scripts on: the awards page lists the Playoffs MVP', own.includes('Playoffs MVP'), own);
+    } finally {
+      await context.close();
+    }
+  });
+  await step('the owner adds an award and gives it, scripts off', async () => {
+    const { context, page } = await owner(false);
+    try {
+      note('scripts off: an award added is listed', await addAward(page, 'Made-up Sixth Player'));
+      note(
+        'scripts off: it is given by hand',
+        await give(page, 'Made-up Sixth Player', 'Di Madeup'),
+      );
+      await page.goto(awardsPage);
+      const own = await page.locator('[data-awards="season"]').innerText();
+      note('scripts off: the awards page lists it', own.includes('Made-up Sixth Player'), own);
+    } finally {
+      await context.close();
+    }
+  });
+  await step('an award added with harmful text is drawn as text', async () => {
+    const harmful = `"'><img src=x onerror=__ran='ad' data-ran=ad><script>__ran='ad'</script>`;
+    const { context, page } = await owner();
+    const dialogs = [];
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.message());
+      void dialog.dismiss();
+    });
+    try {
+      note('harmful add: the award is added as typed', await addAward(page, harmful));
+      const found = await page.evaluate(() => ({
+        ran: typeof window.__ran === 'undefined' ? null : String(window.__ran),
+        made: document.querySelectorAll('[data-ran], [onerror], [onload]').length,
+      }));
+      note(
+        'harmful add: nothing of it runs or is made',
+        found.ran === null && found.made === 0,
+        JSON.stringify(found),
+      );
+      note('harmful add: no dialog opened', dialogs.length === 0, dialogs.join('; '));
+    } finally {
+      await context.close();
+    }
+  });
   await step('"Awards page" off hides the link and the page; on brings both back', async () => {
     const { context, page } = await owner();
     try {
@@ -442,6 +581,10 @@ if (browser && ownerState !== undefined) {
         note(
           'youth case: the award is drawn as not shown',
           (await page.locator('[data-award-week="1"] [data-winner="not-shown"]').count()) === 1,
+        );
+        note(
+          "youth case: the champion card says the Owls' roster is not shared",
+          (await page.locator('[data-champion-roster="not-shared"]').count()) === 1,
         );
         const drawn = await page.locator('main').innerText();
         note(

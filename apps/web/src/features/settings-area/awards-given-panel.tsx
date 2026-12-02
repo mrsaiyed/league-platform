@@ -8,7 +8,6 @@ import { readSeasonAwards, type SeasonAwardsView } from '@srleagues/core';
 import type { AwardTypeRecord, leagueUrl } from '@srleagues/core';
 import { commandContextOf } from '../../server/context.ts';
 import { webPorts } from '../../server/container.ts';
-import { seasonsOfLeague } from '../../server/league-seasons.ts';
 import type { loadLeaguePage } from '../../server/load-league-page.ts';
 import { t } from '../../server/messages.ts';
 import { requestTokenField } from '../../server/same-request.ts';
@@ -36,16 +35,16 @@ export async function givenAwardsOf(
   view: LeaguePageView,
   asked: string | undefined,
 ): Promise<GivenAwardsShown | undefined> {
-  const { awards } = await webPorts();
-  if (awards.deps === null) return undefined;
-  const seasons = await seasonsOfLeague(view.context.league.id);
+  const ports = await webPorts();
+  if (ports.awards.deps === null) return undefined;
+  const context = commandContextOf(view.context);
+  // The seasons staff may see, drafts too (not the public list): a season not yet open to
+  // the public may be given its awards before it is.
+  const holder = await ports.accessOf(context);
+  const seasons = await ports.scheduleAdmin.seasonsOf(view.context.league.id, holder);
   const season = chooseSeason(seasons, asked);
   if (season === undefined) return undefined;
-  const result = await readSeasonAwards(
-    commandContextOf(view.context),
-    { seasonId: season.id },
-    awards.deps,
-  );
+  const result = await readSeasonAwards(context, { seasonId: season.id }, ports.awards.deps);
   return result.ok ? { seasons, season, view: result.value } : undefined;
 }
 
