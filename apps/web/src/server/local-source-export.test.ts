@@ -201,13 +201,16 @@ describe('LOCAL_SOURCE_EXPORT (step 2.260)', () => {
     );
     const league = await ports.findLeague('practice-transfer');
     if (league === undefined) throw new Error('the transferred league was not made');
-    // Its owner is one of the made-up people to sign in as.
+    // Its owner and its editor (2.299 part 3) are made-up people to sign in as.
     const listed = (await ports.localTools?.madeUpPeople()) ?? [];
     expect(
       listed
         .filter((p) => p.places.some((place) => place.slug === 'practice-transfer'))
         .map((p) => [p.email, p.places.flatMap((place) => place.memberships)]),
-    ).toEqual([['owner@practice-transfer.example.test', ['owner']]]);
+    ).toEqual([
+      ['owner@practice-transfer.example.test', ['owner']],
+      ['editor@practice-transfer.example.test', ['editor']],
+    ]);
 
     // Seasons: both of the export's.
     const seasons = await ports.publicStats.seasonsOf(league.leagueId);

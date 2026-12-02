@@ -893,7 +893,8 @@ async function onMadeUpDatabase(
         [
           ...(demoLeague ? madeUpPeopleLeagues(database) : database.seedLeagues),
           // The simulated league's owner, who acts for it (simulate-league.ts, step 2.236).
-          // The transferred league's owner, who sees the draft (step 2.260).
+          // The transferred league's owner, who sees the draft (step 2.260), and its editor
+          // (2.299 part 3, the editor's League settings).
           ...(transferred === undefined
             ? []
             : [
@@ -901,7 +902,7 @@ async function onMadeUpDatabase(
                   slug: database.transferredLeague.slug,
                   name: database.transferredLeague.name,
                   owner: database.transferredLeague.owner,
-                  members: [],
+                  members: [{ ...database.transferredLeague.editor, role: 'editor' as const }],
                 },
               ]),
           // The simulated association's owner, of every one of its leagues (step 2.294).
