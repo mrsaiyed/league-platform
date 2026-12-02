@@ -185,7 +185,7 @@ but it is slower. More detail is in [run it locally](run-it-locally.md).
     and stats", then "Games needed to be ranked". It says "Games in which a statistic must
     be recorded for a player to be ranked on its leaders board. 0 sets no minimum. A player
     with fewer still shows in the full table." and "0: ranked from the first game", with
-    "Now: 0" and "We start every league on: 0.". Leave it as it is. Why: a new league ranks a player
+    the line under it saying it is now 0, as every league starts. Leave it as it is. Why: a new league ranks a player
     from their first game, and the leaders are up to date as soon as a game is final. The
     number is your league's to choose: type a higher one and tap "Save" if you want players
     to need more games before they lead a board.
