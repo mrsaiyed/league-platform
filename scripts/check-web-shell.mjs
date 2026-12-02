@@ -808,7 +808,7 @@ const cases = [
     'scheduler',
     '/north-valley/admin/schedule/import',
     200,
-    ['Import fixtures', staffFrameAt('/north-valley/admin/schedule'), oneHeading],
+    ['Import games', staffFrameAt('/north-valley/admin/schedule'), oneHeading],
     [adminPlaceholder],
   ],
   // Step 2.49: a season's divisions under Season settings (the owner's), and the league's
@@ -1080,24 +1080,19 @@ const cases = [
     'owner',
     '/north-valley/admin/settings?section=privacy&setting=start-page',
     200,
-    [
-      'Where members land first',
-      'The league home',
-      'Accepts one of the choices shown.',
-      oneHeading,
-    ],
+    ['Where members land first', 'The league home', 'Now: The league home', oneHeading],
   ],
   [
     'owner',
     '/north-valley/admin/settings?section=scoring&setting=who-may-score',
     200,
-    ['Default: Any game', 'Accepts one of the choices shown.', oneHeading],
+    ['We start every league on: Any game.', 'Now: Any game', oneHeading],
   ],
   [
     'owner',
     '/north-valley/admin/settings?section=scoring&setting=change-format',
     200,
-    ['Accepts yes or no.', oneHeading],
+    ['We start every league on: ', oneHeading],
   ],
   ['scheduler', '/north-valley/admin/settings', 403, [noAccess]],
   ['coach', '/north-valley/admin/settings', 403, [noAccess]],
@@ -3104,7 +3099,7 @@ async function checkSettings(origin) {
     problems.push("the setting's row does not say the setting was saved, by its name");
   }
   const form = await pageOf('owner');
-  if (!form.includes('Now: set for this league.') || !form.includes('Go back to the default')) {
+  if (!form.includes('You have changed this.') || !form.includes('Go back to the default')) {
     problems.push("the setting's page does not show the saved value");
   }
   if ((await pageOf('owner', section)).includes('data-said="saved"')) {
@@ -3171,7 +3166,7 @@ async function checkSettings(origin) {
   if (refused !== undefined && refused.status === 303) {
     problems.push(`a scheduler's setting was taken (${refused.to})`);
   }
-  if ((await pageOf('owner')).includes('Now: set for this league.')) {
+  if ((await pageOf('owner')).includes('You have changed this.')) {
     problems.push('the scheduler changed a setting');
   }
   return problems;

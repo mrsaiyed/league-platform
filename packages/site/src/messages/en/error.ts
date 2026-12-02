@@ -239,7 +239,7 @@ export const enError = {
   'error.teams.add_new_person.already-on-team':
     'That person is already on this team, so the new person was not kept in the league list.',
   'error.teams.add_new_person.invalid-input':
-    'The role or number is not valid, so nobody was added.',
+    'Choose a role, and give a jersey number from 0 to 99, or 00. Nobody was added.',
   'error.teams.add_new_person.jersey-taken':
     'Another player on this team already wears that number, so the new person was not kept in the league list.',
   'error.teams.add_new_person.not-allowed': 'You are not allowed to do that.',
@@ -339,7 +339,7 @@ export const enError = {
   'error.teams.set_roster_visibility.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.team-not-found': 'That team is not there.',
   'error.teams.set_stats_visibility.teams-may-not-choose':
-    'This league decides who sees the numbers; teams may not choose.',
+    'This league decides who sees the statistics; teams may not choose.',
   'error.teams.update_team.changed-since-read':
     'Someone else changed this team since you opened this page, so it was not saved. What you typed is kept, and beside each box that differs is what is saved now. Save again to replace it with yours.',
   'error.teams.update_team.division-not-found': 'That {word:division} is not there.',

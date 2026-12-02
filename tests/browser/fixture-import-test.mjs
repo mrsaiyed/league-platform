@@ -119,7 +119,7 @@ if (browser) {
       ]);
       const page = await context.newPage();
       await open(page, screen);
-      await page.getByRole('heading', { level: 1, name: 'Import fixtures' }).waitFor();
+      await page.getByRole('heading', { level: 1, name: 'Import games' }).waitFor();
       note('the draft starts empty', await shows(page, 'The schedule draft is empty'));
       await accessible(page, 'the import screen');
       await noSidewaysScroll(page, 'the import screen');
@@ -307,7 +307,7 @@ if (browser) {
       );
       note('the refusal is not in the address', addressHoldsNoAnswer(page));
       await page.reload();
-      await page.getByRole('heading', { level: 1, name: 'Import fixtures' }).waitFor();
+      await page.getByRole('heading', { level: 1, name: 'Import games' }).waitFor();
       note(
         'a reload does not repeat the refusal',
         !(await shows(page, 'The file is too large to import at once')),

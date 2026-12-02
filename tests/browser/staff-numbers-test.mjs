@@ -192,9 +192,9 @@ if (browser !== null) {
     // Said beside the form (step 2.155), with scripts on or off.
     await Promise.all([
       page
-        .locator('[role=status]', { hasText: 'Saved: who sees the numbers of' })
+        .locator('[role=status]', { hasText: 'Saved: who sees the statistics of' })
         .waitFor({ timeout: 10_000 }),
-      page.getByRole('button', { name: 'Save who sees the numbers' }).click(),
+      page.getByRole('button', { name: 'Save who sees the statistics' }).click(),
     ]);
     await context.close();
   });

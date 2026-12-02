@@ -133,12 +133,12 @@ describe('the settings form', () => {
       }),
     );
     expect(html).toContain('Hours before a game to remind people');
-    expect(html).toContain('Default: 24');
+    expect(html).toContain('We start every league on: 24.');
     expect(html).toContain('Accepts a whole number from 1 to 72.');
     expect(html).toContain('min="1"');
     expect(html).toContain('max="72"');
     expect(html).toContain('Look of the pages');
-    expect(html).toContain('Default: Plain');
+    expect(html).toContain('We start every league on: Plain.');
     expect(html).toContain('Plain (the default)');
     expect(html).toContain('Bold');
     // Nothing is set yet: no way to go back to a default.
@@ -182,7 +182,7 @@ describe('the settings form', () => {
     expect(field).toContain('min="0"');
     expect(field).toContain('max="1440"');
     expect(field).toContain('value="30"');
-    expect(field).toContain('Default: 30');
+    expect(field).toContain('We start every league on: 30.');
     expect(field).toContain('Accepts a whole number from 0 to 1440.');
   });
 

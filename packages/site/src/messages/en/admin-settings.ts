@@ -17,7 +17,7 @@ export const enAdminSettings = {
     'Someone else changed the league since you opened this page, so it was not saved. What you typed is kept, and beside each box that differs is what is saved now. Save again to replace it with yours.',
   'adminSettings.clear': 'Go back to the default',
   // Beside a setting whose value asks to be confirmed (its `setting.<key>.confirm`).
-  'adminSettings.confirmNote': 'Tick this only if you are choosing {choice}:',
+  'adminSettings.confirmNote': 'To choose {choice}, tick this box first:',
   'adminSettings.crest.current': 'The logo of {name}',
   'adminSettings.crest.field': 'Choose a picture',
   'adminSettings.crest.hint':
@@ -35,7 +35,7 @@ export const enAdminSettings = {
     'That picture is too large a file even made smaller: a logo can be at most 64 KB. Choose a simpler picture.',
   'adminSettings.crest.unreadable':
     'This browser cannot show that file as a picture. Choose another.',
-  'adminSettings.default': 'Default: {value}',
+  'adminSettings.default': 'We start every league on: {value}.',
   'adminSettings.defaultMark': '{choice} (the default)',
   'adminSettings.done.archived':
     'The league is archived. Everything in it is kept as it was, and nothing can be changed until it is brought back.',
@@ -48,7 +48,7 @@ export const enAdminSettings = {
   // The admin's League settings screen (step 2.48). The words for each setting itself are
   // `setting.<key>.label` and `setting.<key>.option.<choice>`, declared with the setting.
   'adminSettings.intro':
-    'These settings apply to the whole league. Tap a part to see and change its settings.',
+    'Choices for your whole league. Tap a part to see and change them. Each choice saves on its own.',
   'adminSettings.limits.choice': 'Accepts one of the choices shown.',
   'adminSettings.limits.number': 'Accepts a number from {min} to {max}.',
   'adminSettings.limits.other': 'This setting cannot be changed on this screen.',
@@ -59,6 +59,8 @@ export const enAdminSettings = {
   'adminSettings.more': 'More about this',
   'adminSettings.no': 'No',
   'adminSettings.none': 'This league has no settings to change yet.',
+  // What the setting is set to now, in words (step 2.171): "Now: Any game".
+  'adminSettings.now': 'Now: {value}',
   // The line before the "Player pages" switch: on or off now, and why (step 2.131).
   'adminSettings.playerPages.now.offMixed':
     'Now: off, the starting setting for a league with both adults and young players.',
@@ -233,8 +235,7 @@ export const enAdminSettings = {
   'adminSettings.section.value.draft': 'Not published',
   'adminSettings.section.value.live': 'Published',
   'adminSettings.sections': 'Settings sections',
-  'adminSettings.usingDefault': 'Now: the default.',
-  'adminSettings.usingOwn': 'Now: set for this league.',
+  'adminSettings.usingOwn': 'You have changed this.',
   'adminSettings.words.club.many': 'In place of "clubs"',
   'adminSettings.words.club.one': 'In place of "club"',
   'adminSettings.words.division.many': 'In place of "divisions"',
@@ -699,7 +700,7 @@ export const enAdminSettings = {
   'setting.games.whoMayScore.option.assignedOnly': 'Only games they are assigned to',
   // Setting labels (T5 §6, T-98): `setting.<key>.label`, shown on the admin screen.
   'setting.members.startPage.label':
-    'Where members land first: the league home or their own team page',
+    'When a player or parent opens your league, show them first: the league home or their own team page',
   'setting.members.startPage.name': 'Where members land first',
   // The words for that setting's choices: `setting.<key>.option.<choice>`.
   'setting.members.startPage.option.leagueHome': 'The league home',
@@ -755,10 +756,11 @@ export const enAdminSettings = {
   'setting.statistics.minimumGamesToRank.line': '0: ranked from the first game',
   'setting.statistics.minimumGamesToRank.name': 'Games needed to be ranked',
   'setting.teams.mayChooseStatsLevel.label':
-    "Whether each team may choose who sees its players' statistics",
+    "Let each team's own staff change who sees their team's players' statistics. Today this changes nothing a visitor sees: teams' own staff get their tools later, and you still set each team's level in Teams.",
+  'setting.teams.mayChooseStatsLevel.line': 'Changes nothing yet: you set each team',
   'setting.teams.mayChooseStatsLevel.name': 'Teams choose who sees their statistics',
   'setting.teams.startingStatsLevel.label':
-    "Who sees a new team's players' statistics until the team chooses",
+    "When you add a team, who can see its players' statistics to begin with?",
   'setting.teams.startingStatsLevel.line': 'Until the team chooses',
   'setting.teams.startingStatsLevel.name': "Who sees a new team's statistics",
   'setting.teams.startingStatsLevel.option.everyone': 'Everyone',

@@ -53,9 +53,7 @@ function ProblemList({ view }: { readonly view: FixtureImportView }) {
       <p>{t('admin.import.problemsHelp')}</p>
       <ul>
         {view.problems.map((p, n) => (
-          <li key={`${p.rowNumber}-${n}`}>
-            {t('admin.import.problemRow', { row: p.rowNumber, message: p.message })}
-          </li>
+          <li key={`${p.rowNumber}-${n}`}>{rowLine(p.rowNumber, p.message)}</li>
         ))}
       </ul>
       {view.omittedProblems > 0 ? (
@@ -66,6 +64,16 @@ function ProblemList({ view }: { readonly view: FixtureImportView }) {
   );
 }
 
+/**
+ * A problem or a warning with its row (step 2.171): a sentence that already begins with
+ * its own "Row 2:" is shown as it is, so the row is not said twice.
+ */
+function rowLine(row: number, message: string): string {
+  const said = t('admin.import.problemRow', { row, message });
+  const prefix = t('admin.import.problemRow', { row, message: '' }).trim();
+  return message.startsWith(prefix) ? message : said;
+}
+
 function WarningList({ view }: { readonly view: FixtureImportView }) {
   if (view.warnings.length === 0) return null;
   return (
@@ -73,9 +81,7 @@ function WarningList({ view }: { readonly view: FixtureImportView }) {
       <h2 id="import-warnings">{t('admin.import.warningsTitle')}</h2>
       <ul>
         {view.warnings.map((w, n) => (
-          <li key={`${w.rowNumber}-${n}`}>
-            {t('admin.import.problemRow', { row: w.rowNumber, message: w.message })}
-          </li>
+          <li key={`${w.rowNumber}-${n}`}>{rowLine(w.rowNumber, w.message)}</li>
         ))}
       </ul>
     </section>

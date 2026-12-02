@@ -338,7 +338,7 @@ if (browser !== null) {
   await step('a player is marked as left and put back', async () => {
     const name = `${newcomer.first} ${newcomer.last}`;
     const line = lineOf(page, name);
-    await line.getByLabel('Left on').fill(leagueToday);
+    await line.getByLabel('Left the team on').fill(leagueToday);
     await submit(page, line.getByRole('button', { name: 'Mark as left' }), {
       said: `${name} was marked as having left`,
     });

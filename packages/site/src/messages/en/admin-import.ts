@@ -40,11 +40,11 @@ export const enAdminImport = {
     'The file is too large to import at once. The limit is about {size}, a little less for a file with many rows. Split it into smaller files.',
   'admin.import.error.import-not-found': 'That import is not there.',
   'admin.import.error.invalid-input': 'Something in the form was missing. Try again.',
-  'admin.import.error.no-account': 'Sign in again to import fixtures.',
+  'admin.import.error.no-account': 'Sign in again to import games.',
   'admin.import.error.no-file': 'Choose a spreadsheet file to upload first.',
   'admin.import.error.no-season':
     'This league has no current season yet, so there is nowhere to import games.',
-  'admin.import.error.not-allowed': 'You are not allowed to import fixtures in this league.',
+  'admin.import.error.not-allowed': 'You are not allowed to import games in this league.',
   'admin.import.error.not-applied': 'Only an import that was added can be undone.',
   'admin.import.error.not-reading': 'This file has already been read.',
   'admin.import.error.not-ready': 'This import cannot be added: it is not a checked file waiting.',
@@ -118,7 +118,7 @@ export const enAdminImport = {
   // The link to the empty fixtures file with the columns named (step 2.144, P3).
   'admin.import.template': 'Download the template (CSV)',
   // The fixture import screen (Admin → Schedule → Import fixtures, P7 §4 "Also", O-4).
-  'admin.import.title': 'Import fixtures',
+  'admin.import.title': 'Import games',
   'admin.import.undo': 'Undo this import',
   'admin.import.undoHelp':
     'Undo takes exactly these games out of the draft again. It works until someone changes or publishes the draft.',

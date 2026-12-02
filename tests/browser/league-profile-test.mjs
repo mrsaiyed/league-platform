@@ -441,7 +441,7 @@ if (browser) {
     await owner.goto(settingPage('children-in-full'), limit);
     note(
       'children in full is confirmed',
-      (await full.textContent(limit)).includes('Now: set for this league.'),
+      (await full.textContent(limit)).includes('You have changed this.'),
     );
     await owner.goto(formPage('who-plays'), limit);
     const warning = plays.locator('[data-says="clears-full-names"]');
@@ -481,7 +481,10 @@ if (browser) {
     await owner.goto(settingPage('children-in-full'), limit);
     note(
       'children in full was cleared',
-      (await full.textContent(limit)).includes('Now: the default.'),
+      ((text) =>
+        text.includes('We start every league on:') && !text.includes('You have changed this.'))(
+        await full.textContent(limit),
+      ),
     );
     await owner.goto(formPage('who-plays'), limit);
     note(

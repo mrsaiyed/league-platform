@@ -135,7 +135,7 @@ export const enActivity = {
   'activity.teams.review_table_player': 'Reviewed a player added at the scorer’s table',
   'activity.teams.set_logo': "Changed a team's logo",
   'activity.teams.set_roster_visibility': "Changed who sees a team's roster",
-  'activity.teams.set_stats_visibility': "Changed who sees a team's players' numbers",
+  'activity.teams.set_stats_visibility': "Changed who sees a team's players' statistics",
   'activity.teams.undo_team_left': 'Took off a team’s mark of having left the league',
   'activity.teams.update_team': 'Changed a team',
   // An entry whose details name a `change` the command's own sentence does not fit (step
@@ -219,7 +219,7 @@ export const enActivity = {
   'activityNamed.teams.set_logo': 'Changed the logo of the team {name}',
   'activityNamed.teams.set_roster_visibility': 'Changed who sees the roster of the team {name}',
   'activityNamed.teams.set_stats_visibility':
-    "Changed who sees the players' numbers of the team {name}",
+    "Changed who sees the players' statistics of the team {name}",
   'activityNamed.teams.undo_team_left':
     'Took off the mark of the team {name} having left the league',
   'activityNamed.teams.update_team': 'Changed the team {name}',

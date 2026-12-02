@@ -522,7 +522,7 @@ describe('a team page', () => {
     const hiddenText = renderToStaticMarkup(createElement(TeamStatsSection, { stats: hidden }));
     expect(hiddenText).toContain('<p class="ui-eyebrow">Team totals</p>');
     expect(hiddenText).toMatch(/<dt>Points<\/dt><dd>155<\/dd>/);
-    expect(hiddenText).toContain('Only this team&#x27;s totals are shown');
+    expect(hiddenText).toContain('This team shows its totals only');
     expect(hiddenText).not.toContain('<table');
     expect(hiddenText).not.toContain('Castellanos');
     // Where the players are shown, their table stands beside the strip and opens sorted by
@@ -532,7 +532,7 @@ describe('a team page', () => {
     expect(shownText).toContain('Team totals');
     expect(shownText.match(/aria-sort="descending"/g)).toHaveLength(1);
     expect(shownText.indexOf('Dana Whitfield')).toBeLessThan(shownText.indexOf('Marcus Oyelaran'));
-    expect(shownText).not.toContain('Only this team');
+    expect(shownText).not.toContain('This team shows its totals only');
     // Many statistics are the same strip, wrapping onto a second line: never a table of one
     // row across the page, at any count (the code review of step 2.147 part 3).
     const withTotals = (base: typeof hidden, keys: string) => {
@@ -555,7 +555,7 @@ describe('a team page', () => {
     expect(wide).toContain('<p class="ui-eyebrow">Team totals</p>');
     expect(wide).toContain('<dl class="ui-stat-strip" data-wrap="true"');
     expect(wide.match(/<dt>/g)).toHaveLength(5);
-    expect(wide).toContain('Only this team');
+    expect(wide).toContain('This team shows its totals only');
   });
 
   it('draws seven totals as one strip on two lines, over the players at the page’s width', async () => {
@@ -598,7 +598,7 @@ describe('a team page', () => {
     expect(text.match(/<table/g)).toHaveLength(1);
     expect(text).toContain('<div class="team-stats" data-layout="stack">');
     expect(text.indexOf('ui-stat-strip')).toBeLessThan(text.indexOf('<table'));
-    expect(text).not.toContain('Only this team');
+    expect(text).not.toContain('This team shows its totals only');
     // A team with nothing recorded says so in a calm panel, and draws no row of dashes,
     // whether or not its players' numbers are public.
     for (const playerLinesShown of [true, false]) {

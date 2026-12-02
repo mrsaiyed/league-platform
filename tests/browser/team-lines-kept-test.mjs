@@ -10,7 +10,7 @@
 //   the person chosen, the number and the role are kept, the number box is marked and
 //   named; put right, the new line says "Saved: … was added to …", and a reload says
 //   nothing old;
-// - "Who sees this team's numbers", saved after someone else changed the team in another
+// - "Who sees this team's statistics", saved after someone else changed the team in another
 //   tab, is refused (T-399): the choice is kept as made and "Saved now: …" stands beside
 //   it; tapped again, it is saved, said beside the form;
 // - with scripts off, "Add to the roster" posted twice by request with the same one-time
@@ -202,7 +202,7 @@ async function journey(browser, origin, scripts) {
     await tab.close();
     const choice = await otherOption(stats.locator('select[name=statsVisibility]'));
     await stats.locator('select[name=statsVisibility]').selectOption(choice ?? '');
-    await send(stats.getByRole('button', { name: 'Save who sees the numbers' }));
+    await send(stats.getByRole('button', { name: 'Save who sees the statistics' }));
     await stats
       .locator('[data-problem]', { hasText: 'Someone else changed' })
       .waitFor({ timeout: 15_000 });
@@ -214,8 +214,10 @@ async function journey(browser, origin, scripts) {
       `${how}: "Saved now" beside the choice`,
       (await stats.locator('[data-saved-now=statsVisibility]').count()) === 1,
     );
-    await send(stats.getByRole('button', { name: 'Save who sees the numbers' }));
-    const statsSaved = page.locator('[role=status]', { hasText: 'Saved: who sees the numbers of' });
+    await send(stats.getByRole('button', { name: 'Save who sees the statistics' }));
+    const statsSaved = page.locator('[role=status]', {
+      hasText: 'Saved: who sees the statistics of',
+    });
     await statsSaved.waitFor({ timeout: 15_000 });
     note(
       `${how}: "Saved" beside who sees the numbers is on the screen`,
@@ -225,7 +227,7 @@ async function journey(browser, origin, scripts) {
     await page.locator('form[data-form=team-stats]').waitFor();
     note(
       `${how}: a reload says nothing old about who sees the numbers`,
-      (await page.locator('main', { hasText: 'Saved: who sees the numbers of' }).count()) === 0,
+      (await page.locator('main', { hasText: 'Saved: who sees the statistics of' }).count()) === 0,
     );
 
     if (!scripts) {

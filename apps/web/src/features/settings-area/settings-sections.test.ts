@@ -90,7 +90,12 @@ const designed: readonly (readonly [string, string, string, string?])[] = [
     'Children always may',
   ],
   ['privacy.scorekeepersSeeFullNames', 'privacy', 'Scorekeepers see full names'],
-  ['teams.mayChooseStatsLevel', 'privacy', 'Teams choose who sees their statistics'],
+  [
+    'teams.mayChooseStatsLevel',
+    'privacy',
+    'Teams choose who sees their statistics',
+    'Changes nothing yet: you set each team',
+  ],
   [
     'teams.startingStatsLevel',
     'privacy',

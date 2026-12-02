@@ -207,16 +207,29 @@ function shortNotes(row: LeagueSettingRow, say: Say, short: ShortWords | undefin
   ];
 }
 
-/** What it is set to, quietly, in one line: a small pill, then its default and limits. */
+/**
+ * What it is set to, each on its own line (step 2.171): the choice in force now, with a
+ * small pill when the league changed it; what every league starts on; and, for a number
+ * or a text, what it accepts (a choice or a yes-or-no shows its own choices already).
+ */
 function About({ row, say }: { readonly row: LeagueSettingRow; readonly say: Say }) {
+  const { kind } = row.field;
   return (
-    <p id={`${row.key}-about`} className="settings-about">
-      <span className="staff-pill" data-kind={row.source === 'league' ? 'good' : 'plain'}>
-        {say(row.source === 'league' ? 'adminSettings.usingOwn' : 'adminSettings.usingDefault')}
-      </span>{' '}
-      <span>{say('adminSettings.default', { value: valueText(row, row.default, say) })}</span>{' '}
-      <span>{limitsText(row, say)}</span>
-    </p>
+    <span id={`${row.key}-about`} className="settings-about">
+      <span>
+        {say('adminSettings.now', { value: valueText(row, row.value, say) })}
+        {row.source === 'league' ? (
+          <>
+            {' '}
+            <span className="staff-pill" data-kind="good">
+              {say('adminSettings.usingOwn')}
+            </span>
+          </>
+        ) : null}
+      </span>
+      <span>{say('adminSettings.default', { value: valueText(row, row.default, say) })}</span>
+      {kind === 'number' || kind === 'text' ? <span>{limitsText(row, say)}</span> : null}
+    </span>
   );
 }
 

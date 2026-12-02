@@ -343,8 +343,8 @@ if (browser) {
         );
         note(
           `${school.name}'s page says its players' numbers are not public`,
-          has(team.text, "players' numbers are not public") ||
-            has(team.text, 'players’ numbers are not public'),
+          has(team.text, "players' statistics are not public") ||
+            has(team.text, 'players’ statistics are not public'),
           team.text.slice(-400),
         );
       } else {
@@ -598,8 +598,8 @@ if (browser) {
         theirs.hidden &&
           theirs.rows.length === 1 &&
           theirTotal === scoreOf(opponent.name) &&
-          (has(game.text, "players' numbers are not public") ||
-            has(game.text, 'players’ numbers are not public')),
+          (has(game.text, "players' statistics are not public") ||
+            has(game.text, 'players’ statistics are not public')),
         JSON.stringify(theirs.rows),
       );
       const html = withoutTags(await page.content());

@@ -140,7 +140,7 @@ async function journey(browser, origin, scripts) {
     note(
       `${how}: a reload says nothing old`,
       (await page.locator('[data-said]').count()) === 0 &&
-        (await page.locator(`${section}`).textContent(limit)).includes('Now: set for this league.'),
+        (await page.locator(`${section}`).textContent(limit)).includes('You have changed this.'),
     );
 
     // Saved meanwhile in a second tab: this tab's save keeps what was typed.
@@ -175,8 +175,11 @@ async function journey(browser, origin, scripts) {
     );
     await page.goto(settings);
     note(
-      `${how}: the pill says the default`,
-      (await page.locator(section).textContent(limit)).includes('Now: the default.'),
+      `${how}: the pill is gone: back to the default`,
+      ((text) =>
+        text.includes('We start every league on:') && !text.includes('You have changed this.'))(
+        await page.locator(section).textContent(limit),
+      ),
     );
   } finally {
     await context.close();
