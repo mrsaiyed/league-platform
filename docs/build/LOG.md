@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 14:29 UTC — Step 2.294 landed (nineteenth Opus lead): LOCAL_SIMULATED_ASSOCIATION=on starts the practice site with a made-up association owned by Be Association Owner: six school leagues of the sports list (basketball with Boys and Girls programs), 28 schools in 4 districts, three rounds played (basketball's with box scores), every player under 18 with the school preset's privacy; the start says how long; the simulation check gains league-shape and privacy (rosters, game pages, statistics and leaders read as a visitor); S-291, T-931; Opus review (1 High), two fix rounds and two merge rounds; no look by the strongest model (made-up data only).
+
 - 2026-12-02 14:22 UTC — Step 2.282 landed (nineteenth Opus lead): the Faraj transfer brings a season's weekly awards (one award type per source column, one award per filled name on its week's round, a name matching nobody kept as a note and listed; a second run changes nothing); the season's Awards page (newest week first, switched by the awards feature), the home's Awards link, the admin's rename and clear-note in League settings; a winner on a staff-only or hidden roster is never named; migration 0055; T-921 (with S-292 inside it); the strongest model's look (1 High, fixed and confirmed by a second look), four fix rounds and two merge rounds.
 
 - 2026-12-02 14:08 UTC — Step 2.295 landed (nineteenth Opus lead): docs/operations/walk-moving-faraj.md and walk-an-association.md, each opening with the Windows PowerShell lines and ending with what is not in yet; tests/first-test-words.test.mjs checks both, with a waiting list for the words of steps not yet landed (each landing takes its own off).
