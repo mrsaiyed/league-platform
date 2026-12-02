@@ -395,3 +395,15 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - Lane 2.286 review L2: a source export folder file not ending in `.json` is neither counted nor named; name it as an unknown file and stop "Nothing else was left behind."
 - Lane 2.286 review L4: the forfeit-numbers refusal names games "home v away" with no season; add the season's name.
 - Lane 2.286 review L5: the terminal question lists "0 to 0" ruled forfeits with no lines; use the plan's `ruledForfeit` games.
+
+- 2.307: `pages_draft` has no role gate in the database; 2.308's save command needs its row in `role-matrix.test.ts` and its archived-season row.
+
+- 2.307: no case sets a draft unlike the release and shows `findPublishedPages` returns the release; add one before 2.308 writes drafts.
+
+- 2.307: two `recent-results` blocks with no games draw the "no games" panel twice; a home with no banner hides live games, two banners draw them (and the page title) twice.
+
+- 2.307: with `count`, the upcoming block's title still comes from the default `next`, and every upcoming block draws `awaiting`.
+
+- 2.307: one page that does not parse drops the league's good pages too (`database-league-sites.ts`); parse page by page, or record the whole-document fallback in T-937.
+
+- 2.307: `no-import-cycle.test.ts` misses `import('...')`, `import '...'` and imports through `server/` and `app/`.

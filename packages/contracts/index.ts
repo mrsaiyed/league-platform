@@ -9,6 +9,7 @@ export * from './src/live-channels.ts';
 export * from './src/not-started.ts';
 export * from './src/game-format-api.ts';
 export * from './src/site-design.ts';
+export * from './src/site-pages.ts';
 export * from './src/game-copy.ts';
 export * from './src/league-wording.ts';
 export * from './src/league-type-presets.ts';

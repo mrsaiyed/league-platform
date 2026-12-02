@@ -13,6 +13,7 @@
 // league the gate has already let the person see (U-9).
 import type * as DatabaseModule from '@srleagues/database';
 import type { DatabaseHandle } from '@srleagues/database';
+import { parsePagesDocument } from '@srleagues/contracts';
 import { parseDesignDocument } from '@srleagues/site';
 import { isDatabaseId as isId } from './database-id.ts';
 import type { LeagueSiteLookup } from './league-site.ts';
@@ -23,6 +24,7 @@ export type LeagueSitesQueries = Pick<
   | 'withTransaction'
   | 'findLeagueName'
   | 'findPublishedDesign'
+  | 'findPublishedPages'
   | 'findLeagueWording'
   | 'findLeagueTexts'
 >;
@@ -41,6 +43,9 @@ export type LeagueSitesOptions = {
 export const designNotDrawn =
   "A league's published design does not pass the design's schema, so its pages are drawn in the neutral design until a design is published again (record 073).";
 
+export const pagesNotDrawn =
+  "A league's published pages do not pass the pages' schema, so they are drawn in their default documents until pages are published again (step 2.307).";
+
 /** How often one release that cannot be drawn is reported again: once an hour. */
 const reportEveryMs = 60 * 60 * 1000;
 /** The most releases remembered as reported; past it, the memory starts again. */
@@ -52,14 +57,14 @@ export function databaseLeagueSites(
   { report = () => {}, now = () => Date.now() }: LeagueSitesOptions = {},
 ): LeagueSiteLookup {
   const reported = new Map<string, number>();
-  const reportOnce = (leagueId: string, release: number) => {
-    const key = `${leagueId}\n${release}`;
+  const reportOnce = (leagueId: string, release: number, message = designNotDrawn) => {
+    const key = `${leagueId}\n${release}\n${message}`;
     const at = now();
     const last = reported.get(key);
     if (last !== undefined && at - last < reportEveryMs) return;
     if (reported.size >= mostReported) reported.clear();
     reported.set(key, at);
-    report(designNotDrawn, { leagueId, release: String(release) });
+    report(message, { leagueId, release: String(release) });
   };
   return async (leagueId) => {
     if (!isId(leagueId)) return undefined;
@@ -71,6 +76,7 @@ export function databaseLeagueSites(
       async (scope) => ({
         name: await database.findLeagueName(scope),
         published: await database.findPublishedDesign(scope),
+        publishedPages: await database.findPublishedPages(scope),
         wording: await database.findLeagueWording(scope),
         texts: await database.findLeagueTexts(scope),
       }),
@@ -89,10 +95,23 @@ export function databaseLeagueSites(
       (kept.showContactEmail ||
         [kept.description, kept.about, kept.rules, kept.contactLink].some((text) => text !== null));
     const texts = written ? { texts: kept } : {};
-    if (found.published === undefined) return { name: found.name, ...words, ...texts };
+    // The league's pages (step 2.307, T-937), only when its release holds a document for
+    // some page: checked again here, and drawn in their defaults when they do not pass.
+    const stored = found.publishedPages;
+    const pagesChecked = stored === undefined ? undefined : parsePagesDocument(stored.pages);
+    if (stored !== undefined && pagesChecked?.ok === false) {
+      reportOnce(id, stored.number, pagesNotDrawn);
+    }
+    const pages =
+      pagesChecked?.ok === true && pagesChecked.pages.pages !== undefined
+        ? { pages: pagesChecked.pages }
+        : {};
+    if (found.published === undefined) return { name: found.name, ...words, ...texts, ...pages };
     const checked = parseDesignDocument(found.published.design);
-    if (checked.ok) return { name: found.name, design: checked.design, ...words, ...texts };
+    if (checked.ok) {
+      return { name: found.name, design: checked.design, ...words, ...texts, ...pages };
+    }
     reportOnce(id, found.published.number);
-    return { name: found.name, ...words, ...texts };
+    return { name: found.name, ...words, ...texts, ...pages };
   };
 }
