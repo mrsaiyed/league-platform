@@ -36,7 +36,11 @@ export type PeopleImportView = {
   readonly fileProblem: string | null;
   readonly rowsRead: number;
   readonly columnsFound: readonly string[];
-  /** Distinct people the file names, teams it creates, and places on rosters. */
+  /**
+   * Distinct people the file names, each group of `sameInFile` counted as one (its fewest:
+   * `peopleCountOf` counts the groups by the admin's answers, step 2.298), teams it
+   * creates, and places on rosters.
+   */
   readonly peopleCount: number;
   readonly teamsToCreate: readonly string[];
   readonly rosterCount: number;
@@ -57,8 +61,8 @@ export type PeopleImportView = {
     }[];
   }[];
   /**
-   * Rows of the file with the same name and the same birth date, or none, added as one
-   * person (fix 3, M4): shown so two people of one name are not merged unseen.
+   * Rows of the file with the same name and the same birth date, or none (fix 3, M4): the
+   * admin answers whether each group is one person or one per row (S-295), never merged unasked.
    */
   readonly sameInFile: readonly {
     readonly rowNumbers: readonly number[];

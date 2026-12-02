@@ -21,8 +21,8 @@ import {
   type PeopleImportTx,
 } from '@srleagues/core';
 
-// The last three are a people-and-teams file's own steps (step 2.75); discard serves both,
-// each kind by its own command (step 2.296).
+// The last four are a people-and-teams file's own steps (step 2.75); each kind's discard
+// calls its own command (step 2.296), from its own action (step 2.298).
 export const importActions = [
   'upload',
   'apply',
@@ -31,6 +31,7 @@ export const importActions = [
   'upload-people',
   'apply-people',
   'undo-people',
+  'discard-people',
 ] as const;
 export type ImportAction = (typeof importActions)[number];
 
@@ -125,8 +126,6 @@ export async function runImportAction(
   seasonId: string | undefined,
 ): Promise<ImportActionResult> {
   const importId = fields.text['importId'];
-  // Set below when a discard finds a people upload, not a fixtures one.
-  let peopleUpload = false;
   if (action !== 'upload' && action !== 'upload-people') {
     const refused: ImportActionResult = {
       ok: false,
@@ -137,14 +136,8 @@ export async function runImportAction(
     const found = action.endsWith('-people')
       ? await getPeopleImport(context, { importId }, deps)
       : await getFixtureImport(context, { importId }, deps);
-    // Forgetting a file still being read serves both kinds.
-    const either =
-      action === 'discard' && !found.ok
-        ? await getPeopleImport(context, { importId }, deps)
-        : found;
-    if (!either.ok) return { ok: false, code: either.error.code, importId };
-    if (either.value.seasonId !== seasonId) return refused;
-    peopleUpload = action === 'discard' && either !== found;
+    if (!found.ok) return { ok: false, code: found.error.code, importId };
+    if (found.value.seasonId !== seasonId) return refused;
   }
   switch (action) {
     case 'upload':
@@ -223,10 +216,12 @@ export async function runImportAction(
           }
         : { ok: false, code: undone.error.code, ...(importId ? { importId } : {}) };
     }
-    case 'discard': {
-      const discarded = peopleUpload
-        ? await discardPeopleImport(context, { importId }, deps)
-        : await discardFixtureImport(context, { importId }, deps);
+    case 'discard':
+    case 'discard-people': {
+      const discarded =
+        action === 'discard-people'
+          ? await discardPeopleImport(context, { importId }, deps)
+          : await discardFixtureImport(context, { importId }, deps);
       return discarded.ok
         ? { ok: true, importId: importId ?? '' }
         : { ok: false, code: discarded.error.code, ...(importId ? { importId } : {}) };
