@@ -14,6 +14,7 @@ import { webPorts } from '../../server/container.ts';
 import { commandContextOf } from '../../server/context.ts';
 import type { LeagueView } from '../../server/league-gate.ts';
 import { t } from '../../server/messages.ts';
+import { teamWithSeason } from '../../server/admin-team-season.ts';
 import type { ScheduleSeason } from '../../server/schedule-admin.ts';
 import { chooseSeason } from '../stats-pages/index.ts';
 import { ShowAtOnce } from './show-at-once.tsx';
@@ -53,7 +54,7 @@ export async function adminSeasonChoice(
     : { seasons, season: slug, path: thing.list };
 }
 
-/** The season a team (the season Teams works on) or a game belongs to, if this person may read it. */
+/** The season a team or a game belongs to, if this person may read it. */
 async function seasonIdOf(view: LeagueView, thing: StaffThing): Promise<string | undefined> {
   const ports = await webPorts();
   const context = commandContextOf(view.context);
@@ -61,10 +62,9 @@ async function seasonIdOf(view: LeagueView, thing: StaffThing): Promise<string |
     const read = await getBoxScoreSheet(context, { gameId: thing.id }, ports.games.deps);
     return read.ok ? read.value.game.seasonId : undefined;
   }
-  const season = await ports.adminTeams.currentSeason(context);
-  if (season === undefined) return undefined;
-  const teams = await ports.adminTeams.teams(context, season.id);
-  return teams.some((team) => team.id === thing.id) ? season.id : undefined;
+  // The team's own season, whichever program it is of (step 2.293), for someone who may
+  // manage it: the teams module's read decides (teams.get_team).
+  return (await teamWithSeason(context, ports.adminTeams, thing.id.toLowerCase()))?.season.id;
 }
 
 /**

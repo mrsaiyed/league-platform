@@ -51,6 +51,8 @@ const reads = new Set([
   'teams.list_table_players',
   // What a team has of games, said before it is removed (A-17): a read.
   'teams.count_team_games',
+  // One team with its own season, for a team's page (step 2.293): a read.
+  'teams.get_team',
   'games.get_box_score_sheet',
   // The grid of a tracked game, to correct it (step 2.65): a read.
   'games.read_tracked_box_score',

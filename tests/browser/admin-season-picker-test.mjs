@@ -100,21 +100,23 @@ if (built) {
       );
       note(`${how}: nothing scrolls sideways at 390`, wide <= 0, `${wide}px`);
       at = `${how}: a team's page shows the team's own season`;
-      // Teams works on the current season (Fall 2026) whatever the address asks; a team's
-      // page shows its own season in the picker and the menu, not the address's (T-871).
+      // Teams works on the season the address asks (Spring 2026, step 2.293, T-928); a
+      // team's page shows its own season in the picker and the menu, whatever its own
+      // address says (T-871): here a Spring team opened at ?season=fall-2026.
       await page.goto(`${origin}/north-valley/admin/teams?season=spring-2026&said=x`);
       await Promise.all([
         page.waitForEvent('load'),
         page.locator('main a[href*="/admin/teams/"]').first().click(),
       ]);
+      await page.goto(`${page.url().split('?')[0]}?season=fall-2026`);
       note(
         `${how}: the team's picker shows its season`,
-        (await page.locator('[data-admin-season] select').inputValue()) === 'fall-2026',
+        (await page.locator('[data-admin-season] select').inputValue()) === 'spring-2026',
         page.url(),
       );
       note(
         `${how}: the team's menu carries its season`,
-        /season=fall-2026/.test(
+        /season=spring-2026/.test(
           (await page.locator('.staff-nav a[href*="/admin/games"]').first().getAttribute('href')) ??
             '',
         ),

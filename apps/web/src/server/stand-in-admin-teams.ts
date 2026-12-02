@@ -37,6 +37,19 @@ export function standInAdminTeams(
         ? undefined
         : { id: season.id, name: season.name, archived: season.status === 'completed' };
     },
+    // The made-up world's programs have a short name only: it stands for the name.
+    seasons: async (context) => {
+      const { s, seasons } = await seasonsOf(context);
+      return seasons.map((season) => ({
+        id: season.id,
+        name: season.name,
+        slug: season.slug,
+        isCurrent: season.id === s?.currentSeasonId,
+        programId: season.programId,
+        programName: season.programSlug,
+        archived: season.status === 'completed',
+      }));
+    },
     divisions: async (context, seasonId) =>
       (await mayList(context, seasonId))
         ? ((await world.read(context.leagueId))?.divisions ?? [])

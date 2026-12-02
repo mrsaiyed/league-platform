@@ -20,11 +20,12 @@ import { requestKeyOf, sameRequestsHere } from '../../server/same-request.ts';
 import type { Answer } from './answer.ts';
 import { answerHolds, teamsAnswerSaid, teamsListThing, type KeptTruth } from './answer-notice.ts';
 import type { Fields } from './form-input.ts';
+import { formSeasonId } from './teams-season.ts';
 
 export type TeamsAction = {
   readonly context: CommandContext;
   readonly ports: AdminTeamsPorts;
-  /** The league's current season, or undefined when it has none. */
+  /** The team's own season (step 2.293), else the league's current one; undefined when none. */
   readonly seasonId: string | undefined;
   readonly fields: Fields;
 };
@@ -56,14 +57,15 @@ export async function runTeamsAction(
   const view = await loadLeaguePage(fields['league'] ?? '', 'admin', 'teams');
   const { adminTeams: ports } = await webPorts();
   const context = commandContextOf(view.context);
-  const season = await ports.currentSeason(context);
+  // The team's own season when the form names a team (step 2.293), else the current one.
+  const seasonId = await formSeasonId(context, ports, fields['team']);
   const result = await sameRequestsHere<TeamsActionResult>().once(
     requestKeyOf(context, fields),
-    () => work({ context, ports, seasonId: season?.id, fields }),
+    () => work({ context, ports, seasonId, fields }),
     async (kept) => {
       const team = (kept.teamId ?? fields['team'] ?? '').toLowerCase();
       const [teams, roster] = await Promise.all([
-        season === undefined ? Promise.resolve([]) : ports.teams(context, season.id),
+        seasonId === undefined ? Promise.resolve([]) : ports.teams(context, seasonId),
         uuidShape.test(team) ? listRoster(context, { teamId: team }, ports.deps) : undefined,
       ]);
       return answerHolds(

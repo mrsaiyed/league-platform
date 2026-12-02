@@ -99,7 +99,7 @@ The 3D trophy, the draft with its timer, media collections, weekly awards, and r
 
 | Need                                                               | Stage in [T10](../technical/T10-build-order.md)                     |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Several programs under one league                                  | 6 (the database allows it from stage 1)                             |
+| Several programs under one league                                  | 6 to add a program; Admin → Teams works with several (2.293, T-928) |
 | Clubs and club admins                                              | 6                                                                   |
 | Roles limited to one program                                       | 6                                                                   |
 | Bulk import of schools, teams, rosters and schedules               | Import arrives at stage 2; bulk tools at 6                          |
