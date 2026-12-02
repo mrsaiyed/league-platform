@@ -370,3 +370,5 @@ One line each (USAGE.md, rule 9). Done in batches; a line is removed when it is 
 - 2.136 part 1 (review L6): a league in the bin cannot have its name taken back (`league-not-found`); today we wait for the purge or a restore. Fix 1: `platform.withheld_short_names` rows outlive a purged league (a plain id, never reused).
 - 2.136 part 1 (look L1): a taken-back name is kept from its one league only, so the owner can take it with another league of theirs; before sign-up makes leagues, the 0051 trigger must also refuse a name withheld from any league with the same `owner_account_id` (S-269).
 - 2.183 fix 1 (review L6): on the public schedule a round with no date of its own is never "current", even when its games are this week (`placeRounds` puts undated rounds last, S-61); place such a round by its first game day and say so in S-61.
+
+- 2.167: a test that Erase this person still works in a locked league (the browser test cannot pass the password step with the token sign-in; a unit case on erasePersonAction would do)
