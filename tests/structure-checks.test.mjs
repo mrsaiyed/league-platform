@@ -457,6 +457,30 @@ test('T-30 catches settings and secrets in browser code', (t) => {
   );
 });
 
+test('T-30 lets instrumentation.ts read NEXT_RUNTIME, and nothing else of the environment (2.301)', (t) => {
+  assertExactly(
+    found(t, {
+      'apps/web/src/instrumentation.ts': [
+        "if (process.env.NEXT_RUNTIME === 'nodejs') {}",
+        'const k = process.env.NEXT_RUNTIME_KEY;',
+        'const s = process.env.SECRET;',
+      ].join('\n'),
+      'apps/web/src/other.ts': "if (process.env.NEXT_RUNTIME === 'nodejs') {}\n",
+    }),
+    [
+      [
+        'apps/web/src/instrumentation.ts:2 [T-30]',
+        'reads the environment but is not a config module',
+      ],
+      [
+        'apps/web/src/instrumentation.ts:3 [T-30]',
+        'reads the environment but is not a config module',
+      ],
+      ['apps/web/src/other.ts:1 [T-30]', 'reads the environment but is not a config module'],
+    ],
+  );
+});
+
 test('T-30 follows @/ imports and workspace packages, and finds secret shapes in served files', (t) => {
   assertExactly(
     found(t, {

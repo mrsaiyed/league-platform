@@ -12,17 +12,25 @@
 // one also the league's current season, none finished. So nothing more is done here. The league itself stays
 // a draft, which only its owner sees.
 import type { PGlite } from '@electric-sql/pglite';
-import { planNewLeague, type SourceData } from '@srleagues/core';
+import { transferStartingDesign } from '@srleagues/contracts';
+import { leagueScope, planNewLeague, type SourceData } from '@srleagues/core';
+import { createDatabase } from '../db/create-database.ts';
+import { withTransaction } from '../db/with-transaction.ts';
 import { openLeagueMakingTarget } from '../league-making/league-making-target.ts';
 import { makeLeague } from '../league-making/make-league.ts';
+import { accessStore } from '../stores/index.ts';
 import { transferSourceExport, type SourceTransferOutcome } from '../transfers/index.ts';
 import { seedStaff } from './seed-data.ts';
+import { accountId } from './seed-leagues.ts';
 
 /** The draft league the export goes into, and the made-up owner who sees it (T-811). */
 export const transferredLeague = {
   slug: 'practice-transfer',
   name: 'Practice Transfer',
   owner: { email: 'owner@practice-transfer.example.test', displayName: 'Practice Owner' },
+  /** An editor (`content.edit` without `league.settings`), for the editor's League settings
+   * in a browser (step 2.299 part 3): the awards rename and the sponsors panel, nothing more. */
+  editor: { email: 'editor@practice-transfer.example.test', displayName: 'Practice Editor' },
 } as const;
 
 export type ExportToTransfer = {
@@ -52,6 +60,8 @@ export async function transferIntoDraftLeague(
     ownerEmail: transferredLeague.owner.email,
     seasonName: 'First season',
     staffEmail: seedStaff.email,
+    // The look made for a league moved in from an older site (C-2, step 2.306).
+    design: transferStartingDesign,
   });
   if (!planned.ok) return { ok: false, problem: 'league-plan' };
   const opened = await openLeagueMakingTarget({ kind: 'pglite', pglite });
@@ -72,5 +82,22 @@ export async function transferIntoDraftLeague(
     dryRun: false,
   });
   if (!outcome.ok) return { ok: false, problem: outcome.problem };
+  const { leagueId, ownerAccountId } = made.made;
+  const editorId = await accountId(
+    pglite,
+    transferredLeague.editor.email,
+    transferredLeague.editor.displayName,
+  );
+  await withTransaction(
+    createDatabase({ kind: 'pglite', pglite }),
+    { leagueId, accountId: ownerAccountId },
+    (tx) =>
+      accessStore(tx).createGrant({
+        accountId: editorId,
+        role: 'editor',
+        scope: leagueScope,
+        grantedByAccountId: ownerAccountId,
+      }),
+  );
   return { ok: true, outcome };
 }

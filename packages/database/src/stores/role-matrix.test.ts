@@ -135,6 +135,7 @@ import {
   listScoringOffers,
   listVenues,
   markLeft,
+  markPlayoffRound,
   markNotStarted,
   moveDraftGame,
   moveDraftGames,
@@ -2780,6 +2781,29 @@ const standingsRows: readonly Row[] = gameRows(
   (c, i) => rebuildStandings(c, i, standingsDeps),
 );
 
+// A round marked "Playoffs" (step 2.302, T-938): whoever publishes the season's schedule,
+// at its program: the owner, admins and schedulers. The round's game is not decided,
+// so the mark needs no reason.
+const playoffRoundRows: readonly Row[] = gameRows(
+  'standings.mark_playoff_round',
+  'mark a round "Playoffs"',
+  'schedule.publish',
+  async (league, program) => {
+    const seasonId = await seasonIn(league, program);
+    const roundId = await newRound(pglite, league.leagueId, seasonId, 1);
+    await newGame(pglite, {
+      leagueId: league.leagueId,
+      seasonId,
+      stageId: await newStage(pglite, league.leagueId, seasonId),
+      homeTeamId: await newTeam(pglite, league.leagueId, seasonId),
+      awayTeamId: await newTeam(pglite, league.leagueId, seasonId),
+      columns: { round_id: roundId },
+    });
+    return { seasonId, roundId, playoff: true };
+  },
+  (c, i) => markPlayoffRound(c, i, standingsDeps),
+);
+
 // Adjustments are checked at their season's program too (S-10): the owner and admins.
 const adjustmentRows: readonly Row[] = [
   ...gameRows(
@@ -3156,6 +3180,7 @@ const rows: readonly Row[] = [
   ...peopleRows,
   ...gameCommandRows,
   ...standingsRows,
+  ...playoffRoundRows,
   ...adjustmentRows,
   ...teamCommandRows,
   ...rosterCommandRows,
@@ -4541,6 +4566,10 @@ function stillWorksIn(row: Row, state: LeagueState): boolean | string {
     // R-26: a person's request set to initials or removed shows less of them; both
     // rows ask for less than the full name a new person starts with.
     case 'people.set_name_request':
+      return true;
+    // T-921 (2.299): clearing a kept award name is how a removal request is honoured and
+    // changes no result, so a read-only league does not refuse it.
+    case 'content.clear_award_note':
       return true;
     // U-9 (T-559): a read-only league's data is still its staff's to take away; the
     // suspended league's banner promises the export.

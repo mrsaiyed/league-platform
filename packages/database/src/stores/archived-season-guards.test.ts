@@ -117,6 +117,7 @@ const guarded: Readonly<Record<string, Reads>> = {
   'scheduling.set_draft_recording': 'season',
   'scheduling.start_schedule_generation': 'season',
   'scheduling.swap_draft_games': 'season',
+  'standings.mark_playoff_round': 'unexplained',
   'standings.record_coin_flip': 'unexplained',
   'standings.remove_adjustment': 'unexplained',
   'standings.remove_coin_flip': 'unexplained',

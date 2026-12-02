@@ -1,0 +1,135 @@
+// Steps 2.302 and 2.303 (S-298): Admin → Schedule's "Playoffs" switch marks a round, asks a
+// reason once a game of it is decided, and takes the mark off; the public standings say they
+// count the regular season only, and a game of a marked round says "Playoffs" on its page.
+// In a real browser at phone width (390), with scripts off (plain forms) and on, on the web
+// app's made-up stand-in (APP_ENV=test); nothing leaves this computer and every team and
+// game is made up. Builds the app first unless given --no-build; --dev runs `next dev`.
+// Things are found by their own `data-…` marks.
+import {
+  buildNext,
+  freePort,
+  launch,
+  startNext,
+  waitFor,
+  whatWentWrong,
+} from './web-browser-kit.mjs';
+
+const failures = [];
+const checked = [];
+const note = (label, ok, detail = '') => {
+  checked.push(label);
+  if (!ok) failures.push(`${label}${detail ? `: ${detail}` : ''}`);
+};
+
+const dev = process.argv.includes('--dev');
+let built = true;
+if (!dev && !process.argv.includes('--no-build')) {
+  built = await buildNext();
+  if (!built) failures.push('next build failed or took over 10 minutes');
+}
+const screen = { width: 390, height: 844 };
+
+if (built) {
+  const origin = `http://localhost:${await freePort()}`;
+  const port = new URL(origin).port;
+  const server = startNext(dev ? ['dev', '--port', port] : ['start', '--port', port], {
+    APP_ENV: 'test',
+    PUBLIC_BASE_URL: origin,
+  });
+  let browser;
+  let at = 'starting';
+  try {
+    await waitFor(`${origin}/`, server);
+    browser = await launch();
+    const plain = await browser.newContext({ javaScriptEnabled: false, viewport: screen });
+    await plain.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const page = await plain.newPage();
+    page.setDefaultTimeout(dev ? 120_000 : 60_000);
+    const tap = async (locator) => {
+      await Promise.all([page.waitForEvent('load'), locator.click()]);
+    };
+    const schedule = `${origin}/north-valley/admin/schedule`;
+
+    at = 'the switch is drawn on a round with published games';
+    await page.goto(schedule);
+    const switches = page.locator('[data-playoffs]');
+    note('a round offers "Playoffs"', (await switches.count()) > 0);
+    // A round with a decided game: the switch asks why (S-7).
+    const asking = page.locator('[data-playoffs]:has(input[name="reason"])').first();
+    note('a round with a decided game asks a reason', (await asking.count()) === 1);
+    const roundId = await asking.getAttribute('data-playoffs');
+    const mine = () => page.locator(`[data-playoffs="${roundId}"]`);
+    note(
+      'the switch sits in its own round',
+      (await page.locator(`section[data-round="${roundId}"] [data-playoffs]`).count()) === 1,
+    );
+    const gameId = await page
+      .locator(`section[data-round="${roundId}"] [data-game]`)
+      .first()
+      .getAttribute('data-game');
+
+    at = 'a reason of spaces only is refused in words';
+    await mine().locator('input[name="reason"]').fill('   ');
+    await tap(mine().locator('button[type="submit"]'));
+    note(
+      'refused: a decided game needs a reason',
+      (await mine().innerText()).includes('already decided'),
+      await mine().innerText(),
+    );
+    note('nothing was marked', !(await mine().innerText()).includes('is marked Playoffs'));
+
+    at = 'marking with a reason';
+    await mine().locator('input[name="reason"]').fill('Week 7 was the playoffs.');
+    await tap(mine().locator('button[type="submit"]'));
+    const said = await mine().innerText();
+    note('said at the round: marked', said.includes('is marked Playoffs'), said);
+    note('the round shows "Playoffs"', /\bPlayoffs\b/.test(said));
+    note('the switch now takes the mark off', said.includes('Take off the Playoffs mark'));
+    note('the address holds no answer', !/[?&](done|saved|problem)=/.test(page.url()), page.url());
+    await page.reload();
+    note('said once: a reload says nothing old', !(await mine().innerText()).includes('is marked'));
+
+    at = 'the public pages';
+    await page.goto(`${origin}/north-valley/standings`);
+    const regular = page.locator('[data-stage="regular"]');
+    note('the standings say "Regular season"', (await regular.count()) === 1);
+    if ((await regular.count()) === 1) {
+      note('in words', ((await regular.textContent()) ?? '').startsWith('Regular season'));
+    }
+    await page.goto(`${origin}/north-valley/games/${gameId}`);
+    const stage = page.locator('[data-stage="playoff"]');
+    note('a game of the marked round says "Playoffs"', (await stage.count()) === 1, page.url());
+
+    at = 'taking the mark off with scripts on';
+    const live = await browser.newContext({ viewport: screen });
+    await live.addCookies([{ name: 'srl_session', value: 'local-owner-token', url: origin }]);
+    const lively = await live.newPage();
+    lively.setDefaultTimeout(dev ? 120_000 : 60_000);
+    await lively.goto(schedule);
+    const again = lively.locator(`[data-playoffs="${roundId}"]`);
+    await again.locator('input[name="reason"]').fill('Marked by mistake.');
+    await again.locator('button[type="submit"]').click();
+    await again.getByText('is back in the regular season').waitFor();
+    note('said at the round: back in the regular season', true);
+    const wide = await lively.evaluate(() => document.documentElement.scrollWidth);
+    note('nothing is wider than the phone', wide <= screen.width, String(wide));
+    const box = await again.boundingBox();
+    note('the switch fits at 390', box !== null && box.x >= 0 && box.x + box.width <= screen.width);
+    await lively.goto(`${origin}/north-valley/games/${gameId}`);
+    note(
+      'the game no longer says "Playoffs"',
+      (await lively.locator('[data-stage="playoff"]').count()) === 0,
+    );
+  } catch (error) {
+    failures.push(`${at}: ${whatWentWrong(error)}`);
+  } finally {
+    await browser?.close();
+    server.child.kill();
+  }
+}
+
+if (failures.length > 0) {
+  console.error(`playoffs: ${failures.length} problem(s):\n- ${failures.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`playoffs: ${checked.length} checks passed.`);

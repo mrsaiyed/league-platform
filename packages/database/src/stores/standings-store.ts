@@ -9,8 +9,10 @@ import {
   insertStandingsCoinFlip,
   listStandingsAdjustments,
   listStandingsCoinFlips,
+  listRoundGames,
   listTableTeams,
   lockSeasonStandings,
+  moveGamesToStage,
   replaceSeasonPlayerTotals,
   replaceStandingsRows,
   restoreStandingsAdjustment,
@@ -32,5 +34,7 @@ export function standingsStore(scope: LeagueScope): StandingsStore {
     binCoinFlip: (seasonId, flipId) => binStandingsCoinFlip(scope, seasonId, flipId),
     replaceRows: (seasonId, rows) => replaceStandingsRows(scope, seasonId, rows),
     replaceTotals: (seasonId, totals) => replaceSeasonPlayerTotals(scope, seasonId, totals),
+    listRoundGames: (seasonId, roundId) => listRoundGames(scope, seasonId, roundId),
+    moveGamesToStage: (seasonId, gameIds, type) => moveGamesToStage(scope, seasonId, gameIds, type),
   };
 }

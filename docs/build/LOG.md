@@ -4,6 +4,16 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 22:05 UTC — Step 2.302 part a landed (2026-12-02, twenty-second Opus lead): playoff stage, Playoffs switch per round, standings regular season only (0058, S-298, T-938); two GitHub fix rounds; one GitHub pass (USAGE rule 17).
+
+- 2026-12-02 21:34 UTC — Step 2.306 landed (2026-12-02, twenty-second Opus lead): starting design heritage-navy with Cinzel and Lato and an optional background pattern; C-2's choice 'Decided for you' in the change log; one GitHub pass (USAGE rule 17).
+
+- 2026-12-02 20:48 UTC — Step 2.299 landed (2026-12-02, twenty-second Opus lead): the reviews' small follow-ups for awards, sponsors and people imports (T-921/T-935 Change rows); review's 1 Medium fixed; merged with 2.284 by the lead; one GitHub pass (USAGE rule 17).
+
+- 2026-12-02 20:15 UTC — Step 2.300 part a landed (2026-12-02, twenty-second Opus lead): docs/design/faraj-ready.md pictures and block list (S-297); one GitHub pass.
+
+- 2026-12-02 20:13 UTC — Step 2.301 landed (2026-12-02, twenty-second Opus lead): the walk page and transfer pages name faraj_data.json and take a file's path; one GitHub pass (USAGE rule 17).
+
 - 2026-12-02 20:00 UTC — Step 2.284 landed (2026-12-02, twenty-second Opus lead): the transfer keeps each old game's play-by-play (migration 0057, T-936, S-296); strongest-model look 0 High, 3 Medium fixed; one GitHub pass (USAGE rule 17).
 
 - 2026-12-02 19:10 UTC — Step 2.190 part 2 landed (lane/2.190-public-last at 92131b4): dark designs' tint surfaces, right-to-left figures read the right way, scoring buttons re-checked when a page is restored, the public roster keeps the admin's order (R-34 decided for you); GitHub passed.

@@ -16,6 +16,7 @@ import {
   leagueSettingChanged,
   leagueStatusChanged,
   listAdjustments,
+  markPlayoffRound,
   rebuildOnGameFinalized,
   rebuildOnGameReopened,
   rebuildStandings,
@@ -33,7 +34,10 @@ import {
   insertStandingsCoinFlip,
   listStandingsAdjustments,
   listStandingsCoinFlips,
+  listPlayoffRounds,
+  listRoundGames,
   listTableTeams,
+  moveGamesToStage,
   replaceSeasonPlayerTotals,
   replaceStandingsRows,
   restoreStandingsAdjustment,
@@ -52,6 +56,24 @@ registerIsolationCase({
   subject: listTableTeams,
   name: "list the target's season's teams",
   run: (scope, target) => listTableTeams(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: listRoundGames,
+  name: "list the games of the target's round (step 2.302)",
+  run: (scope, target) => listRoundGames(scope, target.seasonId, target.roundId),
+});
+
+registerIsolationCase({
+  subject: listPlayoffRounds,
+  name: "list the target's season's rounds with whether each is marked Playoffs (step 2.302)",
+  run: (scope, target) => listPlayoffRounds(scope, target.seasonId),
+});
+
+registerIsolationCase({
+  subject: moveGamesToStage,
+  name: "move the target's game to its season's playoff stage (step 2.302)",
+  run: (scope, target) => moveGamesToStage(scope, target.seasonId, [target.gameId], 'playoff'),
 });
 
 registerIsolationCase({
@@ -212,6 +234,16 @@ registerIsolationCase({
 registerCommandCase(rebuildStandings, harnessTx, {
   name: "rebuild the target's season's standings and totals",
   input: (target) => ({ seasonId: target.seasonId }),
+});
+
+registerCommandCase(markPlayoffRound, harnessTx, {
+  name: 'mark the target\'s round "Playoffs" (step 2.302)',
+  input: (target) => ({
+    seasonId: target.seasonId,
+    roundId: target.roundId,
+    playoff: true,
+    reason: 'Playoffs',
+  }),
 });
 
 registerCommandCase(addAdjustment, harnessTx, {

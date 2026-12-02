@@ -18,6 +18,7 @@
 //   entered afterwards (step 2.64), with its did-not-play marks. A statistic column is
 //   mapped by its slug to the platform's key; one with no key, or one the league's seasons
 //   do not show, is listed (T-606), never dropped silently.
+import { sponsorTierWords } from './source-transfer-words.ts';
 import type {
   SourceData,
   SourceGame,
@@ -184,9 +185,6 @@ export type PlannedPlayLog = {
   readonly label: string;
   readonly plays: readonly OldSitePlay[];
 };
-
-/** A sponsor's tier when the old site gave it no label (T-935). */
-export const sponsorTierWords = { title: 'Title sponsor', division: 'Division sponsor' } as const;
 
 /** The longest note an award keeps (the table's `awards_note_length`). */
 export const awardNoteMax = 120;

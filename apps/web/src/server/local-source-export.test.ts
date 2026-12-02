@@ -128,6 +128,9 @@ describe('LOCAL_SOURCE_EXPORT (step 2.260)', () => {
       ok: true,
       path: 'C:\\Users\\Made Up\\export.json',
     });
+    // The hand-over's file, loose in Windows' Temp folder as an opened zip leaves it (2.301).
+    const temp = 'C:\\Users\\Made Up\\AppData\\Local\\Temp\\Temp1_hand-over.zip\\league_data.json';
+    expect(exportPathFrom(`"${temp}"`, 'win32')).toEqual({ ok: true, path: temp });
     expect(exportPathFrom('/home/made-up/export.json', 'linux')).toEqual({
       ok: true,
       path: '/home/made-up/export.json',
@@ -188,6 +191,7 @@ describe('LOCAL_SOURCE_EXPORT (step 2.260)', () => {
       realSignIn: vi.fn(() => ({}) as unknown as SignInService),
       log: () => {},
       say: (line) => said.push(line),
+      writeTextFile: (file, text) => fs.writeFileSync(file, text, 'utf8'),
     });
     expect(said[0]).toBe(
       `Bringing the export at ${exportFile} into a draft league, through the same transfer as npm run transfer:source. This takes some seconds.`,
@@ -199,15 +203,34 @@ describe('LOCAL_SOURCE_EXPORT (step 2.260)', () => {
     expect(said.at(-1)).toBe(
       'Transferred league ready (a draft only its owner sees): Practice Transfer at http://localhost:3000/practice-transfer. Sign in as its owner at http://localhost:3000/signin/made-up-people.',
     );
+    // Step 2.301: the report is written beside the export, named in the window, and said
+    // again, whole, once the rest of the start is done.
+    const reportFile = path.join(folder, 'transfer-report.txt');
+    const report = fs.readFileSync(reportFile, 'utf8').trimEnd().split('\n');
+    expect(report[0]).toBe(
+      'The transfer ran. The league is still unpublished: nothing was published.',
+    );
+    expect(report.at(-1)).toBe(said.at(-1));
+    expect(said).toContain(`The transfer's report is also in ${reportFile}.`);
+    const again = said.indexOf(
+      `The site is ready. The transfer's report again (also in ${reportFile}):`,
+    );
+    expect(again).toBeGreaterThan(said.indexOf(`The transfer's report is also in ${reportFile}.`));
+    expect(said.slice(again + 1)).toEqual(report);
+    expect(said.slice(1, 1 + report.length)).toEqual(report);
+
     const league = await ports.findLeague('practice-transfer');
     if (league === undefined) throw new Error('the transferred league was not made');
-    // Its owner is one of the made-up people to sign in as.
+    // Its owner and its editor (2.299 part 3) are made-up people to sign in as.
     const listed = (await ports.localTools?.madeUpPeople()) ?? [];
     expect(
       listed
         .filter((p) => p.places.some((place) => place.slug === 'practice-transfer'))
         .map((p) => [p.email, p.places.flatMap((place) => place.memberships)]),
-    ).toEqual([['owner@practice-transfer.example.test', ['owner']]]);
+    ).toEqual([
+      ['owner@practice-transfer.example.test', ['owner']],
+      ['editor@practice-transfer.example.test', ['editor']],
+    ]);
 
     // Seasons: both of the export's.
     const seasons = await ports.publicStats.seasonsOf(league.leagueId);
@@ -247,5 +270,50 @@ describe('LOCAL_SOURCE_EXPORT (step 2.260)', () => {
     if (!page.ok) throw new Error('no game page');
     expect(JSON.stringify(page.value.boxScores)).toMatch(/Ada Test/);
     expect(JSON.stringify(page.value.boxScores)).toMatch(/18/);
+  }, 120_000);
+
+  it("names its report file beside the hand-over's single file, or inside a folder (step 2.301)", () => {
+    const handOver = fs.mkdtempSync(path.join(folder, 'Temp-'));
+    const dataFile = path.join(handOver, 'league_data.json');
+    fs.writeFileSync(dataFile, JSON.stringify(madeUpExport));
+    const read = readLocalSourceExport(dataFile);
+    expect(read.ok ? read.reportFile : read.sentence).toBe(
+      path.join(handOver, 'transfer-report.txt'),
+    );
+    // A folder of one file per table keeps its report inside itself.
+    const tables = fs.mkdtempSync(path.join(folder, 'tables-'));
+    for (const [table, rows] of Object.entries(madeUpExport.tables)) {
+      fs.writeFileSync(path.join(tables, `${table}.json`), JSON.stringify(rows));
+    }
+    const inFolder = readLocalSourceExport(tables);
+    expect(inFolder.ok ? inFolder.reportFile : inFolder.sentence).toBe(
+      path.join(tables, 'transfer-report.txt'),
+    );
+  });
+
+  it('starts all the same when the report cannot be written, and says so (step 2.301)', async () => {
+    const config = loadConfig({
+      PUBLIC_BASE_URL: 'http://localhost:3000',
+      EMAIL_FROM: 'hello@example.test',
+      APP_ENV: 'test',
+      LOCAL_DATA: 'made-up-database',
+      LOCAL_SOURCE_EXPORT: exportFile,
+    });
+    const said: string[] = [];
+    await startWebApp(config, {
+      database: () => import('@srleagues/database'),
+      realSignIn: vi.fn(() => ({}) as unknown as SignInService),
+      log: () => {},
+      say: (line) => said.push(line),
+      writeTextFile: () => {
+        throw new Error('the folder is read-only');
+      },
+    });
+    const reportFile = path.join(folder, 'transfer-report.txt');
+    expect(said).toContain(
+      `The transfer's report could not be written to ${reportFile} (the folder is read-only); it is only in this window.`,
+    );
+    expect(said).toContain("The site is ready. The transfer's report again:");
+    expect(said.at(-1)).toMatch(/^Transferred league ready/);
   }, 120_000);
 });

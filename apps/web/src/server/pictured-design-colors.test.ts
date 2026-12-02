@@ -1,4 +1,4 @@
-// The worked-out colors of the six pictured designs, pinned exactly (step 2.190). A saved
+// The worked-out colors of the seven pictured designs, pinned exactly (step 2.190). A saved
 // league keeps its chosen colors; everything else on its pages is worked out from them
 // (derived-colors.ts, frame-look.ts). A change to that rule changes how every saved league
 // looks, so it must be seen and meant: this test fails on any derived color, share or
@@ -17,11 +17,12 @@ const workedOut = (vars: Record<string, string>): Record<string, string> =>
   );
 
 describe('the worked-out colors of the pictured designs', () => {
-  it('pictures six designs', () => {
+  it('pictures seven designs', () => {
     expect(picturedDesignKeys).toEqual([
       'crest',
       'crest-light',
       'midnight-gold',
+      'heritage-navy',
       'clean-court',
       'pine',
       'ember',
