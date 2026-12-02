@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-02 04:14 UTC — Step 2.144 landed (17th Opus lead, 2026-12-02): the fixture import offers its template and reads '61-60 OT', '2OT', '(OT)' (one anchored pattern; a tie with OT refused; a Result column ignored); the card and game page mark overtime (2.200). S-273, S-274 decided for you; T-912.
+
 - 2026-12-02 03:53 UTC — Step 2.279 landed (17th Opus lead, 2026-12-02): players in jersey-number order on the scoring screen; a sync cancels a drag and quiets moved tiles; the scorer's own owner actions (mark not started, reopen, take back end, change players) count as their own (fix 2). Touch drag cancel untried on a phone.
 
 - 2026-12-02 03:14 UTC — Step 2.216 landed (17th Opus lead, 2026-12-02): long lists page and stay fast; T-907 check reads typed and variable queries; pickers name every team and season; list-public-games reads a whole season (paging for an association in polish).
