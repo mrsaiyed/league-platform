@@ -7,16 +7,29 @@
 import {
   applyFixtureImport,
   discardFixtureImport,
+  applyPeopleImport,
   getFixtureImport,
+  getPeopleImport,
+  startPeopleImport,
+  undoPeopleImport,
   maxReportBytes,
   startFixtureImport,
   undoFixtureImport,
   type CommandContext,
   type CommandDeps,
-  type ImportsTx,
+  type PeopleImportTx,
 } from '@srleagues/core';
 
-export const importActions = ['upload', 'apply', 'undo', 'discard'] as const;
+// The last three are a people-and-teams file's own steps (step 2.75); discard serves both.
+export const importActions = [
+  'upload',
+  'apply',
+  'undo',
+  'discard',
+  'upload-people',
+  'apply-people',
+  'undo-people',
+] as const;
 export type ImportAction = (typeof importActions)[number];
 
 export function isImportAction(value: unknown): value is ImportAction {
@@ -35,8 +48,47 @@ export type ImportActionResult =
       readonly importId: string;
       /** After apply: how many clashes the added games cause, to say so at once. */
       readonly clashCount?: number;
+      /** After a people undo: the apply had set "children in full" back to no (S-109). */
+      readonly childrenInFullWasCleared?: boolean;
     }
-  | { readonly ok: false; readonly code: string; readonly importId?: string };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly importId?: string;
+      /** The row a refusal is about (step 2.75 fix 1). */
+      readonly rowNumber?: number;
+      /** A refused people apply: the admin's choices, to put back on the form (fix 1). */
+      readonly kept?: PeopleChoices;
+    };
+
+/** What the admin chose on a people preview: each duplicate's person (or 'new'), and the tick. */
+export type PeopleChoices = {
+  readonly duplicates: readonly { readonly rowNumber: number; readonly personId: string }[];
+  readonly agesConfirmed: boolean;
+};
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The people preview's form (fix 1): `shown` lists the rows shown as possible duplicates,
+ * and `dup-<row>` holds each one's choice, a person's id or `new`. A row with no choice
+ * sends none: the apply refuses it, never picks for the admin (S-281).
+ */
+export function peopleChoicesOf(text: ImportFields['text']): PeopleChoices & {
+  readonly shown: readonly number[];
+} {
+  const shown = (text['shown'] ?? '')
+    .split(',')
+    .filter((n) => /^\d{1,5}$/.test(n))
+    .map(Number);
+  const duplicates = shown.flatMap((rowNumber) => {
+    const chosen = text[`dup-${rowNumber}`];
+    return chosen === 'new' || (chosen !== undefined && uuidPattern.test(chosen))
+      ? [{ rowNumber, personId: chosen.toLowerCase() }]
+      : [];
+  });
+  return { shown, duplicates, agesConfirmed: text['agesConfirmed'] === 'yes' };
+}
 
 /**
  * The largest file the screen reads: the import keeps the text in its row until the worker
@@ -56,32 +108,40 @@ export async function runImportAction(
   action: ImportAction,
   fields: ImportFields,
   context: CommandContext,
-  deps: CommandDeps<ImportsTx>,
+  deps: CommandDeps<PeopleImportTx>,
   seasonId: string | undefined,
 ): Promise<ImportActionResult> {
   const importId = fields.text['importId'];
-  if (action !== 'upload') {
+  if (action !== 'upload' && action !== 'upload-people') {
     const refused: ImportActionResult = {
       ok: false,
       code: 'import-not-found',
       ...(importId ? { importId } : {}),
     };
     if (seasonId === undefined || importId === undefined) return refused;
-    const found = await getFixtureImport(context, { importId }, deps);
-    if (!found.ok) return { ok: false, code: found.error.code, importId };
-    if (found.value.seasonId !== seasonId) return refused;
+    const found = action.endsWith('-people')
+      ? await getPeopleImport(context, { importId }, deps)
+      : await getFixtureImport(context, { importId }, deps);
+    // Forgetting a file still being read serves both kinds.
+    const either =
+      action === 'discard' && !found.ok
+        ? await getPeopleImport(context, { importId }, deps)
+        : found;
+    if (!either.ok) return { ok: false, code: either.error.code, importId };
+    if (either.value.seasonId !== seasonId) return refused;
   }
   switch (action) {
-    case 'upload': {
+    case 'upload':
+    case 'upload-people': {
       if (seasonId === undefined) return { ok: false, code: 'no-season' };
       const file = fields.file;
       if (file === undefined || file.text.trim() === '') return { ok: false, code: 'no-file' };
       const name = file.name.trim().slice(0, 255);
-      const started = await startFixtureImport(
-        context,
-        { seasonId, fileName: name === '' ? null : name, fileText: file.text },
-        deps,
-      );
+      const input = { seasonId, fileName: name === '' ? null : name, fileText: file.text };
+      const started =
+        action === 'upload'
+          ? await startFixtureImport(context, input, deps)
+          : await startPeopleImport(context, input, deps);
       return started.ok
         ? { ok: true, importId: started.value.importId }
         : { ok: false, code: started.error.code };
@@ -104,6 +164,42 @@ export async function runImportAction(
       );
       return undone.ok
         ? { ok: true, importId: importId ?? '' }
+        : { ok: false, code: undone.error.code, ...(importId ? { importId } : {}) };
+    }
+    case 'apply-people': {
+      const choices = peopleChoicesOf(fields.text);
+      const applied = await applyPeopleImport(
+        context,
+        {
+          importId,
+          version: versionOf(fields.text['version']),
+          shownDuplicates: choices.shown,
+          duplicates: choices.duplicates,
+          agesConfirmed: choices.agesConfirmed,
+        },
+        deps,
+      );
+      if (applied.ok) return { ok: true, importId: importId ?? '' };
+      return {
+        ok: false,
+        code: applied.error.code,
+        ...(importId ? { importId } : {}),
+        ...('rowNumber' in applied.error ? { rowNumber: applied.error.rowNumber } : {}),
+        kept: { duplicates: choices.duplicates, agesConfirmed: choices.agesConfirmed },
+      };
+    }
+    case 'undo-people': {
+      const undone = await undoPeopleImport(
+        context,
+        { importId, version: versionOf(fields.text['version']) },
+        deps,
+      );
+      return undone.ok
+        ? {
+            ok: true,
+            importId: importId ?? '',
+            childrenInFullWasCleared: undone.value.childrenInFullWasCleared,
+          }
         : { ok: false, code: undone.error.code, ...(importId ? { importId } : {}) };
     }
     case 'discard': {

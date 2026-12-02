@@ -855,6 +855,29 @@ const cases = [
     ['Import games', staffFrameAt('/north-valley/admin/schedule'), oneHeading],
     [adminPlaceholder],
   ],
+  // Step 2.75 fix 1: the owner's import page offers the people file, its template and the
+  // upload; an import that is not there says so. Preview, apply, a refused apply and undo
+  // need an upload first: people-import-test walks them with scripts on and off.
+  [
+    'owner',
+    '/north-valley/admin/schedule/import',
+    200,
+    [
+      'Import people and teams',
+      'data-people-template=""',
+      'People and teams file (CSV)',
+      'Upload people and teams',
+      oneHeading,
+    ],
+    [adminPlaceholder],
+  ],
+  [
+    'owner',
+    '/north-valley/admin/schedule/import?import=01900000-0000-7000-8000-00000000dead',
+    200,
+    ['That import is not there.', 'Import people and teams', oneHeading],
+    [adminPlaceholder, 'data-people-import='],
+  ],
   // Step 2.49: a season's divisions under Season settings (the owner's), and the league's
   // venues under Schedule (the scheduler's); a scheduler is refused the divisions.
   [

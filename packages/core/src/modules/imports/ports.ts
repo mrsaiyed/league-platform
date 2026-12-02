@@ -27,6 +27,8 @@ export type ImportRecord = {
 
 export type NewImport = {
   readonly seasonId: string;
+  /** 'fixtures' when left out; 'people' for a people-and-teams file (step 2.75). */
+  readonly kind?: Exclude<ImportKind, 'teams'>;
   readonly accountId: string;
   readonly fileName: string | null;
   /** The report document to start with: the uploaded text, until the worker has read it. */

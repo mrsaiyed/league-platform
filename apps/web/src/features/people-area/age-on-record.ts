@@ -7,8 +7,9 @@
 // date and the choice on the form disagree and which one wins.
 //
 // What is this screen's own: how old a date makes someone, for the question before an
-// unlikely date of birth is saved (a question, never a refusal; the lead, 2026-11-17).
-import { isMinorOn } from '@srleagues/core';
+// unlikely date of birth is saved (a question, never a refusal; the lead, 2026-11-17). Which
+// ages are unlikely is core's `unlikelyAge`, the same rule the people import asks by (2.75).
+import { isMinorOn, unlikelyAge } from '@srleagues/core';
 
 /** Whole years from `birthDate` to `today`, both `YYYY-MM-DD`; undefined for a date that is not one. */
 export function yearsOld(birthDate: string, today: string): number | undefined {
@@ -48,9 +49,6 @@ export function childDisagreement(
   if (details.child === 'adult' && byDate === true) return 'date-makes-child';
   return undefined;
 }
-
-/** Younger than this, or this old and older, a date of birth is shown back before it is saved. */
-export const unlikelyAge = { under: 5, from: 80 } as const;
 
 /** How old a typed date makes a player, when that is unlikely enough to ask; else undefined. */
 export function unlikelyYears(birthDate: string, today: string): number | undefined {

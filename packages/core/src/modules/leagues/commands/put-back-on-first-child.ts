@@ -12,10 +12,16 @@
 // people store, the bin store, the leagues store), so no transaction needs a store more.
 import type { CommandContext, DomainEvent } from '../../../command/index.ts';
 import type { ActivityTx } from '../../access/index.ts';
+import { recordActivity } from '../../access/index.ts';
 import { leagueSettingChanged } from '../events.ts';
 import type { Audience } from '../league-values.ts';
 import type { StoredSettingRow } from '../ports.ts';
-import { childrenInFullConfirmed, publicNames } from '../settings/declarations.ts';
+import {
+  childrenInFullConfirmed,
+  declaredSettings,
+  publicNames,
+} from '../settings/declarations.ts';
+import { changeDetails } from '../settings/logged-value.ts';
 import { clearGuardedValueInside } from './clear-setting.ts';
 
 /** What the put-back reads and writes, for the league of the transaction. */
@@ -65,7 +71,21 @@ function savedFullNamesRow(rows: readonly StoredSettingRow[]): StoredSettingRow 
   });
 }
 
-/** Clears the league's row that `match` finds; false when there is none (or no longer). */
+/** A league value the put-back cleared, as it was saved: what an undo may write back. */
+export type ClearedSetting = {
+  readonly key: string;
+  readonly document: { readonly version: number; readonly value: unknown };
+};
+
+/** The saved document's own version and value, or undefined when it has neither. */
+function documentOf(row: StoredSettingRow): ClearedSetting['document'] | undefined {
+  const document = row.document;
+  if (typeof document !== 'object' || document === null) return undefined;
+  if (!('version' in document) || typeof document.version !== 'number') return undefined;
+  return { version: document.version, value: 'value' in document ? document.value : null };
+}
+
+/** Clears the league's row that `match` finds: what it held, else undefined (none, or no longer). */
 async function putBackRow(
   guard: FirstChildGuard,
   tx: ActivityTx,
@@ -73,16 +93,17 @@ async function putBackRow(
   emit: <Event extends DomainEvent>(event: Event) => void,
   key: string,
   match: (rows: readonly StoredSettingRow[]) => StoredSettingRow | undefined,
-): Promise<boolean> {
+): Promise<ClearedSetting | undefined> {
   const saved = match(await guard.leagueSettingRows(key));
-  if (saved === undefined) return false;
+  if (saved === undefined) return undefined;
   if (!(await clearGuardedValueInside(guard, tx, context, key, saved.version))) {
     // Another save cleared it first: nothing is left to put back.
-    if (match(await guard.leagueSettingRows(key)) === undefined) return false;
+    if (match(await guard.leagueSettingRows(key)) === undefined) return undefined;
     throw new Error(`putBackOnFirstChild: ${key} moved and is still saved.`);
   }
   emit({ type: leagueSettingChanged, leagueId: context.leagueId, key });
-  return true;
+  const document = documentOf(saved);
+  return document === undefined ? undefined : { key, document };
 }
 
 /**
@@ -100,7 +121,23 @@ export async function putBackOnFirstChild(
   emit: <Event extends DomainEvent>(event: Event) => void,
   watching: boolean,
 ): Promise<boolean> {
-  if (!watching || !(await guard.hasRecordedChild())) return false;
+  const cleared = await putBackOnFirstChildCleared(guard, tx, context, emit, watching);
+  return cleared.some((row) => row.key === childrenInFullConfirmed.key);
+}
+
+/**
+ * putBackOnFirstChild, telling what it cleared, as saved (step 2.75 fix 2): "children in
+ * full" first, then "full names", each only if it was cleared. An import keeps this so
+ * that its undo can write them back (restoreClearedSettings).
+ */
+export async function putBackOnFirstChildCleared(
+  guard: FirstChildGuard,
+  tx: ActivityTx,
+  context: CommandContext,
+  emit: <Event extends DomainEvent>(event: Event) => void,
+  watching: boolean,
+): Promise<readonly ClearedSetting[]> {
+  if (!watching || !(await guard.hasRecordedChild())) return [];
   const yes = await putBackRow(
     guard,
     tx,
@@ -109,6 +146,55 @@ export async function putBackOnFirstChild(
     childrenInFullConfirmed.key,
     confirmedChildrenInFullRow,
   );
-  await putBackRow(guard, tx, context, emit, publicNames.key, savedFullNamesRow);
-  return yes;
+  const names = await putBackRow(guard, tx, context, emit, publicNames.key, savedFullNamesRow);
+  return [...(yes === undefined ? [] : [yes]), ...(names === undefined ? [] : [names])];
+}
+
+/** What writing a cleared value back needs: the guard, and a write of the league's own. */
+export type RestoreGuard = FirstChildGuard & {
+  /** Writes the league's own value of `key` only while it has none: false when one is saved. */
+  readonly restoreLeagueSetting: (
+    key: string,
+    document: ClearedSetting['document'],
+  ) => Promise<boolean>;
+};
+
+/**
+ * Undoing what recorded the first child (step 2.75 fix 2, S-281): once the league has no
+ * recorded child again, each value the put-back cleared is written back as it was saved,
+ * logged as a saving of the setting (leagues.set_setting) and announced as one. A value
+ * saved again since is the admin's newer choice and is kept; with a child still recorded,
+ * nothing is written (S-109: the yes would not count). Only while the league is still for
+ * adults (fix 3): a league changed to under-18s or both since is never watched for its first
+ * child, so a yes written back there would show every child added later by full name. The
+ * keys written back.
+ */
+export async function restoreClearedSettings(
+  guard: RestoreGuard,
+  tx: ActivityTx,
+  context: CommandContext,
+  emit: <Event extends DomainEvent>(event: Event) => void,
+  cleared: readonly ClearedSetting[],
+): Promise<readonly string[]> {
+  if (cleared.length === 0 || !(await watchForFirstChild(guard))) return [];
+  const restored: string[] = [];
+  for (const { key, document } of cleared) {
+    const setting = declaredSettings.get(key);
+    if (setting === undefined) continue;
+    if ((await guard.leagueSettingRows(key)).some((row) => row.level === 'league')) continue;
+    if (!(await guard.restoreLeagueSetting(key, document))) continue;
+    await recordActivity(tx, context, {
+      action: 'leagues.set_setting',
+      target: { type: 'league', id: context.leagueId },
+      details: {
+        key: setting.key,
+        level: 'league',
+        label: setting.label,
+        ...changeDetails(setting, undefined, document),
+      },
+    });
+    emit({ type: leagueSettingChanged, leagueId: context.leagueId, key });
+    restored.push(key);
+  }
+  return restored;
 }

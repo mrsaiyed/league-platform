@@ -209,6 +209,11 @@ export function memoryPeople(state: Partial<MemoryPeople> = {}) {
           delete s.settings[key];
           return true;
         },
+        restoreLeagueSetting: async (key, document) => {
+          if (Object.hasOwn(s.settings, key)) return false;
+          s.settings[key] = document.value;
+          return true;
+        },
       },
     };
   });
