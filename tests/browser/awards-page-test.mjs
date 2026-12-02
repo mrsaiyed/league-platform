@@ -1,0 +1,361 @@
+// Step 2.282: a season's awards, in a real browser at 390 wide, on the made-up database with
+// a made-up export brought in at start (LOCAL_SOURCE_EXPORT, step 2.260; every name
+// invented, T-201). The export's current season has two weeks of awards (a player, a team, a
+// name nobody has) and its past season none. Its owner (the league is a draft only they see):
+// - the home of the current season shows "Awards", and the past season's home does not (the
+//   link only when something is there); the awards page lists Week 2 before Week 1, the
+//   player by name, the team, and the kept name (an adults' league showing full names, the
+//   one place a kept name is shown publicly, T-921); it fits 390 wide and passes the
+//   accessibility checks, scripts on and off;
+// - League settings → Awards lists the awards, each with a Rename box, and the kept name;
+//   a rename with scripts on and one with scripts off are saved and show on the awards page;
+// - "Awards page" (site.awards) switched off: the home has no "Awards" and the page is not
+//   found; switched on again, both are back.
+// Builds the app first unless given --no-build. Pictures go to `.local/` (never committed).
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  accessibilityProblems,
+  answerNameScreen,
+  buildNext,
+  freePort,
+  launch,
+  settingAnswer,
+  startNext,
+  waitFor,
+} from './web-browser-kit.mjs';
+
+const failures = [];
+const checked = [];
+const note = (label, ok, detail = '') => {
+  checked.push(label);
+  if (!ok) failures.push(`${label}${detail ? `: ${detail}` : ''}`);
+};
+const step = async (name, run) => {
+  try {
+    await run();
+  } catch (error) {
+    failures.push(
+      `${name}: ${String(error?.message ?? error)
+        .split('\n')
+        .slice(0, 4)
+        .join(' | ')}`,
+    );
+  }
+};
+
+const phone = { width: 390, height: 844 };
+const picture = (name) => `.local/2.282-${name}.png`;
+const slug = 'practice-transfer';
+const awardsSwitch = 'section[data-setting="site.awards"]';
+
+// The made-up export, in the source's single-file shape (`{ tables: {...} }`).
+const D = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const [S1, S2] = [D(1), D(2)];
+const [T1, T2, T3, T4] = [D(11), D(12), D(13), D(14)];
+const [P1, P2, P3, P4] = [D(31), D(32), D(33), D(34)];
+const team = (id, franchise, season, name, order) => ({
+  id,
+  franchise_id: franchise,
+  captain: null,
+  season_id: season,
+  name,
+  conference: 'North',
+  sort_order: order,
+});
+const game = (id, season, week, home, away, day, scores) => ({
+  id,
+  season_id: season,
+  week,
+  game_index: 1,
+  home_team_id: home,
+  away_team_id: away,
+  scheduled_at: `${day}T18:00:00+00:00`,
+  forfeit_team_id: null,
+  status: 'final',
+  clock_running: false,
+  home_score: scores[0],
+  away_score: scores[1],
+});
+const madeUpExport = {
+  tables: {
+    seasons: [
+      { id: S1, slug: 'fall2025', label: 'Fall 2025', is_current: false, created_at: 'x' },
+      { id: S2, slug: 'fall2026', label: 'Fall 2026', is_current: true, created_at: 'x' },
+    ],
+    people: [P1, P2, P3, P4].map((id) => ({ id: `person-${id}` })),
+    franchises: [{ id: D(21) }, { id: D(22) }],
+    teams: [
+      team(T1, D(21), S1, 'Lakeside Owls', 1),
+      team(T2, D(22), S1, 'Hilltop Foxes', 2),
+      team(T3, D(21), S2, 'Lakeside Owls', 1),
+      team(T4, D(22), S2, 'Hilltop Foxes', 2),
+    ],
+    players: [
+      { id: P1, season_id: S1, name: 'Ada Test', jersey_number: 4, person_id: `person-${P1}` },
+      { id: P2, season_id: S1, name: 'Bo Sample', jersey_number: 7, person_id: `person-${P2}` },
+      { id: P3, season_id: S2, name: 'Cy Invented', jersey_number: 9, person_id: `person-${P3}` },
+      { id: P4, season_id: S2, name: 'Di Madeup', jersey_number: 2, person_id: `person-${P4}` },
+    ],
+    rosters: [
+      { player_id: P1, team_id: T1, sort_order: 1 },
+      { player_id: P2, team_id: T2, sort_order: 1 },
+      { player_id: P3, team_id: T3, sort_order: 1 },
+      { player_id: P4, team_id: T4, sort_order: 1 },
+    ],
+    games: [
+      game(D(41), S1, 1, T1, T2, '2025-10-04', [40, 31]),
+      game(D(42), S2, 1, T3, T4, '2026-10-03', [55, 52]),
+      game(D(43), S2, 2, T4, T3, '2026-10-10', [44, 47]),
+    ],
+    stat_definitions: [
+      { id: D(51), name: 'Points', slug: 'points', unit: null, sort_order: 1, scope: 'player' },
+    ],
+    game_stat_values: [
+      { game_id: D(42), player_id: P3, stat_definition_id: D(51), value: 30, team_id: T3 },
+    ],
+    // The current season's two weeks: a player, a team, a name nobody has; then a player.
+    awards: [
+      {
+        id: D(61),
+        season_id: S2,
+        week: 1,
+        mvp: 'Cy Invented',
+        champ: 'Lakeside Owls',
+        scoring: 'Nobody Known',
+      },
+      { id: D(62), season_id: S2, week: 2, akhlaq: 'Di Madeup' },
+    ],
+  },
+};
+fs.mkdirSync('.local', { recursive: true });
+const exportFile = path.resolve('.local/2.282-made-up-export.json');
+fs.writeFileSync(exportFile, JSON.stringify(madeUpExport));
+
+let built = true;
+if (!process.argv.includes('--no-build')) {
+  await step('building the web app', async () => {
+    built = await buildNext();
+    if (!built) throw new Error('next build failed or took over 10 minutes');
+  });
+}
+
+let server;
+let browser;
+const origin = `http://localhost:${await freePort()}`;
+if (built) {
+  server = startNext(['start', '--port', new URL(origin).port], {
+    APP_ENV: 'test',
+    LOCAL_DATA: 'made-up-database',
+    LOCAL_SOURCE_EXPORT: exportFile,
+    PUBLIC_BASE_URL: origin,
+  });
+  await step('starting the server and the browser', async () => {
+    await waitFor(`${origin}/`, server);
+    browser = await launch();
+  });
+}
+
+const home = `${origin}/${slug}`;
+const awardsPage = `${origin}/${slug}/awards`;
+const settingsAwards = `${origin}/${slug}/admin/settings?section=league&setting=awards`;
+const wideness = (page) => page.evaluate(() => document.documentElement.scrollWidth);
+const awardsLink = (page) =>
+  page.locator('main').getByRole('link', { name: 'Awards', exact: true });
+const awardsPanel = (page) => page.locator('section.settings-awards');
+const renameForms = (page) => awardsPanel(page).locator('form[data-form^="award-type-"]');
+
+/** The owner's context, signed in through "Be a made-up person", at phone width. */
+let ownerState;
+async function owner(javaScriptEnabled = true) {
+  const context = await browser.newContext({
+    viewport: phone,
+    javaScriptEnabled,
+    ...(ownerState === undefined ? {} : { storageState: ownerState }),
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  return { context, page };
+}
+
+/** The awards page's weeks, each as "Week n: its text". */
+async function weeksOf(page) {
+  return page
+    .locator('[data-award-week]')
+    .evaluateAll((weeks) => weeks.map((w) => w.textContent ?? ''));
+}
+
+/** Checks the awards page as drawn now: weeks newest first, every winner, the fit. */
+async function checkAwardsPage(page, label, typeName) {
+  const answer = await page.goto(awardsPage);
+  note(`${label}: the awards page answers 200`, answer?.status() === 200, String(answer?.status()));
+  const weeks = await weeksOf(page);
+  note(
+    `${label}: two weeks, Week 2 first`,
+    weeks.length === 2 && weeks[0].includes('Week 2') && weeks[1].includes('Week 1'),
+    JSON.stringify(weeks),
+  );
+  note(`${label}: week 2 names its player`, (weeks[0] ?? '').includes('Di Madeup'), weeks[0] ?? '');
+  const first = weeks[1] ?? '';
+  note(
+    `${label}: week 1 names the player, the team and the kept name (an adults' league in full names)`,
+    first.includes('Cy Invented') &&
+      first.includes('Lakeside Owls') &&
+      first.includes('Nobody Known'),
+    first,
+  );
+  note(
+    `${label}: the kept name is drawn as a kept name`,
+    (await page.locator('[data-winner="note"]').count()) === 1,
+  );
+  if (typeName !== undefined) {
+    const text = await page.locator('[data-awards="weeks"]').innerText();
+    note(`${label}: the renamed award shows as "${typeName}"`, text.includes(typeName), text);
+  }
+  const wide = await wideness(page);
+  note(`${label}: the page fits 390 wide`, wide <= phone.width, String(wide));
+  const problems = await accessibilityProblems(page);
+  note(
+    `${label}: the page passes the accessibility checks`,
+    problems.length === 0,
+    problems.join('; '),
+  );
+}
+
+/** Renames the first award in League settings → Awards, waits for its "Saved", reads it back. */
+async function rename(page, name) {
+  await page.goto(settingsAwards);
+  const form = renameForms(page).first();
+  await form.locator('input[name="name"]').fill(name);
+  await form.locator('button[type=submit]').click();
+  // A save comes back to League settings, where the Awards row says "Saved" (its own mark).
+  await page.locator('.settings-row [data-said="saved"]').first().waitFor({ timeout: 15_000 });
+  await page.goto(settingsAwards);
+  const value = await renameForms(page)
+    .locator('input[name="name"]')
+    .evaluateAll((inputs) => inputs.map((input) => input.value));
+  return value.includes(name);
+}
+
+/** Sets "Awards page" to on (true) or off (false) as the owner. */
+async function setSwitch(page, on) {
+  await page.goto(`${origin}/${slug}/admin/settings?section=privacy&setting=awards-page`);
+  const section = page.locator(awardsSwitch);
+  const asSelect = section.locator('select[name="value"]');
+  if ((await asSelect.count()) > 0) await asSelect.selectOption(String(on));
+  else await section.locator(`input[name="value"][value="${String(on)}"]`).check();
+  return settingAnswer(page, awardsSwitch, section.locator('button[type=submit]').first());
+}
+
+if (browser) {
+  await step('the owner signs in', async () => {
+    const { context, page } = await owner();
+    await page.goto(`${origin}/signin/made-up-people`);
+    await Promise.all([
+      page.waitForURL((url) => url.pathname !== '/signin/made-up-people'),
+      page.getByRole('button', { name: 'Open Practice Transfer as Practice Owner' }).click(),
+    ]);
+    if (new URL(page.url()).pathname === '/signup/password') {
+      await page.getByLabel('Password').fill('a made-up chosen password');
+      await Promise.all([
+        page.waitForURL((url) => url.pathname !== '/signup/password'),
+        page.getByRole('button', { name: 'Save and sign in' }).click(),
+      ]);
+      await answerNameScreen(page, 'Made-up', 'Owner');
+    }
+    ownerState = await context.storageState();
+    await context.close();
+  });
+}
+
+if (browser && ownerState !== undefined) {
+  for (const scripts of [true, false]) {
+    const label = scripts ? 'scripts on' : 'scripts off';
+    await step(`the home and the awards page, ${label}`, async () => {
+      const { context, page } = await owner(scripts);
+      try {
+        await page.goto(home);
+        note(
+          `${label}: the current season's home links "Awards"`,
+          (await awardsLink(page).count()) === 1,
+        );
+        const href = await awardsLink(page).first().getAttribute('href');
+        note(`${label}: the link is the awards page`, href === `/${slug}/awards`, String(href));
+        await page.goto(`${home}?season=fall2025`);
+        note(
+          `${label}: the past season (no awards) is shown`,
+          (await page.locator('[data-past-season]').count()) === 1,
+        );
+        note(
+          `${label}: the past season's home, which has no awards, has no "Awards"`,
+          (await awardsLink(page).count()) === 0,
+        );
+        await checkAwardsPage(page, label);
+        await page.screenshot({
+          path: picture(`awards-${scripts ? 'on' : 'off'}`),
+          fullPage: true,
+        });
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  await step('League settings → Awards: the awards with Rename, and the kept name', async () => {
+    const { context, page } = await owner();
+    try {
+      await page.goto(settingsAwards);
+      note(
+        'the settings list four awards, each with a Rename box',
+        (await renameForms(page).count()) === 4,
+      );
+      const kept = await awardsPanel(page).locator('[data-awards="kept-notes"]').innerText();
+      note('the kept name is listed for the owner', kept.includes('Nobody Known'), kept);
+      const wide = await wideness(page);
+      note('the settings page fits 390 wide', wide <= phone.width, String(wide));
+      note('a rename with scripts on is saved', await rename(page, 'Made-up Week Star'));
+      await checkAwardsPage(page, 'after a rename with scripts on', 'Made-up Week Star');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('a rename with scripts off', async () => {
+    const { context, page } = await owner(false);
+    try {
+      note('a rename with scripts off is saved', await rename(page, 'Made-up Night Star'));
+      await checkAwardsPage(page, 'after a rename with scripts off', 'Made-up Night Star');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await step('"Awards page" off hides the link and the page; on brings both back', async () => {
+    const { context, page } = await owner();
+    try {
+      const off = await setSwitch(page, false);
+      note('the owner switches the awards page off', off.saved, off.text);
+      await page.goto(home);
+      note('off: the home has no "Awards"', (await awardsLink(page).count()) === 0);
+      const gone = await page.goto(awardsPage);
+      note('off: the awards page is not found', gone?.status() === 404, String(gone?.status()));
+      const on = await setSwitch(page, true);
+      note('the owner switches it on again', on.saved, on.text);
+      await page.goto(home);
+      note('on again: the home links "Awards"', (await awardsLink(page).count()) === 1);
+      const back = await page.goto(awardsPage);
+      note('on again: the awards page answers 200', back?.status() === 200, String(back?.status()));
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+await browser?.close();
+server?.child.kill();
+
+if (failures.length > 0) {
+  console.error(`Awards page browser check failed:\n  ${failures.join('\n  ')}`);
+  process.exit(1);
+}
+console.log(`Awards page browser check passed: ${checked.length} checks in a real browser.`);
