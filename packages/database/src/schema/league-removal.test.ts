@@ -453,7 +453,7 @@ describe('league_removal_problems: a season exactly as the maker leaves it', () 
   });
 });
 
-describe('league_removal_problems and remove_draft_league: the starting season awards (0063)', () => {
+describe('league_removal_problems and remove_draft_league: the starting season awards (0064)', () => {
   const startingKeys = ['champ', 'mvp', 'scoring', 'playoffs_mvp', 'dpoy'];
   /** The maker's league with its five starting awards, as insert-league writes them. */
   const withStartingAwards = async () => {

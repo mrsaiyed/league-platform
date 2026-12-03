@@ -1,5 +1,5 @@
 // Marks an award the league gives removed at the version read (step 2.305), in the scope's
-// league: false when it changed since or is gone. Never deleted (0063).
+// league: false when it changed since or is gone. Never deleted (0064).
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 

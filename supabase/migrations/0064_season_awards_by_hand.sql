@@ -1,4 +1,4 @@
--- 0063: the season's own awards, and awards given and removed by hand (step 2.305; P5 §4
+-- 0064: the season's own awards, and awards given and removed by hand (step 2.305; P5 §4
 -- "Awards", T-944, S-305, S-306).
 --
 -- 1. `public.award_types.removed_at`: an award the admin removed. It is marked, never
@@ -128,7 +128,7 @@ begin
   -- Every other table with a league_id column: nothing at all. Grants (even ended
   -- ones), invitations, settings, people, teams, games, jobs, receipts, support
   -- visits, a former short name, anything in the bin, and any table added later.
-  -- Its starting season awards (0063, step 2.305): none, or some of the five the maker
+  -- Its starting season awards (0064, step 2.305): none, or some of the five the maker
   -- writes, each exactly as written: known by its key, once a season, never changed
   -- (version 1) and never removed. An award the admin added, renamed or removed is
   -- refused; one given is refused below (public.awards counts as any other table).
@@ -256,7 +256,7 @@ begin
   delete from public.site_releases where league_id = removed_league;
   perform set_config('srleagues.history_purge', '', true);
 
-  -- Its untouched starting awards (0063): the checks above let only those through.
+  -- Its untouched starting awards (0064): the checks above let only those through.
   delete from public.award_types where league_id = removed_league;
   delete from public.seasons where league_id = removed_league;
   delete from public.programs where league_id = removed_league;
