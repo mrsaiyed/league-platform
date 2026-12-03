@@ -95,7 +95,6 @@ The rows marked “not yet” that name no step have none planned yet: the lead 
 ## What else is not in yet
 
 - **The 3D trophy** (step 2.310): waits for your yes to bring the old site's trophy code over.
-- **The Championship shows twice on Awards**: the champion card first, then "Season awards" again.
 - **Sponsors' logos** (4 are not brought), **media**, **one long “About” text** (it comes over as one block), **the draft's four keys**, and **one unmatched player's plays**, which show without a name (the transfer's report lists them).
 - **Edit site's other pieces**: the preview at phone, tablet and laptop sizes, dragging blocks, and the history of changes.
 - **Adding a program by hand** (stage 6), **result disputes**, and **the public “go live” button**: none is built yet.
