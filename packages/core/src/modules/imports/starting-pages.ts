@@ -5,8 +5,10 @@
 // results, the standings compact, the latest week's awards, the season's awards; the
 // platform's other home blocks follow, hidden, for the owner to show in Edit site. Awards:
 // every week's awards, then the season's. Nothing here is one league's: what is the old
-// site's comes from the export's text (planSiteTexts' `banner`). The champion card and the
-// trophy join when their blocks exist (2.305, 2.310). Pure.
+// site's comes from the export's text (planSiteTexts' `banner`). The champion card (after the
+// number tiles; first on Awards) and the bracket (after the standings; it draws nothing
+// without one) joined in 2.313, and the trophy (the list style, last of the shown blocks, where
+// the old site had it; its 3D style is 2.310) in its fix round. Pure.
 import {
   pageKeys,
   parsePagesDocument,
@@ -40,18 +42,22 @@ export function startingPages(
           },
         },
         { id: 'numbers', type: 'headline-numbers', options: {} },
+        { id: 'champion', type: 'champion-card', options: {} },
         { id: 'results', type: 'recent-results', options: {} },
         { id: 'standings', type: 'standings', options: { layout: 'compact' } },
+        { id: 'bracket', type: 'bracket', options: {} },
         { id: 'week-awards', type: 'awards', options: { cadence: 'round', latest: true } },
         { id: 'season-awards', type: 'awards', options: { cadence: 'season' } },
+        { id: 'trophy', type: 'trophy', options: { style: 'list' } },
         { id: 'upcoming', type: 'upcoming', options: {}, hidden: true },
         { id: 'leaders', type: 'leaders', options: {}, hidden: true },
-        { id: 'sponsors', type: 'sponsors', options: {}, hidden: true },
+        { id: 'sponsors', type: 'sponsors', options: {} },
         { id: 'call', type: 'call-band', options: {}, hidden: true },
       ],
     },
     awards: {
       sections: [
+        { id: 'champion', type: 'champion-card', options: {} },
         { id: 'week-awards', type: 'awards', options: { cadence: 'round' } },
         { id: 'season-awards', type: 'awards', options: { cadence: 'season' } },
       ],
@@ -104,11 +110,54 @@ export function placeStartingPages(
       pages[page] = starting[page];
       changed = true;
       outcomes.push({ page, outcome: 'written' });
-    } else if (JSON.stringify(there) === JSON.stringify(starting[page])) {
+    } else if (samePage(there, starting[page])) {
       outcomes.push({ page, outcome: 'already' });
     } else outcomes.push({ page, outcome: 'kept-yours' });
   }
   return { next: changed ? { version: 1, pages } : undefined, outcomes };
+}
+
+/** What became of publishing the starting pages (T-956). */
+export type StartingPagesPublish =
+  | 'published'
+  | 'already-published'
+  | 'not-yours-to-publish'
+  | 'no-site'
+  | 'refused';
+
+/**
+ * Whether the transfer publishes the starting pages it placed (T-956, revising T-950): only
+ * while no person has shaped the site's pages. The draft must hold nothing but the starting
+ * pages, each exactly as the transfer starts them (no page edited, no other page saved); and
+ * the latest release must hold no pages, or only those same pages (then it is already
+ * published). A release with any other pages was published by a person: never published
+ * over. Both documents as the database holds them (unchecked).
+ */
+export function publishStartingPagesOf(
+  draft: unknown,
+  released: unknown,
+  starting: Readonly<Record<StartingPageKey, PageDocument>>,
+): 'publish' | 'already-published' | 'not-yours-to-publish' {
+  const drafted = parsePagesDocumentOf(draft);
+  if (drafted === undefined || !onlyStarting(drafted, starting)) return 'not-yours-to-publish';
+  if (released === undefined || released === null) return 'publish';
+  const published = parsePagesDocumentOf(released);
+  if (published === undefined) return 'not-yours-to-publish';
+  if (Object.keys(published.pages ?? {}).length === 0) return 'publish';
+  return onlyStarting(published, starting) ? 'already-published' : 'not-yours-to-publish';
+}
+
+/** Whether a document holds the starting pages and nothing else, each exactly as started. */
+function onlyStarting(
+  document: PagesDocument,
+  starting: Readonly<Record<StartingPageKey, PageDocument>>,
+): boolean {
+  const pages = document.pages ?? {};
+  const keys = Object.keys(pages);
+  return (
+    keys.length === startingPageKeys.length &&
+    startingPageKeys.every((page) => samePage(pages[page], starting[page]))
+  );
 }
 
 // A new league's starting pages from its kind's preset (step 2.311, S-228, S-314, T-955).
@@ -129,11 +178,12 @@ export function startingPagesOf(set: StartingPageSet): Partial<Record<PageKey, P
             { id: 'banner', type: 'banner', options: {} },
             { id: 'upcoming', type: 'upcoming', options: {} },
             { id: 'standings', type: 'standings', options: { layout: 'full' } },
+            { id: 'bracket', type: 'bracket', options: {} },
             { id: 'results', type: 'recent-results', options: {} },
             { id: 'numbers', type: 'headline-numbers', options: {}, hidden: true },
             { id: 'leaders', type: 'leaders', options: {}, hidden: true },
             { id: 'awards', type: 'awards', options: {}, hidden: true },
-            { id: 'sponsors', type: 'sponsors', options: {}, hidden: true },
+            { id: 'sponsors', type: 'sponsors', options: {} },
             { id: 'call', type: 'call-band', options: {}, hidden: true },
           ],
         },

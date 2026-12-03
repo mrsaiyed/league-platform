@@ -65,6 +65,9 @@ import {
   recordForfeit,
   setLeagueTexts,
   saveSitePages,
+  publishSitePages,
+  publishStartingPagesOf,
+  type StartingPagesPublish,
   placeStartingPages,
   startingPages,
   parsePagesDocumentOf,
@@ -468,9 +471,11 @@ export async function transferSourceExport(
   const seasonsLeftRunning: string[] = [];
   const siteTexts: SiteTextOutcome[] = [];
   const startingPagesDone: StartingPageOutcome[] = [];
+  let startingPagesPublish: { outcome: StartingPagesPublish; code?: string } | undefined;
   const done = () => ({
     siteTexts,
     startingPages: startingPagesDone,
+    ...(startingPagesPublish === undefined ? {} : { startingPagesPublish }),
     made,
     found,
     skipped,
@@ -1576,11 +1581,43 @@ export async function transferSourceExport(
         }
       } else siteTexts.push(...filling);
     }
+    /** Publishes the starting pages while no person has shaped the site's pages (T-956). */
+    const publishStartingPages = async (
+      draft: unknown,
+    ): Promise<{ outcome: StartingPagesPublish; code?: string }> => {
+      const release = (
+        await q<{ number: number; pages: unknown }>(
+          'select number, pages from site_releases where league_id = $1 order by number desc limit 1',
+          [],
+        )
+      )[0];
+      if (release === undefined) return { outcome: 'no-site' };
+      const verdict = publishStartingPagesOf(
+        draft,
+        release.pages,
+        startingPages(plan.siteTexts.banner),
+      );
+      if (verdict !== 'publish') return { outcome: verdict };
+      if (!write) return { outcome: 'published' };
+      const now = (
+        await q<{ version: number }>('select version from sites where league_id = $1', [])
+      )[0];
+      if (now === undefined) return { outcome: 'no-site' };
+      const r = await publishSitePages(
+        as,
+        { sinceRelease: release.number, draftVersion: now.version },
+        deps,
+      );
+      return r.ok ? { outcome: 'published' } : { outcome: 'refused', code: r.error.code };
+    };
     // The starting Home and Awards pages (step 2.309, S-311, T-950): the old site's order,
     // its banner's badge and second line from the export's text, written into the league's
     // DRAFT through the owner's own save (saveSitePages: the same schema, size cap and site
-    // version as Edit site, T-949). Never published here. A page the draft already holds is
-    // the owner's: a re-run writes only a page the draft does not hold yet.
+    // version as Edit site, T-949). A page the draft already holds is the owner's: a re-run
+    // writes only a page the draft does not hold yet. Since T-956 (revising T-950's "never
+    // published") the pages are also published, through the owner's own publish, while no
+    // person has shaped the site's pages: the draft holds only the starting pages as started
+    // and the latest release holds no pages (publishStartingPagesOf).
     const site = (
       await q<{ pages_draft: unknown; version: number }>(
         'select pages_draft, version from sites where league_id = $1',
@@ -1606,6 +1643,7 @@ export async function transferSourceExport(
           ),
         );
       } else startingPagesDone.push(...placed.outcomes);
+      startingPagesPublish = await publishStartingPages(placed.next ?? site.pages_draft);
     }
     // What did not come across (step 2.288): kept in the database, so nothing depends on the
     // owner keeping the export file.

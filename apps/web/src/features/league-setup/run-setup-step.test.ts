@@ -384,7 +384,14 @@ describe("the kind's starting pages (step 2.311)", () => {
     const { run, site, home, shown, read } = withSite('still-waters', { notSetUp: true });
     await run({ step: 'type', intent: 'save', type: 'school' });
     expect((await read()).type).toBe('school');
-    expect(home()).toEqual(['banner', 'upcoming', 'standings', 'recent-results']);
+    expect(home()).toEqual([
+      'banner',
+      'upcoming',
+      'standings',
+      'bracket',
+      'recent-results',
+      'sponsors',
+    ]);
     // And its own design in the draft design (part b, T-959), unpublished.
     expect(site).toMatchObject({
       startingDesign: 'association',
