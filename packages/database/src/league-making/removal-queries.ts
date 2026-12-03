@@ -11,6 +11,7 @@ const plainFindings = [
   'program-changed',
   'season-changed',
   'site-changed',
+  'award-types-changed',
   'activity',
 ] as const;
 const isPlainFinding = (word: string): word is (typeof plainFindings)[number] =>

@@ -62,9 +62,11 @@ export async function listSeasonAwards(
         .on('teams.deleted_at', 'is', null),
     )
     .select([
+      'awards.id as award_id',
       'awards.award_type_id as award_type_id',
       'award_types.name as type_name',
       'award_types.sort_order as type_sort',
+      'award_types.cadence as cadence',
       'awards.round_id as round_id',
       'rounds.number as round_number',
       'rounds.label as round_label',
@@ -76,10 +78,14 @@ export async function listSeasonAwards(
       walkUpOfUnknownAgeSql().as('walk_up'),
       'people.visibility as visibility',
       'teams.name as team_name',
+      'teams.id as team_id',
       'awards.note as note',
     ])
     .where('awards.league_id', '=', scope.leagueId)
     .where('awards.season_id', '=', seasonId)
+    // Removed by the admin (2.305): the award, or the award it is of.
+    .where('awards.removed_at', 'is', null)
+    .where('award_types.removed_at', 'is', null)
     .where('seasons.deleted_at', 'is', null)
     .where('seasons.status', 'in', publicSeasonStatuses)
     .orderBy('awards.sort_order')
@@ -125,9 +131,11 @@ export async function listSeasonAwards(
     placesOf.set(place.person_id, list);
   }
   return rows.map((row) => ({
+    awardId: row.award_id,
     awardTypeId: row.award_type_id,
     typeName: row.type_name,
     typeSort: row.type_sort,
+    cadence: row.cadence === 'season' ? ('season' as const) : ('round' as const),
     roundId: row.round_id,
     roundNumber: row.round_number,
     roundLabel: row.round_label,
@@ -145,6 +153,7 @@ export async function listSeasonAwards(
           },
     places: row.person_found === null ? [] : (placesOf.get(row.person_found) ?? []),
     teamName: row.team_name,
+    teamId: row.team_id,
     note: row.note,
   }));
 }

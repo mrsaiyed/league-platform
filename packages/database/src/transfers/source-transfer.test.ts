@@ -99,7 +99,7 @@ describe('transferSourceExport', () => {
       rosterPlaces: 6,
       games: 4,
       results: 3,
-      awards: 5,
+      awards: 7,
       sponsors: 3,
       plays: 0,
     });
@@ -118,7 +118,7 @@ describe('transferSourceExport', () => {
       rosterPlaces: 6,
       games: 4,
       results: 3,
-      awards: 5,
+      awards: 7,
       sponsors: 3,
       plays: 0,
     });

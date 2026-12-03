@@ -4,14 +4,17 @@
 // A comment above a key is about that key or, from before the split, about the keys
 // that followed it in the one file there was.
 export const enSite = {
+  'awards.captain': '({word:teamLeader})',
   'awards.empty': 'No awards for this season yet.',
   'awards.heading': 'Awards.',
-  'awards.lead': 'Each week’s awards, the newest first.',
+  'awards.lead': 'Each week’s awards, the newest first, then the season’s own.',
   'awards.noSeason': 'There is no season to show yet.',
   'awards.notMatched': 'Name not matched',
   'awards.notShown': 'Name not shown',
+  'awards.rosterNotShared': 'This team’s roster is not shared.',
   'awards.round': 'Week {number}',
   'awards.season': 'The season',
+  'awards.seasonAwards': 'Season awards',
   'common.goToStart': 'Go to the SR Leagues start page',
   // Step 2.133 (O-10): told only to the league's own people, signed in.
   'common.leagueDeleted':

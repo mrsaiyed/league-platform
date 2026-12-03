@@ -128,11 +128,13 @@ export type SourceSeasonStat = {
 
 /**
  * One filled name of the source's weekly awards row (step 2.282): its column (`akhlaq`,
- * `motm1`..`motm3`, `champ`, `mvp`, `scoring`) and the name as typed.
+ * `motm1`..`motm3`, `champ`, `mvp`, `scoring`) and the name as typed; or one of the site
+ * text's season awards (`playoffs_mvp`, `dpoy`: `content_blocks` keyed by season, step 2.305).
  */
 export type SourceAward = {
   readonly seasonId: string;
-  readonly week: number;
+  /** The week's row it was typed in, or null for the site text's season award (2.305). */
+  readonly week: number | null;
   readonly field: string;
   readonly name: string;
 };

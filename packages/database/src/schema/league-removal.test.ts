@@ -453,6 +453,75 @@ describe('league_removal_problems: a season exactly as the maker leaves it', () 
   });
 });
 
+describe('league_removal_problems and remove_draft_league: the starting season awards (0064)', () => {
+  const startingKeys = ['champ', 'mvp', 'scoring', 'playoffs_mvp', 'dpoy'];
+  /** The maker's league with its five starting awards, as insert-league writes them. */
+  const withStartingAwards = async () => {
+    const league = await makerShaped();
+    for (const [i, key] of startingKeys.entries()) {
+      await db.query(
+        `insert into award_types (league_id, name, cadence, source_key, sort_order)
+         values ($1, $2, 'season', $3, $4)`,
+        [league.leagueId, `Made-up award ${i}`, key, i],
+      );
+    }
+    return league;
+  };
+  const problemsOf = async (leagueId: string) =>
+    one(db, 'select public.league_removal_problems($1) as problems', [leagueId]);
+
+  it('passes the five untouched, and the removal takes them with the league', async () => {
+    const league = await withStartingAwards();
+    expect(await problemsOf(league.leagueId)).toEqual({ problems: [] });
+    const result = await setTo(league.leagueId, league.staff, (tx) =>
+      one<{ outcome: string }>(tx, `select outcome from ${removeCall}`, removeArgs(league)),
+    );
+    expect(result.outcome).toBe('removed');
+    expect(
+      await one(db, 'select count(*)::int as n from award_types where league_id = $1', [
+        league.leagueId,
+      ]),
+    ).toEqual({ n: 0 });
+  });
+
+  it('refuses one renamed, one removed, one the admin added, or one given', async () => {
+    const renamed = await withStartingAwards();
+    await db.query(
+      "update award_types set name = 'Champions' where league_id = $1 and source_key = 'champ'",
+      [renamed.leagueId],
+    );
+    expect(await problemsOf(renamed.leagueId)).toEqual({ problems: ['award-types-changed'] });
+
+    const removed = await withStartingAwards();
+    await db.query(
+      "update award_types set removed_at = now() where league_id = $1 and source_key = 'dpoy'",
+      [removed.leagueId],
+    );
+    expect(await problemsOf(removed.leagueId)).toEqual({ problems: ['award-types-changed'] });
+
+    const added = await withStartingAwards();
+    await db.query(
+      `insert into award_types (league_id, name, cadence, sort_order)
+       values ($1, 'Made-up hand award', 'season', 5)`,
+      [added.leagueId],
+    );
+    expect(await problemsOf(added.leagueId)).toEqual({ problems: ['award-types-changed'] });
+
+    const given = await withStartingAwards();
+    await db.query(
+      `insert into awards (league_id, season_id, award_type_id, note)
+       select league_id, $2, id, 'Made-up winner' from award_types
+       where league_id = $1 and source_key = 'mvp'`,
+      [given.leagueId, given.seasonId],
+    );
+    expect(await problemsOf(given.leagueId)).toEqual({ problems: ['rows:public.awards:1'] });
+    const result = await setTo(given.leagueId, given.staff, (tx) =>
+      one<{ outcome: string }>(tx, `select outcome from ${removeCall}`, removeArgs(given)),
+    );
+    expect(result.outcome).toBe('in-use');
+  });
+});
+
 describe("Supabase's API roles get nothing in the platform schema (T-64)", () => {
   it('even with default privileges granted everywhere, not only in public', async () => {
     const hosted = new PGlite();

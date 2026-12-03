@@ -179,9 +179,9 @@ export const notPlacedInWords = (item: NotPlaced): string => {
     case 'season-totals-left-out':
       return `${item.values} season totals typed in by hand were not brought (the platform counts totals from the games).`;
     case 'award-name-kept':
-      return `In ${echoValue(item.season)}, week ${item.week}, ${echoValue(item.award)}: "${echoValue(item.name)}" matches no one player or team of the season: the award is brought with the name kept as a note.`;
+      return `In ${echoValue(item.season)}, ${awardWeekWords(item.week)}, ${echoValue(item.award)}: "${echoValue(item.name)}" matches no one player or team of the season: the award is brought with the name kept as a note.`;
     case 'award-name-cut':
-      return `In ${echoValue(item.season)}, week ${item.week}, ${echoValue(item.award)}: the name kept is longer than ${item.limit} characters: only its first ${item.limit} are kept.`;
+      return `In ${echoValue(item.season)}, ${awardWeekWords(item.week)}, ${echoValue(item.award)}: the name kept is longer than ${item.limit} characters: only its first ${item.limit} are kept.`;
     case 'sponsor-logo-not-brought':
       return `In ${echoValue(item.season)}, the sponsor ${echoValue(item.name)}: logo not brought: add it in League settings when sponsors can carry a picture.`;
     case 'sponsor-division-not-found':
@@ -384,4 +384,9 @@ export function describeSourceTransfer(
   }
   if (leftBehind !== undefined) lines.push(...describeLeftBehind(plan, leftBehind, dryRun));
   return lines;
+}
+
+/** Where an award was typed: its week, or the season's own site text (step 2.305). */
+export function awardWeekWords(week: number | null): string {
+  return week === null ? 'season awards' : `week ${week}`;
 }

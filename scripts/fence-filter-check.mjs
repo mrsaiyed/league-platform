@@ -132,6 +132,13 @@ const excused = new Map([
   ],
   ['remove-table-player.ts#5', 'only narrows which entries keep a person #4 holds to the league'],
   ['list-season-teams.ts#3', "#1 keeps the teams to the scope's league; teams_season the rest"],
+  // Step 2.305: the count that places an award given by hand is of one season's awards, and
+  // awards_season ties each to its season's league; another league's season is refused by
+  // that key at the insert, so the count over it is never used.
+  [
+    'insert-given-award.ts#1',
+    "season_id and awards_season hold the last order to the season's league",
+  ],
   // Step 2.224, part 3: one statement whose tables are joined on league_id (`on x.league_id
   // = y.league_id`): with any one table's filter taken out, another table's filter and the
   // join's equality still hold every row to the scope's league.
@@ -308,6 +315,13 @@ const excused = new Map([
     'put-logo.ts',
     'save-game-state.ts',
   ),
+  // Step 2.305: both read only through givenAwards(scope) of given-award-select.ts, whose
+  // filter is taken out and caught by its own cases (awards-cases.test-helper.ts).
+  ...wholeFiles(
+    "reads only through given-award-select.ts's givenAwards(scope), whose filter its own cases catch",
+    'find-given-award.ts',
+    'list-given-awards.ts',
+  ),
   ...wholeFiles(
     'makes a new league and its first rows: no league is set yet to filter by',
     'insert-league.ts',
@@ -430,8 +444,10 @@ const excused = new Map([
 // the scope's own league id, T-941): 158. Step 2.302 excused seven (the playoff stage's reads
 // and writes, T-938): 168. Step 2.303 excused one whole file (stage-filter.ts, a piece of the
 // statistics reads), and 2.304 part b one more (list-public-bracket.ts, no query of its own):
-// 168 after the merge with the transfer lane.
-const mostExcused = 168;
+// 168 after the merge with the transfer lane. Step 2.305 excused insert-given-award.ts#1 (its
+// count keyed by a season, awards_season), find-given-award.ts and list-given-awards.ts (read
+// only through given-award-select.ts, whose filter is caught): 171 after the merge.
+const mostExcused = 171;
 
 /** Whole-file excuses: each file name with the one reason. */
 function wholeFiles(reason, ...files) {
@@ -495,6 +511,7 @@ const reviewedFiles = new Map(
     ['list-game-roster.ts', 4, '#1:6751b205 #2:a9a687c9 #3:f6bbf1b1 #4:eb1ec702'],
     ['list-player-games.ts', 3, '#1:8b0bea21 #2:6b49d834 #3:021c7eee'],
     ['list-public-schedule.ts', 1, '#1:4ccdd30a'],
+    ['insert-given-award.ts', 1, '#1:c10a2352'],
     ['bin-standings-adjustment.ts', 2, '#2:59b952f5'],
     ['list-season-awards.ts', 3, '#2:d6ddda34 #3:8c33082d'],
     ['list-season-names.ts', 3, '#3:01b68703'],

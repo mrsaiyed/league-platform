@@ -36,6 +36,7 @@ import {
   addDraftGame,
   addDraftRound,
   addHistoryToRoster,
+  awardWeekWords,
   bringTransferredAwards,
   bringOldSitePlays,
   oldSitePlayPeople,
@@ -394,7 +395,7 @@ export async function transferSourceExport(
   // Every row's id, worked out before anything is looked at (T-608).
   const idOf = (kind: SourceTransferRowKind, key: string) => sourceTransferId(leagueId, kind, key);
   const awardKey = (a: SourceTransferPlan['awards'][number]) =>
-    `${a.seasonSourceId}/${a.week}/${a.field}`;
+    `${a.seasonSourceId}/${a.week ?? 'season'}/${a.field}`;
   // An award is named in the report by its season, week and award, never by the winner's name.
   const typeNameOf = (key: string): string =>
     plan.awardTypes.find((t) => t.key === key)?.name ?? key;
@@ -1294,6 +1295,7 @@ export async function transferSourceExport(
                 name: t.name,
                 sourceKey: t.key,
                 sortOrder: t.sortOrder,
+                cadence: t.cadence,
               })),
           );
           const rows = [];
@@ -1329,7 +1331,12 @@ export async function transferSourceExport(
           // M3); the next run, once they are there, brings it. A week the source's schedule
           // never had is the season's own award.
           for (const award of seasonAwards) {
-            const roundId = roundIdOf.get(award.week);
+            // The season's own awards (2.305: champion, MVP and the rest) are on no round,
+            // whichever week the old site typed them in.
+            const ofSeason =
+              award.week === null ||
+              plan.awardTypes.find((t) => t.key === award.typeKey)?.cadence === 'season';
+            const roundId = ofSeason || award.week === null ? undefined : roundIdOf.get(award.week);
             const personId =
               award.personSourceId === null ? undefined : personIdOf.get(award.personSourceId);
             const teamId =
@@ -1357,13 +1364,15 @@ export async function transferSourceExport(
                   ? teamHere
                   : award.note !== null;
             const roundReady =
-              !roundsNotMade.has(award.week) &&
-              (roundId === undefined || (await there('rounds', roundId)));
+              ofSeason ||
+              (award.week !== null &&
+                !roundsNotMade.has(award.week) &&
+                (roundId === undefined || (await there('rounds', roundId))));
             if (!winnerReady || !roundReady) {
               skipped.awards += 1;
               refused.push({
                 what: 'award',
-                name: `${season.name}, week ${award.week}, ${typeNameOf(award.typeKey)}`,
+                name: `${season.name}, ${awardWeekWords(award.week)}, ${typeNameOf(award.typeKey)}`,
                 code: winnerReady
                   ? 'round-not-ready'
                   : placeGone
@@ -1375,7 +1384,7 @@ export async function transferSourceExport(
             if (noPlace) {
               refused.push({
                 what: 'award',
-                name: `${season.name}, week ${award.week}, ${typeNameOf(award.typeKey)}`,
+                name: `${season.name}, ${awardWeekWords(award.week)}, ${typeNameOf(award.typeKey)}`,
                 code: 'winner-not-in-season',
               });
             }

@@ -1041,7 +1041,7 @@ export const migrationCatalog: MigrationCatalog = {
     },
     {
       signature: 'public.league_removal_problems(wanted uuid)',
-      body: '95ce13ac9d540585db0d5702e1e5b5a42ae27184972af2d6e5a659b111c17851',
+      body: 'e03545c47cd0140957cf2a5ae9f5343dfbbf41b9da9108feaf41e2836bcbbb05',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',
@@ -1186,7 +1186,7 @@ export const migrationCatalog: MigrationCatalog = {
     {
       signature:
         'public.remove_draft_league(removed_league uuid, typed_slug text, staff_account uuid, shown_version integer, shown_created_at timestamp with time zone, typed_owner_email text)',
-      body: '7f469f3351b368d546fe3ecb96fd3c14e067c56ed4fd334aa9f680583628cfe8',
+      body: '5671a9c1a07f0a452204af7d7c4310c018fce09ba928e6a2287f4da2b27c1a51',
       settings: ['search_path=pg_catalog, pg_temp'],
       owner: 'postgres',
       language: 'plpgsql',

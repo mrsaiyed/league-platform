@@ -33,7 +33,12 @@ import type {
   SourceTeam,
 } from './source-export-types.ts';
 import { readOldSitePlays, type OldSitePlay } from './old-site-plays.ts';
-import { sponsorNameMax, sponsorTierMax, sponsorsPerSeasonMax } from '../content/index.ts';
+import {
+  sponsorNameMax,
+  sponsorTierMax,
+  sponsorsPerSeasonMax,
+  startingSeasonAwards,
+} from '../content/index.ts';
 import { sourceNameKey } from './read-source-export.ts';
 
 /** The source's statistic slugs and the platform's keys for them; minutes are seconds played. */
@@ -159,16 +164,19 @@ export type PlannedGame = {
  * winners. Named in fixed words the admin renames.
  */
 export type PlannedAwardType = {
-  /** `akhlaq`, `motm`, `champ`, `mvp` or `scoring`. */
+  /** `akhlaq`, `motm`, `champ`, `mvp`, `scoring`, `playoffs_mvp` or `dpoy`. */
   readonly key: string;
   readonly name: string;
   readonly sortOrder: number;
+  /** Per round (a week's award) or per season (step 2.305: the season's own awards). */
+  readonly cadence: 'round' | 'season';
 };
 
 /** One filled name of a week's awards: a person, a team, or the name kept as a note. */
 export type PlannedAward = {
   readonly seasonSourceId: string;
-  readonly week: number;
+  /** The source week it was typed in, or null for a season's own site-text award (2.305). */
+  readonly week: number | null;
   /** The source column (`motm2`), which the award's id is worked out from. */
   readonly field: string;
   readonly typeKey: string;
@@ -222,15 +230,30 @@ export function cutText(text: string, max: number): string {
   return cut.trimEnd();
 }
 
-/** The source's award columns: the award each belongs to and its place in it. */
+/**
+ * The source's award columns: the award each belongs to and its place in it. The weekly row's
+ * `champ`, `mvp` and `scoring` and the site text's `playoffs_mvp` and `dpoy` are the season's
+ * own awards (step 2.305), the five every league starts with (startingSeasonAwards), so a
+ * transfer into a league lands on those five, by the same ids.
+ */
 export const sourceAwardTypes: readonly (PlannedAwardType & {
   readonly fields: readonly string[];
 })[] = [
-  { key: 'akhlaq', name: 'Akhlaq', sortOrder: 0, fields: ['akhlaq'] },
-  { key: 'motm', name: 'Player of the match', sortOrder: 1, fields: ['motm1', 'motm2', 'motm3'] },
-  { key: 'champ', name: 'Champion', sortOrder: 2, fields: ['champ'] },
-  { key: 'mvp', name: 'MVP', sortOrder: 3, fields: ['mvp'] },
-  { key: 'scoring', name: 'Top scorer', sortOrder: 4, fields: ['scoring'] },
+  { key: 'akhlaq', name: 'Akhlaq', sortOrder: 0, cadence: 'round', fields: ['akhlaq'] },
+  {
+    key: 'motm',
+    name: 'Player of the match',
+    sortOrder: 1,
+    cadence: 'round',
+    fields: ['motm1', 'motm2', 'motm3'],
+  },
+  ...startingSeasonAwards.map((type) => ({
+    key: type.key,
+    name: type.name,
+    sortOrder: type.sortOrder,
+    cadence: 'season' as const,
+    fields: [type.key],
+  })),
 ];
 
 export type NotPlaced =
@@ -279,7 +302,7 @@ export type NotPlaced =
   | {
       readonly kind: 'award-name-kept';
       readonly season: string;
-      readonly week: number;
+      readonly week: number | null;
       readonly award: string;
       readonly name: string;
     }
@@ -345,7 +368,7 @@ export type NotPlaced =
   | {
       readonly kind: 'award-name-cut';
       readonly season: string;
-      readonly week: number;
+      readonly week: number | null;
       readonly award: string;
       readonly limit: number;
     };
@@ -928,7 +951,12 @@ export function planSourceTransfer(
   for (const type of sourceAwardTypes) {
     const given = data.awards.filter((a) => type.fields.includes(a.field));
     if (given.length === 0) continue;
-    awardTypes.push({ key: type.key, name: type.name, sortOrder: type.sortOrder });
+    awardTypes.push({
+      key: type.key,
+      name: type.name,
+      sortOrder: type.sortOrder,
+      cadence: type.cadence,
+    });
     for (const a of given) {
       const key = sourceNameKey(a.name);
       const personIds = [
