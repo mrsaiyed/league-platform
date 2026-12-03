@@ -157,7 +157,8 @@ if (built) {
     const shown = page.locator('[data-public-bracket]');
     note('the public schedule shows the bracket', (await shown.count()) === 1);
     if ((await shown.count()) === 1) {
-      const words = await shown.innerText();
+      // The text as sent, not as drawn: a slot's name is drawn in capitals (step 2.316).
+      const words = (await shown.textContent()) ?? '';
       note(
         'its slots by name, with scripts off',
         (await shown.locator('[data-bracket-slot]').count()) === 3 &&

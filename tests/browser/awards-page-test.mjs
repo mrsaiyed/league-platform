@@ -270,7 +270,8 @@ async function checkAwardsPage(page, label, typeName) {
     cardText,
   );
   if (typeName !== undefined) {
-    const text = await page.locator('[data-awards="weeks"]').innerText();
+    // The text as sent, not as drawn: the award's title is drawn in capitals (step 2.316).
+    const text = (await page.locator('[data-awards="weeks"]').textContent()) ?? '';
     note(`${label}: the renamed award shows as "${typeName}"`, text.includes(typeName), text);
   }
   const wide = await wideness(page);
@@ -473,7 +474,8 @@ if (browser && ownerState !== undefined) {
         await give(page, 'Playoffs MVP', 'Di Madeup'),
       );
       await page.goto(awardsPage);
-      const own = await page.locator('[data-awards="season"]').innerText();
+      // As sent, not as drawn: award titles are drawn in capitals (step 2.316).
+      const own = (await page.locator('[data-awards="season"]').textContent()) ?? '';
       note('scripts on: the awards page lists the Playoffs MVP', own.includes('Playoffs MVP'), own);
     } finally {
       await context.close();
@@ -488,7 +490,8 @@ if (browser && ownerState !== undefined) {
         await give(page, 'Made-up Sixth Player', 'Di Madeup'),
       );
       await page.goto(awardsPage);
-      const own = await page.locator('[data-awards="season"]').innerText();
+      // As sent, not as drawn: award titles are drawn in capitals (step 2.316).
+      const own = (await page.locator('[data-awards="season"]').textContent()) ?? '';
       note('scripts off: the awards page lists it', own.includes('Made-up Sixth Player'), own);
     } finally {
       await context.close();

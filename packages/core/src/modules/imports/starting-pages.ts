@@ -7,8 +7,11 @@
 // every week's awards, then the season's. Nothing here is one league's: what is the old
 // site's comes from the export's text (planSiteTexts' `banner`). The champion card (after the
 // number tiles on Home; Awards has none, the season's awards draw it, 2.315) and the bracket (after the standings; it draws nothing
-// without one) joined in 2.313, and the trophy (the list style, last of the shown blocks, where
-// the old site had it; its 3D style is 2.310) in its fix round. Pure.
+// without one) joined in 2.313, and the trophy (last of the shown blocks, where the old site had it;
+// its 3D style is 2.310) in its fix round; since 2.316 the trophy hangs as banners and the
+// banner names the reigning champions. Since 2.316 fix 1 the starting Home has no champion card:
+// the old home names the champion in the banner's plate and the season's awards, not twice (the
+// owner can still add the card). Pure.
 import {
   pageKeys,
   parsePagesDocument,
@@ -45,16 +48,16 @@ export function startingPages(
             ...(badge === undefined ? {} : { badge }),
             ...(saying === undefined ? {} : { text: saying }),
             ...(line === undefined ? {} : { line }),
+            champion: true,
           },
         },
         { id: 'numbers', type: 'headline-numbers', options: {} },
-        { id: 'champion', type: 'champion-card', options: {} },
         { id: 'results', type: 'recent-results', options: {} },
         { id: 'standings', type: 'standings', options: { layout: 'compact' } },
         { id: 'bracket', type: 'bracket', options: {} },
         { id: 'week-awards', type: 'awards', options: { cadence: 'round', latest: true } },
         { id: 'season-awards', type: 'awards', options: { cadence: 'season' } },
-        { id: 'trophy', type: 'trophy', options: { style: 'list' } },
+        { id: 'trophy', type: 'trophy', options: { style: 'banner-wall' } },
         { id: 'upcoming', type: 'upcoming', options: {}, hidden: true },
         { id: 'leaders', type: 'leaders', options: {}, hidden: true },
         { id: 'sponsors', type: 'sponsors', options: {} },

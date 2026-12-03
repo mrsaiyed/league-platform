@@ -46,6 +46,8 @@ export const bannerOptions = z.strictObject({
   line: lineText.optional(),
   /** The buttons to the schedule, standings and awards (on unless turned off). */
   buttons: z.boolean().optional(),
+  /** A "Reigning champions" plate naming the newest champion, when there is one (off unless set). */
+  champion: z.boolean().optional(),
 });
 
 /** The tiles the number block can show; `progress` is the games still to play, or the points scored once none are left. */

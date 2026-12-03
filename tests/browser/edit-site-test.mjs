@@ -15,7 +15,7 @@
 //   Publish the public home has the text and no banner, and Edit site still shows the hidden
 //   banner, marked.
 // - step 2.309: the transfer left the old site's order in the draft (Home: banner with the
-//   export's hero_badge and season_tag, numbers, the champion card, results, standings, the
+//   export's hero_badge and season_tag, numbers, results (no champion card since 2.316 fix 1), standings, the
 //   bracket, the week's and the season's awards, the trophy, then the platform's other blocks
 //   hidden; Awards: the champion card, the week's, the season's). Since T-956 (2.313 fix 1)
 //   it also published them, the site never having had pages published by a person: the
@@ -250,7 +250,7 @@ if (browser && ownerState !== undefined) {
         note(
           `${label}: the old site's order, the platform's other blocks after it`,
           ids.join() ===
-            'banner,numbers,champion,results,standings,bracket,week-awards,season-awards,trophy,upcoming,leaders,sponsors,call',
+            'banner,numbers,results,standings,bracket,week-awards,season-awards,trophy,upcoming,leaders,sponsors,call',
           ids.join(),
         );
         const hidden = await page
@@ -443,7 +443,7 @@ if (browser && ownerState !== undefined) {
     async () => {
       const { context, page } = await owner(true);
       try {
-        await page.goto(editor('home', '&add=13'));
+        await page.goto(editor('home', '&add=12'));
         note(
           'a text block at the end',
           (await press(page, page.locator('.edit-site-types button[value="text"]'))) === 'saved',

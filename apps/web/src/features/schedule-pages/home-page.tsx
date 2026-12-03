@@ -25,7 +25,12 @@ import { countBeingCorrected } from './being-corrected-note.tsx';
 import { buildHomeNumbers } from './build-home-numbers.ts';
 import { buildHomeGames, seasonClock } from './build-schedule.ts';
 import { homeLeadersPlace, homeNextGames, homeNextTitle, homeResults } from './home-lists.ts';
-import { awardsLinkOf, championsOf, pageHoldsChampions } from '../awards-pages/index.ts';
+import {
+  awardsLinkOf,
+  championsOf,
+  pageHoldsChampions,
+  pageHoldsSeasonAwards,
+} from '../awards-pages/index.ts';
 import type { DrawPage, HomeBlockData } from './home-block-data.ts';
 
 /** The columns the home page's compact standings keep. */
@@ -187,6 +192,9 @@ export async function HomePage({
   const champions = pageHoldsChampions(drawnPage)
     ? await championsOf(addressee.id, seasons, awards.seasonHonoursOf)
     : [];
+  const honours = pageHoldsSeasonAwards(drawnPage)
+    ? ((await awards.seasonHonoursOf(addressee.id, season.id)) ?? [])
+    : [];
   const bracket = drawnPage.sections.some((block) => block.type === 'bracket')
     ? await publicSchedule.bracketOf(addressee.id, season.id)
     : undefined;
@@ -222,6 +230,7 @@ export async function HomePage({
     sponsors: seasonSponsors,
     awardWeeks: awardWeeks ?? [],
     champions,
+    honours,
     bracket,
     hrefs: {
       schedule: scheduleHref,

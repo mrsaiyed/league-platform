@@ -1,6 +1,7 @@
 // The large banner (T5 §2, step 2.307): today's home banner with its default options (the
 // league's name, the season over it, its description, the ways on, the game being played
-// now beside it), and Faraj's badge and second line in any script when the admin sets them.
+// now beside it), and a badge and second line in any script when the admin sets them; with
+// the `champion` option, a "Reigning champions" plate naming the newest champion (2.316).
 import type { BlockOptions } from '@srleagues/contracts';
 import { Hero } from '@srleagues/ui';
 import { t } from '../../../server/messages.ts';
@@ -18,6 +19,8 @@ export function BannerBlock({
   readonly titleLevel: 1 | 2;
 }) {
   const { hrefs, live } = data;
+  // The newest champion's plate, when the admin turned it on (step 2.316).
+  const reigning = options.champion === true ? data.champions[0] : undefined;
   return (
     <Hero
       title={options.headline ?? data.name}
@@ -39,19 +42,31 @@ export function BannerBlock({
             ]
       }
     >
-      {live.length > 0 ? (
-        <section className="home-live">
-          <h2 className="ui-kicker home-live-title">{t('home.liveNow')}</h2>
-          <GameList
-            colors={data.colors}
-            leagueId={data.leagueId}
-            games={live}
-            layout="board"
-            across="one"
-            featured
-          />
-        </section>
-      ) : null}
+      {reigning === undefined && live.length === 0 ? null : (
+        <>
+          {reigning === undefined ? null : (
+            <p className="banner-champions" data-reigning-champions="">
+              <span className="banner-champions-label">{t('home.hero.reigning')}</span>{' '}
+              <span className="banner-champions-plate" dir="auto">
+                {reigning.team.text}
+              </span>
+            </p>
+          )}
+          {live.length > 0 ? (
+            <section className="home-live">
+              <h2 className="ui-kicker home-live-title">{t('home.liveNow')}</h2>
+              <GameList
+                colors={data.colors}
+                leagueId={data.leagueId}
+                games={live}
+                layout="board"
+                across="one"
+                featured
+              />
+            </section>
+          ) : null}
+        </>
+      )}
     </Hero>
   );
 }

@@ -45,7 +45,6 @@ describe('the starting pages (step 2.309)', () => {
     expect(pageOf(document, 'home').sections.map((s) => s.id)).toEqual([
       'banner',
       'numbers',
-      'champion',
       'results',
       'standings',
       'bracket',
@@ -58,12 +57,12 @@ describe('the starting pages (step 2.309)', () => {
     expect(pageOf(document, 'home').sections.find((s) => s.id === 'trophy')).toEqual({
       id: 'trophy',
       type: 'trophy',
-      options: { style: 'list' },
+      options: { style: 'banner-wall' },
     });
     expect(pages.home.sections[0]).toEqual({
       id: 'banner',
       type: 'banner',
-      options: { badge: 'Season Two', line: 'سطر الموسم' },
+      options: { badge: 'Season Two', line: 'سطر الموسم', champion: true },
     });
     expect(pages.awards.sections.map((s) => [s.type, s.options])).toEqual([
       ['awards', { cadence: 'round' }],
@@ -75,7 +74,7 @@ describe('the starting pages (step 2.309)', () => {
     expect(startingPages([]).home.sections[0]).toEqual({
       id: 'banner',
       type: 'banner',
-      options: {},
+      options: { champion: true },
     });
   });
 
@@ -103,6 +102,7 @@ describe('the starting pages (step 2.309)', () => {
     // The saying is the text under the title, its English the line under that.
     expect(pages.home.sections[0]?.options).toEqual({
       badge: 'Season Two',
+      champion: true,
       text: 'أفضل الأعمال المختلقة',
       line: '“The best made-up deeds.”',
     });
@@ -110,6 +110,7 @@ describe('the starting pages (step 2.309)', () => {
     const noEnglish = plan.banner.filter((b) => b.field !== 'sayingEnglish');
     expect(startingPages(noEnglish).home.sections[0]?.options).toEqual({
       badge: 'Season Two',
+      champion: true,
       text: 'أفضل الأعمال المختلقة',
       line: 'Nov 7 – Mar 6',
     });

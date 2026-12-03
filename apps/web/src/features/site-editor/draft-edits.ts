@@ -37,6 +37,7 @@ export type OptionName =
   | 'badge'
   | 'body'
   | 'buttons'
+  | 'champion'
   | 'cadence'
   | 'count'
   | 'headline'
@@ -72,6 +73,7 @@ export const optionFields: { readonly [T in BlockType]: readonly OptionField[] }
     { option: 'line', kind: 'text' },
     { option: 'seasonTag', kind: 'on', unset: true },
     { option: 'buttons', kind: 'on', unset: true },
+    { option: 'champion', kind: 'on', unset: false },
   ],
   'headline-numbers': [],
   upcoming: [{ option: 'count', kind: 'number' }],

@@ -97,6 +97,7 @@ export const enSite = {
   'home.fullSchedule': 'See the full schedule',
   'home.fullStandings': 'See the full standings',
   'home.hero.awards': 'Awards',
+  'home.hero.reigning': 'Reigning champions',
   'home.hero.schedule': 'See the schedule',
   'home.hero.standings': 'View the standings',
   // The first starting design's home page (step 2.147, C-16): a hero with one sentence and

@@ -30,3 +30,13 @@ export function pageShowsAwards(page: PageDocument, weeks: readonly PublicAwardW
     (block) => block.type === 'awards' && awardWeeksShown(weeks, block.options).length > 0,
   );
 }
+
+/**
+ * True when the page holds an awards block of the season's own awards (cadence season): it
+ * draws them, so the awards page does not draw them again under its blocks (step 2.316).
+ */
+export function pageHoldsSeasonAwards(page: PageDocument): boolean {
+  return page.sections.some(
+    (block) => block.type === 'awards' && block.options.cadence === 'season',
+  );
+}

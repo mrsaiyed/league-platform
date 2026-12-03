@@ -108,7 +108,6 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
     expect(idsOf(site.draft, 'home')).toEqual([
       'banner',
       'numbers',
-      'champion',
       'results',
       'standings',
       'bracket',
@@ -124,6 +123,7 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
     expect((site.draft as Doc).pages['home']?.sections[0]?.options).toEqual({
       badge: 'Made-up Season Two',
       line: 'A made-up season line',
+      champion: true,
     });
     // The site's version moved (T-949), and the site had never had pages published, so the
     // draft was published as it stands (T-956): a visitor sees the old site's order, its
@@ -135,6 +135,7 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
     expect((site.published as Doc).pages['home']?.sections[0]?.options).toEqual({
       badge: 'Made-up Season Two',
       line: 'A made-up season line',
+      champion: true,
     });
     expect(outcome.done.startingPagesPublish).toEqual({ outcome: 'published' });
     expect(describeSourceTransfer(outcome.plan, outcome.done, false)).toContain(
@@ -222,7 +223,7 @@ describe("the transfer leaves the old site's pages in the draft (step 2.309)", (
     expect((site.draft as Doc).pages['home']?.sections[0]).toEqual({
       id: 'banner',
       type: 'banner',
-      options: {},
+      options: { champion: true },
     });
   });
 
