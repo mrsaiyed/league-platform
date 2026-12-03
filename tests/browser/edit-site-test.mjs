@@ -256,9 +256,10 @@ if (browser && ownerState !== undefined) {
           hidden.join() === 'upcoming,leaders,sponsors,call',
           hidden.join(),
         );
+        // The text as sent (the badge is drawn in capitals by its style, not its words).
         const banner = await page
           .locator('section[data-block="banner"] .edit-block-drawn')
-          .innerText();
+          .evaluate((el) => el.textContent ?? '');
         note(
           `${label}: the banner has the old site's badge and season line`,
           banner.includes('Made-up Badge Two') && banner.includes('A made-up season line'),
