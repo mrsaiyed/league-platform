@@ -93,14 +93,17 @@ describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
       expect(await rowsOutside(pglite, draftId)).toEqual(before);
       // The league opens in the look made for a league moved in from an older site (2.306).
       const looks = await pglite.query<{ starting_design: string; design: { backdrop?: string } }>(
-        'select starting_design, design from site_releases where league_id = $1',
+        'select starting_design, design from site_releases where league_id = $1 order by number',
         [draftId],
       );
-      expect(looks.rows).toHaveLength(1);
-      expect(looks.rows[0]?.starting_design).toBe('heritage-navy');
-      expect(looks.rows[0]?.design.backdrop).toBe('geometric');
-      // The practice start leaves the old site's order in the DRAFT (step 2.309); the
-      // published release holds no page, so a visitor sees nothing new until Publish.
+      // The first release, and the one the practice start's publish of its pages made (T-956).
+      expect(looks.rows).toHaveLength(2);
+      for (const look of looks.rows) {
+        expect(look.starting_design).toBe('heritage-navy');
+        expect(look.design.backdrop).toBe('geometric');
+      }
+      // The practice start leaves the old site's order in the draft (step 2.309) and, as the
+      // site never had pages published by a person, publishes it (T-956): a visitor sees it.
       type Doc = { pages: Record<string, { sections: { id: string; options: object }[] }> };
       const site = await pglite.query<{ draft: Doc; published: unknown }>(
         `select s.pages_draft as draft, r.pages as published
@@ -109,23 +112,27 @@ describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
         [draftId],
       );
       const draft = site.rows[0]?.draft;
-      expect(draft?.pages['home']?.sections.map((b) => b.id).slice(0, 6)).toEqual([
+      expect(draft?.pages['home']?.sections.map((b) => b.id).slice(0, 9)).toEqual([
         'banner',
         'numbers',
+        'champion',
         'results',
         'standings',
+        'bracket',
         'week-awards',
         'season-awards',
+        'trophy',
       ]);
       expect(draft?.pages['home']?.sections[0]?.options).toEqual({
         badge: 'Made-up Badge',
         line: 'A made-up line',
       });
       expect(draft?.pages['awards']?.sections.map((b) => b.id)).toEqual([
+        'champion',
         'week-awards',
         'season-awards',
       ]);
-      expect(site.rows[0]?.published).toEqual({ version: 1 });
+      expect(site.rows[0]?.published).toEqual(draft);
     } finally {
       await pglite.close();
     }

@@ -92,6 +92,27 @@ describe('header, menu and footer', () => {
     expect(signedIn).not.toContain(en['account.signInOrCreate']);
   });
 
+  it('lists Awards in the menu only while the league’s awards page exists (2.313 fix 1)', () => {
+    const off = renderToStaticMarkup(
+      createElement(SiteHeader, { league, name: 'x', account: null, signInHref }),
+    );
+    expect(off).not.toContain('href="/north-valley/awards"');
+    const on = renderToStaticMarkup(
+      createElement(SiteHeader, {
+        league,
+        name: 'x',
+        account: null,
+        signInHref,
+        awardsShown: true,
+      }),
+    );
+    expect(on).toContain(`href="/north-valley/awards">${en['nav.awards']}</a>`);
+    // After Teams, as the old site's menu had it after the season's pages.
+    expect(on.indexOf('href="/north-valley/teams"')).toBeLessThan(
+      on.indexOf('href="/north-valley/awards"'),
+    );
+  });
+
   it('holds the season picker, between the name and sign in, when the page has one', () => {
     const html = renderToStaticMarkup(
       createElement(SiteHeader, {

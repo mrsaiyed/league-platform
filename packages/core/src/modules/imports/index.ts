@@ -238,11 +238,13 @@ export {
   parsePagesDocumentOf,
   placePresetPages,
   placeStartingPages,
+  publishStartingPagesOf,
   startingPageKeys,
   startingPages,
   startingPagesOf,
   type StartingPageKey,
   type StartingPageOutcome,
+  type StartingPagesPublish,
 } from './starting-pages.ts';
 export {
   describeLeftBehind,

@@ -7,7 +7,7 @@ import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
 import type { SiteTextField, SiteTextGroup, SiteTextUnusable } from './plan-site-texts.ts';
 import { oldSitePlaysMax, unreadableListed } from './old-site-plays.ts';
 import { echoValue } from './source-export-words.ts';
-import type { StartingPageOutcome } from './starting-pages.ts';
+import type { StartingPageOutcome, StartingPagesPublish } from './starting-pages.ts';
 import { describeLeftBehind, type LeftBehind } from './left-behind-words.ts';
 
 /**
@@ -96,6 +96,14 @@ export type SourceTransferDone = {
   readonly siteTexts: readonly SiteTextOutcome[];
   /** The starting Home and Awards pages in the league's draft, each as it went (step 2.309). */
   readonly startingPages: readonly StartingPageOutcome[];
+  /**
+   * Whether those pages were published too (T-956): only while no person has shaped the
+   * site's pages. Absent in a run that placed no starting pages.
+   */
+  readonly startingPagesPublish?: {
+    readonly outcome: StartingPagesPublish;
+    readonly code?: string;
+  };
 };
 
 /** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
@@ -271,7 +279,7 @@ export const startingPageOutcomeWords = (p: StartingPageOutcome, dryRun: boolean
   const page = startingPageWords[p.page];
   switch (p.outcome) {
     case 'written':
-      return `${page}: ${dryRun ? 'would be laid out' : 'laid out'} in the old site's order, as a draft; publish it from Edit site.`;
+      return `${page}: ${dryRun ? 'would be laid out' : 'laid out'} in the old site's order in Edit site's draft.`;
     case 'already':
       return `${page}: the draft already holds the old site's order, left as it is.`;
     case 'kept-yours':
@@ -280,6 +288,27 @@ export const startingPageOutcomeWords = (p: StartingPageOutcome, dryRun: boolean
       return `${page}: the league has no site yet, so no draft was written.`;
     case 'refused':
       return `${page}: the old site's order was refused by the platform (${refusalInWords(p.code ?? 'invalid-input')}); lay it out in Edit site.`;
+  }
+};
+
+/** The line about publishing the starting pages (T-956). */
+export const startingPagesPublishWords = (
+  p: NonNullable<SourceTransferDone['startingPagesPublish']>,
+  dryRun: boolean,
+): string => {
+  switch (p.outcome) {
+    case 'published':
+      return dryRun
+        ? "Home and Awards would be published, so a visitor sees the old site's order."
+        : "Home and Awards were published, so a visitor sees the old site's order.";
+    case 'already-published':
+      return "Home and Awards were already published as the old site's order.";
+    case 'not-yours-to-publish':
+      return "Your site's pages were already changed or published by a person, so nothing was published: publish from Edit site when you are ready.";
+    case 'no-site':
+      return 'The league has no site yet, so nothing was published.';
+    case 'refused':
+      return `Publishing was refused by the platform (${refusalInWords(p.code ?? 'invalid-input')}); publish from Edit site.`;
   }
 };
 
@@ -343,6 +372,9 @@ export function describeSourceTransfer(
   if (done.startingPages.length > 0) {
     lines.push('', "Your site's starting pages (Admin → Edit site):");
     for (const p of done.startingPages) lines.push(`- ${startingPageOutcomeWords(p, dryRun)}`);
+    if (done.startingPagesPublish !== undefined) {
+      lines.push(`- ${startingPagesPublishWords(done.startingPagesPublish, dryRun)}`);
+    }
   }
   lines.push('', plan.notPlaced.length === 0 ? 'Everything was placed.' : 'Could not place:');
   for (const item of plan.notPlaced) lines.push(`- ${notPlacedInWords(item)}`);

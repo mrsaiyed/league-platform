@@ -1,5 +1,5 @@
-// The home page's "Leading the way": the season's leaders in the sport's first statistic
-// (points, in basketball), per game. It reads exactly what the statistics page reads, as
+// The home page's "Leading the way": the season's leaders in points (or, in a season that
+// keeps none, its first statistic that leads a card, never minutes), per game. It reads exactly what the statistics page reads, as
 // the public viewer: a name comes from the one name function with the league's setting
 // (a youth league shows a first name and an initial), and a player of a team whose
 // numbers are staff only never reaches this file, because core takes them out first.
@@ -134,6 +134,25 @@ export async function homeLeadersStateOf(
   }
 }
 
+/** The statistic the home page leads with first when the season keeps it (the scorers). */
+const homeFirstStat = 'points';
+/** Statistics the home page never leads with: time on the court is no one's lead. */
+const neverHomeLead: ReadonlySet<string> = new Set(['minutes']);
+
+/**
+ * The one statistic "Leading the way" ranks by (fix round 1 of 2.313): points when the season
+ * keeps them, whatever order the league's columns come in (a box score taken from an old
+ * site's columns can start with minutes, 2.273); otherwise the first that leads a card, never
+ * minutes. Fouls and turnovers lead no card unless the league switches them on (S-48).
+ */
+export function homeLeadingStat(
+  statKeys: readonly string[],
+  settings: Pick<PublicStatsSettings, 'leadersForFoulsAndTurnovers'>,
+): string | undefined {
+  const leads = statKeys.filter((key) => !neverHomeLead.has(key) && leadsACard(key, settings));
+  return leads.includes(homeFirstStat) ? homeFirstStat : leads[0];
+}
+
 async function readHomeLeaders(
   store: StandingsReadStore,
   settings: PublicStatsSettings,
@@ -147,8 +166,7 @@ async function readHomeLeaders(
   };
   const table = await readStatisticsTable(store, { seasonId: input.seasonId, viewing });
   if (!table.ok) return noLeaders;
-  // Fouls and turnovers lead no card unless the league switches them on (S-48, step 2.169).
-  const measure = table.value.statKeys.find((key) => leadsACard(key, settings));
+  const measure = homeLeadingStat(table.value.statKeys, settings);
   if (measure === undefined) return noLeaders;
   const waitFor = leadersWaitFor(table.value, settings, input.seasonOver === true);
   const result = await readStatLeaders(

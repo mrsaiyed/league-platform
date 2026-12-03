@@ -137,6 +137,8 @@ export default async function LeagueLayout({
   const ownPages = ownTextPages.filter((page) => paragraphsOf(site.texts?.[page]).length > 0);
   const account = view.context.account;
   const ports = await webPorts();
+  // "Awards" in the menu while its page exists: the league's awards switch (2.313 fix 1).
+  const awardsShown = await ports.awards.awardsShown(league.id);
   const facts = await siteFactsOfThisRequest(league.id);
   const email = await signedInEmail();
   // The person's teams are read while the header is drawn, not before it: waiting for them
@@ -173,6 +175,7 @@ export default async function LeagueLayout({
         season={season}
         ownPages={ownPages}
         statsKept={statsKept}
+        awardsShown={awardsShown}
       />
       <PastSeasonLine season={season} />
       <MenuCloser />

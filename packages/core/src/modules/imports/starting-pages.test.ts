@@ -4,7 +4,7 @@
 import { pageOf, pagesDocumentMostBytes, parsePagesDocument } from '@srleagues/contracts';
 import { describe, expect, it } from 'vitest';
 import { planSiteTexts } from './plan-site-texts.ts';
-import { placeStartingPages, startingPages } from './starting-pages.ts';
+import { placeStartingPages, publishStartingPagesOf, startingPages } from './starting-pages.ts';
 
 const seasons = [
   { id: 's1', name: 'Spring 2026', current: false },
@@ -51,7 +51,14 @@ describe('the starting pages (step 2.309)', () => {
       'bracket',
       'week-awards',
       'season-awards',
+      'trophy',
     ]);
+    // The trophy where the old site had it, last of the shown blocks (fix round 1 of 2.313).
+    expect(pageOf(document, 'home').sections.find((s) => s.id === 'trophy')).toEqual({
+      id: 'trophy',
+      type: 'trophy',
+      options: { style: 'list' },
+    });
     expect(pages.home.sections[0]).toEqual({
       id: 'banner',
       type: 'banner',
@@ -124,5 +131,39 @@ describe('the starting pages (step 2.309)', () => {
     const unreadable = placeStartingPages(undefined, starting);
     expect(unreadable.next).toBeUndefined();
     expect(unreadable.outcomes.map((o) => o.outcome)).toEqual(['kept-yours', 'kept-yours']);
+  });
+
+  it('publishes only while no person has shaped the site’s pages (T-956)', () => {
+    const starting = startingPages([
+      { field: 'badge', key: 'hero_badge', season: null, value: 'B' },
+    ]);
+    const placed = { version: 1, pages: starting };
+    // Never published: no pages in the latest release, or an empty pages document.
+    expect(publishStartingPagesOf(placed, null, starting)).toBe('publish');
+    expect(publishStartingPagesOf(placed, { version: 1 }, starting)).toBe('publish');
+    expect(publishStartingPagesOf(placed, { version: 1, pages: {} }, starting)).toBe('publish');
+    // As read back from jsonb, keys reordered: still the transfer's own pages.
+    const reread = JSON.parse(
+      JSON.stringify(placed).replace(/"id":("[^"]*"),"type":("[^"]*")/g, '"type":$2,"id":$1'),
+    ) as unknown;
+    expect(publishStartingPagesOf(reread, null, starting)).toBe('publish');
+    // Already published by an earlier run: not published again.
+    expect(publishStartingPagesOf(placed, reread, starting)).toBe('already-published');
+    // A person edited a page in the draft, or saved another page: never published.
+    const edited = {
+      version: 1,
+      pages: { ...starting, awards: { sections: starting.awards.sections.slice(1) } },
+    };
+    expect(publishStartingPagesOf(edited, null, starting)).toBe('not-yours-to-publish');
+    const more = { version: 1, pages: { ...starting, standings: { sections: [] } } };
+    expect(publishStartingPagesOf(more, null, starting)).toBe('not-yours-to-publish');
+    // A person published pages of their own: never published over.
+    const theirs = { version: 1, pages: { home: { sections: [] } } };
+    expect(publishStartingPagesOf(placed, theirs, starting)).toBe('not-yours-to-publish');
+    // A draft or release that does not parse: never published.
+    expect(publishStartingPagesOf({ nonsense: true }, null, starting)).toBe('not-yours-to-publish');
+    expect(publishStartingPagesOf(placed, { nonsense: true }, starting)).toBe(
+      'not-yours-to-publish',
+    );
   });
 });
