@@ -18,7 +18,7 @@ export function ChampionCardBlock({
   if (shown === undefined) return null;
   return (
     <Section title={t('awards.champion')} kicker={shown.seasonName}>
-      <div className="champion-plate" data-block="champion-card" data-season={shown.seasonSlug}>
+      <div className="champion-plate" data-champion-plate="" data-season={shown.seasonSlug}>
         <p className="champion-plate-award" dir="auto">
           {shown.award}
         </p>

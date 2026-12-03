@@ -9,6 +9,8 @@
 // - scripts off: on Awards a text block is added, its options typed (an attacker's text in
 //   every text box of the side panel) and saved; the public awards page does not show it
 //   until Publish, then shows it, drawn as text, nothing of it run;
+// - scripts off: on Awards a trophy and a champion card are offered, added, drawn in the
+//   mirror from the season's champion and published (step 2.307 part c).
 // - scripts on: on Home a text block is added, moved up, and the banner hidden; after
 //   Publish the public home has the text and no banner, and Edit site still shows the hidden
 //   banner, marked.
@@ -327,6 +329,72 @@ if (browser && ownerState !== undefined) {
           text.slice(0, 200),
         );
         note('the attack is drawn as text', text.includes('<script>'));
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  // Step 2.307 part c: the trophy and the champion card are offered and drawn in the mirror
+  // from the season's champion (the transfer's Championship: Lakeside Owls), then published.
+  await step(
+    'scripts off: a trophy and a champion card on Awards, drawn, then published',
+    async () => {
+      const { context, page } = await owner(false);
+      try {
+        await page.goto(editor('awards', '&add=0'));
+        for (const type of ['champion-card', 'trophy']) {
+          note(
+            `the block list offers ${type} on Awards`,
+            (await page.locator(`.edit-site-types button[value="${type}"]`).count()) === 1,
+          );
+        }
+        note(
+          'the block list offers no bracket on Awards',
+          (await page.locator('.edit-site-types button[value="bracket"]').count()) === 0,
+        );
+        note(
+          'a trophy added',
+          (await press(page, page.locator('.edit-site-types button[value="trophy"]'))) === 'saved',
+        );
+        await page.goto(editor('awards', '&add=0'));
+        note(
+          'a champion card added',
+          (await press(page, page.locator('.edit-site-types button[value="champion-card"]'))) ===
+            'saved',
+        );
+        await page.goto(editor('awards'));
+        const trophy = page.locator('[data-trophy="list"]');
+        note('the mirror draws the trophy', (await trophy.count()) === 1);
+        note(
+          'the trophy names the champion',
+          (await trophy.count()) === 1 && (await trophy.innerText()).includes('Lakeside Owls'),
+        );
+        const plate = page.locator('[data-champion-plate]');
+        note(
+          'the mirror draws the champion card',
+          (await plate.count()) === 1 && (await plate.innerText()).includes('Lakeside Owls'),
+        );
+        note('the editor fits 390 wide', (await wideness(page)) <= 390);
+        await page.goto(editor('home', '&add=0'));
+        note(
+          'the block list offers the bracket, the trophy and the champion card on Home',
+          (await page
+            .locator('.edit-site-types button')
+            .evaluateAll((all) => all.map((b) => b.getAttribute('value')).join())) !== '' &&
+            (await page.locator('.edit-site-types button[value="bracket"]').count()) === 1 &&
+            (await page.locator('.edit-site-types button[value="trophy"]').count()) === 1 &&
+            (await page.locator('.edit-site-types button[value="champion-card"]').count()) === 1,
+        );
+        await page.goto(editor('awards'));
+        note(
+          'Publish',
+          (await press(page, page.getByRole('button', { name: 'Publish' }))) === 'published',
+        );
+        await page.goto(awardsPage);
+        note('published: the awards page draws the trophy', (await trophy.count()) === 1);
+        note('published: the awards page draws the champion card', (await plate.count()) === 1);
+        await page.screenshot({ path: picture('awards-trophy'), fullPage: true });
       } finally {
         await context.close();
       }

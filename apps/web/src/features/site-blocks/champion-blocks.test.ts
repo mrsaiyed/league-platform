@@ -174,24 +174,24 @@ const twoPages = parsed({
 describe('the champion card and the trophy (C-5)', () => {
   it('a document with both on Home and on Awards draws both', () => {
     const onHome = home(twoPages.pages?.home ?? defaultPages.home);
-    expect(onHome).toContain('data-block="champion-card"');
+    expect(onHome).toContain('data-champion-plate=""');
     expect(onHome).toContain('data-trophy="list"');
     expect(onHome).toContain('Harbor Champions');
     const onAwards = awards(twoPages.pages?.awards ?? defaultPages.awards);
     expect(onAwards).toContain('data-trophy="banner-wall"');
-    expect(onAwards).toContain('data-block="champion-card"');
+    expect(onAwards).toContain('data-champion-plate=""');
   });
 
   it('the card shows the newest champion, or the season the admin named: team, season, captain, roster', () => {
     const newest = home(twoPages.pages?.home ?? defaultPages.home);
-    const card = newest.slice(newest.indexOf('data-block="champion-card"'));
+    const card = newest.slice(newest.indexOf('data-champion-plate=""'));
     expect(card).toContain('data-season="fall-2026"');
     expect(newest).toContain('Fall 2026');
     expect(card).toContain('Harbor Hawks');
     expect(card).toMatch(/Ana Captain<span class="champion-card-captain" data-captain="">/);
     expect(card).toContain('Ben Player');
     const named = awards(twoPages.pages?.awards ?? defaultPages.awards);
-    const plate = named.slice(named.indexOf('data-block="champion-card"'));
+    const plate = named.slice(named.indexOf('data-champion-plate=""'));
     expect(plate).toContain('data-season="spring-2026"');
     expect(plate).toContain('Bay Owls');
   });
@@ -402,7 +402,7 @@ describe('Edit site offers the new blocks and draws them in its mirror', () => {
         frame,
       }),
     );
-    expect(homeMirror).toMatch(/data-frame="card"><section[^]*data-block="champion-card"/);
+    expect(homeMirror).toMatch(/data-frame="card"><section[^]*data-champion-plate=""/);
     expect(homeMirror).toMatch(/data-frame="trophy"><section[^]*data-trophy="list"/);
     const awardsMirror = renderToStaticMarkup(
       createElement(FramedBlocks, {
@@ -413,6 +413,6 @@ describe('Edit site offers the new blocks and draws them in its mirror', () => {
       }),
     );
     expect(awardsMirror).toContain('data-trophy="banner-wall"');
-    expect(awardsMirror).toContain('data-block="champion-card"');
+    expect(awardsMirror).toContain('data-champion-plate=""');
   });
 });
