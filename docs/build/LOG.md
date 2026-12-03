@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-03 02:33 UTC — Step 2.307 landed whole (part b, one GitHub pass and one Opus review of children's names: no finding): champion card, bracket (Home), trophy (list, banner-wall), standings division and seeds, sponsors by tier, results style; Edit site offers them; S-312, S-313 Decided for you, T-952.
+
 - 2026-12-03 02:24 UTC — Step 2.309 landed (one GitHub pass, rule 17): the transfer and the practice start write Home and Awards in the old site's order into the league's draft (never published); a re-run writes only pages the draft does not hold (T-950); S-310, S-311 Decided for you.
 
 - 2026-12-03 01:42 UTC — Step 2.305 landed (2026-12-03, the twenty-third lead): season awards beside the weekly ones (the five come with a transfer and with a new league), given, changed and removed by hand in League settings → Awards, the champion card on the Awards page (team, roster, the league's word for captain); full names and the person picker only with people.read (an editor sees names as a visitor would); migration 0064. S-305, S-306, S-309, T-944. Opus review 1 High (editors saw children's full names) fixed, strongest-model look: closed; one GitHub pass after the captain's word was mended.
