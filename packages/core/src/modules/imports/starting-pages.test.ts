@@ -52,6 +52,7 @@ describe('the starting pages (step 2.309)', () => {
       'week-awards',
       'season-awards',
       'trophy',
+      'sponsors',
     ]);
     // The trophy where the old site had it, last of the shown blocks (fix round 1 of 2.313).
     expect(pageOf(document, 'home').sections.find((s) => s.id === 'trophy')).toEqual({

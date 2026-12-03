@@ -258,7 +258,7 @@ if (browser && ownerState !== undefined) {
           .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
         note(
           `${label}: the platform's other blocks start hidden`,
-          hidden.join() === 'upcoming,leaders,sponsors,call',
+          hidden.join() === 'upcoming,leaders,call',
           hidden.join(),
         );
         // The text as sent (the badge is drawn in capitals by its style, not its words).
