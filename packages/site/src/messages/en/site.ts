@@ -4,7 +4,7 @@
 // A comment above a key is about that key or, from before the split, about the keys
 // that followed it in the one file there was.
 export const enSite = {
-  'awards.captain': '(captain)',
+  'awards.captain': '({word:teamLeader})',
   'awards.empty': 'No awards for this season yet.',
   'awards.heading': 'Awards.',
   'awards.lead': 'Each week’s awards, the newest first, then the season’s own.',
