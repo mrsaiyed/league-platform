@@ -311,7 +311,7 @@ if (browser && ownerState !== undefined) {
           .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
         note(
           "Awards in the old site's order",
-          awardIds.join() === 'champion,week-awards,season-awards',
+          awardIds.join() === 'week-awards,season-awards',
           awardIds.join(),
         );
         await page.goto(editor('awards', '&add=1'));
@@ -393,7 +393,13 @@ if (browser && ownerState !== undefined) {
           'a trophy added',
           (await press(page, page.locator('.edit-site-types button[value="trophy"]'))) === 'saved',
         );
-        // The champion card is already the first block of the starting Awards (2.313).
+        // The starting Awards has no champion card block (2.315): add one, as the trophy.
+        await page.goto(editor('awards', '&add=0'));
+        note(
+          'a champion card added',
+          (await press(page, page.locator('.edit-site-types button[value="champion-card"]'))) ===
+            'saved',
+        );
         await page.goto(editor('awards'));
         const trophy = page.locator('[data-trophy="list"]');
         note('the mirror draws the trophy', (await trophy.count()) === 1);

@@ -6,7 +6,7 @@
 // platform's other home blocks follow, hidden, for the owner to show in Edit site. Awards:
 // every week's awards, then the season's. Nothing here is one league's: what is the old
 // site's comes from the export's text (planSiteTexts' `banner`). The champion card (after the
-// number tiles; first on Awards) and the bracket (after the standings; it draws nothing
+// number tiles on Home; Awards has none, the season's awards draw it, 2.315) and the bracket (after the standings; it draws nothing
 // without one) joined in 2.313, and the trophy (the list style, last of the shown blocks, where
 // the old site had it; its 3D style is 2.310) in its fix round. Pure.
 import {
@@ -57,7 +57,6 @@ export function startingPages(
     },
     awards: {
       sections: [
-        { id: 'champion', type: 'champion-card', options: {} },
         { id: 'week-awards', type: 'awards', options: { cadence: 'round' } },
         { id: 'season-awards', type: 'awards', options: { cadence: 'season' } },
       ],
