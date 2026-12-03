@@ -4,6 +4,10 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-03 04:37 UTC — Step 2.312 landed (one GitHub pass): walk-moving-faraj.md rewritten for the published Faraj home, the Design panel and F-1 row by row; walk-an-association.md gains the school league's kind with its design and pages.
+
+- 2026-12-03 04:34 UTC — Step 2.313 landed (one GitHub pass, two fix rounds): the champion card, bracket, trophy and sponsors on Faraj's starting Home; the transfer and practice start PUBLISH the starting pages while no person has shaped the site (T-956, revising T-950); Home leads with points, never minutes; Awards in the public menu; re-run compares pages with sorted keys. S-311 changed, S-317 Decided for you.
+
 - 2026-12-03 04:13 UTC — Step 2.314 landed (one GitHub pass): Edit site's Design panel (starting design swatches, light or dark, six colors with background, fonts, corners, cards) saves the design draft, the mirror draws it, Publish publishes design and pages; unreadable text refused with the nearest readable shade. S-318, S-319 Decided for you; T-961, T-962.
 
 - 2026-12-03 03:42 UTC — Step 2.311 landed whole (part b, one GitHub pass): a design draft saved on its own and published with the pages (save_site_design_draft, site.edit); the association design (slate, navy, burnt orange; Inter and Source Sans) in startingDesignKeys; set-up shows a swatch card per kind; a new league's kind writes its design into the draft. T-958 to T-960; S-315, S-316 Decided for you; S-314 changed.
