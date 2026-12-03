@@ -316,3 +316,69 @@ describe('playerPageShown: the one rule of the page and its links (step 2.131)',
     }
   });
 });
+
+describe('readPlayerPage by stage (step 2.303, S-298)', () => {
+  const playoffLine = line(
+    newSeason,
+    'p-ada',
+    'open',
+    'staffonly',
+    { points: 13, fouls: 3 },
+    {
+      playoff: true,
+    },
+  );
+  const staged: PlayerPageStore = {
+    ...store,
+    playerGames: async (personId) =>
+      [...lines, playoffLine]
+        .filter((l) => l.personId === personId)
+        .map(({ personId: _, ...record }) => record),
+  };
+  const page = async (stage: 'regular' | 'playoff' | 'all') => {
+    const read = await readPlayerPage(staged, {
+      personId: 'p-ada',
+      pages: 'onByChoice',
+      viewing: viewing(),
+      stage,
+    });
+    if (!read.ok) throw new Error(read.error.code);
+    return read.value;
+  };
+
+  it('shows a playoff game and its points only under Playoffs and All', async () => {
+    const [regular, playoff, all] = [
+      await page('regular'),
+      await page('playoff'),
+      await page('all'),
+    ];
+    const games = (p: typeof all) => p.seasons[0]!.games.map((g) => g.gameId);
+    expect(games(regular)).not.toContain(playoffLine.gameId);
+    expect(games(playoff)).toEqual([playoffLine.gameId]);
+    expect(games(all)).toContain(playoffLine.gameId);
+    expect(regular.seasons[0]!.totals.stats['points']?.total).toBe(28);
+    expect(playoff.seasons[0]!.totals.stats['points']?.total).toBe(13);
+    expect(all.seasons[0]!.totals.stats['points']?.total).toBe(41);
+  });
+
+  it("adds a season's regular season and playoffs up to all, game for game", async () => {
+    const [regular, playoff, all] = [
+      await page('regular'),
+      await page('playoff'),
+      await page('all'),
+    ];
+    for (const at of [0, 1]) {
+      const [r, p, a] = [regular, playoff, all].map((x) => x.seasons[at]!.totals);
+      expect(r!.gamesPlayed + p!.gamesPlayed).toBe(a!.gamesPlayed);
+      expect(r!.seconds.total + p!.seconds.total).toBe(a!.seconds.total);
+      for (const key of Object.keys(a!.stats)) {
+        expect((r!.stats[key]?.total ?? 0) + (p!.stats[key]?.total ?? 0)).toBe(
+          a!.stats[key]!.total,
+        );
+      }
+    }
+    expect(regular.career.stats['points']!.total + playoff.career.stats['points']!.total).toBe(
+      all.career.stats['points']!.total,
+    );
+  });
+});

@@ -19,6 +19,7 @@ export type PublicScheduleQueries = Pick<
   | 'withTransaction'
   | 'findLeagueTimeZone'
   | 'listPublicSchedule'
+  | 'listPublicBracket'
   | 'findPublicGameFacts'
   | 'listSettingValues'
 >;
@@ -51,6 +52,10 @@ export function databasePublicSchedule(
     scheduleOf: async (leagueId, seasonId, today) =>
       isId(seasonId)
         ? inLeague(leagueId, (scope) => database.listPublicSchedule(scope, seasonId, today))
+        : undefined,
+    bracketOf: async (leagueId, seasonId) =>
+      isId(seasonId)
+        ? inLeague(leagueId, (scope) => database.listPublicBracket(scope, seasonId))
         : undefined,
     gameFactsOf: async (leagueId, seasonId, gameId) =>
       isId(seasonId) && isId(gameId)

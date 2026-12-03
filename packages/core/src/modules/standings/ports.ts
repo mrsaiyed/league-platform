@@ -41,6 +41,8 @@ export type NewAdjustment = {
   readonly pairedWith?: string;
   /** The game overturned, on both halves of an overturned result (S-85). */
   readonly gameId?: string;
+  /** The game whose ruled forfeit this sets, on both halves (S-300, 0062): a transfer's only. */
+  readonly ruledForfeitGameId?: string;
 };
 
 /** How a coin flip was made (S-89): flipped at the table and typed in, or drawn by the server. */
@@ -94,18 +96,26 @@ export type StandingsStore = {
   readonly listAdjustments: (seasonId: string) => Promise<readonly SeasonAdjustment[]>;
   /** Adds an adjustment to the season's: its id. The team must be one of the season's. */
   readonly addAdjustment: (seasonId: string, adjustment: NewAdjustment) => Promise<string>;
+  /** Whether the game has ever had a ruled forfeit's adjustments, binned or not (S-300, M1). */
+  readonly hadRuledForfeitAdjustments: (gameId: string) => Promise<boolean>;
   /**
    * Moves the season's adjustment to the bin (T-45), and the other half of its pair with
    * it (T-307): false if it is not there or already in it.
    */
   readonly binAdjustment: (seasonId: string, adjustmentId: string) => Promise<boolean>;
   /**
-   * An adjustment in the bin, either half of a pair: its season and the game an
-   * overturn rules on (null for none). Undefined if it is not there or not in the bin.
+   * An adjustment in the bin, either half of a pair: its season, the game an overturn
+   * rules on and the game whose ruled forfeit it sets (S-300; null for none). Undefined
+   * if it is not there or not in the bin.
    */
-  readonly findBinnedAdjustment: (
-    adjustmentId: string,
-  ) => Promise<{ readonly seasonId: string; readonly gameId: string | null } | undefined>;
+  readonly findBinnedAdjustment: (adjustmentId: string) => Promise<
+    | {
+        readonly seasonId: string;
+        readonly gameId: string | null;
+        readonly ruledForfeitGameId: string | null;
+      }
+    | undefined
+  >;
   /**
    * Brings the season's adjustment back from the bin, and the other half of its pair with
    * it (T-307): the ids brought back, none if it is not there or not in the bin.
@@ -157,7 +167,7 @@ export type StandingsTx = CommandTx & {
   readonly standings: StandingsStore;
   readonly games: Pick<
     GamesStore,
-    'findSeason' | 'listDecided' | 'listDecidedLines' | 'seasonArchived' | 'addCorrection'
+    'find' | 'findSeason' | 'listDecided' | 'listDecidedLines' | 'seasonArchived' | 'addCorrection'
   >;
   readonly scoringSessions: Pick<ScoringSessionsStore, 'lockGame'>;
   readonly access: AccessReader;

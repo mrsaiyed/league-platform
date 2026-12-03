@@ -712,6 +712,13 @@ export async function seededLeague(
       twoLeaguesSponsorKey,
     ],
   );
+  // Its season's bracket (0063): one slot, its team against the first seed, on its game.
+  await pglite.query(
+    `insert into bracket_slots (league_id, season_id, round, position, home_kind, home_team_id,
+       away_kind, away_seed, game_id)
+     values ($1, $2, 1, 1, 'team', $3, 'seed', 1, $4)`,
+    [leagueId, seasonId, teamId, gameId],
+  );
   // Its game's plays from the old site (0057): one play naming its person, marked.
   await pglite.query(
     `insert into old_site_plays (league_id, game_id, plays) values ($1, $2, $3::jsonb)`,

@@ -49,14 +49,28 @@ import {
   getScheduleDraft,
   moveDraftGame,
   keepForfeitOldScore,
+  keepSourceTransferRecord,
+  leftBehindRecord,
+  type LeftBehind,
+  keepRuledForfeit,
+  keepRuledForfeitAdjustments,
+  ruledForfeitReason,
+  type ForfeitNumbers,
   markDayNotRecorded,
+  markPlayoffRound,
+  setBracket,
   planSourceTransfer,
   publishSchedule,
   readSeasonRules,
   recordForfeit,
+  setLeagueTexts,
+  type SiteTextOutcome,
   setBoxScore,
   setSeasonRules,
   sourceGameId,
+  sourceBracket,
+  type PlannedSourceGame,
+  sourcePlayoffReason,
   sourceRoundLabel,
   sourceStatisticsNamed,
   sourceSeasonStatistics,
@@ -69,6 +83,7 @@ import {
   type CommandDeps,
   type ContentTx,
   type OldSitePlaysTx,
+  type ImportsTx,
   type GamesTx,
   type LeaguesTx,
   type PeopleTx,
@@ -95,6 +110,7 @@ import {
   activityLogStore,
   contentStore,
   oldSitePlaysStore,
+  importsStore,
   divisionsStore,
   gamesStore,
   jobsStore,
@@ -113,7 +129,8 @@ type Tx = LeaguesTx &
   TeamsTx &
   PeopleTx &
   ContentTx &
-  OldSitePlaysTx;
+  OldSitePlaysTx &
+  ImportsTx;
 
 /** A hosted database, opened (openLeagueMakingTarget): the transfer closes neither part. */
 export type SourceTransferTarget = {
@@ -185,6 +202,18 @@ export type SourceTransferWork = {
   readonly waiting?: readonly { readonly table: string; readonly rows: number }[];
   /** True: look and say, change nothing. */
   readonly dryRun: boolean;
+  /**
+   * What the reader kept and counted (step 2.288): a run that writes keeps it, with the
+   * plan's left-behind text keys, as this transfer's record.
+   */
+  readonly leftBehind?: LeftBehind;
+  /** The export's name, kept on the record. */
+  readonly exportName?: string;
+  /**
+   * How a game the old site scored and then ruled a forfeit counts (S-300): as the old site
+   * counted (the default), or not counted. A re-run with the other answer is refused.
+   */
+  readonly forfeitNumbers?: ForfeitNumbers;
   readonly clock?: Clock;
   /**
    * Called once a season's games are in its schedule draft, before it is published: where a
@@ -199,7 +228,12 @@ export type SourceTransferProblem =
   /** The league is published: the transfer goes only into a league nobody can see yet. */
   | 'league-published'
   /** The league holds seasons, teams or people the transfer did not make (T-608). */
-  | 'league-has-own-rows';
+  | 'league-has-own-rows'
+  /**
+   * An earlier run brought the old site's ruled forfeits with the other answer to "count the
+   * old site's numbers?" (S-300): nothing is changed; one game is changed by hand.
+   */
+  | 'forfeit-numbers-differ';
 
 export type SourceTransferOutcome =
   | {
@@ -207,6 +241,8 @@ export type SourceTransferOutcome =
       readonly problem: SourceTransferProblem;
       /** What was done before it stopped, when it stopped part-way (the league was published). */
       readonly done?: SourceTransferDone;
+      /** For forfeit-numbers-differ: the games an earlier run brought the other way. */
+      readonly games?: readonly string[];
     }
   | {
       readonly ok: true;
@@ -214,6 +250,8 @@ export type SourceTransferOutcome =
       readonly league: { readonly name: string; readonly status: string };
       readonly plan: SourceTransferPlan;
       readonly done: SourceTransferDone;
+      /** The record this run kept of what did not come across (step 2.288), when it wrote one. */
+      readonly recordId?: string;
     };
 
 type Counter = { -readonly [K in keyof SourceTransferCounts]: number };
@@ -325,7 +363,34 @@ export async function transferSourceExport(
       fallback: statisticsKept(startingNamed, startingRules),
     }),
     ...(options.waiting === undefined ? {} : { waiting: options.waiting }),
+    forfeitNumbers: options.forfeitNumbers ?? 'as-old-site',
   });
+
+  // The owner's answer to "count the old site's numbers?" (S-300) must be the earlier run's:
+  // a game an earlier run brought the other way (a forfeit keeping its old score, or a
+  // played game keeping the ruling) refuses the run before anything changes. Only a
+  // transfer sets either, and a change of the game's result clears it.
+  const otherWay = await q<{ home: string; away: string }>(
+    `select h.name as home, a.name as away
+     from games g
+     join teams h on h.league_id = g.league_id and h.id = g.home_team_id
+     join teams a on a.league_id = g.league_id and a.id = g.away_team_id
+     where g.league_id = $1 and g.deleted_at is null
+       and ${
+         (options.forfeitNumbers ?? 'as-old-site') === 'as-old-site'
+           ? "g.status = 'forfeit' and g.forfeit_old_home_score is not null"
+           : "g.status = 'final' and g.ruled_forfeit_team_id is not null"
+       }
+     order by g.starts_at, g.id`,
+    [],
+  );
+  if (otherWay.length > 0) {
+    return {
+      ok: false,
+      problem: 'forfeit-numbers-differ',
+      games: otherWay.map((g) => `${g.home} v ${g.away}`),
+    };
+  }
 
   // Every row's id, worked out before anything is looked at (T-608).
   const idOf = (kind: SourceTransferRowKind, key: string) => sourceTransferId(leagueId, kind, key);
@@ -396,7 +461,9 @@ export async function transferSourceExport(
   // past ones among them, left running: the transfer never finishes a season.
   const seasonsShown: string[] = [];
   const seasonsLeftRunning: string[] = [];
+  const siteTexts: SiteTextOutcome[] = [];
   const done = () => ({
+    siteTexts,
     made,
     found,
     skipped,
@@ -438,6 +505,7 @@ export async function transferSourceExport(
           people: peopleStore(scope),
           content: contentStore(scope),
           oldSitePlays: oldSitePlaysStore(scope),
+          imports: importsStore(scope),
           clock,
         })),
       ),
@@ -642,6 +710,51 @@ export async function transferSourceExport(
       const gamesReady = new Set<string>();
       let toPublish = 0;
       const gameName = (label: string) => `${season.name}, ${label}`;
+      /**
+       * A ruled forfeit counted as played (S-300): if the score does not already give the
+       * ruled result, two standings adjustments setting it (the team ruled against loses,
+       * the other wins), then the ruling kept on the game. Both only while the game has no
+       * kept ruling (fix round 1, M1): the adjustments name the game (0062), so a run cut
+       * off between the two never makes them twice, and once the ruling is kept no run
+       * adds them again, even after the owner took one off or emptied it from the bin.
+       */
+      const keepRuling = async (
+        gameId: string,
+        inSeason: string,
+        label: string,
+        ruled: { readonly forfeitingTeamSourceId: string },
+        week: number,
+      ) => {
+        const loser = teamIdOf.get(ruled.forfeitingTeamSourceId) ?? '';
+        const marked = await q<{ ruled: string | null }>(
+          `select ruled_forfeit_team_id as ruled from games where league_id = $1 and id = $2`,
+          [gameId],
+        );
+        const g = marked[0];
+        if (g === undefined || g.ruled !== null) return;
+        // A playoff week's game (step 2.302 part b, S-298) is not in the standings, which
+        // count the regular season only: its ruling is kept on the game, with no standings
+        // adjustment, which would change the regular season's records (lane 2.303's merge).
+        const added = season.playoffWeeks.includes(week)
+          ? ({ ok: true } as const)
+          : await keepRuledForfeitAdjustments(
+              as,
+              {
+                seasonId: inSeason,
+                gameId,
+                forfeitingTeamId: loser,
+                reason: ruledForfeitReason(gameName(label)),
+              },
+              deps,
+            );
+        if (!added.ok) {
+          refused.push({ what: 'result', name: gameName(label), code: added.error.code });
+          return;
+        }
+        const kept = await keepRuledForfeit(as, { gameId, forfeitingTeamId: loser }, deps);
+        if (!kept.ok)
+          refused.push({ what: 'result', name: gameName(label), code: kept.error.code });
+      };
       // Rounds (step 2.273): each source week a round of the season, "Week N", dated its
       // first game's day, added to the draft once (by an id of its own, T-608) and published
       // with its games. A round the admin has touched is theirs (T-825, as T-824 for a
@@ -911,6 +1024,17 @@ export async function transferSourceExport(
             if (!kept.ok)
               refused.push({ what: 'result', name: gameName(game.label), code: kept.error.code });
           }
+          // A run stopped between a ruled forfeit's box score and its ruling (S-300): a
+          // re-run keeps the ruling and its adjustment now, once, on an uncorrected game.
+          if (
+            write &&
+            result.kind === 'box-score' &&
+            result.ruledForfeit !== undefined &&
+            row.status === 'final' &&
+            !row.corrected
+          ) {
+            await keepRuling(gameId, seasonId, game.label, result.ruledForfeit, game.week);
+          }
           continue;
         }
         if (!write) {
@@ -979,9 +1103,105 @@ export async function transferSourceExport(
             },
             deps,
           );
+          // Played, then ruled a forfeit, counted as the old site counted (S-300): the game
+          // keeps the ruling and its result is set to it by a standings adjustment.
+          if (r.ok && result.ruledForfeit !== undefined) {
+            await keepRuling(gameId, seasonId, game.label, result.ruledForfeit, game.week);
+          }
         }
         if (r.ok) made.results += 1;
         else refused.push({ what: 'result', name: gameName(game.label), code: r.error.code });
+      }
+
+      // Playoffs (step 2.302 part b, S-298): each week the old site marks playoffs has its
+      // round marked "Playoffs", after the results, so its games are the playoff stage and
+      // the standings count the regular season only. Once per round: a round whose mark
+      // anyone has set or taken off (its activity names it) is left as it is, so a re-run
+      // changes nothing and an admin's unmarking stands (T-825).
+      for (const week of season.playoffWeeks) {
+        const roundId = roundIdOf.get(week);
+        if (!write || roundId === undefined) continue;
+        const marked =
+          (
+            await q<{ one: number }>(
+              `select 1 as one from activity_log a
+               where a.league_id = $1 and a.target_type = 'season' and a.target_id = $2
+                 and a.action = 'standings.mark_playoff_round'
+                 and a.details ->> 'round' = $3`,
+              [seasonId, roundId],
+            )
+          ).length > 0;
+        if (marked) continue;
+        const r = await markPlayoffRound(
+          as,
+          { seasonId, roundId, playoff: true, reason: sourcePlayoffReason },
+          deps,
+        );
+        if (!r.ok && r.error.code !== 'round-has-no-games') {
+          refused.push({
+            what: 'schedule',
+            name: gameName(sourceRoundLabel(week)),
+            code: r.error.code,
+          });
+        }
+      }
+
+      // The bracket (step 2.304 part b, S-303): the old site's last playoff week's games 1
+      // and 2 are the semifinals, each between its game's two teams, and game 3 the final,
+      // between their winners; an earlier marked week stays a week. Laid out once: a season
+      // whose bracket anyone has laid out or changed (its activity names it) is left as it
+      // is, so a re-run changes nothing and an admin's bracket stands (T-825).
+      const bracket = sourceBracket(season, games);
+      if (write && bracket !== undefined) {
+        const laidOut =
+          (
+            await q<{ one: number }>(
+              `select 1 as one from activity_log a
+               where a.league_id = $1 and a.target_type = 'season' and a.target_id = $2
+                 and a.action = 'scheduling.set_bracket'`,
+              [seasonId],
+            )
+          ).length > 0;
+        const ready = [...bracket.semifinals, ...(bracket.final ? [bracket.final] : [])].every(
+          (g) => gamesReady.has(g.sourceId),
+        );
+        if (!laidOut && ready) {
+          const semifinal = (game: PlannedSourceGame, position: number) => ({
+            round: 1,
+            position,
+            home: { kind: 'team' as const, teamId: teamIdOf.get(game.homeTeamSourceId) ?? '' },
+            away: { kind: 'team' as const, teamId: teamIdOf.get(game.awayTeamSourceId) ?? '' },
+            gameId: gameIds.get(game.sourceId) ?? null,
+          });
+          const r = await setBracket(
+            as,
+            {
+              seasonId,
+              slots: [
+                semifinal(bracket.semifinals[0], 1),
+                semifinal(bracket.semifinals[1], 2),
+                {
+                  round: 2,
+                  position: 1,
+                  home: { kind: 'winner', round: 1, position: 1 },
+                  away: { kind: 'winner', round: 1, position: 2 },
+                  gameId:
+                    bracket.final === undefined
+                      ? null
+                      : (gameIds.get(bracket.final.sourceId) ?? null),
+                },
+              ],
+            },
+            deps,
+          );
+          if (!r.ok) {
+            refused.push({
+              what: 'schedule',
+              name: gameName(sourceRoundLabel(season.playoffWeeks.at(-1) ?? 0)),
+              code: r.error.code,
+            });
+          }
+        }
       }
 
       // Ready to show once the league is published (S-226, T-823). Only what nobody has
@@ -1281,7 +1501,96 @@ export async function transferSourceExport(
     for (const person of plan.people) {
       if (!peopleTried.has(person.sourceId)) skipped.people += 1;
     }
-    return { ok: true, league: { name: league.name, status: league.status }, plan, done: done() };
+    // The old site's text (step 2.286, T-939, S-299): Description, About and Contact link
+    // from the newest season's about_intro, about_text and instagram_url, only where the
+    // league's field is still empty: what the owner typed is never overwritten. One save
+    // through the owner's own command (setLeagueTexts), naming the version it read (T-46).
+    if (plan.siteTexts.fill.length > 0) {
+      const row = (
+        await q<{
+          site_description: string | null;
+          site_about: string | null;
+          site_rules: string | null;
+          site_contact_link: string | null;
+          site_show_contact_email: boolean;
+          version: number;
+        }>(
+          `select site_description, site_about, site_rules, site_contact_link,
+                  site_show_contact_email, version
+           from leagues where id = $1`,
+          [],
+        )
+      )[0];
+      const now = {
+        description: row?.site_description ?? null,
+        about: row?.site_about ?? null,
+        contactLink: row?.site_contact_link ?? null,
+      };
+      // A field ever filled or edited (by an earlier run or by the owner) is the owner's
+      // from then on: emptied, it stays empty (fix round 1, M2; T-939). The league's own
+      // log says which: every save of its words names the fields it changed.
+      const touched = new Set(
+        (
+          await q<{ changed: string | null }>(
+            `select details ->> 'changed' as changed from activity_log
+             where league_id = $1 and action = 'leagues.set_texts'`,
+            [],
+          )
+        ).flatMap((r) => (r.changed ?? '').split(',')),
+      );
+      const next = { ...now };
+      const filling: SiteTextOutcome[] = [];
+      for (const t of plan.siteTexts.fill) {
+        const base = { field: t.field, key: t.key, season: t.season };
+        const there = now[t.field];
+        if (there === t.value) siteTexts.push({ ...base, outcome: 'already' });
+        else if (there !== null) siteTexts.push({ ...base, outcome: 'kept-yours' });
+        else if (touched.has(t.field)) siteTexts.push({ ...base, outcome: 'emptied-by-you' });
+        else {
+          next[t.field] = t.value;
+          filling.push({ ...base, outcome: 'filled' });
+        }
+      }
+      if (filling.length > 0 && write && row !== undefined) {
+        const r = await setLeagueTexts(
+          as,
+          {
+            description: next.description ?? '',
+            about: next.about ?? '',
+            contactLink: next.contactLink ?? '',
+            rules: row.site_rules ?? '',
+            showContactEmail: row.site_show_contact_email,
+            version: row.version,
+          },
+          deps,
+        );
+        for (const f of filling) {
+          siteTexts.push(r.ok ? f : { ...f, outcome: 'refused', code: r.error.code });
+        }
+      } else siteTexts.push(...filling);
+    }
+    // What did not come across (step 2.288): kept in the database, so nothing depends on the
+    // owner keeping the export file.
+    let recordId: string | undefined;
+    if (write && options.leftBehind !== undefined) {
+      const kept = await keepSourceTransferRecord(
+        as,
+        {
+          fileName: options.exportName ?? null,
+          record: leftBehindRecord(plan, options.leftBehind),
+        },
+        deps,
+      );
+      if (!kept.ok) throw new Error(`The transfer's record was not kept: ${kept.error.code}.`);
+      recordId = kept.value.recordId;
+    }
+    return {
+      ok: true,
+      league: { name: league.name, status: league.status },
+      plan,
+      done: done(),
+      ...(recordId === undefined ? {} : { recordId }),
+    };
   } catch (error) {
     if (error instanceof LeaguePublishedDuringRun) {
       return { ok: false, problem: 'league-published', done: done() };

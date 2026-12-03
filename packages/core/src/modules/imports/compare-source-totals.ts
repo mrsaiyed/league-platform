@@ -5,7 +5,7 @@
 // source-totals-words.ts. No league is named here.
 import type { NotPlaced } from './plan-source-transfer.ts';
 import { sourceGameLabel, sourceMinutesSlug, sourceStatisticKeys } from './plan-source-transfer.ts';
-import type { SourceData } from './source-export-types.ts';
+import type { SourceData, SourceGame } from './source-export-types.ts';
 
 /** A team's standings row on the platform. */
 export type PlatformTeamTotals = {
@@ -29,9 +29,29 @@ export type PlatformPlayerTotals = {
 
 /** What the platform holds for the rows the transfer made (a row not there is left out). */
 export type PlatformTotals = {
+  /** The standings rows: the regular season only (S-298). */
   readonly teams: readonly PlatformTeamTotals[];
+  /** The stored season totals: every final game, the playoffs included ("All"). */
   readonly players: readonly PlatformPlayerTotals[];
+  /**
+   * The season totals of each stage, worked out from the games' lines as the statistics
+   * pages' "Regular season" and "Playoffs" do (step 2.302 part b, S-298). Left out: only
+   * "All" is checked.
+   */
+  readonly playersByStage?: {
+    readonly regular: readonly PlatformPlayerTotals[];
+    readonly playoff: readonly PlatformPlayerTotals[];
+  };
+  /**
+   * The source games the platform keeps as played with the old site's ruling (S-300, the
+   * owner's default): their score counts in the teams' points as played, the ruling sets
+   * the win and the loss. Absent or empty: every ruled forfeit counts no points.
+   */
+  readonly ruledCountedAsPlayed?: readonly string[];
 };
+
+/** The part of a season a player's numbers were counted over (S-298). */
+export type TotalsStage = 'all' | 'regular' | 'playoff';
 
 /** What is compared: a record or count, a statistic's key, or the row itself being there. */
 export type TotalsWhat =
@@ -48,6 +68,11 @@ export type TotalsWhat =
 export type TotalsDifference = {
   readonly scope: 'team' | 'player';
   readonly season: string;
+  /**
+   * What the numbers count (step 2.302 part b): a team's record is the regular season's
+   * (the standings); a player's numbers are "all", "regular" or "playoff".
+   */
+  readonly stage: TotalsStage;
   /** The team's or the player's name as the export has it. */
   readonly name: string;
   readonly what: TotalsWhat;
@@ -79,6 +104,8 @@ export type SourceTotalsCheck = {
   readonly differences: readonly TotalsDifference[];
   /** True when there is no difference nothing explains (the export and the platform agree). */
   readonly agrees: boolean;
+  /** How many ruled forfeits were counted as played, as the owner chose (S-300). */
+  readonly ruledCountedAsPlayed: number;
 };
 
 type TeamCount = {
@@ -112,6 +139,8 @@ export function compareSourceTotals(
   const seasonLabel = new Map(data.seasons.map((s) => [s.id, s.label]));
   const labelOf = (id: string) => seasonLabel.get(id) ?? id;
   const key = (a: string, b: string) => `${a}/${b}`;
+  const countedAsPlayed = new Set(platform.ruledCountedAsPlayed ?? []);
+  let ruledCountedAsPlayed = 0;
 
   // Teams.
   const teamCount = new Map<string, TeamCount>(
@@ -120,8 +149,12 @@ export function compareSourceTotals(
       { games: 0, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0 },
     ]),
   );
+  // The weeks each season's old site marks playoffs: their games are the playoff stage.
+  const playoffWeeks = new Map(data.seasons.map((s) => [s.id, new Set(s.playoffWeeks)]));
+  const inPlayoffs = (game: SourceGame) => playoffWeeks.get(game.seasonId)?.has(game.week) === true;
   for (const game of data.games) {
-    if (!game.final) continue;
+    // The standings count the regular season only (S-298), as the old site's do.
+    if (!game.final || inPlayoffs(game)) continue;
     const home = teamCount.get(game.homeTeamId);
     const away = teamCount.get(game.awayTeamId);
     if (home === undefined || away === undefined) continue;
@@ -132,6 +165,14 @@ export function compareSourceTotals(
       const winner = forfeiter === home ? away : home;
       forfeiter.losses += 1;
       winner.wins += 1;
+      // The owner chose to count this game's numbers as played (S-300): its points count.
+      if (countedAsPlayed.has(game.id) && game.score !== null) {
+        ruledCountedAsPlayed += 1;
+        home.pointsFor += game.score.home;
+        home.pointsAgainst += game.score.away;
+        away.pointsFor += game.score.away;
+        away.pointsAgainst += game.score.home;
+      }
       continue;
     }
     if (game.score === null) continue;
@@ -159,40 +200,46 @@ export function compareSourceTotals(
   );
   const teamNameOf = new Map(data.teams.map((t) => [t.id, t.name]));
   const columnSlug = new Map(data.statDefinitions.map((d) => [d.id, d.slug]));
-  const playerCount = new Map<string, PlayerCount>();
-  for (const player of data.players) {
-    playerCount.set(key(player.seasonId, player.personId), {
-      name: player.name.trim(),
-      games: new Set(),
-      forfeits: new Set(),
-      seconds: 0,
-      stats: {},
-      forfeitSeconds: 0,
-      forfeitStats: {},
-    });
-  }
-  for (const line of data.gameStats) {
-    if (!finalGames.has(line.gameId)) continue;
-    const registration = registrations.get(line.playerId);
-    if (registration === undefined) continue;
-    const count = playerCount.get(key(registration.seasonId, registration.personId));
-    const slug = columnSlug.get(line.statDefinitionId);
-    if (count === undefined || slug === undefined) continue;
-    const statKey = sourceStatisticKeys[slug];
-    const inForfeit = forfeitGames.has(line.gameId);
-    if (slug === sourceMinutesSlug) {
-      const seconds = Math.round(line.value * 60);
-      count.seconds += seconds;
-      if (inForfeit) count.forfeitSeconds += seconds;
-    } else if (statKey === undefined)
-      continue; // a column the platform has no place for
-    else {
-      count.stats[statKey] = (count.stats[statKey] ?? 0) + line.value;
-      if (inForfeit) count.forfeitStats[statKey] = (count.forfeitStats[statKey] ?? 0) + line.value;
+  const playoffGames = new Set(data.games.filter(inPlayoffs).map((g) => g.id));
+  const countPlayers = (stage: TotalsStage): Map<string, PlayerCount> => {
+    const playerCount = new Map<string, PlayerCount>();
+    for (const player of data.players) {
+      playerCount.set(key(player.seasonId, player.personId), {
+        name: player.name.trim(),
+        games: new Set(),
+        forfeits: new Set(),
+        seconds: 0,
+        stats: {},
+        forfeitSeconds: 0,
+        forfeitStats: {},
+      });
     }
-    count.games.add(line.gameId);
-    if (inForfeit) count.forfeits.add(line.gameId);
-  }
+    for (const line of data.gameStats) {
+      if (!finalGames.has(line.gameId)) continue;
+      if (stage !== 'all' && playoffGames.has(line.gameId) !== (stage === 'playoff')) continue;
+      const registration = registrations.get(line.playerId);
+      if (registration === undefined) continue;
+      const count = playerCount.get(key(registration.seasonId, registration.personId));
+      const slug = columnSlug.get(line.statDefinitionId);
+      if (count === undefined || slug === undefined) continue;
+      const statKey = sourceStatisticKeys[slug];
+      const inForfeit = forfeitGames.has(line.gameId);
+      if (slug === sourceMinutesSlug) {
+        const seconds = Math.round(line.value * 60);
+        count.seconds += seconds;
+        if (inForfeit) count.forfeitSeconds += seconds;
+      } else if (statKey === undefined)
+        continue; // a column the platform has no place for
+      else {
+        count.stats[statKey] = (count.stats[statKey] ?? 0) + line.value;
+        if (inForfeit)
+          count.forfeitStats[statKey] = (count.forfeitStats[statKey] ?? 0) + line.value;
+      }
+      count.games.add(line.gameId);
+      if (inForfeit) count.forfeits.add(line.gameId);
+    }
+    return playerCount;
+  };
 
   const differences: TotalsDifference[] = [];
   let teamsChecked = 0;
@@ -207,6 +254,7 @@ export function compareSourceTotals(
       differences.push({
         scope: 'team',
         season,
+        stage: 'regular',
         name: team.name,
         what,
         source,
@@ -229,58 +277,69 @@ export function compareSourceTotals(
   }
 
   let playersChecked = 0;
-  for (const [id, expected] of playerCount) {
-    const [seasonId = '', personId = ''] = id.split('/');
-    const row = platform.players.find(
-      (p) => p.seasonSourceId === seasonId && p.personSourceId === personId,
-    );
-    const season = labelOf(seasonId);
-    const add = (what: TotalsWhat, source: number | null, other: number | null) =>
-      differences.push({
-        scope: 'player',
-        season,
-        name: expected.name,
-        what,
-        source,
-        platform: other,
-        explainedBy: [
-          ...explainPlayer(notPlaced, season, expected.name, what),
-          ...(!forfeitExplains(expected, what, source, other)
-            ? []
-            : [...expected.forfeits]
-          ).flatMap((gameId): ForfeitLinesNotCounted[] => {
-            const game = forfeitGames.get(gameId);
-            return game === undefined
+  const stages: [TotalsStage, readonly PlatformPlayerTotals[]][] = [
+    ['all', platform.players],
+    ...(platform.playersByStage === undefined
+      ? []
+      : ([
+          ['regular', platform.playersByStage.regular],
+          ['playoff', platform.playersByStage.playoff],
+        ] as [TotalsStage, readonly PlatformPlayerTotals[]][])),
+  ];
+  for (const [stage, rows] of stages) {
+    const playerCount = countPlayers(stage);
+    for (const [id, expected] of playerCount) {
+      const [seasonId = '', personId = ''] = id.split('/');
+      const row = rows.find((p) => p.seasonSourceId === seasonId && p.personSourceId === personId);
+      const season = labelOf(seasonId);
+      const add = (what: TotalsWhat, source: number | null, other: number | null) =>
+        differences.push({
+          scope: 'player',
+          season,
+          stage,
+          name: expected.name,
+          what,
+          source,
+          platform: other,
+          explainedBy: [
+            ...explainPlayer(notPlaced, season, expected.name, what),
+            ...(!forfeitExplains(expected, what, source, other)
               ? []
-              : [
-                  {
-                    kind: 'forfeit-lines-not-counted',
-                    season,
-                    game: sourceGameLabel(teamNameOf, game),
-                  },
-                ];
-          }),
-        ],
-      });
-    const nothing = expected.games.size === 0 && expected.seconds === 0;
-    if (row === undefined) {
-      if (!nothing) {
-        playersChecked += 1;
-        add('row', expected.games.size, null);
+              : [...expected.forfeits]
+            ).flatMap((gameId): ForfeitLinesNotCounted[] => {
+              const game = forfeitGames.get(gameId);
+              return game === undefined
+                ? []
+                : [
+                    {
+                      kind: 'forfeit-lines-not-counted',
+                      season,
+                      game: sourceGameLabel(teamNameOf, game),
+                    },
+                  ];
+            }),
+          ],
+        });
+      const nothing = expected.games.size === 0 && expected.seconds === 0;
+      if (row === undefined) {
+        if (!nothing) {
+          if (stage === 'all') playersChecked += 1;
+          add('row', expected.games.size, null);
+        }
+        continue;
       }
-      continue;
+      if (stage === 'all') playersChecked += 1;
+      const pairs: [TotalsWhat, number, number][] = [
+        ['games-played', expected.games.size, row.gamesPlayed],
+        ['seconds-played', expected.seconds, row.secondsPlayed],
+        ...statKeys.map((k): [TotalsWhat, number, number] => [
+          k,
+          expected.stats[k] ?? 0,
+          row.stats[k] ?? 0,
+        ]),
+      ];
+      for (const [what, source, other] of pairs) if (source !== other) add(what, source, other);
     }
-    playersChecked += 1;
-    const pairs: [TotalsWhat, number, number][] = [
-      ['games-played', expected.games.size, row.gamesPlayed],
-      ['seconds-played', expected.seconds, row.secondsPlayed],
-      ...statKeys.map((k): [TotalsWhat, number, number] => [
-        k,
-        expected.stats[k] ?? 0,
-        row.stats[k] ?? 0,
-      ]),
-    ];
-    for (const [what, source, other] of pairs) if (source !== other) add(what, source, other);
   }
 
   return {
@@ -288,6 +347,7 @@ export function compareSourceTotals(
     playersChecked,
     differences,
     agrees: differences.every((d) => d.explainedBy.length > 0),
+    ruledCountedAsPlayed,
   };
 }
 

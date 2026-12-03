@@ -7,6 +7,8 @@ import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 export type GameTransferNotes = {
   readonly dayNotRecorded: boolean;
   readonly forfeitOldScore: { readonly home: number; readonly away: number } | null;
+  /** A played game the old site ruled a forfeit, counted as played (S-300), while it is final. */
+  readonly ruledForfeitCounted: boolean;
 };
 
 export async function findGameTransferNotes(
@@ -15,7 +17,13 @@ export async function findGameTransferNotes(
 ): Promise<GameTransferNotes> {
   const row = await transactionOf(scope)
     .selectFrom('games')
-    .select(['day_not_recorded', 'status', 'forfeit_old_home_score', 'forfeit_old_away_score'])
+    .select([
+      'day_not_recorded',
+      'status',
+      'forfeit_old_home_score',
+      'forfeit_old_away_score',
+      'ruled_forfeit_team_id',
+    ])
     .where('league_id', '=', scope.leagueId)
     .where('id', '=', gameId)
     .executeTakeFirst();
@@ -25,5 +33,6 @@ export async function findGameTransferNotes(
     dayNotRecorded: row?.day_not_recorded === true,
     forfeitOldScore:
       row?.status === 'forfeit' && home !== null && away !== null ? { home, away } : null,
+    ruledForfeitCounted: row?.status === 'final' && row.ruled_forfeit_team_id !== null,
   };
 }

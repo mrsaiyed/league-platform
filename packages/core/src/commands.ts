@@ -47,6 +47,7 @@ import {
   listScoringOffers,
   markDayNotRecorded,
   keepForfeitOldScore,
+  keepRuledForfeit,
   markNotStarted,
   openScoringSession,
   postponeGame,
@@ -148,6 +149,7 @@ import {
   createCourt,
   createVenue,
   discardScheduleDraft,
+  getBracket,
   getScheduleDraft,
   listVenues,
   moveDraftGame,
@@ -163,6 +165,7 @@ import {
   renameDraftRound,
   restoreCourt,
   restoreVenue,
+  setBracket,
   setDraftRecording,
   startScheduleGeneration,
   swapDraftGames,
@@ -175,6 +178,7 @@ import {
   listAdjustments,
   markPlayoffRound,
   overturnResult,
+  keepRuledForfeitAdjustments,
   rebuildStandings,
   recordCoinFlip,
   removeAdjustment,
@@ -204,7 +208,7 @@ import {
   setTeamLogo,
   removeTeamLogo,
 } from './modules/teams/index.ts';
-import { bringOldSitePlays } from './modules/imports/index.ts';
+import { bringOldSitePlays, keepSourceTransferRecord } from './modules/imports/index.ts';
 import {
   addAwardType,
   addSponsor,
@@ -266,6 +270,7 @@ export const commands = commandRegistry([
   getFixtureImport,
   getPeopleImport,
   getPerson,
+  getBracket,
   getScheduleDraft,
   getSeason,
   giveGameFormat,
@@ -381,6 +386,7 @@ export const commands = commandRegistry([
   suspendLeague,
   takeBackShortName,
   archiveSeason,
+  setBracket,
   setDraftRecording,
   setLeagueAudience,
   setLeagueLogo,
@@ -429,7 +435,10 @@ export const callerOnlyCommands = commandRegistry([
   addHistoryToRoster,
   markDayNotRecorded,
   keepForfeitOldScore,
+  keepRuledForfeit,
+  keepRuledForfeitAdjustments,
   bringTransferredAwards,
   bringTransferredSponsors,
   bringOldSitePlays,
+  keepSourceTransferRecord,
 ]);

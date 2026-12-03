@@ -288,7 +288,7 @@ export const enError = {
   'error.short-name-needed':
     'A web address name could not be made from this name. Type a web address name: lower-case letters and numbers, with single hyphens.',
   'error.standings.restore_adjustment.adjustment-game-changed':
-    'The game it overturned has changed since, so it no longer fits. Overturn the result again from Standings if it still should be.',
+    'The game it was for has changed since (it was reopened, or its result recorded again), so it no longer fits. Nothing was brought back. Overturn the result again from Standings if it still should be.',
   'error.standings.restore_adjustment.adjustment-not-counted':
     'The standings would leave it out now, as it would take a count below zero. Nothing was brought back.',
   'error.standings.restore_adjustment.adjustment-not-found': 'That adjustment is not in the bin.',

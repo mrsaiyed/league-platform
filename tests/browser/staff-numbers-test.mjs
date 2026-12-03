@@ -271,8 +271,11 @@ if (browser !== null) {
           note(
             `${name} as ${who}: the address names no player and no number`,
             [...query.keys()].every((key) =>
-              ['page', 'season', 'by', 'team', 'game'].includes(key),
-            ) && !ottersPlayerWords.some((word) => answer.url.includes(word)),
+              ['page', 'season', 'by', 'team', 'game', 'stage'].includes(key),
+            ) &&
+              // The playoff stage (step 2.303) is one of three fixed words, never a name.
+              ['regular', 'playoffs', 'all', null].includes(query.get('stage')) &&
+              !ottersPlayerWords.some((word) => answer.url.includes(word)),
             answer.url,
           );
           if (!allowed.has(who)) {

@@ -37,6 +37,10 @@ export {
 export { nameKey, peopleTemplateHeadings, readPeopleSheet, type PersonRow } from './read-people.ts';
 export { startPeopleImport, type StartPeopleImportError } from './start-people-import.ts';
 export {
+  keepSourceTransferRecord,
+  type KeepSourceTransferRecordError,
+} from './keep-source-transfer-record.ts';
+export {
   undoPeopleImport,
   type PeopleImportUndone,
   type UndoPeopleImportError,
@@ -51,6 +55,7 @@ export type {
   ImportsTx,
   ImportStatus,
   NewImport,
+  NewSourceTransferRecord,
   NewOldSitePlays,
   OldSitePlaysStore,
   OldSitePlaysTx,
@@ -120,10 +125,16 @@ export type {
 export { describeTransferPlan, describeTransferReport } from './tracker-transfer-words.ts';
 export { undoFixtureImport, type UndoFixtureImportError } from './undo-fixture-import.ts';
 export { describeSourceRead } from './source-export-words.ts';
-export { sourceNameKey, readSourceExport } from './read-source-export.ts';
+export {
+  isSignInTable,
+  readSourceExport,
+  sourceNameKey,
+  tableAddsUp,
+} from './read-source-export.ts';
 export {
   sourceExportLimits,
   type SourceAward,
+  type SourceSiteText,
   type SourceSponsor,
   type SourceClub,
   type SourceConference,
@@ -144,6 +155,8 @@ export {
   type SourceStatDefinition,
   type SourceTeam,
   type SourceWaiting,
+  type SourceMediaRow,
+  type SourceTableCount,
 } from './source-export-types.ts';
 export {
   sourceStatisticsHeld,
@@ -157,6 +170,8 @@ export {
   planSourceTransfer,
   shortNameOf,
   sourceGameId,
+  sourceBracket,
+  sourcePlayoffReason,
   sourceRoundLabel,
   sourceTransferId,
   type SourceTransferRowKind,
@@ -176,6 +191,8 @@ export {
   type SameName,
   type SourceTransferOptions,
   type SourceTransferPlan,
+  type ForfeitNumbers,
+  forfeitNumbersChoices,
 } from './plan-source-transfer.ts';
 export {
   awardWeekWords,
@@ -184,6 +201,9 @@ export {
   type SourceTransferCounts,
   type SourceTransferDone,
   type SourceTransferRefusal,
+  type SiteTextOutcome,
+  siteTextGroupWords,
+  ruledForfeitReason,
 } from './source-transfer-words.ts';
 export {
   compareSourceTotals,
@@ -196,3 +216,22 @@ export {
   type ForfeitLinesNotCounted,
 } from './compare-source-totals.ts';
 export { describeSourceTotalsCheck } from './source-totals-words.ts';
+export {
+  isJsonText,
+  planSiteTexts,
+  siteTextGroupOf,
+  siteTextGroups,
+  siteTextPlaces,
+  type PlannedSiteText,
+  type SiteTextField,
+  type SiteTextGroup,
+  type SiteTextLeft,
+  type SiteTextPlan,
+  type SiteTextUnusable,
+} from './plan-site-texts.ts';
+export {
+  describeLeftBehind,
+  leftBehindRecord,
+  type LeftBehind,
+  type LeftBehindRecord,
+} from './left-behind-words.ts';

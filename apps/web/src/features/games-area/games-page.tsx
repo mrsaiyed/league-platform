@@ -305,7 +305,12 @@ function Controls({
           </a>
         </p>
       ) : null}
-      <ReopenLine view={game.reopen} href={gameHref} times={times} />
+      <ReopenLine
+        view={game.reopen}
+        href={gameHref}
+        times={times}
+        ruledForfeit={game.ruledForfeit === true}
+      />
       {game.status === 'postponed' ? (
         // Where it waits for its new date (step 2.158): the list on this page, when shown.
         <>

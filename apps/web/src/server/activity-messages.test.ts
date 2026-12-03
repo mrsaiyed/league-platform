@@ -44,6 +44,8 @@ const reads = new Set([
   'scheduling.list_venues',
   // How many games each venue and court has, for the venues screen (step 2.49): a read.
   'scheduling.count_place_games',
+  // A season's playoff bracket as Admin → Schedule draws it (step 2.304): a read.
+  'scheduling.get_bracket',
   'scheduling.get_schedule_draft',
   'imports.get_fixture_import',
   // The people-and-teams import's preview and result (step 2.75): a read.

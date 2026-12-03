@@ -12,6 +12,7 @@ import {
   findPublicGameFacts,
   findPublicSeason,
   findPublicTeam,
+  listPublicBracket,
   listPublicGames,
   listPublicRoster,
   listPublicRosters,
@@ -127,6 +128,16 @@ registerIsolationCase({
   run: async (scope, target) => {
     await openTargetSeason(scope, target);
     return listPublicSchedule(scope, target.seasonId, '2026-11-13');
+  },
+});
+
+registerIsolationCase({
+  subject: listPublicBracket,
+  name: "read the target season's bracket (its seeded slot) after opening it",
+  arrange: openTargetSeason,
+  run: async (scope, target) => {
+    await openTargetSeason(scope, target);
+    return listPublicBracket(scope, target.seasonId);
   },
 });
 

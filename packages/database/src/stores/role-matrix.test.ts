@@ -110,6 +110,7 @@ import {
   getFixtureImport,
   getPeopleImport,
   getPerson,
+  getBracket,
   getScheduleDraft,
   getSeason,
   giveGameFormat,
@@ -162,8 +163,11 @@ import {
   recordFinalScore,
   markDayNotRecorded,
   keepForfeitOldScore,
+  keepRuledForfeit,
+  keepRuledForfeitAdjustments,
   bringTransferredAwards,
   bringOldSitePlays,
+  keepSourceTransferRecord,
   bringTransferredSponsors,
   addSponsor,
   moveSponsor,
@@ -202,6 +206,7 @@ import {
   removeTeam,
   removeVenue,
   renameDraftRound,
+  setBracket,
   renameShortName,
   renewScoringSession,
   readOwnResultOffer,
@@ -1325,6 +1330,33 @@ const scheduleDraftRows: readonly Row[] = [
     },
     (c, i) => discardScheduleDraft(c, i, schedulingDeps),
   ),
+  // A season's playoff bracket (step 2.304): laid out by whoever publishes the schedule,
+  // read by whoever may see its draft, each at the season's program.
+  ...scheduleRows(
+    'scheduling.set_bracket',
+    "lay out a season's bracket",
+    'schedule.publish',
+    (s) => ({
+      seasonId: s.seasonId,
+      slots: [
+        {
+          round: 1,
+          position: 1,
+          home: { kind: 'seed', seed: 1 },
+          away: { kind: 'seed', seed: 2 },
+          gameId: null,
+        },
+      ],
+    }),
+    (c, i) => setBracket(c, i, schedulingDeps),
+  ),
+  ...scheduleRows(
+    'scheduling.get_bracket',
+    "see a season's bracket",
+    'schedule.read',
+    (s) => ({ seasonId: s.seasonId }),
+    (c, i) => getBracket(c, i, schedulingDeps),
+  ),
   ...scheduleRows(
     'scheduling.get_schedule_draft',
     'see the draft',
@@ -1417,13 +1449,15 @@ async function sponsorIn(league: League): Promise<string> {
 
 async function gameIn(league: League, program: boolean, columns: Record<string, unknown> = {}) {
   const seasonId = await seasonIn(league, program);
+  const homeTeamId = await newTeam(pglite, league.leagueId, seasonId);
   return {
     seasonId,
+    homeTeamId,
     gameId: await newGame(pglite, {
       leagueId: league.leagueId,
       seasonId,
       stageId: await newStage(pglite, league.leagueId, seasonId),
-      homeTeamId: await newTeam(pglite, league.leagueId, seasonId),
+      homeTeamId,
       awayTeamId: await newTeam(pglite, league.leagueId, seasonId),
       columns,
     }),
@@ -1766,6 +1800,20 @@ const gameCommandRows: readonly Row[] = [
     }),
     run: (c, i) => bringOldSitePlays(c, i, oldSitePlaysDeps),
   },
+  // A source transfer's record (step 2.288): the transfer acts as an owner or admin who may
+  // import people, league-wide; written from T-941, not from core's own declaration.
+  {
+    command: 'imports.keep_source_transfer_record',
+    name: "keep a source transfer's record of what did not come across",
+    needs: 'people.import',
+    prepare: async () => ({
+      input: {
+        fileName: 'hand_over.json',
+        record: { version: 1, media: [], textKeys: [], tables: [] },
+      },
+    }),
+    run: (c, i) => keepSourceTransferRecord(c, i, peopleImportDeps),
+  },
   ...gameRows(
     'games.keep_forfeit_old_score',
     "keep a transferred forfeit's old score",
@@ -1783,6 +1831,21 @@ const gameCommandRows: readonly Row[] = [
       away: 48,
     }),
     (c, i) => keepForfeitOldScore(c, i, gamesDeps),
+  ),
+  ...gameRows(
+    'games.keep_ruled_forfeit',
+    "keep the old site's ruling on a game counted as played",
+    'games.results',
+    async (league, program) => {
+      const game = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 48,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      return { gameId: game.gameId, forfeitingTeamId: game.homeTeamId };
+    },
+    (c, i) => keepRuledForfeit(c, i, gamesDeps),
   ),
   ...gameRows(
     'games.set_box_score',
@@ -3045,6 +3108,28 @@ const adjustmentRows: readonly Row[] = [
       };
     },
     (c, i) => awardGame(c, i, standingsDeps),
+  ),
+  // A ruled forfeit's two adjustments (fix round 1 of lane 2.286, S-300): a source
+  // transfer's, at the game's season, as any adjustment is (S-10); written by hand.
+  ...gameRows(
+    'standings.keep_ruled_forfeit_adjustments',
+    "set a ruled forfeit's result by two adjustments",
+    'standings.adjust',
+    async (league, program) => {
+      const game = await gameIn(league, program, {
+        status: 'final',
+        home_score: 50,
+        away_score: 48,
+        finalized_at: '2026-12-06T19:30:00Z',
+      });
+      return {
+        seasonId: game.seasonId,
+        gameId: game.gameId,
+        forfeitingTeamId: game.homeTeamId,
+        reason: 'Ruled a forfeit by the league',
+      };
+    },
+    (c, i) => keepRuledForfeitAdjustments(c, i, standingsDeps),
   ),
 ];
 
@@ -4615,6 +4700,7 @@ const readCommands: ReadonlySet<string> = new Set([
   'people.get_person',
   'people.list_people',
   'scheduling.count_place_games',
+  'scheduling.get_bracket',
   'scheduling.get_schedule_draft',
   'scheduling.list_venues',
   'scheduling.preview_schedule_publish',

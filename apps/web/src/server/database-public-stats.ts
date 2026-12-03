@@ -106,13 +106,14 @@ export function databasePublicStats(
       ),
     playerPagesOf: (leagueId) => inLeague(leagueId, (scope) => pagesIn(scope)),
     // The switch, the settings and every read of the page in one snapshot (T-81, T-758).
-    playerPageOf: (leagueId, personId, viewer) =>
+    playerPageOf: (leagueId, personId, viewer, stage) =>
       inLeague(leagueId, async (scope) => {
         const [pages, settings] = await Promise.all([pagesIn(scope), settingsIn(scope)]);
         return readPlayerPage(database.playerPageStore(scope), {
           personId,
           pages,
           viewing: { leagueId, viewer, audience: settings.audience, policy: settings.namePolicy },
+          ...(stage === undefined ? {} : { stage }),
         });
       }),
     // The standings' reads in one snapshot of the season (above), never a table half from
@@ -179,9 +180,16 @@ function readStore(
         ? read((store) => store.decidedGamesOf(seasonId, personIds.filter(isId)))
         : Promise.resolve([]),
     decidedGames: ofSeason([], (store, id) => store.decidedGames(id)),
-    teamStatTotals: ofSeason([], (store, id) => store.teamStatTotals(id)),
-    teamTurnoverGames: ofSeason([], (store, id) => store.teamTurnoverGames(id)),
-    sideAsTeamGames: ofSeason([], (store, id) => store.sideAsTeamGames(id)),
+    teamStatTotals: (seasonId, stage) =>
+      isId(seasonId) ? read((store) => store.teamStatTotals(seasonId, stage)) : Promise.resolve([]),
+    teamTurnoverGames: (seasonId, stage) =>
+      isId(seasonId)
+        ? read((store) => store.teamTurnoverGames(seasonId, stage))
+        : Promise.resolve([]),
+    sideAsTeamGames: (seasonId, stage) =>
+      isId(seasonId)
+        ? read((store) => store.sideAsTeamGames(seasonId, stage))
+        : Promise.resolve([]),
     coinFlips: ofSeason([], (store, id) => store.coinFlips(id)),
     people: async (personIds) => {
       if (!withPeople) throw new NamesOnlyWithSettings();

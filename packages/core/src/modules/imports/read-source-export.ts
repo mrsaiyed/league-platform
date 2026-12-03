@@ -9,8 +9,10 @@ import {
   type SourceExportInput,
   type SourceFile,
   type SourceGame,
+  type SourceMediaRow,
   type SourceProblem,
   type SourceReadResult,
+  type SourceTableCount,
   type SourceWaiting,
   type SourceAward,
 } from './source-export-types.ts';
@@ -162,38 +164,97 @@ const SPECS: TableSpec[] = [
       textOrNull('label'),
     ],
   },
+  {
+    // The old site's text and settings (step 2.286): one row per key per season, or per
+    // key league-wide (season empty); the value is text, sometimes JSON inside text.
+    table: 'content_blocks',
+    required: false,
+    why: '',
+    columns: [id('id'), text('key'), textOrNull('value'), idOrNull('season_id')],
+  },
 ];
 
 const SPEC_BY_TABLE = new Map(SPECS.map((s) => [s.table, s]));
 
 /**
  * The site text's season awards (step 2.305): a `content_blocks` row keyed `playoffs_mvp` or
- * `dpoy`, of a season the export holds, with a name typed. The table is otherwise only
- * counted (the rest of the site text waits), so each row is read here as it is, defensively.
+ * `dpoy`, of a season the export holds, with a name typed, is a season award on no week. The
+ * two readers split the table row by row: such a row is read here and only here; every other
+ * row (another key, or an award key with no name or no season of the export) is site text
+ * (step 2.286), where the plan places or lists it. No row is lost, none is brought twice.
  */
 export const sourceSeasonTextAwards = ['playoffs_mvp', 'dpoy'] as const;
 
-function seasonTextAwards(
-  rows: readonly unknown[],
+function seasonTextAward(
+  v: Readonly<Record<string, Cell>>,
   seasons: ReadonlyMap<string, string>,
-): SourceAward[] {
-  return rows.flatMap((row) => {
-    if (typeof row !== 'object' || row === null) return [];
-    const r = row as Record<string, unknown>;
-    const key = r['key'];
-    const seasonId = r['season_id'];
-    const value = r['value'];
-    if (typeof key !== 'string' || !(sourceSeasonTextAwards as readonly string[]).includes(key)) {
-      return [];
-    }
-    if (typeof seasonId !== 'string' || !seasons.has(seasonId)) return [];
-    if (typeof value !== 'string' || value.trim() === '') return [];
-    return [{ seasonId, week: null, field: key, name: value.trim() }];
-  });
+): SourceAward | null {
+  const key = v['key'];
+  const seasonId = v['season_id'];
+  const value = v['value'];
+  if (typeof key !== 'string' || !(sourceSeasonTextAwards as readonly string[]).includes(key)) {
+    return null;
+  }
+  if (typeof seasonId !== 'string' || !seasons.has(seasonId)) return null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  return { seasonId, week: null, field: key, name: value.trim() };
 }
 
-/** Tables only counted: the platform has no place for them until stage 3. */
-const WAITING_TABLES = ['media_items', 'media_slots', 'content_blocks'];
+/**
+ * Tables the platform has no place for until stage 3: their rows are kept, names and links
+ * only (step 2.288), and not brought.
+ */
+const WAITING_TABLES = ['media_items', 'media_slots'] as const;
+
+/**
+ * Sign-in records the transfer never reads, by design (S-304): the old site's own sign-in
+ * tables, and any table whose name says it holds passwords, tokens or sessions. They are
+ * counted and named, never read further.
+ */
+const SIGN_IN_TABLES = new Set(['login_attempts', 'sessions', 'admin_sessions', 'password_resets']);
+/** A link without its query (and what follows), where a signed link carries its token. */
+const withoutQuery = (url: string | null): string | null =>
+  url === null ? null : (url.split(/[?#]/)[0] ?? '');
+const SIGN_IN_WORDS = new Set([
+  'password',
+  'passwords',
+  'token',
+  'tokens',
+  'login',
+  'logins',
+  'secret',
+  'secrets',
+]);
+export function isSignInTable(table: string): boolean {
+  // Whole words of the name (fix round 1, L1): `practice_sessions` is a league's data.
+  const words = table.toLowerCase().split('_');
+  return (
+    SIGN_IN_TABLES.has(table) ||
+    words.some((w) => SIGN_IN_WORDS.has(w)) ||
+    words[0] === 'session' ||
+    words[0] === 'sessions'
+  );
+}
+
+/** The known tables whose rows each become one row of the data, by the data's own name. */
+const DATA_OF_TABLE: Readonly<Record<string, keyof SourceData>> = {
+  seasons: 'seasons',
+  teams: 'teams',
+  players: 'players',
+  rosters: 'rosters',
+  games: 'games',
+  game_dnp: 'didNotPlay',
+  stat_definitions: 'statDefinitions',
+  game_stat_values: 'gameStats',
+  player_stat_values: 'seasonStats',
+  sponsors: 'sponsors',
+  game_logs: 'playLogs',
+  content_blocks: 'siteTexts',
+};
+
+/** The table that holds the old site's settings (brought since step 2.286), and its playoff weeks' key. */
+const CONTENT_TABLE = 'content_blocks';
+const PLAYOFF_WEEKS_KEY = 'playoffs_by_week';
 
 /** The play-by-play logs (step 2.284): a log is a document, read as it is, not as cells. */
 const LOG_TABLE = 'game_logs';
@@ -254,6 +315,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
 
   // 1. Open the input: one list of rows per table, or a reason a table cannot be used.
   const lists = new Map<string, { rows: unknown[]; where: string }>();
+  let singleTables: Record<string, unknown> | null = null;
   const failed = new Set<string>();
   const known = [...SPEC_BY_TABLE.keys(), LOG_TABLE, ...WAITING_TABLES];
   const whereOf = (table: string) =>
@@ -339,8 +401,33 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       return finish(null, problems, [], {});
     }
     const tables = parsed['tables'];
+    singleTables = tables;
     for (const table of known) {
       if (Object.hasOwn(tables, table)) takeList(table, tables[table]);
+    }
+  }
+
+  // Every other table the export holds: counted, never read further (step 2.288).
+  const others = new Map<string, number | null>();
+  const countOf = (parsed: unknown) => (Array.isArray(parsed) ? parsed.length : null);
+  if (input.form === 'folder') {
+    for (const [name, f] of Object.entries(input.files)) {
+      if (!name.toLowerCase().endsWith('.json')) continue;
+      const table = name.slice(0, -'.json'.length);
+      if (known.includes(table)) continue;
+      let count: number | null = null;
+      if (typeof f === 'string') {
+        try {
+          count = countOf(parseJson(f));
+        } catch {
+          count = null;
+        }
+      }
+      others.set(table, count);
+    }
+  } else if (singleTables !== null) {
+    for (const [table, list] of Object.entries(singleTables)) {
+      if (!known.includes(table)) others.set(table, countOf(list));
     }
   }
 
@@ -430,8 +517,27 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     }
   }
 
+  // The media rows, names and links only (T-86): kept, not brought (step 2.288).
+  const media: SourceMediaRow[] = [];
+  const textOf = (x: unknown) => (typeof x === 'string' && x.trim() !== '' ? x.trim() : null);
+  for (const table of WAITING_TABLES) {
+    for (const raw of lists.get(table)?.rows ?? []) {
+      const r = isObject(raw) ? raw : {};
+      const week = toNumber(r['week']);
+      media.push({
+        table,
+        seasonId: textOf(r['season_id']),
+        week: week !== null && Number.isInteger(week) ? week : null,
+        kind: textOf(table === 'media_items' ? r['type'] : r['slot_key']),
+        title: textOf(r['title']),
+        // Kept without its query, where a signed link's token would be (fix round 1, L3).
+        url: withoutQuery(textOf(r['url'])),
+      });
+    }
+  }
+
   if (SPECS.some((s) => s.required && failed.has(s.table))) {
-    return finish(null, problems, waiting, {});
+    return finish(null, problems, waiting, {}, media);
   }
 
   // 3. Links between tables, a row at a time, in the order the tables depend on each other.
@@ -828,6 +934,43 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       logRows.push({ gameId: gameId.trim(), log: raw['log'] });
     });
   }
+  // The old site's playoff weeks (step 2.302 part b): `content_blocks` is the old site's
+  // text (step 2.286), and its `playoffs_by_week` row of a season is read here, `{ "<week>": true }`.
+  const playoffWeeksOf = new Map<string, number[]>();
+  {
+    const found = lists.get(CONTENT_TABLE);
+    found?.rows.forEach((raw, index) => {
+      if (!isObject(raw) || raw['key'] !== PLAYOFF_WEEKS_KEY) return;
+      const at = `${found.where}, row ${index + 1}`;
+      const seasonId = raw['season_id'];
+      if (typeof seasonId !== 'string' || !seasonIds.has(seasonId.trim())) {
+        return note(CONTENT_TABLE, index + 1, sourceWords.playoffWeeksNoSeason(at));
+      }
+      const value = raw['value'];
+      let marked: unknown = value;
+      if (typeof value === 'string') {
+        try {
+          marked = JSON.parse(value);
+        } catch {
+          marked = null;
+        }
+      }
+      if (!isObject(marked)) {
+        return note(CONTENT_TABLE, index + 1, sourceWords.playoffWeeksNotRead(at, value));
+      }
+      const weeks = Object.entries(marked)
+        .filter(([week, on]) => on === true && /^[1-9][0-9]{0,2}$/.test(week.trim()))
+        .map(([week]) => Number(week.trim()))
+        .sort((a, b) => a - b);
+      playoffWeeksOf.set(seasonId.trim(), weeks);
+    });
+  }
+  // The site text's season awards and the site text split `content_blocks` row by row (2.305).
+  const textAwardOf = new Map(
+    rowsOf(CONTENT_TABLE).map((r) => [r, seasonTextAward(r.v, seasonLabel)] as const),
+  );
+  const textAwards = [...textAwardOf.values()].filter((a): a is SourceAward => a !== null);
+  const siteTextRows = rowsOf(CONTENT_TABLE).filter((r) => textAwardOf.get(r) === null);
   const data: SourceData = {
     seasons: seasonRows.map((r) => ({
       id: S(r, 'id'),
@@ -836,6 +979,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       isCurrent: r.v['is_current'] as boolean,
       currentWeek: r.v['current_week'] as number | null,
       totalWeeks: r.v['total_weeks'] as number | null,
+      playoffWeeks: playoffWeeksOf.get(S(r, 'id')) ?? [],
     })),
     conferences,
     clubs: clubIdList.map((clubId) => ({ id: clubId })),
@@ -896,7 +1040,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
             : [];
         }),
       )
-      .concat(seasonTextAwards(lists.get('content_blocks')?.rows ?? [], seasonLabel)),
+      .concat(textAwards),
     // Each sponsor (step 2.283); the plan places it, and counts and lists one of a season
     // the export does not hold (fix 1) rather than it being dropped unsaid here.
     sponsors: rowsOf('sponsors').map((r) => ({
@@ -910,10 +1054,77 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     // Each game's log (step 2.284): a row with no game id or no log is left out and said;
     // one of a game the export does not hold is counted by the plan.
     playLogs: logRows,
+    // The old site's text (step 2.286): every row, its season as given (the plan lists a
+    // row of a season the export does not hold); the plan places or lists each key.
+    siteTexts: siteTextRows.map((r) => ({
+      id: S(r, 'id'),
+      key: S(r, 'key'),
+      value: r.v['value'] as string | null,
+      seasonId: r.v['season_id'] as string | null,
+    })),
   };
   const counts: Record<string, number> = {};
   for (const [key, list] of Object.entries(data)) counts[key] = list.length;
-  return finish(data, problems, waiting, counts);
+
+  // The reader's own count of every table it was given (step 2.288, T-941): a table adds up
+  // when each row it holds was taken into the data, kept, counted as a sign-in record, or
+  // left out and named in the problems.
+  const leftOutOf = (table: string) =>
+    new Set(
+      problems
+        .filter((p) => p.table === table && p.entry !== null && p.level !== 'note')
+        .map((p) => p.entry),
+    ).size;
+  const tables: SourceTableCount[] = [];
+  for (const table of known) {
+    const found = lists.get(table);
+    if (found === undefined && !failed.has(table)) continue;
+    const read = found === undefined ? null : found.rows.length;
+    const waitingTable = (WAITING_TABLES as readonly string[]).includes(table);
+    if (failed.has(table)) {
+      tables.push({ table, how: 'unread', read, accounted: 0, leftOut: 0 });
+      continue;
+    }
+    const leftOut = leftOutOf(table);
+    const dataKey = DATA_OF_TABLE[table];
+    let accounted: number;
+    if (waitingTable) accounted = media.filter((m) => m.table === table).length;
+    else if (dataKey !== undefined) {
+      // A `content_blocks` row is taken as site text or as a season award, never both.
+      accounted = data[dataKey].length + (table === CONTENT_TABLE ? textAwards.length : 0);
+    } else if (table === 'awards') {
+      // A row is taken when its season is in the export; each filled name is then placed
+      // or listed by the plan.
+      accounted = rowsOf('awards').filter((a) => seasonLabel.has(S(a, 'season_id'))).length;
+    } else {
+      // `people` and `franchises` hold ids only: a row is taken when a player or a team
+      // brought uses its id; one nothing uses is not brought, so the table does not add up
+      // and is named (review M3 of lane 2.286).
+      const used = new Set(
+        table === 'people' ? data.players.map((p) => p.personId) : data.teams.map((t) => t.clubId),
+      );
+      const rowsOfTable = tableRows.get(table) ?? [];
+      const unused = rowsOfTable.filter((r) => !used.has(S(r, 'id'))).length;
+      accounted = Math.max(0, rowsOfTable.length - leftOut - unused);
+    }
+    tables.push({ table, how: waitingTable ? 'kept' : 'brought', read, accounted, leftOut });
+  }
+  for (const [table, read] of others) {
+    const signIn = isSignInTable(table);
+    tables.push({
+      table,
+      how: signIn ? 'sign-in' : 'unknown',
+      read,
+      accounted: signIn && read !== null ? read : 0,
+      leftOut: 0,
+    });
+  }
+  return finish(data, problems, waiting, counts, media, tables);
+}
+
+/** True when the reader's own count of the table equals what it took, kept and named. */
+export function tableAddsUp(t: SourceTableCount): boolean {
+  return t.how !== 'unknown' && t.read !== null && t.read === t.accounted + t.leftOut;
 }
 
 function finish(
@@ -921,12 +1132,16 @@ function finish(
   problems: SourceProblem[],
   waiting: SourceWaiting[],
   counts: Record<string, number>,
+  media: readonly SourceMediaRow[] = [],
+  tables: readonly SourceTableCount[] = [],
 ): SourceReadResult {
   return {
     data,
     problems,
     waiting,
     counts,
+    media,
+    tables,
     clean: data !== null && !problems.some((p) => p.level !== 'note'),
   };
 }

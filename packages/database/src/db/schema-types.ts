@@ -66,6 +66,24 @@ export interface AwardsTable {
   removed_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
 }
 
+export interface BracketSlotsTable {
+  id: Generated<string>;
+  league_id: string;
+  season_id: string;
+  round: number;
+  position: number;
+  home_kind: string;
+  home_team_id: string | null;
+  home_seed: number | null;
+  home_slot_id: string | null;
+  away_kind: string;
+  away_team_id: string | null;
+  away_seed: number | null;
+  away_slot_id: string | null;
+  game_id: string | null;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface CommandReceiptsTable {
   id: Generated<string>;
   league_id: string;
@@ -214,6 +232,7 @@ export interface GamesTable {
   day_not_recorded: Generated<boolean>;
   forfeit_old_home_score: number | null;
   forfeit_old_away_score: number | null;
+  ruled_forfeit_team_id: string | null;
 }
 
 export interface ImportsTable {
@@ -613,6 +632,7 @@ export interface StandingsAdjustmentsTable {
   games_played: Generated<number>;
   paired_with: string | null;
   game_id: string | null;
+  ruled_forfeit_game_id: string | null;
 }
 
 export interface StandingsCoinFlipsTable {
@@ -700,6 +720,7 @@ export interface Database {
   activity_log: ActivityLogTable;
   award_types: AwardTypesTable;
   awards: AwardsTable;
+  bracket_slots: BracketSlotsTable;
   command_receipts: CommandReceiptsTable;
   courts: CourtsTable;
   divisions: DivisionsTable;

@@ -7,6 +7,7 @@
 // postponement all show here, and every card opens the same game's page.
 import type { PublicSchedulePorts } from './public-schedule.ts';
 import {
+  worldBracket,
   worldGameFacts,
   worldLeagueClock,
   worldPublicSchedule,
@@ -20,6 +21,7 @@ export function standInPublicSchedule(world: World): PublicSchedulePorts {
     reopenMinutesOf: async (leagueId) => worldReopenMinutes(await world.read(leagueId)),
     scheduleOf: async (leagueId, seasonId, today) =>
       worldPublicSchedule(await world.read(leagueId), seasonId, today),
+    bracketOf: async (leagueId, seasonId) => worldBracket(await world.read(leagueId), seasonId),
     gameFactsOf: async (leagueId, seasonId, gameId) =>
       worldGameFacts(await world.read(leagueId), seasonId, gameId),
   };

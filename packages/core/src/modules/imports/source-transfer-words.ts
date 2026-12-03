@@ -4,8 +4,10 @@
 // here, not in the script). Names come from the export and are only printed.
 import { sponsorsPerSeasonMax } from '../content/index.ts';
 import type { NotPlaced, SourceTransferPlan } from './plan-source-transfer.ts';
+import type { SiteTextField, SiteTextGroup, SiteTextUnusable } from './plan-site-texts.ts';
 import { oldSitePlaysMax, unreadableListed } from './old-site-plays.ts';
 import { echoValue } from './source-export-words.ts';
+import { describeLeftBehind, type LeftBehind } from './left-behind-words.ts';
 
 /**
  * A sponsor's tier when the old site gave it no label (T-935): stored as the league's own
@@ -53,6 +55,16 @@ export type SourceTransferRefusal = {
   readonly code: string;
 };
 
+/** What became of one of the league's own words the old site's text fills (step 2.286). */
+export type SiteTextOutcome = {
+  readonly field: SiteTextField;
+  readonly key: string;
+  readonly season: string | null;
+  /** Filled now (or would be); already the same; the owner's own words kept; refused. */
+  readonly outcome: 'filled' | 'already' | 'kept-yours' | 'emptied-by-you' | 'refused';
+  readonly code?: string;
+};
+
 export type SourceTransferDone = {
   /** Made now, or for a dry run what would be made. */
   readonly made: SourceTransferCounts;
@@ -79,6 +91,8 @@ export type SourceTransferDone = {
    * (O-12), so the admin finishes each in League settings once they have checked it.
    */
   readonly seasonsLeftRunning: readonly string[];
+  /** The league's own words the old site's text fills, each as it went (step 2.286). */
+  readonly siteTexts: readonly SiteTextOutcome[];
 };
 
 /** The platform's refusal codes the transfer meets, in plain words (M3 of the review). */
@@ -158,6 +172,8 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${echoValue(item.name)} has a game line for a team they are not on: that line is left out.`;
     case 'did-not-play-with-stats':
       return `In ${echoValue(item.season)}, ${echoValue(item.game)}: ${echoValue(item.name)} is marked as not playing but has numbers: kept as playing.`;
+    case 'did-not-play-not-placed':
+      return `In ${echoValue(item.season)}, ${echoValue(item.game)}: a "did not play" mark of ${item.name === null ? 'a player the export does not hold' : `${echoValue(item.name)}, who is on neither team`}: not brought.`;
     case 'forfeit-lines-left-out':
       return `In ${echoValue(item.season)}, ${echoValue(item.game)} is a forfeit with ${item.lines} statistic values: recorded as a forfeit, the values left out.`;
     case 'season-totals-left-out':
@@ -192,10 +208,59 @@ export const notPlacedInWords = (item: NotPlaced): string => {
       return `${item.rows} second play-by-play ${item.rows === 1 ? 'log' : 'logs'} of a game whose first log was read: not brought.`;
     case 'sponsor-without-name':
       return `In ${echoValue(item.season)}, a sponsor has no name: not brought.`;
+    case 'site-text-left':
+      return `${siteTextGroupWords[item.group].title}: ${echoValue(item.key)} (${item.seasons} ${item.seasons === 1 ? 'season' : 'seasons'}): ${siteTextGroupWords[item.group].why}.`;
+    case 'site-text-unusable':
+      return `The old site's ${echoValue(item.key)}${item.season === null ? '' : ` of ${echoValue(item.season)}`} ${siteTextWhyWords[item.why]}: not brought; type it in League settings → Your site.`;
     case 'waiting':
       return `${echoValue(item.table)} (${item.rows} rows) is not brought by this transfer: it waits for a later step.`;
   }
 };
+
+/** What each group of the old site's left-behind text keys was for (step 2.286). */
+export const siteTextGroupWords: Readonly<
+  Record<SiteTextGroup, { readonly title: string; readonly why: string }>
+> = {
+  draft: { title: 'Draft', why: 'the draft is not on the platform yet' },
+  media: { title: 'Media', why: 'the platform has no media page yet' },
+  playoffs: { title: 'Playoffs', why: 'playoffs are not on the platform yet' },
+  schedule: { title: 'Schedule', why: 'the platform keeps the schedule in its games, not as text' },
+  rankings: { title: 'Rankings', why: 'the platform has no rankings page of its own words yet' },
+  other: { title: 'Other', why: 'the platform has no place for it yet' },
+};
+
+const siteTextWhyWords: Readonly<Record<SiteTextUnusable['why'], string>> = {
+  json: 'is settings written as code, not words',
+  'too-long': 'is longer than its place on the platform takes',
+  'not-a-link': 'is not a web address',
+};
+
+const fieldWords: Readonly<Record<SiteTextField, string>> = {
+  description: 'Description',
+  about: 'About',
+  contactLink: 'Contact link',
+};
+
+/** The one line about each of the league's own words the old site's text fills. */
+export const siteTextOutcomeWords = (t: SiteTextOutcome, dryRun: boolean): string => {
+  const from = `the old site's ${echoValue(t.key)}${t.season === null ? '' : ` (${echoValue(t.season)})`}`;
+  switch (t.outcome) {
+    case 'filled':
+      return `${fieldWords[t.field]}: ${dryRun ? 'would be filled' : 'filled'} from ${from}.`;
+    case 'already':
+      return `${fieldWords[t.field]}: already holds ${from}, left as it is.`;
+    case 'kept-yours':
+      return `${fieldWords[t.field]}: kept your own words; ${from} was not brought.`;
+    case 'emptied-by-you':
+      return `${fieldWords[t.field]}: left empty, as it was emptied after it was filled or edited; ${from} was not brought again.`;
+    case 'refused':
+      return `${fieldWords[t.field]}: ${from} was refused by the platform (${refusalInWords(t.code ?? 'invalid-input')}); type it in League settings → Your site.`;
+  }
+};
+
+/** The reason of the standings adjustment that sets a ruled forfeit's result (S-300). */
+export const ruledForfeitReason = (game: string): string =>
+  `Ruled a forfeit by the league (${game}); the numbers count as played`;
 
 const countsLine = (counts: SourceTransferCounts) =>
   `${counts.seasons} seasons, ${counts.divisions} divisions, ${counts.teams} teams, ${counts.people} people, ${counts.rosterPlaces} roster places, ${counts.games} games, ${counts.results} results, ${counts.awards} awards, ${counts.sponsors} sponsors and the play-by-play of ${counts.plays} games`;
@@ -222,6 +287,8 @@ export function describeSourceTransfer(
   plan: SourceTransferPlan,
   done: SourceTransferDone,
   dryRun: boolean,
+  /** What the reader kept and counted (step 2.288): the report then ends with its part. */
+  leftBehind?: LeftBehind,
 ): readonly string[] {
   const lines: string[] = [];
   lines.push(
@@ -240,6 +307,13 @@ export function describeSourceTransfer(
     for (const r of done.refused) {
       lines.push(`- ${what[r.what]} ${echoValue(r.name)}: ${refusalInWords(r.code)}.`);
     }
+  }
+  if (done.siteTexts.length > 0) {
+    lines.push(
+      '',
+      "The old site's text, in your league's own words (League settings → Your site):",
+    );
+    for (const t of done.siteTexts) lines.push(`- ${siteTextOutcomeWords(t, dryRun)}`);
   }
   lines.push('', plan.notPlaced.length === 0 ? 'Everything was placed.' : 'Could not place:');
   for (const item of plan.notPlaced) lines.push(`- ${notPlacedInWords(item)}`);
@@ -273,6 +347,21 @@ export function describeSourceTransfer(
       );
     }
   }
+  const ruledCounted = plan.games.filter(
+    (g) => g.result.kind === 'box-score' && g.result.ruledForfeit !== undefined,
+  );
+  if (ruledCounted.length > 0) {
+    lines.push(
+      '',
+      'Count the old site\'s numbers for a game it scored and then ruled a forfeit? As the old site counted (the default; --forfeit-numbers not-counted brings each as the forfeit, its numbers not counted). Brought as played, its numbers counting, its result set to the forfeit by a standings adjustment; its page says "Ruled a forfeit by the league; the numbers count as played":',
+    );
+    const seasonName = new Map(plan.seasons.map((s) => [s.sourceId, s.name]));
+    for (const game of ruledCounted) {
+      lines.push(
+        `- In ${echoValue(seasonName.get(game.seasonSourceId) ?? '')}, ${echoValue(game.label)}.`,
+      );
+    }
+  }
   if (done.ageNotKnown.length > 0) {
     lines.push(
       '',
@@ -293,6 +382,7 @@ export function describeSourceTransfer(
       `- ${same.personSourceIds.length} different people are called ${echoValue(same.name)}: kept apart, never merged by name.`,
     );
   }
+  if (leftBehind !== undefined) lines.push(...describeLeftBehind(plan, leftBehind, dryRun));
   return lines;
 }
 

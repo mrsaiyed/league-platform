@@ -40,6 +40,8 @@ export const enActivity = {
   'activity.games.give_game_format': 'Gave a game its own format',
   'activity.games.keep_forfeit_old_score':
     "Kept the old site's score of a transferred forfeit as a note",
+  'activity.games.keep_ruled_forfeit':
+    "Kept the old site's ruling on a transferred game counted as played",
   'activity.games.mark_day_not_recorded': 'Marked a transferred game "day not recorded"',
   'activity.games.mark_not_started': 'Marked a started game not started',
   'activity.games.postpone_game': 'Postponed a game',
@@ -59,6 +61,8 @@ export const enActivity = {
   'activity.imports.bring_old_site_plays': 'Brought a game’s play-by-play from the old site',
   'activity.imports.discard_fixture_import': 'Gave up on a fixtures file that was not read',
   'activity.imports.discard_people_import': 'Gave up on a people file that was not read',
+  'activity.imports.keep_source_transfer_record':
+    'Kept a record of what did not come across from the old site',
   'activity.imports.record_imported_scores': 'Recorded final scores from a fixtures import',
   'activity.imports.start_fixture_import': 'Uploaded a fixtures file to import',
   'activity.imports.start_people_import': 'Uploaded a people and teams file to import',
@@ -128,6 +132,7 @@ export const enActivity = {
   'activity.scheduling.rename_draft_round': 'Renamed a {word:round} in the schedule draft',
   'activity.scheduling.restore_court': 'Restored a court from the bin',
   'activity.scheduling.restore_venue': 'Restored a venue from the bin',
+  'activity.scheduling.set_bracket': 'Laid out the playoff bracket',
   'activity.scheduling.set_draft_recording': 'Changed how a game is recorded in the schedule draft',
   'activity.scheduling.start_schedule_generation': 'Started generating the schedule into the draft',
   'activity.scheduling.swap_draft_games': 'Swapped two games in the schedule draft',
@@ -135,6 +140,9 @@ export const enActivity = {
   'activity.scheduling.update_venue': 'Changed a venue',
   'activity.standings.add_adjustment': 'Added a standings adjustment',
   'activity.standings.award_game': 'Awarded a game not played',
+  // A transfer's command, logged as two adjustments added; its own words for completeness.
+  'activity.standings.keep_ruled_forfeit_adjustments':
+    "Set a transferred game's ruled forfeit by two standings adjustments",
   'activity.standings.mark_playoff_round': 'Marked a {word:round} "Playoffs" or took the mark off',
   'activity.standings.overturn_result': 'Overturned a result',
   'activity.standings.rebuild_season': "Worked out a season's standings and totals again",

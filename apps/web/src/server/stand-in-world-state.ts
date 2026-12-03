@@ -8,6 +8,7 @@
 // wherever the product shows it. Plain data only, so a transaction can copy it whole.
 import { listedByDefault } from '@srleagues/core';
 import type {
+  PlacedSlot,
   ActivityRecord,
   Audience,
   DraftRecord,
@@ -161,6 +162,8 @@ export type LeagueWorld = {
   /** Games whose plays the tracker recorded before this process started (none kept here). */
   playsBefore: string[];
   standingsRows: Record<string, SavedStandingsRow[]>;
+  /** Each season's playoff bracket as laid out (step 2.304), by season id; none: no bracket. */
+  brackets?: Record<string, readonly PlacedSlot[]>;
   playerTotals: Record<string, SavedPlayerTotals[]>;
   adjustments: (SeasonAdjustment & { readonly seasonId: string; readonly binned: boolean })[];
   /** Coin flips the admin recorded for teams level after every tiebreaker (S-89). */

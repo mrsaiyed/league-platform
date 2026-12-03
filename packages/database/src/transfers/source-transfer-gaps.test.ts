@@ -63,6 +63,8 @@ const run = (dryRun: boolean) =>
     actorEmail: email,
     data: sampleExportWithGaps(),
     dryRun,
+    // The other answer (S-300): today's report, a ruled forfeit's numbers not counted (S-218).
+    forfeitNumbers: 'not-counted',
     clock,
   });
 const planned = (plan: SourceTransferPlan, gameSourceId: string) =>
@@ -145,12 +147,17 @@ describe('the real export’s shapes (step 2.259)', () => {
       ]),
     ).toEqual({ n: 0 });
     const byForfeit = check.check.differences.filter((d) => d.name !== 'Zed');
-    expect(byForfeit.map((d) => [d.name, d.what]).sort()).toEqual(
+    // Once for all games and once for the regular season (no week is marked playoffs).
+    expect(byForfeit.map((d) => [d.name, d.stage, d.what]).sort()).toEqual(
       [
-        ['Ada Lane', 'games-played'],
-        ['Ada Lane', 'points'],
-        ['Bo Reed', 'games-played'],
-        ['Bo Reed', 'points'],
+        ['Ada Lane', 'all', 'games-played'],
+        ['Ada Lane', 'all', 'points'],
+        ['Bo Reed', 'all', 'games-played'],
+        ['Bo Reed', 'all', 'points'],
+        ['Ada Lane', 'regular', 'games-played'],
+        ['Ada Lane', 'regular', 'points'],
+        ['Bo Reed', 'regular', 'games-played'],
+        ['Bo Reed', 'regular', 'points'],
       ].sort(),
     );
     for (const d of byForfeit) {
@@ -163,6 +170,7 @@ describe('the real export’s shapes (step 2.259)', () => {
       ]);
     }
     expect(check.check.differences.filter((d) => d.name === 'Zed').map((d) => d.what)).toEqual([
+      'row',
       'row',
     ]);
     const page = describeSourceTotalsCheck(check.check).join('\n');

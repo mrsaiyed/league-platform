@@ -1,5 +1,13 @@
 import { leagueUrl, signedInViewer } from '@srleagues/core';
-import { PageHead, Section, SortableStatsTable, EmptyPanel, TableKey } from '@srleagues/ui';
+import {
+  EmptyPanel,
+  FilterToolbar,
+  OptionPicker,
+  PageHead,
+  Section,
+  SortableStatsTable,
+  TableKey,
+} from '@srleagues/ui';
 import { displayLabels } from '@srleagues/site';
 import { notFound } from 'next/navigation';
 import { webPorts } from '../../server/container.ts';
@@ -8,6 +16,13 @@ import { commandContextOf } from '../../server/context.ts';
 import { loadLeaguePage } from '../../server/load-league-page.ts';
 import { locale, t } from '../../server/messages.ts';
 import { playerAddress } from '../../server/player-address.ts';
+import {
+  firstValue,
+  parseStage,
+  stageOptions,
+  stageParam,
+  type SearchParams,
+} from '../stats-pages/index.ts';
 import { playerPageView, type PlayerTableView } from './player-page-view.ts';
 
 function PlayerTable({ table }: { readonly table: PlayerTableView }) {
@@ -41,23 +56,31 @@ function PlayerTable({ table }: { readonly table: PlayerTableView }) {
 export async function PlayerPage({
   league,
   player,
+  search,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
   /** The route's `[player]` value: the sealed person id (player-address.ts). */
   readonly player: string;
+  readonly search: SearchParams;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
   const personId = playerAddress.personOf(addressee.id, player);
   if (personId === undefined) return notFound();
   const ports = await webPorts();
+  const stage = parseStage(firstValue(search[stageParam]));
   const holder =
     view.context.account === null
       ? undefined
       : await ports.accessOf(commandContextOf(view.context));
   const [read, clock] = await Promise.all([
-    ports.publicStats.playerPageOf(addressee.id, personId, signedInViewer(addressee.id, holder)),
+    ports.publicStats.playerPageOf(
+      addressee.id,
+      personId,
+      signedInViewer(addressee.id, holder),
+      stage,
+    ),
     ports.publicSchedule.clockOf(addressee.id),
   ]);
   if (!read.ok) return notFound();
@@ -76,6 +99,17 @@ export async function PlayerPage({
   return (
     <main className="player-page">
       <PageHead title={page.name} kicker={page.kicker} sub={page.sub} />
+      <FilterToolbar label={displayLabels(t).filters}>
+        <OptionPicker
+          id="player-stage"
+          name={stageParam}
+          label={t('stats.showStage')}
+          submitLabel={displayLabels(t).show}
+          action={leagueUrl(addressee, 'player', { player })}
+          value={stage}
+          options={stageOptions()}
+        />
+      </FilterToolbar>
       {page.seasons.map((season) => (
         <section key={season.key} className="player-season" aria-label={season.title}>
           <h2>{season.title}</h2>
