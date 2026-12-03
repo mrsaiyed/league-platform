@@ -20,7 +20,8 @@ export const addDraftRound = defineCommand({
     ...draftBasis,
     roundId: z.uuid(),
     label: z.string().trim().min(1).max(120),
-    date: z.string().max(10),
+    // No day (null): a transferred week that held awards but no games (step 2.317, T-966).
+    date: z.string().max(10).nullable(),
   }),
   allowed: (context, input, tx: SchedulingTx) => mayEditSchedule(context, tx, input.seasonId),
   run: async ({ context, input, tx }): Promise<Result<DraftEditValue, AddDraftRoundError>> =>

@@ -29,7 +29,12 @@ export function startingPages(
   banner: readonly PlannedBannerText[],
 ): Readonly<Record<StartingPageKey, PageDocument>> {
   const badge = banner.find((b) => b.field === 'badge')?.value;
-  const line = banner.find((b) => b.field === 'line')?.value;
+  // The old site's saying (its Arabic line) is the banner's text, its English the line under
+  // it; with no English, the season tag stays the line (S-322).
+  const saying = banner.find((b) => b.field === 'saying')?.value;
+  const line =
+    banner.find((b) => b.field === 'sayingEnglish')?.value ??
+    banner.find((b) => b.field === 'line')?.value;
   return {
     home: {
       sections: [
@@ -38,6 +43,7 @@ export function startingPages(
           type: 'banner',
           options: {
             ...(badge === undefined ? {} : { badge }),
+            ...(saying === undefined ? {} : { text: saying }),
             ...(line === undefined ? {} : { line }),
           },
         },
