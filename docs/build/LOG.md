@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-03 06:33 UTC — Step 2.316 landed (one GitHub pass after a merge with 2.317, one fix and the plan-file merge; the lead looked at ours-home-390 beside old-home-390, rule 17.8): champion card with trophy mark and roster grid, a Reigning champions plate, the bracket as game cards with scores, season and week awards as cards with marks (Home and Awards), the trophy as a banner wall, sponsors as cards; the newest season's champion; no separate champion section on Home. S-320, S-321 Decided for you; T-963 to T-965.
+
 - 2026-12-03 05:42 UTC — Step 2.317 landed (one GitHub pass): a weekly award in a week without games gets its own undated round, so the week's awards show on Awards and Home (T-966, T-921 changed); the banner's saying and its English are read from the first of several likely export keys (S-322 Decided for you; the real export's layout has none: the owner types it in Edit site).
 
 - 2026-12-03 05:02 UTC — Step 2.315 landed (one GitHub pass after one fix; landed by hand because the plan line was already ticked): Faraj's starting Awards no longer holds a champion card block (the season awards draw it); a test proves the Championship shows once; the walk page drops the leftover.
