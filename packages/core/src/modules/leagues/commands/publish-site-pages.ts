@@ -77,7 +77,7 @@ export const publishSitePages = defineCommand({
 });
 
 /** The draft design and its starting design when both pass their schemas; else undefined. */
-function draftDesignOf(
+export function draftDesignOf(
   stored: { readonly design: unknown; readonly startingDesign: string } | undefined,
 ): { readonly design: DesignDocument; readonly startingDesign: StartingDesignKey } | undefined {
   if (stored === undefined) return undefined;

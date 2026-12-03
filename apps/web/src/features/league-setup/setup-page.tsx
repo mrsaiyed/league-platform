@@ -30,14 +30,14 @@ import {
   isSportKey,
   leagueTypePreset,
   leagueTypes,
-  presetDesign,
   sportNameMax,
   sportOf,
   sports,
   withSportRules,
   type LeagueType,
-  type PresetDesignKey,
   type SeasonRules,
+  startingDesign,
+  type StartingDesignKey,
 } from '@srleagues/contracts';
 import { fontStacks, word } from '@srleagues/site';
 import { PageHead } from '@srleagues/ui';
@@ -292,10 +292,11 @@ function KindLook({ type }: { readonly type: LeagueType }) {
  * color, a panel with two letters in its title face and text color, and dots of its accent and
  * highlight. Only CSS from the design's own checked values (a color as #rrggbb, a face from
  * the fixed list), so no image file and nothing a design could carry in. A picture only: the
- * design's name is said in words beside it.
+ * design's name is said in words beside it. Edit site's Design panel draws every starting
+ * design with it too (step 2.314).
  */
-function DesignSwatch({ design: key }: { readonly design: PresetDesignKey }) {
-  const design = presetDesign(key);
+export function DesignSwatch({ design: key }: { readonly design: StartingDesignKey }) {
+  const design = startingDesign(key);
   const look = {
     '--swatch-background': design.colors.background,
     '--swatch-panel': design.colors.panel,

@@ -7,6 +7,7 @@ import type { Grant, Role } from '../../access/index.ts';
 import { leagueId, memoryLeagues, ownerId, staffId } from '../memory-leagues.test-helper.ts';
 import { publishSiteDesign } from './publish-site-design.ts';
 import { readSiteDraft } from './read-site-draft.ts';
+import { saveSiteDesignDraft } from './save-site-design-draft.ts';
 import { saveSitePages } from './save-site-pages.ts';
 
 const owner = { leagueId, accountId: ownerId, requestId: 'request-1' };
@@ -36,7 +37,15 @@ async function withDraft(role?: Role) {
   return { db, deps };
 }
 
-const read = { kind: 'draft', pages: draft, refused: false, sinceRelease: 1, draftVersion: 2 };
+const read = {
+  kind: 'draft',
+  pages: draft,
+  refused: false,
+  sinceRelease: 1,
+  draftVersion: 2,
+  design: startingDesign('crest'),
+  startingDesign: 'crest',
+};
 
 describe('readSiteDraft', () => {
   it('gives the owner and an editor the draft, its release and its version', async () => {
@@ -59,6 +68,28 @@ describe('readSiteDraft', () => {
         error: { code: 'not-allowed' },
       });
     }
+  });
+
+  it('gives the draft design once one is saved, else the published one (step 2.314)', async () => {
+    const { deps } = await withDraft();
+    const dark = {
+      ...startingDesign('clean-court'),
+      colors: { ...startingDesign('clean-court').colors, background: '#fafafa' },
+    };
+    expect(
+      await saveSiteDesignDraft(
+        owner,
+        { startingDesign: 'clean-court', design: dark, draftVersion: 2 },
+        deps,
+      ),
+    ).toEqual({ ok: true, value: null });
+    const answer = await readSiteDraft(owner, {}, deps);
+    expect(answer.ok && answer.value.kind === 'draft' ? answer.value.design : undefined).toEqual(
+      dark,
+    );
+    expect(
+      answer.ok && answer.value.kind === 'draft' ? answer.value.startingDesign : undefined,
+    ).toBe('clean-court');
   });
 
   it("never returns another league's draft: a league with no site reads none", async () => {
