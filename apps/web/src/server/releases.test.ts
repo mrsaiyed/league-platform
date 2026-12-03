@@ -89,6 +89,7 @@ describe('which modes draw pages not built yet', () => {
       'schedule',
       'games',
       'standings',
+      'site',
       'season',
       'settings',
     ]);
