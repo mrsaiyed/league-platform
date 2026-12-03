@@ -640,6 +640,29 @@ describe('source export reader (step 2.78)', () => {
     expect(messages(folder(tables)).join('\n')).toContain('holds week 7; no week of its season');
   });
 
+  it('splits content_blocks row by row: a named season award is an award, every other row site text (2.305)', () => {
+    const tables = madeUp();
+    tables['content_blocks'] = [
+      ...(tables['content_blocks'] ?? []),
+      { id: D(85), key: 'playoffs_mvp', value: ' Bo Reed ', season_id: S1 },
+      { id: D(86), key: 'dpoy', value: 'Cy Moss', season_id: S2 },
+      // Not an award: no name, a season the export does not hold, no season at all.
+      { id: D(87), key: 'dpoy', value: '  ', season_id: S1 },
+      { id: D(88), key: 'playoffs_mvp', value: 'Di Fay', season_id: D(99) },
+      { id: D(89), key: 'dpoy', value: 'Ed Gray', season_id: null },
+    ];
+    const result = readSourceExport(folder(tables));
+    const textAwards = result.data?.awards.filter((a) => a.week === null);
+    expect(textAwards).toEqual([
+      { seasonId: S1, week: null, field: 'playoffs_mvp', name: 'Bo Reed' },
+      { seasonId: S2, week: null, field: 'dpoy', name: 'Cy Moss' },
+    ]);
+    // Each row is in exactly one of the two: the two awards are not site text too.
+    expect(result.data?.siteTexts.map((t) => t.id)).toEqual([D(81), D(87), D(88), D(89)]);
+    const count = result.tables.find((t) => t.table === 'content_blocks');
+    expect(count).toMatchObject({ how: 'brought', read: 6, accounted: 6, leftOut: 0 });
+  });
+
   it('marks no playoff week when the export has no playoffs_by_week', () => {
     const data = readSourceExport(folder(madeUp())).data;
     expect(data?.seasons.map((s) => s.playoffWeeks)).toEqual([[], []]);

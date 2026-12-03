@@ -14,6 +14,7 @@ export async function updateAwardTypeName(
     .where('league_id', '=', scope.leagueId)
     .where('id', '=', awardTypeId)
     .where('version', '=', version)
+    .where('removed_at', 'is', null)
     .returning('version')
     .executeTakeFirst();
   return row?.version;

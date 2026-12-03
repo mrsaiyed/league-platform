@@ -39,6 +39,7 @@ import { WordsPanel } from './words-panel.tsx';
 import { CrestPanel } from './crest-panel.tsx';
 import { crestPlace } from './crest-place.ts';
 import { AwardsPanel, awardsViewOf } from './awards-panel.tsx';
+import { GivenAwardsPanel, givenAwardsOf } from './awards-given-panel.tsx';
 import { awardsPlace } from './awards-place.ts';
 import { SponsorsPanel, sponsorsBlocksOf } from './sponsors-panel.tsx';
 import { archiveAsk, publishAsk, PublishPanel, publishPlace } from './publish-panel.tsx';
@@ -271,6 +272,11 @@ export async function SettingsPage({
   // The league's awards (step 2.282): read only for whoever may edit them (an editor too,
   // fix 1: `content.edit` alone reaches the rename); no row otherwise.
   const awardsShown = await awardsViewOf(view);
+  // The chosen season's awards given (step 2.305), on the Awards row's own page only.
+  const givenShown =
+    leagueRow === 'awards' && awardsShown !== undefined
+      ? await givenAwardsOf(view, firstOf(query['awardSeason']))
+      : undefined;
   const awardsNotice = takeNotice(context, 'awards');
   // The current seasons' sponsors (step 2.283), drawn in Your site: read only for whoever
   // may edit them, as the awards are; none otherwise. Read for the list too when the
@@ -685,6 +691,16 @@ export async function SettingsPage({
                   league={view.context.league}
                   shown={awardsShown}
                   mayChange={!locked && awardsShown.mayEdit}
+                />
+              )}
+              {leagueRow !== 'awards' ||
+              awardsShown === undefined ||
+              givenShown === undefined ? null : (
+                <GivenAwardsPanel
+                  league={view.context.league}
+                  shown={givenShown}
+                  types={awardsShown.types}
+                  mayChange={!locked && givenShown.view.mayEdit}
                 />
               )}
               {leagueRow !== 'publish' || shown?.league === undefined ? null : (

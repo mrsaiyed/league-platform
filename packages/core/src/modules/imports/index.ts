@@ -195,6 +195,7 @@ export {
   forfeitNumbersChoices,
 } from './plan-source-transfer.ts';
 export {
+  awardWeekWords,
   describeSourceTransfer,
   notPlacedInWords,
   type SourceTransferCounts,

@@ -87,72 +87,74 @@ const awardsOf = async (leagueId: string): Promise<AwardRow[]> =>
     )
   ).rows;
 
+const w = (
+  type: string,
+  source_key: string,
+  round: string | null,
+  winner: { person?: string; team?: string; note?: string },
+): AwardRow => ({
+  type,
+  source_key,
+  round,
+  person: winner.person ?? null,
+  team: winner.team ?? null,
+  note: winner.note ?? null,
+});
+
+const cadencesOf = async (leagueId: string): Promise<Record<string, string>> =>
+  Object.fromEntries(
+    (
+      await pglite.query<{ source_key: string; cadence: string }>(
+        `select source_key, cadence from award_types where league_id = $1 order by source_key`,
+        [leagueId],
+      )
+    ).rows.map((row) => [row.source_key, row.cadence]),
+  );
+
 describe('a season’s awards come across (step 2.282)', () => {
   it('brings two weeks of awards, each a person, a team or a kept note, then finds them again', async () => {
     const at = await madeUpLeague();
     const dry = await run(at, true);
     if (!dry.ok) throw new Error(dry.problem);
-    expect(dry.done.made.awards).toBe(5);
+    expect(dry.done.made.awards).toBe(7);
 
     const first = await run(at);
     if (!first.ok) throw new Error(first.problem);
-    expect(first.done.made.awards).toBe(5);
+    expect(first.done.made.awards).toBe(7);
     expect(first.done.found.awards).toBe(0);
+    // The champion, MVP and scoring leader are the season's own, on no week, with the site
+    // text's Playoffs MVP and Defensive Player of the Year (step 2.305).
     expect(await awardsOf(at.leagueId)).toEqual([
-      {
-        type: 'Player of the match',
-        source_key: 'motm',
-        round: 'Week 1',
-        person: 'Bo Reed',
-        team: null,
-        note: null,
-      },
-      {
-        type: 'Champion',
-        source_key: 'champ',
-        round: 'Week 1',
-        person: null,
-        team: 'Made-up Comets',
-        note: null,
-      },
-      {
-        type: 'MVP',
-        source_key: 'mvp',
-        round: 'Week 1',
-        person: 'Ada Lane',
-        team: null,
-        note: null,
-      },
-      {
-        type: 'Akhlaq',
-        source_key: 'akhlaq',
-        round: 'Week 2',
-        person: 'Cy Moss',
-        team: null,
-        note: null,
-      },
-      {
-        type: 'Top scorer',
-        source_key: 'scoring',
-        round: 'Week 2',
-        person: null,
-        team: null,
-        note: 'Old Name Nobody',
-      },
+      w('Player of the match', 'motm', 'Week 1', { person: 'Bo Reed' }),
+      w('Akhlaq', 'akhlaq', 'Week 2', { person: 'Cy Moss' }),
+      w('Championship', 'champ', null, { team: 'Made-up Comets' }),
+      w('Most Valuable Player', 'mvp', null, { person: 'Ada Lane' }),
+      w('Scoring Leader', 'scoring', null, { note: 'Old Name Nobody' }),
+      w('Playoffs MVP', 'playoffs_mvp', null, { person: 'Bo Reed' }),
+      w('Defensive Player of the Year', 'dpoy', null, { person: 'Cy Moss' }),
     ]);
+    expect(await cadencesOf(at.leagueId)).toEqual({
+      akhlaq: 'round',
+      champ: 'season',
+      dpoy: 'season',
+      motm: 'round',
+      mvp: 'season',
+      playoffs_mvp: 'season',
+      scoring: 'season',
+    });
     // The kept name is listed in the report, never dropped.
     const words = describeSourceTransfer(first.plan, first.done, false).join('\n');
     expect(words).toContain('"Old Name Nobody" matches no one player or team of the season');
-    expect(words).toContain('5 awards');
+    expect(words).toContain('7 awards');
 
     const again = await run(at);
     if (!again.ok) throw new Error(again.problem);
     expect(again.done.made.awards).toBe(0);
-    expect(again.done.found.awards).toBe(5);
+    expect(again.done.found.awards).toBe(7);
     expect(describeSourceTransfer(again.plan, again.done, false).join('\n')).toMatch(
-      /Already there from an earlier run, left as they are: .*, 5 awards, 3 sponsors and the play-by-play of 0 games\./,
+      /Already there from an earlier run, left as they are: .*, 7 awards, 3 sponsors and the play-by-play of 0 games\./,
     );
-    expect(await awardsOf(at.leagueId)).toHaveLength(5);
+    expect(await awardsOf(at.leagueId)).toHaveLength(7);
   });
 
   it('lets an admin rename an award type, which a later run leaves; league B can neither read nor rename it', async () => {
@@ -239,14 +241,14 @@ describe('a season’s awards come across (step 2.282)', () => {
     };
     const first = await run(at, false, withEve);
     if (!first.ok) throw new Error(first.problem);
-    expect(first.done.made.awards).toBe(6);
+    expect(first.done.made.awards).toBe(8);
     expect(first.done.skipped.awards).toBe(0);
     const rows = await awardsOf(at.leagueId);
-    // Linked as before: Ada Lane's MVP of week 1.
+    // Linked as before: Ada Lane's MVP, the season's own (2.305).
     expect(rows).toContainEqual({
-      type: 'MVP',
+      type: 'Most Valuable Player',
       source_key: 'mvp',
-      round: 'Week 1',
+      round: null,
       person: 'Ada Lane',
       team: null,
       note: null,
@@ -330,7 +332,7 @@ describe('a season’s awards come across (step 2.282)', () => {
     };
     const first = await run(at, false, reversed);
     if (!first.ok) throw new Error(first.problem);
-    expect(first.done.made.awards).toBe(7);
+    expect(first.done.made.awards).toBe(9);
     expect(first.done.skipped.awards).toBe(0);
     const rows = await awardsOf(at.leagueId);
     expect(rows.filter((row) => row.team === 'Made-up Rockets')).toHaveLength(1);
@@ -338,7 +340,7 @@ describe('a season’s awards come across (step 2.282)', () => {
     expect(first.done.refused.filter((r) => r.what === 'season' || r.what === 'award')).toEqual([
       {
         what: 'award',
-        name: expect.stringContaining('week 1, MVP'),
+        name: expect.stringContaining('week 1, Most Valuable Player'),
         code: 'winner-not-in-season',
       },
     ]);
@@ -406,10 +408,19 @@ describe('a season’s awards come across (step 2.282)', () => {
     );
     const first = await run(at);
     if (!first.ok) throw new Error(first.problem);
-    expect(first.done.made.awards).toBe(5);
+    expect(first.done.made.awards).toBe(7);
     expect(first.done.refused.filter((r) => r.what === 'award')).toEqual([]);
     const rows = await awardsOf(at.leagueId);
-    expect(rows.map((row) => row.round).sort()).toEqual(['Week 1', 'Week 1', 'Week 1', null, null]);
+    // Only week 1's Player of the match is on a round: the season's own five never are.
+    expect(rows.map((row) => row.round).sort()).toEqual([
+      'Week 1',
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
     // A run after it finds them and writes nothing new; the week is never made again.
     const again = await run(at);
     if (!again.ok) throw new Error(again.problem);

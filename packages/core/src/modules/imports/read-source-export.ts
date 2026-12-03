@@ -14,6 +14,7 @@ import {
   type SourceReadResult,
   type SourceTableCount,
   type SourceWaiting,
+  type SourceAward,
 } from './source-export-types.ts';
 
 type Cell = string | number | boolean | null;
@@ -174,6 +175,30 @@ const SPECS: TableSpec[] = [
 ];
 
 const SPEC_BY_TABLE = new Map(SPECS.map((s) => [s.table, s]));
+
+/**
+ * The site text's season awards (step 2.305): a `content_blocks` row keyed `playoffs_mvp` or
+ * `dpoy`, of a season the export holds, with a name typed, is a season award on no week. The
+ * two readers split the table row by row: such a row is read here and only here; every other
+ * row (another key, or an award key with no name or no season of the export) is site text
+ * (step 2.286), where the plan places or lists it. No row is lost, none is brought twice.
+ */
+export const sourceSeasonTextAwards = ['playoffs_mvp', 'dpoy'] as const;
+
+function seasonTextAward(
+  v: Readonly<Record<string, Cell>>,
+  seasons: ReadonlyMap<string, string>,
+): SourceAward | null {
+  const key = v['key'];
+  const seasonId = v['season_id'];
+  const value = v['value'];
+  if (typeof key !== 'string' || !(sourceSeasonTextAwards as readonly string[]).includes(key)) {
+    return null;
+  }
+  if (typeof seasonId !== 'string' || !seasons.has(seasonId)) return null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  return { seasonId, week: null, field: key, name: value.trim() };
+}
 
 /**
  * Tables the platform has no place for until stage 3: their rows are kept, names and links
@@ -940,6 +965,12 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
       playoffWeeksOf.set(seasonId.trim(), weeks);
     });
   }
+  // The site text's season awards and the site text split `content_blocks` row by row (2.305).
+  const textAwardOf = new Map(
+    rowsOf(CONTENT_TABLE).map((r) => [r, seasonTextAward(r.v, seasonLabel)] as const),
+  );
+  const textAwards = [...textAwardOf.values()].filter((a): a is SourceAward => a !== null);
+  const siteTextRows = rowsOf(CONTENT_TABLE).filter((r) => textAwardOf.get(r) === null);
   const data: SourceData = {
     seasons: seasonRows.map((r) => ({
       id: S(r, 'id'),
@@ -1002,13 +1033,14 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     awards: rowsOf('awards')
       .filter((a) => seasonLabel.has(S(a, 'season_id')))
       .flatMap((a) =>
-        sourceAwardFields.flatMap((field) => {
+        sourceAwardFields.flatMap((field): SourceAward[] => {
           const given = a.v[field];
           return typeof given === 'string'
             ? [{ seasonId: S(a, 'season_id'), week: N(a, 'week'), field, name: given }]
             : [];
         }),
-      ),
+      )
+      .concat(textAwards),
     // Each sponsor (step 2.283); the plan places it, and counts and lists one of a season
     // the export does not hold (fix 1) rather than it being dropped unsaid here.
     sponsors: rowsOf('sponsors').map((r) => ({
@@ -1024,7 +1056,7 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     playLogs: logRows,
     // The old site's text (step 2.286): every row, its season as given (the plan lists a
     // row of a season the export does not hold); the plan places or lists each key.
-    siteTexts: rowsOf('content_blocks').map((r) => ({
+    siteTexts: siteTextRows.map((r) => ({
       id: S(r, 'id'),
       key: S(r, 'key'),
       value: r.v['value'] as string | null,
@@ -1057,8 +1089,10 @@ export function readSourceExport(input: SourceExportInput): SourceReadResult {
     const dataKey = DATA_OF_TABLE[table];
     let accounted: number;
     if (waitingTable) accounted = media.filter((m) => m.table === table).length;
-    else if (dataKey !== undefined) accounted = data[dataKey].length;
-    else if (table === 'awards') {
+    else if (dataKey !== undefined) {
+      // A `content_blocks` row is taken as site text or as a season award, never both.
+      accounted = data[dataKey].length + (table === CONTENT_TABLE ? textAwards.length : 0);
+    } else if (table === 'awards') {
       // A row is taken when its season is in the export; each filled name is then placed
       // or listed by the plan.
       accounted = rowsOf('awards').filter((a) => seasonLabel.has(S(a, 'season_id'))).length;

@@ -84,6 +84,9 @@ export const findingWords = (found) => {
   if (found.kind === 'site-changed') {
     return 'its site’s design was published again or changed after it was made';
   }
+  if (found.kind === 'award-types-changed') {
+    return 'the awards it gives were renamed, removed or added to after it was made';
+  }
   if (found.kind === 'activity') {
     return 'its activity log holds changes made after it was set up, or by someone else';
   }

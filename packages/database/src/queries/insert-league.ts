@@ -1,8 +1,11 @@
-// Creates the scope's league and its default program (U-3, U-12). The scope's league
+// Creates the scope's league, its default program (U-3, U-12) and the five season awards
+// every league starts with (step 2.305, S-305: by the ids a transfer works out from the
+// league and the old site's key, T-608, so a transfer later lands on these same rows). The scope's league
 // id is the new league's id: the caller picked it first so row-level security
 // accepts the rows (0005). Both rows go in one transaction, which the database
 // checks when it commits (0003). Returns the league, or why it was refused; after a
 // refusal the transaction is unusable, so the caller rolls it back.
+import { sourceTransferId, startingSeasonAwards } from '@srleagues/core';
 import { sql } from 'kysely';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
 import { constraintOf } from './constraint-of.ts';
@@ -64,6 +67,17 @@ export async function insertLeague(
         is_default: true,
       })
       .execute();
+    const awardTypes = await Promise.all(
+      startingSeasonAwards.map(async (award) => ({
+        id: await sourceTransferId(scope.leagueId, 'award-type', award.key),
+        league_id: scope.leagueId,
+        name: award.name,
+        cadence: award.cadence,
+        source_key: award.key,
+        sort_order: award.sortOrder,
+      })),
+    );
+    await trx.insertInto('award_types').values(awardTypes).execute();
     return currentLeague(row);
   } catch (error) {
     const refusal = refusals[constraintOf(error)?.constraint ?? ''];

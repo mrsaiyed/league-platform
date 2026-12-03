@@ -244,6 +244,8 @@ const FIELDS = {
     timeZone: "Profile's boxes",
     // League settings → Awards (step 2.282): each award's rename box is also `name`; it is
     // drawn only where awards are kept (a database), so here the Profile box stands for it.
+    // The "Add an award" name box (step 2.305) is `name` too, drawn only there as well: the
+    // Profile box stands for it here, and awards-page-test types an attack into it.
     // League settings → Your site → Sponsors (step 2.283): the sponsor's `name` is the same
     // (the Profile box stands for it here); its tier and link are typed in sponsors-page-test.
     tier: SPONSORS_TEST,

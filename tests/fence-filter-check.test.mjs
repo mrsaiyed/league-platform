@@ -84,9 +84,11 @@ const run = (...args) => execFileSync(process.execPath, [script, ...args], { enc
  * stage (162). Its second part two more: the stage a game moved to another round takes, a
  * playoff round's or the regular season's (167), and step 2.303 the statistics reads'
  * stage piece (168), and step 2.304 part b the public bracket, which reads only through other
- * queries (169).
+ * queries (169). Step 2.305 excused insert-given-award.ts#1 (a count keyed by one season,
+ * awards_season) and the two files that read only through given-award-select.ts, whose filter
+ * its own cases catch (171).
  */
-const reviewedExcused = 169;
+const reviewedExcused = 171;
 
 /** The audit's confirmed gaps, by name, each with the start of the filter it takes out. */
 const gaps = [

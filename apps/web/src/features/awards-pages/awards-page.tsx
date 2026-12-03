@@ -1,4 +1,5 @@
-// `/{league}/awards` (step 2.282, P2): the season's awards by week, newest first. Names come
+// `/{league}/awards` (step 2.282, P2): the season's awards by week, newest first, then the
+// season's own (step 2.305). Names come
 // from the one name function under the league's rules (T-81); an old site's name that
 // matched nobody is shown only in an adults' league showing full names, and otherwise says
 // "Name not matched" (T-921). Off by the league's `site.awards` switch, the page is not found.
@@ -14,6 +15,7 @@ import { t } from '../../server/messages.ts';
 import type { DrawPage } from '../schedule-pages/index.ts';
 import { pageShowsAwards } from './award-weeks-shown.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
+import { SeasonAwards } from './season-awards.tsx';
 
 function winnerText(winner: PublicAwardWinner): string {
   switch (winner.kind) {
@@ -107,6 +109,9 @@ export async function AwardsPage({
   const weeks = season === undefined ? [] : await awards.seasonAwardsOf(addressee.id, season.id);
   // The league's switch is off: there is no awards page.
   if (weeks === undefined) return notFound();
+  // The season's own awards (step 2.305), under the weekly ones.
+  const honours =
+    season === undefined ? [] : ((await awards.seasonHonoursOf(addressee.id, season.id)) ?? []);
   // Drawn from the league's published awards document, or the default equal to the page as
   // it was before documents existed (step 2.307, T-937).
   const { pages } = await siteOf(addressee, await leagueSites());
@@ -122,16 +127,22 @@ export async function AwardsPage({
       />
       {season === undefined ? (
         <EmptyPanel text={t('awards.noSeason')} />
-      ) : weeks.length === 0 ? (
+      ) : weeks.length === 0 && honours.length === 0 ? (
         <EmptyPanel text={t('awards.empty')} />
-      ) : pageShowsAwards(page, weeks) ? (
-        draw(page, { awardWeeks: weeks })
       ) : (
-        // No awards block of the league's document keeps a week (fix round 1 of 2.307):
-        // its other blocks (a text) are still drawn, then the empty panel.
         <>
-          {draw(page, { awardWeeks: weeks })}
-          <EmptyPanel text={t('awards.empty')} />
+          {weeks.length === 0 ? null : pageShowsAwards(page, weeks) ? (
+            draw(page, { awardWeeks: weeks })
+          ) : (
+            // No awards block of the league's document keeps a week (fix round 1 of 2.307):
+            // its other blocks (a text) are still drawn, then the empty panel unless the
+            // season's own awards follow.
+            <>
+              {draw(page, { awardWeeks: weeks })}
+              {honours.length === 0 ? <EmptyPanel text={t('awards.empty')} /> : null}
+            </>
+          )}
+          {honours.length === 0 ? null : <SeasonAwards awards={honours} />}
         </>
       )}
     </Area>
