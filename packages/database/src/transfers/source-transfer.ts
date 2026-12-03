@@ -64,6 +64,11 @@ import {
   readSeasonRules,
   recordForfeit,
   setLeagueTexts,
+  saveSitePages,
+  placeStartingPages,
+  startingPages,
+  parsePagesDocumentOf,
+  type StartingPageOutcome,
   type SiteTextOutcome,
   setBoxScore,
   setSeasonRules,
@@ -462,8 +467,10 @@ export async function transferSourceExport(
   const seasonsShown: string[] = [];
   const seasonsLeftRunning: string[] = [];
   const siteTexts: SiteTextOutcome[] = [];
+  const startingPagesDone: StartingPageOutcome[] = [];
   const done = () => ({
     siteTexts,
+    startingPages: startingPagesDone,
     made,
     found,
     skipped,
@@ -1568,6 +1575,37 @@ export async function transferSourceExport(
           siteTexts.push(r.ok ? f : { ...f, outcome: 'refused', code: r.error.code });
         }
       } else siteTexts.push(...filling);
+    }
+    // The starting Home and Awards pages (step 2.309, S-311, T-950): the old site's order,
+    // its banner's badge and second line from the export's text, written into the league's
+    // DRAFT through the owner's own save (saveSitePages: the same schema, size cap and site
+    // version as Edit site, T-949). Never published here. A page the draft already holds is
+    // the owner's: a re-run writes only a page the draft does not hold yet.
+    const site = (
+      await q<{ pages_draft: unknown; version: number }>(
+        'select pages_draft, version from sites where league_id = $1',
+        [],
+      )
+    )[0];
+    if (site === undefined) {
+      for (const page of ['home', 'awards'] as const) {
+        startingPagesDone.push({ page, outcome: 'no-site' });
+      }
+    } else {
+      const placed = placeStartingPages(
+        parsePagesDocumentOf(site.pages_draft),
+        startingPages(plan.siteTexts.banner),
+      );
+      if (placed.next !== undefined && write) {
+        const r = await saveSitePages(as, { pages: placed.next, draftVersion: site.version }, deps);
+        startingPagesDone.push(
+          ...placed.outcomes.map((o) =>
+            r.ok || o.outcome !== 'written'
+              ? o
+              : { ...o, outcome: 'refused' as const, code: r.error.code },
+          ),
+        );
+      } else startingPagesDone.push(...placed.outcomes);
     }
     // What did not come across (step 2.288): kept in the database, so nothing depends on the
     // owner keeping the export file.

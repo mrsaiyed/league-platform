@@ -4,11 +4,32 @@
 // gives one (the export's current season first, then the others newest first, then the
 // league-wide row). Every other key is listed once, with how many seasons gave it, under
 // what it was for. A value that is JSON inside text is never placed: it is listed. Pure.
+// Since step 2.309 (S-310) two more keys have a place, in the starting Home page's banner
+// (a draft the owner publishes): `hero_badge` its badge and `season_tag` its second line,
+// chosen the same way.
+import { lineTextMost, shortTextMost } from '@srleagues/contracts';
 import { leagueTextLimits } from '../leagues/index.ts';
 import type { SourceSiteText } from './source-export-types.ts';
 
 /** The league's own words a site text fills. */
 export type SiteTextField = 'description' | 'about' | 'contactLink';
+
+/** The banner's options a site text fills in the starting Home page (step 2.309, S-310). */
+export type BannerTextField = 'badge' | 'line';
+
+/** The keys that have a place in the starting banner, and the option each fills. */
+export const bannerTextPlaces: Readonly<Record<string, BannerTextField>> = {
+  hero_badge: 'badge',
+  season_tag: 'line',
+};
+
+/** A text the transfer puts in the starting Home page's banner. */
+export type PlannedBannerText = {
+  readonly field: BannerTextField;
+  readonly key: string;
+  readonly season: string | null;
+  readonly value: string;
+};
 
 /** What a left-behind key was for, as the report groups them. */
 export type SiteTextGroup = 'draft' | 'media' | 'playoffs' | 'schedule' | 'rankings' | 'other';
@@ -49,7 +70,7 @@ export type SiteTextLeft = {
 
 /** Why a placed key's newest value was not used. */
 export type SiteTextUnusable = {
-  readonly field: SiteTextField;
+  readonly field: SiteTextField | BannerTextField;
   readonly key: string;
   readonly season: string | null;
   readonly why: 'json' | 'too-long' | 'not-a-link';
@@ -57,6 +78,8 @@ export type SiteTextUnusable = {
 
 export type SiteTextPlan = {
   readonly fill: readonly PlannedSiteText[];
+  /** The starting banner's badge and second line (step 2.309), each when the export gives one. */
+  readonly banner: readonly PlannedBannerText[];
   readonly left: readonly SiteTextLeft[];
   readonly unusable: readonly SiteTextUnusable[];
   /** The rows of a placed key that were not used (an older season's, or one listed unusable). */
@@ -93,9 +116,19 @@ export function isJsonText(value: string): boolean {
 const handle = /^@?([A-Za-z0-9._]{1,30})$/;
 
 /** The value as the field takes it, or why it cannot be used. */
-function shaped(field: SiteTextField, raw: string): string | SiteTextUnusable['why'] {
+function shaped(
+  field: SiteTextField | BannerTextField,
+  raw: string,
+): string | SiteTextUnusable['why'] {
   const value = raw.replace(/\r\n?/g, '\n').trim();
   if (isJsonText(value)) return 'json';
+  if (field === 'badge' || field === 'line') {
+    // One line in the banner: line breaks become spaces.
+    const line = value.replace(/\s+/g, ' ');
+    return [...line].length <= (field === 'badge' ? shortTextMost : lineTextMost)
+      ? line
+      : 'too-long';
+  }
   if (field === 'description') {
     // One line: the old intro's line breaks become spaces.
     const line = value.replace(/\s+/g, ' ');
@@ -133,14 +166,19 @@ export function planSiteTexts(
   const notUsedRowIds: string[] = [];
   const leftByKey = new Map<string, string[]>();
 
+  const banner: PlannedBannerText[] = [];
   const byKey = new Map<string, SourceSiteText[]>();
   for (const row of texts) {
-    const field = siteTextPlaces[row.key];
+    const field = siteTextPlaces[row.key] ?? bannerTextPlaces[row.key];
     if (field === undefined || (row.seasonId !== null && !known.has(row.seasonId))) {
       leftByKey.set(row.key, [...(leftByKey.get(row.key) ?? []), row.id]);
     } else byKey.set(row.key, [...(byKey.get(row.key) ?? []), row]);
   }
-  for (const [key, field] of Object.entries(siteTextPlaces)) {
+  const places: [string, SiteTextField | BannerTextField][] = [
+    ...Object.entries(siteTextPlaces),
+    ...Object.entries(bannerTextPlaces),
+  ];
+  for (const [key, field] of places) {
     const rows = [...(byKey.get(key) ?? [])].sort((a, b) => rank(a.seasonId) - rank(b.seasonId));
     // The newest row with something in it; the rest are not used.
     const newest = rows.find((r) => (r.value ?? '').trim() !== '');
@@ -151,7 +189,8 @@ export function planSiteTexts(
     if (value === 'json' || value === 'too-long' || value === 'not-a-link') {
       unusable.push({ field, key, season, why: value });
       notUsedRowIds.push(newest.id);
-    } else fill.push({ field, key, season, value });
+    } else if (field === 'badge' || field === 'line') banner.push({ field, key, season, value });
+    else fill.push({ field, key, season, value });
   }
   const left = [...leftByKey]
     .map(([key, rowIds]) => ({ group: siteTextGroupOf(key), key, seasons: rowIds.length, rowIds }))
@@ -160,5 +199,5 @@ export function planSiteTexts(
         siteTextGroups.indexOf(a.group) - siteTextGroups.indexOf(b.group) ||
         a.key.localeCompare(b.key),
     );
-  return { fill, left, unusable, notUsedRowIds };
+  return { fill, banner, left, unusable, notUsedRowIds };
 }

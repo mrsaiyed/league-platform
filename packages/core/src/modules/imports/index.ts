@@ -203,6 +203,7 @@ export {
   type SourceTransferRefusal,
   type SiteTextOutcome,
   siteTextGroupWords,
+  startingPageOutcomeWords,
   ruledForfeitReason,
 } from './source-transfer-words.ts';
 export {
@@ -217,11 +218,14 @@ export {
 } from './compare-source-totals.ts';
 export { describeSourceTotalsCheck } from './source-totals-words.ts';
 export {
+  bannerTextPlaces,
   isJsonText,
   planSiteTexts,
   siteTextGroupOf,
   siteTextGroups,
   siteTextPlaces,
+  type BannerTextField,
+  type PlannedBannerText,
   type PlannedSiteText,
   type SiteTextField,
   type SiteTextGroup,
@@ -229,6 +233,14 @@ export {
   type SiteTextPlan,
   type SiteTextUnusable,
 } from './plan-site-texts.ts';
+export {
+  parsePagesDocumentOf,
+  placeStartingPages,
+  startingPageKeys,
+  startingPages,
+  type StartingPageKey,
+  type StartingPageOutcome,
+} from './starting-pages.ts';
 export {
   describeLeftBehind,
   leftBehindRecord,
