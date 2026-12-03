@@ -348,19 +348,17 @@ if (browser && ownerState !== undefined) {
           (await press(page, bar(page, 'text-1').getByRole('button', { name: 'Move up' }))) ===
             'saved',
         );
+        // Read the order only once the saved page has settled (the save reloads the page).
+        const movedUp = await shows(page, () =>
+          [...document.querySelectorAll('section[data-block]')]
+            .map((s) => s.dataset.block)
+            .join()
+            .endsWith('text-1,call'),
+        );
         const ids = await page
           .locator('section[data-block]')
           .evaluateAll((all) => all.map((s) => s.getAttribute('data-block')));
-        note(
-          'the text stands before the call to join',
-          await shows(page, () =>
-            [...document.querySelectorAll('section[data-block]')]
-              .map((s) => s.dataset.block)
-              .join()
-              .endsWith('text-1,call'),
-          ),
-          ids.join(),
-        );
+        note('the text stands before the call to join', movedUp, ids.join());
         note(
           'the banner hidden',
           (await press(page, bar(page, 'banner').getByRole('button', { name: 'Hide' }))) ===
