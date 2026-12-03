@@ -38,7 +38,11 @@ afterAll(async () => {
 
 const mine = { version: 1, pages: { home: { sections: [] } } };
 const theirs = { version: 1, pages: { awards: { sections: [] } } };
-const save = (league: MadeLeague, pages: object, version: number) =>
+const save = (
+  league: MadeLeague,
+  pages: Parameters<typeof updateSitePagesDraft>[1],
+  version: number,
+) =>
   withTransaction(db, { leagueId: league.leagueId }, (scope) =>
     updateSitePagesDraft(scope, pages, version),
   );
