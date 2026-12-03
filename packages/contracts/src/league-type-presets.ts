@@ -9,23 +9,26 @@
 // never changes who plays or names in that tap).
 import { seasonRulesPreset, defaultSeasonRules, type SeasonRules } from './season-rules.ts';
 import type { LeagueWord } from './league-wording.ts';
-import { firstStartingDesign, startingDesign, type DesignDocument } from './site-design.ts';
+import { startingDesign, type DesignDocument, type StartingDesignKey } from './site-design.ts';
 
 /** The four answers to "What kind of league is it?", in the order they are offered. */
 export const leagueTypes = ['recreational', 'school', 'youth', 'own'] as const;
 export type LeagueType = (typeof leagueTypes)[number];
 
 /**
- * The designs a preset may start a league in (step 2.311, T-954): the first starting design,
- * and the association's. The association design is drawn in today's default values until
- * its own colors, fonts and pictures are made (step 2.311 part b).
+ * The designs a preset may start a league in (step 2.311, T-954, T-958): the first starting
+ * design, and the association's own. Both are starting designs (`startingDesignKeys`), so
+ * every picker, picture and release takes them as it takes any other.
  */
-export const presetDesignKeys = ['crest', 'association'] as const;
+export const presetDesignKeys = [
+  'crest',
+  'association',
+] as const satisfies readonly StartingDesignKey[];
 export type PresetDesignKey = (typeof presetDesignKeys)[number];
 
 /** The values of a preset's starting design (a fresh copy, checked). */
 export function presetDesign(key: PresetDesignKey): DesignDocument {
-  return startingDesign(key === 'association' ? firstStartingDesign : key);
+  return startingDesign(key);
 }
 
 /**

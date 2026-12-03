@@ -31,7 +31,9 @@ import {
   insertSiteRelease,
   findPublishedPages,
   findSitePagesDraft,
+  findSiteDesignDraft,
   updateSitePagesDraft,
+  updateSiteDesignDraft,
   listSettingValues,
   lockLeagueRow,
   markLeagueDeleted,
@@ -158,5 +160,12 @@ export function leaguesStore(
     sitePagesDraft: () => findSitePagesDraft(scope),
     saveSitePagesDraft: (pages, version) =>
       updateSitePagesDraft(scope, toJson(pages) as JsonObject, version),
+    siteDesignDraft: () => findSiteDesignDraft(scope),
+    saveSiteDesignDraft: (draft, version) =>
+      updateSiteDesignDraft(
+        scope,
+        { startingDesign: draft.startingDesign, design: toJson(draft.design) as JsonObject },
+        version,
+      ),
   };
 }

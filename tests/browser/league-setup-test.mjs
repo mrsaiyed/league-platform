@@ -379,14 +379,39 @@ if (browser) {
     await step(`${kind.name}: its preset on the later screens and in the settings`, async () => {
       await page.goto(setupAt('?step=type'), limit);
       // Step 2.311: each kind names its starting design and the pages it starts, beside a
-      // plain box where the design's picture goes.
+      // small drawn picture of the design (part b: a swatch card in the design's colors).
       const look = page.locator(`[data-setup-look="${kind.type}"]`);
-      const lookText = (await look.count()) === 1 ? await look.innerText() : '';
+      // The line itself, not the picture's two letters beside it (hidden from screen readers).
+      const lookText = (await look.count()) === 1 ? await look.locator('small').innerText() : '';
       note(
         `${kind.name}: the kind names its starting design and pages`,
         /^Starts in the \S+ design\. /.test(lookText) &&
           (await look.locator('.league-setup-look-picture').count()) === 1,
         lookText,
+      );
+      // The pictures are drawn in each design's own colors: the band of two kinds is the same
+      // color exactly when they start in the same design, and never left blank.
+      const bands = await page.locator('[data-setup-look]').evaluateAll((els) =>
+        els.map((el) => {
+          const band = el.querySelector('[data-swatch] .league-setup-swatch-band');
+          return {
+            design: el.getAttribute('data-design'),
+            swatch: el.querySelector('[data-swatch]')?.getAttribute('data-swatch') ?? '',
+            band: band === null ? '' : getComputedStyle(band).backgroundColor,
+          };
+        }),
+      );
+      note(
+        `${kind.name}: each kind's picture is drawn in its own design's colors`,
+        bands.length === kinds.length &&
+          new Set(bands.map((b) => b.design)).size > 1 &&
+          bands.every(
+            (a) =>
+              a.swatch === a.design &&
+              /^rgb\(/.test(a.band) &&
+              bands.every((b) => (a.design === b.design) === (a.band === b.band)),
+          ),
+        JSON.stringify(bands),
       );
       await page.locator(`input[name="type"][value="${kind.type}"]`).check(limit);
       await tap(page, page.getByRole('button', { name: 'Next', exact: true }));

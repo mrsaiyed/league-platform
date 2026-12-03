@@ -34,7 +34,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { PGlite } from '@electric-sql/pglite';
 import { sql } from 'kysely';
-import { leagueTypePreset, SeasonRules } from '@srleagues/contracts';
+import { leagueTypePreset, presetDesign, SeasonRules } from '@srleagues/contracts';
 import {
   publicViewer,
   readGamePage,
@@ -613,6 +613,18 @@ export async function checkSimulatedLeague(
         const want = { version: 1, pages: startingPagesOf(set) };
         if (!isDeepStrictEqual(draft, want))
           shapeWrong.push(`the site's draft does not hold the ${set} starting pages`);
+      }
+      // And its starting design, in the draft design (step 2.311 part b, T-959).
+      if (plan.leagueType !== null) {
+        const key = leagueTypePreset(plan.leagueType).startingDesign;
+        const site = (
+          await pglite.query<{ design: unknown; starting: string }>(
+            'select design_draft as design, starting_design as starting from sites where league_id = $1',
+            [leagueId],
+          )
+        ).rows[0];
+        if (site?.starting !== key || !isDeepStrictEqual(site.design, presetDesign(key)))
+          shapeWrong.push(`the site's draft design is not the ${key} design`);
       }
     }
     const divisionNames = (

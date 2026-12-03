@@ -509,6 +509,24 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           s.site = { ...s.site, pagesDraft: pages, version: version + 1 };
           return true;
         },
+        siteDesignDraft: async () =>
+          s.site === undefined
+            ? undefined
+            : {
+                design: s.site.designDraft,
+                startingDesign: s.site.startingDesign,
+                version: s.site.version ?? 1,
+              },
+        saveSiteDesignDraft: async (draft, version) => {
+          if (s.site === undefined || (s.site.version ?? 1) !== version) return false;
+          s.site = {
+            ...s.site,
+            startingDesign: draft.startingDesign,
+            designDraft: draft.design,
+            version: version + 1,
+          };
+          return true;
+        },
         publishSiteRelease: async (release) => {
           if (
             s.takenReleaseNumbers.includes(release.number) ||

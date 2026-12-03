@@ -26,6 +26,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import {
+  firstStartingDesign,
   leagueTypePreset,
   maxCommandsPerBatch,
   seasonRulesPreset,
@@ -501,7 +502,9 @@ async function setUpLeague(
   );
   const seasonId = created.firstSeasonId;
   if (seasonId === null) throw new Error('The simulation failed at the season: there is none.');
-  const design = 'clean-court';
+  // A league with a kind opens in the first starting design, as one our tools make does, so
+  // its kind's own design takes its place in the draft (step 2.311); any other, neutral.
+  const design = plan.leagueType === null ? 'clean-court' : firstStartingDesign;
   must(
     'the site design',
     await publishSiteDesign(
@@ -539,9 +542,10 @@ async function setUpLeague(
       await applyLeagueType(owner, { type: plan.leagueType, version }, setUp),
     );
     // The kind's starting pages in the site's draft (step 2.311), as the set-up's choice
-    // writes them: the association's schedule and standings first. Not published.
+    // writes them: the association's schedule and standings first, and its own design
+    // (part b). Not published.
     const pages = await placeLeagueTypePages(owner, plan.leagueType, setUp);
-    if (pages.outcome !== 'written') {
+    if (pages.outcome !== 'written' || pages.design.outcome !== 'written') {
       throw new Error(`The simulation failed at the starting pages: ${JSON.stringify(pages)}.`);
     }
   }
