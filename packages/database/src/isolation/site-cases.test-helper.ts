@@ -2,12 +2,24 @@
 // read of its published design, the write of a release, and the commands that publish
 // one. Each league of the pair has one release (number 1) and its site, its design
 // carrying its marker. Imported by isolation-cases.test-helper.ts.
-import { createLeague, publishSiteDesign } from '@srleagues/core';
+import {
+  createLeague,
+  publishSiteDesign,
+  publishSitePages,
+  readSiteDraft,
+  saveSitePages,
+} from '@srleagues/core';
 import { startingDesignWith } from '@srleagues/contracts';
 import { randomUUID } from 'node:crypto';
 import type { JsonObject } from '../db/schema-types.ts';
 import { transactionOf, type LeagueScope } from '../db/transaction-scope.ts';
-import { findPublishedDesign, findPublishedPages, insertSiteRelease } from '../queries/index.ts';
+import {
+  findPublishedDesign,
+  findPublishedPages,
+  findSitePagesDraft,
+  insertSiteRelease,
+  updateSitePagesDraft,
+} from '../queries/index.ts';
 import {
   harnessTx,
   inFreshLeague,
@@ -99,4 +111,70 @@ registerIsolationCase({
         design: { startingDesign: 'crest', colors: { accent: '#445566' } },
       }),
     ),
+});
+
+// Edit site (step 2.308): the target's draft carries its marker, written inside the target's
+// own fence, so a read or a write that lost its `where league_id` meets it.
+const targetDraft = (inTarget: LeagueScope, target: LeagueRecords) =>
+  transactionOf(inTarget)
+    .updateTable('sites')
+    .set({ pages_draft: { version: 1, mark: target.marker } })
+    .where('league_id', '=', target.leagueId)
+    .execute();
+
+registerIsolationCase({
+  subject: findSitePagesDraft,
+  name: "read the scope's league's draft pages, with the target's draft beside it",
+  arrange: targetDraft,
+  run: (scope) => findSitePagesDraft(scope),
+});
+
+// The read again after the scope's league saved its own draft (fence check of 2.308's
+// finish): its own row is then the newest, so a read that lost its `where league_id` and
+// takes the first row meets the target's draft whatever order the rows were written in.
+registerIsolationCase({
+  subject: findSitePagesDraft,
+  name: "read the scope's league's draft pages just after saving them, with the target's draft beside it",
+  arrange: targetDraft,
+  run: async (scope) => {
+    const version = (await findSitePagesDraft(scope))?.version ?? 1;
+    await updateSitePagesDraft(scope, { version: 1, pages: { home: { sections: [] } } }, version);
+    return findSitePagesDraft(scope);
+  },
+});
+
+registerIsolationCase({
+  subject: updateSitePagesDraft,
+  name: "replace the scope's league's draft pages, with the target's draft beside it",
+  arrange: targetDraft,
+  // At the scope's own version, so the write is made, never refused before it reaches a row.
+  run: async (scope) =>
+    updateSitePagesDraft(
+      scope,
+      { version: 1, pages: { awards: { sections: [] } } },
+      (await findSitePagesDraft(scope))?.version ?? 1,
+    ),
+});
+
+registerCommandCase(saveSitePages, harnessTx, {
+  name: "save the league's draft pages as its owner",
+  // The scope's site is written once, so it stands at version 1 (0020's on_row_update).
+  input: () => ({ pages: { version: 1, pages: { awards: { sections: [] } } }, draftVersion: 1 }),
+});
+
+// The pair's releases carry a marker in their design, which no design schema passes, so the
+// target is given release 99 of a real design: publishing in the target works, and from the
+// other league it meets the target's later release beside its own.
+registerCommandCase(publishSitePages, harnessTx, {
+  name: "publish the league's draft pages as its owner, after a release of a real design",
+  arrange: (inTarget, target) =>
+    laterTargetRelease(inTarget, target, {
+      design: startingDesignWith('crest', { primary: '#123456' }) as unknown as JsonObject,
+    }),
+  input: () => ({ sinceRelease: 99, draftVersion: 1 }),
+});
+
+registerCommandCase(readSiteDraft, harnessTx, {
+  name: "read the league's draft pages as its owner",
+  input: () => ({}),
 });

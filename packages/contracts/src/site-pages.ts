@@ -118,7 +118,13 @@ export type BlockOptions<T extends BlockType> = z.infer<(typeof blockOptionSchem
 const blockId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'Use a short id');
 
 const blockOf = <T extends BlockType>(type: T) =>
-  z.strictObject({ id: blockId, type: z.literal(type), options: blockOptionSchemas[type] });
+  z.strictObject({
+    id: blockId,
+    type: z.literal(type),
+    options: blockOptionSchemas[type],
+    /** Kept in the page but not drawn (Edit site's "Hide", step 2.308); absent is shown. */
+    hidden: z.boolean().optional(),
+  });
 
 const blockSchema = z.discriminatedUnion('type', [
   blockOf('banner'),
@@ -137,7 +143,12 @@ const blockSchema = z.discriminatedUnion('type', [
 
 /** One block of a page, its options typed by its type. */
 export type Block = {
-  [T in BlockType]: { readonly id: string; readonly type: T; readonly options: BlockOptions<T> };
+  [T in BlockType]: {
+    readonly id: string;
+    readonly type: T;
+    readonly options: BlockOptions<T>;
+    readonly hidden?: boolean | undefined;
+  };
 }[BlockType];
 
 /** The pages that are drawn from documents, and the blocks each one can draw. */
@@ -270,7 +281,16 @@ export const defaultPages: { readonly [P in PageKey]: PageDocument } = {
   },
 };
 
-/** The page a league's pages document gives, or the page's default when it has none. */
+/**
+ * The page a league's pages document gives, or the page's default when it has none, as a
+ * visitor sees it: a hidden block is left out (step 2.308). Edit site reads the document
+ * itself, hidden blocks included.
+ */
 export function pageOf(pages: PagesDocument | undefined, page: PageKey): PageDocument {
-  return pages?.pages?.[page] ?? defaultPages[page];
+  const found = pages?.pages?.[page] ?? defaultPages[page];
+  if (!found.sections.some((block) => block.hidden === true)) return found;
+  return { sections: found.sections.filter((block) => block.hidden !== true) };
 }
+
+/** The most a pages document may weigh as JSON when it is saved (T-946; the database allows 1 MB). */
+export const pagesDocumentMostBytes = 200_000;

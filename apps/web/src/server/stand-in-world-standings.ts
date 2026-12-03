@@ -751,6 +751,11 @@ export function worldLeaguesStores(
     setCurrentSeason: notYet('leagues.setCurrentSeason'),
     latestSiteReleaseNumber: notYet('leagues.latestSiteReleaseNumber'),
     publishSiteRelease: notYet('leagues.publishSiteRelease'),
+    // The stand-in keeps no site: Edit site says so and saves nothing (step 2.308).
+    latestSiteRelease: async () => undefined,
+    latestSitePages: async () => undefined,
+    sitePagesDraft: async () => undefined,
+    saveSitePagesDraft: async () => false,
     isPlatformStaff: async () => false,
     settingRows: async (key, places) =>
       s.settings

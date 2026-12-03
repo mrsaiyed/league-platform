@@ -96,7 +96,16 @@ export type MemoryLeagues = {
   /** The league's published site releases, oldest first (T3 §10). */
   siteReleases: (NewSiteRelease & { id: string })[];
   /** The league's site in its draft state, once a release was published. */
-  site: { startingDesign: string; designDraft: unknown; publishedReleaseId: string } | undefined;
+  site:
+    | {
+        startingDesign: string;
+        designDraft: unknown;
+        publishedReleaseId: string;
+        pagesDraft?: unknown;
+        /** The site row's version, moved by every change to it (0020's on_row_update). */
+        version?: number;
+      }
+    | undefined;
   /** A number another publish took first (the database's unique key), for a race. */
   takenReleaseNumbers: number[];
 };
@@ -489,6 +498,17 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
           return true;
         },
         latestSiteReleaseNumber: async () => s.siteReleases.at(-1)?.number ?? 0,
+        latestSiteRelease: async () => s.siteReleases.at(-1),
+        latestSitePages: async () => s.siteReleases.at(-1)?.pages,
+        sitePagesDraft: async () =>
+          s.site === undefined
+            ? undefined
+            : { pages: s.site.pagesDraft, version: s.site.version ?? 1 },
+        saveSitePagesDraft: async (pages, version) => {
+          if (s.site === undefined || (s.site.version ?? 1) !== version) return false;
+          s.site = { ...s.site, pagesDraft: pages, version: version + 1 };
+          return true;
+        },
         publishSiteRelease: async (release) => {
           if (
             s.takenReleaseNumbers.includes(release.number) ||
@@ -502,6 +522,8 @@ export function memoryLeagues(state: Partial<MemoryLeagues> = {}) {
             startingDesign: release.startingDesign,
             designDraft: release.design,
             publishedReleaseId: id,
+            pagesDraft: s.site?.pagesDraft ?? { version: 1 },
+            version: s.site === undefined ? 1 : (s.site.version ?? 1) + 1,
           };
           return id;
         },

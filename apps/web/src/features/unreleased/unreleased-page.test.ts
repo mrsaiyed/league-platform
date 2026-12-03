@@ -35,7 +35,7 @@ describe('unreleasedPageAt', () => {
   });
 
   it('finds the admin’s areas with no screen yet, and only the area itself', () => {
-    for (const area of ['registration', 'site', 'messages']) {
+    for (const area of ['registration', 'messages']) {
       expect(unreleasedPageAt(['north-valley', 'admin', area]), area).toEqual({
         kind: 'admin',
         area,
@@ -46,6 +46,8 @@ describe('unreleasedPageAt', () => {
     expect(unreleasedPageAt(['north-valley', 'admin', 'teams'])).toBeNull();
     // Standings has its screen since step 2.56.
     expect(unreleasedPageAt(['north-valley', 'admin', 'standings'])).toBeNull();
+    // Edit site has its screen since step 2.308 (S-307).
+    expect(unreleasedPageAt(['north-valley', 'admin', 'site'])).toBeNull();
     expect(unreleasedPageAt(['north-valley', 'admin', 'no-such-area'])).toBeNull();
   });
 

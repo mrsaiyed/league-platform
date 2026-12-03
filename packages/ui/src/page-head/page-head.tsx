@@ -29,6 +29,11 @@ export type PageHeadProps = {
    * in packages/site). `null` draws the bar in the league's own color: a team with none.
    */
   readonly band?: { readonly fill: string; readonly ink: string } | null;
+  /**
+   * The title's heading level: 1 on the page itself, 2 where the head is drawn inside another
+   * page that has its own title (Edit site's mirror, step 2.308).
+   */
+  readonly level?: 1 | 2;
 };
 
 /** The head of a page: one title, what it belongs to, and the page's own actions. */
@@ -42,12 +47,14 @@ export function PageHead({
   lead,
   children,
   band,
+  level = 1,
 }: PageHeadProps) {
+  const Title = level === 1 ? 'h1' : 'h2';
   if (size === 'hero') {
     return (
       <header className="ui-page-head" data-size="hero">
         {eyebrow ? <p className="ui-badge">{eyebrow}</p> : null}
-        <h1 dir="auto">{title}</h1>
+        <Title dir="auto">{title}</Title>
         {sub ? <p className="ui-page-sub">{sub}</p> : null}
         {children}
       </header>
@@ -67,7 +74,7 @@ export function PageHead({
           ) : eyebrow ? (
             <p className="ui-eyebrow">{eyebrow}</p>
           ) : null}
-          <h1 dir="auto">{title}</h1>
+          <Title dir="auto">{title}</Title>
           {sub ? <p className="ui-page-sub">{sub}</p> : null}
           {facts && facts.length > 0 ? <Facts facts={facts} /> : null}
         </div>

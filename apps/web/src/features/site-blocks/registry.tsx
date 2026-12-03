@@ -33,9 +33,15 @@ type DataOf = {
 
 /**
  * Where a block stands: `beside` for the standings drawn beside the latest results (the
- * leaders that fit fill out their column); `paired` when the page has that pair at all.
+ * leaders that fit fill out their column); `paired` when the page has that pair at all;
+ * `mirrored` in Edit site's mirror (step 2.308), inside the editor's page and under its
+ * title, where the banner's title is a level-two heading.
  */
-export type Place = { readonly beside: boolean; readonly paired: boolean };
+export type Place = {
+  readonly beside: boolean;
+  readonly paired: boolean;
+  readonly mirrored?: boolean;
+};
 const alone: Place = { beside: false, paired: false };
 type ViewsOf<P extends PageKey> = {
   readonly [T in Block['type']]?: (
@@ -46,7 +52,9 @@ type ViewsOf<P extends PageKey> = {
 };
 
 export const homeViews: ViewsOf<'home'> = {
-  banner: (block, data) => <BannerBlock options={block.options} data={data} />,
+  banner: (block, data, place) => (
+    <BannerBlock options={block.options} data={data} titleLevel={place.mirrored === true ? 2 : 1} />
+  ),
   'headline-numbers': (block, data) => <HeadlineNumbersBlock options={block.options} data={data} />,
   upcoming: (block, data) => <UpcomingBlock options={block.options} data={data} />,
   'recent-results': (block, data) => <RecentResultsBlock options={block.options} data={data} />,

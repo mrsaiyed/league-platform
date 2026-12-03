@@ -10,9 +10,12 @@ import type { HomeBlockData } from '../block-data.ts';
 export function BannerBlock({
   options,
   data,
+  titleLevel,
 }: {
   readonly options: BlockOptions<'banner'>;
   readonly data: HomeBlockData;
+  /** 2 in Edit site's mirror, under the editor's own title (step 2.308). */
+  readonly titleLevel: 1 | 2;
 }) {
   const { hrefs, live } = data;
   return (
@@ -23,6 +26,7 @@ export function BannerBlock({
       text={options.text ?? data.description ?? t('home.hero.text')}
       line={options.line}
       columnClass="site-column"
+      titleLevel={titleLevel}
       actions={
         options.buttons === false
           ? []

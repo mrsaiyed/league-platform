@@ -5,7 +5,7 @@
 // pair only, so no leader is drawn twice). Standings that stand alone draw no leaders beside
 // them; the leaders block then draws every leader that fits across (S-301). With the
 // default document this draws the page exactly as it was drawn before documents existed.
-import type { PageDocument } from '@srleagues/contracts';
+import type { Block, PageDocument } from '@srleagues/contracts';
 import { Fragment, type ReactNode } from 'react';
 import type {
   AwardsBlockData,
@@ -137,6 +137,56 @@ export function TeamBlocks({
     <>
       {page.sections.map((block) => (
         <Fragment key={block.id}>{drawBlock(teamViews, block, data)}</Fragment>
+      ))}
+    </>
+  );
+}
+
+/** How Edit site frames one block of a draft page: the block, its place, and it drawn. */
+export type BlockFrame = (block: Block, at: number, drawn: ReactNode) => ReactNode;
+
+/**
+ * Edit site's mirror (step 2.308): each block of a draft page, hidden ones included, drawn
+ * alone from the page's real data and put in its frame, so the admin sees the page they
+ * are making. Beside-the-results standings are drawn on their own here.
+ */
+export function FramedBlocks(
+  props:
+    | {
+        readonly page: 'home';
+        readonly document: PageDocument;
+        readonly data: HomeBlockData;
+        readonly frame: BlockFrame;
+      }
+    | {
+        readonly page: 'awards';
+        readonly document: PageDocument;
+        readonly data: AwardsBlockData;
+        readonly frame: BlockFrame;
+      }
+    | {
+        readonly page: 'standings';
+        readonly document: PageDocument;
+        readonly data: StandingsBlockData;
+        readonly frame: BlockFrame;
+      },
+) {
+  // Inside the editor's page, under its own title: no second level-one heading.
+  const place = { beside: false, paired: false, mirrored: true };
+  const drawOne = (block: Block): ReactNode => {
+    switch (props.page) {
+      case 'home':
+        return drawBlock(homeViews, block, props.data, place);
+      case 'awards':
+        return drawBlock(awardsViews, block, props.data, place);
+      case 'standings':
+        return drawBlock(standingsViews, block, props.data, place);
+    }
+  };
+  return (
+    <>
+      {props.document.sections.map((block, at) => (
+        <Fragment key={block.id}>{props.frame(block, at, drawOne(block))}</Fragment>
       ))}
     </>
   );

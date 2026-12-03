@@ -70,13 +70,15 @@ describe('a league page tab title (step 2.134)', () => {
       `${leagueUrl(league, 'admin')}/${area}`;
     const released = shownWhen(false).adminArea;
     const nowhere = pageWordsAt(league, name, at('zqxunknownzqx'), staff, released);
-    for (const area of ['registration', 'site', 'messages'] as const) {
+    for (const area of ['registration', 'messages'] as const) {
       expect(pageWordsAt(league, name, at(area), staff, released)).toEqual(nowhere);
       expect(pageWordsAt(league, name, at(area), staff, all)?.name).not.toBe(nowhere?.name);
     }
     expect(
       pageWordsAt(league, name, `${leagueUrl(league, 'admin')}/teams`, staff, released)?.name,
     ).toBe(`Teams · Admin`);
+    // Edit site has its screen since step 2.308 (S-307): named where released.
+    expect(pageWordsAt(league, name, at('site'), staff, released)?.name).not.toBe(nowhere?.name);
   });
 
   it('names an admin page by its area', () => {
