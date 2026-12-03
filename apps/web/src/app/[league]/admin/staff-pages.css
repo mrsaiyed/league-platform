@@ -1559,3 +1559,45 @@ fieldset:disabled .league-setup-choice {
     top: 1rem;
   }
 }
+
+/* Edit site's Design panel (step 2.314): the mirror drawn in the draft design, the
+   starting designs as swatch buttons, a color box beside each color's name. */
+.edit-site-drawn-design {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  padding: 0.5rem;
+}
+.edit-site-design fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.edit-site-design legend {
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.edit-site-starts button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  text-align: start;
+}
+.edit-site-starts button[aria-pressed='true'] {
+  font-weight: 700;
+  outline: 2px solid currentColor;
+}
+.edit-site-options label.edit-site-color {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.edit-site-color input[type='color'] {
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+}
