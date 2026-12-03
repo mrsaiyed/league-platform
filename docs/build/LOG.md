@@ -4,6 +4,8 @@ Moved out of `STATUS.md` on 2026-11-22 so that the status stays short (USAGE.md,
 
 ## Entries
 
+- 2026-12-03 02:37 UTC — Step 2.311 part a landed (one GitHub pass): starting pages from a league's kind, set-up shows them; S-314 Decided for you, T-954, T-955.
+
 - 2026-12-03 02:33 UTC — Step 2.307 landed whole (part b, one GitHub pass and one Opus review of children's names: no finding): champion card, bracket (Home), trophy (list, banner-wall), standings division and seeds, sponsors by tier, results style; Edit site offers them; S-312, S-313 Decided for you, T-952.
 
 - 2026-12-03 02:24 UTC — Step 2.309 landed (one GitHub pass, rule 17): the transfer and the practice start write Home and Awards in the old site's order into the league's draft (never published); a re-run writes only pages the draft does not hold (T-950); S-310, S-311 Decided for you.
