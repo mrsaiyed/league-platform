@@ -18,7 +18,7 @@ The one file that says where the build is. Every run reads it first and updates 
 
 ## The twenty-fifth Opus lead (`session_01GUxQEfbdiuB1tt9kcmMcPC`, depth 1, started 06:37 UTC on 2026-12-03 by the founder's window)
 
-THE METER: 87% at 06:37 UTC (line 95%). Machine set up (START-HERE 2a). Nothing in flight. Waiting for the window's run of the real Faraj export on d003d22 (promised within the hour); its list is mended first, then "Faraj is whole: ready to walk". Held meanwhile: 2.280 (design first; children's pictures need the founder's permissions), the 2.307 jersey-number Low (spec question, in polish.md).
+THE METER: 87% at 06:37 UTC (line 95%). Machine set up (START-HERE 2a). Nothing in flight. Waiting for the window's run of the real Faraj export on d003d22 (promised within the hour); its list is mended first, then "Faraj is whole: ready to walk". 06:44 UTC: THE WINDOW'S RUN OF THE REAL EXPORT SAID YES (home drawn like the old one, nothing pressed; Edit site, Design, Publish worked end to end): "Faraj is whole: ready to walk" sent. The walk page now says where the Arabic line is typed (the real export has none). Held until the founder's walk or the reset: a Trophy block added in Edit site starts as the plain list (should start as the banner wall); four sponsor logos, the 3D trophy (2.310), media and the draft are not in (the walk page says so). Held meanwhile: 2.280 (design first; children's pictures need the founder's permissions), the 2.307 jersey-number Low (spec question, in polish.md).
 
 ## Handover of 2026-12-03, about 06:40 UTC: the twenty-fourth Opus lead (depth 8, THE LIMIT; delete this part when everything in it is done)
 
