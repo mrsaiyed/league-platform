@@ -278,6 +278,20 @@ const zero = (): Counter => ({
 
 const decided = (status: string) => status === 'final' || status === 'forfeit';
 
+/** The weeks of a season the plan gives a weekly (per round) award, each once (T-966). */
+function weeklyAwardWeeks(plan: SourceTransferPlan, seasonSourceId: string): readonly number[] {
+  const weekly = new Set(plan.awardTypes.filter((t) => t.cadence === 'round').map((t) => t.key));
+  return [
+    ...new Set(
+      plan.awards.flatMap((a) =>
+        a.seasonSourceId === seasonSourceId && a.week !== null && weekly.has(a.typeKey)
+          ? [a.week]
+          : [],
+      ),
+    ),
+  ];
+}
+
 /** Thrown inside a write's transaction when the league is no longer a draft (rolled back). */
 class LeaguePublishedDuringRun extends Error {}
 
@@ -780,13 +794,20 @@ export async function transferSourceExport(
       // A week a published schedule removed is the admin's call and never comes back: its
       // awards are the season's own, as an award already given is when its round is removed
       // (on delete set null), so the order of the two never matters and nothing waits for a
-      // round that will not be made (merge, T-921). A week the source's schedule never had
-      // is the season's own award too.
+      // round that will not be made (merge, T-921).
+      // A week the source's schedule never had, but whose weekly awards it holds, is a round
+      // of its own with no day (step 2.317, T-966): its awards stay that week's, on the
+      // awards page and the home's latest week, not the season's.
       const roundsNotMade = new Set<number>();
-      const firstDayOf = new Map<number, string>();
+      const firstDayOf = new Map<number, string | null>();
       for (const game of games) {
         const first = firstDayOf.get(game.week);
-        if (first === undefined || game.date < first) firstDayOf.set(game.week, game.date);
+        if (first === undefined || first === null || game.date < first) {
+          firstDayOf.set(game.week, game.date);
+        }
+      }
+      for (const week of weeklyAwardWeeks(plan, season.sourceId)) {
+        if (!firstDayOf.has(week)) firstDayOf.set(week, null);
       }
       for (const [week, date] of [...firstDayOf].sort((a, b) => a[0] - b[0])) {
         const roundId = await idOf('round', `${season.sourceId}/${week}`);
@@ -1340,8 +1361,8 @@ export async function transferSourceExport(
           );
           // An award whose winner or week this run did not make is skipped, counted and named
           // in the report, never written with a stand-in a later run could not mend (fix 1,
-          // M3); the next run, once they are there, brings it. A week the source's schedule
-          // never had is the season's own award.
+          // M3); the next run, once they are there, brings it.
+          // A week with awards but no games has its own round (T-966).
           for (const award of seasonAwards) {
             // The season's own awards (2.305: champion, MVP and the rest) are on no round,
             // whichever week the old site typed them in.

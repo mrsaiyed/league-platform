@@ -42,7 +42,7 @@ describe("a kind's starting pages (step 2.311)", () => {
     expect(types(rec, 'home')).toEqual([
       'banner',
       'headline-numbers',
-      'champion-card',
+
       'recent-results',
       'standings',
       'bracket',

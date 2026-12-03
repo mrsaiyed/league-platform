@@ -427,4 +427,51 @@ describe('a season’s awards come across (step 2.282)', () => {
     expect(again.done.made.awards).toBe(0);
     expect(again.done.refused.filter((r) => r.what === 'award')).toEqual([]);
   });
+  it('gives a later season’s week with awards but no games a round of its own with no day, so its awards stay that week’s on the public page (2.317, T-966)', async () => {
+    const at = await madeUpLeague();
+    const data = sampleExport();
+    // The later season's games are all in week 1; its awards are in weeks 1 and 3, as a
+    // real export's later season may have them.
+    const withWeekly = {
+      ...data,
+      awards: [
+        ...data.awards,
+        { seasonId: ids.s2, week: 1, field: 'akhlaq', name: 'Bo Reed' },
+        { seasonId: ids.s2, week: 3, field: 'akhlaq', name: 'Zed' },
+        { seasonId: ids.s2, week: 3, field: 'motm1', name: 'Bo Reed' },
+        { seasonId: ids.s2, week: 3, field: 'mvp', name: 'Bo Reed' },
+      ],
+    };
+    const first = await run(at, false, withWeekly);
+    if (!first.ok) throw new Error(first.problem);
+    expect(first.done.refused).toEqual([]);
+    expect(first.done.made.awards).toBe(11);
+    const seasonId = await sourceTransferId(at.leagueId, 'season', ids.s2);
+    const rounds = await pglite.query<{ label: string; date: string | null }>(
+      `select label, date::text as date from rounds where league_id = $1 and season_id = $2
+       order by number`,
+      [at.leagueId, seasonId],
+    );
+    expect(rounds.rows.map((r) => r.label)).toEqual(['Week 1', 'Week 3']);
+    expect(rounds.rows[1]?.date).toBeNull();
+    const db = createDatabase({ kind: 'pglite', pglite });
+    const rows = await withTransaction(db, { leagueId: at.leagueId }, (scope) =>
+      listSeasonAwards(scope, seasonId),
+    );
+    const weeks = publicSeasonAwards(rows, {
+      leagueId: at.leagueId,
+      audience: 'adult',
+      policy: defaultNamePolicy,
+    });
+    // Every weekly award is on its week, newest first; none is left on no week.
+    expect(weeks.map((w) => [w.roundLabel, w.awards.map((a) => a.typeName)])).toEqual([
+      ['Week 3', ['Akhlaq', 'Player of the match']],
+      ['Week 1', ['Akhlaq']],
+    ]);
+    // A second run makes nothing again.
+    const again = await run(at, false, withWeekly);
+    if (!again.ok) throw new Error(again.problem);
+    expect(again.done.made.awards).toBe(0);
+    expect(again.done.refused).toEqual([]);
+  });
 });

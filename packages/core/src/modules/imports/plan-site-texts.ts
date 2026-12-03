@@ -6,7 +6,9 @@
 // what it was for. A value that is JSON inside text is never placed: it is listed. Pure.
 // Since step 2.309 (S-310) two more keys have a place, in the starting Home page's banner
 // (a draft the owner publishes): `hero_badge` its badge and `season_tag` its second line,
-// chosen the same way.
+// chosen the same way. Since step 2.317 (S-322) the banner's saying (Faraj's Arabic line) and
+// its English have a place too, under any of the keys an export may keep them by: the first
+// key of `bannerTextPlaces` that gives one wins.
 import { lineTextMost, shortTextMost } from '@srleagues/contracts';
 import { leagueTextLimits } from '../leagues/index.ts';
 import type { SourceSiteText } from './source-export-types.ts';
@@ -15,13 +17,35 @@ import type { SourceSiteText } from './source-export-types.ts';
 export type SiteTextField = 'description' | 'about' | 'contactLink';
 
 /** The banner's options a site text fills in the starting Home page (step 2.309, S-310). */
-export type BannerTextField = 'badge' | 'line';
+export type BannerTextField = 'badge' | 'line' | 'saying' | 'sayingEnglish';
 
-/** The keys that have a place in the starting banner, and the option each fills. */
+/**
+ * The keys that have a place in the starting banner, and the option each fills. A field
+ * several keys fill takes the first key, in this order, that gives one (S-322): the old
+ * site's saying (its Arabic line) and its English, under each name an export may use.
+ */
 export const bannerTextPlaces: Readonly<Record<string, BannerTextField>> = {
   hero_badge: 'badge',
   season_tag: 'line',
+  hero_arabic: 'saying',
+  hero_line: 'saying',
+  hero_quote: 'saying',
+  hero_tagline: 'saying',
+  arabic_line: 'saying',
+  tagline_ar: 'saying',
+  tagline: 'saying',
+  hero_arabic_en: 'sayingEnglish',
+  hero_line_en: 'sayingEnglish',
+  hero_quote_en: 'sayingEnglish',
+  hero_tagline_en: 'sayingEnglish',
+  arabic_line_en: 'sayingEnglish',
+  tagline_en: 'sayingEnglish',
+  hero_translation: 'sayingEnglish',
 };
+
+/** Whether a field is one of the starting banner's. */
+const isBannerField = (field: SiteTextField | BannerTextField): field is BannerTextField =>
+  field === 'badge' || field === 'line' || field === 'saying' || field === 'sayingEnglish';
 
 /** A text the transfer puts in the starting Home page's banner. */
 export type PlannedBannerText = {
@@ -122,7 +146,7 @@ function shaped(
 ): string | SiteTextUnusable['why'] {
   const value = raw.replace(/\r\n?/g, '\n').trim();
   if (isJsonText(value)) return 'json';
-  if (field === 'badge' || field === 'line') {
+  if (isBannerField(field)) {
     // One line in the banner: line breaks become spaces.
     const line = value.replace(/\s+/g, ' ');
     return [...line].length <= (field === 'badge' ? shortTextMost : lineTextMost)
@@ -178,19 +202,24 @@ export function planSiteTexts(
     ...Object.entries(siteTextPlaces),
     ...Object.entries(bannerTextPlaces),
   ];
+  const bannerFilled = new Set<BannerTextField>();
   for (const [key, field] of places) {
     const rows = [...(byKey.get(key) ?? [])].sort((a, b) => rank(a.seasonId) - rank(b.seasonId));
     // The newest row with something in it; the rest are not used.
     const newest = rows.find((r) => (r.value ?? '').trim() !== '');
-    for (const r of rows) if (r !== newest) notUsedRowIds.push(r.id);
-    if (newest === undefined) continue;
+    // A banner field an earlier key already filled: this key's rows are not used.
+    const taken = isBannerField(field) && bannerFilled.has(field);
+    for (const r of rows) if (r !== newest || taken) notUsedRowIds.push(r.id);
+    if (newest === undefined || taken) continue;
     const season = newest.seasonId === null ? null : (known.get(newest.seasonId) ?? null);
     const value = shaped(field, newest.value ?? '');
     if (value === 'json' || value === 'too-long' || value === 'not-a-link') {
       unusable.push({ field, key, season, why: value });
       notUsedRowIds.push(newest.id);
-    } else if (field === 'badge' || field === 'line') banner.push({ field, key, season, value });
-    else fill.push({ field, key, season, value });
+    } else if (isBannerField(field)) {
+      bannerFilled.add(field);
+      banner.push({ field, key, season, value });
+    } else fill.push({ field, key, season, value });
   }
   const left = [...leftByKey]
     .map(([key, rowIds]) => ({ group: siteTextGroupOf(key), key, seasons: rowIds.length, rowIds }))
