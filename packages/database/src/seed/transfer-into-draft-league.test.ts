@@ -112,10 +112,9 @@ describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
         [draftId],
       );
       const draft = site.rows[0]?.draft;
-      expect(draft?.pages['home']?.sections.map((b) => b.id).slice(0, 9)).toEqual([
+      expect(draft?.pages['home']?.sections.map((b) => b.id).slice(0, 8)).toEqual([
         'banner',
         'numbers',
-        'champion',
         'results',
         'standings',
         'bracket',
@@ -126,6 +125,7 @@ describe('transferIntoDraftLeague beside other leagues (T-65)', () => {
       expect(draft?.pages['home']?.sections[0]?.options).toEqual({
         badge: 'Made-up Badge',
         line: 'A made-up line',
+        champion: true,
       });
       expect(draft?.pages['awards']?.sections.map((b) => b.id)).toEqual([
         'week-awards',

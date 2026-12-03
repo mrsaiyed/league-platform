@@ -268,6 +268,40 @@ describe('the champion card and the trophy (C-5)', () => {
     expect(await championsOf('league', seasons, async () => undefined)).toEqual([]);
   });
 
+  it("the reigning champion is the newest season's, never the first by name (2.316 fix 1)", async () => {
+    // Seasons with no dates come in the picker's order, which then falls to the name: the
+    // older season first here. The league's current season is the newest all the same.
+    const won = (team: string): SeasonHonour[] => [
+      {
+        typeName: 'Championship',
+        winners: [{ ...champions[0]!.team, text: team }],
+      },
+    ];
+    const honoursOf = async (_: string, id: string) =>
+      id === 'old' ? won('Harbor Lynx') : won('Hilltop Foxes');
+    const byName = [
+      { id: 'old', slug: 'practice1', name: 'Practice Season 1', isCurrent: false },
+      { id: 'new', slug: 'practice2', name: 'Practice Season 2', isCurrent: true },
+    ];
+    const read = await championsOf('league', byName, honoursOf);
+    expect(read.map((c) => c.team.text)).toEqual(['Hilltop Foxes', 'Harbor Lynx']);
+    // The older season last by name changes nothing.
+    const renamed = [
+      { id: 'new', slug: 'b', name: 'B season', isCurrent: true },
+      { id: 'old', slug: 'z', name: 'Z season', isCurrent: false },
+    ];
+    expect((await championsOf('league', renamed, honoursOf))[0]?.team.text).toBe('Hilltop Foxes');
+    // Drawn: the banner's plate names the newest season's champion.
+    const plated = parsed({
+      version: 1,
+      pages: { home: pageWith([{ id: 'b', type: 'banner', options: { champion: true } }]) },
+    }).pages?.home;
+    const drawn = home(plated ?? defaultPages.home, { champions: read });
+    const plate = drawn.slice(drawn.indexOf('data-reigning-champions=""'));
+    expect(plate).toContain('Hilltop Foxes');
+    expect(plate).not.toContain('Harbor Lynx');
+  });
+
   it('a default page holds no champion block, so the default pages read nothing more', () => {
     expect(pageHoldsChampions(defaultPages.home)).toBe(false);
     expect(pageHoldsChampions(defaultPages.awards)).toBe(false);
@@ -317,6 +351,27 @@ describe('the options left', () => {
     expect(only(['Gold'])).toContain('Cedar Bakery');
     expect(only(['Gold'])).not.toContain('Dock Hardware');
     expect(only(['Platinum'])).not.toContain('<section');
+  });
+  it('sponsors are a row of cards, name and tier, never a bulleted list (2.316 fix 1)', () => {
+    const drawn = home(
+      parsed({
+        version: 1,
+        pages: { home: pageWith([{ id: 's', type: 'sponsors', options: {} }]) },
+      }).pages?.home ?? defaultPages.home,
+      { sponsors: data.sponsors },
+    );
+    expect(drawn).toMatch(/<ul class="sponsor-list sponsor-cards" data-sponsors="home">/);
+    expect(drawn).toMatch(
+      /<li class="sponsor-item sponsor-card" data-sponsor=""><span class="sponsor-name" dir="auto">Cedar Bakery<\/span> <span class="sponsor-tier"/,
+    );
+    const stylesheet = readFileSync(
+      fileURLToPath(new URL('../../app/[league]/league-site.css', import.meta.url)),
+      'utf8',
+    );
+    const cards = /\n\.sponsor-cards \{([^}]*)\}/.exec(stylesheet)?.[1] ?? '';
+    expect(cards).toContain('display: grid');
+    expect(cards).toContain('list-style: none');
+    expect(/\n\.sponsor-card \{([^}]*)\}/.exec(stylesheet)?.[1]).toContain('border: 1px solid');
   });
 });
 

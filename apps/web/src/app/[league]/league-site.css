@@ -1108,6 +1108,36 @@ html {
   padding: var(--step-4) var(--step-3);
   text-align: center;
 }
+.sponsor-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--step-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sponsor-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--step-1);
+  min-block-size: 5rem;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-small);
+  padding: var(--step-4) var(--step-3);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sponsor-card .sponsor-name {
+  font-weight: 700;
+}
+.sponsor-card .sponsor-tier {
+  font-size: var(--text-12);
+  color: var(--color-muted);
+  letter-spacing: 0.04em;
+}
 .award-cards > .award-card:has(.champion-card) {
   grid-column: 1 / -1;
 }

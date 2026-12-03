@@ -45,7 +45,6 @@ describe('the starting pages (step 2.309)', () => {
     expect(pageOf(document, 'home').sections.map((s) => s.id)).toEqual([
       'banner',
       'numbers',
-      'champion',
       'results',
       'standings',
       'bracket',
