@@ -44,8 +44,13 @@ export type OptionName =
   | 'layout'
   | 'line'
   | 'seasonTag'
+  | 'seeds'
+  | 'style'
   | 'text'
   | 'title';
+
+/** The options chosen from a list. */
+export type ChoiceOption = 'cadence' | 'layout' | 'style';
 
 /** A field of a block's side panel: its option, the kind of box and, for a list, its words. */
 export type OptionField =
@@ -53,7 +58,7 @@ export type OptionField =
   | { readonly option: OptionName; readonly kind: 'on'; readonly unset: boolean }
   | { readonly option: OptionName; readonly kind: 'number' }
   | {
-      readonly option: 'cadence' | 'layout';
+      readonly option: ChoiceOption;
       readonly kind: 'choice';
       readonly choices: readonly string[];
     };
@@ -70,8 +75,14 @@ export const optionFields: { readonly [T in BlockType]: readonly OptionField[] }
   ],
   'headline-numbers': [],
   upcoming: [{ option: 'count', kind: 'number' }],
-  'recent-results': [{ option: 'count', kind: 'number' }],
-  standings: [{ option: 'layout', kind: 'choice', choices: ['compact', 'full'] }],
+  'recent-results': [
+    { option: 'count', kind: 'number' },
+    { option: 'style', kind: 'choice', choices: ['cards', 'rows'] },
+  ],
+  standings: [
+    { option: 'layout', kind: 'choice', choices: ['compact', 'full'] },
+    { option: 'seeds', kind: 'on', unset: true },
+  ],
   leaders: [],
   sponsors: [],
   'call-band': [],
@@ -80,6 +91,14 @@ export const optionFields: { readonly [T in BlockType]: readonly OptionField[] }
     { option: 'cadence', kind: 'choice', choices: ['all', 'round', 'season'] },
     { option: 'latest', kind: 'on', unset: false },
   ],
+  // The champion card's season and the standings' division and sponsors' tiers are kept in
+  // the document's schema; their side-panel lists come with the season and division pickers.
+  'champion-card': [],
+  trophy: [
+    { option: 'title', kind: 'text' },
+    { option: 'style', kind: 'choice', choices: ['list', 'banner-wall'] },
+  ],
+  bracket: [],
   'team-games': [],
   'team-stats': [],
   text: [

@@ -68,15 +68,30 @@ export const upcomingOptions = z.strictObject({
 export const recentResultsOptions = z.strictObject({
   /** How many results at most; as many as fit beside the standings when not set. */
   count: z.number().int().min(1).max(12).optional(),
+  /** Each result a card (today's) or a row (step 2.307 part c). */
+  style: z.enum(['cards', 'rows']).optional(),
 });
+/** A season's or a division's key as the league's data names it (a slug or an id), never shown. */
+const dataKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/, 'Use a key');
 /** The standings, compact (four columns) or full. */
 export const standingsOptions = z.strictObject({
   layout: z.enum(['compact', 'full']).optional(),
+  /** One division's table only (its id); every table when not set or when none matches. */
+  division: dataKey.optional(),
+  /** The seed column: shown when the season has seeds unless turned off. */
+  seeds: z.boolean().optional(),
 });
 /** The season's leaders. */
 export const leadersOptions = z.strictObject({});
-/** The season's sponsors. */
-export const sponsorsOptions = z.strictObject({});
+/** The season's sponsors: every one, or only those of the tiers named (by the tier's words). */
+export const sponsorsOptions = z.strictObject({
+  tiers: z
+    .array(shortText)
+    .min(1)
+    .max(10)
+    .refine((tiers) => new Set(tiers).size === tiers.length, 'A tier is named twice')
+    .optional(),
+});
 /** The band that invites a visitor to see the teams. */
 export const callBandOptions = z.strictObject({});
 /** A league's awards: every week's, the season's, or only the latest week's. */
@@ -85,6 +100,24 @@ export const awardsOptions = z.strictObject({
   latest: z.boolean().optional(),
   title: shortText.optional(),
 });
+/**
+ * The champion card (C-5, S-312): a season's champion as an engraved plate, its team, season,
+ * captain and roster. The season by its slug; the newest season with a champion when not set.
+ */
+export const championCardOptions = z.strictObject({
+  season: dataKey.optional(),
+});
+/**
+ * The trophy (C-5, P5 §6): the league's champions by season. The list and banner-wall styles
+ * are built; the 3D style is step 2.310 and refused until then (T-91).
+ */
+export const trophyOptions = z.strictObject({
+  style: z.enum(['list', 'banner-wall']).optional(),
+  /** The plaque's title ("Faraj League Champions"); the standard words when not set. */
+  title: shortText.optional(),
+});
+/** The season's playoff bracket; nothing is drawn while the season has none. */
+export const bracketOptions = z.strictObject({});
 /** A team's games and roster, laid out as today's team page lays them. */
 export const teamGamesOptions = z.strictObject({});
 /** A team's statistics. */
@@ -106,6 +139,9 @@ export const blockOptionSchemas = {
   sponsors: sponsorsOptions,
   'call-band': callBandOptions,
   awards: awardsOptions,
+  'champion-card': championCardOptions,
+  trophy: trophyOptions,
+  bracket: bracketOptions,
   'team-games': teamGamesOptions,
   'team-stats': teamStatsOptions,
   text: textOptions,
@@ -136,6 +172,9 @@ const blockSchema = z.discriminatedUnion('type', [
   blockOf('sponsors'),
   blockOf('call-band'),
   blockOf('awards'),
+  blockOf('champion-card'),
+  blockOf('trophy'),
+  blockOf('bracket'),
   blockOf('team-games'),
   blockOf('team-stats'),
   blockOf('text'),
@@ -163,9 +202,12 @@ export const pageBlockTypes = {
     'sponsors',
     'call-band',
     'awards',
+    'champion-card',
+    'trophy',
+    'bracket',
     'text',
   ],
-  awards: ['awards', 'text'],
+  awards: ['awards', 'champion-card', 'trophy', 'text'],
   standings: ['standings', 'recent-results', 'text'],
   team: ['team-games', 'team-stats', 'text'],
 } as const satisfies Record<string, readonly BlockType[]>;
@@ -179,11 +221,19 @@ export const pageKeys = Object.keys(pageBlockTypes) as [PageKey, ...PageKey[]];
  */
 function optionRefused(page: PageKey, block: Block): string | undefined {
   if (page !== 'standings') return undefined;
-  if (block.type === 'standings' && block.options.layout === 'compact') {
+  if (
+    block.type === 'standings' &&
+    (block.options.layout === 'compact' ||
+      block.options.division !== undefined ||
+      block.options.seeds !== undefined)
+  ) {
     return 'The standings page draws its tables whole';
   }
-  if (block.type === 'recent-results' && block.options.count !== undefined) {
-    return 'The standings page chooses how many results it shows';
+  if (
+    block.type === 'recent-results' &&
+    (block.options.count !== undefined || block.options.style !== undefined)
+  ) {
+    return 'The standings page draws its latest results as it always has';
   }
   return undefined;
 }

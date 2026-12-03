@@ -5,6 +5,7 @@
 // that followed it in the one file there was.
 export const enSite = {
   'awards.captain': '({word:teamLeader})',
+  'awards.champion': 'Champion',
   'awards.empty': 'No awards for this season yet.',
   'awards.heading': 'Awards.',
   'awards.lead': 'Each week’s awards, the newest first, then the season’s own.',
@@ -15,6 +16,7 @@ export const enSite = {
   'awards.round': 'Week {number}',
   'awards.season': 'The season',
   'awards.seasonAwards': 'Season awards',
+  'awards.trophy': 'Champions',
   'common.goToStart': 'Go to the SR Leagues start page',
   // Step 2.133 (O-10): told only to the league's own people, signed in.
   'common.leagueDeleted':

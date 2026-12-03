@@ -3,7 +3,7 @@
 // from the one name function under the league's rules (T-81); an old site's name that
 // matched nobody is shown only in an adults' league showing full names, and otherwise says
 // "Name not matched" (T-921). Off by the league's `site.awards` switch, the page is not found.
-import { pageOf } from '@srleagues/contracts';
+import { pageOf, type PageDocument } from '@srleagues/contracts';
 import { EmptyPanel, PageHead } from '@srleagues/ui';
 import type { PublicAwardWeek, PublicAwardWinner } from '@srleagues/core';
 import { notFound } from 'next/navigation';
@@ -15,6 +15,7 @@ import { t } from '../../server/messages.ts';
 import type { DrawPage } from '../schedule-pages/index.ts';
 import { pageShowsAwards } from './award-weeks-shown.ts';
 import { chooseSeason, firstValue, type SearchParams } from '../stats-pages/index.ts';
+import { championsOf, pageHoldsChampions, type SeasonChampion } from './champions.ts';
 import { SeasonAwards } from './season-awards.tsx';
 
 function winnerText(winner: PublicAwardWinner): string {
@@ -78,6 +79,11 @@ export function AwardWeeks({
 /** The awards page's data, read once for every block on it (step 2.307). */
 export type AwardsBlockData = {
   readonly awardWeeks: readonly PublicAwardWeek[];
+  /**
+   * The league's champions by season, newest first (step 2.307 part c); read only when the
+   * page drawn holds a champion card or a trophy, else empty.
+   */
+  readonly champions: readonly SeasonChampion[];
 };
 
 export async function AwardsPage({
@@ -85,6 +91,7 @@ export async function AwardsPage({
   search,
   draw,
   mirrored = false,
+  document,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
@@ -96,6 +103,11 @@ export async function AwardsPage({
    * page then opens no second main area and its title is a level-two heading.
    */
   readonly mirrored?: boolean;
+  /**
+   * The document `draw` will draw when it is not the published one (Edit site's draft): what
+   * only some blocks need (the champions) is read for it.
+   */
+  readonly document?: PageDocument | undefined;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -116,6 +128,12 @@ export async function AwardsPage({
   // it was before documents existed (step 2.307, T-937).
   const { pages } = await siteOf(addressee, await leagueSites());
   const page = pageOf(pages, 'awards');
+  // The champions are read only for a page that draws them (step 2.307 part c).
+  const champions =
+    season === undefined || !pageHoldsChampions(document ?? page)
+      ? []
+      : await championsOf(addressee.id, seasons, awards.seasonHonoursOf);
+  const data: AwardsBlockData = { awardWeeks: weeks, champions };
   const Area = mirrored ? 'div' : 'main';
   return (
     <Area>
@@ -128,17 +146,29 @@ export async function AwardsPage({
       {season === undefined ? (
         <EmptyPanel text={t('awards.noSeason')} />
       ) : weeks.length === 0 && honours.length === 0 ? (
-        <EmptyPanel text={t('awards.empty')} />
+        champions.length === 0 ? (
+          <EmptyPanel text={t('awards.empty')} />
+        ) : (
+          // Past champions to draw (a trophy, a champion card), none this season yet.
+          <>
+            {draw(page, data)}
+            <EmptyPanel text={t('awards.empty')} />
+          </>
+        )
       ) : (
         <>
-          {weeks.length === 0 ? null : pageShowsAwards(page, weeks) ? (
-            draw(page, { awardWeeks: weeks })
+          {weeks.length === 0 ? (
+            champions.length === 0 ? null : (
+              draw(page, data)
+            )
+          ) : pageShowsAwards(page, weeks) ? (
+            draw(page, data)
           ) : (
             // No awards block of the league's document keeps a week (fix round 1 of 2.307):
             // its other blocks (a text) are still drawn, then the empty panel unless the
             // season's own awards follow.
             <>
-              {draw(page, { awardWeeks: weeks })}
+              {draw(page, data)}
               {honours.length === 0 ? <EmptyPanel text={t('awards.empty')} /> : null}
             </>
           )}

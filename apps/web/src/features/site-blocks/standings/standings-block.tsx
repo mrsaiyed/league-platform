@@ -8,6 +8,29 @@ import { t } from '../../../server/messages.ts';
 import { BeingCorrectedNote, HomeLeaders } from '../../schedule-pages/index.ts';
 import type { HomeBlockData } from '../block-data.ts';
 
+type Table = HomeBlockData['tables'][number];
+
+/**
+ * The tables a block draws (part c): one division's when the admin named one the season
+ * has (every table otherwise, so a renamed or removed division never empties the block),
+ * the seed column left out when the admin turned it off.
+ */
+export function tablesShown(
+  tables: readonly Table[],
+  options: BlockOptions<'standings'>,
+): readonly Table[] {
+  const division = options.division;
+  const kept =
+    division !== undefined && tables.some((table) => table.key === division)
+      ? tables.filter((table) => table.key === division)
+      : tables;
+  if (options.seeds !== false) return kept;
+  return kept.map((table) => ({
+    ...table,
+    rows: table.rows.map((row) => ({ ...row, seed: null })),
+  }));
+}
+
 export function StandingsBlock({
   id,
   options,
@@ -21,7 +44,7 @@ export function StandingsBlock({
   readonly beside: boolean;
 }) {
   const full = options.layout === 'full';
-  const tables = full ? data.tables : data.compacted;
+  const tables = tablesShown(full ? data.tables : data.compacted, options);
   // The default block keeps today's ids; another keeps its own, so two never clash.
   const prefix = id === 'standings' ? 'home' : `home-${id}`;
   return (

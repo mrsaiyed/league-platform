@@ -1,5 +1,5 @@
 import { leagueUrl } from '@srleagues/core';
-import { pageOf } from '@srleagues/contracts';
+import { pageOf, type PageDocument } from '@srleagues/contracts';
 import { EmptyPanel, Hero } from '@srleagues/ui';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -25,7 +25,7 @@ import { countBeingCorrected } from './being-corrected-note.tsx';
 import { buildHomeNumbers } from './build-home-numbers.ts';
 import { buildHomeGames, seasonClock } from './build-schedule.ts';
 import { homeLeadersPlace, homeNextGames, homeNextTitle, homeResults } from './home-lists.ts';
-import { awardsLinkOf } from '../awards-pages/index.ts';
+import { awardsLinkOf, championsOf, pageHoldsChampions } from '../awards-pages/index.ts';
 import type { DrawPage, HomeBlockData } from './home-block-data.ts';
 
 /** The columns the home page's compact standings keep. */
@@ -60,6 +60,7 @@ export async function HomePage({
   search,
   yourTeam = null,
   draw,
+  document,
 }: {
   /** The route's `[league]` value. */
   readonly league: string;
@@ -75,6 +76,11 @@ export async function HomePage({
    * blocks (site-blocks), so this page never imports them (step 2.307).
    */
   readonly draw: DrawPage<HomeBlockData>;
+  /**
+   * The document `draw` will draw when it is not the published one (Edit site's draft): what
+   * only some blocks need (the champions, the bracket) is read for it.
+   */
+  readonly document?: PageDocument | undefined;
 }) {
   const view = await loadLeaguePage(league, 'site');
   const addressee = view.context.league;
@@ -174,6 +180,16 @@ export async function HomePage({
   // shown has sponsors; the whole list is also on the sponsors page.
   const seasonSponsors = (await sponsors.seasonSponsorsOf(addressee.id, season.id)) ?? [];
   const sponsorsHref = leagueUrl(addressee, 'sponsors', { season: askedSeason });
+  // What only some blocks draw is read only for a page that holds them (step 2.307 part c):
+  // the league's champions, the season's bracket.
+  const homePage = pageOf(pages, 'home');
+  const drawnPage = document ?? homePage;
+  const champions = pageHoldsChampions(drawnPage)
+    ? await championsOf(addressee.id, seasons, awards.seasonHonoursOf)
+    : [];
+  const bracket = drawnPage.sections.some((block) => block.type === 'bracket')
+    ? await publicSchedule.bracketOf(addressee.id, season.id)
+    : undefined;
   // The page is drawn from the league's published home document, or from the default
   // equal to the page as it was before documents existed (step 2.307, T-937).
   const data: HomeBlockData = {
@@ -205,6 +221,8 @@ export async function HomePage({
     leadersWaitFor,
     sponsors: seasonSponsors,
     awardWeeks: awardWeeks ?? [],
+    champions,
+    bracket,
     hrefs: {
       schedule: scheduleHref,
       standings: standingsHref,
@@ -215,5 +233,5 @@ export async function HomePage({
     },
     yourTeam,
   };
-  return draw(pageOf(pages, 'home'), data);
+  return draw(homePage, data);
 }

@@ -46,6 +46,7 @@ export default async function Page({
             league,
             search: {},
             yourTeam: null,
+            document,
             draw: (_published, data) => {
               drew();
               return (
@@ -62,6 +63,7 @@ export default async function Page({
             league,
             search: {},
             mirrored: true,
+            document,
             draw: (_published, data) => {
               drew();
               return <FramedBlocks page="awards" document={document} data={data} frame={frame} />;
